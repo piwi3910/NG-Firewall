@@ -1,6 +1,7 @@
 import { useQuery } from "@tanstack/react-query";
 import { useEffect, useState } from "react";
 import { type Change, type Problem, client, take, useAction, useRights, useStatus, useWholeDraft } from "./api";
+import { useSecurityCheck } from "./pages/securitycheck";
 import { Button, Check, Dialog, Notice, when } from "./ui";
 
 const signs = { added: "+", removed: "−", changed: "~", moved: "↕" };
@@ -69,6 +70,22 @@ function Before({ changes, problems }: { changes: Change[]; problems: Problem[] 
   );
 }
 
+/** What the draft makes less safe. It is only a warning. */
+function LessSafe() {
+  const found = useSecurityCheck(true).data?.findings.filter((f) => f.new && !f.accepted && (f.kind === "security" || f.importance !== "low"));
+  if (!found?.length) return null;
+  return (
+    <Notice tone="warn">
+      <p className="font-semibold">The security check found something new in this draft</p>
+      <ul className="mt-1 space-y-1">
+        {found.map((f) => (
+          <li key={f.id}>{f.title}</li>
+        ))}
+      </ul>
+    </Notice>
+  );
+}
+
 const usual = { comment: "", timed: true, minutes: 5 };
 const sent = (t: typeof usual) => ({ comment: t.comment || undefined, confirmMinutes: t.timed ? t.minutes : 0 });
 
@@ -123,6 +140,7 @@ function Review({ onClose }: { onClose: () => void }) {
           </Notice>
         )}
         <Before changes={seen.changes} problems={seen.problems} />
+        {seen.changes.length > 0 && <LessSafe />}
         <Changes list={seen.changes} none="The draft has no changes." />
         <Terms value={terms} onChange={setTerms} placeholder="What is this change for?" />
         <div className="flex justify-between gap-2 border-t border-line pt-4">

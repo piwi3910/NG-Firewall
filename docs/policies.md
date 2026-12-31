@@ -189,7 +189,8 @@ tagging rules.
 - `log` writes an entry for each new connection.
 - A commit decides about new connections. Those already allowed go on until they close, or until
   `clear connections`.
-- `show policies` counts the matches, and `disabled` skips a policy without deleting it.
+- `show policies` counts the matches and tells when the last one was, and `disabled` skips a policy without
+  deleting it. The [security check](security-check.md) names policies that are not used or allow too much.
 
 What else a policy can do:
 

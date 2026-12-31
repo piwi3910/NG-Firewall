@@ -182,6 +182,7 @@ var features = []func(v *checker){
 	(*checker).threats,
 	(*checker).updates,
 	(*checker).plan,
+	(*checker).securityCheck,
 }
 
 // Validate lists everything that prevents c from being committed.

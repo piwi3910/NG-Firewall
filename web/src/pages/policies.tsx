@@ -10,13 +10,21 @@ import { bandwidths, ipsField, keywordField, openAt, PolicyDialog, prefer, sende
 import { live as onFirewall, scope } from "../scope";
 import { making } from "../making";
 import { logPage, word } from "../search";
-import { Button, Cell, Check, Choice, IconButton, Notice, PageHead, Panel, Table, Tag } from "../ui";
+import { Button, Cell, Check, Choice, IconButton, Notice, PageHead, Panel, Table, Tag, when } from "../ui";
+import { useSecurityCheck } from "./securitycheck";
 import { descriptionField, disabledField, nameColumn, nameField, names } from "./collections";
 
 type Policy = Config["policies"][number];
 type Standard = NonNullable<Config["standards"]>[number];
 
 const list = (v: unknown) => (v as string[] | undefined) ?? [];
+
+/** How long ago a policy was used, in the largest unit that fits. */
+const ago = (iso: string) => {
+  const minutes = (Date.now() - Date.parse(iso)) / 60_000;
+  const [n, unit] = minutes < 60 ? [minutes, "minute"] : minutes < 1440 ? [minutes / 60, "hour"] : [minutes / 1440, "day"];
+  return minutes < 1 ? "used just now" : `last ${new Intl.RelativeTimeFormat("en").format(-Math.floor(n as number), unit as "day")}`;
+};
 
 /** What the link to the settings of something takes along, for the way back. */
 const from = (p: Item) => ({ back: { to: openAt("/policies", "policies", p.name), label: `Policy ${String(p.name)}` } });
@@ -198,6 +206,7 @@ export function Policies() {
   const { operate } = useRights();
   const global = useGlobal();
   const hits = useQuery({ queryKey: ["policies"], queryFn: () => take(client.GET("/status/policies")), refetchInterval: 5000, enabled: onFirewall });
+  const advice = useSecurityCheck(true);
   const published = useQuery({ queryKey: ["published"], queryFn: () => take(client.GET("/status/published")), refetchInterval: 5000, enabled: onFirewall, retry: false });
   const [open, setOpen] = useState<{ item: Item; isNew: boolean } | null>(null);
   const [standard, setStandard] = useState<Item | null>(null);
@@ -286,7 +295,23 @@ export function Policies() {
       c.standards = all.filter((x) => !(x.quiet === false && Object.keys(x).every((k) => ["name", "from", "to", "quiet"].includes(k)) && !all.some((y) => y !== x && !y.from && y.to === x.to && y.quiet)));
       if (c.standards.length === 0) delete c.standards;
     });
-  const count = (name: string) => hits.data?.find((h) => h.name === name)?.matches.toLocaleString() ?? "";
+  const uses = (name: string) => {
+    const h = hits.data?.find((h) => h.name === name);
+    const hint = advice.data?.findings.find((f) => f.kind === "policy" && !f.accepted && f.path?.[1] === name.split(".")[0] && f.path?.[0] === "policies");
+    return (
+      <>
+        {h && (
+          <p title={`${h.matches.toLocaleString()} new connections since the last commit${h.since ? `, ${(h.total ?? 0).toLocaleString()} since ${when(h.since)}` : ""}`}>{(h.total ?? h.matches).toLocaleString()}</p>
+        )}
+        {h?.since && <p className="text-xs whitespace-nowrap text-soft">{h.last ? ago(h.last) : "never used"}</p>}
+        {hint && (
+          <Link className="text-xs whitespace-nowrap text-link" to="/security-check" title={hint.title}>
+            Advice
+          </Link>
+        )}
+      </>
+    );
+  };
   const serversOf = (name: string) => {
     const s = published.data?.find((x) => x.name === name)?.servers;
     return s?.length ? { up: s.filter((x) => x.state === "up" || x.state === "unchecked").length, all: s.length } : undefined;
@@ -497,7 +522,7 @@ export function Policies() {
                           ) : (
                             <PolicyCells p={p} config={config} servers={serversOf(p.name)} />
                           )}
-                          {onFirewall && <Cell className="tabular-nums">{p.action === "apply" ? "" : count(p.name)}</Cell>}
+                          {onFirewall && <Cell className="tabular-nums">{p.action === "apply" ? "" : uses(p.name)}</Cell>}
                           <Cell className="w-0 py-1">
                             <div className={operate && !central ? "flex justify-end" : "hidden"}>
                               <IconButton label={`Edit ${p.name}`} onClick={() => setOpen({ item: p as unknown as Item, isNew: false })}>
@@ -518,7 +543,7 @@ export function Policies() {
                                 </span>
                               </Cell>
                               <PolicyCells p={{ ...r, from: p.from, to: p.to }} config={config} servers={serversOf(`${p.name}.${r.name}`)} />
-                              {onFirewall && <Cell className="tabular-nums">{count(`${p.name}.${r.name}`)}</Cell>}
+                              {onFirewall && <Cell className="tabular-nums">{uses(`${p.name}.${r.name}`)}</Cell>}
                               <Cell />
                             </tr>
                           ))}

@@ -1852,6 +1852,58 @@ def t_decoy():
     wait(lambda: not sh("ss -Hltn sport = :28013", "fw").stdout, "the decoy to stop")
 
 
+def t_security_check():
+    "the use of policies is kept over commits and restarts, and the security check finds what is wrong and proposes a change"
+    global fwd
+    before = api("GET", "/config/running")
+    use = lambda name: next((p for p in api("GET", "/status/policies") if p["name"] == name), {})
+    look = lambda draft="": api("GET", "/status/security-check" + draft)
+    ids = lambda r: [f["id"] for f in r["findings"] if not f.get("accepted")]
+    def rules(c):
+        c.setdefault("addresses", []).append({"name": "lan-pc", "type": "static", "values": ["192.168.1.10"]})
+        c["policies"].insert(0, {"name": "checked", "from": "inside", "to": "outside", "sources": ["lan-pc"], "services": ["http"], "action": "allow"})
+        c["policies"].insert(1, {"name": "same-again", "from": "inside", "to": "outside", "sources": ["lan-pc"], "services": ["http"], "action": "allow", "log": True})
+    try:
+        commit(rules)
+        assert use("checked")["matches"] == 0 and "last" not in use("checked"), use("checked")
+        for _ in range(3):
+            assert reaches("lan", "203.0.113.1", 80)
+        wait(lambda: use("checked")["matches"] == 3, "the matches")
+        # The counters start again with the next rules, before the firewall looked at them by itself.
+        commit(lambda c: c["system"].update(hostname="counted"))
+        now = use("checked")
+        assert now["matches"] == 0 and now["total"] == 3 and now["last"], now
+        assert reaches("lan", "203.0.113.1", 80)
+        wait(lambda: use("checked").get("total") == 4, "the sum")
+
+        r = look()
+        assert "never-reached/same-again" in ids(r), ids(r)
+        score = r["score"]
+        edit(lambda c: next(z for z in c["zones"] if z["name"] == "outside").update(access=["https"]))
+        r = look("?draft=true")
+        bad = next(f for f in r["findings"] if f["id"] == "management-from-internet/outside")
+        assert bad["new"] and bad["importance"] == "high" and r["score"] < min(60, score), r
+        assert "management-from-internet/outside" not in ids(look()), "the running configuration is not the draft"
+        for f in ("management-from-internet/outside", "never-reached/same-again"):
+            d = api("POST", "/config/draft/advice", {"finding": f})
+        assert not d["problems"], d["problems"]
+        api("POST", "/config/commit", {"revision": d["revision"]})
+        r = look()
+        assert not {"management-from-internet/outside", "never-reached/same-again"} & set(ids(r)), ids(r)
+        assert not reaches("wan", "203.0.113.2", 443), "the web interface is still open"
+        assert reaches("lan", "203.0.113.1", 80) and not use("same-again")
+
+        total = wait(lambda: use("checked").get("total") == 5 and 5, "the last connection")
+        fwd.terminate(); fwd.wait()
+        fwd = start(fast)
+        wait(ready, "ngfwd", 60)
+        assert use("checked")["total"] >= total and use("checked")["last"], use("checked")
+    finally:
+        d = api("GET", "/config/draft")
+        d = api("PUT", "/config/draft", {"revision": d["revision"], "config": before})
+        api("POST", "/config/commit", {"revision": d["revision"]})
+
+
 def t_behaviour():
     "a device that scans its network or sends far more than usual raises an alert, and goes into quarantine if that is chosen"
     before = api("GET", "/config/running")

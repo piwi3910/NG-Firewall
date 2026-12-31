@@ -38,7 +38,8 @@ until you set it:
 - **Prometheus** can read `https://<firewall>/api/v1/metrics` with an API token of
   the role `metrics`: `token add <user> prometheus metrics`. Features such as
   clusters, SD-WAN lines, mobile connections, the UPS, DNS filtering, decryption,
-  threat blocking and the AI assistant have measurements while you use them.
+  threat blocking and the AI assistant have measurements while you use them. The
+  score of the [security check](security-check.md) is there too.
 
 A destination that is away never slows the firewall down. Entries wait in memory,
 up to a limit, and `show telemetry` counts what was lost.
