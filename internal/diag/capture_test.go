@@ -10,10 +10,16 @@ import (
 
 func TestPortsReturnToTheFastPath(t *testing.T) {
 	var ran []string
-	fresh := 0
+	fresh, closed := 0, false
 	r := Recorder{nft: func(_ context.Context, s string) error {
 		if s == render.FastPathFresh() {
 			fresh++
+			closed = true
+		}
+		if s == render.FastPathOpen() {
+			closed = false
+		} else if strings.HasPrefix(s, "add") && !closed {
+			t.Error("a port came back while connections could use the others")
 		}
 		verb, _, _ := strings.Cut(s, " ")
 		for _, p := range []string{"wan0", "lan0"} {
@@ -50,8 +56,8 @@ func TestPortsReturnToTheFastPath(t *testing.T) {
 		t.Errorf("shaped in between: %s", got)
 	}
 	// Connections must not go on as they were when the ports come back.
-	if fresh != 3 {
-		t.Errorf("the fast path was emptied %d times", fresh)
+	if fresh != 3 || closed {
+		t.Errorf("the fast path was emptied %d times, closed: %v", fresh, closed)
 	}
 	// Another recording still needs the port off.
 	_ = r.pause(t.Context(), fast)

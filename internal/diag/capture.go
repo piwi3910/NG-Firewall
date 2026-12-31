@@ -190,6 +190,7 @@ func (r *Recorder) resume(ports []string, allowed func() []string) {
 	if ports := allowed(); len(r.paused) == 0 && len(ports) > 0 {
 		if err := r.run(ctx, render.FastPathFresh()); err == nil {
 			free = ports // it took off those that a commit put back
+			defer func() { _ = r.run(ctx, render.FastPathOpen()) }()
 		}
 	}
 	for _, p := range free {

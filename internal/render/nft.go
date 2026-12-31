@@ -228,11 +228,18 @@ func ruleset(c model.Config, contents objects.Contents, steer Steering, guests [
 // that FastPathFresh can take it away for a moment.
 const fastPathChain, toFastPath = "fast_path", "flow add @fast"
 
-// FastPathFresh forgets all connections of the fast path and leaves it without
-// ports. Taking ports off is not enough: the kernel keeps the connections for a
-// while, and they go on as before when the ports come back.
+// FastPathFresh forgets all connections of the fast path and leaves it closed
+// and without ports. Taking ports off is not enough: the kernel keeps the
+// connections for a while, and they go on as before when the ports come back.
 func FastPathFresh() string {
-	return fmt.Sprintf("flush chain %[1]s %[2]s\ndelete flowtable %[1]s fast\nadd flowtable %[1]s fast { hook ingress priority filter; counter; }\nadd rule %[1]s %[2]s %[3]s\n", Table, fastPathChain, toFastPath)
+	return fmt.Sprintf("flush chain %[1]s %[2]s\ndelete flowtable %[1]s fast\nadd flowtable %[1]s fast { hook ingress priority filter; counter; }\n", Table, fastPathChain)
+}
+
+// FastPathOpen lets connections in again, once all ports are back. A connection
+// that comes while the port of a VLAN is missing would stay on the slow path in
+// one direction until it ends.
+func FastPathOpen() string {
+	return fmt.Sprintf("flush chain %[1]s %[2]s\nadd rule %[1]s %[2]s %[3]s\n", Table, fastPathChain, toFastPath)
 }
 
 // FastPathOff takes ports off the fast path, so all packets pass the normal way.
