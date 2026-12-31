@@ -1989,7 +1989,10 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Look for a newer version now */
+        /**
+         * Look for newer versions now
+         * @description Asks for releases of the firewall and its modules, packages of Debian, and images of containers. If that takes long, the answer says that it goes on
+         */
         post: operations["checkUpdates"];
         delete?: never;
         options?: never;
@@ -2271,6 +2274,26 @@ export interface paths {
          *     made, unless something else uses them. Its data stays until it is deleted.
          */
         delete: operations["removeInstalledApp"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/containers/{name}/update": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Give a container in the draft the newer image that was found
+         * @description The image is named with its digest, so an earlier configuration brings the earlier image back
+         */
+        post: operations["updateContainer"];
+        delete?: never;
         options?: never;
         head?: never;
         patch?: never;
@@ -4600,6 +4623,53 @@ export interface components {
             security?: boolean;
             /** @description Why its makers want a restart into it */
             restart?: string;
+            /** @description It is only for this module, such as ips */
+            module?: string;
+        };
+        UpdatePackage: {
+            name: string;
+            /** @description The version now. Missing for a package that others need from now on */
+            from?: string;
+            to: string;
+            /** @description Debian published it as a security fix */
+            security?: boolean;
+        };
+        /** @description Something with updates of its own */
+        UpdatePart: {
+            /**
+             * @description The firewall itself, Debian with the kernel, a module such as the DNS filter, or a container of the user
+             * @enum {string}
+             */
+            kind: "firewall" | "base-os" | "module" | "container";
+            /** @description Such as dns-filter, or the name of a container */
+            name: string;
+            title: string;
+            /** @description What runs now */
+            version: string;
+            /** @description What can be installed, such as a version. Missing if there is nothing newer */
+            newer?: string;
+            /** @description What is installed on the other partition and waits for a restart */
+            ready?: string;
+            /** @description It has security fixes */
+            security?: boolean;
+            /** @description Why it needs a restart. Missing if traffic goes on */
+            restart?: string;
+            /**
+             * Format: int64
+             * @description Bytes to download
+             */
+            size?: number;
+            /** @description What is new */
+            notes?: string;
+            /** @description The newer packages of Debian */
+            packages?: components["schemas"]["UpdatePackage"][];
+            /**
+             * Format: date-time
+             * @description When the firewall last looked
+             */
+            checked?: string;
+            /** @description Why looking for something newer did not work */
+            error?: string;
         };
         InstalledSystem: {
             /** @description The partition it is on */
@@ -4661,6 +4731,10 @@ export interface components {
         UpdateStatus: {
             /** @description This firewall can update itself */
             supported: boolean;
+            /** @description Everything that has updates of its own */
+            parts: components["schemas"]["UpdatePart"][];
+            /** @description The firewall is looking for newer versions now */
+            checking?: boolean;
             systems: components["schemas"]["InstalledSystem"][];
             uploaded?: components["schemas"]["UpdateFile"];
             /** @description The latest version of the channel */
@@ -4691,7 +4765,7 @@ export interface components {
                 /** @description The work ended with this error */
                 error?: string;
             };
-            /** @description Newer parts of Debian that the running version does not have yet, because they need a restart */
+            /** @description Newer parts of Debian in the update that was installed, which the running version does not have. Missing once the firewall has asked Debian itself */
             waiting?: {
                 packages: string[];
                 /** Format: date-time */
@@ -4707,6 +4781,10 @@ export interface components {
                 undone: boolean;
                 /** @description The firewall did not restart */
                 live?: boolean;
+                /** @description Only parts of Debian changed */
+                baseOs?: boolean;
+                /** @description Only this module changed */
+                module?: string;
                 reason?: string;
                 /** Format: date-time */
                 time: string;
@@ -4716,7 +4794,7 @@ export interface components {
             /** @description Do not look for newer versions */
             disabled?: boolean;
             /**
-             * @description Which versions to offer. Releases is every release, major only the first of each major version, such
+             * @description Which versions of the firewall to offer. Debian and modules do not depend on it. Releases is every release, major only the first of each major version, such
              *     as 3.0.0, security only releases with security fixes for the version in use, such as 2.1.4 for 2.1.3,
              *     and nightly also what was built last night. Empty means releases
              * @enum {string}
@@ -4729,7 +4807,8 @@ export interface components {
             /**
              * @description What happens by itself at the time for installing. Install installs a newer version, without a restart
              *     if that is possible. One that needs a restart is prepared, and you restart into it. Restart also does
-             *     that, which interrupts all traffic for a few minutes, and once parts of Debian have waited for 30 days.
+             *     that, which interrupts all traffic for a few minutes. Updates of modules are installed too, and parts of
+             *     Debian once they have waited for 30 days, or 7 days with security fixes.
              *     Empty means that you are only told
              * @enum {string}
              */
@@ -10810,10 +10889,12 @@ export interface operations {
             content: {
                 "application/json": {
                     /**
-                     * @description The uploaded file, the newer version found online, or the one with security fixes that the channel leaves out
+                     * @description The uploaded file, the newer version found online, the one with security fixes that the channel leaves out, newer parts of Debian, or the update of a module
                      * @enum {string}
                      */
-                    source: "uploaded" | "online" | "held";
+                    source: "uploaded" | "online" | "held" | "base-os" | "module";
+                    /** @description The module to update, such as ips */
+                    name?: string;
                     /** @description If it needs a restart, restart into it when it is installed */
                     restart?: boolean;
                     /** @description Also bring newer parts of Debian, such as the kernel. That always needs a restart. It is allowed for the running version too */
@@ -11165,6 +11246,30 @@ export interface operations {
         requestBody?: never;
         responses: {
             /** @description The draft without the app */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Draft"];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    updateContainer: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Name of the container */
+                name: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The draft with the newer image */
             200: {
                 headers: {
                     [name: string]: unknown;

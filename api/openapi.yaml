@@ -1782,7 +1782,8 @@ paths:
     post:
       operationId: checkUpdates
       tags: [updates]
-      summary: Look for a newer version now
+      summary: Look for newer versions now
+      description: Asks for releases of the firewall and its modules, packages of Debian, and images of containers. If that takes long, the answer says that it goes on
       responses:
         '200':
           description: Answer
@@ -1806,7 +1807,8 @@ paths:
               type: object
               required: [source]
               properties:
-                source: { type: string, enum: [uploaded, online, held], description: 'The uploaded file, the newer version found online, or the one with security fixes that the channel leaves out' }
+                source: { type: string, enum: [uploaded, online, held, base-os, module], description: 'The uploaded file, the newer version found online, the one with security fixes that the channel leaves out, newer parts of Debian, or the update of a module' }
+                name: { type: string, description: 'The module to update, such as ips' }
                 restart: { type: boolean, description: 'If it needs a restart, restart into it when it is installed' }
                 complete: { type: boolean, description: 'Also bring newer parts of Debian, such as the kernel. That always needs a restart. It is allowed for the running version too' }
       responses:
@@ -2023,6 +2025,21 @@ paths:
       responses:
         '200':
           description: The draft without the app
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Draft' }
+        default: { $ref: '#/components/responses/Error' }
+  /containers/{name}/update:
+    post:
+      operationId: updateContainer
+      tags: [configuration]
+      summary: Give a container in the draft the newer image that was found
+      description: The image is named with its digest, so an earlier configuration brings the earlier image back
+      parameters:
+        - { name: name, in: path, required: true, schema: { type: string }, description: Name of the container }
+      responses:
+        '200':
+          description: The draft with the newer image
           content:
             application/json:
               schema: { $ref: '#/components/schemas/Draft' }
@@ -4117,6 +4134,36 @@ components:
         newer: { type: boolean, description: It is newer than every version on this firewall }
         security: { type: boolean, description: It fixes security problems that the running version has }
         restart: { type: string, description: Why its makers want a restart into it }
+        module: { type: string, description: 'It is only for this module, such as ips' }
+    UpdatePackage:
+      type: object
+      required: [name, to]
+      properties:
+        name: { type: string }
+        from: { type: string, description: The version now. Missing for a package that others need from now on }
+        to: { type: string }
+        security: { type: boolean, description: Debian published it as a security fix }
+    UpdatePart:
+      type: object
+      description: Something with updates of its own
+      required: [kind, name, title, version]
+      properties:
+        kind:
+          type: string
+          enum: [firewall, base-os, module, container]
+          description: 'The firewall itself, Debian with the kernel, a module such as the DNS filter, or a container of the user'
+        name: { type: string, description: 'Such as dns-filter, or the name of a container' }
+        title: { type: string }
+        version: { type: string, description: What runs now }
+        newer: { type: string, description: 'What can be installed, such as a version. Missing if there is nothing newer' }
+        ready: { type: string, description: What is installed on the other partition and waits for a restart }
+        security: { type: boolean, description: It has security fixes }
+        restart: { type: string, description: Why it needs a restart. Missing if traffic goes on }
+        size: { type: integer, format: int64, description: Bytes to download }
+        notes: { type: string, description: What is new }
+        packages: { type: array, items: { $ref: '#/components/schemas/UpdatePackage' }, description: The newer packages of Debian }
+        checked: { type: string, format: date-time, description: When the firewall last looked }
+        error: { type: string, description: Why looking for something newer did not work }
     InstalledSystem:
       type: object
       required: [name, version, installed, state]
@@ -4167,9 +4214,14 @@ components:
         undone: { type: string, description: Why the firewall returned to its first drive }
     UpdateStatus:
       type: object
-      required: [supported, systems]
+      required: [supported, systems, parts]
       properties:
         supported: { type: boolean, description: This firewall can update itself }
+        parts:
+          type: array
+          description: Everything that has updates of its own
+          items: { $ref: '#/components/schemas/UpdatePart' }
+        checking: { type: boolean, description: The firewall is looking for newer versions now }
         systems:
           type: array
           items: { $ref: '#/components/schemas/InstalledSystem' }
@@ -4189,7 +4241,7 @@ components:
             error: { type: string, description: The work ended with this error }
         waiting:
           type: object
-          description: Newer parts of Debian that the running version does not have yet, because they need a restart
+          description: Newer parts of Debian in the update that was installed, which the running version does not have. Missing once the firewall has asked Debian itself
           required: [packages, since]
           properties:
             packages: { type: array, items: { type: string } }
@@ -4203,6 +4255,8 @@ components:
             from: { type: string, description: The version before }
             undone: { type: boolean, description: It did not work and the version before is back }
             live: { type: boolean, description: The firewall did not restart }
+            baseOs: { type: boolean, description: Only parts of Debian changed }
+            module: { type: string, description: Only this module changed }
             reason: { type: string }
             time: { type: string, format: date-time }
     Updates:
@@ -4213,7 +4267,7 @@ components:
           type: string
           enum: [releases, major, security, nightly]
           description: |
-            Which versions to offer. Releases is every release, major only the first of each major version, such
+            Which versions of the firewall to offer. Debian and modules do not depend on it. Releases is every release, major only the first of each major version, such
             as 3.0.0, security only releases with security fixes for the version in use, such as 2.1.4 for 2.1.3,
             and nightly also what was built last night. Empty means releases
         checkTime: { type: string, x-cli-name: check-time, description: 'When to look, in the local time of the firewall, such as 02:00. Empty means once a day at no fixed time' }
@@ -4228,7 +4282,8 @@ components:
           description: |
             What happens by itself at the time for installing. Install installs a newer version, without a restart
             if that is possible. One that needs a restart is prepared, and you restart into it. Restart also does
-            that, which interrupts all traffic for a few minutes, and once parts of Debian have waited for 30 days.
+            that, which interrupts all traffic for a few minutes. Updates of modules are installed too, and parts of
+            Debian once they have waited for 30 days, or 7 days with security fixes.
             Empty means that you are only told
         installTime: { type: string, x-cli-name: install-time, description: 'When to install by itself, in the local time of the firewall, such as 03:30' }
         installDays:

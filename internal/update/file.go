@@ -30,6 +30,7 @@ const (
 	signatureName = "manifest.sig"
 	packageDir    = "packages/"
 	product       = "ng-firewall"
+	moduleProduct = "ng-firewall-module" // earlier versions refuse it
 	format        = 1
 	maxManifest   = 4 << 20
 	// The signature is only valid for this purpose.
@@ -47,6 +48,11 @@ type Manifest struct {
 	Architecture string    `json:"architecture"`
 	Built        time.Time `json:"built"`
 	Notes        string    `json:"notes,omitempty"`
+	// Module is set for an update of one module, such as ips. It is for one
+	// version of the firewall. Program is the version of what runs in it.
+	Module  string `json:"module,omitempty"`
+	For     string `json:"for,omitempty"`
+	Program string `json:"program,omitempty"`
 	// Install lists the packages that must be there afterwards. The others
 	// are only used to renew what is installed, or because these need them.
 	Install []string        `json:"install"`
@@ -93,11 +99,13 @@ var (
 
 func (m Manifest) check() error {
 	switch {
-	case m.Product != product:
+	case m.Product != product && m.Product != moduleProduct:
 		return errors.New("this file is not an update of NG Firewall")
 	case m.Format != format:
 		return errors.New("this update needs a newer version first")
-	case !versionRE.MatchString(m.Version) || len(m.Install) == 0:
+	case !versionRE.MatchString(m.Version) || len(m.Install) == 0 || (m.Product == moduleProduct) != (m.Module != ""):
+		return errors.New("the update is damaged")
+	case m.Module != "" && (!nameRE.MatchString(m.Module) || !versionRE.MatchString(m.For) || !slices.Equal(m.Install, []string{modulePackage(m.Module)})):
 		return errors.New("the update is damaged")
 	}
 	for _, p := range m.Install {
@@ -241,6 +249,9 @@ func unpackFile(r io.Reader, f File, dir, name string) error {
 // the list of files.
 func Pack(w io.Writer, m Manifest, dir string, key ed25519.PrivateKey) error {
 	m.Format, m.Product, m.Files = format, product, map[string]File{}
+	if m.Module != "" {
+		m.Product = moduleProduct
+	}
 	es, err := os.ReadDir(dir)
 	if err != nil {
 		return err

@@ -709,3 +709,22 @@ func Describe(s *api.ContainerStatus, x api.Container, c model.Config) {
 		}
 	}
 }
+
+// Allows returns which tags of an image a container of an app may have, or nil
+// for a container that is not from the catalogue.
+func Allows(x api.Container) func(tag string) bool {
+	app, part, _ := strings.Cut(model.Str(x.App), "/")
+	a, ok := Find(app)
+	if !ok {
+		return nil
+	}
+	for _, p := range a.Parts {
+		if p.Name != part || p.Tags == "" {
+			continue
+		}
+		if re, err := regexp.Compile("^(?:" + p.Tags + ")$"); err == nil {
+			return re.MatchString
+		}
+	}
+	return nil
+}

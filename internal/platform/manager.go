@@ -67,6 +67,7 @@ type Manager struct {
 	looked     time.Time
 	modules    map[string]api.ModuleStatus
 	containers map[string]api.ContainerStatus
+	digests    map[string]string // of the images that containers run
 
 	// Only Run uses these.
 	client  *client
@@ -474,6 +475,17 @@ func (m *Manager) judge(ctx context.Context, c model.Config, pods map[string][]p
 		return time.Since(from) > slow
 	}
 	modules, containers := map[string]api.ModuleStatus{}, map[string]api.ContainerStatus{}
+	digests := map[string]string{}
+	for _, p := range pods[UserNamespace] {
+		for _, x := range p.Status.Containers {
+			if _, d, ok := strings.Cut(x.ImageID, "@"); ok && p.Metadata.Deleting == nil {
+				digests[p.Metadata.Labels[appLabel]] = d
+			}
+		}
+	}
+	m.mu.Lock()
+	m.digests = digests
+	m.mu.Unlock()
 
 	k := api.ModuleStatus{State: api.ModuleStateRunning}
 	slowly := late("platform", errors.Is(err, errStarting))
@@ -639,6 +651,14 @@ func (m *Manager) Modules() []api.ModuleStatus {
 		out = append(out, s)
 	}
 	return out
+}
+
+// Digest returns which image a container of the user runs, or nothing if that is
+// not known.
+func (m *Manager) Digest(container string) string {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	return m.digests[container]
 }
 
 // Containers lists the containers of the user.

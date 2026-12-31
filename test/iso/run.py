@@ -15,6 +15,7 @@ ap.add_argument("--mirror", action="store_true", help="only install on two drive
 ap.add_argument("--upgrade", help="only install the ISO, of an earlier version, and update it with this file")
 ap.add_argument("--installed", help="directory that keeps the disk after the installation, or has it from before, which saves the installation")
 ap.add_argument("--patches", help="directory with the files of updates.sh, of which --upgrade takes those that need no restart")
+ap.add_argument("--modules", help="directory with updates of modules, which --upgrade installs while the modules run")
 ap.add_argument("--trust", help="file with a public key that the firewall takes updates from, for builds without the real one")
 ap.add_argument("--drives", action="store_true", help="only install, and then move to two drives")
 ap.add_argument("--quiet-minutes", type=int, default=5)
@@ -537,13 +538,13 @@ class Traffic:
         assert sent - got <= 2 and gap < 3, "traffic stops during the update"
 
 
-def live_update(name, token, con):
+def live_update(name, token, con, source="uploaded", module=None):
     """Installs an update that needs no restart. The machine, connections through
     it and people who are signed in must not notice."""
     boot = lambda: con.run("cat /proc/sys/kernel/random/boot_id")[1].split()[-1]
     last, started = upload(name, token).get("last"), boot()
     traffic, start = Traffic(), time.time()
-    api("POST", "/updates/install", {"source": "uploaded"}, token)
+    api("POST", "/updates/install", {"source": source, "name": module} if module else {"source": source}, token)
 
     def done():
         s = api("GET", "/status/updates", token=token)
@@ -647,6 +648,65 @@ def patches(con, token, first):
     assert not s["last"]["undone"] and state(s)["running"] == first + "+b.live" and "previous" in state(s), s
     code, out = con.run("dpkg-query -W ngfw; findmnt -no OPTIONS /usr | cat; ls /usr/sbin/policy-rc.d; dpkg --audit")
     assert "+b.live" in out and re.search(r"\bro\b", out) and "No such file" in out, out
+
+
+def part(token, name):
+    return next(p for p in api("GET", "/status/updates", token=token)["parts"] if p["name"] == name)
+
+
+def one_module(con, token):
+    """A module gets a newer version without the rest of the firewall."""
+    running = next(x["version"] for x in api("GET", "/status/updates", token=token)["systems"] if x["state"] == "running")
+    s = live_update("m.ips", token, con, "module", "ips")
+    assert s["last"]["module"] == "ips" and not s["last"]["undone"], s
+    assert next(x["version"] for x in s["systems"] if x["state"] == "running") == running, s
+    code, out = con.run("dpkg-query -W ngfw ngfw-ips; ls /usr/sbin/policy-rc.d")
+    assert "+m.ips" in out and "No such file" in out, out
+    assert part(token, "ips")["version"].endswith("-test") and "newer" not in part(token, "ips"), part(token, "ips")
+
+
+def base_os(con, token):
+    """Newer parts of Debian come from its own servers and need no release."""
+    code, out = con.run("sed -i '/^Package: tzdata$/,/^$/s/^Version: .*/Version: 2020a-0+deb13u1/' /var/lib/dpkg/status && dpkg-query -W tzdata")
+    assert code == 0 and "2020a" in out, out
+    api("POST", "/updates/check", token=token)
+    s = wait("the look at Debian", lambda: (lambda x: None if x.get("checking") else x)(api("GET", "/status/updates", token=token)), 300)
+    p = part(token, "base-os")
+    print("base OS:", json.dumps(p), flush=True)
+    assert not p.get("error") and any(x["name"] == "tzdata" and x["from"].startswith("2020a") for x in p["packages"]), p
+    assert p["size"] > 0 and "waiting" not in s, s
+    api("POST", "/updates/install", {"source": "base-os", "restart": True}, token)
+    token, s = installed(s.get("last"), token)
+    assert s["last"].get("baseOs") and not s["last"]["undone"], s
+    con.login()
+    code, out = con.run("dpkg-query -W tzdata; dpkg --audit; systemctl --failed --no-legend --plain")
+    assert "2020a" not in out and not re.search(r"\.(service|mount|timer)\s", out), out
+    # What the other partition had is still there, so it does not come up again.
+    api("POST", "/updates/check", token=token)
+    wait("another look at Debian", lambda: not api("GET", "/status/updates", token=token).get("checking"), 300)
+    p = part(token, "base-os")
+    assert not p.get("error") and "newer" not in p, p
+    return token
+
+
+def real_modules(con, token):
+    """Updates of modules as firewalls get them, while the modules work."""
+    def on(c):
+        c["policies"][0]["ips"] = "block"
+        c["ips"] = {"enabled": True}
+        c["dnsFilter"] = {"enabled": True}
+    change(token, on)
+    states = lambda: {m["name"]: m["state"] for m in api("GET", "/status/modules", token=token)}
+    running = lambda: all(states().get(n) == "running" for n in ("platform", "ips", "dns-filter"))
+    wait("the modules", running, 900)
+    for f in sorted(os.listdir(args.modules)):
+        if not f.endswith(".update"):
+            continue
+        with tarfile.open(os.path.join(args.modules, f)) as t:
+            x = json.load(t.extractfile("manifest.json"))
+        s = live_update(os.path.join(args.modules, f), token, con, "module", x["module"])
+        assert not s["last"]["undone"], s
+        assert running() and part(token, x["module"])["version"] == x["program"], (states(), part(token, x["module"]))
 
 
 def updates(con, token):
@@ -893,6 +953,10 @@ def upgrade(con, token, vm):
     if args.patches:
         trust(con, os.path.join(args.patches, "test.pub"))
         patches(con, token, new)
+        one_module(con, token)
+        token = base_os(con, token)
+    if args.modules:
+        real_modules(con, token)
 
     off(vm, con)
     os.remove(W("vars.fd"))

@@ -287,6 +287,7 @@ func run(o options, sys *system.System, first func() model.Config) error {
 	helper.Attach(e)
 	s.UseAssistant(helper)
 	s.Updates, s.Acceleration = updates, fast
+	updates.Containers = s.ContainerUpdates
 	clu.Trial = updates.Trial
 	updates.Unconfirmed = func() bool {
 		_, now := e.Running()

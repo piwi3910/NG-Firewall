@@ -184,6 +184,10 @@ jobs:
             cat build/notes
           fi
       - run: packaging/build-deb.sh ${{ matrix.arch }} "$VERSION"
+      # Pull requests build what was tried last by hand.
+      - if: github.event_name != 'pull_request'
+        env: { GH_TOKEN: "${{ github.token }}" }
+        run: packaging/newest.py
       # Compiling the DNS filter takes long, and changes rarely.
       - uses: actions/cache@v5
         with: { path: "build/nexora-${{ matrix.arch }}", key: "nexora-${{ matrix.arch }}-${{ hashFiles('packaging/modules/dnsfilter/Dockerfile') }}" }
@@ -225,7 +229,7 @@ jobs:
       # Those that need no restart, for the workflow Upgrade.
       - uses: actions/upload-artifact@v7
         if: matrix.arch == 'amd64'
-        with: { name: test-patches, path: "build/test.pub\nbuild/test-a.broken.update\nbuild/test-b.live.update", compression-level: 0, retention-days: 1 }
+        with: { name: test-patches, path: "build/test.pub\nbuild/test-a.broken.update\nbuild/test-b.live.update\nbuild/test-m.ips.update", compression-level: 0, retention-days: 1 }
 
   # An earlier version takes the update, goes back, and comes again.
   upgrade:
