@@ -3570,6 +3570,11 @@ def t_wifi():
                                  "wifi": {"role": "access-point", "ssid": "Visitors", "security": "open", "isolate": True}}]
             c["zones"] += [{"name": "home", "interfaces": ["wifi0"], "access": ["ping"]}, {"name": "visitors", "interfaces": ["wifi0-guest"]}]
             c["policies"].append({"name": "home-out", "from": "home", "to": "outside", "action": "allow"})
+        # Without a country most channels wait for one, and that is no limit of the card.
+        sh("iw reg set 00"); time.sleep(1)
+        five = next(b for b in card()["bands"] if b["band"] == "5")
+        assert card()["country"] == "00" and five["accessPoint"] and not any(c["accessPoint"] for c in five["channels"]), card()
+        assert "without the rules of a country" in five["channels"][0]["reason"], five
         assert set(card()["roles"]) == {"client", "access-point"} and card()["state"] == "off", card()
         commit(setup_ap)
         assert password not in json.dumps(api("GET", "/config/running")), "the password shows"
