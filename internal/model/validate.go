@@ -120,10 +120,12 @@ var features = []func(v *checker){
 	(*checker).cluster,
 	(*checker).threats,
 	(*checker).updates,
+	(*checker).plan,
 }
 
 // Validate lists everything that prevents c from being committed.
 func Validate(c Config) []api.Problem {
+	c = Effective(c)
 	v := &checker{c: c, problems: []api.Problem{}}
 	if z := Str(c.System.Timezone); z != "" && !timezone(z) {
 		v.add(at("system", "timezone"), "%q is not a time zone, such as Europe/Brussels", z)

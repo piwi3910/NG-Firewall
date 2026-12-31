@@ -409,6 +409,40 @@ def t_objects():
     assert not reaches("lan", "198.51.100.7") and reaches("lan", "198.51.100.8") and reaches("lan", "203.0.113.1")
 
 
+def t_address_plan():
+    "subnets and addresses planned once decide in policies, DHCP and DNS"
+    before = api("GET", "/config/running")
+    def f(c):
+        next(i for i in c["interfaces"] if i["name"] == "guest20")["addresses"] = ["guests"]
+        c["subnets"] = [{"name": "guests", "prefix": "192.168.20.0/24"}, {"name": "shops", "prefix": "198.51.100.0/24"}]
+        c["allocations"] = [{"name": "guest-dhcp", "subnet": "guests", "address": "192.168.20.150-192.168.20.159", "use": "dhcp"},
+                            {"name": "shop", "subnet": "shops", "address": "198.51.100.8"}]
+        c["dhcp"] = [d for d in c["dhcp"] if d["interface"] != "guest20"] + [{"interface": "guest20", "start": "", "end": ""}]
+        c["policies"].insert(0, {"name": "no-shop", "from": "inside", "to": "outside", "destinations": ["shop"], "action": "reject"})
+    commit(f)
+    p = None
+    try:
+        assert not reaches("lan", "198.51.100.8") and reaches("lan", "203.0.113.1"), "the planned address does not decide in the policy"
+        def moved(c):
+            c["allocations"][1]["address"] = "198.51.100.9"
+        commit(moved)
+        assert reaches("lan", "198.51.100.8"), "the policy did not follow the address"
+        commit(lambda c: c["policies"][0].update(destinations=["shops"]))
+        assert not reaches("lan", "198.51.100.8") and reaches("lan", "203.0.113.1"), "the subnet does not decide in the policy"
+        p = dnsmasq("fw", generated("dnsmasq.conf"), "dnsmasq")
+        wait(lambda: sh("dig +short +time=1 +tries=1 @192.168.20.1 shop", "guest", check=False).stdout.strip() == "198.51.100.9", "the name of the planned address")
+        got = lease("guest", "v20")
+        assert "bound to 192.168.20.15" in got, got[-300:]
+        free = api("POST", "/tools/free-address", {"subnet": "guests", "count": 95})["address"]
+        assert free == "192.168.20.11-192.168.20.105", free  # behind the guest at .10, which nobody planned
+    finally:
+        if p:
+            p.terminate()
+        edit(lambda c: (c.clear(), c.update(before)))
+        api("POST", "/config/commit", {"revision": api("GET", "/config/draft")["revision"]})
+    assert reaches("lan", "198.51.100.8")
+
+
 def t_dynamic():
     "a dynamic object changes traffic at once, without a commit, and survives a restart"
     global fwd
@@ -710,6 +744,19 @@ def t_central():
         had = api("GET", "/status/central", run="run2")["overridden"]
         assert [o["path"] for o in had] == [["dns", "domain"]] and had[0]["own"][0].startswith("set dns domain "), had
 
+        # One address plan for all. The server knows what the branch uses.
+        def plan(c):
+            c["subnets"] = [{"name": "sites", "prefix": "192.168.0.0/16"}, {"name": "branch-lan", "prefix": "192.168.50.0/24", "firewalls": ["branch"]}]
+        commit(plan)
+        wait(lambda: branch_state()["inSync"] and len(api("GET", "/config/running", run="run2").get("subnets") or []) == 2, "the address plan", 30)
+        sites = api("GET", "/status/address-plan")
+        uses = [(u.get("firewall"), u["address"]) for x in sites["subnets"] for u in x["uses"]]
+        assert ("branch", "192.168.1.0/24") in uses and ("branch", "192.168.50.10") in uses, uses
+        assert any("192.168.1.0/24" in w for w in sites["warnings"]), sites["warnings"]  # both use it
+        new = api("POST", "/tools/free-address", {"subnet": "sites", "prefixLength": 24})["address"]
+        assert new not in ("192.168.1.0/24", "192.168.20.0/24", "192.168.50.0/24"), new
+        api("POST", "/tools/free-address", {"subnet": "sites", "prefixLength": 24}, want=(409,), run="run2")  # only the server gives these
+
         # Nothing depends on the server.
         fwd.kill()
         fwd.wait()
@@ -718,6 +765,7 @@ def t_central():
         sh("nft flush ruleset", "branch")
         branch = start_branch()
         assert not reaches("office", "198.51.100.7") and reaches("office", "198.51.100.7", 8080), "the branch needs the server"
+        assert api("POST", "/tools/free-address", {"subnet": "branch-lan"}, run="run2")["address"].startswith("192.168.50."), "the branch can't plan its own addresses"
         d = api("GET", "/config/draft", run="run2")
         d["config"]["policies"].pop(0)
         api("PUT", "/config/draft", {"revision": d["revision"], "config": d["config"]}, want=(409,), run="run2")
@@ -730,7 +778,8 @@ def t_central():
         branch.terminate()
 
         def undo(c):
-            c.pop("central", None)
+            for k in ("central", "subnets", "allocations"):
+                c.pop(k, None)
             c["zones"][0]["access"] = [a for a in c["zones"][0].get("access") or [] if a != "central"]
         commit(undo)
 def t_bastion():

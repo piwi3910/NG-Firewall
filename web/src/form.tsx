@@ -81,6 +81,7 @@ function List({ field, value, onChange, options, id, invalid }: { field: Field; 
           id={id}
           aria-invalid={invalid}
           className="field"
+          list={left.length ? `${id}-list` : undefined}
           value={text}
           placeholder={field.placeholder ?? "Type and press Enter"}
           onChange={(e) => setText(e.target.value)}
@@ -230,7 +231,7 @@ export function Input({ field: given, item, config, onChange, problems = [], dis
         {field.label}
       </label>
       {input}
-      {options.length > 0 && !field.type && (
+      {options.length > 0 && (!field.type || (field.type === "list" && !field.only)) && (
         <datalist id={`${id}-list`}>
           {options.map((o) => (
             <option key={o.value} value={o.value} />

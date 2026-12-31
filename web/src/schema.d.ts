@@ -1346,6 +1346,46 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/status/address-plan": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Subnets of the address plan, how full they are and who uses them
+         * @description Looks at the draft, the leases and the devices on the network. A central server also asks the firewalls it manages.
+         */
+        get: operations["getAddressPlan"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/tools/free-address": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Lowest free address, range or network in a subnet
+         * @description Changes nothing. Add an allocation or a subnet to the draft to keep it.
+         */
+        post: operations["findFreeAddress"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/tools/policy-test": {
         parameters: {
             query?: never;
@@ -3219,6 +3259,10 @@ export interface components {
             actions?: components["schemas"]["Action"][];
             /** @description Actions at set times */
             schedules?: components["schemas"]["Schedule"][];
+            /** @description The address plan, network by network. A subnet inside another one belongs to it. Its name can stand for its addresses wherever an address object can. A central server gives its plan to all firewalls */
+            subnets?: components["schemas"]["Subnet"][];
+            /** @description Who gets which address in the subnets. The name can stand for the address wherever an address object can, and the DNS service of the firewall knows it */
+            allocations?: components["schemas"]["Allocation"][];
             /** @description DHCP server, per interface. The firewall answers DHCP there without further settings */
             dhcp: components["schemas"]["DhcpServer"][];
             dns: components["schemas"]["Dns"];
@@ -3867,7 +3911,7 @@ export interface components {
              * @enum {string}
              */
             mode: "static" | "dhcp" | "none";
-            /** @description Address with prefix length, such as 192.168.1.1/24 */
+            /** @description Address with prefix length, such as 192.168.1.1/24, or the name of a subnet or allocation of the address plan */
             addresses?: string[];
             mobile?: components["schemas"]["MobileSettings"];
             /** @description Tell the switch or device at the other end of the cable who this is, and listen to what it says (LLDP). For physical ports. Leave it off towards the internet */
@@ -4799,11 +4843,111 @@ export interface components {
             /** @description Why the last test failed */
             error?: string;
         };
+        Subnet: {
+            name: components["schemas"]["Name"];
+            /** @description Free text */
+            description?: string;
+            /**
+             * @description The network, such as 10.1.0.0/16 or fd00:1::/48
+             * @default
+             */
+            prefix: string;
+            /** @description Address of the firewall in it. Empty means the first one */
+            gateway?: string;
+            /** @description Managed firewalls that use this subnet and what is inside it. Only they hand out its addresses. Several share one network that reaches all of them. Empty means what the subnet around it says. The host name stands for the central server itself */
+            firewalls?: string[];
+            /** @description Routing table with these addresses. Subnets in different ones may overlap */
+            vrf?: string;
+        };
+        Allocation: {
+            name: components["schemas"]["Name"];
+            /** @description Free text */
+            description?: string;
+            /**
+             * @description Subnet that the address is from
+             * @default
+             */
+            subnet: string;
+            /**
+             * @description Address, such as 10.1.2.10, or a range or network, such as 10.1.2.100-10.1.2.199, for dhcp and reserved
+             * @default
+             */
+            address: string;
+            /**
+             * @description Device is one device or server. Dhcp is the range that the DHCP server hands out where the subnet is in use and no range is set. Reserved is never offered as free
+             * @default device
+             * @enum {string}
+             */
+            use: "device" | "dhcp" | "reserved";
+            /** @description Hardware address of the device. The DHCP server then always gives it this IPv4 address */
+            mac?: string;
+        };
+        AddressPlan: {
+            /** @description In the order of their addresses, each followed by those inside it */
+            subnets: components["schemas"]["SubnetStatus"][];
+            /** @description What does not fit together, such as a network that two firewalls use */
+            warnings: string[];
+        };
+        SubnetStatus: {
+            name: string;
+            description?: string;
+            prefix: string;
+            vrf?: string;
+            /** @description Number of subnets around it */
+            depth: number;
+            /** @description Who uses it, also when a subnet around it says so */
+            firewalls: string[];
+            /** @description This firewall may take addresses from it */
+            available: boolean;
+            /**
+             * Format: int64
+             * @description Number of addresses. Missing when there are too many to count
+             */
+            total?: number;
+            /**
+             * Format: int64
+             * @description Addresses in use
+             */
+            used?: number;
+            /** Format: double */
+            usedPercent: number;
+            /** @description Lowest free address */
+            nextFree?: string;
+            /** @description What is known about its addresses, in their order. At most 1000 */
+            uses: components["schemas"]["AddressUse"][];
+        };
+        AddressUse: {
+            /** @description Address, range or network */
+            address: string;
+            /**
+             * @description Where this is known from. Seen is a device on the network that no lease or plan explains
+             * @enum {string}
+             */
+            kind: "subnet" | "allocation" | "gateway" | "network" | "interface" | "dhcp" | "reservation" | "container" | "vpn" | "route" | "device" | "lease" | "seen";
+            name: string;
+            mac?: string;
+            vrf?: string;
+            /** @description Managed firewall that reports it. Empty means this one */
+            firewall?: string;
+        };
+        FreeAddressRequest: {
+            subnet: string;
+            /** @description Look for a free network of this size, such as 24, instead of an address */
+            prefixLength?: number;
+            /** @description Look for this many addresses in a row, such as for DHCP */
+            count?: number;
+        };
+        FreeAddress: {
+            /** @description Address, range or network */
+            address: string;
+            /** @description What could not be checked, such as a firewall that is not connected */
+            warnings: string[];
+        };
         DhcpServer: {
             /** @description Port to serve */
             interface: string;
             /**
-             * @description First IPv4 address to hand out. Empty on an interface without IPv4
+             * @description First IPv4 address to hand out. Empty takes the range from the address plan, if there is one for this network, or serves only IPv6
              * @default
              */
             start: string;
@@ -7631,6 +7775,52 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    getAddressPlan: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Address plan */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AddressPlan"];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    findFreeAddress: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["FreeAddressRequest"];
+            };
+        };
+        responses: {
+            /** @description What is free */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FreeAddress"];
+                };
             };
             default: components["responses"]["Error"];
         };

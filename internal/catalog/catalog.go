@@ -21,6 +21,7 @@ import (
 	"gopkg.in/yaml.v3"
 
 	"github.com/piwi3910/NG-Firewall/internal/api"
+	"github.com/piwi3910/NG-Firewall/internal/ipset"
 	"github.com/piwi3910/NG-Firewall/internal/model"
 )
 
@@ -239,7 +240,7 @@ func Install(c *model.Config, a App, r api.InstallRequest, s Surroundings) (Inst
 		iface = network(c)
 	}
 	zone := zoneOf(*c, iface)
-	free, err := addresses(*c, iface, model.Str(r.Address), len(a.Parts), s.Seen)
+	free, err := addresses(model.Effective(*c), iface, model.Str(r.Address), len(a.Parts), s.Seen)
 	if err != nil {
 		return out, err
 	}
@@ -435,8 +436,9 @@ func addresses(c model.Config, iface, want string, n int, seen func(netip.Addr) 
 				a = a.Next()
 			}
 		}
+		planned := model.PlanTaken(c, model.VrfOf(c)[iface], p)
 		for a = a.Next(); len(out) < n && p.Contains(a) && p.Contains(a.Next()); a = a.Next() {
-			if a == p.Addr() || used[a] || seen(a) || slices.ContainsFunc(pools, func(l pool) bool { return !a.Less(l.from) && !l.to.Less(a) }) {
+			if ipset.Contains(planned, a) || a == p.Addr() || used[a] || seen(a) || slices.ContainsFunc(pools, func(l pool) bool { return !a.Less(l.from) && !l.to.Less(a) }) {
 				continue
 			}
 			out = append(out, a)

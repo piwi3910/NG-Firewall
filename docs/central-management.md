@@ -36,6 +36,8 @@ interface. Both sides remember the key of the other.
 - **What is global** shows on the firewall itself: in the web interface at each
   entry and on top of each page, and on the command line as a comment in `show`
   and in `show central`. Both also say what a global setting replaced.
+- **The [address plan](address-plan.md)** of the server goes to every firewall by
+  itself, so no two sites use the same addresses.
 - `central preview` shows what the draft would change on each firewall, and which
   one would refuse it.
 

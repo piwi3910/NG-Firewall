@@ -10,8 +10,14 @@ import { LiveRoutes } from "./live";
 import { type Part, Section } from "./system";
 import { live as onFirewall } from "../scope";
 
-export const names = (key: "interfaces" | "zones" | "addresses" | "services") => (c: Config, item: Item) =>
-  c[key].filter((x) => x.name !== item.name).map((x) => ({ value: x.name }));
+export const names = (key: "interfaces" | "zones" | "addresses" | "services" | "subnets") => (c: Config, item: Item) =>
+  (key === "addresses" ? objects(c) : (c[key] ?? [])).filter((x) => x.name !== item.name).map((x) => ({ value: x.name }));
+
+/** What a policy can name: address objects, and the subnets and addresses of the plan. */
+export const objects = (c: Config): { name: string }[] => [...c.addresses, ...(c.subnets ?? []), ...(c.allocations ?? [])];
+
+/** Names of the plan that an interface can take its address from. */
+export const planned = (c: Config) => [...(c.subnets ?? []), ...(c.allocations ?? []).filter((a) => (a.use ?? "device") === "device")].map((x) => ({ value: x.name }));
 
 export const tagOptions = (c: Config) => (c.tags ?? []).map((t) => ({ value: t.name }));
 export const priorities = choices("ef", "af41", "af42", "af43", "af31", "af32", "af33", "af21", "af22", "af23", "af11", "af12", "af13", "cs7", "cs6", "cs5", "cs4", "cs3", "cs2", "cs1", "cs0");
@@ -182,7 +188,7 @@ export function Interfaces() {
           show: (i) => !dialsUp(i),
           help: "Members of a bridge or of joined ports need None",
         },
-        { key: "addresses", label: "Addresses", type: "list", placeholder: "192.168.1.1/24", show: (i) => i.mode === "static" },
+        { key: "addresses", label: "Addresses", type: "list", placeholder: "192.168.1.1/24", options: planned, show: (i) => i.mode === "static", help: "Or the name of a subnet or address of the address plan" },
         { key: "requestPrefix", label: "Ask the provider for an IPv6 prefix of length", type: "number", placeholder: "Do not ask", show: (i) => i.type === "pppoe" || i.mode === "dhcp" || (i.mode === "static" && !i.prefixFrom), help: "Often 56 or 48. Your provider can tell. Inside interfaces can then take their IPv6 network from it" },
         {
           key: "prefixFrom",
@@ -611,13 +617,13 @@ export function Dhcp() {
       fresh={() => ({ interface: "", start: "", end: "" })}
       columns={[
         { head: "Interface", cell: text("interface") },
-        { head: "Range", cell: (i) => (i.start ? `${i.start} to ${i.end}` : <span className="text-soft">only IPv6</span>) },
+        { head: "Range", cell: (i) => (i.start ? `${i.start} to ${i.end}` : <span className="text-soft">from the address plan, or only IPv6</span>) },
         { head: "DNS servers", cell: (i) => <Words of={i.dnsServers} any="this firewall" /> },
         { head: "Reservations", cell: (i) => ((i.reservations as unknown[]) ?? []).length || "" },
       ]}
       fields={[
         { key: "interface", label: "Interface", type: "choice", options: names("interfaces") },
-        { key: "start", label: "First address", placeholder: "192.168.1.100" },
+        { key: "start", label: "First address", placeholder: "192.168.1.100", help: "Leave both empty to use the DHCP range of the address plan" },
         { key: "end", label: "Last address", placeholder: "192.168.1.249" },
         {
           key: "ipv6",

@@ -1,5 +1,5 @@
 import { QueryCache, QueryClient, QueryClientProvider, useQueryClient } from "@tanstack/react-query";
-import { type LucideIcon, Activity, AppWindow, ArrowLeftRight, AtSign, BadgeCheck, BatteryCharging, Bell, Boxes, Bug, Building2, Cable, CalendarClock, Cast, ChartNoAxesColumn, Clock, Container, Download, Funnel, Gauge, Globe, HeartPulse, KeyRound, Layers, Layers2, List, LockOpen, LogOut, Menu, Moon, Network, Plug, Puzzle, Radio, Route as RouteIcon, ScrollText, Settings, Shield, ShieldAlert, ShieldBan, SlidersHorizontal, Smartphone, Sparkles, Split, SquareTerminal, Stethoscope, Store, Sun, Tag, Tags, Users as UsersIcon, Waypoints, Wifi, Workflow, X, Zap } from "lucide-react";
+import { type LucideIcon, Activity, AppWindow, ArrowLeftRight, AtSign, BadgeCheck, BatteryCharging, Bell, Boxes, Bug, Building2, Cable, CalendarClock, Cast, ChartNoAxesColumn, Clock, Container, Download, Funnel, Gauge, Globe, HeartPulse, KeyRound, Layers, Layers2, List, LockOpen, LogOut, MapPinned, Menu, Moon, Network, Plug, Puzzle, Radio, Route as RouteIcon, ScrollText, Settings, Shield, ShieldAlert, ShieldBan, SlidersHorizontal, Smartphone, Sparkles, Split, SquareTerminal, Stethoscope, Store, Sun, Tag, Tags, Users as UsersIcon, Waypoints, Wifi, Workflow, X, Zap } from "lucide-react";
 import { type ReactNode, StrictMode, useState } from "react";
 import { createRoot } from "react-dom/client";
 import { BrowserRouter, Navigate, NavLink, Route, Routes as Pages } from "react-router";
@@ -28,6 +28,7 @@ import { Containers, Modules } from "./pages/modules";
 import { Actions, Monitors, Schedules } from "./pages/monitoring";
 import { Discovery, DynamicDns, Shaping } from "./pages/home";
 import { Overview } from "./pages/overview";
+import { AddressPlan } from "./pages/plan";
 import { Certificates, PublishedServices } from "./pages/publish";
 import { PolicyRoutes, Protocols, Vrfs } from "./pages/routing";
 import { Sdwan } from "./pages/sdwan";
@@ -68,6 +69,7 @@ const menu: { to: string; label: string; icon: LucideIcon; page: ReactNode; grou
   { to: "/routing", label: "Routing protocols", icon: Waypoints, page: <Protocols />, share: true, of: ["routing"] },
   { to: "/sdwan", label: "SD-WAN", icon: Workflow, page: <Sdwan />, share: true, of: ["sdwan"] },
   { to: "/vrfs", label: "VRFs", icon: Layers, page: <Vrfs /> },
+  { to: "/address-plan", label: "Address plan", icon: MapPinned, page: <AddressPlan /> },
   { to: "/dhcp", label: "DHCP", icon: Network, page: <Dhcp />, share: true, of: ["dhcp", "dhcpRelay"] },
   { to: "/vpn", label: "VPN", icon: Globe, page: <Vpn /> },
   { to: "/shaping", label: "Traffic shaping", icon: Gauge, page: <Shaping />, share: true, of: ["shaping", "deviceLimits"] },

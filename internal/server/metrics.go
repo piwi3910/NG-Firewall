@@ -71,6 +71,7 @@ func truth(b bool) float64 {
 func (s *Server) Metrics(ctx context.Context) []telemetry.Metric {
 	m := &measures{at: map[string]int{}}
 	c, v := s.engine.Running()
+	c = model.Effective(c)
 	m.gauge("ngfw_info", "Software of the firewall, always 1", 1, "version", s.version, "architecture", runtime.GOARCH)
 	m.gauge("ngfw_config_version", "Number of the running configuration", float64(v.Version))
 	m.gauge("ngfw_config_fault", "1 when the running configuration is not fully applied", truth(s.engine.Fault() != ""))

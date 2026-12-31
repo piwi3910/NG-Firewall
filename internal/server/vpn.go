@@ -10,7 +10,7 @@ import (
 )
 
 func (s *Server) GetVpnStatus(ctx context.Context, _ api.GetVpnStatusRequestObject) (api.GetVpnStatusResponseObject, error) {
-	c, _ := s.engine.Running()
+	c := s.engine.Effective()
 	return api.GetVpnStatus200JSONResponse(s.VPN.Status(ctx, c)), nil
 }
 

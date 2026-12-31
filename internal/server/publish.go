@@ -18,7 +18,7 @@ import (
 )
 
 func (s *Server) GetCertificates(context.Context, api.GetCertificatesRequestObject) (api.GetCertificatesResponseObject, error) {
-	c, _ := s.engine.Running()
+	c := s.engine.Effective()
 	return api.GetCertificates200JSONResponse(s.certs.Status(c)), nil
 }
 
@@ -27,7 +27,7 @@ func (s *Server) RenewCertificate(ctx context.Context, r api.RenewCertificateReq
 	if err := s.certs.Renew(r.Name); err != nil {
 		return nil, err
 	}
-	c, _ := s.engine.Running()
+	c := s.engine.Effective()
 	for _, x := range s.certs.Status(c) {
 		if x.Name == r.Name {
 			return api.RenewCertificate202JSONResponse(x), nil
@@ -37,7 +37,7 @@ func (s *Server) RenewCertificate(ctx context.Context, r api.RenewCertificateReq
 }
 
 func (s *Server) GetPublishedStatus(ctx context.Context, _ api.GetPublishedStatusRequestObject) (api.GetPublishedStatusResponseObject, error) {
-	c, _ := s.engine.Running()
+	c := s.engine.Effective()
 	names := []string{}
 	for _, p := range model.Published(c) {
 		names = append(names, p.Name)

@@ -83,7 +83,7 @@ var needs = map[string]model.Rights{
 	// the policies changes nothing.
 	// Whoever knows a voucher can use it.
 	"GetVouchers":    model.Operate,
-	"CapturePackets": model.Manage, "TestPolicy": model.Read,
+	"CapturePackets": model.Manage, "TestPolicy": model.Read, "FindFreeAddress": model.Read,
 	"GetObjects": model.Read | model.Objects, "UpdateObject": model.Objects, "ReplaceObject": model.Objects,
 	"ForgetSshHostKey": model.Manage, "GetSshRecordings": model.Manage, "GetSshRecording": model.Manage,
 }
@@ -158,7 +158,7 @@ func (s *Server) guard(f api.StrictHandlerFunc, op string) api.StrictHandlerFunc
 		if err == nil {
 			out, err = f(ctx, w, r, request)
 		}
-		if (r.Method != http.MethodGet || op == "FinishSignIn" || op == "CapturePackets" || op == "GetSshRecording") && op != "TestPolicy" && c.Name != "" {
+		if (r.Method != http.MethodGet || op == "FinishSignIn" || op == "CapturePackets" || op == "GetSshRecording") && op != "TestPolicy" && op != "FindFreeAddress" && c.Name != "" {
 			s.record(c, schema.Summary(op), err)
 		}
 		return out, err

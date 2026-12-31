@@ -195,6 +195,8 @@ func (c *CLI) operational(ctx context.Context, ws []string) error {
 		return c.saveRecording(ctx, ws[1:])
 	case "test":
 		return c.test(ctx, ws[1:])
+	case "free-address":
+		return c.freeAddress(ctx, ws[1:])
 	case "capture":
 		return c.capture(ctx, ws[1:])
 	case "update":
@@ -549,6 +551,8 @@ func (c *CLI) show(ctx context.Context, ws []string) error {
 		return c.showContainerData(ctx)
 	case "app-catalog":
 		return c.showCatalog(ctx, arg(ws, 1))
+	case "address-plan":
+		return c.showAddressPlan(ctx, arg(ws, 1))
 	case "leases":
 		var s []api.Lease
 		r, err := c.Client.GetLeases(ctx)
@@ -734,6 +738,8 @@ func (c *CLI) configure(ctx context.Context, ws []string) error {
 		return c.print(ctx, c.cached, rest)
 	case "commit":
 		return c.commit(ctx, rest)
+	case "free-address":
+		return c.freeAddress(ctx, rest)
 	case "vpn-client":
 		return c.vpnClient(ctx, rest)
 	case "app":

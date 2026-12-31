@@ -37,7 +37,7 @@ func (s *Server) DynamicDNS() *ddns.Updater { return s.network.ddns }
 func (s *Server) Alerts() *alert.Manager    { return s.network.alerts }
 
 func (s *Server) GetDynamicDns(context.Context, api.GetDynamicDnsRequestObject) (api.GetDynamicDnsResponseObject, error) {
-	c, _ := s.engine.Running()
+	c := s.engine.Effective()
 	return api.GetDynamicDns200JSONResponse(s.network.ddns.Status(c)), nil
 }
 
@@ -106,7 +106,7 @@ func (s *Server) GetConnections(ctx context.Context, r api.GetConnectionsRequest
 // GetTraffic finds the inside networks from the addresses in force, which
 // includes networks from the provider's IPv6 prefix.
 func (s *Server) GetTraffic(ctx context.Context, _ api.GetTrafficRequestObject) (api.GetTrafficResponseObject, error) {
-	c, _ := s.engine.Running()
+	c := s.engine.Effective()
 	names := map[string]string{} // by hardware address and by address
 	for _, d := range c.Dhcp {
 		for _, r := range model.List(d.Reservations) {
@@ -211,9 +211,9 @@ func (s *Server) TestPolicy(ctx context.Context, r api.TestPolicyRequestObject) 
 		return nil, fail(http.StatusUnprocessableEntity, "Choose tcp, udp or icmp")
 	}
 	q.Hardware = hardware(ctx)[q.Source.String()]
-	c, _ := s.engine.Running()
+	c := s.engine.Effective()
 	if model.Bool(b.Draft) {
-		c = s.engine.DraftConfig()
+		c = model.Effective(s.engine.DraftConfig())
 	}
 	q.Waiting = s.Guests != nil && s.Guests.Waiting(c, q.Hardware, q.Source)
 	res, err := diag.Policy(c, s.engine.Contents(c), diag.System{
@@ -255,12 +255,12 @@ func (s *Server) CapturePackets(ctx context.Context, r api.CapturePacketsRequest
 	if a, ok := ctx.Value(http.LocalAddrContextKey).(*net.TCPAddr); ok {
 		c.Local = a.AddrPort().Addr().Unmap()
 	}
-	running, _ := s.engine.Running()
+	running := s.engine.Effective()
 	fast := render.FastPathPorts(running)
 	if s.FastPath && !slices.Contains(fast, p.Interface) && !physical(running, p.Interface) {
 		c.FastPath = system.Present(fast)
 		c.Allowed = func() []string {
-			now, _ := s.engine.Running()
+			now := s.engine.Effective()
 			return render.FastPathPorts(now)
 		}
 	}

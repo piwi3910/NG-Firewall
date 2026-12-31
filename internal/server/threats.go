@@ -16,6 +16,6 @@ func (s *Server) GetThreatFeeds(context.Context, api.GetThreatFeedsRequestObject
 }
 
 func (s *Server) GetThreatStatus(context.Context, api.GetThreatStatusRequestObject) (api.GetThreatStatusResponseObject, error) {
-	c, _ := s.engine.Running()
+	c := s.engine.Effective()
 	return api.GetThreatStatus200JSONResponse(s.Threats.Status(c)), nil
 }

@@ -20,7 +20,7 @@ import (
 
 // GetRoutingNeighbors asks FRRouting about the routers it talks to.
 func (s *Server) GetRoutingNeighbors(ctx context.Context, _ api.GetRoutingNeighborsRequestObject) (api.GetRoutingNeighborsResponseObject, error) {
-	c, _ := s.engine.Running()
+	c := s.engine.Effective()
 	out := api.GetRoutingNeighbors200JSONResponse{}
 	if !render.Dynamic(c) {
 		return out, nil

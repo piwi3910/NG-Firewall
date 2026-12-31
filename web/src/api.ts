@@ -91,6 +91,9 @@ export function useDraft() {
   // To suggest names. Each firewall has its own of these too.
   config.interfaces = whole.data.config.interfaces;
   config.users = whole.data.config.users;
+  // Every firewall gets the address plan, so shared policies can use its names.
+  config.subnets = whole.data.config.subnets;
+  config.allocations = whole.data.config.allocations;
   return { ...whole, data: { ...whole.data, config, changes: inside(whole.data.changes), problems: inside(whole.data.problems) } };
 }
 

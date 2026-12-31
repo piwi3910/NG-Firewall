@@ -67,6 +67,11 @@ func TestSetMakesAValidConfig(t *testing.T) {
 		"set igmp-proxy upstream dsl downstream eth1",
 		"set alert me type webhook url https://example.com/x event link",
 		"delete address servers value 192.168.1.10",
+		"set subnet lab prefix 10.5.0.0/24 gateway 10.5.0.1 firewall ngfw",
+		"set allocation lab-dhcp subnet lab address 10.5.0.100-10.5.0.199 use dhcp",
+		"set interface lan.30 type vlan parent eth1 vlan-id 30 address lab",
+		"set dhcp lan.30",
+		"set policy guest-lab from guest to inside destination lab-dhcp action deny",
 	)
 	c, err := conf.FromTree(x)
 	if err != nil {
@@ -139,6 +144,7 @@ func TestMistakesAreExplained(t *testing.T) {
 
 func TestCompletion(t *testing.T) {
 	c := &CLI{configuring: true, cached: tree(t)}
+	do(t, c.cached, "set subnet home prefix 10.0.0.0/24")
 	for line, want := range map[string]string{
 		"set pol":                          "set policy ",
 		"set policy web fr":                "set policy web from ",
@@ -146,6 +152,7 @@ func TestCompletion(t *testing.T) {
 		"set policy web from inside act":   "set policy web from inside action ",
 		"set policy web service https lo":  "set policy web service https log ",
 		"set policy web action al":         "set policy web action allow ",
+		"set policy web source ho":         "set policy web source home ",
 		"delete zone in":                   "delete zone inside ",
 		"delete zone inside acc":           "delete zone inside access ",
 		"move policy inside-to-internet b": "move policy inside-to-internet before ",
@@ -159,6 +166,8 @@ func TestCompletion(t *testing.T) {
 	c.configuring = false
 	for line, want := range map[string]string{
 		"test pol":                              "test policy ",
+		"free-address ho":                       "free-address home ",
+		"show address-plan ho":                  "show address-plan home ",
 		"capture eth0 pro":                      "capture eth0 protocol ",
 		"capture eth0 protocol ar":              "capture eth0 protocol arp ",
 		"test policy from 1.1.1.1 interface et": "test policy from 1.1.1.1 interface eth",
