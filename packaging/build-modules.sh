@@ -15,6 +15,18 @@ image() { # stage tag
 	docker build -q --platform "linux/$arch" --target "$1" -t "$2" packaging/modules >/dev/null
 }
 
+content() { # image; prints a short hash of its files and settings, without times
+	# An image with the same content keeps its name, so an update does not have to
+	# start the module again.
+	local id
+	id=$(docker create --platform "linux/$arch" "$1" none)
+	{
+		docker image inspect -f '{{json .Config}}' "$1"
+		docker export "$id" | python3 packaging/modules/content.py
+	} | sha256sum | cut -c1-12
+	docker rm "$id" >/dev/null
+}
+
 package() { # name depends description; stdin continues the description
 	local root=$work/$1
 	install -Dm644 LICENSE "$root/usr/share/doc/$1/copyright"
@@ -70,7 +82,7 @@ module ngfw-platform platform "$k3s" ngfw.local/pause:2
 cat >"$root/DEBIAN/postinst" <<'POSTINST'
 #!/bin/sh
 set -e
-if [ "$1" = configure ] && [ -d /run/systemd/system ]; then
+if [ "$1" = configure ] && [ -d /run/systemd/system ] && [ -z "$NGFW_LIVE" ]; then
 	systemctl daemon-reload
 	# Containers go on while Kubernetes itself is replaced.
 	systemctl try-restart ngfw-platform.service || true
@@ -106,8 +118,9 @@ case $suricata in 8.*) ;; *) echo "unexpected Suricata version: $suricata" >&2; 
 build=$(docker run --rm --platform "linux/$arch" ngfw-ips --build-info)
 grep -q 'Hyperscan support: *yes' <<<"$build" || { echo "Suricata $suricata for $arch has no fast pattern matcher" >&2; exit 1; }
 echo "Suricata $suricata for $arch has a fast pattern matcher"
-docker tag ngfw-ips "ngfw.local/ips:$suricata-${version//[^A-Za-z0-9._-]/-}"
-module ngfw-ips ips "$suricata" "ngfw.local/ips:$suricata-${version//[^A-Za-z0-9._-]/-}"
+tag=ngfw.local/ips:$suricata-$(content ngfw-ips)
+docker tag ngfw-ips "$tag"
+module ngfw-ips ips "$suricata" "$tag"
 package ngfw-ips "ngfw-platform" "intrusion prevention for NG Firewall" <<'TEXT'
  Suricata in a container, for policies that look for attacks in the traffic
  they allow. It only runs while a policy uses it.
@@ -134,8 +147,9 @@ postgres=$(run /usr/lib/postgresql/17/bin/postgres --version)
 echo "$postgres"
 commit=$(sed -n 's/.*nexora\.git#\([0-9a-f]\{12\}\).*/\1/p' packaging/modules/dnsfilter/Dockerfile)
 [ -n "$commit" ]
-docker tag ngfw-dns-filter "ngfw.local/dns-filter:$commit-${version//[^A-Za-z0-9._-]/-}"
-module ngfw-dns-filter dns-filter "$commit" "ngfw.local/dns-filter:$commit-${version//[^A-Za-z0-9._-]/-}"
+tag=ngfw.local/dns-filter:$commit-$(content ngfw-dns-filter)
+docker tag ngfw-dns-filter "$tag"
+module ngfw-dns-filter dns-filter "$commit" "$tag"
 package ngfw-dns-filter "ngfw-platform" "DNS filtering for NG Firewall" <<'TEXT'
  Nexora in a container, which blocks names of advertising, malware and other
  sites. It only runs while DNS filtering is on.

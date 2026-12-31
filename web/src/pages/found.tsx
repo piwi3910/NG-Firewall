@@ -49,6 +49,9 @@ export function KindIcon({ kind, size = 32 }: { kind?: DeviceKind; size?: number
 
 export const useFound = () => useQuery({ queryKey: ["devices"], queryFn: () => take(client.GET("/status/devices")), refetchInterval: 10000, enabled: live });
 
+/** Where a switch or access point says that a device is connected. */
+export const placeOf = (d: Device) => d.link && [d.link.wifi && `Wi-Fi ${d.link.wifi}`, d.link.equipment ?? d.link.controller, d.link.port && `port ${d.link.port}`].filter(Boolean).join(", ");
+
 export const keyOf = (d: Device) => d.mac ?? d.addresses[0] ?? "";
 export const titleOf = (d: Device) => d.name ?? d.maker ?? d.addresses[0] ?? d.mac ?? "Unknown";
 export const mapPage = (d: Device) => `/map?${new URLSearchParams({ device: keyOf(d) })}`;
@@ -256,7 +259,7 @@ export function Found() {
   const all = seen.data ?? [];
   const words = search.trim().toLowerCase().split(/\s+/).filter(Boolean);
   const found = all.filter((d) => {
-    const text = [d.name, d.hostname, d.maker, d.model, d.mac, d.user, d.interface, ...d.addresses].join(" ").toLowerCase();
+    const text = [d.name, d.hostname, d.maker, d.model, d.mac, d.user, d.interface, placeOf(d), ...d.addresses].join(" ").toLowerCase();
     return (!zone || d.zone === zone) && (!kind || (d.kind ?? "none") === kind) && (!system || d.system === system) && words.every((w) => text.includes(w));
   });
   // One without a hardware address is there now, such as over a VPN.
@@ -341,6 +344,7 @@ export function Found() {
               <Cell>
                 {d.zone ?? "—"}
                 {d.interface && <span className="block font-mono text-xs text-soft">{d.interface}</span>}
+                {d.link && <span className="block text-xs text-soft">{placeOf(d)}</span>}
               </Cell>
               <Cell className="font-mono text-xs">
                 {d.addresses.slice(0, 3).map((a) => (

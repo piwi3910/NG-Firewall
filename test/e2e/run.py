@@ -676,10 +676,87 @@ def t_users():
     commit(gone)
 
 
+def guest_address(a=None):
+    """gives the device in guest20 its own hardware address, or the one back that it was made with.
+
+    That one is also the address of the computer in lan0, so both are one device on two networks."""
+    a = a or sh("cat /sys/class/net/trunk/address", "lan").stdout.strip()
+    sh(f"ip link set v20 address {a}", "guest")
+    sh("ip neigh flush dev guest20", "fw", check=False)
+    return a
+
+
+def t_switches():
+    "a switch is checked and changed, gets new VLANs after the confirmation, and tells where devices are"
+    before = api("GET", "/config/running")
+    mac = lambda i, ns: sh(f"cat /sys/class/net/{i}/address", ns).stdout.strip()
+    guest_address("02:aa:20:00:00:10")
+    d = f"{tmp}/switch"
+    sh(f"openssl req -x509 -newkey ec -pkeyopt ec_paramgen_curve:prime256v1 -nodes -days 2 -subj /CN=switch -keyout {d}.key -out {d}.pem")
+    p = spawn([sys.executable, f"{os.path.dirname(os.path.abspath(__file__))}/fakeswitch.py", "8729", f"{d}.pem", f"{d}.key", mac("lan0", "fw") + "=ether1", mac("v20", "guest") + "=ether3"], "lan", "switch")
+    there = lambda: json.loads(sh("curl -sk --noproxy 192.168.1.10 https://192.168.1.10:8729/all", "lan", check=False).stdout or "{}")
+    vlans = lambda: [v["vlan-ids"] for v in there()["interface/bridge/vlan"]]
+    entry = {"name": "office", "type": "mikrotik", "address": "192.168.1.10:8729", "username": "firewall", "password": "switch-password"}
+    try:
+        try:
+            wait(there, "the switch", 20)
+        except RuntimeError:
+            raise RuntimeError("the switch does not answer: " + open(f"{tmp}/switch.log").read()[-300:] + sh("curl -skv --noproxy 192.168.1.10 https://192.168.1.10:8729/all 2>&1 | tail -3", "lan", check=False).stdout)
+        # It is checked before the commit, and gets no password before its certificate is accepted.
+        edit(lambda c: c.update(controllers=[entry]))
+        s = api("POST", "/controllers/office/scan")
+        assert not s["trusted"] and not s["findings"], s
+        edit(lambda c: c["controllers"][0].update(certificate=s["certificate"]))
+        found = {f["id"]: f for f in api("POST", "/controllers/office/scan")["findings"]}
+        assert {"lldp", "vlan-20", "firewall-lldp-lan0"} <= {i for i, f in found.items() if f["advised"]}, found
+        assert vlans() == [], "the check changed something"
+        done = api("POST", "/controllers/office/changes", {"changes": ["lldp", "vlan-20", "firewall-lldp-lan0"]})
+        assert len(done) == 3 and all(r["done"] for r in done), done
+        assert vlans() == ["20"] and "lldp" in there()["ip/neighbor/discovery-settings"]["protocol"]
+        assert there()["ip/dns"]["servers"] == "8.8.8.8", "a setting that was not chosen changed"
+        assert next(i for i in api("GET", "/config/draft")["config"]["interfaces"] if i["name"] == "lan0")["lldp"]
+        # A new VLAN waits for the confirmation.
+        def f(c):
+            c["interfaces"].append({"name": "cameras", "type": "vlan", "parent": "lan0", "vlanId": 30, "mode": "static", "addresses": ["192.168.30.1/24"], "controllers": ["office"]})
+        commit(f, confirmMinutes=2)
+        state = lambda: api("GET", "/status/controllers")[0]
+        wait(lambda: state()["state"] == "connected", "the connection to the switch", 20)
+        time.sleep(1)
+        assert vlans() == ["20"], "the VLAN is there before the confirmation"
+        api("POST", "/config/confirm")
+        wait(lambda: vlans() == ["20", "30"], "the VLAN on the switch", 45)
+        guest = mac("v20", "guest")
+        link = wait(lambda: next((x.get("link") for x in api("GET", "/status/devices") if x.get("mac") == guest), None), "the place of the device", 20)
+        assert (link["equipment"], link["port"]) == ("office-switch", "ether3"), link
+        box = state()["equipment"][0]
+        assert box["ports"][0].get("uplink"), "the port to the firewall can be changed"
+        api("POST", "/controllers/office/port", {"equipment": box["mac"], "port": "ether3", "vlan": 20})
+        assert there()["interface/bridge/port"][2]["pvid"] == "20"
+        # The switch cuts off a device in quarantine, until its release.
+        cut = lambda: {x["src-mac-address"].split("/")[0].lower() for x in there()["interface/bridge/filter"]}
+        commit(lambda c: c.update(quarantine={"enabled": True, "zones": ["guest"]}))
+        # The firewall also finds the hardware address of one that was quiet for long.
+        sh("ip neigh flush dev guest20", "fw", check=False)
+        assert api("POST", "/status/quarantine", {"address": "192.168.20.10", "text": "Looks odd"})["mac"] == guest
+        time.sleep(6)
+        assert not cut(), "blocked at the switch without being asked to"
+        commit(lambda c: c["quarantine"].update(atSwitch=True))
+        try:
+            wait(lambda: cut() == {guest}, "the block at the switch", 30)
+        except RuntimeError:
+            raise RuntimeError(f"not blocked: {cut()}, {state()}, {api('GET', '/status/quarantine')}")
+        api("DELETE", f"/status/quarantine/{guest}")
+        wait(lambda: not cut(), "the release at the switch", 30)
+    finally:
+        p.kill()
+        guest_address()
+        commit(lambda c: (c.clear(), c.update(before)))
+
+
 def t_devices():
     "devices are found and recognised, and a policy holds for all of a kind"
     before = api("GET", "/config/running")
-    mac = sh("cat /sys/class/net/v20/address", "guest").stdout.strip()
+    mac = guest_address("02:aa:20:00:00:10")
     here = lambda: next((d for d in api("GET", "/status/devices") if d.get("mac") == mac), {})
     def f(c):
         c["addresses"].append({"name": "android-phones", "type": "device", "kinds": ["phone"], "systems": ["android"]})
@@ -726,6 +803,7 @@ s=socket.socket(socket.AF_PACKET,socket.SOCK_RAW); s.bind(('v20',0)); s.send(b'\
         p.terminate()
     def undo(c): c.clear(); c.update(before)
     commit(undo)
+    guest_address()
 
 
 def t_telemetry():

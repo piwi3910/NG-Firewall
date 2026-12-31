@@ -173,10 +173,13 @@ func TestNextStep(t *testing.T) {
 	}{
 		"look first":              {situation{failedAgo: lookAgain, mayRestart: yes}, stepLook},
 		"wait after a failure":    {situation{failedAgo: time.Minute, mayRestart: yes}, stepNone},
-		"install":                 {situation{looked: true, online: true, mayRestart: yes}, stepInstall},
-		"install over an old one": {situation{looked: true, online: true, ready: "2.0.0", restart: true, mayRestart: yes}, stepInstall},
-		"not twice":               {situation{looked: true, online: true, installed: true, restart: true, mayRestart: yes}, stepNone},
+		"install":                 {situation{looked: true, online: "2.0.1", mayRestart: yes}, stepInstall},
+		"install over an old one": {situation{looked: true, online: "2.0.1", ready: "2.0.0", restart: true, mayRestart: yes}, stepInstall},
+		"not twice":               {situation{looked: true, online: "2.0.1", installed: true, restart: true, mayRestart: yes}, stepNone},
 		"only install":            {situation{looked: true, ready: "2.0.0", mayRestart: yes}, stepNone},
+		"install after the other": {situation{looked: true, online: "2.0.1", mayRestart: no}, stepWait},
+		"rest of Debian":          {situation{looked: true, rest: true, restart: true, mayRestart: yes}, stepRest},
+		"rest without a restart":  {situation{looked: true, rest: true, mayRestart: yes}, stepNone},
 		"restart":                 {situation{looked: true, ready: "2.0.0", restart: true, mayRestart: yes}, stepRestart},
 		"restart once":            {situation{looked: true, ready: "2.0.0", restart: true, restarted: true, mayRestart: yes}, stepNone},
 		"wait for the other":      {situation{looked: true, ready: "2.0.0", restart: true, mayRestart: no}, stepWait},
@@ -187,11 +190,15 @@ func TestNextStep(t *testing.T) {
 		}
 	}
 	s := State{Systems: []System{{Name: "a", Version: "2.0.0", Started: true}, {Name: "b", Version: "2.0.1"}}}
-	if s.ready("a") != "2.0.1" || s.named("2.0.1") != "b" {
+	if x := s.ready("a"); x == nil || x.Name != "b" {
 		t.Error("the installed version is not ready")
 	}
+	s.Systems[1].Version = "2.0.0"
+	if x := s.ready("a"); x == nil || x.Name != "b" {
+		t.Error("the same version with newer parts of Debian is not ready")
+	}
 	s.Systems[1].Failed = true
-	if s.ready("a") != "" {
+	if s.ready("a") != nil {
 		t.Error("a version that did not work starts again")
 	}
 }

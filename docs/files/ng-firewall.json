@@ -1,0 +1,28 @@
+{
+	"ng-firewall": {
+		"description": "What NG Firewall reads and changes",
+		"read": {
+			"ubus": {
+				"system": ["board"],
+				"network.device": ["status"],
+				"network.wireless": ["status"],
+				"luci-rpc": ["getHostHints"],
+				"rc": ["list"],
+				"uci": ["get", "changes"],
+				"file": ["exec"]
+			},
+			"uci": ["network", "wireless", "dhcp", "system"],
+			"file": {
+				"/usr/sbin/brctl showmacs *": ["exec"],
+				"/usr/sbin/brctl showstp *": ["exec"]
+			}
+		},
+		"write": {
+			"ubus": {
+				"rc": ["init"],
+				"uci": ["set", "add", "delete", "revert", "apply", "confirm"]
+			},
+			"uci": ["network", "wireless", "dhcp", "system"]
+		}
+	}
+}

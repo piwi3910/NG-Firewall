@@ -63,6 +63,9 @@ type Manager struct {
 
 	// MayRestart says whether nothing speaks against a restart into a version.
 	MayRestart func(version string) bool
+	// Unconfirmed says whether a commit waits to be confirmed. The control
+	// service undoes it when it starts again.
+	Unconfirmed func() bool
 	// Only Run uses these.
 	auto       automatic
 	unattended bool // a step that act began, whose end nobody knows yet
@@ -70,7 +73,7 @@ type Manager struct {
 
 // NewManager finds out whether this machine can update itself.
 func NewManager(services bool) *Manager {
-	m := &Manager{wake: make(chan struct{}, 1), keys: func() ([]ed25519.PublicKey, error) { return Keys(KeyDir) }, MayRestart: func(string) bool { return true }, client: &http.Client{Transport: &http.Transport{
+	m := &Manager{wake: make(chan struct{}, 1), keys: func() ([]ed25519.PublicKey, error) { return Keys(KeyDir) }, MayRestart: func(string) bool { return true }, Unconfirmed: func() bool { return false }, client: &http.Client{Transport: &http.Transport{
 		Proxy: http.ProxyFromEnvironment, ResponseHeaderTimeout: 30 * time.Second, TLSHandshakeTimeout: 15 * time.Second,
 	}}}
 	if _, err := os.Stat(filepath.Join(grubDir, "grub.cfg")); err != nil || !services {
@@ -164,6 +167,8 @@ func (m *Manager) announce() {
 	}
 	if s.Last.Undone {
 		events.Publish("update-undone", s.Last.Version, fmt.Sprintf("Version %s did not work, so version %s is back. %s", s.Last.Version, s.Last.From, s.Last.Reason))
+	} else if s.Last.Live {
+		events.Publish("update-done", s.Last.Version, fmt.Sprintf("Version %s works and replaces version %s, without a restart", s.Last.Version, s.Last.From))
 	} else {
 		events.Publish("update-done", s.Last.Version, fmt.Sprintf("Version %s works and replaces version %s", s.Last.Version, s.Last.From))
 	}
@@ -315,10 +320,16 @@ func (m *Manager) busy() bool {
 }
 
 // Install installs the uploaded update, or downloads one that is online first.
-func (m *Manager) Install(source api.InstallUpdateJSONBodySource, restart bool) error {
+// With all, it also brings newer parts of Debian, for which it goes into the other
+// system, even for the version that runs.
+func (m *Manager) Install(source api.InstallUpdateJSONBodySource, restart, all bool) error {
 	if m.system == "" {
 		return ErrUnsupported
 	}
+	if m.Unconfirmed() {
+		return errors.New("confirm the last commit first. The update would undo it")
+	}
+	args := []string{"install", fmt.Sprintf("-start=%v", restart), fmt.Sprintf("-all=%v", all)}
 	if m.busy() {
 		return ErrBusy
 	}
@@ -332,17 +343,17 @@ func (m *Manager) Install(source api.InstallUpdateJSONBodySource, restart bool) 
 		x = m.held
 	default:
 		if m.uploaded == nil {
-			return errors.New("upload an update first")
+			return errors.New("the file of the update is not there any more. Upload it again")
 		}
 		m.download = nil
-		return m.work("install", fmt.Sprintf("-start=%v", restart))
+		return m.work(args...)
 	}
 	if x == nil || !m.newest(x.Manifest) {
 		return errors.New("there is no newer version online")
 	}
 	if m.uploaded != nil && m.uploaded.Version == x.Version {
 		m.download = nil
-		return m.work("install", fmt.Sprintf("-start=%v", restart))
+		return m.work(args...)
 	}
 	m.download = &Job{Step: StepDownload}
 	_ = os.Remove(jobFile)
@@ -352,7 +363,7 @@ func (m *Manager) Install(source api.InstallUpdateJSONBodySource, restart bool) 
 		defer m.mu.Unlock()
 		if err == nil {
 			m.download = nil
-			err = m.work("install", fmt.Sprintf("-start=%v", restart))
+			err = m.work(args...)
 		}
 		if err != nil {
 			slog.Error("the update could not be downloaded", "error", err)
@@ -419,7 +430,7 @@ func (m *Manager) Start(name string) error {
 		return errors.New("there is no such system on this firewall")
 	case name == m.system:
 		return errors.New("this version runs already")
-	case s.Trial != nil:
+	case s.Trial != nil || s.Live != nil:
 		return errors.New("the running version has not proven itself yet. Try again in a few minutes")
 	}
 	m.mu.Lock()
@@ -442,11 +453,16 @@ func (m *Manager) work(args ...string) error {
 	return err
 }
 
+func optional(s string) *string {
+	if s == "" {
+		return nil
+	}
+	return &s
+}
+
 func (m *Manager) describe(x Manifest) api.UpdateFile {
 	out := api.UpdateFile{Version: x.Version, Built: x.Built, Size: x.Size(), Newer: m.newest(x)}
-	if x.Notes != "" {
-		out.Notes = &x.Notes
-	}
+	out.Notes, out.Restart = optional(x.Notes), optional(x.Restart())
 	if x.Security() {
 		out.Security = model.Ptr(true)
 	}
@@ -477,7 +493,7 @@ func (m *Manager) Status() api.UpdateStatus {
 	for _, x := range s.Systems {
 		st := api.InstalledSystemStateReady
 		switch {
-		case x.Name == m.system && s.Trial != nil:
+		case x.Name == m.system && (s.Trial != nil || s.Live != nil):
 			st = api.InstalledSystemStateTrial
 		case x.Name == m.system:
 			st = api.InstalledSystemStateRunning
@@ -486,19 +502,27 @@ func (m *Manager) Status() api.UpdateStatus {
 		case x.Started:
 			st = api.InstalledSystemStatePrevious
 		}
-		out.Systems = append(out.Systems, api.InstalledSystem{Name: x.Name, Version: x.Version, Installed: x.Installed, State: st})
+		out.Systems = append(out.Systems, api.InstalledSystem{Name: x.Name, Version: x.Version, Installed: x.Installed, State: st, Reason: optional(x.Reason)})
+	}
+	if x := s.find(m.system); x != nil && len(x.Waiting) > 0 {
+		out.Waiting = &struct {
+			Packages []string  `json:"packages"`
+			Since    time.Time `json:"since"`
+		}{x.Waiting, x.Since}
 	}
 	slices.SortStableFunc(out.Systems, func(a, b api.InstalledSystem) int { return b.Installed.Compare(a.Installed) })
 	if l := s.Last; l != nil && !l.Mirror {
 		out.Last = &struct {
 			From    string    `json:"from"`
+			Live    *bool     `json:"live,omitempty"`
 			Reason  *string   `json:"reason,omitempty"`
 			Time    time.Time `json:"time"`
 			Undone  bool      `json:"undone"`
 			Version string    `json:"version"`
 		}{From: l.From, Time: l.Time, Undone: l.Undone, Version: l.Version}
-		if l.Reason != "" {
-			out.Last.Reason = &l.Reason
+		out.Last.Reason = optional(l.Reason)
+		if l.Live {
+			out.Last.Live = &l.Live
 		}
 	}
 	m.mu.Lock()
