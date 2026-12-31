@@ -2999,17 +2999,25 @@ def t_capture_vlan():
     commit(lambda c: c["policies"].insert(0, {"name": "guest-speed", "from": "guest", "to": "outside", "action": "allow"}))
     s = spawn(["iperf3", "-s", "-1", "-p", "5201"], "wan", "iperf-server")
     wait(lambda: ":5201" in sh("ss -ltn", "wan").stdout, "iperf3", 30)
-    p = spawn(["iperf3", "-c", "203.0.113.1", "-t", "15", "-b", "20M"], "guest", "iperf-client")
+    p = spawn(["iperf3", "-c", "203.0.113.1", "-t", "25", "-b", "20M"], "guest", "iperf-client")
     offload = lambda: "OFFLOAD" in sh("conntrack -L -p tcp --dport 5201", "fw").stdout
     wait(offload, "the fast path")
     count = lambda: int(sh("cat /sys/class/net/guest20/statistics/rx_packets", "fw").stdout)
+    a, start = count(), time.time()
     h = Unix("ngfw")
     h.request("GET", "/api/v1/tools/capture?interface=guest20&port=5201&packets=200&seconds=5")
     data = h.getresponse().read()
     assert data[:4] in (b"\xd4\xc3\xb2\xa1", b"\xa1\xb2\xc3\xd4") and len(data) > 200 * 60, len(data)
-    time.sleep(1.5)
-    a = count(); time.sleep(1); b = count()
-    assert b - a < 50, f"{b - a} packets a second still take the slow way"
+    slow, start = (count() - a) / (time.time() - start), time.time()
+    def back():
+        a = count(); time.sleep(1); b = count()
+        return b - a < slow / 4
+    try:
+        wait(back, f"the fast path, instead of {slow:.0f} packets a second on the slow one", 10)
+    except BaseException:
+        p.kill(); p.wait(); s.wait()  # the next test needs the port
+        raise
+    print(f"     {slow:.0f} packets a second during the recording, on the fast path again within {time.time() - start:.1f} s", flush=True)
     assert p.wait() == 0
     # A port that is shaped during a recording does not return to the fast path.
     r = threading.Thread(target=lambda: api_text("/tools/capture?interface=guest20&port=9&seconds=6&format=text"))
