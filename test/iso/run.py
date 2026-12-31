@@ -575,10 +575,22 @@ def upgrade(con, token, vm):
         inside = next(i for i in c["interfaces"] if "192.168.1.1/24" in (i.get("addresses") or []))
         inside["addresses"].append("10.99.0.1/24")
     change(token, mine)
-    before = config(token)
+    first = before = config(token)
+
+    # Versions up to 0.1 kept these apart from the policies. A newer one turns
+    # them into policies and standards, which the older one cannot read. It then
+    # goes back to the configuration it had before the update.
+    apart = ("sourceNat", "destinationNat", "policyRoutes", "publishedServices")
+    older = lambda c: any(c.get(k) for k in apart)
 
     def kept(t):
+        nonlocal before
         now = config(t)
+        if older(now) and not older(before):
+            before = first
+        elif older(before) and not older(now):
+            assert [x["to"] for x in now.get("standards") or [] if x.get("sender")] == [x["to"] for x in before["sourceNat"]], now
+            before = {k: v for k, v in before.items() if k not in apart}
         lost = [f"{k}: {x}" for k, v in before.items() if isinstance(v, list) for x in v if x not in (now.get(k) or [])]
         assert not lost, "the update changed the configuration: " + "; ".join(lost)
         st = api("GET", "/status", token=t)
