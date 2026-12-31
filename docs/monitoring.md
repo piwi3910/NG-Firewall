@@ -50,6 +50,7 @@ An entry must have all words, in any place. A word can ask for one field:
 | Word | Finds |
 | --- | --- |
 | `policy:guest-web`, `policy:none` | Decisions of a policy, or where none matched |
+| `keyword:printer` | The [keyword](policies.md#only-log-to-find-something) of a policy or a standard |
 | `action:blocked` | Everything stopped. Also `allow`, `deny`, `reject`, `block` and `alert` |
 | `source:192.168.1.0/24`, `destination:…`, `address:…` | An address or a network, `address` on either side |
 | `port:443`, `protocol:udp`, `app:youtube` | What the traffic was |
@@ -84,7 +85,7 @@ By mail or as a JSON message to a web address:
     ```
 
 Without `event` you get everything: links that go down, services that stop, commits, failed
-sign-ins, disks that fill up, monitors, power cuts, mobile connections that take over, devices that
+sign-ins, disks that fill up, drives that fail, monitors, power cuts, mobile connections that take over, devices that
 reach for dangerous addresses, new versions, access that ends, modules and containers that stop
 working, certificates, signatures that cannot be downloaded, SD-WAN lines and sites, members of a
 cluster, managed firewalls, shared configurations, problems the assistant finds and SSH servers

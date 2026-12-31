@@ -26,20 +26,12 @@ const room = 512 << 20
 func Install() (name string, err error) {
 	report := func(percent int) { _ = Job{Step: StepInstall, Percent: percent}.save() }
 	report(0)
-	r, err := findRoot()
+	r, s, err := ready()
 	if err != nil {
 		return "", err
 	}
-	s, err := readState()
-	if err != nil {
-		return "", err
-	}
-	env, err := readEnv()
-	if err != nil {
-		return "", err
-	}
-	if s.Trial != nil || env[envGood] != r.system {
-		return "", errors.New("the running version has not proven itself yet. Try again in a few minutes")
+	if r.Mirror != nil && r.Mirror.First != nil {
+		return "", errors.New("the drives are still being mirrored. Try again later")
 	}
 	m, err := unpack(func(done, all int64) { report(int(done * 20 / max(all, 1))) })
 	if err != nil {

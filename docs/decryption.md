@@ -43,7 +43,7 @@ the configuration, so a new installation has a new certificate.
 - The log names the server and says whether a connection was decrypted, and why not.
 
 Port forwards are never decrypted, and zones with interfaces in a VRF cannot be yet.
-Policy routes apply to decrypted connections too. Servers see the address of the firewall for
-decrypted connections, and source NAT rules with a `from` zone do not apply to them. A
+The way out of a policy applies to decrypted connections too. Servers see the address of the firewall for
+decrypted connections, and a change of the sender with a `from` zone does not apply to them. A
 connection to an exception is recognised by the name that the client asks for,
 which a malicious program can make up.

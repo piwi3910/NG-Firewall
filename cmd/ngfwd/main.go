@@ -142,7 +142,8 @@ func run(o options, sys *system.System, first func() model.Config) error {
 	defer stop()
 	certDir := filepath.Join(o.state, "certificates")
 	sys.Certificates = certDir
-	certificates := certs.New(certDir, certs.ACME{Dir: certDir}, func() {
+	proofs := &certs.TLSChallenge{Address: fmt.Sprintf(":%d", model.TLSChallengePort)}
+	certificates := certs.New(certDir, certs.ACME{Dir: certDir, TLS: proofs, DNSProof: sys.Root + "/usr/lib/ngfw/ngfw-dnsproof"}, func() {
 		if err := sys.ReloadProxy(ctx); err != nil {
 			slog.Error("the proxy did not load the new certificate", "error", err)
 		}
@@ -289,7 +290,8 @@ func run(o options, sys *system.System, first func() model.Config) error {
 			}
 			return own.Load(), nil
 		},
-		MinVersion: tls.VersionTLS12, NextProtos: []string{"h2", "http/1.1"},
+		GetConfigForClient: proofs.Config,
+		MinVersion:         tls.VersionTLS12, NextProtos: []string{"h2", "http/1.1"},
 	})
 	if err != nil {
 		return err

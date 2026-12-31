@@ -125,7 +125,7 @@ func TestGrubEnvironment(t *testing.T) {
 	}
 }
 
-var testLayout = layout{Systems: map[string]partition{"a": {"p-a", "ab-cd"}, "b": {"p-b", "ef-01"}}, Data: partition{"p-d", "da-7a"}}
+var testLayout = layout{Systems: map[string]partition{"a": {Part: "p-a", FS: "ab-cd"}, "b": {Part: "p-b", FS: "ef-01"}}, Data: partition{Part: "p-d", FS: "da-7a"}}
 
 func TestMoveRoot(t *testing.T) {
 	const fstab = "# / was on /dev/vda3\nUUID=ab-cd /               ext4   errors=remount-ro 0       1\nUUID=da-7a /var/log btrfs subvol=@log,nodev 0 0\nUUID=da-7a /var/lib/ngfw-platform btrfs subvol=@platform-a,nodev 0 0\n"

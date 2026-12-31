@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 	"io"
+	"slices"
 	"strings"
 
 	"github.com/piwi3910/NG-Firewall/internal/api"
@@ -31,6 +32,58 @@ func (c *CLI) certificates(ctx context.Context) error {
 			}
 			if x.Error != nil && x.Next != nil {
 				fmt.Fprintf(w, "\tNext try at %s. To try now: renew certificate %s\n", stamp(*x.Next), x.Name)
+			}
+		}
+	})
+	return nil
+}
+
+func (c *CLI) dnsProviders(ctx context.Context, code string) error {
+	var all []api.DnsProvider
+	r, err := c.Client.GetDnsProviders(ctx)
+	if err := read(r, err, &all); err != nil {
+		return err
+	}
+	if code == "" {
+		c.table(func(w io.Writer) {
+			fmt.Fprintln(w, "PROVIDER\tNAME")
+			for _, p := range all {
+				fmt.Fprintf(w, "%s\t%s\n", p.Code, p.Name)
+			}
+		})
+		return nil
+	}
+	i := slices.IndexFunc(all, func(p api.DnsProvider) bool { return p.Code == code })
+	if i < 0 {
+		return fmt.Errorf("there is no provider %q. show dns-providers lists them", code)
+	}
+	p := all[i]
+	c.table(func(w io.Writer) {
+		fmt.Fprintln(w, "SETTING\tNEEDED\tWHAT")
+		row := func(word string, s api.DnsProviderSetting) {
+			needed := "-"
+			if s.Required != nil {
+				needed = "yes"
+			}
+			what := s.Label
+			if s.Help != nil {
+				what += ". " + *s.Help
+			}
+			fmt.Fprintf(w, "%s\t%s\t%s\n", word, needed, what)
+		}
+		if p.Token != nil {
+			row("token", *p.Token)
+		}
+		for _, s := range p.Settings {
+			kind := "value"
+			if s.Secret != nil {
+				kind = "secret"
+			}
+			row("setting "+s.Name+" "+kind, s)
+		}
+		if p.Code == "rfc2136" {
+			for _, s := range [][2]string{{"server", "Address of the DNS server"}, {"key-name", "Name of the TSIG key"}, {"key-algorithm", "Empty means hmac-sha256"}} {
+				row(s[0], api.DnsProviderSetting{Label: s[1]})
 			}
 		}
 	})

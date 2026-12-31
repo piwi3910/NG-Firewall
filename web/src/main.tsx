@@ -1,5 +1,5 @@
 import { QueryCache, QueryClient, QueryClientProvider, useQueryClient } from "@tanstack/react-query";
-import { type LucideIcon, Activity, AppWindow, ArrowLeft, ArrowLeftRight, AtSign, BadgeCheck, BatteryCharging, Bell, Boxes, Bug, Building2, Cable, CalendarClock, CalendarRange, Cast, ChartNoAxesColumn, Clock, Container, Download, Funnel, Gauge, Globe, HeartPulse, KeyRound, Layers, Layers2, List, ListChecks, LockOpen, LogOut, MapPinned, Network, Plug, Puzzle, Radio, Route as RouteIcon, ScrollText, Server, Settings, Shield, ShieldAlert, ShieldBan, SlidersHorizontal, Smartphone, Sparkles, SquareTerminal, Stethoscope, Store, Tag, Tags, Users as UsersIcon, Waypoints, Wifi, Workflow, Zap } from "lucide-react";
+import { type LucideIcon, Activity, AppWindow, ArrowLeft, ArrowLeftRight, AtSign, BadgeCheck, BatteryCharging, Bell, Boxes, Bug, Building2, Cable, CalendarClock, CalendarRange, Cast, ChartNoAxesColumn, Clock, Container, Download, Funnel, Gauge, Globe, HardDrive, HeartPulse, KeyRound, Layers, Layers2, List, ListChecks, LockOpen, LogOut, MapPinned, Network, Plug, Puzzle, Radio, Route as RouteIcon, ScrollText, Server, Settings, Shield, ShieldAlert, ShieldBan, SlidersHorizontal, Smartphone, Sparkles, SquareTerminal, Stethoscope, Store, Tag, Tags, Users as UsersIcon, Waypoints, Wifi, Workflow, Zap } from "lucide-react";
 import { type ReactNode, StrictMode, useCallback, useEffect, useState } from "react";
 import { createRoot } from "react-dom/client";
 import { BrowserRouter, Link, Navigate, Route, Routes as Pages, useLocation } from "react-router";
@@ -33,7 +33,8 @@ import { Overview } from "./pages/overview";
 import { AddressPlan } from "./pages/plan";
 import { Policies } from "./pages/policies";
 import { RuleSets, TimeRanges } from "./pages/rulesets";
-import { Certificates, ServerPools } from "./pages/publish";
+import { Certificates } from "./pages/certificates";
+import { ServerPools } from "./pages/publish";
 import { Services } from "./pages/services";
 import { useServices } from "./services";
 import { Protocols, Vrfs } from "./pages/routing";
@@ -43,6 +44,7 @@ import { SignIn } from "./pages/signin";
 import { System } from "./pages/system";
 import { TelemetryPage } from "./pages/telemetry";
 import { Threats } from "./pages/threats";
+import { Drives } from "./pages/drives";
 import { Updates } from "./pages/updates";
 import { type Kind, Makers } from "./making";
 import { scope } from "./scope";
@@ -78,7 +80,7 @@ const menu: { to: string; label: string; icon: LucideIcon; page: ReactNode; grou
   { to: "/vrfs", label: "VRFs", icon: Layers, page: <Vrfs />, words: "virtual routing table" },
   { to: "/address-plan", label: "Address plan", icon: MapPinned, page: <AddressPlan />, words: "ipam subnets allocations" },
   { to: "/dhcp", label: "DHCP", icon: Network, page: <Dhcp />, share: true, of: ["dhcp", "dhcpRelay"], words: "leases reservations relay address pool" },
-  { to: "/dns", label: "DNS", icon: Funnel, page: <Dns />, share: true, of: ["dns", "dnsFilter"], words: "dns servers names resolver forwarders filtering pi-hole ads adblock blocklist parental safe search nexora" },
+  { to: "/dns", label: "DNS", icon: Funnel, page: <Dns />, share: true, of: ["dns", "dnsFilter"], words: "dns filtering pi-hole ads adblock blocklist parental safe search nexora resolver servers names encrypted dot doh" },
   { to: "/vpn", label: "VPN", icon: Globe, page: <Vpn />, words: "wireguard ipsec tailscale cloudflare tunnel phone qr code remote access site to site" },
   { to: "/shaping", label: "Traffic shaping", icon: Gauge, page: <Shaping />, share: true, of: ["shaping", "bandwidths", "deviceLimits"], words: "qos quality of service bandwidth limit speed bufferbloat priority dscp" },
   { to: "/dynamic-dns", label: "Dynamic DNS", icon: AtSign, page: <DynamicDns />, share: true, of: ["dynamicDns"], words: "ddns hostname" },
@@ -103,6 +105,7 @@ const menu: { to: string; label: string; icon: LucideIcon; page: ReactNode; grou
   { to: "/assistant-settings", label: "Assistant settings", icon: SlidersHorizontal, page: <AssistantSettings />, manage: true, share: true, of: ["assistant"], words: "ai model api key" },
   { to: "/system", label: "System", icon: Settings, page: <System />, group: "Firewall itself", share: true, of: ["system", "ntp"], words: "hostname time zone ntp keyboard language restart shut down power backup" },
   { to: "/ups", label: "Battery backup", icon: BatteryCharging, page: <Ups />, words: "power battery nut" },
+  { to: "/drives", label: "Drives", icon: HardDrive, page: <Drives />, words: "raid mirror disk ssd storage" },
   { to: "/updates", label: "Updates", icon: Download, page: <Updates />, share: true, of: ["updates"], words: "upgrade version firmware rollback" },
   { to: "/central", label: "Central management", icon: Building2, page: <Central />, words: "manage several firewalls" },
   { to: "/cluster", label: "Cluster", icon: Layers2, page: <Cluster />, words: "high availability ha failover vrrp active passive" },

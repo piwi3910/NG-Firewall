@@ -8,13 +8,13 @@ Tags mark traffic and routes, so that other features can act on them. A tag is o
 
     1. **Firewall › Traffic tags**: **Add tag** for each tag.
     2. On the same page, **Add tagging rule** sets a tag as traffic arrives.
-    3. Then use the tag: policies, NAT, policy routes and speed limits have a field **Only with these tags**, and policies also **Set the tag**.
+    3. Then use the tag: policies have the parts **Only with a tag** and **Set a tag**, and speed limits have a field for tags.
 
     ![Tags and tagging rules](images/gui/tags/tags.png)
 
     ![A tagging rule](images/gui/tags/tags+phones.png)
 
-    ![A policy route for the tag](images/gui/tags/policy-routes+calls.png)
+    ![A way out for the tag](images/gui/tags/policies+calls.png)
 
 === "Command line"
 
@@ -23,19 +23,17 @@ Tags mark traffic and routes, so that other features can act on them. A tag is o
     fw# set tag partner number 2 community 65001:200
     fw# set tag bulk number 3
     fw# set tagging phones from inside source phones tag voice
-    fw# set route-policy calls from inside tag voice gateway 198.51.100.1
+    fw# set policy calls from inside tag voice action continue way-out gateway 198.51.100.1
     fw# set policy guests from guest to outside action allow set-tag bulk
-    fw# set source-nat bulk to outside tag bulk address 203.0.113.7
+    fw# set policy bulk to outside tag bulk action continue sender use address address 203.0.113.7
     fw# set routing ospf redistribute static redistribute-tag partner
     ```
 
-- **Tagging rules** look at a connection as it arrives, before port forwards and
-  before the way out is chosen. The first match sets the tag. They can ask for
+- **Tagging rules** look at a connection as it arrives, before the servers and
+  the way out are chosen. The first match sets the tag. They can ask for
   the priority (DSCP) that a phone or switch wrote into the packet.
-- **Policies** match tags, and `set-tag` replaces the tag. That is too late for
-  policy routes and port forwards, but counts for source NAT and speed limits.
-- Port forwards, source NAT, policy routes with or without SD-WAN, and speed
-  limits match tags with `tag`.
+- **Policies** match tags, and `set-tag` replaces the tag. That is too late to
+  choose servers or the way out, but counts for the sender and speed limits.
 - A tag with `dscp` writes that priority into every packet, which traffic shaping and
   other routers follow. Those connections do not use the fast path.
 - **On routes** a tag is a number in OSPF, IS-IS and RIP, and a community in BGP. Set it with

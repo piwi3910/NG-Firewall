@@ -54,7 +54,7 @@ func identify(r *Rendered, c model.Config, _ objects.Contents) {
 	}
 	b, _ := json.MarshalIndent(model.OwnApps(c), "", "  ")
 	r.Files[AppsFile] = File{Content: string(b) + "\n", Mode: 0o644}
-	r.Units = append(r.Units, Unit{Name: "ngfw-apps.service", Files: []string{AppsFile}, Reload: true})
+	r.Units = append(r.Units, Unit{Name: "ngfw-apps.service", Files: []string{AppsFile}, Reload: true, First: true})
 }
 
 // identifyFirst handles packets of connections that wait or were refused.

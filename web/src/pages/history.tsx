@@ -1,15 +1,13 @@
 import { useQuery } from "@tanstack/react-query";
-import { Download, Upload } from "lucide-react";
+import { Download, Undo2, Upload } from "lucide-react";
 import { useRef, useState } from "react";
 import { ApiError, type Config, client, take, useAction, useHistory, useRights } from "../api";
-import { Changes } from "../commit";
+import { Changes, GoBack } from "../commit";
 import { Input, type Item } from "../form";
 import { Button, Cell, Dialog, Notice, PageHead, Panel, Table, Tag, when } from "../ui";
 
-function Detail({ version, onClose }: { version: number; onClose: () => void }) {
+function Detail({ version, onBack, onClose }: { version: number; onBack?: () => void; onClose: () => void }) {
   const d = useQuery({ queryKey: ["version", version], queryFn: () => take(client.GET("/config/history/{version}", { params: { path: { version } } })) });
-  const { operate } = useRights();
-  const load = useAction(() => take(client.POST("/config/draft/load", { body: { version } })));
   return (
     <Dialog side title={`Version ${version}`} onClose={onClose}>
       {d.data ? (
@@ -18,16 +16,13 @@ function Detail({ version, onClose }: { version: number; onClose: () => void }) 
             {d.data.info.user}, {when(d.data.info.time)}
           </p>
           {d.data.info.comment && <p>{d.data.info.comment}</p>}
-          {load.error && <Notice tone="bad">{load.error.message}</Notice>}
-          <Changes list={d.data.changes} none="This version has no recorded changes." />
-          {operate && !d.data.info.current && (
-            <div className="space-y-2 border-t border-line pt-4">
-              <p className="text-soft">Loading this version replaces the draft. Nothing changes until you commit it.</p>
-              <Button look="main" disabled={load.isPending} onClick={() => load.mutate(undefined, { onSuccess: onClose })}>
-                Load into draft
-              </Button>
-            </div>
+          {onBack && (
+            <Button look="main" onClick={onBack}>
+              <Undo2 size={16} /> Go back to this version
+            </Button>
           )}
+          <h3 className="text-sm font-medium text-ink-2">What this version changed</h3>
+          <Changes list={d.data.changes} none="This version has no recorded changes." />
         </div>
       ) : (
         <p className="text-soft">{d.error?.message ?? "Loading…"}</p>
@@ -113,9 +108,11 @@ export function History() {
   const [file, setFile] = useState<{ name: string; text: string } | null>(null);
   const input = useRef<HTMLInputElement>(null);
   const [open, setOpen] = useState<number | null>(null);
+  const [back, setBack] = useState<number | null>(null);
+  const running = h.data?.find((v) => v.current)?.version;
   return (
     <>
-      <PageHead title="History" about="Every committed version. Load one into the draft to go back to it.">
+      <PageHead title="History" about="Every committed version. You can go back to any of them.">
         {manage && (
           <Button onClick={() => setSaving(true)}>
             <Download size={16} /> Download a backup
@@ -151,9 +148,16 @@ export function History() {
               <Cell>{v.user}</Cell>
               <Cell>{v.comment}</Cell>
               <Cell className="w-0 py-1">
-                <Button look="quiet" onClick={() => setOpen(v.version)}>
-                  View
-                </Button>
+                <div className="flex justify-end gap-1 whitespace-nowrap">
+                  {operate && !v.current && (
+                    <Button look="quiet" onClick={() => setBack(v.version)}>
+                      <Undo2 size={16} /> Go back to this version
+                    </Button>
+                  )}
+                  <Button look="quiet" onClick={() => setOpen(v.version)}>
+                    View
+                  </Button>
+                </div>
               </Cell>
             </tr>
           ))}
@@ -161,7 +165,21 @@ export function History() {
       </Panel>
       {saving && <Backup onClose={() => setSaving(false)} />}
       {file && <Restore file={file} onClose={() => setFile(null)} />}
-      {open !== null && <Detail version={open} onClose={() => setOpen(null)} />}
+      {open !== null && (
+        <Detail
+          version={open}
+          onBack={
+            operate && open !== running
+              ? () => {
+                  setBack(open);
+                  setOpen(null);
+                }
+              : undefined
+          }
+          onClose={() => setOpen(null)}
+        />
+      )}
+      {back !== null && <GoBack version={back} onClose={() => setBack(null)} />}
     </>
   );
 }

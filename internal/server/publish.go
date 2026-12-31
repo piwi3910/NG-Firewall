@@ -13,6 +13,7 @@ import (
 
 	"github.com/piwi3910/NG-Firewall/internal/api"
 	"github.com/piwi3910/NG-Firewall/internal/certs"
+	"github.com/piwi3910/NG-Firewall/internal/dnsproviders"
 	"github.com/piwi3910/NG-Firewall/internal/model"
 	"github.com/piwi3910/NG-Firewall/internal/render"
 )
@@ -34,6 +35,39 @@ func (s *Server) RenewCertificate(ctx context.Context, r api.RenewCertificateReq
 		}
 	}
 	return nil, certs.ErrNotFound
+}
+
+func (s *Server) GetDnsProviders(context.Context, api.GetDnsProvidersRequestObject) (api.GetDnsProvidersResponseObject, error) {
+	setting := func(x dnsproviders.Setting) api.DnsProviderSetting {
+		out := api.DnsProviderSetting{Name: x.Name, Label: x.Label}
+		if x.Help != "" {
+			out.Help = &x.Help
+		}
+		for to, is := range map[**bool]bool{&out.Secret: x.Secret, &out.Required: x.Required, &out.More: x.More, &out.File: x.File} {
+			if is {
+				*to = model.Ptr(true)
+			}
+		}
+		return out
+	}
+	out := api.GetDnsProviders200JSONResponse{}
+	for _, p := range dnsproviders.All() {
+		x := api.DnsProvider{Code: p.Code, Name: p.Name, Settings: []api.DnsProviderSetting{}}
+		if p.URL != "" {
+			x.Url = &p.URL
+		}
+		if p.Popular {
+			x.Popular = &p.Popular
+		}
+		if p.Token != nil {
+			x.Token = model.Ptr(setting(*p.Token))
+		}
+		for _, s := range p.Settings {
+			x.Settings = append(x.Settings, setting(s))
+		}
+		out = append(out, x)
+	}
+	return out, nil
 }
 
 func (s *Server) GetPublishedStatus(ctx context.Context, _ api.GetPublishedStatusRequestObject) (api.GetPublishedStatusResponseObject, error) {
