@@ -23,6 +23,7 @@ import { Guests } from "./pages/guests";
 import { Notifications } from "./pages/notifications";
 import { Dns } from "./pages/dns";
 import { Decryption, InstallCertificate } from "./pages/decryption";
+import { InternetLines } from "./pages/lines";
 import { History } from "./pages/history";
 import { Ips } from "./pages/ips";
 import { Log } from "./pages/log";
@@ -96,6 +97,7 @@ const menu: { to: string; label: string; icon: LucideIcon; page: ReactNode; grou
   { to: "/discovery", label: "Discovery and TV", icon: Cast, page: <Discovery />, share: true, of: ["mdns", "igmpProxy"], words: "mdns bonjour airplay chromecast iptv igmp multicast" },
   { to: "/map", label: "Network map", icon: MapIcon, page: <NetworkMap />, group: "Diagnosis", words: "topology devices clients graphical traffic follow flow" },
   { to: "/live", label: "Live traffic", icon: ChartNoAxesColumn, page: <LiveTraffic />, words: "connections sessions bandwidth who uses the line top talkers" },
+  { to: "/internet-lines", label: "Internet lines", icon: Gauge, page: <InternetLines />, share: true, of: ["internetLines"], words: "speed test speedtest bandwidth wan latency ping packet loss outage uptime provider isp bufferbloat history" },
   { to: "/troubleshoot", label: "Troubleshoot", icon: Stethoscope, page: <Troubleshoot />, words: "ping traceroute packet capture policy test dns lookup diagnostics" },
   { to: "/notifications", label: "Notifications", icon: Bell, page: <Notifications />, share: true, of: ["alerts", "notificationRules"], words: "alerts rules email mail microsoft 365 outlook gmail google slack teams whatsapp sms telegram ntfy pushover discord matrix gotify pagerduty webhook phone push" },
   { to: "/monitors", label: "Monitors", icon: HeartPulse, page: <Monitors />, share: true, of: ["monitors"], words: "ping check health watch" },

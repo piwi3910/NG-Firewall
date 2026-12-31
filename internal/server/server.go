@@ -35,6 +35,7 @@ import (
 	"github.com/piwi3910/NG-Firewall/internal/events"
 	"github.com/piwi3910/NG-Firewall/internal/guests"
 	"github.com/piwi3910/NG-Firewall/internal/ips"
+	"github.com/piwi3910/NG-Firewall/internal/linetest"
 	"github.com/piwi3910/NG-Firewall/internal/mobile"
 	"github.com/piwi3910/NG-Firewall/internal/model"
 	"github.com/piwi3910/NG-Firewall/internal/monitor"
@@ -96,6 +97,8 @@ type Server struct {
 	Past *Past
 	// Offsite stores copies of the configuration elsewhere.
 	Offsite *offsite.Manager
+	// Lines measures the internet connections.
+	Lines *linetest.Manager
 	// Platform runs the modules and containers.
 	Platform *platform.Manager
 	// Updates brings new versions of the software.

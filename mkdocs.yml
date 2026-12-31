@@ -86,6 +86,7 @@ nav:
   - Operation:
       - Reports: reports.md
       - Monitoring: monitoring.md
+      - Internet lines: internet-lines.md
       - Notifications: notifications.md
       - Telemetry: telemetry.md
       - SIEM products: siem.md
