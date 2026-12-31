@@ -2062,7 +2062,7 @@ def t_decrypt_modes():
     "certificates are checked without opening connections, and those to our own servers are opened with their own certificate"
     run, rules, d = f"{tmp}/root/run/ngfw/ips", f"{tmp}/root/var/cache/ngfw/ips", tempfile.mkdtemp(dir=tmp)
     real, seven, server, server6 = f"{d}/real.pem", "198.51.100.7", "192.168.1.10", "2001:db8:2::10"
-    open(d + "/test.rules", "w").write('alert http any any -> $HOME_NET any (msg:"TEST visitor"; flow:established,to_server; http.uri; content:"/attack"; metadata:signature_severity Major; sid:9000012; rev:1;)\n')
+    open(d + "/visitors.rules", "w").write('alert http any any -> $HOME_NET any (msg:"TEST visitor"; flow:established,to_server; http.uri; content:"/attack"; metadata:signature_severity Major; sid:9000012; rev:1;)\n')
     ec = "-newkey ec -pkeyopt ec_paramgen_curve:prime256v1 -nodes"
     sh(f"openssl req -x509 {ec} -days 2 -subj /CN=real -keyout {d}/ca.key -out {real}")
     sh(f"openssl req -x509 {ec} -days 2 -subj /CN=self -addext subjectAltName=DNS:self.test -keyout {d}/self.key -out {d}/self.pem")
@@ -2081,7 +2081,7 @@ def t_decrypt_modes():
             spawn([sys.executable, "-m", "http.server", "8097", "-d", d], "fw", "signatures")]
     wait(lambda: reaches("fw", "127.0.0.1", 8097) and reaches("fw", seven, 443) and reaches("fw", server, 443), "the web servers", 30)
     def f(c):
-        c["ips"] = {"enabled": True, "sources": [{"name": "test", "url": "http://127.0.0.1:8097/test.rules"}]}
+        c["ips"] = {"enabled": True, "sources": [{"name": "visitors", "url": "http://127.0.0.1:8097/visitors.rules"}]}
         c["decryption"] = {"enabled": True, "exceptHosts": ["except.test"]}
         c["addresses"].append({"name": "server", "type": "static", "values": [server, server6]})
         c["destinationNat"].append({"name": "to-server", "from": "outside", "protocol": "tcp", "port": "443", "target": server})
