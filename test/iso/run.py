@@ -691,6 +691,12 @@ def mirrored(con, token, vm):
     assert "DVD" in out, "it did not start from the medium: " + out
 
 
+def arguments(con):
+    """Root can give the kernel arguments, although /boot is read-only."""
+    code, out = con.run("cp /etc/ngfw/cmdline /tmp/cmdline && echo ngfw.test=1 >>/etc/ngfw/cmdline && /usr/lib/ngfw/ngfw-update entry && grep -c ngfw.test=1 /boot/ngfw.cfg && ! touch /boot/x && cp /tmp/cmdline /etc/ngfw/cmdline && /usr/lib/ngfw/ngfw-update entry && ! grep ngfw.test /boot/ngfw.cfg")
+    assert code == 0, out
+
+
 def keyboard(con, token):
     """The keyboard of the machine itself follows the configuration."""
     for layout, key in ("fr", "a"), ("us", "q"):
@@ -837,6 +843,7 @@ def main():
         hardened(con)
         shells(con, token)
         keyboard(con, token)
+        arguments(con)
 
         # Features with a program of their own, in the limits of their units.
         draft = api("GET", "/config/draft", token=token)

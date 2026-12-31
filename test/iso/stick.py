@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Starts an ISO as a person does: written to a USB stick much larger than the
 ISO, with its own boot menu, on UEFI with Secure Boot and on BIOS. It also
-installs from the stick to an NVMe disk, and starts the result. run.py tests the rest.
+installs from the stick, with UEFI to an NVMe disk, and starts the result. run.py tests the rest.
 
 Needs qemu, UEFI firmware (package ovmf) and xorriso. Only for amd64.
 """
@@ -23,7 +23,7 @@ class VM:
             if os.path.exists(f):
                 os.remove(f)
         cmd = ["qemu-system-x86_64", "-machine", "q35,smm=on", "-cpu", "max", "-smp", "2", "-m", "3072", "-display", "none", "-nic", "user,model=e1000e,restrict=on", "-nic", "user,model=igb,restrict=on",
-               "-drive", f"file={W('disk.qcow2')},if=none,id=disk", "-device", "nvme,drive=disk,serial=disk,bootindex=2",
+               "-drive", f"file={W('disk.qcow2')},if=none,id=disk", "-device", ("nvme,serial=disk" if secure is not None else "virtio-blk-pci") + ",drive=disk,bootindex=2",
                "-chardev", f"socket,id=ser,path={W('serial')},server=on,wait=off,logfile={self.log}", "-serial", "chardev:ser", "-monitor", f"unix:{W('monitor')},server=on,wait=off", *extra]
         if SLOW == 1:
             cmd += ["-enable-kvm"]
@@ -139,7 +139,7 @@ def install(name, secure):
     """Installs from the stick. The answers replace the menu, so this has no Secure Boot."""
     subprocess.run(["qemu-img", "create", "-q", "-f", "qcow2", W("disk.qcow2"), "16G"], check=True)
     answers = ["file=/cdrom/ngfw/preseed.cfg", "auto=true", "priority=critical", "DEBIAN_FRONTEND=text", "keyboard-configuration/xkb-keymap=be",
-               "passwd/root-password=install-test-root", "passwd/root-password-again=install-test-root", "partman-auto/disk=/dev/nvme0n1",
+               "passwd/root-password=install-test-root", "passwd/root-password-again=install-test-root", "partman-auto/disk=/dev/" + ("vda" if secure is None else "nvme0n1"),
                "partman-partitioning/confirm_write_new_label=true", "partman/choose_partition=finish",
                "partman/confirm=true", "partman/confirm_nooverwrite=true", "---", "console=tty0", "console=ttyS0,115200"]
     with VM(name, "-kernel", W("vmlinuz"), "-initrd", W("initrd.gz"), "-append", " ".join(answers), "-no-reboot", secure=secure) as vm:

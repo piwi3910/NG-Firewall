@@ -70,7 +70,7 @@ ln -s /var/lib/ngfw/ngfw.conf "$root/etc/ngfw/ngfw.conf"
 mkdir "$root/DEBIAN"
 # What Secure Boot needs. Small ARM boards do not have it.
 signed=
-[ "$arch" = amd64 ] && signed=" shim-signed, grub-efi-amd64-signed,"
+[ "$arch" = amd64 ] && signed=" shim-signed, grub-efi-amd64-signed, efibootmgr,"
 cat >"$root/DEBIAN/control" <<CONTROL
 Package: ngfw
 Version: $version

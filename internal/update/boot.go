@@ -276,7 +276,7 @@ const cmdlineFile = "/etc/ngfw/cmdline"
 // Entry writes how the boot loader starts the system it runs in. The kernel
 // arguments that name the disk come from /etc/fstab, because this also runs
 // where the disk is not visible.
-func Entry() error {
+func Entry() (err error) {
 	fstab, err := os.ReadFile("/etc/fstab")
 	if err != nil {
 		return err
@@ -292,6 +292,16 @@ func Entry() error {
 	cmdline, err := os.ReadFile(cmdlineFile)
 	if err != nil && !errors.Is(err, os.ErrNotExist) {
 		return err
+	}
+	// A running system has its kernel where nothing can change it.
+	var at unix.Statfs_t
+	if e := unix.Statfs("/boot", &at); e == nil && at.Flags&unix.ST_RDONLY != 0 {
+		if err := unix.Mount("", "/boot", "", unix.MS_REMOUNT|unix.MS_BIND, ""); err != nil {
+			return fmt.Errorf("making /boot writable: %w", err)
+		}
+		defer func() {
+			err = errors.Join(err, unix.Mount("", "/boot", "", unix.MS_REMOUNT|unix.MS_BIND|unix.MS_RDONLY, ""))
+		}()
 	}
 	_, dtb := os.Stat("/boot/ngfw.dtb")
 	if err := store.Write("/boot/ngfw.cfg", []byte(entry(id, kernel, string(cmdline), dtb == nil)), 0o644); err != nil {
