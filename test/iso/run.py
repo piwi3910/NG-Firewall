@@ -209,6 +209,8 @@ def modules(con, token):
         page = subprocess.run(["curl", "-sk", "-H", f"Authorization: Bearer {token}", "https://192.168.1.1/dns-filter/"], capture_output=True, text=True).stdout
         assert "<title>" in page, page[:300]
         wait("the signatures", lambda: api("GET", "/status/ips", token=token)["engines"][0]["signatures"] > 10000, 240)
+        # So the next start does not prepare them again.
+        wait("the signatures on the disk", lambda: con.run("ls /var/lib/ngfw-platform/signatures/*/*.hs >/dev/null && du -sh /var/lib/ngfw-platform/signatures")[0] == 0, 120)
     except RuntimeError:
         print(state(), api("GET", "/status/containers", token=token), api("GET", "/status/ips", token=token), api("GET", "/status/dns-filter", token=token))
         con.run("/usr/lib/ngfw/platform/kubectl --kubeconfig /var/lib/ngfw-platform/admin.yaml get pods -A; /usr/lib/ngfw/platform/kubectl --kubeconfig /var/lib/ngfw-platform/admin.yaml describe pods -A | tail -40")

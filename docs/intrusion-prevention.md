@@ -23,6 +23,10 @@ engine uses Hyperscan. Without it the same machine reached 0.7 and 1.7 Gbit/s.
 `set ips on-failure deny` stops the traffic of blocking policies while the engine
 starts or is down. Without it, that traffic passes without inspection.
 
+The first start with new signatures takes the engine a while, because it prepares
+them for the processor. It keeps the result on the disk, at most 1 GB for each of
+`detect` and `block`, so later starts and updates of the signatures are faster.
+
 The engine is Suricata 8. It is a [module](modules.md) and takes 450 to 700 MB of memory, next to what
 modules need together. Most traffic is encrypted, so inspection sees more with
 [decryption](decryption.md).

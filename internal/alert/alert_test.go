@@ -94,6 +94,40 @@ func TestWatcherReportsLastingChanges(t *testing.T) {
 	}
 }
 
+func TestOneMessageForEachDisk(t *testing.T) {
+	w := NewWatcher()
+	var got []string
+	w.publish = func(kind, name, _ string) { got = append(got, kind+" "+name) }
+	w.used = func(string) int { return 99 }
+	w.disk = func(d string) (uint64, bool) { return map[string]uint64{"/": 1, "/config": 1, "/var/log": 2}[d], true }
+	for range 5 {
+		w.Look(context.Background(), State{Disks: []string{"/", "/config", "/var/log"}})
+	}
+	if s := strings.Join(got, ", "); s != "storage-down /, storage-down /var/log" {
+		t.Error(s)
+	}
+}
+
+// Every kind of event has to be in the list to choose from, and the end of a
+// problem has to show as such.
+func TestKinds(t *testing.T) {
+	for kind, want := range map[string]bool{"module-fault": false, "container-running": true, "cluster-member-back": true, "cluster-member-away": false,
+		"firewall-online": true, "sdwan-line-up": true, "signatures-over": true, "certificate-failed": false, "assistant": false, "ssh-host-key": false, "shared-configuration-refused": false} {
+		m := New()
+		m.Receive(events.Event{Kind: kind})
+		if got := model.Bool(m.Recent()[0].Resolved); got != want {
+			t.Errorf("%s: resolved %v", kind, got)
+		}
+		found := false
+		for i := len(kind); i > 0; i = strings.LastIndex(kind[:i], "-") {
+			found = found || api.AlertTargetEvents(kind[:i]).Valid()
+		}
+		if !found {
+			t.Errorf("nobody can choose %s", kind)
+		}
+	}
+}
+
 func TestWebhook(t *testing.T) {
 	var body map[string]any
 	code := 200

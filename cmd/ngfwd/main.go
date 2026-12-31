@@ -134,6 +134,7 @@ func run(o options, sys *system.System, first func() model.Config) error {
 	ssh := broker.New(o.state, o.run, sys.Root+"/var/lib/ngfw-bastion")
 	mods := platform.New(sys.Services)
 	signatures := ips.New(sys.Root+render.IpsRulesDir, sys.Root+render.IpsRunDir)
+	signatures.Cache = func(mode string) string { return sys.Root + render.IpsCacheDir(mode) }
 	mods.Ready["ips"] = signatures.Ready
 	tele := telemetry.New()
 	decryption := decrypt.NewManager(filepath.Join(o.state, "decryption"), sys.Root+render.DecryptSocket)

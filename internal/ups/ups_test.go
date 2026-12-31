@@ -151,3 +151,30 @@ func TestMustEnd(t *testing.T) {
 		t.Error("an empty battery with power:", got)
 	}
 }
+
+// The machine with the UPS goes off right after it told everybody to end.
+func TestSilenceDoesNotStopTheEnd(t *testing.T) {
+	l, err := net.Listen("tcp", "127.0.0.1:0")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer l.Close()
+	n := &nut{}
+	n.set(map[string]string{"ups.status": "OB FSD"})
+	go n.serve(l)
+	m := New(false)
+	m.every, m.lost, m.grace = 5*time.Millisecond, time.Hour, 100*time.Millisecond
+	m.publish = func(kind, _, _ string) {
+		if kind == "power-shutdown" {
+			n.set(nil)
+		}
+	}
+	off := make(chan bool, 1)
+	m.powerOff = func(context.Context, api.Ups) error { off <- true; return nil }
+	m.Follow(t.Context(), model.Config{Ups: &api.Ups{Connection: model.Ptr(api.UpsConnectionNetwork), Server: model.Ptr(l.Addr().String()), Name: model.Ptr("big"), Username: model.Ptr("fw"), Password: model.Ptr(`a "b"`)}})
+	select {
+	case <-off:
+	case <-time.After(5 * time.Second):
+		t.Error("it does not shut down")
+	}
+}

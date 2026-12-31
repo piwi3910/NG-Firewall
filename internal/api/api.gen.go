@@ -102,19 +102,29 @@ func (e AddressType) Valid() bool {
 
 // Defines values for AlertTargetEvents.
 const (
-	AlertTargetEventsAccess   AlertTargetEvents = "access"
-	AlertTargetEventsCommit   AlertTargetEvents = "commit"
-	AlertTargetEventsFault    AlertTargetEvents = "fault"
-	AlertTargetEventsLink     AlertTargetEvents = "link"
-	AlertTargetEventsMobile   AlertTargetEvents = "mobile"
-	AlertTargetEventsMonitor  AlertTargetEvents = "monitor"
-	AlertTargetEventsPower    AlertTargetEvents = "power"
-	AlertTargetEventsSchedule AlertTargetEvents = "schedule"
-	AlertTargetEventsService  AlertTargetEvents = "service"
-	AlertTargetEventsSignIn   AlertTargetEvents = "sign-in"
-	AlertTargetEventsStorage  AlertTargetEvents = "storage"
-	AlertTargetEventsThreat   AlertTargetEvents = "threat"
-	AlertTargetEventsUpdate   AlertTargetEvents = "update"
+	AlertTargetEventsAccess              AlertTargetEvents = "access"
+	AlertTargetEventsAssistant           AlertTargetEvents = "assistant"
+	AlertTargetEventsCertificate         AlertTargetEvents = "certificate"
+	AlertTargetEventsCluster             AlertTargetEvents = "cluster"
+	AlertTargetEventsCommit              AlertTargetEvents = "commit"
+	AlertTargetEventsContainer           AlertTargetEvents = "container"
+	AlertTargetEventsFault               AlertTargetEvents = "fault"
+	AlertTargetEventsFirewall            AlertTargetEvents = "firewall"
+	AlertTargetEventsLink                AlertTargetEvents = "link"
+	AlertTargetEventsMobile              AlertTargetEvents = "mobile"
+	AlertTargetEventsModule              AlertTargetEvents = "module"
+	AlertTargetEventsMonitor             AlertTargetEvents = "monitor"
+	AlertTargetEventsPower               AlertTargetEvents = "power"
+	AlertTargetEventsSchedule            AlertTargetEvents = "schedule"
+	AlertTargetEventsSdwan               AlertTargetEvents = "sdwan"
+	AlertTargetEventsService             AlertTargetEvents = "service"
+	AlertTargetEventsSharedConfiguration AlertTargetEvents = "shared-configuration"
+	AlertTargetEventsSignIn              AlertTargetEvents = "sign-in"
+	AlertTargetEventsSignatures          AlertTargetEvents = "signatures"
+	AlertTargetEventsSshHostKey          AlertTargetEvents = "ssh-host-key"
+	AlertTargetEventsStorage             AlertTargetEvents = "storage"
+	AlertTargetEventsThreat              AlertTargetEvents = "threat"
+	AlertTargetEventsUpdate              AlertTargetEvents = "update"
 )
 
 // Valid indicates whether the value is a known member of the AlertTargetEvents enum.
@@ -122,13 +132,25 @@ func (e AlertTargetEvents) Valid() bool {
 	switch e {
 	case AlertTargetEventsAccess:
 		return true
+	case AlertTargetEventsAssistant:
+		return true
+	case AlertTargetEventsCertificate:
+		return true
+	case AlertTargetEventsCluster:
+		return true
 	case AlertTargetEventsCommit:
 		return true
+	case AlertTargetEventsContainer:
+		return true
 	case AlertTargetEventsFault:
+		return true
+	case AlertTargetEventsFirewall:
 		return true
 	case AlertTargetEventsLink:
 		return true
 	case AlertTargetEventsMobile:
+		return true
+	case AlertTargetEventsModule:
 		return true
 	case AlertTargetEventsMonitor:
 		return true
@@ -136,9 +158,17 @@ func (e AlertTargetEvents) Valid() bool {
 		return true
 	case AlertTargetEventsSchedule:
 		return true
+	case AlertTargetEventsSdwan:
+		return true
 	case AlertTargetEventsService:
 		return true
+	case AlertTargetEventsSharedConfiguration:
+		return true
 	case AlertTargetEventsSignIn:
+		return true
+	case AlertTargetEventsSignatures:
+		return true
+	case AlertTargetEventsSshHostKey:
 		return true
 	case AlertTargetEventsStorage:
 		return true
@@ -2173,7 +2203,13 @@ type AlertTarget struct {
 	// fills up, monitor is a monitor that goes down or comes back, schedule is an alert sent by a schedule,
 	// power is a power cut and other news of the UPS, mobile is a mobile connection that takes over,
 	// threat is a device inside that tries to reach a dangerous address,
-	// update is a newer version, or how a change to one ended, access is a user or VPN device whose time is over
+	// update is a newer version, or how a change to one ended, access is a user or VPN device whose time is over,
+	// module is an optional feature that stops working, container is one of your containers that does,
+	// certificate is one that was received or could not be, signatures is a failed download for
+	// intrusion prevention, sdwan is a line or site that goes down or comes back, cluster is news of
+	// the members, firewall is a managed firewall that comes or goes, shared-configuration is one from the
+	// central server that was refused, assistant is what the AI assistant noticed, ssh-host-key is
+	// a server behind the SSH bastion with another key
 	Events *[]AlertTargetEvents `json:"events,omitempty"`
 
 	// Name Letters, digits, dash and underscore, starting with a letter

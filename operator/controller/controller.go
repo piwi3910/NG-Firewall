@@ -225,14 +225,14 @@ func (r *Reconciler) sync(ctx context.Context, o *v1alpha1.FirewallObject) (time
 	if p, ok := r.failed[target]; ok && now.Sub(p.at) < pause {
 		return 0, p.err
 	}
-	same, err := r.Firewall.holds(ctx, target, want)
+	same, all, err := r.Firewall.holds(ctx, target, want)
 	if err != nil {
 		return 0, r.fail(target, err)
 	}
 	// Every change is a line in the audit record of the firewall, so only send
 	// what it needs.
 	renew := ttl != last.ttl || ttl > 0 && now.Sub(last.at) >= time.Duration(ttl)*time.Minute/3
-	if !same || renew {
+	if !same || renew || changed && !all {
 		if err := r.Firewall.replace(ctx, target, want, ttl); err != nil {
 			return 0, r.fail(target, err)
 		}

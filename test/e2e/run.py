@@ -650,6 +650,8 @@ def t_telemetry():
         names = ".1.3.6.1.2.1.31.1.1.1.1"
         wait(lambda: "wan0" in ask("lan", "192.168.1.1", password, names).stdout, "SNMP", 20)
         assert "lan0" not in ask("lan", "192.168.1.1", "wrong-password", names).stdout
+        disks = ask("lan", "192.168.1.1", password, ".1.3.6.1.4.1.2021.9.1.2").stdout
+        assert "/" in disks, "no disks: " + disks
         assert "ngfwd" not in ask("lan", "192.168.1.1", password, ".1.3.6.1.2.1.25.4").stdout, "shows what runs"
         for ns, a in (("guest", "192.168.20.1"), ("wan", "203.0.113.2")):
             assert "lan0" not in ask(ns, a, password, names).stdout, ns + " may ask"
