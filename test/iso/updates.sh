@@ -1,6 +1,7 @@
 #!/bin/bash
-# Makes updates for the installation test: a good one, one whose control service
-# does not start, and one that hangs early. Runs after iso/build-update.sh:
+# Makes updates for the installation test: one whose control service does not
+# start and a good one, both without a restart, one that hangs early, and a good
+# one with a restart. Runs after iso/build-update.sh:
 #   test/iso/updates.sh VERSION
 # They are signed with a key made here, never with that of real updates. The test
 # makes its firewall trust build/test.pub.
@@ -10,12 +11,12 @@ arch=$(dpkg --print-architecture)
 cd "$(dirname "$0")/../.."
 all=build/update-$arch/packages
 make() { # name; changes the package in $root first
-	local name=$1 packages=$2 install=$3
+	local name=$1 packages=$2 install=$3 notes=${4:-}
 	sed -i "s/^Version: .*/Version: $version+$name/" "$root/DEBIAN/control"
 	rm -f "$packages"/ngfw_*.deb
 	dpkg-deb --root-owner-group -Zgzip -z1 --build "$root" "$packages/ngfw_$version+${name}_$arch.deb" >/dev/null
 	(cd "$packages" && apt-ftparchive packages . >Packages)
-	build/ngfw-update pack -key "$key" -version "$version+$name" -arch "$arch" -install "$install" "$packages" "build/test-$name.update"
+	build/ngfw-update pack -key "$key" -version "$version+$name" -arch "$arch" -notes "$notes" -install "$install" "$packages" "build/test-$name.update"
 }
 root=$(mktemp -d) few=$(mktemp -d)
 key=$(mktemp -u)
@@ -34,13 +35,15 @@ BROKEN
 chmod 755 "$root/usr/sbin/ngfwd"
 make a.broken "$few" ngfw
 mv "$root/usr/sbin/ngfwd.real" "$root/usr/sbin/ngfwd"
+make b.live "$few" ngfw
 
 hang=$root/usr/share/initramfs-tools/scripts/init-premount/hang
 mkdir -p "$(dirname "$hang")"
 # shellcheck disable=SC2016 # expands later
 printf '#!/bin/sh\n[ "$1" = prereqs ] && exit 0\necho "hanging for the test"\nwhile :; do sleep 1; done\n' >"$hang"
 chmod 755 "$hang"
-make b.hanging "$few" ngfw
+make c.hanging "$few" ngfw
 rm "$hang"
 
-make c.good "$all" "ngfw,ngfw-platform,ngfw-ips,linux-image-$arch"
+echo "Restart: for the test" >"$few/notes"
+make d.good "$all" "ngfw,ngfw-platform,ngfw-ips,linux-image-$arch" "$few/notes"

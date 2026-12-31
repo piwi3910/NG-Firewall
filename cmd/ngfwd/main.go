@@ -193,6 +193,10 @@ func run(o options, sys *system.System, first func() model.Config) error {
 	if err != nil {
 		return err
 	}
+	if err := os.MkdirAll(o.run, 0o755); err != nil {
+		return err
+	}
+	e.Identities().Keep(filepath.Join(o.run, "identities.json"))
 	cen.Attach(e)
 	clu.Attach(e)
 	clu.Central, clu.Certificates, clu.Monitors, clu.Guests, clu.Quarantine = cen, certificates, mon, guest, isolated
@@ -226,6 +230,7 @@ func run(o options, sys *system.System, first func() model.Config) error {
 	if err != nil {
 		return err
 	}
+	s.Auth().Keep(filepath.Join(o.run, "sessions.json"))
 	s.Central, s.Cluster = cen, clu
 	cen.API, cen.Uses = s.CentralHandler(), s.AddressUses
 	ssh.Use(e.Effective, s.Auth(), s.Audit())
@@ -278,6 +283,10 @@ func run(o options, sys *system.System, first func() model.Config) error {
 	s.UseAssistant(helper)
 	s.Updates, s.Acceleration = updates, fast
 	clu.Trial = updates.Trial
+	updates.Unconfirmed = func() bool {
+		_, now := e.Running()
+		return now.ConfirmBy != nil
+	}
 	updates.MayRestart = func(v string) bool {
 		_, now := e.Running()
 		return now.ConfirmBy == nil && clu.MayRestart(v) // a restart undoes a commit that nobody confirmed
@@ -305,9 +314,6 @@ func run(o options, sys *system.System, first func() model.Config) error {
 		clu.Restart = func(ctx context.Context) error {
 			return exec.CommandContext(ctx, "systemctl", "try-restart", "ngfw-dnsmasq.service").Run()
 		}
-	}
-	if err := os.MkdirAll(o.run, 0o755); err != nil {
-		return err
 	}
 	path := filepath.Join(o.run, "api.sock")
 	if err := os.Remove(path); err != nil && !errors.Is(err, fs.ErrNotExist) {

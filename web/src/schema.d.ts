@@ -1912,8 +1912,9 @@ export interface paths {
         get?: never;
         put?: never;
         /**
-         * Install an update next to the running version
-         * @description Traffic goes on meanwhile. The new version is only used after a restart
+         * Install an update
+         * @description An update that changes only our own programs is installed in the running system. Traffic goes on, and only
+         *     programs that changed start again. Other updates are installed on the other partition and used after a restart
          */
         post: operations["installUpdate"];
         delete?: never;
@@ -4121,6 +4122,8 @@ export interface components {
             newer: boolean;
             /** @description It fixes security problems that the running version has */
             security?: boolean;
+            /** @description Why its makers want a restart into it */
+            restart?: string;
         };
         InstalledSystem: {
             /** @description The partition it is on */
@@ -4133,6 +4136,8 @@ export interface components {
              * @enum {string}
              */
             state: "running" | "trial" | "ready" | "previous" | "failed";
+            /** @description Why this version could not go into the running system and needs a restart */
+            reason?: string;
         };
         Drive: {
             /** @description Such as sda, or missing */
@@ -4205,10 +4210,16 @@ export interface components {
             checkError?: string;
             job?: {
                 /** @enum {string} */
-                step: "downloading" | "installing" | "restarting";
+                step: "downloading" | "backing-up" | "installing" | "checking" | "restarting";
                 percent: number;
                 /** @description The work ended with this error */
                 error?: string;
+            };
+            /** @description Newer parts of Debian that the running version does not have yet, because they need a restart */
+            waiting?: {
+                packages: string[];
+                /** Format: date-time */
+                since: string;
             };
             /** @description How the last change of the version ended */
             last?: {
@@ -4218,6 +4229,8 @@ export interface components {
                 from: string;
                 /** @description It did not work and the version before is back */
                 undone: boolean;
+                /** @description The firewall did not restart */
+                live?: boolean;
                 reason?: string;
                 /** Format: date-time */
                 time: string;
@@ -4238,9 +4251,10 @@ export interface components {
             /** @description Days to look on at that time. Empty means every day */
             checkDays?: ("monday" | "tuesday" | "wednesday" | "thursday" | "friday" | "saturday" | "sunday")[];
             /**
-             * @description What happens by itself at the time for installing. Install prepares a newer version next to the
-             *     running one, and you restart into it. Restart also restarts into it, which interrupts all traffic for
-             *     a few minutes. Empty means that you are only told
+             * @description What happens by itself at the time for installing. Install installs a newer version, without a restart
+             *     if that is possible. One that needs a restart is prepared, and you restart into it. Restart also does
+             *     that, which interrupts all traffic for a few minutes, and once parts of Debian have waited for 30 days.
+             *     Empty means that you are only told
              * @enum {string}
              */
             automatic?: "install" | "restart";
@@ -10086,8 +10100,10 @@ export interface operations {
                      * @enum {string}
                      */
                     source: "uploaded" | "online" | "held";
-                    /** @description Restart into the new version when it is installed */
+                    /** @description If it needs a restart, restart into it when it is installed */
                     restart?: boolean;
+                    /** @description Also bring newer parts of Debian, such as the kernel. That always needs a restart. It is allowed for the running version too */
+                    complete?: boolean;
                 };
             };
         };

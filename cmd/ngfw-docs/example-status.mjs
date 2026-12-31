@@ -175,6 +175,7 @@ export const status = {
       { name: "b", version: "0.0.9", installed: ago(61 * day), state: "previous" },
     ],
     online: { version: "0.2.0", built: ago(2 * day), size: 912e6, newer: true },
+    waiting: { packages: ["linux-image-6.12.63+deb13-amd64", "linux-image-amd64"], since: ago(4 * day) },
     checked: ago(90),
     nextCheck: ago(-10 * 60),
     nextInstall: ago(-3 * day),

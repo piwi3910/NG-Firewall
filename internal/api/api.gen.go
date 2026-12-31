@@ -3750,6 +3750,8 @@ func (e TrafficRuleAction) Valid() bool {
 
 // Defines values for UpdateStatusJobStep.
 const (
+	UpdateStatusJobStepBackingUp   UpdateStatusJobStep = "backing-up"
+	UpdateStatusJobStepChecking    UpdateStatusJobStep = "checking"
 	UpdateStatusJobStepDownloading UpdateStatusJobStep = "downloading"
 	UpdateStatusJobStepInstalling  UpdateStatusJobStep = "installing"
 	UpdateStatusJobStepRestarting  UpdateStatusJobStep = "restarting"
@@ -3758,6 +3760,10 @@ const (
 // Valid indicates whether the value is a known member of the UpdateStatusJobStep enum.
 func (e UpdateStatusJobStep) Valid() bool {
 	switch e {
+	case UpdateStatusJobStepBackingUp:
+		return true
+	case UpdateStatusJobStepChecking:
+		return true
 	case UpdateStatusJobStepDownloading:
 		return true
 	case UpdateStatusJobStepInstalling:
@@ -6735,6 +6741,9 @@ type InstalledSystem struct {
 
 	// Name The partition it is on
 	Name string `json:"name"`
+
+	// Reason Why this version could not go into the running system and needs a restart
+	Reason *string `json:"reason,omitempty"`
 
 	// State Running now, running on trial, installed but not used yet, the one from before, or one that did not work
 	State   InstalledSystemState `json:"state"`
@@ -9812,6 +9821,9 @@ type UpdateFile struct {
 	// Notes What is new
 	Notes *string `json:"notes,omitempty"`
 
+	// Restart Why its makers want a restart into it
+	Restart *string `json:"restart,omitempty"`
+
 	// Security It fixes security problems that the running version has
 	Security *bool `json:"security,omitempty"`
 
@@ -9840,7 +9852,10 @@ type UpdateStatus struct {
 	// Last How the last change of the version ended
 	Last *struct {
 		// From The version before
-		From   string    `json:"from"`
+		From string `json:"from"`
+
+		// Live The firewall did not restart
+		Live   *bool     `json:"live,omitempty"`
 		Reason *string   `json:"reason,omitempty"`
 		Time   time.Time `json:"time"`
 
@@ -9864,6 +9879,12 @@ type UpdateStatus struct {
 	Supported bool              `json:"supported"`
 	Systems   []InstalledSystem `json:"systems"`
 	Uploaded  *UpdateFile       `json:"uploaded,omitempty"`
+
+	// Waiting Newer parts of Debian that the running version does not have yet, because they need a restart
+	Waiting *struct {
+		Packages []string  `json:"packages"`
+		Since    time.Time `json:"since"`
+	} `json:"waiting,omitempty"`
 }
 
 // UpdateStatusJobStep defines model for UpdateStatus.Job.Step.
@@ -9871,9 +9892,10 @@ type UpdateStatusJobStep string
 
 // Updates defines model for Updates.
 type Updates struct {
-	// Automatic What happens by itself at the time for installing. Install prepares a newer version next to the
-	// running one, and you restart into it. Restart also restarts into it, which interrupts all traffic for
-	// a few minutes. Empty means that you are only told
+	// Automatic What happens by itself at the time for installing. Install installs a newer version, without a restart
+	// if that is possible. One that needs a restart is prepared, and you restart into it. Restart also does
+	// that, which interrupts all traffic for a few minutes, and once parts of Debian have waited for 30 days.
+	// Empty means that you are only told
 	Automatic *UpdatesAutomatic `json:"automatic,omitempty"`
 
 	// Channel Which versions to offer. Releases is every release, major only the first of each major version, such
@@ -9900,9 +9922,10 @@ type Updates struct {
 	Url *string `json:"url,omitempty"`
 }
 
-// UpdatesAutomatic What happens by itself at the time for installing. Install prepares a newer version next to the
-// running one, and you restart into it. Restart also restarts into it, which interrupts all traffic for
-// a few minutes. Empty means that you are only told
+// UpdatesAutomatic What happens by itself at the time for installing. Install installs a newer version, without a restart
+// if that is possible. One that needs a restart is prepared, and you restart into it. Restart also does
+// that, which interrupts all traffic for a few minutes, and once parts of Debian have waited for 30 days.
+// Empty means that you are only told
 type UpdatesAutomatic string
 
 // UpdatesChannel Which versions to offer. Releases is every release, major only the first of each major version, such
@@ -10599,7 +10622,10 @@ type FindTelegramChatsJSONBody struct {
 
 // InstallUpdateJSONBody defines body for InstallUpdate for application/json ContentType.
 type InstallUpdateJSONBody struct {
-	// Restart Restart into the new version when it is installed
+	// Complete Also bring newer parts of Debian, such as the kernel. That always needs a restart. It is allowed for the running version too
+	Complete *bool `json:"complete,omitempty"`
+
+	// Restart If it needs a restart, restart into it when it is installed
 	Restart *bool `json:"restart,omitempty"`
 
 	// Source The uploaded file, the newer version found online, or the one with security fixes that the channel leaves out
@@ -12091,18 +12117,20 @@ type ClientInterface interface {
 	// Corresponds with PUT /updates/file (the `UploadUpdate` operationId).
 	UploadUpdateWithBody(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
 
-	// InstallUpdateWithBody Install an update next to the running version
+	// InstallUpdateWithBody Install an update
 	//
-	// Traffic goes on meanwhile. The new version is only used after a restart
+	// An update that changes only our own programs is installed in the running system. Traffic goes on, and only
+	// programs that changed start again. Other updates are installed on the other partition and used after a restart
 	//
 	// Takes any type of body and a specified content type.
 	//
 	// Corresponds with POST /updates/install (the `InstallUpdate` operationId).
 	InstallUpdateWithBody(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
 
-	// InstallUpdate Install an update next to the running version
+	// InstallUpdate Install an update
 	//
-	// Traffic goes on meanwhile. The new version is only used after a restart
+	// An update that changes only our own programs is installed in the running system. Traffic goes on, and only
+	// programs that changed start again. Other updates are installed on the other partition and used after a restart
 	//
 	// Takes a body of the `application/json` content type.
 	//
@@ -15327,9 +15355,10 @@ func (c *Client) UploadUpdateWithBody(ctx context.Context, contentType string, b
 	return c.Client.Do(req)
 }
 
-// InstallUpdateWithBody Install an update next to the running version
+// InstallUpdateWithBody Install an update
 //
-// Traffic goes on meanwhile. The new version is only used after a restart
+// An update that changes only our own programs is installed in the running system. Traffic goes on, and only
+// programs that changed start again. Other updates are installed on the other partition and used after a restart
 //
 // Takes any type of body and a specified content type.
 //
@@ -15346,9 +15375,10 @@ func (c *Client) InstallUpdateWithBody(ctx context.Context, contentType string, 
 	return c.Client.Do(req)
 }
 
-// InstallUpdate Install an update next to the running version
+// InstallUpdate Install an update
 //
-// Traffic goes on meanwhile. The new version is only used after a restart
+// An update that changes only our own programs is installed in the running system. Traffic goes on, and only
+// programs that changed start again. Other updates are installed on the other partition and used after a restart
 //
 // Takes a body of the `application/json` content type.
 //
@@ -22847,18 +22877,20 @@ type ClientWithResponsesInterface interface {
 	// Corresponds with PUT /updates/file (the `UploadUpdate` operationId).
 	UploadUpdateWithBodyWithResponse(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*UploadUpdateResponse, error)
 
-	// InstallUpdateWithBodyWithResponse Install an update next to the running version
+	// InstallUpdateWithBodyWithResponse Install an update
 	//
-	// Traffic goes on meanwhile. The new version is only used after a restart
+	// An update that changes only our own programs is installed in the running system. Traffic goes on, and only
+	// programs that changed start again. Other updates are installed on the other partition and used after a restart
 	//
 	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 	//
 	// Corresponds with POST /updates/install (the `InstallUpdate` operationId).
 	InstallUpdateWithBodyWithResponse(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*InstallUpdateResponse, error)
 
-	// InstallUpdateWithResponse Install an update next to the running version
+	// InstallUpdateWithResponse Install an update
 	//
-	// Traffic goes on meanwhile. The new version is only used after a restart
+	// An update that changes only our own programs is installed in the running system. Traffic goes on, and only
+	// programs that changed start again. Other updates are installed on the other partition and used after a restart
 	//
 	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 	//
@@ -32779,9 +32811,10 @@ func (c *ClientWithResponses) UploadUpdateWithBodyWithResponse(ctx context.Conte
 	return ParseUploadUpdateResponse(rsp)
 }
 
-// InstallUpdateWithBodyWithResponse Install an update next to the running version
+// InstallUpdateWithBodyWithResponse Install an update
 //
-// Traffic goes on meanwhile. The new version is only used after a restart
+// An update that changes only our own programs is installed in the running system. Traffic goes on, and only
+// programs that changed start again. Other updates are installed on the other partition and used after a restart
 //
 // Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 //
@@ -32794,9 +32827,10 @@ func (c *ClientWithResponses) InstallUpdateWithBodyWithResponse(ctx context.Cont
 	return ParseInstallUpdateResponse(rsp)
 }
 
-// InstallUpdateWithResponse Install an update next to the running version
+// InstallUpdateWithResponse Install an update
 //
-// Traffic goes on meanwhile. The new version is only used after a restart
+// An update that changes only our own programs is installed in the running system. Traffic goes on, and only
+// programs that changed start again. Other updates are installed on the other partition and used after a restart
 //
 // Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 //
@@ -38454,7 +38488,7 @@ type ServerInterface interface {
 	// UploadUpdate Upload an update
 	// (PUT /updates/file)
 	UploadUpdate(w http.ResponseWriter, r *http.Request)
-	// InstallUpdate Install an update next to the running version
+	// InstallUpdate Install an update
 	// (POST /updates/install)
 	InstallUpdate(w http.ResponseWriter, r *http.Request)
 	// StartSystem Restart the firewall into another installed version
@@ -48319,7 +48353,7 @@ type StrictServerInterface interface {
 	// UploadUpdate Upload an update
 	// (PUT /updates/file)
 	UploadUpdate(ctx context.Context, request UploadUpdateRequestObject) (UploadUpdateResponseObject, error)
-	// InstallUpdate Install an update next to the running version
+	// InstallUpdate Install an update
 	// (POST /updates/install)
 	InstallUpdate(ctx context.Context, request InstallUpdateRequestObject) (InstallUpdateResponseObject, error)
 	// StartSystem Restart the firewall into another installed version
