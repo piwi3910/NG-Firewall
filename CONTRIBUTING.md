@@ -175,6 +175,9 @@ chooses light. Pages get it from the shared parts and never import `src/azrty`:
   select of your own gets `className="field"`.
   Long forms get columns by themselves. Give a rarely needed field `more: true`. A dialog
   should fit on a screen of 1440 by 780 pixels without scrolling.
+- `feature.tsx`: what can be off has a `Feature` at the top of its page. Each choice says what
+  it does, and below them stands what to do next. `PolicyModes` lists the policies it applies
+  to. `about` of a page says what it is, also in the words other firewalls use for it.
 - `making.ts`: options that are names of other entries come from `names()`, `objects.ts` or
   `making()`, so the menu can also add a new one. A new kind goes into `nouns` there and
   into `makers` in `main.tsx`. Options can have a `group`, and long menus get a search.

@@ -8,9 +8,9 @@ Log4Shell. It needs no policy and no module, and works for `https` and `http` se
 
 === "Web interface"
 
-    **Publishing › Published services**: edit the service and choose **Only write them to the log** under **Look for attacks in requests**.
+    **Publishing › Web firewall**: choose **Detect only** for the service. How suspicious to be, and which applications run there, is in the service itself under **More settings**.
 
-    ![Protection that only writes to the log](images/gui/web-firewall/published=shop.png)
+    ![Each service has its own choice](images/gui/web-firewall/web-firewall~look-for-attacks.png)
 
 === "Command line"
 
@@ -26,7 +26,7 @@ for each normal request that shows up, then change to `block`:
 
 === "Web interface"
 
-    **Publishing › Web firewall** lists suspicious requests. **Allow** makes an exception from one. Then edit the service and choose **Stop them**.
+    **Publishing › Web firewall** lists suspicious requests. **Allow** makes an exception from one. Then choose **Detect and block** for the service.
 
     ![The page Web firewall](images/gui/web-firewall/web-firewall.png)
 

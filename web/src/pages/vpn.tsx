@@ -232,7 +232,7 @@ export function Vpn() {
     });
   return (
     <>
-      <PageHead title="VPN" about="Tunnels to other firewalls and to your own devices. A tunnel belongs to a zone, and only policies let its traffic through.">
+      <PageHead title="VPN" about="WireGuard, IPsec, Tailscale and Cloudflare Tunnel: tunnels to other firewalls and to your own devices. A tunnel belongs to a zone, and only policies let its traffic through.">
         {operate && (
           <Button look="main" onClick={() => setOpen({ what: "tunnel" })}>
             <Plus size={16} /> Add tunnel

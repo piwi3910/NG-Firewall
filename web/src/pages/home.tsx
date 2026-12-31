@@ -55,7 +55,7 @@ export const Shaping = () => (
     noun="connection"
     keyField="interface"
     title="Traffic shaping"
-    about="Keeps calls and games smooth while the line is full, and shares it fairly between devices."
+    about="Quality of service (QoS): keeps calls and games smooth while the line is full, and shares it fairly between devices."
     empty="No connection is shaped."
     fresh={() => ({ interface: "" })}
     columns={[
@@ -90,7 +90,7 @@ export function DynamicDns() {
       noun="name"
       keyField="hostname"
       title="Dynamic DNS"
-      about="Names on the internet that follow the address your provider gives you."
+      about="DDNS: names on the internet that follow the address your provider gives you."
       empty="No names yet."
       fresh={() => ({ hostname: "", interface: "", provider: "cloudflare" })}
       columns={[
@@ -160,7 +160,7 @@ export function Discovery() {
   if (!data) return <p className="text-soft">{error?.message ?? "Loading…"}</p>;
   return (
     <>
-      <PageHead title="Discovery and TV" about="Traffic that is meant for many devices at once and does not cross networks by itself." />
+      <PageHead title="Discovery and TV" about="mDNS and IGMP proxy: lets phones find printers and speakers in other networks, and brings the television of your provider to them." />
       <div className="grid items-start gap-5 xl:grid-cols-2">
         {parts.map((p) => (
           <Section key={p.key} part={p} config={data.config} />
