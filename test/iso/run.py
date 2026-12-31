@@ -1151,6 +1151,9 @@ def main():
     sh("ip", "link", "del", "ngfwlan", check=False)
     sh("ip", "tuntap", "add", "ngfwlan", "mode", "tap")
     sh("ip", "addr", "add", "192.168.1.2/24", "dev", "ngfwlan")
+    # The firewall announces itself as the way out for IPv6. Through it, what it
+    # sends to the internet would come back to it for ever.
+    sh("sysctl", "-qw", "net.ipv6.conf.ngfwlan.accept_ra_defrtr=0")
     sh("ip", "link", "set", "ngfwlan", "up")
     # What the tests ping on the other side of the firewall.
     sh("ip", "route", "replace", "10.0.2.0/24", "via", "192.168.1.1")
