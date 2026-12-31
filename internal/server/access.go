@@ -16,6 +16,7 @@ import (
 
 	"github.com/piwi3910/NG-Firewall/internal/api"
 	"github.com/piwi3910/NG-Firewall/internal/auth"
+	"github.com/piwi3910/NG-Firewall/internal/console"
 	"github.com/piwi3910/NG-Firewall/internal/engine"
 	"github.com/piwi3910/NG-Firewall/internal/model"
 	"github.com/piwi3910/NG-Firewall/internal/schema"
@@ -123,11 +124,17 @@ func allowed(op string, c *caller) error {
 func (s *Server) identify(local bool, next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		c := &caller{}
+		peer := console.From(r.Context())
 		if local {
 			c.signedIn = true
 			c.Caller = auth.Caller{Name: rootUser, Rights: everything}
 		} else {
 			c.addr, _, _ = net.SplitHostPort(r.RemoteAddr)
+			if peer != nil {
+				if c.addr = peer.Address; c.addr == console.Local {
+					c.addr = "" // as in the record of root
+				}
+			}
 			if t := tokenOf(r); t != "" {
 				if c.Caller, c.signedIn = s.auth.Lookup(t); c.signedIn && c.Token == "" {
 					c.session = t
@@ -270,7 +277,15 @@ func (s *Server) CreateSession(ctx context.Context, r api.CreateSessionRequestOb
 	if _, ok := model.User(s.engine.View(), r.Body.Username); ok {
 		c.Name = r.Body.Username
 	}
-	login, err := s.auth.Check(c.addr, r.Body.Username, r.Body.Password, model.Str(r.Body.Code))
+	var login auth.Login
+	var err error
+	if peer := console.From(ctx); peer != nil {
+		// Linux saw the password or key. It says who this is, not the request.
+		c.Name = peer.Name
+		login, err = peer.Login(model.Str(r.Body.Code))
+	} else {
+		login, err = s.auth.Check(c.addr, r.Body.Username, r.Body.Password, model.Str(r.Body.Code))
+	}
 	if err != nil {
 		return nil, err
 	}

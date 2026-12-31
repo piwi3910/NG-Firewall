@@ -40,7 +40,7 @@ var (
 // another program, because this one stops in between.
 type Manager struct {
 	client *http.Client
-	system string // the running subvolume, or empty if updates do not work
+	system string // the running one, a or b, or empty if updates do not work
 
 	mu         sync.Mutex
 	url        string
@@ -62,7 +62,8 @@ func NewManager(services bool) *Manager {
 	if _, err := os.Stat(filepath.Join(grubDir, "grub.cfg")); err != nil || !services {
 		return m
 	}
-	if r, err := findRoot(); err == nil {
+	// On a small disk there is only one.
+	if r, err := findRoot(); err == nil && len(r.Systems) == 2 {
 		m.system = r.system
 	}
 	return m

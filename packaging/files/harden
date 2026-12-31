@@ -1,0 +1,58 @@
+#!/bin/sh
+# Takes away from Debian what a firewall does not need. The installer, the images
+# for boards and every update run it in the new system. It can be repeated.
+set -e
+
+# Tools of the installer and of ordinary computers.
+gone=
+for p in apt-listchanges cron cron-daemon-common dhcpcd-base dictionaries-common discover discover-data \
+	eject ifupdown installation-report laptop-detect man-db manpages netcat-traditional os-prober \
+	popularity-contest reportbug tasksel tasksel-data telnet inetutils-telnet vim-common vim-tiny wamerican wget; do
+	case $(dpkg-query -W -f '${db:Status-Status}' "$p" 2>/dev/null) in
+	installed | config-files) gone="$gone $p" ;;
+	esac
+done
+# dpkg keeps what another package needs. That is no reason to stop.
+# shellcheck disable=SC2086 # a list
+[ -z "$gone" ] || dpkg --purge $gone || echo "some of these packages stay:$gone" >&2
+
+# Everybody who works on the machine itself is root. So no program has to give
+# others more rights, except two that services use. dpkg remembers this.
+find /usr /opt -xdev -type f -perm /6000 | while read -r f; do
+	case $f in
+	*/dbus-daemon-launch-helper | */unix_chkpwd) continue ;;
+	esac
+	# shellcheck disable=SC2046 # owner, group and mode
+	dpkg-statoverride --force-statoverride-add --update --add $(stat -c '%U %G' "$f") "0$(stat -c %a "$f" | sed 's/.*\(...\)$/\1/')" "$f"
+done
+
+if [ -d /etc/ssh/sshd_config.d ]; then
+	install -m644 /usr/lib/ngfw/sshd.conf /etc/ssh/sshd_config.d/10-ngfw.conf
+fi
+
+# On the console, users of the firewall sign in like on its web interface, and get
+# its command line. The passwords of Linux count for root alone.
+if ! grep -q ngfw-login /etc/pam.d/login; then
+	sed -i -e '/^@include common-auth/i\
+auth [success=2 default=ignore] pam_succeed_if.so quiet user = root\
+auth requisite pam_exec.so quiet expose_authtok /usr/lib/ngfw/ngfw-login password\
+auth sufficient pam_permit.so' \
+		-e '/^@include common-account/i\
+account sufficient pam_succeed_if.so quiet uid >= 50000 uid <= 59999' \
+		-e '/^@include common-session/i\
+session [success=done default=ignore] pam_succeed_if.so quiet uid >= 50000 uid <= 59999' /etc/pam.d/login
+	grep -q ngfw-login /etc/pam.d/login
+fi
+
+# Debian confines some services with AppArmor, but does not know our directories.
+if [ -d /etc/apparmor.d/local ]; then
+	cat >/etc/apparmor.d/local/usr.sbin.unbound <<-'PROFILE'
+		# From /usr/lib/ngfw/harden
+		/etc/ngfw/generated/** r,
+		/etc/ssl/certs/** r,
+		/usr/share/ca-certificates/** r,
+	PROFILE
+fi
+
+# Updates bring everything, so nothing looks for packages by itself.
+systemctl mask apt-daily.timer apt-daily-upgrade.timer

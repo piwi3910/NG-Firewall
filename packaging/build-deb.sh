@@ -8,7 +8,7 @@ cd "$(dirname "$0")/.."
 root=$(mktemp -d)
 trap 'rm -rf "$root"' EXIT
 chmod 755 "$root"
-for cmd in ngfwd ngfw ngfw-bastion ngfw-apps ngfw-update; do
+for cmd in ngfwd ngfw ngfw-bastion ngfw-apps ngfw-update ngfw-login; do
 	case $cmd in
 	ngfwd) dir=usr/sbin ;;
 	ngfw) dir=usr/bin ;;
@@ -40,6 +40,10 @@ install -Dm644 -t "$root/usr/lib/systemd/system" packaging/units/*
 install -Dm644 packaging/files/chrony-dropin.conf "$root/usr/lib/systemd/system/chrony.service.d/ngfw.conf"
 install -Dm644 packaging/files/chrony.env "$root/usr/lib/ngfw/chrony.env"
 install -Dm755 packaging/files/take-over "$root/usr/lib/ngfw/take-over"
+install -Dm755 packaging/files/harden "$root/usr/lib/ngfw/harden"
+ln -s /usr/bin/ngfw "$root/usr/lib/ngfw/ngfw-shell"
+install -Dm644 packaging/files/pam-ssh "$root/etc/pam.d/ngfw-ssh"
+install -Dm644 packaging/files/sshd.conf "$root/usr/lib/ngfw/sshd.conf"
 install -Dm755 packaging/files/ups-cut "$root/usr/lib/systemd/system-shutdown/ngfw-ups"
 install -Dm755 packaging/files/update-grub "$root/usr/lib/ngfw/update-grub"
 install -Dm755 packaging/files/initramfs-hook "$root/usr/share/initramfs-tools/hooks/ngfw"
@@ -52,6 +56,8 @@ if [ -f build/update.key ]; then
 fi
 install -Dm755 packaging/files/cloudflared-net "$root/usr/lib/ngfw/cloudflared-net"
 install -Dm644 packaging/files/sysctl.conf "$root/usr/lib/sysctl.d/60-ngfw.conf"
+install -Dm644 packaging/files/sysctl-hardening.conf "$root/usr/lib/sysctl.d/61-ngfw-hardening.conf"
+install -Dm644 packaging/files/modprobe.conf "$root/usr/lib/modprobe.d/ngfw.conf"
 install -Dm644 packaging/files/networkd.conf "$root/usr/lib/systemd/networkd.conf.d/60-ngfw.conf"
 install -Dm644 packaging/files/modules.conf "$root/usr/lib/modules-load.d/ngfw.conf"
 install -Dm644 packaging/files/networkd.conf "$root/usr/lib/systemd/networkd.conf.d/ngfw.conf"
@@ -70,7 +76,7 @@ Maintainer: NG Firewall <noreply@github.com>
 Section: net
 Priority: optional
 Installed-Size: $(du -sk "$root" | cut -f1)
-Depends: nftables, iputils-ping, dnsmasq-base, haproxy, snmpd, chrony, ppp, conntrack, conntrackd, tcpdump, unbound, tayga, igmpproxy, iproute2, udev, wireguard-tools, charon-systemd, strongswan-swanctl, libstrongswan-standard-plugins, libcharon-extauth-plugins, libcharon-extra-plugins, frr (>= 10), frr-pythontools, systemd (>= 257), btrfs-progs, dbus, nut-server, freeradius, modemmanager, polkitd, usb-modeswitch, ca-certificates
+Depends: nftables, iputils-ping, dnsmasq-base, haproxy, snmpd, chrony, ppp, conntrack, conntrackd, tcpdump, unbound, tayga, igmpproxy, iproute2, udev, wireguard-tools, charon-systemd, strongswan-swanctl, libstrongswan-standard-plugins, libcharon-extauth-plugins, libcharon-extra-plugins, frr (>= 10), frr-pythontools, systemd (>= 257), btrfs-progs, e2fsprogs, apparmor, libnss-systemd, libpam-modules, dbus, nut-server, freeradius, modemmanager, polkitd, usb-modeswitch, ca-certificates
 Recommends: openssh-server
 Homepage: https://github.com/piwi3910/NG-Firewall
 Description: next generation firewall with one API, web interface and command line
