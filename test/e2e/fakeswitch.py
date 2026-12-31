@@ -3,7 +3,7 @@
 
 The arguments at the end are the devices that the switch sees at its ports.
 GET /all tells everything that is set, without a password."""
-import base64, http.server, json, ssl, sys
+import base64, http.server, json, socketserver, ssl, sys
 
 port, cert, key, *seen = sys.argv[1:]
 one = {
@@ -73,7 +73,12 @@ class Switch(http.server.BaseHTTPRequestHandler):
     do_GET = do_POST = do_PUT = do_PATCH = do_DELETE = serve
 
 
-server = http.server.ThreadingHTTPServer(("", int(port)), Switch)
+class Server(socketserver.ThreadingTCPServer):
+    # The one of http.server looks up its own name first, which takes long without DNS.
+    allow_reuse_address = daemon_threads = True
+
+
+server = Server(("", int(port)), Switch)
 context = ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER)
 context.load_cert_chain(cert, key)
 server.socket = context.wrap_socket(server.socket, server_side=True, do_handshake_on_connect=False)

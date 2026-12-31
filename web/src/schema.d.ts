@@ -2647,11 +2647,11 @@ export interface components {
             /** @description Free text */
             description?: string;
             /**
-             * @description UniFi Network, TP-Link Omada, a MikroTik switch or router with RouterOS 7, or a device with OpenWrt
+             * @description UniFi Network, TP-Link Omada, a MikroTik switch or router with RouterOS 7, a device with OpenWrt, or a switch with SONiC
              * @default unifi
              * @enum {string}
              */
-            type: "unifi" | "omada" | "mikrotik" | "openwrt";
+            type: "unifi" | "omada" | "mikrotik" | "openwrt" | "sonic";
             /**
              * @description Address and port of its web interface, such as 192.168.1.5:8443. Without a port the usual one is used
              * @default
@@ -2659,7 +2659,7 @@ export interface components {
             address: string;
             /** @description Site on the controller, for UniFi and Omada. Empty means the first */
             site?: string;
-            /** @description Local account on the controller, without a second factor. For UniFi, MikroTik and OpenWrt */
+            /** @description Local account on the controller, without a second factor. For all but Omada */
             username?: string;
             /**
              * Format: password

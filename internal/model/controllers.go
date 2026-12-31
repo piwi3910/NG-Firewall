@@ -18,7 +18,7 @@ var (
 func ControllerAddress(c api.Controller) (host, port string, ok bool) {
 	host, port, err := net.SplitHostPort(c.Address)
 	if err != nil {
-		host, port = c.Address, map[api.ControllerType]string{api.ControllerTypeUnifi: "443", api.ControllerTypeOmada: "8043", api.ControllerTypeMikrotik: "443", api.ControllerTypeOpenwrt: "443"}[c.Type]
+		host, port = c.Address, map[api.ControllerType]string{api.ControllerTypeUnifi: "443", api.ControllerTypeOmada: "8043", api.ControllerTypeMikrotik: "443", api.ControllerTypeOpenwrt: "443", api.ControllerTypeSonic: "443"}[c.Type]
 	}
 	n, err := strconv.Atoi(port)
 	return host, port, err == nil && n > 0 && n < 65536 && host != "" && HostOrAddress(host)
@@ -47,7 +47,7 @@ func (v *checker) controllers() {
 			if Str(c.Key) == "" {
 				v.add(p("key"), "Give an API key, or the client ID and client secret of an application")
 			}
-		case api.ControllerTypeMikrotik, api.ControllerTypeOpenwrt:
+		case api.ControllerTypeMikrotik, api.ControllerTypeOpenwrt, api.ControllerTypeSonic:
 			if !account {
 				v.add(p("username"), "Give a user of the device and its password")
 			}

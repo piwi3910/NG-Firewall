@@ -301,24 +301,11 @@ func (w wrt) vlan(n int) section {
 	return nil
 }
 
-// base is the number that stands for the network without one: that of the
-// untagged devices at the port to the firewall, or 1.
-func (w wrt) base() int {
-	for _, s := range w.vlans {
-		for _, p := range s.list("ports") {
-			if port, tagged, _ := member(p); port == w.uplink && w.uplink != "" && !tagged {
-				n, _ := strconv.Atoi(s.text("vlan"))
-				return n
-			}
-		}
-	}
-	return 1
-}
-
-// number turns what the switch uses into what the firewall sees.
+// number turns what the switch uses into what the firewall sees. VLAN 1 is the
+// network without a number, as usual.
 func (w wrt) number(s string) int {
 	n, _ := strconv.Atoi(s)
-	if n == w.base() {
+	if n == 1 {
 		return 0
 	}
 	return n
@@ -638,10 +625,7 @@ func (o *openwrt) SetPort(ctx context.Context, f Facts, _, port string, vlan int
 	if len(w.vlans) == 0 {
 		return errors.New("VLAN filtering is off on the device. Turn it on there first")
 	}
-	to := w.vlan(vlan)
-	if vlan == 0 {
-		to = w.vlan(w.base())
-	}
+	to := w.vlan(max(vlan, 1))
 	if to == nil {
 		return fmt.Errorf("the device does not know %s", vlanName(vlan))
 	}

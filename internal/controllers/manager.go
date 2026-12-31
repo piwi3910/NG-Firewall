@@ -5,6 +5,7 @@ import (
 	"crypto/sha256"
 	"encoding/hex"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"log/slog"
 	"slices"
@@ -240,7 +241,9 @@ func (m *Manager) write(ctx context.Context, c model.Config, x api.Controller, e
 		if on == was || slices.Contains(w.MACs, a) {
 			continue
 		}
-		if err := e.link.Block(ctx, a, on); err != nil {
+		if err := e.link.Block(ctx, a, on); errors.Is(err, ErrUnsupported) {
+			return nil // the firewall itself still keeps it in quarantine
+		} else if err != nil {
 			return fmt.Errorf("the quarantine of %s was not passed on: %w", a, err)
 		}
 		if on {

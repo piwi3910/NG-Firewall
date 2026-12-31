@@ -687,7 +687,10 @@ def t_switches():
     vlans = lambda: [v["vlan-ids"] for v in there()["interface/bridge/vlan"]]
     entry = {"name": "office", "type": "mikrotik", "address": "192.168.1.10:8443", "username": "firewall", "password": "switch-password"}
     try:
-        wait(there, "the switch")
+        try:
+            wait(there, "the switch", 20)
+        except RuntimeError:
+            raise RuntimeError("the switch does not answer: " + open(f"{tmp}/switch.log").read()[-300:] + sh("curl -skv --noproxy 192.168.1.10 https://192.168.1.10:8443/all 2>&1 | tail -3", "lan", check=False).stdout)
         # It is checked before the commit, and gets no password before its certificate is accepted.
         edit(lambda c: c.update(controllers=[entry]))
         s = api("POST", "/controllers/office/scan")
