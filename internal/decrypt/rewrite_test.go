@@ -1,6 +1,7 @@
 package decrypt
 
 import (
+	"context"
 	"crypto/tls"
 	"crypto/x509"
 	"io"
@@ -51,7 +52,9 @@ func website(t *testing.T, s Settings, h2 bool, answer http.HandlerFunc) (*world
 	w.address = l.Addr().String()
 	c := &http.Client{Timeout: 10 * time.Second, Transport: &http.Transport{
 		ForceAttemptHTTP2: h2, TLSClientConfig: &tls.Config{RootCAs: w.devices},
-		Dial: func(string, string) (net.Conn, error) { return net.Dial("tcp", w.address) },
+		DialContext: func(ctx context.Context, _, _ string) (net.Conn, error) {
+			return new(net.Dialer).DialContext(ctx, "tcp", w.address)
+		},
 	}}
 	t.Cleanup(c.CloseIdleConnections)
 	return w, c
