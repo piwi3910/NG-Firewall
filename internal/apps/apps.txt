@@ -701,7 +701,7 @@ ea | EA Games | games | ea |
 ubisoft | Ubisoft | games | ubisoft |
 blizzard | Battle.net | games | blizzard |
 activision | Activision and Call of Duty | games | activision |
-geforce-now | GeForce NOW | games |  | cloudmatchbeta.nvidiagrid.net, geforcenow.com, gfn.nvidia.com
+geforce-now | GeForce NOW | games |  | nvidiagrid.net, geforcenow.com, gfn.nvidia.com
 xbox-cloud | Xbox Cloud Gaming | games, xbox |  | gssv-play-prod.xboxlive.com, xgpuweb.gssv-play-prod.xboxlive.com, xgpuwebf2p.gssv-play-prod.xboxlive.com, core.gssv-play-prod.xboxlive.com
 amazon-luna | Amazon Luna | games, amazon |  | luna.amazon.com, luna.amazon.de, luna.amazon.co.uk
 boosteroid | Boosteroid | games |  | boosteroid.com

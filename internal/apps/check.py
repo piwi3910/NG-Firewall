@@ -3,6 +3,9 @@
 up to date by others. Needs dig and access to DNS."""
 import concurrent.futures, os, re, subprocess, sys
 
+# DNS denies these, although there are servers below them.
+only_below = {"nvidiagrid.net"}
+
 def status(domain):
     for server in ("@1.1.1.1", "@8.8.8.8", "@9.9.9.9"):
         out = subprocess.run(["dig", server, "+time=3", "+tries=2", "+noall", "+comments", domain, "A"], capture_output=True, text=True).stdout
@@ -19,7 +22,7 @@ with open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "apps.txt")) 
             domains |= {d: parts[0] for d in parts[4].split(", ") if d}
 with concurrent.futures.ThreadPoolExecutor(20) as pool:
     results = dict(zip(domains, pool.map(status, domains)))
-gone = [d for d, s in results.items() if s == "NXDOMAIN"]
+gone = [d for d, s in results.items() if s == "NXDOMAIN" and d not in only_below]
 for d in gone:
     print(f"{domains[d]}: {d} does not exist")
 unsure = [d for d, s in results.items() if s == "no answer"]
