@@ -715,6 +715,7 @@ def t_users():
     def gone(c):
         c["policies"] = [p for p in c["policies"] if not p.get("users")]
         c["services"] = [s for s in c["services"] if s["name"] != "long"]
+        c["devices"] = [d for d in c["devices"] if d["name"] != "tablet"]
     commit(gone)
 
 
@@ -809,7 +810,8 @@ def t_telemetry():
         e = ended()
         assert e["source"]["nat"]["ip"] == "203.0.113.2" and e["observer"]["ingress"]["zone"] == "inside" and e["observer"]["egress"]["zone"] == "outside", e
         assert e["destination"]["bytes"] >= 30000000 and e["event"]["duration"] > 0 and e["rule"]["name"] == "inside-to-internet", e
-        assert any(e["event"]["code"] == "policy-allow" and e["rule"]["name"] == "guest-web" for e in entries()), "no policy"
+        # With reports, it waits a moment for the name of the server.
+        wait(lambda: any(e["event"]["code"] == "policy-allow" and e["rule"]["name"] == "guest-web" for e in entries()), "the policy of a connection")
         wait(lambda: state()["flows"]["sent"] >= 4, "the flow records")
         capture.send_signal(signal.SIGTERM); capture.wait(20)
         out = sh(f"nfdump -R {flows} -q -o 'fmt:%sa %da %sp %dp %byt %in %out %nsa' 'port 7100'").stdout
@@ -2495,7 +2497,7 @@ for l in sys.stdin: print(say(b"more"))
     assert any(d["name"] == "waiting" for d in api("GET", "/config/draft")["config"]["devices"])
 
     def counted():
-        lists = {l["by"]: {r["key"]: r for r in l["rows"]} for l in api("GET", "/reports/traffic?range=hour&by=site&by=device&by=policy")["lists"]}
+        lists = {l["by"]: {r["key"]: r for r in l["rows"]} for l in api("GET", "/reports/traffic?range=hour&by=site&by=device&by=policy&limit=100")["lists"]}
         return lists if lists["site"].get("example.org", {}).get("count", 0) >= 2 and lists["site"].get("example.com", {}).get("blocked") else None
     found = wait(counted, "the report", 90)
     assert found["site"]["example.com"]["blocked"] == 1 and found["site"]["example.org"]["blocked"] == 0, found
