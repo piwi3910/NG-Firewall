@@ -28,7 +28,7 @@ dpkg-deb -R "$all/ngfw_${version}_$arch.deb" "$root"
 mv "$root/usr/sbin/ngfwd" "$root/usr/sbin/ngfwd.real"
 cat >"$root/usr/sbin/ngfwd" <<'BROKEN'
 #!/bin/sh
-case "$*" in *-check* | *-rules-only*) exec /usr/sbin/ngfwd.real "$@" ;; esac
+case "$*" in *-check* | *-rules-only*) exec "$0.real" "$@" ;; esac
 echo "broken for the test" >&2
 exit 1
 BROKEN
