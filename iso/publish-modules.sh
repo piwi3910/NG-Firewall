@@ -23,7 +23,8 @@ done | jq -s --slurpfile old "$list" '
 	| .modules = ([(.modules // [])[] | select(. as $o | $new | all(.module != $o.module or .architecture != $o.architecture))] + $new)' >"$list.new"
 mv "$list.new" "$list"
 gh release upload channels --repo "$GITHUB_REPOSITORY" --clobber "$list"
-gh api "repos/$GITHUB_REPOSITORY/releases/tags/channels" --jq '.assets[].name' | grep '^module-' | while read -r a; do
+gh api "repos/$GITHUB_REPOSITORY/releases/tags/channels" --jq '.assets[].name' | while read -r a; do
+	[[ $a == module-* ]] || continue
 	jq -e --arg a "/$a" 'any(.modules[]; .url | endswith($a))' "$list" >/dev/null ||
 		gh release delete-asset channels "$a" --repo "$GITHUB_REPOSITORY" --yes
 done
