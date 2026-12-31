@@ -18,7 +18,7 @@ jobs:
       - uses: actions/setup-go@v7
         with: { go-version-file: go.mod }
       - uses: actions/setup-node@v7
-        with: { node-version: 22 }
+        with: { node-version: 26 }
       - run: pipx install --quiet "$(cat docs/requirements.txt)" --include-deps
       - run: make docs
       - uses: actions/upload-pages-artifact@v4
