@@ -205,6 +205,40 @@ func TestGoogleAccounts(t *testing.T) {
 	}
 }
 
+func TestMicrosoftAccounts(t *testing.T) {
+	const tenant = "0f5e9a3c-1111-4222-8333-444455556666"
+	p := api.Provider{Issuer: model.Ptr("https://login.microsoftonline.com/" + tenant + "/v2.0")}
+	for name, c := range map[string]struct {
+		claims map[string]any
+		email  string
+	}{
+		"with a mailbox":     {map[string]any{"tid": tenant, "email": "Anna@example.com", "preferred_username": "anna@corp.example.com"}, "anna@example.com"},
+		"without a mailbox":  {map[string]any{"tid": tenant, "preferred_username": "anna@corp.example.com"}, "anna@corp.example.com"},
+		"another directory":  {map[string]any{"tid": "0f5e9a3c-1111-4222-8333-000000000000", "email": "anna@example.com"}, ""},
+		"no directory":       {map[string]any{"email": "anna@example.com"}, ""},
+		"an unproven domain": {map[string]any{"tid": tenant, "email": "anna@example.com", "xms_edov": false}, ""},
+		"a proven domain":    {map[string]any{"tid": tenant, "email": "anna@example.com", "xms_edov": "1"}, "anna@example.com"},
+	} {
+		c.claims["groups"] = []any{"9d1c"}
+		if who, err := readClaims(p, c.claims); (err == nil) != (c.email != "") || err == nil && (who.email != c.email || len(who.groups) != 1) {
+			t.Errorf("%s: %+v %v", name, who, err)
+		}
+	}
+	// Everybody with a Microsoft account must not get in.
+	c := engine.FirstConfig([]string{"a0", "b0"})
+	for issuer, ok := range map[string]bool{*p.Issuer: true, "https://login.microsoftonline.com/common/v2.0": false, "https://login.microsoftonline.com/organizations/v2.0": false, "https://login.microsoftonline.com/" + tenant: false} {
+		c.SignIn.Url = model.Ptr("https://fw.example.com")
+		c.SignIn.Providers = &[]api.Provider{{Name: "ms", Type: api.ProviderTypeOidc, Issuer: &issuer, ClientId: model.Ptr("x"), ClientSecret: model.Ptr("y")}}
+		found := false
+		for _, x := range model.Validate(c) {
+			found = found || strings.Contains(strings.Join(x.Path, "/"), "issuer")
+		}
+		if found == ok {
+			t.Errorf("%s: problem %v", issuer, found)
+		}
+	}
+}
+
 type spFor struct{ sp *saml.EntityDescriptor }
 
 func (s spFor) GetServiceProvider(*http.Request, string) (*saml.EntityDescriptor, error) {

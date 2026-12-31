@@ -75,16 +75,20 @@ func (c *CLI) showVPN(ctx context.Context) error {
 			fmt.Fprintf(c.Out, "Addresses: %s\n", strings.Join(*t.Addresses, ", "))
 		}
 		c.table(func(w io.Writer) {
-			fmt.Fprintln(w, "PEER\tSTATE\tFROM\tADDRESSES\tSINCE\tRECEIVED\tSENT")
+			fmt.Fprintln(w, "PEER\tSTATE\tPOST-QUANTUM\tFROM\tADDRESSES\tSINCE\tRECEIVED\tSENT")
 			for _, p := range t.Peers {
 				state, since := "down", "-"
 				if p.Connected {
 					state = "up"
 				}
+				pq := "-"
+				if p.PostQuantum != nil {
+					pq = map[bool]string{true: "yes", false: "no"}[*p.PostQuantum]
+				}
 				if p.Since != nil {
 					since = stamp(*p.Since)
 				}
-				fmt.Fprintf(w, "%s\t%s\t%s\t%s\t%s\t%s\t%s\n", p.Name, state, or(p.Endpoint, "-"), strings.Join(p.Addresses, ", "), since, size(p.RxBytes), size(p.TxBytes))
+				fmt.Fprintf(w, "%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\n", p.Name, state, pq, or(p.Endpoint, "-"), strings.Join(p.Addresses, ", "), since, size(p.RxBytes), size(p.TxBytes))
 			}
 		})
 		fmt.Fprintln(c.Out)

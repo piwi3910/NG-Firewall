@@ -195,12 +195,27 @@ func (c *CLI) operational(ctx context.Context, ws []string) error {
 		return c.saveRecording(ctx, ws[1:])
 	case "test":
 		return c.test(ctx, ws[1:])
+	case "find":
+		return c.findDevices(ctx, ws[1:])
 	case "free-address":
 		return c.freeAddress(ctx, ws[1:])
 	case "capture":
 		return c.capture(ctx, ws[1:])
 	case "update":
 		return c.update(ctx, ws[1:])
+	case "make":
+		if len(ws) != 2 || !strings.HasPrefix("decryption-certificate", ws[1]) {
+			return errors.New("use: make decryption-certificate")
+		}
+		var a api.DecryptionAuthority
+		r, err := c.Client.MakeDecryptionAuthority(ctx)
+		if err := read(r, err, &a); err != nil {
+			return err
+		}
+		c.trust(a)
+		return nil
+	case "drive":
+		return c.drive(ctx, ws[1:])
 	case "renew":
 		if _, err := conf.Pick(arg(ws, 1), []string{"certificate"}); err != nil || len(ws) != 3 {
 			return errors.New("use: renew certificate <name>")
@@ -222,6 +237,12 @@ func (c *CLI) operational(ctx context.Context, ws []string) error {
 		return c.twoFactor(ctx, ws[1:])
 	case "token":
 		return c.token(ctx, ws[1:])
+	case "quarantine":
+		return c.quarantine(ctx, ws[1:])
+	case "block":
+		return c.block(ctx, ws[1:])
+	case "unblock":
+		return c.unblock(ctx, ws[1:])
 	case "voucher":
 		return c.voucher(ctx, ws[1:])
 	case "central":
@@ -415,6 +436,11 @@ func (c *CLI) show(ctx context.Context, ws []string) error {
 				line("Firewall", "shutting down")
 			}
 		})
+	case "time":
+		if arg(ws, 1) == "devices" {
+			return c.showTimeDevices(ctx)
+		}
+		return c.showTime(ctx)
 	case "sdwan":
 		return c.showSdwan(ctx)
 	case "telemetry":
@@ -450,7 +476,7 @@ func (c *CLI) show(ctx context.Context, ws []string) error {
 			return err
 		}
 		c.table(func(w io.Writer) {
-			fmt.Fprintln(w, "OBJECT\tTYPE\tENTRIES\tCONTENTS")
+			fmt.Fprintln(w, "OBJECT\tTYPE\tCONTENTS\tENTRIES\tNOW")
 			for _, o := range s {
 				if arg(ws, 1) != "" && arg(ws, 1) != o.Name {
 					continue
@@ -460,12 +486,21 @@ func (c *CLI) show(ctx context.Context, ws []string) error {
 				if len(show) > 3 && arg(ws, 1) == "" {
 					show, more = show[:3], ", ..."
 				}
-				fmt.Fprintf(w, "%s\t%s\t%d\t%s%s\n", o.Name, o.Type, o.Count, strings.Join(show, ", "), more)
+				contents := "static"
+				if o.Live {
+					contents = "dynamic"
+				}
+				fmt.Fprintf(w, "%s\t%s\t%s\t%d\t%s%s\n", o.Name, o.Type, contents, o.Count, strings.Join(show, ", "), more)
 				if o.Error != nil {
-					fmt.Fprintf(w, "\t\t\tLast update failed: %s\n", *o.Error)
+					fmt.Fprintf(w, "\t\t\t\tLast update failed: %s\n", *o.Error)
 				}
 			}
 		})
+		for _, o := range s {
+			if arg(ws, 1) == o.Name {
+				fmt.Fprintln(c.Out, "From:", o.Origin)
+			}
+		}
 	case "routes":
 		var s api.RouteTable
 		p := api.GetRoutesParams{}
@@ -527,6 +562,10 @@ func (c *CLI) show(ctx context.Context, ws []string) error {
 		return c.showEvpn(ctx)
 	case "log":
 		return c.log(ctx, ws[1:])
+	case "quarantine":
+		return c.showQuarantine(ctx)
+	case "blocked":
+		return c.showBlocked(ctx)
 	case "threats":
 		return c.showThreats(ctx)
 	case "threat-feeds":
@@ -543,6 +582,8 @@ func (c *CLI) show(ctx context.Context, ws []string) error {
 		return c.showServices(ctx, strings.Join(ws[1:], " "))
 	case "apps":
 		return c.showApps(ctx, strings.Join(ws[1:], " "))
+	case "drives":
+		return c.showDrives(ctx)
 	case "updates":
 		return c.showUpdates(ctx)
 	case "modules":
@@ -575,22 +616,30 @@ func (c *CLI) show(ctx context.Context, ws []string) error {
 		return c.showTraffic(ctx)
 	case "usage":
 		return c.showUsage(ctx, arg(ws, 1))
+	case "report":
+		return c.showReport(ctx, ws[1:])
 	case "dynamic-dns":
 		return c.showDynamicDNS(ctx)
 	case "alerts":
 		return c.showAlerts(ctx)
+	case "backups":
+		return c.showBackups(ctx)
 	case "vpn":
 		return c.showVPN(ctx)
 	case "vpn-certificate":
 		return c.showVPNCertificate(ctx)
 	case "certificates":
 		return c.certificates(ctx)
+	case "dns-providers":
+		return c.dnsProviders(ctx, arg(ws, 1))
 	case "published-services":
 		return c.published(ctx)
 	case "users":
 		return c.showUsers(ctx)
 	case "devices":
-		return c.showDevices(ctx)
+		return c.showDevices(ctx, arg(ws, 1))
+	case "device-traffic":
+		return c.showDeviceTraffic(ctx, strings.Join(ws[1:], " "))
 	case "bastion":
 		return c.showBastion(ctx)
 	case "radius":
@@ -748,6 +797,8 @@ func (c *CLI) configure(ctx context.Context, ws []string) error {
 		return c.print(ctx, c.cached, rest)
 	case "commit":
 		return c.commit(ctx, rest)
+	case "find":
+		return c.findDevices(ctx, ws[1:])
 	case "free-address":
 		return c.freeAddress(ctx, rest)
 	case "vpn-client":
@@ -755,25 +806,7 @@ func (c *CLI) configure(ctx context.Context, ws []string) error {
 	case "app":
 		return c.app(ctx, rest)
 	case "rollback":
-		n, err := strconv.Atoi(arg(rest, 0))
-		if err != nil {
-			return errors.New("use: rollback <number>. 0 is the running version, 1 the one before")
-		}
-		h, err := c.history(ctx)
-		if err != nil {
-			return err
-		}
-		i := slices.IndexFunc(h, func(v api.Version) bool { return v.Current })
-		if i < 0 || n < 0 || i+n >= len(h) {
-			return errors.New("there is no such version")
-		}
-		var d api.Draft
-		r, err := c.Client.LoadVersion(ctx, api.LoadRequest{Version: h[i+n].Version})
-		if err := read(r, err, &d); err != nil {
-			return err
-		}
-		fmt.Fprintf(c.Out, "Version %d is in the draft. Type commit to use it\n", h[i+n].Version)
-		return c.keep(d)
+		return c.rollback(ctx, rest)
 	case "load":
 		if len(rest) != 1 {
 			return errors.New("use: load <file>")
@@ -851,41 +884,58 @@ func (c *CLI) commit(ctx context.Context, ws []string) error {
 	if err := c.load(ctx); err != nil {
 		return err
 	}
+	req, check, err := commitRequest(ws)
+	if err != nil {
+		return err
+	}
+	if check {
+		if len(c.draft.Problems) > 0 {
+			return &apiError{api.Error{Message: "The draft has problems", Problems: &c.draft.Problems}}
+		}
+		fmt.Fprintf(c.Out, "No problems found in %d change(s)\n", len(c.draft.Changes))
+		return nil
+	}
+	req.Revision = c.draft.Revision
+	r, err := c.Client.CommitDraft(ctx, req)
+	return c.committed(ctx, r, err)
+}
+
+// commitRequest reads the words after commit.
+func commitRequest(ws []string) (q api.CommitRequest, check bool, err error) {
 	// A mistake that cuts off the administrator must not last, so going back is
 	// the rule here, as in the web interface.
 	m := 5
-	req := api.CommitRequest{Revision: c.draft.Revision, ConfirmMinutes: &m}
+	q.ConfirmMinutes = &m
 	for i := 0; i < len(ws); i++ {
 		w, err := conf.Pick(ws[i], []string{"check", "confirmed", "permanent", "comment"})
 		if err != nil {
-			return err
+			return q, false, err
 		}
 		switch w {
 		case "check":
-			if len(c.draft.Problems) > 0 {
-				return &apiError{api.Error{Message: "The draft has problems", Problems: &c.draft.Problems}}
-			}
-			fmt.Fprintf(c.Out, "No problems found in %d change(s)\n", len(c.draft.Changes))
-			return nil
+			return q, true, nil
 		case "confirmed":
 			if n, err := strconv.Atoi(arg(ws, i+1)); err == nil {
 				m = n
 				i++
 			}
 			if m < 1 || m > 60 {
-				return errors.New("confirm within 1 to 60 minutes")
+				return q, false, errors.New("confirm within 1 to 60 minutes")
 			}
 		case "permanent":
 			m = 0
 		case "comment":
 			if i++; i >= len(ws) {
-				return errors.New("give the comment in quotes")
+				return q, false, errors.New("give the comment in quotes")
 			}
-			req.Comment = &ws[i]
+			q.Comment = &ws[i]
 		}
 	}
+	return q, false, nil
+}
+
+func (c *CLI) committed(ctx context.Context, r *http.Response, err error) error {
 	var v api.Version
-	r, err := c.Client.CommitDraft(ctx, req)
 	if err := read(r, err, &v); err != nil {
 		return err
 	}
@@ -894,6 +944,72 @@ func (c *CLI) commit(ctx context.Context, ws []string) error {
 		fmt.Fprintf(c.Out, "Type confirm before %s, or the previous version returns\n", v.ConfirmBy.Local().Format("15:04:05"))
 	}
 	return c.load(ctx)
+}
+
+// rollback shows what an earlier version would change, and loads it into the
+// draft or commits it at once.
+func (c *CLI) rollback(ctx context.Context, ws []string) error {
+	n, err := strconv.Atoi(arg(ws, 0))
+	if err != nil {
+		return errors.New("use: rollback <number>. 0 is the running version, 1 the one before")
+	}
+	var q api.CommitRequest
+	check, now := false, len(ws) > 1
+	if now {
+		if _, err := conf.Pick(ws[1], []string{"commit"}); err != nil {
+			return errors.New("after the number, only commit can follow")
+		}
+		if q, check, err = commitRequest(ws[2:]); err != nil {
+			return err
+		}
+	}
+	h, err := c.history(ctx)
+	if err != nil {
+		return err
+	}
+	i := slices.IndexFunc(h, func(v api.Version) bool { return v.Current })
+	if i < 0 || n < 0 || i+n >= len(h) {
+		return errors.New("there is no such version")
+	}
+	version := h[i+n].Version
+	if now && n == 0 {
+		return fmt.Errorf("version %d is already running", version)
+	}
+	if check {
+		var d api.VersionDetail
+		r, err := c.Client.GetVersion(ctx, version)
+		if err := read(r, err, &d); err != nil {
+			return err
+		}
+		if d.Restore == nil {
+			return fmt.Errorf("version %d is already running", version)
+		}
+		c.compare(d.Restore.Changes)
+		if len(d.Restore.Problems) > 0 {
+			return &apiError{api.Error{Message: fmt.Sprintf("Version %d has problems", version), Problems: &d.Restore.Problems}}
+		}
+		return nil
+	}
+	if err := c.load(ctx); err != nil {
+		return err
+	}
+	// Number 0 is a way to drop them.
+	if x := len(c.draft.Changes); x > 0 && n > 0 {
+		return fmt.Errorf("the draft has %d uncommitted change(s), which this would drop. Commit them, or type discard first", x)
+	}
+	if now {
+		q.Revision = c.draft.Revision
+		r, err := c.Client.RestoreVersion(ctx, version, q)
+		return c.committed(ctx, r, err)
+	}
+	var d api.Draft
+	r, err := c.Client.LoadVersion(ctx, api.LoadRequest{Version: version})
+	if err := read(r, err, &d); err != nil {
+		return err
+	}
+	c.compare(d.Changes)
+	fmt.Fprintf(c.Out, "Version %d is in the draft. Type commit to use it\n", version)
+	return c.keep(d)
 }
 
 const helpText = `Type ? at any point to see what can follow, and Tab to complete a word.
@@ -907,6 +1023,7 @@ Words can be shortened: "sh int" is "show interfaces".
   commit confirmed 20       the same with 20 minutes
   commit permanent          use the draft for good, such as in a script
   rollback 1                load the previous version into the draft
+  rollback 1 commit         go back to it at once, and return unless you confirm
 `
 
 // Interactive reads lines from a terminal until the user leaves.

@@ -36,29 +36,31 @@ const (
 )
 
 // Start restarts the machine into another system on the disk, on trial.
-func Start(name string) (err error) {
-	r, err := findRoot()
+func Start(name string) error {
+	r, s, err := ready()
 	if err != nil {
 		return err
 	}
-	s, err := readState()
-	if err != nil {
-		return err
-	}
-	env, err := readEnv()
-	if err != nil {
-		return err
-	}
-	x := s.find(name)
 	switch {
-	case x == nil:
+	case s.find(name) == nil:
 		return errors.New("there is no such system on the disk")
 	case name == r.system:
 		return errors.New("this version runs already")
-	case s.Trial != nil || env[envGood] != r.system:
-		return errors.New("the running version has not proven itself yet. Try again in a few minutes")
+	case r.Mirror != nil && r.Mirror.First != nil:
+		return errors.New("the drives are still being mirrored. Try again later")
 	}
-	_ = Job{Step: StepRestart}.save()
+	return startOnTrial(r, s, Trial{System: name, From: r.system}, Job{Step: StepRestart}.save, func() error {
+		if err := saveConfig(r.system); err != nil {
+			return fmt.Errorf("keeping a copy of the configuration: %w", err)
+		}
+		return errors.Join(writeMenu(r, s.Systems), grubEnv{envGood: r.system, envTrial: name}.save())
+	})
+}
+
+// startOnTrial restarts the machine after prepare told the boot loader what to
+// try.
+func startOnTrial(r root, s State, t Trial, report, prepare func() error) (err error) {
+	_ = report()
 	time.Sleep(time.Second) // for the answer to whoever asked
 	before, err := look(context.Background())
 	if err != nil {
@@ -76,14 +78,12 @@ func Start(name string) (err error) {
 			err = errors.Join(err, s.save(), grubEnv{envGood: r.system}.save(), e)
 		}
 	}()
-	if err := saveConfig(r.system); err != nil {
-		return fmt.Errorf("keeping a copy of the configuration: %w", err)
-	}
-	s.Trial = &Trial{System: name, From: r.system, Time: time.Now(), Before: before}
+	t.Time, t.Before = time.Now(), before
+	s.Trial = &t
 	if err := s.save(); err != nil {
 		return err
 	}
-	if err := errors.Join(writeMenu(r, s.Systems), grubEnv{envGood: r.system, envTrial: name}.save()); err != nil {
+	if err := prepare(); err != nil {
 		return err
 	}
 	return restart()
@@ -191,6 +191,13 @@ func undo(r root, s State, env grubEnv) error {
 	}
 	if x := s.find(failed); x != nil {
 		x.Failed = true
+	}
+	last.Mirror = failed == mirrorEntry
+	if last.Mirror {
+		r.Next = ""
+		if err := r.save(); err != nil {
+			return err
+		}
 	}
 	s.Trial, s.Last = nil, &last
 	return errors.Join(s.save(), grubEnv{envGood: r.system}.save(), writeMenu(r, s.Systems))
@@ -410,8 +417,16 @@ func keep(r root) error {
 		return err
 	}
 	last := Last{Version: s.version(r.system), From: s.version(s.Trial.From), Time: time.Now()}
+	last.Mirror = s.Trial.Mirror
 	if err := (grubEnv{envGood: r.system}).save(); err != nil {
 		return giveUp("The boot loader could not be told: " + err.Error())
+	}
+	if s.Trial.Mirror && r.Mirror != nil && r.Mirror.First != nil {
+		if err := r.Mirror.First.moveOver(); err != nil {
+			return giveUp("The boot loader of the first drive could not be told: " + err.Error())
+		}
+		without := s.Trial.Without
+		s.Systems = slices.DeleteFunc(s.Systems, func(x System) bool { return x.Name == without })
 	}
 	disarm()
 	s.Trial, s.Last = nil, &last

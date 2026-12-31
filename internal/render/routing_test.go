@@ -22,10 +22,13 @@ address partners type dynamic
 `
 
 // config runs set commands on a new firewall with eth0 outside, eth1 inside,
-// eth2 to another router and eth3 to a second provider.
+// eth2 to another router and eth3 to a second provider. Reporting is off, which
+// would look into every connection. See TestReporting.
 func config(t *testing.T, commands string) model.Config {
 	t.Helper()
-	x, err := conf.ToTree(engine.FirstConfig([]string{"eth0", "eth1"}))
+	first := engine.FirstConfig([]string{"eth0", "eth1"})
+	first.Reporting = nil
+	x, err := conf.ToTree(first)
 	if err != nil {
 		t.Fatal(err)
 	}

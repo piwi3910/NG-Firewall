@@ -10,6 +10,7 @@ all: web test deb
 generate:
 	go tool oapi-codegen --config internal/api/oapi.yaml api/openapi.yaml
 	cd web && npm run generate
+	cd dnsproof && go run ./catalog "$$(go list -m -f '{{.Dir}}' github.com/go-acme/lego/v5)" ../internal/dnsproviders/providers.json
 	cd operator && go mod tidy && go tool controller-gen object crd paths=./v1alpha1 output:object:dir=v1alpha1 output:crd:stdout | sed 1d > deploy/crd.yaml
 
 web:
@@ -18,14 +19,17 @@ web:
 test:
 	go vet ./...
 	go test ./...
+	cd dnsproof && go vet ./... && go test ./...
 	cd operator && go vet ./... && go test ./...
 
 # Checks real traffic between network namespaces. Needs root.
 e2e:
 	CGO_ENABLED=0 go build -o build/ ./cmd/ngfwd ./cmd/ngfw-apps ./cmd/ngfw-bastion ./cmd/ngfw-decrypt ./cmd/ngfw-accelerate ./cmd/ngfw-webfirewall
 	gcc -O2 -Wall -Werror -shared -fPIC -o build/large-packets.so packaging/modules/large-packets.c
+	packaging/build-mlkem.sh build/ngfw-mlkem.so
 	CGO_ENABLED=0 go build -C tailscale -o ../build/ tailscale.com/cmd/tailscaled ./testcontrol
 	CGO_ENABLED=0 go build -C cloudflared -o ../build/ github.com/cloudflare/cloudflared/cmd/cloudflared
+	CGO_ENABLED=0 go build -C dnsproof -o ../build/ngfw-dnsproof .
 	CGO_ENABLED=0 go build -o build/pebble github.com/letsencrypt/pebble/v2/cmd/pebble
 	CGO_ENABLED=0 go build -o build/fakemodem ./test/e2e/fakemodem
 	python3 test/e2e/run.py --ngfwd build/ngfwd

@@ -11,6 +11,7 @@ import (
 	"net"
 	"net/http"
 	"path/filepath"
+	"regexp"
 	"strings"
 	"time"
 
@@ -23,10 +24,12 @@ import (
 	"github.com/piwi3910/NG-Firewall/internal/bastion/broker"
 	"github.com/piwi3910/NG-Firewall/internal/central"
 	"github.com/piwi3910/NG-Firewall/internal/certs"
+	clocks "github.com/piwi3910/NG-Firewall/internal/clock"
 	"github.com/piwi3910/NG-Firewall/internal/cluster"
 	"github.com/piwi3910/NG-Firewall/internal/ddns"
 	"github.com/piwi3910/NG-Firewall/internal/decrypt"
 	"github.com/piwi3910/NG-Firewall/internal/diag"
+	"github.com/piwi3910/NG-Firewall/internal/discover"
 	"github.com/piwi3910/NG-Firewall/internal/dnsfilter"
 	"github.com/piwi3910/NG-Firewall/internal/engine"
 	"github.com/piwi3910/NG-Firewall/internal/events"
@@ -36,7 +39,9 @@ import (
 	"github.com/piwi3910/NG-Firewall/internal/model"
 	"github.com/piwi3910/NG-Firewall/internal/monitor"
 	"github.com/piwi3910/NG-Firewall/internal/objects"
+	"github.com/piwi3910/NG-Firewall/internal/offsite"
 	"github.com/piwi3910/NG-Firewall/internal/platform"
+	"github.com/piwi3910/NG-Firewall/internal/quarantine"
 	"github.com/piwi3910/NG-Firewall/internal/radius"
 	"github.com/piwi3910/NG-Firewall/internal/sdwan"
 	"github.com/piwi3910/NG-Firewall/internal/telemetry"
@@ -80,8 +85,18 @@ type Server struct {
 	Radius *radius.Manager
 	// Traffic is the log of decisions and alerts.
 	Traffic *traffic.Log
+	// Reports counts all traffic for reports.
+	Reports *Reports
+	// Cut ends open connections and returns them, and Refuse keeps them from
+	// going on. Without a kernel to ask they do nothing.
+	Cut    func(ctx context.Context, match func(diag.Tracked) bool) ([]diag.Tracked, error)
+	Refuse func(ctx context.Context, l []diag.Tracked) error
+	// Discovery finds the devices on the inside networks.
+	Discovery *discover.Manager
 	// Past remembers measurements for graphs.
 	Past *Past
+	// Offsite stores copies of the configuration elsewhere.
+	Offsite *offsite.Manager
 	// Platform runs the modules and containers.
 	Platform *platform.Manager
 	// Updates brings new versions of the software.
@@ -94,6 +109,8 @@ type Server struct {
 	Mobile *mobile.Manager
 	// Ups watches the battery backup.
 	Ups *ups.Manager
+	// Clock reads time sources and knows how the clock is doing.
+	Clock *clocks.Manager
 	// Decryption knows the authority and the proxy that decrypts.
 	Decryption *decrypt.Manager
 	telemetry  *telemetry.Manager
@@ -107,6 +124,8 @@ type Server struct {
 	Guests *guests.Manager
 	// Visitors asks people to sign in before they reach published servers.
 	Visitors *visitors.Manager
+	// Quarantine cuts off devices that attack others.
+	Quarantine *quarantine.Manager
 	// Power restarts or stops the machine. Nil where that is not ours to do.
 	Power func(verb string) error
 	// OnSetup runs when a setup code may be needed or no longer needed.
@@ -126,12 +145,16 @@ func New(e *engine.Engine, m *certs.Manager, usersPath, version string, web fs.F
 		engine: e, certs: m, auth: auth.New(e), audit: audit.New(filepath.Join(filepath.Dir(usersPath), "audit.jsonl")),
 		web: web, version: version, VPN: &vpn.Monitor{Vici: "/run/charon.vici"}, OnSetup: func() {},
 	}
+	s.UseDiscovery(discover.New(filepath.Join(filepath.Dir(usersPath), "devices.json")))
 	e.OnReturn = func(v int) {
 		s.audit.Add(api.AuditEntry{User: "system", Action: "Return to the previous version", Detail: model.Ptr(fmt.Sprintf("version %d, the commit was not confirmed in time", v)), Ok: true})
 		s.auth.Sweep()
 	}
 	s.auth.OnBlocked = func(addr string) {
-		events.Publish("sign-in", addr, "Repeated failed sign-ins from "+addr+". It is blocked for a few minutes")
+		events.Publish("sign-in", addr, "Repeated failed sign-ins from "+addr+". It has to wait before it can try again")
+		if s.Quarantine != nil {
+			s.Quarantine.Failed(addr)
+		}
 	}
 	s.network.ddns = ddns.New(filepath.Join(filepath.Dir(usersPath), "ddns.json"))
 	s.network.alerts = alert.New()
@@ -182,7 +205,7 @@ func writeError(w http.ResponseWriter, err error) {
 	case errors.As(err, &problems):
 		code, body.Problems = http.StatusUnprocessableEntity, (*[]api.Problem)(&problems)
 	case errors.Is(err, engine.ErrConflict), errors.Is(err, engine.ErrPending), errors.Is(err, engine.ErrNotPending),
-		errors.Is(err, engine.ErrNoChanges), errors.Is(err, objects.ErrNotDynamic):
+		errors.Is(err, engine.ErrNoChanges), errors.Is(err, objects.ErrNotDynamic), errors.Is(err, certs.ErrUploaded):
 		code = http.StatusConflict
 	case errors.As(err, &vpnError):
 		code = http.StatusUnprocessableEntity
@@ -248,7 +271,7 @@ func (s *Server) Handler(local bool) http.Handler {
 func headers(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		h := w.Header()
-		h.Set("Content-Security-Policy", "default-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; frame-ancestors 'none'; base-uri 'none'; form-action 'self'")
+		h.Set("Content-Security-Policy", "default-src 'self'; connect-src 'self'"+trustSource(r.Host)+"; style-src 'self' 'unsafe-inline'; img-src 'self' data:; frame-ancestors 'none'; base-uri 'none'; form-action 'self'")
 		h.Set("X-Content-Type-Options", "nosniff")
 		h.Set("Referrer-Policy", "no-referrer")
 		if strings.HasPrefix(r.URL.Path, "/api/") {
@@ -256,6 +279,18 @@ func headers(next http.Handler) http.Handler {
 		}
 		next.ServeHTTP(w, r)
 	})
+}
+
+var hostRE = regexp.MustCompile(`^([A-Za-z0-9.-]+|\[[0-9A-Fa-f:.]+\])(:[0-9]+)?$`)
+
+// trustSource allows the page about the certificate to try whether the browser
+// trusts it, on another port of this firewall.
+func trustSource(host string) string {
+	m := hostRE.FindStringSubmatch(host)
+	if m == nil {
+		return ""
+	}
+	return fmt.Sprintf(" https://%s:%d", m[1], model.TrustPort)
 }
 
 // static serves the web interface. Unknown paths get the start page, because
@@ -321,20 +356,39 @@ func (s *Server) LoadVersion(ctx context.Context, r api.LoadVersionRequestObject
 	return api.LoadVersion200JSONResponse(d), err
 }
 
-func (s *Server) CommitDraft(ctx context.Context, r api.CommitDraftRequestObject) (api.CommitDraftResponseObject, error) {
-	if n := model.Int(r.Body.ConfirmMinutes); n < 0 || n > 60 {
-		return nil, fail(http.StatusUnprocessableEntity, "The time to confirm must be between 0 and 60 minutes")
+func checkCommit(q *api.CommitRequest) error {
+	if n := model.Int(q.ConfirmMinutes); n < 0 || n > 60 {
+		return fail(http.StatusUnprocessableEntity, "The time to confirm must be between 0 and 60 minutes")
 	}
-	comment := model.Str(r.Body.Comment)
-	if len(comment) > 500 {
-		return nil, fail(http.StatusUnprocessableEntity, "The comment is too long")
+	if len(model.Str(q.Comment)) > 500 {
+		return fail(http.StatusUnprocessableEntity, "The comment is too long")
 	}
-	v, err := s.engine.Commit(ctx, from(ctx).Name, r.Body.Revision, comment, minutes(r.Body.ConfirmMinutes), s.guards(ctx)...)
+	return nil
+}
+
+func (s *Server) committed(v api.Version, err error) (api.Version, error) {
 	if err == nil {
 		s.auth.Sweep()
 		s.OnSetup()
 	}
+	return v, err
+}
+
+func (s *Server) CommitDraft(ctx context.Context, r api.CommitDraftRequestObject) (api.CommitDraftResponseObject, error) {
+	if err := checkCommit(r.Body); err != nil {
+		return nil, err
+	}
+	v, err := s.committed(s.engine.Commit(ctx, from(ctx).Name, r.Body.Revision, model.Str(r.Body.Comment), minutes(r.Body.ConfirmMinutes), s.guards(ctx)...))
 	return api.CommitDraft200JSONResponse(v), err
+}
+
+func (s *Server) RestoreVersion(ctx context.Context, r api.RestoreVersionRequestObject) (api.RestoreVersionResponseObject, error) {
+	from(ctx).detail = fmt.Sprintf("version %d", r.Version)
+	if err := checkCommit(r.Body); err != nil {
+		return nil, err
+	}
+	v, err := s.committed(s.engine.Restore(ctx, from(ctx).Name, r.Version, r.Body.Revision, model.Str(r.Body.Comment), minutes(r.Body.ConfirmMinutes), s.guards(ctx)...))
+	return api.RestoreVersion200JSONResponse(v), err
 }
 
 func (s *Server) ConfirmCommit(context.Context, api.ConfirmCommitRequestObject) (api.ConfirmCommitResponseObject, error) {
@@ -366,6 +420,7 @@ func (s *Server) GetObjects(context.Context, api.GetObjectsRequestObject) (api.G
 func (s *Server) UpdateObject(ctx context.Context, r api.UpdateObjectRequestObject) (api.UpdateObjectResponseObject, error) {
 	from(ctx).detail = strings.TrimSpace(r.Name + " added " + strings.Join(model.List(r.Body.Add), " ") + " removed " + strings.Join(model.List(r.Body.Remove), " "))
 	err := s.engine.Objects().Update(r.Name, model.List(r.Body.Add), model.List(r.Body.Remove), minutes(r.Body.TtlMinutes))
+	s.credit(ctx, r.Name, err)
 	st, err := s.object(r.Name, err)
 	return api.UpdateObject200JSONResponse(st), err
 }
@@ -373,8 +428,16 @@ func (s *Server) UpdateObject(ctx context.Context, r api.UpdateObjectRequestObje
 func (s *Server) ReplaceObject(ctx context.Context, r api.ReplaceObjectRequestObject) (api.ReplaceObjectResponseObject, error) {
 	from(ctx).detail = fmt.Sprintf("%s, %d entries", r.Name, len(r.Body.Entries))
 	err := s.engine.Objects().Replace(r.Name, r.Body.Entries, minutes(r.Body.TtlMinutes))
+	s.credit(ctx, r.Name, err)
 	st, err := s.object(r.Name, err)
 	return api.ReplaceObject200JSONResponse(st), err
+}
+
+// credit remembers who fills an object, for the pages that show it.
+func (s *Server) credit(ctx context.Context, name string, err error) {
+	if c := from(ctx); err == nil && c.Name != "" {
+		s.engine.Objects().Credit(name, c.Name)
+	}
 }
 
 func minutes(n *int) time.Duration { return time.Duration(max(model.Int(n), 0)) * time.Minute }

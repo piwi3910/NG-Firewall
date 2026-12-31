@@ -1,4 +1,4 @@
-import { Plus, X } from "lucide-react";
+import { Plus, Upload, X } from "lucide-react";
 import { createContext, type ReactNode, useContext, useId, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import type { Config, Problem } from "./api";
@@ -31,7 +31,7 @@ export type Field = {
   key: string;
   label: string;
   help?: string;
-  type?: "text" | "password" | "number" | "check" | "choice" | "list" | "items" | "paragraphs" | "time";
+  type?: "text" | "password" | "number" | "check" | "choice" | "list" | "items" | "paragraphs" | "time" | "file";
   placeholder?: string;
   /** Choices, or suggestions for a list that also takes typed values. */
   options?: Options;
@@ -50,8 +50,12 @@ export type Field = {
   then?: (value: unknown) => Item;
   /** In an Editor: this list shows only these values of the property. Another field with the same key has the rest. */
   part?: (value: string, config: Config) => boolean;
+  /** In an Editor: what stands below the input. set changes its value. */
+  below?: (item: Item, set: (v: unknown) => void) => ReactNode;
   /** In an Editor: rarely needed, so it is below "More settings". */
   more?: boolean;
+  /** In an Editor: where the setting is in the entry, if key does not say so. */
+  path?: string[];
   /** Inputs of each entry, for type items. */
   fields?: Field[];
   /** A new entry, for type items. */
@@ -264,6 +268,28 @@ export function Input({ field: given, item, config, onChange, problems = [], dis
       // Each line is an entry. Empty ones stay while typing, and Section drops them.
       input = <textarea {...common} rows={6} value={((value as string[]) ?? []).join("\n")} placeholder={field.placeholder} onChange={(e) => onChange(e.target.value === "" ? undefined : e.target.value.split("\n"))} />;
       break;
+    case "file":
+      // Text that comes in a file, such as a key. It can be pasted too.
+      input = (
+        <>
+          <textarea {...common} rows={3} spellCheck={false} className="field font-mono text-xs" value={(value as string) ?? ""} placeholder={field.placeholder} onChange={(e) => onChange(e.target.value)} />
+          <label className="az-btn az-btn--secondary mt-2 cursor-pointer focus-within:outline-2">
+            <Upload size={16} aria-hidden /> Choose a file
+            <input
+              type="file"
+              aria-label={`File for: ${field.label}`}
+              disabled={disabled}
+              className="sr-only"
+              onChange={(e) => {
+                const f = e.target.files?.[0];
+                e.target.value = ""; // the same file can be chosen again
+                void f?.text().then(onChange);
+              }}
+            />
+          </label>
+        </>
+      );
+      break;
     case "time":
       input = (
         <input
@@ -407,22 +433,24 @@ export function Editor({ title, fields, initial, config, problems = [], path = [
     const names = (o: Field) => message.includes(o.at ?? o.label) || valuesOf(o).some((v) => message.includes(v));
     return names(f) || !others.some(names);
   };
-  const problemsOf = (f: Field) => (path.length ? problems.filter((p) => samePath(p.path, [...path, ...f.key.split(".")]) && about(f, p.message)).map((p) => p.message) : []);
+  const problemsOf = (f: Field) => (path.length ? problems.filter((p) => samePath(p.path, [...path, ...(f.path ?? f.key.split("."))]) && about(f, p.message)).map((p) => p.message) : []);
   const input = (f: Field) => (
     <div key={`${f.key} ${f.label}`} data-field={f.key} className={f.type === "items" || f.type === "paragraphs" ? "col-span-full" : "min-w-0"}>
       <Input
         field={f}
         item={f.part ? { ...item, [f.key]: valuesOf(f) } : item}
         config={config}
-        onChange={(v) => {
+        onChange={(v) => change(f, v)}
+        problems={problemsOf(f)}
+      />
+      {f.below?.(item, (v) => change(f, v))}
+    </div>
+  );
+  const change = (f: Field, v: unknown) => {
           const rest = f.part ? ((latest.current[f.key] as string[] | undefined) ?? []).filter((x) => !f.part!(x, config)) : [];
           latest.current = { ...latest.current, [f.key]: f.part ? [...rest, ...(v as string[])] : v, ...f.then?.(v) };
           setItem(latest.current);
-        }}
-        problems={problemsOf(f)}
-      />
-    </div>
-  );
+  };
   const usual = shown.filter((f) => !f.more);
   const more = shown.filter((f) => f.more);
   const first = usual.findIndex((f) => f.at);

@@ -50,7 +50,7 @@ func identify(r *Rendered, c model.Config, _ objects.Contents) {
 	}
 	b, _ := json.MarshalIndent(model.OwnApps(c), "", "  ")
 	r.Files[AppsFile] = File{Content: string(b) + "\n", Mode: 0o644}
-	r.Units = append(r.Units, Unit{Name: "ngfw-apps.service", Files: []string{AppsFile}, Reload: true})
+	r.Units = append(r.Units, Unit{Name: "ngfw-apps.service", Files: []string{AppsFile}, Reload: true, First: true})
 }
 
 // identifyFirst handles packets of connections that wait or were refused.
@@ -157,7 +157,7 @@ func (n *nft) appGate(p api.Policy, unsure bool, verdict string) bool {
 	case p.To == model.Firewall:
 	case len(names) > 0 && !allow:
 		wait = appUnknown + fmt.Sprintf("meta mark set meta mark or 0x%08x return", appMaybe)
-	case len(names) > 0 || allow && model.Bool(n.c.System.IdentifyApps):
+	case len(names) > 0 || allow && model.IdentifiesAll(n.c):
 		wait = appUnknown + "goto wait_for_app"
 	case allow && unsure:
 		wait = fmt.Sprintf("meta mark and 0x%08x == 0x%08x goto wait_for_app", classify.AppMask|appMaybe, appMaybe)

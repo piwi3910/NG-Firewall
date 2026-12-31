@@ -44,6 +44,7 @@ func decryption(r *Rendered, c model.Config, _ objects.Contents) {
 		Detect: model.DecryptPortDetect, Block: model.DecryptPortBlock, Clear: model.DecryptPortClear,
 		DetectMark: marks[api.IpsModeDetect], BlockMark: marks[api.IpsModeBlock],
 		ExceptHosts: model.List(d.ExceptHosts), DecryptAll: model.Bool(d.DecryptAll),
+		Check: model.DecryptPortCheck, Servers: model.DecryptPortServers, Inside: model.DecryptPortInside, ModeMask: markMode,
 		StopOnFailure: d.OnFailure != nil && *d.OnFailure == api.DecryptionOnFailureDeny,
 	}
 	if len(paths(c)) > 0 {
@@ -62,7 +63,10 @@ func decryption(r *Rendered, c model.Config, _ objects.Contents) {
 			continue
 		}
 		x := decrypt.Policy{Label: label, Name: p.Name, Apps: model.List(p.Apps), Action: p.Action, Mark: marks[model.PolicyIps(c, p)],
-			Decrypt: model.PolicyDecrypts(c, p), Log: model.Bool(p.Log)}
+			Log: model.Bool(p.Log)}
+		if model.PolicyIntercepts(c, p) {
+			x.Tls = model.PolicyTls(c, p)
+		}
 		if t, ok := model.Tag(c, model.Str(p.SetTag)); ok {
 			x.Tag = uint32(t.Number)
 		}
@@ -82,7 +86,18 @@ func decryptInput(c model.Config) []string {
 		return nil
 	}
 	// Only what a policy sent there, not someone who tries these ports.
-	return []string{fmt.Sprintf("ct status dnat ct mark and 0x%08x != 0 tcp dport { %d, %d } accept", markMode, model.DecryptPortDetect, model.DecryptPortBlock)}
+	out := []string{fmt.Sprintf("ct status dnat ct mark and 0x%08x != 0 tcp dport { %d, %d } accept", markMode, model.DecryptPortDetect, model.DecryptPortBlock)}
+	if slices.ContainsFunc(c.Policies, func(p api.Policy) bool { return model.PolicyTls(c, p) == api.PolicyTlsCheck }) {
+		out = append(out, fmt.Sprintf("ct status dnat tcp dport %d accept", model.DecryptPortCheck))
+	}
+	if opensServers(c) {
+		out = append(out, fmt.Sprintf("meta mark and 0x%08x != 0 meta l4proto tcp accept", decrypt.Mark))
+	}
+	return out
+}
+
+func opensServers(c model.Config) bool {
+	return slices.ContainsFunc(c.Policies, func(p api.Policy) bool { return model.PolicyTls(c, p) == api.PolicyTlsOwnServers })
 }
 
 func portSet(c model.Config) string { return "{ " + strings.Join(model.DecryptPorts(c), ", ") + " }" }
@@ -127,7 +142,7 @@ func (n *nft) decrypt(zones map[string]api.Zone) {
 	var pairs []pair
 	for _, k := range n.pairs(zones, false) {
 		if slices.ContainsFunc(n.c.Policies, func(p api.Policy) bool {
-			return p.From == k.from && p.To == k.to && model.PolicyDecrypts(n.c, p)
+			return p.From == k.from && p.To == k.to && model.PolicyIntercepts(n.c, p)
 		}) {
 			pairs = append(pairs, k)
 		}
@@ -151,7 +166,7 @@ func (n *nft) decrypt(zones map[string]api.Zone) {
 		var byAppBefore []string // rules for connections that an earlier policy decrypts for some apps
 		if byApp {
 			for _, p := range ps {
-				if len(model.List(p.Apps)) > 0 && model.PolicyDecrypts(n.c, p) {
+				if len(model.List(p.Apps)) > 0 && model.PolicyIntercepts(n.c, p) {
 					byAppBefore = append(byAppBefore, fmt.Sprintf("ct label %d goto decrypt_by_app", labels[p.Name]))
 				}
 			}
@@ -174,13 +189,13 @@ func (n *nft) decrypt(zones map[string]api.Zone) {
 				verdict = "goto d_decides_" + p.Name
 				n.line("  chain d_decides_%s {", p.Name)
 				n.line("    ct label set %d", labels[p.Name])
-				if model.PolicyDecrypts(n.c, p) {
+				if model.PolicyIntercepts(n.c, p) {
 					n.line("    goto decrypt_by_app")
 				} else {
 					n.line("    %s", strings.Join(append(byAppBefore, "accept"), "\n    "))
 				}
 				n.line("  }")
-			case model.PolicyDecrypts(n.c, p):
+			case model.PolicyIntercepts(n.c, p):
 				verdict = n.redirect(p)
 			}
 			n.line("  chain %s {", n.gate(p, "d_"))
@@ -188,6 +203,8 @@ func (n *nft) decrypt(zones map[string]api.Zone) {
 			n.line("  }")
 		}
 	}
+
+	n.ownServers(zones)
 
 	if len(labels) > 0 {
 		// The proxy finds the app, and with it the policy. It gets the mode of
@@ -227,21 +244,94 @@ func (n *nft) decrypt(zones map[string]api.Zone) {
 // redirect writes how a connection of p gets to the proxy. The proxy reports
 // what it did, so a policy that logs waits for that.
 func (n *nft) redirect(p api.Policy) string {
-	mode := model.PolicyIps(n.c, p)
+	return n.toProxy(p, "d_", func(what string) string {
+		port := decryptPorts[model.PolicyIps(n.c, p)]
+		if model.PolicyTls(n.c, p) == api.PolicyTlsCheck {
+			port = model.DecryptPortCheck
+		}
+		return what + fmt.Sprintf("meta l4proto tcp redirect to :%d", port)
+	})
+}
+
+// toProxy writes what a connection of p gets on its way to the proxy. verdict
+// adds how it gets there.
+func (n *nft) toProxy(p api.Policy, prefix string, verdict func(what string) string) string {
 	kind := "d"
 	if model.Bool(p.Log) {
 		kind = "D"
 	}
 	v := fmt.Sprintf("counter name policy_%s ", p.Name)
 	v += fmt.Sprintf(`log prefix "%s %s %s" group %d snaplen 128 `, kind, p.Name, p.Action, LogGroup)
-	v += setTag(n.c, p.SetTag) + fmt.Sprintf("ct mark set ct mark and 0x%08x or 0x%08x ", ^uint32(markMask), marks[mode])
+	v += setTag(n.c, p.SetTag) + fmt.Sprintf("ct mark set ct mark and 0x%08x or 0x%08x ", ^uint32(markMask), marks[model.PolicyIps(n.c, p)])
+	v = verdict(v)
 	if model.Str(p.AddSourceTo) == "" {
-		return v + fmt.Sprintf("meta l4proto tcp redirect to :%d", decryptPorts[mode])
+		return v
 	}
-	n.line("  chain d_matched_%s {", p.Name)
+	n.line("  chain %smatched_%s {", prefix, p.Name)
 	n.line("    update @%s { ip saddr }", LearnSet(true, p.Name))
 	n.line("    update @%s { ip6 saddr }", LearnSet(false, p.Name))
-	n.line("    %smeta l4proto tcp redirect to :%d", v, decryptPorts[mode])
+	n.line("    %s", v)
 	n.line("  }")
-	return "goto d_matched_" + p.Name
+	return "goto " + prefix + "matched_" + p.Name
+}
+
+// ownServers writes the chain that sends connections to our own servers to the
+// proxy.
+//
+// Many of these come in through a port forward, and the policies are about the
+// server behind it. So this is after the kernel changed the address, where it
+// cannot be changed once more. The packets go to the proxy as they are.
+func (n *nft) ownServers(zones map[string]api.Zone) {
+	if !opensServers(n.c) {
+		return
+	}
+	var pairs []pair
+	for _, k := range n.pairs(zones, false) {
+		if len(model.DecryptServersWalk(n.c, k.from, k.to)) > 0 {
+			pairs = append(pairs, k)
+		}
+	}
+	for _, k := range pairs {
+		ps := model.DecryptServersWalk(n.c, k.from, k.to)
+		for _, p := range ps {
+			verdict := "accept"
+			if model.PolicyTls(n.c, p) == api.PolicyTlsOwnServers {
+				verdict = n.toProxy(p, "s_", func(what string) string {
+					n.line("  chain s_proxy_%s {", p.Name)
+					for _, f := range [][2]string{{"ipv4", "ip"}, {"ipv6", "ip6"}} {
+						n.line("    meta nfproto %s meta l4proto tcp tproxy %s to :%d meta mark set meta mark or 0x%08x %saccept", f[0], f[1], model.DecryptPortServers, decrypt.Mark, what)
+					}
+					// Without the proxy, the connection goes on as it is.
+					n.line("    accept")
+					n.line("  }")
+					return "goto s_proxy_" + p.Name
+				})
+			}
+			n.line("  chain %s {", n.gate(p, "s_"))
+			n.line("%s", "    "+strings.Join(n.match(p.Sources, p.Destinations, p.Services, n.tagged(p.Tags)+verdict), "\n    "))
+			n.line("  }")
+		}
+		n.line("  chain servers_%s_to_%s {", k.from, k.to)
+		for _, p := range ps {
+			n.line("    jump s_policy_%s", p.Name)
+		}
+		n.line("  }")
+	}
+	n.line("  chain decrypt_servers {")
+	n.line("    type filter hook prerouting priority dstnat + 10; policy accept;")
+	n.line(`    iifname "lo" accept`)
+	// All packets that a socket of the proxy waits for: those of visitors after
+	// the first, and the answers of the servers. But not those of someone who
+	// tries the port of the proxy.
+	n.line("    tcp dport != %d socket transparent 1 meta mark set meta mark or 0x%08x accept", model.DecryptPortServers, decrypt.Mark)
+	n.line("    ct state != new accept")
+	if ports := model.GuestInterfaces(n.c); len(ports) > 0 {
+		n.line("    iifname %s jump guest_decrypt", quoted(ports))
+	}
+	n.exceptions("", "accept")
+	for _, k := range pairs {
+		n.line("    iifname %s tcp dport %s fib daddr . mark oifname %s jump servers_%s_to_%s",
+			quoted(zones[k.from].Interfaces), portSet(n.c), quoted(zones[k.to].Interfaces), k.from, k.to)
+	}
+	n.line("  }")
 }

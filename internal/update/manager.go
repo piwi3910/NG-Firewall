@@ -2,6 +2,7 @@ package update
 
 import (
 	"context"
+	"crypto/ed25519"
 	"errors"
 	"fmt"
 	"io"
@@ -24,14 +25,14 @@ import (
 )
 
 const (
-	defaultURL = "https://github.com/piwi3910/NG-Firewall/releases/latest/download/ng-firewall-%s.update"
+	defaultURL = "https://github.com/piwi3910/NG-Firewall/releases/download/channels/versions.json"
 	checkEvery = 24 * time.Hour
 	unit       = "ngfw-update.service"
 )
 
 var (
 	// ErrBusy is returned while an update is being installed.
-	ErrBusy = errors.New("an update is in progress already")
+	ErrBusy = errors.New("the firewall is busy with an update or its drives. Try again later")
 	// ErrUnsupported is returned on a machine that was not set up for it.
 	ErrUnsupported = errors.New("this firewall was not installed from the NG Firewall image, so it cannot update itself")
 )
@@ -40,6 +41,7 @@ var (
 // another program, because this one stops in between.
 type Manager struct {
 	client *http.Client
+	keys   func() ([]ed25519.PublicKey, error)
 	system string // the running one, a or b, or empty if updates do not work
 
 	mu         sync.Mutex
@@ -47,16 +49,28 @@ type Manager struct {
 	check      bool
 	checked    time.Time
 	checkError string
-	online     *Manifest
+	channel    api.UpdatesChannel
+	checkAt    clock
+	installAt  clock
+	automatic  api.UpdatesAutomatic
+	online     *found
+	held       *found // has security fixes, but the channel leaves it out
 	uploaded   *Manifest
 	download   *Job // while downloading, or when that failed
 	announced  time.Time
+	drives     driveNotes
 	wake       chan struct{}
+
+	// MayRestart says whether nothing speaks against a restart into a version.
+	MayRestart func(version string) bool
+	// Only Run uses these.
+	auto       automatic
+	unattended bool // a step that act began, whose end nobody knows yet
 }
 
 // NewManager finds out whether this machine can update itself.
 func NewManager(services bool) *Manager {
-	m := &Manager{wake: make(chan struct{}, 1), client: &http.Client{Transport: &http.Transport{
+	m := &Manager{wake: make(chan struct{}, 1), keys: func() ([]ed25519.PublicKey, error) { return Keys(KeyDir) }, MayRestart: func(string) bool { return true }, client: &http.Client{Transport: &http.Transport{
 		Proxy: http.ProxyFromEnvironment, ResponseHeaderTimeout: 30 * time.Second, TLSHandshakeTimeout: 15 * time.Second,
 	}}}
 	if _, err := os.Stat(filepath.Join(grubDir, "grub.cfg")); err != nil || !services {
@@ -82,12 +96,21 @@ func (m *Manager) Running(c model.Config) {
 	defer m.mu.Unlock()
 	address := model.Str(u.Url)
 	if address == "" {
-		address = fmt.Sprintf(defaultURL, runtime.GOARCH)
+		address = defaultURL
 	}
-	if address != m.url {
-		m.url, m.online, m.checked, m.checkError = address, nil, time.Time{}, ""
+	channel := api.UpdatesChannelReleases
+	if u.Channel != nil && *u.Channel != "" {
+		channel = *u.Channel
 	}
-	m.check = !model.Bool(u.Disabled)
+	if address != m.url || channel != m.channel {
+		m.url, m.channel, m.online, m.held, m.checked, m.checkError = address, channel, nil, nil, time.Time{}, ""
+	}
+	m.check, m.automatic = !model.Bool(u.Disabled), ""
+	if u.Automatic != nil {
+		m.automatic = *u.Automatic
+	}
+	zone := model.Location(c)
+	m.checkAt, m.installAt = newClock(u.CheckTime, u.CheckDays, zone), newClock(u.InstallTime, u.InstallDays, zone)
 	select {
 	case m.wake <- struct{}{}:
 	default:
@@ -109,12 +132,12 @@ func (m *Manager) Run(ctx context.Context) {
 	defer t.Stop()
 	for {
 		m.announce()
-		m.mu.Lock()
-		due := m.check && m.url != "" && time.Since(m.checked) > checkEvery && uptime() > 2*time.Minute
-		m.mu.Unlock()
-		if due {
+		m.watchDrives()
+		if m.due(time.Now()) {
 			m.Check(ctx)
 		}
+		m.watch()
+		m.act(ctx, time.Now())
 		select {
 		case <-ctx.Done():
 			return
@@ -132,6 +155,12 @@ func (m *Manager) announce() {
 	m.announced = s.Last.Time
 	if err := store.WriteJSON(filepath.Join(Dir, "announced.json"), m.announced); err != nil {
 		slog.Error("remembering what was announced", "error", err)
+	}
+	if s.Last.Mirror {
+		if s.Last.Undone {
+			events.Publish("storage-mirror-undone", "drives", "The firewall did not start from the new drive, so it runs from the first one again. "+s.Last.Reason)
+		}
+		return
 	}
 	if s.Last.Undone {
 		events.Publish("update-undone", s.Last.Version, fmt.Sprintf("Version %s did not work, so version %s is back. %s", s.Last.Version, s.Last.From, s.Last.Reason))
@@ -163,28 +192,21 @@ func (m *Manager) get(ctx context.Context, address string) (*http.Response, erro
 	return a, nil
 }
 
-// Check looks for a newer version. The start of the file tells enough.
+// Check looks for a newer version. The start of each file tells enough.
 func (m *Manager) Check(ctx context.Context) {
 	m.mu.Lock()
-	url, before := m.url, m.online
+	url, channel, before, heldBefore := m.url, m.channel, m.online, m.held
 	m.mu.Unlock()
 	ctx, cancel := context.WithTimeout(ctx, time.Minute)
 	defer cancel()
-	x, err := func() (Manifest, error) {
-		keys, err := Keys(KeyDir)
-		if err != nil {
-			return Manifest{}, err
-		}
-		a, err := m.get(ctx, url)
-		if err != nil {
-			return Manifest{}, err
-		}
-		defer a.Body.Close()
-		return ReadManifest(a.Body, keys)
-	}()
+	var online, held *found
+	s, err := readState()
+	if err == nil {
+		online, held, err = m.look(ctx, url, channel, s.version(m.system))
+	}
 	m.mu.Lock()
 	defer m.mu.Unlock()
-	if m.url != url {
+	if m.url != url || m.channel != channel {
 		return
 	}
 	m.checked, m.checkError = time.Now(), ""
@@ -192,9 +214,19 @@ func (m *Manager) Check(ctx context.Context) {
 		m.checkError = err.Error()
 		return
 	}
-	m.online = &x
-	if (before == nil || before.Version != x.Version) && m.newest(x) {
-		go events.Publish("update-available", x.Version, "Version "+x.Version+" of NG Firewall is available")
+	m.online, m.held = online, held
+	fresh := func(x, before *found) bool {
+		return x != nil && (before == nil || before.Version != x.Version) && m.newest(x.Manifest)
+	}
+	if fresh(online, before) {
+		text := "Version " + online.Version + " of NG Firewall is available"
+		if online.secures {
+			text += ", with security fixes"
+		}
+		go events.Publish("update-available", online.Version, text)
+	}
+	if fresh(held, heldBefore) {
+		go events.Publish("update-held", held.Version, "Version "+held.Version+" of NG Firewall has security fixes, but the channel "+string(channel)+" leaves it out")
 	}
 }
 
@@ -282,8 +314,8 @@ func (m *Manager) busy() bool {
 	return downloading || m.busyUnit()
 }
 
-// Install installs the uploaded update, or downloads the newer version first.
-func (m *Manager) Install(online, restart bool) error {
+// Install installs the uploaded update, or downloads one that is online first.
+func (m *Manager) Install(source api.InstallUpdateJSONBodySource, restart bool) error {
 	if m.system == "" {
 		return ErrUnsupported
 	}
@@ -292,25 +324,30 @@ func (m *Manager) Install(online, restart bool) error {
 	}
 	m.mu.Lock()
 	defer m.mu.Unlock()
-	if !online {
+	var x *found
+	switch source {
+	case api.InstallUpdateJSONBodySourceOnline:
+		x = m.online
+	case api.InstallUpdateJSONBodySourceHeld:
+		x = m.held
+	default:
 		if m.uploaded == nil {
 			return errors.New("upload an update first")
 		}
 		m.download = nil
 		return m.work("install", fmt.Sprintf("-start=%v", restart))
 	}
-	if m.online == nil || !m.newest(*m.online) {
+	if x == nil || !m.newest(x.Manifest) {
 		return errors.New("there is no newer version online")
 	}
-	if m.uploaded != nil && m.uploaded.Version == m.online.Version {
+	if m.uploaded != nil && m.uploaded.Version == x.Version {
 		m.download = nil
 		return m.work("install", fmt.Sprintf("-start=%v", restart))
 	}
 	m.download = &Job{Step: StepDownload}
 	_ = os.Remove(jobFile)
-	url, size := m.url, m.online.Size()
 	go func() {
-		err := m.fetch(url, size)
+		err := m.fetch(x)
 		m.mu.Lock()
 		defer m.mu.Unlock()
 		if err == nil {
@@ -336,18 +373,19 @@ func (c counting) Read(b []byte) (int, error) {
 	return n, err
 }
 
-func (m *Manager) fetch(url string, size int64) error {
+func (m *Manager) fetch(x *found) error {
 	ctx, cancel := context.WithTimeout(context.Background(), 6*time.Hour)
 	defer cancel()
 	// A connection that hangs ends, a slow one does not.
 	idle := time.AfterFunc(2*time.Minute, cancel)
 	defer idle.Stop()
-	a, err := m.get(ctx, url)
+	a, err := m.get(ctx, x.url)
 	if err != nil {
 		return err
 	}
 	defer a.Body.Close()
 	var got int64
+	size := x.Size()
 	body := counting{io.LimitReader(a.Body, MaxSize+maxManifest), func(n int) {
 		idle.Reset(2 * time.Minute)
 		got += int64(n)
@@ -357,7 +395,10 @@ func (m *Manager) fetch(url string, size int64) error {
 			m.download.Percent = int(min(got*100/max(size, 1), 100))
 		}
 	}}
-	_, err = m.receive(body)
+	y, err := m.receive(body)
+	if err == nil && y.Version != x.Version {
+		err = fmt.Errorf("the server sent version %s instead of %s", y.Version, x.Version)
+	}
 	return err
 }
 
@@ -391,6 +432,7 @@ func (m *Manager) Start(name string) error {
 // first, so it only gets what is left of the processor and the disk.
 func (m *Manager) work(args ...string) error {
 	_ = os.Remove(jobFile)
+	_ = os.Remove(drivesFile)
 	if err := os.MkdirAll(filepath.Dir(logFile), 0o750); err != nil {
 		return err
 	}
@@ -405,7 +447,21 @@ func (m *Manager) describe(x Manifest) api.UpdateFile {
 	if x.Notes != "" {
 		out.Notes = &x.Notes
 	}
+	if x.Security() {
+		out.Security = model.Ptr(true)
+	}
 	return out
+}
+
+func (m *Manager) describeFound(x *found) *api.UpdateFile {
+	if x == nil {
+		return nil
+	}
+	out := m.describe(x.Manifest)
+	if x.secures {
+		out.Security = model.Ptr(true)
+	}
+	return &out
 }
 
 // Status is what to show.
@@ -433,7 +489,7 @@ func (m *Manager) Status() api.UpdateStatus {
 		out.Systems = append(out.Systems, api.InstalledSystem{Name: x.Name, Version: x.Version, Installed: x.Installed, State: st})
 	}
 	slices.SortStableFunc(out.Systems, func(a, b api.InstalledSystem) int { return b.Installed.Compare(a.Installed) })
-	if l := s.Last; l != nil {
+	if l := s.Last; l != nil && !l.Mirror {
 		out.Last = &struct {
 			From    string    `json:"from"`
 			Reason  *string   `json:"reason,omitempty"`
@@ -447,7 +503,7 @@ func (m *Manager) Status() api.UpdateStatus {
 	}
 	m.mu.Lock()
 	defer m.mu.Unlock()
-	j := readJob()
+	j := readJob(jobFile)
 	if m.download != nil {
 		j = *m.download
 	}
@@ -464,8 +520,14 @@ func (m *Manager) Status() api.UpdateStatus {
 	if m.uploaded != nil {
 		out.Uploaded = model.Ptr(m.describe(*m.uploaded))
 	}
-	if m.online != nil {
-		out.Online = model.Ptr(m.describe(*m.online))
+	out.Online, out.Held = m.describeFound(m.online), m.describeFound(m.held)
+	if m.check {
+		if _, next := m.checkAt.around(time.Now()); !next.IsZero() {
+			out.NextCheck = &next
+		}
+		if _, next := m.installAt.around(time.Now()); m.automatic != "" && !next.IsZero() {
+			out.NextInstall = &next
+		}
 	}
 	if !m.checked.IsZero() {
 		out.Checked = &m.checked

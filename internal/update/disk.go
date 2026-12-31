@@ -62,19 +62,36 @@ func other(system string) string {
 type partition struct {
 	Part string `json:"partition"`  // PARTUUID
 	FS   string `json:"fileSystem"` // UUID, the same after every update
+	// Array is the UUID of the array that takes the place of a partition when
+	// drives are mirrored.
+	Array string `json:"array,omitempty"`
 }
 
-func (p partition) device() (string, error) { return run("findfs", "PARTUUID="+p.Part) }
+func (p partition) device() (string, error) {
+	if p.Array != "" {
+		return arrayDevice(p.Array)
+	}
+	return run("findfs", "PARTUUID="+p.Part)
+}
 
 // layout is where everything is. It is next to the files of the boot loader.
 type layout struct {
 	Systems map[string]partition `json:"systems"`
 	Data    partition            `json:"data"`
+	Mirror  *mirror              `json:"mirror,omitempty"`
+	// Next is the file system with the boot loader files of the mirrored system,
+	// while that is on trial.
+	Next string `json:"next,omitempty"`
 }
 
 func layoutFile() string { return filepath.Join(filepath.Dir(grubDir), "disk.json") }
 
 func (l layout) save() error { return store.WriteJSON(layoutFile(), l) }
+
+func readLayout() (layout, error) {
+	var l layout
+	return l, store.ReadJSON(layoutFile(), &l)
+}
 
 // root is the running system.
 type root struct {
@@ -83,8 +100,12 @@ type root struct {
 	device string // such as /dev/sda3
 }
 
-func run(name string, args ...string) (string, error) {
+func run(name string, args ...string) (string, error) { return feed("", name, args...) }
+
+// feed runs a program that reads input.
+func feed(input, name string, args ...string) (string, error) {
 	c := exec.Command(name, args...)
+	c.Stdin = strings.NewReader(input)
 	var out, bad bytes.Buffer
 	c.Stdout, c.Stderr = &out, &bad
 	if err := c.Run(); err != nil {
@@ -104,11 +125,11 @@ func probe(device string) (partition, error) {
 	if err == nil && fs == "" {
 		err = fmt.Errorf("%s has no file system", device)
 	}
-	return partition{part, fs}, err
+	return partition{Part: part, FS: fs}, err
 }
 
 func deviceOf(dir string) (string, error) {
-	out, err := run("findmnt", "-nrvo", "SOURCE", "--mountpoint", dir)
+	out, err := run("findmnt", "-nrvfo", "SOURCE", "--mountpoint", dir)
 	if err != nil {
 		return "", fmt.Errorf("%s is not a partition of its own", dir)
 	}
@@ -126,12 +147,12 @@ func findRoot() (root, error) {
 	if err != nil {
 		return root{}, err
 	}
-	p, err := probe(device)
+	fs, err := run("blkid", "-p", "-s", "UUID", "-o", "value", device)
 	if err != nil {
 		return root{}, err
 	}
 	for name, x := range l.Systems {
-		if x.FS == p.FS {
+		if x.FS == fs {
 			return root{l, name, device}, nil
 		}
 	}
@@ -177,21 +198,29 @@ func (r root) makeCopy(system string) (err error) {
 	if device == r.device {
 		return errors.New("the running system cannot replace itself")
 	}
-	if _, err := run("mkfs.ext4", "-q", "-F", "-L", "ngfw-"+system, "-U", target.FS, device); err != nil {
-		return err
-	}
-	to, unmountTo, err := mountTemporarily(device, "ext4", false)
-	if err != nil {
-		return err
-	}
-	defer func() { err = errors.Join(err, unmountTo()) }()
 	// Another view of the running system, without what is mounted in it.
-	from, unmountFrom, err := bindTemporarily("/")
+	from, unmount, err := bindTemporarily("/")
 	if err != nil {
 		return err
 	}
-	defer func() { err = errors.Join(err, unmountFrom()) }()
-	return copyTree(from, to)
+	defer func() { err = errors.Join(err, unmount()) }()
+	return fill(device, "ngfw-"+system, target.FS, from, nil)
+}
+
+// fill formats a device and copies files to it. Then change can change them.
+func fill(device, label, fs, from string, change func(dir string) error) (err error) {
+	if _, err := run("mkfs.ext4", "-q", "-F", "-L", label, "-U", fs, device); err != nil {
+		return err
+	}
+	to, unmount, err := mountTemporarily(device, "ext4", false)
+	if err != nil {
+		return err
+	}
+	defer func() { err = errors.Join(err, unmount()) }()
+	if err := copyTree(from, to); err != nil || change == nil {
+		return err
+	}
+	return change(to)
 }
 
 func bindTemporarily(source string) (dir string, unmount func() error, err error) {

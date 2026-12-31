@@ -74,7 +74,7 @@ func (s *Server) UploadUpdate(ctx context.Context, r api.UploadUpdateRequestObje
 
 func (s *Server) InstallUpdate(ctx context.Context, r api.InstallUpdateRequestObject) (api.InstallUpdateResponseObject, error) {
 	from(ctx).detail = string(r.Body.Source)
-	if err := s.Updates.Install(r.Body.Source == api.InstallUpdateJSONBodySourceOnline, model.Bool(r.Body.Restart)); err != nil {
+	if err := s.Updates.Install(r.Body.Source, model.Bool(r.Body.Restart)); err != nil {
 		return nil, updateError(err)
 	}
 	return api.InstallUpdate202Response{}, nil
@@ -86,4 +86,28 @@ func (s *Server) StartSystem(ctx context.Context, r api.StartSystemRequestObject
 		return nil, updateError(err)
 	}
 	return api.StartSystem202Response{}, nil
+}
+
+func (s *Server) GetDrives(context.Context, api.GetDrivesRequestObject) (api.GetDrivesResponseObject, error) {
+	st, err := s.Updates.Drives()
+	if err != nil {
+		return nil, err
+	}
+	return api.GetDrives200JSONResponse(st), nil
+}
+
+func (s *Server) MirrorDrive(ctx context.Context, r api.MirrorDriveRequestObject) (api.MirrorDriveResponseObject, error) {
+	from(ctx).detail = r.Body.Drive
+	if err := s.Updates.MirrorDrive(r.Body.Drive); err != nil {
+		return nil, updateError(err)
+	}
+	return api.MirrorDrive202Response{}, nil
+}
+
+func (s *Server) RemoveDrive(ctx context.Context, r api.RemoveDriveRequestObject) (api.RemoveDriveResponseObject, error) {
+	from(ctx).detail = r.Body.Drive
+	if err := s.Updates.RemoveDrive(r.Body.Drive); err != nil {
+		return nil, updateError(err)
+	}
+	return api.RemoveDrive202Response{}, nil
 }

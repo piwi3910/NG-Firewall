@@ -1,13 +1,15 @@
 import { useQuery } from "@tanstack/react-query";
-import { LogOut, Pencil, Plus, Trash2 } from "lucide-react";
-import { useState } from "react";
-import { type Config, client, samePath, take, useAction, useDraft, useEdit, useRights } from "../api";
+import { LogOut, Map as MapIcon, Pencil, Plus, Trash2 } from "lucide-react";
+import { useContext, useState } from "react";
+import { Link } from "react-router";
+import { type Config, client, samePath, take, useAction, useDraft, useEdit } from "../api";
 import { CollectionPage, type Column, Words } from "../collection";
 import { Editor, ended, expiresField, type Field, Input, type Item } from "../form";
-import { making } from "../making";
+import { making, Making } from "../making";
 import { Button, Cell, IconButton, Notice, PageHead, Panel, Table, Tag, when } from "../ui";
 import { fixedObjects, users } from "../objects";
 import { live as onFirewall } from "../scope";
+import { DetectionSettings, type DeviceKind, Found, kindFields, kinds, systems } from "./found";
 
 export const roles = [
   { value: "admin", label: "Administrator: everything" },
@@ -126,7 +128,7 @@ export function Users() {
           descriptionField,
           { key: "members", label: "Members", type: "list", only: true, options: users },
           roleField,
-          { key: "external", label: "Outside groups", type: "list", help: "Names of groups at your sign-in service. Their members are in this group too" },
+          { key: "external", label: "Outside groups", type: "list", help: "Names of groups at your sign-in service, or for Microsoft 365 their object IDs. Their members are in this group too" },
         ]}
       />
     </div>
@@ -145,58 +147,37 @@ export const deviceFields: Field[] = [
   { key: "user", label: "Belongs to", type: "choice", none: "Nobody", options: users },
   { key: "macs", label: "Hardware addresses", type: "list", placeholder: "00:11:22:33:44:55", help: "Phones can use another address on each network. Take the one shown for this network" },
   { key: "addresses", label: "IP addresses", type: "list", options: fixedObjects, help: "Only for a device behind another router" },
+  ...kindFields,
   ...joinFields,
 ];
 
 export function Devices() {
-  const seen = useQuery({ queryKey: ["devices"], queryFn: () => take(client.GET("/status/devices")), refetchInterval: 10000, enabled: onFirewall });
-  const edit = useEdit();
-  const { operate } = useRights();
-  const [adding, setAdding] = useState<Item | null>(null);
-  const draft = useDraft();
-  const have = draft.data?.config.devices.map((d) => d.name) ?? [];
-  const listed = new Set(draft.data?.config.devices.flatMap((d) => d.macs ?? []).map((m) => m.toLowerCase().replaceAll("-", ":")));
+  // A menu of another page only wants the dialog for a new one.
+  const making = useContext(Making);
+  const list = (
+    <CollectionPage
+      name="devices"
+      part={onFirewall && !making}
+      noun="device"
+      title={onFirewall ? "Named devices" : "Devices"}
+      about="Devices that policies, objects and limits can name, and whose they are. This recognises a device and does not prove who uses it, because addresses can be faked."
+      empty={onFirewall ? "None yet. Add one from the list above." : "No devices yet."}
+      fresh={() => ({ name: "" })}
+      columns={[nameColumn, { head: "Counts as", cell: (i) => [i.kind && kinds[i.kind as DeviceKind]?.label, i.system && systems[i.system as keyof typeof systems]].filter(Boolean).join(" · ") || <span className="text-soft">what is found out</span> }, { head: "Belongs to", cell: (i) => String(i.user ?? "—") }, { head: "Hardware addresses", cell: (i) => <Words of={i.macs} /> }, { head: "IP addresses", cell: (i) => <Words of={i.addresses} /> }]}
+      fields={deviceFields}
+    />
+  );
+  if (!onFirewall || making) return list;
   return (
     <>
-      <CollectionPage
-        name="devices"
-        noun="device"
-        title="Devices"
-        about="Policies for a user apply to the devices listed here. This recognises a device and does not prove who uses it, because addresses can be faked."
-        empty="No devices yet. Add one from the list of devices on your network below."
-        fresh={() => ({ name: "" })}
-        columns={[nameColumn, { head: "Belongs to", cell: (i) => String(i.user ?? "—") }, { head: "Hardware addresses", cell: (i) => <Words of={i.macs} /> }, { head: "IP addresses", cell: (i) => <Words of={i.addresses} /> }]}
-        fields={deviceFields}
-      >
-        {onFirewall && <Panel title="On your network now" className="mt-6">
-          {seen.error && <Notice tone="bad">{seen.error.message}</Notice>}
-          <Table head={["Name", "User", "Interface", "Addresses", "Hardware address", ""]} empty="No device seen yet.">
-            {(seen.data ?? []).map((d, i) => (
-              <tr key={d.mac ?? i}>
-                <Cell>{d.device ?? d.hostname ?? "—"}</Cell>
-                <Cell>
-                  {d.user ?? "—"} {d.source && <Tag>{d.source}</Tag>}
-                </Cell>
-                <Cell>{d.interface}</Cell>
-                <Cell>
-                  <Words of={d.addresses} />
-                </Cell>
-                <Cell className="font-mono">{d.mac ?? "—"}</Cell>
-                <Cell className="w-0 py-1">
-                  {operate && d.mac && !d.device && !listed.has(d.mac) && (
-                    <Button look="quiet" onClick={() => setAdding({ name: (d.hostname ?? "").replace(/[^A-Za-z0-9_-]/g, "-").replace(/^[^A-Za-z]+/, "").slice(0, 31), macs: [d.mac] })}>
-                      <Plus size={16} /> Add
-                    </Button>
-                  )}
-                </Cell>
-              </tr>
-            ))}
-          </Table>
-        </Panel>}
-      </CollectionPage>
-      {adding && draft.data && (
-        <Editor title="Add device" fields={deviceFields} initial={adding} config={draft.data.config} keyField="name" taken={have} onClose={() => setAdding(null)} onSave={(item) => edit.mutateAsync((c) => void c.devices.push(item as Config["devices"][number]))} />
-      )}
+      <PageHead title="Devices" about="What the firewall found on your networks. Add a device to an object to use it in policies.">
+        <Link to="/map" className="az-btn az-btn--secondary">
+          <MapIcon size={16} /> Network map
+        </Link>
+        <DetectionSettings />
+      </PageHead>
+      <Found />
+      {list}
     </>
   );
 }
@@ -210,13 +191,13 @@ const providerFields: Field[] = [
     label: "Type",
     type: "choice",
     options: () => [
-      { value: "oidc", label: "OpenID Connect, such as Google" },
+      { value: "oidc", label: "OpenID Connect, such as Google or Microsoft 365" },
       { value: "saml", label: "SAML" },
       { value: "ldap", label: "LDAP or Active Directory" },
       { value: "radius", label: "RADIUS" },
     ],
   },
-  { key: "issuer", label: "Address of the service", placeholder: "https://accounts.google.com", show: kind("oidc") },
+  { key: "issuer", label: "Address of the service", placeholder: "https://accounts.google.com", show: kind("oidc"), below: (i) => (String(i.issuer).includes("login.microsoftonline.com") ? <p className="mt-1.5 text-xs text-soft">Put the directory (tenant) ID of your company in this address. The overview of the application in the Entra admin center shows it</p> : null) },
   { key: "clientId", label: "Client ID", show: kind("oidc") },
   { key: "clientSecret", label: "Client secret", type: "password", show: kind("oidc") },
   { key: "metadataUrl", label: "Metadata address", help: "If the service has none, fill in the next three instead", show: kind("saml") },
@@ -239,7 +220,7 @@ const settings: Field[] = [
   { key: "requireTwoFactor", label: "Users with a password here need a second factor", type: "check" },
   { key: "identifyDevices", label: "Treat a device as the user's while they are signed in here", type: "check", help: "Policies for that user then apply to the device" },
   { key: "sessionHours", label: "Hours until signing in again", type: "number", placeholder: "12" },
-  { key: "url", label: "Address of this web interface", placeholder: "https://fw.example.com", help: "Outside services send people back there. Google needs a real domain name, not an IP address" },
+  { key: "url", label: "Address of this web interface", placeholder: "https://fw.example.com", help: "Outside services send people back there. Google and Microsoft need a real domain name, not an IP address" },
   { key: "visitorHost", label: "Name where visitors of published servers sign in", placeholder: "Each server by itself", help: "Such as login.example.com. One sign-in then opens all servers. A certificate of a policy with Sign in first must have the name" },
 ];
 
@@ -265,7 +246,7 @@ export function SignInSettings() {
   const base = (config.signIn.url ?? "").replace(/\/+$/, "") || "https://…";
   return (
     <>
-      <PageHead title="Sign-in" about="How people sign in to the firewall: with a password here, or with Google, OIDC, SAML, LDAP, Active Directory or RADIUS. One administrator with a password here always stays, for when an outside service is down." />
+      <PageHead title="Sign-in" about="How people sign in to the firewall: with a password here, or with Google, Microsoft 365, OIDC, SAML, LDAP, Active Directory or RADIUS. One administrator with a password here always stays, for when an outside service is down." />
       {edit.error && <Notice tone="bad">{edit.error.message}</Notice>}
       <div className="space-y-5">
         <Panel title="Settings">
@@ -331,6 +312,9 @@ export function SignInSettings() {
           <div className="flex flex-wrap gap-2 p-5">
             <Button onClick={() => setOpen({ item: { name: "google", label: "Google", type: "oidc", issuer: "https://accounts.google.com" }, at: -1 })}>
               <Plus size={16} /> Add Google
+            </Button>
+            <Button onClick={() => setOpen({ item: { name: "microsoft", label: "Microsoft", type: "oidc", issuer: "https://login.microsoftonline.com/TENANT-ID/v2.0" }, at: -1 })}>
+              <Plus size={16} /> Add Microsoft 365
             </Button>
             <Button onClick={() => setOpen({ item: { name: "", type: "oidc" }, at: -1 })}>
               <Plus size={16} /> Add another service

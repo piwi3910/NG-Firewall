@@ -58,6 +58,12 @@ type File struct {
 	SHA256 string `json:"sha256"`
 }
 
+// Security says whether the update fixes security problems. Its notes have a
+// line for each, such as "Security: a stranger could sign in".
+func (m Manifest) Security() bool {
+	return securityRE.MatchString(m.Notes)
+}
+
 // Size is the size of all packages.
 func (m Manifest) Size() int64 {
 	var n int64
@@ -68,9 +74,10 @@ func (m Manifest) Size() int64 {
 }
 
 var (
-	versionRE = regexp.MustCompile(`^[0-9][A-Za-z0-9.+~-]{0,100}$`)
-	fileRE    = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9.+~%:_-]{0,250}$`)
-	nameRE    = regexp.MustCompile(`^[a-z0-9][a-z0-9.+-]{0,100}$`)
+	versionRE  = regexp.MustCompile(`^[0-9][A-Za-z0-9.+~-]{0,100}$`)
+	fileRE     = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9.+~%:_-]{0,250}$`)
+	securityRE = regexp.MustCompile(`(?im)^\s*security:`)
+	nameRE     = regexp.MustCompile(`^[a-z0-9][a-z0-9.+-]{0,100}$`)
 )
 
 func (m Manifest) check() error {

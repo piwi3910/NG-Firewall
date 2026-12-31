@@ -13,6 +13,7 @@ import (
 	"github.com/piwi3910/NG-Firewall/internal/engine"
 	"github.com/piwi3910/NG-Firewall/internal/model"
 	"github.com/piwi3910/NG-Firewall/internal/render"
+	"github.com/piwi3910/NG-Firewall/internal/traffic"
 	"github.com/piwi3910/NG-Firewall/internal/update"
 )
 
@@ -60,6 +61,8 @@ func newServer(t *testing.T) (*Server, client, client) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	s.Reports = NewReports(filepath.Join(dir, "reports"), filepath.Join(dir, "sent"))
+	s.Traffic, _ = traffic.Open(dir)
 	return s, client{t, s.Handler(false)}, client{t, s.Handler(true)}
 }
 
@@ -177,9 +180,14 @@ func TestUpdatesNeedAnAdministrator(t *testing.T) {
 	if a := local.do("GET", "/status/updates", "", "", 200); a["supported"] != false {
 		t.Errorf("a test cannot update itself: %v", a)
 	}
+	if a := local.do("GET", "/status/drives", "", "", 200); a["supported"] != false {
+		t.Error(a)
+	}
+	local.do("POST", "/drives/mirror", "", `{"drive":"sdb"}`, 422)
+	local.do("POST", "/drives/remove", "", `{"drive":"sdb"}`, 422)
 	local.do("POST", "/updates/start", "", `{"system":"b"}`, 409)
 	local.do("POST", "/updates/install", "", `{"source":"uploaded"}`, 409)
-	if needs["UploadUpdate"] != model.Manage || needs["InstallUpdate"] != model.Manage || needs["StartSystem"] != model.Manage {
+	if needs["UploadUpdate"] != model.Manage || needs["InstallUpdate"] != model.Manage || needs["StartSystem"] != model.Manage || needs["MirrorDrive"] != model.Manage || needs["RemoveDrive"] != model.Manage {
 		t.Error("others than administrators can change the software")
 	}
 }

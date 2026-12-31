@@ -1,0 +1,17 @@
+package server
+
+import (
+	"context"
+
+	"github.com/piwi3910/NG-Firewall/internal/api"
+)
+
+// GetTimeStatus describes the clock, its sources and who asks for the time.
+func (s *Server) GetTimeStatus(ctx context.Context, _ api.GetTimeStatusRequestObject) (api.GetTimeStatusResponseObject, error) {
+	return api.GetTimeStatus200JSONResponse(s.Clock.Status(ctx)), nil
+}
+
+// GetTimeDevices lists what a time source can use.
+func (s *Server) GetTimeDevices(context.Context, api.GetTimeDevicesRequestObject) (api.GetTimeDevicesResponseObject, error) {
+	return api.GetTimeDevices200JSONResponse(s.Clock.Devices()), nil
+}

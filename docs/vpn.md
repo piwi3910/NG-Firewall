@@ -76,6 +76,7 @@ A tunnel is an interface. Put it in a zone, and policies decide what may pass.
 - IPsec devices must trust the certificate of the firewall:
   `show vpn-certificate`, or the button on the VPN page. Windows only offers old
   algorithms by itself. Set strong ones with `Set-VpnConnectionIPsecConfiguration`.
+- IPsec protects against quantum computers when the other side can. See below.
 - `set interface ts0 type tailscale mode none` joins a Tailscale network, or one
   with a coordination server of your own such as Headscale. Without an auth key,
   `show vpn` and the VPN page show where to sign in. Its traffic passes the
@@ -87,3 +88,39 @@ A tunnel is an interface. Put it in a zone, and policies decide what may pass.
 - Networks behind a peer or site get a route by themselves, except 0.0.0.0/0. For
   a peer with that network, add static routes into the tunnel for what is there,
   or set `any-source` on it. Other senders count as forged.
+
+## Protection from quantum computers
+
+Somebody can record encrypted traffic today and read it once a large quantum computer
+exists. IPsec tunnels prevent that with a second key exchange, ML-KEM, next to the usual
+one. An attacker has to break both. It is on by default and used when the other side can
+do it too, such as another NG Firewall. Otherwise the tunnel works as before.
+
+=== "Web interface"
+
+    **Network › VPN**: edit the IPsec tunnel and choose **Protection from quantum
+    computers**. A connected tunnel shows whether it has post-quantum keys.
+
+    ![An IPsec tunnel that needs post-quantum keys](images/gui/vpn/vpn+site0.png)
+
+=== "Command line"
+
+    ```
+    fw# set interface site0 type ipsec mode none
+    fw# set interface site0 ipsec remote-address 198.51.100.7 preshared-key "a long shared secret"
+    fw# set interface site0 ipsec remote-network 10.30.0.0/16 post-quantum required
+    fw# set zone vpn interface site0
+    fw# commit
+    fw# run show vpn
+    ```
+
+- `required` refuses a side that cannot do it. `off` is for equipment that fails when it
+  is offered.
+- The other side needs IKEv2 with ML-KEM-768 or ML-KEM-1024 as an additional key exchange
+  (RFC 9370), next to an elliptic curve. strongSwan has it since 6.0.
+- It protects what is sent. The shared secret and the certificates that prove who is
+  there are the usual ones, because a recording does not help to forge them.
+- WireGuard has no such key exchange. A shared key protects its traffic in the same way,
+  if it reaches the other side over a safe path. Phones and other devices that you add
+  here get one with their settings. For another firewall, set `preshared-key` of the peer
+  on both sides. SD-WAN and Tailscale have none.

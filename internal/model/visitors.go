@@ -10,7 +10,7 @@ import (
 const (
 	// VisitorPort is where the firewall answers visitors who have to sign in.
 	// The proxy sends them there.
-	VisitorPort = 28008
+	VisitorPort = 28015
 	// VisitorPath starts the paths of the sign-in page. The servers behind the
 	// proxy never get them.
 	VisitorPath = "/.ngfw/"

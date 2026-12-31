@@ -43,19 +43,28 @@ version 12` tells what one changed, and `show audit` who did what.
 
 === "Web interface"
 
-    **Firewall itself › History** lists the versions. Open one to see what it changed. **Load into draft** goes back to it,
-    once you commit.
+    **Firewall itself › History** lists the versions. **View** shows what one changed. **Go back to this
+    version** first shows what changes on the firewall, and then uses that version. Like any commit, it
+    undoes itself unless you choose **Keep the change** in time.
 
     ![The page History](images/gui/configuration/history.png)
+
+    ![Going back to an earlier version](images/gui/configuration/_go-back.png)
 
 === "Command line"
 
     ```
-    fw# rollback 1
-    fw# commit
+    fw# rollback 1 commit check
+    fw# rollback 1 commit
+    fw# confirm
     ```
 
-`rollback 1` loads the version before the running one into the draft.
+    `rollback 1 commit` uses the version before the running one, and `rollback 1 commit check` only shows
+    what that changes. `rollback 1` alone loads it into the draft, where you can still change it.
+
+An earlier version comes back as a new one, so nothing disappears from the list. It replaces the draft:
+the web interface warns if that has uncommitted changes, and the command line refuses until you type
+`discard`. Users keep the passwords they have now.
 
 ## The command line
 
@@ -93,6 +102,40 @@ From the command line, `backup <file>` does the same with `ngfw -connect` on you
 
 Not in the file: logs, recordings, API tokens, second factors, certificates from Let's Encrypt and the
 data of containers.
+
+### Store copies somewhere else by itself
+
+The firewall can store a copy after every commit that was confirmed, on a NAS, a server or in the
+cloud. Once a day it looks whether the newest one is still there. When it fails several times, that is
+an event for [notifications](notifications.md).
+
+=== "Web interface"
+
+    **Firewall itself › Backups**: **Add place**. **Store a copy now** tries it, also before the commit.
+
+    ![A place for copies](images/gui/configuration/backups+nas.png)
+
+=== "Command line"
+
+    ```
+    fw# set backup nas type sftp server nas.example.com username firewall folder backups file-password "a long password"
+    fw# commit
+    fw# exit
+    fw> test backup nas
+    fw> show backups
+    ```
+
+- `sftp` signs in with a password, or with the key of the firewall that `show backups` prints. The
+  folder must exist. The firewall remembers the key of the server and refuses another one. After you
+  installed the server again, `test backup nas trust-new-key` accepts the new key.
+- `webdav` works with Nextcloud and most NAS systems, `s3` with Amazon and services like it.
+- `file-password` protects the passwords in the copies. You need it to use one, so keep it somewhere
+  other than on the firewall.
+- `encrypt everything` also hides your networks and policies. Use it for a place you do not run yourself.
+- The newest 30 copies stay. `keep` changes that. Other files in the folder are not touched.
+
+Give the firewall a user of its own that can only reach this folder. In a cluster, only one member
+stores copies.
 
 ### Use a copy
 

@@ -21,12 +21,18 @@ const (
 	// ProxySources starts the names of files with the contents of objects.
 	ProxySources = GeneratedDir + "/haproxy-sources-"
 	ProxySocket  = "/run/ngfw-proxy/stats.sock"
+	// ProxyRing has every request for the reports, also those that are not logged.
+	ProxyRing = "requests"
 	// ProxyBackend starts the names of published services in the proxy.
 	ProxyBackend = "svc_"
 	// CertificateDir has a certificate with its key in each .pem file.
 	CertificateDir = "/var/lib/ngfw/certificates"
 
 	challengePath = "/.well-known/acme-challenge/"
+	acmeProtocol  = "acme-tls/1"
+	// innerAddress is only for the proxy itself, which passes connections to it
+	// after looking at how they begin.
+	innerAddress = "127.0.0.2"
 	// maxServers limits how many servers come from one address object.
 	maxServers = 64
 )
@@ -45,13 +51,19 @@ func proxySources(c model.Config) []string {
 	return out
 }
 
+// challenges are the ports where a certificate authority comes in, and where the
+// control service answers it.
+var challenges = []struct{ port, local int }{{80, model.ChallengePort}, {443, model.TLSChallengePort}}
+
 func proxyInput(c model.Config) []string {
 	var ports []string
 	for _, l := range model.Listeners(c) {
 		ports = append(ports, strconv.Itoa(l.Local))
 	}
-	if len(model.ChallengeZones(c)) > 0 {
-		ports = append(ports, strconv.Itoa(model.ChallengePort))
+	for _, x := range challenges {
+		if len(model.ChallengeZones(c, x.port)) > 0 {
+			ports = append(ports, strconv.Itoa(x.local))
+		}
 	}
 	if len(ports) == 0 {
 		return nil
@@ -103,9 +115,18 @@ func (n *nft) proxyRedirects() []string {
 			}
 		}
 	}
-	for _, name := range model.ChallengeZones(c) {
-		if z, ok := zones[name]; ok {
-			out = append(out, fmt.Sprintf("iifname %s fib daddr type local tcp dport 80 redirect to :%d", quoted(z.Interfaces), model.ChallengePort))
+	for _, x := range challenges {
+		for _, n := range model.ChallengeZones(c, x.port) {
+			z, ok := zones[n]
+			if !ok {
+				continue
+			}
+			own := ""
+			if model.Manages(z, x.port) {
+				// The web interface answers the authority itself.
+				own = "fib daddr . iif type != local "
+			}
+			out = append(out, fmt.Sprintf("iifname %s fib daddr type local %stcp dport %d redirect to :%d", quoted(z.Interfaces), own, x.port, x.local))
 		}
 	}
 	return out
@@ -170,6 +191,7 @@ type proxyConf struct {
 	c        model.Config
 	contents objects.Contents
 	certs    map[string]string // files by name
+	quiet    string            // level of what a service does not log
 }
 
 func (h *proxyConf) line(format string, args ...any) { fmt.Fprintf(h, format+"\n", args...) }
@@ -187,8 +209,12 @@ func proxy(r *Rendered, c model.Config, contents objects.Contents) {
 		h.certs[x.Name] = CertificateDir + "/" + model.CertificateID(c, x) + ".pem"
 	}
 	h.WriteString(header)
+	ring := ""
+	if h.quiet = "silent"; model.Reports(c) {
+		ring, h.quiet = "\n    log ring@"+ProxyRing+" format raw daemon debug", "debug"
+	}
 	h.line(`global
-    log stderr format raw daemon info
+    log stderr format raw daemon info%s
     stats socket %s mode 600 level admin
     user haproxy
     group haproxy
@@ -217,11 +243,18 @@ defaults
 resolvers firewall
     nameserver local 127.0.0.1:53
     accepted_payload_size 1232
-    hold valid 30s`, ProxySocket, ciphers)
-	challenge := false
+    hold valid 30s`, ring, ProxySocket, ciphers)
+	if ring != "" {
+		h.line("\nring %s\n    format raw\n    maxlen 2000\n    size 1048576", ProxyRing)
+	}
+	challenge, tlsChallenge := false, false
 	for _, l := range model.Listeners(c) {
 		h.listener(l)
 		challenge = challenge || l.Port == 80 && l.HTTP()
+		tlsChallenge = tlsChallenge || l.Challenged(c)
+	}
+	if tlsChallenge {
+		h.line("\nbackend challenge_tls\n    server firewall 127.0.0.1:%d", model.TLSChallengePort)
 	}
 	if challenge {
 		h.line("\nbackend challenge\n    mode http\n    server firewall 127.0.0.1:%d", model.ChallengePort)
@@ -307,10 +340,31 @@ func (h *proxyConf) listener(l model.Listener) {
 		where = l.Address.String()
 	}
 	h.line("\n# Zone %s, %s, port %d", l.Zone, where, l.Port)
+	front := l.Challenged(h.c) && (l.Services[0].Mode == "https" || l.Services[0].Mode == "tls")
+	if front {
+		// The authority asks for a protocol that only the control service speaks, so
+		// this has to be known before the encryption starts.
+		h.line(`frontend front_%[1]d
+    bind 0.0.0.0:%[1]d
+    bind :::%[1]d v6only
+    no log
+    tcp-request inspect-delay 5s
+    tcp-request content accept if { req.ssl_hello_type 1 }
+    use_backend challenge_tls if { req.ssl_alpn %[2]s }
+    default_backend inner_%[1]d
+
+backend inner_%[1]d
+    server inner %[3]s:%[1]d send-proxy-v2
+`, l.Local, acmeProtocol, innerAddress)
+	}
 	h.line("frontend port_%d", l.Local)
 	// Two sockets, because one for both would show IPv4 visitors to the
 	// servers as IPv6 addresses.
 	bind := func(options string) {
+		if front {
+			h.line("    bind %s:%d accept-proxy%s", innerAddress, l.Local, options)
+			return
+		}
 		h.line("    bind 0.0.0.0:%d%s\n    bind :::%d v6only%s", l.Local, options, l.Local, options)
 	}
 	mode := api.PublishedServiceMode("http")
@@ -353,9 +407,13 @@ func (h *proxyConf) listener(l model.Listener) {
 		} else {
 			bind("")
 		}
-		if model.Bool(s.Log) {
+		switch {
+		case model.Bool(s.Log):
 			h.logTCP(s.Name)
-		} else {
+		case model.Reports(h.c):
+			h.logTCP(s.Name)
+			h.line("    tcp-request content set-log-level %s", h.quiet)
+		default:
 			h.line("    no log")
 		}
 		if f := sourceFiles(s); f != "" {
@@ -366,8 +424,11 @@ func (h *proxyConf) listener(l model.Listener) {
 		bind("")
 		h.logTCP("%[var(txn.svc)]")
 		h.line("    tcp-request inspect-delay 5s")
-		h.line("    tcp-request content set-log-level silent")
+		h.line("    tcp-request content set-log-level %s", h.quiet)
 		h.line("    tcp-request content reject if !{ req.ssl_hello_type 1 }")
+		if l.Challenged(h.c) {
+			h.line("    tcp-request content accept if { req.ssl_alpn %s }", acmeProtocol)
+		}
 		for _, m := range matches(l.Services) {
 			h.line("    tcp-request content set-var(txn.svc) str(%s) if !{ var(txn.svc) -m found }%s", m.service, m.condition("req.ssl_sni,lower"))
 		}
@@ -379,6 +440,9 @@ func (h *proxyConf) listener(l model.Listener) {
 			if model.Bool(s.Log) {
 				h.line("    tcp-request content set-log-level info if { var(txn.svc) -m str %s }", s.Name)
 			}
+		}
+		if l.Challenged(h.c) {
+			h.line("    use_backend challenge_tls if { req.ssl_alpn %s }", acmeProtocol)
 		}
 		h.line("    use_backend %s%%[var(txn.svc),regsub(/,:)]", ProxyBackend)
 	}
@@ -405,7 +469,7 @@ func (h *proxyConf) web(l model.Listener, secure bool) {
 		user = " user=%{+Q}[var(txn.user)]"
 	}
 	h.line(`    log-format "ngfw service=%%[var(txn.svc)] source=%%ci method=%%HM host=%%[var(txn.host)] path=%%HP status=%%ST server=%%s ms=%%Ta sent=%%B%s"`, user)
-	h.line("    http-request set-log-level silent")
+	h.line("    http-request set-log-level %s", h.quiet)
 	h.line("    http-request set-var(txn.host) %s", cleanHost)
 	h.line("    http-request set-var(txn.path) %s", cleanPath)
 	challenge := ""

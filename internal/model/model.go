@@ -86,6 +86,18 @@ func Normalize(c *Config) {
 	for i := range c.Zones {
 		filled(&c.Zones[i].Interfaces)
 	}
+	lists := [][]api.Policy{c.Policies}
+	for _, s := range List(c.RuleSets) {
+		lists = append(lists, s.Policies)
+	}
+	for _, l := range lists {
+		for i := range l {
+			// The earlier way to write it.
+			if p := &l[i]; Bool(p.Decrypt) && Tls(*p) == api.PolicyTlsOpen {
+				p.Tls, p.Decrypt = Ptr(api.PolicyTlsOpen), nil
+			}
+		}
+	}
 	for i := range c.Interfaces {
 		// The provider gives these their address, so there is nothing to choose.
 		if x := &c.Interfaces[i]; (DialsUp(x.Type) || ByCarrier(x.Type)) && !slices.ContainsFunc(List(x.Addresses), func(a string) bool { return !strings.Contains(a, ":") }) {

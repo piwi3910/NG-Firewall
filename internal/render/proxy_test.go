@@ -130,6 +130,12 @@ iifname { "wan0" } fib daddr type local tcp dport 80 redirect`
 	if got := proxyRedirects(c); len(got) != 3 || !strings.HasSuffix(got[2], fmt.Sprintf(`iifname { "wan0" } fib daddr type local tcp dport 80 redirect to :%d`, model.ChallengePort)) {
 		t.Errorf("the authority does not come in: %q", got)
 	}
+	// The authority comes in on port 443 everywhere but where the web interface is.
+	c = model.Config{Zones: c.Zones, Certificates: &[]api.Certificate{{Name: "a", Challenge: "tls-alpn", Zone: model.Ptr("outside")}, {Name: "b", Challenge: "tls-alpn", Zone: model.Ptr("inside")}}}
+	if got, want := strings.Join(proxyRedirects(c), "\n"), fmt.Sprintf(`iifname { "wan0" } fib daddr type local tcp dport 443 redirect to :%[1]d
+iifname { "lan0" } fib daddr type local fib daddr . iif type != local tcp dport 443 redirect to :%[1]d`, model.TLSChallengePort); got != want {
+		t.Errorf("got:\n%s\nwant:\n%s", got, want)
+	}
 	if len(proxyRedirects(model.Config{})) != 0 || len(proxyInput(model.Config{})) != 0 {
 		t.Error("rules without a published service")
 	}

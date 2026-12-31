@@ -45,6 +45,8 @@ func tokens(s string) ([]token, error) {
 				}
 				if rs[i] == '\\' && i+1 < len(rs) {
 					i++
+					w.WriteRune(unescape(rs[i]))
+					continue
 				}
 				if rs[i] == '\n' {
 					line++
