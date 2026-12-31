@@ -2093,6 +2093,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/status/antivirus": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** What the malware scanner does now, and what it found */
+        get: operations["getAntivirusStatus"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/status/decryption/learned": {
         parameters: {
             query?: never;
@@ -2747,10 +2764,10 @@ export interface components {
             steps: string[];
         };
         /**
-         * @description Decision of a policy, an alert of intrusion prevention, traffic stopped because of a list of dangerous addresses, a suspicious request to a published service, or something else that happened on the firewall
+         * @description Decision of a policy, an alert of intrusion prevention, traffic stopped because of a list of dangerous addresses, a suspicious request to a published service, malware in a download, or something else that happened on the firewall
          * @enum {string}
          */
-        EventKind: "policy" | "ips" | "threat" | "web" | "system";
+        EventKind: "policy" | "ips" | "threat" | "web" | "malware" | "system";
         Event: {
             /** Format: int64 */
             id: number;
@@ -2802,6 +2819,13 @@ export interface components {
             service?: string;
             /** @description Method and path of the request, without what comes after the question mark */
             request?: string;
+            /** @description Address of the file with malware, without what comes after the question mark */
+            url?: string;
+            /**
+             * Format: int64
+             * @description Size of the file with malware. Missing when it was not downloaded again
+             */
+            sizeBytes?: number;
             /** @description Shown to the visitor whose request was stopped, to find it here */
             reference?: string;
             /** @description Everything suspicious in the request, the worst first. The first is also the signature */
@@ -2851,7 +2875,7 @@ export interface components {
         /**
          * @description What to do with encrypted (TLS, SSL) connections. Needs decryption switched on. check
          *     only looks at the certificate of the server and stops the connection when it is not in order,
-         *     without opening it. open reads what is inside, so ips can look at it; devices must trust the certificate
+         *     without opening it. open reads what is inside, so ips and antivirus can look at it; devices must trust the certificate
          *     of this firewall. own-servers does that for connections to your own servers with the
          *     certificates on this firewall, so visitors need nothing. Empty leaves them closed
          * @enum {string}
@@ -3100,6 +3124,46 @@ export interface components {
             updated?: string;
             /** @description Why the last download failed. The previous signatures stay in use */
             error?: string;
+        };
+        AntivirusStatus: {
+            /** @description False while no policy in the running configuration needs it */
+            active: boolean;
+            /** @description Whether the scanner answers */
+            ready: boolean;
+            /** @description Version of ClamAV */
+            version?: string;
+            /** @description Number of the latest daily list of signatures */
+            signatures?: string;
+            /**
+             * Format: date-time
+             * @description When that list was made
+             */
+            signaturesFrom?: string;
+            /**
+             * Format: int64
+             * @description Files that were scanned since the start
+             */
+            scanned: number;
+            /**
+             * Format: int64
+             * @description Files with malware
+             */
+            found: number;
+            /**
+             * Format: int64
+             * @description Files with malware that did not get through
+             */
+            stopped: number;
+            /**
+             * Format: int64
+             * @description Files that are too large to scan or come from an exception
+             */
+            skipped: number;
+            /**
+             * Format: int64
+             * @description Files without a verdict
+             */
+            failed: number;
         };
         DnsFilterStatus: {
             /** @description Whether the running configuration filters */
@@ -3369,6 +3433,7 @@ export interface components {
             /** @description Where to send a message when something needs attention */
             alerts?: components["schemas"]["AlertTarget"][];
             ips?: components["schemas"]["Ips"];
+            antivirus?: components["schemas"]["Antivirus"];
             dnsFilter?: components["schemas"]["DnsFilter"];
             decryption?: components["schemas"]["Decryption"];
             guestAccess?: components["schemas"]["GuestAccess"];
@@ -4382,6 +4447,7 @@ export interface components {
             /** @description Write a log entry for each new connection */
             log?: boolean;
             ips?: components["schemas"]["IpsMode"];
+            antivirus?: components["schemas"]["AntivirusMode"];
             tls?: components["schemas"]["PolicyTls"];
             /** @description Earlier way to write tls open. Use tls instead */
             decrypt?: boolean;
@@ -5410,7 +5476,7 @@ export interface components {
              *     central server that was refused, assistant is what the AI assistant noticed, ssh-host-key is
              *     a server behind the SSH bastion with another key
              */
-            events?: ("link" | "fault" | "service" | "commit" | "sign-in" | "storage" | "monitor" | "schedule" | "power" | "mobile" | "threat" | "update" | "access" | "module" | "container" | "certificate" | "signatures" | "sdwan" | "cluster" | "firewall" | "shared-configuration" | "assistant" | "ssh-host-key")[];
+            events?: ("link" | "fault" | "service" | "commit" | "sign-in" | "storage" | "monitor" | "schedule" | "power" | "mobile" | "threat" | "malware" | "update" | "access" | "module" | "container" | "certificate" | "signatures" | "sdwan" | "cluster" | "firewall" | "shared-configuration" | "assistant" | "ssh-host-key")[];
             /**
              * Format: password
              * @description Address of the webhook. It is stored as a secret because it often holds a key
@@ -5456,6 +5522,29 @@ export interface components {
              * @enum {string}
              */
             earlyDrop?: "auto" | "off";
+        };
+        /**
+         * @description Scan the files that come in through web connections for malware. Detect only writes to the log,
+         *     block also stops the file. Needs antivirus switched on. Encrypted connections are only scanned with tls open
+         * @enum {string}
+         */
+        AntivirusMode: "detect" | "block";
+        /** @description Scans downloads for malware with ClamAV. Policies choose whose downloads */
+        Antivirus: {
+            /** @description Run the scanner. When off */
+            enabled?: boolean;
+            /** @description Largest file to scan, in MB. Larger ones pass without a scan. Empty means 100 */
+            maxSize?: number;
+            /**
+             * @description What happens to files while the scanner starts or is down. Empty means allow
+             * @default allow
+             * @enum {string}
+             */
+            onFailure: "allow" | "deny";
+            /** @description Sites whose files are not scanned. example.com includes every name below it */
+            exceptHosts?: string[];
+            /** @description Ports or port ranges with web connections that are not encrypted. Empty means 80 and 8080 */
+            ports?: string[];
         };
         /**
          * @description Look for attacks in allowed traffic. Detect only raises alerts, block also stops the connection. Needs ips enabled
@@ -5975,7 +6064,7 @@ export interface components {
             snmp?: components["schemas"]["Snmp"];
         };
         /** @enum {string} */
-        LogKind: "policy" | "ips" | "threat" | "web" | "system" | "audit" | "connection";
+        LogKind: "policy" | "ips" | "threat" | "web" | "malware" | "system" | "audit" | "connection";
         LogServer: {
             name: components["schemas"]["Name"];
             /** @description Free text */
@@ -5997,7 +6086,7 @@ export interface components {
             port?: number;
             /** @description Tls - certificate of your own authority, or of the server if it made its own. Empty trusts the public authorities */
             certificate?: string;
-            /** @description What to send: policy decisions that are logged, ips alerts, blocked threats, system events, the audit record, and every connection when it ends, with its traffic. Empty means all except connection */
+            /** @description What to send: policy decisions that are logged, ips alerts, blocked threats, malware, system events, the audit record, and every connection when it ends, with its traffic. Empty means all except connection */
             kinds?: components["schemas"]["LogKind"][];
         };
         FlowCollector: {
@@ -8910,6 +8999,27 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["DecryptionStatus"];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    getAntivirusStatus: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Answer */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AntivirusStatus"];
                 };
             };
             default: components["responses"]["Error"];

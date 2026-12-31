@@ -40,7 +40,7 @@ type Policy = Config["policies"][number];
 const modes: Mode<Way>[] = [
   { value: "off", label: "Off", about: "Encrypted connections pass closed. The firewall sees only where they go." },
   { value: "check", label: "Check certificates only", advised: true, about: "Nothing is opened, and devices need nothing. Stops connections to sites whose certificate is fake, expired or for another name." },
-  { value: "open", label: "Open connections", about: "Full SSL interception: intrusion prevention reads what is inside. Every device must first trust the certificate of this firewall." },
+  { value: "open", label: "Open connections", about: "Full SSL interception: intrusion prevention and malware scanning read what is inside. Every device must first trust the certificate of this firewall." },
 ];
 
 /** Zones with a way to the internet. */
@@ -62,7 +62,7 @@ function set(p: Policy, way: "none" | "check" | "open" | "own-servers") {
   if (way === "none") delete p.tls;
   else p.tls = way;
   // Without this, nothing reads what is opened.
-  if ((way === "open" || way === "own-servers") && !p.ips) p.ips = "detect";
+  if ((way === "open" || way === "own-servers") && !p.ips && !(way === "open" && p.antivirus)) p.ips = "detect";
 }
 
 /** Policies to the internet follow the choice. Guests cannot be asked to install a certificate, so theirs stay closed. */
@@ -113,7 +113,7 @@ export function Decryption() {
   const servers = used.some((p) => p.tls === "own-servers");
   const on = !!config.decryption?.enabled;
   const way: Way = !on ? "off" : opens.length ? "open" : "check";
-  const inspects = !!config.ips?.enabled;
+  const inspects = !!config.ips?.enabled || !!config.antivirus?.enabled;
   const count = (n?: number) => (s?.running ? (n ?? 0).toLocaleString() : "—");
   const page = scope.kind === "firewall" ? "https://<that firewall>/certificate" : `${location.origin}/certificate`;
   return (
@@ -136,7 +136,7 @@ export function Decryption() {
         ) : null}
         {on && !inspects && (opens.length > 0 || servers) && (
           <Notice tone="warn">
-            Nothing is opened while <Link to="/ips">intrusion prevention</Link> is off, because nothing else reads what is inside.
+            Nothing is opened while <Link to="/ips">intrusion prevention</Link> and <Link to="/antivirus">malware scanning</Link> are off, because nothing else reads what is inside.
           </Notice>
         )}
       </Feature>
@@ -191,9 +191,9 @@ export function Decryption() {
                 </p>
               )}
             </Step>
-            <Step number={3} done={inspects} title="Turn on intrusion prevention">
+            <Step number={3} done={inspects} title="Turn on intrusion prevention or malware scanning">
               <p>
-                It reads what is opened. {inspects ? "It is on." : <Link to="/ips">Turn it on</Link>}
+                They read what is opened. {inspects ? "At least one is on." : <><Link to="/ips">Intrusion prevention</Link> looks for attacks, <Link to="/antivirus">malware scanning</Link> looks into downloads.</>}
               </p>
             </Step>
             <Step number={4} done={on && opens.length > 0} title="Choose Open connections above, and commit">

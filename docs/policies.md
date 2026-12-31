@@ -194,6 +194,7 @@ What else a policy can do:
 | `user` | [Users and sign-in](users.md) |
 | `app` | [Apps](apps.md) |
 | `ips` | [Intrusion prevention](intrusion-prevention.md) |
+| `antivirus` | [Malware scanning](malware-scanning.md) |
 | `tls` | [SSL inspection](decryption.md) |
 | `tag`, `set-tag` | [Traffic and route tags](tags.md) |
 

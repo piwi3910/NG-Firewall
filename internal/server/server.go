@@ -33,6 +33,7 @@ import (
 	"github.com/piwi3910/NG-Firewall/internal/events"
 	"github.com/piwi3910/NG-Firewall/internal/guests"
 	"github.com/piwi3910/NG-Firewall/internal/ips"
+	"github.com/piwi3910/NG-Firewall/internal/malware"
 	"github.com/piwi3910/NG-Firewall/internal/mobile"
 	"github.com/piwi3910/NG-Firewall/internal/model"
 	"github.com/piwi3910/NG-Firewall/internal/monitor"
@@ -94,7 +95,9 @@ type Server struct {
 	Ups *ups.Manager
 	// Decryption knows the authority and the proxy that decrypts.
 	Decryption *decrypt.Manager
-	telemetry  *telemetry.Manager
+	// Scanner is the engine that looks for malware.
+	Scanner   *malware.Engine
+	telemetry *telemetry.Manager
 	// Threats keeps what threat blocking stopped.
 	Threats *threats.Manager
 	// WebFirewall knows what happens to requests for published services.

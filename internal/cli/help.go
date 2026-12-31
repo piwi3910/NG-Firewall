@@ -55,12 +55,14 @@ var operational = []command{
 			leaf("follow", "Show new entries as they come"),
 			leaf("ips", "Only alerts of intrusion prevention"),
 			leaf("policy", "Only decisions of policies"),
+			leaf("malware", "Only malware in downloads"),
 			leaf("threat", "Only what threat blocking stopped"),
 			leaf("system", "Only what happened on the firewall itself"),
 			leaf("web", "Only suspicious requests to published services"),
 		}, args: func(*CLI, []string) []Option {
-			return []Option{{"follow", "Show new entries as they come"}, {"ips|policy|threat|web|system", "Only this kind"}, {"<text>", "Only entries with this address, policy or signature"}}
+			return []Option{{"follow", "Show new entries as they come"}, {"ips|policy|malware|threat|web|system", "Only this kind"}, {"<text>", "Only entries with this address, policy or signature"}}
 		}},
+		leaf("antivirus", "What the malware scanner does and found"),
 		leaf("ips", "Engines and signatures of intrusion prevention"),
 		leaf("dns-filter", "Whether names are filtered, and what is wrong if not"),
 		leaf("decryption", "What is decrypted for inspection, and what refuses it"),

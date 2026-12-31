@@ -40,7 +40,7 @@ func PodName(container string) string { return container + "-0" }
 
 // NeedsPlatform reports whether c has anything that runs on Kubernetes.
 func NeedsPlatform(c model.Config) bool {
-	if len(model.IpsModes(c)) > 0 || model.DnsFiltering(c) {
+	if len(model.IpsModes(c)) > 0 || model.DnsFiltering(c) || model.Scans(c) {
 		return true
 	}
 	for _, x := range model.Containers(c) {

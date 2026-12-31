@@ -39,6 +39,7 @@ import (
 	"github.com/piwi3910/NG-Firewall/internal/guests"
 	"github.com/piwi3910/NG-Firewall/internal/identity"
 	"github.com/piwi3910/NG-Firewall/internal/ips"
+	"github.com/piwi3910/NG-Firewall/internal/malware"
 	"github.com/piwi3910/NG-Firewall/internal/mobile"
 	"github.com/piwi3910/NG-Firewall/internal/model"
 	"github.com/piwi3910/NG-Firewall/internal/monitor"
@@ -158,6 +159,8 @@ func run(o options, sys *system.System, first func() model.Config) error {
 	mods := platform.New(sys.Services)
 	signatures := ips.New(sys.Root+render.IpsRulesDir, sys.Root+render.IpsRunDir)
 	signatures.Cache = func(mode string) string { return sys.Root + render.IpsCacheDir(mode) }
+	scanner := malware.NewEngine(sys.Root + render.AntivirusSocket)
+	mods.Ready["antivirus"] = scanner.Ready
 	mods.Ready["ips"] = signatures.Ready
 	tele := telemetry.New()
 	web := webfirewall.NewManager(sys.Root + render.WebFirewallSocket)
@@ -235,6 +238,7 @@ func run(o options, sys *system.System, first func() model.Config) error {
 	s.Threats = threats.New(filepath.Join(o.state, "threats.json"), e.Objects())
 	defer s.Threats.Save()
 	decisions.Threat = s.Threats.Seen
+	s.Scanner, decisions.Malware = scanner, malware.Alert()
 	helper.Attach(e)
 	s.UseAssistant(helper)
 	s.Updates, s.Acceleration = updates, fast

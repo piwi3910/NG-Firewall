@@ -147,6 +147,9 @@ func warnings(old, next model.Config, changes []api.Change) []string {
 			if was != nil && was.Ips != nil && is != nil && (is.Ips == nil || *was.Ips == api.IpsModeBlock && *is.Ips != api.IpsModeBlock) {
 				add("Policy %s no longer stops attacks, or no longer looks for them.", name)
 			}
+			if was != nil && was.Antivirus != nil && is != nil && (is.Antivirus == nil || *was.Antivirus == api.AntivirusModeBlock && *is.Antivirus != api.AntivirusModeBlock) {
+				add("Policy %s no longer stops malware in downloads, or no longer looks for it.", name)
+			}
 			if is != nil && opens(*is) && (was == nil || !opens(*was)) {
 				add("Policy %s opens encrypted connections. Check whose, and that they may be read.", name)
 			}

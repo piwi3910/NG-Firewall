@@ -21,6 +21,7 @@ import (
 
 	"github.com/piwi3910/NG-Firewall/internal/api"
 	"github.com/piwi3910/NG-Firewall/internal/ctmark"
+	"github.com/piwi3910/NG-Firewall/internal/malware"
 )
 
 const (
@@ -80,6 +81,7 @@ type Proxy struct {
 	own       atomic.Pointer[ownCertificates]
 	roots     *x509.CertPool
 	buffers   sync.Pool
+	scanner   *malware.Scanner
 	slots     chan struct{}
 
 	open                                atomic.Int64
@@ -108,7 +110,7 @@ func New(s Settings, authority []byte) (*Proxy, error) {
 	p := &Proxy{
 		slots: make(chan struct{}, maxOpen), learned: map[refusal]learned{}, waiting: map[rendezvous]chan *net.TCPConn{},
 		reports: make(chan Report, maxReports), original: originalDest, marks: ctmark.Of,
-		answers: ctmark.OfAnswers, dialAs: dialAs, seen: map[examined]verdict{},
+		answers: ctmark.OfAnswers, dialAs: dialAs, seen: map[examined]verdict{}, scanner: malware.New(malware.Settings{}),
 	}
 	p.buffers.New = func() any { b := make([]byte, bufferSize); return &b }
 	p.through = p.kernel
@@ -136,10 +138,26 @@ func New(s Settings, authority []byte) (*Proxy, error) {
 }
 
 // Configure changes the settings for new connections.
-func (p *Proxy) Configure(s Settings) { p.settings.Store(newChooser(s)) }
+func (p *Proxy) Configure(s Settings) {
+	if s.Scan != nil {
+		p.scanner.Configure(*s.Scan)
+	}
+	p.settings.Store(newChooser(s))
+}
+
+// Way is how to treat a connection, by the port where it arrives. The app can
+// change that.
+type Way struct {
+	// Mark tells the rules how to inspect what was decrypted. It is only known
+	// here for connections of the first two ports, and Tls is empty for those
+	// that stay as they are.
+	Mark uint32
+	Tls  api.PolicyTls
+	Scan api.AntivirusMode
+}
 
 // Accept serves clients that arrive at l until it is closed.
-func (p *Proxy) Accept(l net.Listener, mark uint32, mode api.PolicyTls) error {
+func (p *Proxy) Accept(l net.Listener, as Way) error {
 	for {
 		c, err := l.Accept()
 		if errors.Is(err, net.ErrClosed) {
@@ -155,7 +173,7 @@ func (p *Proxy) Accept(l net.Listener, mark uint32, mode api.PolicyTls) error {
 			defer func() { <-p.slots }()
 			p.open.Add(1)
 			defer p.open.Add(-1)
-			p.serve(c.(*net.TCPConn), mark, mode)
+			p.serve(c.(*net.TCPConn), as)
 		}()
 	}
 }
@@ -288,8 +306,10 @@ func (p *Proxy) connect(ctx context.Context, raw net.Conn, h hello) (*server, st
 	return s, ""
 }
 
-func (p *Proxy) serve(c *net.TCPConn, mark uint32, mode api.PolicyTls) {
+func (p *Proxy) serve(c *net.TCPConn, as Way) {
 	defer c.Close()
+	mark, mode, scan := as.Mark, as.Tls, as.Scan
+	marked := mode == api.PolicyTlsOpen && scan == "" // the port tells the mark
 	set := p.settings.Load()
 	from, to := unmap(c.RemoteAddr()), unmap(c.LocalAddr())
 	visitor := mode == api.PolicyTlsOwnServers
@@ -305,7 +325,7 @@ func (p *Proxy) serve(c *net.TCPConn, mark uint32, mode api.PolicyTls) {
 	}
 	ctx := context.Background()
 	var m ctmark.Marks
-	if set.WayMask|set.TagMask != 0 || len(set.Policies) > 0 || mode != api.PolicyTlsOpen {
+	if set.WayMask|set.TagMask != 0 || len(set.Policies) > 0 || !marked {
 		if visitor {
 			m, err = p.answers(to, from)
 		} else {
@@ -319,7 +339,7 @@ func (p *Proxy) serve(c *net.TCPConn, mark uint32, mode api.PolicyTls) {
 			return
 		}
 	}
-	if mode != api.PolicyTlsOpen {
+	if !marked {
 		mark = m.Mark & set.ModeMask
 	}
 	report := Report{Source: from.Addr().String(), SourcePort: int(from.Port()), Dest: to.Addr().String(), DestPort: int(to.Port())}
@@ -341,7 +361,7 @@ func (p *Proxy) serve(c *net.TCPConn, mark uint32, mode api.PolicyTls) {
 			chosen = choose(set, candidates, report.App)
 			report.Decision = &Decision{Policy: chosen.Name, Action: chosen.Action, Log: chosen.Log}
 			chosen.learn(ctx, from.Addr())
-			mark, mode = chosen.Mark, chosen.Tls
+			mark, mode, scan = chosen.Mark, chosen.Tls, chosen.Scan
 		}
 	}
 	_ = c.SetReadDeadline(time.Time{})
@@ -357,7 +377,21 @@ func (p *Proxy) serve(c *net.TCPConn, mark uint32, mode api.PolicyTls) {
 		_ = c.SetLinger(0)
 		return
 	}
+	if scan != "" && err != nil {
+		mode = "" // a web connection that is not encrypted, which is no surprise
+	}
 	closed := mode == "" // stays as it is, and nobody asked for more
+	// look scans what a connection brings, if that can be read.
+	look := func(readable, encrypted bool) *malware.Session {
+		if scan == "" || !readable {
+			return nil
+		}
+		return p.scanner.Session(host, encrypted, scan == api.AntivirusModeBlock, func(f malware.Finding) {
+			r := report
+			r.Found, r.Decision, r.Result, r.Reason = &f, nil, "", ""
+			p.report(r)
+		})
+	}
 
 	pass := "" // why the connection is left alone
 	fail := "" // why it cannot be decrypted
@@ -441,12 +475,15 @@ func (p *Proxy) serve(c *net.TCPConn, mark uint32, mode api.PolicyTls) {
 			report.Result = api.DecryptionResultPassed
 		}
 		p.report(report)
-		p.join(ctx, client, up, from, to, mark)
+		p.join(ctx, client, up, from, to, mark, nil)
 		return
 	}
 	var cert *tls.Certificate // of our own server
 	if pass == "" && fail == "" && !closed {
 		var why string
+		if scan != "" && slices.Contains(h.protocols, "http/1.1") {
+			h.protocols = []string{"http/1.1"} // the scanner reads no other
+		}
 		s, why = p.connect(ctx, up, h)
 		if why != "" {
 			fail = why
@@ -488,7 +525,7 @@ func (p *Proxy) serve(c *net.TCPConn, mark uint32, mode api.PolicyTls) {
 			from, to, report.Inside = set.inside(from, to)
 		}
 		p.report(report)
-		p.join(ctx, client, up, from, to, mark)
+		p.join(ctx, client, up, from, to, mark, look(err != nil, false))
 		return
 	}
 
@@ -535,7 +572,7 @@ func (p *Proxy) serve(c *net.TCPConn, mark uint32, mode api.PolicyTls) {
 	}
 	p.report(report)
 	started := time.Now()
-	sent := p.join(ctx, t, s.Conn, from, to, mark)
+	sent := p.join(ctx, t, s.Conn, from, to, mark, look(!visitor, true))
 	switch {
 	case visitor:
 	case sent > 0:
@@ -668,15 +705,17 @@ type half interface {
 }
 
 // join sends everything between client and server through the firewall rules,
-// until both are done. It returns how much the client sent.
-func (p *Proxy) join(ctx context.Context, client, server half, from, to netip.AddrPort, mark uint32) int64 {
+// until both are done. With look, files are scanned on their way to the client.
+// It returns how much the client sent.
+func (p *Proxy) join(ctx context.Context, client, server half, from, to netip.AddrPort, mark uint32, look *malware.Session) int64 {
 	type way struct {
 		to, from half
 		n        *int64
+		scans    bool // files come this way
 	}
 	var sent int64
 	var between []*net.TCPConn
-	ways := []way{{server, client, &sent}, {client, server, nil}}
+	ways := []way{{server, client, &sent, false}, {client, server, nil, true}}
 	if mark != 0 { // otherwise nothing looks at it
 		a, b, err := p.through(ctx, from, to, mark)
 		if err != nil {
@@ -684,7 +723,7 @@ func (p *Proxy) join(ctx context.Context, client, server half, from, to netip.Ad
 			return 1 // not the fault of the client
 		}
 		between = []*net.TCPConn{a, b}
-		ways = []way{{a, client, &sent}, {server, b, nil}, {b, server, nil}, {client, a, nil}}
+		ways = []way{{a, client, &sent, false}, {server, b, nil, false}, {b, server, nil, false}, {client, a, nil, true}}
 	}
 	// When one side breaks, all of it ends. Without the reset, the port could
 	// not be used again for a while.
@@ -707,9 +746,21 @@ func (p *Proxy) join(ctx context.Context, client, server half, from, to netip.Ad
 	}()
 	for _, x := range ways {
 		wg.Go(func() {
-			n, err := p.copy(x.to, x.from)
+			var n int64
+			var err error
+			switch {
+			case look != nil && x.n != nil:
+				n, err = look.Requests(x.to, x.from, client)
+			case look != nil && x.scans:
+				err = look.Answers(client, x.from)
+			default:
+				n, err = p.copy(x.to, x.from)
+			}
 			if x.n != nil {
 				*x.n = n
+			}
+			if errors.Is(err, malware.ErrStopped) {
+				breakOff(client)
 			}
 			if err != nil {
 				end()
@@ -721,6 +772,19 @@ func (p *Proxy) join(ctx context.Context, client, server half, from, to netip.Ad
 	}
 	wg.Wait()
 	return sent
+}
+
+// breakOff ends a connection without the message that says that all was sent.
+func breakOff(c half) {
+	switch c := c.(type) {
+	case *tls.Conn:
+		if r, ok := c.NetConn().(*replayed); ok {
+			_ = r.SetLinger(0)
+			_ = r.Close()
+		}
+	case interface{ SetLinger(int) error }:
+		_ = c.SetLinger(0)
+	}
 }
 
 func (p *Proxy) copy(to io.Writer, from io.Reader) (int64, error) {

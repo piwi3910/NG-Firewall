@@ -17,6 +17,7 @@ import (
 	"time"
 
 	"github.com/piwi3910/NG-Firewall/internal/api"
+	"github.com/piwi3910/NG-Firewall/internal/malware"
 	"github.com/piwi3910/NG-Firewall/internal/model"
 	"github.com/piwi3910/NG-Firewall/internal/store"
 )
@@ -195,6 +196,19 @@ func (m *Manager) Status(ctx context.Context) api.DecryptionStatus {
 	}
 	if a, _, err := m.Authority(); err == nil {
 		out.Authority = &a
+	}
+	return out
+}
+
+// Scans asks the proxy how many files it had scanned.
+func (m *Manager) Scans(ctx context.Context) (out malware.Counts) {
+	if m.isActive() {
+		ctx, cancel := context.WithTimeout(ctx, 2*time.Second)
+		defer cancel()
+		if r, err := m.ask(ctx, http.MethodGet, "/scans"); err == nil {
+			_ = json.NewDecoder(r.Body).Decode(&out)
+			_ = r.Body.Close()
+		}
 	}
 	return out
 }

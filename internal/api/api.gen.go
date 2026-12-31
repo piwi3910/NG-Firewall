@@ -177,6 +177,7 @@ const (
 	AlertTargetEventsFault               AlertTargetEvents = "fault"
 	AlertTargetEventsFirewall            AlertTargetEvents = "firewall"
 	AlertTargetEventsLink                AlertTargetEvents = "link"
+	AlertTargetEventsMalware             AlertTargetEvents = "malware"
 	AlertTargetEventsMobile              AlertTargetEvents = "mobile"
 	AlertTargetEventsModule              AlertTargetEvents = "module"
 	AlertTargetEventsMonitor             AlertTargetEvents = "monitor"
@@ -213,6 +214,8 @@ func (e AlertTargetEvents) Valid() bool {
 	case AlertTargetEventsFirewall:
 		return true
 	case AlertTargetEventsLink:
+		return true
+	case AlertTargetEventsMalware:
 		return true
 	case AlertTargetEventsMobile:
 		return true
@@ -301,6 +304,42 @@ func (e AllocationUse) Valid() bool {
 	case AllocationUseDhcp:
 		return true
 	case AllocationUseReserved:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for AntivirusOnFailure.
+const (
+	AntivirusOnFailureAllow AntivirusOnFailure = "allow"
+	AntivirusOnFailureDeny  AntivirusOnFailure = "deny"
+)
+
+// Valid indicates whether the value is a known member of the AntivirusOnFailure enum.
+func (e AntivirusOnFailure) Valid() bool {
+	switch e {
+	case AntivirusOnFailureAllow:
+		return true
+	case AntivirusOnFailureDeny:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for AntivirusMode.
+const (
+	AntivirusModeBlock  AntivirusMode = "block"
+	AntivirusModeDetect AntivirusMode = "detect"
+)
+
+// Valid indicates whether the value is a known member of the AntivirusMode enum.
+func (e AntivirusMode) Valid() bool {
+	switch e {
+	case AntivirusModeBlock:
+		return true
+	case AntivirusModeDetect:
 		return true
 	default:
 		return false
@@ -1638,17 +1677,20 @@ func (e EventListed) Valid() bool {
 
 // Defines values for EventKind.
 const (
-	EventKindIps    EventKind = "ips"
-	EventKindPolicy EventKind = "policy"
-	EventKindSystem EventKind = "system"
-	EventKindThreat EventKind = "threat"
-	EventKindWeb    EventKind = "web"
+	EventKindIps     EventKind = "ips"
+	EventKindMalware EventKind = "malware"
+	EventKindPolicy  EventKind = "policy"
+	EventKindSystem  EventKind = "system"
+	EventKindThreat  EventKind = "threat"
+	EventKindWeb     EventKind = "web"
 )
 
 // Valid indicates whether the value is a known member of the EventKind enum.
 func (e EventKind) Valid() bool {
 	switch e {
 	case EventKindIps:
+		return true
+	case EventKindMalware:
 		return true
 	case EventKindPolicy:
 		return true
@@ -2088,6 +2130,7 @@ const (
 	LogKindAudit      LogKind = "audit"
 	LogKindConnection LogKind = "connection"
 	LogKindIps        LogKind = "ips"
+	LogKindMalware    LogKind = "malware"
 	LogKindPolicy     LogKind = "policy"
 	LogKindSystem     LogKind = "system"
 	LogKindThreat     LogKind = "threat"
@@ -2102,6 +2145,8 @@ func (e LogKind) Valid() bool {
 	case LogKindConnection:
 		return true
 	case LogKindIps:
+		return true
+	case LogKindMalware:
 		return true
 	case LogKindPolicy:
 		return true
@@ -3486,6 +3531,64 @@ type Allocation struct {
 // AllocationUse Device is one device or server. Dhcp is the range that the DHCP server hands out where the subnet is in use and no range is set. Reserved is never offered as free
 type AllocationUse string
 
+// Antivirus Scans downloads for malware with ClamAV. Policies choose whose downloads
+type Antivirus struct {
+	// Enabled Run the scanner. When off
+	Enabled *bool `json:"enabled,omitempty"`
+
+	// ExceptHosts Sites whose files are not scanned. example.com includes every name below it
+	ExceptHosts *[]string `json:"exceptHosts,omitempty"`
+
+	// MaxSize Largest file to scan, in MB. Larger ones pass without a scan. Empty means 100
+	MaxSize *int `json:"maxSize,omitempty"`
+
+	// OnFailure What happens to files while the scanner starts or is down. Empty means allow
+	OnFailure *AntivirusOnFailure `json:"onFailure,omitempty"`
+
+	// Ports Ports or port ranges with web connections that are not encrypted. Empty means 80 and 8080
+	Ports *[]string `json:"ports,omitempty"`
+}
+
+// AntivirusOnFailure What happens to files while the scanner starts or is down. Empty means allow
+type AntivirusOnFailure string
+
+// AntivirusMode Scan the files that come in through web connections for malware. Detect only writes to the log,
+// block also stops the file. Needs antivirus switched on. Encrypted connections are only scanned with tls open
+type AntivirusMode string
+
+// AntivirusStatus defines model for AntivirusStatus.
+type AntivirusStatus struct {
+	// Active False while no policy in the running configuration needs it
+	Active bool `json:"active"`
+
+	// Failed Files without a verdict
+	Failed int64 `json:"failed"`
+
+	// Found Files with malware
+	Found int64 `json:"found"`
+
+	// Ready Whether the scanner answers
+	Ready bool `json:"ready"`
+
+	// Scanned Files that were scanned since the start
+	Scanned int64 `json:"scanned"`
+
+	// Signatures Number of the latest daily list of signatures
+	Signatures *string `json:"signatures,omitempty"`
+
+	// SignaturesFrom When that list was made
+	SignaturesFrom *time.Time `json:"signaturesFrom,omitempty"`
+
+	// Skipped Files that are too large to scan or come from an exception
+	Skipped int64 `json:"skipped"`
+
+	// Stopped Files with malware that did not get through
+	Stopped int64 `json:"stopped"`
+
+	// Version Version of ClamAV
+	Version *string `json:"version,omitempty"`
+}
+
 // App defines model for App.
 type App struct {
 	// Description Free text
@@ -4057,6 +4160,9 @@ type Config struct {
 
 	// Allocations Who gets which address in the subnets. The name can stand for the address wherever an address object can, and the DNS service of the firewall knows it
 	Allocations *[]Allocation `json:"allocations,omitempty"`
+
+	// Antivirus Scans downloads for malware with ClamAV. Policies choose whose downloads
+	Antivirus *Antivirus `json:"antivirus,omitempty"`
 
 	// Apps Your own apps, next to those the firewall knows
 	Apps *[]App `json:"apps,omitempty"`
@@ -5007,7 +5113,7 @@ type Event struct {
 	// In Interface where the traffic came in
 	In *string `json:"in,omitempty"`
 
-	// Kind Decision of a policy, an alert of intrusion prevention, traffic stopped because of a list of dangerous addresses, a suspicious request to a published service, or something else that happened on the firewall
+	// Kind Decision of a policy, an alert of intrusion prevention, traffic stopped because of a list of dangerous addresses, a suspicious request to a published service, malware in a download, or something else that happened on the firewall
 	Kind EventKind `json:"kind"`
 
 	// List Address object of threat blocking that has the address
@@ -5042,12 +5148,18 @@ type Event struct {
 	// Signature What the signature found
 	Signature   *string `json:"signature,omitempty"`
 	SignatureId *string `json:"signatureId,omitempty"`
-	Source      *string `json:"source,omitempty"`
-	SourcePort  *int    `json:"sourcePort,omitempty"`
+
+	// SizeBytes Size of the file with malware. Missing when it was not downloaded again
+	SizeBytes  *int64  `json:"sizeBytes,omitempty"`
+	Source     *string `json:"source,omitempty"`
+	SourcePort *int    `json:"sourcePort,omitempty"`
 
 	// Text What happened
 	Text *string   `json:"text,omitempty"`
 	Time time.Time `json:"time"`
+
+	// Url Address of the file with malware, without what comes after the question mark
+	Url *string `json:"url,omitempty"`
 }
 
 // EventAction What happened to the traffic. An alert lets it pass
@@ -5056,7 +5168,7 @@ type EventAction string
 // EventListed Which of the two addresses is on the list
 type EventListed string
 
-// EventKind Decision of a policy, an alert of intrusion prevention, traffic stopped because of a list of dangerous addresses, a suspicious request to a published service, or something else that happened on the firewall
+// EventKind Decision of a policy, an alert of intrusion prevention, traffic stopped because of a list of dangerous addresses, a suspicious request to a published service, malware in a download, or something else that happened on the firewall
 type EventKind string
 
 // EvpnDevice defines model for EvpnDevice.
@@ -5687,7 +5799,7 @@ type LogServer struct {
 	// Host Host name or address of the server
 	Host string `json:"host"`
 
-	// Kinds What to send: policy decisions that are logged, ips alerts, blocked threats, system events, the audit record, and every connection when it ends, with its traffic. Empty means all except connection
+	// Kinds What to send: policy decisions that are logged, ips alerts, blocked threats, malware, system events, the audit record, and every connection when it ends, with its traffic. Empty means all except connection
 	Kinds *[]LogKind `json:"kinds,omitempty"`
 
 	// Name Letters, digits, dash and underscore, starting with a letter
@@ -6116,6 +6228,10 @@ type Policy struct {
 	// AddSourceTo Dynamic address object that remembers the source of matching traffic, a few seconds later
 	AddSourceTo *string `json:"addSourceTo,omitempty"`
 
+	// Antivirus Scan the files that come in through web connections for malware. Detect only writes to the log,
+	// block also stops the file. Needs antivirus switched on. Encrypted connections are only scanned with tls open
+	Antivirus *AntivirusMode `json:"antivirus,omitempty"`
+
 	// Apps Apps and categories of apps, on any port. Empty means any. A connection that could match gets through until its first data shows the app
 	Apps *[]string `json:"apps,omitempty"`
 
@@ -6157,7 +6273,7 @@ type Policy struct {
 
 	// Tls What to do with encrypted (TLS, SSL) connections. Needs decryption switched on. check
 	// only looks at the certificate of the server and stops the connection when it is not in order,
-	// without opening it. open reads what is inside, so ips can look at it; devices must trust the certificate
+	// without opening it. open reads what is inside, so ips and antivirus can look at it; devices must trust the certificate
 	// of this firewall. own-servers does that for connections to your own servers with the
 	// certificates on this firewall, so visitors need nothing. Empty leaves them closed
 	Tls *PolicyTls `json:"tls,omitempty"`
@@ -6287,7 +6403,7 @@ type PolicyTestResult struct {
 
 // PolicyTls What to do with encrypted (TLS, SSL) connections. Needs decryption switched on. check
 // only looks at the certificate of the server and stops the connection when it is not in order,
-// without opening it. open reads what is inside, so ips can look at it; devices must trust the certificate
+// without opening it. open reads what is inside, so ips and antivirus can look at it; devices must trust the certificate
 // of this firewall. own-servers does that for connections to your own servers with the
 // certificates on this firewall, so visitors need nothing. Empty leaves them closed
 type PolicyTls string
@@ -9166,6 +9282,11 @@ type ClientInterface interface {
 	// Corresponds with GET /status/alerts (the `GetAlerts` operationId).
 	GetAlerts(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error)
 
+	// GetAntivirusStatus What the malware scanner does now, and what it found
+	//
+	// Corresponds with GET /status/antivirus (the `GetAntivirusStatus` operationId).
+	GetAntivirusStatus(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error)
+
 	// GetBastionStatus The SSH bastion, who uses it now and the server keys it remembers
 	//
 	// Corresponds with GET /status/bastion (the `GetBastionStatus` operationId).
@@ -11170,6 +11291,21 @@ func (c *Client) GetAddressPlan(ctx context.Context, reqEditors ...RequestEditor
 // Corresponds with GET /status/alerts (the `GetAlerts` operationId).
 func (c *Client) GetAlerts(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	req, err := NewGetAlertsRequest(c.Server)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// GetAntivirusStatus What the malware scanner does now, and what it found
+//
+// Corresponds with GET /status/antivirus (the `GetAntivirusStatus` operationId).
+func (c *Client) GetAntivirusStatus(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewGetAntivirusStatusRequest(c.Server)
 	if err != nil {
 		return nil, err
 	}
@@ -14788,6 +14924,33 @@ func NewGetAlertsRequest(server string) (*http.Request, error) {
 	return req, nil
 }
 
+// NewGetAntivirusStatusRequest constructs an http.Request for the GetAntivirusStatus method
+func NewGetAntivirusStatusRequest(server string) (*http.Request, error) {
+	var err error
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/status/antivirus"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
 // NewGetBastionStatusRequest constructs an http.Request for the GetBastionStatus method
 func NewGetBastionStatusRequest(server string) (*http.Request, error) {
 	var err error
@@ -17762,6 +17925,13 @@ type ClientWithResponsesInterface interface {
 	//
 	// Corresponds with GET /status/alerts (the `GetAlerts` operationId).
 	GetAlertsWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*GetAlertsResponse, error)
+
+	// GetAntivirusStatusWithResponse What the malware scanner does now, and what it found
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with GET /status/antivirus (the `GetAntivirusStatus` operationId).
+	GetAntivirusStatusWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*GetAntivirusStatusResponse, error)
 
 	// GetBastionStatusWithResponse The SSH bastion, who uses it now and the server keys it remembers
 	//
@@ -21350,6 +21520,54 @@ func (r GetAlertsResponse) StatusCode() int {
 
 // ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
 func (r GetAlertsResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type GetAntivirusStatusResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *AntivirusStatus
+	// JSONDefault the response for an HTTP default `application/json` response
+	JSONDefault *Error
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r GetAntivirusStatusResponse) GetJSON200() *AntivirusStatus {
+	return r.JSON200
+}
+
+// GetJSONDefault returns the response for an HTTP default `application/json` response
+func (r GetAntivirusStatusResponse) GetJSONDefault() *Error {
+	return r.JSONDefault
+}
+
+// GetBody returns the raw response body bytes
+func (r GetAntivirusStatusResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r GetAntivirusStatusResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r GetAntivirusStatusResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r GetAntivirusStatusResponse) ContentType() string {
 	if r.HTTPResponse != nil {
 		return r.HTTPResponse.Header.Get("Content-Type")
 	}
@@ -25572,6 +25790,19 @@ func (c *ClientWithResponses) GetAlertsWithResponse(ctx context.Context, reqEdit
 	return ParseGetAlertsResponse(rsp)
 }
 
+// GetAntivirusStatusWithResponse What the malware scanner does now, and what it found
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with GET /status/antivirus (the `GetAntivirusStatus` operationId).
+func (c *ClientWithResponses) GetAntivirusStatusWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*GetAntivirusStatusResponse, error) {
+	rsp, err := c.GetAntivirusStatus(ctx, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseGetAntivirusStatusResponse(rsp)
+}
+
 // GetBastionStatusWithResponse The SSH bastion, who uses it now and the server keys it remembers
 //
 // Returns a wrapper object for the known response body format(s).
@@ -28729,6 +28960,39 @@ func ParseGetAlertsResponse(rsp *http.Response) (*GetAlertsResponse, error) {
 	return response, nil
 }
 
+// ParseGetAntivirusStatusResponse parses an HTTP response from a GetAntivirusStatusWithResponse call
+func ParseGetAntivirusStatusResponse(rsp *http.Response) (*GetAntivirusStatusResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &GetAntivirusStatusResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest AntivirusStatus
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSONDefault = &dest
+
+	}
+
+	return response, nil
+}
+
 // ParseGetBastionStatusResponse parses an HTTP response from a GetBastionStatusWithResponse call
 func ParseGetBastionStatusResponse(rsp *http.Response) (*GetBastionStatusResponse, error) {
 	bodyBytes, err := io.ReadAll(rsp.Body)
@@ -30987,6 +31251,9 @@ type ServerInterface interface {
 	// GetAlerts Recent events, newest first
 	// (GET /status/alerts)
 	GetAlerts(w http.ResponseWriter, r *http.Request)
+	// GetAntivirusStatus What the malware scanner does now, and what it found
+	// (GET /status/antivirus)
+	GetAntivirusStatus(w http.ResponseWriter, r *http.Request)
 	// GetBastionStatus The SSH bastion, who uses it now and the server keys it remembers
 	// (GET /status/bastion)
 	GetBastionStatus(w http.ResponseWriter, r *http.Request)
@@ -32453,6 +32720,20 @@ func (siw *ServerInterfaceWrapper) GetAlerts(w http.ResponseWriter, r *http.Requ
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.GetAlerts(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// GetAntivirusStatus operation middleware
+func (siw *ServerInterfaceWrapper) GetAntivirusStatus(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetAntivirusStatus(w, r)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -33958,6 +34239,7 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/assistant/conversations/{id}/proposals/{number}/apply", wrapper.ApplyProposal)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/status/web-firewall", wrapper.GetWebFirewallStatus)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/status/decryption", wrapper.GetDecryptionStatus)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/status/antivirus", wrapper.GetAntivirusStatus)
 	m.HandleFunc(http.MethodDelete+" "+options.BaseURL+"/status/decryption/learned", wrapper.ForgetRefusals)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/decryption/authority", wrapper.GetDecryptionAuthority)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/decryption/authority", wrapper.MakeDecryptionAuthority)
@@ -36422,6 +36704,44 @@ type GetAlertsdefaultJSONResponse struct {
 }
 
 func (response GetAlertsdefaultJSONResponse) VisitGetAlertsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetAntivirusStatusRequestObject struct {
+}
+
+type GetAntivirusStatusResponseObject interface {
+	VisitGetAntivirusStatusResponse(w http.ResponseWriter) error
+}
+
+type GetAntivirusStatus200JSONResponse AntivirusStatus
+
+func (response GetAntivirusStatus200JSONResponse) VisitGetAntivirusStatusResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetAntivirusStatusdefaultJSONResponse struct {
+	Body       Error
+	StatusCode int
+}
+
+func (response GetAntivirusStatusdefaultJSONResponse) VisitGetAntivirusStatusResponse(w http.ResponseWriter) error {
 
 	var buf bytes.Buffer
 	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
@@ -39065,6 +39385,9 @@ type StrictServerInterface interface {
 	// GetAlerts Recent events, newest first
 	// (GET /status/alerts)
 	GetAlerts(ctx context.Context, request GetAlertsRequestObject) (GetAlertsResponseObject, error)
+	// GetAntivirusStatus What the malware scanner does now, and what it found
+	// (GET /status/antivirus)
+	GetAntivirusStatus(ctx context.Context, request GetAntivirusStatusRequestObject) (GetAntivirusStatusResponseObject, error)
 	// GetBastionStatus The SSH bastion, who uses it now and the server keys it remembers
 	// (GET /status/bastion)
 	GetBastionStatus(ctx context.Context, request GetBastionStatusRequestObject) (GetBastionStatusResponseObject, error)
@@ -41023,6 +41346,30 @@ func (sh *strictHandler) GetAlerts(w http.ResponseWriter, r *http.Request) {
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(GetAlertsResponseObject); ok {
 		if err := validResponse.VisitGetAlertsResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// GetAntivirusStatus operation middleware
+func (sh *strictHandler) GetAntivirusStatus(w http.ResponseWriter, r *http.Request) {
+	var request GetAntivirusStatusRequestObject
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.GetAntivirusStatus(ctx, request.(GetAntivirusStatusRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "GetAntivirusStatus")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(GetAntivirusStatusResponseObject); ok {
+		if err := validResponse.VisitGetAntivirusStatusResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {

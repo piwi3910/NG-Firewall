@@ -61,7 +61,7 @@ export function Alerts() {
         },
         { key: "username", label: "User name", show: is("email") },
         { key: "password", label: "Password", type: "password", show: is("email"), help: "For Gmail, an app password" },
-        { key: "events", label: "About", type: "list", only: true, options: choices("link", "fault", "service", "commit", "sign-in", "storage", "monitor", "schedule", "power", "mobile", "threat", "update", "access", "module", "container", "certificate", "signatures", "sdwan", "cluster", "firewall", "shared-configuration", "assistant", "ssh-host-key"), help: "Empty means everything" },
+        { key: "events", label: "About", type: "list", only: true, options: choices("link", "fault", "service", "commit", "sign-in", "storage", "monitor", "schedule", "power", "mobile", "threat", "malware", "update", "access", "module", "container", "certificate", "signatures", "sdwan", "cluster", "firewall", "shared-configuration", "assistant", "ssh-host-key"), help: "Empty means everything" },
         disabledField,
       ]}
     >

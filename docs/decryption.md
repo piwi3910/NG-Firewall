@@ -10,7 +10,7 @@ closer, and each policy has its own:
 | Way | What happens | What devices need | What it finds |
 | --- | --- | --- | --- |
 | **Check certificates only** (`check`) | The firewall looks at the certificate of the server. The connection stays closed | Nothing | Sites whose certificate is fake, expired or for another name |
-| **Open connections** (`open`) | The firewall opens the connection, [intrusion prevention](intrusion-prevention.md) reads it, and it goes on encrypted | The certificate of the firewall | Attacks inside connections |
+| **Open connections** (`open`) | The firewall opens the connection, [intrusion prevention](intrusion-prevention.md) or [malware scanning](malware-scanning.md) reads it, and it goes on encrypted | The certificate of the firewall | Attacks and malware inside connections |
 | **Own servers** (`own-servers`) | The same for connections to your own servers, with their own certificate | Nothing | Attacks on your servers |
 
 Start with checking certificates. It breaks next to nothing, and needs no work on devices.
@@ -50,7 +50,7 @@ first, because a device without the certificate shows a warning for every site.
 
     1. **Firewall › SSL inspection**: click **Make the certificate**.
     2. Open the address that step 2 shows on each device, such as `https://192.168.1.1/certificate`. Follow the steps for the device, and click **Check this device** at the end.
-    3. Turn on [intrusion prevention](intrusion-prevention.md), which reads what is opened.
+    3. Turn on [intrusion prevention](intrusion-prevention.md) or [malware scanning](malware-scanning.md), which read what is opened.
     4. Choose **Open connections**, and commit.
 
     ![What to do before connections are opened](images/gui/decryption/decryption~to-open-connections-what-you-need-to-do.png)

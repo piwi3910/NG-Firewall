@@ -219,6 +219,9 @@ func workloads(c model.Config, image func(module string) string) []object {
 	if model.DnsFiltering(c) {
 		out = append(out, dnsFilter(image("dns-filter"))...)
 	}
+	if model.Scans(c) {
+		out = append(out, antivirus(image("antivirus")))
+	}
 	for _, x := range model.Containers(c) {
 		if !model.Bool(x.Disabled) {
 			out = append(out, userContainer(c, x))

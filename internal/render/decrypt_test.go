@@ -125,3 +125,34 @@ func TestOpensOwnServers(t *testing.T) {
 		t.Error("also intercepts it as a connection to a server elsewhere")
 	}
 }
+
+func TestScanRules(t *testing.T) {
+	c := withDecryption()
+	c.Antivirus = &api.Antivirus{Enabled: model.Ptr(true), ExceptHosts: &[]string{"example.com"}, MaxSize: model.Ptr(25)}
+	c.Policies[1].Antivirus, c.Policies[1].Ips = model.Ptr(api.AntivirusModeBlock), nil
+	c.Policies[3].Antivirus = model.Ptr(api.AntivirusModeDetect)
+	r := Render(c, objects.Contents{"tv": nil})
+	rules := r.Ruleset(nil)
+	has(t, rules, rules, `iifname { "a0" } tcp dport { 80, 8080, 443, 8443 } fib daddr . mark oifname { "b0" } jump decrypt_in_to_out`, "ct status dnat tcp dport 28015-28018 accept",
+		"tcp dport { 443, 8443 } ip saddr @a4_tv accept")
+	has(t, rules, part(rules, "chain d_ways_open"), "tcp dport != { 443, 8443, 80, 8080 } accept", `log prefix "D open allow"`,
+		"tcp dport { 443, 8443 } redirect to :28016", "meta l4proto tcp redirect to :28018")
+	// Without decryption only what is not encrypted goes there.
+	other := part(rules, "chain d_ways_other")
+	has(t, rules, other, "tcp dport != { 80, 8080 } accept", "redirect to :28017")
+	if strings.Contains(other, "443") {
+		t.Error(other)
+	}
+	has(t, rules, r.Files[DecryptFile].Content, `"maxSize": 26214400`, AntivirusSocket)
+	has(t, rules, r.Files[ScannerFile].Content, "StreamMaxLength 25M", "MaxScanSize 100M")
+
+	// It works without decryption, and off it leaves nothing behind.
+	c.Decryption = nil
+	rules = Render(c, objects.Contents{}).Ruleset(nil)
+	has(t, rules, part(rules, "chain d_ways_open"), "tcp dport != { 80, 8080 } accept")
+	c.Antivirus.Enabled = nil
+	r = Render(c, objects.Contents{})
+	if s := r.Ruleset(nil); strings.Contains(s, "decrypt") || r.Files[ScannerFile].Content != "" || r.Files[DecryptFile].Content != "" {
+		t.Error("something is left")
+	}
+}

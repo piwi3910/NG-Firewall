@@ -11,6 +11,7 @@ import (
 
 	"github.com/piwi3910/NG-Firewall/internal/api"
 	"github.com/piwi3910/NG-Firewall/internal/apps"
+	"github.com/piwi3910/NG-Firewall/internal/malware"
 )
 
 // Mark is the bit of the packet mark on the connection between the two halves
@@ -54,6 +55,9 @@ type Settings struct {
 	Policies []Policy   `json:"policies,omitempty"`
 	Apps     []apps.App `json:"apps"`
 
+	// Scan is there while a policy has files scanned for malware.
+	Scan *malware.Settings `json:"scan,omitempty"`
+
 	ExceptHosts   []string `json:"exceptHosts"`
 	DecryptAll    bool     `json:"decryptAll"`
 	StopOnFailure bool     `json:"stopOnFailure"`
@@ -69,7 +73,9 @@ type Policy struct {
 	Mark   uint32           `json:"mark"`
 	Tag    uint32           `json:"tag,omitempty"` // replaces the one of the connection
 	Tls    api.PolicyTls    `json:"tls,omitempty"`
-	Log    bool             `json:"log"`
+	// Scan says whether files are scanned for malware, and then stopped.
+	Scan api.AntivirusMode `json:"scan,omitempty"`
+	Log  bool              `json:"log"`
 	// Learn4 and Learn6 are the kernel's lists for the sources, if any.
 	Learn4 string `json:"learn4,omitempty"`
 	Learn6 string `json:"learn6,omitempty"`
@@ -101,6 +107,9 @@ type Report struct {
 	// Inside is the port in place of the server's between the two halves, where
 	// intrusion prevention sees the connection. Zero means the real one.
 	Inside int `json:"inside,omitempty"`
+	// Found is malware. Such a report comes later than the one about the
+	// connection, and says nothing else.
+	Found *malware.Finding `json:"found,omitempty"`
 	// Decision is there when the policy depended on the app.
 	Decision *Decision `json:"decision,omitempty"`
 }

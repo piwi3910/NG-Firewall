@@ -21,7 +21,7 @@ line in the style of Cisco and Juniper both use one API.
 
     Zone, user, device, app, intrusion prevention and SSL inspection in one rule, and one line in the log
     that explains it. [Policies](policies.md), [apps](apps.md),
-    [intrusion prevention](intrusion-prevention.md), [SSL inspection](decryption.md)
+    [intrusion prevention](intrusion-prevention.md), [malware scanning](malware-scanning.md), [SSL inspection](decryption.md)
 
 - **Changes that cannot lock you out**
 

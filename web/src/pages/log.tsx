@@ -9,6 +9,7 @@ const kinds = [
   { value: "", label: "Everything" },
   { value: "policy", label: "Decisions of policies" },
   { value: "ips", label: "Attack alerts" },
+  { value: "malware", label: "Malware in downloads" },
   { value: "threat", label: "Blocked threats" },
   { value: "web", label: "Requests to published services" },
   { value: "system", label: "The firewall itself" },
@@ -55,7 +56,13 @@ function What({ e }: { e: Event }) {
           The {e.listed} is on the list {e.list}
         </p>
       )}
-      {e.signature && (
+      {e.kind === "malware" && (
+        <p className="max-w-md text-xs break-all text-soft">
+          {e.url}
+          {e.sizeBytes ? `, ${e.sizeBytes < 1e6 ? `${Math.ceil(e.sizeBytes / 1e3)} kB` : `${(e.sizeBytes / 1e6).toFixed(1)} MB`}` : ""}
+        </p>
+      )}
+      {e.signature && e.signatureId && (
         <p className="text-xs text-soft">
           {[e.severity, e.category, `signature ${e.signatureId}`].filter(Boolean).join(", ")}
         </p>
@@ -76,7 +83,7 @@ export function Log() {
   });
   return (
     <>
-      <PageHead title="Log" about="What policies decided, and what intrusion prevention, threat blocking and the web firewall found, newest first. Policies only appear here when their log setting is on.">
+      <PageHead title="Log" about="What policies decided, and what intrusion prevention, malware scanning, threat blocking and the web firewall found, newest first. Policies only appear here when their log setting is on.">
         <Button onClick={() => setLive(!live)}>
           {live ? <Pause size={16} /> : <Play size={16} />} {live ? "Pause" : "Follow"}
         </Button>

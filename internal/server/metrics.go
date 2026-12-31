@@ -248,6 +248,14 @@ func (s *Server) extras(ctx context.Context, m *measures, c model.Config) {
 		m.gauge("ngfw_dns_filter_working", "1 when questions go through the DNS filter", truth(x.Filtering))
 		m.gauge("ngfw_dns_filter_failed", "1 when something is wrong with the DNS filter", truth(x.Error != nil))
 	}
+	if s.Decryption != nil && model.Scans(c) {
+		x := s.antivirus(ctx)
+		m.gauge("ngfw_antivirus_ready", "1 when the malware scanner works", truth(x.Ready))
+		m.counter("ngfw_antivirus_scanned_total", "Files scanned for malware", float64(x.Scanned))
+		m.counter("ngfw_antivirus_found_total", "Files with malware", float64(x.Found))
+		m.counter("ngfw_antivirus_stopped_total", "Files with malware that did not get through", float64(x.Stopped))
+		m.counter("ngfw_antivirus_failed_total", "Files without a verdict", float64(x.Failed))
+	}
 	if s.Decryption != nil && model.Decrypts(c) {
 		x := s.Decryption.Status(ctx)
 		m.gauge("ngfw_decryption_running", "1 when decryption works", truth(x.Running))

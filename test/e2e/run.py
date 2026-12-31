@@ -1420,7 +1420,7 @@ def drop_tunnel(c, name):
 
 def t_assistant():
     "a fix from the assistant changes traffic only after somebody applies it"
-    topics = ["policies", "routes", "neighbors", "connections", "modules", "containers", "ips", "decryption", "telemetry", "central", "events", "dynamic-dns"]
+    topics = ["policies", "routes", "neighbors", "connections", "modules", "containers", "ips", "antivirus", "decryption", "telemetry", "central", "events", "dynamic-dns"]
     turns = [
         [("show_configuration", {"path": "policy"}), ("read_logs", {"source": "system", "contains": "ngfwd"}), ("read_logs", {"source": "traffic", "contains": "guest-web"}),
          *[("show_status", {"topic": t}) for t in topics],
@@ -2176,6 +2176,103 @@ print(dict(collections.Counter(concurrent.futures.ThreadPoolExecutor(30).map(one
             c["ips"] = c["decryption"] = c["certificates"] = None
         if any(p["name"] == "checks" for p in api("GET", "/config/running")["policies"]):
             commit(undo)
+
+
+def t_antivirus():
+    "malware in downloads is stopped, plain and encrypted, in chosen policies only, and the log says where it came from"
+    d, seven, eight = tempfile.mkdtemp(dir=tmp), "198.51.100.7", "198.51.100.8"
+    # Every scanner takes this for malware. In two parts, so none takes this file for it.
+    bad = b"X5O!P%@AP[4\\PZX54(P^)7CC)7}$" + b"EICAR-STANDARD-ANTIVIRUS-TEST-FILE!$H+H*"
+    import gzip, hashlib, io, zipfile
+    z = io.BytesIO()
+    with zipfile.ZipFile(z, "w", zipfile.ZIP_DEFLATED) as f: f.writestr("eicar.com", bad)
+    noise = os.urandom(5 << 20)
+    os.makedirs(d + "/files")
+    for name, data in {"good": b"good", "bad": bad, "bad.zip": z.getvalue(), "large": noise, "large-bad": noise + b"TEST-LARGE-MALWARE"}.items():
+        open(f"{d}/files/{name}", "wb").write(data)
+    ec = "-newkey ec -pkeyopt ec_paramgen_curve:prime256v1 -nodes"
+    real, ours = f"{d}/real.pem", f"{d}/ours.pem"
+    sh(f"openssl req -x509 {ec} -days 2 -subj /CN=site.test -addext subjectAltName=DNS:site.test -keyout {d}/site.key -out {real}")
+    web = ("import http.server,socket,ssl,sys,functools\nclass S(http.server.ThreadingHTTPServer): address_family=socket.AF_INET6\n"
+           "class H(http.server.SimpleHTTPRequestHandler): protocol_version='HTTP/1.1'\n"
+           f"s=S(('::',int(sys.argv[1])),functools.partial(H,directory='{d}/files'))\n"
+           f"if sys.argv[1]=='443':\n c=ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER); c.load_cert_chain('{real}','{d}/site.key'); s.socket=c.wrap_socket(s.socket,server_side=True,do_handshake_on_connect=False)\ns.serve_forever()\n")
+    mine = [spawn([sys.executable, "-c", web, p], "wan", f"files-{p}") for p in ("8081", "443")]
+    wait(lambda: reaches("fw", seven, 8081) and reaches("fw", seven, 443), "the web servers", 30)
+    def f(c):
+        c["antivirus"] = {"enabled": True, "ports": ["80", "8081"]}
+        c["decryption"] = {"enabled": True}
+        c["addresses"].append({"name": "eight", "type": "static", "values": [eight]})
+        c["policies"][:0] = [{"name": "plain", "from": "inside", "to": "outside", "destinations": ["eight"], "action": "allow"},
+                             {"name": "scan", "from": "inside", "to": "outside", "action": "allow", "tls": "open", "antivirus": "block", "log": True}]
+    def get(name, a=seven, tls=False, more=""):
+        """The status, and what arrived."""
+        at = f"[{a}]" if ":" in a else a
+        where = f"--cacert {ours} --resolve site.test:443:{at} https://site.test" if tls else f"http://{at}:8081"
+        path = f"{d}/got"
+        if os.path.exists(path): os.remove(path)
+        r = sh(f"curl -s -m 30 {more} -o {path} -w '%{{http_code}}' {where}/{name}", "lan", check=False)
+        got = open(path, "rb").read() if os.path.exists(path) else b""
+        return (int(r.stdout) if r.returncode == 0 else -r.returncode), got
+    log = lambda: api("GET", "/events?kind=malware")
+    try:
+        commit(f)
+        os.makedirs(f"{tmp}/root/run/ngfw-decrypt", exist_ok=True)
+        # Our own signatures instead of the real ones, which are large.
+        os.makedirs(f"{d}/db"); os.makedirs(f"{d}/tmp"); os.makedirs(f"{tmp}/root/run/ngfw-antivirus", exist_ok=True)
+        open(f"{d}/db/test.hdb", "w").write(f"{hashlib.md5(bad).hexdigest()}:{len(bad)}:Test.Eicar\n")
+        open(f"{d}/db/test.ndb", "w").write(f"Test.Large:0:*:{b'TEST-LARGE-MALWARE'.hex()}\n")
+        os.chmod(d, 0o755)
+        settings = f"{tmp}/root/etc/ngfw/generated"
+        for name in ("clamd.conf", "decrypt.json"):
+            text = open(f"{settings}/{name}").read()
+            assert "/run/ngfw-antivirus/scan.sock" in text
+            open(f"{d}/{name}", "w").write(text.replace("/run/ngfw-antivirus", f"{tmp}/root/run/ngfw-antivirus").replace("/var/lib/ngfw-platform/antivirus", f"{d}/db").replace("TemporaryDirectory /tmp", f"TemporaryDirectory {d}/tmp"))
+        mine.append(spawn(["env", f"SSL_CERT_FILE={real}", f"{bins}/ngfw-decrypt", "-config", f"{d}/decrypt.json",
+                           "-authority", f"{tmp}/state/decryption/authority.pem", "-socket", f"{tmp}/root/run/ngfw-decrypt/control.sock"], "fw", "decrypt"))
+        proxy = mine[-1]
+        wait(lambda: api("GET", "/status/decryption")["running"], "the proxy", 30)
+        sh(f"curl -sf --unix-socket {tmp}/run/api.sock -o {ours} http://ngfw/api/v1/decryption/authority/pem")
+        assert (got := get("bad")) == (200, bad), ("without the scanner, files pass", got)
+        assert not (s := api("GET", "/status/antivirus"))["ready"] and s["failed"] == 1, s
+        scanner = spawn(["clamd", "--config-file", f"{d}/clamd.conf"], "fw", "clamd")
+        mine.append(scanner)
+        wait(lambda: api("GET", "/status/antivirus")["ready"], "the scanner", 60)
+        wait(lambda: get("good") == (200, b"good") and api("GET", "/status/antivirus")["scanned"], "a file that was scanned", 40)
+
+        for tls in (False, True):
+            assert get("good", tls=tls) == (200, b"good")
+            assert get("large", tls=tls) == (200, noise)
+            for name, what in (("bad", b"Test.Eicar"), ("bad.zip", b"Test.Eicar")):
+                code, got = get(name, tls=tls)
+                assert code == 403 and what in got and bad not in got, (name, code, got[:300])
+            code, got = get("large-bad", tls=tls)
+            assert code < 0 and len(got) < len(noise), (code, len(got))
+            assert get("large-bad", tls=tls, more="-r 5000000-")[0] == 403, "the rest of a stopped file"
+        assert get("bad", "2001:db8:1::1")[0] == 403, "IPv6"
+        assert get("bad", eight) == (200, bad), "another policy was scanned"
+        e = wait(lambda: next((e for e in log() if e["url"] == "https://site.test/bad"), None), "the log entry")
+        assert (e["policy"], e["action"], e["source"], e["destination"], e["destinationPort"], e["signature"], e.get("in"), e.get("out")) == \
+            ("scan", "block", "192.168.1.10", seven, 443, "Test.Eicar.UNOFFICIAL", "lan0", "wan0"), e
+        s = api("GET", "/status/antivirus")
+        assert s["found"] == s["stopped"] >= 9, s
+        assert not any(reaches(ns, a, p, timeout=1) for ns, a in (("lan", "192.168.1.1"), ("wan", "203.0.113.2")) for p in (28015, 28018)), "the proxy is open to everyone"
+
+        # Only writing it down.
+        commit(lambda c: next(p for p in c["policies"] if p["name"] == "scan").update(antivirus="detect", tls=None))
+        assert get("bad.zip")[1] == z.getvalue()
+        assert wait(lambda: log()[0]["action"] == "alert", "the alert")
+        assert sh(f"curl -s -m 10 --cacert {real} --resolve site.test:443:{seven} https://site.test/bad", "lan").stdout.encode() == bad, "opened without tls open"
+    finally:
+        for p in mine: p.terminate()
+        for p in mine: p.wait()
+        def undo(c):
+            c["policies"] = [p for p in c["policies"] if p["name"] not in ("plain", "scan")]
+            c["addresses"] = [a for a in c["addresses"] if a["name"] != "eight"]
+            c["antivirus"] = c["decryption"] = None
+        if any(p["name"] == "scan" for p in api("GET", "/config/running")["policies"]):
+            commit(undo)
+    assert not os.path.exists(f"{tmp}/root/etc/ngfw/generated/decrypt.json") and not api("GET", "/status/antivirus")["active"]
 
 
 def client_hello(name):

@@ -15,6 +15,7 @@ var features = []func(r *Rendered, c model.Config, contents objects.Contents){
 	ips,
 	dnsFilter,
 	identify,
+	antivirus,
 	platform,
 	cluster,
 	ups,

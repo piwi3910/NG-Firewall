@@ -72,6 +72,8 @@ type Log struct {
 	App func(number uint32) string
 	// Threat hears about traffic that threat blocking stopped.
 	Threat func(api.Event)
+	// Malware hears about each file with malware.
+	Malware func(api.Event)
 }
 
 // app reads the app from the mark of a packet. Zero means not known.
@@ -233,7 +235,7 @@ func has(e api.Event, s string) bool {
 	}
 	for _, v := range []string{model.Str(e.Policy), model.Str(e.Source), model.Str(e.Destination), model.Str(e.Signature), model.Str(e.SignatureId),
 		model.Str(e.Category), model.Str(e.Protocol), model.Str(e.Application), model.Str(e.App), model.Str(e.In), model.Str(e.Out), action(e), model.Str(e.Name), model.Str(e.Text),
-		model.Str(e.ServerName), model.Str(e.Service), model.Str(e.Request), model.Str(e.Reference), result(e), model.Str(e.List), port(e.DestinationPort), port(e.SourcePort)} {
+		model.Str(e.ServerName), model.Str(e.Url), model.Str(e.Service), model.Str(e.Request), model.Str(e.Reference), result(e), model.Str(e.List), port(e.DestinationPort), port(e.SourcePort)} {
 		if strings.Contains(strings.ToLower(v), s) {
 			return true
 		}
