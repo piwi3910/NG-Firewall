@@ -280,7 +280,7 @@ func (m *Manager) checkDebian(ctx context.Context) {
 // checkReleases reads the list of versions. The start of each file tells enough.
 func (m *Manager) checkReleases(ctx context.Context) {
 	m.mu.Lock()
-	url, channel, before, heldBefore := m.url, m.channel, m.online, m.held
+	url, channel := m.url, m.channel
 	m.mu.Unlock()
 	ctx, cancel := context.WithTimeout(ctx, time.Minute)
 	defer cancel()
@@ -289,7 +289,6 @@ func (m *Manager) checkReleases(ctx context.Context) {
 	if err == nil {
 		o, err = m.look(ctx, url, channel, s.version(m.system))
 	}
-	online, held := o.best, o.held
 	m.mu.Lock()
 	defer m.mu.Unlock()
 	if m.url != url || m.channel != channel {
@@ -300,26 +299,17 @@ func (m *Manager) checkReleases(ctx context.Context) {
 		m.checkError = err.Error()
 		return
 	}
-	m.online, m.held, m.newModules = online, held, o.modules
-	fresh := func(x, before *found) bool {
-		return x != nil && (before == nil || before.Version != x.Version) && m.newest(x.Manifest)
-	}
-	if fresh(online, before) {
-		text := "Version " + online.Version + " of NG Firewall is available"
-		if online.secures {
-			text += ", with security fixes"
-		}
-		go events.Publish("update-available", online.Version, text)
-	}
-	if fresh(held, heldBefore) {
-		go events.Publish("update-held", held.Version, "Version "+held.Version+" of NG Firewall has security fixes, but the channel "+string(channel)+" leaves it out")
-	}
+	m.online, m.held, m.newModules = o.best, o.held, o.modules
 }
 
 // newest says whether no system on the disk is as new as x.
 func (m *Manager) newest(x Manifest) bool {
 	s, err := readState()
-	return err == nil && x.Architecture == runtime.GOARCH && !slices.ContainsFunc(s.Systems, func(y System) bool { return !newer(x.Version, y.Version) })
+	return err == nil && s.lacks(x)
+}
+
+func (s State) lacks(x Manifest) bool {
+	return x.Architecture == runtime.GOARCH && !slices.ContainsFunc(s.Systems, func(y System) bool { return !newer(x.Version, y.Version) })
 }
 
 // Upload keeps an update for a later installation.
