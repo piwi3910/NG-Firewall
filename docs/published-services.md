@@ -14,6 +14,8 @@ choose [another authority](#another-authority) or [upload your own](#your-own-ce
     **Publishing › Certificates**: **Add certificate**. It asks for the names, how to prove that they are
     yours, and what that way needs. The first time, you also accept the terms of the authority.
 
+    ![Adding a certificate](images/gui/published-services/certificates!add-certificate.png)
+
     ![The certificates with their state](images/gui/published-services/certificates.png)
 
     A new account at a DNS provider can be entered there too. It is then in the list **DNS accounts**, for

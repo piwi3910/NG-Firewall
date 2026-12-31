@@ -31,6 +31,11 @@ export const status = {
       { protocol: "tcp", state: "established", source: "192.168.1.10", sourcePort: 38220, destination: "203.0.113.5", destinationPort: 22, translatedSource: "198.51.100.10", sentBytes: 88e6, receivedBytes: 0.9e6, fastPath: false, expiresSeconds: 86000 },
     ],
   },
+  "/certificates": () => [
+    { name: "home", domains: ["*.home.example.com"], state: "valid", issuer: "Let's Encrypt E7", expires: ago(-81 * day), next: ago(-51 * day) },
+    { name: "shop", domains: ["shop.example.com"], state: "valid", issuer: "Let's Encrypt E7", expires: ago(-62 * day), next: ago(-32 * day) },
+    { name: "photos", domains: ["photos.example.com"], state: "requesting", selfSigned: true },
+  ],
   "/status/leases": () => [
     { address: "192.168.1.120", mac: "02:00:00:00:00:20", hostname: "laptop", expires: ago(-600) },
     { address: "192.168.1.131", mac: "02:00:00:00:00:31", hostname: "television", expires: ago(-420) },

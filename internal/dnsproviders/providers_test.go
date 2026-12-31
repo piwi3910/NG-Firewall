@@ -36,7 +36,7 @@ func TestList(t *testing.T) {
 			t.Errorf("%s no longer works with a token", n)
 		}
 	}
-	for n, want := range map[string]string{"route53": "aws-access-key-id", "azuredns": "azure-client-secret", "gcloud": "gce-service-account", "ovh": "ovh-endpoint", "namecheap": "namecheap-api-key"} {
+	for n, want := range map[string]string{"route53": "aws-access-key-id", "azuredns": "azure-client-secret", "gcloud": "gce-service-account-file", "ovh": "ovh-endpoint", "namecheap": "namecheap-api-key"} {
 		if p, _ := Find(n); p.Code == "" {
 			t.Errorf("%s is missing", n)
 		} else if _, ok := p.Setting(want); !ok {

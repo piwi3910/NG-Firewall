@@ -61,7 +61,7 @@ var needed = map[string][]string{
 	"route53":     {"AWS_ACCESS_KEY_ID", "AWS_SECRET_ACCESS_KEY"},
 	"lightsail":   {"AWS_ACCESS_KEY_ID", "AWS_SECRET_ACCESS_KEY", "DNS_ZONE"},
 	"azuredns":    {"AZURE_TENANT_ID", "AZURE_CLIENT_ID"},
-	"gcloud":      {"GCE_SERVICE_ACCOUNT"},
+	"gcloud":      {"GCE_SERVICE_ACCOUNT_FILE"},
 	"ovh":         {"OVH_ENDPOINT"},
 	"acmedns":     {"ACME_DNS_API_BASE"},
 	"dnsimple":    {"DNSIMPLE_OAUTH_TOKEN"},
@@ -77,17 +77,17 @@ var needed = map[string][]string{
 }
 
 // files are settings with the path of a file. The user gives the contents.
-var files = []string{"TRANSIP_PRIVATE_KEY_PATH", "OCI_PRIVATE_KEY_PATH", "AZURE_CLIENT_CERTIFICATE_PATH", "HYPERONE_PASSPORT_LOCATION", "INFOBLOX_CA_CERTIFICATE"}
+var files = []string{"GCE_SERVICE_ACCOUNT_FILE", "TRANSIP_PRIVATE_KEY_PATH", "OCI_PRIVATE_KEY_PATH", "AZURE_CLIENT_CERTIFICATE_PATH", "HYPERONE_PASSPORT_LOCATION", "INFOBLOX_CA_CERTIFICATE"}
 
 // unused are settings for another way of running, such as in the cloud itself.
-var unused = regexp.MustCompile(`_(POLLING_INTERVAL|HTTP_TIMEOUT|SEQUENCE_INTERVAL)$|^(AWS_(PROFILE|SDK_LOAD_CONFIG|SHARED_CREDENTIALS_FILE|MAX_RETRIES|WAIT_FOR_RECORD_SETS_CHANGED)|GCE_SERVICE_ACCOUNT_FILE|GCE_ACCESS_TOKEN|AKAMAI_EDGERC.*|OCI_(CONFIG_FILE|PROFILE|AUTH_TYPE|CONFIG_PROFILE)|ACME_DNS_STORAGE.*|AZURE_(AUTH_METHOD|AUTH_MSI_TIMEOUT|OIDC.*|METADATA_ENDPOINT))$|^CF_API_(EMAIL|KEY)$`)
+var unused = regexp.MustCompile(`_(POLLING_INTERVAL|HTTP_TIMEOUT|SEQUENCE_INTERVAL)$|^(AWS_(PROFILE|SDK_LOAD_CONFIG|SHARED_CREDENTIALS_FILE|MAX_RETRIES|WAIT_FOR_RECORD_SETS_CHANGED)|GCE_SERVICE_ACCOUNT|GCE_ACCESS_TOKEN|AKAMAI_EDGERC.*|OCI_(CONFIG_FILE|PROFILE|AUTH_TYPE|CONFIG_PROFILE)|ACME_DNS_STORAGE.*|AZURE_(AUTH_METHOD|AUTH_MSI_TIMEOUT|OIDC.*|METADATA_ENDPOINT))$|^CF_API_(EMAIL|KEY)$`)
 
 // rare are needed by few, although the description has them among the credentials.
 var rare = []string{"AWS_ASSUME_ROLE_ARN", "AWS_EXTERNAL_ID", "AWS_REGION", "AWS_HOSTED_ZONE_ID", "GCE_PROJECT", "OVH_ACCESS_TOKEN", "AZURE_CLIENT_CERTIFICATE_PATH", "AKAMAI_ACCOUNT_SWITCH_KEY", "OCI_PRIVATE_KEY_PASSWORD"}
 
 var labels = map[string]string{
 	"CF_DNS_API_TOKEN": "API token", "CF_ZONE_API_TOKEN": "Second token, for finding the zone", "AWS_HOSTED_ZONE_ID": "Hosted zone ID", "AWS_REGION": "Region",
-	"GCE_SERVICE_ACCOUNT": "Key of the service account", "GANDIV5_PERSONAL_ACCESS_TOKEN": "Personal access token",
+	"GCE_SERVICE_ACCOUNT_FILE": "Key of the service account", "GANDIV5_PERSONAL_ACCESS_TOKEN": "Personal access token",
 	"GCE_PROJECT": "Project", "OCI_PRIVATE_KEY_PATH": "Private key", "TRANSIP_PRIVATE_KEY_PATH": "Private key", "AZURE_CLIENT_CERTIFICATE_PATH": "Client certificate with its key",
 	"ACME_DNS_API_BASE": "Address of the acme-dns server",
 }
@@ -99,12 +99,12 @@ var helps = map[string]string{
 	"AWS_REGION":          "Empty means us-east-1. Route 53 itself has no regions",
 	"AWS_HOSTED_ZONE_ID":  "Empty means that the firewall looks for the zone",
 	"AWS_ASSUME_ROLE_ARN": "Role to take on, if the zone is in another account", "AWS_EXTERNAL_ID": "For that role, if it asks for one",
-	"GCE_SERVICE_ACCOUNT": "Contents of the JSON file with the key", "GCE_PROJECT": "Empty means the project of the service account",
+	"GCE_SERVICE_ACCOUNT_FILE": "Contents of the JSON file with the key", "GCE_PROJECT": "Empty means the project of the service account",
 	"AZURE_CLIENT_SECRET": "Of the app registration", "OVH_ENDPOINT": "ovh-eu, ovh-ca or ovh-us",
 }
 
 var openSetting = regexp.MustCompile(`(USER|USERNAME|USER_ID|EMAIL|MAIL|REGION|ENDPOINT|URL|HOST|SERVER|DOMAIN|ZONE|PROJECT|LOGIN|_ID|_NAME|ACCOUNT|ORG|ORGANIZATION|TENANT|BASE|MODE|ENVIRONMENT|FINGERPRINT|OCID|CUSTOMER_NUMBER|API_USER|NAMESPACE|VIEW|VERSION|ENV|TTL|TIMEOUT|ARN|RAM_ROLE|NICKNAME|REFERENCE|SERVICE_CODE|HOSTNAME|ADDRESS|DNS_NAME)$`)
-var secretSetting = regexp.MustCompile(`TOKEN|SECRET|PASS|PRIVATE_KEY|CREDENTIAL|API_?KEY$|_KEY$|^GCE_SERVICE_ACCOUNT$|HMAC|SIGNATURE|CLIENT_CERTIFICATE|PASSPORT`)
+var secretSetting = regexp.MustCompile(`TOKEN|SECRET|PASS|PRIVATE_KEY|CREDENTIAL|API_?KEY$|_KEY$|^GCE_SERVICE_ACCOUNT_FILE$|HMAC|SIGNATURE|CLIENT_CERTIFICATE|PASSPORT`)
 var publicID = regexp.MustCompile(`(ACCESS_KEY_ID|TOKEN_ID|KEY_ID|TOKEN_NAME|KEY_NAME|SECRET_ID|TOKEN_URL|CREDENTIAL_ID|CREDENTIAL_NAME)$`)
 
 var acronyms = map[string]string{"api": "API", "id": "ID", "url": "URL", "dns": "DNS", "ttl": "TTL", "ocid": "OCID", "ip": "IP", "http": "HTTP", "arn": "ARN", "ca": "CA", "ssl": "SSL", "tls": "TLS", "iam": "IAM", "otp": "one-time password", "totp": "one-time password", "msi": "MSI"}

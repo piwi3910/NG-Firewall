@@ -71,7 +71,11 @@ func TestPairAcceptsWhatAuthoritiesSend(t *testing.T) {
 			}
 		}
 	}
-	c, _ := base()
+	c := Config{
+		System:     api.System{Hostname: "fw"},
+		Interfaces: []api.Interface{{Name: "lan0", Type: "ethernet", Mode: "static", Addresses: &[]string{"192.168.1.1/24"}}},
+		Zones:      []api.Zone{{Name: "inside", Interfaces: []string{"lan0"}, Access: &[]api.ZoneAccess{"https"}}},
+	}
 	c.Certificates = &[]api.Certificate{{Name: "own", Domains: []string{}, Challenge: "upload", Chain: &chain, Key: Ptr(text("PRIVATE KEY", pkcs8))}}
 	if p := Validate(c); len(p) != 0 {
 		t.Errorf("a whole file is not accepted: %v", p)
