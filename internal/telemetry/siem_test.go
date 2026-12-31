@@ -131,6 +131,7 @@ func TestSplunk(t *testing.T) {
 	for i, part := range map[int]string{
 		1:  `rule="a|b=c\\d \"q\""`,
 		4:  `action="blocked" vendor_action="block" severity="critical" ids_type="network"`,
+		7:  `dest="shop.example.com" http_method="GET" url="shop.example.com/a=b |c"`,
 		9:  `action="success" app="ngfw" dest="fw1" src="192.168.1.10"`,
 		12: `action="modified" status="success" change_type="firewall"`,
 		13: `action="teardown"`,

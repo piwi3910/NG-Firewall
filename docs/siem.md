@@ -155,7 +155,9 @@ Without them, each format has what its product expects.
 - **CEF**: read without errors by Filebeat, and passed on unchanged by rsyslog, which is what stands in front of
   Sentinel. Not tested in Sentinel or ArcSight themselves.
 - **OCSF**: every kind of entry follows the official schema, versions 1.1, 1.2 and 1.10. Not tested in Security Lake.
-- **Splunk** and **QRadar**: made from the documentation of the makers, not tested with the products.
+- **Splunk**: Splunk Enterprise 10 with the add-on and a TCP input read the time, the name of the firewall, all fields and the
+  tags of every kind of entry. The data models of the Common Information Model add-on were not part of the test.
+- **QRadar**: made from IBM's documentation, not tested with the product.
 
 The firewall does not send to the web services of these products itself, such as the HTTP Event Collector of
 Splunk or the Logs Ingestion API of Azure. The formats say nothing about certification: standards such as ISO 27001

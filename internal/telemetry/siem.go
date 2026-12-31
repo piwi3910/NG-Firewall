@@ -435,6 +435,9 @@ func splunk(r Record, from origin) string {
 		p.put("app", app)
 	}
 	p.skip("app")
+	if r.Kind == api.LogKindWeb {
+		p.put("dest", r.get("host")) // the address is not known, and the data models want something here
+	}
 	if r.Kind == api.LogKindConnection {
 		p.put("bytes", sum(r, "bytes_sent", "bytes_received"))
 		p.put("packets", sum(r, "packets_sent", "packets_received"))
