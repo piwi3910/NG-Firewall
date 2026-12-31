@@ -3915,7 +3915,7 @@ s.socket = c.wrap_socket(s.socket, server_side=True, do_handshake_on_connect=Fal
 s.serve_forever()
 """
     running, gateway = [spawn([sys.executable, "-c", code], "wan", "services")], []
-    wait(lambda: reaches("fw", seven, 443), "the services")
+    wait(lambda: reaches("fw", seven, 443), "the services", 30)
     def ask(host="api.anthropic.com", model="", trust="ours", ns="lan"):
         data = f"""-H 'X-Api-Key: mine' -H 'X-GoogApps-Allowed-Domains: evil.com' {f"-H 'Content-Type: application/json' -d '" + json.dumps({"model": model, "messages": []}) + "'" if model else ""}"""
         r = sh(f"curl -s -m 10 -w '\n%{{http_code}}' --cacert {d}/{trust}.pem --resolve {host}:443:{seven} {data} https://{host}/v1/messages", ns, check=False)
