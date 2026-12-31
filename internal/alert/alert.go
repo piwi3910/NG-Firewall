@@ -6,6 +6,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"io/fs"
 	"log/slog"
 	"os"
 	"slices"
@@ -17,6 +18,7 @@ import (
 	"github.com/piwi3910/NG-Firewall/internal/api"
 	"github.com/piwi3910/NG-Firewall/internal/events"
 	"github.com/piwi3910/NG-Firewall/internal/model"
+	"github.com/piwi3910/NG-Firewall/internal/store"
 )
 
 const (
@@ -26,6 +28,7 @@ const (
 	firstRetry = 15 * time.Second
 	lastRetry  = 15 * time.Minute
 	maxWaiting = 200
+	saveEvery  = 10 * time.Second
 	// A phone gets what happens within this time after a message in one more,
 	// instead of ringing for each.
 	phoneGap = 30 * time.Second
@@ -54,6 +57,8 @@ type Manager struct {
 	events  []*event             // oldest first
 	queue   []*delivery
 	poke    chan struct{}
+	file    string // where the events stay when the service starts again
+	changed bool   // since the file was written
 
 	rules atomic.Pointer[[]rule]
 	hits  chan hit
@@ -66,6 +71,51 @@ func New() *Manager {
 	m := &Manager{send: Send, zone: time.UTC, last: map[string]time.Time{}, poke: make(chan struct{}, 1), hits: make(chan hit, 4096)}
 	m.rules.Store(&[]rule{})
 	return m
+}
+
+// Keep loads the events that file has, and writes them there while Run runs.
+func (m *Manager) Keep(file string) {
+	var l []api.AlertEvent
+	if err := store.ReadJSON(file, &l); err != nil && !errors.Is(err, fs.ErrNotExist) {
+		slog.Warn("the recent alerts are lost", "error", err)
+		l = nil
+	}
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	m.file = file
+	for _, e := range l {
+		m.keep(&event{e})
+	}
+	m.changed = false
+}
+
+func (m *Manager) save() {
+	m.mu.Lock()
+	if m.file == "" || !m.changed {
+		m.mu.Unlock()
+		return
+	}
+	m.changed = false
+	l := make([]api.AlertEvent, len(m.events))
+	for i, e := range m.events {
+		l[i] = e.AlertEvent
+	}
+	m.mu.Unlock()
+	if err := store.WriteJSON(m.file, l); err != nil {
+		slog.Warn("the recent alerts are not kept", "error", err)
+	}
+}
+
+func (m *Manager) saveNowAndThen(ctx context.Context) {
+	for {
+		select {
+		case <-ctx.Done():
+			m.save()
+			return
+		case <-time.After(saveEvery):
+			m.save()
+		}
+	}
 }
 
 // Follow uses the targets of c from now on.
@@ -129,6 +179,7 @@ func (m *Manager) Receive(ev events.Event) {
 func (m *Manager) keep(e *event) {
 	m.events = append(m.events, e)
 	m.events = m.events[max(0, len(m.events)-keepEvents):]
+	m.changed = true
 }
 
 // wake makes Run look at the queue.
@@ -164,6 +215,7 @@ func (m *Manager) due(d *delivery) time.Time {
 // Run sends messages until ctx ends. A message that fails is tried again.
 func (m *Manager) Run(ctx context.Context) {
 	go m.watchRules(ctx)
+	go m.saveNowAndThen(ctx)
 	for {
 		m.mu.Lock()
 		var next *delivery
@@ -221,6 +273,7 @@ func (m *Manager) deliver(ctx context.Context, group []*delivery, t api.AlertTar
 	if err == nil || some {
 		m.last[group[0].target] = time.Now()
 	}
+	m.changed = true
 	done := map[*delivery]bool{}
 	for _, d := range group {
 		if err == nil {
