@@ -25,7 +25,7 @@ const (
 	// ChallengePort is where the firewall answers a certificate authority.
 	ChallengePort = 28000
 	// TLSChallengePort is where it does so for the challenge tls-alpn.
-	TLSChallengePort = 28008
+	TLSChallengePort = 28014
 )
 
 // Listener is one port of the firewall, seen from one zone, where published
