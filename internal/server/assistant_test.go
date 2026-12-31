@@ -45,7 +45,7 @@ func TestStatusForTheAssistant(t *testing.T) {
 	s, _, _ := newServer(t)
 	m := assistant.New(t.TempDir())
 	s.UseAssistant(m)
-	for _, name := range []string{"firewall", "interfaces", "objects", "leases", "certificates", "history", "audit"} {
+	for _, name := range []string{"firewall", "interfaces", "objects", "leases", "certificates", "history", "audit", "address-plan"} {
 		if v, err := m.Sources[name].Read(t.Context()); err != nil || v == nil {
 			t.Errorf("%s: %v %v", name, v, err)
 		}

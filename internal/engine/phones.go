@@ -90,7 +90,7 @@ func homeZone(c model.Config) string {
 // PhoneVPN says at which address phones can connect, and what is in the way.
 // live returns the addresses that an interface has now.
 func (e *Engine) PhoneVPN(live func(name string) ([]netip.Addr, error)) api.PhoneVpn {
-	c := e.View()
+	c := e.Effective()
 	out := api.PhoneVpn{Warnings: []string{}}
 	if z := homeZone(c); z != "" {
 		out.Zone = &z
@@ -253,7 +253,7 @@ func makeTunnel(c *model.Config, name, host string, live func(string) ([]netip.A
 	if home == "" || len(net) == 0 {
 		return plan, vpnError("Set up a zone for your own devices and one for the internet first")
 	}
-	own, ok := freeNetwork(*c, live)
+	own, ok := freeNetwork(model.Effective(*c), live)
 	if !ok {
 		return plan, vpnError("There is no free network for the tunnel")
 	}
@@ -366,8 +366,22 @@ func freeNetwork(c model.Config, live func(string) ([]netip.Addr, error)) (netip
 			used = append(used, p)
 		}
 	}
+	// The address plan decides about its networks itself, so use another one.
+	for _, s := range model.Plan(c) {
+		used = append(used, s.Net)
+	}
+	var choices [][3]byte
 	for n := range 200 {
-		p := netip.PrefixFrom(netip.AddrFrom4([4]byte{10, byte(48 + n), 86, 1}), 24)
+		choices = append(choices, [3]byte{10, byte(48 + n), 86})
+	}
+	for n := range 16 {
+		choices = append(choices, [3]byte{172, byte(16 + n), 86})
+	}
+	for n := range 256 {
+		choices = append(choices, [3]byte{192, 168, byte(255 - n)})
+	}
+	for _, b := range choices {
+		p := netip.PrefixFrom(netip.AddrFrom4([4]byte{b[0], b[1], b[2], 1}), 24)
 		if !slices.ContainsFunc(used, p.Overlaps) {
 			return p, true
 		}

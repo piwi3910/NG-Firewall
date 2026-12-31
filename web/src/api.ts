@@ -88,6 +88,9 @@ export function useDraft() {
   const zones = new Set([...whole.data.config.zones.map((z) => z.name), ...(central.data?.firewalls ?? []).flatMap((f) => f.zones ?? [])]);
   for (const p of config.policies) [p.from, p.to].forEach((z) => z && z !== "firewall" && zones.add(z));
   config.zones = [...zones].sort().map((name) => ({ name, interfaces: [] }));
+  // Every firewall gets the address plan, so shared policies can use its names.
+  config.subnets = whole.data.config.subnets;
+  config.allocations = whole.data.config.allocations;
   return { ...whole, data: { ...whole.data, config, changes: inside(whole.data.changes), problems: inside(whole.data.problems) } };
 }
 

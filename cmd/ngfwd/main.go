@@ -185,7 +185,7 @@ func run(o options, sys *system.System, first func() model.Config) error {
 		return err
 	}
 	s.Central, s.Cluster = cen, clu
-	cen.API = s.CentralHandler()
+	cen.API, cen.Uses = s.CentralHandler(), s.AddressUses
 	ssh.Use(e.View, s.Auth(), s.Audit())
 	decisions, err := traffic.Open(o.log)
 	if err != nil {
@@ -288,7 +288,7 @@ func run(o options, sys *system.System, first func() model.Config) error {
 	tele.Run(ctx)
 	if sys.Services || sys.Tunnels {
 		go followTunnels(ctx, e, s.VPN)
-		go carrier.New(func() model.Config { c, _ := e.Running(); return c }, sys.Services, filepath.Join(o.run, "map-t.conf")).Run(ctx)
+		go carrier.New(func() model.Config { c, _ := e.Running(); return model.Effective(c) }, sys.Services, filepath.Join(o.run, "map-t.conf")).Run(ctx)
 	}
 	go s.Radius.Run(ctx, e.View, func(known []identity.Entry) { e.Identities().Set("radius", known) })
 	go certificates.Run(ctx)
@@ -325,7 +325,7 @@ func followTunnels(ctx context.Context, e *engine.Engine, m *vpn.Monitor) {
 			return
 		case <-t.C:
 		}
-		c, _ := e.Running()
+		c := e.Effective()
 		e.Identities().Set("vpn", m.Users(ctx, c))
 		m.Follow(ctx, model.WithOverlay(c))
 		if time.Since(renewed) > 24*time.Hour && (slices.ContainsFunc(c.Interfaces, model.ForUsers) || model.RadiusOn(c)) {
@@ -339,7 +339,7 @@ func followTunnels(ctx context.Context, e *engine.Engine, m *vpn.Monitor) {
 // goes, because the fast path is bound to the ports that exist.
 func watchPorts(ctx context.Context, e *engine.Engine, issue func()) {
 	present := func() []string {
-		c, _ := e.Running()
+		c := e.Effective()
 		return system.Present(render.FastPathPorts(c))
 	}
 	last := present()
@@ -362,7 +362,7 @@ func watchPorts(ctx context.Context, e *engine.Engine, issue func()) {
 
 // loginScreen shows on the login screen how to reach the web interface.
 func loginScreen(ctx context.Context, e *engine.Engine, code string) {
-	c, _ := e.Running()
+	c := e.Effective()
 	var b strings.Builder
 	b.WriteString("\nNG Firewall\n\nWeb interface:\n")
 	for _, i := range render.AccessPorts(c, "https") {

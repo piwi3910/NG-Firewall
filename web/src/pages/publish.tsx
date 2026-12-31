@@ -4,6 +4,7 @@ import { type Config, client, take, useAction, useDraft, useRights } from "../ap
 import { CollectionPage, type Column, Words } from "../collection";
 import type { Field, Item } from "../form";
 import { bytes, IconButton, Notice, Tag, when } from "../ui";
+import { objects } from "./collections";
 import { Section } from "./system";
 import { applications, exceptionFields } from "./webfirewall";
 
@@ -96,7 +97,7 @@ export function PublishedServices() {
         nameField,
         descriptionField,
         { key: "from", label: "Who may use it", type: "list", only: true, options: (c) => named(c.zones), help: "Zones, such as the one of the internet" },
-        { key: "sources", label: "Only from these addresses", type: "list", only: true, options: (c) => named(c.addresses), help: "Address objects. Empty means everyone in those zones" },
+        { key: "sources", label: "Only from these addresses", type: "list", only: true, options: (c) => named(objects(c)), help: "Address objects. Empty means everyone in those zones" },
         { key: "mode", label: "Type", type: "choice", options: () => Object.entries(modes).map(([value, label]) => ({ value, label })) },
         { key: "port", label: "Port", type: "number" },
         { key: "hostNames", label: "Host names", type: "list", placeholder: "www.example.com", help: "Services with different names can share a port. Empty means any name", show: is("mode", "https", "http", "tls-passthrough") },
@@ -108,7 +109,7 @@ export function PublishedServices() {
           type: "items",
           fields: [
             { key: "name", label: "Name" },
-            { key: "address", label: "Address", options: (c) => named(c.addresses) },
+            { key: "address", label: "Address", options: (c) => named(objects(c)) },
             { key: "port", label: "Port", type: "number" },
             { key: "weight", label: "Share", type: "number", placeholder: "1" },
             { key: "backup", label: "Backup", type: "check" },

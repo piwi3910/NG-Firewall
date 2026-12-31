@@ -113,6 +113,9 @@ func deref(n, schemas *yaml.Node) *yaml.Node {
 	return n
 }
 
+// dynamicOnly are properties that only take a dynamic address object.
+var dynamicOnly = []string{"addSourceTo", "object"}
+
 // build describes the property json. omit lists what to leave out below it, next
 // to what raw says itself.
 func build(json string, raw, schemas *yaml.Node, omit []string) *Node {
@@ -122,6 +125,10 @@ func build(json string, raw, schemas *yaml.Node, omit []string) *Node {
 		n.Name = v
 	}
 	n.Refs = list(s, "x-ref")
+	if slices.Contains(n.Refs, "addresses") && !slices.Contains(dynamicOnly, json) {
+		// Names of the address plan work like address objects.
+		n.Refs = append(n.Refs, "subnets", "allocations")
+	}
 	n.Values = list(s, "x-cli-values")
 	n.Key = text(s, "x-cli-key")
 	n.Ordered = text(s, "x-cli-ordered") == "true"

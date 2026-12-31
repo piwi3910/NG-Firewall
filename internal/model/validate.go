@@ -154,10 +154,12 @@ var features = []func(v *checker){
 	(*checker).cluster,
 	(*checker).threats,
 	(*checker).updates,
+	(*checker).plan,
 }
 
 // Validate lists everything that prevents c from being committed.
 func Validate(c Config) []api.Problem {
+	c = Effective(c)
 	v := &checker{c: c, problems: []api.Problem{}}
 	if !labelRE.MatchString(c.System.Hostname) {
 		v.add(at("system", "hostname"), "The host name may only have letters, digits and dashes")

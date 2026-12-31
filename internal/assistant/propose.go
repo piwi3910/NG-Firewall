@@ -19,7 +19,7 @@ import (
 var changeable = []string{
 	"interfaces", "zones", "addresses", "services", "tags", "tagging", "policies", "sourceNat", "destinationNat",
 	"routes", "policyRoutes", "vrfs", "routing", "monitors", "schedules", "dhcp", "dhcpRelay", "dns", "ntp", "mdns", "igmpProxy", "nat64",
-	"publishedServices", "shaping", "ips", "apps",
+	"publishedServices", "shaping", "ips", "apps", "subnets", "allocations",
 }
 
 // ErrOutdated is returned when a proposal would now do something else than what

@@ -62,6 +62,16 @@ func build(c model.Config, version int, firewall string) (Bundle, error) {
 		}
 		mix(shareable, into, t, true, nil, new([]Placed))
 	}
+	// The address plan is the same everywhere, so that nobody uses the addresses
+	// of another site, and names mean the same.
+	if len(model.List(c.Subnets)) > 0 {
+		t, err := conf.ToTree(model.Config{Subnets: c.Subnets, Allocations: c.Allocations})
+		if err != nil {
+			return b, err
+		}
+		mix(shareable, b.Enforced, conf.Tree{"subnets": t["subnets"], "allocations": t["allocations"]}, true, nil, new([]Placed))
+		b.Shared = append(b.Shared, "address plan")
+	}
 	b.Enforced, b.Defaults = only(b.Enforced), only(b.Defaults)
 	return b, nil
 }

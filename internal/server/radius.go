@@ -7,5 +7,5 @@ import (
 )
 
 func (s *Server) GetRadiusStatus(context.Context, api.GetRadiusStatusRequestObject) (api.GetRadiusStatusResponseObject, error) {
-	return api.GetRadiusStatus200JSONResponse(s.Radius.Status(s.engine.View())), nil
+	return api.GetRadiusStatus200JSONResponse(s.Radius.Status(s.engine.Effective())), nil
 }

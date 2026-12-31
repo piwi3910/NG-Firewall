@@ -32,6 +32,7 @@ func background(ctx context.Context, e *engine.Engine, s *server.Server, units b
 	defer t.Stop()
 	for n := 0; ; n++ {
 		c, v := e.Running()
+		c = model.Effective(c)
 		here := e.Here()
 		for _, f := range fs {
 			f.Follow(ctx, here)
