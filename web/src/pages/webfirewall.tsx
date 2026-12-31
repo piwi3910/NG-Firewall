@@ -1,9 +1,12 @@
 import { useQuery } from "@tanstack/react-query";
-import { useState } from "react";
+import { useContext, useState } from "react";
 import { Link } from "react-router";
 import { client, type Config, type Event, take, useDraft, useEdit, useRights } from "../api";
+import { CollectionPage, Words } from "../collection";
 import { Editor, type Field, type Item } from "../form";
 import { Button, Cell, Choice, Notice, PageHead, Panel, Table, Tag, when } from "../ui";
+import { Making } from "../making";
+import { descriptionField, nameColumn, nameField } from "./collections";
 import { Section } from "./system";
 import { live as onFirewall } from "../scope";
 
@@ -49,22 +52,61 @@ function suggest(e: Event, group: Finding[], taken: string[]): Item {
   return { name, rule: field && group.length > 1 ? undefined : f.rule, field, path: path && path !== "/" && /^\/[A-Za-z0-9._~/@:+=-]*$/.test(path) ? path : undefined };
 }
 
-const protectionOf = (c: Config, service?: string) => c.publishedServices?.find((s) => s.name === service)?.protection;
+type Policy = Config["policies"][number];
+
+/** The policy behind a name in the log, which can be in a rule set: APPLY.RULE. */
+function policyOf(c: Config, service = ""): Policy | undefined {
+  const [name, rule] = service.split("/")[0]!.split(".");
+  const p = c.policies.find((p) => p.name === name);
+  return rule ? c.ruleSets?.find((s) => s.name === p?.ruleSet)?.policies.find((r) => r.name === rule) : p;
+}
+const profileOf = (c: Config, service?: string) => c.webFirewall?.profiles?.find((x) => x.name === policyOf(c, service)?.webFirewall?.profile);
+
+/** Whether the firewall reads the requests of a policy, so that it can look for attacks in them. */
+const reads = (p: Policy) => p.action === "allow" && !!p.sendTo?.pool && ["https", "http"].includes(p.sendTo.mode || (p.sendTo.certificate ? "https" : "tcp"));
+
+const Profiles = () => (
+  <CollectionPage
+    part
+    name="webFirewall.profiles"
+    noun="profile"
+    title="Profiles"
+    about="How strict to look, and what to leave alone. Policies choose one, and several can share it."
+    empty="No profiles. Policies look for attacks in the usual way, without exceptions."
+    fresh={() => ({ name: "" })}
+    columns={[
+      nameColumn,
+      { head: "Level", cell: (i) => String(i.level ?? 1) },
+      { head: "Applications", cell: (i) => <Words of={((i.apps as string[] | undefined) ?? []).map((a) => applications[a as keyof typeof applications] ?? a)} any="none" /> },
+      { head: "Exceptions", cell: (i) => <Words of={((i.exceptions as Item[] | undefined) ?? []).map((x) => x.name)} any="none" /> },
+      { head: "Used by", cell: (i, c) => <Words of={c.policies.filter((p) => p.webFirewall?.profile === i.name).map((p) => p.name)} any="no policy" /> },
+    ]}
+    fields={[
+      nameField,
+      descriptionField,
+      { key: "level", label: "How suspicious to be", type: "number", placeholder: "1, up to 4", help: "Each step finds more attacks, and also takes more normal requests for one" },
+      { key: "apps", label: "Applications that run there", type: "list", only: true, options: () => Object.entries(applications).map(([value, label]) => ({ value, label })), help: "Leaves alone what is normal for them" },
+      { key: "exceptions", label: "Exceptions", type: "items", fields: exceptionFields, fresh: { name: "" }, help: "Normal requests that were taken for an attack. Allow, next to a suspicious request on this page, adds them for you" },
+    ]}
+  />
+);
 
 export function WebFirewall() {
   const draft = useDraft();
   const edit = useEdit();
   const { operate } = useRights();
+  const making = useContext(Making);
   const live = useQuery({ queryKey: ["web-firewall"], queryFn: () => take(client.GET("/status/web-firewall")), refetchInterval: 5000, enabled: onFirewall });
   const events = useQuery({ queryKey: ["events", "web"], queryFn: () => take(client.GET("/events", { params: { query: { kind: "web", limit: 100 } } })), refetchInterval: 5000, enabled: onFirewall });
   const [open, setOpen] = useState<{ event: Event; item: Item } | null>(null);
+  if (making) return <Profiles />;
   if (!draft.data) return <p className="text-soft">{draft.error?.message ?? "Loading…"}</p>;
   const { config } = draft.data;
-  const services = (config.publishedServices ?? []).filter((s) => s.mode === "https" || s.mode === "http");
-  const names = (service?: string) => (protectionOf(config, service)?.exceptions ?? []).map((x) => x.name);
+  const services = config.policies.filter(reads);
+  const names = (service?: string) => (profileOf(config, service)?.exceptions ?? []).map((x) => x.name);
   return (
     <>
-      <PageHead title="Web firewall" about="A WAF, a web application firewall: looks for attacks in requests to your published services, such as SQL injection." />
+      <PageHead title="Web firewall" about="A WAF, a web application firewall: looks for attacks in requests that policies send to your servers, such as SQL injection." />
       <div className="mb-4 space-y-2 empty:hidden">
         {live.error && <Notice tone="bad">{live.error.message}</Notice>}
         {events.error && <Notice tone="bad">{events.error.message}</Notice>}
@@ -76,18 +118,18 @@ export function WebFirewall() {
         </p>
         {services.length === 0 ? (
           <p className="px-5 py-8 text-center text-sm text-soft">
-            It protects <Link to="/published">published services</Link> of the types HTTPS and HTTP. Add one first.
+            It protects websites that a <Link to="/policies">policy</Link> sends to a server pool, with a certificate or as HTTP. Add one first.
           </p>
         ) : (
-          <Table head={["Service", "Names", ""]} empty="">
+          <Table head={["Policy", "Names", ""]} empty="">
             {services.map((s) => (
               <tr key={s.name} className={s.disabled ? "opacity-55" : ""}>
                 <Cell className="font-medium">{s.name}</Cell>
-                <Cell>{s.hostNames?.join(", ") || "any"}</Cell>
+                <Cell>{s.sendTo?.hostNames?.join(", ") || "any"}</Cell>
                 <Cell className="w-0">
                   <Choice
                     label={`Look for attacks in ${s.name}`}
-                    value={s.protection?.mode ?? "off"}
+                    value={s.webFirewall?.mode ?? "off"}
                     options={[
                       { value: "off", label: "Off" },
                       { value: "detect", label: "Detect only" },
@@ -96,12 +138,10 @@ export function WebFirewall() {
                     disabled={!operate || edit.isPending}
                     onChange={(v) =>
                       edit.mutate((c) => {
-                        const found = c.publishedServices?.find((x) => x.name === s.name);
+                        const found = c.policies.find((x) => x.name === s.name);
                         if (!found) return;
-                        const { mode: _, ...rest } = found.protection ?? {};
-                        if (v !== "off") found.protection = { ...rest, mode: v };
-                        else if (Object.keys(rest).length) found.protection = rest;
-                        else delete found.protection;
+                        if (v === "off") delete found.webFirewall;
+                        else found.webFirewall = { ...found.webFirewall, mode: v };
                       })
                     }
                   />
@@ -180,7 +220,7 @@ export function WebFirewall() {
                             </div>
                           ))}
                         </div>
-                        {operate && protectionOf(config, e.service) && <Button onClick={() => setOpen({ event: e, item: suggest(e, group, names(e.service)) })}>Allow</Button>}
+                        {operate && policyOf(config, e.service)?.webFirewall && <Button onClick={() => setOpen({ event: e, item: suggest(e, group, names(e.service)) })}>Allow</Button>}
                       </li>
                     ))}
                   </ul>
@@ -191,6 +231,7 @@ export function WebFirewall() {
         </Panel>
         <p className="mt-3 text-xs text-soft">Values are never kept, because they can be passwords. The same finding from the same address is written down once in ten seconds.</p>
       </div>}
+      <Profiles />
       {open && (
         <Editor
           title={`Allow this for ${open.event.service}`}
@@ -202,8 +243,20 @@ export function WebFirewall() {
           onClose={() => setOpen(null)}
           onSave={(item) =>
             edit.mutateAsync((c) => {
-              const p = protectionOf(c, open.event.service);
-              if (p) (p.exceptions ??= []).push(item as NonNullable<typeof p.exceptions>[number]);
+              const p = policyOf(c, open.event.service);
+              if (!p?.webFirewall) return;
+              let f = profileOf(c, open.event.service);
+              if (!f) {
+                // Exceptions need a profile. It gets the name of the policy.
+                const all = ((c.webFirewall ??= { onFailure: "allow" }).profiles ??= []);
+                let name = p.name;
+                for (let n = 2; all.some((x) => x.name === name); n++) name = `${p.name}-${n}`;
+                f = { name };
+                all.push(f);
+                f = all.at(-1)!;
+                p.webFirewall.profile = name;
+              }
+              (f.exceptions ??= []).push(item as NonNullable<typeof f.exceptions>[number]);
             })
           }
         />

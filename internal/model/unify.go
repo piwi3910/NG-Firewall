@@ -377,6 +377,23 @@ func ServersZone(c Config, p api.Policy) string {
 	return zone
 }
 
+// ServerZones tells the zone of the servers for policies that leave it out.
+func ServerZones(c Config) *map[string]string {
+	c = withServices(withAddresses(c))
+	out := map[string]string{}
+	for _, p := range c.Policies {
+		if p.To == "" && p.SendTo != nil {
+			if z := ServersZone(c, p); z != "" {
+				out[p.Name] = z
+			}
+		}
+	}
+	if len(out) == 0 {
+		return nil
+	}
+	return &out
+}
+
 // ZoneOf finds the zone that an inside address is in, from the networks of the
 // interfaces and the static routes.
 func ZoneOf(c Config, a netip.Addr) string {

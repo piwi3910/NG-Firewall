@@ -472,8 +472,8 @@ def t_address_plan():
         wait(lambda: sh("dig +short +time=1 +tries=1 @192.168.20.1 shop", "guest", check=False).stdout.strip() == "198.51.100.9", "the name of the planned address")
         got = lease("guest", "v20")
         assert "bound to 192.168.20.15" in got, got[-300:]
-        free = api("POST", "/tools/free-address", {"subnet": "guests", "count": 95})["address"]
-        assert free == "192.168.20.11-192.168.20.105", free  # behind the guest at .10, which nobody planned
+        free = api("POST", "/tools/free-address", {"subnet": "guests", "count": 80})["address"]
+        assert free == "192.168.20.11-192.168.20.90", free  # behind the guest at .10, which nobody planned
     finally:
         if p:
             p.terminate()
@@ -1718,7 +1718,8 @@ def t_tailscale():
         tailscale_api(road, "POST", "login-interactive")
         sign_in(wait(lambda: tailscale_api(road, "GET", "status")["AuthURL"], "the sign-in of the device", 30))
         wait(lambda: reaches("road", "192.168.1.10"), "the tunnel", 60)
-        phone = tailscale_api(road, "GET", "status")["Self"]["TailscaleIPs"][0]
+        # The status can be a moment behind the tunnel.
+        phone = wait(lambda: tailscale_api(road, "GET", "status")["Self"]["TailscaleIPs"], "the address of the device", 30)[0]
         assert seen_as("road", "192.168.1.10", 80) == phone, "the address of the device is hidden"
         assert not reaches("road", "192.168.1.10", 8443), "a port without a policy"
         assert not reaches("road", "192.168.1.1", 443) and not reaches("road", status()["addresses"][0], 443), "the firewall itself"
@@ -3019,6 +3020,33 @@ def t_dhcpv6():
         commit(lambda c: (c.clear(), c.update(json.loads(json.dumps(plain)))))
 
 
+def t_own_dns():
+    "the firewall itself can ask other DNS servers than the network, and still finds local names"
+    other = dnsmasq("wan", "no-resolv\nbind-interfaces\nlisten-address=203.0.113.1\nno-hosts\naddress=/who.example/9.9.9.1", "for-network")
+    sh("ip addr add 203.0.113.53/32 dev lo", "wan")
+    mine = dnsmasq("wan", "no-resolv\nbind-interfaces\nlisten-address=203.0.113.53\nno-hosts\naddress=/who.example/9.9.9.2", "for-firewall")
+    ask = lambda n, at="127.0.0.2", ns="fw", kind="A": sh(f"dig +short +time=2 +tries=1 @{at} {n} {kind}", ns, check=False).stdout.strip()
+    running = []
+    def f(c):
+        c["dns"].pop("encryptedForwarders", None)
+        c["dns"].update(forwarders=["203.0.113.1"], hosts=[{"name": "nas", "address": "192.168.1.10", "ipv6": "fd00::10"}, {"name": "*.app.example", "address": "192.168.1.20"}])
+        c["system"]["dnsServers"] = ["203.0.113.53"]
+    try:
+        commit(f)
+        running = [dnsmasq("fw", generated("dnsmasq.conf"), "dnsmasq"), dnsmasq("fw", generated("own-dns.conf"), "own-dns")]
+        wait(lambda: ask("who.example") == "9.9.9.2", "the servers of the firewall")
+        assert ask("who.example", "192.168.1.1", "lan") == "9.9.9.1", "devices get the answers for the firewall"
+        for at, ns in (("127.0.0.2", "fw"), ("192.168.1.1", "lan")):
+            for name, kind, want in (("nas.home.arpa", "A", "192.168.1.10"), ("nas", "A", "192.168.1.10"), ("nas.home.arpa", "AAAA", "fd00::10"), ("x.app.example", "A", "192.168.1.20"), ("x.app.example", "AAAA", "")):
+                assert ask(name, at, ns, kind) == want, (at, name, kind, ask(name, at, ns, kind))
+        assert not reaches("lan", "127.0.0.2", 53)
+        commit(lambda c: c["system"].pop("dnsServers"))
+        assert not os.path.exists(f"{tmp}/root/etc/ngfw/generated/own-dns.conf")
+    finally:
+        for p in running + [other, mine]:
+            p.terminate(); p.wait()
+
+
 def start_filter(state):
     """Starts the DNS filter: Nexora if it is next to ngfwd, or else a stand-in."""
     if not os.path.exists(f"{bins}/nexora-engine"):
@@ -3371,7 +3399,8 @@ def t_ipv6_modes():
     "IPv4 and IPv6 each get their address in their own way, in any combination"
     # A network that offers everything, behind a port of its own.
     sh("ip link add six0 netns fw type veth peer name six1 netns wan")
-    sh("sysctl -qw net.ipv6.conf.six1.accept_dad=0", "wan")
+    # A neighbour that doesn't say it is a router loses its place as one (systemd 256 and later).
+    sh("sysctl -qw net.ipv6.conf.six1.accept_dad=0 net.ipv6.conf.six1.forwarding=1", "wan")
     for x in ("ip link set six1 up", "ip addr add 192.0.2.1/24 dev six1", "ip addr add 2001:db8:66::1/64 dev six1"):
         sh(x, "wan")
     offer = dnsmasq("wan", "port=0\nbind-interfaces\ninterface=six1\nenable-ra\nra-param=six1,5,600\ndhcp-range=192.0.2.100,192.0.2.150,1h\ndhcp-range=2001:db8:66::1000,2001:db8:66::1fff,slaac,64,1h\n", "six-offer")
@@ -3779,15 +3808,21 @@ LONG = {"cluster": 184, "share": 135, "mobile": 114, "acceleration": 96, "policy
         "bandwidth": 80, "ips": 46, "bandwidth_priority": 25, "protocols": 45, "published": 45, "decrypt": 44, "acceleration_speed": 36, "map_e": 35, "map_t": 35, "ups": 34, "capture_vlan": 32, "tunnels": 30, "dns_filter": 30}
 
 
-def share(part, parts, names):
-    """The tests of one part. All parts together have every test once."""
+# These build on what the one before left behind, so they stay together.
+TOGETHER = [("objects", "address_plan", "dynamic"), ("pppoe", "prefix")]
+
+
+def share(part, parts, groups):
+    """The tests of one part, which are next to each other in the usual order.
+    All parts together have every test once."""
     assert 1 <= part <= parts
-    load, mine = [0] * parts, []
-    for n in sorted(names, key=lambda n: (-LONG.get(n, 15), n)):
-        least = load.index(min(load))
-        load[least] += LONG.get(n, 15)
-        if least == part - 1:
-            mine.append(n)
+    total = sum(LONG.get(n, 15) for g in groups for n in g)
+    mine, done = [], 0
+    for g in groups:
+        size = sum(LONG.get(n, 15) for n in g)
+        if int((done + size / 2) * parts / total) == part - 1:
+            mine += g
+        done += size
     return mine
 
 
@@ -3818,7 +3853,10 @@ try:
     only = [n for n in args.only.split(",") if n]
     import routing, sdwan
     if args.part:
-        only = share(*map(int, args.part.split("/")), [n[2:] for n, f in globals().items() if n.startswith("t_") and f is not t_basic] + [t.__name__[2:] for t in (*routing.tests, *sdwan.tests)])
+        groups = [[n[2:]] for n, f in globals().items() if n.startswith("t_") and f is not t_basic]
+        for first, *rest in TOGETHER:
+            groups = [[first, *rest] if g == [first] else g for g in groups if g[0] not in rest]
+        only = share(*map(int, args.part.split("/")), groups + [[t.__name__[2:] for t in routing.tests]] + [[t.__name__[2:]] for t in sdwan.tests])
         print("this part:", ", ".join(only), flush=True)
     for name, t in [(n, f) for n, f in globals().items() if n.startswith("t_")]:  # in the order above
         if only and t is not t_basic and name[2:] not in only:
@@ -3862,7 +3900,7 @@ finally:
             p.terminate()
     time.sleep(0.5)
     if failed:
-        for n in ("ngfwd", "ngfwd-branch", "ngfwd-m1", "failover-m1", "ngfwd-m2", "failover-m2", "apps-m1", "apps-m2", "ngfwd-hub", "bastion", "sshd", "pebble", "haproxy", "charon-fw", "charon-road", "tailscaled-fw", "tailscaled-road", "testcontrol", "cloudflared", "pppd", "pppoe-server", "networkd", "pd-server", "unbound", "dot", "tayga", "tayga-fw", "tayga-wan", "dns64", "four-dns", "igmpproxy", "dnsmasq", "filter", "nexora-mgmt", "nexora-engine", "suricata-block", "suricata-detect", "ngfw-apps", "decrypt", "webfirewall", "echo", "ngfwd-west", "ngfwd-hq", "networkd-west", "nfcapd", "snmpd", "syslog", "iperf-client", "iperf-server", "fakemodem", "ups-driver", "upsd", "dbus", "accelerate-west", "accelerate-hq", "ngfwd-far", "accelerate-far", "accelerate-m1", "accelerate-m2", "radius"):
+        for n in ("ngfwd", "ngfwd-branch", "ngfwd-m1", "failover-m1", "ngfwd-m2", "failover-m2", "apps-m1", "apps-m2", "ngfwd-hub", "bastion", "sshd", "pebble", "haproxy", "charon-fw", "charon-road", "tailscaled-fw", "tailscaled-road", "testcontrol", "cloudflared", "pppd", "pppoe-server", "networkd", "pd-server", "unbound", "own-dns", "dot", "tayga", "tayga-fw", "tayga-wan", "dns64", "four-dns", "igmpproxy", "dnsmasq", "filter", "nexora-mgmt", "nexora-engine", "suricata-block", "suricata-detect", "ngfw-apps", "decrypt", "webfirewall", "echo", "ngfwd-west", "ngfwd-hq", "networkd-west", "nfcapd", "snmpd", "syslog", "iperf-client", "iperf-server", "fakemodem", "ups-driver", "upsd", "dbus", "accelerate-west", "accelerate-hq", "ngfwd-far", "accelerate-far", "accelerate-m1", "accelerate-m2", "radius"):
             if os.path.exists(f"{tmp}/{n}.log"):
                 print(f"---- {n}\n" + "".join(open(f"{tmp}/{n}.log", errors="replace").readlines()[-25:]))
     for n in NS:

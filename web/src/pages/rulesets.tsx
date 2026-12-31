@@ -1,0 +1,229 @@
+import { Pencil, Plus, Trash2 } from "lucide-react";
+import { Fragment, useContext, useEffect, useState } from "react";
+import { Link, useSearchParams } from "react-router";
+import { type Config, samePath, useDraft, useEdit, useRights } from "../api";
+import { CollectionPage, Handle, Words } from "../collection";
+import { choices, type Item } from "../form";
+import { Making } from "../making";
+import { openAt, PolicyDialog } from "../policy";
+import { Button, Cell, IconButton, Notice, Panel, Table } from "../ui";
+import { descriptionField, nameColumn, nameField } from "./collections";
+import { PolicyCells } from "./policies";
+
+type Policy = Config["policies"][number];
+type RuleSet = NonNullable<Config["ruleSets"]>[number];
+
+const day = (d: string) => d[0]!.toUpperCase() + d.slice(1, 3);
+const week = ["monday", "tuesday", "wednesday", "thursday", "friday", "saturday", "sunday"];
+const days = (of: string[]) => {
+  if (!of.length || of.length === 7) return "every day";
+  const at = week.flatMap((d, i) => (of.includes(d) ? i : []));
+  return at.length > 2 && at.at(-1)! - at[0]! === at.length - 1 ? `${day(week[at[0]!]!)} to ${day(week[at.at(-1)!]!)}` : at.map((i) => day(week[i]!)).join(", ");
+};
+
+export const TimeRanges = () => (
+  <CollectionPage
+    name="timeRanges"
+    noun="time range"
+    title="Time ranges"
+    about="Times of the week for policies that do not always hold, such as school days. They follow the time zone of the firewall. To run actions at set times, use Schedules."
+    empty="No time ranges yet. Policies always hold."
+    fresh={() => ({ name: "", periods: [{ name: "times", days: [], start: "", end: "" }] })}
+    columns={[
+      nameColumn,
+      {
+        head: "Holds",
+        cell: (i) => (
+          <ul>
+            {((i.periods as { name: string; days?: string[]; start?: string; end?: string }[] | undefined) ?? []).map((p) => (
+              <li key={p.name}>
+                {days(p.days ?? [])}
+                {p.start || p.end ? `, ${p.start || "00:00"} to ${p.end || "24:00"}` : ", all day"}
+              </li>
+            ))}
+          </ul>
+        ),
+      },
+      { head: "Used by", cell: (i, c) => <Words of={[...c.policies, ...(c.ruleSets ?? []).flatMap((s) => s.policies)].filter((p) => p.during?.includes(String(i.name))).map((p) => p.name)} any="no policy" /> },
+    ]}
+    fields={[
+      nameField,
+      descriptionField,
+      {
+        key: "periods",
+        label: "Times",
+        type: "items",
+        fields: [
+          { key: "name", label: "Name" },
+          { key: "days", label: "Days", type: "list", only: true, options: choices(...week), any: "Every day" },
+          { key: "start", label: "From", placeholder: "00:00" },
+          { key: "end", label: "Until", placeholder: "24:00" },
+        ],
+        help: "A time until that is before the time from is on the next day. The range holds in each of these",
+      },
+    ]}
+  />
+);
+
+/** Where a rule set is applied. */
+const places = (c: Config, set: string) => c.policies.filter((p) => p.action === "apply" && p.ruleSet === set);
+const zone = (z: string) => (z === "firewall" ? "this firewall" : z || "any");
+
+export function RuleSets() {
+  const draft = useDraft();
+  const edit = useEdit();
+  const { operate } = useRights();
+  const making = useContext(Making);
+  const [open, setOpen] = useState<{ set: string; item: Item; isNew: boolean } | null>(null);
+  const [said, setSaid] = useState("");
+  const [query, setQuery] = useSearchParams();
+  const wanted = query.get("open");
+  const loaded = !!draft.data;
+  // Here a link opens the policies of the set, and not the dialog with its name.
+  useEffect(() => {
+    if (making || !loaded || !wanted?.startsWith("ruleSets:")) return;
+    document.getElementById(`set-${wanted.slice(9)}`)?.scrollIntoView({ block: "center" });
+    setQuery((q) => (q.delete("open"), q), { replace: true });
+  }, [wanted, loaded]);
+  const config = draft.data?.config;
+  const problems = draft.data?.problems ?? [];
+  const change = (set: string, f: (s: RuleSet) => void) =>
+    edit.mutateAsync((c) => {
+      const s = c.ruleSets?.find((x) => x.name === set);
+      if (s) f(s);
+    });
+  const quietly = (set: string, f: (s: RuleSet) => void) => void change(set, f).catch(() => {}); // the page shows why
+  const current = open && config?.ruleSets?.find((s) => s.name === open.set);
+  return (
+    <CollectionPage
+      name="ruleSets"
+      noun="rule set"
+      title="Rule sets"
+      about="Groups of policies that you write once and apply between as many zones as you like. The place that applies a set runs its policies and then goes on below. A change here counts in all those places."
+      empty="No rule sets yet. Add one, such as for DNS and time that every network needs, and apply it in a policy."
+      fresh={() => ({ name: "", policies: [] })}
+      columns={[
+        nameColumn,
+        { head: "Policies", cell: (i) => String((i.policies as unknown[] | undefined)?.length ?? 0) },
+        {
+          head: "Applied in",
+          cell: (i, c) => {
+            const at = places(c, String(i.name));
+            if (!at.length) return <span className="text-soft">nowhere yet</span>;
+            return (
+              <span className="flex flex-wrap gap-x-4">
+                {at.map((p) => (
+                  <Link key={p.name} className="text-link" to={openAt("/policies", "policies", p.name)}>
+                    {zone(p.from)} → {zone(p.to)}
+                  </Link>
+                ))}
+              </span>
+            );
+          },
+        },
+      ]}
+      fields={[nameField, descriptionField]}
+    >
+      {!making && config && (
+        <div className="mt-6 space-y-6">
+          {edit.error && <Notice tone="bad">{edit.error.message}</Notice>}
+          {(config.ruleSets ?? []).map((s) => (
+            <section key={s.name} id={`set-${s.name}`} aria-label={s.name}>
+              <div className="mb-2 flex flex-wrap items-center gap-3">
+                <h2 className="mr-auto text-lg font-semibold">{s.name}</h2>
+                {operate && (
+                  <Button onClick={() => setOpen({ set: s.name, item: { name: "", from: "", to: "", action: "allow" }, isNew: true })}>
+                    <Plus size={16} /> Add policy to {s.name}
+                  </Button>
+                )}
+              </div>
+              <Panel>
+                <Table filtered head={["Name", "Source", "Destination", "Service or app", "Action", "Then", ""]} empty="No policies in this set yet.">
+                  {s.policies.map((p, i) => (
+                    <tr key={p.name} data-order={i} className={p.disabled ? "opacity-55" : ""}>
+                      <Cell>
+                        <div className="flex items-start gap-1.5">
+                          {operate && s.policies.length > 1 && (
+                            <Handle
+                              name={p.name}
+                              at={i}
+                              of={s.policies.map((_, n) => n)}
+                              busy={edit.isPending}
+                              onMove={(to) => {
+                                setSaid(`${p.name} is now ${to + 1} of ${s.policies.length}`);
+                                quietly(s.name, (x) => void x.policies.splice(to, 0, ...x.policies.splice(i, 1)));
+                              }}
+                            />
+                          )}
+                          <div>
+                            <span className="font-medium">{p.name}</span>
+                            {p.description && <p className="text-xs text-soft">{p.description}</p>}
+                            {(p.from || p.to) && <p className="text-xs text-soft">only {zone(p.from)} → {zone(p.to)}</p>}
+                            {problems
+                              .filter((x) => samePath(x.path, ["ruleSets", s.name, "policies", p.name]))
+                              .map((x) => (
+                                <p key={x.message} className="mt-1 max-w-sm text-xs text-bad">
+                                  {x.message}
+                                </p>
+                              ))}
+                          </div>
+                        </div>
+                      </Cell>
+                      <PolicyCells p={p} config={config} />
+                      <Cell className="w-0 py-1">
+                        <div className={operate ? "flex justify-end" : "hidden"}>
+                          <IconButton label={`Edit ${p.name}`} onClick={() => setOpen({ set: s.name, item: p as unknown as Item, isNew: false })}>
+                            <Pencil size={16} />
+                          </IconButton>
+                          <IconButton label={`Delete ${p.name}`} disabled={edit.isPending} onClick={() => quietly(s.name, (x) => void x.policies.splice(i, 1))}>
+                            <Trash2 size={16} />
+                          </IconButton>
+                        </div>
+                      </Cell>
+                    </tr>
+                  ))}
+                </Table>
+              </Panel>
+            </section>
+          ))}
+          <p role="status" className="sr-only">
+            {said}
+          </p>
+        </div>
+      )}
+      {open && current && config && (
+        <PolicyDialog
+          title={open.isNew ? `Add policy to ${open.set}` : `Policy ${String(open.item.name)} in ${open.set}`}
+          inSet
+          initial={open.item}
+          isNew={open.isNew}
+          config={config}
+          problems={problems}
+          path={open.isNew ? [] : ["ruleSets", open.set, "policies", String(open.item.name)]}
+          taken={current.policies.filter((p) => (p as unknown as Item) !== open.item).map((p) => p.name)}
+          onClose={() => setOpen(null)}
+          onSave={(item) =>
+            change(open.set, (s) => {
+              const i = open.isNew ? -1 : s.policies.findIndex((p) => p.name === open.item.name);
+              if (i < 0) s.policies.push(item as unknown as Policy);
+              else s.policies[i] = item as unknown as Policy;
+            })
+          }
+          back={() => openAt("/rule-sets", "ruleSets", open.set)}
+        >
+          {places(config, open.set).length > 0 && (
+            <p className="text-sm text-soft">
+              This change counts wherever the set is applied:{" "}
+              {places(config, open.set).map((p, i) => (
+                <Fragment key={p.name}>
+                  {i > 0 && ", "}
+                  {zone(p.from)} → {zone(p.to)}
+                </Fragment>
+              ))}
+            </p>
+          )}
+        </PolicyDialog>
+      )}
+    </CollectionPage>
+  );
+}

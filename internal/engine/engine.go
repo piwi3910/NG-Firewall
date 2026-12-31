@@ -539,6 +539,8 @@ func (e *Engine) view() api.Draft {
 		Config:   model.MaskSecrets(e.draft.Config),
 		Changes:  model.Diff(e.running.Config, e.draft.Config),
 		Problems: model.Validate(e.draft.Config),
+
+		ServerZones: model.ServerZones(e.draft.Config),
 	}
 }
 

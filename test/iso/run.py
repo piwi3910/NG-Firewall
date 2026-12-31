@@ -398,7 +398,7 @@ def shells(con, token):
 
     def ssh(who, *cmd, password=None, extra=(), program="ssh", **kw):
         with_password = ["-o", "PubkeyAuthentication=no", "-o", "NumberOfPasswordPrompts=1"] if password else ["-i", key, "-o", "IdentitiesOnly=yes", "-o", "BatchMode=yes"]
-        r = subprocess.run((["sshpass", "-p", password] if password else []) + [program, "-F", "none", "-o", "StrictHostKeyChecking=no", "-o", "UserKnownHostsFile=/dev/null", "-o", "LogLevel=ERROR", *with_password, *extra,
+        r = subprocess.run((["sshpass", "-p", password] if password else []) + [program, "-F", "none", *extra, "-o", "StrictHostKeyChecking=no", "-o", "UserKnownHostsFile=/dev/null", "-o", "LogLevel=ERROR", *with_password,
                            who + "@192.168.1.1", *cmd], capture_output=True, text=True, timeout=60 * SLOW, **kw)
         return r.returncode, r.stdout + r.stderr
 
@@ -587,6 +587,9 @@ def upgrade(con, token, vm):
         code, out = con.run("systemctl --failed --no-legend --plain")
         assert not re.search(r"\.(service|mount|timer)\s", out), "failed units: " + out
         assert subprocess.run(["ping", "-c", "3", "-W", "2", "-I", "ngfwlan", "10.0.2.2"], capture_output=True).returncode == 0, "no forwarding"
+        code, out = con.run("cat /etc/resolv.conf; getent ahosts github.com")
+        assert code == 0, "the firewall itself finds no names: " + out
+        print(out, flush=True)
         return st["softwareVersion"]
     old = kept(token)
     token, s = install_update(args.upgrade, token)
@@ -771,6 +774,7 @@ def main():
         c = draft["config"]
         inside = next(i["name"] for i in c["interfaces"] if "192.168.1.1/24" in (i.get("addresses") or []))
         c["dns"]["encryptedForwarders"] = [{"name": "dns.quad9.net", "addresses": ["9.9.9.9"]}]
+        c["system"]["dnsServers"] = ["1.1.1.1"]
         c["igmpProxy"] = {"upstream": ifs[0]["name"], "downstream": [inside]}
         next(i for i in c["interfaces"] if i["name"] == inside)["addresses"].append("fd00:77::1/64")
         c["nat64"] = {"enabled": True, "zone": next(z["name"] for z in c["zones"] if ifs[0]["name"] in z["interfaces"]), "ipv6OnlyNetworks": [inside]}
@@ -781,7 +785,7 @@ def main():
         rev = api("PUT", "/config/draft", {"revision": draft["revision"], "config": c}, token)["revision"]
         api("POST", "/config/commit", {"revision": rev, "confirmMinutes": 0}, token)
         time.sleep(10)
-        for unit in ("ngfw-unbound", "ngfw-igmpproxy", "ngfw-dnsmasq", "ngfw-nat64", "ngfw-dns64", "ngfw-radius"):
+        for unit in ("ngfw-unbound", "ngfw-own-dns", "ngfw-igmpproxy", "ngfw-dnsmasq", "ngfw-nat64", "ngfw-dns64", "ngfw-radius"):
             code, out = con.run(f"systemctl is-active {unit} && test $(systemctl show -P NRestarts {unit}) = 0")
             assert code == 0, unit + ": " + con.run(f"journalctl -b -u {unit} -n 20 --no-pager")[1]
         # An access point asks about a device that nobody knows.

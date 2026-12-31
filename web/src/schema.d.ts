@@ -2364,6 +2364,10 @@ export interface components {
             changes: components["schemas"]["Change"][];
             /** @description What has to be fixed before this draft can be committed */
             problems: components["schemas"]["Problem"][];
+            /** @description For policies that send traffic to servers without naming a zone, the zone where the servers are. A policy is missing where nothing tells */
+            serverZones?: {
+                [key: string]: string;
+            };
         };
         DraftUpdate: {
             revision: number;
@@ -2631,6 +2635,8 @@ export interface components {
             category: string;
             /** @description From the running configuration */
             own?: boolean;
+            /** @description Other categories and apps that stand for this one too */
+            partOf?: string[];
         };
         RadiusStatus: {
             enabled: boolean;
@@ -4139,6 +4145,8 @@ export interface components {
             keyboard?: "us" | "us-intl" | "us-dvorak" | "us-colemak" | "gb" | "ie" | "be" | "fr" | "fr-latin9" | "fr-bepo" | "ca" | "ch" | "ch-fr" | "de" | "at" | "nl" | "es" | "es-cat" | "latam" | "pt" | "br" | "it" | "dk" | "no" | "se" | "fi" | "is" | "fo" | "ee" | "lv" | "lt" | "pl" | "cz" | "sk" | "hu" | "si" | "hr" | "ba" | "me" | "rs-latin" | "ro" | "al" | "mt" | "tr" | "vn" | "jp" | "za" | "epo";
             /** @description Certificate of the web interface. Empty uses one the firewall made itself */
             certificate?: string;
+            /** @description DNS servers for the lookups of the firewall itself, such as those for updates and lists. Empty means the same as for the network. Local names, and domains with servers of their own, are found as always */
+            dnsServers?: string[];
             /** @description Find out the app of every allowed connection and show it in the log. Policies that name apps work without this */
             identifyApps?: boolean;
         };
@@ -5527,13 +5535,15 @@ export interface components {
             servers?: string[];
         };
         DnsHost: {
-            /** @description Host name */
+            /** @description Host name, such as nas or nas.example.com, or *.example.com for every name below example.com */
             name: string;
             /**
              * @description IPv4 or IPv6 address
              * @default
              */
             address: string;
+            /** @description IPv6 address as well, if the address above is IPv4 */
+            ipv6?: string;
         };
         /** @description Time service. Zones with ntp access can use this firewall as their time server */
         Ntp: {

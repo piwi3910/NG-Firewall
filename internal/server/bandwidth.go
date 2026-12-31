@@ -78,7 +78,7 @@ func (b *Bandwidths) Follow(ctx context.Context, c model.Config) {
 		}
 		return model.BandwidthAgain
 	})
-	if err != nil {
+	if err != nil && ctx.Err() == nil {
 		slog.Error("open connections keep the bandwidth they had", "error", err)
 	}
 	b.state, b.names, b.apps = state, names, apps
