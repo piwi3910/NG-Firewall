@@ -8808,8 +8808,56 @@ export interface components {
             /** @description Names that get another answer */
             rewrites?: components["schemas"]["DnsRewrite"][];
             suspicious?: components["schemas"]["DnsSuspicious"];
+            /**
+             * @description Servers that Nexora asks, in this order. Empty means the DNS server of the firewall, which asks the
+             *     forwarders. Names of your own devices always come from the firewall
+             */
+            upstreams?: components["schemas"]["DnsUpstream"][];
+            /** @description Domains that Nexora asks other servers about */
+            forwardZones?: components["schemas"]["DnsForwardZone"][];
+            /** @description Other settings of Nexora that differ from what the firewall uses, as its screens call them */
+            options?: components["schemas"]["DnsOption"][];
             /** @description Accept the terms of lists that are only free for non-commercial use. Some categories need it */
             acceptTerms?: boolean;
+        };
+        DnsUpstream: {
+            /** @description Name of this server */
+            name: string;
+            /**
+             * @description How to ask it. dot is DNS over TLS, doh is DNS over HTTPS
+             * @default udp
+             * @enum {string}
+             */
+            protocol: "udp" | "tcp" | "dot" | "doh";
+            /** @description Its IP address and port, such as 9.9.9.9:853. Not for doh */
+            address?: string;
+            /** @description Name in its certificate, such as dns.quad9.net. Only for dot */
+            tlsName?: string;
+            /** @description Its address for doh, such as https://dns.quad9.net/dns-query */
+            url?: string;
+            /** @description Milliseconds to wait for an answer. Empty means 2000 */
+            timeout?: number;
+            /** @description Certificate in PEM format of the authority that signed its certificate. Empty means the well-known ones */
+            ca?: string;
+            /** @description Do not ask it */
+            disabled?: boolean;
+        };
+        DnsForwardZone: {
+            /** @description Domain, such as corp.example.com. Names below it count too */
+            domain: string;
+            /** @description IP addresses and ports of its servers, such as 10.0.0.53:53 */
+            addresses: string[];
+            /** @description Check the signatures of its answers */
+            validate?: boolean;
+        };
+        DnsOption: {
+            /** @description Name of the setting, such as resolver.cache_min_ttl */
+            name: string;
+            /**
+             * @description Its value. Several values have a space between them
+             * @default
+             */
+            value: string;
         };
         /** @description Devices that hide data in DNS or try many random names, which no list knows */
         DnsSuspicious: {

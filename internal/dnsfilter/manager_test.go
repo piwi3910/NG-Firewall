@@ -12,6 +12,7 @@ import (
 	"slices"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/piwi3910/NG-Firewall/internal/api"
 	"github.com/piwi3910/NG-Firewall/internal/engine"
@@ -45,6 +46,9 @@ func (f *filter) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 			f.pushed++
 		}
 		_ = json.NewEncoder(w).Encode(map[string]any{"digest": f.digest(), "config": f.config})
+	case "/api/v1/upstreams/1":
+		f.config.Upstreams = nil
+		_ = json.NewDecoder(r.Body).Decode(&f.config.Upstreams)
 	case "/api/v1/allowlist":
 		_ = json.NewDecoder(r.Body).Decode(&f.config.Allowlist)
 	default:
@@ -80,7 +84,7 @@ func settle(t *testing.T, m *Manager) {
 	t.Helper()
 	now, err := m.read(t.Context())
 	if err == nil {
-		err = m.sync(t.Context(), now, "Nexora", false)
+		err = m.sync(t.Context(), now, "Nexora", false, false)
 	}
 	if err != nil {
 		t.Fatal(err)
@@ -127,6 +131,36 @@ func TestFilterLostItsSettings(t *testing.T) {
 	m.Screens(w, httptest.NewRequest(http.MethodPut, "/dns-filter/api/v1/allowlist", strings.NewReader(`["good.example","new.example"]`)), "kim", true)
 	if w.Code != http.StatusOK || allowed(c) != "good.example new.example" || !f.config.ours() {
 		t.Fatal(w.Code, w.Body, allowed(c), f.config)
+	}
+}
+
+// Whoever removes the firewall from the servers does not look like a filter that
+// lost its settings.
+func TestOtherServers(t *testing.T) {
+	m, f, c := start(t)
+	put := func(body string) {
+		w := httptest.NewRecorder()
+		m.Screens(w, httptest.NewRequest(http.MethodPut, "/dns-filter/api/v1/upstreams/1", strings.NewReader(body)), "kim", true)
+		if w.Code != http.StatusOK {
+			t.Fatal(w.Code, w.Body)
+		}
+	}
+	put(`[{"name":"quad9","protocol":"udp","address":"9.9.9.9:53","timeout_ms":2000,"enabled":true}]`)
+	if l := model.Items(c.DnsFilter.Upstreams); len(l) != 1 || l[0].Name != "quad9" || !f.config.ours() || len(f.config.Upstreams) != 1 {
+		t.Fatal("not saved:", l, f.config)
+	}
+	// A domain that was stopped is asked here, where nobody answers it.
+	m.finds = []*api.DnsFind{{Domain: model.Ptr("evil.example"), StoppedUntil: model.Ptr(time.Now().Add(time.Hour)), Last: time.Now()}}
+	c.DnsFilter.Suspicious = &api.DnsSuspicious{Action: model.Ptr(api.DnsSuspiciousActionBlock)}
+	m.Running(*c)
+	m.restop(t.Context())
+	settle(t, m)
+	if !slices.ContainsFunc(f.config.ForwardZones, func(z forwardZone) bool { return z.Domain == "evil.example" }) || c.DnsFilter.ForwardZones != nil {
+		t.Error("not stopped:", f.config.ForwardZones)
+	}
+	put(`[]`)
+	if c.DnsFilter.Upstreams != nil || len(f.config.Upstreams) != 1 || f.config.Upstreams[0].Name != ourUpstream || len(f.config.ForwardZones) != 0 {
+		t.Error("without a server:", c.DnsFilter.Upstreams, f.config)
 	}
 }
 
@@ -187,7 +221,7 @@ func TestScreens(t *testing.T) {
 		t.Error("the filter thinks it is", who())
 	}
 	for path, want := range map[string]int{
-		"/dns-filter/api/v1/allowlist": 200, "/dns-filter/api/v1/dns-config": 403, "/dns-filter/api/v1/resolver-settings": 403,
+		"/dns-filter/api/v1/allowlist": 200, "/dns-filter/api/v1/dns-config": 403, "/dns-filter/api/v1/trust-anchors": 403,
 		"/dns-filter/api/v1/users": 403, "/dns-filter/api/v1/allowlist/../users": 400, "/dns-filter/api/v1/filter-lists/a%2fb": 400,
 	} {
 		if w := do("PUT", path, true); w.Code != want {

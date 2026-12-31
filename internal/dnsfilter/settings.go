@@ -1,12 +1,16 @@
 package dnsfilter
 
 import (
+	"bytes"
+	"encoding/json"
 	"fmt"
+	"net/netip"
 	"slices"
 	"strings"
 
 	"github.com/piwi3910/NG-Firewall/internal/api"
 	"github.com/piwi3910/NG-Firewall/internal/model"
+	"github.com/piwi3910/NG-Firewall/internal/render"
 )
 
 // These are the settings of Nexora as one document, see "DNS settings as one
@@ -20,7 +24,7 @@ type (
 		SafeSearch    *safeSearch     `json:"safe_search,omitempty"`
 		Allowlist     []string        `json:"allowlist"`
 		Upstreams     []upstream      `json:"upstreams"`
-		ForwardZones  []struct{}      `json:"forward_zones"`
+		ForwardZones  []forwardZone   `json:"forward_zones"`
 		Lists         []filterList    `json:"filter_lists"`
 		Categories    []category      `json:"filter_categories"`
 		Groups        []policyGroup   `json:"policy_groups"`
@@ -29,10 +33,18 @@ type (
 	upstream struct {
 		Name     string `json:"name"`
 		Protocol string `json:"protocol"`
-		Address  string `json:"address"`
+		Address  string `json:"address,omitempty"`
+		TLSName  string `json:"tls_server_name,omitempty"`
+		URL      string `json:"doh_url,omitempty"`
+		CA       string `json:"ca_certificate_pem,omitempty"`
 		Timeout  int    `json:"timeout_ms"`
 		Position int    `json:"position"`
 		Enabled  bool   `json:"enabled"`
+	}
+	forwardZone struct {
+		Domain    string   `json:"domain"`
+		Addresses []string `json:"addresses"`
+		Validate  bool     `json:"validate"`
 	}
 	safeSearch struct {
 		Google     bool   `json:"google"`
@@ -84,12 +96,97 @@ const (
 	usualTTL     = 300
 )
 
-const ourUpstream = "firewall"
+const (
+	ourUpstream = "firewall"
+	ourAddress  = "127.0.0.1:53"
+	usualWait   = 2000 // milliseconds
+)
+
+// usualUpstream is dnsmasq on this machine.
+var usualUpstream = upstream{Name: ourUpstream, Protocol: "udp", Address: ourAddress, Timeout: 5000, Enabled: true}
 
 // ours says whether the filter has settings that came from the firewall.
 func (d document) ours() bool {
-	return slices.ContainsFunc(d.Upstreams, func(u upstream) bool { return u.Name == ourUpstream })
+	return slices.ContainsFunc(d.Upstreams, func(u upstream) bool { return u.Name == ourUpstream }) ||
+		slices.ContainsFunc(d.ForwardZones, func(z forwardZone) bool { return domain(z.Domain) == render.DnsFilterProbe })
 }
+
+// apart says whether the filter may ask others than dnsmasq. It then needs to
+// know which names only the firewall can answer.
+func apart(f api.DnsFilter) bool {
+	return len(model.Items(f.Upstreams)) > 0 || len(model.Items(f.Options)) > 0
+}
+
+// ownDomains are the domains that only the firewall knows.
+func ownDomains(c model.Config) []string {
+	out := []string{render.DnsFilterProbe}
+	add := func(d string) {
+		if d = domain(strings.TrimPrefix(d, "*.")); d != "" && !slices.ContainsFunc(out, func(o string) bool { return within(d, o) }) {
+			out = append(out, d)
+		}
+	}
+	add(model.Str(c.Dns.Domain))
+	for _, d := range model.List(c.Dns.Domains) {
+		add(d.Name)
+	}
+	for _, h := range model.Items(c.Dns.Hosts) {
+		add(h.Name)
+	}
+	// The names of inside addresses. Nobody outside can know them.
+	for _, i := range c.Interfaces {
+		for _, a := range model.List(i.Addresses) {
+			p, err := netip.ParsePrefix(a)
+			if err != nil || !p.Addr().IsPrivate() {
+				continue
+			}
+			b := p.Addr().As16()
+			switch {
+			case p.Addr().Is6():
+				add(fmt.Sprintf("%x.%x.ip6.arpa", b[0]&15, b[0]>>4))
+			case b[12] == 10:
+				add("10.in-addr.arpa")
+			default:
+				add(fmt.Sprintf("%d.%d.in-addr.arpa", b[13], b[12]))
+			}
+		}
+	}
+	return out
+}
+
+// sections sorts the options into their sections.
+func (d *document) sections() map[string]*map[string]any {
+	return map[string]*map[string]any{"resolver": &d.Resolver, "resolution": &d.Resolution, "dnssec": &d.Dnssec, "access_control": &d.AccessControl}
+}
+
+func same(a, b any) bool {
+	x, _ := json.Marshal(a)
+	y, _ := json.Marshal(b)
+	return bytes.Equal(x, y)
+}
+
+// optionText is the value of an option in the configuration.
+func optionText(name string, v any) string {
+	if _, ok := model.DnsOptions[name].([]string); ok {
+		var l []string
+		b, _ := json.Marshal(v)
+		_ = json.Unmarshal(b, &l)
+		if name == askersOption {
+			l = slices.DeleteFunc(l, func(s string) bool { return slices.Contains(ourselves, s) })
+		}
+		return strings.Join(l, " ")
+	}
+	if s, ok := v.(string); ok {
+		return s
+	}
+	b, _ := json.Marshal(v)
+	return string(b)
+}
+
+const askersOption = "access_control.allow_cidrs"
+
+// ourselves may always ask, or the firewall could not see whether the filter
+// works.
+var ourselves = []string{"127.0.0.0/8", "::1/128"}
 
 func orEmpty(l *[]string) []string { return append([]string{}, model.List(l)...) }
 
@@ -121,34 +218,60 @@ func fromSafeSearch(s *safeSearch) *api.SafeSearch {
 	return out
 }
 
-// settings are what the filter has to do for f. It asks dnsmasq on this
-// machine, so names of devices, forwarders and encryption work the same with
-// and without the filter. dnsmasq also refuses outside names that point at
-// inside addresses.
-func settings(f api.DnsFilter) document {
+// settings are what the filter has to do for f. Unless f names other servers,
+// it asks dnsmasq on this machine, so names of devices, forwarders and
+// encryption work the same with and without the filter. dnsmasq also refuses
+// outside names that point at inside addresses. own are the domains that only
+// dnsmasq knows.
+func settings(f api.DnsFilter, own []string) document {
 	answer := api.DnsFilterAnswer("")
 	if f.Answer != nil {
 		answer = *f.Answer
 	}
-	d := document{
-		Resolver: map[string]any{
-			"strategy": "ordered", "parallel_max": 0, "cache_max_bytes": 32 << 20, "cache_min_ttl": 0, "cache_max_ttl": 86400,
-			"cache_negative_max_ttl": 3600, "cache_stale_window": 3600, "block_mode": answers[answer], "block_ttl": 60,
-			"rebind_protection": false, "rebind_allow_domains": []string{},
-			"otlp_endpoint": "", "trace_sample_one_in": 0, "trace_slow_threshold_us": 100000,
-		},
-		Resolution: map[string]any{
-			"mode": "forward", "qname_minimisation": true, "aggressive_nsec": false, "max_upstream_queries": 100,
-			"max_delegation_depth": 32, "authority_port": 53, "recursor_cache_max_bytes": 64 << 20, "root_hints": []string{},
-		},
-		// Names of inside devices are not signed.
-		Dnssec: map[string]any{"validation": false, "validate_forwarded": false, "rfc5011": false},
-		// The rules of the firewall decide who may ask.
-		AccessControl: map[string]any{"allow_cidrs": []string{"0.0.0.0/0", "::/0"}, "authoritative_allow_cidrs": []string{}},
-		SafeSearch:    toSafeSearch(f.SafeSearch),
-		Allowlist:     orEmpty(f.Allow),
-		Upstreams:     []upstream{{Name: ourUpstream, Protocol: "udp", Address: "127.0.0.1:53", Timeout: 5000, Enabled: true}},
-		ForwardZones:  []struct{}{}, Lists: []filterList{}, Categories: []category{}, Groups: []policyGroup{}, Rewrites: []rewriteRecord{},
+	d := document{SafeSearch: toSafeSearch(f.SafeSearch), Allowlist: orEmpty(f.Allow), Upstreams: []upstream{}, ForwardZones: []forwardZone{},
+		Lists: []filterList{}, Categories: []category{}, Groups: []policyGroup{}, Rewrites: []rewriteRecord{}}
+	in := d.sections()
+	for _, m := range in {
+		*m = map[string]any{}
+	}
+	put := func(name string, v any) {
+		section, key, _ := strings.Cut(name, ".")
+		(*in[section])[key] = v
+	}
+	for name, v := range model.DnsOptions {
+		put(name, v)
+	}
+	put("resolver.block_mode", answers[answer])
+	for _, o := range model.Items(f.Options) {
+		v, err := model.DnsOptionValue(o.Name, o.Value)
+		if err != nil {
+			continue // the configuration was checked
+		}
+		if o.Name == askersOption {
+			v = append(v.([]string), ourselves...)
+		}
+		put(o.Name, v)
+	}
+	for i, x := range model.Items(f.Upstreams) {
+		u := upstream{Name: x.Name, Protocol: string(x.Protocol), Address: model.Str(x.Address), TLSName: model.Str(x.TlsName), URL: model.Str(x.Url),
+			CA: model.Str(x.Ca), Timeout: usualWait, Position: i, Enabled: !model.Bool(x.Disabled)}
+		if x.Timeout != nil {
+			u.Timeout = *x.Timeout
+		}
+		d.Upstreams = append(d.Upstreams, u)
+	}
+	if len(d.Upstreams) == 0 {
+		d.Upstreams = append(d.Upstreams, usualUpstream)
+	}
+	for _, x := range model.Items(f.ForwardZones) {
+		d.ForwardZones = append(d.ForwardZones, forwardZone{Domain: x.Domain, Addresses: x.Addresses, Validate: model.Bool(x.Validate)})
+	}
+	if apart(f) {
+		for _, o := range own {
+			if !slices.ContainsFunc(d.ForwardZones, func(z forwardZone) bool { return domain(z.Domain) == o }) {
+				d.ForwardZones = append(d.ForwardZones, forwardZone{Domain: o, Addresses: []string{ourAddress}})
+			}
+		}
 	}
 	for _, x := range model.Items(f.Lists) {
 		minutes := usualRefresh
@@ -260,11 +383,123 @@ func keepNames(c model.Config, groups, old *[]api.DnsGroup) {
 	}
 }
 
+// adoptResolution puts into f how d finds answers.
+func adoptResolution(f api.DnsFilter, d document) api.DnsFilter {
+	if mode, ok := d.Resolver["block_mode"].(string); ok {
+		have := api.DnsFilterAnswer("")
+		if f.Answer != nil {
+			have = *f.Answer
+		}
+		for _, a := range []api.DnsFilterAnswer{api.DnsFilterAnswerNoAddress, api.DnsFilterAnswerNoSuchName, api.DnsFilterAnswerRefused} {
+			if answers[a] == mode && answers[have] != mode {
+				f.Answer = &a
+			}
+		}
+	}
+
+	old := map[string]string{}
+	for _, o := range model.Items(f.Options) {
+		old[o.Name] = o.Value
+	}
+	var options []api.DnsOption
+	in := d.sections()
+	for name, usual := range model.DnsOptions {
+		section, key, _ := strings.Cut(name, ".")
+		v, there := (*in[section])[key]
+		if !there {
+			if o, ok := old[name]; ok {
+				options = append(options, api.DnsOption{Name: name, Value: o})
+			}
+			continue
+		}
+		t := optionText(name, v)
+		if o, ok := old[name]; ok && sameOption(name, o, t) {
+			t = o
+		} else if sameOption(name, optionText(name, usual), t) {
+			continue
+		}
+		options = append(options, api.DnsOption{Name: name, Value: t})
+	}
+	slices.SortFunc(options, func(a, b api.DnsOption) int { return strings.Compare(a.Name, b.Name) })
+	at := index(f.Options, func(x api.DnsOption) string { return x.Name })
+	f.Options = inOrder(options, at, func(x api.DnsOption) string { return x.Name })
+
+	oldUpstreams := model.Items(f.Upstreams)
+	at = index(f.Upstreams, func(x api.DnsUpstream) string { return x.Name })
+	var upstreams []api.DnsUpstream
+	for _, x := range d.Upstreams {
+		u := api.DnsUpstream{Name: x.Name, Protocol: api.DnsUpstreamProtocol(x.Protocol), Address: some(x.Address), TlsName: some(x.TLSName), Url: some(x.URL), Ca: some(x.CA)}
+		if i, ok := at[x.Name]; ok {
+			u.Timeout = oldUpstreams[i].Timeout
+			if model.Str(oldUpstreams[i].Ca) != "" && strings.TrimSpace(*oldUpstreams[i].Ca) == strings.TrimSpace(x.CA) {
+				u.Ca = oldUpstreams[i].Ca
+			}
+		}
+		if u.Timeout == nil && x.Timeout != usualWait || u.Timeout != nil && *u.Timeout != x.Timeout {
+			u.Timeout = &x.Timeout
+		}
+		if !x.Enabled {
+			u.Disabled = model.Ptr(true)
+		}
+		upstreams = append(upstreams, u)
+	}
+	f.Upstreams = &upstreams // in their order, which counts
+	if len(d.Upstreams) == 0 || len(d.Upstreams) == 1 && same(d.Upstreams[0], usualUpstream) {
+		f.Upstreams = nil
+	}
+
+	oldZones := model.Items(f.ForwardZones)
+	at = index(f.ForwardZones, func(x api.DnsForwardZone) string { return domain(x.Domain) })
+	var zones []api.DnsForwardZone
+	for _, x := range d.ForwardZones {
+		i, known := at[domain(x.Domain)]
+		// The others are ours, and settings puts them in again.
+		if domain(x.Domain) == render.DnsFilterProbe || !known && len(x.Addresses) == 1 && x.Addresses[0] == ourAddress && !x.Validate {
+			continue
+		}
+		z := api.DnsForwardZone{Domain: domain(x.Domain), Addresses: x.Addresses}
+		if known {
+			z.Domain = oldZones[i].Domain
+		}
+		if x.Validate {
+			z.Validate = model.Ptr(true)
+		}
+		zones = append(zones, z)
+	}
+	f.ForwardZones = inOrder(zones, at, func(x api.DnsForwardZone) string { return domain(x.Domain) })
+	return f
+}
+
+func some(s string) *string {
+	if s == "" {
+		return nil
+	}
+	return &s
+}
+
+// sameOption compares two texts of an option. The order of a list and how its
+// domains are written do not matter.
+func sameOption(name, a, b string) bool {
+	if _, ok := model.DnsOptions[name].([]string); !ok {
+		return a == b
+	}
+	norm := func(s string) []string {
+		l := strings.Fields(s)
+		for i := range l {
+			l[i] = domain(network(l[i]))
+		}
+		slices.Sort(l)
+		return slices.Compact(l)
+	}
+	return slices.Equal(norm(a), norm(b))
+}
+
 // adopt puts the settings of d into f. What the filter does not know, such as
 // whether it is on, stays as it is in f.
 func adopt(f api.DnsFilter, d document) api.DnsFilter {
 	f.Allow = optional(d.Allowlist, f.Allow, domain)
 	f.SafeSearch = fromSafeSearch(d.SafeSearch)
+	f = adoptResolution(f, d)
 
 	oldLists := model.Items(f.Lists)
 	at := index(f.Lists, func(x api.DnsList) string { return x.Name })

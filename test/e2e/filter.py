@@ -73,6 +73,22 @@ class Api(http.server.BaseHTTPRequestHandler):
                 engines.append({"id": "1"})
                 open(f"{root}/engine/state/identity", "w").close()
                 return self.answer(201, {"token": "token"})
+            part = {"/resolver-settings": "resolver", "/resolution": "resolution", "/dnssec/settings": "dnssec", "/access-control": "access_control"}.get(path)
+            if part:
+                if self.command == "PUT":
+                    config[part], revision = {k: v for k, v in body.items() if k != "revision"}, revision + 1
+                return self.answer(200, {**config.get(part, {}), "revision": revision})
+            for section, key in ("upstreams", "name"), ("forward_zones", "domain"):
+                at, _, item = path.partition("?")[0][1:].partition("/")
+                if at != section.replace("_", "-"):
+                    continue
+                if self.command == "POST":
+                    config[section] = config.get(section, []) + [body]
+                    return self.answer(201, body)
+                if self.command == "DELETE":
+                    config[section] = [x for x in config[section] if x[key] != item]
+                    return self.answer(200, {})
+                return self.answer(200, [{**x, "id": x[key], "revision": revision} for x in config.get(section, [])])
             if (self.command, path) == ("GET", "/allowlist"):
                 return self.answer(200, {"domains": config["allowlist"], "revision": revision})
             if (self.command, path) == ("PUT", "/allowlist"):
@@ -80,7 +96,7 @@ class Api(http.server.BaseHTTPRequestHandler):
                 return self.answer(200, {"domains": config["allowlist"], "revision": revision})
         self.answer(404, {"code": "not_found", "message": path})
 
-    do_GET = do_PUT = do_POST = do
+    do_GET = do_PUT = do_POST = do_DELETE = do
 
 
 def ask(q, who, reply):
@@ -102,8 +118,10 @@ def ask(q, who, reply):
     if any(parents & l for l in lists) and not parents & set(config["allowlist"]):
         note("blocked", 0)
         return reply(q[:2] + b"\x81\x80" + q[4:6] + struct.pack(">3H", 1, 0, 0) + q[12:i + 5] + b"\xc0\x0c" + struct.pack(">HHIH", 1, 1, 60, 4) + bytes(4))
-    if config["upstreams"]:
-        host, port = config["upstreams"][0]["address"].split(":")
+    zones = [z for z in config.get("forward_zones", []) if z["domain"].rstrip(".") in parents]
+    if zones or config["upstreams"]:
+        to = max(zones, key=lambda z: len(z["domain"]))["addresses"][0] if zones else config["upstreams"][0]["address"]
+        host, port = to.split(":")
         s = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
         s.settimeout(2)
         s.sendto(q, (host, int(port)))

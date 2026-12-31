@@ -7,7 +7,7 @@ it on, and uses nothing until then.
 === "Web interface"
 
     1. **Network › DNS**: choose **On** under **Nexora: block advertising, malware and other names** and commit. The page shows when it runs, usually after one to two minutes.
-    2. When the filter runs, its own screens appear below on the same page, under **Lists, categories and questions**. Choose there what to
+    2. When the filter runs, its own screens appear below on the same page, under **All settings of Nexora**. Choose there what to
        block for whom, and add lists and groups of devices. A change in them works at once, without a commit.
 
     ![The switch of DNS filtering](images/gui/dns-filtering/dns~nexora-block-advertising-malware-and-other-names.png)
@@ -92,6 +92,19 @@ The list is made by [HaGeZi](https://github.com/hagezi/dns-blocklists) without a
 - The firewall's own DNS server always runs, and Nexora stands in front of it for your devices. Names of your
   own belong to that server (`dns host`), so they also work while Nexora is off. Only an answer for one group of
   devices, or another name as the answer, needs `dns-filter rewrite`.
+- The screens of Nexora also set where it looks names up (servers with DNS over TLS or HTTPS, or by itself), DNSSEC,
+  who may ask, and its cache. Once you change something there, Nexora asks the firewall only for your own names,
+  devices and domains with other servers. Then the DNS servers of your network, their encryption and the protection against
+  outside names with inside addresses no longer count for your devices. Nexora has a switch of its own for the last, under
+  **Settings**. The command line has the same as `dns-filter upstream`, `dns-filter forward-zone` and `dns-filter option`:
+
+    ```
+    fw# set dns-filter upstream quad9 protocol dot address 9.9.9.9:853 tls-name dns.quad9.net
+    fw# set dns-filter option resolver.cache_min_ttl value 60
+    fw# set dns-filter forward-zone corp.example address 10.0.0.53:53
+    ```
+
+- Users, API tokens and engines of Nexora have no screen here, because the firewall takes care of them.
 - `set dns-filter intercept` also catches devices that ask another DNS server.
   It cannot catch encrypted DNS, such as in some browsers.
 - Some lists are only free for non-commercial use, also one of those against malware. Categories that

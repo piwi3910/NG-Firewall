@@ -3960,7 +3960,7 @@ def t_dns_filter():
         # The screens: no sign-in, no cookie of ours, and only what the configuration has.
         code, head, page = screen("GET", "/")
         assert code == 200 and "<title>" in page and "frame-ancestors 'self'" in head["Content-Security-Policy"], (code, page[:200])
-        assert screen("PUT", "/api/v1/resolver-settings", {})[0] == 403 and screen("POST", "/api/v1/users", {})[0] == 403
+        assert screen("POST", "/api/v1/api-tokens", {})[0] == 403 and screen("POST", "/api/v1/users", {})[0] == 403
         edit(lambda c: c["system"].update(hostname="unfinished"))
         before = latest()["version"]
         assert allow("ads.example") == 200
@@ -3976,6 +3976,37 @@ def t_dns_filter():
         wait(lambda: ask("ads.example") == "0.0.0.0", "the earlier version", 20)
         assert allow("shop.example") == 409, "changed while a commit waits"
         api("POST", "/config/confirm")
+
+        # Every other setting of Nexora is saved too, and the firewall still answers what only it knows.
+        def change(path, **new):
+            code, _, got = screen("GET", "/api/v1" + path)
+            assert code == 200, got
+            code, _, got = screen("PUT", "/api/v1" + path, {**json.loads(got), **new})
+            assert code == 200, (path, got)
+        running.append(spawn(["dnsmasq", "-k", "-C", "/dev/null", "--no-resolv", "--no-hosts", "--user=root", "--pid-file=", "--listen-address=203.0.113.1", "--bind-interfaces", "--port=5391",
+                              "--address=/shop.example/9.9.9.22", "--address=/nas.home.arpa/9.9.9.99", "--address=/corp.example/9.9.9.23"], "wan", "dns-second"))
+        start_at = latest()["version"]
+        code, _, got = screen("POST", "/api/v1/upstreams", {"name": "second", "protocol": "udp", "address": "203.0.113.1:5391", "timeout_ms": 2000, "enabled": True, "position": 1})
+        assert code == 201, got
+        first = next(u for u in json.loads(screen("GET", "/api/v1/upstreams")[2]) if u["name"] == "firewall")
+        code, _, got = screen("DELETE", f"/api/v1/upstreams/{first['id']}?revision={first['revision']}")
+        assert code < 300, got
+        assert [u["name"] for u in config()["upstreams"]] == ["second"], config()
+        wait(lambda: ask("shop.example") == "9.9.9.22", "the other server", 20)
+        assert ask("nas.home.arpa") == "192.168.1.10" and ask("-x 192.168.1.10").startswith("nas"), ask("-x 192.168.1.10")
+        code, _, got = screen("POST", "/api/v1/forward-zones", {"domain": "corp.example", "addresses": ["203.0.113.1:53"], "validate": False})
+        assert code == 201, got
+        change("/resolver-settings", cache_min_ttl=5)
+        change("/dnssec/settings", validation=True)
+        change("/resolution", qname_minimisation=False)
+        change("/access-control", allow_cidrs=["192.168.1.0/24"])
+        assert {o["name"]: o["value"] for o in config()["options"]} == {"resolver.cache_min_ttl": "5", "dnssec.validation": "true", "resolution.qname_minimisation": "false", "access_control.allow_cidrs": "192.168.1.0/24"}, config()
+        assert [z["domain"] for z in config()["forwardZones"]] == ["corp.example"], config()
+        time.sleep(5)
+        assert status()["filtering"] and status()["settled"] and ask("ads.example") == "0.0.0.0" and ask("nas.home.arpa") == "192.168.1.10", status()
+        d = api("POST", "/config/draft/load", {"version": start_at})
+        api("POST", "/config/commit", {"revision": d["revision"]})
+        wait(lambda: ask("shop.example") == "9.9.9.2", "going back", 20)
 
         # A real program that carries a network in DNS, next to a device that only asks a lot.
         finds = lambda: api("GET", "/status/dns-finds")

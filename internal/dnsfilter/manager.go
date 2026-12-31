@@ -26,6 +26,7 @@ import (
 	"os/exec"
 	"path/filepath"
 	"regexp"
+	"slices"
 	"sync"
 	"sync/atomic"
 	"time"
@@ -64,6 +65,8 @@ type Manager struct {
 	wake chan struct{}
 	// forgot is set when somebody dropped a suspicious device.
 	forgot atomic.Bool
+	// own are the domains that the filter must ask the firewall about.
+	own atomic.Pointer[[]string]
 	// Nft runs commands of nft. Placed is called when files that the containers
 	// read are there or changed.
 	Nft    func(ctx context.Context, script string) error
@@ -92,6 +95,8 @@ type Manager struct {
 	worked    bool
 	silent    time.Time // since when the manager of the filter does not answer
 	inside    []string  // domains that inside servers answer
+	fixed     []string  // domains that only the firewall knows
+	stopped   []string  // domains that a device used in a suspicious way
 	finds     []*api.DnsFind
 	changed   bool // finds are not on disk yet
 }
@@ -118,6 +123,7 @@ func New(dir string) *Manager {
 		Reread:  func(context.Context) error { return nil },
 		Report:  func(netip.Addr, string) {},
 	}
+	m.own.Store(&[]string{})
 	m.load()
 	return m
 }
@@ -141,6 +147,8 @@ func (m *Manager) Running(c model.Config) {
 	for _, d := range model.List(c.Dns.Domains) {
 		m.inside = append(m.inside, domain(d.Name))
 	}
+	m.fixed = ownDomains(c)
+	m.reown()
 	if model.DnsFiltering(c) {
 		f := *model.Clone(c).DnsFilter
 		m.config = &f
@@ -150,10 +158,23 @@ func (m *Manager) Running(c model.Config) {
 	if m.filtering {
 		m.direct(true)
 	}
+	m.poke()
+}
+
+func (m *Manager) poke() {
 	select {
 	case m.wake <- struct{}{}:
 	default:
 	}
+}
+
+// reown gathers the domains that the filter asks the firewall about. The
+// caller holds mu.
+func (m *Manager) reown() {
+	own := slices.Concat(m.fixed, m.stopped)
+	slices.Sort(own)
+	own = slices.Compact(own)
+	m.own.Store(&own)
 }
 
 // direct sends questions to the filter or past it.
@@ -370,7 +391,7 @@ func (m *Manager) step(ctx context.Context) bool {
 		m.fault(fmt.Errorf("the engine of the filter cannot join: %w", err))
 		return false
 	}
-	err = m.sync(ctx, now, "Nexora", false)
+	err = m.sync(ctx, now, "Nexora", false, false)
 	if ctx.Err() != nil {
 		return false
 	}
@@ -542,19 +563,20 @@ func (m *Manager) enroll(ctx context.Context) error {
 	return nil
 }
 
-func hash(f api.DnsFilter) string {
-	b, _ := json.Marshal(settings(f))
+func hash(f api.DnsFilter, own []string) string {
+	b, _ := json.Marshal(settings(f, own))
 	return fmt.Sprintf("%x", sha256.Sum256(append(b, fmt.Sprint(model.Bool(f.AcceptTerms))...)))
 }
 
-func (m *Manager) remember(f api.DnsFilter, digest string) error {
-	return store.WriteJSON(m.path("applied.json"), applied{Settings: hash(f), Digest: digest})
+func (m *Manager) remember(settings, digest string) error {
+	return store.WriteJSON(m.path("applied.json"), applied{Settings: settings, Digest: digest})
 }
 
 // sync makes the filter and the configuration agree. If only the filter
 // changed, the configuration follows. Otherwise the configuration counts.
+// screens says that user just changed something in the screens.
 // The caller holds work.
-func (m *Manager) sync(ctx context.Context, now current, user string, terms bool) error {
+func (m *Manager) sync(ctx context.Context, now current, user string, terms, screens bool) error {
 	f := m.settings()
 	if f == nil {
 		return nil
@@ -563,16 +585,16 @@ func (m *Manager) sync(ctx context.Context, now current, user string, terms bool
 	if err := store.ReadJSON(m.path("applied.json"), &last); err != nil && !errors.Is(err, fs.ErrNotExist) {
 		slog.Warn("the settings of the DNS filter are sent again", "error", err)
 	}
-	mine := hash(*f)
+	mine := hash(*f, *m.own.Load())
 	if last.Settings == mine && last.Digest == now.Digest {
 		m.mu.Lock()
 		m.settled = true
 		m.mu.Unlock()
 		return nil
 	}
-	// The screens cannot change which server the filter asks. If that is not
-	// us, the filter started again from nothing, which nobody wanted to save.
-	if last.Settings == mine && !now.Config.ours() {
+	// If the filter does not know us, it started again from nothing, which
+	// nobody wanted to save.
+	if last.Settings == mine && !screens && !now.Config.ours() {
 		slog.Warn("the DNS filter lost its settings, so it gets them again")
 	} else if last.Settings == mine {
 		err := m.take(ctx, now, user, terms)
@@ -604,22 +626,24 @@ func (m *Manager) push(ctx context.Context, f api.DnsFilter, digest string) erro
 	var done struct {
 		Digest string `json:"digest"`
 	}
-	err := m.call(ctx, http.MethodPut, "/dns-config", map[string]any{"config": settings(f), "if_digest": digest, "acknowledge_license": model.Bool(f.AcceptTerms)}, &done)
+	own := *m.own.Load()
+	sent := hash(f, own)
+	err := m.call(ctx, http.MethodPut, "/dns-config", map[string]any{"config": settings(f, own), "if_digest": digest, "acknowledge_license": model.Bool(f.AcceptTerms)}, &done)
 	var no *refusal
 	if errors.As(err, &no) && no.code == http.StatusUnprocessableEntity {
-		m.refused, m.retry = hash(f)+digest, time.Now().Add(again)
+		m.refused, m.retry = sent+digest, time.Now().Add(again)
 		return fmt.Errorf("the filter does not take the settings: %w", err)
 	}
 	if err != nil {
 		return err
 	}
 	m.refused = ""
-	if err := m.remember(f, done.Digest); err != nil {
+	if err := m.remember(sent, done.Digest); err != nil {
 		return err
 	}
 	m.mu.Lock()
 	defer m.mu.Unlock()
-	m.settled = m.config != nil && hash(*m.config) == hash(f)
+	m.settled = m.config != nil && hash(*m.config, *m.own.Load()) == sent
 	return nil
 }
 

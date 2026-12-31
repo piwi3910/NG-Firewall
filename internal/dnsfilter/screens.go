@@ -20,7 +20,7 @@ const ScreensPath = "/dns-filter/"
 
 // The screens can change what the configuration of the firewall has. All other
 // settings of the filter follow from the firewall, or have no use here.
-var changeable = regexp.MustCompile(`^/api/v1/(filter-lists(/[^/]+(/refresh)?)?|filter-categories/[^/]+|allowlist|safe-search|policy-groups(/[^/]+)?|rewrites(/[^/]+)?)$`)
+var changeable = regexp.MustCompile(`^/api/v1/(filter-lists(/[^/]+(/refresh)?)?|filter-categories/[^/]+|allowlist|safe-search|policy-groups(/[^/]+)?|rewrites(/[^/]+)?|upstreams(/[^/]+)?|forward-zones(/[^/]+)?|resolver-settings|resolution|dnssec/settings|access-control)$`)
 
 // screensPolicy lets our own pages show the screens.
 const screensPolicy = "default-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; font-src 'self' data:; frame-ancestors 'self'; base-uri 'none'; form-action 'self'"
@@ -82,7 +82,7 @@ func (m *Manager) Screens(w http.ResponseWriter, r *http.Request, user string, o
 		// of this change.
 		now, err := m.read(r.Context())
 		if err == nil {
-			err = m.sync(r.Context(), now, "Nexora", false)
+			err = m.sync(r.Context(), now, "Nexora", false, false)
 		}
 		if err != nil {
 			refuse(w, http.StatusConflict, "conflict", sentence(err.Error()))
@@ -123,7 +123,7 @@ func (m *Manager) Screens(w http.ResponseWriter, r *http.Request, user string, o
 			if err != nil {
 				return err
 			}
-			return m.sync(ctx, now, user, terms)
+			return m.sync(ctx, now, user, terms, true)
 		},
 		ErrorHandler: func(w http.ResponseWriter, _ *http.Request, err error) {
 			var no undone

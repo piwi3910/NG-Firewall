@@ -1,9 +1,14 @@
 package model
 
 import (
+	"encoding/json"
+	"errors"
+	"fmt"
 	"net/netip"
+	"net/url"
 	"regexp"
 	"slices"
+	"strconv"
 	"strings"
 	"unicode"
 
@@ -21,6 +26,126 @@ var (
 	dnsGroupRE  = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9 _.-]{0,62}$`)
 	dnsSourceRE = regexp.MustCompile(`^[a-z0-9][a-z0-9-]{0,62}$`)
 )
+
+// DnsOptions are the settings of Nexora that the firewall has no name of its
+// own for, with what the firewall uses. Names are those of the document of its
+// API, after the name of their section.
+var DnsOptions = map[string]any{
+	"resolver.strategy": "ordered", "resolver.parallel_max": 0, "resolver.cache_max_bytes": 32 << 20, "resolver.cache_min_ttl": 0,
+	"resolver.cache_max_ttl": 86400, "resolver.cache_negative_max_ttl": 3600, "resolver.cache_stale_window": 3600, "resolver.block_ttl": 60,
+	// dnsmasq refuses outside names that point at inside addresses.
+	"resolver.rebind_protection": false, "resolver.rebind_allow_domains": []string{},
+	"resolver.otlp_endpoint": "", "resolver.trace_sample_one_in": 0, "resolver.trace_slow_threshold_us": 100000,
+
+	"resolution.mode": "forward", "resolution.qname_minimisation": true, "resolution.aggressive_nsec": false, "resolution.max_upstream_queries": 100,
+	"resolution.max_delegation_depth": 32, "resolution.authority_port": 53, "resolution.recursor_cache_max_bytes": 64 << 20,
+	"resolution.root_hints": json.RawMessage("[]"),
+
+	// Names of inside devices are not signed.
+	"dnssec.validation": false, "dnssec.validate_forwarded": false, "dnssec.rfc5011": false,
+
+	// The rules of the firewall decide who may ask.
+	"access_control.allow_cidrs": []string{"0.0.0.0/0", "::/0"}, "access_control.authoritative_allow_cidrs": []string{},
+}
+
+// DnsOptionValue reads the value of an option as Nexora wants it.
+func DnsOptionValue(name, value string) (any, error) {
+	usual, ok := DnsOptions[name]
+	if !ok {
+		return nil, fmt.Errorf("%q is not a setting of Nexora", name)
+	}
+	switch usual.(type) {
+	case bool:
+		if value != "true" && value != "false" {
+			return nil, errors.New("Choose true or false")
+		}
+		return value == "true", nil
+	case int:
+		n, err := strconv.Atoi(value)
+		if err != nil || n < 0 {
+			return nil, errors.New("Enter a whole number")
+		}
+		return n, nil
+	case []string:
+		l := append([]string{}, strings.Fields(value)...)
+		if name == "access_control.allow_cidrs" && len(l) == 0 {
+			return nil, errors.New("Enter the networks that may ask")
+		}
+		if strings.HasPrefix(name, "access_control.") {
+			for _, s := range l {
+				if _, ok := ParseNetwork(s); !ok {
+					return nil, fmt.Errorf("%q is not an address or a network", s)
+				}
+			}
+		}
+		return l, nil
+	case json.RawMessage:
+		if !json.Valid([]byte(value)) {
+			return nil, errors.New("Enter JSON")
+		}
+		return json.RawMessage(value), nil
+	}
+	return value, nil
+}
+
+func (v *checker) dnsResolution(f *api.DnsFilter, p func(...string) []string) {
+	seen := map[string]bool{}
+	once := func(section, name string) {
+		if seen[section+" "+name] {
+			v.add(p(section, name), "%q is used twice", name)
+		}
+		seen[section+" "+name] = true
+	}
+	server := func(s string) bool {
+		a, err := netip.ParseAddrPort(s)
+		return err == nil && a.Port() != 0
+	}
+	const example = "%q is not an address with a port, such as 9.9.9.9:53"
+	for _, u := range Items(f.Upstreams) {
+		once("upstreams", u.Name)
+		if u.Name == "" || len(u.Name) > 64 || u.Name != strings.TrimSpace(u.Name) || strings.ContainsFunc(u.Name, unicode.IsControl) {
+			v.add(p("upstreams", u.Name), "%q cannot be the name of a server. Use up to 64 characters", u.Name)
+		}
+		switch u.Protocol {
+		case api.DnsUpstreamProtocolUdp, api.DnsUpstreamProtocolTcp, api.DnsUpstreamProtocolDot:
+			if !server(Str(u.Address)) {
+				v.add(p("upstreams", u.Name, "address"), example, Str(u.Address))
+			}
+			if u.Protocol == api.DnsUpstreamProtocolDot && !HostName(Str(u.TlsName)) {
+				v.add(p("upstreams", u.Name, "tlsName"), "Enter the name in the certificate of this server")
+			}
+		case api.DnsUpstreamProtocolDoh:
+			if a, err := url.Parse(Str(u.Url)); err != nil || a.Scheme != "https" || a.Host == "" {
+				v.add(p("upstreams", u.Name, "url"), "Enter an https address")
+			}
+		default:
+			v.add(p("upstreams", u.Name, "protocol"), "Choose udp, tcp, dot or doh")
+		}
+		if u.Timeout != nil && (*u.Timeout < 50 || *u.Timeout > 5000) {
+			v.add(p("upstreams", u.Name, "timeout"), "Wait between 50 and 5000 milliseconds")
+		}
+	}
+	for _, z := range Items(f.ForwardZones) {
+		once("forwardZones", strings.ToLower(strings.TrimSuffix(z.Domain, ".")))
+		if !HostName(z.Domain) {
+			v.add(p("forwardZones", z.Domain), "%q is not a domain name", z.Domain)
+		}
+		if len(z.Addresses) == 0 || len(z.Addresses) > 16 {
+			v.add(p("forwardZones", z.Domain, "addresses"), "Enter 1 to 16 servers")
+		}
+		for _, a := range z.Addresses {
+			if !server(a) {
+				v.add(p("forwardZones", z.Domain, "addresses"), example, a)
+			}
+		}
+	}
+	for _, o := range Items(f.Options) {
+		once("options", o.Name)
+		if _, err := DnsOptionValue(o.Name, o.Value); err != nil {
+			v.add(p("options", o.Name), "%s", err)
+		}
+	}
+}
 
 // DnsFiltering reports whether names are to be filtered.
 func DnsFiltering(c Config) bool { return c.DnsFilter != nil && Bool(c.DnsFilter.Enabled) }
@@ -109,6 +234,8 @@ func (v *checker) dnsFilter() {
 		}
 		domains(s.Ignore, p("suspicious", "ignore"))
 	}
+
+	v.dnsResolution(f, p)
 
 	groups, networks := map[string]bool{}, map[netip.Prefix]string{}
 	for _, x := range Items(f.Groups) {

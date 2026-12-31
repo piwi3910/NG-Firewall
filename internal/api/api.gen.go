@@ -2008,6 +2008,30 @@ func (e DnsSuspiciousAction) Valid() bool {
 	}
 }
 
+// Defines values for DnsUpstreamProtocol.
+const (
+	DnsUpstreamProtocolDoh DnsUpstreamProtocol = "doh"
+	DnsUpstreamProtocolDot DnsUpstreamProtocol = "dot"
+	DnsUpstreamProtocolTcp DnsUpstreamProtocol = "tcp"
+	DnsUpstreamProtocolUdp DnsUpstreamProtocol = "udp"
+)
+
+// Valid indicates whether the value is a known member of the DnsUpstreamProtocol enum.
+func (e DnsUpstreamProtocol) Valid() bool {
+	switch e {
+	case DnsUpstreamProtocolDoh:
+		return true
+	case DnsUpstreamProtocolDot:
+		return true
+	case DnsUpstreamProtocolTcp:
+		return true
+	case DnsUpstreamProtocolUdp:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for DriveState.
 const (
 	DriveStateFailed     DriveState = "failed"
@@ -7499,6 +7523,9 @@ type DnsFilter struct {
 	// Enabled Filter names. While the filter is down, the firewall answers without it
 	Enabled *bool `json:"enabled,omitempty"`
 
+	// ForwardZones Domains that Nexora asks other servers about
+	ForwardZones *[]DnsForwardZone `json:"forwardZones,omitempty"`
+
 	// Groups Networks and devices with their own categories and lists in place of those for everyone
 	Groups *[]DnsGroup `json:"groups,omitempty"`
 
@@ -7508,6 +7535,9 @@ type DnsFilter struct {
 	// Lists Block and allow lists of your own
 	Lists *[]DnsList `json:"lists,omitempty"`
 
+	// Options Other settings of Nexora that differ from what the firewall uses, as its screens call them
+	Options *[]DnsOption `json:"options,omitempty"`
+
 	// Rewrites Names that get another answer
 	Rewrites *[]DnsRewrite `json:"rewrites,omitempty"`
 
@@ -7516,6 +7546,10 @@ type DnsFilter struct {
 
 	// Suspicious Devices that hide data in DNS or try many random names, which no list knows
 	Suspicious *DnsSuspicious `json:"suspicious,omitempty"`
+
+	// Upstreams Servers that Nexora asks, in this order. Empty means the DNS server of the firewall, which asks the
+	// forwarders. Names of your own devices always come from the firewall
+	Upstreams *[]DnsUpstream `json:"upstreams,omitempty"`
 }
 
 // DnsFilterAnswer Answer for a blocked name. Empty means no-address
@@ -7564,6 +7598,18 @@ type DnsFind struct {
 // DnsFindKind tunnel is a device that asks for many different names below one domain, as programs do that hide data in
 // DNS. random-names is one that asks for many random domains that do not exist, as malware does
 type DnsFindKind string
+
+// DnsForwardZone defines model for DnsForwardZone.
+type DnsForwardZone struct {
+	// Addresses IP addresses and ports of its servers, such as 10.0.0.53:53
+	Addresses []string `json:"addresses"`
+
+	// Domain Domain, such as corp.example.com. Names below it count too
+	Domain string `json:"domain"`
+
+	// Validate Check the signatures of its answers
+	Validate *bool `json:"validate,omitempty"`
+}
 
 // DnsGroup defines model for DnsGroup.
 type DnsGroup struct {
@@ -7621,6 +7667,15 @@ type DnsList struct {
 
 // DnsListKind What to do with the names in it
 type DnsListKind string
+
+// DnsOption defines model for DnsOption.
+type DnsOption struct {
+	// Name Name of the setting, such as resolver.cache_min_ttl
+	Name string `json:"name"`
+
+	// Value Its value. Several values have a space between them
+	Value string `json:"value"`
+}
 
 // DnsProvider A DNS provider that can prove domains, and what it needs
 type DnsProvider struct {
@@ -7687,6 +7742,36 @@ type DnsSuspicious struct {
 // DnsSuspiciousAction What to do about them. Alert shows them and sends an alert. Block also stops the domain of a tunnel for
 // everybody. Empty means alert
 type DnsSuspiciousAction string
+
+// DnsUpstream defines model for DnsUpstream.
+type DnsUpstream struct {
+	// Address Its IP address and port, such as 9.9.9.9:853. Not for doh
+	Address *string `json:"address,omitempty"`
+
+	// Ca Certificate in PEM format of the authority that signed its certificate. Empty means the well-known ones
+	Ca *string `json:"ca,omitempty"`
+
+	// Disabled Do not ask it
+	Disabled *bool `json:"disabled,omitempty"`
+
+	// Name Name of this server
+	Name string `json:"name"`
+
+	// Protocol How to ask it. dot is DNS over TLS, doh is DNS over HTTPS
+	Protocol DnsUpstreamProtocol `json:"protocol"`
+
+	// Timeout Milliseconds to wait for an answer. Empty means 2000
+	Timeout *int `json:"timeout,omitempty"`
+
+	// TlsName Name in its certificate, such as dns.quad9.net. Only for dot
+	TlsName *string `json:"tlsName,omitempty"`
+
+	// Url Its address for doh, such as https://dns.quad9.net/dns-query
+	Url *string `json:"url,omitempty"`
+}
+
+// DnsUpstreamProtocol How to ask it. dot is DNS over TLS, doh is DNS over HTTPS
+type DnsUpstreamProtocol string
 
 // Draft defines model for Draft.
 type Draft struct {
