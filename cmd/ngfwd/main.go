@@ -255,6 +255,11 @@ func run(o options, sys *system.System, first func() model.Config) error {
 	helper.Attach(e)
 	s.UseAssistant(helper)
 	s.Updates, s.Acceleration = updates, fast
+	clu.Trial = updates.Trial
+	updates.MayRestart = func(v string) bool {
+		_, now := e.Running()
+		return now.ConfirmBy == nil && clu.MayRestart(v) // a restart undoes a commit that nobody confirmed
+	}
 	if sys.Services {
 		s.Power = server.Systemctl
 	}

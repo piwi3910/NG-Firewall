@@ -4,7 +4,7 @@ the result, and checks it from the inside network.
 
 Needs root, qemu, UEFI firmware, xorriso, and nothing else on 192.168.1.0/24.
 """
-import argparse, base64, http.client, json, os, platform, re, shutil, socket, ssl, subprocess, sys, threading, time
+import argparse, base64, http.client, json, os, platform, re, shutil, socket, ssl, subprocess, sys, tarfile, threading, time
 
 ap = argparse.ArgumentParser()
 ap.add_argument("iso", nargs="?")
@@ -484,8 +484,41 @@ def install_update(name, token):
     out = subprocess.run(["curl", "-sSk", "--fail-with-body", "-T", name if os.path.exists(name) else os.path.join(args.updates, f"test-{name}.update"), "-H", "Authorization: Bearer " + token,
                           "-H", "Content-Type: application/octet-stream", "https://192.168.1.1/api/v1/updates/file"], capture_output=True, text=True)
     assert out.returncode == 0 and json.loads(out.stdout)["newer"], out.stdout + out.stderr
-    start = time.time()
     api("POST", "/updates/install", {"source": "uploaded", "restart": True}, token)
+    return installed(before.get("last"), token)
+
+
+def scheduled_update(name, token):
+    """Lets the firewall find an update in a list, and install it and restart by
+    itself, because the time for that has come."""
+    print(f"update at a set time: {name}", flush=True)
+    last = api("GET", "/status/updates", token=token).get("last")
+    with tarfile.open(os.path.join(args.updates, f"test-{name}.update")) as t:
+        x = json.load(t.extractfile("manifest.json"))
+    file = f"test-{name}.update"
+    offer = {"version": x["version"], "architecture": x["architecture"], "built": x["built"], "security": False, "url": file}
+    os.makedirs(W("versions"), exist_ok=True)
+    if not os.path.exists(W("versions/" + file)):
+        os.symlink(os.path.abspath(os.path.join(args.updates, file)), W("versions/" + file))
+    with open(W("versions/versions.json"), "w") as f:
+        json.dump({"versions": [offer]}, f)
+    server = subprocess.Popen([sys.executable, "-m", "http.server", "8098", "-b", "192.168.1.2", "-d", W("versions")], stderr=subprocess.DEVNULL)
+    try:
+        # Releases leave out a build like this one.
+        change(token, lambda c: c.update(updates={"url": "http://192.168.1.2:8098/versions.json"}))
+        s = api("POST", "/updates/check", token=token)
+        assert "online" not in s and "held" not in s and not s.get("checkError"), s
+        change(token, lambda c: c["updates"].update(channel="nightly", automatic="restart", installTime=time.strftime("%H:%M", time.gmtime())))
+        token, s = installed(last, token)
+    finally:
+        server.kill()
+    assert s["nextInstall"], s
+    change(token, lambda c: c.pop("updates"))
+    return token, s
+
+
+def installed(last, token):
+    start = time.time()
     lost = 0
     while True:
         # Traffic goes on during the installation.
@@ -501,7 +534,7 @@ def install_update(name, token):
         time.sleep(1)
     print(f"installed in {time.time() - start:.0f} seconds, {lost} pings lost", flush=True)
     assert lost <= 1, "traffic stops during the installation"
-    return settled(before.get("last"))
+    return settled(last)
 
 
 def settled(last):
@@ -539,7 +572,7 @@ def updates(con, token):
             assert s["last"]["undone"] and reason in s["last"]["reason"] and state(s) == {"running": first, "failed": f"{first}+{name}"}, s
             assert "before-update" in zones(token), "the configuration is gone"
             assert not api("GET", "/status", token=token).get("fault")
-    token, s = install_update("c.good", token)
+    token, s = scheduled_update("c.good", token)
     assert not s["last"]["undone"] and state(s) == {"running": first + "+c.good", "previous": first}, s
     con.login()
     code, out = con.run("cat /proc/cmdline; findmnt -no OPTIONS / | cat; findmnt -no OPTIONS /var/log | cat; ls /boot; cat /boot/ngfw.cfg; cat /sys/class/watchdog/*/state; systemctl --failed --no-legend --plain")

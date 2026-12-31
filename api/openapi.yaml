@@ -1519,7 +1519,7 @@ paths:
               type: object
               required: [source]
               properties:
-                source: { type: string, enum: [uploaded, online], description: The uploaded file or the newer version found online }
+                source: { type: string, enum: [uploaded, online, held], description: 'The uploaded file, the newer version found online, or the one with security fixes that the channel leaves out' }
                 restart: { type: boolean, description: Restart into the new version when it is installed }
       responses:
         '202': { description: Started }
@@ -1538,7 +1538,7 @@ paths:
               type: object
               required: [system]
               properties:
-                system: { type: string, description: Name of the system }
+                system: { type: string, description: 'The partition to start, a or b' }
       responses:
         '202': { description: Started }
         default: { $ref: '#/components/responses/Error' }
@@ -3393,11 +3393,12 @@ components:
         size: { type: integer, format: int64, description: Bytes to download or upload }
         notes: { type: string, description: What is new }
         newer: { type: boolean, description: It is newer than every version on this firewall }
+        security: { type: boolean, description: It fixes security problems that the running version has }
     InstalledSystem:
       type: object
       required: [name, version, installed, state]
       properties:
-        name: { type: string, description: Name on the disk }
+        name: { type: string, description: The partition it is on, a or b }
         version: { type: string }
         installed: { type: string, format: date-time }
         state:
@@ -3449,7 +3450,10 @@ components:
           type: array
           items: { $ref: '#/components/schemas/InstalledSystem' }
         uploaded: { $ref: '#/components/schemas/UpdateFile' }
-        online: { $ref: '#/components/schemas/UpdateFile' }
+        online: { $ref: '#/components/schemas/UpdateFile', description: The latest version of the channel }
+        held: { $ref: '#/components/schemas/UpdateFile', description: A later version with security fixes that the channel leaves out }
+        nextCheck: { type: string, format: date-time, description: When the firewall looks next at a set time }
+        nextInstall: { type: string, format: date-time, description: When it next installs a newer version by itself }
         checked: { type: string, format: date-time, description: When the firewall last looked for a newer version }
         checkError: { type: string, description: Why that did not work }
         job:
@@ -3472,8 +3476,34 @@ components:
     Updates:
       type: object
       properties:
-        disabled: { type: boolean, description: Do not look for a newer version once a day }
-        url: { type: string, description: Web address of the latest update file. Empty means the releases of NG Firewall }
+        disabled: { type: boolean, description: Do not look for newer versions }
+        channel:
+          type: string
+          enum: [releases, major, security, nightly]
+          description: |
+            Which versions to offer. Releases is every release, major only the first of each major version, such
+            as 3.0.0, security only releases with security fixes for the version in use, such as 2.1.4 for 2.1.3,
+            and nightly also what was built last night. Empty means releases
+        checkTime: { type: string, x-cli-name: check-time, description: 'When to look, in the local time of the firewall, such as 02:00. Empty means once a day at no fixed time' }
+        checkDays:
+          type: array
+          x-cli-name: check-day
+          description: Days to look on at that time. Empty means every day
+          items: { type: string, enum: [monday, tuesday, wednesday, thursday, friday, saturday, sunday] }
+        automatic:
+          type: string
+          enum: [install, restart]
+          description: |
+            What happens by itself at the time for installing. Install prepares a newer version next to the
+            running one, and you restart into it. Restart also restarts into it, which interrupts all traffic for
+            a few minutes. Empty means that you are only told
+        installTime: { type: string, x-cli-name: install-time, description: 'When to install by itself, in the local time of the firewall, such as 03:30' }
+        installDays:
+          type: array
+          x-cli-name: install-day
+          description: Days to install on. Empty means every day
+          items: { type: string, enum: [monday, tuesday, wednesday, thursday, friday, saturday, sunday] }
+        url: { type: string, description: Web address of a list of versions, or of one update file. Empty means the releases of NG Firewall }
     Config:
       type: object
       required: [system, interfaces, zones, addresses, services, policies, sourceNat, destinationNat, routes, dhcp, dns, ntp, users, groups, devices, signIn]

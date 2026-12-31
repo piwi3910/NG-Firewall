@@ -3175,6 +3175,114 @@ func (e UpdateStatusJobStep) Valid() bool {
 	}
 }
 
+// Defines values for UpdatesAutomatic.
+const (
+	UpdatesAutomaticInstall UpdatesAutomatic = "install"
+	UpdatesAutomaticRestart UpdatesAutomatic = "restart"
+)
+
+// Valid indicates whether the value is a known member of the UpdatesAutomatic enum.
+func (e UpdatesAutomatic) Valid() bool {
+	switch e {
+	case UpdatesAutomaticInstall:
+		return true
+	case UpdatesAutomaticRestart:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for UpdatesChannel.
+const (
+	UpdatesChannelMajor    UpdatesChannel = "major"
+	UpdatesChannelNightly  UpdatesChannel = "nightly"
+	UpdatesChannelReleases UpdatesChannel = "releases"
+	UpdatesChannelSecurity UpdatesChannel = "security"
+)
+
+// Valid indicates whether the value is a known member of the UpdatesChannel enum.
+func (e UpdatesChannel) Valid() bool {
+	switch e {
+	case UpdatesChannelMajor:
+		return true
+	case UpdatesChannelNightly:
+		return true
+	case UpdatesChannelReleases:
+		return true
+	case UpdatesChannelSecurity:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for UpdatesCheckDays.
+const (
+	UpdatesCheckDaysFriday    UpdatesCheckDays = "friday"
+	UpdatesCheckDaysMonday    UpdatesCheckDays = "monday"
+	UpdatesCheckDaysSaturday  UpdatesCheckDays = "saturday"
+	UpdatesCheckDaysSunday    UpdatesCheckDays = "sunday"
+	UpdatesCheckDaysThursday  UpdatesCheckDays = "thursday"
+	UpdatesCheckDaysTuesday   UpdatesCheckDays = "tuesday"
+	UpdatesCheckDaysWednesday UpdatesCheckDays = "wednesday"
+)
+
+// Valid indicates whether the value is a known member of the UpdatesCheckDays enum.
+func (e UpdatesCheckDays) Valid() bool {
+	switch e {
+	case UpdatesCheckDaysFriday:
+		return true
+	case UpdatesCheckDaysMonday:
+		return true
+	case UpdatesCheckDaysSaturday:
+		return true
+	case UpdatesCheckDaysSunday:
+		return true
+	case UpdatesCheckDaysThursday:
+		return true
+	case UpdatesCheckDaysTuesday:
+		return true
+	case UpdatesCheckDaysWednesday:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for UpdatesInstallDays.
+const (
+	UpdatesInstallDaysFriday    UpdatesInstallDays = "friday"
+	UpdatesInstallDaysMonday    UpdatesInstallDays = "monday"
+	UpdatesInstallDaysSaturday  UpdatesInstallDays = "saturday"
+	UpdatesInstallDaysSunday    UpdatesInstallDays = "sunday"
+	UpdatesInstallDaysThursday  UpdatesInstallDays = "thursday"
+	UpdatesInstallDaysTuesday   UpdatesInstallDays = "tuesday"
+	UpdatesInstallDaysWednesday UpdatesInstallDays = "wednesday"
+)
+
+// Valid indicates whether the value is a known member of the UpdatesInstallDays enum.
+func (e UpdatesInstallDays) Valid() bool {
+	switch e {
+	case UpdatesInstallDaysFriday:
+		return true
+	case UpdatesInstallDaysMonday:
+		return true
+	case UpdatesInstallDaysSaturday:
+		return true
+	case UpdatesInstallDaysSunday:
+		return true
+	case UpdatesInstallDaysThursday:
+		return true
+	case UpdatesInstallDaysTuesday:
+		return true
+	case UpdatesInstallDaysWednesday:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for UpsConnection.
 const (
 	UpsConnectionNetwork UpsConnection = "network"
@@ -3411,6 +3519,7 @@ func (e CapturePacketsParamsProtocol) Valid() bool {
 
 // Defines values for InstallUpdateJSONBodySource.
 const (
+	InstallUpdateJSONBodySourceHeld     InstallUpdateJSONBodySource = "held"
 	InstallUpdateJSONBodySourceOnline   InstallUpdateJSONBodySource = "online"
 	InstallUpdateJSONBodySourceUploaded InstallUpdateJSONBodySource = "uploaded"
 )
@@ -3418,6 +3527,8 @@ const (
 // Valid indicates whether the value is a known member of the InstallUpdateJSONBodySource enum.
 func (e InstallUpdateJSONBodySource) Valid() bool {
 	switch e {
+	case InstallUpdateJSONBodySourceHeld:
+		return true
 	case InstallUpdateJSONBodySourceOnline:
 		return true
 	case InstallUpdateJSONBodySourceUploaded:
@@ -5755,7 +5866,7 @@ type InstalledApp struct {
 type InstalledSystem struct {
 	Installed time.Time `json:"installed"`
 
-	// Name Name on the disk
+	// Name The partition it is on
 	Name string `json:"name"`
 
 	// State Running now, running on trial, installed but not used yet, the one from before, or one that did not work
@@ -8372,6 +8483,9 @@ type UpdateFile struct {
 	// Notes What is new
 	Notes *string `json:"notes,omitempty"`
 
+	// Security It fixes security problems that the running version has
+	Security *bool `json:"security,omitempty"`
+
 	// Size Bytes to download or upload
 	Size    int64  `json:"size"`
 	Version string `json:"version"`
@@ -8384,7 +8498,10 @@ type UpdateStatus struct {
 
 	// Checked When the firewall last looked for a newer version
 	Checked *time.Time `json:"checked,omitempty"`
-	Job     *struct {
+
+	// Held A later version with security fixes that the channel leaves out
+	Held *UpdateFile `json:"held,omitempty"`
+	Job  *struct {
 		// Error The work ended with this error
 		Error   *string             `json:"error,omitempty"`
 		Percent int                 `json:"percent"`
@@ -8404,6 +8521,14 @@ type UpdateStatus struct {
 		// Version The version that was started
 		Version string `json:"version"`
 	} `json:"last,omitempty"`
+
+	// NextCheck When the firewall looks next at a set time
+	NextCheck *time.Time `json:"nextCheck,omitempty"`
+
+	// NextInstall When it next installs a newer version by itself
+	NextInstall *time.Time `json:"nextInstall,omitempty"`
+
+	// Online The latest version of the channel
 	Online *UpdateFile `json:"online,omitempty"`
 
 	// Supported This firewall can update itself
@@ -8417,12 +8542,50 @@ type UpdateStatusJobStep string
 
 // Updates defines model for Updates.
 type Updates struct {
-	// Disabled Do not look for a newer version once a day
+	// Automatic What happens by itself at the time for installing. Install prepares a newer version next to the
+	// running one, and you restart into it. Restart also restarts into it, which interrupts all traffic for
+	// a few minutes. Empty means that you are only told
+	Automatic *UpdatesAutomatic `json:"automatic,omitempty"`
+
+	// Channel Which versions to offer. Releases is every release, major only the first of each major version, such
+	// as 3.0.0, security only releases with security fixes for the version in use, such as 2.1.4 for 2.1.3,
+	// and nightly also what was built last night. Empty means releases
+	Channel *UpdatesChannel `json:"channel,omitempty"`
+
+	// CheckDays Days to look on at that time. Empty means every day
+	CheckDays *[]UpdatesCheckDays `json:"checkDays,omitempty"`
+
+	// CheckTime When to look, in the local time of the firewall, such as 02:00. Empty means once a day at no fixed time
+	CheckTime *string `json:"checkTime,omitempty"`
+
+	// Disabled Do not look for newer versions
 	Disabled *bool `json:"disabled,omitempty"`
 
-	// Url Web address of the latest update file. Empty means the releases of NG Firewall
+	// InstallDays Days to install on. Empty means every day
+	InstallDays *[]UpdatesInstallDays `json:"installDays,omitempty"`
+
+	// InstallTime When to install by itself, in the local time of the firewall, such as 03:30
+	InstallTime *string `json:"installTime,omitempty"`
+
+	// Url Web address of a list of versions
 	Url *string `json:"url,omitempty"`
 }
+
+// UpdatesAutomatic What happens by itself at the time for installing. Install prepares a newer version next to the
+// running one, and you restart into it. Restart also restarts into it, which interrupts all traffic for
+// a few minutes. Empty means that you are only told
+type UpdatesAutomatic string
+
+// UpdatesChannel Which versions to offer. Releases is every release, major only the first of each major version, such
+// as 3.0.0, security only releases with security fixes for the version in use, such as 2.1.4 for 2.1.3,
+// and nightly also what was built last night. Empty means releases
+type UpdatesChannel string
+
+// UpdatesCheckDays defines model for Updates.CheckDays.
+type UpdatesCheckDays string
+
+// UpdatesInstallDays defines model for Updates.InstallDays.
+type UpdatesInstallDays string
 
 // Ups Battery backup (UPS) that the firewall watches. It warns when the power is out and shuts down before the battery is empty
 type Ups struct {
@@ -9062,7 +9225,7 @@ type InstallUpdateJSONBody struct {
 	// Restart Restart into the new version when it is installed
 	Restart *bool `json:"restart,omitempty"`
 
-	// Source The uploaded file or the newer version found online
+	// Source The uploaded file, the newer version found online, or the one with security fixes that the channel leaves out
 	Source InstallUpdateJSONBodySource `json:"source"`
 }
 
@@ -9071,7 +9234,7 @@ type InstallUpdateJSONBodySource string
 
 // StartSystemJSONBody defines body for StartSystem for application/json ContentType.
 type StartSystemJSONBody struct {
-	// System Name of the system
+	// System The partition to start, a or b
 	System string `json:"system"`
 }
 

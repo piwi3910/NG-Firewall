@@ -120,6 +120,8 @@ export const status = {
     ],
     online: { version: "0.2.0", built: ago(2 * day), size: 912e6, newer: true },
     checked: ago(90),
+    nextCheck: ago(-10 * 60),
+    nextInstall: ago(-3 * day),
   }),
   "/status/drives": {
     supported: true, state: "single",
