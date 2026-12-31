@@ -206,7 +206,7 @@ func TestOwnIsNeverRequested(t *testing.T) {
 		f := &fake{}
 		m := New(t.TempDir(), f, func() {})
 		c := model.Config{System: api.System{Certificate: model.Ptr("mine")}, Certificates: &[]api.Certificate{
-			{Name: "mine", Challenge: api.CertificateChallengeOwn, Chain: model.Ptr(string(b)), Key: model.Ptr(string(b))}}}
+			{Name: "mine", Challenge: api.CertificateChallengeUpload, Chain: model.Ptr(string(b)), Key: model.Ptr(string(b))}}}
 		if err := m.Prepare(c); err != nil {
 			t.Fatal(err)
 		}

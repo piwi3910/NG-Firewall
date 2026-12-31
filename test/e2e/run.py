@@ -2085,7 +2085,7 @@ def t_decrypt_modes():
         c["decryption"] = {"enabled": True, "exceptHosts": ["except.test"]}
         c["addresses"].append({"name": "server", "type": "static", "values": [server, server6]})
         c["destinationNat"].append({"name": "to-server", "from": "outside", "protocol": "tcp", "port": "443", "target": server})
-        c["certificates"] = [{"name": "ours", "domains": [], "challenge": "own", "chain": open(d + "/ours.pem").read().replace("\n", ""), "key": open(d + "/ours.key").read().replace("\n", "")}]
+        c["certificates"] = [{"name": "ours", "domains": [], "challenge": "upload", "chain": open(d + "/ours.pem").read().replace("\n", ""), "key": open(d + "/ours.key").read().replace("\n", "")}]
         c["policies"][:0] = [{"name": "checks", "from": "inside", "to": "outside", "action": "allow", "tls": "check", "log": True},
                              {"name": "visitors", "from": "outside", "to": "inside", "destinations": ["server"], "action": "allow", "tls": "own-servers", "ips": "block", "log": True}]
 

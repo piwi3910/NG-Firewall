@@ -393,9 +393,9 @@ func (e CentralStatusRole) Valid() bool {
 
 // Defines values for CertificateChallenge.
 const (
-	CertificateChallengeDns  CertificateChallenge = "dns"
-	CertificateChallengeHttp CertificateChallenge = "http"
-	CertificateChallengeOwn  CertificateChallenge = "own"
+	CertificateChallengeDns    CertificateChallenge = "dns"
+	CertificateChallengeHttp   CertificateChallenge = "http"
+	CertificateChallengeUpload CertificateChallenge = "upload"
 )
 
 // Valid indicates whether the value is a known member of the CertificateChallenge enum.
@@ -405,7 +405,7 @@ func (e CertificateChallenge) Valid() bool {
 		return true
 	case CertificateChallengeHttp:
 		return true
-	case CertificateChallengeOwn:
+	case CertificateChallengeUpload:
 		return true
 	default:
 		return false
@@ -3842,10 +3842,10 @@ type CentralStatusRole string
 
 // Certificate defines model for Certificate.
 type Certificate struct {
-	// Chain Own - certificate in PEM format, followed by those between it and its authority, all on one line
+	// Chain Upload - certificate in PEM format, followed by those between it and its authority, all on one line
 	Chain *string `json:"chain,omitempty"`
 
-	// Challenge How you prove that the names are yours. own means that you bring the certificate and its key
+	// Challenge How you prove that the names are yours. upload means that you bring the certificate and its key
 	// yourself, and nothing is requested. For http, the authority connects to port 80 of this
 	// firewall. For dns, the firewall adds a DNS record; a name with * needs this
 	Challenge CertificateChallenge `json:"challenge"`
@@ -3856,10 +3856,10 @@ type Certificate struct {
 	// DnsAccount Dns - account to add the record with
 	DnsAccount *string `json:"dnsAccount,omitempty"`
 
-	// Domains Names in the certificate, such as www.example.com or *.example.com. Not needed for own, where they are in the certificate
+	// Domains Names in the certificate, such as www.example.com or *.example.com. Not needed for upload, where they are in the certificate
 	Domains []string `json:"domains"`
 
-	// Key Own - private key of the certificate in PEM format on one line
+	// Key Upload - private key of the certificate in PEM format on one line
 	Key *string `json:"key,omitempty"`
 
 	// Name Letters, digits, dash and underscore, starting with a letter
@@ -3869,7 +3869,7 @@ type Certificate struct {
 	Zone *string `json:"zone,omitempty"`
 }
 
-// CertificateChallenge How you prove that the names are yours. own means that you bring the certificate and its key
+// CertificateChallenge How you prove that the names are yours. upload means that you bring the certificate and its key
 // yourself, and nothing is requested. For http, the authority connects to port 80 of this
 // firewall. For dns, the firewall adds a DNS record; a name with * needs this
 type CertificateChallenge string

@@ -253,7 +253,7 @@ export function Certificates() {
           fresh={() => ({ name: "", domains: [], challenge: "http" })}
           columns={[
             nameColumn,
-            { head: "Names", cell: (i) => <Words of={i.challenge === "own" ? live.data?.find((x) => x.name === i.name)?.domains : i.domains} any="in the certificate" /> },
+            { head: "Names", cell: (i) => <Words of={i.challenge === "upload" ? live.data?.find((x) => x.name === i.name)?.domains : i.domains} any="in the certificate" /> },
             {
               head: "State", live: true,
               cell: (i) => {
@@ -284,7 +284,7 @@ export function Certificates() {
             {
               head: "Renew", live: true,
               cell: (i) =>
-                operate && i.challenge !== "own" && live.data?.some((x) => x.name === i.name) ? (
+                operate && i.challenge !== "upload" && live.data?.some((x) => x.name === i.name) ? (
                   <IconButton label={`Request ${i.name} again now`} disabled={renew.isPending} onClick={() => renew.mutate(String(i.name))}>
                     <RefreshCw size={16} />
                   </IconButton>
@@ -294,7 +294,7 @@ export function Certificates() {
           fields={[
             nameField,
             descriptionField,
-            { key: "domains", label: "Domain names", type: "list", show: (i) => i.challenge !== "own", placeholder: "www.example.com or *.example.com" },
+            { key: "domains", label: "Domain names", type: "list", show: (i) => i.challenge !== "upload", placeholder: "www.example.com or *.example.com" },
             {
               key: "challenge",
               label: "Where it comes from",
@@ -302,12 +302,12 @@ export function Certificates() {
               options: () => [
                 { value: "http", label: "Requested, proven through port 80 of this firewall" },
                 { value: "dns", label: "Requested, proven with a DNS record" },
-                { value: "own", label: "I have one already" },
+                { value: "upload", label: "I have one already" },
               ],
               help: "Names with * need a DNS record",
             },
-            { key: "chain", label: "Certificate", show: is("challenge", "own"), placeholder: "-----BEGIN CERTIFICATE-----", help: "Paste the PEM file, with those between it and its authority. It ends up on one line, which is fine" },
-            { key: "key", label: "Private key", type: "password", show: is("challenge", "own"), help: "Paste the PEM file of the key. It must not have a password, and it is stored as a secret" },
+            { key: "chain", label: "Certificate", show: is("challenge", "upload"), placeholder: "-----BEGIN CERTIFICATE-----", help: "Paste the PEM file, with those between it and its authority. It ends up on one line, which is fine" },
+            { key: "key", label: "Private key", type: "password", show: is("challenge", "upload"), help: "Paste the PEM file of the key. It must not have a password, and it is stored as a secret" },
             { key: "zone", label: "Zone of the internet", type: "choice", options: names("zones"), show: is("challenge", "http"), help: "The names must point to the address of the firewall there" },
             { key: "dnsAccount", label: "DNS account", type: "choice", options: making((c) => (c.dnsAccounts ?? []).map((x) => ({ value: x.name })), "dnsAccounts"), show: is("challenge", "dns") },
           ]}

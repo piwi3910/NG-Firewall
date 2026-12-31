@@ -75,7 +75,7 @@ func (r Request) directory() string {
 }
 
 // own says that the user brought the certificate, so nothing is requested.
-func (r Request) own() bool { return r.Cert.Challenge == api.CertificateChallengeOwn }
+func (r Request) own() bool { return r.Cert.Challenge == api.CertificateChallengeUpload }
 
 func (r Request) same(o Request) bool {
 	token := func(r Request) string {

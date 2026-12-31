@@ -115,7 +115,7 @@ application firewall. For other servers behind a port forward:
     Put the certificate and the key on one line each, for example with `tr -d '\n' < server.pem`.
 
     ```
-    set certificate mail challenge own chain "-----BEGIN CERTIFICATE-----..." key "-----BEGIN PRIVATE KEY-----..."
+    set certificate mail challenge upload chain "-----BEGIN CERTIFICATE-----..." key "-----BEGIN PRIVATE KEY-----..."
     set policy internet-to-mail ips block
     set policy internet-to-mail tls own-servers
     ```

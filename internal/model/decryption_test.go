@@ -81,7 +81,7 @@ func TestOwnCertificate(t *testing.T) {
 		"another key":    {chain, string(other[strings.Index(string(other), "-----BEGIN PRIVATE"):]), "do not belong together"},
 	} {
 		c := engine.FirstConfig([]string{"eth0", "eth1"})
-		own := api.Certificate{Name: "mine", Domains: []string{}, Challenge: api.CertificateChallengeOwn, Chain: &x.chain, Key: &x.key}
+		own := api.Certificate{Name: "mine", Domains: []string{}, Challenge: api.CertificateChallengeUpload, Chain: &x.chain, Key: &x.key}
 		c.Certificates = &[]api.Certificate{own}
 		if got := problems(c); x.want == "" && got != "" || !strings.Contains(got, x.want) {
 			t.Errorf("%s: got %q, want %q", name, got, x.want)

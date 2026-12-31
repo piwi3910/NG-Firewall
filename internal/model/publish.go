@@ -144,7 +144,7 @@ func Items[T any](l *[]T) []T {
 // authority signs, so going back to an earlier configuration finds its
 // certificate, and the files that use it are known without a look at the disk.
 func CertificateID(c Config, x api.Certificate) string {
-	if x.Challenge == api.CertificateChallengeOwn {
+	if x.Challenge == api.CertificateChallengeUpload {
 		h := sha256.Sum256([]byte("own\n" + Str(x.Chain) + "\n" + Str(x.Key)))
 		return hex.EncodeToString(h[:12])
 	}
@@ -252,17 +252,17 @@ func (v *checker) certificates(zones map[string]api.Zone) map[string]api.Certifi
 		v.add(at("acme", "directory"), "Enter an https address")
 	}
 	certs := keys(v, "certificates", Items(v.c.Certificates), func(x api.Certificate) string { return x.Name }, nameRE, nameRule)
-	if slices.ContainsFunc(Items(v.c.Certificates), func(x api.Certificate) bool { return x.Challenge != api.CertificateChallengeOwn }) && !Bool(m.AcceptTerms) {
+	if slices.ContainsFunc(Items(v.c.Certificates), func(x api.Certificate) bool { return x.Challenge != api.CertificateChallengeUpload }) && !Bool(m.AcceptTerms) {
 		v.add(at("acme", "acceptTerms"), "Accept the terms of the certificate authority to request certificates")
 	}
 	for _, x := range Items(v.c.Certificates) {
 		p := func(f string) []string { return at("certificates", x.Name, f) }
-		if x.Challenge == api.CertificateChallengeOwn {
+		if x.Challenge == api.CertificateChallengeUpload {
 			v.ownCertificate(x, p)
 			continue
 		}
 		if Str(x.Chain) != "" || Str(x.Key) != "" {
-			v.add(p("chain"), "Only the challenge own takes a certificate and a key")
+			v.add(p("chain"), "Only the challenge upload takes a certificate and a key")
 		}
 		if len(x.Domains) == 0 {
 			v.add(p("domains"), "Add a name")

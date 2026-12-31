@@ -5872,20 +5872,20 @@ components:
         domains:
           type: array
           x-cli-name: domain
-          description: Names in the certificate, such as www.example.com or *.example.com. Not needed for own, where they are in the certificate
+          description: Names in the certificate, such as www.example.com or *.example.com. Not needed for upload, where they are in the certificate
           items: { type: string }
         challenge:
           type: string
-          enum: [http, dns, own]
+          enum: [http, dns, upload]
           default: http
           description: |
-            How you prove that the names are yours. own means that you bring the certificate and its key
+            How you prove that the names are yours. upload means that you bring the certificate and its key
             yourself, and nothing is requested. For http, the authority connects to port 80 of this
             firewall. For dns, the firewall adds a DNS record; a name with * needs this
         zone: { type: string, x-ref: [zones], description: 'Http - zone where the authority comes in, usually the internet' }
         dnsAccount: { type: string, x-cli-name: dns-account, x-ref: [dnsAccounts], description: Dns - account to add the record with }
-        chain: { type: string, description: 'Own - certificate in PEM format, followed by those between it and its authority, all on one line' }
-        key: { type: string, format: password, description: Own - private key of the certificate in PEM format on one line, without a password }
+        chain: { type: string, description: 'Upload - certificate in PEM format, followed by those between it and its authority, all on one line' }
+        key: { type: string, format: password, description: Upload - private key of the certificate in PEM format on one line, without a password }
     PublishedService:
       type: object
       required: [name, from, mode, port, servers]

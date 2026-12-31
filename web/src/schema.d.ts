@@ -5830,25 +5830,25 @@ export interface components {
             name: components["schemas"]["Name"];
             /** @description Free text */
             description?: string;
-            /** @description Names in the certificate, such as www.example.com or *.example.com. Not needed for own, where they are in the certificate */
+            /** @description Names in the certificate, such as www.example.com or *.example.com. Not needed for upload, where they are in the certificate */
             domains: string[];
             /**
-             * @description How you prove that the names are yours. own means that you bring the certificate and its key
+             * @description How you prove that the names are yours. upload means that you bring the certificate and its key
              *     yourself, and nothing is requested. For http, the authority connects to port 80 of this
              *     firewall. For dns, the firewall adds a DNS record; a name with * needs this
              * @default http
              * @enum {string}
              */
-            challenge: "http" | "dns" | "own";
+            challenge: "http" | "dns" | "upload";
             /** @description Http - zone where the authority comes in, usually the internet */
             zone?: string;
             /** @description Dns - account to add the record with */
             dnsAccount?: string;
-            /** @description Own - certificate in PEM format, followed by those between it and its authority, all on one line */
+            /** @description Upload - certificate in PEM format, followed by those between it and its authority, all on one line */
             chain?: string;
             /**
              * Format: password
-             * @description Own - private key of the certificate in PEM format on one line
+             * @description Upload - private key of the certificate in PEM format on one line
              */
             key?: string;
         };

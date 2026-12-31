@@ -56,7 +56,7 @@ func OwnCertificate(x api.Certificate) ([]byte, *x509.Certificate, error) {
 
 // CertificateNames returns the names that a certificate is good for.
 func CertificateNames(x api.Certificate) []string {
-	if x.Challenge != api.CertificateChallengeOwn {
+	if x.Challenge != api.CertificateChallengeUpload {
 		return x.Domains
 	}
 	if _, leaf, err := OwnCertificate(x); err == nil {
