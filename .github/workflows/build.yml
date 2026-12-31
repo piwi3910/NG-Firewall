@@ -163,8 +163,8 @@ jobs:
             apt-get update -q &&
             apt-get install -y -q --no-install-recommends apt-utils ca-certificates &&
             iso/build-update.sh $VERSION &&
+            rm build/update.key &&
             test/iso/updates.sh $VERSION"
-          sudo rm -f build/update.key
       # On its own and not in a zip, because programs that write sticks can't use one with several files.
       - uses: actions/upload-artifact@v7
         with: { path: build/*.iso, archive: false, retention-days: 14 }
@@ -177,9 +177,11 @@ jobs:
             build/*.deb
           compression-level: 0
           retention-days: 14
+      # Anybody can download these, and two of them break a firewall. So they have
+      # a key that no firewall trusts, and updates.sh never sees the real one.
       - uses: actions/upload-artifact@v7
         if: matrix.arch == 'amd64'
-        with: { name: test-updates, path: build/test-*.update, compression-level: 0, retention-days: 1 }
+        with: { name: test-updates, path: "build/test.pub\nbuild/test-*.update", compression-level: 0, retention-days: 1 }
       # Without hardware support for virtual machines the arm64 test takes over
       # two hours, so only releases with an ISO and runs by hand have it. The
       # job install tests amd64.

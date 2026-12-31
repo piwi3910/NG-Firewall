@@ -515,6 +515,13 @@ def settled(last):
     return t, s
 
 
+def trust(con):
+    """Makes this firewall take the updates of updates.sh, which no other takes."""
+    key = open(os.path.join(args.updates, "test.pub")).read().strip()
+    code, out = con.run(f"mount -o remount,rw,bind /usr && echo {key} >/usr/share/ngfw/update-keys/test.pub && chmod 644 /usr/share/ngfw/update-keys/test.pub; r=$?; mount -o remount,ro,bind /usr; (exit $r)")
+    assert code == 0, out
+
+
 def updates(con, token):
     """Updates that work stay, the others are undone without anybody's help."""
     zones = lambda t: [z["name"] for z in api("GET", "/config/running", token=t)["zones"]]
@@ -522,6 +529,7 @@ def updates(con, token):
     s = api("GET", "/status/updates", token=token)
     assert s["supported"] and [x["state"] for x in s["systems"]] == ["running"], s
     first = state(s)["running"]
+    trust(con)
     con.run(f"echo {240 if SLOW == 1 else 3600} >/etc/ngfw/trial-seconds")
     if SLOW == 1:
         change(token, lambda c: c["zones"].append({"name": "before-update"}))
@@ -597,6 +605,7 @@ def drives(con, token, vm):
         # The version that did not work stays on the other partition.
         wait("the way to the internet", lambda: subprocess.run(["ping", "-c", "1", "-W", "2", "-I", "ngfwlan", "10.0.2.2"], capture_output=True).returncode == 0, 60)
         con.run("echo 240 >/etc/ngfw/trial-seconds")
+        trust(con)
         token, s = install_update("a.broken", token)
         assert s["last"]["undone"], s
         con.login()
