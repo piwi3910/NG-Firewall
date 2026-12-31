@@ -77,7 +77,7 @@ By mail or as a JSON message to a web address:
 === "Command line"
 
     ```
-    fw# set alert ops type webhook url https://chat.example.com/hooks/abc event link event service event threat
+    fw# set alert ops type webhook url https://chat.example.com/hooks/abc event link event service event threat event attack event quarantine
     fw# commit
     fw# exit
     fw> test alert ops

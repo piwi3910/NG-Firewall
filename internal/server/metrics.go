@@ -145,6 +145,12 @@ func (s *Server) extras(ctx context.Context, m *measures, c model.Config) {
 	if len(model.GuestInterfaces(c)) > 0 && s.Guests != nil {
 		m.gauge("ngfw_guest_devices", "Guest devices that are signed in", float64(len(s.Guests.Status().Devices)))
 	}
+	if _, on := model.Quarantine(c); on && s.Quarantine != nil {
+		m.gauge("ngfw_quarantine_devices", "Devices in quarantine", float64(len(s.Quarantine.Status().Devices)))
+	}
+	if _, on := model.BlockAttackers(c); on && s.Quarantine != nil {
+		m.gauge("ngfw_blocked_senders", "Senders on the internet that are blocked for a while", float64(len(s.Quarantine.Blocked().Senders)))
+	}
 	if s.VPN != nil {
 		// Several devices can share the name of a peer, so they count together.
 		type name struct{ iface, peer string }

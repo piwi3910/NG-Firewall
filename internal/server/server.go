@@ -37,6 +37,7 @@ import (
 	"github.com/piwi3910/NG-Firewall/internal/monitor"
 	"github.com/piwi3910/NG-Firewall/internal/objects"
 	"github.com/piwi3910/NG-Firewall/internal/platform"
+	"github.com/piwi3910/NG-Firewall/internal/quarantine"
 	"github.com/piwi3910/NG-Firewall/internal/radius"
 	"github.com/piwi3910/NG-Firewall/internal/sdwan"
 	"github.com/piwi3910/NG-Firewall/internal/telemetry"
@@ -102,6 +103,8 @@ type Server struct {
 	WebFirewall *webfirewall.Manager
 	// Guests lets guest devices through that signed in.
 	Guests *guests.Manager
+	// Quarantine cuts off devices that attack others.
+	Quarantine *quarantine.Manager
 	// Power restarts or stops the machine. Nil where that is not ours to do.
 	Power func(verb string) error
 	// OnSetup runs when a setup code may be needed or no longer needed.
@@ -126,7 +129,10 @@ func New(e *engine.Engine, m *certs.Manager, usersPath, version string, web fs.F
 		s.auth.Sweep()
 	}
 	s.auth.OnBlocked = func(addr string) {
-		events.Publish("sign-in", addr, "Repeated failed sign-ins from "+addr+". It is blocked for a few minutes")
+		events.Publish("sign-in", addr, "Repeated failed sign-ins from "+addr+". It has to wait before it can try again")
+		if s.Quarantine != nil {
+			s.Quarantine.Failed(addr)
+		}
 	}
 	s.network.ddns = ddns.New(filepath.Join(filepath.Dir(usersPath), "ddns.json"))
 	s.network.alerts = alert.New()

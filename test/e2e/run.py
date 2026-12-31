@@ -1597,6 +1597,126 @@ def xfrm_interface(name):
     sh(f"ip link add {name} type xfrm if_id {number}", "fw"); sh(f"ip link set {name} mtu 1400 up", "fw")
 
 
+def t_quarantine():
+    "a device that attacks others is cut off, also in open connections, until somebody releases it"
+    before = api("GET", "/config/running")
+    echo()
+    mac = sh("cat /sys/class/net/trunk/address", "lan").stdout.strip()
+    def talk():
+        p = subprocess.Popen(["ip", "netns", "exec", "lan", sys.executable, "-c",
+            "import socket,time\ns=socket.create_connection(('203.0.113.1',5001),5)\ns.settimeout(4)\nfor n in range(10**6):\n s.sendall(b'x'); assert s.recv(1); n==20 and print('open',flush=True); time.sleep(.02)"], stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, text=True)
+        assert p.stdout.readline() == "open\n"
+        return p
+    def attack(source, severity="Major"):
+        "what an engine of intrusion prevention writes when it finds an attack"
+        s = socket.socket(socket.AF_UNIX)
+        s.connect(f"{tmp}/root/run/ngfw/ips/block.events")
+        s.sendall(json.dumps({"timestamp": time.strftime("%Y-%m-%dT%H:%M:%S.000000+0000", time.gmtime()), "event_type": "alert", "src_ip": source, "src_port": 40000, "dest_ip": "203.0.113.1", "dest_port": 80, "proto": "TCP",
+            "alert": {"action": "blocked", "signature_id": 9000009, "signature": "TEST worm", "severity": 1, "metadata": {"signature_severity": [severity]}}}).encode() + b"\n")
+        s.close()
+    held = lambda: api("GET", "/status/quarantine")["devices"]
+    alerts = lambda: [e["event"] for e in api("GET", "/status/alerts")]
+    def f(c):
+        c["policies"][:0] = [{"name": "all-out", "from": "inside", "to": "outside", "action": "allow"}]
+        c["addresses"].append({"name": "updates", "type": "static", "values": ["198.51.100.8"]})
+        c["quarantine"] = {"enabled": True, "zones": ["inside"], "allow": ["updates"]}
+    commit(f)
+    try:
+        open_ = talk()
+        assert reaches("lan", "203.0.113.1", 80) and reaches("lan", "198.51.100.7", 80) and pings("lan", "192.168.1.1")
+        attack("192.168.1.10", "Minor")
+        attack("192.168.1.10")
+        wait(held, "the quarantine")
+        d = held()[0]
+        assert d["id"] == mac and "192.168.1.10" in d["addresses"] and "TEST worm" in d["text"], d
+        assert open_.wait(15) != 0, "an open connection went on"
+        assert not reaches("lan", "203.0.113.1", 80) and not pings("lan", "203.0.113.1") and not pings("lan", "192.168.1.1")
+        assert reaches("lan", "198.51.100.8", 80), "what stays reachable"
+        assert reaches("lan", "192.168.1.1", 443), "nobody could undo a mistake"
+        assert {"attack", "quarantine"} <= set(alerts()), alerts()
+        why = api("POST", "/tools/policy-test", {"source": "192.168.1.10", "destination": "203.0.113.1", "protocol": "tcp", "port": 80})
+        assert why["action"] == "deny" and "quarantine" in why["reason"], why
+        # A commit loads new rules. They begin with the device.
+        commit(lambda c: c["quarantine"].update(minutes=30))
+        assert not reaches("lan", "203.0.113.1", 80)
+        api("DELETE", f"/status/quarantine/{mac}")
+        assert held() == [] and reaches("lan", "203.0.113.1", 80)
+        attack("192.168.1.10"); time.sleep(1)
+        assert held() == [], "back at once after a release"
+        # By hand it can go back.
+        assert api("POST", "/status/quarantine", {"address": "192.168.1.10", "text": "Looks odd"})["reason"] == "manual"
+        assert not reaches("lan", "203.0.113.1", 80)
+        api("POST", "/status/quarantine", {"address": "203.0.113.1"}, want=(422,))
+        commit(lambda c: c["quarantine"].update(exceptions=["lan-host"]) or c["addresses"].append({"name": "lan-host", "type": "static", "values": ["192.168.1.10"]}))
+        wait(lambda: reaches("lan", "203.0.113.1", 80), "the exception", 10)
+    finally:
+        commit(lambda c: (c.clear(), c.update(before)))
+    assert reaches("lan", "203.0.113.1", 80), "all is as before"
+
+
+def t_decoy():
+    "whoever connects to a decoy raises an alert, and goes into quarantine if that is chosen"
+    before = api("GET", "/config/running")
+    trap = "192.168.1.250"
+    alerts = lambda: [e for e in api("GET", "/status/alerts") if e["event"] == "attack" and trap in e["message"]]
+    commit(lambda c: c.update(decoy={"enabled": True, "addresses": [trap]}))
+    sh(f"ip addr add {trap}/32 dev lan0", "fw", check=False)  # networkd does this
+    try:
+        assert pings("lan", trap)
+        time.sleep(1)
+        assert not alerts(), "a ping is no attack"
+        def knock(port):
+            return sh(f"timeout 3 bash -c 'exec 3<>/dev/tcp/{trap}/{port}; head -c 7 <&3'", "lan", check=False).stdout
+        wait(lambda: knock(22) == "SSH-2.0", "the decoy", 15)
+        wait(alerts, "the alert")
+        assert "192.168.1.10" in alerts()[0]["message"] and "port 22" in alerts()[0]["message"], alerts()
+        assert not reaches("lan", trap, 53), "a service of the firewall shows on the decoy"
+        assert reaches("lan", "192.168.1.1", 443) and reaches("lan", "203.0.113.1", 80)
+        assert reaches("guest", trap, 445), "from other zones too"
+        commit(lambda c: c.update(quarantine={"enabled": True, "zones": ["inside"], "reasons": ["attack", "decoy"]}))
+        knock(445)
+        wait(lambda: api("GET", "/status/quarantine")["devices"], "the quarantine")
+        assert not reaches("lan", "203.0.113.1", 80)
+    finally:
+        commit(lambda c: (c.clear(), c.update(before)))
+        sh(f"ip addr del {trap}/32 dev lan0", "fw", check=False)
+    assert reaches("lan", "203.0.113.1", 80), "all is as before"
+    wait(lambda: not sh("ss -Hltn sport = :28013", "fw").stdout, "the decoy to stop")
+
+
+def t_blocked():
+    "a sender outside that keeps guessing passwords is blocked for everything, until it is let back"
+    before = api("GET", "/config/running")
+    held = lambda: [x["address"] for x in api("GET", "/status/blocked")["senders"]]
+    def f(c):
+        c["blockAttackers"] = {"enabled": True, "zones": ["outside"], "exceptions": ["friend"]}
+        c["addresses"].append({"name": "friend", "type": "static", "values": ["198.51.100.8"]})
+        c["policies"][:0] = [{"name": "ping-us", "from": "outside", "to": "firewall", "action": "allow"}]
+    commit(f)
+    def guess(ns, source, to):
+        for _ in range(12):
+            sh(f"curl -sk -m 3 --interface {source} -H 'Content-Type: application/json' -d '{{\"username\":\"admin\",\"password\":\"wrong\"}}' https://{to}/api/v1/session", ns, check=False)
+    hits = lambda source: sh(f"ping -c1 -W1 -I {source} 203.0.113.2", "wan", check=False).returncode == 0
+    try:
+        assert hits("198.51.100.7") and hits("198.51.100.8")
+        guess("wan", "198.51.100.8", "203.0.113.2")
+        guess("wan", "198.51.100.7", "203.0.113.2")
+        wait(lambda: held() == ["198.51.100.7"], "the block")
+        assert not hits("198.51.100.7") and hits("198.51.100.8"), "the wrong sender is blocked"
+        assert not reaches("lan", "198.51.100.7", 80) and reaches("lan", "203.0.113.1", 80)
+        why = api("POST", "/tools/policy-test", {"source": "198.51.100.7", "destination": "203.0.113.2", "protocol": "tcp", "port": 443})
+        assert why["action"] == "deny" and "blocked" in why["reason"], why
+        commit(lambda c: c["blockAttackers"].update(minutes=30))
+        assert not hits("198.51.100.7"), "new rules forgot it"
+        api("DELETE", "/status/blocked?address=198.51.100.7")
+        assert held() == [] and hits("198.51.100.7")
+        api("POST", "/status/blocked", {"address": "2001:db8:1::1"}, want=(422,))
+        assert reaches("lan", "2001:db8:1::1"), "IPv6 out"
+        api("POST", "/status/blocked", {"address": "192.168.1.10"}, want=(422,))
+    finally:
+        commit(lambda c: (c.clear(), c.update(before)))
+
+
 def t_ipsec():
     "an IPsec site and an IPsec user reach what a policy allows and nothing else"
     setup_road()

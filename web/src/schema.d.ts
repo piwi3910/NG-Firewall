@@ -2098,6 +2098,72 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/status/quarantine": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Devices in quarantine */
+        get: operations["getQuarantine"];
+        put?: never;
+        /**
+         * Put a device in quarantine now
+         * @description Works at once, without a commit. Quarantine must be on, and the device in one of its zones.
+         */
+        post: operations["addToQuarantine"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/status/quarantine/{device}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * Release a device from quarantine
+         * @description What the firewall finds in the next hour does not put it back. By hand it can go back at any time.
+         */
+        delete: operations["releaseFromQuarantine"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/status/blocked": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Senders on the internet that are blocked for a while */
+        get: operations["getBlocked"];
+        put?: never;
+        /**
+         * Block a sender now
+         * @description Works at once, without a commit. Automatic blocks must be on, and the sender in one of the zones chosen there.
+         */
+        post: operations["blockSender"];
+        /**
+         * Let a sender back
+         * @description What the firewall finds in the next hour does not block it again.
+         */
+        delete: operations["unblockSender"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/ips/update": {
         parameters: {
             query?: never;
@@ -3675,6 +3741,9 @@ export interface components {
             decryption?: components["schemas"]["Decryption"];
             guestAccess?: components["schemas"]["GuestAccess"];
             threatBlocking?: components["schemas"]["ThreatBlocking"];
+            quarantine?: components["schemas"]["Quarantine"];
+            decoy?: components["schemas"]["Decoy"];
+            blockAttackers?: components["schemas"]["BlockAttackers"];
             /** @description Your own apps, next to those the firewall knows */
             apps?: components["schemas"]["App"][];
             /** @description Your own containers. Each is a device on a bridge, so the zone of the bridge decides what it may do */
@@ -5706,7 +5775,9 @@ export interface components {
              *     configuration, sign-in is repeated failed sign-ins, storage is a disk that
              *     fills up, monitor is a monitor that goes down or comes back, schedule is an alert sent by a schedule,
              *     power is a power cut and other news of the UPS, mobile is a mobile connection that takes over,
-             *     threat is a device inside that tries to reach a dangerous address,
+             *     threat is a device inside that tries to reach a dangerous address, attack is one that intrusion
+             *     prevention found in what a device inside sends or could not stop from outside, or a connection
+             *     to a decoy, quarantine is a device that is cut off or released,
              *     update is a newer version, or how a change to one ended, access is a user or VPN device whose time is over,
              *     module is an optional feature that stops working, container is one of your containers that does,
              *     certificate is one that was received or could not be, signatures is a failed download for
@@ -5715,7 +5786,7 @@ export interface components {
              *     central server that was refused, assistant is what the AI assistant noticed, ssh-host-key is
              *     a server behind the SSH bastion with another key
              */
-            events?: ("link" | "fault" | "service" | "commit" | "sign-in" | "storage" | "monitor" | "schedule" | "power" | "mobile" | "threat" | "update" | "access" | "module" | "container" | "certificate" | "signatures" | "sdwan" | "cluster" | "firewall" | "shared-configuration" | "assistant" | "ssh-host-key")[];
+            events?: ("link" | "fault" | "service" | "commit" | "sign-in" | "storage" | "monitor" | "schedule" | "power" | "mobile" | "threat" | "attack" | "quarantine" | "update" | "access" | "module" | "container" | "certificate" | "signatures" | "sdwan" | "cluster" | "firewall" | "shared-configuration" | "assistant" | "ssh-host-key")[];
             /**
              * Format: password
              * @description Address of the webhook. It is stored as a secret because it often holds a key
@@ -5761,6 +5832,114 @@ export interface components {
              * @enum {string}
              */
             earlyDrop?: "auto" | "off";
+        };
+        /**
+         * @description Cuts a device inside off for a while when it attacks others. It keeps its address, but reaches
+         *     nothing through the firewall, and nobody reaches it
+         */
+        Quarantine: {
+            /** @description Put devices in quarantine */
+            enabled?: boolean;
+            /** @description Zones whose devices can go into quarantine, such as the network of the staff */
+            zones?: string[];
+            /**
+             * @description What puts a device in quarantine. Attack is one that intrusion prevention finds in what the
+             *     device sends, threat is an attempt to reach an address on a list of threat blocking, decoy is a
+             *     connection to a decoy. Empty means attack
+             */
+            reasons?: ("attack" | "threat" | "decoy")[];
+            /**
+             * @description Least severity of an attack that counts. Empty means major
+             * @enum {string}
+             */
+            severity?: "critical" | "major" | "minor";
+            /** @description How long it lasts after the last attack. Empty means 60 */
+            minutes?: number;
+            /** @description Address objects with devices that never go into quarantine, such as servers you cannot miss */
+            exceptions?: string[];
+            /** @description Address objects that a device in quarantine still reaches, such as an update server. A policy must allow it too */
+            allow?: string[];
+        };
+        /**
+         * @description Addresses that nobody uses, where the firewall pretends to be a computer. Whoever connects to one
+         *     looks for something to attack, which raises an alert. Also called a honeypot
+         */
+        Decoy: {
+            /** @description Answer on these addresses */
+            enabled?: boolean;
+            /** @description Free IPv4 addresses on networks of the firewall, outside the DHCP range, such as 192.168.1.250 */
+            addresses?: string[];
+        };
+        /**
+         * @description Blocks a sender on the internet for a while when it tries to get in. Nothing gets through from it
+         *     in either direction, whatever policies say
+         */
+        BlockAttackers: {
+            /** @description Block senders that try to get in */
+            enabled?: boolean;
+            /** @description Zones where the internet comes in. Senders in other zones are never blocked here */
+            zones?: string[];
+            /**
+             * @description What blocks a sender. Sign-in is repeated failed sign-ins to the firewall, in the web
+             *     interface, with SSH and on the SSH bastion. Attack is one that intrusion prevention finds,
+             *     major or critical. Empty means sign-in
+             */
+            reasons?: ("sign-in" | "attack")[];
+            /** @description How long it lasts after the last time. Empty means 60 */
+            minutes?: number;
+            /** @description Address objects that are never blocked here, such as your office */
+            exceptions?: string[];
+        };
+        BlockedStatus: {
+            enabled: boolean;
+            /** @description Blocked senders, the latest first */
+            senders: components["schemas"]["BlockedSender"][];
+        };
+        BlockedSender: {
+            /** @description Its address, or its network with IPv6 */
+            address: string;
+            /** @description Sign-in, attack, manual for a person, or another part of the firewall */
+            reason: string;
+            /** @description What happened */
+            text: string;
+            /** @description Who blocked it by hand */
+            by?: string;
+            /** Format: date-time */
+            since: string;
+            /** Format: date-time */
+            until: string;
+        };
+        QuarantineStatus: {
+            enabled: boolean;
+            /** @description Devices in quarantine, the latest first */
+            devices: components["schemas"]["QuarantinedDevice"][];
+        };
+        QuarantinedDevice: {
+            /** @description Hardware address, or the IP address of a device behind another router */
+            id: string;
+            /** @description Hardware address */
+            mac?: string;
+            addresses: string[];
+            interface?: string;
+            hostname?: string;
+            /** @description What put it there: attack, threat, manual for a person, or another part of the firewall */
+            reason: string;
+            /** @description What happened */
+            text: string;
+            /** @description Who put it there by hand */
+            by?: string;
+            /** Format: date-time */
+            since: string;
+            /** Format: date-time */
+            until: string;
+        };
+        QuarantineRequest: {
+            /** @description IP address or hardware address of the device */
+            address: string;
+            /** @description Empty means the time in the settings */
+            minutes?: number;
+            /** @description Why */
+            text?: string;
         };
         /**
          * @description Look for attacks in allowed traffic. Detect only raises alerts, block also stops the connection. Needs ips enabled
@@ -9250,6 +9429,142 @@ export interface operations {
         requestBody?: never;
         responses: {
             /** @description Withdrawn */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    getQuarantine: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Answer */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["QuarantineStatus"];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    addToQuarantine: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["QuarantineRequest"];
+            };
+        };
+        responses: {
+            /** @description The device */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["QuarantinedDevice"];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    releaseFromQuarantine: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description The id in the list, or an address of the device */
+                device: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Released */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    getBlocked: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Answer */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BlockedStatus"];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    blockSender: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["QuarantineRequest"];
+            };
+        };
+        responses: {
+            /** @description The sender */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BlockedSender"];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    unblockSender: {
+        parameters: {
+            query: {
+                /** @description Its address, or the network in the list */
+                address: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Unblocked */
             204: {
                 headers: {
                     [name: string]: unknown;

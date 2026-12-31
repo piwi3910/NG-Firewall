@@ -112,7 +112,7 @@ func TestOneMessageForEachDisk(t *testing.T) {
 // problem has to show as such.
 func TestKinds(t *testing.T) {
 	for kind, want := range map[string]bool{"module-fault": false, "container-running": true, "cluster-member-back": true, "cluster-member-away": false,
-		"firewall-online": true, "sdwan-line-up": true, "signatures-over": true, "certificate-failed": false, "assistant": false, "ssh-host-key": false, "shared-configuration-refused": false} {
+		"firewall-online": true, "sdwan-line-up": true, "signatures-over": true, "attack": false, "quarantine": false, "quarantine-over": true, "certificate-failed": false, "assistant": false, "ssh-host-key": false, "shared-configuration-refused": false} {
 		m := New()
 		m.Receive(events.Event{Kind: kind})
 		if got := model.Bool(m.Recent()[0].Resolved); got != want {

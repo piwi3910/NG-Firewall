@@ -28,6 +28,9 @@ func control(c syscall.RawConn, f func(fd int) error) error {
 	return err
 }
 
+// OriginalDest returns where a client wanted to go before a rule sent it here.
+func OriginalDest(c *net.TCPConn) (netip.AddrPort, error) { return originalDest(c) }
+
 // originalDest returns where a client wanted to go before a rule sent it here.
 func originalDest(c *net.TCPConn) (netip.AddrPort, error) {
 	raw, err := c.SyscallConn()

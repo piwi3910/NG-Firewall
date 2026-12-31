@@ -1871,6 +1871,85 @@ paths:
       responses:
         '204': { description: Withdrawn }
         default: { $ref: '#/components/responses/Error' }
+  /status/quarantine:
+    get:
+      operationId: getQuarantine
+      tags: [status]
+      summary: Devices in quarantine
+      responses:
+        '200':
+          description: Answer
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/QuarantineStatus' }
+        default: { $ref: '#/components/responses/Error' }
+    post:
+      operationId: addToQuarantine
+      tags: [status]
+      summary: Put a device in quarantine now
+      description: Works at once, without a commit. Quarantine must be on, and the device in one of its zones.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/QuarantineRequest' }
+      responses:
+        '200':
+          description: The device
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/QuarantinedDevice' }
+        default: { $ref: '#/components/responses/Error' }
+  /status/quarantine/{device}:
+    delete:
+      operationId: releaseFromQuarantine
+      tags: [status]
+      summary: Release a device from quarantine
+      description: What the firewall finds in the next hour does not put it back. By hand it can go back at any time.
+      parameters:
+        - { name: device, in: path, required: true, description: 'The id in the list, or an address of the device', schema: { type: string } }
+      responses:
+        '204': { description: Released }
+        default: { $ref: '#/components/responses/Error' }
+  /status/blocked:
+    get:
+      operationId: getBlocked
+      tags: [status]
+      summary: Senders on the internet that are blocked for a while
+      responses:
+        '200':
+          description: Answer
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/BlockedStatus' }
+        default: { $ref: '#/components/responses/Error' }
+    post:
+      operationId: blockSender
+      tags: [status]
+      summary: Block a sender now
+      description: Works at once, without a commit. Automatic blocks must be on, and the sender in one of the zones chosen there.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/QuarantineRequest' }
+      responses:
+        '200':
+          description: The sender
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/BlockedSender' }
+        default: { $ref: '#/components/responses/Error' }
+    delete:
+      operationId: unblockSender
+      tags: [status]
+      summary: Let a sender back
+      description: What the firewall finds in the next hour does not block it again.
+      parameters:
+        - { name: address, in: query, required: true, description: 'Its address, or the network in the list', schema: { type: string } }
+      responses:
+        '204': { description: Unblocked }
+        default: { $ref: '#/components/responses/Error' }
   /ips/update:
     post:
       operationId: updateSignatures
@@ -3537,6 +3616,9 @@ components:
         decryption: { $ref: '#/components/schemas/Decryption' }
         guestAccess: { $ref: '#/components/schemas/GuestAccess' }
         threatBlocking: { $ref: '#/components/schemas/ThreatBlocking' }
+        quarantine: { $ref: '#/components/schemas/Quarantine' }
+        decoy: { $ref: '#/components/schemas/Decoy' }
+        blockAttackers: { $ref: '#/components/schemas/BlockAttackers' }
         apps:
           type: array
           x-cli-name: app
@@ -5726,7 +5808,9 @@ components:
             configuration, sign-in is repeated failed sign-ins, storage is a disk that
             fills up, monitor is a monitor that goes down or comes back, schedule is an alert sent by a schedule,
             power is a power cut and other news of the UPS, mobile is a mobile connection that takes over,
-            threat is a device inside that tries to reach a dangerous address,
+            threat is a device inside that tries to reach a dangerous address, attack is one that intrusion
+            prevention found in what a device inside sends or could not stop from outside, or a connection
+            to a decoy, quarantine is a device that is cut off or released,
             update is a newer version, or how a change to one ended, access is a user or VPN device whose time is over,
             module is an optional feature that stops working, container is one of your containers that does,
             certificate is one that was received or could not be, signatures is a failed download for
@@ -5734,7 +5818,7 @@ components:
             the members, firewall is a managed firewall that comes or goes, shared-configuration is one from the
             central server that was refused, assistant is what the AI assistant noticed, ssh-host-key is
             a server behind the SSH bastion with another key
-          items: { type: string, enum: [link, fault, service, commit, sign-in, storage, monitor, schedule, power, mobile, threat, update, access, module, container, certificate, signatures, sdwan, cluster, firewall, shared-configuration, assistant, ssh-host-key] }
+          items: { type: string, enum: [link, fault, service, commit, sign-in, storage, monitor, schedule, power, mobile, threat, attack, quarantine, update, access, module, container, certificate, signatures, sdwan, cluster, firewall, shared-configuration, assistant, ssh-host-key] }
         url:
           type: string
           format: password
@@ -5788,6 +5872,135 @@ components:
           x-cli-name: early-drop
           enum: [auto, 'off']
           description: Let the driver of the network card drop packets where it can. Empty means auto. Use off if a card misbehaves
+    Quarantine:
+      type: object
+      description: |
+        Cuts a device inside off for a while when it attacks others. It keeps its address, but reaches
+        nothing through the firewall, and nobody reaches it
+      properties:
+        enabled: { type: boolean, description: Put devices in quarantine }
+        zones:
+          type: array
+          x-cli-name: zone
+          x-ref: [zones]
+          description: Zones whose devices can go into quarantine, such as the network of the staff
+          items: { type: string }
+        reasons:
+          type: array
+          x-cli-name: reason
+          description: |
+            What puts a device in quarantine. Attack is one that intrusion prevention finds in what the
+            device sends, threat is an attempt to reach an address on a list of threat blocking, decoy is a
+            connection to a decoy. Empty means attack
+          items: { type: string, enum: [attack, threat, decoy] }
+        severity:
+          type: string
+          enum: [critical, major, minor]
+          description: Least severity of an attack that counts. Empty means major
+        minutes: { type: integer, minimum: 1, maximum: 525600, description: How long it lasts after the last attack. Empty means 60 }
+        exceptions:
+          type: array
+          x-cli-name: exception
+          x-ref: [addresses]
+          description: Address objects with devices that never go into quarantine, such as servers you cannot miss
+          items: { type: string }
+        allow:
+          type: array
+          x-ref: [addresses]
+          description: Address objects that a device in quarantine still reaches, such as an update server. A policy must allow it too
+          items: { type: string }
+    Decoy:
+      type: object
+      description: |
+        Addresses that nobody uses, where the firewall pretends to be a computer. Whoever connects to one
+        looks for something to attack, which raises an alert. Also called a honeypot
+      properties:
+        enabled: { type: boolean, description: Answer on these addresses }
+        addresses:
+          type: array
+          x-cli-name: address
+          description: 'Free IPv4 addresses on networks of the firewall, outside the DHCP range, such as 192.168.1.250'
+          items: { type: string }
+    BlockAttackers:
+      type: object
+      x-cli-name: block-attackers
+      description: |
+        Blocks a sender on the internet for a while when it tries to get in. Nothing gets through from it
+        in either direction, whatever policies say
+      properties:
+        enabled: { type: boolean, description: Block senders that try to get in }
+        zones:
+          type: array
+          x-cli-name: zone
+          x-ref: [zones]
+          description: Zones where the internet comes in. Senders in other zones are never blocked here
+          items: { type: string }
+        reasons:
+          type: array
+          x-cli-name: reason
+          description: |
+            What blocks a sender. Sign-in is repeated failed sign-ins to the firewall, in the web
+            interface, with SSH and on the SSH bastion. Attack is one that intrusion prevention finds,
+            major or critical. Empty means sign-in
+          items: { type: string, enum: [sign-in, attack] }
+        minutes: { type: integer, minimum: 1, maximum: 525600, description: How long it lasts after the last time. Empty means 60 }
+        exceptions:
+          type: array
+          x-cli-name: exception
+          x-ref: [addresses]
+          description: Address objects that are never blocked here, such as your office
+          items: { type: string }
+    BlockedStatus:
+      type: object
+      required: [enabled, senders]
+      properties:
+        enabled: { type: boolean }
+        senders:
+          type: array
+          description: Blocked senders, the latest first
+          items: { $ref: '#/components/schemas/BlockedSender' }
+    BlockedSender:
+      type: object
+      required: [address, reason, text, since, until]
+      properties:
+        address: { type: string, description: 'Its address, or its network with IPv6' }
+        reason: { type: string, description: 'Sign-in, attack, manual for a person, or another part of the firewall' }
+        text: { type: string, description: What happened }
+        by: { type: string, description: Who blocked it by hand }
+        since: { type: string, format: date-time }
+        until: { type: string, format: date-time }
+    QuarantineStatus:
+      type: object
+      required: [enabled, devices]
+      properties:
+        enabled: { type: boolean }
+        devices:
+          type: array
+          description: Devices in quarantine, the latest first
+          items: { $ref: '#/components/schemas/QuarantinedDevice' }
+    QuarantinedDevice:
+      type: object
+      required: [id, addresses, reason, text, since, until]
+      properties:
+        id: { type: string, description: 'Hardware address, or the IP address of a device behind another router' }
+        mac: { type: string, description: Hardware address }
+        addresses:
+          type: array
+          items: { type: string }
+        interface: { type: string }
+        hostname: { type: string }
+        reason: { type: string, description: 'What put it there: attack, threat, manual for a person, or another part of the firewall' }
+        text: { type: string, description: What happened }
+        by: { type: string, description: Who put it there by hand }
+        since: { type: string, format: date-time }
+        until: { type: string, format: date-time }
+    QuarantineRequest:
+      type: object
+      required: [address]
+      properties:
+        address: { type: string, description: IP address or hardware address of the device }
+        minutes: { type: integer, minimum: 1, maximum: 525600, description: Empty means the time in the settings }
+        text: { type: string, maxLength: 200, description: Why }
     IpsMode:
       type: string
       enum: [detect, block]

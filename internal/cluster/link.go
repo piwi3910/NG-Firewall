@@ -30,6 +30,7 @@ import (
 	"github.com/piwi3910/NG-Firewall/internal/model"
 	"github.com/piwi3910/NG-Firewall/internal/objects"
 	"github.com/piwi3910/NG-Firewall/internal/peer"
+	"github.com/piwi3910/NG-Firewall/internal/quarantine"
 	"github.com/piwi3910/NG-Firewall/internal/store"
 )
 
@@ -56,6 +57,8 @@ type hello struct {
 	Objects  map[string]time.Time `json:"objects"` // when they changed
 	// Guests tells whether both know the same guests.
 	Guests string `json:"guests,omitempty"`
+	// Quarantine is the same for the devices in quarantine.
+	Quarantine string `json:"quarantine,omitempty"`
 	// Down has the results of the monitors that run on this member.
 	Down map[string]bool `json:"down,omitempty"`
 }
@@ -148,6 +151,12 @@ func (m *Manager) handler() http.Handler {
 		}
 		return struct{}{}, nil
 	})
+	handle(mux, "PUT /quarantine", func(_ context.Context, in quarantine.State) (struct{}, error) {
+		if m.Quarantine != nil {
+			m.Quarantine.Import(in)
+		}
+		return struct{}{}, nil
+	})
 	handle(mux, "GET /leases", func(context.Context, struct{}) ([]byte, error) {
 		b, err := os.ReadFile(m.leases)
 		if errors.Is(err, os.ErrNotExist) {
@@ -223,6 +232,9 @@ func (m *Manager) hello(s stamp) hello {
 	}
 	if m.Guests != nil {
 		h.Guests = m.Guests.Digest()
+	}
+	if m.Quarantine != nil {
+		h.Quarantine = m.Quarantine.Digest()
 	}
 	m.mu.Lock()
 	defer m.mu.Unlock()
@@ -434,6 +446,12 @@ func (m *Manager) talk(ctx context.Context) {
 	if m.Guests != nil && h.Guests != m.Guests.Digest() {
 		if err := m.ask(ctx, other, "PUT", "/guests", m.Guests.Export(), nil); err != nil {
 			slog.Warn("the other member did not take the guests", "error", err)
+		}
+	}
+	// A member with an older version does not say what it knows.
+	if m.Quarantine != nil && h.Quarantine != "" && h.Quarantine != m.Quarantine.Digest() {
+		if err := m.ask(ctx, other, "PUT", "/quarantine", m.Quarantine.Export(), nil); err != nil {
+			slog.Warn("the other member did not take the devices in quarantine", "error", err)
 		}
 	}
 	if len(m.engine.View().Dhcp) > 0 {

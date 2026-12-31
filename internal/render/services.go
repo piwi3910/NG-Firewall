@@ -76,20 +76,23 @@ type Rendered struct {
 	Steering *Steering
 	// Guests are the guest devices that signed in, which the caller fills in too.
 	Guests *[]SignedIn
+	// Quarantine has the devices that are cut off, which the caller fills in too.
+	Quarantine *[]Isolated
 }
 
 // Render produces the files and rules for c.
 func Render(c model.Config, contents objects.Contents) Rendered {
 	c = model.WithOverlay(c)
-	steer, guests := &Steering{}, &[]SignedIn{}
+	steer, guests, isolated := &Steering{}, &[]SignedIn{}, &[]Isolated{}
 	r := Rendered{
-		Ruleset:  func(fp []string) string { return ruleset(c, contents, *steer, *guests, fp) },
-		Steering: steer,
-		Guests:   guests,
-		Ports:    FastPathPorts(c),
-		Files:    map[string]File{},
-		Hostname: c.System.Hostname,
-		Timezone: model.Location(c).String(),
+		Ruleset:    func(fp []string) string { return ruleset(c, contents, *steer, *guests, *isolated, fp) },
+		Steering:   steer,
+		Guests:     guests,
+		Quarantine: isolated,
+		Ports:      FastPathPorts(c),
+		Files:      map[string]File{},
+		Hostname:   c.System.Hostname,
+		Timezone:   model.Location(c).String(),
 
 		PPPoEPorts: map[string]bool{},
 	}
