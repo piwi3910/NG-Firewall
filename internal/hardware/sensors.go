@@ -16,6 +16,9 @@ const hotProcessor = 95
 // owner finds out what a chip with sensors belongs to.
 func owner(dir, chip string) (of api.HardwareTemperatureOf, name string) {
 	device, err := filepath.EvalSymlinks(dir + "/device")
+	if strings.HasPrefix(chip, "iwlwifi") || err == nil && (strings.Contains(device, "/ieee80211/") || exists(device+"/ieee80211")) {
+		return api.HardwareTemperatureOfPort, "Wi-Fi card"
+	}
 	if err == nil {
 		if l, _ := filepath.Glob(device + "/net/*"); len(l) > 0 {
 			return api.HardwareTemperatureOfPort, "Network card " + filepath.Base(l[0])
