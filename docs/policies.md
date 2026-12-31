@@ -1,8 +1,8 @@
 # Zones, objects and policies
 
-One list of policies decides about all traffic. A policy says from where to where, for whom, which
-apps, whether attacks are looked for, and whether encrypted connections are opened. One line in the
-log explains each decision.
+One list of policies decides about all traffic. A policy says from where to where, for whom and which
+apps, and also what happens to the traffic: which servers get it, which way it leaves, which sender the
+other side sees and whether attacks are looked for. One line in the log explains each decision.
 
 ## Zones
 
@@ -103,14 +103,14 @@ sites, BGP networks, RADIUS clients, SSH servers and log servers.
 
     The fields for such addresses offer the objects while you type.
 
-    ![A port forward to an object](images/gui/policies/nat+web.png)
+    ![A port for a server, given as an object](images/gui/policies/policies+web.png)
 
 === "Command line"
 
     ```
     fw# set address nas value 192.168.1.10
     fw# set address core-router value 192.168.1.2
-    fw# set destination-nat web from outside protocol tcp port 443 target nas
+    fw# set policy web from outside service https action allow send-to address nas
     fw# set route 10.20.0.0/16 gateway core-router
     ```
 
@@ -127,8 +127,8 @@ moment does not move to its new name.
 ## Services
 
 The firewall knows more than 200 services by name, from websites and mail to VPNs, calls, databases,
-cameras, building controls and games. Use them wherever a service can be chosen: policies, NAT,
-policy routes, tagging and SD-WAN.
+cameras, building controls and games. Use them wherever a service can be chosen, such as in policies and
+tagging rules.
 
 === "Web interface"
 
@@ -149,8 +149,7 @@ policy routes, tagging and SD-WAN.
     fw> show services 3389
     ```
 
-- A service with several protocols has parts, such as `dns` with `dns-tcp` and `dns-udp`. A port forward
-  takes the part of its own protocol by itself.
+- A service with several protocols has parts, such as `dns` with `dns-tcp` and `dns-udp`.
 - A service of your own takes the place of a known one with the same name, also in groups.
 - Known services are not in the configuration file. New ones come with updates of the firewall. A firewall
   that a central server manages must know a service too, so update it before you share policies with new names.
@@ -163,9 +162,12 @@ policy routes, tagging and SD-WAN.
 
 === "Web interface"
 
-    **Firewall › Policies**: **Add policy**. The list shows the policies of each pair of zones together,
-    because only those compete. Drag a policy by the dots in front of it to change the order, or press
-    the arrow keys there. A menu that lacks what you need has **New…** at its end.
+    **Firewall › Policies**: **Add policy**, or **Add** in a pair of zones. Every pair of zones has its
+    group, also when nothing is allowed there yet. Drag a policy by the dots in front of it to change the
+    order, or press the arrow keys there. A menu that lacks what you need has **New…** at its end.
+
+    A policy starts small. **Add to this policy** adds a part, such as servers or intrusion prevention.
+    In the list, a click on a part opens its detailed settings, and a link there leads back to the policy.
 
     ![A policy for guests](images/gui/policies/policies+guest-web.png)
 
@@ -179,7 +181,8 @@ policy routes, tagging and SD-WAN.
     fw# move policy no-servers before guest-web
     ```
 
-- They are checked from top to bottom, and the first match decides. **What matches none is denied.**
+- They are checked from top to bottom, and the first match decides. **What matches none is blocked.** The red
+  line at the end of each group says so. Only its logging can be changed, for example when it fills the log.
 - `deny` drops silently, `reject` tells the sender. Answers to allowed connections always pass.
 - An empty field means any. Several entries in one field mean one of them.
 - `log` writes an entry for each new connection.
@@ -189,13 +192,18 @@ policy routes, tagging and SD-WAN.
 
 What else a policy can do:
 
-| Field | See |
-| --- | --- |
-| `user` | [Users and sign-in](users.md) |
-| `app` | [Apps](apps.md) |
-| `ips` | [Intrusion prevention](intrusion-prevention.md) |
-| `decrypt` | [Decryption](decryption.md) |
-| `tag`, `set-tag` | [Traffic and route tags](tags.md) |
+| Part | What it does | See |
+| --- | --- | --- |
+| `send-to` | Sends the traffic to a server inside, or to a pool of them | [Published services](published-services.md), [Port forwards](home-network.md#port-forwards) |
+| `web-firewall` | Looks for attacks in requests to a website | [Web application firewall](web-firewall.md) |
+| `ips` | Looks for attacks in any traffic | [Intrusion prevention](intrusion-prevention.md) |
+| `decrypt` | Opens encrypted connections for that | [Decryption](decryption.md) |
+| `way-out` | Chooses the line, router or tunnel | [Routing](routing.md), [SD-WAN](sd-wan.md) |
+| `sender` | Changes the address that the other side sees | [Below](#the-sender-that-others-see) |
+| `during` | Holds only at some times | [Below](#policies-with-hours) |
+| `user` | Only for some users | [Users and sign-in](users.md) |
+| `app` | Only for some apps, on any port | [Apps](apps.md) |
+| `tag`, `set-tag` | Reads or sets a mark | [Traffic and route tags](tags.md) |
 
 To see what would happen to a connection, ask. Nothing is sent:
 
@@ -211,22 +219,128 @@ To see what would happen to a connection, ask. Nothing is sent:
     fw> test policy from 192.168.1.10 to 203.0.113.80 protocol tcp port 443
     ```
 
-## NAT
+## Only log, to find something
 
-A new firewall shares its internet address among all devices with one source NAT rule to the zone
-`outside`. Another line in the same zone needs no further rule.
+A policy with the action `continue` decides nothing. It writes to the log and leaves the decision to the
+policies below, so it can stand anywhere while you look for something. With a keyword you find just its
+entries:
 
-- **`source-nat`** replaces the sender. Without `address` it uses the one of the outgoing interface.
-- **`destination-nat`** forwards a port. The target port can differ with `target-port`. It needs a
-  policy for the inside address as well, see [Port forwards](home-network.md#port-forwards).
-- Both take `source` objects and `tag`. A source NAT rule also matches `destination` and `service`, and
-  with `keep` it leaves the sender unchanged, such as towards a VPN. The port of a port forward can be a
-  service object.
-- IPv6 needs no NAT. For lines without a prefix, see [IPv6](ipv6.md).
+=== "Web interface"
 
-Both are in the web interface under **Firewall › NAT**:
+    **Firewall › Policies**: **Add policy** with **Log only**, and a word of your own as **Keyword in the log**.
+    Then a click on the word in the list opens the log with these entries.
 
-![Port forwards and source NAT](images/gui/policies/nat.png)
+    ![A policy that only logs](images/gui/policies/policies+find-printer.png)
+
+=== "Command line"
+
+    ```
+    fw# set address printer value 192.168.1.50
+    fw# set policy find-printer from guest to inside destination printer action continue log log-keyword printer
+    fw# move policy find-printer before no-servers
+    fw# commit
+    fw> show log keyword:printer
+    ```
+
+A keyword works on every policy that logs. Remove the policy when you are done, or give it `disabled`.
+
+## Policies with hours
+
+A time range is a list of times in the week, in the time zone of the firewall. A policy with `during` holds
+only then, and is skipped at other times. With this, children reach the sites for school at any time, and
+everything else only after lessons and on weekends:
+
+=== "Web interface"
+
+    1. **Firewall › Time ranges**: **Add time range** `free-time` with one period for the afternoons and one for the weekend.
+    2. **Firewall › Policies**: **Add policy** for the sites that are always allowed.
+    3. Below it, **Add policy** for everything else, and add the part **Only at certain times**.
+
+    ![After school and on weekends](images/gui/policies/time-ranges+free-time.png)
+
+    ![The policy for the free time](images/gui/policies/policies+kids-free.png)
+
+=== "Command line"
+
+    ```
+    fw# set interface eth3 mode static address 192.168.30.1/24
+    fw# set zone kids interface eth3 access dns
+    fw# set address school type dns value www.khanacademy.org value www.wikipedia.org
+    fw# set time-range free-time period afternoon day monday day tuesday day wednesday day thursday day friday start 15:30 end 20:00
+    fw# set time-range free-time period weekend day saturday day sunday
+    fw# set policy kids-school from kids to outside destination school action allow
+    fw# set policy kids-free from kids to outside during free-time action allow
+    ```
+
+- **When the time ends, open connections end too**, within about half a minute, unless another policy allows them. So a film or
+  a game stops, and does not run on until it is closed.
+- An end before the start is on the next day, such as `start 20:00 end 07:00`.
+- Several time ranges in one policy mean one of them.
+- To block at some times, put a policy with `deny` and `during` above the one that allows.
+- A time range says when a policy holds. A [schedule](monitoring.md#schedules) runs something at a time.
+
+## Rule sets
+
+Rules that are the same in many places, such as which name servers may be used, belong in a rule set. One
+policy with the action `apply` runs the set at its place, and what the set does not decide goes on with the
+policies below:
+
+=== "Web interface"
+
+    1. **Firewall › Rule sets**: **Add rule set**, then add its policies. Leave the zones empty, so they are those of the place where the set is applied.
+    2. **Firewall › Policies**: **Add policy** with **Apply a rule set** in each group that needs it. The arrow in front shows the rules inside.
+
+    ![A rule set](images/gui/policies/rule-sets.png)
+
+=== "Command line"
+
+    ```
+    fw# set address name-servers value 9.9.9.9 value 149.112.112.112
+    fw# set rule-set dns-baseline policy ours destination name-servers service dns action allow
+    fw# set rule-set dns-baseline policy others service dns action reject
+    fw# set policy guest-dns from guest to outside action apply rule-set dns-baseline
+    fw# move policy guest-dns before guest-web
+    ```
+
+- A change of the set counts everywhere at once. Its page lists where it is applied, so look there first.
+- The policy that applies it can narrow it, for example with `source` or `during`.
+- Each place counts its own matches, as `guest-dns.others`.
+- A rule set cannot apply another one, and its rules cannot choose servers, the way out or the sender.
+
+## The sender that others see
+
+A new firewall shares its internet address among all devices. That is a **standard**: it says what usually
+happens between two zones, so that not every policy has to say it. A standard can choose the sender, the way out and
+the intrusion prevention. A policy that says something else comes first.
+
+=== "Web interface"
+
+    **Firewall › Policies**, part **Standards between zones**. For one exception, add the part **Change the sender** to a policy.
+
+    ![The standards](images/gui/policies/policies~standards-between-zones.png)
+
+=== "Command line"
+
+    ```
+    fw# set standard internet to outside sender use outgoing
+    fw# set address partner value 203.0.113.0/28
+    fw# set policy partner-unchanged from inside to outside destination partner action continue sender use keep
+    fw# move policy partner-unchanged before inside-to-internet
+    ```
+
+- `outgoing` is the address of the interface where the traffic leaves, `address` another one, and `keep` leaves
+  the sender as it is, such as towards a VPN.
+- Another line in the zone `outside` needs nothing more.
+- An action of `continue` with a part, as here, chooses only that part. The policies below still decide.
+- IPv6 needs none of this. For lines without a prefix, see [IPv6](ipv6.md). To swap whole networks, use
+  **Network › Network translation**.
+
+## Coming from an earlier version
+
+Source NAT, port forwards, policy routes and published services had lists of their own. The update turns
+them into policies, standards and [server pools](published-services.md#several-servers) that do the same, in
+the same order. The configuration file changes with the first commit after the update, and an
+earlier version cannot read the new file. If you [go back](updates.md), the configuration from before the update comes back too.
 
 ## Fast path
 
