@@ -686,7 +686,10 @@ def t_devices():
         c["policies"].insert(0, {"name": "no-phones", "from": "guest", "to": "outside", "sources": ["android-phones"], "action": "reject"})
     commit(f)
     assert reaches("guest", "203.0.113.1"), "an object that knows no device matches"
-    wait(lambda: here().get("connected") and here()["zone"] == "guest" and "192.168.20.10" in here()["addresses"], "the device to be found", 30)
+    try:
+        wait(lambda: here().get("connected") and here()["zone"] == "guest" and "192.168.20.10" in here()["addresses"], "the device to be found", 30)
+    except RuntimeError:
+        raise RuntimeError(f"not found: {mac} in {api('GET', '/status/devices')}, neighbours {sh('ip neigh', 'fw').stdout}")
     # It asks for an address as an Android phone does.
     ask = r"""import socket,struct,sys
 mac=bytes.fromhex(sys.argv[1].replace(':',''))
@@ -711,7 +714,8 @@ s=socket.socket(socket.AF_PACKET,socket.SOCK_RAW); s.bind(('v20',0)); s.send(b'\
     # Somebody knows better.
     commit(lambda c: c["devices"].append({"name": "kitchen-screen", "macs": [mac], "kind": "tablet"}))
     wait(lambda: reaches("guest", "203.0.113.1", timeout=1), "the correction", 15)
-    assert (here()["kind"], here()["detectedKind"], here()["device"]) == ("tablet", "phone", "kitchen-screen")
+    d = here()
+    assert (d.get("kind"), d.get("detectedKind"), d.get("device")) == ("tablet", "phone", "kitchen-screen"), d
     m = api("GET", "/status/network-map")
     assert "wan0" in [x["interface"] for x in m["lines"]] and {"lan0", "guest20"} <= {x["interface"] for x in m["networks"]}, m
     # Follow a connection of the device.
@@ -1963,7 +1967,10 @@ print(got.count(b"ok"))
     assert get(eight, "/") and get(eight, "/attack")
     assert not get(seven, "/attack"), "with apps, the attack got through"
     assert send("GET /att", "ack HTTP/1.1\r\nHost: x\r\n\r\n") == 0, "with apps, an attack in two parts got through"
-    wait(lambda: {(e.get("policy"), e["action"], e.get("app")) for e in log(kind="ips", after=last)} == {("stop", "block", "web"), ("look", "alert", "web")}, "alerts with their app")
+    try:
+        wait(lambda: {(e.get("policy"), e["action"], e.get("app")) for e in log(kind="ips", after=last)} == {("stop", "block", "web"), ("look", "alert", "web")}, "alerts with their app")
+    except RuntimeError:
+        raise RuntimeError(f"wrong alerts with apps: {log(after=last)}")
     def no_apps(c):
         del c["system"]["identifyApps"], named(c["policies"], "stop")["apps"]
     commit(no_apps)

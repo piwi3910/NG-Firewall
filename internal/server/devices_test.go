@@ -47,6 +47,18 @@ func TestDevices(t *testing.T) {
 	}
 }
 
+// A device on two networks has an address that belongs to another name too.
+func TestDeviceByHardwareFirst(t *testing.T) {
+	c := model.Config{Devices: []api.Device{
+		{Name: "old", Addresses: &[]string{"192.168.1.10"}},
+		{Name: "screen", Macs: &[]string{"02:00:00:00:00:0a"}, Kind: model.Ptr(api.DeviceKindTablet)},
+	}}
+	d := devices(c, []discover.Device{{MAC: "02:00:00:00:00:0a", Interface: "lan", Addresses: []string{"192.168.20.10", "192.168.1.10"}, Kind: api.DeviceKindPhone}}, nil)[0]
+	if *d.Device != "screen" || *d.Kind != api.DeviceKindTablet || d.DetectedKind == nil || *d.DetectedKind != api.DeviceKindPhone {
+		t.Errorf("%+v", d)
+	}
+}
+
 func TestDeviceFlows(t *testing.T) {
 	a := netip.MustParseAddr
 	me, nas, web, fw := a("192.168.1.20"), a("192.168.2.10"), a("203.0.113.80"), a("198.51.100.10")
