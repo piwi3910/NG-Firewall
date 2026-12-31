@@ -75,7 +75,7 @@ const tunnelFields: Field[] = [
       { value: "required", label: "Always, and refuse others" },
       { value: "off", label: "Off" },
     ],
-    help: "Keeps traffic that somebody records today unreadable later. IPsec only",
+    help: "Keeps traffic that somebody records today unreadable later",
     show: is("site", "users"),
   },
   { key: "networks", label: "Networks that the Tailscale network can reach", type: "list", options: fixedObjects, placeholder: "192.168.1.0/24", help: "Approve them on its admin page too", show: is("tailscale") },
