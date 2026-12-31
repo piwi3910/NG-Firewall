@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"net"
 	"net/netip"
 	"os/exec"
 	"slices"
@@ -22,19 +23,52 @@ import (
 type Hop struct {
 	Interface string
 	Local     bool // the firewall itself
+	Default   bool // only the default route leads there
+}
+
+// System is what a test needs to know about the firewall besides the
+// configuration.
+type System struct {
+	// Route follows the routing table of a VRF, or the main one.
+	Route func(to netip.Addr, vrf string) (Hop, error)
+	// Up reports whether an interface can carry traffic. Nil means all can.
+	Up func(iface string) bool
+	// Steering is what SD-WAN chose for the configuration.
+	Steering render.Steering
 }
 
 // Route asks the kernel.
-func Route(ctx context.Context, to netip.Addr) (Hop, error) {
-	out, err := exec.CommandContext(ctx, "ip", "-j", "route", "get", to.String()).Output()
+func Route(ctx context.Context, to netip.Addr, vrf string) (Hop, error) {
+	get := func(more ...string) (struct{ Type, Dev, Dst string }, error) {
+		args := append([]string{"-j", "route", "get"}, more...)
+		if vrf != "" {
+			args = append(args, "vrf", vrf)
+		}
+		var rs []struct{ Type, Dev, Dst string }
+		out, err := exec.CommandContext(ctx, "ip", append(args, to.String())...).Output()
+		if err != nil {
+			return struct{ Type, Dev, Dst string }{}, fmt.Errorf("there is no route to %s", to)
+		}
+		if err := json.Unmarshal(out, &rs); err != nil || len(rs) == 0 {
+			return struct{ Type, Dev, Dst string }{}, errors.New("cannot read the routes")
+		}
+		return rs[0], nil
+	}
+	r, err := get()
 	if err != nil {
-		return Hop{}, fmt.Errorf("there is no route to %s", to)
+		return Hop{}, err
 	}
-	var rs []struct{ Type, Dev string }
-	if err := json.Unmarshal(out, &rs); err != nil || len(rs) == 0 {
-		return Hop{}, errors.New("cannot read the routes")
+	hop := Hop{Interface: r.Dev, Local: r.Type == "local"}
+	if m, err := get("fibmatch"); err == nil {
+		hop.Default = m.Dst == "default"
 	}
-	return Hop{rs[0].Dev, rs[0].Type == "local"}, nil
+	return hop, nil
+}
+
+// Up asks the kernel.
+func Up(iface string) bool {
+	i, err := net.InterfaceByName(iface)
+	return err == nil && i.Flags&net.FlagUp != 0
 }
 
 // Question is traffic that somebody asks about.
@@ -45,6 +79,7 @@ type Question struct {
 	Hardware            string // address of the network card of the sender, if known
 	Interface           string // empty follows the route to the source
 	App                 string // empty leaves out the policies that name apps
+	Dscp                string // priority in the packets
 	Waiting             bool   // the sender did not sign in as a guest
 }
 
@@ -60,7 +95,7 @@ var ownServices = []struct {
 
 // Policy works out what the rules of c do with new traffic. It follows the
 // same order as the rules in internal/render/nft.go.
-func Policy(c model.Config, contents objects.Contents, route func(netip.Addr) (Hop, error), q Question) (api.PolicyTestResult, error) {
+func Policy(c model.Config, contents objects.Contents, sys System, q Question) (api.PolicyTestResult, error) {
 	res := api.PolicyTestResult{Steps: []string{}}
 	contents = render.WithNat64(c, contents)
 	step := func(format string, args ...any) { res.Steps = append(res.Steps, fmt.Sprintf(format, args...)) }
@@ -88,9 +123,37 @@ func Policy(c model.Config, contents objects.Contents, route func(netip.Addr) (H
 		})
 	}
 
+	// sends reports whether an object has the sender, also by its network card.
+	sends := func(names *[]string) bool {
+		return within(names, q.Source) || q.Hardware != "" && slices.ContainsFunc(model.List(names), func(n string) bool {
+			return slices.Contains(objects.MACs(c, n), q.Hardware)
+		})
+	}
+	tag := ""
+	tagged := func(names *[]string) bool {
+		return len(model.List(names)) == 0 || slices.Contains(*names, tag)
+	}
+	setTag := func(what, name, to string) {
+		if to != "" {
+			tag = to
+			res.Tag = &tag
+			step("%s %s sets the tag %s", what, name, to)
+		}
+	}
+
+	vrfOf := model.VrfOf(c)
 	in := q.Interface
 	if in == "" {
-		h, err := route(q.Source)
+		h, err := sys.Route(q.Source, "")
+		if err != nil || h.Default {
+			// Better a VRF that knows the network of the sender.
+			for _, v := range model.List(c.Vrfs) {
+				if x, e := sys.Route(q.Source, v.Name); e == nil && !x.Default {
+					h, err = x, nil
+					break
+				}
+			}
+		}
 		if err != nil {
 			return res, err
 		}
@@ -99,10 +162,12 @@ func Policy(c model.Config, contents objects.Contents, route func(netip.Addr) (H
 		}
 		in = h.Interface
 	} else if i, _ := model.FindInterface(c, in); !model.Bool(i.AnySource) {
-		if h, err := route(q.Source); err != nil || h.Interface != in {
+		if h, err := sys.Route(q.Source, vrfOf[in]); err != nil || h.Interface != in {
 			step("No best route to the sender leads out of %s. Unless another route does, the packet is dropped as forged. The setting any source of the interface allows it", in)
 		}
 	}
+	vrf := vrfOf[in]
+	route := func(a netip.Addr) (Hop, error) { return sys.Route(a, vrf) }
 	from := zoneOf(in)
 	if from == "" {
 		step("Comes in on %s, which is in no zone", in)
@@ -117,12 +182,32 @@ func Policy(c model.Config, contents objects.Contents, route func(netip.Addr) (H
 	}
 
 	dst, port := q.Destination, q.Port
+	for _, r := range model.ActiveTagRules(c) {
+		if (model.Str(r.From) != "" && *r.From != from) || !sends(r.Sources) || !within(r.Destinations, dst) || !serves(c, model.List(r.Services), q.Protocol, port) {
+			continue
+		}
+		if l := model.List(r.Dscp); len(l) > 0 && !slices.Contains(l, api.Dscp(q.Dscp)) {
+			if q.Dscp == "" {
+				step("Tagging rule %s looks only at packets with a certain priority. Test again with a priority to include it", r.Name)
+			}
+			continue
+		}
+		setTag("Tagging rule", r.Name, r.Tag)
+		break
+	}
 	hop, err := route(dst)
 	if err != nil {
 		return res, err
 	}
+	// The way out is chosen before addresses are translated.
+	var way *wayOut
+	if !hop.Local {
+		way = chooseWay(c, sys, func(r api.PolicyRoute) bool {
+			return r.From == from && tagged(r.Tags) && sends(r.Sources) && within(r.Destinations, dst) && serves(c, model.List(r.Services), q.Protocol, port)
+		}, dst)
+	}
 	for _, r := range c.DestinationNat {
-		if model.Bool(r.Disabled) || r.From != from || string(r.Protocol) != q.Protocol || strings.Contains(r.Target, ":") != dst.Is6() {
+		if model.Bool(r.Disabled) || !tagged(r.Tags) || r.From != from || string(r.Protocol) != q.Protocol || strings.Contains(r.Target, ":") != dst.Is6() {
 			continue
 		}
 		a, b, err := model.PortRange(r.Port)
@@ -145,6 +230,16 @@ func Policy(c model.Config, contents objects.Contents, route func(netip.Addr) (H
 			return res, err
 		}
 		break
+	}
+
+	if way != nil && !hop.Local && (way.all || hop.Default) {
+		step("%s", way.step)
+		if way.stopped != "" {
+			return decide("deny", "%s", way.stopped)
+		}
+		if way.iface != "" {
+			hop = Hop{Interface: way.iface}
+		}
 	}
 
 	if !hop.Local && slices.Contains(model.GuestInterfaces(c), in) {
@@ -172,7 +267,10 @@ func Policy(c model.Config, contents objects.Contents, route func(netip.Addr) (H
 				continue
 			}
 			var why []string
-			if !within(p.Sources, q.Source) {
+			if !tagged(p.Tags) {
+				why = append(why, "tag")
+			}
+			if !sends(p.Sources) {
 				why = append(why, "source")
 			}
 			if !within(p.Destinations, dst) {
@@ -206,8 +304,9 @@ func Policy(c model.Config, contents objects.Contents, route func(netip.Addr) (H
 				step("Intrusion prevention looks at the connection and stops attacks")
 			}
 			res.Policy = &p.Name
+			setTag("Policy", p.Name, model.Str(p.SetTag))
 			if p.Action == "allow" {
-				sourceNat(c, within, step, from, to, q.Source)
+				sourceNat(c, sends, tagged, step, from, to, q.Source)
 			}
 			_, _ = decide(string(p.Action), "Policy %s decides: %s", p.Name, p.Action)
 			return true
@@ -263,9 +362,9 @@ func isUser(c model.Config, contents objects.Contents, p api.Policy, q Question)
 		})
 }
 
-func sourceNat(c model.Config, within func(*[]string, netip.Addr) bool, step func(string, ...any), from, to string, src netip.Addr) {
+func sourceNat(c model.Config, sends, tagged func(*[]string) bool, step func(string, ...any), from, to string, src netip.Addr) {
 	for _, r := range c.SourceNat {
-		if model.Bool(r.Disabled) || r.To != to || (model.Str(r.From) != "" && *r.From != from) || !within(r.Sources, src) {
+		if model.Bool(r.Disabled) || r.To != to || (model.Str(r.From) != "" && *r.From != from) || !sends(r.Sources) || !tagged(r.Tags) {
 			continue
 		}
 		inside, outside, prefix := model.PrefixNat(r)

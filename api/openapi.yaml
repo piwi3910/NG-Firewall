@@ -1092,6 +1092,7 @@ paths:
         - { name: address, in: query, schema: { type: string }, description: Only connections with this address or network on either side }
         - { name: port, in: query, schema: { type: integer }, description: Only connections to this port }
         - { name: protocol, in: query, schema: { type: string }, description: 'Such as tcp, udp or icmp' }
+        - { name: tag, in: query, schema: { type: string }, description: Only connections with this tag }
         - { name: limit, in: query, schema: { type: integer, minimum: 1, maximum: 5000, default: 200 } }
       responses:
         '200':
@@ -2322,6 +2323,7 @@ components:
         translatedDestination: { type: string, description: Set when port forwarding replaced the destination }
         sentBytes: { type: integer, format: int64 }
         receivedBytes: { type: integer, format: int64 }
+        tag: { type: string, description: Tag of the connection }
         fastPath: { type: boolean, description: Handled by the kernel flow table }
         expiresSeconds: { type: integer }
     DeviceTraffic:
@@ -2365,6 +2367,7 @@ components:
         port: { type: integer, minimum: 1, maximum: 65535, description: 'Destination port, for tcp and udp' }
         interface: { type: string, description: Where the traffic comes in. Empty follows the route to the source }
         app: { type: string, description: 'Name of an app, for policies that decide by app' }
+        dscp: { $ref: '#/components/schemas/Dscp' }
         draft: { type: boolean, description: Use the draft instead of the running configuration }
     PolicyTestResult:
       type: object
@@ -2375,6 +2378,7 @@ components:
         policy: { type: string, description: The policy that decides. Empty when none matches }
         from: { type: string, description: Zone of the sender }
         to: { type: string, description: Zone of the destination }
+        tag: { type: string, description: Tag that the connection ends up with }
         steps:
           type: array
           description: What happens to the traffic, in order
@@ -2891,6 +2895,19 @@ components:
           x-cli-key: name
           description: Named protocols and ports
           items: { $ref: '#/components/schemas/Service' }
+        tags:
+          type: array
+          x-cli-name: tag
+          x-cli-key: name
+          description: Marks for traffic and routes, such as voice or backup. Tagging rules, policies and routes set them, and most features can match them
+          items: { $ref: '#/components/schemas/Tag' }
+        tagging:
+          type: array
+          x-cli-name: tagging
+          x-cli-key: name
+          x-cli-ordered: true
+          description: Rules that tag new connections before they are translated and routed. The first match decides
+          items: { $ref: '#/components/schemas/TagRule' }
         policies:
           type: array
           x-cli-name: policy
@@ -3875,12 +3892,14 @@ components:
         description: { type: string, description: Free text }
         type:
           type: string
-          enum: [static, group, dns, feed, dynamic, interface]
+          enum: [static, group, dns, feed, dynamic, interface, zone, device, user, tag]
           default: static
           description: |
             static lists addresses, group joins other objects, dns follows host names, feed downloads
             a list, dynamic is filled through the API while the firewall runs, interface follows the
-            networks of interfaces, also when the provider changes the IPv6 prefix
+            networks of interfaces, also when the provider changes the IPv6 prefix, zone follows the
+            networks behind a zone, device and user follow the addresses that devices, users and groups
+            have now, tag follows the routes with a tag
         values:
           type: array
           x-cli-name: value
@@ -3897,6 +3916,30 @@ components:
           x-cli-name: interface
           x-ref: [interfaces]
           description: Interfaces whose IPv4 and IPv6 networks an interface object holds
+          items: { type: string }
+        zones:
+          type: array
+          x-cli-name: zone
+          x-ref: [zones]
+          description: 'Zones for a zone object. It holds the networks on their interfaces and those that static routes and tunnels reach through them, without the default route'
+          items: { type: string }
+        devices:
+          type: array
+          x-cli-name: device
+          x-ref: [devices]
+          description: Devices for a device object
+          items: { type: string }
+        users:
+          type: array
+          x-cli-name: user
+          x-ref: [users, groups]
+          description: Users and groups for a user object. It holds the addresses of their devices, sign-ins and VPN connections
+          items: { type: string }
+        tags:
+          type: array
+          x-cli-name: tag
+          x-ref: [tags]
+          description: Tags for a tag object. It holds the networks of all routes with one of them
           items: { type: string }
         hostPart: { type: string, x-cli-name: host-part, description: 'For an interface object, only the device whose IPv6 address ends like this, such as ::10. It stays right when the prefix changes' }
         url: { type: string, description: 'Address of a feed. One host, network or range per line' }
@@ -3927,6 +3970,51 @@ components:
           x-ref: [services]
           description: Services joined by a group
           items: { type: string }
+    Dscp:
+      type: string
+      enum: [cs0, cs1, cs2, cs3, cs4, cs5, cs6, cs7, af11, af12, af13, af21, af22, af23, af31, af32, af33, af41, af42, af43, ef]
+      description: 'Priority in the header of packets (DSCP), such as ef for calls. On a tag, every packet with the tag leaves with it, so shaping and other routers follow. Such connections skip the fast path'
+    Tag:
+      type: object
+      required: [name, number]
+      properties:
+        name: { $ref: '#/components/schemas/Name' }
+        description: { type: string, description: Free text }
+        number: { type: integer, minimum: 1, maximum: 4095, default: 0, description: 'Identifies the tag on connections, and on routes in OSPF and RIP. Every tag has its own' }
+        dscp: { $ref: '#/components/schemas/Dscp' }
+        routeNumber: { type: integer, format: int64, minimum: 1, maximum: 4294967295, x-cli-name: route-number, description: 'Number on routes, when other routers use another one than the number above' }
+        community: { type: string, description: 'BGP community that stands for the tag, such as 65001:100' }
+    TagRule:
+      type: object
+      required: [name, tag]
+      properties:
+        name: { $ref: '#/components/schemas/Name' }
+        description: { type: string, description: Free text }
+        disabled: { type: boolean, description: Skip this rule }
+        from: { type: string, x-ref: [zones], description: Zone where the traffic comes in. Empty means any }
+        sources:
+          type: array
+          x-cli-name: source
+          x-ref: [addresses]
+          description: Address objects the traffic comes from. Empty means any
+          items: { type: string }
+        destinations:
+          type: array
+          x-cli-name: destination
+          x-ref: [addresses]
+          description: 'Address objects the traffic goes to, before a port forward changes it. Empty means any'
+          items: { type: string }
+        services:
+          type: array
+          x-cli-name: service
+          x-ref: [services]
+          description: Service objects. Empty means any
+          items: { type: string }
+        dscp:
+          type: array
+          description: Priorities (DSCP) that the first packet carries, one of them. Empty means any
+          items: { $ref: '#/components/schemas/Dscp' }
+        tag: { type: string, x-ref: [tags], default: '', description: Tag for the connection }
     Policy:
       type: object
       required: [name, from, to, action]
@@ -3966,6 +4054,13 @@ components:
           x-ref: [apps, builtinApps]
           description: Apps and categories of apps, on any port. Empty means any. A connection that could match gets through until its first data shows the app
           items: { type: string }
+        tags:
+          type: array
+          x-cli-name: tag
+          x-ref: [tags]
+          description: Tags of the traffic, one of them. Empty means any
+          items: { type: string }
+        setTag: { type: string, x-cli-name: set-tag, x-ref: [tags], description: 'Tag for the connections that match, in place of the one they have. The way out is chosen before, so use a tagging rule for that' }
         action:
           type: string
           enum: [allow, deny, reject]
@@ -4000,6 +4095,12 @@ components:
           x-ref: [addresses]
           description: Address objects to translate. Empty means any
           items: { type: string }
+        tags:
+          type: array
+          x-cli-name: tag
+          x-ref: [tags]
+          description: Tags of the traffic, one of them. Empty means any
+          items: { type: string }
         address: { type: string, description: IPv4 or IPv6 address to use. Empty means the address of the outgoing port }
         ipv6: { type: boolean, description: 'Also translate IPv6 to the address of the outgoing port. Only for connections that give no prefix for the inside networks, such as a backup line' }
         insidePrefix: { type: string, x-cli-name: inside-prefix, description: 'Network to translate one to one, such as fd00:1::/56. Each device keeps an address of its own, and can be reached under it' }
@@ -4012,6 +4113,12 @@ components:
         description: { type: string, description: Free text }
         disabled: { type: boolean, description: Skip this rule }
         from: { type: string, x-ref: [zones], default: '', description: Zone where the traffic comes in }
+        tags:
+          type: array
+          x-cli-name: tag
+          x-ref: [tags]
+          description: Tags of the traffic, one of them. Empty means any
+          items: { type: string }
         address: { type: string, description: 'Address the traffic is sent to, of the same kind as the target. Empty means any address of the firewall' }
         protocol: { type: string, enum: [tcp, udp], default: tcp, description: Protocol }
         port: { type: string, default: '', description: Port or range the traffic is sent to }
@@ -4025,6 +4132,7 @@ components:
         interface: { type: string, x-ref: [interfaces], description: 'Send the traffic into this interface instead of to a gateway. For VPN, gre, ipip and sit tunnels' }
         gateway: { type: string, default: '', description: Next router }
         metric: { type: integer, minimum: 0, maximum: 65535, description: Lower wins when routes compete }
+        tag: { type: string, x-ref: [tags], description: 'Tag for this route. Routing protocols announce it along, and an address object can hold all routes with a tag' }
         monitor: { type: string, x-ref: [monitors], description: Monitor that tells whether this gateway works }
         backupGateway: { type: string, x-cli-name: backup-gateway, description: Next router while the monitor is down }
     PolicyRoute:
@@ -4052,6 +4160,12 @@ components:
           x-cli-name: service
           x-ref: [services]
           description: Service objects. Empty means any
+          items: { type: string }
+        tags:
+          type: array
+          x-cli-name: tag
+          x-ref: [tags]
+          description: Tags of the traffic, one of them. Empty means any
           items: { type: string }
         gateway: { type: string, description: Next router. Leave it empty for an interface that knows its own }
         interface: { type: string, x-ref: [interfaces], description: 'Interface to leave through, for tunnels, PPPoE and DHCP' }
@@ -4304,6 +4418,12 @@ components:
           type: array
           description: Other routes to announce. A default route is never among them
           items: { type: string, enum: [connected, static, ospf, isis, rip] }
+        redistributeTags:
+          type: array
+          x-cli-name: redistribute-tag
+          x-ref: [tags]
+          description: Announce only those other routes that have one of these tags. Empty announces all
+          items: { type: string }
         maxPaths: { type: integer, minimum: 1, maximum: 64, x-cli-name: max-paths, description: Equally good ways to use at the same time. 1 unless set }
         neighbors:
           type: array
@@ -4338,6 +4458,19 @@ components:
           x-ref: [addresses]
           description: Address objects. Only networks inside them are announced. Empty announces all
           items: { type: string }
+        tag: { type: string, x-ref: [tags], description: Tag for all routes from this neighbor that have none of their own }
+        acceptTags:
+          type: array
+          x-cli-name: accept-tag
+          x-ref: [tags]
+          description: Accept only routes with the community of one of these tags. Empty accepts all
+          items: { type: string }
+        announceTags:
+          type: array
+          x-cli-name: announce-tag
+          x-ref: [tags]
+          description: Announce only routes with one of these tags. Empty announces all
+          items: { type: string }
     Ospf:
       type: object
       description: OSPF, on as soon as it has an interface
@@ -4347,6 +4480,12 @@ components:
           type: array
           description: Other routes to announce. A default route is never among them
           items: { type: string, enum: [connected, static, bgp, isis, rip] }
+        redistributeTags:
+          type: array
+          x-cli-name: redistribute-tag
+          x-ref: [tags]
+          description: Announce only those other routes that have one of these tags. Empty announces all
+          items: { type: string }
         defaultRoute: { type: boolean, x-cli-name: default-route, description: Announce a default route while this firewall has one }
         interfaces:
           type: array
@@ -4391,6 +4530,12 @@ components:
           type: array
           description: Other routes to announce. A default route is never among them
           items: { type: string, enum: [connected, static, bgp, ospf, rip] }
+        redistributeTags:
+          type: array
+          x-cli-name: redistribute-tag
+          x-ref: [tags]
+          description: Announce only those other routes that have one of these tags. Empty announces all
+          items: { type: string }
         defaultRoute: { type: boolean, x-cli-name: default-route, description: Announce a default route while this firewall has one }
         interfaces:
           type: array
@@ -4418,6 +4563,12 @@ components:
           type: array
           description: Other routes to announce. A default route is never among them
           items: { type: string, enum: [connected, static, bgp, ospf, isis] }
+        redistributeTags:
+          type: array
+          x-cli-name: redistribute-tag
+          x-ref: [tags]
+          description: Announce only those other routes that have one of these tags. Empty announces all
+          items: { type: string }
         defaultRoute: { type: boolean, x-cli-name: default-route, description: Announce a default route }
         interfaces:
           type: array
@@ -4665,6 +4816,12 @@ components:
           type: array
           x-ref: [zones]
           description: Only count traffic with these zones, such as the one of the internet. Empty counts all traffic through the firewall
+          items: { type: string }
+        tags:
+          type: array
+          x-cli-name: tag
+          x-ref: [tags]
+          description: Only limit traffic with one of these tags. Empty limits all
           items: { type: string }
         downloadMbit: { type: integer, minimum: 1, maximum: 100000, x-cli-name: download-mbit, description: 'Speed a device can receive with, in Mbit/s. Empty is not limited' }
         uploadMbit: { type: integer, minimum: 1, maximum: 100000, x-cli-name: upload-mbit, description: 'Speed a device can send with, in Mbit/s. Empty is not limited' }

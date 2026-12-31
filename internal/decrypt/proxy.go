@@ -289,7 +289,7 @@ func (p *Proxy) serve(c *net.TCPConn, mark uint32) {
 	set := p.settings.Load()
 	ctx := context.Background()
 	var m ctmark.Marks
-	if set.WayMask != 0 || len(set.Policies) > 0 {
+	if set.WayMask|set.TagMask != 0 || len(set.Policies) > 0 {
 		if m, err = p.marks(from, to); err != nil {
 			// Without them the connection could leave the wrong way, or go
 			// where no policy allows.
@@ -357,7 +357,7 @@ func (p *Proxy) serve(c *net.TCPConn, mark uint32) {
 		}
 	}
 
-	way := set.way(m)
+	way := set.way(m, chosen)
 	dial := func() *net.TCPConn {
 		d := net.Dialer{Timeout: connectWithin}
 		if way != 0 {

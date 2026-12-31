@@ -107,6 +107,7 @@ func frrConfig(c model.Config, contents objects.Contents) string {
 	f.line("route-map no-default4 permit 20\nexit")
 	f.line("route-map no-default6 deny 10\n match ipv6 address prefix-list default6\nexit")
 	f.line("route-map no-default6 permit 20\nexit")
+	f.communities()
 	for _, t := range model.RoutingTables(c) {
 		if t.Dynamic() {
 			f.table(t)
@@ -145,32 +146,11 @@ func (f *frrText) prefixList(name string, v4 bool, networks []netip.Prefix, long
 	}
 }
 
-// static lists the static routes of a table. FRRouting sees them only as
-// routes of the kernel, mixed with those from DHCP and PPPoE.
+// static writes the route maps for the static routes of a table.
 func (f *frrText) static(t model.RoutingIn) {
-	for _, v4 := range []bool{true, false} {
-		var ps []netip.Prefix
-		for _, r := range t.Routes {
-			for _, p := range routeNetworks(r, f.contents) {
-				if p.Addr().Is4() == v4 && p.Bits() > 0 && !slices.Contains(ps, p) {
-					ps = append(ps, p)
-				}
-			}
-		}
-		slices.SortFunc(ps, func(a, b netip.Prefix) int {
-			if c := a.Addr().Compare(b.Addr()); c != 0 {
-				return c
-			}
-			return a.Bits() - b.Bits()
-		})
-		ip, n := "ipv6", "6"
-		if v4 {
-			ip, n = "ip", "4"
-		}
-		name := named(t, "static"+n)
-		f.prefixList(name, v4, ps, false)
-		f.line("route-map %s permit 10\n match %s address prefix-list %s\nexit", name, ip, name)
-	}
+	f.staticMap(t, named(t, "static4"), true, nil)
+	f.staticMap(t, named(t, "static6"), false, nil)
+	f.taggedMaps(t)
 }
 
 func words[T ~string](l *[]T) []string {
@@ -213,9 +193,14 @@ func source(t model.RoutingIn, word string, v4 bool) (proto, routeMap string, ok
 	return word, "no-default" + n, ok
 }
 
-func (f *frrText) redistribute(t model.RoutingIn, words []string, v4 bool, format string) {
-	for _, w := range words {
+// redistribute announces routes of other protocols in the protocol into.
+func (f *frrText) redistribute(t model.RoutingIn, into string, v4 bool, format string) {
+	what := redistributed(t)[into]
+	for _, w := range *what[0] {
 		if proto, m, ok := source(t, w, v4); ok {
+			if len(model.List(what[1])) > 0 {
+				m = taggedMap(t, into, w, v4)
+			}
 			f.line(format, proto, m)
 		}
 	}
@@ -248,22 +233,10 @@ func (f *frrText) table(t model.RoutingIn) {
 
 func (f *frrText) bgp(t model.RoutingIn, vrf, profile string) {
 	own := model.Int(t.Bgp.As)
+	maps := map[string][2]bool{}
 	for _, n := range model.List(t.Bgp.Neighbors) {
-		v4 := isV4(n.Address)
-		ip := "ipv6"
-		if v4 {
-			ip = "ip"
-		}
-		for i, l := range [][]string{model.List(n.Accept), model.List(n.Announce)} {
-			if len(l) == 0 {
-				continue
-			}
-			// The list is behind a route map, because only then a change to it
-			// counts for routes that are already there.
-			name := named(t, []string{"accept-", "announce-"}[i]+n.Address)
-			f.prefixList(name, v4, model.PrefixesOf(f.contents, l, v4), true)
-			f.line("route-map %s permit 10\n match %s address prefix-list %s\nexit", name, ip, name)
-		}
+		in, out := f.neighborMaps(t, n)
+		maps[n.Address] = [2]bool{in, out}
 	}
 	routed, _ := model.EvpnOfVrf(f.c, t.Vrf)
 	if t.Vrf != "" && routed.Name != "" {
@@ -310,7 +283,7 @@ func (f *frrText) bgp(t model.RoutingIn, vrf, profile string) {
 				f.line("  network %s", n)
 			}
 		}
-		f.redistribute(t, words(t.Bgp.Redistribute), v4, "  redistribute %s route-map %s")
+		f.redistribute(t, "bgp", v4, "  redistribute %s route-map %s")
 		if m := model.Int(t.Bgp.MaxPaths); m > 0 {
 			f.line("  maximum-paths %d\n  maximum-paths ibgp %d", m, m)
 		}
@@ -329,10 +302,10 @@ func (f *frrText) bgp(t model.RoutingIn, vrf, profile string) {
 			if model.Bool(n.DefaultRoute) {
 				p("default-originate")
 			}
-			if len(model.List(n.Accept)) > 0 {
+			if maps[n.Address][0] {
 				p("route-map %s in", named(t, "accept-"+n.Address))
 			}
-			if len(model.List(n.Announce)) > 0 {
+			if maps[n.Address][1] {
 				p("route-map %s out", named(t, "announce-"+n.Address))
 			}
 		}
@@ -402,7 +375,7 @@ func (f *frrText) ospf(t model.RoutingIn, vrf, profile string) {
 		if t.RouterID != "" {
 			f.line(" %s %s", id, t.RouterID)
 		}
-		f.redistribute(t, words(t.Ospf.Redistribute), v4, " redistribute %s route-map %s")
+		f.redistribute(t, "ospf", v4, " redistribute %s route-map %s")
 		if model.Bool(t.Ospf.DefaultRoute) {
 			f.line(" default-information originate")
 		}
@@ -489,7 +462,7 @@ func (f *frrText) isis(t model.RoutingIn, vrf, profile string) {
 			if v4 {
 				ip = "ipv4"
 			}
-			f.redistribute(t, words(t.Isis.Redistribute), v4, " redistribute "+ip+" %s "+l+" route-map %s")
+			f.redistribute(t, "isis", v4, " redistribute "+ip+" %s "+l+" route-map %s")
 			if model.Bool(t.Isis.DefaultRoute) {
 				f.line(" default-information originate %s %s", ip, l)
 			}
@@ -523,7 +496,7 @@ func (f *frrText) rip(t model.RoutingIn, vrf string) {
 				f.line(" passive-interface %s", i.Interface)
 			}
 		}
-		f.redistribute(t, words(t.Rip.Redistribute), v4, " redistribute %s route-map %s")
+		f.redistribute(t, "rip", v4, " redistribute %s route-map %s")
 		f.line("exit")
 	}
 }

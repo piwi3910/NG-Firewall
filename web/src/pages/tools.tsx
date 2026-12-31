@@ -4,14 +4,14 @@ import { base, client, take, useDraft, useRights } from "../api";
 import { choices, type Field, Input, type Item } from "../form";
 import { Button, bits, bytes, Cell, Notice, PageHead, Panel, Table, Tag } from "../ui";
 import { appChoices, useApps } from "./apps";
-import { names } from "./collections";
+import { names, priorities, tagOptions } from "./collections";
 
 const where = (address: string, port?: number) => (port === undefined ? address : address.includes(":") ? `[${address}]:${port}` : `${address}:${port}`);
 const numbers = "whitespace-nowrap tabular-nums";
 
 export function LiveTraffic() {
   const [filter, setFilter] = useState<Item>({});
-  const query = { address: String(filter.address ?? "").trim() || undefined, port: filter.port as number | undefined, protocol: String(filter.protocol ?? "") || undefined };
+  const query = { address: String(filter.address ?? "").trim() || undefined, port: filter.port as number | undefined, protocol: String(filter.protocol ?? "") || undefined, tag: String(filter.tag ?? "") || undefined };
   const devices = useQuery({ queryKey: ["traffic"], queryFn: () => take(client.GET("/status/traffic")), refetchInterval: 2000 });
   const list = useQuery({
     queryKey: ["connections", query],
@@ -25,6 +25,7 @@ export function LiveTraffic() {
     { key: "address", label: "Address or network", placeholder: "192.168.1.10" },
     { key: "port", label: "To port", type: "number" },
     { key: "protocol", label: "Protocol", type: "choice", none: "Any", options: choices("tcp", "udp", "icmp") },
+    { key: "tag", label: "Traffic tag", type: "choice", none: "Any", options: tagOptions },
   ];
   return (
     <>
@@ -47,7 +48,7 @@ export function LiveTraffic() {
         </Table>
       </Panel>
       <Panel title="Connections" className="mt-6">
-        <div className="grid gap-4 border-b border-line p-5 sm:grid-cols-3">
+        <div className="grid gap-4 border-b border-line p-5 sm:grid-cols-2 lg:grid-cols-4">
           {draft.data && fields.map((f) => <Input key={f.key} field={f} item={filter} config={draft.data.config} onChange={(v) => setFilter({ ...filter, [f.key]: v })} />)}
         </div>
         {list.error && (
@@ -55,7 +56,7 @@ export function LiveTraffic() {
             <Notice tone="bad">{list.error.message}</Notice>
           </div>
         )}
-        <Table head={["Protocol", "From", "To", "Sent", "Received", "State"]} empty={list.isPending ? "Loading…" : "No connections match."}>
+        <Table head={["Protocol", "From", "To", "Sent", "Received", "State", "Traffic tag"]} empty={list.isPending ? "Loading…" : "No connections match."}>
           {(list.data?.connections ?? []).map((c, i) => (
             <tr key={i}>
               <Cell>{c.protocol}</Cell>
@@ -70,6 +71,7 @@ export function LiveTraffic() {
               <Cell className={numbers}>{bytes(c.sentBytes)}</Cell>
               <Cell className={numbers}>{bytes(c.receivedBytes)}</Cell>
               <Cell>{c.fastPath ? <Tag tone="good">fast path</Tag> : c.state ? <Tag>{c.state.toLowerCase()}</Tag> : null}</Cell>
+              <Cell>{c.tag && <Tag mono>{c.tag}</Tag>}</Cell>
             </tr>
           ))}
         </Table>
@@ -102,6 +104,7 @@ function WhichPolicy() {
             protocol: item.protocol as "tcp" | "udp" | "icmp",
             port: item.protocol === "icmp" ? undefined : (item.port as number | undefined),
             app: String(item.app ?? "") || undefined,
+            dscp: (item.dscp || undefined) as "ef" | undefined,
             draft: item.draft as boolean | undefined,
           },
         }),
@@ -114,6 +117,7 @@ function WhichPolicy() {
     { key: "protocol", label: "Protocol", type: "choice", options: choices("tcp", "udp", "icmp") },
     { key: "port", label: "To port", type: "number", show: (i) => i.protocol !== "icmp" },
     { key: "app", label: "App", type: "choice", none: "Not known", options: () => apps, help: "Leaves out policies that name apps while not known" },
+    { key: "dscp", label: "Priority in the packets (DSCP)", type: "choice", none: "Not known", options: priorities, help: "Only for tagging rules that ask for one" },
     { key: "draft", label: "Try it with the draft, before a commit", type: "check" },
   ];
   if (!draft.data) return null;

@@ -80,7 +80,11 @@ func (m *Manager) All(c model.Config) []Known {
 
 // Resolve returns the addresses that the users and groups of a policy have.
 func (m *Manager) Resolve(c model.Config, p api.Policy) []ipset.Range {
-	names := model.List(p.Users)
+	return m.Addresses(c, model.List(p.Users))
+}
+
+// Addresses returns the addresses that users and groups have now.
+func (m *Manager) Addresses(c model.Config, names []string) []ipset.Range {
 	if len(names) == 0 {
 		return nil
 	}
@@ -95,13 +99,5 @@ func (m *Manager) Resolve(c model.Config, p api.Policy) []ipset.Range {
 
 // Matches reports whether a user is named in names, directly or by a group.
 func Matches(c model.Config, names []string, user string, groups []string) bool {
-	if u, ok := model.User(c, user); ok {
-		if model.Off(u) {
-			return false
-		}
-		if slices.Contains(names, user) {
-			return true
-		}
-	}
-	return slices.ContainsFunc(slices.Concat(groups, model.GroupsOf(c, user)), func(g string) bool { return slices.Contains(names, g) })
+	return model.IsAnyOf(c, names, user, groups)
 }
