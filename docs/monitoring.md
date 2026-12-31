@@ -9,6 +9,7 @@
 | `show status` | Overview | Health, load, memory, problems |
 | `show interfaces` | Overview | Links, addresses and traffic |
 | `show usage day` | Overview | Devices, apps and destinations with the most traffic |
+| `show devices` | Network map | [Devices](devices.md) on your networks and where their traffic goes |
 | `show traffic` | Live traffic | Who uses the line now |
 | `show connections` | Live traffic | What is open, the largest first |
 | `show log follow` | Log | Decisions of policies, attacks, threats |
@@ -88,7 +89,7 @@ sign-ins, disks that fill up, monitors, power cuts, mobile connections that take
 reach for dangerous addresses, new versions, access that ends, modules and containers that stop
 working, certificates, signatures that cannot be downloaded, SD-WAN lines and sites, members of a
 cluster, managed firewalls, shared configurations, problems the assistant finds and SSH servers
-with another key.
+with another key. New [devices](devices.md) are reported once you turn that on.
 
 ## Monitors
 

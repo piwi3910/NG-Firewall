@@ -676,6 +676,54 @@ def t_users():
     commit(gone)
 
 
+def t_devices():
+    "devices are found and recognised, and a policy holds for all of a kind"
+    before = api("GET", "/config/running")
+    mac = sh("cat /sys/class/net/v20/address", "guest").stdout.strip()
+    here = lambda: next((d for d in api("GET", "/status/devices") if d.get("mac") == mac), {})
+    def f(c):
+        c["addresses"].append({"name": "android-phones", "type": "device", "kinds": ["phone"], "systems": ["android"]})
+        c["policies"].insert(0, {"name": "no-phones", "from": "guest", "to": "outside", "sources": ["android-phones"], "action": "reject"})
+    commit(f)
+    assert reaches("guest", "203.0.113.1"), "an object that knows no device matches"
+    wait(lambda: here().get("connected") and here()["zone"] == "guest" and "192.168.20.10" in here()["addresses"], "the device to be found", 30)
+    # It asks for an address as an Android phone does.
+    ask = r"""import socket,struct,sys
+mac=bytes.fromhex(sys.argv[1].replace(':',''))
+d=struct.pack('!BBBBIHH16x',1,1,6,0,7,0,0)+mac+bytes(202)+bytes([99,130,83,99,53,1,1,55,10,1,3,6,15,26,28,51,58,59,43,60,15])+b'android-dhcp-16'+b'\xff'
+u=struct.pack('!HHHH',68,67,8+len(d),0)+d
+h=struct.pack('!BBHHHBBH4s4s',69,0,20+len(u),1,0,64,17,0,bytes(4),b'\xff'*4)
+n=sum(struct.unpack('!10H',h)); n=(n&65535)+(n>>16); h=h[:10]+struct.pack('!H',~n&65535)+h[12:]
+s=socket.socket(socket.AF_PACKET,socket.SOCK_RAW); s.bind(('v20',0)); s.send(b'\xff'*6+mac+b'\x08\x00'+h+u)"""
+    open(f"{tmp}/ask.py", "w").write(ask)
+    sh(f"{sys.executable} {tmp}/ask.py {mac}", "guest")
+    wait(lambda: (here().get("kind"), here().get("system")) == ("phone", "android"), "the device to be recognised", 15)
+    wait(lambda: not reaches("guest", "203.0.113.1", timeout=1), "the policy for its kind", 15)
+    assert here()["objects"] == ["android-phones"]
+    o = next(o for o in api("GET", "/objects") if o["name"] == "android-phones")
+    assert o["live"] and o["hardware"] == [mac] and "192.168.20.10" in o["entries"], o
+    # The rules know the device by its hardware address too, so by any IP address.
+    sh("ip addr add 192.168.20.66/24 dev v20", "guest")
+    try:
+        assert sh("nc -s 192.168.20.66 -z -w 2 203.0.113.1 80", "guest", check=False).returncode, "gets through with another address"
+    finally:
+        sh("ip addr del 192.168.20.66/24 dev v20", "guest")
+    # Somebody knows better.
+    commit(lambda c: c["devices"].append({"name": "kitchen-screen", "macs": [mac], "kind": "tablet"}))
+    wait(lambda: reaches("guest", "203.0.113.1", timeout=1), "the correction", 15)
+    assert (here()["kind"], here()["detectedKind"], here()["device"]) == ("tablet", "phone", "kitchen-screen")
+    m = api("GET", "/status/network-map")
+    assert "wan0" in [x["interface"] for x in m["lines"]] and {"lan0", "guest20"} <= {x["interface"] for x in m["networks"]}, m
+    # Follow a connection of the device.
+    p = spawn([sys.executable, "-c", "import socket,time\nwhile 1:\n s=socket.create_connection(('203.0.113.1',80)); s.recv(99); time.sleep(0.2)"], "guest", "busy")
+    try:
+        wait(lambda: any(x["peer"] == "203.0.113.1" and x.get("port") == 80 for x in api("GET", f"/status/devices/traffic?device={mac}")), "its traffic", 15)
+    finally:
+        p.terminate()
+    def undo(c): c.clear(); c.update(before)
+    commit(undo)
+
+
 def t_telemetry():
     "log servers, flow collectors, SNMP and Prometheus learn what happened, and only who should"
     log, flows = f"{tmp}/syslog.txt", f"{tmp}/flows"

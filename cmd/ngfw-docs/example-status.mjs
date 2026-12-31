@@ -77,9 +77,9 @@ export const status = {
     };
     return [
       d("10", "192.168.1.10", "nas", "server", "Synology"),
-      d("20", "192.168.1.20", "laptop", "computer", "Apple", { model: "MacBookPro18,1" }),
-      d("31", "192.168.1.31", "television", "tv", "Sony", { model: "BRAVIA 4K" }),
-      d("44", "192.168.1.44", "Ann's phone", "phone", undefined, { privateAddress: true, firstSeen: ago(90) }),
+      d("20", "192.168.1.20", "laptop", "computer", "Apple", { system: "macos", model: "MacBookPro18,1" }),
+      d("31", "192.168.1.31", "television", "tv", "Sony", { system: "android", model: "BRAVIA 4K" }),
+      d("44", "192.168.1.44", "Ann's phone", "phone", undefined, { system: "android", privateAddress: true, firstSeen: ago(90) }),
       d("45", "192.168.1.45", "Office printer", "printer", "Brother", { model: "Brother HL-L2350DW" }),
       d("46", "192.168.1.46", "Game console", "console", "Nintendo", { connected: false, lastSeen: ago(2 * day) }),
       d("52", "192.168.20.14", "Kitchen speaker", "speaker", "Sonos", { model: "One" }),
@@ -105,12 +105,13 @@ export const status = {
     { version: 10, time: ago(9 * day), user: "ann", current: false },
   ],
   "/objects": () => [
-    { name: "admins", type: "static", count: 1, entries: ["192.168.1.20"] },
-    { name: "servers", type: "static", count: 2, entries: ["192.168.1.10", "192.168.1.20-192.168.1.30"] },
-    { name: "updates", type: "dns", count: 2, entries: ["203.0.113.40", "2001:db8:40::1"], updated: ago(3) },
-    { name: "quarantine", type: "dynamic", count: 1, entries: ["192.168.1.77"], updated: ago(50) },
-    { name: "nas", type: "static", count: 1, entries: ["192.168.1.10"] },
-    { name: "core-router", type: "static", count: 1, entries: ["192.168.1.2"] },
+    { name: "admins", type: "static", live: false, origin: "Typed in the configuration", count: 1, entries: ["192.168.1.20"] },
+    { name: "servers", type: "static", live: false, origin: "Typed in the configuration", count: 2, entries: ["192.168.1.10", "192.168.1.20-192.168.1.30"] },
+    { name: "updates", type: "dns", live: true, origin: "DNS, by looking up updates.example.com", count: 2, entries: ["203.0.113.40", "2001:db8:40::1"], updated: ago(3) },
+    { name: "quarantine", type: "dynamic", live: true, origin: "Filled by the policy block-scanners", count: 1, entries: ["192.168.1.77"], updated: ago(50) },
+    { name: "nas", type: "static", live: false, origin: "Typed in the configuration", count: 1, entries: ["192.168.1.10"] },
+    { name: "core-router", type: "static", live: false, origin: "Typed in the configuration", count: 1, entries: ["192.168.1.2"] },
+    { name: "android-phones", type: "device", live: true, origin: "Device detection, which recognises them on the network", count: 1, entries: ["192.168.1.44"], hardware: ["02:00:00:00:00:44"], updated: ago(1) },
   ],
   "/status/updates": () => ({
     supported: true,

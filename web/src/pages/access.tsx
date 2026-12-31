@@ -9,7 +9,7 @@ import { making, Making } from "../making";
 import { Button, Cell, IconButton, Notice, PageHead, Panel, Table, Tag, when } from "../ui";
 import { fixedObjects, users } from "../objects";
 import { live as onFirewall } from "../scope";
-import { DetectionSettings, Found, kindField } from "./found";
+import { DetectionSettings, type DeviceKind, Found, kindFields, kinds, systems } from "./found";
 
 export const roles = [
   { value: "admin", label: "Administrator: everything" },
@@ -147,7 +147,7 @@ export const deviceFields: Field[] = [
   { key: "user", label: "Belongs to", type: "choice", none: "Nobody", options: users },
   { key: "macs", label: "Hardware addresses", type: "list", placeholder: "00:11:22:33:44:55", help: "Phones can use another address on each network. Take the one shown for this network" },
   { key: "addresses", label: "IP addresses", type: "list", options: fixedObjects, help: "Only for a device behind another router" },
-  kindField,
+  ...kindFields,
   ...joinFields,
 ];
 
@@ -163,7 +163,7 @@ export function Devices() {
       about="Devices that policies, objects and limits can name, and whose they are. This recognises a device and does not prove who uses it, because addresses can be faked."
       empty={onFirewall ? "None yet. Add one from the list above." : "No devices yet."}
       fresh={() => ({ name: "" })}
-      columns={[nameColumn, { head: "Belongs to", cell: (i) => String(i.user ?? "—") }, { head: "Hardware addresses", cell: (i) => <Words of={i.macs} /> }, { head: "IP addresses", cell: (i) => <Words of={i.addresses} /> }]}
+      columns={[nameColumn, { head: "Counts as", cell: (i) => [i.kind && kinds[i.kind as DeviceKind]?.label, i.system && systems[i.system as keyof typeof systems]].filter(Boolean).join(" · ") || <span className="text-soft">what is found out</span> }, { head: "Belongs to", cell: (i) => String(i.user ?? "—") }, { head: "Hardware addresses", cell: (i) => <Words of={i.macs} /> }, { head: "IP addresses", cell: (i) => <Words of={i.addresses} /> }]}
       fields={deviceFields}
     />
   );

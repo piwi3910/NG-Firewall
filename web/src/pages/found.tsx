@@ -1,5 +1,5 @@
 import { useQuery } from "@tanstack/react-query";
-import { Activity, Cctv, CircleHelp, Gamepad2, Laptop, Lightbulb, type LucideIcon, Plus, Printer, RefreshCw, Router, Server, Settings2, Smartphone, Speaker, Tablet, Tv } from "lucide-react";
+import { Activity, Cctv, CircleHelp, Gamepad2, Laptop, Lightbulb, type LucideIcon, Pencil, Plus, Printer, RefreshCw, Router, Server, Settings2, Smartphone, Speaker, Tablet, Tv } from "lucide-react";
 import { useState } from "react";
 import { Link } from "react-router";
 import type { components } from "../schema";
@@ -11,26 +11,40 @@ import { Button, Cell, Choice, Dialog, IconButton, Notice, Panel, Table, Tag, wh
 
 export type Device = components["schemas"]["DeviceStatus"];
 export type DeviceKind = components["schemas"]["DeviceKind"];
+type DeviceSystem = components["schemas"]["DeviceSystem"];
 
-export const kinds: Record<DeviceKind, { label: string; icon: LucideIcon }> = {
-  phone: { label: "Phone", icon: Smartphone },
-  tablet: { label: "Tablet", icon: Tablet },
-  computer: { label: "Computer", icon: Laptop },
-  server: { label: "Server or storage", icon: Server },
-  printer: { label: "Printer", icon: Printer },
-  tv: { label: "TV", icon: Tv },
-  speaker: { label: "Speaker", icon: Speaker },
-  camera: { label: "Camera", icon: Cctv },
-  console: { label: "Game console", icon: Gamepad2 },
-  "smart-home": { label: "Smart home", icon: Lightbulb },
-  network: { label: "Network equipment", icon: Router },
+export const systems: Record<DeviceSystem, string> = { android: "Android", ios: "iOS or iPadOS", macos: "macOS", windows: "Windows", linux: "Linux", chromeos: "ChromeOS" };
+export const kinds: Record<DeviceKind, { label: string; icon: LucideIcon; color: string }> = {
+  phone: { label: "Phone", icon: Smartphone, color: "var(--color-kind-personal)" },
+  tablet: { label: "Tablet", icon: Tablet, color: "var(--color-kind-personal)" },
+  computer: { label: "Computer", icon: Laptop, color: "var(--color-kind-personal)" },
+  server: { label: "Server or storage", icon: Server, color: "var(--color-kind-work)" },
+  printer: { label: "Printer", icon: Printer, color: "var(--color-kind-work)" },
+  tv: { label: "TV", icon: Tv, color: "var(--color-kind-media)" },
+  speaker: { label: "Speaker", icon: Speaker, color: "var(--color-kind-media)" },
+  camera: { label: "Camera", icon: Cctv, color: "var(--color-kind-home)" },
+  console: { label: "Game console", icon: Gamepad2, color: "var(--color-kind-media)" },
+  "smart-home": { label: "Smart home", icon: Lightbulb, color: "var(--color-kind-home)" },
+  network: { label: "Network equipment", icon: Router, color: "var(--color-kind-network)" },
 };
-export const kindField: Field = { key: "kind", label: "Kind", type: "choice", none: "What the firewall finds out", options: () => Object.entries(kinds).map(([value, k]) => ({ value, label: k.label })) };
+export const kindOptions = () => Object.entries(kinds).map(([value, k]) => ({ value, label: k.label }));
+export const systemOptions = () => Object.entries(systems).map(([value, label]) => ({ value, label }));
+export const kindFields: Field[] = [
+  { key: "kind", label: "Kind", type: "choice", none: "What the firewall finds out", options: kindOptions },
+  { key: "system", label: "Operating system", type: "choice", none: "What the firewall finds out", options: systemOptions },
+];
+/** What a device is, for people. */
+export const whatOf = (d: Device) => [d.model ?? (d.kind && kinds[d.kind].label), d.system && systems[d.system]].filter(Boolean).join(" · ");
 
-export function KindIcon({ kind, size = 17 }: { kind?: DeviceKind; size?: number }) {
+export function KindIcon({ kind, size = 32 }: { kind?: DeviceKind; size?: number }) {
   const k = kind && kinds[kind];
   const Icon = k ? k.icon : CircleHelp;
-  return <Icon size={size} aria-label={k ? k.label : "Kind not known"} className="shrink-0 text-soft" />;
+  const color = k ? k.color : "var(--color-soft)";
+  return (
+    <span role="img" aria-label={k ? k.label : "Kind not known"} title={k ? k.label : "Kind not known"} className="inline-flex shrink-0 items-center justify-center rounded-md" style={{ width: size, height: size, color, background: `color-mix(in oklab, ${color} 16%, transparent)` }}>
+      <Icon size={Math.round(size * 0.62)} aria-hidden />
+    </span>
+  );
 }
 
 export const useFound = () => useQuery({ queryKey: ["devices"], queryFn: () => take(client.GET("/status/devices")), refetchInterval: 10000, enabled: live });
@@ -42,12 +56,61 @@ export const mapPage = (d: Device) => `/map?${new URLSearchParams({ device: keyO
 /** A name that the configuration takes, made from what the device is called. */
 const nameFrom = (s: string) => s.normalize("NFKD").replace(/[\u0300-\u036f'’]/g, "").replace(/[^A-Za-z0-9_-]+/g, "-").replace(/^[^A-Za-z]+|-+$/g, "").slice(0, 31);
 
+const nameOf = (d: Device) => nameFrom(d.name ?? [d.maker, d.kind].filter(Boolean).join(" "));
+
 /** The entry of the configuration for a device that was found. */
 const entryOf = (c: Config, d: Device) => {
   const plain = (m: string) => m.toLowerCase().replaceAll("-", ":");
   return c.devices.find((x) => (d.mac && x.macs?.some((m) => plain(m) === d.mac)) || (!d.mac && x.addresses?.some((a) => d.addresses.includes(a))));
 };
 const objectsOf = (c: Config, name?: string) => (name ? c.addresses.filter((a) => a.type === "device" && a.devices?.includes(name)).map((a) => a.name) : []);
+/** Objects that take a device by what it is. */
+const fitting = (c: Config, d: Device, known = entryOf(c, d)) => {
+  const kind = known?.kind ?? d.detectedKind ?? d.kind;
+  const system = known?.system ?? d.detectedSystem ?? d.system;
+  const fits = <T,>(wanted: T[] | undefined, is?: T) => !wanted?.length || (is !== undefined && wanted.includes(is));
+  return c.addresses.filter((a) => a.type === "device" && (a.kinds?.length || a.systems?.length) && fits(a.kinds, kind) && fits(a.systems, system)).map((a) => a.name);
+};
+
+/** Corrects what a device is. This is a setting of the named device, so it holds in every object. */
+export function Correct({ device, onClose }: { device: Device; onClose: () => void }) {
+  const draft = useDraft();
+  const edit = useEdit();
+  if (!draft.data) return null;
+  const { config } = draft.data;
+  const known = entryOf(config, device);
+  const found = { kind: known?.kind ? device.detectedKind : device.kind, system: known?.system ? device.detectedSystem : device.system };
+  const by = (label?: string) => (label ? `What the firewall found: ${label}` : "What the firewall finds out");
+  const fields: Field[] = [
+    ...(known ? [] : [{ key: "name", label: "Name of the device", help: "Letters, digits, dashes and underscores" } satisfies Field]),
+    { ...kindFields[0]!, none: by(found.kind && kinds[found.kind].label) },
+    { ...kindFields[1]!, none: by(found.system && systems[found.system]) },
+  ];
+  return (
+    <Editor
+      title={`What is ${titleOf(device)}?`}
+      fields={fields}
+      initial={{ name: known?.name ?? nameOf(device), kind: known?.kind, system: known?.system }}
+      config={config}
+      onClose={onClose}
+      onSave={async (i) => {
+        const name = known?.name ?? String(i.name ?? "").trim();
+        if (!name) throw new ApiError("Enter: name of the device", 0);
+        if (!known && config.devices.some((d) => d.name === name)) throw new ApiError(`There is another device named ${name}`, 0);
+        await edit.mutateAsync((c) => {
+          let d = c.devices.find((x) => x.name === name);
+          if (!d) c.devices.push((d = { name, ...(device.mac ? { macs: [device.mac] } : { addresses: device.addresses }) }));
+          for (const k of ["kind", "system"] as const) {
+            delete d[k];
+            if (i[k]) Object.assign(d, { [k]: i[k] });
+          }
+        });
+      }}
+    >
+      <p className="text-sm text-soft">Your choice wins over what the firewall finds out, on the map and in every object that takes devices by their kind or system. It works after the commit.</p>
+    </Editor>
+  );
+}
 
 /** Puts a device into an address object, and gives it a name first if it has none. */
 export function AddToObject({ device, onClose }: { device: Device; onClose: () => void }) {
@@ -57,7 +120,7 @@ export function AddToObject({ device, onClose }: { device: Device; onClose: () =
   if (!draft.data) return null;
   const { config } = draft.data;
   const known = entryOf(config, device);
-  const suggested = known?.name ?? nameFrom(device.name ?? [device.maker, device.kind].filter(Boolean).join(" "));
+  const suggested = known?.name ?? nameOf(device);
   const already = objectsOf(config, known?.name);
   const taken = new Set([...config.addresses, ...(config.subnets ?? []), ...(config.allocations ?? [])].map((x) => x.name));
   const free = (n: string) => {
@@ -187,12 +250,14 @@ export function Found() {
   const [kind, setKind] = useState("");
   const [search, setSearch] = useState("");
   const [adding, setAdding] = useState<Device | null>(null);
+  const [correcting, setCorrecting] = useState<Device | null>(null);
+  const [system, setSystem] = useState("");
   const [looking, setLooking] = useState("");
   const all = seen.data ?? [];
   const words = search.trim().toLowerCase().split(/\s+/).filter(Boolean);
   const found = all.filter((d) => {
     const text = [d.name, d.hostname, d.maker, d.model, d.mac, d.user, d.interface, ...d.addresses].join(" ").toLowerCase();
-    return (!zone || d.zone === zone) && (!kind || (d.kind ?? "none") === kind) && words.every((w) => text.includes(w));
+    return (!zone || d.zone === zone) && (!kind || (d.kind ?? "none") === kind) && (!system || d.system === system) && words.every((w) => text.includes(w));
   });
   // One without a hardware address is there now, such as over a VPN.
   const here = found.filter((d) => d.connected !== false);
@@ -232,7 +297,15 @@ export function Found() {
           ))}
           <option value="none">Not known</option>
         </select>
-        <input aria-label="Search devices" type="search" className="field min-w-48 flex-1" placeholder="Name, maker or address" value={search} onChange={(e) => setSearch(e.target.value)} />
+        <select aria-label="Operating system" className="field w-auto max-md:w-full" value={system} onChange={(e) => setSystem(e.target.value)}>
+          <option value="">All systems</option>
+          {systemOptions().filter((o) => all.some((d) => d.system === o.value)).map((o) => (
+            <option key={o.value} value={o.value}>
+              {o.label}
+            </option>
+          ))}
+        </select>
+        <input aria-label="Search devices" type="search" className="field min-w-36 flex-1" placeholder="Name, maker or address" value={search} onChange={(e) => setSearch(e.target.value)} />
         {operate && !off && (
           <Button onClick={() => void look()}>
             <RefreshCw size={16} /> Look now
@@ -244,10 +317,10 @@ export function Found() {
           <Notice tone={seen.error ? "bad" : "info"}>{seen.error?.message ?? looking}</Notice>
         </div>
       )}
-      <Table filtered head={["Device", "Maker", "Network", "Addresses", "User", "Seen", "Objects", ""]} empty={off ? "The firewall does not look for devices. Turn it on in the detection settings." : words.length || zone || kind ? "Nothing matches." : show === "away" ? "All known devices are connected." : seen.isPending ? "Loading…" : "No device found yet. The first search takes a minute."}>
+      <Table filtered head={["Device", "Maker", "Network", "Addresses", "User", "Seen", "Objects", ""]} empty={off ? "The firewall does not look for devices. Turn it on in the detection settings." : words.length || zone || kind || system ? "Nothing matches." : show === "away" ? "All known devices are connected." : seen.isPending ? "Loading…" : "No device found yet. The first search takes a minute."}>
         {shown.map((d) => {
           const known = config && entryOf(config, d);
-          const objects = config ? objectsOf(config, known?.name) : [];
+          const objects = config ? [...new Set([...objectsOf(config, known?.name), ...fitting(config, d, known)])] : [];
           return (
             <tr key={keyOf(d)} className={d.connected === false ? "opacity-60" : ""}>
               <Cell>
@@ -257,7 +330,10 @@ export function Found() {
                     <span className="flex flex-wrap items-center gap-x-2 font-medium">
                       {titleOf(d)} {isNew(d) && <Tag tone="good">new</Tag>}
                     </span>
-                    {(d.model || d.kind) && <span className="block text-xs text-soft">{d.model ?? kinds[d.kind!].label}</span>}
+                    <span className="block text-xs text-soft">
+                      {whatOf(d) || "Kind not known"}
+                      {(d.detectedKind || d.detectedSystem) && " · corrected"}
+                    </span>
                   </span>
                 </span>
               </Cell>
@@ -287,6 +363,11 @@ export function Found() {
                       <Activity size={16} />
                     </Link>
                   )}
+                  {operate && (
+                    <IconButton label={`Correct what ${titleOf(d)} is`} onClick={() => setCorrecting(d)}>
+                      <Pencil size={16} />
+                    </IconButton>
+                  )}
                   {operate &&
                     (objects.length ? (
                       <IconButton label={`Add ${titleOf(d)} to another object`} onClick={() => setAdding(d)}>
@@ -304,6 +385,7 @@ export function Found() {
         })}
       </Table>
       {adding && <AddToObject device={adding} onClose={() => setAdding(null)} />}
+      {correcting && <Correct device={correcting} onClose={() => setCorrecting(null)} />}
     </Panel>
   );
 }

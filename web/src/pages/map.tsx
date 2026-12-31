@@ -7,7 +7,7 @@ import { client, take, useInterfaces, useRights, useStatus } from "../api";
 import { colors, Legend, Ranking, Spark } from "../charts";
 import { logPage, word } from "../search";
 import { Button, IconButton, Notice, PageHead, Panel, rate, Tag } from "../ui";
-import { AddToObject, type Device, keyOf, kinds, KindIcon, titleOf, useFound } from "./found";
+import { AddToObject, Correct, type Device, keyOf, KindIcon, titleOf, useFound, whatOf } from "./found";
 
 type Port = components["schemas"]["MapInterface"];
 type Flow = components["schemas"]["DeviceFlow"];
@@ -136,6 +136,7 @@ const purpose = (f: Flow) => f.app ?? (f.port ? `${f.protocol} ${f.port}` : f.pr
 function Following({ spot, flows, pending, onClose }: { spot: Spot; flows: Flow[]; pending: boolean; onClose: () => void }) {
   const { operate } = useRights();
   const [adding, setAdding] = useState(false);
+  const [correcting, setCorrecting] = useState(false);
   const [past, setPast] = useState<{ key: string; receive: number[]; send: number[] }>({ key: spot.key, receive: [], send: [] });
   const latest = useRef(spot);
   latest.current = spot;
@@ -151,12 +152,10 @@ function Following({ spot, flows, pending, onClose }: { spot: Spot; flows: Flow[
   return (
     <section aria-label={`Traffic of ${titleOf(d)}`} className="az-card self-start overflow-hidden">
       <header className="flex items-start gap-2.5 border-b border-line px-4 py-3">
-        <span className="mt-0.5">
-          <KindIcon kind={d.kind} />
-        </span>
+        <KindIcon kind={d.kind} size={40} />
         <div className="min-w-0 flex-1">
           <h2 className="truncate font-semibold">{titleOf(d)}</h2>
-          <p className="text-xs text-soft">{[d.model ?? (d.kind && kinds[d.kind].label), d.maker, d.user].filter(Boolean).join(" · ") || "Kind not known"}</p>
+          <p className="text-xs text-soft">{[whatOf(d), d.maker, d.user].filter(Boolean).join(" · ") || "Kind not known"}</p>
           <p className="mt-0.5 font-mono text-xs break-all text-soft">{address}</p>
         </div>
         <IconButton label="Stop following" onClick={onClose}>
@@ -197,6 +196,7 @@ function Following({ spot, flows, pending, onClose }: { spot: Spot; flows: Flow[
             <Plus size={16} /> Add to object
           </Button>
         )}
+        {operate && <Button onClick={() => setCorrecting(true)}>Correct what it is</Button>}
         {address && (
           <>
             <Link className="az-btn az-btn--secondary" to={`/live?${new URLSearchParams({ address })}`}>
@@ -209,6 +209,7 @@ function Following({ spot, flows, pending, onClose }: { spot: Spot; flows: Flow[
         )}
       </div>
       {adding && <AddToObject device={d} onClose={() => setAdding(false)} />}
+      {correcting && <Correct device={d} onClose={() => setCorrecting(false)} />}
     </section>
   );
 }
@@ -250,8 +251,8 @@ export function NetworkMap() {
   const matches = (s: Spot) => !words || [titleOf(s.device), s.device.maker, s.device.mac, s.device.user, ...s.device.addresses].join(" ").toLowerCase().includes(words);
 
   // Where everything stands.
-  const inner = Math.max(width, 800);
-  const gap = Math.min(110, Math.max(44, (inner - 760) / 4));
+  const inner = Math.max(width, 760);
+  const gap = Math.min(110, Math.max(30, (inner - 760) / 4));
   const x = { line: 0, firewall: widths.line + gap, network: widths.line + widths.firewall + 2 * gap, device: widths.line + widths.firewall + widths.network + 3 * gap };
   let y = 8;
   const groups = networks.map((n) => {
@@ -324,7 +325,7 @@ export function NetworkMap() {
             </Link>
           </div>
           <div className="overflow-x-auto p-4">
-            <div ref={frame} className="relative" style={{ height, minWidth: 800 }}>
+            <div ref={frame} className="relative" style={{ height, minWidth: 760 }}>
               {width > 0 && (
                 <>
                   <svg aria-hidden width={inner} height={height} className="absolute inset-0">
@@ -363,14 +364,14 @@ export function NetworkMap() {
                           key={s.key}
                           type="button"
                           aria-pressed={s === chosen}
-                          title={[titleOf(s.device), s.device.maker, ...s.device.addresses].filter(Boolean).join("\n")}
+                          title={[titleOf(s.device), whatOf(s.device), s.device.maker, ...s.device.addresses].filter(Boolean).join("\n")}
                           onClick={() => follow(s === chosen ? "" : s.key)}
-                          className={`absolute flex items-center gap-2 rounded-md border bg-panel px-2.5 text-left transition-opacity hover:bg-hover ${s === chosen || lit.has(s.key) ? "border-accent" : "border-line"} ${chosen && s !== chosen && !lit.has(s.key) ? "opacity-35 hover:opacity-100" : ""}`}
+                          className={`absolute flex items-center gap-2 rounded-md border bg-panel px-1.5 pr-2.5 text-left transition-opacity hover:bg-hover ${s === chosen || lit.has(s.key) ? "border-accent" : "border-line"} ${chosen && s !== chosen && !lit.has(s.key) ? "opacity-35 hover:opacity-100" : ""}`}
                           style={{ left: x.device, top: top + i * row + 3, width: Math.min(420, inner - x.device), height: row - 6 }}
                         >
-                          <KindIcon kind={s.device.kind} size={15} />
+                          <KindIcon kind={s.device.kind} size={26} />
                           <span className="min-w-0 flex-1 truncate">{titleOf(s.device)}</span>
-                          {s.receive + s.send > 0 && <Rates of={s} />}
+                          {s.receive + s.send > 0 && (inner - x.device < 290 ? <span className="text-xs whitespace-nowrap text-soft tabular-nums">{rate(s.receive + s.send)}</span> : <Rates of={s} />)}
                         </button>
                       ))}
                       {(!whole || (all.length > few + 1 && !words)) && (
