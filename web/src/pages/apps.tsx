@@ -60,7 +60,7 @@ export function Apps() {
         <input aria-label="Search known apps" type="search" className="field" placeholder="Search known apps" value={search} onChange={(e) => setSearch(e.target.value)} />
       </div>
       <Panel title="Known apps">
-        <Table head={["App", "Name in policies", "Category"]} empty={catalog.isPending ? "Loading…" : (catalog.error?.message ?? "Nothing matches.")}>
+        <Table filtered head={["App", "Name in policies", "Category"]} empty={catalog.isPending ? "Loading…" : (catalog.error?.message ?? "Nothing matches.")}>
           {found.map((a) => (
             <tr key={a.name}>
               <Cell className="font-medium">{a.title}</Cell>
