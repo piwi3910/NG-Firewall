@@ -398,7 +398,7 @@ def shells(con, token):
 
     def ssh(who, *cmd, password=None, extra=(), program="ssh", **kw):
         with_password = ["-o", "PubkeyAuthentication=no", "-o", "NumberOfPasswordPrompts=1"] if password else ["-i", key, "-o", "IdentitiesOnly=yes", "-o", "BatchMode=yes"]
-        r = subprocess.run((["sshpass", "-p", password] if password else []) + [program, "-F", "none", "-o", "StrictHostKeyChecking=no", "-o", "UserKnownHostsFile=/dev/null", "-o", "LogLevel=ERROR", *with_password, *extra,
+        r = subprocess.run((["sshpass", "-p", password] if password else []) + [program, "-F", "none", *extra, "-o", "StrictHostKeyChecking=no", "-o", "UserKnownHostsFile=/dev/null", "-o", "LogLevel=ERROR", *with_password,
                            who + "@192.168.1.1", *cmd], capture_output=True, text=True, timeout=60 * SLOW, **kw)
         return r.returncode, r.stdout + r.stderr
 
@@ -587,6 +587,9 @@ def upgrade(con, token, vm):
         code, out = con.run("systemctl --failed --no-legend --plain")
         assert not re.search(r"\.(service|mount|timer)\s", out), "failed units: " + out
         assert subprocess.run(["ping", "-c", "3", "-W", "2", "-I", "ngfwlan", "10.0.2.2"], capture_output=True).returncode == 0, "no forwarding"
+        code, out = con.run("cat /etc/resolv.conf; getent ahosts github.com")
+        assert code == 0, "the firewall itself finds no names: " + out
+        print(out, flush=True)
         return st["softwareVersion"]
     old = kept(token)
     token, s = install_update(args.upgrade, token)
