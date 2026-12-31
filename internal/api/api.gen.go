@@ -8283,6 +8283,9 @@ type Hardware struct {
 	// Memory In bytes
 	Memory HardwareMemory `json:"memory"`
 
+	// NoFans Why there are no fans, if there are none
+	NoFans *string `json:"noFans,omitempty"`
+
 	// Ports Ports of network cards
 	Ports []HardwarePort `json:"ports"`
 
@@ -8294,8 +8297,14 @@ type Hardware struct {
 	Processor HardwareProcessor `json:"processor"`
 
 	// Readings Voltages and power
-	Readings     []HardwareReading     `json:"readings"`
-	Temperatures []HardwareTemperature `json:"temperatures"`
+	Readings []HardwareReading `json:"readings"`
+
+	// SensorChips Names that Linux gives the chips with sensors it found
+	SensorChips []string `json:"sensorChips"`
+
+	// SensorDrivers Drivers for chips of the mainboard that were tried at the start
+	SensorDrivers []HardwareSensorDriver `json:"sensorDrivers"`
+	Temperatures  []HardwareTemperature  `json:"temperatures"`
 
 	// Time When this was measured
 	Time time.Time `json:"time"`
@@ -8591,6 +8600,16 @@ type HardwareReading struct {
 
 // HardwareReadingUnit defines model for HardwareReading.Unit.
 type HardwareReadingUnit string
+
+// HardwareSensorDriver defines model for HardwareSensorDriver.
+type HardwareSensorDriver struct {
+	// Error Why it did not load
+	Error *string `json:"error,omitempty"`
+
+	// Loaded It found its chip
+	Loaded bool   `json:"loaded"`
+	Name   string `json:"name"`
+}
 
 // HardwareSeries defines model for HardwareSeries.
 type HardwareSeries struct {

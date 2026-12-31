@@ -4331,6 +4331,12 @@ export interface components {
             memory: components["schemas"]["HardwareMemory"];
             temperatures: components["schemas"]["HardwareTemperature"][];
             fans: components["schemas"]["HardwareFan"][];
+            /** @description Why there are no fans, if there are none */
+            noFans?: string;
+            /** @description Names that Linux gives the chips with sensors it found */
+            sensorChips: string[];
+            /** @description Drivers for chips of the mainboard that were tried at the start */
+            sensorDrivers: components["schemas"]["HardwareSensorDriver"][];
             /** @description Voltages and power */
             readings: components["schemas"]["HardwareReading"][];
             fileSystems: components["schemas"]["HardwareFileSystem"][];
@@ -4492,6 +4498,13 @@ export interface components {
             rpm: number;
             /** @description It turned before and does not now */
             stopped: boolean;
+        };
+        HardwareSensorDriver: {
+            name: string;
+            /** @description It found its chip */
+            loaded: boolean;
+            /** @description Why it did not load */
+            error?: string;
         };
         HardwareReading: {
             name: string;
