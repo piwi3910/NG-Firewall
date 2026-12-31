@@ -23,7 +23,7 @@ command line in the style of Cisco and Juniper both use one API, described in
 
 | | |
 | --- | --- |
-| **Firewall** | One [policy](docs/policies.md) for zone, address, user, device, [app](docs/apps.md), [intrusion prevention](docs/intrusion-prevention.md) and [decryption](docs/decryption.md). Shared address objects, an [address plan](docs/address-plan.md) for one or many firewalls, NAT, [threat blocking](docs/threat-blocking.md), [DNS filtering](docs/dns-filtering.md) |
+| **Firewall** | One [policy](docs/policies.md) for zone, address, user, device, [app](docs/apps.md), [intrusion prevention](docs/intrusion-prevention.md) and [decryption](docs/decryption.md). Shared address objects, an [address plan](docs/address-plan.md) for one or many firewalls, NAT, [tags](docs/tags.md) on traffic and routes, [threat blocking](docs/threat-blocking.md), [DNS filtering](docs/dns-filtering.md) |
 | **Internet** | [PPPoE, DHCP, VLANs, bridges, bonds](docs/home-network.md), [4G and 5G](docs/mobile-power.md), [IPv6, NAT64, DS-Lite, MAP and 6rd](docs/ipv6.md), traffic shaping, dynamic DNS, IPTV |
 | **Routing** | [BGP, OSPF, IS-IS, RIP, BFD, EVPN, VRFs, policy routes and tunnels](docs/routing.md), [SD-WAN](docs/sd-wan.md) with acceleration |
 | **VPN** | [WireGuard with QR codes, IPsec, Tailscale, Cloudflare Tunnel](docs/vpn.md) |

@@ -69,10 +69,11 @@ Connection and packet marks are shared, so always set them with a mask:
 | Bits | Used by |
 | --- | --- |
 | `0xff000000` | Policy routing and SD-WAN, with rule priorities 500 to 999, 32700, 32701 and 32770 |
+| `0x00000fff` | The tag of a connection, on the connection mark. Packets use these bits for other things |
 | `0x00070000` | Inspection |
 | `0x00400000` | Packets between the two halves of the decrypting proxy, with rule priority 400 and conntrack zone 1 |
 | `0x00300000` | Whether the app of a connection is known |
-| `0x00003fff` | The app of a packet on its way through the forward chain |
+| `0x00003fff` | On packets only: the app of a packet on its way through the forward chain |
 | `0x00808000` | Acceleration between sites, on connections and packets, with rule priorities 401 and 410 and conntrack zone 2 |
 | `0x00004000` | Packets between two accelerating firewalls |
 | `0x00200000` | Packets of devices with a speed limit, which skip the fast path |

@@ -37,6 +37,8 @@ type Settings struct {
 	// are zero without policy routes.
 	WayMask uint32 `json:"wayMask,omitempty"`
 	WayBack uint32 `json:"wayBack,omitempty"`
+	// TagMask has the bits with the tag of a connection, when there are tags.
+	TagMask uint32 `json:"tagMask,omitempty"`
 
 	// Policies are those that the app of a connection may choose, by label.
 	// Apps are the user's own. Without policies about apps it is null, and
@@ -57,6 +59,7 @@ type Policy struct {
 	Apps    []string         `json:"apps,omitempty"`
 	Action  api.PolicyAction `json:"action"`
 	Mark    uint32           `json:"mark"`
+	Tag     uint32           `json:"tag,omitempty"` // replaces the one of the connection
 	Decrypt bool             `json:"decrypt"`
 	Log     bool             `json:"log"`
 	// Learn4 and Learn6 are the kernel's lists for the sources, if any.

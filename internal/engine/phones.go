@@ -310,7 +310,7 @@ func makeTunnel(c *model.Config, name, host string, live func(string) ([]netip.A
 	}
 	for _, z := range net {
 		if !slices.ContainsFunc(c.SourceNat, func(n api.SourceNat) bool {
-			return !model.Bool(n.Disabled) && n.To == z && (model.Str(n.From) == "" || *n.From == name) && len(model.List(n.Sources)) == 0 && model.Bool(n.Ipv6)
+			return !model.Bool(n.Disabled) && n.To == z && (model.Str(n.From) == "" || *n.From == name) && len(model.List(n.Sources))+len(model.List(n.Tags)) == 0 && model.Bool(n.Ipv6)
 		}) {
 			// The private IPv6 network of the tunnel needs it too.
 			n := api.SourceNat{From: &name, To: z, Ipv6: model.Ptr(true)}

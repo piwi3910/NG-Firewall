@@ -79,6 +79,7 @@ const nameRule = "Use up to 31 letters, digits, dashes and underscores, starting
 
 // features check the parts of the configuration that have their own file.
 var features = []func(v *checker){
+	(*checker).tags,
 	(*checker).vpn,
 	(*checker).access,
 	(*checker).monitoring,
@@ -460,7 +461,7 @@ func (v *checker) addresses(addrs map[string]api.Address, ifaces map[string]api.
 			if u, err := url.Parse(Str(a.Url)); err != nil || u.Host == "" || (u.Scheme != "https" && u.Scheme != "http") {
 				v.add(p("url"), "Enter an http or https address")
 			}
-		case api.AddressTypeDynamic, api.AddressTypeInterface:
+		case api.AddressTypeDynamic, api.AddressTypeInterface, api.AddressTypeZone, api.AddressTypeDevice, api.AddressTypeUser, api.AddressTypeTag: // see tags.go
 		default:
 			v.add(p("type"), "%q is not an object type", a.Type)
 		}

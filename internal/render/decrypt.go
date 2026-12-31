@@ -49,6 +49,9 @@ func decryption(r *Rendered, c model.Config, _ objects.Contents) {
 	if len(paths(c)) > 0 {
 		s.WayMask, s.WayBack = pathMask, returnFlag
 	}
+	if len(model.List(c.Tags)) > 0 {
+		s.TagMask = model.TagMask
+	}
 	if model.IdentifiesApps(c) {
 		s.Apps = model.OwnApps(c)
 	}
@@ -60,6 +63,9 @@ func decryption(r *Rendered, c model.Config, _ objects.Contents) {
 		}
 		x := decrypt.Policy{Label: label, Name: p.Name, Apps: model.List(p.Apps), Action: p.Action, Mark: marks[model.PolicyIps(c, p)],
 			Decrypt: model.PolicyDecrypts(c, p), Log: model.Bool(p.Log)}
+		if t, ok := model.Tag(c, model.Str(p.SetTag)); ok {
+			x.Tag = uint32(t.Number)
+		}
 		if model.Str(p.AddSourceTo) != "" {
 			x.Learn4, x.Learn6 = Table+" "+LearnSet(true, p.Name), Table+" "+LearnSet(false, p.Name)
 		}
@@ -178,7 +184,7 @@ func (n *nft) decrypt(zones map[string]api.Zone) {
 				verdict = n.redirect(p)
 			}
 			n.line("  chain %s {", n.gate(p, "d_"))
-			n.line("%s", "    "+strings.Join(n.match(p.Sources, p.Destinations, p.Services, verdict), "\n    "))
+			n.line("%s", "    "+strings.Join(n.match(p.Sources, p.Destinations, p.Services, n.tagged(p.Tags)+verdict), "\n    "))
 			n.line("  }")
 		}
 	}
@@ -228,7 +234,7 @@ func (n *nft) redirect(p api.Policy) string {
 	}
 	v := fmt.Sprintf("counter name policy_%s ", p.Name)
 	v += fmt.Sprintf(`log prefix "%s %s %s" group %d snaplen 128 `, kind, p.Name, p.Action, LogGroup)
-	v += fmt.Sprintf("ct mark set ct mark and 0x%08x or 0x%08x ", ^uint32(markMask), marks[mode])
+	v += setTag(n.c, p.SetTag) + fmt.Sprintf("ct mark set ct mark and 0x%08x or 0x%08x ", ^uint32(markMask), marks[mode])
 	if model.Str(p.AddSourceTo) == "" {
 		return v + fmt.Sprintf("meta l4proto tcp redirect to :%d", decryptPorts[mode])
 	}

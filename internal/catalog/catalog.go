@@ -480,7 +480,7 @@ func network(c *model.Config) string {
 			c.Policies = append(c.Policies, api.Policy{Name: rule, From: name, To: z, Action: api.PolicyActionAllow})
 		}
 		all := func(n api.SourceNat) bool {
-			return n.To == z && !model.Bool(n.Disabled) && model.Str(n.From) == "" && len(model.List(n.Sources)) == 0
+			return n.To == z && !model.Bool(n.Disabled) && model.Str(n.From) == "" && len(model.List(n.Sources))+len(model.List(n.Tags)) == 0
 		}
 		if !slices.ContainsFunc(c.SourceNat, all) && !slices.ContainsFunc(c.SourceNat, func(n api.SourceNat) bool { return n.Name == rule }) {
 			c.SourceNat = append(c.SourceNat, api.SourceNat{Name: rule, From: model.Ptr(name), To: z})
@@ -559,7 +559,7 @@ func open(c *model.Config, a App, name string, to netip.Addr, zone string, from 
 		// Exceptions that somebody made before stay in force. Only a policy that
 		// stops everything else would hide the new one.
 		at := slices.IndexFunc(c.Policies, func(x api.Policy) bool {
-			return x.From == z && x.To == zone && x.Action != api.PolicyActionAllow && len(model.List(x.Sources))+len(model.List(x.Users))+len(model.List(x.Destinations))+len(model.List(x.Services))+len(model.List(x.Apps)) == 0
+			return x.From == z && x.To == zone && x.Action != api.PolicyActionAllow && len(model.List(x.Sources))+len(model.List(x.Users))+len(model.List(x.Destinations))+len(model.List(x.Services))+len(model.List(x.Apps))+len(model.List(x.Tags)) == 0
 		})
 		if at < 0 {
 			at = len(c.Policies)

@@ -42,7 +42,7 @@ func (e *Engine) Effective() model.Config { return model.Effective(e.View()) }
 // resolve finds the current contents of all objects, and the addresses of the
 // users in policies.
 func (e *Engine) resolve(c model.Config) objects.Contents {
-	out := e.objects.Resolve(c.Addresses)
+	out := e.objects.Resolve(c)
 	for _, p := range c.Policies {
 		if len(model.List(p.Users)) > 0 {
 			out[render.PolicyUsers(p.Name)] = e.identities.Resolve(c, p)

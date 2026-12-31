@@ -24,6 +24,7 @@ type nft struct {
 	c        model.Config
 	contents objects.Contents
 	used     map[string]bool // objects that need sets
+	macs     map[string]bool // objects with hardware addresses
 	dnsPorts []int           // where questions about names may have been sent
 	apps     *apps.Catalog   // see catalog
 	vrfOf    map[string]string
@@ -153,7 +154,7 @@ func Ruleset(c model.Config, contents objects.Contents, fastPath []string) strin
 
 func ruleset(c model.Config, contents objects.Contents, steer Steering, guests []SignedIn, fastPath []string) string {
 	contents = WithNat64(c, contents)
-	n := &nft{c: c, contents: contents, used: usedObjects(c), via: viaLink(c), vrfOf: model.VrfOf(c), paths: paths(c), steer: steer}
+	n := &nft{c: c, contents: contents, used: usedObjects(c), macs: map[string]bool{}, via: viaLink(c), vrfOf: model.VrfOf(c), paths: paths(c), steer: steer}
 	zones := map[string]api.Zone{}
 	for _, z := range c.Zones {
 		if len(z.Interfaces) > 0 {
@@ -165,6 +166,7 @@ func ruleset(c model.Config, contents objects.Contents, steer Steering, guests [
 	n.line("delete table %s", Table)
 	n.line("table %s {", Table)
 	n.sets()
+	n.macSets()
 	if len(fastPath) > 0 {
 		n.line("  flowtable fast {")
 		n.line("    hook ingress priority filter")
@@ -190,6 +192,7 @@ func ruleset(c model.Config, contents objects.Contents, steer Steering, guests [
 	n.guestChains(guests)
 	n.antiSpoof()
 	n.vrfConnections()
+	n.tagging(zones)
 	n.policyRoutes(zones)
 	n.accelerate()
 	n.input(zones)
@@ -410,7 +413,7 @@ func (n *nft) forward(zones map[string]api.Zone, fastPath bool) {
 	if len(modes) > 0 {
 		offload += notInspected
 	}
-	offload += notAccelerated(n.c)
+	offload += notAccelerated(n.c) + notPrioritized(n.c)
 	if limited {
 		offload += unlimited
 	}
@@ -511,7 +514,7 @@ func (n *nft) policies(pairs []pair) {
 			verdict = "goto app_" + p.Name
 		}
 		n.line("  chain %s {", n.userGate(p))
-		n.line("%s", "    "+strings.Join(n.match(p.Sources, p.Destinations, p.Services, verdict), "\n    "))
+		n.line("%s", "    "+strings.Join(n.match(p.Sources, p.Destinations, p.Services, n.tagged(p.Tags)+verdict), "\n    "))
 		n.line("  }")
 	}
 }
@@ -525,7 +528,7 @@ var verdicts = map[api.PolicyAction]string{
 // verdict writes what happens to a connection that p matches. All ways to match
 // a policy end here.
 func (n *nft) verdict(p api.Policy) string {
-	v, end := "", verdicts[p.Action]
+	v, end := setTag(n.c, p.SetTag), verdicts[p.Action]
 	allowed := uint32(0)
 	if p.To != model.Firewall && model.IdentifiesApps(n.c) {
 		end, allowed = n.decided(p), appAllowed
@@ -568,6 +571,14 @@ func (n *nft) match(sources, destinations, services *[]string, verdict string) [
 						m += fmt.Sprintf("%s daddr @%s ", ip, setName(v4, d))
 					}
 					addr = append(addr, m)
+					if n.macs[s] && (v4 || d != "") {
+						// Also before the IP address of the device is known.
+						m = fmt.Sprintf("ether saddr @%s ", macSet(s))
+						if d != "" {
+							m = fmt.Sprintf("%s daddr @%s ", ip, setName(v4, d)) + m
+						}
+						addr = append(addr, m)
+					}
 				}
 			}
 		}
@@ -709,7 +720,7 @@ func (n *nft) nat(zones map[string]api.Zone) {
 			if a := model.Str(r.Address); a != "" {
 				dst = ip + " daddr " + a
 			}
-			n.line("    iifname %s meta nfproto %s %s %s dport %s dnat %s to %s", quoted(ifs), family, dst, r.Protocol, r.Port, ip, target)
+			n.line("    iifname %s meta nfproto %s %s %s%s dport %s dnat %s to %s", quoted(ifs), family, dst, n.tagged(r.Tags), r.Protocol, r.Port, ip, target)
 		}
 	}
 	n.guestRedirect()
@@ -768,7 +779,7 @@ func (n *nft) nat(zones map[string]api.Zone) {
 					continue
 				}
 				for _, s := range sources {
-					n.line("    %soifname %s meta nfproto %s %s%s", f, quoted(z.Interfaces), family, s, action)
+					n.line("    %soifname %s meta nfproto %s %s%s%s", f, quoted(z.Interfaces), family, s, n.tagged(r.Tags), action)
 				}
 			}
 		}

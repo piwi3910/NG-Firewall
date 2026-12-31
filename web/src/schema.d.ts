@@ -2519,6 +2519,8 @@ export interface components {
             sentBytes: number;
             /** Format: int64 */
             receivedBytes: number;
+            /** @description Tag of the connection */
+            tag?: string;
             /** @description Handled by the kernel flow table */
             fastPath: boolean;
             expiresSeconds?: number;
@@ -2572,6 +2574,7 @@ export interface components {
             interface?: string;
             /** @description Name of an app, for policies that decide by app */
             app?: string;
+            dscp?: components["schemas"]["Dscp"];
             /** @description Use the draft instead of the running configuration */
             draft?: boolean;
         };
@@ -2586,6 +2589,8 @@ export interface components {
             from?: string;
             /** @description Zone of the destination */
             to?: string;
+            /** @description Tag that the connection ends up with */
+            tag?: string;
             /** @description What happens to the traffic, in order */
             steps: string[];
         };
@@ -3151,6 +3156,10 @@ export interface components {
             addresses: components["schemas"]["Address"][];
             /** @description Named protocols and ports */
             services: components["schemas"]["Service"][];
+            /** @description Marks for traffic and routes, such as voice or backup. Tagging rules, policies and routes set them, and most features can match them */
+            tags?: components["schemas"]["Tag"][];
+            /** @description Rules that tag new connections before they are translated and routed. The first match decides */
+            tagging?: components["schemas"]["TagRule"][];
             /** @description Rules for traffic between zones. The first match decides; no match is denied */
             policies: components["schemas"]["Policy"][];
             /** @description Replace the sender's address, such as to share one internet address */
@@ -4031,17 +4040,27 @@ export interface components {
             /**
              * @description static lists addresses, group joins other objects, dns follows host names, feed downloads
              *     a list, dynamic is filled through the API while the firewall runs, interface follows the
-             *     networks of interfaces, also when the provider changes the IPv6 prefix
+             *     networks of interfaces, also when the provider changes the IPv6 prefix, zone follows the
+             *     networks behind a zone, device and user follow the addresses that devices, users and groups
+             *     have now, tag follows the routes with a tag
              * @default static
              * @enum {string}
              */
-            type: "static" | "group" | "dns" | "feed" | "dynamic" | "interface";
+            type: "static" | "group" | "dns" | "feed" | "dynamic" | "interface" | "zone" | "device" | "user" | "tag";
             /** @description Static - host, network or range, such as 10.0.0.5, 10.0.0.0/22 or 10.0.0.5-10.0.0.9. Dns - host names */
             values?: string[];
             /** @description Objects joined by a group */
             members?: string[];
             /** @description Interfaces whose IPv4 and IPv6 networks an interface object holds */
             interfaces?: string[];
+            /** @description Zones for a zone object. It holds the networks on their interfaces and those that static routes and tunnels reach through them, without the default route */
+            zones?: string[];
+            /** @description Devices for a device object */
+            devices?: string[];
+            /** @description Users and groups for a user object. It holds the addresses of their devices, sign-ins and VPN connections */
+            users?: string[];
+            /** @description Tags for a tag object. It holds the networks of all routes with one of them */
+            tags?: string[];
             /** @description For an interface object, only the device whose IPv6 address ends like this, such as ::10. It stays right when the prefix changes */
             hostPart?: string;
             /** @description Address of a feed. One host, network or range per line */
@@ -4069,6 +4088,51 @@ export interface components {
             /** @description Services joined by a group */
             members?: string[];
         };
+        /**
+         * @description Priority in the header of packets (DSCP), such as ef for calls. On a tag, every packet with the tag leaves with it, so shaping and other routers follow. Such connections skip the fast path
+         * @enum {string}
+         */
+        Dscp: "cs0" | "cs1" | "cs2" | "cs3" | "cs4" | "cs5" | "cs6" | "cs7" | "af11" | "af12" | "af13" | "af21" | "af22" | "af23" | "af31" | "af32" | "af33" | "af41" | "af42" | "af43" | "ef";
+        Tag: {
+            name: components["schemas"]["Name"];
+            /** @description Free text */
+            description?: string;
+            /**
+             * @description Identifies the tag on connections, and on routes in OSPF and RIP. Every tag has its own
+             * @default 0
+             */
+            number: number;
+            dscp?: components["schemas"]["Dscp"];
+            /**
+             * Format: int64
+             * @description Number on routes, when other routers use another one than the number above
+             */
+            routeNumber?: number;
+            /** @description BGP community that stands for the tag, such as 65001:100 */
+            community?: string;
+        };
+        TagRule: {
+            name: components["schemas"]["Name"];
+            /** @description Free text */
+            description?: string;
+            /** @description Skip this rule */
+            disabled?: boolean;
+            /** @description Zone where the traffic comes in. Empty means any */
+            from?: string;
+            /** @description Address objects the traffic comes from. Empty means any */
+            sources?: string[];
+            /** @description Address objects the traffic goes to, before a port forward changes it. Empty means any */
+            destinations?: string[];
+            /** @description Service objects. Empty means any */
+            services?: string[];
+            /** @description Priorities (DSCP) that the first packet carries, one of them. Empty means any */
+            dscp?: components["schemas"]["Dscp"][];
+            /**
+             * @description Tag for the connection
+             * @default
+             */
+            tag: string;
+        };
         Policy: {
             name: components["schemas"]["Name"];
             /** @description Free text */
@@ -4095,6 +4159,10 @@ export interface components {
             services?: string[];
             /** @description Apps and categories of apps, on any port. Empty means any. A connection that could match gets through until its first data shows the app */
             apps?: string[];
+            /** @description Tags of the traffic, one of them. Empty means any */
+            tags?: string[];
+            /** @description Tag for the connections that match, in place of the one they have. The way out is chosen before, so use a tagging rule for that */
+            setTag?: string;
             /**
              * @description Deny drops silently, reject tells the sender
              * @default deny
@@ -4126,6 +4194,8 @@ export interface components {
             to: string;
             /** @description Address objects to translate. Empty means any */
             sources?: string[];
+            /** @description Tags of the traffic, one of them. Empty means any */
+            tags?: string[];
             /** @description IPv4 or IPv6 address to use. Empty means the address of the outgoing port */
             address?: string;
             /** @description Also translate IPv6 to the address of the outgoing port. Only for connections that give no prefix for the inside networks, such as a backup line */
@@ -4146,6 +4216,8 @@ export interface components {
              * @default
              */
             from: string;
+            /** @description Tags of the traffic, one of them. Empty means any */
+            tags?: string[];
             /** @description Address the traffic is sent to, of the same kind as the target. Empty means any address of the firewall */
             address?: string;
             /**
@@ -4179,6 +4251,8 @@ export interface components {
             gateway: string;
             /** @description Lower wins when routes compete */
             metric?: number;
+            /** @description Tag for this route. Routing protocols announce it along, and an address object can hold all routes with a tag */
+            tag?: string;
             /** @description Monitor that tells whether this gateway works */
             monitor?: string;
             /** @description Next router while the monitor is down */
@@ -4201,6 +4275,8 @@ export interface components {
             destinations?: string[];
             /** @description Service objects. Empty means any */
             services?: string[];
+            /** @description Tags of the traffic, one of them. Empty means any */
+            tags?: string[];
             /** @description Next router. Leave it empty for an interface that knows its own */
             gateway?: string;
             /** @description Interface to leave through, for tunnels, PPPoE and DHCP */
@@ -4440,6 +4516,8 @@ export interface components {
             networks?: string[];
             /** @description Other routes to announce. A default route is never among them */
             redistribute?: ("connected" | "static" | "ospf" | "isis" | "rip")[];
+            /** @description Announce only those other routes that have one of these tags. Empty announces all */
+            redistributeTags?: string[];
             /** @description Equally good ways to use at the same time. 1 unless set */
             maxPaths?: number;
             /** @description Routers to exchange routes with */
@@ -4479,6 +4557,12 @@ export interface components {
             accept?: string[];
             /** @description Address objects. Only networks inside them are announced. Empty announces all */
             announce?: string[];
+            /** @description Tag for all routes from this neighbor that have none of their own */
+            tag?: string;
+            /** @description Accept only routes with the community of one of these tags. Empty accepts all */
+            acceptTags?: string[];
+            /** @description Announce only routes with one of these tags. Empty announces all */
+            announceTags?: string[];
         };
         /** @description OSPF, on as soon as it has an interface */
         Ospf: {
@@ -4486,6 +4570,8 @@ export interface components {
             ipv6?: boolean;
             /** @description Other routes to announce. A default route is never among them */
             redistribute?: ("connected" | "static" | "bgp" | "isis" | "rip")[];
+            /** @description Announce only those other routes that have one of these tags. Empty announces all */
+            redistributeTags?: string[];
             /** @description Announce a default route while this firewall has one */
             defaultRoute?: boolean;
             /** @description Interfaces that take part */
@@ -4539,6 +4625,8 @@ export interface components {
             level?: "level-1" | "level-2" | "level-1-2";
             /** @description Other routes to announce. A default route is never among them */
             redistribute?: ("connected" | "static" | "bgp" | "ospf" | "rip")[];
+            /** @description Announce only those other routes that have one of these tags. Empty announces all */
+            redistributeTags?: string[];
             /** @description Announce a default route while this firewall has one */
             defaultRoute?: boolean;
             /** @description Interfaces that take part */
@@ -4567,6 +4655,8 @@ export interface components {
             ipv6?: boolean;
             /** @description Other routes to announce. A default route is never among them */
             redistribute?: ("connected" | "static" | "bgp" | "ospf" | "isis")[];
+            /** @description Announce only those other routes that have one of these tags. Empty announces all */
+            redistributeTags?: string[];
             /** @description Announce a default route */
             defaultRoute?: boolean;
             /** @description Interfaces that take part */
@@ -4907,6 +4997,8 @@ export interface components {
             zones?: string[];
             /** @description Only count traffic with these zones, such as the one of the internet. Empty counts all traffic through the firewall */
             with?: string[];
+            /** @description Only limit traffic with one of these tags. Empty limits all */
+            tags?: string[];
             /** @description Speed a device can receive with, in Mbit/s. Empty is not limited */
             downloadMbit?: number;
             /** @description Speed a device can send with, in Mbit/s. Empty is not limited */
@@ -7397,6 +7489,8 @@ export interface operations {
                 port?: number;
                 /** @description Such as tcp, udp or icmp */
                 protocol?: string;
+                /** @description Only connections with this tag */
+                tag?: string;
                 limit?: number;
             };
             header?: never;
