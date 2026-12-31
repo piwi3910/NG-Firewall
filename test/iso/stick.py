@@ -19,12 +19,12 @@ SLOW = 1 if os.access("/dev/kvm", os.W_OK) else 6
 class VM:
     def __init__(self, name, *extra, uefi=False, stick=True):
         self.name, self.log = name, W(name + ".log")
-        for f in (self.log, W("monitor")):
+        for f in (self.log, W("monitor"), W("serial")):
             if os.path.exists(f):
                 os.remove(f)
         cmd = ["qemu-system-x86_64", "-machine", "q35", "-cpu", "max", "-smp", "2", "-m", "3072", "-display", "none", "-nic", "user,model=e1000e,restrict=on", "-nic", "user,model=igb,restrict=on",
                "-drive", f"file={W('disk.qcow2')},if=none,id=disk", "-device", "nvme,drive=disk,serial=disk,bootindex=2",
-               "-serial", "file:" + self.log, "-monitor", f"unix:{W('monitor')},server=on,wait=off", *extra]
+               "-chardev", f"socket,id=ser,path={W('serial')},server=on,wait=off,logfile={self.log}", "-serial", "chardev:ser", "-monitor", f"unix:{W('monitor')},server=on,wait=off", *extra]
         if SLOW == 1:
             cmd += ["-enable-kvm"]
         if stick:
@@ -57,6 +57,12 @@ class VM:
                 s.sendall(f"sendkey {k}\n".encode())
                 time.sleep(0.15)
 
+    def type(self, text):
+        with socket.socket(socket.AF_UNIX) as s:
+            s.connect(W("serial"))
+            s.sendall(text.encode())
+            time.sleep(2)
+
     def wait(self, what, pattern, seconds, press=()):
         end = time.time() + seconds * SLOW
         while time.time() < end:
@@ -75,21 +81,26 @@ subprocess.run(["qemu-img", "create", "-q", "-f", "qcow2", W("disk.qcow2"), "16G
 shutil.copy(args.iso, W("stick.img"))
 os.truncate(W("stick.img"), 64 * 10**9)
 
-# The question for the password comes after the answers on the stick were read.
-question = r"Set up users and passwords"
+def questions(vm):
+    """The questions of a new installation, in their order."""
+    vm.wait("question for the keyboard", "Configure the keyboard", 240, press=("home", "down", "ret") if vm.name == "uefi" else (*"serial", "ret"))
+    vm.type("\r")
+    vm.wait("question for the password", "Set up users and passwords", 240)
+
+
 with VM("uefi", uefi=True) as vm:
     # An Enter that comes before the other keys starts the first entry, which is silent here.
     vm.wait("menu", "executed automatically in", 60)
-    vm.wait("installer", question, 240, press=("home", "down", "ret"))
+    questions(vm)
     print("starts from a USB stick with UEFI", flush=True)
 with VM("bios") as vm:
-    vm.wait("installer", question, 240, press=(*"serial", "ret"))
+    questions(vm)
     print("starts from a USB stick with BIOS", flush=True)
 
 for f in ("vmlinuz", "initrd.gz"):
     subprocess.run(["xorriso", "-osirrox", "on", "-indev", args.iso, "-extract", "/install.amd/" + f, W(f)], check=True, stderr=subprocess.DEVNULL)
 answers = ["file=/cdrom/ngfw/preseed.cfg", "auto=true", "priority=critical", "DEBIAN_FRONTEND=text",
-           "passwd/root-password=install-test-root", "passwd/root-password-again=install-test-root", "partman-auto/disk=/dev/nvme0n1",
+           "passwd/root-password=install-test-root", "passwd/root-password-again=install-test-root", "partman-auto/disk=/dev/nvme0n1", "keyboard-configuration/xkb-keymap=be",
            "partman-partitioning/confirm_write_new_label=true", "partman/choose_partition=finish",
            "partman/confirm=true", "partman/confirm_nooverwrite=true", "---", "console=ttyS0,115200"]
 with VM("install", "-kernel", W("vmlinuz"), "-initrd", W("initrd.gz"), "-append", " ".join(answers), "-no-reboot") as vm:
@@ -100,5 +111,9 @@ with VM("install", "-kernel", W("vmlinuz"), "-initrd", W("initrd.gz"), "-append"
         time.sleep(5)
 with VM("installed", stick=False) as vm:
     vm.wait("setup code on the login screen", r"first sign-in: (\w+)", 600)
+    for answer in ("\nroot\n", "install-test-root\n", "grep XKBLAYOUT /etc/default/keyboard; grep keyboard /etc/ngfw/ngfw.conf; dumpkeys -C /dev/tty1 | grep 'keycode  *16 ='\n"):
+        vm.type(answer)
+        time.sleep(5)
+    vm.wait("Belgian keyboard", r'XKBLAYOUT="?be"?\s+keyboard be;?\s+keycode +16 = \+?a\b', 30)
 print("installs from a USB stick and starts with BIOS", flush=True)
 os.remove(W("stick.img"))

@@ -101,7 +101,11 @@ func main() {
 		if *ports != "" {
 			p = strings.Split(*ports, ",")
 		}
-		return engine.FirstConfig(p)
+		c := engine.FirstConfig(p)
+		if *services && *root == "" {
+			c.System.Keyboard = system.Keyboard()
+		}
+		return c
 	}
 	err := run(options{*stateDir, *runDir, *logDir, *listen, *web, *rulesOnly}, &system.System{Root: *root, Services: *services, NoFastPath: !*fastPath, Tunnels: *tunnels}, first)
 	if err != nil {

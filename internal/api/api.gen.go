@@ -2647,6 +2647,162 @@ func (e SshSessionKind) Valid() bool {
 	}
 }
 
+// Defines values for SystemKeyboard.
+const (
+	SystemKeyboardAl        SystemKeyboard = "al"
+	SystemKeyboardAt        SystemKeyboard = "at"
+	SystemKeyboardBa        SystemKeyboard = "ba"
+	SystemKeyboardBe        SystemKeyboard = "be"
+	SystemKeyboardBr        SystemKeyboard = "br"
+	SystemKeyboardCa        SystemKeyboard = "ca"
+	SystemKeyboardCh        SystemKeyboard = "ch"
+	SystemKeyboardChFr      SystemKeyboard = "ch-fr"
+	SystemKeyboardCz        SystemKeyboard = "cz"
+	SystemKeyboardDe        SystemKeyboard = "de"
+	SystemKeyboardDk        SystemKeyboard = "dk"
+	SystemKeyboardEe        SystemKeyboard = "ee"
+	SystemKeyboardEpo       SystemKeyboard = "epo"
+	SystemKeyboardEs        SystemKeyboard = "es"
+	SystemKeyboardEsCat     SystemKeyboard = "es-cat"
+	SystemKeyboardFi        SystemKeyboard = "fi"
+	SystemKeyboardFo        SystemKeyboard = "fo"
+	SystemKeyboardFr        SystemKeyboard = "fr"
+	SystemKeyboardFrBepo    SystemKeyboard = "fr-bepo"
+	SystemKeyboardFrLatin9  SystemKeyboard = "fr-latin9"
+	SystemKeyboardGb        SystemKeyboard = "gb"
+	SystemKeyboardHr        SystemKeyboard = "hr"
+	SystemKeyboardHu        SystemKeyboard = "hu"
+	SystemKeyboardIe        SystemKeyboard = "ie"
+	SystemKeyboardIs        SystemKeyboard = "is"
+	SystemKeyboardIt        SystemKeyboard = "it"
+	SystemKeyboardJp        SystemKeyboard = "jp"
+	SystemKeyboardLatam     SystemKeyboard = "latam"
+	SystemKeyboardLt        SystemKeyboard = "lt"
+	SystemKeyboardLv        SystemKeyboard = "lv"
+	SystemKeyboardMe        SystemKeyboard = "me"
+	SystemKeyboardMt        SystemKeyboard = "mt"
+	SystemKeyboardNl        SystemKeyboard = "nl"
+	SystemKeyboardNo        SystemKeyboard = "no"
+	SystemKeyboardPl        SystemKeyboard = "pl"
+	SystemKeyboardPt        SystemKeyboard = "pt"
+	SystemKeyboardRo        SystemKeyboard = "ro"
+	SystemKeyboardRsLatin   SystemKeyboard = "rs-latin"
+	SystemKeyboardSe        SystemKeyboard = "se"
+	SystemKeyboardSi        SystemKeyboard = "si"
+	SystemKeyboardSk        SystemKeyboard = "sk"
+	SystemKeyboardTr        SystemKeyboard = "tr"
+	SystemKeyboardUs        SystemKeyboard = "us"
+	SystemKeyboardUsColemak SystemKeyboard = "us-colemak"
+	SystemKeyboardUsDvorak  SystemKeyboard = "us-dvorak"
+	SystemKeyboardUsIntl    SystemKeyboard = "us-intl"
+	SystemKeyboardVn        SystemKeyboard = "vn"
+	SystemKeyboardZa        SystemKeyboard = "za"
+)
+
+// Valid indicates whether the value is a known member of the SystemKeyboard enum.
+func (e SystemKeyboard) Valid() bool {
+	switch e {
+	case SystemKeyboardAl:
+		return true
+	case SystemKeyboardAt:
+		return true
+	case SystemKeyboardBa:
+		return true
+	case SystemKeyboardBe:
+		return true
+	case SystemKeyboardBr:
+		return true
+	case SystemKeyboardCa:
+		return true
+	case SystemKeyboardCh:
+		return true
+	case SystemKeyboardChFr:
+		return true
+	case SystemKeyboardCz:
+		return true
+	case SystemKeyboardDe:
+		return true
+	case SystemKeyboardDk:
+		return true
+	case SystemKeyboardEe:
+		return true
+	case SystemKeyboardEpo:
+		return true
+	case SystemKeyboardEs:
+		return true
+	case SystemKeyboardEsCat:
+		return true
+	case SystemKeyboardFi:
+		return true
+	case SystemKeyboardFo:
+		return true
+	case SystemKeyboardFr:
+		return true
+	case SystemKeyboardFrBepo:
+		return true
+	case SystemKeyboardFrLatin9:
+		return true
+	case SystemKeyboardGb:
+		return true
+	case SystemKeyboardHr:
+		return true
+	case SystemKeyboardHu:
+		return true
+	case SystemKeyboardIe:
+		return true
+	case SystemKeyboardIs:
+		return true
+	case SystemKeyboardIt:
+		return true
+	case SystemKeyboardJp:
+		return true
+	case SystemKeyboardLatam:
+		return true
+	case SystemKeyboardLt:
+		return true
+	case SystemKeyboardLv:
+		return true
+	case SystemKeyboardMe:
+		return true
+	case SystemKeyboardMt:
+		return true
+	case SystemKeyboardNl:
+		return true
+	case SystemKeyboardNo:
+		return true
+	case SystemKeyboardPl:
+		return true
+	case SystemKeyboardPt:
+		return true
+	case SystemKeyboardRo:
+		return true
+	case SystemKeyboardRsLatin:
+		return true
+	case SystemKeyboardSe:
+		return true
+	case SystemKeyboardSi:
+		return true
+	case SystemKeyboardSk:
+		return true
+	case SystemKeyboardTr:
+		return true
+	case SystemKeyboardUs:
+		return true
+	case SystemKeyboardUsColemak:
+		return true
+	case SystemKeyboardUsDvorak:
+		return true
+	case SystemKeyboardUsIntl:
+		return true
+	case SystemKeyboardVn:
+		return true
+	case SystemKeyboardZa:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for TelemetryStatusState.
 const (
 	TelemetryStatusStateFault   TelemetryStatusState = "fault"
@@ -7154,9 +7310,15 @@ type System struct {
 	// IdentifyApps Find out the app of every allowed connection and show it in the log. Policies that name apps work without this
 	IdentifyApps *bool `json:"identifyApps,omitempty"`
 
+	// Keyboard Layout of a keyboard at the firewall itself, by country, such as be, ch-fr or us-intl. Empty keeps the choice of the installer. The web interface and SSH use the keyboard of your own computer
+	Keyboard *SystemKeyboard `json:"keyboard,omitempty"`
+
 	// Timezone Time zone for schedules and times on the console, such as Europe/Brussels. Empty means UTC
 	Timezone *string `json:"timezone,omitempty"`
 }
+
+// SystemKeyboard Layout of a keyboard at the firewall itself, by country, such as be, ch-fr or us-intl. Empty keeps the choice of the installer. The web interface and SSH use the keyboard of your own computer
+type SystemKeyboard string
 
 // Tag defines model for Tag.
 type Tag struct {

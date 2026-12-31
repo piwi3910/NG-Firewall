@@ -544,6 +544,14 @@ def updates(con, token):
     return token
 
 
+def keyboard(con, token):
+    """The keyboard of the machine itself follows the configuration."""
+    for layout, key in ("fr", "a"), ("us", "q"):
+        change(token, lambda c: c["system"].update(keyboard=layout))
+        code, out = con.run(f"dumpkeys -C /dev/tty1 | grep -E 'keycode +16 = \\+?{key}\\b' && grep 'XKBLAYOUT=\"{layout}\"' /etc/default/keyboard")
+        assert code == 0, out
+
+
 def on_again(c):
     c["ips"] = {"enabled": True}
     c["policies"][0]["ips"] = "block"
@@ -671,6 +679,7 @@ def main():
 
         hardened(con)
         shells(con, token)
+        keyboard(con, token)
 
         # Features with a program of their own, in the limits of their units.
         draft = api("GET", "/config/draft", token=token)

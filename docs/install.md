@@ -58,9 +58,11 @@ A Mac then says that it can't read the disk. Choose **Eject**.
 
 1. Start the machine from the stick. Most show a menu of devices with F12, F11 or F8.
 2. Choose **Install NG Firewall**. For a serial console, choose the entry for that.
-3. Type a password for `root`. It is for emergencies at the machine itself.
-4. Choose the disk, and confirm that it may be erased.
-5. The machine restarts by itself. Take the stick out.
+3. Choose the layout of your keyboard. The installed firewall uses it too, and
+   `set system keyboard be` or the page System changes it later.
+4. Type a password for `root`. It is for emergencies at the machine itself.
+5. Choose the disk, and confirm that it may be erased.
+6. The machine restarts by itself. Take the stick out.
 
 The network is not used during the installation, so the cables can wait.
 
