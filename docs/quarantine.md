@@ -47,6 +47,8 @@ nobody looks. Quarantine is off until you turn it on:
   both. A list can have an address that harmless sites share, so try it with
   alerts first.
 - With `reason decoy`, a connection to a [decoy](decoy.md).
+- With `reason country`, `volume` or `scan`, [unusual behaviour](unusual-behaviour.md) of
+  that kind. Watch its alerts for some weeks first.
 - You, with **Add device** on the page:
 
     ```

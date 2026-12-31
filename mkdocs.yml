@@ -64,6 +64,7 @@ nav:
       - Threat blocking: threat-blocking.md
       - Quarantine: quarantine.md
       - Decoy: decoy.md
+      - Unusual behaviour: unusual-behaviour.md
       - Automatic blocks: automatic-blocks.md
       - DNS filtering: dns-filtering.md
   - Network:

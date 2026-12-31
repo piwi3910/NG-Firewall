@@ -1736,6 +1736,58 @@ def t_decoy():
     wait(lambda: not sh("ss -Hltn sport = :28013", "fw").stdout, "the decoy to stop")
 
 
+def t_behaviour():
+    "a device that scans its network or sends far more than usual raises an alert, and goes into quarantine if that is chosen"
+    before = api("GET", "/config/running")
+    mac = sh("cat /sys/class/net/trunk/address", "lan").stdout.strip()
+    found = lambda check: [f for f in api("GET", "/status/behaviour")["findings"] if f["check"] == check and f["device"] == mac]
+    alerts = lambda word: [e for e in api("GET", "/status/alerts") if e["event"] == "behaviour" and word in e["message"]]
+    on = lambda c: c.update(reporting={"enabled": True}, behaviour={"enabled": True})
+    commit(lambda c: c.update(behaviour={"enabled": False}))
+    commit(on)
+    try:
+        wait(lambda: api("GET", "/status/behaviour")["enabled"], "the start", 40)
+        def scan(count):
+            sh("bash -c 'for i in $(seq 20 %d); do ping -c1 -W1 192.168.1.$i >/dev/null & done; wait; true'" % (19 + count), "lan")
+        scan(30)
+        assert not found("scan"), "a few addresses are no scan"
+        sh("ip neigh flush dev trunk", "lan")
+        scan(80)
+        wait(lambda: found("scan"), "the scan of its own network", 15)
+        wait(lambda: alerts("192.168.1.10"), "the alert")
+        assert reaches("lan", "203.0.113.1", 80), "an alert must not stop anything"
+        api("DELETE", f"/status/behaviour/findings/{found('scan')[0]['id']}")
+        assert not found("scan")
+
+        # As if the device was known since a week, and sent 1 MB in each hour.
+        commit(lambda c: c.update(behaviour={"enabled": False}))
+        wait(lambda: not api("GET", "/status/behaviour")["enabled"], "the end", 40)
+        file = f"{tmp}/state/behaviour.json"
+        s = json.load(open(file))
+        today = int(time.time()) // 86400
+        s["devices"][mac] = {"addr": "192.168.1.10", "first": "2026-01-01T00:00:00Z", "last": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()),
+            "countries": {}, "days": [{"n": today - n, "hour": 10**6, "day": 10**7, "watched": True} for n in range(8, 0, -1)]}
+        json.dump(s, open(file, "w"))
+        commit(lambda c: on(c) or c.update(quarantine={"enabled": True, "zones": ["inside"], "reasons": ["volume"]}))
+        wait(lambda: any(d["device"] == mac and d["known"] for d in api("GET", "/status/behaviour")["devices"]), "the known device", 40)
+        spawn([sys.executable, "-c", "import socket\ns=socket.create_server(('0.0.0.0',5055))\nwhile 1:\n c=s.accept()[0]\n while c.recv(1<<20): pass\n c.close()"], "wan", "sink")
+        wait(lambda: reaches("fw", "203.0.113.1", 5055), "the receiver")
+        send = lambda mb: sh(f"timeout 60 bash -c 'head -c {mb}M /dev/zero > /dev/tcp/203.0.113.1/5055'", "lan", check=False, timeout=70)
+        send(20)
+        time.sleep(3)
+        assert not found("volume"), "20 MB are not much"
+        send(230)
+        wait(lambda: found("volume"), "the amount", 90)
+        assert "The most in an hour so far was 1 MB" in found("volume")[0]["text"], found("volume")
+        wait(lambda: not reaches("lan", "203.0.113.1", 80), "the quarantine", 15)
+        assert found("volume")[0]["quarantined"]
+        api("DELETE", f"/status/behaviour/findings/{found('volume')[0]['id']}")
+        assert reaches("lan", "203.0.113.1", 80), "what is normal stays in quarantine"
+    finally:
+        if api("GET", "/config/running") != before:
+            commit(lambda c: (c.clear(), c.update(before)))
+
+
 def t_blocked():
     "a sender outside that keeps guessing passwords is blocked for everything, until it is let back"
     before = api("GET", "/config/running")
@@ -4312,7 +4364,7 @@ def speed():
 
 # Seconds that the long tests take, to give each part about the same.
 LONG = {"cluster": 184, "share": 135, "mobile": 114, "acceleration": 96, "policy_routes": 76, "phones": 66, "going_back": 61, "evpn": 49, "wireguard": 49, "mobile_line": 49,
-        "ips": 46, "protocols": 45, "published": 45, "decrypt": 44, "acceleration_speed": 36, "map_e": 35, "map_t": 35, "ups": 34, "capture_vlan": 32, "tunnels": 30, "dns_filter": 30, "time": 70}
+        "ips": 46, "protocols": 45, "published": 45, "decrypt": 44, "acceleration_speed": 36, "map_e": 35, "map_t": 35, "ups": 34, "capture_vlan": 32, "tunnels": 30, "dns_filter": 30, "time": 70, "behaviour": 60}
 
 
 # These build on what the one before left behind, so they stay together.
