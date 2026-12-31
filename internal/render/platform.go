@@ -101,6 +101,13 @@ flannel-backend: none
 egress-selector-mode: disabled
 disable-network-policy: true
 disable-kube-proxy: true
+# K3s sets the connection limit and time limits of the whole firewall from these,
+# also without the proxy. With 0 it leaves the values of the firewall alone.
+kube-proxy-arg:
+  - conntrack-max-per-core=0
+  - conntrack-min=0
+  - conntrack-tcp-timeout-established=0s
+  - conntrack-tcp-timeout-close-wait=0s
 disable-cloud-controller: true
 disable-helm-controller: true
 disable: [coredns, servicelb, traefik, local-storage, metrics-server, runtimes]

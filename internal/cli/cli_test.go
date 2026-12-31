@@ -378,3 +378,31 @@ func TestHelpEverywhere(t *testing.T) {
 		}
 	}
 }
+
+func TestShowWifiTellsWhatIsMissing(t *testing.T) {
+	country := "00"
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		_ = json.NewEncoder(w).Encode([]api.WifiCard{{Name: "wlan0", State: "off", Country: &country, Roles: []api.WifiCardRoles{api.WifiCardRolesAccessPoint}, Bands: []api.WifiBand{
+			{Band: "2.4", AccessPoint: true, Width: 40, Channels: []api.WifiChannel{{Number: 1, AccessPoint: true}}},
+			{Band: "5", AccessPoint: true, Width: 160, Channels: []api.WifiChannel{{Number: 36}}},
+			{Band: "6", Width: 160, Channels: []api.WifiChannel{{Number: 37}}},
+		}}})
+	}))
+	defer srv.Close()
+	client, err := api.NewClient(srv.URL)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, x := range []struct{ country, five string }{{"00", "access point: set a country first"}, {"BE", "access point: none in this country"}} {
+		country = x.country
+		var out strings.Builder
+		if _, err := (&CLI{Client: client, Out: &out}).Run(t.Context(), "show wifi"); err != nil {
+			t.Fatal(err)
+		}
+		for _, want := range []string{"access point: 1\n", x.five, "none, only as a client"} {
+			if !strings.Contains(out.String(), want) {
+				t.Errorf("%s: no %q in\n%s", x.country, want, out.String())
+			}
+		}
+	}
+}

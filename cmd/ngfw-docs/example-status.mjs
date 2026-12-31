@@ -302,7 +302,7 @@ export const status = {
     parts: [
       { kind: "firewall", name: "firewall", title: "NG Firewall", version: "0.1.0", newer: "0.2.0", size: 912e6, checked: ago(90) },
       {
-        kind: "base-os", name: "base-os", title: "Base OS (Debian and the kernel)", version: "Debian 13.2, Linux 6.12.57", newer: "3 packages", size: 104e6, security: true,
+        kind: "base-os", name: "base-os", title: "Base OS (Debian and the kernel)", version: "Debian 13.2, Linux 6.12.57, packages of 2025-12-02", newer: "3 packages", size: 104e6, security: true,
         restart: "Parts of Debian are used after a restart", checked: ago(90),
         packages: [
           { name: "libssl3t64", from: "3.5.4-1~deb13u1", to: "3.5.4-1~deb13u2", security: true },

@@ -65,6 +65,22 @@ func TestAccessPointFitsTheCard(t *testing.T) {
 	}
 }
 
+func TestRefusesNamesTheMissingCountry(t *testing.T) {
+	quiet := Channel{Number: 36, ListenOnly: true}
+	for country, want := range map[string]string{"00": "without the rules of a country", "BE": "only for clients in this country"} {
+		x := card()
+		x.Country = country
+		if why := x.Refuses(quiet); !strings.Contains(why, want) {
+			t.Errorf("%s: %q", country, why)
+		}
+	}
+	x := card()
+	x.Country = "00"
+	if why := x.Refuses(Channel{Number: 1}); why != "" {
+		t.Errorf("allowed everywhere: %q", why)
+	}
+}
+
 func TestHostapd(t *testing.T) {
 	p := plan(Band5, 36, 80, Mixed)
 	p.Networks[0].SSID, p.Networks[0].Bridge, p.Networks[0].Isolate = "a\nb", "br0", true
