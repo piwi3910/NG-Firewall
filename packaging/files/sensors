@@ -1,0 +1,13 @@
+#!/bin/sh
+# Loads drivers for the fans and temperatures of the mainboard, which Linux does
+# not load by itself. Each looks for its chip and gives up if there is none. What
+# it says stays in a file for the page Hardware, empty if it found its chip.
+cd /run/ngfw-sensors || exit 1
+for driver in nct6775 it87 f71882fg; do
+	if said=$(modprobe "$driver" 2>&1); then
+		: >"$driver"
+	else
+		echo "${said:-unknown error}" | tail -n 1 | sed 's/.*: //' >"$driver"
+	fi
+done
+exit 0
