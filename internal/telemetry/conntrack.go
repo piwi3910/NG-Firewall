@@ -8,6 +8,7 @@ import (
 	"net/netip"
 	"os"
 	"strings"
+	"sync"
 	"time"
 
 	"golang.org/x/sys/unix"
@@ -352,9 +353,15 @@ func count() (func(), error) {
 	return restore, nil
 }
 
+// counting is held while the kernel counts for us.
+var counting sync.Mutex
+
 // followConnections reports each connection when it ends, and those that go on
 // at set times, until ctx ends.
 func followConnections(ctx context.Context, owner func(Tuple) Owner, emit func(Flow), missed func(error)) {
+	// Another one may still be ending, which puts the settings back.
+	counting.Lock()
+	defer counting.Unlock()
 	restore, err := count()
 	defer restore()
 	if err != nil {

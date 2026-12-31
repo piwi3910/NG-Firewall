@@ -153,29 +153,31 @@ func notDynamic(name string) error {
 }
 
 // holds says whether the object has exactly these ranges now. want must be
-// merged and sorted, as the firewall reports them.
-func (f *Firewall) holds(ctx context.Context, name string, want []string) (bool, error) {
+// merged and sorted, as the firewall reports them. all is false if the firewall
+// did not report all of its ranges, so the rest can be different.
+func (f *Firewall) holds(ctx context.Context, name string, want []string) (same, all bool, err error) {
 	c, err := f.connect()
 	if err != nil {
-		return false, err
+		return false, false, err
 	}
 	r, err := c.GetObjectsWithResponse(ctx)
 	if err != nil {
-		return false, unreachable(err)
+		return false, false, unreachable(err)
 	}
 	if r.JSON200 == nil {
-		return false, refused(r.StatusCode(), r.JSONDefault, name)
+		return false, false, refused(r.StatusCode(), r.JSONDefault, name)
 	}
 	i := slices.IndexFunc(*r.JSON200, func(o api.ObjectStatus) bool { return o.Name == name })
 	if i < 0 {
-		return false, missing(name)
+		return false, false, missing(name)
 	}
 	o := (*r.JSON200)[i]
 	if o.Type != string(api.AddressTypeDynamic) {
-		return false, notDynamic(name)
+		return false, false, notDynamic(name)
 	}
 	// Only the first ranges are reported, together with the number of all.
-	return o.Count == len(want) && len(o.Entries) <= len(want) && slices.Equal(o.Entries, want[:len(o.Entries)]), nil
+	same = o.Count == len(want) && len(o.Entries) <= len(want) && slices.Equal(o.Entries, want[:len(o.Entries)])
+	return same, len(o.Entries) == o.Count, nil
 }
 
 func (f *Firewall) replace(ctx context.Context, name string, entries []string, ttlMinutes int) error {

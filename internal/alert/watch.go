@@ -49,11 +49,12 @@ type Watcher struct {
 	up      func(name string) bool
 	active  func(ctx context.Context, unit string) bool
 	used    func(dir string) int
+	disk    func(dir string) (id uint64, ok bool)
 }
 
 // NewWatcher publishes what changes as events.
 func NewWatcher() *Watcher {
-	return &Watcher{publish: events.Publish, seen: map[string]*look{}, up: linkUp, active: unitActive, used: diskUsed}
+	return &Watcher{publish: events.Publish, seen: map[string]*look{}, up: linkUp, active: unitActive, used: diskUsed, disk: diskOf}
 }
 
 func linkUp(name string) bool {
@@ -73,6 +74,15 @@ func diskUsed(dir string) int {
 	}
 	used := s.Blocks - s.Bfree
 	return int(used * 100 / (used + s.Bavail))
+}
+
+// diskOf identifies the file system with dir.
+func diskOf(dir string) (uint64, bool) {
+	var s syscall.Stat_t
+	if syscall.Stat(dir, &s) != nil {
+		return 0, false
+	}
+	return uint64(s.Dev), true
 }
 
 func (w *Watcher) check(kind, name string, good bool, bad, over string) {
@@ -138,7 +148,13 @@ func (w *Watcher) Look(ctx context.Context, s State) {
 		n := strings.TrimSuffix(u, ".service")
 		w.check("service", u, w.active(ctx, u), "Service "+n+" does not run", "Service "+n+" runs again")
 	}
+	disks := map[uint64]bool{}
 	for _, d := range s.Disks {
+		if id, ok := w.disk(d); ok && disks[id] {
+			continue // one message for each disk is enough
+		} else if ok {
+			disks[id] = true
+		}
 		k := "storage " + d
 		keep[k] = true
 		n := w.used(d)

@@ -210,3 +210,19 @@ func TestScreens(t *testing.T) {
 		t.Error("undone is not found")
 	}
 }
+
+// The engine goes on without the manager, but then changes do not arrive.
+func TestManagerOfTheFilterIsGone(t *testing.T) {
+	m, _, _ := start(t)
+	m.filtering, m.worked = true, true
+	m.web = "http://127.0.0.1:1"
+	m.step(t.Context())
+	if ok, err := m.Ready(t.Context()); !ok || err != nil {
+		t.Error("a short break is a fault:", err)
+	}
+	m.silent = m.silent.Add(-2 * patience)
+	m.step(t.Context())
+	if _, err := m.Ready(t.Context()); err == nil || m.Status().Error == nil {
+		t.Error("nobody hears that changes do not arrive")
+	}
+}

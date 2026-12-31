@@ -201,10 +201,96 @@ func (s *Server) extras(ctx context.Context, m *measures, c model.Config) {
 			m.gauge("ngfw_managed_firewall_in_sync", "1 when a managed firewall has its shared configurations in force", truth(f.InSync), "firewall", f.Name)
 		}
 	}
+	if s.Cluster != nil && model.Clustered(c) {
+		for _, x := range s.Cluster.Status().Members {
+			m.gauge("ngfw_cluster_member_online", "1 when a member of the cluster answers", truth(x.Online), "member", x.Name)
+			m.gauge("ngfw_cluster_member_in_sync", "1 when a member has the configuration of the cluster", truth(x.InSync), "member", x.Name)
+			m.gauge("ngfw_cluster_member_active", "1 when a member handles traffic", truth(len(x.Active) > 0), "member", x.Name)
+		}
+	}
+	if s.Sdwan != nil {
+		x := s.Sdwan.Status()
+		for _, l := range x.Lines {
+			sdwanQuality(m, "ngfw_sdwan_line", "an SD-WAN line", l.Measure, "line", l.Name)
+		}
+		for _, t := range x.Tunnels {
+			sdwanQuality(m, "ngfw_sdwan_tunnel", "a connection to another site", t.Measure, "site", t.Site, "line", t.Line, "remote_line", strconv.Itoa(t.RemoteLine))
+		}
+	}
+	if s.Mobile != nil {
+		for _, x := range s.Mobile.Status() {
+			m.gauge("ngfw_mobile_connected", "1 when a mobile interface has a connection", truth(x.Connected), "interface", x.Name)
+			m.gauge("ngfw_mobile_active", "1 when a mobile interface carries the internet traffic", truth(x.Active), "interface", x.Name)
+			if x.SignalPercent != nil {
+				m.gauge("ngfw_mobile_signal_ratio", "Strength of the mobile signal, from 0 to 1", float64(*x.SignalPercent)/100, "interface", x.Name)
+			}
+		}
+	}
+	if s.Ups != nil && model.HasUps(c) {
+		x := s.Ups.Status()
+		m.gauge("ngfw_ups_answers", "1 when the UPS answers", truth(x.Answers))
+		if x.OnBattery != nil {
+			m.gauge("ngfw_ups_on_battery", "1 while the power is out", truth(*x.OnBattery))
+		}
+		if x.BatteryPercent != nil {
+			m.gauge("ngfw_ups_battery_ratio", "Charge of the battery, from 0 to 1", float64(*x.BatteryPercent)/100)
+		}
+		if x.RuntimeSeconds != nil {
+			m.gauge("ngfw_ups_runtime_seconds", "How long the battery lasts", float64(*x.RuntimeSeconds))
+		}
+		if x.LoadPercent != nil {
+			m.gauge("ngfw_ups_load_ratio", "Load of the UPS, from 0 to 1", float64(*x.LoadPercent)/100)
+		}
+	}
+	if s.DnsFilter != nil && model.DnsFiltering(c) {
+		x := s.DnsFilter.Status()
+		m.gauge("ngfw_dns_filter_working", "1 when questions go through the DNS filter", truth(x.Filtering))
+		m.gauge("ngfw_dns_filter_failed", "1 when something is wrong with the DNS filter", truth(x.Error != nil))
+	}
+	if s.Decryption != nil && model.Decrypts(c) {
+		x := s.Decryption.Status(ctx)
+		m.gauge("ngfw_decryption_running", "1 when decryption works", truth(x.Running))
+		m.gauge("ngfw_decryption_connections", "Connections that go through decryption now", float64(x.Connections))
+		m.counter("ngfw_decryption_decrypted_total", "Connections that were decrypted", float64(x.Decrypted))
+		m.counter("ngfw_decryption_passed_total", "Connections that passed without decryption", float64(x.Passed))
+		m.counter("ngfw_decryption_stopped_total", "Connections that decryption stopped", float64(x.Stopped))
+	}
+	if _, on := model.Threats(c); on && s.Threats != nil {
+		for _, x := range s.Threats.Status(c).Lists {
+			m.gauge("ngfw_threat_list_entries", "Addresses in a list of threat blocking", float64(x.Entries), "list", x.Name)
+			m.gauge("ngfw_threat_list_failed", "1 when the last update of a list failed", truth(x.Error != nil), "list", x.Name)
+			m.counter("ngfw_threat_blocked_packets_total", "Packets stopped by a list", float64(x.PacketsIn), "list", x.Name, "direction", "in")
+			m.counter("ngfw_threat_blocked_packets_total", "Packets stopped by a list", float64(x.PacketsOut), "list", x.Name, "direction", "out")
+		}
+	}
+	if s.assistant != nil {
+		if x := s.assistant.Status(); x.Enabled {
+			m.gauge("ngfw_assistant_tokens_today", "Tokens that the AI assistant used today", float64(x.TokensToday))
+			m.gauge("ngfw_assistant_tokens_limit", "Tokens that the AI assistant may use each day", float64(x.DailyTokens))
+		}
+	}
 	if s.network.ddns != nil {
 		for _, x := range s.network.ddns.Status(c) {
 			m.gauge("ngfw_dynamic_dns_failed", "1 when the last update of a name failed", truth(x.Error != nil), "name", x.Hostname)
 		}
+	}
+}
+
+// sdwanQuality adds what SD-WAN measures. Nothing is known of a line that is
+// not measured.
+func sdwanQuality(m *measures, name, what string, q api.SdwanMeasure, labels ...string) {
+	if q.State != api.SdwanMeasureStateUp && q.State != api.SdwanMeasureStateDown {
+		return
+	}
+	m.gauge(name+"_up", "1 when "+what+" works", truth(q.State == api.SdwanMeasureStateUp), labels...)
+	if q.LatencyMs != nil {
+		m.gauge(name+"_latency_seconds", "Time there and back over "+what, *q.LatencyMs/1000, labels...)
+	}
+	if q.JitterMs != nil {
+		m.gauge(name+"_jitter_seconds", "Variation of the time there and back over "+what, *q.JitterMs/1000, labels...)
+	}
+	if q.LossPercent != nil {
+		m.gauge(name+"_loss_ratio", "Lost packets on "+what+", from 0 to 1", *q.LossPercent/100, labels...)
 	}
 }
 

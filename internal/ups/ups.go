@@ -253,6 +253,10 @@ func (m *Manager) watch(ctx context.Context, u api.Ups) {
 				// Nobody can tell any more when the battery is empty.
 				why = "The power is out and the UPS does not answer"
 			}
+			if !ending.IsZero() {
+				// Only the UPS can say that the power is back.
+				why = "The UPS does not answer any more"
+			}
 		} else {
 			last = time.Now()
 			m.mu.Lock()

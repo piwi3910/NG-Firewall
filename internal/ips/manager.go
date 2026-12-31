@@ -60,6 +60,7 @@ type Manager struct {
 	stale    map[api.IpsMode]bool // engines that have not loaded the latest file
 	dirty    bool                 // the files have to be built again
 	fault    string
+	again    time.Time // when to try after a fault
 }
 
 // New creates a manager that keeps files in dir and finds the control sockets
@@ -151,7 +152,7 @@ func (m *Manager) step(ctx context.Context) {
 		m.refresh(ctx, src, time.Duration(*s.UpdateHours)*time.Hour)
 	}
 	m.mu.Lock()
-	dirty := m.dirty
+	dirty := m.dirty || m.fault != "" && time.Now().After(m.again)
 	m.dirty = false
 	m.mu.Unlock()
 	if dirty {
@@ -160,7 +161,7 @@ func (m *Manager) step(ctx context.Context) {
 		m.mu.Lock()
 		m.fault = ""
 		if err != nil {
-			m.fault = err.Error()
+			m.fault, m.again = err.Error(), time.Now().Add(retry)
 			slog.Error("signatures cannot be used", "error", err)
 		}
 		m.mu.Unlock()
@@ -223,7 +224,8 @@ func (m *Manager) refresh(ctx context.Context, src api.IpsSource, every time.Dur
 		d = &download{URL: src.Url}
 		m.sources[src.Name] = d
 	}
-	due := !time.Now().Before(d.next)
+	// The time between downloads can have become shorter.
+	due := !time.Now().Before(d.next) || d.err == "" && d.Updated != nil && time.Since(*d.Updated) >= every
 	m.mu.Unlock()
 	if !due {
 		return
@@ -264,6 +266,9 @@ func (m *Manager) refresh(ctx context.Context, src api.IpsSource, every time.Dur
 		}
 		d.err, d.next = err.Error(), time.Now().Add(retry)
 		return
+	}
+	if d.err != "" {
+		events.Publish("signatures-over", src.Name, "New signatures of "+src.Name+" can be downloaded again")
 	}
 	now := time.Now()
 	d.err, d.Updated, d.next = "", &now, now.Add(every)

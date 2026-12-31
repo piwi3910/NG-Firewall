@@ -4942,9 +4942,15 @@ export interface components {
              *     fills up, monitor is a monitor that goes down or comes back, schedule is an alert sent by a schedule,
              *     power is a power cut and other news of the UPS, mobile is a mobile connection that takes over,
              *     threat is a device inside that tries to reach a dangerous address,
-             *     update is a newer version, or how a change to one ended, access is a user or VPN device whose time is over
+             *     update is a newer version, or how a change to one ended, access is a user or VPN device whose time is over,
+             *     module is an optional feature that stops working, container is one of your containers that does,
+             *     certificate is one that was received or could not be, signatures is a failed download for
+             *     intrusion prevention, sdwan is a line or site that goes down or comes back, cluster is news of
+             *     the members, firewall is a managed firewall that comes or goes, shared-configuration is one from the
+             *     central server that was refused, assistant is what the AI assistant noticed, ssh-host-key is
+             *     a server behind the SSH bastion with another key
              */
-            events?: ("link" | "fault" | "service" | "commit" | "sign-in" | "storage" | "monitor" | "schedule" | "power" | "mobile" | "threat" | "update" | "access")[];
+            events?: ("link" | "fault" | "service" | "commit" | "sign-in" | "storage" | "monitor" | "schedule" | "power" | "mobile" | "threat" | "update" | "access" | "module" | "container" | "certificate" | "signatures" | "sdwan" | "cluster" | "firewall" | "shared-configuration" | "assistant" | "ssh-host-key")[];
             /**
              * Format: password
              * @description Address of the webhook. It is stored as a secret because it often holds a key
