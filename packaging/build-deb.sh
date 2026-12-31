@@ -119,7 +119,8 @@ if [ "$1" = configure ]; then
 fi
 # This version may keep something on the data partition that earlier ones did not have.
 if [ "$1" = configure ] && [ -d /run/systemd/system ]; then
-	/usr/lib/ngfw/ngfw-update volumes || true
+	# As a unit, because an update sees mounts of its own, which end with it.
+	systemd-run --quiet --wait --collect --unit=ngfw-volumes /usr/lib/ngfw/ngfw-update volumes || true
 fi
 # A live update starts what changed again itself, once everything is there.
 if [ "$1" = configure ] && [ -d /run/systemd/system ] && [ -z "$NGFW_LIVE" ]; then
