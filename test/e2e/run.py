@@ -3658,6 +3658,54 @@ def t_backups():
     commit(lambda c: c.update(backups=[]))
 
 
+def t_lines():
+    "the speed test measures a line, also with its limits, and an outage is noticed"
+    open(f"{tmp}/libre.py", "w").write("""import http.server as h
+class H(h.BaseHTTPRequestHandler):
+    protocol_version = "HTTP/1.1"
+    def log_message(s, *a): pass
+    def do_GET(s):
+        n = int(s.path.split("ckSize=")[1]) if "ckSize" in s.path else 0
+        s.send_response(200); s.send_header("Content-Length", str(n << 20)); s.end_headers()
+        for _ in range(n): s.wfile.write(bytes(1 << 20))
+    def do_POST(s):
+        n = int(s.headers["Content-Length"])
+        while n > 0: n -= len(s.rfile.read(min(n, 1 << 20)))
+        s.send_response(200); s.send_header("Content-Length", "0"); s.end_headers()
+h.ThreadingHTTPServer(("", 8223), H).serve_forever()
+""")
+    p = spawn([sys.executable, f"{tmp}/libre.py"], "wan", "libre")
+    wait(lambda: ":8223" in sh("ss -ltn", "wan").stdout, "the speed test server")
+    commit(lambda c: c.update(internetLines=[{"interface": "wan0", "server": "http://203.0.113.1:8223", "ping": "203.0.113.1", "test": "never"}]))
+    def measure():
+        api("POST", "/tools/speed-test", {"interface": "wan0"}, want=(202,))
+        wait(lambda: not api("GET", "/status/speed-test")["running"], "the end of the speed test", 60)
+        t = api("GET", "/status/internet-lines")["tests"][0]
+        assert not t.get("error"), t
+        return t
+    free = measure()
+    assert free["downloadMbit"] > 60 and free["uploadMbit"] > 60 and not free["shaped"], free
+    commit(lambda c: c.update(shaping=[{"interface": "wan0", "downloadMbit": 30, "uploadMbit": 15}]))
+    wait(lambda: "cake" in sh("tc qdisc show dev wan0", "fw").stdout, "the shaper")
+    time.sleep(1)
+    slow = measure()
+    assert 15 < slow["downloadMbit"] <= 31 and 7 < slow["uploadMbit"] <= 16 and slow["shaped"], slow
+    line = lambda: api("GET", "/status/internet-lines")["lines"][0]
+    wait(lambda: line()["measured"] and line()["up"], "the first answer", 20)
+    sh("nft add table ip quiet", "wan")
+    sh("nft 'add chain ip quiet in { type filter hook input priority 0; }'", "wan")
+    sh("nft add rule ip quiet in icmp type echo-request drop", "wan")
+    wait(lambda: not line()["up"], "the outage", 60)
+    sh("nft delete table ip quiet", "wan")
+    wait(lambda: line()["up"], "the end of the outage", 40)
+    out = api("GET", "/status/internet-lines")["outages"]
+    assert len(out) == 1 and out[0]["end"], out
+    kinds = [e["event"] for e in api("GET", "/status/alerts")]
+    assert "line-down" in kinds and "line-up" in kinds, kinds
+    p.kill(); p.wait()
+    commit(lambda c: c.update(internetLines=[], shaping=[]))
+
+
 def t_tools():
     "the troubleshooting tools show what really happens"
     ask = lambda **q: api("POST", "/tools/policy-test", q)

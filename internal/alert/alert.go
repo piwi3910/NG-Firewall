@@ -88,7 +88,7 @@ func (m *Manager) target(name string) *api.AlertTarget {
 }
 
 // over ends the kinds of events that report the end of a problem.
-var over = []string{"-up", "-over", "-running", "-online", "-back"}
+var over = []string{"-up", "-over", "-running", "-online", "-back", "-fast"}
 
 // wants reports whether a target asked for events of the given kind. A target
 // that chose link gets link-down and link-up.

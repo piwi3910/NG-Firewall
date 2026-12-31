@@ -223,6 +223,12 @@ const special = {
   },
 };
 
+for (const part of ["processor", "sensors", "drives", "ports"])
+  special[`_${part}`] = async (file) => {
+    await open(`hardware?part=${part}`);
+    await whole(file);
+  };
+
 async function picture(name, file) {
   const what = name.split("/")[1];
   if (special[what]) return special[what](file);
