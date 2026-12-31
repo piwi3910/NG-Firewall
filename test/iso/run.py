@@ -638,6 +638,8 @@ def main():
             raise
         commit(lambda c: c.update(interfaces=c["interfaces"][:-3]))
         con.run("ip link del spare")
+        code, out = con.run("systemctl is-failed ngfw-pppoe@dsl")
+        assert code != 0, "a stopped connection counts as broken: " + out
 
         # The proxy answers for a published service, here that its server is away.
         draft = api("GET", "/config/draft", token=token)

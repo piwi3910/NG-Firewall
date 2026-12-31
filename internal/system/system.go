@@ -294,13 +294,17 @@ func (s *System) reload(ctx context.Context, r render.Rendered, changed, stale [
 				}
 			}
 		}
-		for _, n := range Present(recreate) {
-			try("networkctl", "delete", n)
-		}
+		errs = append(errs, remove(recreate, Present, func(n string) error {
+			_, err := run(ctx, "", "networkctl", "delete", n)
+			return err
+		}))
 		try("networkctl", "reload")
 	}
 	for _, a := range stops(s.lastUnits(r.Units), r.Units) {
 		try("systemctl", a...)
+		// pppd ends with an error when it is stopped while connecting. A service
+		// that is no longer wanted must not count as broken.
+		_, _ = run(ctx, "", "systemctl", "reset-failed", a[len(a)-1])
 	}
 	for _, u := range r.Units {
 		action := "start"
@@ -331,6 +335,21 @@ func (s *System) reload(ctx context.Context, r render.Rendered, changed, stale [
 		}
 	}
 	return errors.Join(append(errs, steerHost(r))...)
+}
+
+// remove deletes interfaces. With one, Linux deletes those on top of it, such as
+// the VLANs of a bond, so each is only looked for when its turn comes.
+func remove(names []string, present func([]string) []string, del func(string) error) error {
+	var errs []error
+	for _, n := range names {
+		if len(present([]string{n})) == 0 {
+			continue
+		}
+		if err := del(n); err != nil && len(present([]string{n})) > 0 {
+			errs = append(errs, err)
+		}
+	}
+	return errors.Join(errs...)
 }
 
 // l2tpTunnels finds the numbers of the tunnels that carry the interfaces in
