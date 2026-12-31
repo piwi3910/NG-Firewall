@@ -25,6 +25,19 @@ it. **It erases the disk you choose.** Installing needs no internet.
 3. After the restart the screen shows the address of the web interface and a
    setup code for the first sign-in.
 
+If the network at the first port is also 192.168.1.0/24, as with many home
+routers, the page Overview says so and nothing reaches the internet. Give the
+second port another address, such as 192.168.50.1/24, and its DHCP server a range
+in the same network.
+
+For PPPoE, set the address of the first port to None, add an interface of the type
+PPPoE on it (or on a VLAN on it, if the provider uses one) and put that in the zone
+`outside`. While it does not connect, the pages Overview and Interfaces and `show
+interfaces` say why, such as a password the provider refuses.
+
+Set the time zone on the page System. Schedules follow it. The same page restarts
+the firewall or shuts it down, as do `restart now` and `shut-down now`.
+
 ### Small ARM boards
 
 Boards without UEFI get a disk image of their own, `ng-firewall-VERSION-BOARD.img.xz`.
@@ -673,11 +686,20 @@ keeps it as a numbered version. A commit can go back by itself unless it is
 confirmed in time.
 
 The configuration of a firewall is a text file, `/etc/ngfw/ngfw.conf`, in the
-form that `show configuration` prints. Copy it off to keep it safe. To use a
-copied or edited file, put it there and run `systemctl restart ngfwd`, or type
-`load <file>` in configuration mode to look at the difference first. A file with
-a mistake is set aside and the last good configuration stays in force. Passwords
-in it are encrypted with `/var/lib/ngfw/secret.key`, which stays on the firewall.
+form that `show configuration` prints. Passwords in it are encrypted with
+`/var/lib/ngfw/secret.key`, which stays on the firewall.
+
+To keep a copy, choose "Download a backup" on the page History, or type `backup
+<file>` with the command line on your own computer (`ngfw -connect`). Give the file
+a password, and it also works after a new installation or on another firewall.
+Without one, only this firewall can read the passwords and keys in it. "Load a file"
+and, in configuration mode, `load <file>` put a file into the draft, so you see the
+difference before you commit. Logs, recordings, API tokens, second factors,
+certificates from Let's Encrypt and the data of containers are not in the file.
+
+In an emergency, root can edit `/etc/ngfw/ngfw.conf` itself and run `systemctl
+restart ngfwd`. A file with a mistake is set aside and the last good configuration
+stays in force.
 
 ## VPN
 

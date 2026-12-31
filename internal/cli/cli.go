@@ -7,7 +7,6 @@ import (
 	"errors"
 	"fmt"
 	"io"
-	"maps"
 	"net/http"
 	"os"
 	"slices"
@@ -207,6 +206,10 @@ func (c *CLI) operational(ctx context.Context, ws []string) error {
 		return c.renew(ctx, ws[2])
 	case "assistant":
 		return c.assistant(ctx, ws[1:])
+	case "backup":
+		return c.backup(ctx, ws[1:])
+	case "restart", "shut-down":
+		return c.power(ctx, cmd, ws[1:])
 	case "confirm":
 		return c.confirm(ctx)
 	case "phone":
@@ -315,6 +318,11 @@ func (c *CLI) show(ctx context.Context, ws []string) error {
 				fmt.Fprintf(w, "%s\t%s\t%s\t%s\t%s\n", i.Name, link, size(i.RxBytes), size(i.TxBytes), strings.Join(i.Addresses, ", "))
 			}
 		})
+		for _, i := range s {
+			if i.Problem != nil {
+				fmt.Fprintf(c.Out, "%s: %s\n", i.Name, *i.Problem)
+			}
+		}
 	case "policies":
 		var s []api.PolicyStatus
 		r, err := c.Client.GetPolicyStatus(ctx)
@@ -761,15 +769,20 @@ func (c *CLI) configure(ctx context.Context, ws []string) error {
 		if err != nil {
 			return err
 		}
-		t, err := conf.Parse(string(b))
-		if err != nil {
-			return fmt.Errorf("%s: %w", rest[0], err)
+		q := api.LoadFileRequest{Text: string(b)}
+		if strings.Contains(q.Text, "\n# Protected with a password, ") {
+			p, err := c.ReadPassword("Password the file was made with: ")
+			if err != nil {
+				return err
+			}
+			q.Password = &p
 		}
-		if err := c.edit(ctx, func(old conf.Tree) error {
-			clear(old)
-			maps.Copy(old, t)
-			return nil
-		}); err != nil {
+		var d api.Draft
+		r, err := c.Client.LoadFile(ctx, q)
+		if err := read(r, err, &d); err != nil {
+			return err
+		}
+		if err := c.keep(d); err != nil {
 			return err
 		}
 		fmt.Fprintln(c.Out, "The file is in the draft. Type show | compare to see what changes")

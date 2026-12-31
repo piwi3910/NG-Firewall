@@ -603,6 +603,22 @@ def main():
         assert code == 0, out
         assert "from-cli" in [z["name"] for z in api("GET", "/config/running", token=token)["zones"]]
 
+        # The time zone, and why a connection to a provider does not come up.
+        def commit(change):
+            draft = api("GET", "/config/draft", token=token)
+            change(draft["config"])
+            rev = api("PUT", "/config/draft", {"revision": draft["revision"], "config": draft["config"]}, token)["revision"]
+            api("POST", "/config/commit", {"revision": rev, "confirmMinutes": 0}, token)
+        def dial(c):
+            c["system"]["timezone"] = "Asia/Dubai"
+            c["interfaces"].append({"name": "dsl", "type": "pppoe", "mode": "static", "parent": ifs[0]["name"], "username": "me", "password": "none"})
+        commit(dial)
+        code, out = con.run("date +%Z%z")
+        assert "+0400" in out, "the time zone is not in force: " + out
+        reason = lambda: next((i.get("problem", "") for i in api("GET", "/status/interfaces", token=token) if i["name"] == "dsl"), "")
+        wait("the reason why PPPoE does not connect", lambda: "Nothing answers on" in reason(), 90)
+        commit(lambda c: c["interfaces"].pop())
+
         # The proxy answers for a published service, here that its server is away.
         draft = api("GET", "/config/draft", token=token)
         draft["config"]["publishedServices"] = [{"name": "test", "from": ["inside"], "mode": "http", "port": 8081, "protection": {"mode": "block"}, "servers": [{"name": "none", "address": "192.168.1.250", "port": 80}]}]
@@ -729,7 +745,7 @@ def main():
         modules(con, token)
 
         # Rules are in force before the service runs, also after a restart.
-        con.s.sendall(b"systemctl reboot\n")
+        api("POST", "/system/power", {"action": "restart"}, token)
         time.sleep(10)
         os.truncate(W("serial.log"), 0)
         wait("the restart", lambda: "login:" in log(), 900)

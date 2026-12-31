@@ -14,6 +14,7 @@ import (
 	"strings"
 
 	"github.com/piwi3910/NG-Firewall/internal/api"
+	"github.com/piwi3910/NG-Firewall/internal/links"
 	"github.com/piwi3910/NG-Firewall/internal/model"
 	"github.com/piwi3910/NG-Firewall/internal/system"
 )
@@ -69,7 +70,7 @@ func (s *Server) GetStatus(context.Context, api.GetStatusRequestObject) (api.Get
 	return out, nil
 }
 
-func (s *Server) GetInterfaceStatus(context.Context, api.GetInterfaceStatusRequestObject) (api.GetInterfaceStatusResponseObject, error) {
+func (s *Server) GetInterfaceStatus(ctx context.Context, _ api.GetInterfaceStatusRequestObject) (api.GetInterfaceStatusResponseObject, error) {
 	ifs, err := net.Interfaces()
 	if err != nil {
 		return nil, err
@@ -93,6 +94,15 @@ func (s *Server) GetInterfaceStatus(context.Context, api.GetInterfaceStatusReque
 			}
 		}
 		out = append(out, st)
+	}
+	// A connection that does not come up has no interface in Linux.
+	for name, p := range links.Problems(ctx, s.engine.Here(), links.Now()) {
+		n := slices.IndexFunc(out, func(i api.InterfaceStatus) bool { return i.Name == name })
+		if n < 0 {
+			n = len(out)
+			out = append(out, api.InterfaceStatus{Name: name, Addresses: []string{}})
+		}
+		out[n].Problem = &p
 	}
 	slices.SortFunc(out, func(a, b api.InterfaceStatus) int { return strings.Compare(a.Name, b.Name) })
 	return out, nil

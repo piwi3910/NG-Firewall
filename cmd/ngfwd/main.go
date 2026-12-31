@@ -215,6 +215,9 @@ func run(o options, sys *system.System, first func() model.Config) error {
 	helper.Attach(e)
 	s.UseAssistant(helper)
 	s.Updates, s.Acceleration = updates, fast
+	if sys.Services {
+		s.Power = server.Systemctl
+	}
 	var own atomic.Pointer[tls.Certificate]
 	cert, err := certificate(o.state)
 	if err != nil {

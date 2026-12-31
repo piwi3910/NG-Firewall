@@ -98,6 +98,8 @@ type Server struct {
 	WebFirewall *webfirewall.Manager
 	// Guests lets guest devices through that signed in.
 	Guests *guests.Manager
+	// Power restarts or stops the machine. Nil where that is not ours to do.
+	Power func(verb string) error
 	// OnSetup runs when a setup code may be needed or no longer needed.
 	OnSetup func()
 	// FastPath says whether the rules use the kernel flow table.

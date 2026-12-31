@@ -68,7 +68,12 @@ export function Interfaces() {
               );
             }
             const s = live.data?.find((x) => x.name === i.name);
-            return s ? <Tag tone={s.up ? "good" : "plain"}>{s.up ? "up" : "down"}</Tag> : <Tag>not present</Tag>;
+            return (
+              <>
+                {s ? <Tag tone={s.up ? "good" : "plain"}>{s.up ? "up" : "down"}</Tag> : <Tag>not present</Tag>}
+                {s?.problem && <p className="mt-1 max-w-sm text-xs text-bad">{s.problem}</p>}
+              </>
+            );
           },
         },
         {
@@ -167,7 +172,8 @@ export function Interfaces() {
             { value: "dhcp", label: "Automatic (DHCP)" },
             { value: "none", label: "None" },
           ],
-          help: "PPPoE, mobile connections, connections over the other protocol and bridge members need None",
+          show: (i) => !dialsUp(i),
+          help: "Members of a bridge or of joined ports need None",
         },
         { key: "addresses", label: "Addresses", type: "list", placeholder: "192.168.1.1/24", show: (i) => i.mode === "static" },
         { key: "requestPrefix", label: "Ask the provider for an IPv6 prefix of length", type: "number", placeholder: "Do not ask", show: (i) => i.type === "pppoe" || i.mode === "dhcp" || (i.mode === "static" && !i.prefixFrom), help: "Often 56 or 48. Your provider can tell. Inside interfaces can then take their IPv6 network from it" },

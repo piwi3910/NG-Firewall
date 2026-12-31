@@ -1330,6 +1330,24 @@ func (e PolicyTestProtocol) Valid() bool {
 	}
 }
 
+// Defines values for PowerRequestAction.
+const (
+	PowerRequestActionRestart  PowerRequestAction = "restart"
+	PowerRequestActionShutDown PowerRequestAction = "shut-down"
+)
+
+// Valid indicates whether the value is a known member of the PowerRequestAction enum.
+func (e PowerRequestAction) Valid() bool {
+	switch e {
+	case PowerRequestActionRestart:
+		return true
+	case PowerRequestActionShutDown:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for ProviderType.
 const (
 	ProviderTypeLdap   ProviderType = "ldap"
@@ -2322,6 +2340,12 @@ type AuditEntry struct {
 	User  string  `json:"user"`
 }
 
+// BackupRequest defines model for BackupRequest.
+type BackupRequest struct {
+	// Password Protects the secrets in the file. Needed to use it on another firewall
+	Password *string `json:"password,omitempty"`
+}
+
 // Bastion One place to sign in with SSH and go on to the servers inside. Users sign in with their own
 // password, second factor or key, and never see the password or key of a server
 type Bastion struct {
@@ -2910,6 +2934,13 @@ type Config struct {
 
 	// Zones Groups of interfaces with the same level of trust
 	Zones []Zone `json:"zones"`
+}
+
+// ConfigFile defines model for ConfigFile.
+type ConfigFile struct {
+	// Name Suggested file name
+	Name string `json:"name"`
+	Text string `json:"text"`
 }
 
 // Connection defines model for Connection.
@@ -4039,9 +4070,12 @@ type InterfaceStatus struct {
 	Addresses []string `json:"addresses"`
 	Mac       string   `json:"mac"`
 	Name      string   `json:"name"`
-	RxBytes   int64    `json:"rxBytes"`
-	SpeedMbps *int     `json:"speedMbps,omitempty"`
-	TxBytes   int64    `json:"txBytes"`
+
+	// Problem Why it does not work, such as a password the provider refuses
+	Problem   *string `json:"problem,omitempty"`
+	RxBytes   int64   `json:"rxBytes"`
+	SpeedMbps *int    `json:"speedMbps,omitempty"`
+	TxBytes   int64   `json:"txBytes"`
 
 	// Up Link is connected
 	Up bool `json:"up"`
@@ -4283,6 +4317,13 @@ type LinkNeighbor struct {
 	// System Name of the switch or device at the other end
 	System            *string `json:"system,omitempty"`
 	SystemDescription *string `json:"systemDescription,omitempty"`
+}
+
+// LoadFileRequest defines model for LoadFileRequest.
+type LoadFileRequest struct {
+	// Password The one the file was made with
+	Password *string `json:"password,omitempty"`
+	Text     string  `json:"text"`
 }
 
 // LoadRequest defines model for LoadRequest.
@@ -4872,6 +4913,14 @@ type PolicyTestResult struct {
 	// To Zone of the destination
 	To *string `json:"to,omitempty"`
 }
+
+// PowerRequest defines model for PowerRequest.
+type PowerRequest struct {
+	Action PowerRequestAction `json:"action"`
+}
+
+// PowerRequestAction defines model for PowerRequest.Action.
+type PowerRequestAction string
 
 // Problem defines model for Problem.
 type Problem struct {
@@ -5896,6 +5945,9 @@ type System struct {
 
 	// IdentifyApps Find out the app of every allowed connection and show it in the log. Policies that name apps work without this
 	IdentifyApps *bool `json:"identifyApps,omitempty"`
+
+	// Timezone Time zone for schedules and times on the console, such as Europe/Brussels. Empty means UTC
+	Timezone *string `json:"timezone,omitempty"`
 }
 
 // TailscaleSettings Settings of the connection to a Tailscale network. That network gives the interface its addresses and routes
@@ -6774,11 +6826,17 @@ type JoinClusterJSONRequestBody = ClusterJoin
 // SetStandbyJSONRequestBody defines body for SetStandby for application/json ContentType.
 type SetStandbyJSONRequestBody = ClusterStandby
 
+// BackupConfigJSONRequestBody defines body for BackupConfig for application/json ContentType.
+type BackupConfigJSONRequestBody = BackupRequest
+
 // CommitDraftJSONRequestBody defines body for CommitDraft for application/json ContentType.
 type CommitDraftJSONRequestBody = CommitRequest
 
 // PutDraftJSONRequestBody defines body for PutDraft for application/json ContentType.
 type PutDraftJSONRequestBody = DraftUpdate
+
+// LoadFileJSONRequestBody defines body for LoadFile for application/json ContentType.
+type LoadFileJSONRequestBody = LoadFileRequest
 
 // LoadVersionJSONRequestBody defines body for LoadVersion for application/json ContentType.
 type LoadVersionJSONRequestBody = LoadRequest
@@ -6803,6 +6861,9 @@ type CompleteSetupJSONRequestBody = SetupRequest
 
 // CreateVouchersJSONRequestBody defines body for CreateVouchers for application/json ContentType.
 type CreateVouchersJSONRequestBody = VoucherRequest
+
+// ControlPowerJSONRequestBody defines body for ControlPower for application/json ContentType.
+type ControlPowerJSONRequestBody = PowerRequest
 
 // TestAlertJSONRequestBody defines body for TestAlert for application/json ContentType.
 type TestAlertJSONRequestBody TestAlertJSONBody
@@ -7147,6 +7208,26 @@ type ClientInterface interface {
 	// Corresponds with PUT /cluster/members/{name}/standby (the `SetStandby` operationId).
 	SetStandby(ctx context.Context, name string, body SetStandbyJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
 
+	// BackupConfigWithBody The running configuration as a text file
+	//
+	// The secrets in the file are encrypted. Without a password only this firewall can read
+	// them. With one, any firewall can, given the same password.
+	//
+	// Takes any type of body and a specified content type.
+	//
+	// Corresponds with POST /config/backup (the `BackupConfig` operationId).
+	BackupConfigWithBody(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// BackupConfig The running configuration as a text file
+	//
+	// The secrets in the file are encrypted. Without a password only this firewall can read
+	// them. With one, any firewall can, given the same password.
+	//
+	// Takes a body of the `application/json` content type.
+	//
+	// Corresponds with POST /config/backup (the `BackupConfig` operationId).
+	BackupConfig(ctx context.Context, body BackupConfigJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+
 	// CommitDraftWithBody Make the draft the running configuration
 	//
 	// Takes any type of body and a specified content type.
@@ -7204,6 +7285,24 @@ type ClientInterface interface {
 	//
 	// Corresponds with PUT /config/draft (the `PutDraft` operationId).
 	PutDraft(ctx context.Context, body PutDraftJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// LoadFileWithBody Replace the draft with a configuration file
+	//
+	// The running configuration does not change until the draft is committed.
+	//
+	// Takes any type of body and a specified content type.
+	//
+	// Corresponds with PUT /config/draft/file (the `LoadFile` operationId).
+	LoadFileWithBody(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// LoadFile Replace the draft with a configuration file
+	//
+	// The running configuration does not change until the draft is committed.
+	//
+	// Takes a body of the `application/json` content type.
+	//
+	// Corresponds with PUT /config/draft/file (the `LoadFile` operationId).
+	LoadFile(ctx context.Context, body LoadFileJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// LoadVersionWithBody Load an earlier version into the draft
 	//
@@ -7703,6 +7802,24 @@ type ClientInterface interface {
 	//
 	// Corresponds with GET /status/web-firewall (the `GetWebFirewallStatus` operationId).
 	GetWebFirewallStatus(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// ControlPowerWithBody Restart the firewall or shut it down
+	//
+	// Traffic stops meanwhile. An update that is being installed has to finish first.
+	//
+	// Takes any type of body and a specified content type.
+	//
+	// Corresponds with POST /system/power (the `ControlPower` operationId).
+	ControlPowerWithBody(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// ControlPower Restart the firewall or shut it down
+	//
+	// Traffic stops meanwhile. An update that is being installed has to finish first.
+	//
+	// Takes a body of the `application/json` content type.
+	//
+	// Corresponds with POST /system/power (the `ControlPower` operationId).
+	ControlPower(ctx context.Context, body ControlPowerJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// GetThreatFeeds Ready-made lists of dangerous addresses that feed objects can name
 	//
@@ -8492,6 +8609,46 @@ func (c *Client) SetStandby(ctx context.Context, name string, body SetStandbyJSO
 	return c.Client.Do(req)
 }
 
+// BackupConfigWithBody The running configuration as a text file
+//
+// The secrets in the file are encrypted. Without a password only this firewall can read
+// them. With one, any firewall can, given the same password.
+//
+// Takes any type of body and a specified content type.
+//
+// Corresponds with POST /config/backup (the `BackupConfig` operationId).
+func (c *Client) BackupConfigWithBody(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewBackupConfigRequestWithBody(c.Server, contentType, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// BackupConfig The running configuration as a text file
+//
+// The secrets in the file are encrypted. Without a password only this firewall can read
+// them. With one, any firewall can, given the same password.
+//
+// Takes a body of the `application/json` content type.
+//
+// Corresponds with POST /config/backup (the `BackupConfig` operationId).
+func (c *Client) BackupConfig(ctx context.Context, body BackupConfigJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewBackupConfigRequest(c.Server, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
 // CommitDraftWithBody Make the draft the running configuration
 //
 // Takes any type of body and a specified content type.
@@ -8620,6 +8777,44 @@ func (c *Client) PutDraftWithBody(ctx context.Context, contentType string, body 
 // Corresponds with PUT /config/draft (the `PutDraft` operationId).
 func (c *Client) PutDraft(ctx context.Context, body PutDraftJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	req, err := NewPutDraftRequest(c.Server, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// LoadFileWithBody Replace the draft with a configuration file
+//
+// The running configuration does not change until the draft is committed.
+//
+// Takes any type of body and a specified content type.
+//
+// Corresponds with PUT /config/draft/file (the `LoadFile` operationId).
+func (c *Client) LoadFileWithBody(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewLoadFileRequestWithBody(c.Server, contentType, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// LoadFile Replace the draft with a configuration file
+//
+// The running configuration does not change until the draft is committed.
+//
+// Takes a body of the `application/json` content type.
+//
+// Corresponds with PUT /config/draft/file (the `LoadFile` operationId).
+func (c *Client) LoadFile(ctx context.Context, body LoadFileJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewLoadFileRequest(c.Server, body)
 	if err != nil {
 		return nil, err
 	}
@@ -9929,6 +10124,44 @@ func (c *Client) GetVpnStatus(ctx context.Context, reqEditors ...RequestEditorFn
 // Corresponds with GET /status/web-firewall (the `GetWebFirewallStatus` operationId).
 func (c *Client) GetWebFirewallStatus(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	req, err := NewGetWebFirewallStatusRequest(c.Server)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// ControlPowerWithBody Restart the firewall or shut it down
+//
+// Traffic stops meanwhile. An update that is being installed has to finish first.
+//
+// Takes any type of body and a specified content type.
+//
+// Corresponds with POST /system/power (the `ControlPower` operationId).
+func (c *Client) ControlPowerWithBody(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewControlPowerRequestWithBody(c.Server, contentType, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// ControlPower Restart the firewall or shut it down
+//
+// Traffic stops meanwhile. An update that is being installed has to finish first.
+//
+// Takes a body of the `application/json` content type.
+//
+// Corresponds with POST /system/power (the `ControlPower` operationId).
+func (c *Client) ControlPower(ctx context.Context, body ControlPowerJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewControlPowerRequest(c.Server, body)
 	if err != nil {
 		return nil, err
 	}
@@ -11278,6 +11511,46 @@ func NewSetStandbyRequestWithBody(server string, name string, contentType string
 	return req, nil
 }
 
+// NewBackupConfigRequest calls the generic BackupConfig builder with application/json body
+func NewBackupConfigRequest(server string, body BackupConfigJSONRequestBody) (*http.Request, error) {
+	var bodyReader io.Reader
+	buf, err := runtime.JSONMarshal(body)
+	if err != nil {
+		return nil, err
+	}
+	bodyReader = bytes.NewReader(buf)
+	return NewBackupConfigRequestWithBody(server, "application/json", bodyReader)
+}
+
+// NewBackupConfigRequestWithBody constructs an http.Request for the BackupConfig method, with any body, and a specified content type
+func NewBackupConfigRequestWithBody(server string, contentType string, body io.Reader) (*http.Request, error) {
+	var err error
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/config/backup"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPost, queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
+
+	return req, nil
+}
+
 // NewCommitDraftRequest calls the generic CommitDraft builder with application/json body
 func NewCommitDraftRequest(server string, body CommitDraftJSONRequestBody) (*http.Request, error) {
 	var bodyReader io.Reader
@@ -11447,6 +11720,46 @@ func NewPutDraftRequestWithBody(server string, contentType string, body io.Reade
 	}
 
 	operationPath := "/config/draft"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPut, queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
+
+	return req, nil
+}
+
+// NewLoadFileRequest calls the generic LoadFile builder with application/json body
+func NewLoadFileRequest(server string, body LoadFileJSONRequestBody) (*http.Request, error) {
+	var bodyReader io.Reader
+	buf, err := runtime.JSONMarshal(body)
+	if err != nil {
+		return nil, err
+	}
+	bodyReader = bytes.NewReader(buf)
+	return NewLoadFileRequestWithBody(server, "application/json", bodyReader)
+}
+
+// NewLoadFileRequestWithBody constructs an http.Request for the LoadFile method, with any body, and a specified content type
+func NewLoadFileRequestWithBody(server string, contentType string, body io.Reader) (*http.Request, error) {
+	var err error
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/config/draft/file"
 	if operationPath[0] == '/' {
 		operationPath = "." + operationPath
 	}
@@ -13825,6 +14138,46 @@ func NewGetWebFirewallStatusRequest(server string) (*http.Request, error) {
 	return req, nil
 }
 
+// NewControlPowerRequest calls the generic ControlPower builder with application/json body
+func NewControlPowerRequest(server string, body ControlPowerJSONRequestBody) (*http.Request, error) {
+	var bodyReader io.Reader
+	buf, err := runtime.JSONMarshal(body)
+	if err != nil {
+		return nil, err
+	}
+	bodyReader = bytes.NewReader(buf)
+	return NewControlPowerRequestWithBody(server, "application/json", bodyReader)
+}
+
+// NewControlPowerRequestWithBody constructs an http.Request for the ControlPower method, with any body, and a specified content type
+func NewControlPowerRequestWithBody(server string, contentType string, body io.Reader) (*http.Request, error) {
+	var err error
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/system/power"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPost, queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
+
+	return req, nil
+}
+
 // NewGetThreatFeedsRequest constructs an http.Request for the GetThreatFeeds method
 func NewGetThreatFeedsRequest(server string) (*http.Request, error) {
 	var err error
@@ -14941,6 +15294,26 @@ type ClientWithResponsesInterface interface {
 	// Corresponds with PUT /cluster/members/{name}/standby (the `SetStandby` operationId).
 	SetStandbyWithResponse(ctx context.Context, name string, body SetStandbyJSONRequestBody, reqEditors ...RequestEditorFn) (*SetStandbyResponse, error)
 
+	// BackupConfigWithBodyWithResponse The running configuration as a text file
+	//
+	// The secrets in the file are encrypted. Without a password only this firewall can read
+	// them. With one, any firewall can, given the same password.
+	//
+	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /config/backup (the `BackupConfig` operationId).
+	BackupConfigWithBodyWithResponse(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*BackupConfigResponse, error)
+
+	// BackupConfigWithResponse The running configuration as a text file
+	//
+	// The secrets in the file are encrypted. Without a password only this firewall can read
+	// them. With one, any firewall can, given the same password.
+	//
+	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /config/backup (the `BackupConfig` operationId).
+	BackupConfigWithResponse(ctx context.Context, body BackupConfigJSONRequestBody, reqEditors ...RequestEditorFn) (*BackupConfigResponse, error)
+
 	// CommitDraftWithBodyWithResponse Make the draft the running configuration
 	//
 	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
@@ -15006,6 +15379,24 @@ type ClientWithResponsesInterface interface {
 	//
 	// Corresponds with PUT /config/draft (the `PutDraft` operationId).
 	PutDraftWithResponse(ctx context.Context, body PutDraftJSONRequestBody, reqEditors ...RequestEditorFn) (*PutDraftResponse, error)
+
+	// LoadFileWithBodyWithResponse Replace the draft with a configuration file
+	//
+	// The running configuration does not change until the draft is committed.
+	//
+	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with PUT /config/draft/file (the `LoadFile` operationId).
+	LoadFileWithBodyWithResponse(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*LoadFileResponse, error)
+
+	// LoadFileWithResponse Replace the draft with a configuration file
+	//
+	// The running configuration does not change until the draft is committed.
+	//
+	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with PUT /config/draft/file (the `LoadFile` operationId).
+	LoadFileWithResponse(ctx context.Context, body LoadFileJSONRequestBody, reqEditors ...RequestEditorFn) (*LoadFileResponse, error)
 
 	// LoadVersionWithBodyWithResponse Load an earlier version into the draft
 	//
@@ -15635,6 +16026,24 @@ type ClientWithResponsesInterface interface {
 	//
 	// Corresponds with GET /status/web-firewall (the `GetWebFirewallStatus` operationId).
 	GetWebFirewallStatusWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*GetWebFirewallStatusResponse, error)
+
+	// ControlPowerWithBodyWithResponse Restart the firewall or shut it down
+	//
+	// Traffic stops meanwhile. An update that is being installed has to finish first.
+	//
+	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /system/power (the `ControlPower` operationId).
+	ControlPowerWithBodyWithResponse(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*ControlPowerResponse, error)
+
+	// ControlPowerWithResponse Restart the firewall or shut it down
+	//
+	// Traffic stops meanwhile. An update that is being installed has to finish first.
+	//
+	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /system/power (the `ControlPower` operationId).
+	ControlPowerWithResponse(ctx context.Context, body ControlPowerJSONRequestBody, reqEditors ...RequestEditorFn) (*ControlPowerResponse, error)
 
 	// GetThreatFeedsWithResponse Ready-made lists of dangerous addresses that feed objects can name
 	//
@@ -16855,6 +17264,54 @@ func (r SetStandbyResponse) ContentType() string {
 	return ""
 }
 
+type BackupConfigResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *ConfigFile
+	// JSONDefault the response for an HTTP default `application/json` response
+	JSONDefault *Error
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r BackupConfigResponse) GetJSON200() *ConfigFile {
+	return r.JSON200
+}
+
+// GetJSONDefault returns the response for an HTTP default `application/json` response
+func (r BackupConfigResponse) GetJSONDefault() *Error {
+	return r.JSONDefault
+}
+
+// GetBody returns the raw response body bytes
+func (r BackupConfigResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r BackupConfigResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r BackupConfigResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r BackupConfigResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
 type CommitDraftResponse struct {
 	Body         []byte
 	HTTPResponse *http.Response
@@ -17137,6 +17594,54 @@ func (r PutDraftResponse) StatusCode() int {
 
 // ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
 func (r PutDraftResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type LoadFileResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *Draft
+	// JSONDefault the response for an HTTP default `application/json` response
+	JSONDefault *Error
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r LoadFileResponse) GetJSON200() *Draft {
+	return r.JSON200
+}
+
+// GetJSONDefault returns the response for an HTTP default `application/json` response
+func (r LoadFileResponse) GetJSONDefault() *Error {
+	return r.JSONDefault
+}
+
+// GetBody returns the raw response body bytes
+func (r LoadFileResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r LoadFileResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r LoadFileResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r LoadFileResponse) ContentType() string {
 	if r.HTTPResponse != nil {
 		return r.HTTPResponse.Header.Get("Content-Type")
 	}
@@ -20528,6 +21033,47 @@ func (r GetWebFirewallStatusResponse) ContentType() string {
 	return ""
 }
 
+type ControlPowerResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSONDefault the response for an HTTP default `application/json` response
+	JSONDefault *Error
+}
+
+// GetJSONDefault returns the response for an HTTP default `application/json` response
+func (r ControlPowerResponse) GetJSONDefault() *Error {
+	return r.JSONDefault
+}
+
+// GetBody returns the raw response body bytes
+func (r ControlPowerResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r ControlPowerResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r ControlPowerResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r ControlPowerResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
 type GetThreatFeedsResponse struct {
 	Body         []byte
 	HTTPResponse *http.Response
@@ -21868,6 +22414,38 @@ func (c *ClientWithResponses) SetStandbyWithResponse(ctx context.Context, name s
 	return ParseSetStandbyResponse(rsp)
 }
 
+// BackupConfigWithBodyWithResponse The running configuration as a text file
+//
+// The secrets in the file are encrypted. Without a password only this firewall can read
+// them. With one, any firewall can, given the same password.
+//
+// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /config/backup (the `BackupConfig` operationId).
+func (c *ClientWithResponses) BackupConfigWithBodyWithResponse(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*BackupConfigResponse, error) {
+	rsp, err := c.BackupConfigWithBody(ctx, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseBackupConfigResponse(rsp)
+}
+
+// BackupConfigWithResponse The running configuration as a text file
+//
+// The secrets in the file are encrypted. Without a password only this firewall can read
+// them. With one, any firewall can, given the same password.
+//
+// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /config/backup (the `BackupConfig` operationId).
+func (c *ClientWithResponses) BackupConfigWithResponse(ctx context.Context, body BackupConfigJSONRequestBody, reqEditors ...RequestEditorFn) (*BackupConfigResponse, error) {
+	rsp, err := c.BackupConfig(ctx, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseBackupConfigResponse(rsp)
+}
+
 // CommitDraftWithBodyWithResponse Make the draft the running configuration
 //
 // Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
@@ -21980,6 +22558,36 @@ func (c *ClientWithResponses) PutDraftWithResponse(ctx context.Context, body Put
 		return nil, err
 	}
 	return ParsePutDraftResponse(rsp)
+}
+
+// LoadFileWithBodyWithResponse Replace the draft with a configuration file
+//
+// The running configuration does not change until the draft is committed.
+//
+// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with PUT /config/draft/file (the `LoadFile` operationId).
+func (c *ClientWithResponses) LoadFileWithBodyWithResponse(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*LoadFileResponse, error) {
+	rsp, err := c.LoadFileWithBody(ctx, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseLoadFileResponse(rsp)
+}
+
+// LoadFileWithResponse Replace the draft with a configuration file
+//
+// The running configuration does not change until the draft is committed.
+//
+// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with PUT /config/draft/file (the `LoadFile` operationId).
+func (c *ClientWithResponses) LoadFileWithResponse(ctx context.Context, body LoadFileJSONRequestBody, reqEditors ...RequestEditorFn) (*LoadFileResponse, error) {
+	rsp, err := c.LoadFile(ctx, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseLoadFileResponse(rsp)
 }
 
 // LoadVersionWithBodyWithResponse Load an earlier version into the draft
@@ -23097,6 +23705,36 @@ func (c *ClientWithResponses) GetWebFirewallStatusWithResponse(ctx context.Conte
 	return ParseGetWebFirewallStatusResponse(rsp)
 }
 
+// ControlPowerWithBodyWithResponse Restart the firewall or shut it down
+//
+// Traffic stops meanwhile. An update that is being installed has to finish first.
+//
+// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /system/power (the `ControlPower` operationId).
+func (c *ClientWithResponses) ControlPowerWithBodyWithResponse(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*ControlPowerResponse, error) {
+	rsp, err := c.ControlPowerWithBody(ctx, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseControlPowerResponse(rsp)
+}
+
+// ControlPowerWithResponse Restart the firewall or shut it down
+//
+// Traffic stops meanwhile. An update that is being installed has to finish first.
+//
+// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /system/power (the `ControlPower` operationId).
+func (c *ClientWithResponses) ControlPowerWithResponse(ctx context.Context, body ControlPowerJSONRequestBody, reqEditors ...RequestEditorFn) (*ControlPowerResponse, error) {
+	rsp, err := c.ControlPower(ctx, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseControlPowerResponse(rsp)
+}
+
 // GetThreatFeedsWithResponse Ready-made lists of dangerous addresses that feed objects can name
 //
 // Returns a wrapper object for the known response body format(s).
@@ -24204,6 +24842,39 @@ func ParseSetStandbyResponse(rsp *http.Response) (*SetStandbyResponse, error) {
 	return response, nil
 }
 
+// ParseBackupConfigResponse parses an HTTP response from a BackupConfigWithResponse call
+func ParseBackupConfigResponse(rsp *http.Response) (*BackupConfigResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &BackupConfigResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest ConfigFile
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSONDefault = &dest
+
+	}
+
+	return response, nil
+}
+
 // ParseCommitDraftResponse parses an HTTP response from a CommitDraftWithResponse call
 func ParseCommitDraftResponse(rsp *http.Response) (*CommitDraftResponse, error) {
 	bodyBytes, err := io.ReadAll(rsp.Body)
@@ -24378,6 +25049,39 @@ func ParsePutDraftResponse(rsp *http.Response) (*PutDraftResponse, error) {
 	}
 
 	response := &PutDraftResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest Draft
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSONDefault = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseLoadFileResponse parses an HTTP response from a LoadFileWithResponse call
+func ParseLoadFileResponse(rsp *http.Response) (*LoadFileResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &LoadFileResponse{
 		Body:         bodyBytes,
 		HTTPResponse: rsp,
 	}
@@ -26746,6 +27450,35 @@ func ParseGetWebFirewallStatusResponse(rsp *http.Response) (*GetWebFirewallStatu
 	return response, nil
 }
 
+// ParseControlPowerResponse parses an HTTP response from a ControlPowerWithResponse call
+func ParseControlPowerResponse(rsp *http.Response) (*ControlPowerResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &ControlPowerResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case rsp.StatusCode == 202:
+		break // No content-type
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSONDefault = &dest
+
+	}
+
+	return response, nil
+}
+
 // ParseGetThreatFeedsResponse parses an HTTP response from a GetThreatFeedsWithResponse call
 func ParseGetThreatFeedsResponse(rsp *http.Response) (*GetThreatFeedsResponse, error) {
 	bodyBytes, err := io.ReadAll(rsp.Body)
@@ -27429,6 +28162,9 @@ type ServerInterface interface {
 	// SetStandby Take all work away from a member, or let it work again
 	// (PUT /cluster/members/{name}/standby)
 	SetStandby(w http.ResponseWriter, r *http.Request, name string)
+	// BackupConfig The running configuration as a text file
+	// (POST /config/backup)
+	BackupConfig(w http.ResponseWriter, r *http.Request)
 	// CommitDraft Make the draft the running configuration
 	// (POST /config/commit)
 	CommitDraft(w http.ResponseWriter, r *http.Request)
@@ -27447,6 +28183,9 @@ type ServerInterface interface {
 	// PutDraft Replace the draft
 	// (PUT /config/draft)
 	PutDraft(w http.ResponseWriter, r *http.Request)
+	// LoadFile Replace the draft with a configuration file
+	// (PUT /config/draft/file)
+	LoadFile(w http.ResponseWriter, r *http.Request)
 	// LoadVersion Load an earlier version into the draft
 	// (POST /config/draft/load)
 	LoadVersion(w http.ResponseWriter, r *http.Request)
@@ -27666,6 +28405,9 @@ type ServerInterface interface {
 	// GetWebFirewallStatus What the web application firewall inspected and stopped
 	// (GET /status/web-firewall)
 	GetWebFirewallStatus(w http.ResponseWriter, r *http.Request)
+	// ControlPower Restart the firewall or shut it down
+	// (POST /system/power)
+	ControlPower(w http.ResponseWriter, r *http.Request)
 	// GetThreatFeeds Ready-made lists of dangerous addresses that feed objects can name
 	// (GET /threat-feeds)
 	GetThreatFeeds(w http.ResponseWriter, r *http.Request)
@@ -28169,6 +28911,20 @@ func (siw *ServerInterfaceWrapper) SetStandby(w http.ResponseWriter, r *http.Req
 	handler.ServeHTTP(w, r)
 }
 
+// BackupConfig operation middleware
+func (siw *ServerInterfaceWrapper) BackupConfig(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.BackupConfig(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // CommitDraft operation middleware
 func (siw *ServerInterfaceWrapper) CommitDraft(w http.ResponseWriter, r *http.Request) {
 
@@ -28244,6 +29000,20 @@ func (siw *ServerInterfaceWrapper) PutDraft(w http.ResponseWriter, r *http.Reque
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.PutDraft(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// LoadFile operation middleware
+func (siw *ServerInterfaceWrapper) LoadFile(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.LoadFile(w, r)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -29627,6 +30397,20 @@ func (siw *ServerInterfaceWrapper) GetWebFirewallStatus(w http.ResponseWriter, r
 	handler.ServeHTTP(w, r)
 }
 
+// ControlPower operation middleware
+func (siw *ServerInterfaceWrapper) ControlPower(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ControlPower(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // GetThreatFeeds operation middleware
 func (siw *ServerInterfaceWrapper) GetThreatFeeds(w http.ResponseWriter, r *http.Request) {
 
@@ -30217,6 +31001,9 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 	m.HandleFunc(http.MethodDelete+" "+options.BaseURL+"/config/draft", wrapper.DiscardDraft)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/config/draft", wrapper.GetDraft)
 	m.HandleFunc(http.MethodPut+" "+options.BaseURL+"/config/draft", wrapper.PutDraft)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/config/backup", wrapper.BackupConfig)
+	m.HandleFunc(http.MethodPut+" "+options.BaseURL+"/config/draft/file", wrapper.LoadFile)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/system/power", wrapper.ControlPower)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/config/draft/load", wrapper.LoadVersion)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/config/commit", wrapper.CommitDraft)
 	m.HandleFunc(http.MethodDelete+" "+options.BaseURL+"/config/confirm", wrapper.CancelCommit)
@@ -31087,6 +31874,45 @@ func (response SetStandbydefaultJSONResponse) VisitSetStandbyResponse(w http.Res
 	return err
 }
 
+type BackupConfigRequestObject struct {
+	Body *BackupConfigJSONRequestBody
+}
+
+type BackupConfigResponseObject interface {
+	VisitBackupConfigResponse(w http.ResponseWriter) error
+}
+
+type BackupConfig200JSONResponse ConfigFile
+
+func (response BackupConfig200JSONResponse) VisitBackupConfigResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type BackupConfigdefaultJSONResponse struct {
+	Body       Error
+	StatusCode int
+}
+
+func (response BackupConfigdefaultJSONResponse) VisitBackupConfigResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
 type CommitDraftRequestObject struct {
 	Body *CommitDraftJSONRequestBody
 }
@@ -31306,6 +32132,45 @@ type PutDraftdefaultJSONResponse struct {
 }
 
 func (response PutDraftdefaultJSONResponse) VisitPutDraftResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type LoadFileRequestObject struct {
+	Body *LoadFileJSONRequestBody
+}
+
+type LoadFileResponseObject interface {
+	VisitLoadFileResponse(w http.ResponseWriter) error
+}
+
+type LoadFile200JSONResponse Draft
+
+func (response LoadFile200JSONResponse) VisitLoadFileResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type LoadFiledefaultJSONResponse struct {
+	Body       Error
+	StatusCode int
+}
+
+func (response LoadFiledefaultJSONResponse) VisitLoadFileResponse(w http.ResponseWriter) error {
 
 	var buf bytes.Buffer
 	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
@@ -34121,6 +34986,39 @@ func (response GetWebFirewallStatusdefaultJSONResponse) VisitGetWebFirewallStatu
 	return err
 }
 
+type ControlPowerRequestObject struct {
+	Body *ControlPowerJSONRequestBody
+}
+
+type ControlPowerResponseObject interface {
+	VisitControlPowerResponse(w http.ResponseWriter) error
+}
+
+type ControlPower202Response struct {
+}
+
+func (response ControlPower202Response) VisitControlPowerResponse(w http.ResponseWriter) error {
+	w.WriteHeader(202)
+	return nil
+}
+
+type ControlPowerdefaultJSONResponse struct {
+	Body       Error
+	StatusCode int
+}
+
+func (response ControlPowerdefaultJSONResponse) VisitControlPowerResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
 type GetThreatFeedsRequestObject struct {
 }
 
@@ -34945,6 +35843,9 @@ type StrictServerInterface interface {
 	// SetStandby Take all work away from a member, or let it work again
 	// (PUT /cluster/members/{name}/standby)
 	SetStandby(ctx context.Context, request SetStandbyRequestObject) (SetStandbyResponseObject, error)
+	// BackupConfig The running configuration as a text file
+	// (POST /config/backup)
+	BackupConfig(ctx context.Context, request BackupConfigRequestObject) (BackupConfigResponseObject, error)
 	// CommitDraft Make the draft the running configuration
 	// (POST /config/commit)
 	CommitDraft(ctx context.Context, request CommitDraftRequestObject) (CommitDraftResponseObject, error)
@@ -34963,6 +35864,9 @@ type StrictServerInterface interface {
 	// PutDraft Replace the draft
 	// (PUT /config/draft)
 	PutDraft(ctx context.Context, request PutDraftRequestObject) (PutDraftResponseObject, error)
+	// LoadFile Replace the draft with a configuration file
+	// (PUT /config/draft/file)
+	LoadFile(ctx context.Context, request LoadFileRequestObject) (LoadFileResponseObject, error)
 	// LoadVersion Load an earlier version into the draft
 	// (POST /config/draft/load)
 	LoadVersion(ctx context.Context, request LoadVersionRequestObject) (LoadVersionResponseObject, error)
@@ -35182,6 +36086,9 @@ type StrictServerInterface interface {
 	// GetWebFirewallStatus What the web application firewall inspected and stopped
 	// (GET /status/web-firewall)
 	GetWebFirewallStatus(ctx context.Context, request GetWebFirewallStatusRequestObject) (GetWebFirewallStatusResponseObject, error)
+	// ControlPower Restart the firewall or shut it down
+	// (POST /system/power)
+	ControlPower(ctx context.Context, request ControlPowerRequestObject) (ControlPowerResponseObject, error)
 	// GetThreatFeeds Ready-made lists of dangerous addresses that feed objects can name
 	// (GET /threat-feeds)
 	GetThreatFeeds(ctx context.Context, request GetThreatFeedsRequestObject) (GetThreatFeedsResponseObject, error)
@@ -35870,6 +36777,37 @@ func (sh *strictHandler) SetStandby(w http.ResponseWriter, r *http.Request, name
 	}
 }
 
+// BackupConfig operation middleware
+func (sh *strictHandler) BackupConfig(w http.ResponseWriter, r *http.Request) {
+	var request BackupConfigRequestObject
+
+	var body BackupConfigJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.BackupConfig(ctx, request.(BackupConfigRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "BackupConfig")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(BackupConfigResponseObject); ok {
+		if err := validResponse.VisitBackupConfigResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
 // CommitDraft operation middleware
 func (sh *strictHandler) CommitDraft(w http.ResponseWriter, r *http.Request) {
 	var request CommitDraftRequestObject
@@ -36021,6 +36959,37 @@ func (sh *strictHandler) PutDraft(w http.ResponseWriter, r *http.Request) {
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(PutDraftResponseObject); ok {
 		if err := validResponse.VisitPutDraftResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// LoadFile operation middleware
+func (sh *strictHandler) LoadFile(w http.ResponseWriter, r *http.Request) {
+	var request LoadFileRequestObject
+
+	var body LoadFileJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.LoadFile(ctx, request.(LoadFileRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "LoadFile")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(LoadFileResponseObject); ok {
+		if err := validResponse.VisitLoadFileResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {
@@ -37869,6 +38838,37 @@ func (sh *strictHandler) GetWebFirewallStatus(w http.ResponseWriter, r *http.Req
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(GetWebFirewallStatusResponseObject); ok {
 		if err := validResponse.VisitGetWebFirewallStatusResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// ControlPower operation middleware
+func (sh *strictHandler) ControlPower(w http.ResponseWriter, r *http.Request) {
+	var request ControlPowerRequestObject
+
+	var body ControlPowerJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.ControlPower(ctx, request.(ControlPowerRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "ControlPower")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(ControlPowerResponseObject); ok {
+		if err := validResponse.VisitControlPowerResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {
