@@ -338,14 +338,7 @@ func (m *Manager) step(ctx context.Context) bool {
 	m.work.Lock()
 	defer m.work.Unlock()
 	now, err := m.read(ctx)
-	m.mu.Lock()
-	m.screens = err == nil
-	if err == nil {
-		m.silent = time.Time{}
-	} else if m.silent.IsZero() {
-		m.silent = time.Now()
-	}
-	m.mu.Unlock()
+	m.heard(err)
 	if err != nil {
 		// The engine works without its manager, which may still be starting.
 		slog.Debug("the manager of the DNS filter does not answer", "error", err)
@@ -361,6 +354,18 @@ func (m *Manager) step(ctx context.Context) bool {
 	}
 	m.fault(err)
 	return err == nil
+}
+
+// heard remembers whether the manager of the filter answered.
+func (m *Manager) heard(err error) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	m.screens = err == nil
+	if err == nil {
+		m.silent = time.Time{}
+	} else if m.silent.IsZero() {
+		m.silent = time.Now()
+	}
 }
 
 // files makes the directories that the containers use, and gives the filter
