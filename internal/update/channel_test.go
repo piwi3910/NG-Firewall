@@ -94,7 +94,8 @@ func TestLook(t *testing.T) {
 	defer srv.Close()
 	m := &Manager{client: srv.Client(), keys: func() ([]ed25519.PublicKey, error) { return []ed25519.PublicKey{public}, nil }}
 	look := func(name string, c api.UpdatesChannel) (*found, *found, error) {
-		return m.look(context.Background(), srv.URL+"/"+name, c, "1.0.0")
+		o, err := m.look(context.Background(), srv.URL+"/"+name, c, "1.0.0")
+		return o.best, o.held, err
 	}
 
 	best, held, err := look("versions.json", "releases")
@@ -106,6 +107,28 @@ func TestLook(t *testing.T) {
 	}
 	if best, held, err = look("versions.json", "major"); err != nil || best != nil || held == nil || held.Version != "1.0.1" {
 		t.Errorf("major: %+v, %+v, %v", best, held, err)
+	}
+	// A module has updates of its own, for one version of the firewall.
+	var b bytes.Buffer
+	x := Manifest{Version: "1.0.0+m20270105", Architecture: runtime.GOARCH, Install: []string{"ngfw-ips"}, Module: "ips", For: "1.0.0", Program: "8.0.10"}
+	if err := Pack(&b, x, dir, private); err != nil {
+		t.Fatal(err)
+	}
+	files["/ips"] = b.Bytes()
+	o := offer{Version: x.Version, Architecture: runtime.GOARCH, URL: "ips", Module: "ips", For: "1.0.0"}
+	files["/modules.json"], _ = json.Marshal(map[string]any{"versions": []offer{}, "modules": []offer{o}})
+	for installed, want := range map[string]int{"1.0.0": 1, "1.0.0+m20270105": 0, "1.0.0+m20270106": 0} {
+		m.modules = map[string]string{"ips": installed}
+		got, err := m.look(context.Background(), srv.URL+"/modules.json", "releases", "1.0.0")
+		if err != nil || got.best != nil || len(got.modules) != want {
+			t.Errorf("module over %s: %+v, %v", installed, got, err)
+		}
+	}
+	if got, err := m.look(context.Background(), srv.URL+"/modules.json", "releases", "1.0.1"); err != nil || len(got.modules) != 0 {
+		t.Errorf("a module for another version: %+v, %v", got, err)
+	}
+	if best, _, err := look("ips", "releases"); err == nil {
+		t.Errorf("a module counts as a version of the firewall: %+v", best)
 	}
 	// One file without a list, as before there were channels.
 	if best, _, err = look("two", "releases"); err != nil || best.Version != "1.1.0" {
@@ -179,7 +202,9 @@ func TestNextStep(t *testing.T) {
 		"only install":            {situation{looked: true, ready: "2.0.0", mayRestart: yes}, stepNone},
 		"install after the other": {situation{looked: true, online: "2.0.1", mayRestart: no}, stepWait},
 		"rest of Debian":          {situation{looked: true, rest: true, restart: true, mayRestart: yes}, stepRest},
-		"rest without a restart":  {situation{looked: true, rest: true, mayRestart: yes}, stepNone},
+		"rest without a restart":  {situation{looked: true, rest: true, mayRestart: yes}, stepRest},
+		"module":                  {situation{looked: true, module: "ips", rest: true, mayRestart: yes}, stepModule},
+		"firewall before module":  {situation{looked: true, online: "2.0.1", module: "ips", mayRestart: yes}, stepInstall},
 		"restart":                 {situation{looked: true, ready: "2.0.0", restart: true, mayRestart: yes}, stepRestart},
 		"restart once":            {situation{looked: true, ready: "2.0.0", restart: true, restarted: true, mayRestart: yes}, stepNone},
 		"wait for the other":      {situation{looked: true, ready: "2.0.0", restart: true, mayRestart: no}, stepWait},

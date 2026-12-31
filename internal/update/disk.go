@@ -297,8 +297,10 @@ func deleteSubvolume(path string) error {
 	return err
 }
 
-func versionOf(dir string) (string, error) {
-	return run("dpkg-query", "--admindir="+filepath.Join(dir, "var/lib/dpkg"), "-W", "-f", "${Version}", "ngfw")
+func versionOf(dir string) (string, error) { return packageVersion(dir, ours) }
+
+func packageVersion(dir, name string) (string, error) {
+	return run("dpkg-query", "--admindir="+filepath.Join(dir, "var/lib/dpkg"), "-W", "-f", "${Version}", name)
 }
 
 func freeSpace(dir string) (int64, error) {

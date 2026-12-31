@@ -17,4 +17,4 @@ needs the room. Intrusion prevention adds 450 to 700 MB. On a board with 2 GB of
 memory or less, leave modules and containers off: nothing of this runs then.
 
 Each module is a Debian package with its image inside, so it can be updated or
-taken back on its own. The packages come from `packaging/build-modules.sh`.
+taken back on its own, see [Updates](updates.md#modules). The packages come from `packaging/build-modules.sh`.

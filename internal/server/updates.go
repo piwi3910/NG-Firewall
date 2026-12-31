@@ -59,6 +59,9 @@ func (s *Server) CheckUpdates(ctx context.Context, _ api.CheckUpdatesRequestObje
 	if !s.Updates.Status().Supported {
 		return nil, updateError(update.ErrUnsupported)
 	}
+	// Asking everybody can take longer than a browser waits.
+	ctx, cancel := context.WithTimeout(ctx, 30*time.Second)
+	defer cancel()
 	s.Updates.Check(ctx)
 	return api.CheckUpdates200JSONResponse(s.Updates.Status()), nil
 }
@@ -68,13 +71,13 @@ func (s *Server) UploadUpdate(ctx context.Context, r api.UploadUpdateRequestObje
 	if err != nil {
 		return nil, updateError(err)
 	}
-	from(ctx).detail = "version " + f.Version
+	from(ctx).detail = strings.TrimSpace(model.Str(f.Module) + " version " + f.Version)
 	return api.UploadUpdate200JSONResponse(f), nil
 }
 
 func (s *Server) InstallUpdate(ctx context.Context, r api.InstallUpdateRequestObject) (api.InstallUpdateResponseObject, error) {
-	from(ctx).detail = string(r.Body.Source)
-	if err := s.Updates.Install(r.Body.Source, model.Bool(r.Body.Restart), model.Bool(r.Body.Complete)); err != nil {
+	from(ctx).detail = strings.TrimSpace(string(r.Body.Source) + " " + model.Str(r.Body.Name))
+	if err := s.Updates.Install(r.Body.Source, model.Str(r.Body.Name), model.Bool(r.Body.Restart), model.Bool(r.Body.Complete)); err != nil {
 		return nil, updateError(err)
 	}
 	return api.InstallUpdate202Response{}, nil

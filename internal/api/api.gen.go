@@ -4450,6 +4450,30 @@ func (e TrafficRuleAction) Valid() bool {
 	}
 }
 
+// Defines values for UpdatePartKind.
+const (
+	UpdatePartKindBaseOs    UpdatePartKind = "base-os"
+	UpdatePartKindContainer UpdatePartKind = "container"
+	UpdatePartKindFirewall  UpdatePartKind = "firewall"
+	UpdatePartKindModule    UpdatePartKind = "module"
+)
+
+// Valid indicates whether the value is a known member of the UpdatePartKind enum.
+func (e UpdatePartKind) Valid() bool {
+	switch e {
+	case UpdatePartKindBaseOs:
+		return true
+	case UpdatePartKindContainer:
+		return true
+	case UpdatePartKindFirewall:
+		return true
+	case UpdatePartKindModule:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for UpdateStatusJobStep.
 const (
 	UpdateStatusJobStepBackingUp   UpdateStatusJobStep = "backing-up"
@@ -4821,7 +4845,9 @@ func (e CapturePacketsParamsProtocol) Valid() bool {
 
 // Defines values for InstallUpdateJSONBodySource.
 const (
+	InstallUpdateJSONBodySourceBaseOs   InstallUpdateJSONBodySource = "base-os"
 	InstallUpdateJSONBodySourceHeld     InstallUpdateJSONBodySource = "held"
+	InstallUpdateJSONBodySourceModule   InstallUpdateJSONBodySource = "module"
 	InstallUpdateJSONBodySourceOnline   InstallUpdateJSONBodySource = "online"
 	InstallUpdateJSONBodySourceUploaded InstallUpdateJSONBodySource = "uploaded"
 )
@@ -4829,7 +4855,11 @@ const (
 // Valid indicates whether the value is a known member of the InstallUpdateJSONBodySource enum.
 func (e InstallUpdateJSONBodySource) Valid() bool {
 	switch e {
+	case InstallUpdateJSONBodySourceBaseOs:
+		return true
 	case InstallUpdateJSONBodySourceHeld:
+		return true
+	case InstallUpdateJSONBodySourceModule:
 		return true
 	case InstallUpdateJSONBodySourceOnline:
 		return true
@@ -11836,6 +11866,9 @@ type TwoFactorSetup struct {
 type UpdateFile struct {
 	Built time.Time `json:"built"`
 
+	// Module It is only for this module, such as ips
+	Module *string `json:"module,omitempty"`
+
 	// Newer It is newer than every version on this firewall
 	Newer bool `json:"newer"`
 
@@ -11853,6 +11886,60 @@ type UpdateFile struct {
 	Version string `json:"version"`
 }
 
+// UpdatePackage defines model for UpdatePackage.
+type UpdatePackage struct {
+	// From The version now. Missing for a package that others need from now on
+	From *string `json:"from,omitempty"`
+	Name string  `json:"name"`
+
+	// Security Debian published it as a security fix
+	Security *bool  `json:"security,omitempty"`
+	To       string `json:"to"`
+}
+
+// UpdatePart Something with updates of its own
+type UpdatePart struct {
+	// Checked When the firewall last looked
+	Checked *time.Time `json:"checked,omitempty"`
+
+	// Error Why looking for something newer did not work
+	Error *string `json:"error,omitempty"`
+
+	// Kind The firewall itself, Debian with the kernel, a module such as the DNS filter, or a container of the user
+	Kind UpdatePartKind `json:"kind"`
+
+	// Name Such as dns-filter, or the name of a container
+	Name string `json:"name"`
+
+	// Newer What can be installed, such as a version. Missing if there is nothing newer
+	Newer *string `json:"newer,omitempty"`
+
+	// Notes What is new
+	Notes *string `json:"notes,omitempty"`
+
+	// Packages The newer packages of Debian
+	Packages *[]UpdatePackage `json:"packages,omitempty"`
+
+	// Ready What is installed on the other partition and waits for a restart
+	Ready *string `json:"ready,omitempty"`
+
+	// Restart Why it needs a restart. Missing if traffic goes on
+	Restart *string `json:"restart,omitempty"`
+
+	// Security It has security fixes
+	Security *bool `json:"security,omitempty"`
+
+	// Size Bytes to download
+	Size  *int64 `json:"size,omitempty"`
+	Title string `json:"title"`
+
+	// Version What runs now
+	Version string `json:"version"`
+}
+
+// UpdatePartKind The firewall itself, Debian with the kernel, a module such as the DNS filter, or a container of the user
+type UpdatePartKind string
+
 // UpdateStatus defines model for UpdateStatus.
 type UpdateStatus struct {
 	// CheckError Why that did not work
@@ -11860,6 +11947,9 @@ type UpdateStatus struct {
 
 	// Checked When the firewall last looked for a newer version
 	Checked *time.Time `json:"checked,omitempty"`
+
+	// Checking The firewall is looking for newer versions now
+	Checking *bool `json:"checking,omitempty"`
 
 	// Held A later version with security fixes that the channel leaves out
 	Held *UpdateFile `json:"held,omitempty"`
@@ -11872,11 +11962,17 @@ type UpdateStatus struct {
 
 	// Last How the last change of the version ended
 	Last *struct {
+		// BaseOs Only parts of Debian changed
+		BaseOs *bool `json:"baseOs,omitempty"`
+
 		// From The version before
 		From string `json:"from"`
 
 		// Live The firewall did not restart
-		Live   *bool     `json:"live,omitempty"`
+		Live *bool `json:"live,omitempty"`
+
+		// Module Only this module changed
+		Module *string   `json:"module,omitempty"`
 		Reason *string   `json:"reason,omitempty"`
 		Time   time.Time `json:"time"`
 
@@ -11896,12 +11992,15 @@ type UpdateStatus struct {
 	// Online The latest version of the channel
 	Online *UpdateFile `json:"online,omitempty"`
 
+	// Parts Everything that has updates of its own
+	Parts []UpdatePart `json:"parts"`
+
 	// Supported This firewall can update itself
 	Supported bool              `json:"supported"`
 	Systems   []InstalledSystem `json:"systems"`
 	Uploaded  *UpdateFile       `json:"uploaded,omitempty"`
 
-	// Waiting Newer parts of Debian that the running version does not have yet, because they need a restart
+	// Waiting Newer parts of Debian in the update that was installed, which the running version does not have. Missing once the firewall has asked Debian itself
 	Waiting *struct {
 		Packages []string  `json:"packages"`
 		Since    time.Time `json:"since"`
@@ -11915,11 +12014,12 @@ type UpdateStatusJobStep string
 type Updates struct {
 	// Automatic What happens by itself at the time for installing. Install installs a newer version, without a restart
 	// if that is possible. One that needs a restart is prepared, and you restart into it. Restart also does
-	// that, which interrupts all traffic for a few minutes, and once parts of Debian have waited for 30 days.
+	// that, which interrupts all traffic for a few minutes. Updates of modules are installed too, and parts of
+	// Debian once they have waited for 30 days, or 7 days with security fixes.
 	// Empty means that you are only told
 	Automatic *UpdatesAutomatic `json:"automatic,omitempty"`
 
-	// Channel Which versions to offer. Releases is every release, major only the first of each major version, such
+	// Channel Which versions of the firewall to offer. Debian and modules do not depend on it. Releases is every release, major only the first of each major version, such
 	// as 3.0.0, security only releases with security fixes for the version in use, such as 2.1.4 for 2.1.3,
 	// and nightly also what was built last night. Empty means releases
 	Channel *UpdatesChannel `json:"channel,omitempty"`
@@ -11945,11 +12045,12 @@ type Updates struct {
 
 // UpdatesAutomatic What happens by itself at the time for installing. Install installs a newer version, without a restart
 // if that is possible. One that needs a restart is prepared, and you restart into it. Restart also does
-// that, which interrupts all traffic for a few minutes, and once parts of Debian have waited for 30 days.
+// that, which interrupts all traffic for a few minutes. Updates of modules are installed too, and parts of
+// Debian once they have waited for 30 days, or 7 days with security fixes.
 // Empty means that you are only told
 type UpdatesAutomatic string
 
-// UpdatesChannel Which versions to offer. Releases is every release, major only the first of each major version, such
+// UpdatesChannel Which versions of the firewall to offer. Debian and modules do not depend on it. Releases is every release, major only the first of each major version, such
 // as 3.0.0, security only releases with security fixes for the version in use, such as 2.1.4 for 2.1.3,
 // and nightly also what was built last night. Empty means releases
 type UpdatesChannel string
@@ -12720,10 +12821,13 @@ type InstallUpdateJSONBody struct {
 	// Complete Also bring newer parts of Debian, such as the kernel. That always needs a restart. It is allowed for the running version too
 	Complete *bool `json:"complete,omitempty"`
 
+	// Name The module to update, such as ips
+	Name *string `json:"name,omitempty"`
+
 	// Restart If it needs a restart, restart into it when it is installed
 	Restart *bool `json:"restart,omitempty"`
 
-	// Source The uploaded file, the newer version found online, or the one with security fixes that the channel leaves out
+	// Source The uploaded file, the newer version found online, the one with security fixes that the channel leaves out, newer parts of Debian, or the update of a module
 	Source InstallUpdateJSONBodySource `json:"source"`
 }
 
@@ -13385,6 +13489,13 @@ type ClientInterface interface {
 	//
 	// Corresponds with POST /container-apps/{app}/install (the `InstallContainerApp` operationId).
 	InstallContainerApp(ctx context.Context, app string, body InstallContainerAppJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// UpdateContainer Give a container in the draft the newer image that was found
+	//
+	// The image is named with its digest, so an earlier configuration brings the earlier image back
+	//
+	// Corresponds with POST /containers/{name}/update (the `UpdateContainer` operationId).
+	UpdateContainer(ctx context.Context, name string, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// ChangeControllerWithBody Make the chosen changes on a controller or switch
 	//
@@ -14361,7 +14472,9 @@ type ClientInterface interface {
 	// Corresponds with PUT /two-factor (the `EnableTwoFactor` operationId).
 	EnableTwoFactor(ctx context.Context, body EnableTwoFactorJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
 
-	// CheckUpdates Look for a newer version now
+	// CheckUpdates Look for newer versions now
+	//
+	// Asks for releases of the firewall and its modules, packages of Debian, and images of containers. If that takes long, the answer says that it goes on
 	//
 	// Corresponds with POST /updates/check (the `CheckUpdates` operationId).
 	CheckUpdates(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error)
@@ -15505,6 +15618,23 @@ func (c *Client) InstallContainerAppWithBody(ctx context.Context, app string, co
 // Corresponds with POST /container-apps/{app}/install (the `InstallContainerApp` operationId).
 func (c *Client) InstallContainerApp(ctx context.Context, app string, body InstallContainerAppJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	req, err := NewInstallContainerAppRequest(c.Server, app, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// UpdateContainer Give a container in the draft the newer image that was found
+//
+// # The image is named with its digest, so an earlier configuration brings the earlier image back
+//
+// Corresponds with POST /containers/{name}/update (the `UpdateContainer` operationId).
+func (c *Client) UpdateContainer(ctx context.Context, name string, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewUpdateContainerRequest(c.Server, name)
 	if err != nil {
 		return nil, err
 	}
@@ -17950,7 +18080,9 @@ func (c *Client) EnableTwoFactor(ctx context.Context, body EnableTwoFactorJSONRe
 	return c.Client.Do(req)
 }
 
-// CheckUpdates Look for a newer version now
+// CheckUpdates Look for newer versions now
+//
+// Asks for releases of the firewall and its modules, packages of Debian, and images of containers. If that takes long, the answer says that it goes on
 //
 // Corresponds with POST /updates/check (the `CheckUpdates` operationId).
 func (c *Client) CheckUpdates(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error) {
@@ -19719,6 +19851,40 @@ func NewInstallContainerAppRequestWithBody(server string, app string, contentTyp
 	}
 
 	req.Header.Add("Content-Type", contentType)
+
+	return req, nil
+}
+
+// NewUpdateContainerRequest constructs an http.Request for the UpdateContainer method
+func NewUpdateContainerRequest(server string, name string) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "name", name, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/containers/" + pathParam0 + "/update"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPost, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
 
 	return req, nil
 }
@@ -25143,6 +25309,15 @@ type ClientWithResponsesInterface interface {
 	// Corresponds with POST /container-apps/{app}/install (the `InstallContainerApp` operationId).
 	InstallContainerAppWithResponse(ctx context.Context, app string, body InstallContainerAppJSONRequestBody, reqEditors ...RequestEditorFn) (*InstallContainerAppResponse, error)
 
+	// UpdateContainerWithResponse Give a container in the draft the newer image that was found
+	//
+	// The image is named with its digest, so an earlier configuration brings the earlier image back
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /containers/{name}/update (the `UpdateContainer` operationId).
+	UpdateContainerWithResponse(ctx context.Context, name string, reqEditors ...RequestEditorFn) (*UpdateContainerResponse, error)
+
 	// ChangeControllerWithBodyWithResponse Make the chosen changes on a controller or switch
 	//
 	// The changes work at once. The firewall reads the settings again first, and skips what is no longer needed
@@ -26318,7 +26493,9 @@ type ClientWithResponsesInterface interface {
 	// Corresponds with PUT /two-factor (the `EnableTwoFactor` operationId).
 	EnableTwoFactorWithResponse(ctx context.Context, body EnableTwoFactorJSONRequestBody, reqEditors ...RequestEditorFn) (*EnableTwoFactorResponse, error)
 
-	// CheckUpdatesWithResponse Look for a newer version now
+	// CheckUpdatesWithResponse Look for newer versions now
+	//
+	// Asks for releases of the firewall and its modules, packages of Debian, and images of containers. If that takes long, the answer says that it goes on
 	//
 	// Returns a wrapper object for the known response body format(s).
 	//
@@ -28258,6 +28435,54 @@ func (r InstallContainerAppResponse) StatusCode() int {
 
 // ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
 func (r InstallContainerAppResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type UpdateContainerResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *Draft
+	// JSONDefault the response for an HTTP default `application/json` response
+	JSONDefault *Error
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r UpdateContainerResponse) GetJSON200() *Draft {
+	return r.JSON200
+}
+
+// GetJSONDefault returns the response for an HTTP default `application/json` response
+func (r UpdateContainerResponse) GetJSONDefault() *Error {
+	return r.JSONDefault
+}
+
+// GetBody returns the raw response body bytes
+func (r UpdateContainerResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r UpdateContainerResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r UpdateContainerResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r UpdateContainerResponse) ContentType() string {
 	if r.HTTPResponse != nil {
 		return r.HTTPResponse.Header.Get("Content-Type")
 	}
@@ -35315,6 +35540,21 @@ func (c *ClientWithResponses) InstallContainerAppWithResponse(ctx context.Contex
 	return ParseInstallContainerAppResponse(rsp)
 }
 
+// UpdateContainerWithResponse Give a container in the draft the newer image that was found
+//
+// # The image is named with its digest, so an earlier configuration brings the earlier image back
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /containers/{name}/update (the `UpdateContainer` operationId).
+func (c *ClientWithResponses) UpdateContainerWithResponse(ctx context.Context, name string, reqEditors ...RequestEditorFn) (*UpdateContainerResponse, error) {
+	rsp, err := c.UpdateContainer(ctx, name, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseUpdateContainerResponse(rsp)
+}
+
 // ChangeControllerWithBodyWithResponse Make the chosen changes on a controller or switch
 //
 // The changes work at once. The firewall reads the settings again first, and skips what is no longer needed
@@ -37366,7 +37606,9 @@ func (c *ClientWithResponses) EnableTwoFactorWithResponse(ctx context.Context, b
 	return ParseEnableTwoFactorResponse(rsp)
 }
 
-// CheckUpdatesWithResponse Look for a newer version now
+// CheckUpdatesWithResponse Look for newer versions now
+//
+// Asks for releases of the firewall and its modules, packages of Debian, and images of containers. If that takes long, the answer says that it goes on
 //
 // Returns a wrapper object for the known response body format(s).
 //
@@ -38862,6 +39104,39 @@ func ParseInstallContainerAppResponse(rsp *http.Response) (*InstallContainerAppR
 	switch {
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
 		var dest InstalledApp
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSONDefault = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseUpdateContainerResponse parses an HTTP response from a UpdateContainerWithResponse call
+func ParseUpdateContainerResponse(rsp *http.Response) (*UpdateContainerResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &UpdateContainerResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest Draft
 		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}
@@ -43316,6 +43591,9 @@ type ServerInterface interface {
 	// InstallContainerApp Add an app to the draft
 	// (POST /container-apps/{app}/install)
 	InstallContainerApp(w http.ResponseWriter, r *http.Request, app string)
+	// UpdateContainer Give a container in the draft the newer image that was found
+	// (POST /containers/{name}/update)
+	UpdateContainer(w http.ResponseWriter, r *http.Request, name string)
 	// ChangeController Make the chosen changes on a controller or switch
 	// (POST /controllers/{name}/changes)
 	ChangeController(w http.ResponseWriter, r *http.Request, name string)
@@ -43685,7 +43963,7 @@ type ServerInterface interface {
 	// EnableTwoFactor Turn on your second factor
 	// (PUT /two-factor)
 	EnableTwoFactor(w http.ResponseWriter, r *http.Request)
-	// CheckUpdates Look for a newer version now
+	// CheckUpdates Look for newer versions now
 	// (POST /updates/check)
 	CheckUpdates(w http.ResponseWriter, r *http.Request)
 	// UploadUpdate Upload an update
@@ -44477,6 +44755,32 @@ func (siw *ServerInterfaceWrapper) InstallContainerApp(w http.ResponseWriter, r 
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.InstallContainerApp(w, r, app)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// UpdateContainer operation middleware
+func (siw *ServerInterfaceWrapper) UpdateContainer(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "name" -------------
+	var name string
+
+	err = runtime.BindStyledParameterWithOptions("simple", "name", r.PathValue("name"), &name, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "name", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.UpdateContainer(w, r, name)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -47575,6 +47879,7 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/container-apps", wrapper.GetContainerApps)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/container-apps/{app}/install", wrapper.InstallContainerApp)
 	m.HandleFunc(http.MethodDelete+" "+options.BaseURL+"/installed-apps/{name}", wrapper.RemoveInstalledApp)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/containers/{name}/update", wrapper.UpdateContainer)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/installed-apps/{name}/update", wrapper.UpdateInstalledApp)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/threat-feeds", wrapper.GetThreatFeeds)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/status/threats", wrapper.GetThreatStatus)
@@ -49034,6 +49339,45 @@ type InstallContainerAppdefaultJSONResponse struct {
 }
 
 func (response InstallContainerAppdefaultJSONResponse) VisitInstallContainerAppResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UpdateContainerRequestObject struct {
+	Name string `json:"name"`
+}
+
+type UpdateContainerResponseObject interface {
+	VisitUpdateContainerResponse(w http.ResponseWriter) error
+}
+
+type UpdateContainer200JSONResponse Draft
+
+func (response UpdateContainer200JSONResponse) VisitUpdateContainerResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UpdateContainerdefaultJSONResponse struct {
+	Body       Error
+	StatusCode int
+}
+
+func (response UpdateContainerdefaultJSONResponse) VisitUpdateContainerResponse(w http.ResponseWriter) error {
 
 	var buf bytes.Buffer
 	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
@@ -54295,6 +54639,9 @@ type StrictServerInterface interface {
 	// InstallContainerApp Add an app to the draft
 	// (POST /container-apps/{app}/install)
 	InstallContainerApp(ctx context.Context, request InstallContainerAppRequestObject) (InstallContainerAppResponseObject, error)
+	// UpdateContainer Give a container in the draft the newer image that was found
+	// (POST /containers/{name}/update)
+	UpdateContainer(ctx context.Context, request UpdateContainerRequestObject) (UpdateContainerResponseObject, error)
 	// ChangeController Make the chosen changes on a controller or switch
 	// (POST /controllers/{name}/changes)
 	ChangeController(ctx context.Context, request ChangeControllerRequestObject) (ChangeControllerResponseObject, error)
@@ -54664,7 +55011,7 @@ type StrictServerInterface interface {
 	// EnableTwoFactor Turn on your second factor
 	// (PUT /two-factor)
 	EnableTwoFactor(ctx context.Context, request EnableTwoFactorRequestObject) (EnableTwoFactorResponseObject, error)
-	// CheckUpdates Look for a newer version now
+	// CheckUpdates Look for newer versions now
 	// (POST /updates/check)
 	CheckUpdates(ctx context.Context, request CheckUpdatesRequestObject) (CheckUpdatesResponseObject, error)
 	// UploadUpdate Upload an update
@@ -55796,6 +56143,32 @@ func (sh *strictHandler) InstallContainerApp(w http.ResponseWriter, r *http.Requ
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(InstallContainerAppResponseObject); ok {
 		if err := validResponse.VisitInstallContainerAppResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// UpdateContainer operation middleware
+func (sh *strictHandler) UpdateContainer(w http.ResponseWriter, r *http.Request, name string) {
+	var request UpdateContainerRequestObject
+
+	request.Name = name
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.UpdateContainer(ctx, request.(UpdateContainerRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "UpdateContainer")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(UpdateContainerResponseObject); ok {
+		if err := validResponse.VisitUpdateContainerResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {
