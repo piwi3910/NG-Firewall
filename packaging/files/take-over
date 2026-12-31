@@ -20,5 +20,6 @@ if [ -f /etc/network/interfaces ]; then
 	printf '# NG Firewall manages the network.\nauto lo\niface lo inet loopback\n' >/etc/network/interfaces
 fi
 rm -f /etc/resolv.conf
-echo 'nameserver 127.0.0.1' >/etc/resolv.conf
+# The first answers only when the firewall has DNS servers of its own.
+printf 'nameserver 127.0.0.2\nnameserver 127.0.0.1\n' >/etc/resolv.conf
 echo "Done. Restart the machine to start NG Firewall."

@@ -18,7 +18,7 @@ import { Bastion } from "./pages/bastion";
 import { RadiusPage } from "./pages/radius";
 import { Guests } from "./pages/guests";
 import { Alerts } from "./pages/alerts";
-import { DnsFilter } from "./pages/dnsfilter";
+import { Dns } from "./pages/dns";
 import { Decryption, InstallCertificate } from "./pages/decryption";
 import { History } from "./pages/history";
 import { Ips } from "./pages/ips";
@@ -58,7 +58,6 @@ const menu: { to: string; label: string; icon: LucideIcon; page: ReactNode; grou
   { to: "/tags", label: "Traffic tags", icon: Tag, page: <TrafficTags />, share: true, of: ["tags", "tagging"] },
   { to: "/apps", label: "Apps", icon: AppWindow, page: <Apps />, share: true, of: ["apps", "system"] },
   { to: "/ips", label: "Intrusion prevention", icon: Bug, page: <Ips />, share: true, of: ["ips"] },
-  { to: "/dns-filtering", label: "DNS filtering", icon: Funnel, page: <DnsFilter />, share: true, of: ["dnsFilter"] },
   { to: "/decryption", label: "SSL inspection", icon: LockOpen, page: <Decryption />, share: true, of: ["decryption"] },
   { to: "/threats", label: "Threat blocking", icon: ShieldBan, page: <Threats />, share: true, of: ["threatBlocking"] },
   { to: "/log", label: "Log", icon: List, page: <Log /> },
@@ -74,6 +73,7 @@ const menu: { to: string; label: string; icon: LucideIcon; page: ReactNode; grou
   { to: "/vrfs", label: "VRFs", icon: Layers, page: <Vrfs /> },
   { to: "/address-plan", label: "Address plan", icon: MapPinned, page: <AddressPlan /> },
   { to: "/dhcp", label: "DHCP", icon: Network, page: <Dhcp />, share: true, of: ["dhcp", "dhcpRelay"] },
+  { to: "/dns", label: "DNS", icon: Funnel, page: <Dns />, share: true, of: ["dns", "dnsFilter"] },
   { to: "/vpn", label: "VPN", icon: Globe, page: <Vpn /> },
   { to: "/shaping", label: "Traffic shaping", icon: Gauge, page: <Shaping />, share: true, of: ["shaping", "deviceLimits"] },
   { to: "/dynamic-dns", label: "Dynamic DNS", icon: AtSign, page: <DynamicDns />, share: true, of: ["dynamicDns"] },
@@ -96,7 +96,7 @@ const menu: { to: string; label: string; icon: LucideIcon; page: ReactNode; grou
   { to: "/audit", label: "Audit record", icon: ScrollText, page: <Audit />, manage: true },
   { to: "/assistant", label: "Assistant", icon: Sparkles, page: <Assistant />, group: "Assistant", manage: true },
   { to: "/assistant-settings", label: "Assistant settings", icon: SlidersHorizontal, page: <AssistantSettings />, manage: true, share: true, of: ["assistant"] },
-  { to: "/system", label: "System", icon: Settings, page: <System />, group: "Firewall itself", share: true, of: ["system", "dns", "ntp"] },
+  { to: "/system", label: "System", icon: Settings, page: <System />, group: "Firewall itself", share: true, of: ["system", "ntp"] },
   { to: "/ups", label: "Battery backup", icon: BatteryCharging, page: <Ups /> },
   { to: "/updates", label: "Updates", icon: Download, page: <Updates />, share: true, of: ["updates"] },
   { to: "/central", label: "Central management", icon: Building2, page: <Central /> },
@@ -201,6 +201,7 @@ function Shell({ user }: { user: string }) {
             {scope.kind === "own" && <Route path="/account" element={<Account />} />}
             {scope.kind === "shared" && look && <Route path="/" element={<Navigate to="/policies" replace />} />}
             {!look && <Route path="/" element={<Account />} />}
+            <Route path="/dns-filtering" element={<Navigate to="/dns" replace />} />
             <Route path="*" element={<PageHead title="Page not found" about="Choose a page from the menu." />} />
           </Pages>
         </main>
