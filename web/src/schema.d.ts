@@ -2328,7 +2328,7 @@ export interface components {
             rxBytes: number;
             /** Format: int64 */
             txBytes: number;
-            /** @description Why it does not work, such as a password the provider refuses */
+            /** @description Why it does not work, such as a password the provider refuses or a far end of DS-Lite that does not answer */
             problem?: string;
         };
         ObjectStatus: {

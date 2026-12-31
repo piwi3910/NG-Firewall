@@ -58,26 +58,28 @@ All of it is listed in [Commands](reference/commands.md) and [Settings](referenc
 
 `/etc/ngfw/ngfw.conf` is the real configuration, as readable text in the form that `show
 configuration` prints. The firewall loads it at every start. Only root can open it, because only root
-has a shell.
+has a shell. Passwords in it are encrypted with `/var/lib/ngfw/secret.key`, which stays on the firewall.
 
 ### Make a copy
 
-Choose "Download a backup" on the page History, or type `backup <file>` with the command line on your
-own computer (see [below](#from-another-program)). Give the file a password, and it also works after a
-new installation or on another firewall. Without one, only this firewall can read the passwords and
-keys in it, because they are encrypted with `/var/lib/ngfw/secret.key`, which stays there.
+On the page **History**, choose **Download a backup** and give it a password of at least 10
+characters. It protects the passwords and keys in the file, and with it the file works on any
+firewall, also after a new installation. Without a password, only this firewall can read them.
+From the command line, `backup <file>` does the same with `ngfw -connect` on your own computer.
 
-Logs, recordings, API tokens, second factors, certificates from Let's Encrypt and the data of
-containers are not in the file.
+Not in the file: logs, recordings, API tokens, second factors, certificates from Let's Encrypt and the
+data of containers.
 
-### Use a copy or edit it
+### Use a copy
 
-"Load a file" on the page History and, in configuration mode, `load <file>` put a file into the draft,
-so you see the difference before you commit.
+On the page **History**, choose **Load a file**. It goes into the draft, so you see the differences before
+you commit. In configuration mode of `ngfw -connect`, `load <file>` and `show | compare` do the same.
 
-In an emergency, root can edit `/etc/ngfw/ngfw.conf` itself and run `systemctl restart ngfwd`. A file
-with a mistake is set aside as `ngfw.conf.rejected`, and the last good configuration stays in force. A
-new password can be typed into the file as it is, and is encrypted at the start.
+### Edit it on the firewall
+
+In an emergency, root can change `/etc/ngfw/ngfw.conf` itself and run `systemctl restart ngfwd`. A file
+with a mistake is set aside as `ngfw.conf.rejected`, and the last good configuration stays in force. A new
+password can be typed into the file as it is, and is encrypted at the start.
 
 Interfaces have the names of the machine they were made on. On other hardware, change them first.
 

@@ -2158,7 +2158,7 @@ components:
         txBytes: { type: integer, format: int64 }
         problem:
           type: string
-          description: Why it does not work, such as a password the provider refuses
+          description: Why it does not work, such as a password the provider refuses or a far end of DS-Lite that does not answer
     ObjectStatus:
       type: object
       required: [name, type, count, entries]

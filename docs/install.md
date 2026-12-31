@@ -73,8 +73,8 @@ numbers often do not follow the names. The login screen shows the address of the
 
 !!! warning "When your present network is 192.168.1.x too"
     Behind an existing router that uses 192.168.1.x on its inside, both sides would have the
-    same network. The page Overview says so, and nothing reaches the internet. Leave the first port unplugged, [change the inside network](home-network.md#change-the-inside-network)
-    and connect the first port after that.
+    same network. Leave the first port unplugged, [change the inside network](home-network.md#change-the-inside-network)
+    and connect the first port after that. The overview warns when both sides have the same network.
 
 ## 5. First sign-in
 
@@ -90,11 +90,11 @@ The command line is there too: `ssh admin@192.168.1.1`, or sign in as `admin` at
 ## 6. Before you rely on it
 
 1. Turn on a second factor: the name at the bottom of the menu opens your account.
-2. Set the time zone on the page System. Schedules follow it.
-3. Set up [your internet line, VLANs and the rest](home-network.md).
+2. Set up [your internet line, VLANs and the rest](home-network.md).
+3. Set the time zone on the page System, which schedules use.
 4. Make a [copy of the configuration](configuration.md#make-a-copy).
 
-The page System also restarts the firewall or shuts it down, as do `restart now` and `shut-down now`.
+Before you unplug it, shut it down on the page System or with `shut-down now`. `restart now` restarts it.
 
 If something does not work, see [When something is wrong](troubleshooting.md).
 

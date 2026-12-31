@@ -31,6 +31,8 @@ fw# commit
 Work from the line inwards, at the machine or with SSH:
 
 1. `show interfaces`: has the internet port or PPPoE interface a link and an address?
+    - It also names the problem below the list, such as a password the provider refuses, or the same
+      network on the internet port and the inside.
     - PPPoE without an address: check the name, the password and the VLAN number of the provider. As
       root, `journalctl -u 'ngfw-pppoe@*'` shows what the provider answers.
     - Some providers accept a new router only after their modem was off for a few minutes.

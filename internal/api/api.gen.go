@@ -4391,7 +4391,7 @@ type InterfaceStatus struct {
 	Mac       string   `json:"mac"`
 	Name      string   `json:"name"`
 
-	// Problem Why it does not work, such as a password the provider refuses
+	// Problem Why it does not work, such as a password the provider refuses or a far end of DS-Lite that does not answer
 	Problem   *string `json:"problem,omitempty"`
 	RxBytes   int64   `json:"rxBytes"`
 	SpeedMbps *int    `json:"speedMbps,omitempty"`
