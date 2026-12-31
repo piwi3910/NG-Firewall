@@ -50,7 +50,7 @@ line in the style of Cisco and Juniper both use one API.
 - **Publishing services**
 
     Reverse proxy, load balancer, automatic certificates and a web application firewall.
-    [Published services](published-services.md), [web firewall](web-firewall.md)
+    [Published services](published-services.md), [web firewall](web-firewall.md), [sign-in before servers](visitor-sign-in.md)
 
 - **More than one firewall**
 

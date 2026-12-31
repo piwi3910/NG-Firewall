@@ -155,6 +155,9 @@ func (v *checker) parts(c Config, p api.Policy, pools map[string]api.ServerPool,
 			ref(v, profiles, "profile", n, where("webFirewall", "profile"))
 		}
 	}
+	if p.SignIn != nil && (p.SendTo == nil || Str(p.SendTo.Pool) == "") {
+		v.add(where("signIn"), "Send the traffic to a pool of servers. The firewall has to answer for them to show a sign-in page")
+	}
 	if p.SendTo == nil {
 		if p.To == "" && !goesOn {
 			v.add(where("to"), "Choose the zone where the traffic goes")
@@ -195,11 +198,14 @@ func (v *checker) sendTo(c Config, p api.Policy, pools map[string]api.ServerPool
 		if p.Action == api.PolicyActionContinue {
 			v.add(where("action"), "The firewall answers for the pool itself, so choose allow")
 		}
-		for f, set := range map[string]bool{"users": len(List(p.Users)) > 0, "tags": len(List(p.Tags)) > 0, "during": len(List(p.During)) > 0, "setTag": Str(p.SetTag) != "",
+		for f, set := range map[string]bool{"tags": len(List(p.Tags)) > 0, "during": len(List(p.During)) > 0, "setTag": Str(p.SetTag) != "",
 			"addSourceTo": Str(p.AddSourceTo) != "", "sender": p.Sender != nil, "ips": p.Ips != nil && *p.Ips != api.IpsModeOff, "tls": Tls(p) != ""} {
 			if set {
 				v.add(where(f), "This does not work with a pool, because the firewall answers for the servers itself. Use the web firewall, or send to one address")
 			}
+		}
+		if len(List(p.Users)) > 0 && (p.SignIn == nil || !Bool(p.SignIn.Enabled)) {
+			v.add(where("users"), "Turn on sign-in, so that the firewall can ask visitors who they are")
 		}
 		return
 	}

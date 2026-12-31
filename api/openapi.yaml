@@ -2177,6 +2177,32 @@ paths:
             application/json:
               schema: { $ref: '#/components/schemas/DnsFilterStatus' }
         default: { $ref: '#/components/responses/Error' }
+  /status/visitors:
+    get:
+      operationId: getVisitors
+      tags: [status]
+      summary: Visitors of published servers who are signed in
+      description: Those who may not manage users only see themselves.
+      responses:
+        '200':
+          description: Visitors, the newest first
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: '#/components/schemas/Visitor' }
+        default: { $ref: '#/components/responses/Error' }
+  /status/visitors/{user}:
+    delete:
+      operationId: endVisitor
+      tags: [status]
+      summary: Sign a visitor out everywhere
+      description: The next request gets the sign-in page. A connection that stays open, such as a WebSocket, can go on until it ends.
+      parameters:
+        - { name: user, in: path, required: true, schema: { type: string } }
+      responses:
+        '204': { description: Signed out }
+        default: { $ref: '#/components/responses/Error' }
   /status/dns-finds:
     get:
       operationId: getDnsFinds
@@ -2738,6 +2764,19 @@ components:
         tokens:
           type: array
           items: { $ref: '#/components/schemas/TokenStatus' }
+    Visitor:
+      type: object
+      required: [user, address, since, until, servers]
+      properties:
+        user: { type: string }
+        source: { type: string, description: Outside sign-in service. Missing for a password on this firewall }
+        address: { type: string, description: Where the visitor signed in from }
+        since: { type: string, format: date-time }
+        until: { type: string, format: date-time }
+        servers:
+          type: array
+          description: Policies whose servers the visitor can reach
+          items: { type: string }
     AuditEntry:
       type: object
       required: [time, user, action, ok]
@@ -5333,6 +5372,7 @@ components:
           x-cli-name: session-hours
           description: How long a sign-in lasts. Empty means 12
         url: { type: string, description: 'Address of this web interface as browsers know it, such as https://fw.example.com. Outside services send users back there' }
+        visitorHost: { type: string, x-cli-name: visitor-host, description: 'Name where visitors of published servers sign in, such as login.example.com. One sign-in there counts for all of them. The name needs a certificate of a policy with sign-in on port 443, and must lead to the same address. Empty means that visitors sign in at each name separately' }
         providers:
           type: array
           x-cli-name: provider
@@ -5963,6 +6003,7 @@ components:
         ruleSet: { type: string, x-cli-name: rule-set, x-ref: [ruleSets], description: 'Rule set to apply here, for the action apply' }
         sendTo: { $ref: '#/components/schemas/SendTo' }
         webFirewall: { $ref: '#/components/schemas/PolicyWebFirewall' }
+        signIn: { $ref: '#/components/schemas/VisitorSignIn' }
         wayOut: { $ref: '#/components/schemas/PolicyWayOut' }
         sender: { $ref: '#/components/schemas/PolicySender' }
         addSourceTo:
@@ -6012,6 +6053,17 @@ components:
       properties:
         mode: { $ref: '#/components/schemas/WebFirewallMode' }
         profile: { type: string, x-ref: [webFirewall.profiles], description: How to look. Empty means the first level without exceptions }
+    VisitorSignIn:
+      type: object
+      x-cli-name: sign-in
+      description: 'Visitors sign in at the firewall before they reach the servers. Needs a pool with https. The users of the policy say who may enter, and without any that is everyone who can sign in here'
+      properties:
+        enabled: { type: boolean, description: Ask visitors to sign in }
+        openPaths:
+          type: array
+          x-cli-name: open-path
+          description: 'Paths that work without signing in, with everything below them, such as /api/webhook. For apps and services that cannot show a sign-in page'
+          items: { type: string }
     PolicyWayOut:
       type: object
       x-cli-name: way-out
@@ -8251,6 +8303,8 @@ components:
         healthSeconds: { type: integer, minimum: 1, maximum: 3600, x-cli-name: health-seconds, description: Time between health checks. Empty means 5 }
         log: { type: boolean, description: Write a log entry for each request or connection }
         protection: { $ref: '#/components/schemas/WebFirewallProtection' }
+        signIn: { $ref: '#/components/schemas/VisitorSignIn' }
+        users: { type: array, x-ref: [users, groups], description: Set by policies, items: { type: string } }
     WebFirewall:
       type: object
       x-cli-name: web-firewall

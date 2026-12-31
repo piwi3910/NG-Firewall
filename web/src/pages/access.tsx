@@ -1,5 +1,5 @@
 import { useQuery } from "@tanstack/react-query";
-import { Map as MapIcon, Pencil, Plus, Trash2 } from "lucide-react";
+import { LogOut, Map as MapIcon, Pencil, Plus, Trash2 } from "lucide-react";
 import { useContext, useState } from "react";
 import { Link } from "react-router";
 import { type Config, client, samePath, take, useAction, useDraft, useEdit } from "../api";
@@ -221,6 +221,7 @@ const settings: Field[] = [
   { key: "identifyDevices", label: "Treat a device as the user's while they are signed in here", type: "check", help: "Policies for that user then apply to the device" },
   { key: "sessionHours", label: "Hours until signing in again", type: "number", placeholder: "12" },
   { key: "url", label: "Address of this web interface", placeholder: "https://fw.example.com", help: "Outside services send people back there. Google and Microsoft need a real domain name, not an IP address" },
+  { key: "visitorHost", label: "Name where visitors of published servers sign in", placeholder: "Each server by itself", help: "Such as login.example.com. One sign-in then opens all servers. A certificate of a policy with Sign in first must have the name" },
 ];
 
 export function SignInSettings() {
@@ -237,6 +238,11 @@ export function SignInSettings() {
       c.signIn.providers ??= [];
       f(c.signIn.providers);
     });
+  // Where outside services send visitors of published servers back to.
+  const visited = config.signIn.visitorHost
+    ? [config.signIn.visitorHost]
+    : [...new Set([...config.policies, ...(config.ruleSets ?? []).flatMap((s) => s.policies)].filter((p) => p.signIn?.enabled && !p.disabled).flatMap((p) => p.sendTo?.hostNames ?? []))];
+  const end = (type: string) => (type === "saml" ? "metadata" : "callback");
   const base = (config.signIn.url ?? "").replace(/\/+$/, "") || "https://…";
   return (
     <>
@@ -279,7 +285,16 @@ export function SignInSettings() {
                 </Cell>
                 <Cell>{{ oidc: "OpenID Connect", saml: "SAML", ldap: "LDAP", radius: "RADIUS" }[p.type]}</Cell>
                 <Cell>
-                  {p.server ? <code className="break-all">{p.server}</code> : <>Give it <code className="break-all">{`${base}/api/v1/sign-in/${p.name}/${p.type === "saml" ? "metadata" : "callback"}`}</code></>}
+                  {p.server ? <code className="break-all">{p.server}</code> : (
+                    <>
+                      Give it <code className="break-all">{`${base}/api/v1/sign-in/${p.name}/${end(p.type)}`}</code>
+                      {visited.map((h) => (
+                        <p key={h}>
+                          and for visitors <code className="break-all">{`https://${h}/.ngfw/sign-in/${p.name}/${end(p.type)}`}</code>
+                        </p>
+                      ))}
+                    </>
+                  )}
                 </Cell>
                 <Cell className="w-0 py-1">
                   <div className="flex justify-end">
@@ -307,6 +322,7 @@ export function SignInSettings() {
           </div>
         </Panel>
       </div>
+      {onFirewall && <Visitors />}
       {open && (
         <Editor
           title={open.at < 0 ? "Add service" : `Edit ${String(open.item.name)}`}
@@ -329,6 +345,37 @@ export function SignInSettings() {
         />
       )}
     </>
+  );
+}
+
+/** Who signed in to reach published servers. */
+function Visitors() {
+  const now = useQuery({ queryKey: ["visitors"], queryFn: () => take(client.GET("/status/visitors")), refetchInterval: 5000 });
+  const end = useAction((user: string) => take(client.DELETE("/status/visitors/{user}", { params: { path: { user } } })));
+  return (
+    <div className="mt-5">
+      {end.error && <Notice tone="bad">{end.error.message}</Notice>}
+      <Panel title="Visitors of published servers">
+        <Table head={["User", "From", "Since", "Until", "May reach", ""]} empty="Nobody signed in. Add Sign in first to a policy that sends visitors to a server pool with HTTPS.">
+          {(now.data ?? []).map((v) => (
+            <tr key={`${v.user} ${v.since}`}>
+              <Cell>
+                {v.user} {v.source && <Tag>{v.source}</Tag>}
+              </Cell>
+              <Cell className="font-mono">{v.address}</Cell>
+              <Cell className="whitespace-nowrap">{when(v.since)}</Cell>
+              <Cell className="whitespace-nowrap">{when(v.until)}</Cell>
+              <Cell>{v.servers.join(", ") || "—"}</Cell>
+              <Cell className="w-0 py-1">
+                <IconButton label={`Sign ${v.user} out everywhere`} disabled={end.isPending} onClick={() => end.mutate(v.user)}>
+                  <LogOut size={16} />
+                </IconButton>
+              </Cell>
+            </tr>
+          ))}
+        </Table>
+      </Panel>
+    </div>
   );
 }
 

@@ -5,7 +5,6 @@ import (
 	"fmt"
 	"net"
 	"net/netip"
-	urlpath "path"
 	"slices"
 	"strconv"
 	"strings"
@@ -210,14 +209,13 @@ func proxy(r *Rendered, c model.Config, contents objects.Contents) {
 		h.certs[x.Name] = CertificateDir + "/" + model.CertificateID(c, x) + ".pem"
 	}
 	h.WriteString(header)
-	ring, level := "", "user"
+	ring := ""
 	if h.quiet = "silent"; model.Reports(c) {
-		level = "operator" // to read the requests
 		ring, h.quiet = "\n    log ring@"+ProxyRing+" format raw daemon debug", "debug"
 	}
 	h.line(`global
     log stderr format raw daemon info%s
-    stats socket %s mode 600 level %s
+    stats socket %s mode 600 level admin
     user haproxy
     group haproxy
     chroot /var/lib/haproxy
@@ -245,7 +243,7 @@ defaults
 resolvers firewall
     nameserver local 127.0.0.1:53
     accepted_payload_size 1232
-    hold valid 30s`, ring, ProxySocket, level, ciphers)
+    hold valid 30s`, ring, ProxySocket, ciphers)
 	if ring != "" {
 		h.line("\nring %s\n    format raw\n    maxlen 2000\n    size 1048576", ProxyRing)
 	}
@@ -265,6 +263,7 @@ resolvers firewall
 		h.backend(s)
 	}
 	h.inspection()
+	h.visitorPage()
 	webFirewall(r, c)
 	files := []string{ProxyFile}
 	r.Files[ProxyFile] = File{Content: h.String(), Mode: 0o644}
@@ -292,7 +291,7 @@ func matches(services []api.PublishedService) []match {
 	var out []match
 	for _, s := range services {
 		// Written the way that requests are compared.
-		under := strings.TrimRight(urlpath.Clean("/"+model.Str(s.Path)), "/")
+		under := cleaned(model.Str(s.Path))
 		hosts := model.List(s.HostNames)
 		if len(hosts) == 0 {
 			hosts = []string{""}
@@ -465,7 +464,11 @@ const (
 // web writes what happens to requests, either encrypted or not.
 func (h *proxyConf) web(l model.Listener, secure bool) {
 	h.line("    mode http")
-	h.line(`    log-format "ngfw service=%%[var(txn.svc)] source=%%ci method=%%HM host=%%[var(txn.host)] path=%%HP status=%%ST server=%%s ms=%%Ta sent=%%B"`)
+	user := ""
+	if asksVisitors(l) {
+		user = " user=%{+Q}[var(txn.user)]"
+	}
+	h.line(`    log-format "ngfw service=%%[var(txn.svc)] source=%%ci method=%%HM host=%%[var(txn.host)] path=%%HP status=%%ST server=%%s ms=%%Ta sent=%%B%s"`, user)
 	h.line("    http-request set-log-level %s", h.quiet)
 	h.line("    http-request set-var(txn.host) %s", cleanHost)
 	h.line("    http-request set-var(txn.path) %s", cleanPath)
@@ -492,7 +495,12 @@ func (h *proxyConf) web(l model.Listener, secure bool) {
 			h.line("    http-request deny status 403 if %s !{ src%s }%s", is, f, challenge)
 		}
 	}
-	h.line("    http-request deny status 404 if !{ var(txn.svc) -m found }%s", challenge)
+	own := challenge
+	if asksVisitors(l) {
+		h.line("    acl visitors var(txn.path) -m beg %s", model.VisitorPath)
+		own += " !visitors"
+	}
+	h.line("    http-request deny status 404 if !{ var(txn.svc) -m found }%s", own)
 	for _, s := range l.Redirects {
 		port := ""
 		if s.Port != 443 {
@@ -501,6 +509,7 @@ func (h *proxyConf) web(l model.Listener, secure bool) {
 		h.line("    http-request redirect location https://%%[var(txn.host)]%s%%[capture.req.uri] code 301 if { var(txn.svc) -m str %s }%s", port, s.Name, challenge)
 	}
 	// What a client says about itself is not to be believed.
+	h.noVisitors()
 	for _, n := range []string{"Forwarded", "X-Forwarded-For", "X-Forwarded-Host", "X-Forwarded-Port", "X-Real-IP", webfirewall.HeaderService, webfirewall.HeaderSource} {
 		h.line("    http-request del-header %s", n)
 	}
@@ -512,10 +521,18 @@ func (h *proxyConf) web(l model.Listener, secure bool) {
 	h.line("    http-request set-header X-Forwarded-Proto %s", proto)
 	h.line("    http-request set-header X-Forwarded-Host %%[req.hdr(host)]")
 	h.line("    http-request set-header X-Forwarded-Port %d", l.Port)
+	h.askVisitors(l)
+	inspected := h.inspect(l.Services)
+	// HAProxy wants these last. The firewall's own pages come first.
 	if challenge != "" {
 		h.line("    use_backend challenge if challenge")
 	}
-	h.inspect(l.Services)
+	if asksVisitors(l) {
+		h.line("    use_backend %s if visitors", visitorBackend)
+	}
+	if inspected != "" {
+		h.line("    use_backend %s %s", inspectBackend, inspected)
+	}
 	h.line("    use_backend %s%%[var(txn.svc),regsub(/,:)]", ProxyBackend)
 }
 

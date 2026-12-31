@@ -1,0 +1,45 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light dark">
+<meta name="robots" content="noindex">
+<title>Sign in to {{.Title}}</title>
+<style>
+{{style}}</style>
+</head>
+<body>
+<main>
+{{if .User}}
+<h1>{{.Title}}</h1>
+{{if .Refused}}<div class="error" role="alert">You are signed in as {{.User}}, but this account may not open this page. Ask whoever runs this server, or use another account.</div>
+{{else}}<p>You are signed in as {{.User}}.</p>{{end}}
+<section>
+{{if not .Refused}}<a class="go" href="/">Continue</a>{{end}}
+<form method="post" action="/.ngfw/sign-out"><button class="plain">Sign out</button></form>
+</section>
+{{else}}
+<h1>Sign in to {{.Title}}</h1>
+{{if .Error}}<div class="error" role="alert">{{.Error}}</div>{{end}}
+{{if .Services}}<section>
+{{range .Services}}<a class="go plain" href="{{.Link}}">Sign in with {{.Label}}</a>
+{{end}}</section>{{end}}
+<section><form method="post" action="/.ngfw/sign-in">
+<input type="hidden" name="host" value="{{.Host}}">
+<input type="hidden" name="to" value="{{.To}}">
+<input type="hidden" name="for" value="{{.For}}">
+<input type="hidden" name="state" value="{{.State}}">
+<label for="user">User name</label>
+<input id="user" name="user" value="{{.Name}}" required maxlength="200" autocomplete="username" autocapitalize="none" spellcheck="false"{{if not .Name}} autofocus{{end}}>
+<label for="password">Password</label>
+<input id="password" name="password" type="password" required maxlength="1000" autocomplete="current-password"{{if .Name}} autofocus{{end}}>
+{{if .NeedCode}}<label for="code">Code from your authenticator app</label>
+<input id="code" name="code" required maxlength="20" inputmode="numeric" autocomplete="one-time-code">
+<p class="note">Enter your password again together with the code.</p>{{end}}
+<button>Sign in</button>
+</form></section>
+{{end}}
+</main>
+</body>
+</html>

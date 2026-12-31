@@ -82,6 +82,10 @@ func TestProxyLines(t *testing.T) {
 	if !ok || r.Service != "shop" || r.Status != "200" || r.Received != 73 {
 		t.Errorf("%+v", r)
 	}
+	r, ok = parseProxy(`ngfw service=wiki source=198.51.100.7 method=GET host=a sent=7 user="x" path=/ status=200 server=one ms=1 sent=73 user="ann"`)
+	if !ok || r.Service != "wiki" || r.Received != 73 {
+		t.Errorf("a visitor who signed in: %+v %v", r, ok)
+	}
 	r, ok = parseProxy("<30>ngfw service=mail source=::1 server=a ms=5 received=10 sent=20 end=--")
 	if !ok || r.Sent != 10 || r.Received != 20 {
 		t.Errorf("%+v", r)

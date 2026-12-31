@@ -2454,6 +2454,46 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/status/visitors": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Visitors of published servers who are signed in
+         * @description Those who may not manage users only see themselves.
+         */
+        get: operations["getVisitors"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/status/visitors/{user}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * Sign a visitor out everywhere
+         * @description The next request gets the sign-in page. A connection that stays open, such as a WebSocket, can go on until it ends.
+         */
+        delete: operations["endVisitor"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/status/dns-finds": {
         parameters: {
             query?: never;
@@ -2989,6 +3029,19 @@ export interface components {
              */
             lastSignIn?: string;
             tokens: components["schemas"]["TokenStatus"][];
+        };
+        Visitor: {
+            user: string;
+            /** @description Outside sign-in service. Missing for a password on this firewall */
+            source?: string;
+            /** @description Where the visitor signed in from */
+            address: string;
+            /** Format: date-time */
+            since: string;
+            /** Format: date-time */
+            until: string;
+            /** @description Policies whose servers the visitor can reach */
+            servers: string[];
         };
         AuditEntry: {
             /** Format: date-time */
@@ -5643,6 +5696,8 @@ export interface components {
             sessionHours?: number;
             /** @description Address of this web interface as browsers know it, such as https://fw.example.com. Outside services send users back there */
             url?: string;
+            /** @description Name where visitors of published servers sign in, such as login.example.com. One sign-in there counts for all of them. The name needs a certificate of a policy with sign-in on port 443, and must lead to the same address. Empty means that visitors sign in at each name separately */
+            visitorHost?: string;
             /** @description Outside sign-in services */
             providers?: components["schemas"]["Provider"][];
         };
@@ -6225,6 +6280,7 @@ export interface components {
             ruleSet?: string;
             sendTo?: components["schemas"]["SendTo"];
             webFirewall?: components["schemas"]["PolicyWebFirewall"];
+            signIn?: components["schemas"]["VisitorSignIn"];
             wayOut?: components["schemas"]["PolicyWayOut"];
             sender?: components["schemas"]["PolicySender"];
             /** @description Dynamic address object that remembers the source of matching traffic, a few seconds later */
@@ -6270,6 +6326,13 @@ export interface components {
             mode?: components["schemas"]["WebFirewallMode"];
             /** @description How to look. Empty means the first level without exceptions */
             profile?: string;
+        };
+        /** @description Visitors sign in at the firewall before they reach the servers. Needs a pool with https. The users of the policy say who may enter, and without any that is everyone who can sign in here */
+        VisitorSignIn: {
+            /** @description Ask visitors to sign in */
+            enabled?: boolean;
+            /** @description Paths that work without signing in, with everything below them, such as /api/webhook. For apps and services that cannot show a sign-in page */
+            openPaths?: string[];
         };
         /** @description Send the traffic another way than the routing table says. Without destinations this is only for what the default route reaches, so other inside networks stay reachable */
         PolicyWayOut: {
@@ -8598,6 +8661,9 @@ export interface components {
             /** @description Write a log entry for each request or connection */
             log?: boolean;
             protection?: components["schemas"]["WebFirewallProtection"];
+            signIn?: components["schemas"]["VisitorSignIn"];
+            /** @description Set by policies */
+            users?: string[];
         };
         /** @description Looks for attacks in requests to web servers. Policies choose which requests, how strict and with which exceptions */
         WebFirewall: {
@@ -12070,6 +12136,48 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["DnsFilterStatus"];
                 };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    getVisitors: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Visitors, the newest first */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Visitor"][];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    endVisitor: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                user: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Signed out */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
             default: components["responses"]["Error"];
         };

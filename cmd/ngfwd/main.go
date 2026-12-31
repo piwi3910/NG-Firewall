@@ -63,6 +63,7 @@ import (
 	"github.com/piwi3910/NG-Firewall/internal/traffic"
 	"github.com/piwi3910/NG-Firewall/internal/update"
 	"github.com/piwi3910/NG-Firewall/internal/ups"
+	"github.com/piwi3910/NG-Firewall/internal/visitors"
 	"github.com/piwi3910/NG-Firewall/internal/vpn"
 	"github.com/piwi3910/NG-Firewall/internal/webfirewall"
 )
@@ -191,6 +192,7 @@ func run(o options, sys *system.System, first func() model.Config) error {
 	helper := assistant.New(o.state)
 	guest := guests.New(o.state)
 	guest.Nft, guest.Cut = system.Nft, diag.Cut
+	visit := visitors.New(filepath.Join(o.state, filepath.Base(render.VisitorFile)), render.ProxySocket)
 	isolated := quarantine.New(o.state)
 	isolated.Nft, isolated.Cut = system.Nft, diag.Cut
 	filter.Report = isolated.Asked
@@ -200,7 +202,7 @@ func run(o options, sys *system.System, first func() model.Config) error {
 	shell := console.New(sys.Root, o.run, sys.Services)
 	words := server.NewKeywords()
 	var err error
-	e, err = engine.Open(o.state, sys, first, mon, wan, certificates, mods, signatures, ssh, decryption, web, filter, names, cen, clu, tele, helper, updates, guest, isolated, trap, fast, shell, words)
+	e, err = engine.Open(o.state, sys, first, mon, wan, certificates, mods, signatures, ssh, decryption, web, filter, names, cen, clu, tele, helper, updates, guest, visit, isolated, trap, fast, shell, words)
 	if err != nil {
 		return err
 	}
@@ -242,6 +244,7 @@ func run(o options, sys *system.System, first func() model.Config) error {
 		return err
 	}
 	s.Auth().Keep(filepath.Join(o.run, "sessions.json"))
+	visit.Keep(filepath.Join(o.run, "visitors.json"))
 	s.Central, s.Cluster = cen, clu
 	cen.API, cen.Uses = s.CentralHandler(), s.AddressUses
 	ssh.Use(e.Effective, s.Auth(), s.Audit())
@@ -292,6 +295,7 @@ func run(o options, sys *system.System, first func() model.Config) error {
 	s.Radius = radius.New(filepath.Join(o.state, "radius.json"), sys.Root+render.RadiusEvents)
 	s.UseFilter(filter)
 	s.UseGuests(guest)
+	s.UseVisitors(visit)
 	s.UseQuarantine(isolated)
 	isolated.Leads = clu.Leads
 	guest.Log = func(name, text string) { decisions.System(events.Event{Time: time.Now(), Name: name, Text: text}) }
@@ -407,6 +411,7 @@ func run(o options, sys *system.System, first func() model.Config) error {
 	go s.Offsite.Run(ctx)
 	go s.Lines.Run(ctx)
 	go guest.Run(ctx)
+	go visit.Run(ctx)
 	go isolated.Run(ctx)
 	go trap.Run(ctx)
 	go habits.Run(ctx)

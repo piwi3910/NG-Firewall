@@ -9174,6 +9174,9 @@ type Policy struct {
 	// SetTag Tag for the connections that match, in place of the one they have. The way out is chosen before, so use a tagging rule for that
 	SetTag *string `json:"setTag,omitempty"`
 
+	// SignIn Visitors sign in at the firewall before they reach the servers. Needs a pool with https. The users of the policy say who may enter, and without any that is everyone who can sign in here
+	SignIn *VisitorSignIn `json:"signIn,omitempty"`
+
 	// Sources Address objects the traffic comes from. Empty means any
 	Sources *[]string `json:"sources,omitempty"`
 
@@ -9606,11 +9609,17 @@ type PublishedService struct {
 	// Servers Inside servers that share the work
 	Servers []PublishedServer `json:"servers"`
 
+	// SignIn Visitors sign in at the firewall before they reach the servers. Needs a pool with https. The users of the policy say who may enter, and without any that is everyone who can sign in here
+	SignIn *VisitorSignIn `json:"signIn,omitempty"`
+
 	// Sources Address objects that may use it. Empty means any
 	Sources *[]string `json:"sources,omitempty"`
 
 	// Sticky Keep a visitor on one server with a cookie, for https and http
 	Sticky *bool `json:"sticky,omitempty"`
+
+	// Users Set by policies
+	Users *[]string `json:"users,omitempty"`
 }
 
 // PublishedServiceBalance How to choose a server. Source keeps a visitor on one server by address. Empty means round-robin
@@ -10547,6 +10556,9 @@ type SignIn struct {
 
 	// Url Address of this web interface as browsers know it, such as https://fw.example.com. Outside services send users back there
 	Url *string `json:"url,omitempty"`
+
+	// VisitorHost Name where visitors of published servers sign in, such as login.example.com. One sign-in there counts for all of them. The name needs a certificate of a policy with sign-in on port 443, and must lead to the same address. Empty means that visitors sign in at each name separately
+	VisitorHost *string `json:"visitorHost,omitempty"`
 }
 
 // SignInOption defines model for SignInOption.
@@ -11830,6 +11842,30 @@ type VersionDetail struct {
 
 	// Restore What going back to this version would change now. Absent for the running version
 	Restore *RestorePreview `json:"restore,omitempty"`
+}
+
+// Visitor defines model for Visitor.
+type Visitor struct {
+	// Address Where the visitor signed in from
+	Address string `json:"address"`
+
+	// Servers Policies whose servers the visitor can reach
+	Servers []string  `json:"servers"`
+	Since   time.Time `json:"since"`
+
+	// Source Outside sign-in service. Missing for a password on this firewall
+	Source *string   `json:"source,omitempty"`
+	Until  time.Time `json:"until"`
+	User   string    `json:"user"`
+}
+
+// VisitorSignIn Visitors sign in at the firewall before they reach the servers. Needs a pool with https. The users of the policy say who may enter, and without any that is everyone who can sign in here
+type VisitorSignIn struct {
+	// Enabled Ask visitors to sign in
+	Enabled *bool `json:"enabled,omitempty"`
+
+	// OpenPaths Paths that work without signing in, with everything below them, such as /api/webhook. For apps and services that cannot show a sign-in page
+	OpenPaths *[]string `json:"openPaths,omitempty"`
 }
 
 // Voucher defines model for Voucher.
@@ -13813,6 +13849,20 @@ type ClientInterface interface {
 	//
 	// Corresponds with GET /status/usage (the `GetUsage` operationId).
 	GetUsage(ctx context.Context, params *GetUsageParams, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// GetVisitors Visitors of published servers who are signed in
+	//
+	// Those who may not manage users only see themselves.
+	//
+	// Corresponds with GET /status/visitors (the `GetVisitors` operationId).
+	GetVisitors(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// EndVisitor Sign a visitor out everywhere
+	//
+	// The next request gets the sign-in page. A connection that stays open, such as a WebSocket, can go on until it ends.
+	//
+	// Corresponds with DELETE /status/visitors/{user} (the `EndVisitor` operationId).
+	EndVisitor(ctx context.Context, user string, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// GetVpnStatus VPN tunnels and who is connected
 	//
@@ -17094,6 +17144,40 @@ func (c *Client) GetUpsStatus(ctx context.Context, reqEditors ...RequestEditorFn
 // Corresponds with GET /status/usage (the `GetUsage` operationId).
 func (c *Client) GetUsage(ctx context.Context, params *GetUsageParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	req, err := NewGetUsageRequest(c.Server, params)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// GetVisitors Visitors of published servers who are signed in
+//
+// Those who may not manage users only see themselves.
+//
+// Corresponds with GET /status/visitors (the `GetVisitors` operationId).
+func (c *Client) GetVisitors(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewGetVisitorsRequest(c.Server)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// EndVisitor Sign a visitor out everywhere
+//
+// The next request gets the sign-in page. A connection that stays open, such as a WebSocket, can go on until it ends.
+//
+// Corresponds with DELETE /status/visitors/{user} (the `EndVisitor` operationId).
+func (c *Client) EndVisitor(ctx context.Context, user string, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewEndVisitorRequest(c.Server, user)
 	if err != nil {
 		return nil, err
 	}
@@ -23008,6 +23092,67 @@ func NewGetUsageRequest(server string, params *GetUsageParams) (*http.Request, e
 	return req, nil
 }
 
+// NewGetVisitorsRequest constructs an http.Request for the GetVisitors method
+func NewGetVisitorsRequest(server string) (*http.Request, error) {
+	var err error
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/status/visitors"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewEndVisitorRequest constructs an http.Request for the EndVisitor method
+func NewEndVisitorRequest(server string, user string) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "user", user, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/status/visitors/" + pathParam0
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodDelete, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
 // NewGetVpnStatusRequest constructs an http.Request for the GetVpnStatus method
 func NewGetVpnStatusRequest(server string) (*http.Request, error) {
 	var err error
@@ -25594,6 +25739,24 @@ type ClientWithResponsesInterface interface {
 	//
 	// Corresponds with GET /status/usage (the `GetUsage` operationId).
 	GetUsageWithResponse(ctx context.Context, params *GetUsageParams, reqEditors ...RequestEditorFn) (*GetUsageResponse, error)
+
+	// GetVisitorsWithResponse Visitors of published servers who are signed in
+	//
+	// Those who may not manage users only see themselves.
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with GET /status/visitors (the `GetVisitors` operationId).
+	GetVisitorsWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*GetVisitorsResponse, error)
+
+	// EndVisitorWithResponse Sign a visitor out everywhere
+	//
+	// The next request gets the sign-in page. A connection that stays open, such as a WebSocket, can go on until it ends.
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with DELETE /status/visitors/{user} (the `EndVisitor` operationId).
+	EndVisitorWithResponse(ctx context.Context, user string, reqEditors ...RequestEditorFn) (*EndVisitorResponse, error)
 
 	// GetVpnStatusWithResponse VPN tunnels and who is connected
 	//
@@ -32555,6 +32718,95 @@ func (r GetUsageResponse) ContentType() string {
 	return ""
 }
 
+type GetVisitorsResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *[]Visitor
+	// JSONDefault the response for an HTTP default `application/json` response
+	JSONDefault *Error
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r GetVisitorsResponse) GetJSON200() *[]Visitor {
+	return r.JSON200
+}
+
+// GetJSONDefault returns the response for an HTTP default `application/json` response
+func (r GetVisitorsResponse) GetJSONDefault() *Error {
+	return r.JSONDefault
+}
+
+// GetBody returns the raw response body bytes
+func (r GetVisitorsResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r GetVisitorsResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r GetVisitorsResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r GetVisitorsResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type EndVisitorResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSONDefault the response for an HTTP default `application/json` response
+	JSONDefault *Error
+}
+
+// GetJSONDefault returns the response for an HTTP default `application/json` response
+func (r EndVisitorResponse) GetJSONDefault() *Error {
+	return r.JSONDefault
+}
+
+// GetBody returns the raw response body bytes
+func (r EndVisitorResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r EndVisitorResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r EndVisitorResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r EndVisitorResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
 type GetVpnStatusResponse struct {
 	Body         []byte
 	HTTPResponse *http.Response
@@ -36311,6 +36563,36 @@ func (c *ClientWithResponses) GetUsageWithResponse(ctx context.Context, params *
 		return nil, err
 	}
 	return ParseGetUsageResponse(rsp)
+}
+
+// GetVisitorsWithResponse Visitors of published servers who are signed in
+//
+// Those who may not manage users only see themselves.
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with GET /status/visitors (the `GetVisitors` operationId).
+func (c *ClientWithResponses) GetVisitorsWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*GetVisitorsResponse, error) {
+	rsp, err := c.GetVisitors(ctx, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseGetVisitorsResponse(rsp)
+}
+
+// EndVisitorWithResponse Sign a visitor out everywhere
+//
+// The next request gets the sign-in page. A connection that stays open, such as a WebSocket, can go on until it ends.
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with DELETE /status/visitors/{user} (the `EndVisitor` operationId).
+func (c *ClientWithResponses) EndVisitorWithResponse(ctx context.Context, user string, reqEditors ...RequestEditorFn) (*EndVisitorResponse, error) {
+	rsp, err := c.EndVisitor(ctx, user, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseEndVisitorResponse(rsp)
 }
 
 // GetVpnStatusWithResponse VPN tunnels and who is connected
@@ -41514,6 +41796,68 @@ func ParseGetUsageResponse(rsp *http.Response) (*GetUsageResponse, error) {
 	return response, nil
 }
 
+// ParseGetVisitorsResponse parses an HTTP response from a GetVisitorsWithResponse call
+func ParseGetVisitorsResponse(rsp *http.Response) (*GetVisitorsResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &GetVisitorsResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest []Visitor
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSONDefault = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseEndVisitorResponse parses an HTTP response from a EndVisitorWithResponse call
+func ParseEndVisitorResponse(rsp *http.Response) (*EndVisitorResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &EndVisitorResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case rsp.StatusCode == 204:
+		break // No content-type
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSONDefault = &dest
+
+	}
+
+	return response, nil
+}
+
 // ParseGetVpnStatusResponse parses an HTTP response from a GetVpnStatusWithResponse call
 func ParseGetVpnStatusResponse(rsp *http.Response) (*GetVpnStatusResponse, error) {
 	bodyBytes, err := io.ReadAll(rsp.Body)
@@ -42841,6 +43185,12 @@ type ServerInterface interface {
 	// GetUsage Devices, apps and destinations with the most traffic
 	// (GET /status/usage)
 	GetUsage(w http.ResponseWriter, r *http.Request, params GetUsageParams)
+	// GetVisitors Visitors of published servers who are signed in
+	// (GET /status/visitors)
+	GetVisitors(w http.ResponseWriter, r *http.Request)
+	// EndVisitor Sign a visitor out everywhere
+	// (DELETE /status/visitors/{user})
+	EndVisitor(w http.ResponseWriter, r *http.Request, user string)
 	// GetVpnStatus VPN tunnels and who is connected
 	// (GET /status/vpn)
 	GetVpnStatus(w http.ResponseWriter, r *http.Request)
@@ -45885,6 +46235,46 @@ func (siw *ServerInterfaceWrapper) GetUsage(w http.ResponseWriter, r *http.Reque
 	handler.ServeHTTP(w, r)
 }
 
+// GetVisitors operation middleware
+func (siw *ServerInterfaceWrapper) GetVisitors(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetVisitors(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// EndVisitor operation middleware
+func (siw *ServerInterfaceWrapper) EndVisitor(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "user" -------------
+	var user string
+
+	err = runtime.BindStyledParameterWithOptions("simple", "user", r.PathValue("user"), &user, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "user", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.EndVisitor(w, r, user)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // GetVpnStatus operation middleware
 func (siw *ServerInterfaceWrapper) GetVpnStatus(w http.ResponseWriter, r *http.Request) {
 
@@ -46730,6 +47120,8 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/status/threats", wrapper.GetThreatStatus)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/status/ips", wrapper.GetIpsStatus)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/status/dns-filter", wrapper.GetDnsFilterStatus)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/status/visitors", wrapper.GetVisitors)
+	m.HandleFunc(http.MethodDelete+" "+options.BaseURL+"/status/visitors/{user}", wrapper.EndVisitor)
 	m.HandleFunc(http.MethodDelete+" "+options.BaseURL+"/status/dns-finds", wrapper.DeleteDnsFind)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/status/dns-finds", wrapper.GetDnsFinds)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/status/guests", wrapper.GetGuests)
@@ -52134,6 +52526,77 @@ func (response GetUsagedefaultJSONResponse) VisitGetUsageResponse(w http.Respons
 	return err
 }
 
+type GetVisitorsRequestObject struct {
+}
+
+type GetVisitorsResponseObject interface {
+	VisitGetVisitorsResponse(w http.ResponseWriter) error
+}
+
+type GetVisitors200JSONResponse []Visitor
+
+func (response GetVisitors200JSONResponse) VisitGetVisitorsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetVisitorsdefaultJSONResponse struct {
+	Body       Error
+	StatusCode int
+}
+
+func (response GetVisitorsdefaultJSONResponse) VisitGetVisitorsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type EndVisitorRequestObject struct {
+	User string `json:"user"`
+}
+
+type EndVisitorResponseObject interface {
+	VisitEndVisitorResponse(w http.ResponseWriter) error
+}
+
+type EndVisitor204Response struct {
+}
+
+func (response EndVisitor204Response) VisitEndVisitorResponse(w http.ResponseWriter) error {
+	w.WriteHeader(204)
+	return nil
+}
+
+type EndVisitordefaultJSONResponse struct {
+	Body       Error
+	StatusCode int
+}
+
+func (response EndVisitordefaultJSONResponse) VisitEndVisitorResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
 type GetVpnStatusRequestObject struct {
 }
 
@@ -53645,6 +54108,12 @@ type StrictServerInterface interface {
 	// GetUsage Devices, apps and destinations with the most traffic
 	// (GET /status/usage)
 	GetUsage(ctx context.Context, request GetUsageRequestObject) (GetUsageResponseObject, error)
+	// GetVisitors Visitors of published servers who are signed in
+	// (GET /status/visitors)
+	GetVisitors(ctx context.Context, request GetVisitorsRequestObject) (GetVisitorsResponseObject, error)
+	// EndVisitor Sign a visitor out everywhere
+	// (DELETE /status/visitors/{user})
+	EndVisitor(ctx context.Context, request EndVisitorRequestObject) (EndVisitorResponseObject, error)
 	// GetVpnStatus VPN tunnels and who is connected
 	// (GET /status/vpn)
 	GetVpnStatus(ctx context.Context, request GetVpnStatusRequestObject) (GetVpnStatusResponseObject, error)
@@ -57487,6 +57956,56 @@ func (sh *strictHandler) GetUsage(w http.ResponseWriter, r *http.Request, params
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(GetUsageResponseObject); ok {
 		if err := validResponse.VisitGetUsageResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// GetVisitors operation middleware
+func (sh *strictHandler) GetVisitors(w http.ResponseWriter, r *http.Request) {
+	var request GetVisitorsRequestObject
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.GetVisitors(ctx, request.(GetVisitorsRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "GetVisitors")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(GetVisitorsResponseObject); ok {
+		if err := validResponse.VisitGetVisitorsResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// EndVisitor operation middleware
+func (sh *strictHandler) EndVisitor(w http.ResponseWriter, r *http.Request, user string) {
+	var request EndVisitorRequestObject
+
+	request.User = user
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.EndVisitor(ctx, request.(EndVisitorRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "EndVisitor")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(EndVisitorResponseObject); ok {
+		if err := validResponse.VisitEndVisitorResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {

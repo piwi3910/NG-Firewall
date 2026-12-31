@@ -8,7 +8,7 @@ internet, an inside network and a guest VLAN around a namespace that runs
 ngfwd, then checks real traffic. Tests of the fast path and of PPPoE are
 skipped on kernels without them, unless --require-all is given.
 """
-import argparse, base64, hashlib, http.client, ipaddress, json, os, re, shlex, shutil, signal, socket, ssl, subprocess, sys, tempfile, threading, time
+import argparse, base64, hashlib, html, http.client, ipaddress, json, os, re, shlex, shutil, signal, socket, ssl, subprocess, sys, tempfile, threading, time
 import http.server
 
 ap = argparse.ArgumentParser()
@@ -4274,7 +4274,7 @@ def start_proxy():
     shutil.rmtree(d, ignore_errors=True)
     shutil.copytree(f"{tmp}/root/etc/ngfw/generated", d)
     os.makedirs("/run/ngfw-proxy", exist_ok=True)
-    cfg = open(f"{d}/haproxy.cfg").read().replace("/etc/ngfw/generated", d).replace("/var/lib/ngfw/certificates", f"{tmp}/state/certificates")
+    cfg = open(f"{d}/haproxy.cfg").read().replace("/etc/ngfw/generated", d).replace("/var/lib/ngfw/certificates", f"{tmp}/state/certificates").replace("/var/lib/ngfw/visitors.map", f"{tmp}/state/visitors.map")
     open(f"{d}/haproxy.cfg", "w").write(cfg)
     ports = [w.split(":::")[1].split()[0] for w in cfg.splitlines() if "bind :::" in w]
     p = spawn(["haproxy", "-W", "-f", f"{d}/haproxy.cfg"], "fw", "haproxy")
@@ -4446,6 +4446,83 @@ cat ca.pem >>roots.pem""")
     zone.terminate()
     assert not os.path.exists(f"{tmp}/root/etc/ngfw/generated/haproxy.cfg")
     assert not reaches("wan", "203.0.113.2", 80, timeout=1)
+
+
+def t_visitors():
+    "visitors sign in at the firewall before they reach a published server, and only those who may enter get there"
+    web = web_server("lan", 8081, "one")
+    password = "correct horse battery"
+    def publish(c):
+        c["users"] += [{"name": "ann", "password": password}, {"name": "bob", "password": password}]
+        c["groups"] = (c.get("groups") or []) + [{"name": "readers", "members": ["ann"]}]
+        c["certificates"] = [{"name": "sites", "domains": ["wiki.example.test", "photos.example.test", "login.example.test"], "challenge": "http", "zone": "outside"}]
+        c["acme"] = {"directory": "https://203.0.113.1:14000/dir", "acceptTerms": True}
+        c["serverPools"] = [{"name": "site", "servers": [{"name": "one", "address": "192.168.1.10", "port": 8081}]}]
+        c["services"] = (c.get("services") or []) + [{"name": "sites", "protocol": "tcp", "ports": ["443"]}]
+        c["signIn"] = {**(c.get("signIn") or {}), "visitorHost": "login.example.test"}
+        for n, more in (("wiki", {"users": ["readers"]}), ("photos", {})):
+            c["policies"].append({"name": n, "from": "outside", "services": ["sites"], "action": "allow", **more,
+                                  "sendTo": {"pool": "site", "certificate": "sites", "hostNames": [n + ".example.test"]},
+                                  "signIn": {"enabled": True, "openPaths": ["/hook"]}})
+    before = api("GET", "/config/running")
+    commit(publish)
+    proxy, _ = start_proxy()
+
+    def curl(who, url, *more):
+        """Returns the status, the address at the end and the body, as a browser with cookies of its own."""
+        r = subprocess.run(["ip", "netns", "exec", "wan", "curl", "-sSk", "-m", "10", "-L", *([] if "Accept: application/json" in more else ["-H", "Accept: text/html"]), "-b", f"{tmp}/{who}.jar", "-c", f"{tmp}/{who}.jar",
+                            "--connect-to", "::203.0.113.2:443", "-w", "\n%{http_code} %{url_effective}", *more, url], capture_output=True, text=True)
+        body, _, last = r.stdout.rpartition("\n")
+        status, _, at = last.partition(" ")
+        return int(status or 0), at, body + r.stderr
+    def sign_in(who, url, word=password):
+        status, at, body = curl(who, url)
+        assert status == 200 and at.startswith("https://login.example.test/.ngfw/sign-in"), (status, at, body[-300:])
+        hidden = {k: html.unescape(v) for k, v in re.findall(r'type="hidden" name="(\w+)" value="([^"]*)"', body)}
+        fields = [x for k, v in {**hidden, "user": who, "password": word}.items() for x in ("--data-urlencode", f"{k}={v}")]
+        return curl(who, "https://login.example.test/.ngfw/sign-in", *fields)
+    seen = lambda body: {k.lower(): v for k, v in json.loads(body)["headers"].items()}
+    try:
+        # Without signing in nothing but the open path gets to the server.
+        for more in (("-H", "Accept: application/json"), ("-d", "x=1")):
+            got = curl("nobody", "https://wiki.example.test/", *more)
+            assert got[0] == 401, (more, got)
+        status, _, body = curl("nobody", "https://wiki.example.test/hook/1", "-H", "X-Forwarded-User: ann")
+        assert status == 200 and "x-forwarded-user" not in seen(body), body
+        assert "not correct" in sign_in("ann", "https://wiki.example.test/", "wrong password")[2]
+
+        # The visitor gets back to the page they asked for, and the server
+        # learns who it is but never sees the cookie.
+        status, at, body = sign_in("ann", "https://wiki.example.test/page?x=1&y=2")
+        assert status == 200 and at == "https://wiki.example.test/page?x=1&y=2", (status, at, body[-300:])
+        assert json.loads(body)["path"] == "/page?x=1&y=2" and seen(body)["x-forwarded-user"] == "ann" and "ngfw" not in body, body
+        assert seen(curl("ann", "https://wiki.example.test/", "-H", "X-Forwarded-User: admin")[2])["x-forwarded-user"] == "ann"
+        # One sign-in opens the other server too.
+        status, at, body = curl("ann", "https://photos.example.test/")
+        assert status == 200 and at == "https://photos.example.test/" and seen(body)["x-forwarded-user"] == "ann", (status, at, body[-300:])
+        # Someone else signs in, but may only see the photos.
+        status, _, body = sign_in("bob", "https://photos.example.test/")
+        assert status == 200 and seen(body)["x-forwarded-user"] == "bob", body
+        status, at, body = curl("bob", "https://wiki.example.test/")
+        assert status == 403 and "may not open" in body, (status, at, body)
+        assert {v["user"] for v in api("GET", "/status/visitors")} == {"ann", "bob"}
+        assert not reaches("wan", "203.0.113.2", 28015, timeout=1), "the page is open without the proxy"
+
+        # Who signed in stays so over a restart of the proxy.
+        proxy.terminate(); proxy.wait(); proxy, _ = start_proxy()
+        assert seen(curl("ann", "https://wiki.example.test/")[2])["x-forwarded-user"] == "ann"
+        # Leaving the group, or being signed out, counts at once.
+        commit(lambda c: next(g for g in c["groups"] if g["name"] == "readers").update(members=["bob"]))
+        wait(lambda: curl("ann", "https://wiki.example.test/")[0] == 403, "the change of the group")
+        assert curl("ann", "https://photos.example.test/")[0] == 200
+        wait(lambda: curl("bob", "https://wiki.example.test/")[0] == 200, "the new member")
+        api("DELETE", "/status/visitors/bob")
+        wait(lambda: "/.ngfw/sign-in" in curl("bob", "https://photos.example.test/")[1], "the sign-out")
+        assert {v["user"] for v in api("GET", "/status/visitors")} == {"ann"}
+    finally:
+        proxy.terminate(); proxy.wait(); web.terminate()
+        d = api("GET", "/config/draft")
+        api("POST", "/config/commit", {"revision": api("PUT", "/config/draft", {"revision": d["revision"], "config": before})["revision"]})
 
 
 def t_webfirewall():
