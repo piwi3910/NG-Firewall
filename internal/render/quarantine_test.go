@@ -34,7 +34,7 @@ func TestQuarantine(t *testing.T) {
 	if strings.Contains(rules, "00:02 timeout") || strings.Count(rules, "192.0.2.9 timeout") != 1 {
 		t.Errorf("wrong elements in\n%s", rules)
 	}
-	for hook, known := range map[string]string{"input": "ct state vmap", "forward": "flow add"} {
+	for hook, known := range map[string]string{"input": "ct state vmap", "forward": "jump fast_path"} {
 		chain := rules[strings.Index(rules, "  chain "+hook+" {"):]
 		if gate, k := strings.Index(chain, "jump quarantine_"+hook), strings.Index(chain, known); gate < 0 || k < 0 || gate > k {
 			t.Errorf("%s: known connections pass before the check", hook)

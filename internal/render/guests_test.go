@@ -39,7 +39,7 @@ func TestGuests(t *testing.T) {
 	if strings.Contains(rules, "00:02 timeout") {
 		t.Error("a device whose time is over is let through")
 	}
-	if gate, known := strings.Index(rules, "jump guest_forward"), strings.Index(rules, "flow add"); known >= 0 && gate > known {
+	if gate, known := strings.Index(rules, "jump guest_forward"), strings.Index(rules, "jump fast_path"); known >= 0 && gate > known {
 		t.Error("known connections pass before the check")
 	}
 	names := r.Files[DnsmasqFile].Content
