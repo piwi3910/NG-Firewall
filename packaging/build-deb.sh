@@ -70,6 +70,7 @@ if [ -f build/update.key ]; then
 	go run ./cmd/ngfw-update public build/update.key >"$root/usr/share/ngfw/update-keys/release.pub"
 	chmod 644 "$root/usr/share/ngfw/update-keys/release.pub"
 fi
+install -Dm755 packaging/files/ppp-ipv6-up "$root/etc/ppp/ipv6-up.d/ngfw"
 install -Dm755 packaging/files/cloudflared-net "$root/usr/lib/ngfw/cloudflared-net"
 install -Dm644 packaging/files/sysctl.conf "$root/usr/lib/sysctl.d/60-ngfw.conf"
 install -Dm644 packaging/files/sysctl-hardening.conf "$root/usr/lib/sysctl.d/61-ngfw-hardening.conf"

@@ -1,0 +1,5 @@
+#!/bin/sh
+# Brings the IPv6 default route of a PPPoE line of ours. pppd makes none when any
+# routing table has one, also that of SSL inspection, of a VRF or of a policy route.
+grep -qsx defaultroute6 "/etc/ppp/peers/ngfw-$1" || exit 0
+[ -n "$(ip -6 route show default table main)" ] || ip -6 route add default dev "$1"

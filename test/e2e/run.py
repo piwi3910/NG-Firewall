@@ -4251,6 +4251,8 @@ def dial(change):
         sh("ip link add isp0 netns fw type veth peer name dsl netns wan")
         sh("ip link set isp0 up", "fw"); sh("ip link set dsl up", "wan")
         os.makedirs("/etc/ppp", exist_ok=True)
+        os.makedirs("/etc/ppp/ipv6-up.d", exist_ok=True)
+        shutil.copy(os.path.dirname(os.path.abspath(__file__)) + "/../../packaging/files/ppp-ipv6-up", "/etc/ppp/ipv6-up.d/ngfw")
         open("/etc/ppp/chap-secrets", "a").write('"me@isp" * "p\\"a ss" *\n')
         open(f"{tmp}/pppoe-options", "w").write("require-chap\nlcp-echo-interval 10\nlcp-echo-failure 3\nnodefaultroute\n+ipv6\n")
         spawn(["pppoe-server", "-F", "-I", "dsl", "-L", "100.64.0.1", "-R", "100.64.0.2", "-O", f"{tmp}/pppoe-options"], "wan", "pppoe-server")
@@ -4302,6 +4304,7 @@ while True:
 
 def t_prefix():
     "an IPv6 prefix from a PPPoE provider reaches the VLANs, and devices use it"
+    global pppd
     def f(c):
         i = {x["name"]: x for x in c["interfaces"]}
         i["dsl"].update(requestPrefix=56)
@@ -4330,8 +4333,16 @@ def t_prefix():
             for ns in ("guest", "fw", "wan"):
                 print("----", ns, sh(f"ip -6 -o addr; ip netns exec {ns} ip -6 route", ns, check=False).stdout, flush=True)
             raise
+        # SSL inspection and policy routes have default routes in tables of their own.
+        # pppd takes them for a way to the internet and makes none.
+        sh("ip -6 route add local default dev lo table 1099", "fw")
+        pppd.terminate(); pppd.wait()
+        wait(lambda: "ppp" not in sh("ip link", "wan").stdout, "the end of the old connection", 40)
+        pppd = spawn(["pppd", "call", "ngfw-dsl", "nodetach"], "fw", "pppd")
+        wait(lambda: "default" in sh("ip -6 route show dev dsl", "fw", check=False).stdout, "the IPv6 way out, with another table that has one", 30)
         assert not reaches("wan", sh("ip -6 -o addr show v20 scope global", "guest").stdout.split()[3].split("/")[0], 80, timeout=1), "open from outside"
     finally:
+        sh("ip -6 route del local default table 1099", "fw", check=False)
         for p in (n, server, dns):
             if p:
                 p.terminate()
