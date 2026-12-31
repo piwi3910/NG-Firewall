@@ -25,7 +25,7 @@ function Models() {
         {error && <Notice tone="bad">{error}</Notice>}
         {find.data && !find.data.error && (
           <>
-            <Notice tone="good">{find.data.models.length === 0 ? "It answers, but lists no models. Enter the name yourself." : "It works. Choose the model that the assistant uses. It must be able to call functions."}</Notice>
+            <Notice tone="good">{find.data.models.length === 0 ? "It answers, but lists no models. Enter the name yourself." : "The address and key work. Choose a model that can call functions. Whether it can shows with your first question."}</Notice>
             <div className="flex max-h-72 flex-wrap gap-2 overflow-y-auto">
               {find.data.models.map((m) => (
                 <Button key={m} aria-pressed={m === now} look={m === now ? "main" : "plain"} disabled={!operate || edit.isPending} onClick={() => edit.mutate((c) => Object.assign(c, { assistant: { ...c.assistant, model: m } }))}>
