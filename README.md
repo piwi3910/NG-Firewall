@@ -59,7 +59,7 @@ fw# confirm
 [How it works](docs/how-it-works.md) shows where things are. Read [CONTRIBUTING.md](CONTRIBUTING.md)
 before adding a feature.
 
-Needs Go, Node.js 22 and, for the traffic tests, root on Linux with the packages in
+Needs Go, Node.js 26 and, for the traffic tests, root on Linux with the packages in
 [test/e2e/Dockerfile](test/e2e/Dockerfile).
 
 ```
