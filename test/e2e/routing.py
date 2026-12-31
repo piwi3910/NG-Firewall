@@ -106,8 +106,8 @@ def apply(change):
 
 
 def remove(c, *names):
-    for part in ("policies", "zones", "interfaces", "addresses", "sourceNat"):
-        c[part] = [x for x in c[part] if x["name"] not in names]
+    for part in ("policies", "zones", "interfaces", "addresses", "standards"):
+        c[part] = [x for x in c.get(part) or [] if x["name"] not in names]
 
 
 def start():
@@ -156,7 +156,7 @@ def start():
         zone(c, "reda", "red0", access=["ping", "https"]); zone(c, "redb", "red1")
         c["vrfs"] = [{"name": "red", "interfaces": ["red0", "red1"]}]
         allow(c, "inside", "core"); allow(c, "inside", "second"); allow(c, "reda", "redb")
-        c["sourceNat"].append({"name": "second", "to": "second"})
+        c["standards"].append({"name": "second", "to": "second", "sender": {"use": "outgoing"}})
     apply(f)
 
 
@@ -274,9 +274,10 @@ def t_policy_routes():
     "chosen traffic takes the second line, answers go back where they came from, and strict drops when it is down"
     def f(c):
         c["addresses"] += [{"name": "movers", "type": "dynamic"}, {"name": "exempt", "type": "static", "values": ["198.51.100.8"]}]
-        c["policyRoutes"] = [{"name": "exception", "from": "inside", "destinations": ["exempt"], "normal": True},
-                             {"name": "over-second", "from": "inside", "sources": ["movers"], "gateway": "198.18.0.1", "strict": True}]
-        c["destinationNat"] = [{"name": "web2", "from": "second", "protocol": "tcp", "port": "8080", "target": "192.168.1.10", "targetPort": "80"}]
+        c["services"].append({"name": "port-8080", "protocol": "tcp", "ports": ["8080"]})
+        c["policies"][:0] = [{"name": "exception", "from": "inside", "destinations": ["exempt"], "action": "continue", "wayOut": {"normal": True}},
+                             {"name": "over-second", "from": "inside", "sources": ["movers"], "action": "continue", "wayOut": {"gateway": "198.18.0.1", "strict": True}},
+                             {"name": "web2", "from": "second", "services": ["port-8080"], "action": "continue", "sendTo": {"address": "192.168.1.10", "port": "80"}}]
         allow(c, "second", "inside", services=["web"])
     apply(f)
     line = lambda to="198.51.100.7": seen_as("lan", to, 80)
@@ -342,7 +343,7 @@ def t_policy_routes():
     try:
         time.sleep(1)
         assert line() == "", "strict traffic left another way"
-        def loose(c): c["policyRoutes"][1]["strict"] = False
+        def loose(c): next(p for p in c["policies"] if p["name"] == "over-second")["wayOut"]["strict"] = False
         apply(loose)
         wait(lambda: line() == "203.0.113.2", "the way back to the routing table", 20)
     finally:
@@ -356,12 +357,13 @@ def t_traffic_tags():
     def f(c):
         c["tags"] = [{"name": "voice", "number": 7, "dscp": "af41"}, {"name": "bulk", "number": 4095}]
         c["tagging"] = [{"name": "calls", "from": "inside", "dscp": ["ef"], "tag": "voice"}]
-        c["policyRoutes"] = [{"name": "calls", "from": "inside", "tags": ["voice"], "gateway": "198.18.0.1"}]
+        c["policies"] = [p for p in c["policies"] if p["name"] not in ("exception", "over-second", "web2")]
         for p in c["policies"]:
             if p["from"] == "inside" and p["to"] == "outside":
                 p["setTag"] = "bulk"
         c["policies"].insert(0, {"name": "calls-only", "from": "inside", "to": "second", "tags": ["bulk"], "action": "reject"})
-        c["sourceNat"].insert(0, {"name": "bulk", "to": "outside", "tags": ["bulk"], "address": "203.0.113.77"})
+        c["policies"][:0] = [{"name": "calls", "from": "inside", "tags": ["voice"], "action": "continue", "wayOut": {"gateway": "198.18.0.1"}},
+                             {"name": "bulk", "to": "outside", "tags": ["bulk"], "action": "continue", "sender": {"use": "address", "address": "203.0.113.77"}}]
     sh("ip addr add 203.0.113.77/32 dev wan0", "fw")
     apply(f)
     line = lambda more="", to="198.51.100.7": sh(f"nc {more} -w 2 {to} 80", "lan", check=False).stdout.replace("::ffff:", "").strip()

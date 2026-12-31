@@ -170,7 +170,8 @@ func run(o options, sys *system.System, first func() model.Config) error {
 	names := &classify.Names{}
 	updates := update.NewManager(sys.Services)
 	shell := console.New(sys.Root, o.run, sys.Services)
-	e, err := engine.Open(o.state, sys, first, mon, wan, certificates, mods, signatures, ssh, decryption, web, filter, names, cen, clu, tele, helper, updates, guest, fast, shell)
+	words := server.NewKeywords()
+	e, err := engine.Open(o.state, sys, first, mon, wan, certificates, mods, signatures, ssh, decryption, web, filter, names, cen, clu, tele, helper, updates, guest, fast, shell, words)
 	if err != nil {
 		return err
 	}
@@ -229,7 +230,6 @@ func run(o options, sys *system.System, first func() model.Config) error {
 		s.Past.Seen(e)
 	}
 	decisions.App = names.Name
-	words := server.NewKeywords()
 	decisions.Keyword, s.Keywords = words.Of, words
 	s.Mobile, s.Ups = mobile.New(mon.Down), ups.New(sys.Services)
 	s.Mobile.Active = clu.Active

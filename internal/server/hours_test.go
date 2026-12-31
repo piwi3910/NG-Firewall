@@ -113,7 +113,7 @@ func TestHoldsOnSchoolDaysAndWeekends(t *testing.T) {
 
 func TestKeywordOfAnEntry(t *testing.T) {
 	k := NewKeywords()
-	k.Follow(t.Context(), model.Effective(schoolConfig(t)))
+	k.Running(model.Effective(schoolConfig(t)))
 	for _, x := range []struct{ policy, in, out, want string }{
 		{"inside", "eth2", "eth0", "debug1"},
 		{"kids-base.dns", "eth1", "eth0", "names"},

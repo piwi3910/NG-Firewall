@@ -752,7 +752,9 @@ def main():
 
         # The proxy answers for a published service, here that its server is away.
         draft = api("GET", "/config/draft", token=token)
-        draft["config"]["publishedServices"] = [{"name": "test", "from": ["inside"], "mode": "http", "port": 8081, "protection": {"mode": "block"}, "servers": [{"name": "none", "address": "192.168.1.250", "port": 80}]}]
+        draft["config"]["serverPools"] = [{"name": "none", "servers": [{"name": "none", "address": "192.168.1.250", "port": 80}]}]
+        draft["config"]["services"].append({"name": "test-port", "protocol": "tcp", "ports": ["8081"]})
+        draft["config"]["policies"].append({"name": "test", "from": "inside", "services": ["test-port"], "action": "allow", "sendTo": {"pool": "none", "mode": "http"}, "webFirewall": {"mode": "block"}})
         rev = api("PUT", "/config/draft", {"revision": draft["revision"], "config": draft["config"]}, token)["revision"]
         api("POST", "/config/commit", {"revision": rev, "confirmMinutes": 0}, token)
         web = lambda path="": subprocess.run(["curl", "-s", "-m", "10", "-o", "/dev/null", "-w", "%{http_code}", "http://192.168.1.1:8081/" + path], capture_output=True, text=True).stdout
@@ -833,7 +835,7 @@ def main():
             {"name": "l2tp0", "type": "l2tp", "mode": "none", "tunnel": {**far, "id": 42}}]
         draft["config"]["vrfs"] = [{"name": "lab", "interfaces": ["vx0"]}]
         draft["config"]["addresses"].append({"name": "movers", "type": "static", "values": ["192.168.1.200"]})
-        draft["config"]["policyRoutes"] = [{"name": "over-vpn", "from": "inside", "sources": ["movers"], "interface": "vpn0", "strict": True}]
+        draft["config"]["policies"].insert(0, {"name": "over-vpn", "from": "inside", "sources": ["movers"], "action": "continue", "wayOut": {"interface": "vpn0", "strict": True}})
         draft["config"]["routing"] = {"bgp": {"as": 65001, "neighbors": [{"address": "10.40.0.2", "as": 65002}]}, "ospf": {"interfaces": [{"interface": "site1"}]}}
         rev = api("PUT", "/config/draft", {"revision": draft["revision"], "config": draft["config"]}, token)["revision"]
         api("POST", "/config/commit", {"revision": rev, "confirmMinutes": 0}, token)
