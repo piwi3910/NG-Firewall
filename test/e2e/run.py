@@ -1287,7 +1287,7 @@ def cluster_features(talk, power, both, everything, ps):
         sh("ip link set wg0 up", m)  # what networkd does, also with the lookup rules
         like_networkd(m, "x0")
         ps.append(spawn([f"{bins}/ngfw-apps", "-apps", f"{tmp}/root-{m}/etc/ngfw/generated/apps.json"], m, f"apps-{m}"))
-        wait(lambda: len(sh("cat /proc/net/netfilter/nfnetlink_queue", m, check=False).stdout.splitlines()) == 2, "the classifier")
+        wait(lambda: len(sh("cat /proc/net/netfilter/nfnetlink_queue", m, check=False).stdout.splitlines()) == 3, "the classifier")
     sh("ip link add wgn type wireguard", "net"); sh("ip addr add 10.8.0.2/24 dev wgn", "net")
     sh(f"echo {private['net']} >{tmp}/wgn.key; ip netns exec net wg set wgn private-key {tmp}/wgn.key peer {public['m']} endpoint 192.0.2.2:51821 allowed-ips 10.8.0.0/24,192.168.60.0/24")
     sh("ip link set wgn up", "net"); sh("ip route add 192.168.60.0/24 dev wgn", "net")
