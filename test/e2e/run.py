@@ -1567,9 +1567,6 @@ def t_phones():
 def charon(ns, directory):
     """Starts strongSwan with its settings in directory."""
     os.makedirs(f"{directory}/run", exist_ok=True)
-    # The package installs these two.
-    shutil.copy(f"{bins}/ngfw-mlkem.so", "/usr/lib/ipsec/plugins/libstrongswan-ngfw-mlkem.so")
-    shutil.copy("packaging/files/strongswan-mlkem.conf", "/etc/strongswan.d/charon/ngfw-mlkem.conf")
     os.makedirs(f"{directory}/etc/swanctl/conf.d", exist_ok=True)
     open(f"{directory}/etc/swanctl/swanctl.conf", "w").write("include conf.d/*.conf\n")
     open(f"{directory}/strongswan.conf", "w").write(
@@ -1593,6 +1590,9 @@ def xfrm_interface(name):
 def t_ipsec():
     "an IPsec site and an IPsec user reach what a policy allows and nothing else"
     setup_road()
+    # The package installs these two. Only once, as writing over a library in use crashes its program.
+    shutil.copy(f"{bins}/ngfw-mlkem.so", "/usr/lib/ipsec/plugins/libstrongswan-ngfw-mlkem.so")
+    shutil.copy("packaging/files/strongswan-mlkem.conf", "/etc/strongswan.d/charon/ngfw-mlkem.conf")
     root, road = f"{tmp}/root", f"{tmp}/road"
     running = [charon("fw", root), charon("road", road)]
     try:
