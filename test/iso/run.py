@@ -324,7 +324,13 @@ def acceleration(con, token):
         c["sdwan"] = None
         c["zones"] = [z for z in c["zones"] if z["name"] != "sites"]
     change(token, off)
-    wait("its end", lambda: con.run("pidof ngfw-accelerate; ip rule | grep 'lookup 531[12]'; ip -o link show sdw0-fast 2>/dev/null; true")[1].strip() == "", 30)
+    left = lambda: con.run("pidof ngfw-accelerate; ip rule | grep 'lookup 531[12]'; ip -o link show sdw0-fast 2>/dev/null; true")[1].strip()
+    try:
+        wait("its end", lambda: left() == "", 30)
+    except RuntimeError:
+        print("still there:", left(), flush=True)
+        con.run("systemctl status ngfw-accelerate --no-pager; journalctl -u ngfw-accelerate -n 20 --no-pager -o cat")
+        raise
 
 
 def backup(con, token):
