@@ -51,7 +51,7 @@ func PortRange(s string) (from, to int, err error) {
 // ForwardPorts lists the ports and ranges of a port forward, also when it names
 // a service object.
 func ForwardPorts(c Config, r api.DestinationNat) ([]string, error) {
-	if !nameRE.MatchString(r.Port) || strings.Trim(r.Port, "0123456789-") == "" {
+	if !Made(r.Port) && !nameRE.MatchString(r.Port) || strings.Trim(r.Port, "0123456789-") == "" {
 		from, to, err := PortRange(r.Port)
 		if err != nil {
 			return nil, err
@@ -109,7 +109,7 @@ func keys[T any](v *checker, coll string, items []T, key func(T) string, re *reg
 	seen := map[string]T{}
 	for _, it := range items {
 		k := key(it)
-		if re != nil && !re.MatchString(k) {
+		if re != nil && !Made(k) && !re.MatchString(k) {
 			v.add(at(coll, k), "%q is not a valid name. %s", k, rule)
 		}
 		if _, dup := seen[k]; dup {
@@ -125,15 +125,18 @@ const nameRule = "Use up to 31 letters, digits, dashes and underscores, starting
 // features check the parts of the configuration that have their own file.
 var features = []func(v *checker){
 	(*checker).tags,
+	(*checker).times,
 	(*checker).vpn,
 	(*checker).access,
 	(*checker).monitoring,
 	(*checker).bastion,
 	(*checker).radius,
+	(*checker).aiGateway,
 	(*checker).bonds,
 	(*checker).prefixes,
 	(*checker).shaping,
 	(*checker).deviceLimits,
+	(*checker).bandwidths,
 	(*checker).deviceDetection,
 	(*checker).lldp,
 	(*checker).controllers,
@@ -152,6 +155,7 @@ var features = []func(v *checker){
 	(*checker).ips,
 	(*checker).dnsFilter,
 	(*checker).decryption,
+	(*checker).companyAccounts,
 	(*checker).guests,
 	(*checker).quarantine,
 	(*checker).decoy,
@@ -162,6 +166,7 @@ var features = []func(v *checker){
 	(*checker).published,
 	(*checker).assistant,
 	(*checker).webFirewall,
+	(*checker).visitors,
 	(*checker).telemetry,
 	(*checker).reporting,
 	(*checker).vrfs,
@@ -177,6 +182,7 @@ var features = []func(v *checker){
 	(*checker).threats,
 	(*checker).updates,
 	(*checker).plan,
+	(*checker).securityCheck,
 }
 
 // Validate lists everything that prevents c from being committed.
@@ -184,6 +190,7 @@ func Validate(c Config) []api.Problem {
 	raw := c
 	c = Effective(c)
 	v := &checker{c: c, problems: []api.Problem{}}
+	v.names(raw)
 	if z := Str(c.System.Timezone); z != "" && !timezone(z) {
 		v.add(at("system", "timezone"), "%q is not a time zone, such as Europe/Brussels", z)
 	}
@@ -217,7 +224,45 @@ func Validate(c Config) []api.Problem {
 		f(v)
 	}
 	v.unsuited(raw)
-	return v.problems
+	v.unified(raw)
+	out := []api.Problem{}
+	for _, p := range v.problems {
+		p.Path = entered(raw, p.Path)
+		if !slices.ContainsFunc(out, func(o api.Problem) bool { return o.Message == p.Message && slices.Equal(o.Path, p.Path) }) {
+			out = append(out, p)
+		}
+	}
+	return out
+}
+
+// names refuses names that only this software makes, see Made.
+func (v *checker) names(c Config) {
+	check := func(coll, name string) {
+		if Made(name) {
+			v.add(at(coll, name), "%q is not a valid name. %s", name, nameRule)
+		}
+	}
+	for _, x := range c.Addresses {
+		check("addresses", x.Name)
+	}
+	for _, x := range c.Services {
+		check("services", x.Name)
+	}
+	for _, x := range c.Policies {
+		check("policies", x.Name)
+	}
+	for _, x := range c.SourceNat {
+		check("sourceNat", x.Name)
+	}
+	for _, x := range c.DestinationNat {
+		check("destinationNat", x.Name)
+	}
+	for _, x := range List(c.PolicyRoutes) {
+		check("policyRoutes", x.Name)
+	}
+	for _, x := range List(c.PublishedServices) {
+		check("publishedServices", x.Name)
+	}
 }
 
 // withoutFiles is c as a map, without the values that are whole files with line
@@ -575,8 +620,11 @@ func (v *checker) services(svcs map[string]api.Service) {
 func (v *checker) policies(zones map[string]api.Zone, addrs map[string]api.Address, svcs map[string]api.Service) {
 	for _, r := range v.c.Policies {
 		p := func(f string) []string { return at("policies", r.Name, f) }
-		ref(v, zones, "zone", r.From, p("from"))
-		if r.To != Firewall {
+		goesOn := r.Action == api.PolicyActionContinue
+		if !goesOn || r.From != "" {
+			ref(v, zones, "zone", r.From, p("from"))
+		}
+		if r.To != Firewall && (!goesOn || r.To != "") {
 			ref(v, zones, "zone", r.To, p("to"))
 		}
 		if name := Str(r.AddSourceTo); name != "" {
@@ -591,7 +639,7 @@ func (v *checker) policies(zones map[string]api.Zone, addrs map[string]api.Addre
 		refs(v, addrs, "address object", List(r.Sources), p("sources"))
 		refs(v, addrs, "address object", List(r.Destinations), p("destinations"))
 		refs(v, svcs, "service", List(r.Services), p("services"))
-		if !slices.Contains([]api.PolicyAction{api.PolicyActionAllow, api.PolicyActionDeny, api.PolicyActionReject}, r.Action) {
+		if !slices.Contains([]api.PolicyAction{api.PolicyActionAllow, api.PolicyActionDeny, api.PolicyActionReject, api.PolicyActionContinue}, r.Action) {
 			v.add(p("action"), "%q is not an action", r.Action)
 		}
 	}

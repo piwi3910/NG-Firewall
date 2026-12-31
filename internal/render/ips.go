@@ -43,6 +43,9 @@ const (
 // Preparing them again at each start takes minutes on a small processor.
 func IpsCacheDir(m string) string { return PlatformDir + "/signatures/" + m }
 
+// NotePrefix starts the report of a policy that leaves the decision to others.
+const NotePrefix = "N"
+
 // logTo sends the packet to ngfwd. show says whether to list it; without that
 // it only tells which policy the connection belongs to, for later alerts.
 func logTo(show bool, policy string, action api.EventAction) string {

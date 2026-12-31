@@ -7,13 +7,11 @@ import { choices, type Field, type Item } from "../form";
 import { making } from "../making";
 import type { components } from "../schema";
 import { Cell, Dialog, Notice, Panel, Table, Tag, when } from "../ui";
-import { appChoices, useApps } from "./apps";
 import { type DeviceKind, kindOptions, kinds, systemOptions, systems } from "./found";
 import { LiveRoutes } from "./live";
 import { type Part, Section } from "./system";
-import { devices, dynamicObjects, fixedObjects, ipv6Mode, ipv6Modes, learnsIpv6, monitors, people } from "../objects";
+import { devices, fixedObjects, ipv6Mode, ipv6Modes, learnsIpv6, monitors, people } from "../objects";
 import { live as onFirewall } from "../scope";
-import { portOptions, serviceOptions } from "../services";
 
 /** Controllers of which the firewall only reads. */
 const readOnlyMakers = ["snmp", "aruba", "ruckus"];
@@ -35,7 +33,9 @@ const isIpv6 = (v: string, c: Config) => {
 const plannedOf = (six: boolean) => Object.assign((c: Config) => planned(c).filter((o) => isIpv6(o.value, c) === six), { makes: planned.makes });
 
 export const tagOptions = making((c) => (c.tags ?? []).map((t) => ({ value: t.name })), "tags");
-export const priorities = choices("ef", "af41", "af42", "af43", "af31", "af32", "af33", "af21", "af22", "af23", "af11", "af12", "af13", "cs7", "cs6", "cs5", "cs4", "cs3", "cs2", "cs1", "cs0");
+const markUses: Record<string, string> = { ef: "calls", af41: "video calls", cs1: "downloads in the background", cs0: "no priority" };
+export const priorities = () =>
+  ["ef", "af41", "af42", "af43", "af31", "af32", "af33", "af21", "af22", "af23", "af11", "af12", "af13", "cs7", "cs6", "cs5", "cs4", "cs3", "cs2", "cs1", "cs0"].map((value) => ({ value, label: markUses[value] ? `${value} (${markUses[value]})` : value }));
 /** For entries that look only at traffic with a tag. */
 export const tagsField: Field = { key: "tags", label: "Only with these tags", type: "list", only: true, options: tagOptions, help: "One of them is enough. Tagging rules and policies set tags. Empty means any traffic" };
 /** Shows the tags that an entry asks for, if any. */
@@ -299,130 +299,6 @@ export const Zones = () => (
   />
 );
 
-export function Policies() {
-  const apps = useApps();
-  const hits = useQuery({ queryKey: ["policies"], queryFn: () => take(client.GET("/status/policies")), refetchInterval: 5000, enabled: onFirewall });
-  const tone = { allow: "good", deny: "bad", reject: "bad" } as const;
-  return (
-    <CollectionPage
-      name="policies"
-      noun="policy"
-      title="Policies"
-      about="Traffic goes from one zone to another, so only the policies of that pair count. They are checked from top to bottom, and the first match decides. Traffic that matches none is denied."
-      ordered
-      group={(i) => `${String(i.from) || "?"} → ${i.to === "firewall" ? "this firewall" : String(i.to) || "?"}`}
-      empty="No policies yet. All traffic between zones is denied."
-      fresh={() => ({ name: "", from: "", to: "", action: "allow" })}
-      columns={[
-        nameColumn,
-        { head: "Source", cell: (i) => <><Words of={i.sources} any="any" />{tagWords(i)}</> },
-        { head: "User", cell: (i) => <Words of={i.users} any="any" /> },
-        { head: "Destination", cell: (i) => <Words of={i.destinations} any="any" /> },
-        { head: "Service", cell: (i) => <Words of={i.services} any="any" /> },
-        { head: "App", cell: (i) => <Words of={i.apps} any="any" /> },
-        {
-          head: "Action",
-          cell: (i, c) => (
-            <span className="flex flex-wrap gap-1">
-              <Tag tone={tone[i.action as keyof typeof tone]}>{String(i.action)}</Tag>
-              {i.ips ? <Tag tone={c.ips?.enabled ? "good" : "warn"}>{c.ips?.enabled ? `ips ${i.ips}` : "ips off"}</Tag> : null}
-              {i.tls ? <Tag tone={c.decryption?.enabled && (i.tls === "check" || c.ips?.enabled) ? "good" : "warn"}>{c.decryption?.enabled ? `ssl ${i.tls}` : "ssl inspection off"}</Tag> : null}
-              {i.setTag ? <Tag>tag {String(i.setTag)}</Tag> : null}
-              {i.log ? <Tag>log</Tag> : null}
-            </span>
-          ),
-        },
-        { head: "Matches", live: true, cell: (i) => <span className="tabular-nums">{hits.data?.find((h) => h.name === i.name)?.matches.toLocaleString() ?? ""}</span> },
-      ]}
-      fields={[
-        nameField,
-        descriptionField,
-        {
-          key: "action",
-          label: "Action",
-          type: "choice",
-          options: () => [
-            { value: "allow", label: "Allow" },
-            { value: "deny", label: "Deny, without an answer" },
-            { value: "reject", label: "Reject, and tell the sender" },
-          ],
-        },
-        { key: "from", label: "From zone", at: "From", type: "choice", options: names("zones") },
-        {
-          key: "to",
-          label: "To zone",
-          at: "To",
-          type: "choice",
-          options: making((c, i) => [...names("zones")(c, i), { value: "firewall", label: "This firewall itself" }], "zones"),
-        },
-        { key: "sources", label: "Sources", at: "From", type: "list", only: true, options: names("addresses"), any: "Any address" },
-        {
-          key: "users",
-          label: "Users and groups",
-          at: "From",
-          any: "Anyone",
-          type: "list",
-          only: true,
-          options: people,
-          help: "Traffic from their devices, sign-ins and VPN connections. An unknown device never matches",
-        },
-        { key: "destinations", label: "Destinations", at: "To", type: "list", only: true, options: names("addresses"), any: "Any address" },
-        { key: "services", label: "Services", at: "What", type: "list", only: true, options: serviceOptions, any: "Any service" },
-        {
-          key: "apps",
-          label: "Apps",
-          at: "What",
-          any: "Any app",
-          type: "list",
-          only: true,
-          options: making((c) => appChoices(apps.data, c), "apps"),
-          show: (i) => i.to !== "firewall",
-          help: "On any port. The app shows in the first data of a connection, which waits until the policies have decided",
-        },
-        { ...tagsField, more: true },
-        {
-          key: "ips",
-          label: "Attacks in this traffic",
-          type: "choice",
-          none: "Do not look for them",
-          options: () => [
-            { value: "detect", label: "Detect: only raise an alert" },
-            { value: "block", label: "Block: also stop the connection" },
-          ],
-          show: (i) => i.action === "allow" && i.to !== "firewall",
-          help: "Needs intrusion prevention to be on. Inspected traffic is slower than the fast path",
-        },
-        {
-          key: "tls",
-          label: "Encrypted connections (SSL, TLS)",
-          type: "choice",
-          none: "Leave them closed",
-          options: () => [
-            { value: "check", label: "Only check the certificates of servers" },
-            { value: "open", label: "Open them: devices need our certificate" },
-            { value: "own-servers", label: "Open them to our own servers" },
-          ],
-          show: (i) => i.action === "allow" && i.to !== "firewall",
-          help: "Needs SSL inspection to be on, where each choice is explained. To open them, also look for attacks",
-        },
-        {
-          key: "addSourceTo",
-          label: "Remember the source in",
-          more: true,
-          type: "choice",
-          none: "Do not remember",
-          options: dynamicObjects,
-          help: "Adds the sender to a dynamic object, for example to block port scanners for a day with another policy",
-        },
-        { key: "addSourceMinutes", label: "Remember for how many minutes", type: "number", placeholder: "60", more: true, show: (i) => Boolean(i.addSourceTo) },
-        { key: "setTag", label: "Set the tag", more: true, type: "choice", none: "Leave it unchanged", options: tagOptions, show: (i) => i.action === "allow", help: "For source NAT, speed limits and the priority of packets. The way out is chosen before policies, so policy routes need a tagging rule" },
-        { key: "log", label: "Log new connections", type: "check" },
-        disabledField,
-      ]}
-    />
-  );
-}
-
 const countryCodes =
   "AD AE AF AG AI AL AM AO AQ AR AS AT AU AW AX AZ BA BB BD BE BF BG BH BI BJ BL BM BN BO BQ BR BS BT BV BW BY BZ CA CC CD CF CG CH CI CK CL CM CN CO CR CU CV CW CX CY CZ DE DJ DK DM DO DZ EC EE EG EH ER ES ET FI FJ FK FM FO FR GA GB GD GE GF GG GH GI GL GM GN GP GQ GR GS GT GU GW GY HK HM HN HR HT HU ID IE IL IM IN IO IQ IR IS IT JE JM JO JP KE KG KH KI KM KN KP KR KW KY KZ LA LB LC LI LK LR LS LT LU LV LY MA MC MD ME MF MG MH MK ML MM MN MO MP MQ MR MS MT MU MV MW MX MY MZ NA NC NE NF NG NI NL NO NP NR NU NZ OM PA PE PF PG PH PK PL PM PN PR PS PT PW PY QA RE RO RS RU RW SA SB SC SD SE SG SH SI SJ SK SL SM SN SO SR SS ST SV SX SY SZ TC TD TF TG TH TJ TK TL TM TN TO TR TT TV TW TZ UA UG UM US UY UZ VA VC VE VG VI VN VU WF WS XK YE YT ZA ZM ZW".split(" ");
 const countryNames = new Intl.DisplayNames(["en"], { type: "region" });
@@ -500,6 +376,19 @@ export function Addresses() {
       title="Address objects"
       about="Named addresses for policies, NAT and routes. You type the contents of static objects. The firewall fills dynamic ones, and you only say what they follow."
       empty="No address objects yet."
+      note={(i) => {
+        // Nobody types in what these stand for, so show it without an input.
+        const now = live.data?.find((x) => x.name === i.name);
+        if (!i.name || !now || ["static", "group"].includes(String(i.type ?? "static"))) return null;
+        return (
+          <details className="mb-3 text-sm">
+            <summary className="cursor-pointer text-soft">
+              Fills itself: {now.count.toLocaleString()} {now.count === 1 ? "entry" : "entries"} now{now.updated ? `, updated ${when(now.updated)}` : ""}. The contents cannot be edited here.
+            </summary>
+            <p className="mt-2 max-h-40 overflow-y-auto font-mono text-xs break-words">{now.entries.slice(0, 200).join(", ") || "Nothing yet"}</p>
+          </details>
+        );
+      }}
       fresh={() => ({ name: "", type: "static" })}
       group={(i) => String(i.type ?? "static")}
       groups={objectKinds}
@@ -608,73 +497,32 @@ function Nat64() {
   return data && onFirewall ? <Section part={nat64} config={data.config} look="plain" /> : null;
 }
 
-export const Nat = () => (
+export const NetworkTranslation = () => (
   <div className="space-y-10">
-    <div>
-      <CollectionPage
-        name="destinationNat"
-        noun="port forward"
-        title="Port forwarding"
-        about="Destination NAT: sends traffic for the firewall to a device inside. A policy must also allow it to the inside address. A device with a public IPv6 address needs only the policy."
-        ordered
-        empty="No port forwards yet."
-        fresh={() => ({ name: "", from: "", protocol: "tcp", port: "", target: "" })}
-        columns={[
-          nameColumn,
-          { head: "From", cell: (i) => <>{text("from")(i)}{(i.sources as string[] | undefined)?.length ? <Words of={i.sources} /> : null}{tagWords(i)}</> },
-          { head: "Arrives at", cell: (i) => `${i.address ?? "firewall"}, ${i.protocol} ${i.port}` },
-          { head: "Goes to", cell: (i) => `${i.target}${i.targetPort ? `, port ${i.targetPort}` : ""}` },
-        ]}
-        fields={[
-          nameField,
-          descriptionField,
-          { key: "from", label: "From zone", type: "choice", options: names("zones") },
-          { key: "sources", label: "Only from", type: "list", only: true, options: names("addresses"), help: "Such as the countries that may connect. Empty means any address" },
-          { key: "address", label: "Arrives at address", options: fixedObjects, placeholder: "Any address of the firewall" },
-          { key: "protocol", label: "Protocol", type: "choice", options: choices("tcp", "udp") },
-          { key: "port", label: "Port", placeholder: "443 or 8000-8100", options: portOptions, help: "Or the name of a service with ports" },
-          { key: "target", label: "Inside address", options: fixedObjects, placeholder: "192.168.1.10", help: "IPv4 or IPv6. Traffic must arrive with the same kind" },
-          { key: "targetPort", label: "Inside port", placeholder: "The same port" },
-          tagsField,
-          disabledField,
-        ]}
-      />
-    </div>
-    <div>
-      <CollectionPage
-        name="sourceNat"
-        noun="rule"
-        title="Source NAT"
-        about="Source NAT, or masquerading: lets inside devices share the address of the firewall. A rule is only about IPv4, unless you turn on IPv6 in it."
-        ordered
-        empty="No rules yet. Devices keep their own address when they leave."
-        fresh={() => ({ name: "", to: "" })}
-        columns={[
-          nameColumn,
-          { head: "From", cell: text("from", "any") },
-          { head: "To", cell: text("to") },
-          { head: "Sources", cell: (i) => <><Words of={i.sources} any="any" />{tagWords(i)}</> },
-          { head: "Destinations", cell: (i) => <><Words of={i.destinations} any="any" />{(i.services as string[] | undefined)?.length ? <Words of={i.services} /> : null}</> },
-          { head: "New address", cell: (i) => (i.keep ? "unchanged" : i.insidePrefix ? <span className="font-mono">{`${i.insidePrefix} becomes ${i.outsidePrefix ?? "?"}`}</span> : <>{text("address", "outgoing interface")(i)}{i.ipv6 ? " (IPv4 and IPv6)" : ""}</>) },
-        ]}
-        fields={[
-          nameField,
-          descriptionField,
-          { key: "from", label: "From zone", type: "choice", options: names("zones"), none: "Any zone" },
-          { key: "to", label: "To zone", type: "choice", options: names("zones") },
-          { key: "sources", label: "Sources", type: "list", only: true, options: names("addresses"), help: "Empty means any address", show: (i) => !i.insidePrefix },
-          { key: "destinations", label: "Destinations", type: "list", only: true, options: names("addresses"), help: "Empty means any address", show: (i) => !i.insidePrefix },
-          { key: "services", label: "Services", type: "list", only: true, options: serviceOptions, help: "Empty means any service", show: (i) => !i.insidePrefix },
-          { ...tagsField, show: (i) => !i.insidePrefix },
-          { key: "keep", label: "Leave the sender as it is, as an exception to the rules below", type: "check", show: (i) => !i.insidePrefix && !i.address && !i.ipv6 },
-          { key: "address", label: "New address", options: fixedObjects, placeholder: "Address of the outgoing interface", show: (i) => !i.insidePrefix && !i.keep },
-          { key: "ipv6", label: "Also for IPv6", type: "check", show: (i) => !i.insidePrefix && !i.address && !i.keep, help: "Only for a connection that gives no IPv6 prefix for your networks, such as a backup line" },
-          { key: "insidePrefix", label: "Or translate a whole network", options: fixedObjects, placeholder: "fd00:1::/56", show: (i) => !i.keep, help: "Every device keeps an address of its own" },
-          { key: "outsidePrefix", label: "Into this network", options: fixedObjects, placeholder: "2001:db8:1::/56", show: (i) => Boolean(i.insidePrefix), help: "Of the same size" },
-          disabledField,
-        ]}
-      />
-    </div>
+    <CollectionPage
+      name="networkTranslations"
+      noun="translation"
+      title="Network translation"
+      about="Translates whole networks, so that every device keeps an address of its own (NPTv6 and NETMAP). To hide devices behind the address of the firewall, or to forward a port, use the page Policies."
+      empty="No translations. Networks keep their addresses."
+      fresh={() => ({ name: "", to: "", inside: "", outside: "" })}
+      columns={[
+        nameColumn,
+        { head: "From", cell: text("from", "any") },
+        { head: "To", cell: text("to") },
+        { head: "Inside", cell: text("inside") },
+        { head: "Becomes", cell: text("outside") },
+      ]}
+      fields={[
+        nameField,
+        descriptionField,
+        { key: "from", label: "From zone", type: "choice", options: names("zones"), none: "Any zone" },
+        { key: "to", label: "To zone", type: "choice", options: names("zones") },
+        { key: "inside", label: "Network inside", options: fixedObjects, placeholder: "fd00:1::/56" },
+        { key: "outside", label: "What others see", options: fixedObjects, placeholder: "2001:db8:1::/56", help: "Of the same size" },
+        disabledField,
+      ]}
+    />
     <Nat64 />
   </div>
 );

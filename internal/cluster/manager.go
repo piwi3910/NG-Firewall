@@ -30,6 +30,7 @@ import (
 	"github.com/piwi3910/NG-Firewall/internal/peer"
 	"github.com/piwi3910/NG-Firewall/internal/quarantine"
 	"github.com/piwi3910/NG-Firewall/internal/render"
+	"github.com/piwi3910/NG-Firewall/internal/review"
 	"github.com/piwi3910/NG-Firewall/internal/store"
 )
 
@@ -68,6 +69,7 @@ type Manager struct {
 	Guests       *guests.Manager
 	Quarantine   *quarantine.Manager
 	Behaviour    *behaviour.Manager
+	Usage        *review.Usage
 	// Taken has what to do after a shared file changed, by its name.
 	Taken map[string]func()
 	// Restart starts the DHCP server again after its leases changed.
@@ -470,6 +472,7 @@ func (m *Manager) adopt(ctx context.Context, in configuration) error {
 	if digest(in.Config) != in.Stamp.Digest {
 		return errors.New("the other member has other software, and this one does not know all of its settings. Update both to the same version")
 	}
+	model.Modernize(&in.Config) // from a member before its update
 	id, err := m.id()
 	if err != nil {
 		return err

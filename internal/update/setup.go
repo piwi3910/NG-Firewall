@@ -165,26 +165,11 @@ func (l layout) complete(second, data string) (err error) {
 		return err
 	}
 	fstab := strings.TrimRight(string(b), "\n") + "\n"
-	volumes := slices.Clone(shared)
-	for _, v := range own {
-		v.subvolume += slotA
-		volumes = append(volumes, v)
-	}
-	for _, v := range volumes {
-		to := filepath.Join(disk, v.subvolume)
-		if _, err := run("btrfs", "subvolume", "create", to); err != nil {
+	for _, v := range volumesOf(slotA) {
+		if err := v.add(disk); err != nil {
 			return err
 		}
-		if _, err := os.Stat(v.dir); errors.Is(err, os.ErrNotExist) {
-			if err := errors.Join(os.Mkdir(v.dir, v.mode), os.Chmod(v.dir, v.mode)); err != nil { //nolint:gosec // some are for everybody
-				return err
-			}
-		}
-		// Also takes over the owner and mode of the directory itself.
-		if _, err := run("cp", "-aT", v.dir, to); err != nil {
-			return err
-		}
-		fstab += fmt.Sprintf("UUID=%s %s btrfs subvol=%s,%s 0 0\n", l.Data.FS, v.dir, v.subvolume, v.options)
+		fstab += v.line(l)
 	}
 	unix.Sync()
 	return store.Write("/etc/fstab", []byte(fstab), 0o644)

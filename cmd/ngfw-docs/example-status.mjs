@@ -137,10 +137,12 @@ export const status = {
     { name: "eth1", mac: "02:00:00:00:00:02", up: true, speedMbps: 1000, addresses: ["192.168.1.1/24", "2001:db8:10::1/64"], rxBytes: 98e9, txBytes: 851e9 },
     { name: "eth2", mac: "02:00:00:00:00:03", up: false, addresses: [], rxBytes: 0, txBytes: 0 },
   ],
-  "/status/policies": [
-    { name: "inside-to-internet", matches: 48210 },
-    { name: "guest-web", matches: 3127 },
-    { name: "no-servers", matches: 14 },
+  "/status/policies": () => [
+    { name: "inside-to-internet", matches: 48210, total: 2914873, last: ago(0), since: ago(40 * day) },
+    { name: "guest-web", matches: 3127, total: 88412, last: ago(3), since: ago(40 * day) },
+    { name: "no-servers", matches: 14, total: 96, last: ago(5 * day), since: ago(40 * day) },
+    { name: "camera", matches: 0, total: 0, since: ago(40 * day) },
+    { name: "everything", matches: 212, total: 9120, last: ago(1), since: ago(40 * day) },
   ],
   "/status/traffic": [
     { address: "192.168.1.20", name: "laptop", mac: "02:00:00:00:00:20", interface: "eth1", connections: 96, receiveBitsPerSecond: 48.2e6, sendBitsPerSecond: 2.1e6 },
@@ -157,6 +159,7 @@ export const status = {
       { protocol: "tcp", state: "established", source: "192.168.1.10", sourcePort: 38220, destination: "203.0.113.5", destinationPort: 22, translatedSource: "198.51.100.10", sentBytes: 88e6, receivedBytes: 0.9e6, fastPath: false, expiresSeconds: 86000 },
     ],
   },
+  "/status/bandwidths": [{ name: "downloads", downloadBytes: 38.2e9, uploadBytes: 1.1e9, droppedPackets: 48210 }],
   "/certificates": () => [
     { name: "home", domains: ["*.home.example.com"], state: "valid", issuer: "Let's Encrypt E7", expires: ago(-81 * day), next: ago(-51 * day) },
     { name: "shop", domains: ["shop.example.com"], state: "valid", issuer: "Let's Encrypt E7", expires: ago(-62 * day), next: ago(-32 * day) },
@@ -251,7 +254,22 @@ export const status = {
       { name: "b", version: "0.0.9", installed: ago(61 * day), state: "previous" },
     ],
     online: { version: "0.2.0", built: ago(2 * day), size: 912e6, newer: true },
-    waiting: { packages: ["linux-image-6.12.63+deb13-amd64", "linux-image-amd64"], since: ago(4 * day) },
+    parts: [
+      { kind: "firewall", name: "firewall", title: "NG Firewall", version: "0.1.0", newer: "0.2.0", size: 912e6, checked: ago(90) },
+      {
+        kind: "base-os", name: "base-os", title: "Base OS (Debian and the kernel)", version: "Debian 13.2, Linux 6.12.57", newer: "3 packages", size: 104e6, security: true,
+        restart: "Parts of Debian are used after a restart", checked: ago(90),
+        packages: [
+          { name: "libssl3t64", from: "3.5.4-1~deb13u1", to: "3.5.4-1~deb13u2", security: true },
+          { name: "linux-image-6.12.63+deb13-amd64", to: "6.12.63-1" },
+          { name: "linux-image-amd64", from: "6.12.57-1", to: "6.12.63-1" },
+        ],
+      },
+      { kind: "module", name: "dns-filter", title: "DNS filter (Nexora)", version: "e1e2b3e217a5", newer: "4f0c91d2ab37", size: 118e6, checked: ago(90) },
+      { kind: "module", name: "ips", title: "Intrusion prevention (Suricata)", version: "8.0.9", checked: ago(90) },
+      { kind: "module", name: "platform", title: "Kubernetes for modules (K3s)", version: "1.36.8+k3s1", checked: ago(90) },
+      { kind: "container", name: "web", title: "Container web", version: "docker.io/library/nginx:1.29", newer: "docker.io/library/nginx:1.30", checked: ago(90) },
+    ],
     checked: ago(90),
     nextCheck: ago(-10 * 60),
     nextInstall: ago(-3 * day),
@@ -274,6 +292,10 @@ export const status = {
     },
   ],
   "/status/web-firewall": { running: true, services: [{ name: "shop", mode: "detect", inspected: 18230, suspicious: 6, blocked: 0 }] },
+  "/status/visitors": () => [
+    { user: "ann", source: "google", address: "198.51.100.24", since: ago(14), until: ago(14 - 12 * 60), servers: ["photos", "wiki"] },
+    { user: "tom", address: "203.0.113.90", since: ago(190), until: ago(190 - 12 * 60), servers: ["wiki"] },
+  ],
   "/status/sdwan": () => ({
     lines: [
       { name: "fiber", interface: "pppoe0", measure: { state: "up", since: ago(3 * day), latencyMs: 6.2, jitterMs: 0.4, lossPercent: 0 } },
@@ -304,6 +326,7 @@ export const status = {
     { name: "platform", description: "Runs the modules and your own containers", state: "running", version: "0.1.0" },
     { name: "ips", description: "Looks for attacks in the traffic of policies that ask for it", state: "running", version: "0.1.0" },
     { name: "dns-filter", description: "Blocks unwanted names for the zones with dns access", state: "off", message: "Not used by the configuration" },
+    { name: "ai-gateway", description: "One address for AI services, with limits for each person and device", state: "running", version: "0.1.0" },
   ],
   "/status/time/devices": [
     { path: "/dev/ttyACM0", kind: "gps", label: "u-blox GNSS receiver" },

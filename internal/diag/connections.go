@@ -17,6 +17,7 @@ import (
 
 	"github.com/piwi3910/NG-Firewall/internal/accelerate"
 	"github.com/piwi3910/NG-Firewall/internal/api"
+	"github.com/piwi3910/NG-Firewall/internal/ctmark"
 	"github.com/piwi3910/NG-Firewall/internal/decrypt"
 )
 
@@ -155,6 +156,8 @@ type Filter struct {
 	Tag      string
 	// TagOf names the tag in the mark of a connection.
 	TagOf func(mark uint32) string
+	// BandwidthOf does the same for the bandwidth.
+	BandwidthOf func(mark uint32) string
 }
 
 func (q Filter) match(f flow) bool {
@@ -203,6 +206,11 @@ func list(fs []flow, q Filter) api.ConnectionList {
 		if q.TagOf != nil {
 			if t := q.TagOf(f.mark); t != "" {
 				c.Tag = &t
+			}
+		}
+		if q.BandwidthOf != nil {
+			if b := q.BandwidthOf(f.mark); b != "" {
+				c.Bandwidth = &b
 			}
 		}
 		if !f.fast {
@@ -257,4 +265,25 @@ func cut(ctx context.Context, match func(flow) bool) ([]flow, error) {
 		_ = exec.CommandContext(ctx, "conntrack", args...).Run()
 	}
 	return found, err
+}
+
+var withPorts = map[string]uint8{"tcp": 6, "udp": 17, "dccp": 33, "sctp": 132, "udplite": 136}
+
+// Mark changes bits in the marks of open connections. change gets the mark of a
+// connection and returns the new value of the bits in mask. Connections that end
+// on one of the ports own of the firewall are left alone.
+func Mark(ctx context.Context, mask uint32, own []int, change func(mark uint32) uint32) error {
+	var all []ctmark.Change
+	err := flows(ctx, func(f flow) {
+		to, proto := change(f.mark)&mask, withPorts[f.proto]
+		if proto == 0 || to == f.mark&mask || f.rsrc != f.dst && slices.Contains(own, f.rport) {
+			return
+		}
+		all = append(all, ctmark.Change{Protocol: proto, Mark: to, Mask: mask,
+			From: netip.AddrPortFrom(f.src, uint16(f.sport)), To: netip.AddrPortFrom(f.dst, uint16(f.dport))})
+	})
+	if err != nil {
+		return err
+	}
+	return ctmark.Set(all)
 }

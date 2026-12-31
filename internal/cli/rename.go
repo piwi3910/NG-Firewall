@@ -96,7 +96,7 @@ func (c *CLI) renameOptions(ws []string) []Option {
 		n = x
 	}
 	var out []Option
-	for _, x := range n.Children {
+	for _, x := range n.Shown() {
 		if x.Kind == schema.Collection || x.Kind == schema.Object {
 			out = append(out, Option{x.Name, x.Description})
 		}

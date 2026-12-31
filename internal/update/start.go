@@ -144,6 +144,9 @@ func Boot() error {
 			slog.Error("the interrupted update is not undone", "error", err)
 		}
 	}
+	if err := r.addVolumes(true); err != nil {
+		slog.Error("new directories stay on the partition of the system", "error", err)
+	}
 	_, trial := cmdlineTrial()
 	switch {
 	case env[envTrial] == r.system && trial:
@@ -200,6 +203,7 @@ func undo(r root, s State, env grubEnv) error {
 		x.Failed = true
 	}
 	last.Mirror = failed == mirrorEntry
+	last.Debian = !last.Mirror && last.Version == last.From
 	if last.Mirror {
 		r.Next = ""
 		if err := r.save(); err != nil {
@@ -433,6 +437,7 @@ func keep(r root) error {
 	}
 	last := Last{Version: s.version(r.system), From: s.version(s.Trial.From), Time: time.Now()}
 	last.Mirror = s.Trial.Mirror
+	last.Debian = !last.Mirror && last.Version == last.From
 	if err := (grubEnv{envGood: r.system}).save(); err != nil {
 		return giveUp("The boot loader could not be told: " + err.Error())
 	}

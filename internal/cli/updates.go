@@ -13,7 +13,7 @@ import (
 	"github.com/piwi3910/NG-Firewall/internal/conf"
 )
 
-const updateUsage = "use: update check, update install [<file> | held] [complete] [restart], update start <version | a | b> or update signatures"
+const updateUsage = "use: update check, update install [<file> | held | base-os | module <name> | container <name>] [complete] [restart], update start <version | a | b> or update signatures"
 
 func (c *CLI) updates(ctx context.Context) (api.UpdateStatus, error) {
 	var s api.UpdateStatus
@@ -58,7 +58,45 @@ func (c *CLI) printUpdates(s api.UpdateStatus) {
 			fmt.Fprintf(c.Out, "\nNow %s, %d%%\n", j.Step, j.Percent)
 		}
 	}
-	if l := s.Last; l != nil && l.Undone {
+	fmt.Fprintln(c.Out)
+	c.table(func(w io.Writer) {
+		fmt.Fprintln(w, "PART\tINSTALLED\tNEWER\tINSTALL IT WITH")
+		for _, p := range s.Parts {
+			newer, how := "-", ""
+			short := func(s string) string {
+				if p.Kind == api.UpdatePartKindContainer {
+					s, _, _ = strings.Cut(s, "@")
+				}
+				return s
+			}
+			switch {
+			case p.Newer != nil:
+				newer, how = short(*p.Newer), installWith(p)
+				if newer == short(p.Version) {
+					newer = "same version, newer image"
+				}
+				if p.Security != nil && *p.Security {
+					newer += ", with security fixes"
+				}
+				if p.Restart != nil {
+					newer += ", needs a restart"
+				}
+			case p.Ready != nil:
+				newer = *p.Ready + ", waits for a restart"
+			case p.Error != nil:
+				newer = "unknown: " + *p.Error
+			}
+			fmt.Fprintf(w, "%s\t%s\t%s\t%s\n", partName(p), short(p.Version), newer, how)
+		}
+	})
+	if s.Checking != nil && *s.Checking {
+		fmt.Fprintln(c.Out, "\nStill looking for newer versions")
+	}
+	if l := s.Last; l != nil && l.Undone && l.Module != nil {
+		fmt.Fprintf(c.Out, "\nThe update of the module %s did not work on %s, so the version before is back. %s\n", *l.Module, stamp(l.Time), or(l.Reason, ""))
+	} else if l != nil && l.Undone && l.BaseOs != nil {
+		fmt.Fprintf(c.Out, "\nThe newer parts of Debian did not work on %s, so those from before are back. %s\n", stamp(l.Time), or(l.Reason, ""))
+	} else if l != nil && l.Undone {
 		fmt.Fprintf(c.Out, "\nVersion %s did not work on %s, so version %s is back. %s\n", l.Version, stamp(l.Time), l.From, or(l.Reason, ""))
 	}
 	for from, f := range map[string]*api.UpdateFile{"online": s.Online, "uploaded": s.Uploaded} {
@@ -88,6 +126,22 @@ func (c *CLI) printUpdates(s api.UpdateStatus) {
 	if s.CheckError != nil {
 		fmt.Fprintf(c.Out, "\nLooking for a newer version did not work: %s\n", *s.CheckError)
 	}
+}
+
+// partName is what a person types for a part.
+func partName(p api.UpdatePart) string {
+	switch p.Kind {
+	case api.UpdatePartKindModule, api.UpdatePartKindContainer:
+		return string(p.Kind) + " " + p.Name
+	}
+	return p.Name
+}
+
+func installWith(p api.UpdatePart) string {
+	if p.Kind == api.UpdatePartKindFirewall {
+		return "update install"
+	}
+	return "update install " + partName(p)
 }
 
 func (c *CLI) update(ctx context.Context, ws []string) error {
@@ -139,6 +193,9 @@ func (c *CLI) installUpdate(ctx context.Context, ws []string) error {
 			body.Source = api.InstallUpdateJSONBodySourceOnline
 		case s.Uploaded != nil && s.Uploaded.Newer:
 			body.Source = api.InstallUpdateJSONBodySourceUploaded
+		case complete && s.Waiting == nil:
+			// Since Debian itself is asked, this is another way to say it.
+			body.Source = api.InstallUpdateJSONBodySourceBaseOs
 		case s.Waiting != nil && complete:
 			body.Source = api.InstallUpdateJSONBodySourceUploaded
 		default:
@@ -147,6 +204,10 @@ func (c *CLI) installUpdate(ctx context.Context, ws []string) error {
 	case 1:
 		if ws[0] == "held" {
 			body.Source = api.InstallUpdateJSONBodySourceHeld
+			break
+		}
+		if ws[0] == "base-os" {
+			body.Source, complete = api.InstallUpdateJSONBodySourceBaseOs, true
 			break
 		}
 		if err := c.files(); err != nil {
@@ -164,12 +225,32 @@ func (c *CLI) installUpdate(ctx context.Context, ws []string) error {
 		}
 		fmt.Fprintf(c.Out, "This is version %s\n", u.Version)
 		body.Source = api.InstallUpdateJSONBodySourceUploaded
+		if u.Module != nil {
+			body.Source, body.Name = api.InstallUpdateJSONBodySourceModule, u.Module
+		}
+	case 2:
+		if ws[0] == "container" {
+			r, err := c.Client.UpdateContainer(ctx, ws[1])
+			if err := read(r, err, nil); err != nil {
+				return err
+			}
+			fmt.Fprintln(c.Out, "The newer image is in the draft. The container starts from it after: commit")
+			return nil
+		}
+		if ws[0] != "module" {
+			return errors.New(updateUsage)
+		}
+		body.Source, body.Name = api.InstallUpdateJSONBodySourceModule, &ws[1]
 	default:
 		return errors.New(updateUsage)
 	}
 	r, err := c.Client.InstallUpdate(ctx, body)
 	if err := read(r, err, nil); err != nil {
 		return err
+	}
+	if body.Name != nil {
+		fmt.Fprintln(c.Out, "The module is being updated. Traffic goes on. Follow it with: show updates")
+		return nil
 	}
 	next := "If it needs a restart, do that afterwards with: update start <version>"
 	if complete {
@@ -221,9 +302,9 @@ func (c *CLI) otherVersions(ws []string) []Option {
 }
 
 var updateCommands = []command{
-	leaf("check", "Look for a newer version of NG Firewall"),
+	leaf("check", "Look for newer versions of the firewall, Debian, modules and containers"),
 	{word: "install", help: "Install it. Traffic goes on", args: func(*CLI, []string) []Option {
-		return []Option{{"<file>", "An update file on this machine. Without it, the newer version found online"}, {"held", "The version with security fixes that your channel leaves out"}, {"complete", "Also newer parts of Debian, which need a restart"}, {"restart", "If it needs a restart, do that when it is installed"}}
+		return []Option{{"<file>", "An update file on this machine. Without it, the newer version found online"}, {"base-os", "Newer parts of Debian, on the other partition"}, {"module", "A module, by its name"}, {"container", "A newer image for a container, in the draft"}, {"held", "The version with security fixes that your channel leaves out"}, {"complete", "Also newer parts of Debian, which need a restart"}, {"restart", "If it needs a restart, do that when it is installed"}}
 	}},
 	{word: "start", help: "Restart into another installed version, also to go back", args: (*CLI).otherVersions},
 	leaf("signatures", "Download signatures of intrusion prevention"),

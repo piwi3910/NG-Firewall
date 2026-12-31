@@ -5,6 +5,7 @@ import (
 	"slices"
 	"strings"
 
+	"github.com/piwi3910/NG-Firewall/internal/api"
 	"github.com/piwi3910/NG-Firewall/internal/apps"
 	"github.com/piwi3910/NG-Firewall/internal/conf"
 	"github.com/piwi3910/NG-Firewall/internal/dnsproviders"
@@ -31,7 +32,7 @@ var operational = []command{
 	{word: "show", help: "Show information", next: []command{
 		leaf("status", "Health of the firewall"),
 		leaf("interfaces", "Network ports with addresses and traffic"),
-		leaf("policies", "Matches per policy since the last commit"),
+		leaf("policies", "New connections per policy since the last commit and in total, and the last one"),
 		leaf("monitors", "Results of the monitors"),
 		leaf("acceleration", "Accelerated connections to other sites, and what compression saves"),
 		leaf("controllers", "Switches and access points, their ports and Wi-Fi networks"),
@@ -53,6 +54,7 @@ var operational = []command{
 			return []Option{{"<number>", "1 is the newest"}}
 		}},
 		{word: "connections", help: "Tracked connections, the largest first", args: settingOptions(connectionSettings)},
+		leaf("bandwidths", "What went through each bandwidth that policies use, since the last commit"),
 		leaf("traffic", "Traffic of each inside device now"),
 		{word: "usage", help: "Devices, apps and destinations with the most traffic", next: []command{
 			leaf("hour", "The last hour"),
@@ -77,6 +79,7 @@ var operational = []command{
 			return []Option{{"follow", "Show new entries as they come"}, {"connection|ips|policy|threat|web|system", "Only this kind"}, {"<text>", "Only entries with this in them, or in one field, such as policy:guest, source:192.168.1.0/24, -port:53, keyword:debug1 or action:blocked"}}
 		}},
 		leaf("ips", "Engines and signatures of intrusion prevention"),
+		leaf("ai-gateway", "Whether programs can use the AI gateway, and what is wrong if not"),
 		leaf("dns-finds", "Devices that hide data in DNS or try random names"),
 		leaf("dns-filter", "Whether names are filtered, and what is wrong if not"),
 		leaf("decryption", "What is decrypted for inspection, and what refuses it"),
@@ -85,6 +88,12 @@ var operational = []command{
 		{word: "behaviour", help: "Devices that behave in another way than usual", next: []command{
 			leaf("devices", "What is usual for each device"),
 		}},
+		{word: "security-check", help: "How safe the configuration is, and advice on policies", next: []command{
+			leaf("accepted", "Findings that are as somebody wants them"),
+			leaf("checks", "Every check and its result"),
+			leaf("draft", "What the draft would change about it"),
+			leaf("policies", "Only policies that are not used, too wide or not needed"),
+		}, args: findingNames(func(api.SecurityFinding) bool { return true })},
 		leaf("threats", "What threat blocking stopped, and devices to check"),
 		leaf("threat-feeds", "Ready-made lists of dangerous addresses"),
 		{word: "hardware", help: "Health of the machine itself, or one part of it", next: []command{
@@ -122,6 +131,7 @@ var operational = []command{
 		leaf("bastion", "Sessions of the SSH bastion, its key and the server keys it remembers"),
 		leaf("radius", "Who joined the network through the RADIUS server, and whom it refused"),
 		leaf("recordings", "Recorded SSH sessions"),
+		leaf("visitors", "Who signed in to reach published servers"),
 		leaf("guests", "Guest devices that are signed in"),
 		leaf("vouchers", "Codes for guests"),
 		{word: "audit", help: "Who did what", args: func(*CLI, []string) []Option {
@@ -275,6 +285,10 @@ var configuration = []command{
 	{word: "references", help: "Show where an entry is used", args: (*CLI).renameOptions},
 	{word: "show", help: "Show the draft, all or a part of it. Add | compare or | set", args: (*CLI).pathOptions},
 	{word: "commit", help: "Use the draft, and go back after 5 minutes unless confirmed", next: commitWords},
+	{word: "security-check", help: "Act on what the security check found, in the draft", next: []command{
+		{word: "fix", help: "Make the proposed change", args: findingNames(func(f api.SecurityFinding) bool { return f.Fix != nil })},
+		{word: "accept", help: "Leave it as it is. A reason can follow", args: findingNames(func(api.SecurityFinding) bool { return true })},
+	}},
 	{word: "vpn-client", help: "Add a device to a VPN interface and show its settings", args: vpnClientArgs},
 	{word: "free-address", help: "Find the lowest free address, range or network in a subnet of the address plan", args: freeAddressArgs},
 	{word: "app", help: "Add, update or remove a ready-made app from the catalogue", next: appCommands},
@@ -547,7 +561,7 @@ func (c *CLI) pathOptions(ws []string) []Option {
 func (c *CLI) moveOptions(ws []string) []Option {
 	if len(ws) == 0 {
 		var out []Option
-		for _, x := range schema.Root.Children {
+		for _, x := range schema.Root.Shown() {
 			if x.Ordered {
 				out = append(out, Option{x.Name, x.Description})
 			}

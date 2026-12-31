@@ -2,7 +2,7 @@ import { useQuery } from "@tanstack/react-query";
 import { client, take, useDraft } from "../api";
 import { CollectionPage, Words } from "../collection";
 import type { Item } from "../form";
-import { PageHead, Tag, when } from "../ui";
+import { bytes, PageHead, Tag, when } from "../ui";
 import { devices } from "../objects";
 import { descriptionField, disabledField, nameColumn, nameField, names, tagsField, tagWords } from "./collections";
 import { type Part, Section } from "./system";
@@ -49,6 +49,48 @@ const limits = (
   />
 );
 
+const first = { highest: "Highest, such as calls", high: "High, such as video", normal: "Normal", low: "Low, such as downloads" };
+
+/** What went through a bandwidth since it last changed. */
+function Traffic({ name }: { name: string }) {
+  const status = useQuery({ queryKey: ["bandwidths"], queryFn: () => take(client.GET("/status/bandwidths")), refetchInterval: 5000 });
+  const s = status.data?.find((b) => b.name === name);
+  if (!s) return "—";
+  return (
+    <span title={`${s.droppedPackets.toLocaleString()} packets dropped to hold the speed. Some are normal.`}>
+      {bytes(s.downloadBytes)} down, {bytes(s.uploadBytes)} up
+    </span>
+  );
+}
+
+const shared = (
+  <CollectionPage
+    part
+    name="bandwidths"
+    noun="bandwidth"
+    title="Bandwidths"
+    about="A highest speed, a priority or both, for policies to use. A policy says for which addresses, zones, apps, marks and times it holds."
+    empty="No bandwidth yet. Add one, then choose it in a policy."
+    fresh={() => ({ name: "" })}
+    columns={[
+      nameColumn,
+      { head: "Download", cell: (i) => (i.downloadMbit ? `${i.downloadMbit} Mbit/s` : "—") },
+      { head: "Upload", cell: (i) => (i.uploadMbit ? `${i.uploadMbit} Mbit/s` : "—") },
+      { head: "Shared by", cell: (i) => (!i.downloadMbit && !i.uploadMbit ? "—" : i.share === "each" ? "each address has it for itself" : "all together") },
+      { head: "Priority", cell: (i) => (i.priority ? <Tag>{String(i.priority)}</Tag> : "by the marks in the packets") },
+      { head: "Traffic", live: true, cell: (i) => <Traffic name={String(i.name)} /> },
+    ]}
+    fields={[
+      nameField,
+      descriptionField,
+      { key: "downloadMbit", label: "Download speed (Mbit/s)", type: "number", placeholder: "No limit", help: "Towards the side that opened the connection" },
+      { key: "uploadMbit", label: "Upload speed (Mbit/s)", type: "number", placeholder: "No limit", help: "From the side that opened the connection" },
+      { key: "share", label: "The speed is for", type: "choice", none: "All connections together", options: () => [{ value: "each", label: "Each address that opens connections" }], show: (i) => !!i.downloadMbit || !!i.uploadMbit },
+      { key: "priority", label: "Priority while the line is full", type: "choice", none: "By the marks in the packets (DSCP)", options: () => Object.entries(first).map(([value, label]) => ({ value, label })), help: "Needs traffic shaping on the internet connection" },
+    ]}
+  />
+);
+
 export const Shaping = () => (
   <CollectionPage
     name="shaping"
@@ -71,6 +113,7 @@ export const Shaping = () => (
       disabledField,
     ]}
   >
+    {shared}
     {limits}
   </CollectionPage>
 );

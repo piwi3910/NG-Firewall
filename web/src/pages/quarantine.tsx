@@ -4,6 +4,7 @@ import { useState } from "react";
 import { client, type Config, take, useAction, useDraft, useRights } from "../api";
 import { Feature, turn } from "../feature";
 import { choices, type Field, Input, type Item } from "../form";
+import { outsideZones } from "../objects";
 import type { components } from "../schema";
 import { live as onFirewall, scope } from "../scope";
 import { Button, Cell, Dialog, Notice, PageHead, Panel, Table, when } from "../ui";
@@ -25,6 +26,7 @@ const settings: Field[] = [
       { value: "country", label: "country: it is in a country where it never was (unusual behaviour)" },
       { value: "volume", label: "volume: it sends far more than usual (unusual behaviour)" },
       { value: "scan", label: "scan: it contacts many devices or ports in a short time" },
+      { value: "flood", label: "flood: it goes over the limits of a policy" },
     ],
     help: "Empty means attack. One address on a list can also be a false alarm",
   },
@@ -37,7 +39,7 @@ const settings: Field[] = [
 
 /** The zones with networks inside, which are those that go out through NAT. */
 function inside(c: Config) {
-  const out = new Set(c.sourceNat.filter((n) => !n.disabled).map((n) => n.to));
+  const out = outsideZones(c);
   return c.zones.map((z) => z.name).filter((z) => !out.has(z));
 }
 

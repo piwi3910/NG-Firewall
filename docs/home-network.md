@@ -253,29 +253,27 @@ updates, lists and time servers, but never asks the DNS filter. It can also have
 
 ## Port forwards
 
-A port forward needs two parts: where the traffic goes, and a policy that allows it.
+One policy opens a port and sends it to a device inside:
 
 === "Web interface"
 
-    1. **Firewall › Address objects**: **Add address object** `nas` with the address of the device.
-    2. **Firewall › Services**: **Add service** with the protocol and port.
-    3. **Firewall › NAT**: **Add port forward**.
-    4. **Firewall › Policies**: **Add policy** from `outside` to `inside` with this object and service.
+    1. **Firewall › Services**: **Add service** with the protocol and port.
+    2. **Firewall › Policies**: **Add policy** from `outside` with this service, add the part **Send to servers** and enter the address of the device.
 
-    ![The port forward](images/gui/home-network/nat+game.png)
-
-    ![The policy that allows it](images/gui/home-network/policies+game.png)
+    ![The policy that forwards the port](images/gui/home-network/policies+game.png)
 
 === "Command line"
 
     ```
     fw# set address nas value 192.168.1.10
     fw# set service game protocol udp port 27015
-    fw# set destination-nat game from outside protocol udp port 27015 target 192.168.1.10
-    fw# set policy game from outside to inside destination nas service game action allow
+    fw# set policy game from outside service game action allow send-to address nas
     ```
 
-For websites, a [published service](published-services.md) is better: it takes care of the
+The port at the device can differ, with `send-to port`. The zone of the device can stay empty, because its address
+tells it.
+
+For websites, send the traffic to a [server pool](published-services.md) instead: then the firewall takes care of the
 certificate and can look for attacks.
 
 ## Calls and games on a busy line
@@ -295,7 +293,8 @@ Traffic shaping keeps delays short while somebody downloads:
     ```
 
 Use 90 to 95 percent of what a speed test shows. Shaped traffic does not take the fast path, so a
-line of 1 Gbit/s needs a processor that can keep up. Test the speed again afterwards.
+line of 1 Gbit/s needs a processor that can keep up. Test the speed again afterwards. To limit
+downloads or let calls go first, see [Bandwidth and priority](bandwidth.md).
 
 ## A name for your address
 

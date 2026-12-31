@@ -3,6 +3,7 @@ package assistant
 import (
 	"errors"
 	"fmt"
+	"reflect"
 	"slices"
 	"strings"
 
@@ -17,9 +18,9 @@ import (
 // in it, and neither is a part that somebody adds later without thinking of
 // the assistant.
 var changeable = []string{
-	"interfaces", "zones", "addresses", "services", "tags", "tagging", "policies", "sourceNat", "destinationNat",
-	"routes", "policyRoutes", "vrfs", "routing", "monitors", "schedules", "dhcp", "dhcpRelay", "dns", "ntp", "timeSources", "mdns", "igmpProxy", "nat64",
-	"publishedServices", "shaping", "ips", "apps", "subnets", "allocations",
+	"interfaces", "zones", "addresses", "services", "tags", "tagging", "policies", "ruleSets", "standards", "serverPools", "networkTranslations", "timeRanges",
+	"routes", "vrfs", "routing", "monitors", "schedules", "dhcp", "dhcpRelay", "dns", "ntp", "timeSources", "mdns", "igmpProxy", "nat64",
+	"shaping", "ips", "apps", "subnets", "allocations",
 }
 
 // ErrOutdated is returned when a proposal would now do something else than what
@@ -60,7 +61,7 @@ func apply(c model.Config, commands []string) (model.Config, error) {
 	if err != nil {
 		return c, err
 	}
-	model.Normalize(&next)
+	model.Modernize(&next)
 	return next, nil
 }
 
@@ -144,6 +145,18 @@ func warnings(old, next model.Config, changes []api.Change) []string {
 			if is != nil && is.Action == api.PolicyActionAllow {
 				add("Policy %s allows traffic. Check who it lets in, and to where.", name)
 			}
+			if is != nil && (was == nil || !reflect.DeepEqual(was.WayOut, is.WayOut)) && is.WayOut != nil || was != nil && was.WayOut != nil && (is == nil || is.WayOut == nil) {
+				add("The traffic of policy %s takes another way.", name)
+			}
+			if is != nil && is.SendTo != nil && (was == nil || !reflect.DeepEqual(was.SendTo, is.SendTo)) {
+				add("Policy %s makes a server reachable from zone %s, perhaps from the internet.", name, is.From)
+			}
+			if is != nil && is.Sender != nil && (was == nil || !reflect.DeepEqual(was.Sender, is.Sender)) {
+				add("The traffic of policy %s leaves with another sender address.", name)
+			}
+			if was != nil && !reflect.DeepEqual(was.WebFirewall, is0(is).WebFirewall) {
+				add("The inspection of requests by policy %s changes. Check that it still stops attacks.", name)
+			}
 			if was != nil && was.Ips != nil && is != nil && (is.Ips == nil || *was.Ips == api.IpsModeBlock && *is.Ips != api.IpsModeBlock) {
 				add("Policy %s no longer stops attacks, or no longer looks for them.", name)
 			}
@@ -159,14 +172,16 @@ func warnings(old, next model.Config, changes []api.Change) []string {
 			if was != nil && is != nil && was.Action != api.PolicyActionAllow && is.Action != api.PolicyActionAllow {
 				add("Policy %s blocks other traffic than before.", name)
 			}
-		case "destinationNat", "publishedServices":
-			if len(x.Path) > 2 && x.Path[2] == "protection" {
-				add("The inspection of requests to %s changes. Check that it still stops attacks.", name)
-				continue
-			}
-			if x.Kind != api.ChangeKindRemoved || len(x.Path) > 2 {
-				add("%s can be reached from another zone, perhaps from the internet.", name)
-			}
+		case "ruleSets":
+			add("Rule set %s changes in every place that applies it.", name)
+		case "standards":
+			add("Standard %s changes the sender address, the way out, the inspection or the logging of all traffic between its zones.", name)
+		case "serverPools":
+			add("Server pool %s changes for every policy that sends traffic to it.", name)
+		case "networkTranslations":
+			add("Networks are translated in another way, so their devices can be reached at other addresses.")
+		case "timeRanges":
+			add("Policies hold at other times, where they use %s.", name)
 		case "addresses":
 			add("Address object %s changes everywhere it is used.", name)
 		case "services":
@@ -179,8 +194,6 @@ func warnings(old, next model.Config, changes []api.Change) []string {
 			add("App %s changes in every policy that uses it.", name)
 		case "routes":
 			add("Traffic to %s takes another way.", name)
-		case "policyRoutes":
-			add("The traffic of policy route %s takes another way.", name)
 		case "vrfs":
 			add("Networks in VRF %s take other routes. This can cut off your own access.", name)
 		case "routing":
@@ -193,8 +206,6 @@ func warnings(old, next model.Config, changes []api.Change) []string {
 			add("Devices in other networks can see each other's names.")
 		case "ips":
 			add("Intrusion prevention changes. Check that it still stops what you expect.")
-		case "sourceNat":
-			add("Traffic can leave with another sender address.")
 		case "dns":
 			if len(x.Path) > 1 && x.Path[1] == "forwarders" {
 				add("Other servers answer the DNS questions of your network.")
@@ -205,6 +216,13 @@ func warnings(old, next model.Config, changes []api.Change) []string {
 		}
 	}
 	return out
+}
+
+func is0(p *api.Policy) api.Policy {
+	if p == nil {
+		return api.Policy{}
+	}
+	return *p
 }
 
 // holdsSecret reports whether the entry that path is in has a secret.

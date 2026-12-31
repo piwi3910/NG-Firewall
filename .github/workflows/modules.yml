@@ -1,0 +1,91 @@
+# Updates of modules, such as Nexora and Suricata, for firewalls that run the
+# latest release. Each night it builds the modules of that release with the newest
+# versions of their programs. One that changed is installed on a firewall in a
+# virtual machine, and published if everything still works.
+name: Modules
+on:
+  schedule: [{ cron: '43 2 * * *' }]
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency: { group: modules }
+jobs:
+  plan:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    outputs:
+      release: ${{ steps.plan.outputs.release }}
+      version: ${{ steps.plan.outputs.version }}
+    steps:
+      - id: plan
+        run: |
+          curl -fsSL "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/releases/download/channels/versions.json" >versions.json || echo '{"versions":[]}' >versions.json
+          # Releases from before modules had updates do not say what is in them.
+          release=$(jq -r '.versions[] | select((.contents // {}) != {}) | .version' versions.json | grep -E '^[0-9]+\.[0-9]+\.[0-9]+$' | sort -V | tail -n 1 || true)
+          printf '%s\n' "release=$release" "version=$release+m$(date -u +%Y%m%d%H%M)" | tee -a "$GITHUB_OUTPUT"
+      - uses: actions/upload-artifact@v7
+        with: { name: versions, path: versions.json, retention-days: 1 }
+
+  build:
+    needs: plan
+    if: needs.plan.outputs.release != ''
+    outputs:
+      changed: ${{ steps.amd64.outputs.changed }}
+    strategy:
+      matrix:
+        include:
+          - { arch: amd64, os: ubuntu-24.04 }
+          - { arch: arm64, os: ubuntu-24.04-arm }
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 60
+    env: { RELEASE: "${{ needs.plan.outputs.release }}", VERSION: "${{ needs.plan.outputs.version }}" }
+    steps:
+      - uses: actions/checkout@v7
+        with: { ref: "${{ needs.plan.outputs.release }}" }
+      - uses: actions/setup-go@v7
+        with: { go-version-file: go.mod }
+      - uses: actions/download-artifact@v8
+        with: { name: versions }
+      - env: { GH_TOKEN: "${{ github.token }}" }
+        run: packaging/newest.py
+      - uses: actions/cache@v5
+        with: { path: "build/nexora-${{ matrix.arch }}", key: "nexora-${{ matrix.arch }}-${{ hashFiles('packaging/modules/dnsfilter/Dockerfile') }}" }
+      - uses: actions/cache@v5
+        with: { path: "build/fastllm-${{ matrix.arch }}", key: "fastllm-${{ matrix.arch }}-${{ hashFiles('packaging/modules/aigateway/Dockerfile') }}" }
+      - run: packaging/build-modules.sh ${{ matrix.arch }} "$VERSION"
+      - name: Sign what changed
+        env: { KEY: "${{ secrets.UPDATE_KEY }}" }
+        run: |
+          [ -n "$KEY" ] || { echo "Add the secret UPDATE_KEY first" >&2; exit 1; }
+          sudo apt-get update -q && sudo apt-get install -y -q apt-utils
+          CGO_ENABLED=0 go build -o build/ngfw-update ./cmd/ngfw-update
+          trap 'rm -f build/update.key' EXIT
+          (umask 077; echo "$KEY" >build/update.key)
+          iso/build-module-updates.sh "$RELEASE" "$VERSION" ${{ matrix.arch }} versions.json
+      # The test runs on amd64. What changed there changed on arm64 too, except for
+      # a fix that Debian made for one of them, which then waits for the next one.
+      - id: amd64
+        if: matrix.arch == 'amd64'
+        run: if compgen -G "build/module-*.update"; then echo changed=true >>"$GITHUB_OUTPUT"; fi
+      - uses: actions/upload-artifact@v7
+        with: { name: "modules-${{ matrix.arch }}", path: build/module-*, compression-level: 0, retention-days: 3, if-no-files-found: ignore }
+
+  test:
+    needs: [plan, build]
+    if: needs.build.outputs.changed == 'true'
+    permissions: { actions: read, contents: read }
+    uses: ./.github/workflows/upgrade.yml
+    with: { release: "${{ needs.plan.outputs.release }}", modules: modules-amd64 }
+
+  publish:
+    needs: [plan, build, test]
+    # One at a time, because each changes the list of versions.
+    concurrency: { group: versions }
+    runs-on: ubuntu-24.04
+    permissions: { contents: write }
+    env: { GH_TOKEN: "${{ github.token }}" }
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/download-artifact@v8
+        with: { pattern: 'modules-*', merge-multiple: true, path: files }
+      - run: iso/publish-modules.sh files

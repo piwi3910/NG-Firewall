@@ -54,6 +54,29 @@ type flow struct {
 	nonce    string
 	request  string // SAML request ID
 	expires  time.Time
+	place    string // where the service sends the browser back to
+	back     string // what Start was told to remember
+	visitor  bool
+}
+
+// Place is where people sign in through outside services: on the web interface
+// of the firewall, or before a published service.
+type Place struct {
+	// Prefix is the address below which services send browsers back, with a
+	// slash at the end.
+	Prefix string
+	// Visitor says that this is not the web interface. Anybody on the internet
+	// can begin such a sign-in, so these don't count for the limit of the others.
+	Visitor bool
+}
+
+// own is the place on the web interface.
+func (a *Auth) own() Place {
+	base := strings.TrimRight(model.Str(a.engine.View().SignIn.Url), "/")
+	if base == "" {
+		return Place{}
+	}
+	return Place{Prefix: base + apiPath}
 }
 
 // outside caches what services publish about themselves.
@@ -92,14 +115,14 @@ func (a *Auth) Options() []api.SignInOption {
 	return out
 }
 
-func (a *Auth) provider(name string) (p api.Provider, base string, err error) {
+func (a *Auth) provider(name string) (p api.Provider, err error) {
 	c := a.engine.View()
 	for _, p := range model.Providers(c) {
 		if p.Name == name && !model.Bool(p.Disabled) && !model.Directory(p) {
-			return p, strings.TrimRight(model.Str(c.SignIn.Url), "/"), nil
+			return p, nil
 		}
 	}
-	return p, "", ErrNoProvider
+	return p, ErrNoProvider
 }
 
 func (a *Auth) discover(ctx context.Context, issuer string) (*oidc.Provider, error) {
@@ -121,10 +144,10 @@ func (a *Auth) discover(ctx context.Context, issuer string) (*oidc.Provider, err
 	return p, nil
 }
 
-func oauth(p api.Provider, base string, d *oidc.Provider) *oauth2.Config {
+func oauth(p api.Provider, place string, d *oidc.Provider) *oauth2.Config {
 	return &oauth2.Config{
 		ClientID: model.Str(p.ClientId), ClientSecret: model.Str(p.ClientSecret),
-		Endpoint: d.Endpoint(), RedirectURL: base + apiPath + p.Name + "/callback",
+		Endpoint: d.Endpoint(), RedirectURL: place + p.Name + "/callback",
 		Scopes: []string{oidc.ScopeOpenID, "email", "profile"},
 	}
 }
@@ -166,12 +189,12 @@ func (a *Auth) metadata(ctx context.Context, p api.Provider) (*saml.EntityDescri
 	return m, nil
 }
 
-func service(p api.Provider, base string, idp *saml.EntityDescriptor) (*saml.ServiceProvider, error) {
+func service(p api.Provider, place string, idp *saml.EntityDescriptor) (*saml.ServiceProvider, error) {
 	at := func(what string) url.URL {
-		u, _ := url.Parse(base + apiPath + p.Name + "/" + what)
+		u, _ := url.Parse(place + p.Name + "/" + what)
 		return *u
 	}
-	if base == "" {
+	if place == "" {
 		return nil, errors.New("the address of the web interface is not set")
 	}
 	return &saml.ServiceProvider{
@@ -184,14 +207,19 @@ func service(p api.Provider, base string, idp *saml.EntityDescriptor) (*saml.Ser
 
 // SamlMetadata describes this firewall for a SAML service.
 func (a *Auth) SamlMetadata(name string) (*saml.EntityDescriptor, error) {
-	p, base, err := a.provider(name)
+	return a.SamlMetadataAt(a.own(), name)
+}
+
+// SamlMetadataAt does the same for another place.
+func (a *Auth) SamlMetadataAt(at Place, name string) (*saml.EntityDescriptor, error) {
+	p, err := a.provider(name)
 	if err != nil {
 		return nil, err
 	}
 	if p.Type != api.ProviderTypeSaml {
 		return nil, ErrNoProvider
 	}
-	sp, err := service(p, base, &saml.EntityDescriptor{})
+	sp, err := service(p, at.Prefix, &saml.EntityDescriptor{})
 	if err != nil {
 		return nil, err
 	}
@@ -201,19 +229,24 @@ func (a *Auth) SamlMetadata(name string) (*saml.EntityDescriptor, error) {
 // Start begins a sign-in at an outside service. The browser goes to target and
 // keeps cookie until it is back.
 func (a *Auth) Start(ctx context.Context, name string) (target, cookie string, isSAML bool, err error) {
-	p, base, err := a.provider(name)
+	return a.StartAt(ctx, a.own(), name, "")
+}
+
+// StartAt does the same at another place. FinishAt returns back.
+func (a *Auth) StartAt(ctx context.Context, at Place, name, back string) (target, cookie string, isSAML bool, err error) {
+	p, err := a.provider(name)
 	if err != nil {
 		return "", "", false, err
 	}
 	cookie = rand.Text() + rand.Text()
 	state := rand.Text()
-	f := flow{provider: name, browser: passwd.Digest(cookie), expires: time.Now().Add(flowTime)}
+	f := flow{provider: name, browser: passwd.Digest(cookie), expires: time.Now().Add(flowTime), place: at.Prefix, back: back, visitor: at.Visitor}
 	if p.Type == api.ProviderTypeSaml {
 		idp, err := a.metadata(ctx, p)
 		if err != nil {
 			return "", "", true, refuse("unreachable", "reading the metadata: %w", err)
 		}
-		sp, err := service(p, base, idp)
+		sp, err := service(p, at.Prefix, idp)
 		if err != nil {
 			return "", "", true, err
 		}
@@ -240,12 +273,18 @@ func (a *Auth) Start(ctx context.Context, name string) (target, cookie string, i
 		if ds := model.List(p.Domains); model.Google(p) && len(ds) == 1 {
 			opts = append(opts, oauth2.SetAuthURLParam("hd", ds[0])) // offers the right account first
 		}
-		target = oauth(p, base, d).AuthCodeURL(state, opts...)
+		target = oauth(p, at.Prefix, d).AuthCodeURL(state, opts...)
 	}
 	a.Sweep()
 	a.mu.Lock()
 	defer a.mu.Unlock()
-	if len(a.flows) >= maxFlows {
+	n := 0
+	for _, o := range a.flows {
+		if o.visitor == at.Visitor {
+			n++
+		}
+	}
+	if n >= maxFlows {
 		return "", "", false, ErrBlocked
 	}
 	a.flows[state] = f
@@ -253,11 +292,11 @@ func (a *Auth) Start(ctx context.Context, name string) (target, cookie string, i
 }
 
 // take returns the flow that a browser comes back from. Each works once.
-func (a *Auth) take(provider, state, cookie string) (flow, error) {
+func (a *Auth) take(at Place, provider, state, cookie string) (flow, error) {
 	a.mu.Lock()
 	defer a.mu.Unlock()
 	f, ok := a.flows[state]
-	if !ok || f.provider != provider || f.browser != passwd.Digest(cookie) || time.Now().After(f.expires) {
+	if !ok || f.provider != provider || f.place != at.Prefix || f.visitor != at.Visitor || f.browser != passwd.Digest(cookie) || time.Now().After(f.expires) {
 		return flow{}, refuse("expired", "the sign-in was not started in this browser, or took too long")
 	}
 	delete(a.flows, state)
@@ -270,34 +309,69 @@ type person struct {
 	groups []string
 }
 
-// FinishOIDC checks what the browser brings back from an OpenID Connect
-// service and starts a session.
-func (a *Auth) FinishOIDC(ctx context.Context, name, addr, cookie string, q url.Values) (user, token string, expires time.Time, err error) {
-	p, base, err := a.provider(name)
+// Finish checks what the browser brings back from an outside service. It
+// returns who signed in, without starting a session, and what StartAt was told
+// to remember. The name in the login says who tried, also with an error.
+func (a *Auth) Finish(r *http.Request, at Place, name, cookie string) (l Login, back string, err error) {
+	p, err := a.provider(name)
 	if err != nil {
-		return "", "", expires, err
+		return l, "", err
 	}
-	f, err := a.take(name, q.Get("state"), cookie)
+	var who person
+	if p.Type == api.ProviderTypeSaml {
+		who, back, err = a.finishSAML(r, at, p, cookie)
+	} else {
+		who, back, err = a.finishOIDC(r.Context(), at, p, cookie, r.URL.Query())
+	}
 	if err != nil {
-		return "", "", expires, err
+		return l, back, err
 	}
-	if e := q.Get("error"); e != "" {
-		return "", "", expires, refuse("failed", "the service answered %q", e)
-	}
-	who, err := a.redeem(ctx, p, base, f, q.Get("code"))
-	if err != nil {
-		return "", "", expires, err
-	}
-	return a.accept(p, addr, who)
+	l, err = a.accept(p, who)
+	return l, back, err
 }
 
-func (a *Auth) redeem(ctx context.Context, p api.Provider, base string, f flow, code string) (person, error) {
+// FinishOIDC does the same for the web interface with an OpenID Connect
+// service, and starts a session.
+func (a *Auth) FinishOIDC(ctx context.Context, name, addr, cookie string, q url.Values) (user, token string, expires time.Time, err error) {
+	p, err := a.provider(name)
+	if err != nil {
+		return "", "", expires, err
+	}
+	who, _, err := a.finishOIDC(ctx, a.own(), p, cookie, q)
+	if err != nil {
+		return "", "", expires, err
+	}
+	return a.welcome(p, addr, who)
+}
+
+// welcome starts a session for a person, if they may sign in.
+func (a *Auth) welcome(p api.Provider, addr string, who person) (user, token string, expires time.Time, err error) {
+	l, err := a.accept(p, who)
+	if err == nil {
+		token, expires = a.Open(addr, l)
+	}
+	return l.User, token, expires, err
+}
+
+func (a *Auth) finishOIDC(ctx context.Context, at Place, p api.Provider, cookie string, q url.Values) (who person, back string, err error) {
+	f, err := a.take(at, p.Name, q.Get("state"), cookie)
+	if err != nil {
+		return who, "", err
+	}
+	if e := q.Get("error"); e != "" {
+		return who, f.back, refuse("failed", "the service answered %q", e)
+	}
+	who, err = a.redeem(ctx, p, at.Prefix, f, q.Get("code"))
+	return who, f.back, err
+}
+
+func (a *Auth) redeem(ctx context.Context, p api.Provider, place string, f flow, code string) (person, error) {
 	d, err := a.discover(ctx, model.Str(p.Issuer))
 	if err != nil {
 		return person{}, refuse("unreachable", "asking the service for its settings: %w", err)
 	}
 	ctx = oidc.ClientContext(ctx, a.outside.http())
-	t, err := oauth(p, base, d).Exchange(ctx, code, oauth2.VerifierOption(f.verifier))
+	t, err := oauth(p, place, d).Exchange(ctx, code, oauth2.VerifierOption(f.verifier))
 	if err != nil {
 		return person{}, refuse("failed", "exchanging the code: %w", err)
 	}
@@ -375,29 +449,37 @@ func text(v any) string {
 	return ""
 }
 
-// FinishSAML does the same for the answer of a SAML service.
+// FinishSAML does the same as FinishOIDC for the answer of a SAML service.
 func (a *Auth) FinishSAML(r *http.Request, name, addr, cookie string) (user, token string, expires time.Time, err error) {
-	p, base, err := a.provider(name)
+	p, err := a.provider(name)
 	if err != nil {
 		return "", "", expires, err
 	}
 	if p.Type != api.ProviderTypeSaml {
 		return "", "", expires, ErrNoProvider
 	}
-	if err := r.ParseForm(); err != nil {
-		return "", "", expires, refuse("failed", "reading the answer: %w", err)
-	}
-	f, err := a.take(name, r.PostForm.Get("RelayState"), cookie)
+	who, _, err := a.finishSAML(r, a.own(), p, cookie)
 	if err != nil {
 		return "", "", expires, err
+	}
+	return a.welcome(p, addr, who)
+}
+
+func (a *Auth) finishSAML(r *http.Request, at Place, p api.Provider, cookie string) (who person, back string, err error) {
+	if err := r.ParseForm(); err != nil {
+		return who, "", refuse("failed", "reading the answer: %w", err)
+	}
+	f, err := a.take(at, p.Name, r.PostForm.Get("RelayState"), cookie)
+	if err != nil {
+		return who, "", err
 	}
 	idp, err := a.metadata(r.Context(), p)
 	if err != nil {
-		return "", "", expires, refuse("unreachable", "reading the metadata: %w", err)
+		return who, f.back, refuse("unreachable", "reading the metadata: %w", err)
 	}
-	sp, err := service(p, base, idp)
+	sp, err := service(p, at.Prefix, idp)
 	if err != nil {
-		return "", "", expires, err
+		return who, f.back, err
 	}
 	as, err := sp.ParseResponse(r, []string{f.request})
 	if err != nil {
@@ -405,9 +487,9 @@ func (a *Auth) FinishSAML(r *http.Request, name, addr, cookie string) (user, tok
 		if errors.As(err, &ir) {
 			err = ir.PrivateErr
 		}
-		return "", "", expires, refuse("failed", "checking the answer: %w", err)
+		return who, f.back, refuse("failed", "checking the answer: %w", err)
 	}
-	return a.accept(p, addr, readAssertion(p, as))
+	return readAssertion(p, as), f.back, nil
 }
 
 func readAssertion(p api.Provider, as *saml.Assertion) person {
@@ -436,36 +518,35 @@ func readAssertion(p api.Provider, as *saml.Assertion) person {
 }
 
 // accept decides whether a person may sign in, and as whom.
-func (a *Auth) accept(p api.Provider, addr string, who person) (user, token string, expires time.Time, err error) {
+func (a *Auth) accept(p api.Provider, who person) (Login, error) {
+	s := Login{User: who.email, Provider: p.Name}
 	c := a.engine.View()
 	_, domain, ok := strings.Cut(who.email, "@")
 	if !ok {
-		return "", "", expires, refuse("no-email", "the service gave no mail address")
+		return Login{}, refuse("no-email", "the service gave no mail address")
 	}
 	if ds := model.List(p.Domains); len(ds) > 0 && !slices.ContainsFunc(ds, func(d string) bool { return strings.EqualFold(d, domain) }) {
-		return who.email, "", expires, refuse("not-allowed", "%s is not of an accepted domain", who.email)
+		return s, refuse("not-allowed", "%s is not of an accepted domain", who.email)
 	}
-	s := session{user: who.email, provider: p.Name}
 	if g := model.Str(p.DefaultGroup); g != "" {
-		s.groups = append(s.groups, g)
+		s.Groups = append(s.Groups, g)
 	}
 	for _, g := range c.Groups {
-		if slices.ContainsFunc(model.List(g.External), func(x string) bool { return slices.Contains(who.groups, x) }) && !slices.Contains(s.groups, g.Name) {
-			s.groups = append(s.groups, g.Name)
+		if slices.ContainsFunc(model.List(g.External), func(x string) bool { return slices.Contains(who.groups, x) }) && !slices.Contains(s.Groups, g.Name) {
+			s.Groups = append(s.Groups, g.Name)
 		}
 	}
 	i := slices.IndexFunc(c.Users, func(u api.User) bool { return strings.EqualFold(model.Str(u.Email), who.email) })
 	if i >= 0 {
-		s.user = c.Users[i].Name
+		s.User = c.Users[i].Name
 		if model.Off(c.Users[i]) {
-			return s.user, "", expires, refuse("not-allowed", "%s is turned off or its time is over", s.user)
+			return s, refuse("not-allowed", "%s is turned off or its time is over", s.User)
 		}
-	} else if len(s.groups) == 0 {
-		return who.email, "", expires, refuse("not-allowed", "%s is not a user of this firewall", who.email)
+	} else if len(s.Groups) == 0 {
+		return s, refuse("not-allowed", "%s is not a user of this firewall", who.email)
 	} else if _, taken := model.User(c, who.email); taken {
 		// A user with this name but another address is somebody else.
-		return who.email, "", expires, refuse("not-allowed", "a user named %s has another mail address", who.email)
+		return s, refuse("not-allowed", "a user named %s has another mail address", who.email)
 	}
-	token, expires = a.open(s, addr)
-	return s.user, token, expires, nil
+	return s, nil
 }

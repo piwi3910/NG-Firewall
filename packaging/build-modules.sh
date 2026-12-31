@@ -154,3 +154,27 @@ package ngfw-dns-filter "ngfw-platform" "DNS filtering for NG Firewall" <<'TEXT'
  Nexora in a container, which blocks names of advertising, malware and other
  sites. It only runs while DNS filtering is on.
 TEXT
+
+# ---- AI gateway ----
+gateway() { # stage more...
+	docker build --platform "linux/$arch" -f packaging/modules/aigateway/Dockerfile --target "$1" "${@:2}" packaging/modules
+}
+fastllm=build/fastllm-$arch
+from=$(sha256sum <packaging/modules/aigateway/Dockerfile)
+if [ "$(cat "$fastllm/built-from" 2>/dev/null)" != "$from" ]; then
+	gateway fastllm -o "type=local,dest=$fastllm"
+	chmod 755 "$fastllm/fastllm-proxy"
+	echo "$from" >"$fastllm/built-from"
+fi
+gateway gateway -q --build-context "fastllm=$fastllm" -t ngfw-ai-gateway >/dev/null
+docker run --rm --platform "linux/$arch" --entrypoint /usr/bin/fastllm-proxy ngfw-ai-gateway --version
+docker run --rm --platform "linux/$arch" --entrypoint /usr/lib/postgresql/17/bin/postgres ngfw-ai-gateway --version
+commit=$(sed -n 's/.*Fastllm-proxy\.git#\([0-9a-f]\{12\}\).*/\1/p' packaging/modules/aigateway/Dockerfile)
+[ -n "$commit" ]
+tag=ngfw.local/ai-gateway:$commit-$(content ngfw-ai-gateway)
+docker tag ngfw-ai-gateway "$tag"
+module ngfw-ai-gateway ai-gateway "$commit" "$tag"
+package ngfw-ai-gateway "ngfw-platform" "AI gateway for NG Firewall" <<'TEXT'
+ Fast LLM Proxy in a container: one address for AI services, with limits and
+ budgets for each person and device. It only runs while the AI gateway is on.
+TEXT

@@ -469,7 +469,8 @@ func network(c *model.Config) string {
 	c.Zones = append(c.Zones, api.Zone{Name: name, Interfaces: []string{name}, Access: &[]api.ZoneAccess{api.ZoneAccessDns}})
 	// The internet is where addresses are translated.
 	var to []string
-	for _, n := range c.SourceNat {
+	senders := model.Effective(*c).SourceNat
+	for _, n := range senders {
 		if !model.Bool(n.Disabled) && !model.Bool(n.Keep) && !slices.Contains(to, n.To) && slices.ContainsFunc(c.Zones, func(z api.Zone) bool { return z.Name == n.To }) {
 			to = append(to, n.To)
 		}
@@ -482,8 +483,8 @@ func network(c *model.Config) string {
 		all := func(n api.SourceNat) bool {
 			return n.To == z && !model.Bool(n.Disabled) && model.Str(n.From) == "" && !model.Bool(n.Keep) && len(model.List(n.Sources))+len(model.List(n.Destinations))+len(model.List(n.Services))+len(model.List(n.Tags)) == 0
 		}
-		if !slices.ContainsFunc(c.SourceNat, all) && !slices.ContainsFunc(c.SourceNat, func(n api.SourceNat) bool { return n.Name == rule }) {
-			c.SourceNat = append(c.SourceNat, api.SourceNat{Name: rule, From: model.Ptr(name), To: z})
+		if !slices.ContainsFunc(senders, all) && !slices.ContainsFunc(model.List(c.Standards), func(s api.Standard) bool { return s.Name == rule }) {
+			c.Standards = model.Ptr(append(slices.Clone(model.List(c.Standards)), api.Standard{Name: rule, From: model.Ptr(name), To: z, Sender: &api.PolicySender{Use: model.Ptr(api.PolicySenderUseOutgoing)}}))
 		}
 	}
 	return name
@@ -708,4 +709,23 @@ func Describe(s *api.ContainerStatus, x api.Container, c model.Config) {
 			s.Newer = model.Ptr(a.Version())
 		}
 	}
+}
+
+// Allows returns which tags of an image a container of an app may have, or nil
+// for a container that is not from the catalogue.
+func Allows(x api.Container) func(tag string) bool {
+	app, part, _ := strings.Cut(model.Str(x.App), "/")
+	a, ok := Find(app)
+	if !ok {
+		return nil
+	}
+	for _, p := range a.Parts {
+		if p.Name != part || p.Tags == "" {
+			continue
+		}
+		if re, err := regexp.Compile("^(?:" + p.Tags + ")$"); err == nil {
+			return re.MatchString
+		}
+	}
+	return nil
 }

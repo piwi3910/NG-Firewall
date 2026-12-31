@@ -11,7 +11,7 @@ inside. IPv4 and IPv6 then work side by side, under the same policies.
        to **Part of the provider's prefix** and choose that connection.
     2. **Firewall › Address objects**: an object of the type **Interface** stands for a device whose network changes.
     3. **Firewall › Policies**: allow what outsiders may reach.
-    4. **Firewall › NAT**, part **IPv4 internet for devices with only IPv6**: for devices without IPv4.
+    4. **Network › Network translation**, part **IPv4 internet for devices with only IPv6**: for devices without IPv4.
 
     ![The inside takes its IPv6 network from the provider](images/gui/ipv6/interfaces=lan.png)
 
@@ -68,15 +68,15 @@ A configuration from before this setting has no `ipv6-mode`. It works as it did:
   provider changes the prefix. `dynamic-dns` can publish such a device.
 - **Devices choose their own address** unless `ipv6` of the DHCP server is
   `assigned` or `both`. Android cannot use assigned addresses.
-- **NAT** is not needed for IPv6. For a line without a prefix, `ipv6 true` in a
-  source NAT rule shares the address of the firewall. `inside-prefix` and
-  `outside-prefix` translate a whole network one to one. Port forwards take IPv6
-  targets as well.
+- **NAT** is not needed for IPv6. For a line without a prefix, `sender ipv6` in
+  the [standard](policies.md#the-sender-that-others-see) to that zone shares the address of the firewall. A
+  `network-translation` with `inside` and `outside` translates a whole network one to one. Policies also send
+  ports to servers with IPv6.
 - **NAT64 and DNS64** let devices without IPv4 reach IPv4 servers. Policies about
   IPv4 addresses, users and zones hold for them. Phones and computers that
   support it stop using IPv4 in an `ipv6-only-network`, others keep it. The
   translator is a normal program and slower than the fast path, does not follow
-  policy routes or SD-WAN, and reaches only the internet, not IPv4 devices inside.
+  the way out of policies or SD-WAN, and reaches only the internet, not IPv4 devices inside.
   With DNS filtering, all devices of such a network count as one.
 - **Providers with only one of the two**: `dslite`, `map-e` and `map-t` carry IPv4
   over IPv6, `6rd` and `sit` (6in4) IPv6 over IPv4. The numbers for `map-e`,

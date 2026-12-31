@@ -95,3 +95,31 @@ func TestRenameShared(t *testing.T) {
 }
 
 func fill(v any, s string) error { return json.Unmarshal([]byte(s), v) }
+
+// Models name their provider as a part of each target.
+func TestRenameInAiGateway(t *testing.T) {
+	c := Config{
+		Groups: []api.Group{{Name: "kids"}},
+		AiGateway: &api.AiGateway{
+			Providers: &[]api.AiProvider{{Name: "claude", Type: "anthropic"}, {Name: "home", Type: "other"}},
+			Models:    &[]api.AiModel{{Name: "fast", Targets: &[]string{"claude/a/b", "home/claude"}}},
+			Profiles:  &[]api.AiProfile{{Name: "children", Users: &[]string{"kids"}, Models: &[]string{"fast"}}},
+		},
+	}
+	uses, err := References(c, "", "aiGateway.providers", "claude")
+	if err != nil || len(uses) != 1 {
+		t.Fatal(uses, err)
+	}
+	for _, x := range [][3]string{{"aiGateway.providers", "claude", "anthro"}, {"aiGateway.models", "fast", "quick"}, {"groups", "kids", "children"}} {
+		if c, err = Rename(c, "", x[0], x[1], x[2]); err != nil {
+			t.Fatal(err)
+		}
+	}
+	p := (*c.AiGateway.Profiles)[0]
+	if got := List((*c.AiGateway.Models)[0].Targets); got[0] != "anthro/a/b" || got[1] != "home/claude" {
+		t.Error(got)
+	}
+	if List(p.Models)[0] != "quick" || List(p.Users)[0] != "children" {
+		t.Error(List(p.Models), List(p.Users))
+	}
+}

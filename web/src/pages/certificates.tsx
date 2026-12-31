@@ -339,7 +339,7 @@ export function Certificates() {
         name="certificates"
         noun="certificate"
         title="Certificates"
-        about="Let browsers trust your published services and this web interface."
+        about="Let browsers trust the websites that policies send to your servers, and this web interface."
         empty="No certificates yet. Add one, commit, and the firewall gets it within a minute or two."
         fresh={() => ({ name: "", domains: [], challenge: "http" })}
         adder={(x) => <AddCertificate {...x} />}

@@ -37,6 +37,9 @@ type System struct {
 	Tunnels bool
 	// Certificates is where the certificates are, when not in the usual place.
 	Certificates string
+	// Restarting runs before new rules load, whose counters start again. What it
+	// returns runs after that, with whether they loaded.
+	Restarting func(ctx context.Context) (done func(loaded bool))
 }
 
 // changes are the generated files that differ from before.
@@ -121,7 +124,12 @@ func (s *System) checkProxy(ctx context.Context, r render.Rendered, dir string) 
 	if s.Certificates != "" {
 		places = append(places, render.CertificateDir, s.Certificates)
 	}
-	move := strings.NewReplacer(places...)
+	// Who signed in does not matter here, and nobody may have done so yet.
+	visitors := filepath.Join(dir, filepath.Base(render.VisitorFile))
+	if err := os.WriteFile(visitors, nil, 0o600); err != nil {
+		return err
+	}
+	move := strings.NewReplacer(append(places, render.VisitorFile, visitors)...)
 	for path, f := range r.Files {
 		if path != render.ProxyFile && !strings.HasPrefix(path, render.ProxySources) {
 			continue
@@ -146,7 +154,12 @@ func (s *System) ReloadProxy(ctx context.Context) error {
 // Rules loads only the firewall rules. It is safe to call before the network
 // is up.
 func (s *System) Rules(ctx context.Context, r render.Rendered) error {
+	done := func(bool) {}
+	if s.Restarting != nil {
+		done = s.Restarting(ctx)
+	}
 	_, err := run(ctx, s.ruleset(r), "nft", "-f", "-")
+	done(err == nil)
 	return err
 }
 

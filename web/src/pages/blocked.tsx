@@ -4,6 +4,7 @@ import { useState } from "react";
 import { client, type Config, take, useAction, useDraft, useRights } from "../api";
 import { Feature, turn } from "../feature";
 import { type Field, Input, type Item } from "../form";
+import { outsideZones } from "../objects";
 import type { components } from "../schema";
 import { live as onFirewall, scope } from "../scope";
 import { Button, Cell, Dialog, Notice, PageHead, Panel, Table, when } from "../ui";
@@ -70,15 +71,16 @@ function Live({ config }: { config: Config }) {
   return (
     <>
       {error && <Notice tone="bad">{error.message}</Notice>}
-      {s.data?.enabled && (
+      {s.data && (s.data.enabled || s.data.senders.length > 0) && (
         <Panel title="Blocked now" className="mb-6">
           <Table head={["Sender", "Why", "Since", "Until", ""]} empty="No sender is blocked.">
             {s.data.senders.map((x) => (
-              <tr key={x.address}>
+              <tr key={`${x.address} ${x.policy ?? ""}`}>
                 <Cell className="font-mono">{x.address}</Cell>
                 <Cell>
                   <p className="max-w-md">{x.text}</p>
                   {x.by && <p className="text-xs text-soft">by {x.by}</p>}
+                  {x.policy && <p className="text-xs text-soft">Only new connections from its zone</p>}
                 </Cell>
                 <Cell className="whitespace-nowrap">{when(x.since)}</Cell>
                 <Cell className="whitespace-nowrap">{when(x.until)}</Cell>
@@ -92,7 +94,7 @@ function Live({ config }: { config: Config }) {
               </tr>
             ))}
           </Table>
-          {operate && (
+          {operate && s.data.enabled && (
             <div className="border-t border-line px-5 py-3">
               <Button onClick={() => setAdding(true)}>
                 <Plus className="size-4" /> Block sender
@@ -124,7 +126,7 @@ export function Blocked() {
         onChange={(c, v) => {
           turn(c, "blockAttackers", v === "on");
           // Where the firewall hides inside addresses is where the internet is.
-          if (v === "on" && c.blockAttackers && !c.blockAttackers.zones?.length) c.blockAttackers.zones = [...new Set(c.sourceNat.filter((n) => !n.disabled).map((n) => n.to))];
+          if (v === "on" && c.blockAttackers && !c.blockAttackers.zones?.length) c.blockAttackers.zones = [...outsideZones(c)];
         }}
       />
       {scope.kind !== "shared" && <Live config={config} />}

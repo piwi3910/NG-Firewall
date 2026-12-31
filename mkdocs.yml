@@ -57,15 +57,19 @@ nav:
       - When something is wrong: troubleshooting.md
   - Firewall:
       - Zones, objects and policies: policies.md
+      - Security check: security-check.md
       - Traffic and route tags: tags.md
+      - Bandwidth and priority: bandwidth.md
       - Policies by app: apps.md
       - Intrusion prevention: intrusion-prevention.md
       - SSL inspection: decryption.md
+      - Company accounts only: company-accounts.md
       - Threat blocking: threat-blocking.md
       - Quarantine: quarantine.md
       - Decoy: decoy.md
       - Unusual behaviour: unusual-behaviour.md
       - Automatic blocks: automatic-blocks.md
+      - Floods and port scans: limits.md
       - DNS filtering: dns-filtering.md
   - Network:
       - Address plan: address-plan.md
@@ -79,6 +83,7 @@ nav:
   - Publishing:
       - Published services: published-services.md
       - Web application firewall: web-firewall.md
+      - Sign-in before servers: visitor-sign-in.md
   - Access:
       - Users and sign-in: users.md
       - Devices and the network map: devices.md
@@ -100,6 +105,7 @@ nav:
       - Assistant: assistant.md
   - Modules:
       - Modules: modules.md
+      - AI gateway: ai-gateway.md
       - Containers and apps: containers.md
       - Kubernetes objects: kubernetes.md
   - Reference:

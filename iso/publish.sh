@@ -1,10 +1,10 @@
 #!/bin/bash
 # Publishes updates so that firewalls find them. For GitHub Actions:
 #   iso/publish.sh nightly|TAG VERSION COMMIT DIR
-# DIR has ng-firewall-VERSION-ARCH.update. The release "channels" has the list of
+# DIR has ng-firewall-VERSION-ARCH.update and the packages of the modules. The release "channels" has the list of
 # versions and the nightly builds. Those of a tag are in the release of the tag,
 # which must exist.
-# Needs: gh jq
+# Needs: dpkg gh jq python3
 set -euo pipefail
 tag=$1 version=$2 commit=$3 dir=$4
 cd "$(dirname "$0")/.."
@@ -19,7 +19,11 @@ if grep -qx versions.json <<<"$(assets)"; then
 	gh release download channels --repo "$GITHUB_REPOSITORY" --pattern versions.json --dir "$work"
 fi
 files=()
+# What modules a version has, to know later whether there is something newer.
+export CONTENTS=$work/contents
+mkdir "$CONTENTS"
 for arch in amd64 arm64; do
+	iso/contents.sh "$dir" "$arch" >"$CONTENTS/$arch.json"
 	f=$work/ng-firewall-$arch.update
 	# A name of its own for each build, so nobody gets another one halfway.
 	[ "$tag" = nightly ] && f=$work/nightly-${version##*build}-$arch.update

@@ -158,11 +158,14 @@ func (m *ruleMaker) put(c *model.Config, p api.Policy, title string) {
 		if q.From != p.From || q.To != p.To || model.Bool(q.Disabled) {
 			continue
 		}
+		if q.Action == api.PolicyActionContinue {
+			continue // it only logs, and should see this traffic too
+		}
 		at = min(at, i)
 		if q.Action != p.Action {
 			break // nothing below comes first
 		}
-		if model.Str(q.Description) != fromLog || !same(q.Sources, p.Sources) || !same(q.Destinations, p.Destinations) || !same(q.Users, p.Users) || !same(q.Services, p.Services) || len(model.List(q.Tags)) > 0 {
+		if model.Str(q.Description) != fromLog || !same(q.Sources, p.Sources) || !same(q.Destinations, p.Destinations) || !same(q.Users, p.Users) || !same(q.Services, p.Services) || len(model.List(q.Tags)) > 0 || len(model.List(q.During)) > 0 || model.HasParts(q) {
 			continue
 		}
 		have, more := model.List(q.Apps), model.List(p.Apps)
@@ -302,15 +305,25 @@ func siteApp(c *model.Config, site string) (string, error) {
 	if !known {
 		was.Name, was.Category = "web", "general"
 	}
-	policies := slices.Clone(c.Policies)
-	for i, p := range policies {
-		l := model.List(p.Apps)
-		if slices.Contains(l, was.Name) || was.Category != "" && slices.Contains(l, was.Category) {
-			l = append(slices.Clone(l), name)
-			policies[i].Apps = &l
+	extend := func(policies []api.Policy) []api.Policy {
+		policies = slices.Clone(policies)
+		for i, p := range policies {
+			l := model.List(p.Apps)
+			if slices.Contains(l, was.Name) || was.Category != "" && slices.Contains(l, was.Category) {
+				l = append(slices.Clone(l), name)
+				policies[i].Apps = &l
+			}
 		}
+		return policies
 	}
-	c.Policies = policies
+	c.Policies = extend(c.Policies)
+	if len(model.List(c.RuleSets)) > 0 {
+		sets := slices.Clone(*c.RuleSets)
+		for i := range sets {
+			sets[i].Policies = extend(sets[i].Policies)
+		}
+		c.RuleSets = &sets
+	}
 	l := append(slices.Clone(own), api.App{Name: name, Domains: []string{site}, Description: model.Ptr(site)})
 	c.Apps = &l
 	return name, nil

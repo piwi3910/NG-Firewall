@@ -18,11 +18,11 @@ make() { # name; changes the package in $root first
 	(cd "$packages" && apt-ftparchive packages . >Packages)
 	build/ngfw-update pack -key "$key" -version "$version+$name" -arch "$arch" -notes "$notes" -install "$install" "$packages" "build/test-$name.update"
 }
-root=$(mktemp -d) few=$(mktemp -d)
+root=$(mktemp -d) few=$(mktemp -d) module=
 key=$(mktemp -u)
 notes=$(mktemp)
 echo "Restart: for the test" >"$notes"
-trap 'rm -rf "$root" "$few" "$key" "$notes"' EXIT
+trap 'rm -rf "$root" "$few" "$key" "$module" "$notes"' EXIT
 build/ngfw-update key "$key"
 build/ngfw-update public "$key" >build/test.pub
 dpkg-deb -R "$all/ngfw_${version}_$arch.deb" "$root"
@@ -39,6 +39,16 @@ make a.broken "$few" ngfw
 make b.broken "$few" ngfw "$notes"
 mv "$root/usr/sbin/ngfwd.real" "$root/usr/sbin/ngfwd"
 make b.live "$few" ngfw
+
+# A module alone, for the version that runs then. It says that it is another one.
+module=$(mktemp -d)
+dpkg-deb -R "$all/ngfw-ips_${version}_$arch.deb" "$module/tree"
+sed -i 's/"version": "\([^"]*\)"/"version": "\1-test"/' "$module/tree/usr/share/ngfw/modules/ips.json"
+sed -i "s/^Version: .*/Version: $version+b.live+m.ips/" "$module/tree/DEBIAN/control"
+mkdir "$module/packages"
+dpkg-deb --root-owner-group -Zgzip -z1 --build "$module/tree" "$module/packages/ngfw-ips_$version+b.live+m.ips_$arch.deb" >/dev/null
+(cd "$module/packages" && apt-ftparchive packages . >Packages)
+build/ngfw-update pack -key "$key" -version "$version+b.live+m.ips" -arch "$arch" -module ips -for "$version+b.live" -program test -install ngfw-ips "$module/packages" build/test-m.ips.update
 
 hang=$root/usr/share/initramfs-tools/scripts/init-premount/hang
 mkdir -p "$(dirname "$hang")"

@@ -87,7 +87,7 @@ func (e *Engine) fromTree(t conf.Tree) (model.Config, error) {
 		return model.Config{}, err
 	}
 	c, err := conf.FromTree(t)
-	model.Normalize(&c)
+	model.Modernize(&c)
 	return c, err
 }
 

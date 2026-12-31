@@ -30,14 +30,16 @@ func question(b []byte) (mac string, from, to netip.Addr, ok bool) {
 // own network asks for each of them, which is all that the firewall sees of it.
 func (m *Manager) Run(ctx context.Context) {
 	for ctx.Err() == nil {
+		again := time.Second // so that it begins soon after somebody switches it on
 		if m.listens() {
 			if err := m.listen(ctx); err != nil {
 				slog.Warn("scans within one network are not noticed", "error", err)
+				again = 10 * time.Second
 			}
 		}
 		select {
 		case <-ctx.Done():
-		case <-time.After(10 * time.Second):
+		case <-time.After(again):
 		}
 	}
 }

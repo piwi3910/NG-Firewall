@@ -17,10 +17,11 @@ type chooser struct {
 	Settings
 	catalog *apps.Catalog // nil while no policy is about apps
 	match   []map[string]bool
+	gateway *gateway
 }
 
 func newChooser(s Settings) *chooser {
-	c := &chooser{Settings: s}
+	c := &chooser{Settings: s, gateway: newGateway(s.AiGateway)}
 	if s.Apps == nil {
 		return c
 	}

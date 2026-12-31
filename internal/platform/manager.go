@@ -51,6 +51,7 @@ var packages = []struct{ module, name, purpose string }{
 	{"platform", "ngfw-platform", "Runs the modules and your own containers"},
 	{"ips", "ngfw-ips", "Looks for attacks in the traffic of policies that ask for it"},
 	{"dns-filter", "ngfw-dns-filter", "Blocks unwanted names for the zones with dns access"},
+	{"ai-gateway", "ngfw-ai-gateway", "Gives programs in your network one address for AI services, with limits"},
 }
 
 // Manager makes Kubernetes run what the configuration says. It never changes
@@ -67,6 +68,7 @@ type Manager struct {
 	looked     time.Time
 	modules    map[string]api.ModuleStatus
 	containers map[string]api.ContainerStatus
+	digests    map[string]string // of the images that containers run
 
 	// Only Run uses these.
 	client  *client
@@ -110,6 +112,9 @@ func needs(c model.Config) []string {
 	if model.DnsFiltering(c) {
 		out = append(out, "dns-filter")
 	}
+	if _, on := model.AiGateway(c); on {
+		out = append(out, "ai-gateway")
+	}
 	return out
 }
 
@@ -122,13 +127,15 @@ func (m *Manager) Prepare(c model.Config) error {
 	for _, n := range needs(c) {
 		if _, err := readModule(n); err != nil {
 			i := slices.IndexFunc(packages, func(p struct{ module, name, purpose string }) bool { return p.module == n })
-			path := map[string]string{"ips": "ips", "dns-filter": "dnsFilter"}[n]
+			path := map[string]string{"ips": "ips", "dns-filter": "dnsFilter", "ai-gateway": "aiGateway"}[n]
 			if n == "platform" {
 				switch {
 				case len(model.IpsModes(c)) > 0:
 					path = "ips"
 				case model.DnsFiltering(c):
 					path = "dnsFilter"
+				case slices.Contains(needs(c), "ai-gateway"):
+					path = "aiGateway"
 				default:
 					path = "containers"
 				}
@@ -474,6 +481,17 @@ func (m *Manager) judge(ctx context.Context, c model.Config, pods map[string][]p
 		return time.Since(from) > slow
 	}
 	modules, containers := map[string]api.ModuleStatus{}, map[string]api.ContainerStatus{}
+	digests := map[string]string{}
+	for _, p := range pods[UserNamespace] {
+		for _, x := range p.Status.Containers {
+			if _, d, ok := strings.Cut(x.ImageID, "@"); ok && p.Metadata.Deleting == nil {
+				digests[p.Metadata.Labels[appLabel]] = d
+			}
+		}
+	}
+	m.mu.Lock()
+	m.digests = digests
+	m.mu.Unlock()
 
 	k := api.ModuleStatus{State: api.ModuleStateRunning}
 	slowly := late("platform", errors.Is(err, errStarting))
@@ -545,6 +563,9 @@ func (m *Manager) judge(ctx context.Context, c model.Config, pods map[string][]p
 	}
 	if model.DnsFiltering(c) {
 		feature("dns-filter", "Loading settings", dnsEngine, dnsManager)
+	}
+	if _, on := model.AiGateway(c); on {
+		feature("ai-gateway", "Loading settings", aiGatewayApp)
 	}
 
 	for _, x := range model.Containers(c) {
@@ -639,6 +660,14 @@ func (m *Manager) Modules() []api.ModuleStatus {
 		out = append(out, s)
 	}
 	return out
+}
+
+// Digest returns which image a container of the user runs, or nothing if that is
+// not known.
+func (m *Manager) Digest(container string) string {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	return m.digests[container]
 }
 
 // Containers lists the containers of the user.

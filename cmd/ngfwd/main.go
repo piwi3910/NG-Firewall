@@ -23,6 +23,7 @@ import (
 	"time"
 
 	"github.com/piwi3910/NG-Firewall/internal/accelerate"
+	"github.com/piwi3910/NG-Firewall/internal/aigateway"
 	"github.com/piwi3910/NG-Firewall/internal/api"
 	"github.com/piwi3910/NG-Firewall/internal/assistant"
 	"github.com/piwi3910/NG-Firewall/internal/bastion/broker"
@@ -54,6 +55,7 @@ import (
 	"github.com/piwi3910/NG-Firewall/internal/quarantine"
 	"github.com/piwi3910/NG-Firewall/internal/radius"
 	"github.com/piwi3910/NG-Firewall/internal/render"
+	"github.com/piwi3910/NG-Firewall/internal/review"
 	"github.com/piwi3910/NG-Firewall/internal/sdwan"
 	"github.com/piwi3910/NG-Firewall/internal/server"
 	"github.com/piwi3910/NG-Firewall/internal/store"
@@ -63,6 +65,7 @@ import (
 	"github.com/piwi3910/NG-Firewall/internal/traffic"
 	"github.com/piwi3910/NG-Firewall/internal/update"
 	"github.com/piwi3910/NG-Firewall/internal/ups"
+	"github.com/piwi3910/NG-Firewall/internal/visitors"
 	"github.com/piwi3910/NG-Firewall/internal/vpn"
 	"github.com/piwi3910/NG-Firewall/internal/webfirewall"
 )
@@ -188,9 +191,13 @@ func run(o options, sys *system.System, first func() model.Config) error {
 		return exec.CommandContext(ctx, "systemctl", "kill", "--signal=HUP", "--kill-whom=main", "ngfw-dnsmasq.service").Run()
 	}
 	mods.Ready["dns-filter"] = filter.Ready
+	ai := aigateway.New(sys.Root+render.AiGatewayDir, sys.Root+render.AiGatewaySocket)
+	ai.Placed = mods.Again
+	mods.Ready["ai-gateway"] = ai.Ready
 	helper := assistant.New(o.state)
 	guest := guests.New(o.state)
 	guest.Nft, guest.Cut = system.Nft, diag.Cut
+	visit := visitors.New(filepath.Join(o.state, filepath.Base(render.VisitorFile)), render.ProxySocket)
 	isolated := quarantine.New(o.state)
 	isolated.Nft, isolated.Cut = system.Nft, diag.Cut
 	filter.Report = isolated.Asked
@@ -198,11 +205,17 @@ func run(o options, sys *system.System, first func() model.Config) error {
 	names := &classify.Names{}
 	updates := update.NewManager(sys.Services)
 	shell := console.New(sys.Root, o.run, sys.Services)
+	words := server.NewKeywords()
+	usage := review.OpenUsage(filepath.Join(o.state, "policy-usage.json"))
+	if !o.rulesOnly {
+		sys.Restarting = server.CountUntilRestart(usage)
+	}
 	var err error
-	e, err = engine.Open(o.state, sys, first, mon, wan, certificates, mods, signatures, ssh, decryption, web, filter, names, cen, clu, tele, helper, updates, guest, isolated, trap, fast, shell)
+	e, err = engine.Open(o.state, sys, first, usage, mon, wan, certificates, mods, signatures, ssh, decryption, web, filter, ai, names, cen, clu, tele, helper, updates, guest, visit, isolated, trap, fast, shell, words)
 	if err != nil {
 		return err
 	}
+	ai.People = aigateway.Look(e.Identities().All, e.Objects().Resolve)
 	if err := os.MkdirAll(o.run, 0o755); err != nil {
 		return err
 	}
@@ -241,6 +254,7 @@ func run(o options, sys *system.System, first func() model.Config) error {
 		return err
 	}
 	s.Auth().Keep(filepath.Join(o.run, "sessions.json"))
+	visit.Keep(filepath.Join(o.run, "visitors.json"))
 	s.Central, s.Cluster = cen, clu
 	cen.API, cen.Uses = s.CentralHandler(), s.AddressUses
 	ssh.Use(e.Effective, s.Auth(), s.Audit())
@@ -258,12 +272,14 @@ func run(o options, sys *system.System, first func() model.Config) error {
 	s.Hardware = hardware.New(sys.Services)
 	s.Past = server.NewPast(history.Open(o.log))
 	defer s.Past.Save()
+	s.Usage = usage
+	defer usage.Save()
 	s.Reports = server.NewReports(filepath.Join(o.log, "reports"), filepath.Join(o.state, "report-sent"))
 	defer s.Reports.Save()
 	habits := behaviour.New(o.state)
 	habits.Tell = isolated.Unusual
 	defer habits.Save()
-	s.Reports.Behaviour, clu.Behaviour = habits, habits
+	s.Reports.Behaviour, clu.Behaviour, clu.Usage = habits, habits, usage
 	tele.Report, decisions.Describe, decisions.Refused = s.Reports.Flow, s.Reports.Describe, s.Reports.Event
 	if sys.Services || sys.Tunnels {
 		s.UseCut()
@@ -283,13 +299,16 @@ func run(o options, sys *system.System, first func() model.Config) error {
 	s.Lines = linetest.New(filepath.Join(o.state, "lines.json"), e.Effective)
 	s.Lines.Active = clu.Active
 	decisions.App = names.Name
+	decisions.Keyword, s.Keywords = words.Of, words
 	s.Mobile, s.Ups, s.Clock = mobile.New(mon.Down), ups.New(sys.Services), clock.New(sys.Services)
 	s.Mobile.Active = clu.Active
 	mon.Power, mon.Redial = s.Ups.Power, s.Mobile.Redial
 	s.Monitors, s.Sdwan, s.Platform, s.Ips, s.Traffic, s.Bastion, s.Decryption, s.WebFirewall = mon, wan, mods, signatures, decisions, ssh, decryption, web
 	s.Radius = radius.New(filepath.Join(o.state, "radius.json"), sys.Root+render.RadiusEvents)
 	s.UseFilter(filter)
+	s.AiGateway = ai
 	s.UseGuests(guest)
+	s.UseVisitors(visit)
 	s.UseQuarantine(isolated)
 	isolated.Leads = clu.Leads
 	guest.Log = func(name, text string) { decisions.System(events.Event{Time: time.Now(), Name: name, Text: text}) }
@@ -299,6 +318,7 @@ func run(o options, sys *system.System, first func() model.Config) error {
 	helper.Attach(e)
 	s.UseAssistant(helper)
 	s.Updates, s.Acceleration = updates, fast
+	updates.Containers = s.ContainerUpdates
 	clu.Trial = updates.Trial
 	updates.Unconfirmed = func() bool {
 		_, now := e.Running()
@@ -378,6 +398,7 @@ func run(o options, sys *system.System, first func() model.Config) error {
 	go background(ctx, e, s, sys.Services, o.state)
 	go s.Hardware.Run(ctx)
 	go s.Measure(ctx)
+	go s.WatchUse(ctx)
 	go s.RunReports(ctx, sys.Root+render.AppsSocket, sys.Root+render.ProxySocket)
 	discovered := make(chan struct{})
 	go func() { s.Discovery.Run(ctx, e.Here); close(discovered) }()
@@ -402,9 +423,11 @@ func run(o options, sys *system.System, first func() model.Config) error {
 	go web.Run(ctx, decisions.Web)
 	go mods.Run(ctx)
 	go filter.Run(ctx)
+	go ai.Run(ctx)
 	go s.Offsite.Run(ctx)
 	go s.Lines.Run(ctx)
 	go guest.Run(ctx)
+	go visit.Run(ctx)
 	go isolated.Run(ctx)
 	go trap.Run(ctx)
 	go habits.Run(ctx)

@@ -21,8 +21,15 @@ export const nouns = {
   certificates: "certificate",
   timeKeys: "key",
   dnsAccounts: "DNS account",
+  serverPools: "server pool",
+  timeRanges: "time range",
+  ruleSets: "rule set",
+  bandwidths: "bandwidth",
+  "webFirewall.profiles": "profile",
   "sdwan.lines": "line",
   "sdwan.qualities": "quality",
+  "aiGateway.providers": "provider",
+  "aiGateway.models": "model",
 };
 export type Kind = keyof typeof nouns;
 

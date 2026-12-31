@@ -163,10 +163,10 @@ func TestPolicyWithPublishedServices(t *testing.T) {
 		action   string
 		says     string
 	}{
-		{"203.0.113.9", "203.0.113.2", 443, "allow", "service shop"},
-		{"192.168.1.5", "203.0.113.2", 443, "allow", "service shop"},
+		{"203.0.113.9", "203.0.113.2", 443, "allow", "olicy shop"},
+		{"192.168.1.5", "203.0.113.2", 443, "allow", "olicy shop"},
 		{"192.168.1.5", "192.168.1.1", 443, "allow", "may use https"},
-		{"198.51.100.4", "203.0.113.2", 25, "allow", "service office"},
+		{"198.51.100.4", "203.0.113.2", 25, "allow", "olicy office"},
 		{"203.0.113.9", "203.0.113.2", 25, "deny", ""},
 		{"192.168.1.5", "203.0.113.2", 25, "deny", ""},
 	} {
@@ -203,7 +203,7 @@ func TestPolicyWithIPv6(t *testing.T) {
 		return Hop{Interface: "wan0"}, nil
 	}
 	for _, x := range []struct{ from, to, action, policy, step string }{
-		{"2001:db8:2::5", "2001:db8:9::1", "allow", "all", "Source NAT backup"},
+		{"2001:db8:2::5", "2001:db8:9::1", "allow", "all", "Policy backup"},
 		{"2001:db8:2::5", "64:ff9b::203.0.113.1", "allow", "all", "translated"},
 		{"2001:db8:2::5", "64:ff9b::198.51.100.7", "reject", "block", "translated"},
 		{"2001:db8:9::1", "2001:db8:1::2", "allow", "publish", "fwd"},
@@ -341,8 +341,8 @@ func TestPolicyWithTagsAndPolicyRoutes(t *testing.T) {
 		up                  bool
 		action, to, tag, in string
 	}{
-		{"", "", true, "allow", "outside", "bulk", "Source NAT b "},
-		{"", "ef", true, "allow", "second", "voice", "Policy route calls sends it out on wan1 to 198.18.0.1"},
+		{"", "", true, "allow", "outside", "bulk", "Policy b "},
+		{"", "ef", true, "allow", "second", "voice", "Policy calls sends it out on wan1 to 198.18.0.1"},
 		{"02:00:00:00:00:01", "", true, "allow", "second", "voice", "Tagging rule phones"},
 		{"", "ef", false, "deny", "", "voice", "allows no other way"},
 	} {
@@ -392,6 +392,26 @@ func TestPolicyWithNatConditions(t *testing.T) {
 		r, err := Policy(c, objects.Contents{"office": {one}}, sys, Question{Source: netip.MustParseAddr(x.from), Destination: netip.MustParseAddr(x.to), Protocol: "tcp", Port: x.port})
 		if err != nil || !strings.Contains(strings.Join(r.Steps, "\n"), x.want) {
 			t.Errorf("%+v: %+v %v", x, r, err)
+		}
+	}
+}
+
+func TestPolicyWithBandwidth(t *testing.T) {
+	c := model.Config{
+		Zones:      []api.Zone{{Name: "inside", Interfaces: []string{"lan0"}}, {Name: "outside", Interfaces: []string{"wan0"}}},
+		Bandwidths: &[]api.Bandwidth{{Name: "news", DownloadMbit: model.Ptr(10)}, {Name: "rest", DownloadMbit: model.Ptr(20)}},
+		Policies: []api.Policy{
+			{Name: "marked", From: "inside", To: "outside", Action: "continue", Dscp: &[]api.Dscp{"cs1"}, Bandwidth: model.Ptr("news")},
+			{Name: "all", From: "inside", To: "outside", Action: "allow", Bandwidth: model.Ptr("rest")},
+		},
+	}
+	route := func(a netip.Addr, _ string) (Hop, error) {
+		return Hop{Interface: map[bool]string{true: "lan0", false: "wan0"}[strings.HasPrefix(a.String(), "192.168.1.")]}, nil
+	}
+	for mark, want := range map[string]string{"cs1": "news", "ef": "rest", "": "rest"} {
+		got, err := Policy(c, nil, System{Route: route}, Question{Source: netip.MustParseAddr("192.168.1.5"), Destination: netip.MustParseAddr("203.0.113.1"), Protocol: "tcp", Port: 80, Dscp: mark})
+		if err != nil || got.Action != "allow" || model.Str(got.Bandwidth) != want {
+			t.Errorf("%q: %+v %v", mark, got, err)
 		}
 	}
 }

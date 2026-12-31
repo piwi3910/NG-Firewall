@@ -127,11 +127,17 @@ address of the visitor, as without inspection, and has to send its answers throu
 
 The policy cannot name apps, and has to come before policies between the same zones that do.
 
+## Only some services
+
+Two settings of a policy open connections to a few services, and leave all others as `tls` says. They need the
+certificate on the devices, but no intrusion prevention: requests to AI services through the
+[AI gateway](ai-gateway.md#programs-that-you-dont-set-up), and [company accounts only](company-accounts.md).
+
 ## Good to know
 
 - `tls` in a policy needs `set decryption enabled`. `set decryption port` changes the ports, which
   are 443 and 8443.
-- QUIC is refused on policies that open or check, so browsers use TCP.
+- QUIC is refused on policies that open or check, or that have one of these two settings, so browsers use TCP.
 - A policy can name apps and open connections, for example only of social media. Where the app
   decides, connections to the encrypted ports go through the proxy, which reads the
   app from their first data and follows the policy for it.
@@ -143,7 +149,7 @@ The policy cannot name apps, and has to come before policies between the same zo
 - Earlier versions wrote `decrypt` for `tls open`. It still works.
 
 Zones with interfaces in a VRF cannot be opened or checked yet. Port forwards are only opened with
-`own-servers`. Policy routes apply to these connections too. Servers on the internet see the address of
-the firewall, and source NAT rules with a `from` zone do not apply. A
+`own-servers`. The way out of a policy applies to these connections too. Servers on the internet see the
+address of the firewall, and a change of the sender with a `from` zone does not apply. A
 connection to an exception is recognised by the name that the client asks for,
 which a malicious program can make up.

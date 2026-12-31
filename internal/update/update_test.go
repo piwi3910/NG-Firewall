@@ -141,6 +141,28 @@ func TestMoveRoot(t *testing.T) {
 	}
 }
 
+func TestNewVolumes(t *testing.T) {
+	// As version 0.1.5 has it, on system b.
+	fstab := "UUID=ef-01 / ext4 errors=remount-ro 0 1\n"
+	for _, v := range volumesOf("b") {
+		if v.subvolume != "@ai-b" {
+			fstab += v.line(testLayout)
+		}
+	}
+	const line = "UUID=da-7a /var/lib/ngfw-ai btrfs subvol=@ai-b,nosuid,nodev,noexec 0 0\n"
+	got, missing := lacking(fstab, "b", testLayout)
+	if len(missing) != 1 || got != fstab+line {
+		t.Error(missing, got)
+	}
+	if again, missing := lacking(got, "b", testLayout); len(missing) != 0 || again != got {
+		t.Error(missing, again)
+	}
+	// An earlier version copied the line of system a without a change.
+	if got, missing := lacking(fstab+strings.Replace(line, "@ai-b", "@ai-a", 1), "b", testLayout); len(missing) != 1 || got != fstab+line {
+		t.Error(missing, got)
+	}
+}
+
 func TestInstallerFstab(t *testing.T) {
 	got := restrict("# / was on /dev/vda3 during installation\nUUID=1 / ext4 errors=remount-ro 0 1\n# /mnt/b was on /dev/vda4 during installation\nUUID=2 /mnt/b ext4 defaults 0 2\n# /mnt/data was on /dev/vda6 during installation\nUUID=3 /mnt/data btrfs defaults 0 0\nUUID=4 /var/lib/ngfw ext4 defaults 0 2\n")
 	want := "# / was on /dev/vda3 during installation\nUUID=1 / ext4 errors=remount-ro 0 1\nUUID=4 /var/lib/ngfw ext4 defaults,nosuid,nodev,noexec 0 2\n"

@@ -9,7 +9,16 @@ import { Making } from "./making";
 import { Button, Cell, Dialog, IconButton, Notice, PageHead, Panel, Table, Tag } from "./ui";
 import { live } from "./scope";
 
-type Name = { [K in keyof Config]-?: NonNullable<Config[K]> extends unknown[] ? K : never }[keyof Config];
+type Name = { [K in keyof Config]-?: NonNullable<Config[K]> extends unknown[] ? K : never }[keyof Config] | "webFirewall.profiles" | "securityCheck.accepted";
+
+/** The list with this name, which can be a part of something else. With make it is there to change. */
+export function listOf(config: Config, name: string, make = false): Item[] {
+  let at = config as unknown as Item;
+  const path = name.split(".");
+  for (const part of path.slice(0, -1)) at = ((make ? (at[part] ??= {}) : at[part]) ?? {}) as Item;
+  const last = path.at(-1)!;
+  return ((make ? (at[last] ??= []) : at[last]) ?? []) as Item[];
+}
 
 export type Column = { head: string; cell: (item: Item, config: Config) => ReactNode; /** Only for a firewall, as a shared configuration has no state. */ live?: boolean };
 
@@ -39,6 +48,8 @@ export type CollectionProps = {
   onPrefilled?: () => void;
   /** The page already has another main button. */
   minor?: boolean;
+  /** More about an entry, in its dialog. */
+  note?: (item: Item) => ReactNode;
   /** Another dialog for adding, instead of the form with all fields. It saves by itself. */
   adder?: (x: { config: Config; onClose: () => void; onDone: (name: string) => void }) => ReactNode;
   /** For fields that are not settings of the entry as they are. */
@@ -48,7 +59,7 @@ export type CollectionProps = {
 const asIs = { in: (i: Item) => i, out: (i: Item) => i };
 
 /** A page that lists and edits one collection of the draft. */
-export function CollectionPage({ name, title, about, noun, keyField = "name", ordered, group, groups: kinds, columns: all, fields, fresh, empty, part, children, minor, prefill, onPrefilled, adder, convert = asIs }: CollectionProps) {
+export function CollectionPage({ name, title, about, noun, keyField = "name", ordered, group, groups: kinds, columns: all, fields, fresh, empty, part, children, minor, note, prefill, onPrefilled, adder, convert = asIs }: CollectionProps) {
   const draft = useDraft();
   const edit = useEdit();
   const { operate } = useRights();
@@ -64,11 +75,12 @@ export function CollectionPage({ name, title, about, noun, keyField = "name", or
   // The search leads here with the name of an entry.
   const [query, setQuery] = useSearchParams();
   const wanted = query.get("open");
-  const list = draft.data?.config[name] as unknown as Item[] | undefined;
+  const list = draft.data && listOf(draft.data.config, name);
+  const path = name.split(".");
   useEffect(() => {
     if (making || !list || !wanted?.startsWith(`${name}:`)) return;
     const at = list.findIndex((x) => `${name}:${String(x[keyField])}` === wanted);
-    if (at >= 0 && operate && !global.paths.some((p) => p.length === 2 && samePath(p, [name, wanted.slice(name.length + 1)]))) setOpen({ item: list[at]!, at });
+    if (at >= 0 && operate && !global.paths.some((p) => p.length === path.length + 1 && samePath(p, [...path, wanted.slice(name.length + 1)]))) setOpen({ item: list[at]!, at });
     else setSearch(wanted.slice(name.length + 1));
     setQuery((q) => (q.delete("open"), q), { replace: true });
   }, [wanted, !list]);
@@ -80,8 +92,8 @@ export function CollectionPage({ name, title, about, noun, keyField = "name", or
   if (making && making.kind !== name) return children;
   if (!draft.data) return <p className="text-soft">{draft.error?.message ?? "Loading…"}</p>;
   const { config, problems, changes } = draft.data;
-  const items = (config[name] ?? []) as unknown as Item[];
-  const change = (f: (list: Item[]) => void) => edit.mutateAsync((c) => f(((c[name] as unknown) ??= []) as Item[]));
+  const items = listOf(config, name);
+  const change = (f: (list: Item[]) => void) => edit.mutateAsync((c) => f(listOf(c, name, true)));
   const move = (from: number, to: number) => {
     const same = items.flatMap((x, i) => (group?.(x) === group?.(items[from]!) ? i : []));
     setSaid(`${String(items[from]?.[keyField])} is now ${same.indexOf(to) + 1} of ${same.length}`);
@@ -118,7 +130,7 @@ export function CollectionPage({ name, title, about, noun, keyField = "name", or
   const titles = [...new Set([...Object.keys((!words && kinds) || {}), ...found.map((i) => group?.(items[i]!) ?? "")])];
   const groups = titles.map((title) => ({ title, of: found.filter((i) => (group?.(items[i]!) ?? "") === title) }));
   const plural = noun.endsWith("y") ? `${noun.slice(0, -1)}ies` : `${noun}s`;
-  const general = problems.filter((p) => p.path[0] === name && p.path.length === 1);
+  const general = problems.filter((p) => p.path.length === path.length && samePath(p.path, path));
   return (
     <>
       {part ? (
@@ -171,9 +183,9 @@ export function CollectionPage({ name, title, about, noun, keyField = "name", or
               {(group && folded.includes(title) ? [] : of).map((i, n) => {
             const item = items[i]!;
             const key = String(item[keyField]);
-            const central = global.paths.some((p) => p.length === 2 && samePath(p, [name, key]));
-            const own = problems.filter((p) => samePath(p.path, [name, key]));
-            const touched = changes.some((c) => samePath(c.path, [name, key]));
+            const central = global.paths.some((p) => p.length === path.length + 1 && samePath(p, [...path, key]));
+            const own = problems.filter((p) => samePath(p.path, [...path, key]));
+            const touched = changes.some((c) => samePath(c.path, [...path, key]));
             return (
               <tr key={key} data-order={i} className={item.disabled ? "opacity-55" : ""}>
                 {ordered && (
@@ -197,7 +209,7 @@ export function CollectionPage({ name, title, about, noun, keyField = "name", or
                     {j === 0 && central && (
                       <div className="mt-1.5">
                         <Tag>from the central server</Tag>
-                        <Replaced own={global.own([name, key])} />
+                        <Replaced own={global.own([...path, key])} />
                       </div>
                     )}
                     {j === 0 &&
@@ -238,7 +250,7 @@ export function CollectionPage({ name, title, about, noun, keyField = "name", or
           initial={convert.in(open.item)}
           config={config}
           problems={problems}
-          path={open.at < 0 ? [] : [name, String(open.item[keyField])]}
+          path={open.at < 0 ? [] : [...path, String(open.item[keyField])]}
           keyField={keyField}
           taken={items.filter((x) => x !== open.item).map((x) => String(x[keyField]))}
           onClose={() => setOpen(null)}
@@ -253,6 +265,7 @@ export function CollectionPage({ name, title, about, noun, keyField = "name", or
             if (open.at >= 0 && item[keyField] !== old) await rename.mutateAsync({ collection: name, from: String(old), to: String(item[keyField]) });
           }}
         >
+          {note?.(open.item)}
           {open.at >= 0 && <Uses collection={name} name={String(open.item[keyField])} />}
         </Editor>
       )}
@@ -264,7 +277,7 @@ export function CollectionPage({ name, title, about, noun, keyField = "name", or
  * Drags the row it is in to another place, also with a finger. With the keyboard,
  * the arrow keys move the row. of are the places it can go to, at is its own among them.
  */
-function Handle({ name, at, of, busy, onMove }: { name: string; at: number; of: number[]; busy: boolean; onMove: (to: number) => void }) {
+export function Handle({ name, at, of, busy, onMove }: { name: string; at: number; of: number[]; busy: boolean; onMove: (to: number) => void }) {
   const drag = useRef<{ row: HTMLElement; rows: HTMLElement[]; to: number } | null>(null);
   const over = (e: PointerEvent) => {
     const d = drag.current;

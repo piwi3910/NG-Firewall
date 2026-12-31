@@ -22,7 +22,8 @@ off until you turn it on:
 - `sign-in`, which counts unless you choose otherwise: five failed sign-ins within
   five minutes, in the web interface, with SSH, on the SSH bastion or on the page for
   guests. Failed sign-ins to a VPN, and to your own servers behind the firewall, do
-  not count.
+  not count. For those servers, [limit how often](limits.md) a sender may connect.
+- The list also has senders that went over the limits of a policy.
 - `set block-attackers reason sign-in reason attack` also blocks senders of a major or
   critical attack that [intrusion prevention](intrusion-prevention.md) finds.
   The sender of a single UDP packet can be forged, so somebody could get another

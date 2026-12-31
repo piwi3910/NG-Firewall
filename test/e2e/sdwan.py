@@ -212,6 +212,11 @@ def echo(ns, port):
     wait(lambda: sh(f"ss -Hltn sport = :{port}", ns).stdout, "the echo server")
 
 
+def steer(c, *routes):
+    "gives the site these policies that choose a way out, and no others"
+    c["policies"] = [{**r, "action": "continue"} for r in routes] + [p for p in c["policies"] if not p.get("wayOut")]
+
+
 @explained
 def t_sites():
     "sites reach each other through tunnels, over the hub where there is no direct way, as policies allow"
@@ -270,7 +275,7 @@ def t_quality():
     west = fw["west"]
     def f(c):
         c["sdwan"]["qualities"] = [{"name": "voice", "latencyMs": 100}]
-        c["policyRoutes"] = [{"name": "calls", "from": "inside", "services": ["calls"], "lines": ["fiber", "lte"], "quality": "voice"}]
+        steer(c, {"name": "calls", "from": "inside", "services": ["calls"], "wayOut": {"lines": ["fiber", "lte"], "quality": "voice"}})
     west.commit(f)
     calls = lambda: seen_as("west-in", "198.51.100.7", 5060)
     wait(lambda: calls() == "198.18.3.2", "the rules", 10)
@@ -295,7 +300,7 @@ def t_quality():
 def t_share():
     "connections are divided over the lines, and all use the one that is left when the other fails"
     west = fw["west"]
-    def f(c): c["policyRoutes"] = [{"name": "all", "from": "inside", "lines": ["fiber", "lte"], "prefer": "share"}]
+    def f(c): steer(c, {"name": "all", "from": "inside", "wayOut": {"lines": ["fiber", "lte"], "prefer": "share"}})
     west.commit(f)
     seen = lambda n=30: {seen_as("west-in", "198.51.100.7", 80) for _ in range(n)}
     wait(lambda: seen() == {"198.18.3.2", "198.18.4.2"}, "both lines", 30)
@@ -308,7 +313,7 @@ def t_share():
     # while the service starts again.
     def g(c):
         c["addresses"].append({"name": "only-lte", "type": "static", "values": ["198.51.100.8"]})
-        c["policyRoutes"] = [{"name": "only", "from": "inside", "destinations": ["only-lte"], "lines": ["lte"], "strict": True}]
+        steer(c, {"name": "only", "from": "inside", "destinations": ["only-lte"], "wayOut": {"lines": ["lte"], "strict": True}})
     west.commit(g)
     assert not reaches("west-in", "198.51.100.8") and reaches("west-in", "198.51.100.7")
     west.process.terminate(); west.process.wait()
@@ -326,13 +331,13 @@ def t_through_hub():
     west = fw["west"]
     def f(c):
         c["addresses"].append({"name": "seen-by-hq", "type": "static", "values": ["198.51.100.8"]})
-        c["policyRoutes"] = [{"name": "central", "from": "inside", "destinations": ["seen-by-hq"], "site": "hq", "strict": True}]
+        steer(c, {"name": "central", "from": "inside", "destinations": ["seen-by-hq"], "wayOut": {"site": "hq", "strict": True}})
         c["policies"].append({"name": "out-sites", "from": "inside", "to": "sites", "action": "allow"})
     west.commit(f)
     wait(lambda: seen_as("west-in", "198.51.100.8", 80) == "198.18.1.2", "the way through the hub", 15)
     assert seen_as("west-in", "198.51.100.7", 80) == "198.18.3.2", "other traffic must not go there"
     def none(c):
-        c["policyRoutes"] = []
+        steer(c)
         c["policies"] = [p for p in c["policies"] if p["name"] != "out-sites"]
         del c["sdwan"]
         c["zones"] = [z for z in c["zones"] if z["name"] != "sites"]
@@ -357,7 +362,7 @@ def t_mobile_line():
         c["interfaces"].append({"name": "wwan0", "type": "mobile", "mode": "none", "mobile": {"pin": "1234"}})
         named(c["zones"], "outside")["interfaces"].append("wwan0")
         c["addresses"].append({"name": "only-cell", "type": "static", "values": ["198.51.100.8"]})
-        c["policyRoutes"] = [{"name": "cell", "from": "inside", "destinations": ["only-cell"], "lines": ["cell"], "strict": True}]
+        steer(c, {"name": "cell", "from": "inside", "destinations": ["only-cell"], "wayOut": {"lines": ["cell"], "strict": True}})
         c["sdwan"]["lines"].append({"name": "cell", "interface": "wwan0", "number": 3, "targets": ["198.51.100.9"]})
         c["sdwan"]["defaultLines"] = ["fiber", "lte", "cell"]
     west.commit(f)
@@ -378,7 +383,7 @@ def t_mobile_line():
         c["sdwan"]["defaultLines"] = []
         c["monitors"] = [{"name": "main", "type": "tcp", "target": "198.51.100.9", "port": 8199, "interface": "fiber", "intervalSeconds": 2, "failures": 2}]
         named(c["interfaces"], "wwan0")["mobile"]["monitor"] = "main"
-        c["policyRoutes"] = [{"name": "never-cell", "from": "inside", "destinations": ["only-cell"], "gateway": "198.18.3.1", "strict": True}]
+        steer(c, {"name": "never-cell", "from": "inside", "destinations": ["only-cell"], "wayOut": {"gateway": "198.18.3.1", "strict": True}})
     west.commit(g)
     wait(lambda: line() == "100.64.9.2", "the takeover", 60)
     assert line("198.51.100.8") == "198.18.3.2", "strict traffic left over the mobile connection"
@@ -548,7 +553,7 @@ def t_acceleration_speed():
 def t_acceleration_moves():
     "accelerated connections go on when their line fails, also those that a policy route sent there"
     west = fw["west"]
-    def route(c): c["policyRoutes"] = [{"name": "calls", "from": "inside", "services": ["calls"], "lines": ["fiber", "lte"]}]
+    def route(c): steer(c, {"name": "calls", "from": "inside", "services": ["calls"], "wayOut": {"lines": ["fiber", "lte"]}})
     west.commit(route)
     with Accelerated() as a:
         n = a.totals()["west"]
@@ -565,7 +570,7 @@ def t_acceleration_moves():
         print("  longest pauses:", [max(s.gaps()) for s in streams])
         for s in streams:
             s.stop()
-    west.commit(lambda c: c.pop("policyRoutes"))
+    west.commit(lambda c: steer(c))
 
 
 def stop():
