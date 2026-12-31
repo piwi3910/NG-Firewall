@@ -14,6 +14,7 @@ import (
 	"testing"
 	"time"
 
+	"golang.org/x/net/bpf"
 	"golang.org/x/net/dns/dnsmessage"
 
 	"github.com/piwi3910/NG-Firewall/internal/api"
@@ -331,5 +332,102 @@ func TestTurnedOff(t *testing.T) {
 	<-done
 	if len(p.List()) != 0 {
 		t.Error("found devices while turned off")
+	}
+}
+
+func TestHabits(t *testing.T) {
+	apple := []byte{1, 121, 3, 6, 15, 108, 114, 119, 252}
+	windows := []byte{1, 3, 6, 15, 31, 33, 43, 44, 46, 47, 119, 121, 249, 252}
+	for _, x := range []struct {
+		r      record
+		kind   api.DeviceKind
+		system api.DeviceSystem
+	}{
+		{record{Habit: habit{Options: apple}}, "phone", "ios"},
+		{record{Habit: habit{Options: apple}, Hostname: "iPad"}, "tablet", "ios"},
+		{record{Habit: habit{Options: append(slices.Clone(apple), 95, 44, 46)}}, "computer", "macos"},
+		{record{Habit: habit{Options: apple}, Model: "AppleTV14,1"}, "tv", ""},
+		{record{Habit: habit{Options: []byte{1, 3, 6, 15, 26, 28, 51, 58, 59, 43, 114, 108}, Vendor: "android-dhcp-16"}}, "phone", "android"},
+		{record{Habit: habit{Options: []byte{1, 3, 6}, Vendor: "android-dhcp-12"}, Model: "BRAVIA 4K"}, "tv", "android"},
+		{record{Habit: habit{Options: windows, Vendor: "MSFT 5.0"}}, "computer", "windows"},
+		{record{Habit: habit{Options: windows, Vendor: "MSFT 5.0 XBOX"}}, "console", ""},
+		{record{Habit: habit{Options: []byte{1, 2, 6, 12, 15, 26, 28, 121, 3, 33, 40, 41, 42, 119, 249, 252, 17}}}, "", "linux"},
+		{record{Habit: habit{Options: []byte{1, 3, 6, 12, 15, 28, 42}, Vendor: "udhcp 1.36.1"}}, "", ""},
+	} {
+		if k, s := x.r.kind(), x.r.system(); k != x.kind || s != x.system {
+			t.Errorf("%+v is %q with %q", x.r, k, s)
+		}
+	}
+}
+
+// request is an IPv4 packet with a DHCP request.
+func request(mac net.HardwareAddr, options ...byte) []byte {
+	d := make([]byte, 240)
+	d[0], d[1], d[2] = 1, 1, 6
+	copy(d[28:], mac)
+	copy(d[236:], []byte{99, 130, 83, 99})
+	d = append(append(d, 53, 1, 3), options...)
+	b := make([]byte, 28, 28+len(d))
+	b[0], b[9], b[23] = 0x45, 17, 67
+	return append(b, d...)
+}
+
+func TestParse(t *testing.T) {
+	hw := net.HardwareAddr{2, 0, 0, 0, 0, 9}
+	good := request(hw, 0, 60, 3, 'a', 'b', 'c', 55, 2, 1, 3, 12, 2, 'm', 'e', 255)
+	mac, h, ok := parse(good)
+	if !ok || mac != hw.String() || !h.equal(habit{[]byte{1, 3}, "abc", "me"}) {
+		t.Fatal(mac, h, ok)
+	}
+	raw, err := bpf.Assemble(requests)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, all := bpf.Disassemble(raw); !all {
+		t.Error("the filter is not understood")
+	}
+	vm, err := bpf.NewVM(requests)
+	if err != nil {
+		t.Fatal(err)
+	}
+	answer, fragment := slices.Clone(good), slices.Clone(good)
+	answer[23], fragment[7] = 68, 1
+	for _, x := range []struct {
+		b    []byte
+		want bool
+	}{{good, true}, {answer, false}, {fragment, false}} {
+		if n, err := vm.Run(x.b); err != nil || (n > 0) != x.want {
+			t.Error(n, err, x.want)
+		}
+	}
+	// Whatever arrives, it must not fail.
+	for i := range good {
+		parse(good[:i])
+		bad := slices.Clone(good)
+		bad[i] = 255
+		parse(bad)
+	}
+}
+
+func TestHeard(t *testing.T) {
+	m := New(filepath.Join(t.TempDir(), "devices.json"))
+	m.Names = func() map[string]string { return nil }
+	m.Neighbours = func(context.Context) ([]Neighbour, error) {
+		return []Neighbour{{Address: "192.168.1.9", Interface: "lan", MAC: "02:00:00:00:00:09", Alive: true}}, nil
+	}
+	in := []diag.Inside{{Interface: "lan", Network: netip.MustParsePrefix("192.168.1.0/24")}}
+	m.inside = in
+	android := habit{Options: []byte{1, 3, 6}, Vendor: "android-dhcp-15", Hostname: "Pixel-9"}
+	m.heard("wan", "02:00:00:00:00:08", android)
+	m.heard("lan", "02:00:00:00:00:09", android)
+	if len(m.habits) != 1 {
+		t.Fatal(m.habits)
+	}
+	m.look(t.Context(), in)
+	m.Save()
+	for _, m := range []*Manager{m, New(m.path)} {
+		if l := m.List(); len(l) != 1 || l[0].Kind != api.DeviceKindPhone || l[0].System != api.DeviceSystemAndroid || l[0].Hostname != "Pixel-9" {
+			t.Errorf("%+v", l)
+		}
 	}
 }

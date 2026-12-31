@@ -2197,6 +2197,9 @@ components:
         zone: { type: string }
         name: { type: string, description: 'The best name there is: from the configuration, from DHCP, or what the device calls itself' }
         kind: { $ref: '#/components/schemas/DeviceKind' }
+        system: { $ref: '#/components/schemas/DeviceSystem' }
+        detectedKind: { $ref: '#/components/schemas/DeviceKind', description: 'What the firewall found out by itself, where the configuration says another kind' }
+        detectedSystem: { $ref: '#/components/schemas/DeviceSystem', description: 'What the firewall found out by itself, where the configuration says another system' }
         maker: { type: string, description: Who made it or its network card }
         model: { type: string, description: What the device says it is }
         privateAddress: { type: boolean, description: 'The hardware address is made up, as phones do for each network. It can change' }
@@ -2204,12 +2207,16 @@ components:
         lastSeen: { type: string, format: date-time }
         objects:
           type: array
-          description: Address objects that hold this device by its name
+          description: 'Address objects that hold this device by its name, or by its kind and system'
           items: { type: string }
     DeviceKind:
       type: string
       enum: [phone, tablet, computer, server, printer, tv, speaker, camera, console, smart-home, network]
       description: What sort of device it is
+    DeviceSystem:
+      type: string
+      enum: [android, ios, macos, windows, linux, chromeos]
+      description: 'Operating system of a device. ios is an iPhone or iPad'
     DeviceFlow:
       type: object
       required: [peer, protocol, connections, receiveBitsPerSecond, sendBitsPerSecond]
@@ -2400,10 +2407,16 @@ components:
           description: Why it does not work, such as a password the provider refuses or a far end of DS-Lite that does not answer
     ObjectStatus:
       type: object
-      required: [name, type, count, entries]
+      required: [name, type, live, origin, count, entries]
       properties:
         name: { type: string }
         type: { type: string }
+        live: { type: boolean, description: 'The contents come from somewhere else and change while the firewall runs. Nobody edits them by hand' }
+        origin: { type: string, description: 'Where the contents come from, in words' }
+        hardware:
+          type: array
+          description: Hardware addresses that belong to the object
+          items: { type: string }
         count: { type: integer, description: Number of address ranges }
         entries:
           type: array
@@ -3978,7 +3991,8 @@ components:
           x-object: address
           description: IP addresses, for devices behind another router
           items: { type: string }
-        kind: { $ref: '#/components/schemas/DeviceKind', description: What it is shown as. Empty means what the firewall finds out }
+        kind: { $ref: '#/components/schemas/DeviceKind', description: 'What sort of device it is. Empty means what the firewall finds out, and a value here wins over that' }
+        system: { $ref: '#/components/schemas/DeviceSystem', description: 'Its operating system. Empty means what the firewall finds out, and a value here wins over that' }
         admit: { type: boolean, description: Let this device join without a password where an access point or switch asks the RADIUS server for its hardware address. Such an address can be faked }
         vlan: { type: integer, minimum: 1, maximum: 4094, description: VLAN for this device when it joins that way. Empty means what the access point or switch uses }
     DeviceDetection:
@@ -4439,6 +4453,16 @@ components:
           x-ref: [devices]
           description: Devices for a device object
           items: { type: string }
+        kinds:
+          type: array
+          x-cli-name: kind
+          description: 'For a device object: also every device of these kinds, as the firewall recognises them. Together with systems, a device must fit both'
+          items: { $ref: '#/components/schemas/DeviceKind' }
+        systems:
+          type: array
+          x-cli-name: system
+          description: 'For a device object: also every device with one of these operating systems, such as android'
+          items: { $ref: '#/components/schemas/DeviceSystem' }
         users:
           type: array
           x-cli-name: user

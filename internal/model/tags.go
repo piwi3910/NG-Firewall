@@ -194,7 +194,9 @@ func (v *checker) liveObjects(tags map[string]api.Tag, zones map[string]api.Zone
 			}
 		}
 		follow(api.AddressTypeZone, "zones", "zone", a.Zones, func(p []string) { refs(v, zones, "zone", *a.Zones, p) })
-		follow(api.AddressTypeDevice, "devices", "device", a.Devices, func(p []string) { refs(v, devices, "device", *a.Devices, p) })
+		if a.Type != api.AddressTypeDevice || len(List(a.Devices)) > 0 || len(List(a.Kinds))+len(List(a.Systems)) == 0 {
+			follow(api.AddressTypeDevice, "devices", "device", a.Devices, func(p []string) { refs(v, devices, "device", *a.Devices, p) })
+		}
 		follow(api.AddressTypeUser, "users", "user or group", a.Users, func(p []string) { refs(v, people, "user or group", *a.Users, p) })
 		follow(api.AddressTypeTag, "tags", "tag", a.Tags, func(p []string) { refs(v, tags, "tag", *a.Tags, p) })
 		var countries *[]string

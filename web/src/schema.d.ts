@@ -2402,6 +2402,11 @@ export interface components {
             /** @description The best name there is: from the configuration, from DHCP, or what the device calls itself */
             name?: string;
             kind?: components["schemas"]["DeviceKind"];
+            system?: components["schemas"]["DeviceSystem"];
+            /** @description What the firewall found out by itself, where the configuration says another kind */
+            detectedKind?: components["schemas"]["DeviceKind"];
+            /** @description What the firewall found out by itself, where the configuration says another system */
+            detectedSystem?: components["schemas"]["DeviceSystem"];
             /** @description Who made it or its network card */
             maker?: string;
             /** @description What the device says it is */
@@ -2412,7 +2417,7 @@ export interface components {
             firstSeen?: string;
             /** Format: date-time */
             lastSeen?: string;
-            /** @description Address objects that hold this device by its name */
+            /** @description Address objects that hold this device by its name, or by its kind and system */
             objects?: string[];
         };
         /**
@@ -2420,6 +2425,11 @@ export interface components {
          * @enum {string}
          */
         DeviceKind: "phone" | "tablet" | "computer" | "server" | "printer" | "tv" | "speaker" | "camera" | "console" | "smart-home" | "network";
+        /**
+         * @description Operating system of a device. ios is an iPhone or iPad
+         * @enum {string}
+         */
+        DeviceSystem: "android" | "ios" | "macos" | "windows" | "linux" | "chromeos";
         DeviceFlow: {
             /** @description Address on the other side */
             peer: string;
@@ -2586,6 +2596,12 @@ export interface components {
         ObjectStatus: {
             name: string;
             type: string;
+            /** @description The contents come from somewhere else and change while the firewall runs. Nobody edits them by hand */
+            live: boolean;
+            /** @description Where the contents come from, in words */
+            origin: string;
+            /** @description Hardware addresses that belong to the object */
+            hardware?: string[];
             /** @description Number of address ranges */
             count: number;
             /** @description The first 1000 ranges */
@@ -4057,8 +4073,10 @@ export interface components {
             macs?: string[];
             /** @description IP addresses, for devices behind another router */
             addresses?: string[];
-            /** @description What it is shown as. Empty means what the firewall finds out */
+            /** @description What sort of device it is. Empty means what the firewall finds out, and a value here wins over that */
             kind?: components["schemas"]["DeviceKind"];
+            /** @description Its operating system. Empty means what the firewall finds out, and a value here wins over that */
+            system?: components["schemas"]["DeviceSystem"];
             /** @description Let this device join without a password where an access point or switch asks the RADIUS server for its hardware address. Such an address can be faked */
             admit?: boolean;
             /** @description VLAN for this device when it joins that way. Empty means what the access point or switch uses */
@@ -4508,6 +4526,10 @@ export interface components {
             zones?: string[];
             /** @description Devices for a device object */
             devices?: string[];
+            /** @description For a device object: also every device of these kinds, as the firewall recognises them. Together with systems, a device must fit both */
+            kinds?: components["schemas"]["DeviceKind"][];
+            /** @description For a device object: also every device with one of these operating systems, such as android */
+            systems?: components["schemas"]["DeviceSystem"][];
             /** @description Users and groups for a user object. It holds the addresses of their devices, sign-ins and VPN connections */
             users?: string[];
             /** @description Tags for a tag object. It holds the networks of all routes with one of them */

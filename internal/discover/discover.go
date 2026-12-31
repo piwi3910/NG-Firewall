@@ -66,6 +66,7 @@ type record struct {
 	Model       string    `json:"model,omitempty"`
 	About       string    `json:"about,omitempty"`
 	Services    []string  `json:"services,omitempty"`
+	Habit       habit     `json:"habit,omitzero"`
 	asked, woke time.Time
 	reported    bool
 }
@@ -82,6 +83,7 @@ type Device struct {
 	Hostname, Name     string
 	Maker, Model       string
 	Kind               api.DeviceKind
+	System             api.DeviceSystem
 	Connected, Private bool
 	First, Last        time.Time
 }
@@ -102,6 +104,8 @@ type Manager struct {
 	mu      sync.Mutex
 	since   time.Time
 	devices map[string]*record
+	habits  map[string]habit // of devices that are not known yet
+	inside  []diag.Inside
 	changed bool
 	saved   time.Time
 }
@@ -113,7 +117,7 @@ type file struct {
 
 // New continues with the devices in the file at path.
 func New(path string) *Manager {
-	m := &Manager{path: path, dir: makersDir, ports: usual, now: time.Now, again: make(chan struct{}, 1), devices: map[string]*record{}}
+	m := &Manager{path: path, dir: makersDir, ports: usual, now: time.Now, again: make(chan struct{}, 1), devices: map[string]*record{}, habits: map[string]habit{}}
 	b, err := os.ReadFile(path)
 	if err != nil {
 		return m
@@ -148,6 +152,7 @@ func (m *Manager) Run(ctx context.Context, config func() model.Config) {
 	var searched time.Time
 	busy := make(chan struct{}, 1) // one search at a time
 	asking := make(chan struct{}, 8)
+	go m.listen(ctx)
 	for {
 		c := config()
 		s := settings(c)
@@ -156,6 +161,9 @@ func (m *Manager) Run(ctx context.Context, config func() model.Config) {
 			searched = time.Time{}
 		} else {
 			inside := m.Inside(c)
+			m.mu.Lock()
+			m.inside = inside
+			m.mu.Unlock()
 			m.look(ctx, inside)
 			m.expire(model.Int(s.ForgetDays))
 			if !model.Bool(s.ListenOnly) {
@@ -256,7 +264,12 @@ func (m *Manager) look(ctx context.Context, inside []diag.Inside) {
 		}
 	}
 	for mac, r := range m.devices {
-		if n := clean(names[mac]); n != "" && n != r.Hostname {
+		if p, ok := m.habits[mac]; ok {
+			r.Habit, m.changed = p, true
+			delete(m.habits, mac)
+		}
+		// Another DHCP server may know the name, and then only the request has it.
+		if n := clean(cmp.Or(names[mac], r.Habit.Hostname)); n != "" && n != r.Hostname {
 			r.Hostname, m.changed = n, true
 		}
 	}
@@ -302,6 +315,7 @@ func (m *Manager) expire(days int) {
 func (m *Manager) forget() {
 	m.mu.Lock()
 	defer m.mu.Unlock()
+	m.inside, m.habits = nil, map[string]habit{}
 	if m.since.IsZero() && len(m.devices) == 0 {
 		return
 	}
@@ -493,7 +507,7 @@ func (m *Manager) List() []Device {
 	for _, mac := range slices.Sorted(maps.Keys(m.devices)) {
 		r := m.devices[mac]
 		d := Device{MAC: mac, Interface: r.Interface, Hostname: r.Hostname, Name: r.Name, Maker: r.Maker, Model: r.Model,
-			Kind: r.kind(), Connected: now.Sub(r.Last) < connected, Private: private(mac), First: r.First, Last: r.Last}
+			Kind: r.kind(), System: r.system(), Connected: now.Sub(r.Last) < connected, Private: private(mac), First: r.First, Last: r.Last}
 		as := slices.Clone(r.Addresses)
 		slices.SortStableFunc(as, func(a, b address) int {
 			return cmp.Or(b.Last.Compare(a.Last), cmp.Compare(strings.Count(a.Address, ":"), strings.Count(b.Address, ":")), cmp.Compare(a.Address, b.Address))

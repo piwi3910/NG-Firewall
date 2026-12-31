@@ -54,6 +54,8 @@ type dynEntry struct {
 type live struct {
 	source  string // what the contents were made from; a change discards them
 	ranges  []ipset.Range
+	macs    []string // of devices that were recognised
+	by      string   // who filled it through the API
 	dynamic []dynEntry
 	updated time.Time
 	next    time.Time
@@ -65,6 +67,8 @@ type live struct {
 type saved struct {
 	Source  string     `json:"source"`
 	Ranges  []string   `json:"ranges,omitempty"`
+	MACs    []string   `json:"macs,omitempty"`
+	By      string     `json:"by,omitempty"`
 	Dynamic []dynEntry `json:"dynamic,omitempty"`
 	Updated time.Time  `json:"updated"`
 }
@@ -76,7 +80,9 @@ type Manager struct {
 	client   *http.Client
 	onChange func()
 	// Users finds the addresses that users and groups have now.
-	Users     func(c model.Config, names []string) []ipset.Range
+	Users func(c model.Config, names []string) []ipset.Range
+	// Found lists the devices that were recognised on the network.
+	Found     func() []Found
 	countries sync.Mutex // the file with the addresses of countries
 	addresses func(name string) ([]netip.Prefix, error)
 	run       runner
@@ -108,7 +114,7 @@ func New(path string, onChange func()) *Manager {
 		return m
 	}
 	for name, s := range all {
-		l := &live{source: s.Source, dynamic: s.Dynamic, updated: s.Updated}
+		l := &live{source: s.Source, macs: s.MACs, by: s.By, dynamic: s.Dynamic, updated: s.Updated}
 		for _, v := range s.Ranges {
 			if r, err := ipset.Parse(v); err == nil {
 				l.ranges = append(l.ranges, r)
@@ -240,7 +246,7 @@ func (m *Manager) resolve(c model.Config) Contents {
 		if !ok || depth > len(defs) {
 			return nil
 		}
-		var rs []ipset.Range
+		var rs, hardware []ipset.Range
 		switch a.Type {
 		case api.AddressTypeStatic:
 			for _, v := range model.List(a.Values) {
@@ -251,10 +257,11 @@ func (m *Manager) resolve(c model.Config) Contents {
 		case api.AddressTypeGroup:
 			for _, n := range model.List(a.Members) {
 				rs = append(rs, get(n, depth+1)...)
+				hardware = append(hardware, out[hardwareOf(n)]...)
 			}
 		default:
 			if l := m.objects[name]; l != nil && l.source == source(c, a) {
-				rs = slices.Clone(l.ranges)
+				rs, hardware = slices.Clone(l.ranges), fromMACs(l.macs)
 				now := time.Now()
 				for _, e := range l.dynamic {
 					if r, err := ipset.Parse(e.Value); err == nil && (e.Expires == nil || e.Expires.After(now)) {
@@ -266,6 +273,9 @@ func (m *Manager) resolve(c model.Config) Contents {
 		}
 		rs = ipset.Merge(rs)
 		out[name] = rs
+		if len(hardware) > 0 {
+			out[hardwareOf(name)] = ipset.Merge(hardware)
+		}
 		return rs
 	}
 	for _, a := range defs {
@@ -441,18 +451,23 @@ func (m *Manager) Status(name string) []api.ObjectStatus {
 			continue
 		}
 		rs := contents[a.Name]
-		s := api.ObjectStatus{Name: a.Name, Type: string(a.Type), Count: len(rs), Entries: []string{}}
+		s := api.ObjectStatus{Name: a.Name, Type: string(a.Type), Live: Live(m.c, a.Name), Count: len(rs), Entries: []string{}}
+		if macs := contents.MACs(m.c, a.Name); len(macs) > 0 {
+			s.Hardware = &macs
+		}
+		by := ""
 		for _, r := range rs[:min(len(rs), 1000)] {
 			s.Entries = append(s.Entries, r.String())
 		}
 		if l := m.objects[a.Name]; l != nil {
-			if !l.updated.IsZero() {
+			if by = l.by; !l.updated.IsZero() {
 				s.Updated = &l.updated
 			}
 			if l.err != "" {
 				s.Error = &l.err
 			}
 		}
+		s.Origin = origin(m.c, a, by)
 		out = append(out, s)
 	}
 	return out
@@ -461,7 +476,7 @@ func (m *Manager) Status(name string) []api.ObjectStatus {
 func (m *Manager) save() {
 	all := map[string]saved{}
 	for name, l := range m.objects {
-		s := saved{Source: l.source, Dynamic: l.dynamic, Updated: l.updated}
+		s := saved{Source: l.source, MACs: l.macs, By: l.by, Dynamic: l.dynamic, Updated: l.updated}
 		for _, r := range l.ranges {
 			s.Ranges = append(s.Ranges, r.String())
 		}
@@ -515,7 +530,13 @@ func (m *Manager) refreshDue(ctx context.Context) time.Duration {
 		wg.Go(func() {
 			slots <- struct{}{}
 			defer func() { <-slots }()
-			rs, err := m.fetch(ctx, c, a)
+			var macs []string
+			var fixed []ipset.Range
+			if m.Found != nil && Recognises(a) {
+				macs, fixed = recognised(c, a, m.Found())
+			}
+			rs, err := m.fetch(ctx, c, a, macs)
+			rs = ipset.Merge(append(rs, fixed...))
 			m.mu.Lock()
 			defer m.mu.Unlock()
 			l := m.objects[a.Name]
@@ -531,8 +552,8 @@ func (m *Manager) refreshDue(ctx context.Context) time.Duration {
 				return
 			}
 			l.err, l.updated, l.next = "", time.Now(), time.Now().Add(every(a))
-			if !slices.Equal(l.ranges, rs) {
-				l.ranges = rs
+			if !slices.Equal(l.ranges, rs) || !slices.Equal(l.macs, macs) {
+				l.ranges, l.macs = rs, macs
 				changed = true
 			}
 		})
@@ -569,7 +590,7 @@ func (m *Manager) refreshDue(ctx context.Context) time.Duration {
 	return max(time.Until(next), 0) + 10*time.Millisecond
 }
 
-func (m *Manager) fetch(ctx context.Context, c model.Config, a api.Address) ([]ipset.Range, error) {
+func (m *Manager) fetch(ctx context.Context, c model.Config, a api.Address, macs []string) ([]ipset.Range, error) {
 	ctx, cancel := context.WithTimeout(ctx, 60*time.Second)
 	defer cancel()
 	switch a.Type {
@@ -578,7 +599,7 @@ func (m *Manager) fetch(ctx context.Context, c model.Config, a api.Address) ([]i
 	case api.AddressTypeZone:
 		return m.behind(ctx, zoneInterfaces(c, a))
 	case api.AddressTypeDevice, api.AddressTypeUser:
-		return m.uses(ctx, objectMACs(c, a))
+		return m.uses(ctx, append(objectMACs(c, a), macs...))
 	case api.AddressTypeTag:
 		return m.tagged(ctx, c, a)
 	case api.AddressTypeCountry:

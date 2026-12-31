@@ -365,6 +365,7 @@ func (s *Server) GetObjects(context.Context, api.GetObjectsRequestObject) (api.G
 func (s *Server) UpdateObject(ctx context.Context, r api.UpdateObjectRequestObject) (api.UpdateObjectResponseObject, error) {
 	from(ctx).detail = strings.TrimSpace(r.Name + " added " + strings.Join(model.List(r.Body.Add), " ") + " removed " + strings.Join(model.List(r.Body.Remove), " "))
 	err := s.engine.Objects().Update(r.Name, model.List(r.Body.Add), model.List(r.Body.Remove), minutes(r.Body.TtlMinutes))
+	s.credit(ctx, r.Name, err)
 	st, err := s.object(r.Name, err)
 	return api.UpdateObject200JSONResponse(st), err
 }
@@ -372,8 +373,16 @@ func (s *Server) UpdateObject(ctx context.Context, r api.UpdateObjectRequestObje
 func (s *Server) ReplaceObject(ctx context.Context, r api.ReplaceObjectRequestObject) (api.ReplaceObjectResponseObject, error) {
 	from(ctx).detail = fmt.Sprintf("%s, %d entries", r.Name, len(r.Body.Entries))
 	err := s.engine.Objects().Replace(r.Name, r.Body.Entries, minutes(r.Body.TtlMinutes))
+	s.credit(ctx, r.Name, err)
 	st, err := s.object(r.Name, err)
 	return api.ReplaceObject200JSONResponse(st), err
+}
+
+// credit remembers who fills an object, for the pages that show it.
+func (s *Server) credit(ctx context.Context, name string, err error) {
+	if c := from(ctx); err == nil && c.Name != "" {
+		s.engine.Objects().Credit(name, c.Name)
+	}
 }
 
 func minutes(n *int) time.Duration { return time.Duration(max(model.Int(n), 0)) * time.Minute }

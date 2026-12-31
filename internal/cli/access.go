@@ -235,7 +235,7 @@ func (c *CLI) showDevices(ctx context.Context, which string) error {
 	}
 	away := 0
 	c.table(func(w io.Writer) {
-		fmt.Fprintln(w, "NAME\tKIND\tMAKER\tADDRESSES\tHARDWARE\tINTERFACE\tUSER\tSEEN")
+		fmt.Fprintln(w, "NAME\tKIND\tSYSTEM\tMAKER\tADDRESSES\tHARDWARE\tINTERFACE\tUSER\tSEEN")
 		for _, d := range ds {
 			seen := "now"
 			if d.Connected != nil && !*d.Connected {
@@ -244,14 +244,17 @@ func (c *CLI) showDevices(ctx context.Context, which string) error {
 				}
 				seen = when(d.LastSeen)
 			}
-			kind, user := "-", or(d.User, "-")
+			kind, system, user := "-", "-", or(d.User, "-")
 			if d.Kind != nil {
 				kind = string(*d.Kind)
+			}
+			if d.System != nil {
+				system = string(*d.System)
 			}
 			if d.Source != nil && *d.Source != "device" {
 				user += " (" + *d.Source + ")"
 			}
-			fmt.Fprintf(w, "%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\n", or(d.Name, "-"), kind, or(d.Maker, "-"), strings.Join(d.Addresses, ", "), or(d.Mac, "-"), or(d.Interface, "-"), user, seen)
+			fmt.Fprintf(w, "%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\n", or(d.Name, "-"), kind, system, or(d.Maker, "-"), strings.Join(d.Addresses, ", "), or(d.Mac, "-"), or(d.Interface, "-"), user, seen)
 		}
 	})
 	if away > 0 && which == "" {

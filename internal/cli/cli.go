@@ -452,7 +452,7 @@ func (c *CLI) show(ctx context.Context, ws []string) error {
 			return err
 		}
 		c.table(func(w io.Writer) {
-			fmt.Fprintln(w, "OBJECT\tTYPE\tENTRIES\tCONTENTS")
+			fmt.Fprintln(w, "OBJECT\tTYPE\tCONTENTS\tENTRIES\tNOW")
 			for _, o := range s {
 				if arg(ws, 1) != "" && arg(ws, 1) != o.Name {
 					continue
@@ -462,12 +462,21 @@ func (c *CLI) show(ctx context.Context, ws []string) error {
 				if len(show) > 3 && arg(ws, 1) == "" {
 					show, more = show[:3], ", ..."
 				}
-				fmt.Fprintf(w, "%s\t%s\t%d\t%s%s\n", o.Name, o.Type, o.Count, strings.Join(show, ", "), more)
+				contents := "static"
+				if o.Live {
+					contents = "dynamic"
+				}
+				fmt.Fprintf(w, "%s\t%s\t%s\t%d\t%s%s\n", o.Name, o.Type, contents, o.Count, strings.Join(show, ", "), more)
 				if o.Error != nil {
-					fmt.Fprintf(w, "\t\t\tLast update failed: %s\n", *o.Error)
+					fmt.Fprintf(w, "\t\t\t\tLast update failed: %s\n", *o.Error)
 				}
 			}
 		})
+		for _, o := range s {
+			if arg(ws, 1) == o.Name {
+				fmt.Fprintln(c.Out, "From:", o.Origin)
+			}
+		}
 	case "routes":
 		var s api.RouteTable
 		p := api.GetRoutesParams{}

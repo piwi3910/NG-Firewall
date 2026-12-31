@@ -1375,6 +1375,36 @@ func (e DeviceKind) Valid() bool {
 	}
 }
 
+// Defines values for DeviceSystem.
+const (
+	DeviceSystemAndroid  DeviceSystem = "android"
+	DeviceSystemChromeos DeviceSystem = "chromeos"
+	DeviceSystemIos      DeviceSystem = "ios"
+	DeviceSystemLinux    DeviceSystem = "linux"
+	DeviceSystemMacos    DeviceSystem = "macos"
+	DeviceSystemWindows  DeviceSystem = "windows"
+)
+
+// Valid indicates whether the value is a known member of the DeviceSystem enum.
+func (e DeviceSystem) Valid() bool {
+	switch e {
+	case DeviceSystemAndroid:
+		return true
+	case DeviceSystemChromeos:
+		return true
+	case DeviceSystemIos:
+		return true
+	case DeviceSystemLinux:
+		return true
+	case DeviceSystemMacos:
+		return true
+	case DeviceSystemWindows:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for DhcpServerIpv6.
 const (
 	DhcpServerIpv6Assigned  DhcpServerIpv6 = "assigned"
@@ -3369,6 +3399,9 @@ type Address struct {
 	// Interfaces Interfaces whose IPv4 and IPv6 networks an interface object holds
 	Interfaces *[]string `json:"interfaces,omitempty"`
 
+	// Kinds For a device object: also every device of these kinds, as the firewall recognises them. Together with systems, a device must fit both
+	Kinds *[]DeviceKind `json:"kinds,omitempty"`
+
 	// Members Objects joined by a group
 	Members *[]string `json:"members,omitempty"`
 
@@ -3377,6 +3410,9 @@ type Address struct {
 
 	// RefreshMinutes How often to update a dns or feed object
 	RefreshMinutes *int `json:"refreshMinutes,omitempty"`
+
+	// Systems For a device object: also every device with one of these operating systems, such as android
+	Systems *[]DeviceSystem `json:"systems,omitempty"`
 
 	// Tags Tags for a tag object. It holds the networks of all routes with one of them
 	Tags *[]string `json:"tags,omitempty"`
@@ -4603,7 +4639,7 @@ type Device struct {
 	// Description Free text
 	Description *string `json:"description,omitempty"`
 
-	// Kind What it is shown as. Empty means what the firewall finds out
+	// Kind What sort of device it is. Empty means what the firewall finds out, and a value here wins over that
 	Kind *DeviceKind `json:"kind,omitempty"`
 
 	// Macs Hardware addresses, for devices on a network of this firewall
@@ -4611,6 +4647,9 @@ type Device struct {
 
 	// Name Letters, digits, dash and underscore, starting with a letter
 	Name Name `json:"name"`
+
+	// System Its operating system. Empty means what the firewall finds out, and a value here wins over that
+	System *DeviceSystem `json:"system,omitempty"`
 
 	// User User the device belongs to
 	User *string `json:"user,omitempty"`
@@ -4706,6 +4745,12 @@ type DeviceStatus struct {
 	// Connected Answered within the last minutes
 	Connected *bool `json:"connected,omitempty"`
 
+	// DetectedKind What the firewall found out by itself, where the configuration says another kind
+	DetectedKind *DeviceKind `json:"detectedKind,omitempty"`
+
+	// DetectedSystem What the firewall found out by itself, where the configuration says another system
+	DetectedSystem *DeviceSystem `json:"detectedSystem,omitempty"`
+
 	// Device Name in the configuration
 	Device    *string    `json:"device,omitempty"`
 	FirstSeen *time.Time `json:"firstSeen,omitempty"`
@@ -4728,7 +4773,7 @@ type DeviceStatus struct {
 	// Name The best name there is: from the configuration, from DHCP, or what the device calls itself
 	Name *string `json:"name,omitempty"`
 
-	// Objects Address objects that hold this device by its name
+	// Objects Address objects that hold this device by its name, or by its kind and system
 	Objects *[]string `json:"objects,omitempty"`
 
 	// PrivateAddress The hardware address is made up, as phones do for each network. It can change
@@ -4737,10 +4782,16 @@ type DeviceStatus struct {
 	// Source How the user is known, such as device, sign-in or vpn
 	Source *string `json:"source,omitempty"`
 
+	// System Operating system of a device. ios is an iPhone or iPad
+	System *DeviceSystem `json:"system,omitempty"`
+
 	// User Whose traffic this is in policies
 	User *string `json:"user,omitempty"`
 	Zone *string `json:"zone,omitempty"`
 }
+
+// DeviceSystem Operating system of a device. ios is an iPhone or iPad
+type DeviceSystem string
 
 // DeviceTraffic defines model for DeviceTraffic.
 type DeviceTraffic struct {
@@ -6191,8 +6242,17 @@ type ObjectStatus struct {
 	Entries []string `json:"entries"`
 
 	// Error Why the last update failed. The previous contents stay in force
-	Error   *string    `json:"error,omitempty"`
-	Name    string     `json:"name"`
+	Error *string `json:"error,omitempty"`
+
+	// Hardware Hardware addresses that belong to the object
+	Hardware *[]string `json:"hardware,omitempty"`
+
+	// Live The contents come from somewhere else and change while the firewall runs. Nobody edits them by hand
+	Live bool   `json:"live"`
+	Name string `json:"name"`
+
+	// Origin Where the contents come from, in words
+	Origin  string     `json:"origin"`
 	Type    string     `json:"type"`
 	Updated *time.Time `json:"updated,omitempty"`
 }

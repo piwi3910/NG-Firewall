@@ -16,6 +16,7 @@ import (
 	"github.com/piwi3910/NG-Firewall/internal/discover"
 	"github.com/piwi3910/NG-Firewall/internal/identity"
 	"github.com/piwi3910/NG-Firewall/internal/model"
+	"github.com/piwi3910/NG-Firewall/internal/objects"
 	"github.com/piwi3910/NG-Firewall/internal/traffic"
 )
 
@@ -56,6 +57,13 @@ func hardware(ctx context.Context) map[string]string {
 // UseDiscovery takes what finds devices.
 func (s *Server) UseDiscovery(m *discover.Manager) {
 	s.Discovery = m
+	s.engine.Objects().Found = func() []objects.Found {
+		var out []objects.Found
+		for _, d := range m.List() {
+			out = append(out, objects.Found{MAC: d.MAC, Kind: d.Kind, System: d.System})
+		}
+		return out
+	}
 	m.Inside = inside
 	m.Neighbours = func(ctx context.Context) ([]discover.Neighbour, error) {
 		seen, err := neighbours(ctx)
@@ -124,9 +132,8 @@ func devices(c model.Config, found []discover.Device, known []identity.Known) []
 		if d.Name != "" && given[d.MAC] == "" && (d.Hostname == "" || strings.Contains(d.Name, " ")) {
 			x.Name = &d.Name
 		}
-		if d.Kind != "" {
-			x.Kind = &d.Kind
-		}
+		kind, system := d.Kind, d.System
+		var in []string
 		if d.Private {
 			x.PrivateAddress = &d.Private
 		}
@@ -138,22 +145,36 @@ func devices(c model.Config, found []discover.Device, known []identity.Known) []
 				continue
 			}
 			x.Device, x.Name = &k.Name, &k.Name
-			if k.Kind != nil {
-				x.Kind = k.Kind
+			kind, system = objects.As(k, objects.Found{Kind: d.Kind, System: d.System})
+			if kind != d.Kind && d.Kind != "" {
+				x.DetectedKind = &d.Kind
+			}
+			if system != d.System && d.System != "" {
+				x.DetectedSystem = &d.System
 			}
 			if model.Str(k.User) != "" {
 				x.User, x.Source = k.User, model.Ptr("device")
 			}
-			var in []string
 			for _, a := range c.Addresses {
 				if a.Type == api.AddressTypeDevice && slices.Contains(model.List(a.Devices), k.Name) {
 					in = append(in, a.Name)
 				}
 			}
-			if len(in) > 0 {
-				x.Objects = &in
-			}
 			break
+		}
+		if kind != "" {
+			x.Kind = &kind
+		}
+		if system != "" {
+			x.System = &system
+		}
+		for _, a := range c.Addresses {
+			if objects.Fits(a, kind, system) && !slices.Contains(in, a.Name) {
+				in = append(in, a.Name)
+			}
+		}
+		if len(in) > 0 {
+			x.Objects = &in
 		}
 		for _, a := range x.Addresses {
 			if n, ok := byAddr[a]; !ok || d.Connected && !model.Bool(list[n].Connected) {
