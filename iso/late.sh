@@ -32,3 +32,6 @@ efi=/sys/firmware/efi/efivars
 if [ -d $efi ] && [ -z "$(ls /target$efi 2>/dev/null)" ]; then mount -t efivarfs efivarfs /target$efi || true; fi
 # Systems A and B, and a boot menu that undoes an update that does not work.
 in-target /usr/lib/ngfw/ngfw-update setup
+# With several drives, everything can be on two of them from the start. The
+# firewall works without, so this is no reason to stop.
+sh /cdrom/ngfw/mirror.sh || echo "The drives are not mirrored. Do it later on the page Drives." >/dev/console

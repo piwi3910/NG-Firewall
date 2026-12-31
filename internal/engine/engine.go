@@ -612,30 +612,74 @@ type Loader interface {
 	Loaded(n int, c, running model.Config) (model.Config, error)
 }
 
-// Load copies a committed version into the draft. Users keep the passwords,
-// second factors, tokens and SSH keys they have now.
-func (e *Engine) Load(n int, guards ...Guard) (api.Draft, error) {
-	e.mu.Lock()
-	defer e.mu.Unlock()
+// earlier returns what the firewall would use after going back to version n.
+// Users keep the passwords, second factors, tokens and SSH keys they have now.
+func (e *Engine) earlier(n int) (model.Config, error) {
 	v, err := e.readVersion(n)
 	if err != nil {
-		return api.Draft{}, err
+		return v.Config, err
 	}
 	model.CopyCredentials(&v.Config, e.running.Config)
 	for _, f := range e.follow {
 		if l, ok := f.(Loader); ok {
 			if v.Config, err = l.Loaded(n, v.Config, e.running.Config); err != nil {
-				return api.Draft{}, err
+				return v.Config, err
 			}
 		}
 	}
-	if err := ask(guards, e.draft.Config, v.Config); err != nil {
+	return v.Config, nil
+}
+
+// Load copies a committed version into the draft.
+func (e *Engine) Load(n int, guards ...Guard) (api.Draft, error) {
+	e.mu.Lock()
+	defer e.mu.Unlock()
+	c, err := e.earlier(n)
+	if err != nil {
 		return api.Draft{}, err
 	}
-	if err := e.saveDraft(v.Config); err != nil {
+	if err := ask(guards, e.draft.Config, c); err != nil {
+		return api.Draft{}, err
+	}
+	if err := e.saveDraft(c); err != nil {
 		return api.Draft{}, err
 	}
 	return e.view(), nil
+}
+
+// Restore commits an earlier version again. It replaces the draft, which must
+// still have the given revision, but only if the commit works.
+func (e *Engine) Restore(ctx context.Context, user string, n, revision int, comment string, confirm time.Duration, guards ...Guard) (api.Version, error) {
+	e.mu.Lock()
+	defer e.mu.Unlock()
+	none := api.Version{}
+	if revision != e.draft.Revision {
+		return none, ErrConflict
+	}
+	if e.state.Pending != nil {
+		return none, ErrPending
+	}
+	c, err := e.earlier(n)
+	if err != nil {
+		return none, err
+	}
+	if p := model.Validate(c); len(p) > 0 {
+		return none, Problems(p)
+	}
+	if e.fault == "" && len(model.Diff(e.running.Config, c)) == 0 {
+		return none, ErrNoChanges
+	}
+	if err := ask(guards, e.running.Config, c); err != nil {
+		return none, err
+	}
+	if comment == "" {
+		comment = fmt.Sprintf("Back to version %d", n)
+	}
+	v, err := e.commit(ctx, user, comment, c, confirm, &draft{Revision: e.draft.Revision + 1, Config: model.Clone(c)})
+	if err == nil {
+		e.takeDraft()
+	}
+	return v, err
 }
 
 // Commit makes the draft the running configuration. With confirm above zero,
@@ -895,8 +939,8 @@ func (e *Engine) History() ([]api.Version, error) {
 	return out, nil
 }
 
-// Version returns one committed version and its difference from the version
-// it was made from.
+// Version returns one committed version, its difference from the version it was
+// made from, and what going back to it would change now.
 func (e *Engine) Version(n int) (api.VersionDetail, error) {
 	e.mu.Lock()
 	defer e.mu.Unlock()
@@ -907,6 +951,13 @@ func (e *Engine) Version(n int) (api.VersionDetail, error) {
 	d := api.VersionDetail{Info: e.info(v), Config: model.MaskSecrets(v.Config), Changes: []api.Change{}}
 	if base, err := e.readVersion(v.Base); err == nil {
 		d.Changes = model.Diff(base.Config, v.Config)
+	}
+	if !d.Info.Current {
+		c, err := e.earlier(n)
+		if err != nil {
+			return api.VersionDetail{}, err
+		}
+		d.Restore = &api.RestorePreview{Changes: model.Diff(e.running.Config, c), Problems: model.Validate(c)}
 	}
 	return d, nil
 }

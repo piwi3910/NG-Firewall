@@ -55,7 +55,7 @@ func GuestName(c Config) string {
 		if x.Name != Str(g.Certificate) {
 			continue
 		}
-		for _, d := range x.Domains {
+		for _, d := range CertificateNames(x) {
 			if !strings.HasPrefix(d, "*.") {
 				return strings.ToLower(strings.TrimSuffix(d, "."))
 			}

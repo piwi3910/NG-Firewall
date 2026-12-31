@@ -2,6 +2,7 @@ package cli
 
 import (
 	"encoding/json"
+	"fmt"
 	"io"
 	"net/http"
 	"net/http/httptest"
@@ -254,6 +255,62 @@ func TestCommitGoesBack(t *testing.T) {
 		srv.Close()
 		if got != want {
 			t.Errorf("%s waits %d minutes, want %d", line, got, want)
+		}
+	}
+}
+
+func TestRollback(t *testing.T) {
+	for _, x := range []struct {
+		line, sent, says string
+		edits            int
+	}{
+		{"rollback 1", "POST /config/draft/load", "Version 4 is in the draft", 0},
+		{"rollback 1 commit", "POST /config/history/4/restore 5", "Version 6 is running", 0},
+		{`roll 2 com perm comment "x"`, "POST /config/history/3/restore 0", "Version 6 is running", 0},
+		{"rollback 1 commit check", "", "old-name", 0},
+		{"rollback 1", "", "type discard first", 2},
+		{"rollback 1 commit", "", "type discard first", 2},
+		{"rollback 0", "POST /config/draft/load", "Version 5 is in the draft", 2},
+		{"rollback 0 commit", "", "already running", 0},
+		{"rollback 7", "", "no such version", 0},
+		{"rollback 1 now", "", "only commit", 0},
+	} {
+		sent := ""
+		srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			old := "old-name"
+			change := api.Change{Kind: "changed", Path: []string{"system", "hostname"}, After: &old}
+			d := api.Draft{Revision: 7, Config: engine.FirstConfig([]string{"eth0", "eth1"}), Changes: slices.Repeat([]api.Change{change}, x.edits)}
+			if r.Method == http.MethodPost {
+				sent = r.Method + " " + r.URL.Path
+			}
+			var v any = d
+			switch {
+			case r.URL.Path == "/config/history":
+				v = []api.Version{{Version: 6}, {Version: 5, Current: true}, {Version: 4}, {Version: 3}}
+			case strings.HasSuffix(r.URL.Path, "/restore"):
+				var q api.CommitRequest
+				if err := json.NewDecoder(r.Body).Decode(&q); err != nil || q.Revision != 7 {
+					t.Errorf("%s sent %+v, %v", x.line, q, err)
+				}
+				sent += fmt.Sprintf(" %d", *q.ConfirmMinutes)
+				v = api.Version{Version: 6}
+			case strings.HasPrefix(r.URL.Path, "/config/history/"):
+				v = api.VersionDetail{Restore: &api.RestorePreview{Changes: []api.Change{change}}}
+			}
+			_ = json.NewEncoder(w).Encode(v)
+		}))
+		client, err := api.NewClient(srv.URL)
+		if err != nil {
+			t.Fatal(err)
+		}
+		var out strings.Builder
+		c := &CLI{Client: client, Out: &out, configuring: true}
+		if _, err := c.Run(t.Context(), x.line); err != nil {
+			fmt.Fprint(&out, err)
+		}
+		srv.Close()
+		if sent != x.sent || !strings.Contains(out.String(), x.says) {
+			t.Errorf("%s: sent %q, said %q", x.line, sent, out.String())
 		}
 	}
 }

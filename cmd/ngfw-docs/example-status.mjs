@@ -64,6 +64,11 @@ export const status = {
       { protocol: "tcp", state: "established", source: "192.168.1.10", sourcePort: 38220, destination: "203.0.113.5", destinationPort: 22, translatedSource: "198.51.100.10", sentBytes: 88e6, receivedBytes: 0.9e6, fastPath: false, expiresSeconds: 86000 },
     ],
   },
+  "/certificates": () => [
+    { name: "home", domains: ["*.home.example.com"], state: "valid", issuer: "Let's Encrypt E7", expires: ago(-81 * day), next: ago(-51 * day) },
+    { name: "shop", domains: ["shop.example.com"], state: "valid", issuer: "Let's Encrypt E7", expires: ago(-62 * day), next: ago(-32 * day) },
+    { name: "photos", domains: ["photos.example.com"], state: "requesting", selfSigned: true },
+  ],
   "/status/leases": () => [
     { address: "192.168.1.120", mac: "02:00:00:00:00:20", hostname: "laptop", expires: ago(-600) },
     { address: "192.168.1.131", mac: "02:00:00:00:00:31", hostname: "television", expires: ago(-420) },
@@ -77,6 +82,17 @@ export const status = {
     { version: 11, time: ago(3 * day), user: "admin", comment: "Port forward for the game server", current: false },
     { version: 10, time: ago(9 * day), user: "ann", current: false },
   ],
+  "/config/history/11": () => ({
+    info: { version: 11, time: ago(3 * day), user: "admin", comment: "Port forward for the game server", current: false },
+    changes: [{ kind: "added", path: ["portForwards", "game"] }],
+    restore: {
+      changes: [
+        { kind: "removed", path: ["zones", "guest"] },
+        { kind: "removed", path: ["policies", "guest-internet"] },
+      ],
+      problems: [],
+    },
+  }),
   "/objects": () => [
     { name: "admins", type: "static", count: 1, entries: ["192.168.1.20"] },
     { name: "servers", type: "static", count: 2, entries: ["192.168.1.10", "192.168.1.20-192.168.1.30"] },
@@ -94,6 +110,13 @@ export const status = {
     online: { version: "0.2.0", built: ago(2 * day), size: 912e6, newer: true },
     checked: ago(90),
   }),
+  "/status/drives": {
+    supported: true, state: "single",
+    drives: [
+      { name: "sda", size: 256060514304, model: "Example SSD 256GB", serial: "EX256-0001", state: "system" },
+      { name: "sdb", size: 256060514304, model: "Example SSD 256GB", serial: "EX256-0002", state: "free" },
+    ],
+  },
   "/status/alerts": () => [
     { time: ago(35), event: "link", message: "eth2 has no link" },
     { time: ago(2 * day), event: "commit", message: "admin committed version 12" },
