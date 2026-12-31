@@ -4,7 +4,7 @@ import { type ReactNode, StrictMode, useState } from "react";
 import { createRoot } from "react-dom/client";
 import { BrowserRouter, Navigate, NavLink, Route, Routes as Pages } from "react-router";
 import { ApiError, home, take, useRights, useSession, useStatus } from "./api";
-import { ScopeBanner, ScopeChoice } from "./central";
+import { Global, ScopeBanner, ScopeChoice } from "./central";
 import { CommitBar } from "./commit";
 import "./index.css";
 import { Account, TwoFactor } from "./pages/account";
@@ -45,34 +45,34 @@ import { WebFirewall } from "./pages/webfirewall";
 import { applyTheme, useTheme } from "./theme";
 import { Button, IconButton, PageHead } from "./ui";
 
-const menu: { to: string; label: string; icon: LucideIcon; page: ReactNode; group?: string; manage?: boolean; /** Can be shared with several firewalls. */ share?: boolean }[] = [
+const menu: { to: string; label: string; icon: LucideIcon; page: ReactNode; group?: string; manage?: boolean; /** Can be shared with several firewalls. */ share?: boolean; /** Parts of the configuration with settings that this page edits. */ of?: string[] }[] = [
   { to: "/", label: "Overview", icon: Activity, page: <Overview /> },
   { to: "/policies", label: "Policies", icon: Shield, page: <Policies />, group: "Firewall", share: true },
-  { to: "/nat", label: "NAT", icon: ArrowLeftRight, page: <Nat />, share: true },
+  { to: "/nat", label: "NAT", icon: ArrowLeftRight, page: <Nat />, share: true, of: ["nat64"] },
   { to: "/addresses", label: "Address objects", icon: Tags, page: <Addresses />, share: true },
   { to: "/services", label: "Services", icon: Plug, page: <Services />, share: true },
   { to: "/tags", label: "Traffic tags", icon: Tag, page: <TrafficTags />, share: true },
-  { to: "/apps", label: "Apps", icon: AppWindow, page: <Apps />, share: true },
-  { to: "/ips", label: "Intrusion prevention", icon: Bug, page: <Ips />, share: true },
-  { to: "/dns-filtering", label: "DNS filtering", icon: Funnel, page: <DnsFilter />, share: true },
-  { to: "/decryption", label: "Decryption", icon: LockOpen, page: <Decryption />, share: true },
-  { to: "/threats", label: "Threat blocking", icon: ShieldBan, page: <Threats />, share: true },
+  { to: "/apps", label: "Apps", icon: AppWindow, page: <Apps />, share: true, of: ["system"] },
+  { to: "/ips", label: "Intrusion prevention", icon: Bug, page: <Ips />, share: true, of: ["ips"] },
+  { to: "/dns-filtering", label: "DNS filtering", icon: Funnel, page: <DnsFilter />, share: true, of: ["dnsFilter"] },
+  { to: "/decryption", label: "Decryption", icon: LockOpen, page: <Decryption />, share: true, of: ["decryption"] },
+  { to: "/threats", label: "Threat blocking", icon: ShieldBan, page: <Threats />, share: true, of: ["threatBlocking"] },
   { to: "/log", label: "Log", icon: List, page: <Log /> },
   { to: "/published", label: "Published services", icon: Globe, page: <PublishedServices />, group: "Publishing" },
-  { to: "/web-firewall", label: "Web firewall", icon: ShieldAlert, page: <WebFirewall /> },
-  { to: "/certificates", label: "Certificates", icon: BadgeCheck, page: <Certificates /> },
+  { to: "/web-firewall", label: "Web firewall", icon: ShieldAlert, page: <WebFirewall />, of: ["webFirewall"] },
+  { to: "/certificates", label: "Certificates", icon: BadgeCheck, page: <Certificates />, of: ["acme"] },
   { to: "/interfaces", label: "Interfaces", icon: Cable, page: <Interfaces />, group: "Network" },
   { to: "/zones", label: "Zones", icon: Boxes, page: <Zones /> },
   { to: "/routes", label: "Static routes", icon: RouteIcon, page: <Routes />, share: true },
   { to: "/policy-routes", label: "Policy routes", icon: Split, page: <PolicyRoutes />, share: true },
-  { to: "/routing", label: "Routing protocols", icon: Waypoints, page: <Protocols /> },
-  { to: "/sdwan", label: "SD-WAN", icon: Workflow, page: <Sdwan />, share: true },
+  { to: "/routing", label: "Routing protocols", icon: Waypoints, page: <Protocols />, of: ["routing"] },
+  { to: "/sdwan", label: "SD-WAN", icon: Workflow, page: <Sdwan />, share: true, of: ["sdwan"] },
   { to: "/vrfs", label: "VRFs", icon: Layers, page: <Vrfs /> },
   { to: "/dhcp", label: "DHCP", icon: Network, page: <Dhcp /> },
   { to: "/vpn", label: "VPN", icon: Globe, page: <Vpn /> },
   { to: "/shaping", label: "Traffic shaping", icon: Gauge, page: <Shaping /> },
   { to: "/dynamic-dns", label: "Dynamic DNS", icon: AtSign, page: <DynamicDns /> },
-  { to: "/discovery", label: "Discovery and TV", icon: Cast, page: <Discovery /> },
+  { to: "/discovery", label: "Discovery and TV", icon: Cast, page: <Discovery />, of: ["mdns", "igmpProxy"] },
   { to: "/live", label: "Live traffic", icon: ChartNoAxesColumn, page: <LiveTraffic />, group: "Diagnosis" },
   { to: "/troubleshoot", label: "Troubleshoot", icon: Stethoscope, page: <Troubleshoot /> },
   { to: "/alerts", label: "Alerts", icon: Bell, page: <Alerts />, share: true },
@@ -84,19 +84,19 @@ const menu: { to: string; label: string; icon: LucideIcon; page: ReactNode; grou
   { to: "/modules", label: "Modules", icon: Puzzle, page: <Modules /> },
   { to: "/users", label: "Users and groups", icon: UsersIcon, page: <Users />, group: "Access", manage: true },
   { to: "/devices", label: "Devices", icon: Smartphone, page: <Devices /> },
-  { to: "/guests", label: "Guest Wi-Fi", icon: Wifi, page: <Guests /> },
-  { to: "/sign-in", label: "Sign-in", icon: KeyRound, page: <SignInSettings />, manage: true, share: true },
-  { to: "/radius", label: "Wi-Fi accounts", icon: Wifi, page: <RadiusPage /> },
-  { to: "/bastion", label: "SSH bastion", icon: SquareTerminal, page: <Bastion />, manage: true },
+  { to: "/guests", label: "Guest Wi-Fi", icon: Wifi, page: <Guests />, of: ["guestAccess"] },
+  { to: "/sign-in", label: "Sign-in", icon: KeyRound, page: <SignInSettings />, manage: true, share: true, of: ["signIn"] },
+  { to: "/radius", label: "Wi-Fi accounts", icon: Wifi, page: <RadiusPage />, of: ["radius"] },
+  { to: "/bastion", label: "SSH bastion", icon: SquareTerminal, page: <Bastion />, manage: true, of: ["bastion"] },
   { to: "/audit", label: "Audit record", icon: ScrollText, page: <Audit />, manage: true },
   { to: "/assistant", label: "Assistant", icon: Sparkles, page: <Assistant />, group: "Assistant", manage: true },
-  { to: "/assistant-settings", label: "Assistant settings", icon: SlidersHorizontal, page: <AssistantSettings />, manage: true },
-  { to: "/system", label: "System", icon: Settings, page: <System />, group: "Firewall itself", share: true },
+  { to: "/assistant-settings", label: "Assistant settings", icon: SlidersHorizontal, page: <AssistantSettings />, manage: true, of: ["assistant"] },
+  { to: "/system", label: "System", icon: Settings, page: <System />, group: "Firewall itself", share: true, of: ["system", "dns", "ntp"] },
   { to: "/ups", label: "Battery backup", icon: BatteryCharging, page: <Ups /> },
-  { to: "/updates", label: "Updates", icon: Download, page: <Updates />, share: true },
+  { to: "/updates", label: "Updates", icon: Download, page: <Updates />, share: true, of: ["updates"] },
   { to: "/central", label: "Central management", icon: Building2, page: <Central /> },
   { to: "/cluster", label: "Cluster", icon: Layers2, page: <Cluster /> },
-  { to: "/telemetry", label: "Telemetry", icon: Radio, page: <TelemetryPage />, share: true },
+  { to: "/telemetry", label: "Telemetry", icon: Radio, page: <TelemetryPage />, share: true, of: ["telemetry"] },
   { to: "/history", label: "History", icon: Clock, page: <History /> },
 ];
 
@@ -168,7 +168,16 @@ function Shell({ user }: { user: string }) {
         <main className="mx-auto max-w-[var(--az-content-max)] p-5 md:p-9">
           <Pages>
             {shown.map((m) => (
-              <Route key={m.to} path={m.to} element={m.page} />
+              <Route
+                key={m.to}
+                path={m.to}
+                element={
+                  <>
+                    {m.of && <Global of={m.of} />}
+                    {m.page}
+                  </>
+                }
+              />
             ))}
             {scope.kind === "own" && <Route path="/account" element={<Account />} />}
             {scope.kind === "shared" && look && <Route path="/" element={<Navigate to="/policies" replace />} />}

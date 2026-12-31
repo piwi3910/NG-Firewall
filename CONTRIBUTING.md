@@ -190,6 +190,24 @@ Look at the page in both themes and at 390 pixels wide.
 a virtual machine when your own kernel lacks something. Do not skip a failing
 test.
 
+## 7. Documentation: `docs/`
+
+Every feature has a page for its users: what it does, a short example, how to see
+that it works, and what it cannot do. Change the page in the same pull request as the
+feature. A new page goes into `nav` in `mkdocs.yml`, and a new feature into the table in
+`README.md`.
+
+- The lists of settings and commands are made from the code by `make docs`. So
+  write descriptions in `api/openapi.yaml` and help texts for somebody who reads
+  them there.
+- Start examples with `fw>` or `fw#`. `make test` checks that these commands and
+  settings exist. For the pages in `whole` in `internal/cli/reference_test.go` it
+  also checks that a firewall accepts the examples together.
+- Use documentation addresses, such as 192.0.2.1, 198.51.100.1, 203.0.113.1,
+  2001:db8:: and example.com.
+
+`main` publishes the website, https://piwi3910.github.io/NG-Firewall/.
+
 ## Pull requests
 
 Work on your own branch and keep it to one feature. In lists where several

@@ -51,6 +51,18 @@ func VrfTable(name string) int {
 	return 10000 + int(h.Sum32()%9000)
 }
 
+// Canonical writes an address or network in the usual short form, which other
+// programs use when they tell about it. Anything else stays as it is.
+func Canonical(s string) string {
+	if a, err := netip.ParseAddr(s); err == nil {
+		return a.String()
+	}
+	if p, err := netip.ParsePrefix(s); err == nil {
+		return p.String()
+	}
+	return s
+}
+
 // RoutingIn is the routing configuration of one routing table. All parts are
 // set; those that are off are empty.
 type RoutingIn struct {
@@ -548,7 +560,6 @@ func (v *checker) between(path []string, n *int, low, high int) {
 func (v *checker) routing() {
 	ifaces, addrs := named(v)
 	vrfOf := VrfOf(v.c)
-	as := 0
 	for _, r := range RoutingTables(v.c) {
 		p := func(f ...string) []string {
 			if r.Vrf == "" {
@@ -588,12 +599,7 @@ func (v *checker) routing() {
 		}
 
 		// BGP
-		if r.HasBgp() {
-			if as != 0 && as != Int(r.Bgp.As) && r.Vrf == "" {
-				v.add(p("bgp", "as"), "The autonomous system differs from the one of another VRF")
-			}
-			as = Int(r.Bgp.As)
-		} else if len(List(r.Bgp.Neighbors)) > 0 {
+		if !r.HasBgp() && len(List(r.Bgp.Neighbors)) > 0 {
 			v.add(p("bgp", "as"), "Set the autonomous system number of this firewall")
 		}
 		v.between(p("bgp", "as"), r.Bgp.As, 1, 1<<32-1)

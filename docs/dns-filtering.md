@@ -1,0 +1,31 @@
+# DNS filtering
+
+Blocks the names of advertising, malware and other sites for every device that
+asks the firewall, so for all zones with `dns` access. It is off until you turn
+it on, and uses nothing until then.
+
+```
+fw# set dns-filter enabled
+fw# set dns-filter category malware for everyone
+fw# set dns-filter list mine url https://example.com/names.txt
+fw# set dns-filter group kids network 192.168.1.32/28 category adult
+fw# commit
+fw# exit
+fw> show dns-filter
+```
+
+- It is [Nexora](https://github.com/azrtydxb/nexora) in a container. Its screens
+  are on the DNS filtering page, with the questions of each device. They need no
+  sign-in of their own.
+- A change in those screens works at once and is saved in the configuration as
+  its own version. A draft that somebody works on keeps its other changes. The
+  screens wait while a commit is not confirmed. What a central server manages
+  goes back at once when somebody changes it there.
+- While the filter does not answer, devices get answers without it within a few
+  seconds. The filter does not need Kubernetes to go on.
+- Local names, forwarders and encrypted DNS work the same with and without it.
+- `set dns-filter intercept` also catches devices that ask another DNS server.
+  It cannot catch encrypted DNS, such as in some browsers.
+- Some lists are only free for non-commercial use. Categories that use them need
+  `set dns-filter accept-terms`.
+- It keeps the last 50,000 questions in memory, not on disk.

@@ -1,6 +1,6 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect } from "react";
-import { client, take, useCentral, useDraft, useStatus } from "../api";
+import { client, take, useDraft, useStatus } from "../api";
 import type { Field } from "../form";
 import { scope } from "../scope";
 import { Notice, PageHead, Panel, Tag } from "../ui";
@@ -87,7 +87,6 @@ export function DnsFilter() {
   const cache = useQueryClient();
   const version = useStatus().data?.version.version;
   const live = useQuery({ queryKey: ["dns-filter"], queryFn: () => take(client.GET("/status/dns-filter")), refetchInterval: 3000, enabled: scope.kind !== "shared" });
-  const managed = (useCentral().data?.managed ?? []).filter((p) => p[0] === "dnsFilter");
   try {
     localStorage.setItem("nexora-screens", screens);
   } catch {
@@ -107,7 +106,6 @@ export function DnsFilter() {
       </PageHead>
       <div className="mb-4 space-y-2 empty:hidden">
         {live.error && <Notice tone="bad">{live.error.message}</Notice>}
-        {scope.kind !== "shared" && managed.length > 0 && <Notice tone="warn">A central server manages part of this. What you change of that here goes back at once.</Notice>}
         {s?.error && <Notice tone="bad">{s.error}</Notice>}
         {s?.enabled && !s.filtering && !s.error && <Notice tone="warn">The filter is starting. Until then, devices get answers without it.</Notice>}
       </div>

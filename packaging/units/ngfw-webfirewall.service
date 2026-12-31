@@ -2,6 +2,7 @@
 Description=Web application firewall for services published by NG Firewall
 After=network.target
 ConditionPathExists=/etc/ngfw/generated/webfirewall.json
+StartLimitIntervalSec=0
 
 [Service]
 Type=notify

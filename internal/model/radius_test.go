@@ -37,6 +37,7 @@ func TestRadius(t *testing.T) {
 		"networkAccounts.anna@home.user":     func(c *Config) { c.Users = nil },
 		"networkAccounts.anna@home.password": func(c *Config) { (*c.NetworkAccounts)[0].Password = nil },
 		"networkAccounts.anna@home.expires":  func(c *Config) { (*c.NetworkAccounts)[0].Expires = Ptr("tomorrow") },
+		"networkAccounts.DEFAULT.name":       func(c *Config) { (*c.NetworkAccounts)[0].Name = "DEFAULT" },
 		"networkAccounts.anna@home.vlan":     func(c *Config) { (*c.NetworkAccounts)[0].Vlan = Ptr(4095) },
 		"devices.printer.macs":               func(c *Config) { c.Devices[0].Macs, c.Devices[0].Addresses = nil, &[]string{"192.0.2.1"} },
 	} {

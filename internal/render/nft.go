@@ -667,6 +667,34 @@ func portAddr(p int) netip.Addr { return netip.AddrFrom4([4]byte{0, 0, byte(p >>
 
 func portOf(a netip.Addr) int { b := a.As4(); return int(b[2])<<8 | int(b[3]) }
 
+// byTable divides interfaces into those of the main routing table and those in
+// a VRF.
+func (n *nft) byTable(interfaces []string) (main, vrf []string) {
+	for _, i := range interfaces {
+		if n.vrfOf[i] == "" {
+			main = append(main, i)
+		} else {
+			vrf = append(vrf, i)
+		}
+	}
+	return main, vrf
+}
+
+// seenAs names where packets from interfaces seem to come from when they leave.
+// For an interface in a VRF that is the VRF.
+func (n *nft) seenAs(interfaces []string) []string {
+	var out []string
+	for _, i := range interfaces {
+		if v := n.vrfOf[i]; v != "" {
+			i = v
+		}
+		if !slices.Contains(out, i) {
+			out = append(out, i)
+		}
+	}
+	return out
+}
+
 func (n *nft) nat(zones map[string]api.Zone) {
 	n.line("  chain dstnat {")
 	n.line("    type nat hook prerouting priority dstnat; policy accept;")
@@ -683,14 +711,7 @@ func (n *nft) nat(zones map[string]api.Zone) {
 			target = net.JoinHostPort(target, p)
 		}
 		// The addresses of a VRF are not in the main table of local addresses.
-		var main, vrf []string
-		for _, i := range z.Interfaces {
-			if n.vrfOf[i] == "" {
-				main = append(main, i)
-			} else {
-				vrf = append(vrf, i)
-			}
-		}
+		main, vrf := n.byTable(z.Interfaces)
 		for i, ifs := range [][]string{main, vrf} {
 			if len(ifs) == 0 {
 				continue
@@ -728,17 +749,7 @@ func (n *nft) nat(zones map[string]api.Zone) {
 			if !ok {
 				continue
 			}
-			// Here a packet from an interface in a VRF seems to come from the VRF.
-			var in []string
-			for _, i := range fz.Interfaces {
-				if v := n.vrfOf[i]; v != "" {
-					i = v
-				}
-				if !slices.Contains(in, i) {
-					in = append(in, i)
-				}
-			}
-			from = []string{"iifname " + quoted(in) + " "}
+			from = []string{"iifname " + quoted(n.seenAs(fz.Interfaces)) + " "}
 			if l := n.linkSources(fz, z.Interfaces); l != "" {
 				from = append(from, l)
 			}
@@ -797,11 +808,18 @@ func (n *nft) prefixNat(zones map[string]api.Zone, out bool) {
 				if len(zones[f].Interfaces) == 0 {
 					continue
 				}
-				from = "iifname " + quoted(zones[f].Interfaces) + " "
+				from = "iifname " + quoted(n.seenAs(zones[f].Interfaces)) + " "
 			}
 			n.line("    %soifname %s %s saddr %s snat %s prefix to %s saddr map { %s : %s }", from, quoted(z.Interfaces), ip, inside, ip, ip, inside, outside)
 		} else {
-			n.line("    iifname %s fib daddr type != local %s daddr %s dnat %s prefix to %s daddr map { %s : %s }", quoted(z.Interfaces), ip, outside, ip, ip, outside, inside)
+			// The addresses of a VRF are not in the main table of local addresses.
+			main, vrf := n.byTable(z.Interfaces)
+			for i, ifs := range [][]string{main, vrf} {
+				if len(ifs) > 0 {
+					own := []string{"fib daddr", "fib daddr . iif"}[i]
+					n.line("    iifname %s %s type != local %s daddr %s dnat %s prefix to %s daddr map { %s : %s }", quoted(ifs), own, ip, outside, ip, ip, outside, inside)
+				}
+			}
 		}
 	}
 }

@@ -78,6 +78,9 @@ func (v *checker) radius() {
 		if Str(x.User) != "" {
 			ref(v, users, "user", *x.User, p("user"))
 		}
+		if x.Name == "DEFAULT" {
+			v.add(p("name"), "The RADIUS server uses this name for everybody. Choose another")
+		}
 		if s := Str(x.Password); len(s) < 8 || len(s) > 128 {
 			v.add(p("password"), "Enter a password of 8 to 128 characters")
 		}

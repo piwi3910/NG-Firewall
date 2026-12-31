@@ -1,0 +1,50 @@
+# Users and sign-in
+
+Users, groups and devices are part of the configuration. A role says what
+somebody may do on the firewall: `admin`, `operator`, `viewer` or `updater`
+(dynamic objects only). A policy can name users and groups. It then applies to
+their devices, and with `sign-in identify-devices` to where they are signed in.
+A device is recognised by its address, which can be faked, so this is not proof
+of who uses it. An unknown device never matches such a policy. When a user is
+turned off, expires or signs out, the connections that such a policy allowed end
+within seconds.
+
+```
+fw# set user ann role viewer password "a long password"
+fw# set device tablet user ann mac 02:00:00:00:00:0a
+fw# set policy bedtime from inside to outside user ann action reject
+```
+
+`two-factor` sets up an authenticator app, `password` changes your password and
+`token add` makes a token for a program, which sends it as `Authorization: Bearer` or in `NGFW_TOKEN`. `show audit` lists who signed in and changed what.
+On the console, root can always set a new password for `admin`: type `ngfw`, then
+`password`.
+
+Users of the firewall whose role lets them read or change it also sign in on the
+console and with SSH, in zones with `ssh` access. They get the command line and
+nothing else: no shell, no files, no `scp` and no forwarding. Use the password, or a
+key added with `set user ann ssh-key`. The code of a second factor is asked after
+that. Only root gets a shell, on the console with its password and with SSH only with
+a key in `/root/.ssh/authorized_keys`. Names with other characters than letters,
+digits, dash and underscore, and names that Linux itself uses, only work in the web
+interface. So do users who exist only at an outside service.
+
+One administrator with a password on the firewall always stays. Others can sign
+in through a service you add under Sign-in:
+
+- **Google and other OpenID Connect services.** The firewall needs a real domain
+  name, set as the address of the web interface. In the Google Cloud console make
+  an OAuth client of the type web application with the redirect address that the
+  Sign-in page shows, and enter its ID and secret. Google does not send groups:
+  give each user a mail address, or name your domain and a group for everyone.
+- **SAML.** Enter the metadata address of the service, and give it the one that
+  the Sign-in page shows.
+- **LDAP and Active Directory.** `ldaps://`, or `ldap://` which switches to TLS.
+  A connection without TLS is refused.
+- **RADIUS.** The server must send a Message-Authenticator, because answers
+  without one can be forged (CVE-2024-3596).
+
+Somebody from outside can sign in when the configuration has a user for them
+(same mail address, or for LDAP and RADIUS the same name and no password), or a
+group that lists one of their outside groups. Somebody removed from the service
+stays signed in until the session ends, 12 hours unless you change it.

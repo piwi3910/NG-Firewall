@@ -117,3 +117,22 @@ func TestStart(t *testing.T) {
 		t.Errorf("all lines down: %v", got)
 	}
 }
+
+// A gateway outside the network of its interface needs a word for the kernel.
+func TestGatewayOutsideNetwork(t *testing.T) {
+	rs, err := parseRoutes([]byte(`[{"type":"1","dst":"default","gateway":"172.31.1.1","dev":"eth0","table":"20004","flags":["onlink"]}]`))
+	if err != nil || len(rs) != 1 {
+		t.Fatal(rs, err)
+	}
+	if got := rs[0].args(); got != "unicast default via 172.31.1.1 dev eth0 onlink table 20004 metric 0" {
+		t.Error(got)
+	}
+}
+
+func TestSiteThatIsNotInTheList(t *testing.T) {
+	m := New(false)
+	m.c = model.Config{Sdwan: &api.Sdwan{Name: model.Ptr("dubai")}}
+	if s := m.Status(); s.Error == nil {
+		t.Error("nobody hears why there are no tunnels")
+	}
+}

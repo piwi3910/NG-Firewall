@@ -1,0 +1,37 @@
+name: Something does not work
+description: A bug, or something that behaves differently than the documentation says
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        A hole in security belongs in a [private report](https://github.com/piwi3910/NG-Firewall/security/policy).
+        [When something is wrong](https://piwi3910.github.io/NG-Firewall/troubleshooting/) has the usual problems.
+  - type: textarea
+    id: what
+    attributes:
+      label: What happens, and what did you expect?
+    validations: { required: true }
+  - type: textarea
+    id: steps
+    attributes:
+      label: How can we see it too?
+      description: Steps, and the settings that matter, from "show | set". Remove passwords, keys and public addresses.
+    validations: { required: true }
+  - type: input
+    id: version
+    attributes:
+      label: Version
+      description: From "show status" or the overview
+    validations: { required: true }
+  - type: input
+    id: machine
+    attributes:
+      label: Machine
+      description: Processor, network cards, or the virtual machine or board
+  - type: textarea
+    id: log
+    attributes:
+      label: Messages
+      description: From "show alerts", or "journalctl -u ngfwd" as root
+      render: text

@@ -79,6 +79,17 @@ func TestNeighbors(t *testing.T) {
 	}
 }
 
+// An address counts in whatever form somebody typed it.
+func TestNeighborTypedDifferently(t *testing.T) {
+	c := model.Config{Routing: &api.Routing{Bgp: &api.Bgp{As: model.Ptr(65001), Neighbors: &[]api.BgpNeighbor{{Address: "2001:DB8:0::2", As: 65002}}}}}
+	got := neighbors(c, func(string) []byte {
+		return []byte(`{"default":{"vrfId":0,"2001:db8::2":{"bgpState":"Established"}}}`)
+	})
+	if len(got) != 1 || !got[0].Up {
+		t.Errorf("%+v", got)
+	}
+}
+
 func TestRoutes(t *testing.T) {
 	got, err := parseRoutes([]byte(`[
 {"type":"1","dst":"default","gateway":"203.0.113.1","dev":"wan0","protocol":"4","scope":"0","flags":[]},

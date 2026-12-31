@@ -45,7 +45,8 @@ func start(t *testing.T, p api.Provider, change func(c *model.Config)) *Auth {
 	e, err := engine.Open(t.TempDir(), nothing{}, func() model.Config {
 		c := engine.FirstConfig([]string{"a0", "b0"})
 		c.Users[0].Password = &hash
-		c.Users = append(c.Users, api.User{Name: "pascal", Role: model.Ptr(api.RoleOperator), Email: model.Ptr("Pascal@example.com")})
+		c.Users = append(c.Users, api.User{Name: "pascal", Role: model.Ptr(api.RoleOperator), Email: model.Ptr("Pascal@example.com")},
+			api.User{Name: "late", Email: model.Ptr("late@example.com"), Expires: model.Ptr("2026-01-01T00:00:00Z")})
 		c.Groups = []api.Group{{Name: "family"}, {Name: "helpers", Role: model.Ptr(api.RoleViewer), External: &[]string{"it"}}}
 		c.SignIn.Url = model.Ptr("https://fw.example.com")
 		c.SignIn.Providers = &[]api.Provider{p}
@@ -132,6 +133,7 @@ func TestOIDC(t *testing.T) {
 		reason string
 	}{
 		"a user by address":          {claims: verified("pascal@example.com"), user: "pascal", rights: model.RightsOf(model.Ptr(api.RoleOperator))},
+		"a user whose time is over":  {claims: verified("late@example.com"), reason: "not-allowed"},
 		"a stranger":                 {claims: verified("eve@example.com"), reason: "not-allowed"},
 		"a group of the service":     {claims: verified("ann@example.com", "groups", []string{"it"}), user: "ann@example.com", rights: model.RightsOf(model.Ptr(api.RoleViewer))},
 		"another group":              {claims: verified("ann@example.com", "groups", []string{"sales"}), reason: "not-allowed"},

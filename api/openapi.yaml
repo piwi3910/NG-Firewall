@@ -2046,6 +2046,7 @@ components:
         name: { type: string }
         mac: { type: string }
         up: { type: boolean, description: Link is connected }
+        problem: { type: string, description: 'Why a connection over the other internet protocol, such as DS-Lite, does not work' }
         speedMbps: { type: integer }
         addresses:
           type: array
@@ -3291,6 +3292,21 @@ components:
           items:
             type: array
             items: { type: string }
+        overridden:
+          type: array
+          description: On a client, those of them where the server replaced something that this firewall had itself
+          items: { $ref: '#/components/schemas/OverriddenSetting' }
+    OverriddenSetting:
+      type: object
+      required: [path, own]
+      properties:
+        path:
+          type: array
+          items: { type: string }
+        own:
+          type: array
+          description: The commands for what the firewall had itself. It comes back once the server no longer sets this
+          items: { type: string }
     CentralLink:
       type: object
       description: On a client, its server
