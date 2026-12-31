@@ -16,6 +16,7 @@ import (
 	"time"
 
 	"github.com/piwi3910/NG-Firewall/internal/api"
+	"github.com/piwi3910/NG-Firewall/internal/model"
 )
 
 const ownerDelay = 500 * time.Millisecond
@@ -127,15 +128,23 @@ func (l *Log) finish(e api.Event, c Conn) {
 	l.Add(e)
 }
 
-// explain adds the policy that allowed the connection.
+// explain adds the policy that allowed the connection, and reports whether it
+// is known. The proxy can tell what it did before the kernel names the policy.
 func (l *Log) explain(e *api.Event, c Conn) bool {
 	o, ok := l.owner(c)
 	if ok {
 		e.Policy, e.In, e.Out = optional(o.policy), optional(o.in), optional(o.out)
 		decrypted(e, o.decrypted)
 		e.App = optional(o.app)
+		if o.port != 0 {
+			if model.Str(e.Source) == o.decrypted.Source {
+				e.DestinationPort = &o.port
+			} else {
+				e.SourcePort = &o.port
+			}
+		}
 	}
-	return ok
+	return ok && (o.policy != "" || o.decrypted == nil)
 }
 
 func (l *Log) alert(line []byte) (api.Event, Conn, bool) {

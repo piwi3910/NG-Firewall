@@ -6,6 +6,7 @@
 // section of a page in docs/, it types the examples into the draft. Then it takes
 // each picture that the section shows. The name of a picture says what is on it:
 //   images/gui/PAGE/MENU.png         a page of the web interface, such as policies
+//   images/gui/PAGE/MENU.VIEW.png    one of several views of a page, such as reports.websites
 //   images/gui/PAGE/MENU+NAME.png    the dialog that adds the entry NAME
 //   images/gui/PAGE/MENU=NAME.png    the dialog that changes it. In a name, _ stands for /
 //                                     and --WORD at the end tells two pictures of the same apart
@@ -53,7 +54,7 @@ for (const d of ["state", "run", "log", "root"]) mkdirSync(join(work, d));
 const ngfwd = spawn(resolve(daemon), ["-state", `${work}/state`, "-run", `${work}/run`, "-log", `${work}/log`, "-root", `${work}/root`, "-services=false", "-listen", `127.0.0.1:${port}`, "-web", web, "-ports", "eth0,eth1,eth2,eth3,eth4"], { stdio: ["ignore", "pipe", "pipe"] });
 process.on("exit", () => {
   ngfwd.kill();
-  rmSync(work, { recursive: true, force: true });
+  rmSync(work, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 });
 });
 let said = "";
 ngfwd.stdout.on("data", (b) => (said += b));
@@ -141,7 +142,7 @@ async function reset() {
 /** Opens a page and waits until it has its data. */
 async function open(menu) {
   await page.setViewportSize({ width: 1280, height: 900 });
-  await page.goto(`${home}/${menu === "overview" ? "" : menu}`);
+  await page.goto(`${home}/${menu === "overview" ? "" : menu.replace(".", "?view=")}`);
   await page.locator("main h1").first().waitFor();
   await page.waitForLoadState("networkidle");
   await page.waitForTimeout(150);
@@ -184,6 +185,26 @@ const special = {
     await dialog().screenshot({ path: file });
     calm = true;
   },
+  /** What the log offers to do about a connection. */
+  async _block(file) {
+    await open("log?kind=connection&event=9");
+    await page.getByRole("button", { name: "Block", exact: true }).click();
+    await shoot(dialog(), file);
+  },
+  /** The map while it follows a device. */
+  async _follow(file) {
+    await open("map");
+    await page.getByRole("button", { name: /^television/ }).first().click();
+    await page.getByRole("heading", { name: "Where its traffic goes now" }).waitFor();
+    await page.waitForTimeout(300);
+    await whole(file);
+  },
+  /** The dialog that puts a device into an address object. */
+  async "_add-to-object"(file) {
+    await open("devices");
+    await page.getByRole("button", { name: "Add Kitchen speaker to an object" }).click();
+    await shoot(dialog(), file);
+  },
   /** The dialog that shows what an earlier version changes. */
   async "_go-back"(file) {
     await open("history");
@@ -202,10 +223,16 @@ const special = {
   },
 };
 
+for (const part of ["processor", "sensors", "drives", "ports"])
+  special[`_${part}`] = async (file) => {
+    await open(`hardware?part=${part}`);
+    await whole(file);
+  };
+
 async function picture(name, file) {
   const what = name.split("/")[1];
   if (special[what]) return special[what](file);
-  const [, menu, sign, rest] = /^([a-z-]+)(?:([+=~!])(.*?)(?:--.*)?)?$/.exec(what);
+  const [, menu, sign, rest] = /^([a-z-]+(?:\.[a-z]+)?)(?:([+=~!])(.*?)(?:--.*)?)?$/.exec(what);
   await open(menu);
   if (!sign) return whole(file, menu === "overview");
   if (sign === "~") {

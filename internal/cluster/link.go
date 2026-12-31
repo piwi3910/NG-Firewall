@@ -22,6 +22,7 @@ import (
 	"golang.org/x/net/http2"
 
 	"github.com/piwi3910/NG-Firewall/internal/api"
+	"github.com/piwi3910/NG-Firewall/internal/behaviour"
 	"github.com/piwi3910/NG-Firewall/internal/central"
 	"github.com/piwi3910/NG-Firewall/internal/decrypt"
 	"github.com/piwi3910/NG-Firewall/internal/engine"
@@ -30,6 +31,7 @@ import (
 	"github.com/piwi3910/NG-Firewall/internal/model"
 	"github.com/piwi3910/NG-Firewall/internal/objects"
 	"github.com/piwi3910/NG-Firewall/internal/peer"
+	"github.com/piwi3910/NG-Firewall/internal/quarantine"
 	"github.com/piwi3910/NG-Firewall/internal/store"
 )
 
@@ -46,16 +48,22 @@ const (
 
 // hello is what a member tells about itself.
 type hello struct {
-	Software string               `json:"software"`
-	Stamp    stamp                `json:"stamp"`
-	Refused  string               `json:"refused,omitempty"`
-	Fault    string               `json:"fault,omitempty"`
-	Failed   []string             `json:"failed"`
-	Leads    bool                 `json:"leads"`
-	Files    map[string]string    `json:"files"`   // hashes
-	Objects  map[string]time.Time `json:"objects"` // when they changed
+	Software string   `json:"software"`
+	Stamp    stamp    `json:"stamp"`
+	Refused  string   `json:"refused,omitempty"`
+	Fault    string   `json:"fault,omitempty"`
+	Failed   []string `json:"failed"`
+	Leads    bool     `json:"leads"`
+	// Trial is a new version that may still go back, with a restart.
+	Trial   bool                 `json:"trial,omitempty"`
+	Files   map[string]string    `json:"files"`   // hashes
+	Objects map[string]time.Time `json:"objects"` // when they changed
 	// Guests tells whether both know the same guests.
 	Guests string `json:"guests,omitempty"`
+	// Quarantine is the same for the devices in quarantine.
+	Quarantine string `json:"quarantine,omitempty"`
+	// Behaviour is the same for what devices usually do.
+	Behaviour string `json:"behaviour,omitempty"`
 	// Down has the results of the monitors that run on this member.
 	Down map[string]bool `json:"down,omitempty"`
 }
@@ -148,6 +156,18 @@ func (m *Manager) handler() http.Handler {
 		}
 		return struct{}{}, nil
 	})
+	handle(mux, "PUT /quarantine", func(_ context.Context, in quarantine.State) (struct{}, error) {
+		if m.Quarantine != nil {
+			m.Quarantine.Import(in)
+		}
+		return struct{}{}, nil
+	})
+	handle(mux, "PUT /behaviour", func(_ context.Context, in behaviour.State) (struct{}, error) {
+		if m.Behaviour != nil {
+			m.Behaviour.Import(in)
+		}
+		return struct{}{}, nil
+	})
 	handle(mux, "GET /leases", func(context.Context, struct{}) ([]byte, error) {
 		b, err := os.ReadFile(m.leases)
 		if errors.Is(err, os.ErrNotExist) {
@@ -212,6 +232,9 @@ func explain(err error) string {
 
 func (m *Manager) hello(s stamp) hello {
 	h := hello{Software: m.software, Stamp: s, Fault: m.engine.Fault(), Leads: m.Leads(), Files: map[string]string{}, Objects: map[string]time.Time{}, Failed: []string{}}
+	if m.Trial != nil {
+		h.Trial = m.Trial()
+	}
 	for n, b := range m.files() {
 		h.Files[n] = hash(b)
 	}
@@ -223,6 +246,12 @@ func (m *Manager) hello(s stamp) hello {
 	}
 	if m.Guests != nil {
 		h.Guests = m.Guests.Digest()
+	}
+	if m.Quarantine != nil {
+		h.Quarantine = m.Quarantine.Digest()
+	}
+	if m.Behaviour != nil {
+		h.Behaviour = m.Behaviour.Digest()
 	}
 	m.mu.Lock()
 	defer m.mu.Unlock()
@@ -434,6 +463,19 @@ func (m *Manager) talk(ctx context.Context) {
 	if m.Guests != nil && h.Guests != m.Guests.Digest() {
 		if err := m.ask(ctx, other, "PUT", "/guests", m.Guests.Export(), nil); err != nil {
 			slog.Warn("the other member did not take the guests", "error", err)
+		}
+	}
+	// A member with an older version does not say what it knows.
+	if m.Quarantine != nil && h.Quarantine != "" && h.Quarantine != m.Quarantine.Digest() {
+		if err := m.ask(ctx, other, "PUT", "/quarantine", m.Quarantine.Export(), nil); err != nil {
+			slog.Warn("the other member did not take the devices in quarantine", "error", err)
+		}
+	}
+	if m.Behaviour != nil && h.Behaviour != "" {
+		if mine := m.Behaviour.Digest(); mine != "" && h.Behaviour != mine {
+			if err := m.ask(ctx, other, "PUT", "/behaviour", m.Behaviour.Export(), nil); err != nil {
+				slog.Warn("the other member did not take what devices usually do", "error", err)
+			}
 		}
 	}
 	if len(m.engine.View().Dhcp) > 0 {

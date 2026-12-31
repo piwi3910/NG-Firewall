@@ -44,9 +44,10 @@ func BandwidthOfMark(c Config, mark uint32) string {
 	return ""
 }
 
-// PolicyBandwidth is the mark that p gives its connections, or zero.
+// PolicyBandwidth is the mark that p gives its connections, or zero. The proxy
+// answers for our own servers itself, where nothing counts the packets.
 func PolicyBandwidth(c Config, p api.Policy) uint32 {
-	if Bool(p.Disabled) || Str(p.Bandwidth) == "" {
+	if Bool(p.Disabled) || Str(p.Bandwidth) == "" || PolicyTls(c, p) == api.PolicyTlsOwnServers {
 		return 0
 	}
 	return BandwidthMark(c, *p.Bandwidth)
@@ -103,6 +104,8 @@ func (v *checker) marksAndBandwidth(c Config, p api.Policy, where func(...string
 	switch {
 	case p.Action != api.PolicyActionAllow && p.Action != api.PolicyActionContinue:
 		v.add(where("bandwidth"), "Traffic that is refused needs no bandwidth")
+	case Tls(p) == api.PolicyTlsOwnServers:
+		v.add(where("bandwidth"), "This does not work together with opening connections to your own servers")
 	case p.To == Firewall:
 		v.add(where("bandwidth"), "Only traffic through the firewall has a bandwidth, not traffic to the firewall itself")
 	}

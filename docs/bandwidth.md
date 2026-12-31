@@ -79,7 +79,7 @@ too. The first matching policy with a bandwidth counts.
 - **Fast path**: connections with a bandwidth do not use it, so they need more processor power.
 - [Speed limits per device](mobile-power.md) also hold. The lowest limit counts.
 - **Not possible**: traffic to the firewall itself, and services that the firewall passes on to a
-  server pool. When an app is only recognised after [decryption](decryption.md), its connection has no bandwidth.
+  server pool, or opens with [SSL inspection](decryption.md) for your own servers. When an app is only recognised after SSL inspection, its connection has no bandwidth.
 - There can be 30 bandwidths.
 
 `show bandwidths` tells how much went through and was dropped. `show connections` names the bandwidth of a

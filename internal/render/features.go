@@ -8,6 +8,7 @@ import (
 // features add their files and units to the result, one function for each.
 var features = []func(r *Rendered, c model.Config, contents objects.Contents){
 	pppoeNetwork,
+	timeService,
 	encryptedDNS,
 	ownDNS,
 	nat64,
@@ -33,6 +34,7 @@ var inputRules = []func(c model.Config) []string{
 	dnsFilterInput,
 	dns64Input,
 	clusterInput,
+	timeInput,
 }
 
 // dstnatRules give nftables rules that send traffic to a service on the
@@ -40,6 +42,7 @@ var inputRules = []func(c model.Config) []string{
 var dstnatRules = []func(c model.Config) []string{
 	dns64Redirect,
 	dnsFilterRedirect,
+	timeRedirect,
 }
 
 // objectUsers list the address objects that these rules refer to.

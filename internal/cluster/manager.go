@@ -8,6 +8,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"github.com/piwi3910/NG-Firewall/internal/behaviour"
 	"log/slog"
 	"net"
 	"os"
@@ -27,6 +28,7 @@ import (
 	"github.com/piwi3910/NG-Firewall/internal/model"
 	"github.com/piwi3910/NG-Firewall/internal/monitor"
 	"github.com/piwi3910/NG-Firewall/internal/peer"
+	"github.com/piwi3910/NG-Firewall/internal/quarantine"
 	"github.com/piwi3910/NG-Firewall/internal/render"
 	"github.com/piwi3910/NG-Firewall/internal/store"
 )
@@ -64,12 +66,16 @@ type Manager struct {
 	Central      *central.Manager
 	Monitors     *monitor.Manager
 	Guests       *guests.Manager
+	Quarantine   *quarantine.Manager
+	Behaviour    *behaviour.Manager
 	// Taken has what to do after a shared file changed, by its name.
 	Taken map[string]func()
 	// Restart starts the DHCP server again after its leases changed.
 	Restart func(ctx context.Context) error
 	// NewWebCertificate runs after WebCertificate changed.
 	NewWebCertificate func()
+	// Trial says whether this member runs a new version on trial.
+	Trial func() bool
 
 	dir, run, software string
 	engine             *engine.Engine
@@ -173,6 +179,18 @@ func (m *Manager) Leads() bool {
 		return true
 	}
 	return m.state != nil && len(m.state.Holds) > 0 && m.state.Holds[0]
+}
+
+// MayRestart reports whether this member can restart into another version now.
+// The other one does the work meanwhile, so it must be there, and the member
+// that leads waits until the other one has proven the version.
+func (m *Manager) MayRestart(version string) bool {
+	m.mu.Lock()
+	alone := len(model.List(m.c.Members)) < 2
+	there := m.state != nil && m.state.Other && !m.state.OtherStandby && time.Since(m.other.last) < lostAfter
+	h := m.other.hello
+	m.mu.Unlock()
+	return alone || there && !h.Trial && (!m.Leads() || h.Software == version)
 }
 
 // Active reports whether this firewall does the work for an interface. Without

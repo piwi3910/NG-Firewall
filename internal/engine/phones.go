@@ -297,7 +297,7 @@ func makeTunnel(c *model.Config, name, host string, live func(string) ([]netip.A
 			continue
 		}
 		if guest {
-			p.Decrypt = nil // guests do not trust our certificate
+			p.Decrypt, p.Tls = nil, nil // guests do not trust our certificate
 		}
 		allowed = allowed || slices.Contains(net, p.To) && p.Action == api.PolicyActionAllow
 		add(p, name+"-"+p.Name)

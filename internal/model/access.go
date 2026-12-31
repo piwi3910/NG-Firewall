@@ -158,6 +158,19 @@ func Google(p api.Provider) bool {
 	return strings.TrimSuffix(Str(p.Issuer), "/") == "https://accounts.google.com"
 }
 
+// Microsoft reports whether p is Microsoft 365, which is Entra ID. The tenant
+// is empty when the address is not the one of a single directory.
+func Microsoft(p api.Provider) (tenant string, ok bool) {
+	u, err := url.Parse(Str(p.Issuer))
+	if err != nil || !strings.EqualFold(u.Host, "login.microsoftonline.com") {
+		return "", false
+	}
+	if t, rest, _ := strings.Cut(strings.Trim(u.Path, "/"), "/"); guidRE.MatchString(t) && rest == "v2.0" {
+		return t, true
+	}
+	return "", true
+}
+
 func webAddress(s string) bool {
 	u, err := url.Parse(s)
 	return err == nil && u.Scheme == "https" && u.Host != "" && u.User == nil && u.Fragment == ""
@@ -314,6 +327,9 @@ func (v *checker) signIn(groups map[string]api.Group) {
 		case api.ProviderTypeOidc:
 			if !webAddress(Str(x.Issuer)) {
 				v.add(p("issuer"), "Enter the https address of the service")
+			}
+			if t, ok := Microsoft(x); ok && t == "" {
+				v.add(p("issuer"), "Enter https://login.microsoftonline.com/ID/v2.0, where ID is the directory (tenant) ID of your company. With common or organizations, anyone could sign in who has a Microsoft account")
 			}
 			if Str(x.ClientId) == "" {
 				v.add(p("clientId"), "Enter the client ID the service gave you")

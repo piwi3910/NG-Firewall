@@ -110,20 +110,13 @@ func (v *checker) monitoring() {
 		}
 	}
 
-	days := []api.ScheduleDays{api.ScheduleDaysMonday, api.ScheduleDaysTuesday, api.ScheduleDaysWednesday, api.ScheduleDaysThursday, api.ScheduleDaysFriday, api.ScheduleDaysSaturday, api.ScheduleDaysSunday}
 	for _, s := range List(v.c.Schedules) {
 		p := func(f string) []string { return at("schedules", s.Name, f) }
-		for _, d := range List(s.Days) {
-			if !slices.Contains(days, d) {
-				v.add(p("days"), "%q is not a day", d)
-			}
-		}
+		days(v, p("days"), List(s.Days))
 		if (Str(s.Time) == "") == (s.EveryMinutes == nil) {
 			v.add(p("time"), "Set either a time or a number of minutes")
 		} else if t := Str(s.Time); t != "" {
-			if _, err := time.Parse("15:04", t); err != nil || len(t) != 5 {
-				v.add(p("time"), "%q is not a time, such as 04:30", t)
-			}
+			v.clock(p("time"), t)
 		}
 		within(v, p("everyMinutes"), s.EveryMinutes, 1, 1440)
 		if len(s.Actions) == 0 {
@@ -165,5 +158,21 @@ func (v *checker) backup(vrf string, r api.Route, monitors map[string]api.Monito
 		v.add(p("backupGateway"), "%s is not in the network of an interface with a static address", b)
 	case gerr == nil && (b == gw || b.Is4() != gw.Is4()):
 		v.add(p("backupGateway"), "Use another gateway of the same kind, IPv4 or IPv6")
+	}
+}
+
+// days checks names of days.
+func days[T ~string](v *checker, path []string, l []T) {
+	for _, d := range l {
+		if !slices.Contains([]string{"monday", "tuesday", "wednesday", "thursday", "friday", "saturday", "sunday"}, string(d)) {
+			v.add(path, "%q is not a day", d)
+		}
+	}
+}
+
+// clock checks a time of day.
+func (v *checker) clock(path []string, t string) {
+	if _, err := time.Parse("15:04", t); err != nil || len(t) != 5 {
+		v.add(path, "%q is not a time, such as 04:30", t)
 	}
 }

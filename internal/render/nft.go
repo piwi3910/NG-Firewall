@@ -154,10 +154,10 @@ func FastPathPorts(c model.Config) []string {
 // Ruleset writes the complete nftables ruleset. fastPath lists the ports to
 // put in the flow table; they must exist when the ruleset is loaded.
 func Ruleset(c model.Config, contents objects.Contents, fastPath []string) string {
-	return ruleset(c, contents, Steering{}, nil, fastPath)
+	return ruleset(c, contents, Steering{}, nil, nil, fastPath)
 }
 
-func ruleset(c model.Config, contents objects.Contents, steer Steering, guests []SignedIn, fastPath []string) string {
+func ruleset(c model.Config, contents objects.Contents, steer Steering, guests []SignedIn, isolated []Isolated, fastPath []string) string {
 	contents = WithNat64(c, contents)
 	n := &nft{c: c, written: map[string]bool{}, contents: contents, used: usedObjects(c), macs: map[string]bool{}, via: viaLink(c), vrfOf: model.VrfOf(c), paths: paths(c), steer: steer}
 	zones := map[string]api.Zone{}
@@ -203,6 +203,7 @@ func ruleset(c model.Config, contents objects.Contents, steer Steering, guests [
 	}
 	n.threats()
 	n.guestChains(guests)
+	n.quarantineChains(isolated)
 	n.antiSpoof()
 	n.vrfConnections()
 	n.tagging(zones)
@@ -230,6 +231,7 @@ func FastPathOn(ports []string) string {
 }
 
 func (n *nft) sets() {
+	n.stoppedSets()
 	for _, a := range n.c.Addresses {
 		if !n.used[a.Name] {
 			continue
@@ -265,6 +267,15 @@ func UpdateSets(c model.Config, contents objects.Contents) string {
 			if rs := ipset.Family(contents[a.Name], v4); len(rs) > 0 {
 				fmt.Fprintf(&b, "add element %s %s { %s }\n", Table, setName(v4, a.Name), elements(rs))
 			}
+		}
+	}
+	for _, a := range c.Addresses {
+		if !used[a.Name] || !objects.HardwareChanges(c, a.Name) {
+			continue
+		}
+		fmt.Fprintf(&b, "flush set %s %s\n", Table, macSet(a.Name))
+		if macs := contents.MACs(c, a.Name); len(macs) > 0 {
+			fmt.Fprintf(&b, "add element %s %s { %s }\n", Table, macSet(a.Name), strings.Join(macs, ", "))
 		}
 	}
 	updateUserSets(&b, c, contents)
@@ -317,7 +328,7 @@ func (n *nft) antiSpoof() {
 }
 
 var accessRules = map[api.ZoneAccess][]string{
-	api.ZoneAccessHttps: {"tcp dport 443 accept"},
+	api.ZoneAccessHttps: {fmt.Sprintf("tcp dport { 443, %d } accept", model.TrustPort)},
 	api.ZoneAccessSsh:   {"tcp dport 22 accept"},
 	api.ZoneAccessPing:  {"icmp type echo-request accept", "icmpv6 type echo-request accept"},
 	api.ZoneAccessDns:   {"meta l4proto { tcp, udp } th dport 53 accept"},
@@ -327,8 +338,10 @@ var accessRules = map[api.ZoneAccess][]string{
 func (n *nft) input(zones map[string]api.Zone) {
 	n.line("  chain input {")
 	n.line("    type filter hook input priority filter; policy drop;")
+	n.quarantineGate("input")
 	n.line("    ct state vmap { established : accept, related : accept, invalid : drop }")
 	n.line(`    iifname "lo" accept`)
+	n.decoyInput()
 	n.line("    icmpv6 type { nd-neighbor-solicit, nd-neighbor-advert, nd-router-solicit, nd-router-advert, mld-listener-query } ip6 hoplimit { 1, 255 } accept")
 	var clients, clients6 []string
 	for _, i := range n.c.Interfaces {
@@ -469,7 +482,9 @@ func (n *nft) forward(zones map[string]api.Zone, fastPath bool) {
 	n.mobileSix(false)
 	n.hubLoop()
 	// First, so that no translation is a way around it.
+	n.quarantineGate("forward")
 	n.guestGate()
+	n.endStopped()
 	n.translated(zones)
 	n.mapT()
 	limited := len(model.ActiveLimits(n.c)) > 0
@@ -804,6 +819,7 @@ func (n *nft) seenAs(interfaces []string) []string {
 func (n *nft) nat(zones map[string]api.Zone) {
 	n.line("  chain dstnat {")
 	n.line("    type nat hook prerouting priority dstnat; policy accept;")
+	n.decoyRedirect()
 	for _, r := range n.c.DestinationNat {
 		z, ok := zones[r.From]
 		if model.Bool(r.Disabled) || !ok {

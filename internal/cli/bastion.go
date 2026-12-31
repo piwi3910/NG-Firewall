@@ -94,8 +94,8 @@ func (c *CLI) saveRecording(ctx context.Context, ws []string) error {
 }
 
 func (c *CLI) clear(ctx context.Context, ws []string) error {
-	const use = "use: clear connections, clear decryption, clear ssh-session <session>, clear ssh-host-key <server>, clear guest <hardware address>, or clear container-data <container>"
-	what, err := conf.Pick(arg(ws, 0), []string{"connections", "decryption", "ssh-session", "ssh-host-key", "container-data", "guest"})
+	const use = "use: clear connections, clear decryption, clear ssh-session <session>, clear ssh-host-key <server>, clear guest <hardware address>, clear dns-find <device> [domain], or clear container-data <container>"
+	what, err := conf.Pick(arg(ws, 0), []string{"connections", "decryption", "ssh-session", "ssh-host-key", "container-data", "guest", "dns-find"})
 	if err != nil {
 		return errors.New(use)
 	}
@@ -107,8 +107,16 @@ func (c *CLI) clear(ctx context.Context, ws []string) error {
 		r, err := c.Client.ForgetRefusals(ctx)
 		return read(r, err, nil)
 	}
+	if what == "dns-find" && len(ws) == 3 {
+		r, err := c.Client.DeleteDnsFind(ctx, &api.DeleteDnsFindParams{Device: ws[1], Domain: &ws[2]})
+		return read(r, err, nil)
+	}
 	if len(ws) != 2 {
 		return errors.New(use)
+	}
+	if what == "dns-find" {
+		r, err := c.Client.DeleteDnsFind(ctx, &api.DeleteDnsFindParams{Device: ws[1]})
+		return read(r, err, nil)
 	}
 	if what == "ssh-session" {
 		r, err := c.Client.EndSshSession(ctx, ws[1])
@@ -144,6 +152,7 @@ var clearCommands = []command{
 	leaf("connections", "End all tracked connections"),
 	leaf("decryption", "Try again to decrypt what refused it"),
 	{word: "container-data", help: "Delete for good what a container left behind", args: dataArg},
+	{word: "dns-find", help: "Forget a device with suspicious DNS questions, and answer its domain again", args: dnsFinds},
 	{word: "ssh-session", help: "End a session of the SSH bastion", args: bastionOptions(func(s api.BastionStatus) []Option {
 		var out []Option
 		for _, x := range s.Sessions {

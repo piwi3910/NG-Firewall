@@ -24,7 +24,11 @@ func follows(c model.Config, a api.Address) string {
 	case api.AddressTypeZone:
 		return "zone " + strings.Join(zoneInterfaces(c, a), " ")
 	case api.AddressTypeDevice, api.AddressTypeUser:
-		return string(a.Type) + " " + strings.Join(objectMACs(c, a), " ")
+		s := string(a.Type) + " " + strings.Join(objectMACs(c, a), " ")
+		if Recognises(a) {
+			s += fmt.Sprint(" that are ", model.List(a.Kinds), model.List(a.Systems))
+		}
+		return s
 	case api.AddressTypeTag:
 		s := "tag"
 		for _, n := range routeNumbers(c, a) {
@@ -117,11 +121,7 @@ func (m *Manager) known(c model.Config, a api.Address, get func(name string) []i
 	switch a.Type {
 	case api.AddressTypeDevice:
 		for _, d := range m.objectDevices(c, a) {
-			for _, s := range model.List(d.Addresses) {
-				if r, err := ipset.Parse(s); err == nil {
-					out = append(out, r)
-				}
-			}
+			out = append(out, fixedAddresses(d)...)
 		}
 	case api.AddressTypeUser:
 		if m.Users != nil {

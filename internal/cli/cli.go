@@ -195,12 +195,25 @@ func (c *CLI) operational(ctx context.Context, ws []string) error {
 		return c.saveRecording(ctx, ws[1:])
 	case "test":
 		return c.test(ctx, ws[1:])
+	case "find":
+		return c.findDevices(ctx, ws[1:])
 	case "free-address":
 		return c.freeAddress(ctx, ws[1:])
 	case "capture":
 		return c.capture(ctx, ws[1:])
 	case "update":
 		return c.update(ctx, ws[1:])
+	case "make":
+		if len(ws) != 2 || !strings.HasPrefix("decryption-certificate", ws[1]) {
+			return errors.New("use: make decryption-certificate")
+		}
+		var a api.DecryptionAuthority
+		r, err := c.Client.MakeDecryptionAuthority(ctx)
+		if err := read(r, err, &a); err != nil {
+			return err
+		}
+		c.trust(a)
+		return nil
 	case "drive":
 		return c.drive(ctx, ws[1:])
 	case "renew":
@@ -224,6 +237,14 @@ func (c *CLI) operational(ctx context.Context, ws []string) error {
 		return c.twoFactor(ctx, ws[1:])
 	case "token":
 		return c.token(ctx, ws[1:])
+	case "behaviour":
+		return c.behaviour(ctx, ws[1:])
+	case "quarantine":
+		return c.quarantine(ctx, ws[1:])
+	case "block":
+		return c.block(ctx, ws[1:])
+	case "unblock":
+		return c.unblock(ctx, ws[1:])
 	case "voucher":
 		return c.voucher(ctx, ws[1:])
 	case "central":
@@ -417,6 +438,11 @@ func (c *CLI) show(ctx context.Context, ws []string) error {
 				line("Firewall", "shutting down")
 			}
 		})
+	case "time":
+		if arg(ws, 1) == "devices" {
+			return c.showTimeDevices(ctx)
+		}
+		return c.showTime(ctx)
 	case "sdwan":
 		return c.showSdwan(ctx)
 	case "telemetry":
@@ -452,7 +478,7 @@ func (c *CLI) show(ctx context.Context, ws []string) error {
 			return err
 		}
 		c.table(func(w io.Writer) {
-			fmt.Fprintln(w, "OBJECT\tTYPE\tENTRIES\tCONTENTS")
+			fmt.Fprintln(w, "OBJECT\tTYPE\tCONTENTS\tENTRIES\tNOW")
 			for _, o := range s {
 				if arg(ws, 1) != "" && arg(ws, 1) != o.Name {
 					continue
@@ -462,12 +488,21 @@ func (c *CLI) show(ctx context.Context, ws []string) error {
 				if len(show) > 3 && arg(ws, 1) == "" {
 					show, more = show[:3], ", ..."
 				}
-				fmt.Fprintf(w, "%s\t%s\t%d\t%s%s\n", o.Name, o.Type, o.Count, strings.Join(show, ", "), more)
+				contents := "static"
+				if o.Live {
+					contents = "dynamic"
+				}
+				fmt.Fprintf(w, "%s\t%s\t%s\t%d\t%s%s\n", o.Name, o.Type, contents, o.Count, strings.Join(show, ", "), more)
 				if o.Error != nil {
-					fmt.Fprintf(w, "\t\t\tLast update failed: %s\n", *o.Error)
+					fmt.Fprintf(w, "\t\t\t\tLast update failed: %s\n", *o.Error)
 				}
 			}
 		})
+		for _, o := range s {
+			if arg(ws, 1) == o.Name {
+				fmt.Fprintln(c.Out, "From:", o.Origin)
+			}
+		}
 	case "routes":
 		var s api.RouteTable
 		p := api.GetRoutesParams{}
@@ -529,12 +564,20 @@ func (c *CLI) show(ctx context.Context, ws []string) error {
 		return c.showEvpn(ctx)
 	case "log":
 		return c.log(ctx, ws[1:])
+	case "behaviour":
+		return c.showBehaviour(ctx, ws[1:])
+	case "quarantine":
+		return c.showQuarantine(ctx)
+	case "blocked":
+		return c.showBlocked(ctx)
 	case "threats":
 		return c.showThreats(ctx)
 	case "threat-feeds":
 		return c.showThreatFeeds(ctx)
 	case "ips":
 		return c.showIps(ctx)
+	case "dns-finds":
+		return c.showDnsFinds(ctx)
 	case "dns-filter":
 		return c.showDnsFilter(ctx)
 	case "decryption":
@@ -545,6 +588,8 @@ func (c *CLI) show(ctx context.Context, ws []string) error {
 		return c.showServices(ctx, strings.Join(ws[1:], " "))
 	case "apps":
 		return c.showApps(ctx, strings.Join(ws[1:], " "))
+	case "hardware":
+		return c.showHardware(ctx, arg(ws, 1))
 	case "drives":
 		return c.showDrives(ctx)
 	case "updates":
@@ -581,10 +626,16 @@ func (c *CLI) show(ctx context.Context, ws []string) error {
 		return c.showTraffic(ctx)
 	case "usage":
 		return c.showUsage(ctx, arg(ws, 1))
+	case "report":
+		return c.showReport(ctx, ws[1:])
 	case "dynamic-dns":
 		return c.showDynamicDNS(ctx)
 	case "alerts":
 		return c.showAlerts(ctx)
+	case "internet-lines":
+		return c.showLines(ctx)
+	case "backups":
+		return c.showBackups(ctx)
 	case "vpn":
 		return c.showVPN(ctx)
 	case "vpn-certificate":
@@ -598,7 +649,9 @@ func (c *CLI) show(ctx context.Context, ws []string) error {
 	case "users":
 		return c.showUsers(ctx)
 	case "devices":
-		return c.showDevices(ctx)
+		return c.showDevices(ctx, arg(ws, 1))
+	case "device-traffic":
+		return c.showDeviceTraffic(ctx, strings.Join(ws[1:], " "))
 	case "bastion":
 		return c.showBastion(ctx)
 	case "radius":
@@ -754,6 +807,8 @@ func (c *CLI) configure(ctx context.Context, ws []string) error {
 		return c.print(ctx, c.cached, rest)
 	case "commit":
 		return c.commit(ctx, rest)
+	case "find":
+		return c.findDevices(ctx, ws[1:])
 	case "free-address":
 		return c.freeAddress(ctx, rest)
 	case "vpn-client":

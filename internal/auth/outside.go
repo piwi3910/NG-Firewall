@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"log/slog"
 	"net/http"
 	"net/url"
 	"slices"
@@ -317,11 +318,29 @@ func (a *Auth) redeem(ctx context.Context, p api.Provider, base string, f flow, 
 
 func readClaims(p api.Provider, claims map[string]any) (person, error) {
 	who := person{email: strings.ToLower(text(claims["email"]))}
+	verified := fmt.Sprint(claims["email_verified"]) == "true" // some services send a string
+	if tenant, ok := model.Microsoft(p); ok {
+		// Microsoft does not say whether an address is verified. In a single
+		// directory only its administrators set addresses. Those of other
+		// directories may write there what they like.
+		if tenant == "" || !strings.EqualFold(text(claims["tid"]), tenant) {
+			return who, refuse("not-allowed", "the account is not of the directory of this firewall")
+		}
+		if v, ok := claims["xms_edov"]; ok && fmt.Sprint(v) != "true" && fmt.Sprint(v) != "1" {
+			return who, refuse("no-email", "the domain of %s is not verified in the directory", who.email)
+		}
+		if who.email == "" { // people without a mailbox
+			who.email = strings.ToLower(text(claims["preferred_username"]))
+		}
+		if m, _ := claims["_claim_names"].(map[string]any); m["groups"] != nil {
+			slog.Warn("Microsoft left out the groups, because there are too many. Choose \"Groups assigned to the application\" there", "user", who.email)
+		}
+		verified = true
+	}
 	if who.email == "" {
 		return who, refuse("no-email", "the service gave no mail address")
 	}
-	// Some services send the string "true".
-	if fmt.Sprint(claims["email_verified"]) != "true" && !model.Bool(p.TrustEmail) {
+	if !verified && !model.Bool(p.TrustEmail) {
 		return who, refuse("no-email", "the service does not say that %s is verified", who.email)
 	}
 	if model.Google(p) && !strings.HasSuffix(who.email, "@gmail.com") {

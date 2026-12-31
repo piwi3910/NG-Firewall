@@ -31,7 +31,7 @@ type Bandwidths struct {
 func (s *Server) Bandwidths() *Bandwidths {
 	return &Bandwidths{now: time.Now, mark: func(ctx context.Context, c model.Config, change func(uint32) uint32) error {
 		do := func() error {
-			return diag.Mark(ctx, model.BandwidthMask, []int{model.DecryptPortDetect, model.DecryptPortBlock}, change)
+			return diag.Mark(ctx, model.BandwidthMask, []int{model.DecryptPortDetect, model.DecryptPortBlock, model.DecryptPortCheck}, change)
 		}
 		if !s.FastPath {
 			return do()

@@ -149,18 +149,38 @@ const parts: Part[] = [
   },
   {
     key: "ips",
-    also: ["decrypt"],
     title: "Intrusion prevention",
     fits: (i) => i.action === "allow" && i.to !== "firewall" && !pooled(i),
     start: { ips: "detect" },
-    fields: [ipsField, { key: "decrypt", label: "Look into encrypted connections", type: "check", show: (i) => i.ips === "detect" || i.ips === "block", help: "Needs decryption to be on, and devices that trust the certificate of this firewall" }],
-    links: (i) => [{ label: "Open intrusion prevention", to: "/ips" }, ...(i.decrypt ? [{ label: "Decryption", to: "/decryption" }] : [])],
+    fields: [ipsField],
+    links: () => [{ label: "Open intrusion prevention", to: "/ips" }],
+  },
+  {
+    key: "tls",
+    title: "SSL inspection",
+    about: "Checks the certificates of servers, or opens encrypted connections (SSL, TLS) so that intrusion prevention can read them.",
+    fits: (i) => i.action === "allow" && i.to !== "firewall" && !pooled(i),
+    start: { tls: "check" },
+    fields: [
+      {
+        key: "tls",
+        label: "Encrypted connections",
+        type: "choice",
+        options: () => [
+          { value: "check", label: "Only check the certificates of servers" },
+          { value: "open", label: "Open them: devices need our certificate" },
+          { value: "own-servers", label: "Open them to our own servers" },
+        ],
+        help: "To open them, also look for attacks with intrusion prevention",
+      },
+    ],
+    links: () => [{ label: "Open SSL inspection", to: "/decryption" }],
   },
   {
     key: "bandwidth",
     title: "Bandwidth and priority",
     about: "The first matching policy with a bandwidth counts, also when a policy further down makes the decision.",
-    fits: (i) => (i.action === "allow" || i.action === "continue") && i.to !== "firewall" && !pooled(i),
+    fits: (i) => (i.action === "allow" || i.action === "continue") && i.to !== "firewall" && !pooled(i) && i.tls !== "own-servers",
     fields: [{ key: "bandwidth", label: "Bandwidth", type: "choice", none: "As between these zones", options: bandwidths }],
     links: (i) => (i.bandwidth ? [{ label: `Open ${String(i.bandwidth)}`, to: openAt("/shaping", "bandwidths", i.bandwidth) }] : []),
   },
@@ -227,7 +247,7 @@ const without = (i: Item, drop: (key: string) => boolean) => Object.fromEntries(
 /** What an action has no use for. A refused connection goes nowhere, and a rule set has its own policies. */
 function fitting(i: Item): Item {
   if (i.action === "apply") return without(i, (k) => !["name", "description", "disabled", "from", "to", "action", "ruleSet"].includes(k));
-  const no = refuses(i) ? ["sendTo", "webFirewall", "ips", "bandwidth", "wayOut", "sender", "setTag"] : i.action === "continue" ? ["webFirewall", "ips", "setTag", "addSourceTo"] : [];
+  const no = refuses(i) ? ["sendTo", "webFirewall", "ips", "tls", "bandwidth", "wayOut", "sender", "setTag"] : i.action === "continue" ? ["webFirewall", "ips", "tls", "setTag", "addSourceTo"] : [];
   const unfit = parts.filter((p) => no.includes(p.key) || (p.key === "webFirewall" && !asked(i, "https", "http")));
   return without(i, (k) => k === "ruleSet" || unfit.some((p) => inPart(p, k)) || (k === "logKeyword" && !i.log));
 }

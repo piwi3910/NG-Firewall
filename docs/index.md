@@ -19,9 +19,9 @@ line in the style of Cisco and Juniper both use one API.
 
 - **One policy decides**
 
-    Zone, user, device, app, intrusion prevention and decryption in one rule, and one line in the log
+    Zone, user, device, app, intrusion prevention and SSL inspection in one rule, and one line in the log
     that explains it. [Policies](policies.md), [apps](apps.md),
-    [intrusion prevention](intrusion-prevention.md), [decryption](decryption.md)
+    [intrusion prevention](intrusion-prevention.md), [SSL inspection](decryption.md)
 
 - **Changes that cannot lock you out**
 
@@ -45,7 +45,7 @@ line in the style of Cisco and Juniper both use one API.
 - **Protection for the whole house**
 
     DNS filtering, threat lists, guest Wi-Fi, accounts for Wi-Fi and speed limits per device.
-    [DNS filtering](dns-filtering.md), [threat blocking](threat-blocking.md), [guests](guest-wifi.md)
+    [DNS filtering](dns-filtering.md), [threat blocking](threat-blocking.md), [quarantine](quarantine.md), [decoys](decoy.md), [unusual behaviour](unusual-behaviour.md), [automatic blocks](automatic-blocks.md), [guests](guest-wifi.md)
 
 - **Publishing services**
 

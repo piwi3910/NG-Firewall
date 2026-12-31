@@ -120,7 +120,7 @@ func (v *checker) parts(c Config, p api.Policy, pools map[string]api.ServerPool,
 		if !Bool(p.Log) && p.SendTo == nil && p.Sender == nil && p.WayOut == nil && Str(p.Bandwidth) == "" {
 			v.add(where("action"), "Without a log entry, server, sender, way out or bandwidth this does nothing")
 		}
-		for f, set := range map[string]bool{"apps": len(List(p.Apps)) > 0 && Str(p.Bandwidth) == "", "setTag": Str(p.SetTag) != "", "addSourceTo": Str(p.AddSourceTo) != "", "ips": p.Ips != nil, "decrypt": Bool(p.Decrypt)} {
+		for f, set := range map[string]bool{"apps": len(List(p.Apps)) > 0 && Str(p.Bandwidth) == "", "setTag": Str(p.SetTag) != "", "addSourceTo": Str(p.AddSourceTo) != "", "ips": p.Ips != nil} {
 			if set {
 				v.add(where(f), "This goes with the decision, so it needs the action allow, deny or reject")
 			}
@@ -201,7 +201,7 @@ func (v *checker) sendTo(c Config, p api.Policy, pools map[string]api.ServerPool
 			v.add(where("action"), "The firewall answers for the pool itself, so choose allow")
 		}
 		for f, set := range map[string]bool{"users": len(List(p.Users)) > 0, "tags": len(List(p.Tags)) > 0, "dscp": len(List(p.Dscp)) > 0, "bandwidth": Str(p.Bandwidth) != "", "during": len(List(p.During)) > 0, "setTag": Str(p.SetTag) != "",
-			"addSourceTo": Str(p.AddSourceTo) != "", "sender": p.Sender != nil, "ips": p.Ips != nil && *p.Ips != api.IpsModeOff, "decrypt": Bool(p.Decrypt)} {
+			"addSourceTo": Str(p.AddSourceTo) != "", "sender": p.Sender != nil, "ips": p.Ips != nil && *p.Ips != api.IpsModeOff, "tls": Tls(p) != ""} {
 			if set {
 				v.add(where(f), "This does not work with a pool, because the firewall answers for the servers itself. Use the web firewall, or send to one address")
 			}

@@ -68,6 +68,7 @@ func (l *Log) Decrypted(r decrypt.Report) {
 	w := l.undecided[c]
 	if w == nil {
 		l.early[c] = &r
+		l.ownInside(c, r, owner{decrypted: &r, out: via, app: r.App})
 		l.mu.Unlock()
 		time.AfterFunc(undecidedFor, func() {
 			l.mu.Lock()
@@ -85,14 +86,24 @@ func (l *Log) Decrypted(r decrypt.Report) {
 	}
 	o.decrypted, o.out = &r, via
 	if r.Decision != nil {
-		o.policy = r.Decision.Policy
+		o.policy, o.action = r.Decision.Policy, string(r.Decision.Action)
 	}
 	if r.App != "" {
 		o.app = r.App
 	}
 	l.owners[c] = o
+	l.ownInside(c, r, o)
 	l.mu.Unlock()
 	l.write(w.events, &r, via)
+}
+
+// ownInside remembers a connection also the way that intrusion prevention sees
+// it, where another port stands in for that of the server.
+func (l *Log) ownInside(c Conn, r decrypt.Report, o owner) {
+	if r.Inside != 0 {
+		o.port, c.DstPort = c.DstPort, r.Inside
+		l.owners[c] = o
+	}
 }
 
 func (l *Log) write(es []api.Event, r *decrypt.Report, via string) {

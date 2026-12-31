@@ -5,6 +5,7 @@ package diag
 import (
 	"bufio"
 	"bytes"
+	"cmp"
 	"context"
 	"fmt"
 	"io"
@@ -31,7 +32,7 @@ type flow struct {
 	dport    int
 	rsrc     netip.Addr // who answers
 	rdst     netip.Addr // who the answer is for
-	rport    int        // port of who answers
+	rport    int        // port that answers
 	sent     int64
 	received int64
 	mark     uint32
@@ -90,11 +91,12 @@ func parseFlow(line string) (flow, bool) {
 			}
 		case "sport", "dport":
 			n, _ := strconv.Atoi(v)
-			if k == "sport" && !second {
+			switch {
+			case k == "sport" && !second:
 				f.sport = n
-			} else if !second {
+			case !second:
 				f.dport = n
-			} else if k == "sport" {
+			case k == "sport":
 				f.rport = n
 			}
 		case "mark":
@@ -219,25 +221,35 @@ func list(fs []flow, q Filter) api.ConnectionList {
 	return out
 }
 
-// Ends tells who talks to whom in a connection. Server and Port are where it
-// ends up, behind a port forward too.
-type Ends struct {
-	Protocol       string
-	Sender, Server netip.Addr
-	Port           int
+// Tracked is an open connection as the policies see it, after a port forward.
+type Tracked struct {
+	Protocol     string
+	Source, Dest netip.Addr
+	SrcPort      int
+	DstPort      int
 }
 
 // Cut ends the connections that go to or come from an address that matches.
 func Cut(ctx context.Context, match func(netip.Addr) bool) error {
-	return cut(ctx, func(f flow) bool { return match(f.src) || match(f.dst) || match(f.rsrc) })
+	_, err := cut(ctx, func(f flow) bool { return match(f.src) || match(f.dst) || match(f.rsrc) })
+	return err
 }
 
-// CutBetween ends the connections that match.
-func CutBetween(ctx context.Context, match func(Ends) bool) error {
-	return cut(ctx, func(f flow) bool { return match(Ends{f.proto, f.src, f.rsrc, f.rport}) })
+// CutThese ends the connections that match, and returns them.
+func CutThese(ctx context.Context, match func(Tracked) bool) ([]Tracked, error) {
+	found, err := cut(ctx, func(f flow) bool { return match(f.tracked()) })
+	out := make([]Tracked, 0, len(found))
+	for _, f := range found {
+		out = append(out, f.tracked())
+	}
+	return out, err
 }
 
-func cut(ctx context.Context, match func(flow) bool) error {
+func (f flow) tracked() Tracked {
+	return Tracked{f.proto, f.src.Unmap(), f.rsrc.Unmap(), f.sport, cmp.Or(f.rport, f.dport)}
+}
+
+func cut(ctx context.Context, match func(flow) bool) ([]flow, error) {
 	var found []flow
 	err := flows(ctx, func(f flow) {
 		if match(f) {
@@ -252,7 +264,7 @@ func cut(ctx context.Context, match func(flow) bool) error {
 		// It fails when the connection ended meanwhile.
 		_ = exec.CommandContext(ctx, "conntrack", args...).Run()
 	}
-	return err
+	return found, err
 }
 
 var withPorts = map[string]uint8{"tcp": 6, "udp": 17, "dccp": 33, "sctp": 132, "udplite": 136}

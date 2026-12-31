@@ -76,6 +76,7 @@ func (s *Server) Metrics(ctx context.Context) []telemetry.Metric {
 	m.gauge("ngfw_config_version", "Number of the running configuration", float64(v.Version))
 	m.gauge("ngfw_config_fault", "1 when the running configuration is not fully applied", truth(s.engine.Fault() != ""))
 	machine(m)
+	hardwareMetrics(m, s.Hardware.Last())
 	ports(m, c, "/sys/class/net")
 	if st, err := s.GetPolicyStatus(ctx, api.GetPolicyStatusRequestObject{}); err == nil {
 		if l, ok := st.(api.GetPolicyStatus200JSONResponse); ok {
@@ -144,6 +145,15 @@ func (s *Server) Metrics(ctx context.Context) []telemetry.Metric {
 func (s *Server) extras(ctx context.Context, m *measures, c model.Config) {
 	if len(model.GuestInterfaces(c)) > 0 && s.Guests != nil {
 		m.gauge("ngfw_guest_devices", "Guest devices that are signed in", float64(len(s.Guests.Status().Devices)))
+	}
+	if _, on := model.Quarantine(c); on && s.Quarantine != nil {
+		m.gauge("ngfw_quarantine_devices", "Devices in quarantine", float64(len(s.Quarantine.Status().Devices)))
+	}
+	if _, on := model.Behaviour(c); on && s.Reports != nil && s.Reports.Behaviour != nil {
+		m.gauge("ngfw_unusual_behaviour", "Unusual behaviour of devices that nobody called normal", float64(len(s.Reports.Behaviour.Status().Findings)))
+	}
+	if _, on := model.BlockAttackers(c); on && s.Quarantine != nil {
+		m.gauge("ngfw_blocked_senders", "Senders on the internet that are blocked for a while", float64(len(s.Quarantine.Blocked().Senders)))
 	}
 	if s.VPN != nil {
 		// Several devices can share the name of a peer, so they count together.
@@ -243,6 +253,17 @@ func (s *Server) extras(ctx context.Context, m *measures, c model.Config) {
 			m.gauge("ngfw_ups_load_ratio", "Load of the UPS, from 0 to 1", float64(*x.LoadPercent)/100)
 		}
 	}
+	if s.Clock != nil {
+		x := s.Clock.Status(ctx)
+		m.gauge("ngfw_time_synchronized", "1 while the clock follows a time source", truth(x.Synchronized))
+		if x.OffsetSeconds != nil {
+			m.gauge("ngfw_time_offset_seconds", "How far the clock is ahead of the right time", *x.OffsetSeconds)
+			m.gauge("ngfw_time_accuracy_seconds", "The most that the clock can be wrong", *x.AccuracySeconds)
+		}
+		for _, r := range x.Receivers {
+			m.gauge("ngfw_time_receiver_working", "1 while a receiver or clock device gives the time", truth(r.Working), "name", r.Name)
+		}
+	}
 	if s.DnsFilter != nil && model.DnsFiltering(c) {
 		x := s.DnsFilter.Status()
 		m.gauge("ngfw_dns_filter_working", "1 when questions go through the DNS filter", truth(x.Filtering))
@@ -253,6 +274,7 @@ func (s *Server) extras(ctx context.Context, m *measures, c model.Config) {
 		m.gauge("ngfw_decryption_running", "1 when decryption works", truth(x.Running))
 		m.gauge("ngfw_decryption_connections", "Connections that go through decryption now", float64(x.Connections))
 		m.counter("ngfw_decryption_decrypted_total", "Connections that were decrypted", float64(x.Decrypted))
+		m.counter("ngfw_decryption_checked_total", "Connections whose certificate was in order", float64(x.Checked))
 		m.counter("ngfw_decryption_passed_total", "Connections that passed without decryption", float64(x.Passed))
 		m.counter("ngfw_decryption_stopped_total", "Connections that decryption stopped", float64(x.Stopped))
 	}

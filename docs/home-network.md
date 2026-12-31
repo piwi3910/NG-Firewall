@@ -357,9 +357,9 @@ and use it as `upstream`.
 
 === "Web interface"
 
-    **Diagnosis › Alerts**: **Add alert**. After the commit, **Send a test** in the list tries it.
+    **Diagnosis › Notifications**: **Add channel**. **Send a test** in the list tries it.
 
-    ![An alert by mail](images/gui/home-network/alerts+me.png)
+    ![An alert by mail](images/gui/home-network/notifications+me.png)
 
 === "Command line"
 
@@ -370,8 +370,8 @@ and use it as `upstream`.
     fw> test alert me
     ```
 
-`type webhook` calls a web address instead. `event` limits what you hear about. More in
-[Monitoring and alerts](monitoring.md).
+It can also be your phone, Slack, Teams or another service, and rules decide what you hear about. See
+[Notifications](notifications.md).
 
 ## Replace the router you have
 

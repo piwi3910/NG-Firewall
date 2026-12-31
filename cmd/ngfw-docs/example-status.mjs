@@ -7,7 +7,35 @@ const day = 24 * 60;
 const wave = (n, from, to, seed = 1) => Array.from({ length: n }, (_, i) => from + (to - from) * (0.5 + 0.28 * Math.sin(i / 23 + seed) + 0.14 * Math.sin(i / 5 + 2 * seed) + 0.08 * Math.sin(i * 1.7 + seed)));
 const used = (names) => names.map(([key, gigabytes, name], i) => ({ key, name, receivedBytes: gigabytes * 0.93e9, sentBytes: gigabytes * (0.07 + i * 0.001) * 1e9 }));
 
+const reported = {
+  site: [["youtube.com", 14.1, 402, 0, 4], ["netflix.com", 9.6, 88, 0, 2], ["example.com", 5.2, 1290, 0, 9], ["whatsapp.net", 1.9, 611, 0, 5], ["games.example", 0.8, 214, 131, 1], ["example.org", 0.4, 95, 0, 3], ["ads.example", 0, 340, 340, 7]],
+  app: [["youtube", 14.1, 402, 0, 4, "YouTube"], ["netflix", 9.6, 88, 0, 2, "Netflix"], ["web", 6.9, 1604, 471, 9, "Other websites"], ["whatsapp", 1.9, 611, 0, 5, "WhatsApp"], ["dns", 0.1, 5120, 0, 9, "DNS"]],
+  device: [["02:00:00:00:00:20", 18.4, 2107, 12, 1, "laptop"], ["02:00:00:00:00:31", 11.2, 640, 2, 1, "television"], ["02:00:00:00:00:52", 2.8, 1377, 131, 1, "tablet"], ["02:00:00:00:00:10", 0.9, 310, 0, 1, "nas"]],
+  category: [["video", 23.7, 490, 0, 5, "Video"], ["general", 6.9, 1604, 471, 9, "Websites and large providers"], ["messaging", 1.9, 611, 0, 5, "Messaging"], ["network", 0.1, 5120, 0, 9, "Network services"]],
+  country: [["US", 19.7, 3011, 17, 9], ["NL", 7.4, 1820, 0, 8], ["DE", 4.2, 990, 3, 6], ["IE", 1.3, 402, 0, 5]],
+  policy: [["inside-to-internet", 31.1, 7320, 0, 9], ["", 0, 340, 340, 7], ["no-games", 0, 131, 131, 1], ["guest-web", 1.4, 312, 0, 2]],
+  user: [["ann", 19.6, 2400, 12, 2], ["", 9.1, 3120, 340, 6], ["ben", 2.8, 1377, 131, 1]],
+  port: [["tcp 443", 22.4, 2650, 471, 9], ["udp 443", 9.9, 410, 0, 6], ["udp 53", 0.1, 5120, 0, 9], ["tcp 80", 0.1, 88, 0, 5]],
+  host: [["rr1.youtube.com", 9.4, 120, 0, 4], ["www.example.com", 3.1, 800, 0, 9]],
+};
+
 export const status = {
+  "/reports/traffic": (query) => {
+    const row = ([key, gigabytes, count, blocked, devices, label], i) => ({ key, label, count, blocked, devices, receivedBytes: Math.round(gigabytes * 0.93e9), sentBytes: Math.round(gigabytes * 0.07e9), first: ago(day - 17 * i), last: ago(3 + 11 * i) });
+    const n = 144;
+    const bars = Array.from({ length: n }, (_, i) => ({ count: Math.round(wave(n, 12, 90, 2)[i]), blocked: Math.round(wave(n, 0, 9, 7)[i]), receivedBytes: wave(n, 2e7, 4.4e8, 2)[i], sentBytes: wave(n, 2e6, 3e7, 5)[i] }));
+    return {
+      enabled: true, since: ago(40 * day), from: ago(day), until: ago(0), stepSeconds: 600, bars,
+      total: { count: 8103, blocked: 471, receivedBytes: 30.2e9, sentBytes: 2.3e9 },
+      lists: query.getAll("by").map((by) => ({ by, total: reported[by]?.length ?? 0, rows: (reported[by] ?? []).map(row) })),
+    };
+  },
+  "/reports/advice": [
+    { kind: "risky-app", importance: "high", title: "BitTorrent is used", text: "1 device in inside share files with strangers. Block it unless you know about it.", search: "app:bittorrent", rule: { action: "block", from: "inside", to: "outside", app: "bittorrent" } },
+    { kind: "wide-policy", importance: "medium", title: "Policy guest-web allows more than is used", text: "It allows every service, but only tcp 443, tcp 80 was used. Name these services in the policy, so nothing else gets through.", policy: "guest-web", search: "policy:guest-web" },
+    { kind: "no-policy", importance: "medium", title: "tcp 8883 from inside to outside is refused again and again", text: "214 connections from 1 device found no policy that allows it. If something does not work there, allow it. Otherwise find out what tries.", search: "port:\"tcp 8883\"", rule: { action: "allow", from: "inside", to: "outside", port: "tcp 8883" } },
+    { kind: "unused-policy", importance: "low", title: "Policy old-server is not used", text: "Nothing matched it in this time. If it is not for something rare, turn it off and delete it later.", policy: "old-server" },
+  ],
   "/status/history": () => {
     const n = 360;
     return {
@@ -18,6 +46,55 @@ export const status = {
       ],
       machine: { processor: wave(n, 6, 31, 2), memory: wave(n, 22, 24, 4), connections: wave(n, 310, 520, 5), temperature: wave(n, 46, 55, 2) },
       log: { allowed: wave(n, 18, 64, 6), blocked: wave(n, 1, 14, 7), alerts: wave(n, 0, 0.3, 8) },
+    };
+  },
+  "/status/hardware": () => ({
+    time: ago(0), problems: [],
+    machine: { vendor: "Example", product: "Firewall Box 4", serial: "EX-20417", board: "EB-4", firmware: "1.12", firmwareDate: "03/14/2026", kernel: "6.12.57+deb13-amd64", secureBoot: true, virtual: false },
+    processor: {
+      model: "Example Processor N4", sockets: 1, cores: 4, load: [0.32, 0.41, 0.38], percent: 17.4, programs: 7.1, system: 3.2, network: 7.1, waiting: 0.1, megahertz: 2430, maxMegahertz: 3600, throttled: 0, dropped: 0,
+      threads: [22, 14, 19, 15].map((percent, number) => ({ number, percent, network: percent * 0.4, megahertz: 2300 + 90 * number })),
+    },
+    memory: { total: 8.2e9, used: 1.9e9, cache: 3.1e9, free: 3.2e9, swapTotal: 0, swapUsed: 0, corrected: 0, uncorrected: 0, modules: [{ slot: "DIMM 0", size: 8 * 2 ** 30, type: "DDR5", megatransfers: 4800, vendor: "Example", part: "EM8G48" }] },
+    temperatures: [
+      { name: "Processor, Package id 0", of: "processor", celsius: 51, limit: 97, hot: false },
+      { name: "Drive nvme0n1", of: "drive", celsius: 43.9, limit: 81.8, hot: false },
+      { name: "Module in eth3", of: "port", celsius: 46.2, limit: 75, hot: false },
+      { name: "Mainboard, SYSTIN", of: "board", celsius: 38, hot: false },
+    ],
+    fans: [{ name: "Fan 1", rpm: 1240, stopped: false }, { name: "Fan 2", rpm: 980, stopped: false }],
+    readings: [{ name: "Processor", unit: "watt", value: 9.4 }],
+    fileSystems: [
+      { path: "/", device: "nvme0n1p2", type: "ext4", size: 6.1e9, used: 2.4e9 },
+      { path: "/var/lib/ngfw", device: "nvme0n1p4", type: "ext4", size: 1e9, used: 0.05e9 },
+      { path: "/var/log", device: "nvme0n1p5", type: "btrfs", size: 238e9, used: 21e9 },
+    ],
+    drives: [{ name: "nvme0n1", kind: "nvme", model: "Example SSD 256GB", serial: "EX256-0001", firmware: "2B1Q", size: 256060514304, readBytesPerSecond: 0, writeBytesPerSecond: 81920, busyPercent: 0.4, health: "good", reasons: [], celsius: 43.9, wearPercent: 3, sparePercent: 100, hours: 4210, starts: 18, writtenBytes: 6.4e12, errors: 0, checked: ago(12) }],
+    ports: [
+      { name: "eth0", mac: "02:00:00:00:00:01", up: true, megabits: 1000, halfDuplex: false, vendor: "Intel", model: "Ethernet Controller I226-V", driver: "igc", firmware: "2017:888d", slot: "5.0 GT/s x1", slotMax: "5.0 GT/s x1", queues: 4, receiveBitsPerSecond: 186e6, sendBitsPerSecond: 14e6, receivePacketsPerSecond: 16900, sendPacketsPerSecond: 8200, received: 612e6, sent: 301e6, damaged: 0, missed: 0, dropped: 214, linkLosses: 1 },
+      { name: "eth1", mac: "02:00:00:00:00:02", up: true, megabits: 1000, halfDuplex: false, vendor: "Intel", model: "Ethernet Controller I226-V", driver: "igc", firmware: "2017:888d", slot: "5.0 GT/s x1", slotMax: "5.0 GT/s x1", queues: 4, receiveBitsPerSecond: 14e6, sendBitsPerSecond: 186e6, receivePacketsPerSecond: 8300, sendPacketsPerSecond: 17000, received: 309e6, sent: 618e6, damaged: 3, missed: 0, dropped: 1822, linkLosses: 2 },
+      { name: "eth2", mac: "02:00:00:00:00:03", up: false, vendor: "Intel", model: "Ethernet Controller I226-V", driver: "igc", firmware: "2017:888d", slot: "5.0 GT/s x1", slotMax: "5.0 GT/s x1", queues: 4, receiveBitsPerSecond: 0, sendBitsPerSecond: 0, receivePacketsPerSecond: 0, sendPacketsPerSecond: 0, received: 0, sent: 0, damaged: 0, missed: 0, dropped: 0, linkLosses: 0 },
+      { name: "eth3", mac: "02:00:00:00:00:04", up: true, megabits: 10000, halfDuplex: false, vendor: "Intel", model: "Ethernet Controller X710 for 10GbE SFP+", driver: "i40e", firmware: "9.20", slot: "8.0 GT/s x4", slotMax: "8.0 GT/s x8", queues: 4, receiveBitsPerSecond: 2.1e6, sendBitsPerSecond: 1.4e6, receivePacketsPerSecond: 410, sendPacketsPerSecond: 380, received: 18e6, sent: 17e6, damaged: 0, missed: 0, dropped: 12, linkLosses: 0, module: { vendor: "Example Optics", part: "SFP-10G-SR", serial: "EO7731", celsius: 46.2, volts: 3.29, receiveDbm: -2.8, sendDbm: -2.3, receiveLowDbm: -13.9 } },
+    ],
+    processes: [
+      { name: "ngfwd", count: 1, percent: 2.1, memory: 188e6 },
+      { name: "Linux", count: 142, percent: 1.4, memory: 0 },
+      { name: "unbound", count: 1, percent: 0.3, memory: 61e6 },
+      { name: "chronyd", count: 2, percent: 0, memory: 6e6 },
+    ],
+  }),
+  "/status/hardware/history": () => {
+    const n = 360;
+    const s = (kind, name, ...w) => ({ kind, name, values: wave(n, ...w) });
+    return {
+      from: ago(60), stepSeconds: 10,
+      series: [
+        s("processor", "all", 6, 31, 2), s("processor", "network", 2, 12, 2), s("memory", "used", 22, 24, 4),
+        s("temperature", "Processor, Package id 0", 46, 55, 2), s("temperature", "Drive nvme0n1", 42, 45, 3), s("temperature", "Module in eth3", 45, 47, 5), s("temperature", "Mainboard, SYSTIN", 37, 39, 6),
+        s("fan", "Fan 1", 1150, 1320, 2), s("fan", "Fan 2", 940, 1010, 3), s("power", "Processor", 7, 13, 2),
+        s("read", "nvme0n1", 0, 40e3, 7), s("write", "nvme0n1", 20e3, 260e3, 8),
+        s("packets", "eth0", 4e3, 31e3, 1), s("packets", "eth1", 4e3, 31e3, 1), s("packets", "eth3", 200, 900, 4),
+      ],
     };
   },
   "/status/usage": {
@@ -55,6 +132,8 @@ export const status = {
     { address: "192.168.1.20", name: "laptop", mac: "02:00:00:00:00:20", interface: "eth1", connections: 96, receiveBitsPerSecond: 48.2e6, sendBitsPerSecond: 2.1e6 },
     { address: "192.168.1.31", name: "television", mac: "02:00:00:00:00:31", interface: "eth1", connections: 12, receiveBitsPerSecond: 17.5e6, sendBitsPerSecond: 0.3e6 },
     { address: "192.168.1.10", name: "nas", mac: "02:00:00:00:00:10", interface: "eth1", connections: 24, receiveBitsPerSecond: 0.4e6, sendBitsPerSecond: 6.8e6 },
+    { address: "192.168.1.44", name: "Ann's phone", mac: "02:00:00:00:00:44", interface: "eth1", connections: 9, receiveBitsPerSecond: 0.7e6, sendBitsPerSecond: 0.1e6 },
+    { address: "192.168.20.14", name: "Kitchen speaker", mac: "02:00:00:00:00:52", interface: "eth2", connections: 3, receiveBitsPerSecond: 0.3e6, sendBitsPerSecond: 0.02e6 },
   ],
   "/status/connections": {
     total: 3,
@@ -74,10 +153,59 @@ export const status = {
     { address: "192.168.1.120", mac: "02:00:00:00:00:20", hostname: "laptop", expires: ago(-600) },
     { address: "192.168.1.131", mac: "02:00:00:00:00:31", hostname: "television", expires: ago(-420) },
   ],
-  "/status/devices": [
-    { mac: "02:00:00:00:00:20", addresses: ["192.168.1.120"], interface: "eth1", hostname: "laptop" },
-    { mac: "02:00:00:00:00:31", addresses: ["192.168.1.131"], interface: "eth1", hostname: "television" },
+  "/status/quarantine": () => ({
+    enabled: true,
+    devices: [{ id: "02:00:00:00:00:31", mac: "02:00:00:00:00:31", addresses: ["192.168.1.31"], interface: "eth1", hostname: "television", reason: "attack", text: "Attack on 203.0.113.17: ET MALWARE Mirai variant. It was stopped", since: ago(12), until: ago(-48) }],
+  }),
+  "/status/behaviour": () => ({
+    enabled: true, waits: false, learnDays: 7,
+    findings: [
+      { id: "country-br-02:00:00:00:00:61", device: "02:00:00:00:00:61", name: "Door camera", address: "192.168.20.61", check: "country", text: "Door camera connected to Brazil for the first time (203.0.113.77, tcp 443). So far it only used Netherlands", first: ago(95), last: ago(4), quarantined: false },
+      { id: "volume-02:00:00:00:00:10", device: "02:00:00:00:00:10", name: "nas", address: "192.168.1.10", check: "volume", text: "nas sent 38.2 GB to the internet in an hour. The most in an hour so far was 2.1 GB", first: ago(3 * day), last: ago(3 * day - 50), quarantined: false },
+    ],
+    devices: [
+      { device: "02:00:00:00:00:61", name: "Door camera", address: "192.168.20.61", known: true, days: 30, since: ago(40 * day), last: ago(1), countries: ["NL"], hourBytes: 41e6, dayBytes: 620e6, contacts: 1 },
+      { device: "02:00:00:00:00:20", name: "laptop", address: "192.168.1.20", known: true, days: 26, since: ago(40 * day), last: ago(1), countries: ["BE", "DE", "FR", "GB", "IE", "NL", "US"], hourBytes: 1.9e9, dayBytes: 4.2e9, contacts: 6 },
+      { device: "02:00:00:00:00:10", name: "nas", address: "192.168.1.10", known: true, days: 30, since: ago(40 * day), last: ago(1), countries: ["DE", "NL"], hourBytes: 2.1e9, dayBytes: 9.8e9, contacts: 4 },
+      { device: "02:00:00:00:00:44", name: "Ann's phone", address: "192.168.1.44", known: false, days: 3, since: ago(2 * day), last: ago(2), countries: ["IE", "NL", "US"], hourBytes: 210e6, dayBytes: 340e6, contacts: 2 },
+    ],
+  }),
+  "/status/blocked": () => ({
+    enabled: true,
+    senders: [
+      { address: "203.0.113.66", reason: "sign-in", text: "Repeated failed sign-ins", since: ago(7), until: ago(-53) },
+      { address: "2001:db8:66:1::/64", reason: "manual", text: "Keeps trying", by: "admin", since: ago(190), until: ago(-1250) },
+    ],
+  }),
+  "/status/devices": () => {
+    const d = (last, address, name, kind, maker, more = {}) => {
+      const other = address.startsWith("192.168.20.");
+      return { mac: `02:00:00:00:00:${last}`, addresses: [address], name, kind, maker, interface: other ? "eth2" : "eth1", zone: other ? "things" : "inside", connected: true, firstSeen: ago(40 * day), lastSeen: ago(0), ...more };
+    };
+    return [
+      d("10", "192.168.1.10", "nas", "server", "Synology"),
+      d("20", "192.168.1.20", "laptop", "computer", "Apple", { system: "macos", model: "MacBookPro18,1" }),
+      d("31", "192.168.1.31", "television", "tv", "Sony", { system: "android", model: "BRAVIA 4K" }),
+      d("44", "192.168.1.44", "Ann's phone", "phone", undefined, { system: "android", privateAddress: true, firstSeen: ago(90) }),
+      d("45", "192.168.1.45", "Office printer", "printer", "Brother", { model: "Brother HL-L2350DW" }),
+      d("46", "192.168.1.46", "Game console", "console", "Nintendo", { connected: false, lastSeen: ago(2 * day) }),
+      d("52", "192.168.20.14", "Kitchen speaker", "speaker", "Sonos", { model: "One" }),
+      d("53", "192.168.20.15", "Front door", "camera", "Reolink"),
+      d("54", "192.168.20.16", "Thermostat", "smart-home", "Espressif"),
+    ];
+  },
+  "/status/devices/traffic": [
+    { peer: "203.0.113.17", protocol: "udp", port: 443, app: "youtube", policy: "inside-to-internet", interface: "eth0", connections: 3, receiveBitsPerSecond: 12.1e6, sendBitsPerSecond: 0.2e6 },
+    { peer: "192.168.1.10", peerName: "nas", peerMac: "02:00:00:00:00:10", protocol: "tcp", port: 445, interface: "eth1", connections: 1, receiveBitsPerSecond: 5.1e6, sendBitsPerSecond: 0.1e6 },
+    { peer: "203.0.113.80", protocol: "tcp", port: 443, policy: "inside-to-internet", interface: "eth0", connections: 6, receiveBitsPerSecond: 0.3e6, sendBitsPerSecond: 0.01e6 },
   ],
+  "/status/network-map": {
+    lines: [{ interface: "eth0", type: "ethernet", zone: "outside", up: true, networks: ["198.51.100.10/24"] }],
+    networks: [
+      { interface: "eth1", type: "ethernet", zone: "inside", up: true, networks: ["192.168.1.1/24", "2001:db8:10::1/64"] },
+      { interface: "eth2", type: "ethernet", zone: "things", up: true, networks: ["192.168.20.1/24"], equipment: ["switch-1"] },
+    ],
+  },
   "/config/history": () => [
     { version: 12, time: ago(2 * day), user: "admin", comment: "Guest network", current: true },
     { version: 11, time: ago(3 * day), user: "admin", comment: "Port forward for the game server", current: false },
@@ -95,12 +223,13 @@ export const status = {
     },
   }),
   "/objects": () => [
-    { name: "admins", type: "static", count: 1, entries: ["192.168.1.20"] },
-    { name: "servers", type: "static", count: 2, entries: ["192.168.1.10", "192.168.1.20-192.168.1.30"] },
-    { name: "updates", type: "dns", count: 2, entries: ["203.0.113.40", "2001:db8:40::1"], updated: ago(3) },
-    { name: "quarantine", type: "dynamic", count: 1, entries: ["192.168.1.77"], updated: ago(50) },
-    { name: "nas", type: "static", count: 1, entries: ["192.168.1.10"] },
-    { name: "core-router", type: "static", count: 1, entries: ["192.168.1.2"] },
+    { name: "admins", type: "static", live: false, origin: "Typed in the configuration", count: 1, entries: ["192.168.1.20"] },
+    { name: "servers", type: "static", live: false, origin: "Typed in the configuration", count: 2, entries: ["192.168.1.10", "192.168.1.20-192.168.1.30"] },
+    { name: "updates", type: "dns", live: true, origin: "DNS, by looking up updates.example.com", count: 2, entries: ["203.0.113.40", "2001:db8:40::1"], updated: ago(3) },
+    { name: "quarantine", type: "dynamic", live: true, origin: "Filled by the policy block-scanners", count: 1, entries: ["192.168.1.77"], updated: ago(50) },
+    { name: "nas", type: "static", live: false, origin: "Typed in the configuration", count: 1, entries: ["192.168.1.10"] },
+    { name: "core-router", type: "static", live: false, origin: "Typed in the configuration", count: 1, entries: ["192.168.1.2"] },
+    { name: "android-phones", type: "device", live: true, origin: "Device detection, which recognises them on the network", count: 1, entries: ["192.168.1.44"], hardware: ["02:00:00:00:00:44"], updated: ago(1) },
   ],
   "/status/updates": () => ({
     supported: true,
@@ -110,6 +239,8 @@ export const status = {
     ],
     online: { version: "0.2.0", built: ago(2 * day), size: 912e6, newer: true },
     checked: ago(90),
+    nextCheck: ago(-10 * 60),
+    nextInstall: ago(-3 * day),
   }),
   "/status/drives": {
     supported: true, state: "single",
@@ -139,6 +270,11 @@ export const status = {
   }),
   "/events": (query) =>
     [
+      {
+        id: 9, time: ago(0), kind: "connection", action: "allow", policy: "inside-to-internet", keyword: "debug1", protocol: "tcp", source: "192.168.1.52", sourcePort: 50771, destination: "203.0.113.90", destinationPort: 443, app: "web", serverName: "play.games.example", site: "games.example",
+        device: "02:00:00:00:00:52", deviceName: "tablet", user: "ben", country: "US", from: "inside", to: "outside", direction: "out", in: "eth1", out: "eth0",
+      },
+      { id: 8, time: ago(0), kind: "connection", action: "allow", policy: "inside-to-internet", protocol: "tcp", source: "192.168.1.31", sourcePort: 41822, destination: "203.0.113.17", destinationPort: 443, app: "netflix", serverName: "www.netflix.com", site: "netflix.com", device: "02:00:00:00:00:31", deviceName: "television", country: "NL", from: "inside", to: "outside", direction: "out", in: "eth1", out: "eth0" },
       { id: 7, time: ago(1), kind: "policy", action: "allow", policy: "inside-to-internet", protocol: "tcp", source: "192.168.1.20", sourcePort: 50112, destination: "203.0.113.80", destinationPort: 443, app: "web", serverName: "www.example.com", in: "eth1", out: "eth0" },
       {
         id: 6, time: ago(4), kind: "web", action: "alert", service: "shop", request: "GET /search", source: "203.0.113.66", reference: "k7d2m9xq", signature: "SQL Injection Attack Detected via libinjection", signatureId: "942100", severity: "critical",
@@ -155,6 +291,23 @@ export const status = {
     { name: "ips", description: "Looks for attacks in the traffic of policies that ask for it", state: "running", version: "0.1.0" },
     { name: "dns-filter", description: "Blocks unwanted names for the zones with dns access", state: "off", message: "Not used by the configuration" },
   ],
+  "/status/time/devices": [
+    { path: "/dev/ttyACM0", kind: "gps", label: "u-blox GNSS receiver" },
+    { path: "/dev/ttyS1", kind: "gps", label: "Serial port" },
+  ],
+  "/status/time": {
+    answers: true, synchronized: true, source: "roof", stratum: 1, offsetSeconds: 1.2e-6, accuracySeconds: 6.1e-5, serving: true, requests: 1834, dropped: 0,
+    sources: [
+      { name: "roof", state: "spare", stratum: 0, answered: 8, offsetSeconds: -0.082, errorSeconds: 0.51, lastSeconds: 4 },
+      { name: "roof", pulse: true, state: "followed", stratum: 0, answered: 8, offsetSeconds: 1.4e-6, errorSeconds: 8e-6, lastSeconds: 4 },
+      { name: "time.cloudflare.com", address: "203.0.113.123", state: "spare", stratum: 3, answered: 8, offsetSeconds: 0.0004, errorSeconds: 0.006, lastSeconds: 41, authenticated: "nts" },
+    ],
+    receivers: [{ name: "roof", device: "/dev/ttyACM0", connected: true, working: true, satellites: 11, inView: 19, pulse: true }],
+    clients: [
+      { address: "192.168.1.20", requests: 412, dropped: 0, lastSeconds: 12 },
+      { address: "192.168.1.31", requests: 388, dropped: 0, lastSeconds: 55 },
+    ],
+  },
   "/status/telemetry": () => [
     { name: "siem", type: "log-server", state: "working", sent: 48211, lost: 0, lastSent: ago(0) },
     { name: "ntop", type: "flow-collector", state: "working", sent: 90377, lost: 0, lastSent: ago(0) },

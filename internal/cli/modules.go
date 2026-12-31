@@ -184,6 +184,60 @@ func (c *CLI) showDnsFilter(ctx context.Context) error {
 	return nil
 }
 
+func (c *CLI) dnsFinds(ctx context.Context) ([]api.DnsFind, error) {
+	var l []api.DnsFind
+	r, err := c.Client.GetDnsFinds(ctx)
+	return l, read(r, err, &l)
+}
+
+func (c *CLI) showDnsFinds(ctx context.Context) error {
+	l, err := c.dnsFinds(ctx)
+	if err != nil {
+		return err
+	}
+	if len(l) == 0 {
+		fmt.Fprintln(c.Out, "No device asked for names in a suspicious way in the last month")
+		return nil
+	}
+	c.table(func(w io.Writer) {
+		fmt.Fprintln(w, "DEVICE\tKIND\tDOMAIN\tNAMES\tLAST\tSTOPPED UNTIL\tSUCH AS")
+		for _, x := range l {
+			domain, until := "-", "-"
+			if x.Domain != nil {
+				domain = *x.Domain
+			}
+			if x.StoppedUntil != nil {
+				until = stamp(*x.StoppedUntil)
+			}
+			fmt.Fprintf(w, "%s\t%s\t%s\t%d\t%s\t%s\t%s\n", x.Device, x.Kind, domain, x.Names, stamp(x.Last), until, x.Samples[0])
+		}
+	})
+	return nil
+}
+
+// dnsFinds completes a device, and then a domain it used.
+func dnsFinds(c *CLI, ws []string) []Option {
+	l, err := c.dnsFinds(context.Background())
+	if err != nil {
+		return nil
+	}
+	var out []Option
+	for _, x := range l {
+		switch {
+		case len(ws) == 0:
+			out = append(out, Option{x.Device, string(x.Kind)})
+		case len(ws) == 1 && ws[0] == x.Device && x.Domain != nil:
+			out = append(out, Option{*x.Domain, string(x.Kind)})
+		}
+	}
+	return out
+}
+
+// trust says which certificate devices need for policies that open connections.
+func (c *CLI) trust(a api.DecryptionAuthority) {
+	fmt.Fprintf(c.Out, "Devices whose connections are opened must trust this certificate, from https://<this firewall>/certificate\n  %s, until %s\n  SHA-256 %s\n", a.Name, stamp(a.Expires), a.Fingerprint)
+}
+
 func (c *CLI) showDecryption(ctx context.Context) error {
 	var s api.DecryptionStatus
 	r, err := c.Client.GetDecryptionStatus(ctx)
@@ -191,12 +245,15 @@ func (c *CLI) showDecryption(ctx context.Context) error {
 		return err
 	}
 	if s.Running {
-		fmt.Fprintf(c.Out, "Running. %d connections open. Since the start %d decrypted, %d passed without, %d stopped\n", s.Connections, s.Decrypted, s.Passed, s.Stopped)
+		fmt.Fprintf(c.Out, "Running. %d connections open. Since the start %d decrypted, %d checked, %d passed without, %d stopped\n", s.Connections, s.Decrypted, s.Checked, s.Passed, s.Stopped)
 	} else {
 		fmt.Fprintln(c.Out, "Not running")
 	}
 	if a := s.Authority; a != nil {
-		fmt.Fprintf(c.Out, "\nDevices must trust this certificate, from https://<this firewall>/certificate\n  %s, until %s\n  SHA-256 %s\n", a.Name, stamp(a.Expires), a.Fingerprint)
+		fmt.Fprintln(c.Out)
+		c.trust(*a)
+	} else {
+		fmt.Fprintln(c.Out, "\nNo certificate for devices yet. To make it: make decryption-certificate")
 	}
 	if len(s.Learned) == 0 {
 		return nil
@@ -309,7 +366,7 @@ func (c *CLI) log(ctx context.Context, ws []string) error {
 	q := api.GetEventsParams{Limit: &limit}
 	follow := false
 	for _, w := range ws {
-		k, err := conf.Pick(w, []string{"follow", "ips", "policy", "threat", "web", "system"})
+		k, err := conf.Pick(w, []string{"follow", "connection", "ips", "policy", "threat", "web", "system"})
 		switch {
 		case err != nil:
 			if strings.Contains(w, " ") {

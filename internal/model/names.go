@@ -2,7 +2,6 @@ package model
 
 import (
 	"net"
-	"net/mail"
 	"net/netip"
 	"net/url"
 	"slices"
@@ -225,79 +224,6 @@ func (v *checker) multicast() {
 			if slices.Contains(l[:n], i) {
 				v.add(p, "%q is listed twice", i)
 			}
-		}
-	}
-}
-
-// MailServer splits the address of a mail server. The port follows from the
-// encryption when it is not given.
-func MailServer(a api.AlertTarget) (host, port string) {
-	s := Str(a.Server)
-	if h, p, err := net.SplitHostPort(s); err == nil {
-		return h, p
-	}
-	if a.Security != nil {
-		switch *a.Security {
-		case api.AlertTargetSecurityTls:
-			return s, "465"
-		case api.AlertTargetSecurityNone:
-			return s, "25"
-		}
-	}
-	return s, "587"
-}
-
-func mailAddress(s string) bool {
-	a, err := mail.ParseAddress(s)
-	return err == nil && a.Address == s
-}
-
-func (v *checker) alerts() {
-	seen := map[string]bool{}
-	for _, a := range List(v.c.Alerts) {
-		p := func(f string) []string { return at("alerts", a.Name, f) }
-		if !nameRE.MatchString(a.Name) {
-			v.add(at("alerts", a.Name), "%q is not a valid name. %s", a.Name, nameRule)
-		}
-		if seen[a.Name] {
-			v.add(at("alerts", a.Name), "%q is used twice", a.Name)
-		}
-		seen[a.Name] = true
-		if a.Events != nil {
-			for _, e := range *a.Events {
-				if !e.Valid() {
-					v.add(p("events"), "%q is not an event", e)
-				}
-			}
-		}
-		switch a.Type {
-		case api.AlertTargetTypeWebhook:
-			if !updateAddress(Str(a.Url)) {
-				v.add(p("url"), "Enter an http or https address")
-			}
-		case api.AlertTargetTypeEmail:
-			host, port := MailServer(a)
-			if _, err := netip.ParseAddr(host); err != nil && !HostName(host) {
-				v.add(p("server"), "Enter the mail server, such as smtp.gmail.com:587")
-			} else if n, err := strconv.Atoi(port); err != nil || n < 1 || n > 65535 {
-				v.add(p("server"), "%q is not a port", port)
-			}
-			if !mailAddress(Str(a.Sender)) {
-				v.add(p("sender"), "Enter the e-mail address to send from")
-			}
-			if len(List(a.Recipients)) == 0 {
-				v.add(p("recipients"), "Add an e-mail address")
-			}
-			for _, r := range List(a.Recipients) {
-				if !mailAddress(r) {
-					v.add(p("recipients"), "%q is not an e-mail address", r)
-				}
-			}
-			if a.Security != nil && *a.Security == api.AlertTargetSecurityNone && Str(a.Password) != "" {
-				v.add(p("security"), "A password must not be sent without encryption")
-			}
-		default:
-			v.add(p("type"), "%q is not a type", a.Type)
 		}
 	}
 }

@@ -92,7 +92,7 @@ func (n *nft) bandwidths(zones map[string]api.Zone) {
 	if model.Decrypts(n.c) {
 		// The proxy that decrypts answers for the server, so these connections
 		// end on the firewall.
-		ports := fmt.Sprintf("{ %d, %d }", model.DecryptPortDetect, model.DecryptPortBlock)
+		ports := fmt.Sprintf("{ %d, %d, %d }", model.DecryptPortDetect, model.DecryptPortBlock, model.DecryptPortCheck)
 		n.line("  chain bandwidth_in {")
 		n.line("    type filter hook input priority filter - 1; policy accept;")
 		n.line("    ct status and dnat == 0 accept")

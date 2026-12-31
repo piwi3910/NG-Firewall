@@ -256,11 +256,26 @@ func confQuote(s string) string {
 func proposals(s api.IpsecSettings, users bool) (ike, esp string) {
 	ike = "aes256gcm16-prfsha384-ecp384,aes256gcm16-prfsha256-x25519,aes256gcm16-prfsha256-ecp256,aes128gcm16-prfsha256-x25519,aes128gcm16-prfsha256-ecp256"
 	esp = "aes256gcm16-ecp384,aes256gcm16-x25519,aes256gcm16-ecp256,aes128gcm16-x25519,aes128gcm16-ecp256,aes256gcm16,aes128gcm16"
+	pq := "aes256gcm16-prfsha384-prfsha256-ecp384-x25519-ecp256-ke1_mlkem768-ke1_mlkem1024"
+	pqESP := "aes256gcm16-ecp384-x25519-ecp256-ke1_mlkem768-ke1_mlkem1024"
 	if e := s.Encryption; (e == nil && users) || (e != nil && *e == api.IpsecSettingsEncryptionCompatible) {
+		pq += ",aes256gcm16-prfsha384-prfsha256-modp2048-ke1_mlkem768,aes256-sha256-sha384-ecp256-ecp384-modp2048-ke1_mlkem768"
+		pqESP += ",aes256gcm16-modp2048-ke1_mlkem768,aes256-sha256-ecp256-modp2048-ke1_mlkem768"
 		ike += ",aes256gcm16-prfsha384-modp2048,aes256-sha256-ecp256,aes256-sha384-ecp384,aes256-sha256-modp2048,aes128-sha256-modp2048"
 		esp += ",aes256gcm16-modp2048,aes256-sha256-ecp256,aes256-sha256-modp2048,aes128-sha256-modp2048,aes256-sha256,aes128-sha256"
 	}
-	return ike, esp
+	switch model.PostQuantum(s) {
+	case api.IpsecSettingsPostQuantumOff:
+		return ike, esp
+	case api.IpsecSettingsPostQuantumRequired:
+		ike = pq
+	default:
+		ike = pq + "," + ike
+	}
+	// The keys for the traffic also depend on those of the first exchange, so they
+	// are safe without a second ML-KEM. Refusing others here would only break a
+	// tunnel when its keys are renewed, long after it came up.
+	return ike, pqESP + "," + esp
 }
 
 // selectors lists networks for a connection. None means all.

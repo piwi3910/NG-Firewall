@@ -112,3 +112,25 @@ func (m *Manager) downloadCountry(ctx context.Context, url string) error {
 	}
 	return os.Rename(f.Name(), m.countriesFile())
 }
+
+// Lookup reads the countries of all addresses. It downloads the file when it is
+// missing or old.
+func (m *Manager) Lookup(ctx context.Context) (*feeds.Lookup, error) {
+	m.countries.Lock()
+	defer m.countries.Unlock()
+	if i, err := os.Stat(m.countriesFile()); err != nil || time.Since(i.ModTime()) > countriesAge {
+		if e := m.downloadCountries(ctx); e != nil && err != nil {
+			return nil, e
+		}
+	}
+	f, err := os.Open(m.countriesFile())
+	if err != nil {
+		return nil, err
+	}
+	defer f.Close()
+	z, err := gzip.NewReader(f)
+	if err != nil {
+		return nil, err
+	}
+	return feeds.ReadLookup(z)
+}

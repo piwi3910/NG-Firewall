@@ -26,25 +26,32 @@ import (
 	"github.com/piwi3910/NG-Firewall/internal/api"
 	"github.com/piwi3910/NG-Firewall/internal/assistant"
 	"github.com/piwi3910/NG-Firewall/internal/bastion/broker"
+	"github.com/piwi3910/NG-Firewall/internal/behaviour"
 	"github.com/piwi3910/NG-Firewall/internal/carrier"
 	"github.com/piwi3910/NG-Firewall/internal/central"
 	"github.com/piwi3910/NG-Firewall/internal/certs"
 	"github.com/piwi3910/NG-Firewall/internal/classify"
+	"github.com/piwi3910/NG-Firewall/internal/clock"
 	"github.com/piwi3910/NG-Firewall/internal/cluster"
 	"github.com/piwi3910/NG-Firewall/internal/console"
+	"github.com/piwi3910/NG-Firewall/internal/decoy"
 	"github.com/piwi3910/NG-Firewall/internal/decrypt"
 	"github.com/piwi3910/NG-Firewall/internal/diag"
 	"github.com/piwi3910/NG-Firewall/internal/dnsfilter"
 	"github.com/piwi3910/NG-Firewall/internal/engine"
 	"github.com/piwi3910/NG-Firewall/internal/events"
 	"github.com/piwi3910/NG-Firewall/internal/guests"
+	"github.com/piwi3910/NG-Firewall/internal/hardware"
 	"github.com/piwi3910/NG-Firewall/internal/history"
 	"github.com/piwi3910/NG-Firewall/internal/identity"
 	"github.com/piwi3910/NG-Firewall/internal/ips"
+	"github.com/piwi3910/NG-Firewall/internal/linetest"
 	"github.com/piwi3910/NG-Firewall/internal/mobile"
 	"github.com/piwi3910/NG-Firewall/internal/model"
 	"github.com/piwi3910/NG-Firewall/internal/monitor"
+	"github.com/piwi3910/NG-Firewall/internal/offsite"
 	"github.com/piwi3910/NG-Firewall/internal/platform"
+	"github.com/piwi3910/NG-Firewall/internal/quarantine"
 	"github.com/piwi3910/NG-Firewall/internal/radius"
 	"github.com/piwi3910/NG-Firewall/internal/render"
 	"github.com/piwi3910/NG-Firewall/internal/sdwan"
@@ -142,12 +149,22 @@ func run(o options, sys *system.System, first func() model.Config) error {
 	defer stop()
 	certDir := filepath.Join(o.state, "certificates")
 	sys.Certificates = certDir
+	decryption := decrypt.NewManager(filepath.Join(o.state, "decryption"), sys.Root+render.DecryptSocket)
+	var e *engine.Engine
 	proofs := &certs.TLSChallenge{Address: fmt.Sprintf(":%d", model.TLSChallengePort)}
 	certificates := certs.New(certDir, certs.ACME{Dir: certDir, TLS: proofs, DNSProof: sys.Root + "/usr/lib/ngfw/ngfw-dnsproof"}, func() {
+		// The time service has a copy of its certificate.
+		go func() {
+			if c := e.View(); model.Str(c.Ntp.Certificate) != "" {
+				e.Reapply(ctx)
+			}
+		}()
 		if err := sys.ReloadProxy(ctx); err != nil {
 			slog.Error("the proxy did not load the new certificate", "error", err)
 		}
+		decryption.Certificates()
 	})
+	decryption.Own = certificates.All
 	mon := monitor.New(sys.Services)
 	wan := sdwan.New(sys.Services || sys.Tunnels)
 	fast := accelerate.NewManager(sys.Root + render.AccelerateSocket)
@@ -160,25 +177,36 @@ func run(o options, sys *system.System, first func() model.Config) error {
 	signatures.Cache = func(mode string) string { return sys.Root + render.IpsCacheDir(mode) }
 	mods.Ready["ips"] = signatures.Ready
 	tele := telemetry.New()
-	decryption := decrypt.NewManager(filepath.Join(o.state, "decryption"), sys.Root+render.DecryptSocket)
+	tele.Version = version
 	web := webfirewall.NewManager(sys.Root + render.WebFirewallSocket)
 	filter := dnsfilter.New(sys.Root + render.DnsFilterDir)
 	filter.Nft, filter.Placed = system.Nft, mods.Again
+	filter.Reread = func(ctx context.Context) error {
+		if !sys.Services {
+			return nil
+		}
+		return exec.CommandContext(ctx, "systemctl", "kill", "--signal=HUP", "--kill-whom=main", "ngfw-dnsmasq.service").Run()
+	}
 	mods.Ready["dns-filter"] = filter.Ready
 	helper := assistant.New(o.state)
 	guest := guests.New(o.state)
 	guest.Nft, guest.Cut = system.Nft, diag.Cut
+	isolated := quarantine.New(o.state)
+	isolated.Nft, isolated.Cut = system.Nft, diag.Cut
+	filter.Report = isolated.Asked
+	trap := decoy.New(isolated.Caught)
 	names := &classify.Names{}
 	updates := update.NewManager(sys.Services)
 	shell := console.New(sys.Root, o.run, sys.Services)
 	words := server.NewKeywords()
-	e, err := engine.Open(o.state, sys, first, mon, wan, certificates, mods, signatures, ssh, decryption, web, filter, names, cen, clu, tele, helper, updates, guest, fast, shell, words)
+	var err error
+	e, err = engine.Open(o.state, sys, first, mon, wan, certificates, mods, signatures, ssh, decryption, web, filter, names, cen, clu, tele, helper, updates, guest, isolated, trap, fast, shell, words)
 	if err != nil {
 		return err
 	}
 	cen.Attach(e)
 	clu.Attach(e)
-	clu.Central, clu.Certificates, clu.Monitors, clu.Guests = cen, certificates, mon, guest
+	clu.Central, clu.Certificates, clu.Monitors, clu.Guests, clu.Quarantine = cen, certificates, mon, guest, isolated
 	mon.Active, wan.Leads, fast.Leads = clu.Active, clu.Leads, clu.Leads
 	again := func(unit string) {
 		if !sys.Services {
@@ -220,25 +248,47 @@ func run(o options, sys *system.System, first func() model.Config) error {
 	defer decisions.Flush()
 	s.UseTelemetry(tele)
 	tele.Metrics = s.Metrics
-	tele.Owner = func(t telemetry.Tuple) (o telemetry.Owner) {
-		o.Policy, o.In, o.Out, o.App = decisions.Owner(traffic.Conn{Protocol: t.Name(), Source: t.Source.String(), Dest: t.Dest.String(), SrcPort: int(t.SourcePort), DstPort: int(t.DestPort)})
-		return o
+	tele.Owner = func(t telemetry.Tuple) telemetry.Owner {
+		return telemetry.Owner(decisions.About(traffic.Conn{Protocol: t.Name(), Source: t.Source.String(), Dest: t.Dest.String(), SrcPort: int(t.SourcePort), DstPort: int(t.DestPort)}))
 	}
+	s.Hardware = hardware.New(sys.Services)
 	s.Past = server.NewPast(history.Open(o.log))
 	defer s.Past.Save()
+	s.Reports = server.NewReports(filepath.Join(o.log, "reports"), filepath.Join(o.state, "report-sent"))
+	defer s.Reports.Save()
+	habits := behaviour.New(o.state)
+	habits.Tell = isolated.Unusual
+	defer habits.Save()
+	s.Reports.Behaviour, clu.Behaviour = habits, habits
+	tele.Report, decisions.Describe, decisions.Refused = s.Reports.Flow, s.Reports.Describe, s.Reports.Event
+	if sys.Services || sys.Tunnels {
+		s.UseCut()
+	}
 	decisions.OnAdd = func(e api.Event) {
 		tele.Event(e)
 		s.Past.Seen(e)
+		isolated.Event(e)
+		s.Alerts().Seen(e)
+		if e.Kind != api.EventKindConnection {
+			s.Reports.Event(e)
+		}
 	}
+	s.Alerts().Device = s.DeviceName
+	s.Offsite = offsite.New(filepath.Join(o.state, "backups.json"), e)
+	s.Offsite.Leads = clu.Leads
+	s.Lines = linetest.New(filepath.Join(o.state, "lines.json"), e.Effective)
+	s.Lines.Active = clu.Active
 	decisions.App = names.Name
 	decisions.Keyword, s.Keywords = words.Of, words
-	s.Mobile, s.Ups = mobile.New(mon.Down), ups.New(sys.Services)
+	s.Mobile, s.Ups, s.Clock = mobile.New(mon.Down), ups.New(sys.Services), clock.New(sys.Services)
 	s.Mobile.Active = clu.Active
 	mon.Power, mon.Redial = s.Ups.Power, s.Mobile.Redial
 	s.Monitors, s.Sdwan, s.Platform, s.Ips, s.Traffic, s.Bastion, s.Decryption, s.WebFirewall = mon, wan, mods, signatures, decisions, ssh, decryption, web
 	s.Radius = radius.New(filepath.Join(o.state, "radius.json"), sys.Root+render.RadiusEvents)
 	s.UseFilter(filter)
 	s.UseGuests(guest)
+	s.UseQuarantine(isolated)
+	isolated.Leads = clu.Leads
 	guest.Log = func(name, text string) { decisions.System(events.Event{Time: time.Now(), Name: name, Text: text}) }
 	s.Threats = threats.New(filepath.Join(o.state, "threats.json"), e.Objects())
 	defer s.Threats.Save()
@@ -246,6 +296,11 @@ func run(o options, sys *system.System, first func() model.Config) error {
 	helper.Attach(e)
 	s.UseAssistant(helper)
 	s.Updates, s.Acceleration = updates, fast
+	clu.Trial = updates.Trial
+	updates.MayRestart = func(v string) bool {
+		_, now := e.Running()
+		return now.ConfirmBy == nil && clu.MayRestart(v) // a restart undoes a commit that nobody confirmed
+	}
 	if sys.Services {
 		s.Power = server.Systemctl
 	}
@@ -317,13 +372,24 @@ func run(o options, sys *system.System, first func() model.Config) error {
 	go clu.Run(ctx)
 	s.FastPath = !sys.NoFastPath
 	go background(ctx, e, s, sys.Services, o.state)
+	go s.Hardware.Run(ctx)
 	go s.Measure(ctx)
+	go s.RunReports(ctx, sys.Root+render.AppsSocket, sys.Root+render.ProxySocket)
+	discovered := make(chan struct{})
+	go func() { s.Discovery.Run(ctx, e.Here); close(discovered) }()
+	defer func() { stop(); <-discovered }() // it saves what it found
 	go signatures.Run(ctx)
 	go decryption.Run(ctx, decisions.Decrypted)
+	go decryption.ServeTrust(ctx)
 	go web.Run(ctx, decisions.Web)
 	go mods.Run(ctx)
 	go filter.Run(ctx)
+	go s.Offsite.Run(ctx)
+	go s.Lines.Run(ctx)
 	go guest.Run(ctx)
+	go isolated.Run(ctx)
+	go trap.Run(ctx)
+	go habits.Run(ctx)
 	tele.Run(ctx)
 	if sys.Services || sys.Tunnels {
 		go followTunnels(ctx, e, s.VPN)

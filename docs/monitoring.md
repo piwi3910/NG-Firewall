@@ -1,4 +1,4 @@
-# Monitoring and alerts
+# Monitoring
 
 <!-- pictures: set interface eth0 mode none; delete interface eth0 request-prefix; set interface dsl type pppoe parent eth0 username name@provider password secret request-prefix 56; delete zone outside interface eth0; set zone outside interface dsl; set interface eth1 prefix-from dsl -->
 
@@ -7,12 +7,16 @@
 | Command | Page | Shows |
 | --- | --- | --- |
 | `show status` | Overview | Health, load, memory, problems |
+| `show hardware` | Hardware | Temperatures, fans, drives, memory and network cards. See [Hardware](hardware.md) |
 | `show interfaces` | Overview | Links, addresses and traffic |
+| `show report apps week` | Reports | [Websites, apps, devices and more](reports.md) on record |
 | `show usage day` | Overview | Devices, apps and destinations with the most traffic |
+| `show devices` | Network map | [Devices](devices.md) on your networks and where their traffic goes |
 | `show traffic` | Live traffic | Who uses the line now |
 | `show connections` | Live traffic | What is open, the largest first |
 | `show log follow` | Log | Decisions of policies, attacks, threats |
 | `show alerts` | Alerts | Recent events |
+| `show time` | Time | Whether the clock is right, and who asks for it |
 | `show audit` | Audit record | Who signed in and changed what |
 
 The overview has graphs of the last hour, day, week or month: traffic of each interface, decisions in
@@ -34,7 +38,8 @@ short ones are missing. An app that is not known shows as its protocol and port,
 
     **Log** follows what happens now. Choose a kind and a time, type words, or click a value on the
     left. Click a bar for its time, and an entry for its details: from there you get to
-    its policy, and each value can become a filter.
+    its policy, and each value can become a filter. **All connections** also has what no policy logs,
+    and from there you can [block it at once](reports.md#block-something-you-see).
 
     ![The log](images/gui/monitoring/log.png)
 
@@ -53,6 +58,7 @@ An entry must have all words, in any place. A word can ask for one field:
 | `keyword:printer` | The [keyword](policies.md#only-log-to-find-something) of a policy or a standard |
 | `action:blocked` | Everything stopped. Also `allow`, `deny`, `reject`, `block` and `alert` |
 | `source:192.168.1.0/24`, `destination:…`, `address:…` | An address or a network, `address` on either side |
+| `device:tablet`, `user:ann`, `site:example.com`, `country:NL`, `from:guest`, `to:outside` | Who, and to where. Needs [reporting](reports.md) |
 | `port:443`, `protocol:udp`, `app:youtube` | What the traffic was |
 | `in:eth1`, `out:eth0`, `interface:eth0` | Where it came in or left |
 | `signature:…`, `severity:critical`, `category:…`, `list:…` | Attacks and threats |
@@ -65,31 +71,7 @@ The search looks at the latest 20,000 entries or more. To keep all of them,
 
 To send logs, flows and measurements elsewhere, see [Telemetry](telemetry.md).
 
-## Alerts
-
-By mail or as a JSON message to a web address:
-
-=== "Web interface"
-
-    **Diagnosis › Alerts**: **Add alert**. After the commit, **Send a test** in the list tries it.
-
-    ![An alert to a web address](images/gui/monitoring/alerts+ops.png)
-
-=== "Command line"
-
-    ```
-    fw# set alert ops type webhook url https://chat.example.com/hooks/abc event link event service event threat
-    fw# commit
-    fw# exit
-    fw> test alert ops
-    ```
-
-Without `event` you get everything: links that go down, services that stop, commits, failed
-sign-ins, disks that fill up, drives that fail, monitors, power cuts, mobile connections that take over, devices that
-reach for dangerous addresses, new versions, access that ends, modules and containers that stop
-working, certificates, signatures that cannot be downloaded, SD-WAN lines and sites, members of a
-cluster, managed firewalls, shared configurations, problems the assistant finds and SSH servers
-with another key.
+To get a message when something happens, see [Notifications](notifications.md).
 
 ## Monitors
 
