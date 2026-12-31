@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"context"
 	"errors"
+	"io"
 	"io/fs"
 	"os"
 	"path/filepath"
@@ -185,11 +186,11 @@ func (s *source) listen(ctx context.Context, d *os.File) (understood bool, err e
 		if errors.Is(err, os.ErrDeadlineExceeded) {
 			continue
 		}
+		if errors.Is(err, io.EOF) {
+			return understood, unix.EIO // unplugged, which some moments tell this way
+		}
 		if err != nil {
 			return understood, err
-		}
-		if n == 0 {
-			return understood, unix.EIO
 		}
 		if now.Sub(before).Abs() > pause {
 			start = now
