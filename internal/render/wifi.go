@@ -39,12 +39,17 @@ func wifiCards(r *Rendered, c model.Config, _ objects.Contents) {
 	}
 	for _, i := range c.Interfaces {
 		w := model.Wifi(i)
-		if i.Type != api.InterfaceTypeWifi || w.Role == nil || model.WifiCard(i) != i.Name {
+		if i.Type != api.InterfaceTypeWifi || w.Role == nil || model.WifiCard(i) != i.Name && !model.WifiClient(i) {
 			continue
 		}
 		p := wifi.Plan{Interface: i.Name, AccessPoint: model.WifiAccessPoint(i), FourAddress: model.Bool(w.FourAddress), Networks: []wifi.Network{network(i)}}
 		if w.Country != nil {
 			p.Country = string(*w.Country)
+		}
+		if p.Card = model.Str(i.Parent); p.Card != "" {
+			if o, ok := model.FindInterface(c, p.Card); ok && model.Wifi(o).Country != nil {
+				p.Country = string(*model.Wifi(o).Country)
+			}
 		}
 		service := "ngfw-wifi-client@"
 		if p.AccessPoint {
@@ -52,8 +57,13 @@ func wifiCards(r *Rendered, c model.Config, _ objects.Contents) {
 			band, channel, width := model.WifiChannel(w)
 			p.Band, p.Channel, p.Width = string(band), channel, width
 			for _, o := range c.Interfaces {
-				if model.WifiAccessPoint(o) && o.Name != i.Name && model.WifiCard(o) == i.Name {
+				if o.Name == i.Name || model.WifiCard(o) != i.Name {
+					continue
+				}
+				if model.WifiAccessPoint(o) {
 					p.Networks = append(p.Networks, network(o))
+				} else if model.WifiClient(o) {
+					p.Client, p.ClientSSID = o.Name, model.Str(model.Wifi(o).Ssid)
 				}
 			}
 		}
@@ -62,5 +72,8 @@ func wifiCards(r *Rendered, c model.Config, _ objects.Contents) {
 		r.Files[file] = File{Content: string(b) + "\n", Mode: 0o600}
 		// Without the card, or on a channel that it cannot use, everything else works.
 		r.Units = append(r.Units, Unit{Name: service + i.Name + ".service", Files: []string{file}, Interface: i.Name, Optional: true})
+		if p.Client != "" {
+			r.Units = append(r.Units, Unit{Name: "ngfw-wifi-follow@" + i.Name + ".service", Files: []string{file}, Interface: i.Name, Optional: true})
+		}
 	}
 }

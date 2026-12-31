@@ -62,7 +62,7 @@ export function Interfaces() {
   const { data: neighbors } = useQuery({ queryKey: ["lldp"], queryFn: () => take(client.GET("/status/lldp")), refetchInterval: 10000 });
   const { data: cards = [] } = useWifi();
   const around = useNetworks();
-  const sending = (useDraft().data?.config.interfaces ?? []).filter((x) => x.type === "wifi" && !x.parent && x.wifi?.role === "access-point").map((x) => x.name);
+  const wifiConfig = useDraft().data?.config;
   const is = (...t: string[]) => (i: Item) => t.includes(String(i.type));
   const typeNames: Record<string, string> = {
     ethernet: "Port", wifi: "Wi-Fi", vlan: "VLAN", bridge: "Bridge", pppoe: "PPPoE", mobile: "Mobile (4G or 5G)", bond: "Joined ports",
@@ -101,7 +101,7 @@ export function Interfaces() {
                 </>
               );
             }
-            const card = i.type === "wifi" && cards.find((x) => x.name === i.name);
+            const card = i.type === "wifi" && (cards.find((x) => x.name === i.name) ?? cards.find((x) => x.client?.interface === i.name)?.client);
             if (card) return <WifiState card={card} />;
             const s = live.data?.find((x) => x.name === i.name);
             return (
@@ -154,11 +154,11 @@ export function Interfaces() {
           type: "choice",
           // Most providers with PPPoE and IPv6 announce it.
           then: (v) => (v === "pppoe" ? { mode: "none", ipv6Mode: "auto" } : v === "vlan" && switches.length ? { controllers: switches } : {}),
-          options: (_, item) => Object.entries(typeNames).filter(([value]) => value === item.type || !onVpnPage({ type: value })).map(([value, label]) => ({ value, label })),
+          options: (_, item) => Object.entries(typeNames).filter(([value]) => value === item.type || (!onVpnPage({ type: value }) && (value !== "wifi" || !onFirewall || cards.length > 0))).map(([value, label]) => ({ value, label })),
         },
         { ...nameField, help: "For a port, the name Debian reports. Otherwise choose one, up to 15 characters" },
         descriptionField,
-        ...wifiFields(cards, around, countries, sending),
+        ...wifiFields(cards, around, countries, wifiConfig),
         { key: "parent", label: "On interface", type: "choice", options: names("interfaces"), show: is("vlan", "pppoe") },
         { key: "vlanId", label: "VLAN number", type: "number", show: is("vlan") },
         { key: "controllers", label: "Also create it on these switches", type: "list", only: true, options: (c) => (c.controllers ?? []).filter((x) => !readOnlyMakers.includes(x.type)).map((x) => ({ value: x.name })), show: (i) => is("vlan")(i) && (switches.length > 0 || Boolean((i.controllers as string[] | undefined)?.length)), help: "After the commit is confirmed. Deleting the VLAN here leaves it on the switches" },

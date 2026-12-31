@@ -53,10 +53,29 @@ type Card struct {
 	Interfaces []Interface
 	Client, AP bool
 	Networks   int // that an access point can send at the same time
+	pairs      []pair
 	Radar      bool
 	Bands      []Band
 	Own        bool // decides about the country itself
 	Country    string
+}
+
+// pair is a way to be an access point and a client at the same time.
+type pair struct {
+	networks int
+	channels int // that the two can use at the same time
+}
+
+// together finds how the card can be an access point with this many networks
+// and a client at the same time. Without a way, its channels are 0.
+func (x Card) together(networks int) pair {
+	var best pair
+	for _, p := range x.pairs {
+		if p.networks >= networks && p.channels > best.channels {
+			best = p
+		}
+	}
+	return best
 }
 
 // Interface is a network interface of a card.
@@ -180,12 +199,25 @@ func readCards(parts []attrs) []Card {
 
 // combination reads which kinds of interfaces can work together.
 func (x *Card) combination(a attrs) {
+	total := int(a.num(unix.NL80211_IFACE_COMB_MAXNUM))
+	networks, client := 0, false
 	for _, l := range items(a[unix.NL80211_IFACE_COMB_LIMITS]) {
 		limit := parse(l.data)
-		if parse(limit[unix.NL80211_IFACE_LIMIT_TYPES]).has(unix.NL80211_IFTYPE_AP) {
+		kinds := parse(limit[unix.NL80211_IFACE_LIMIT_TYPES])
+		most := int(limit.num(unix.NL80211_IFACE_LIMIT_MAX))
+		ap, station := kinds.has(unix.NL80211_IFTYPE_AP), kinds.has(unix.NL80211_IFTYPE_STATION)
+		if ap && station && !client {
+			most-- // one of them is the client
+		}
+		client = client || station
+		if ap {
+			networks += most
 			x.Networks = max(x.Networks, int(min(limit.num(unix.NL80211_IFACE_LIMIT_MAX), a.num(unix.NL80211_IFACE_COMB_MAXNUM))))
 			x.Radar = x.Radar || a.num(unix.NL80211_IFACE_COMB_RADAR_DETECT_WIDTHS) != 0
 		}
+	}
+	if networks = min(networks, total-1); client && networks > 0 {
+		x.pairs = append(x.pairs, pair{networks, max(1, int(a.num(unix.NL80211_IFACE_COMB_NUM_CHANNELS)))})
 	}
 }
 

@@ -7681,6 +7681,12 @@ components:
           description: What the card can be
           items: { type: string, enum: [client, access-point] }
         maxNetworks: { type: integer, description: Networks that it can send at the same time as an access point }
+        together:
+          type: string
+          enum: ['no', same-channel, any-channel]
+          description: 'Whether it can be an access point and a client at the same time. With same-channel, the access point uses the channel of the network that the client joins'
+        fourAddress: { type: boolean, description: Whether a client can be a member of a bridge }
+        client: { $ref: '#/components/schemas/WifiClient' }
         bands:
           type: array
           items: { $ref: '#/components/schemas/WifiBand' }
@@ -7696,11 +7702,29 @@ components:
           type: array
           description: Networks it sends as an access point
           items: { $ref: '#/components/schemas/WifiNetwork' }
+    WifiClient:
+      type: object
+      description: The client that works on a card next to the access point
+      required: [interface, active, state]
+      properties:
+        interface: { type: string }
+        active: { type: boolean, description: Connected }
+        state: { type: string, description: 'What it does, in words' }
+        problem: { type: string, description: Why it does not work }
+        ssid: { type: string, description: The network it is connected to }
+        accessPoint: { type: string, description: Hardware address of the access point it is connected to }
+        signalDbm: { type: integer }
+        receiveMbps: { type: number }
+        sendMbps: { type: number }
+        channel: { type: integer }
+        width: { type: integer, description: Width of the channel in MHz }
+        band: { type: string }
     WifiBand:
       type: object
-      required: [band, width, channels]
+      required: [band, width, accessPoint, channels]
       properties:
         band: { type: string, enum: ['2.4', '5', '6'] }
+        accessPoint: { type: boolean, description: 'Whether the card can be an access point on this band, where the country allows it' }
         width: { type: integer, description: Widest channel in MHz }
         channels:
           type: array
@@ -7712,6 +7736,7 @@ components:
         number: { type: integer }
         accessPoint: { type: boolean, description: 'Whether an access point may use it here with this card' }
         reason: { type: string, description: Why not }
+        radar: { type: boolean, description: 'Radar has priority there, and this card cannot listen for it, whatever the country' }
     WifiNetwork:
       type: object
       required: [interface, ssid, devices]

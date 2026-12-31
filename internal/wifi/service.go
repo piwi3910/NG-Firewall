@@ -7,6 +7,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"slices"
 	"strings"
 	"time"
 
@@ -51,11 +52,29 @@ func prepare(p Plan) error {
 		return err
 	}
 	defer c.close()
-	x, err := c.card(p.Interface)
+	card := p.Interface
+	if p.Card != "" {
+		card = p.Card
+	}
+	x, err := c.card(card)
 	if err != nil {
 		return err
 	}
-	if err := unblock(p.Interface); err != nil {
+	for _, name := range []string{p.Client, p.Card} {
+		if name == "" {
+			continue
+		}
+		if x.together(1).channels == 0 {
+			return errNotBoth
+		}
+		if p.Card != "" {
+			name = p.Interface
+		}
+		if err := c.addClient(x, name); err != nil {
+			return fmt.Errorf("the card does not take a second interface: %w", err)
+		}
+	}
+	if err := unblock(card); err != nil {
 		return err
 	}
 	if err := c.setCountry(p.Country); err != nil {
@@ -77,7 +96,27 @@ func prepare(p Plan) error {
 		_, _ = c.ask(unix.NL80211_CMD_SET_POWER_SAVE, 0, u32(unix.NL80211_ATTR_IFINDEX, i.Index), u32(unix.NL80211_ATTR_PS_STATE, unix.NL80211_PS_DISABLED))
 		return store.Write(Conf(p.Interface), []byte(supplicant(p)), 0o600)
 	}
+	follows := false
+	if p.Client != "" && x.together(len(p.Networks)).channels == 1 {
+		// Both have to use one channel, and a client can't choose it.
+		if band, channel, ok := c.clientChannel(p); ok {
+			follows = true
+			if band != p.Band {
+				p.Width = 80
+				if band == Band2 {
+					p.Width = 20
+				}
+			}
+			p.Band, p.Channel = band, channel
+		}
+	}
 	conf, err := x.hostapd(p)
+	if follows && err == nil && p.Band == Band6 && slices.ContainsFunc(p.Networks, func(n Network) bool { return n.Security == Mixed || n.Security == WPA2 }) {
+		err = errors.New("on 6 GHz, an access point needs the security wpa3")
+	}
+	if follows && err != nil {
+		err = fmt.Errorf("the card has one channel for both, and the client uses channel %d on %s GHz: %w", p.Channel, p.Band, err)
+	}
 	if err != nil {
 		return err
 	}

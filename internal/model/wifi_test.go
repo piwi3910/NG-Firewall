@@ -57,6 +57,10 @@ func TestWifi(t *testing.T) {
 			i[2].Mode = api.InterfaceModeNone
 			i[4].Members = &[]string{"wlan0", "wlan1"}
 		}},
+		{"wlan1.parent", func(i []api.Interface) { i[2].Parent = Ptr("guests") }},
+		{"wlan2.parent", func(i []api.Interface) {
+			i[2].Parent, i[3].Parent, i[3].Password, i[3].Wifi = Ptr("wlan0"), Ptr("wlan0"), Ptr("one more password"), Ptr(*i[2].Wifi)
+		}},
 		{"wlan2.wifi.role", func(i []api.Interface) { i[3].Password = Ptr("for what purpose") }},
 		{"br0.wifi", func(i []api.Interface) { i[4].Wifi = &api.WifiSettings{Ssid: Ptr("x")} }},
 	} {

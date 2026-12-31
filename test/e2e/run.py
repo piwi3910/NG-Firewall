@@ -3323,10 +3323,10 @@ def t_time():
 
 
 @contextlib.contextmanager
-def wifi_cards():
+def wifi_cards(channels=1):
     "three cards that hear each other: wifi0 of the firewall, and radio in air1 and air2"
     before = api("GET", "/config/running")
-    sh("modprobe mac80211_hwsim radios=3")
+    sh(f"modprobe mac80211_hwsim radios=3 channels={channels}")
     phys = sorted((p for p in os.listdir("/sys/class/ieee80211")), key=lambda p: int(p[3:]))[-3:]
     running, spaces = [], ("air1", "air2")
     for n in spaces:
@@ -3498,6 +3498,72 @@ def t_wificlient():
         there = sh("ip neigh show 192.168.79.3", "air1").stdout
         assert sh("cat /sys/class/net/eth9/address", "air2").stdout.strip() in there, there
         other.terminate(); other.wait()
+
+
+def wifi_both(channels):
+    with wifi_cards(channels) as w:
+        card, stop, join = w.card, w.stop, w.join
+        assert card()["together"] == ("same-channel" if channels == 1 else "any-channel"), card()
+        def setup(c):
+            c["interfaces"] += [{"name": "wifi0", "type": "wifi", "mode": "static", "addresses": ["192.168.77.1/24"], "password": "blue horse 17",
+                                 "wifi": {"role": "access-point", "ssid": "Home", "country": "BE"}},
+                                {"name": "up0", "type": "wifi", "parent": "wifi0", "mode": "none", "password": "hotel-secret", "wifi": {"role": "client", "ssid": "Hotel"}}]
+            c["zones"].append({"name": "home", "interfaces": ["wifi0", "up0"], "access": ["ping"]})
+        commit(setup)
+        sh("ip addr add 192.168.79.1/24 dev radio", "air1")
+        def hotel(channel):
+            open(f"{tmp}/other.conf", "w").write(f"interface=radio\ndriver=nl80211\nssid=Hotel\nhw_mode=g\nchannel={channel}\nwpa=2\nwpa_key_mgmt=WPA-PSK\nrsn_pairwise=CCMP\nwpa_passphrase=hotel-secret\n")
+            return spawn(["hostapd", f"{tmp}/other.conf"], "air1", "wifi-other")
+        plan = lambda i: f"{tmp}/root/etc/ngfw/generated/wifi-{i}.json"
+        ended, now = threading.Event(), []
+        def unit(i, *run):
+            "starts it again when it ends, like systemd"
+            while not ended.is_set():
+                if sh(f"{bins}/ngfw-wifi prepare {plan(i)}", "fw", check=False).returncode == 0 and not ended.is_set():
+                    now.append(spawn(list(run), "fw", f"wifi-{i}")); now[-1].wait()
+                time.sleep(1)
+        other = hotel(1)
+        both = [threading.Thread(target=unit, args=a, daemon=True) for a in (("wifi0", "hostapd", "/run/ngfw-wifi/wifi0.conf"), ("up0", "wpa_supplicant", "-D", "nl80211", "-i", "up0", "-c", "/run/ngfw-wifi/up0.conf"))]
+        for t in both:
+            t.start()
+        follow = spawn([f"{bins}/ngfw-wifi", "follow", plan("wifi0")], "fw", "wifi-follow")
+        try:
+            works = lambda: card()["state"] == "sending" and card().get("client", {}).get("active")
+            wait(works, "both", 90)
+            x = card()
+            assert (x["client"]["ssid"], x["client"]["channel"]) == ("Hotel", 1), x
+            assert (x["band"], x["channel"]) == (("2.4", 1) if channels == 1 else ("5", 36)), x
+            sh("ip addr replace 192.168.77.1/24 dev wifi0; ip netns exec fw ip addr replace 192.168.79.2/24 dev up0", "fw")
+            join("air2", 'ssid="Home"\nkey_mgmt=WPA-PSK\npsk="blue horse 17"', "192.168.77.2/24")
+            wait(lambda: pings("air2", "192.168.77.1") and pings("fw", "192.168.79.1"), "traffic on both", 20)
+            if channels == 1:
+                # The other network moves, and ours goes along.
+                other.terminate(); other.wait()
+                other = hotel(6)
+                wait(lambda: works() and card()["channel"] == card()["client"]["channel"] == 6, "the move", 120)
+                wait(lambda: pings("fw", "192.168.79.1"), "traffic after the move", 20)
+            else:
+                assert follow.wait(10) == 0, "a card with two channels needs nobody to follow"
+        finally:
+            ended.set()
+            for p in now + [follow, other]:
+                p.terminate()
+            for t in both:
+                t.join(30)
+        # Without the client in the configuration, its interface goes.
+        commit(lambda c: (c["interfaces"].pop(), c["zones"][-1]["interfaces"].remove("up0")))
+        sh(f"{bins}/ngfw-wifi leave {plan('up0')}", "fw")
+        assert "up0" not in sh("ip -o link", "fw").stdout and "ngfw-try" not in sh("ip -o link", "fw").stdout
+
+
+def t_wifiboth():
+    "a Wi-Fi card with one channel is an access point and a client at once, and the access point follows the client"
+    wifi_both(1)
+
+
+def t_wifichannels():
+    "a Wi-Fi card with two channels is an access point and a client at once, each on its own"
+    wifi_both(2)
 
 
 def t_mobile():
@@ -5297,7 +5363,7 @@ def speed():
 
 
 # Seconds that the long tests take, to give each part about the same.
-LONG = {"wifi": 140, "wificlient": 107, "cluster": 184, "share": 135, "mobile": 114, "acceleration": 96, "policy_routes": 76, "phones": 66, "going_back": 61, "evpn": 49, "wireguard": 49, "mobile_line": 49,
+LONG = {"wifi": 140, "wificlient": 107, "wifiboth": 100, "wifichannels": 60, "cluster": 184, "share": 135, "mobile": 114, "acceleration": 96, "policy_routes": 76, "phones": 66, "going_back": 61, "evpn": 49, "wireguard": 49, "mobile_line": 49,
         "bandwidth": 80, "ips": 46, "bandwidth_priority": 25, "protocols": 45, "published": 45, "decrypt": 44, "acceleration_speed": 36, "map_e": 35, "map_t": 35, "ups": 34, "capture_vlan": 32, "tunnels": 30, "dns_filter": 30, "ai_gateway": 30, "ai_on_the_way": 20, "time": 70, "behaviour": 60}
 
 
@@ -5395,7 +5461,7 @@ finally:
             p.terminate()
     time.sleep(0.5)
     if failed:
-        for n in ("ngfwd", "ngfwd-branch", "ngfwd-m1", "failover-m1", "ngfwd-m2", "failover-m2", "apps-m1", "apps-m2", "ngfwd-hub", "bastion", "sshd", "sshd-copies", "pebble", "haproxy", "charon-fw", "charon-road", "tailscaled-fw", "tailscaled-road", "testcontrol", "cloudflared", "pppd", "pppoe-server", "networkd", "pd-server", "unbound", "own-dns", "dot", "tayga", "tayga-fw", "tayga-wan", "dns64", "four-dns", "igmpproxy", "dnsmasq", "filter", "nexora-mgmt", "nexora-engine", "suricata-block", "suricata-detect", "ngfw-apps", "decrypt", "webfirewall", "echo", "ngfwd-west", "ngfwd-hq", "networkd-west", "nfcapd", "snmpd", "syslog", "iperf-client", "iperf-server", "fakemodem", "ups-driver", "upsd", "dbus", "accelerate-west", "accelerate-hq", "ngfwd-far", "accelerate-far", "accelerate-m1", "accelerate-m2", "radius", "dnszone"):
+        for n in ("ngfwd", "ngfwd-branch", "ngfwd-m1", "failover-m1", "ngfwd-m2", "failover-m2", "apps-m1", "apps-m2", "ngfwd-hub", "bastion", "sshd", "sshd-copies", "pebble", "haproxy", "charon-fw", "charon-road", "tailscaled-fw", "tailscaled-road", "testcontrol", "cloudflared", "pppd", "pppoe-server", "networkd", "pd-server", "unbound", "own-dns", "dot", "tayga", "tayga-fw", "tayga-wan", "dns64", "four-dns", "igmpproxy", "dnsmasq", "filter", "nexora-mgmt", "nexora-engine", "suricata-block", "suricata-detect", "ngfw-apps", "decrypt", "webfirewall", "echo", "ngfwd-west", "ngfwd-hq", "networkd-west", "nfcapd", "snmpd", "syslog", "iperf-client", "iperf-server", "fakemodem", "ups-driver", "upsd", "dbus", "accelerate-west", "accelerate-hq", "ngfwd-far", "accelerate-far", "accelerate-m1", "accelerate-m2", "radius", "dnszone", "wifi-fw", "wifi-wifi0", "wifi-up0", "wifi-follow", "wifi-other", "wifi-air1", "wifi-air2"):
             if os.path.exists(f"{tmp}/{n}.log"):
                 print(f"---- {n}\n" + "".join(open(f"{tmp}/{n}.log", errors="replace").readlines()[-25:]))
     for n in NS:

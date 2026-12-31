@@ -34,6 +34,9 @@ func wifiProblems(c model.Config) map[string]string {
 			if x.Problem != nil {
 				out[x.Name] = *x.Problem
 			}
+			if x.Client != nil && x.Client.Problem != nil {
+				out[x.Client.Interface] = *x.Client.Problem
+			}
 		}
 		break
 	}

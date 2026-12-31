@@ -32,6 +32,8 @@ export type Field = {
   label: string;
   help?: string;
   type?: "text" | "password" | "number" | "check" | "choice" | "list" | "items" | "paragraphs" | "time" | "file";
+  /** A choice whose values are numbers. */
+  number?: boolean;
   placeholder?: string;
   /** Choices, or suggestions for a list that also takes typed values. */
   options?: Options;
@@ -239,14 +241,16 @@ export function Input({ field: given, item, config, onChange, problems = [], dis
   let input;
   switch (field.type) {
     case "choice": {
+      const choose = (v: string) => onChange(field.number && v ? Number(v) : v || (field.none ? undefined : ""));
+      const chosen = value === undefined || value === null ? "" : String(value);
       const empty = field.none ? (scope.kind === "shared" && !entry ? `As each firewall has it. Without a choice there: ${field.none}` : field.none) : "Choose…";
       if (long(options)) {
         const all = field.none ? [{ value: "", label: empty }, ...options] : options;
-        input = <Picker id={id} invalid={invalid} disabled={disabled} help={`${id}-help`} value={[(value as string) ?? ""]} options={all} text={options.find((o) => o.value === value)?.label ?? (value ? String(value) : empty)} onPick={(v) => onChange(v || (field.none ? undefined : ""))} more={additions(makes, setMaking)} />;
+        input = <Picker id={id} invalid={invalid} disabled={disabled} help={`${id}-help`} value={[chosen]} options={all} text={options.find((o) => o.value === chosen)?.label ?? (chosen || empty)} onPick={choose} more={additions(makes, setMaking)} />;
         break;
       }
       input = (
-        <select {...common} value={(value as string) ?? ""} onChange={(e) => (e.target.value.startsWith(add) ? setMaking(makes[Number(e.target.value.slice(1))]!) : onChange(e.target.value || (field.none ? undefined : "")))}>
+        <select {...common} value={chosen} onChange={(e) => (e.target.value.startsWith(add) ? setMaking(makes[Number(e.target.value.slice(1))]!) : choose(e.target.value))}>
           {(field.none || !value) && <option value="">{empty}</option>}
           <Entries of={options} />
           <Additions makes={makes} />

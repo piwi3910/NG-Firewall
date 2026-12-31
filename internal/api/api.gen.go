@@ -4960,6 +4960,27 @@ func (e WifiCardRoles) Valid() bool {
 	}
 }
 
+// Defines values for WifiCardTogether.
+const (
+	WifiCardTogetherAnyChannel  WifiCardTogether = "any-channel"
+	WifiCardTogetherNo          WifiCardTogether = "no"
+	WifiCardTogetherSameChannel WifiCardTogether = "same-channel"
+)
+
+// Valid indicates whether the value is a known member of the WifiCardTogether enum.
+func (e WifiCardTogether) Valid() bool {
+	switch e {
+	case WifiCardTogetherAnyChannel:
+		return true
+	case WifiCardTogetherNo:
+		return true
+	case WifiCardTogetherSameChannel:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for WifiSettingsBand.
 const (
 	WifiSettingsBandN24 WifiSettingsBand = "2.4"
@@ -13033,8 +13054,10 @@ type WebFirewallStatus struct {
 
 // WifiBand defines model for WifiBand.
 type WifiBand struct {
-	Band     WifiBandBand  `json:"band"`
-	Channels []WifiChannel `json:"channels"`
+	// AccessPoint Whether the card can be an access point on this band, where the country allows it
+	AccessPoint bool          `json:"accessPoint"`
+	Band        WifiBandBand  `json:"band"`
+	Channels    []WifiChannel `json:"channels"`
 
 	// Width Widest channel in MHz
 	Width int `json:"width"`
@@ -13054,12 +13077,18 @@ type WifiCard struct {
 	Bands   []WifiBand `json:"bands"`
 	Channel *int       `json:"channel,omitempty"`
 
+	// Client The client that works on a card next to the access point
+	Client *WifiClient `json:"client,omitempty"`
+
 	// Country Country whose radio rules are in force. 00 stands for the rules that hold everywhere
 	Country *string `json:"country,omitempty"`
 
 	// Device Numbers of the maker and the model, such as 14c3:0616
 	Device *string `json:"device,omitempty"`
 	Driver *string `json:"driver,omitempty"`
+
+	// FourAddress Whether a client can be a member of a bridge
+	FourAddress *bool `json:"fourAddress,omitempty"`
 
 	// MaxNetworks Networks that it can send at the same time as an access point
 	MaxNetworks *int `json:"maxNetworks,omitempty"`
@@ -13085,12 +13114,18 @@ type WifiCard struct {
 	// State What it does, in words
 	State string `json:"state"`
 
+	// Together Whether it can be an access point and a client at the same time. With same-channel, the access point uses the channel of the network that the client joins
+	Together *WifiCardTogether `json:"together,omitempty"`
+
 	// Width Width of the channel in use in MHz
 	Width *int `json:"width,omitempty"`
 }
 
 // WifiCardRoles defines model for WifiCard.Roles.
 type WifiCardRoles string
+
+// WifiCardTogether Whether it can be an access point and a client at the same time. With same-channel, the access point uses the channel of the network that the client joins
+type WifiCardTogether string
 
 // WifiChange defines model for WifiChange.
 type WifiChange struct {
@@ -13107,8 +13142,38 @@ type WifiChannel struct {
 	AccessPoint bool `json:"accessPoint"`
 	Number      int  `json:"number"`
 
+	// Radar Radar has priority there, and this card cannot listen for it, whatever the country
+	Radar *bool `json:"radar,omitempty"`
+
 	// Reason Why not
 	Reason *string `json:"reason,omitempty"`
+}
+
+// WifiClient The client that works on a card next to the access point
+type WifiClient struct {
+	// AccessPoint Hardware address of the access point it is connected to
+	AccessPoint *string `json:"accessPoint,omitempty"`
+
+	// Active Connected
+	Active    bool    `json:"active"`
+	Band      *string `json:"band,omitempty"`
+	Channel   *int    `json:"channel,omitempty"`
+	Interface string  `json:"interface"`
+
+	// Problem Why it does not work
+	Problem     *string  `json:"problem,omitempty"`
+	ReceiveMbps *float32 `json:"receiveMbps,omitempty"`
+	SendMbps    *float32 `json:"sendMbps,omitempty"`
+	SignalDbm   *int     `json:"signalDbm,omitempty"`
+
+	// Ssid The network it is connected to
+	Ssid *string `json:"ssid,omitempty"`
+
+	// State What it does, in words
+	State string `json:"state"`
+
+	// Width Width of the channel in MHz
+	Width *int `json:"width,omitempty"`
 }
 
 // WifiDevice defines model for WifiDevice.

@@ -140,11 +140,11 @@ export const status = {
   ],
   "/status/wifi": [
     {
-      name: "wlan0", driver: "mt7921e", device: "14c3:0616", active: true, state: "sending", country: "BE", roles: ["client", "access-point"], maxNetworks: 1, band: "5", channel: 36, width: 80,
+      name: "wlan0", driver: "mt7921e", device: "14c3:0616", active: true, state: "sending", country: "BE", roles: ["client", "access-point"], maxNetworks: 1, together: "any-channel", fourAddress: false, band: "5", channel: 36, width: 80,
       bands: [
-        { band: "2.4", width: 40, channels: Array.from({ length: 13 }, (_, i) => ({ number: i + 1, accessPoint: true })) },
-        { band: "5", width: 160, channels: [36, 40, 44, 48, 52, 56, 60, 64].map((n) => ({ number: n, accessPoint: n < 50 })) },
-        { band: "6", width: 160, channels: [1, 5, 9, 13].map((n) => ({ number: n, accessPoint: false })) },
+        { band: "2.4", width: 40, accessPoint: true, channels: Array.from({ length: 13 }, (_, i) => ({ number: i + 1, accessPoint: true })) },
+        { band: "5", width: 160, accessPoint: true, channels: [36, 40, 44, 48, 52, 56, 60, 64].map((n) => ({ number: n, accessPoint: n < 50, radar: n > 50 })) },
+        { band: "6", width: 160, accessPoint: false, channels: [1, 5, 9, 13].map((n) => ({ number: n, accessPoint: false })) },
       ],
       networks: [{ interface: "wlan0", ssid: "Home", devices: [{ mac: "02:00:00:00:00:44", signalDbm: -52, receiveMbps: 961, sendMbps: 1081, connectedSeconds: 8100 }] }],
     },

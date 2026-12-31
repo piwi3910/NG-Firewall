@@ -9,6 +9,7 @@ StartLimitIntervalSec=0
 ExecStartPre=/usr/lib/ngfw/ngfw-wifi prepare /etc/ngfw/generated/wifi-%i.json
 ExecStart=/usr/sbin/wpa_supplicant -D nl80211 -i %i -c /run/ngfw-wifi/%i.conf
 ExecStartPost=-/usr/lib/ngfw/ngfw-wifi settle /etc/ngfw/generated/wifi-%i.json
+ExecStopPost=-/usr/lib/ngfw/ngfw-wifi leave /etc/ngfw/generated/wifi-%i.json
 Restart=always
 RestartSec=10
 RuntimeDirectory=ngfw-wifi

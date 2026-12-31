@@ -8051,6 +8051,14 @@ export interface components {
             roles: ("client" | "access-point")[];
             /** @description Networks that it can send at the same time as an access point */
             maxNetworks?: number;
+            /**
+             * @description Whether it can be an access point and a client at the same time. With same-channel, the access point uses the channel of the network that the client joins
+             * @enum {string}
+             */
+            together?: "no" | "same-channel" | "any-channel";
+            /** @description Whether a client can be a member of a bridge */
+            fourAddress?: boolean;
+            client?: components["schemas"]["WifiClient"];
             bands: components["schemas"]["WifiBand"][];
             /** @description The network it is connected to as a client */
             ssid?: string;
@@ -8066,9 +8074,32 @@ export interface components {
             /** @description Networks it sends as an access point */
             networks?: components["schemas"]["WifiNetwork"][];
         };
+        /** @description The client that works on a card next to the access point */
+        WifiClient: {
+            interface: string;
+            /** @description Connected */
+            active: boolean;
+            /** @description What it does, in words */
+            state: string;
+            /** @description Why it does not work */
+            problem?: string;
+            /** @description The network it is connected to */
+            ssid?: string;
+            /** @description Hardware address of the access point it is connected to */
+            accessPoint?: string;
+            signalDbm?: number;
+            receiveMbps?: number;
+            sendMbps?: number;
+            channel?: number;
+            /** @description Width of the channel in MHz */
+            width?: number;
+            band?: string;
+        };
         WifiBand: {
             /** @enum {string} */
             band: "2.4" | "5" | "6";
+            /** @description Whether the card can be an access point on this band, where the country allows it */
+            accessPoint: boolean;
             /** @description Widest channel in MHz */
             width: number;
             channels: components["schemas"]["WifiChannel"][];
@@ -8079,6 +8110,8 @@ export interface components {
             accessPoint: boolean;
             /** @description Why not */
             reason?: string;
+            /** @description Radar has priority there, and this card cannot listen for it, whatever the country */
+            radar?: boolean;
         };
         WifiNetwork: {
             interface: string;

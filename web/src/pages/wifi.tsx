@@ -1,6 +1,6 @@
 import { useQuery } from "@tanstack/react-query";
 import { Search } from "lucide-react";
-import { client, take, useDraft, useEdit, useRights } from "../api";
+import { type Config, client, take, useDraft, useEdit, useRights } from "../api";
 import type { Field, Item } from "../form";
 import type { components } from "../schema";
 import { live } from "../scope";
@@ -30,10 +30,33 @@ const own = (i: Item) => ap(i) && !i.parent;
 const wifi = (i: Item) => is("client")(i) || ap(i);
 const needsPassword = (i: Item) => wifi(i) && !["accounts", "open"].includes(String(i["wifi.security"] ?? ""));
 
-/** The fields of a Wi-Fi interface. */
-export function wifiFields(cards: Card[], found: Found[], countries: { value: string; label: string }[], sending: string[]): Field[] {
+/** Keeps a value that is set but that the card cannot do, so that it stays in sight. */
+const keep = (options: { value: string; label: string }[], value: unknown) =>
+  value === undefined || value === "" || options.some((o) => o.value === String(value)) ? options : [...options, { value: String(value), label: `${String(value)}: this card can't do that` }];
+
+/** The fields of a Wi-Fi interface. They offer what the cards of this firewall can do. */
+export function wifiFields(cards: Card[], found: Found[], countries: { value: string; label: string }[], config: Config | undefined): Field[] {
+  const all = config?.interfaces.filter((x) => x.type === "wifi") ?? [];
+  const find = (name: unknown) => cards.find((c) => c.name === name);
+  // Without a card, as in a shared configuration, everything is offered.
+  const card = (i: Item) => find(i.parent || i.name);
+  /** Cards that can take one more interface with this role next to what they do. */
+  const free = (role: string, i: Item) =>
+    all.filter((x) => {
+      if (x.parent || x.wifi?.role !== "access-point" || x.name === i.name) return false;
+      const c = find(x.name);
+      const others = all.filter((o) => o.parent === x.name && o.name !== i.name);
+      if (role === "client") return c?.together !== "no" && !others.some((o) => o.wifi?.role === "client");
+      return !c || others.filter((o) => o.wifi?.role === "access-point").length + 1 < (c.maxNetworks ?? 1);
+    });
   const band = (i: Item) => String(i["wifi.band"] || "5");
-  const card = (i: Item) => cards.find((c) => c.name === i.name);
+  const at = (i: Item) => card(i)?.bands.find((b) => b.band === band(i));
+  const known = (i: Item) => card(i)?.country === i["wifi.country"];
+  const usable = (i: Item, name: string) => {
+    const b = card(i)?.bands.find((x) => x.band === name);
+    return !card(i) || Boolean(b?.accessPoint && (!known(i) || b.channels.some((c) => c.accessPoint)));
+  };
+  const no5 = cards.length > 0 && !cards.some((c) => c.bands.some((b) => b.band === "5" && b.accessPoint));
   return [
     {
       key: "wifi.role",
@@ -41,50 +64,49 @@ export function wifiFields(cards: Card[], found: Found[], countries: { value: st
       type: "choice",
       none: "Nothing, it is off",
       show: (i) => i.type === "wifi",
-      options: () => [
-        { value: "client", label: "Client: joins a Wi-Fi network" },
-        { value: "access-point", label: "Access point: makes a Wi-Fi network" },
-      ],
-      then: (v) => (v === "client" ? { mode: "dhcp", ipv6Mode: "auto", "wifi.band": undefined, "wifi.channel": undefined, "wifi.width": undefined, "wifi.isolate": undefined, parent: undefined } : { "wifi.fourAddress": undefined }),
+      options: (_, i) =>
+        [
+          { value: "client", label: "Client: joins a Wi-Fi network" },
+          { value: "access-point", label: "Access point: makes a Wi-Fi network" },
+        ].filter((o) => o.value === i["wifi.role"] || !cards.length || (find(i.name) ? find(i.name)!.roles.some((r) => r === o.value) : free(o.value, i).length > 0)),
+      then: (v) => (v === "client" ? { mode: "dhcp", ipv6Mode: "auto", "wifi.band": undefined, "wifi.channel": undefined, "wifi.width": undefined, "wifi.isolate": undefined, parent: undefined } : { "wifi.fourAddress": undefined, parent: undefined }),
     },
     {
       key: "parent",
       label: "Card",
       type: "choice",
       none: "This is the card itself",
-      show: (i) => ap(i) && (Boolean(i.parent) || sending.some((n) => n !== i.name)),
-      options: (c, item) => c.interfaces.filter((x) => x.type === "wifi" && !x.parent && x.wifi?.role === "access-point" && x.name !== item.name).map((x) => ({ value: x.name, label: `${x.name}, as one more network` })),
+      show: (i) => wifi(i) && (Boolean(i.parent) || (!find(i.name) && free(String(i["wifi.role"]), i).length > 0)),
+      options: (_, i) => keep(free(String(i["wifi.role"]), i).map((x) => ({ value: x.name, label: `${x.name}, next to its access point` })), i.parent),
       then: (v) => (v ? { "wifi.country": undefined, "wifi.band": undefined, "wifi.channel": undefined, "wifi.width": undefined } : {}),
-      help: "One card can send several networks, if it is able to",
     },
     { key: "wifi.ssid", label: "Name of the network (SSID)", show: wifi, options: (_, i) => (is("client")(i) ? found.map((n) => ({ value: n.ssid, label: `${n.ssid} (${n.band} GHz, ${n.signalDbm ?? "?"} dBm)` })) : []) },
     { key: "wifi.security", label: "Security", type: "choice", none: securities["wpa2-wpa3"], show: wifi, options: (_, i) => Object.entries(securities).filter(([v]) => v !== "wpa2-wpa3" && (v !== "accounts" || ap(i))).map(([value, label]) => ({ value, label })), help: "6 GHz needs WPA3. Accounts are on the page Wi-Fi accounts" },
     { key: "password", label: "Password of the network", type: "password", show: needsPassword, help: "8 to 63 characters" },
-    { key: "wifi.country", label: "Country", type: "choice", none: "Choose", show: (i) => own(i) || is("client")(i), options: () => countries, help: "Decides which channels are allowed" },
+    { key: "wifi.country", label: "Country", type: "choice", none: "Choose", show: (i) => wifi(i) && !i.parent, options: () => countries, help: "Decides which channels are allowed" },
     {
       key: "wifi.band",
       label: "Band",
       type: "choice",
-      none: "5 GHz",
+      none: no5 ? "Choose" : "5 GHz",
       show: own,
-      options: (_, i) => [{ value: "2.4", label: "2.4 GHz: reaches further, slower" }, { value: "6", label: "6 GHz: fastest, only new devices" }].filter((o) => !card(i) || card(i)!.bands.some((b) => b.band === o.value)),
+      then: () => ({ "wifi.channel": undefined, "wifi.width": undefined }),
+      options: (_, i) => keep([{ value: "2.4", label: "2.4 GHz: reaches further, slower" }, { value: "6", label: "6 GHz: fastest, only new devices" }].filter((o) => usable(i, o.value)), i["wifi.band"]),
     },
     {
       key: "wifi.channel",
       label: "Channel",
-      type: "number",
-      placeholder: "Automatic",
+      type: "choice",
+      number: true,
+      none: "Automatic",
       show: own,
-      below: (i) => {
-        const b = card(i)?.bands.find((x) => x.band === band(i));
-        const free = b?.channels.filter((c) => c.accessPoint).map((c) => c.number) ?? [];
-        return b && <p className="mt-1 text-xs text-soft">{free.length ? `This card can use ${free.join(", ")}. The country can change this` : "This card cannot be an access point on this band now. The country can change this"}</p>;
-      },
+      options: (_, i) => keep((at(i)?.channels ?? []).filter((c) => c.accessPoint || (!known(i) && !c.radar)).map((c) => ({ value: String(c.number), label: String(c.number) })), i["wifi.channel"]),
+      below: (i) => (card(i) && !known(i) ? <p className="mt-1 text-xs text-soft">After the commit, only what the country allows</p> : null),
     },
-    { key: "wifi.width", label: "Width of the channel", type: "number", placeholder: "Automatic", show: own, more: true, help: "20, 40, 80 or 160 MHz. Wider is faster, and disturbs more neighbors" },
+    { key: "wifi.width", label: "Width of the channel", type: "choice", number: true, none: "Automatic", show: own, more: true, options: (_, i) => keep([20, 40, 80, 160].filter((n) => n <= (at(i)?.width ?? (band(i) === "2.4" ? 40 : 160))).map((n) => ({ value: String(n), label: `${n} MHz` })), i["wifi.width"]), help: "Wider is faster, and disturbs more neighbors" },
     { key: "wifi.isolate", label: "Keep devices on this network apart", type: "check", show: ap, help: "For guests" },
     { key: "wifi.hidden", label: "The name of the network is hidden", type: "check", show: wifi, more: true, help: "This does not protect it" },
-    { key: "wifi.fourAddress", label: "Can be in a bridge (4-address mode)", type: "check", show: is("client"), more: true, help: "Only when the other access point has this too, often called WDS. Without it, use an address and a zone of its own" },
+    { key: "wifi.fourAddress", label: "Can be in a bridge (4-address mode)", type: "check", show: (i) => is("client")(i) && (Boolean(i["wifi.fourAddress"]) || card(i)?.fourAddress !== false), more: true, help: "Only when the other access point has this too, often called WDS. Without it, use an address and a zone of its own" },
   ];
 }
 
@@ -95,7 +117,7 @@ export const wifiWords = (i: Item) => {
 };
 
 /** What a card does now, for the list of interfaces. */
-export const WifiState = ({ card }: { card: Card }) => (
+export const WifiState = ({ card }: { card: Card | NonNullable<Card["client"]> }) => (
   <>
     <Tag tone={card.active ? "good" : card.problem ? "bad" : "plain"}>{card.state}</Tag>
     {card.ssid && <p className="mt-1 text-xs text-soft">{[card.ssid, card.signalDbm === undefined ? "" : `${card.signalDbm} dBm`].filter(Boolean).join(", ")}</p>}
@@ -136,11 +158,14 @@ export function WifiPanels() {
                 <p className="text-xs text-soft">{[c.driver, c.device].filter(Boolean).join(", ")}</p>
                 {c.problem && <p className="mt-1 max-w-sm text-xs text-bad">{c.problem}</p>}
               </Cell>
-              <Cell>{c.roles.map((r) => (r === "client" ? "client" : "access point")).join(", ") || "—"}</Cell>
+              <Cell>
+                {c.roles.map((r) => (r === "client" ? "client" : "access point")).join(", ") || "—"}
+                {c.together && c.together !== "no" && <p className="text-xs text-soft">both at once{c.together === "same-channel" && ", on one channel"}</p>}
+              </Cell>
               <Cell>{c.maxNetworks || "—"}</Cell>
               <Cell>
                 {c.bands.map((b) => {
-                  const free = b.channels.filter((x) => x.accessPoint).length;
+                  const free = b.accessPoint ? b.channels.filter((x) => x.accessPoint).length : 0;
                   return (
                     <p key={b.band}>
                       {b.band} GHz: {free ? `${free} channels, up to ${b.width} MHz wide` : <span className="text-soft">only as a client</span>}

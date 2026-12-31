@@ -25,7 +25,7 @@ func TestExamplesInTheDocumentation(t *testing.T) {
 		t.Fatalf("found only %d pages", len(pages))
 	}
 	// Guides offer these instead of what comes before, so they start afresh.
-	instead := []string{"## Internet with a fixed address", "## Change the inside network", "## Put it in one network with a cable", "## Join a Wi-Fi network"}
+	instead := []string{"## Internet with a fixed address", "## Change the inside network", "## Put it in one network with a cable", "## Join a Wi-Fi network", "## Both on one card"}
 	whole := []string{"address-plan.md", "home-network.md", "policies.md", "monitoring.md", "published-services.md", "wifi.md"}
 	for _, page := range pages {
 		name := filepath.Base(page)

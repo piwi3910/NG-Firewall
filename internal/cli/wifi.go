@@ -85,6 +85,12 @@ func (c *CLI) showWifi(ctx context.Context, ws []string) error {
 					can = append(can, string(r))
 				}
 				fmt.Fprintf(w, "Can be\t%s\n", strings.Join(can, ", "))
+				if x.Together != nil {
+					fmt.Fprintf(w, "Both at once\t%s\n", map[api.WifiCardTogether]string{api.WifiCardTogetherNo: "no", api.WifiCardTogetherSameChannel: "yes, on the channel of the client", api.WifiCardTogetherAnyChannel: "yes"}[*x.Together])
+				}
+				if x.FourAddress != nil {
+					fmt.Fprintf(w, "Client in a bridge\t%s\n", map[bool]string{true: "yes, when the access point has 4-address mode", false: "no"}[*x.FourAddress])
+				}
 				fmt.Fprintf(w, "Networks at a time\t%d as an access point\n", model.Int(x.MaxNetworks))
 				fmt.Fprintf(w, "Radio rules of\t%s\n", model.Str(x.Country))
 			}
@@ -101,6 +107,15 @@ func (c *CLI) showWifi(ctx context.Context, ws []string) error {
 				fmt.Fprintf(w, "%s GHz\tup to %d MHz wide, for an access point: %s\n", b.Band, b.Width, strings.Join(use, " "))
 			}
 		})
+		if s := x.Client; s != nil {
+			fmt.Fprintf(c.Out, "\n%s, the client on this card: %s\n", s.Interface, s.State)
+			if s.Problem != nil {
+				fmt.Fprintf(c.Out, "PROBLEM: %s\n", *s.Problem)
+			}
+			if s.Ssid != nil {
+				fmt.Fprintf(c.Out, "Connected to %q at %s, signal %s, channel %d on %s GHz\n", *s.Ssid, model.Str(s.AccessPoint), dbm(s.SignalDbm), model.Int(s.Channel), model.Str(s.Band))
+			}
+		}
 		for _, n := range model.List(x.Networks) {
 			fmt.Fprintf(c.Out, "\n%s sends %q to %d devices\n", n.Interface, n.Ssid, len(n.Devices))
 			if len(n.Devices) == 0 {

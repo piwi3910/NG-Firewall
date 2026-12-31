@@ -78,6 +78,7 @@ func (v *checker) wifi() {
 			}
 		}
 	}
+	clients := map[string]string{}
 	for _, i := range v.c.Interfaces {
 		p := func(f ...string) []string { return append(at("interfaces", i.Name), f...) }
 		w := Wifi(i)
@@ -120,7 +121,7 @@ func (v *checker) wifi() {
 			v.add(p("wifi", "country"), "%q is not a country", *w.Country)
 		}
 		if WifiClient(i) {
-			v.wifiClient(i, bridged[i.Name])
+			v.wifiClient(i, bridged[i.Name], ifaces, clients)
 			continue
 		}
 		if Bool(w.FourAddress) {
@@ -140,7 +141,7 @@ func (v *checker) wifi() {
 				continue // said already
 			}
 			if !WifiAccessPoint(card) || Str(card.Parent) != "" {
-				v.add(p("parent"), "Choose a Wi-Fi card that is an access point itself")
+				v.add(p("parent"), "Choose a Wi-Fi card that is an access point itself. For both on one card, the card is the access point, and the client is the interface on it")
 				continue
 			}
 			band, _, _ = WifiChannel(Wifi(card))
@@ -165,11 +166,20 @@ func (v *checker) wifi() {
 	}
 }
 
-func (v *checker) wifiClient(i api.Interface, bridge string) {
+func (v *checker) wifiClient(i api.Interface, bridge string, ifaces map[string]api.Interface, clients map[string]string) {
 	p := func(f ...string) []string { return append(at("interfaces", i.Name), f...) }
 	w := Wifi(i)
 	if Str(i.Parent) != "" {
-		v.add(p("parent"), "Only an access point can send a second network. A client uses the whole card")
+		// The card is an access point, and this works next to it.
+		if card, ok := ifaces[*i.Parent]; ok && (!WifiAccessPoint(card) || Str(card.Parent) != "") {
+			v.add(p("parent"), "Choose a Wi-Fi card that is an access point itself. A card that is only a client needs no second interface")
+		} else if o := clients[*i.Parent]; o != "" {
+			v.add(p("parent"), "%s is a client on this card already, and a card can be only one", o)
+		}
+		clients[*i.Parent] = i.Name
+		if w.Country != nil {
+			v.add(p("wifi", "country"), "The country is that of the card %s", *i.Parent)
+		}
 	}
 	if w.Band != nil || w.Channel != nil || w.Width != nil {
 		v.add(p("wifi"), "The other access point decides the band, channel and width")

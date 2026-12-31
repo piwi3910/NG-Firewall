@@ -89,7 +89,7 @@ function sections(text) {
 }
 
 // These sections are alternatives to what comes before, as in reference_test.go.
-const instead = ["Internet with a fixed address", "Change the inside network", "Put it in one network with a cable", "Join a Wi-Fi network"];
+const instead = ["Internet with a fixed address", "Change the inside network", "Put it in one network with a cable", "Join a Wi-Fi network", "Both on one card"];
 
 const home = "https://192.168.1.1";
 let browser, page, clean;

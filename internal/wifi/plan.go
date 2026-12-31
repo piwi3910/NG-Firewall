@@ -19,6 +19,11 @@ type Plan struct {
 	Width       int       `json:"width,omitempty"`
 	FourAddress bool      `json:"fourAddress,omitempty"`
 	Networks    []Network `json:"networks"` // one for a client
+	// Card is the interface of the card, for a client next to an access point.
+	Card string `json:"card,omitempty"`
+	// Client is that client, for the access point.
+	Client     string `json:"client,omitempty"`
+	ClientSSID string `json:"clientSsid,omitempty"`
 }
 
 // Network is a Wi-Fi network to join or to make.
@@ -59,6 +64,12 @@ func (x Card) place(p Plan) (spot, error) {
 	if len(p.Networks) > max(x.Networks, 1) {
 		return spot{}, fmt.Errorf("this card can send only %s at a time, and there are %d", networks(x.Networks), len(p.Networks))
 	}
+	if p.Client != "" && x.together(len(p.Networks)).channels == 0 {
+		if x.together(1).channels > 0 {
+			return spot{}, fmt.Errorf("next to a client, this card can send only %s", networks(x.most()))
+		}
+		return spot{}, errNotBoth
+	}
 	i := slices.IndexFunc(x.Bands, func(b Band) bool { return b.Name == p.Band })
 	if i < 0 {
 		return spot{}, fmt.Errorf("this card has no %s GHz band", p.Band)
@@ -87,6 +98,17 @@ func (x Card) place(p Plan) (spot, error) {
 		}
 	}
 	return spot{b, p.Channel, 20, p.Channel, false}, nil
+}
+
+var errNotBoth = errors.New("this card cannot be an access point and a client at the same time")
+
+// most is how many networks the card can send next to a client.
+func (x Card) most() int {
+	n := 0
+	for _, p := range x.pairs {
+		n = max(n, p.networks)
+	}
+	return n
 }
 
 func networks(n int) string {

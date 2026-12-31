@@ -91,6 +91,11 @@ func (k *conn) describe(x Card, c model.Config) api.WifiCard {
 			out.Name = i.Name
 		}
 	}
+	out.Together = model.Ptr(map[int]api.WifiCardTogether{0: api.WifiCardTogetherNo, 1: api.WifiCardTogetherSameChannel}[min(x.together(1).channels, 2)])
+	if x.together(1).channels > 1 {
+		out.Together = model.Ptr(api.WifiCardTogetherAnyChannel)
+	}
+	out.FourAddress = model.Ptr(k.fourAddress(x))
 	at := filepath.Join("/sys/class/net", out.Name, "device")
 	if l, err := os.Readlink(at + "/driver"); err == nil {
 		out.Driver = model.Ptr(filepath.Base(l))
@@ -105,15 +110,21 @@ func (k *conn) describe(x Card, c model.Config) api.WifiCard {
 		out.Roles = append(out.Roles, api.WifiCardRolesAccessPoint)
 	}
 	for _, b := range x.Bands {
-		o := api.WifiBand{Band: api.WifiBandBand(b.Name), Width: b.Width(), Channels: []api.WifiChannel{}}
+		o := api.WifiBand{Band: api.WifiBandBand(b.Name), Width: b.Width(), AccessPoint: x.AP && (b.Name != Band6 || b.HE), Channels: []api.WifiChannel{}}
 		for _, ch := range b.Channels {
 			if ch.Off {
 				continue
 			}
 			why := x.Refuses(ch)
+			if why == "" && !o.AccessPoint {
+				why = "the card can only be a client on this band"
+			}
 			w := api.WifiChannel{Number: ch.Number, AccessPoint: why == ""}
 			if why != "" {
 				w.Reason = &why
+			}
+			if ch.Radar && !x.Radar {
+				w.Radar = model.Ptr(true)
 			}
 			o.Channels = append(o.Channels, w)
 		}
@@ -123,6 +134,9 @@ func (k *conn) describe(x Card, c model.Config) api.WifiCard {
 	w := model.Wifi(set)
 	if !ok || set.Type != api.InterfaceTypeWifi || w.Role == nil {
 		return out
+	}
+	if o, ok := clientOn(c, out.Name); ok {
+		out.Client = k.second(x, o)
 	}
 	if b, err := os.ReadFile(problemFile(out.Name)); err == nil {
 		out.State, out.Problem = "does not work", model.Ptr(sentence(string(b)))
@@ -138,6 +152,30 @@ func (k *conn) describe(x Card, c model.Config) api.WifiCard {
 		k.accessPoint(&out, x, c)
 	}
 	return out
+}
+
+// clientOn finds the client that works on a card next to an access point.
+func clientOn(c model.Config, card string) (api.Interface, bool) {
+	i := slices.IndexFunc(c.Interfaces, func(i api.Interface) bool { return model.WifiClient(i) && model.Str(i.Parent) == card })
+	if i < 0 {
+		return api.Interface{}, false
+	}
+	return c.Interfaces[i], true
+}
+
+// second describes the client next to an access point.
+func (k *conn) second(x Card, o api.Interface) *api.WifiClient {
+	var s api.WifiCard
+	i := x.find(o.Name)
+	if b, err := os.ReadFile(problemFile(o.Name)); err == nil {
+		s.State, s.Problem = "does not work", model.Ptr(sentence(string(b)))
+	} else if i == nil {
+		s.State = "starting"
+	} else if k.client(&s, *i, model.Wifi(o)); s.Active && i.MHz > 0 {
+		s.Channel, s.Width, s.Band = model.Ptr(numberOf(i.MHz)), &i.Width, model.Ptr(bandOf(i.MHz))
+	}
+	return &api.WifiClient{Interface: o.Name, Active: s.Active, State: s.State, Problem: s.Problem, Ssid: s.Ssid, AccessPoint: s.AccessPoint,
+		SignalDbm: s.SignalDbm, ReceiveMbps: s.ReceiveMbps, SendMbps: s.SendMbps, Channel: s.Channel, Width: s.Width, Band: s.Band}
 }
 
 func sentence(s string) string {

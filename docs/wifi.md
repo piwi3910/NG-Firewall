@@ -6,8 +6,11 @@ A Wi-Fi card in the firewall can be one of these:
   Alone, or in a bridge with a cable, so both are one network.
 - A **client**: it joins a Wi-Fi network of somebody else, for example as a way to
   the internet, or as a backup of the main line.
+- **Both at once**, when the card is able to.
 
-The card is off until you choose. For Wi-Fi at home, a separate access point in the
+The firewall asks the card what it can do. The page Interfaces offers only that, and a
+commit that asks for more is refused with the reason, also from the command line and the
+API. The card is off until you choose. For Wi-Fi at home, a separate access point in the
 middle of the house usually reaches further than a card in a cupboard.
 
 ## Make a Wi-Fi network
@@ -47,11 +50,11 @@ which networks are around.
 - **Band**: 5 GHz unless you choose otherwise. 2.4 GHz reaches further and is slower.
   6 GHz needs WPA3 and a card that can be an access point there.
 - **Channel** and its width are chosen for you: 6, 36 or 37. When the neighbors use the same,
-  choose another one. A channel that this card or your country does not allow is
-  shown with the reason, and with the ones that work.
+  choose another one. After the commit with your country, the list has only the channels
+  that it allows.
 - **Another network on the same card**, such as for guests, is one more interface of the
-  type Wi-Fi, with the card under **Card**. Many cards can send only one, and
-  **Networks at a time** says how many yours can.
+  type Wi-Fi, with the card under **Card**. Many cards can send only one, and then this is
+  not offered. **Networks at a time** says how many yours can.
 - For a login page for guests, see [Guest Wi-Fi](guest-wifi.md).
 
 ## Put it in one network with a cable
@@ -104,9 +107,42 @@ called WDS. Turn on **Can be in a bridge** then. Most access points do not have 
 ordinary Wi-Fi knows only one device behind each client. Without it, give the card an
 address and a zone of its own.
 
+Some cards can't do this at all, and then the choice is not there.
+
+## Both on one card
+
+The card is the access point. The client is one more interface on it, with an address and
+a zone of its own.
+
+=== "Web interface"
+
+    1. Make the card an access point, as above.
+    2. **Add interface**: choose the type **Wi-Fi**, a name such as `uplink`, and **Client**. Under **Card**, choose the card.
+    3. Choose the network and enter its password. Put the new interface in the zone **outside** when it leads to the internet. Then commit.
+
+    ![A client next to the access point](images/gui/wifi/interfaces+uplink.png)
+
+=== "Command line"
+
+    ```
+    fw# set interface wlan0 type wifi mode static address 192.168.30.1/24 password "blue horse 17"
+    fw# set interface wlan0 wifi role access-point ssid Home country BE
+    fw# set interface uplink type wifi parent wlan0 mode dhcp password "their password"
+    fw# set interface uplink wifi role client ssid Neighbors
+    fw# set zone outside interface uplink
+    fw# commit
+    fw> show wifi
+    ```
+
+- Many cards have one channel for both. The access point then uses the channel of the
+  network that the client joins, whatever its own band and channel say. When that network
+  moves, ours is away for up to half a minute and moves too.
+- When the access point can't use that channel, such as one with radar, it stays off and
+  says so. The client goes first.
+- Both share the time of one radio, so each is slower than alone.
+
 ## What it cannot do
 
-- One card is an access point or a client, not both at once.
 - An access point does not use channels where it must listen for radar (52 to 144 on 5 GHz)
   when the card cannot listen for it, which is common.
 - As a client, the firewall cannot join a network that asks for a user name, or one with a

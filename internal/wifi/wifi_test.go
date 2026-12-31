@@ -3,6 +3,11 @@ package wifi
 import (
 	"strings"
 	"testing"
+
+	"golang.org/x/sys/unix"
+
+	"github.com/piwi3910/NG-Firewall/internal/api"
+	"github.com/piwi3910/NG-Firewall/internal/model"
 )
 
 // card is one such as the MT7922: three bands, one network at a time.
@@ -117,5 +122,87 @@ func TestElements(t *testing.T) {
 			short[7] = byte(n - 8)
 		}
 		elements(short, false)
+	}
+}
+
+func TestTogether(t *testing.T) {
+	limit := func(most uint32, kinds ...uint16) attr {
+		var types []attr
+		for _, k := range kinds {
+			types = append(types, attr{k, nil})
+		}
+		return attr{1, pack([]attr{u32(unix.NL80211_IFACE_LIMIT_MAX, most), {unix.NL80211_IFACE_LIMIT_TYPES, pack(types)}})}
+	}
+	read := func(total, channels uint32, limits ...attr) Card {
+		x := Card{AP: true, Client: true, Networks: 1}
+		x.combination(parse(pack([]attr{{unix.NL80211_IFACE_COMB_LIMITS, pack(limits)}, u32(unix.NL80211_IFACE_COMB_MAXNUM, total), u32(unix.NL80211_IFACE_COMB_NUM_CHANNELS, channels)})))
+		return x
+	}
+	const station, ap = unix.NL80211_IFTYPE_STATION, unix.NL80211_IFTYPE_AP
+	for name, c := range map[string]struct {
+		x              Card
+		most, channels int
+	}{
+		"MT7922":                      {read(4, 1, limit(4, station), limit(1, ap)), 1, 1},
+		"MT7922, two channels":        {read(2, 2, limit(2, station), limit(1, ap)), 1, 2},
+		"one limit for both":          {read(8, 1, limit(8, station, ap)), 7, 1},
+		"only one, station or ap":     {read(1, 1, limit(1, station, ap)), 0, 0},
+		"access points by themselves": {read(4, 1, limit(4, ap)), 0, 0},
+	} {
+		if got := c.x.together(1).channels; got != c.channels || c.x.most() != c.most {
+			t.Errorf("%s: %d channels, %d networks", name, got, c.x.most())
+		}
+	}
+}
+
+func TestLacks(t *testing.T) {
+	x := card()
+	x.Interfaces = []Interface{{Name: "wlan0"}}
+	x.pairs = []pair{{1, 1}}
+	ap, client := model.Ptr(api.WifiSettingsRoleAccessPoint), model.Ptr(api.WifiSettingsRoleClient)
+	for _, c := range []struct {
+		name string
+		want string
+		card func(x *Card)
+		set  func(c *model.Config)
+	}{
+		{name: "fits"},
+		{name: "second network", want: "guests.parent", set: func(c *model.Config) { c.Interfaces[1].Wifi.Role = ap }},
+		{name: "not both", want: "up.parent", card: func(x *Card) { x.pairs = nil }},
+		{name: "bridge", want: "guests.wifi.fourAddress", set: func(c *model.Config) { c.Interfaces[1].Wifi.FourAddress = model.Ptr(true) }},
+		{name: "no 6 GHz", want: "wlan0.wifi.band", set: func(c *model.Config) { c.Interfaces[0].Wifi.Band = model.Ptr(api.WifiSettingsBandN6) }},
+		{name: "radar", want: "wlan0.wifi.channel", set: func(c *model.Config) { c.Interfaces[0].Wifi.Channel = model.Ptr(52) }},
+		{name: "another country", set: func(c *model.Config) {
+			c.Interfaces[0].Wifi.Channel, c.Interfaces[0].Wifi.Country = model.Ptr(165), model.Ptr(api.Country("US"))
+		}},
+		{name: "too wide", want: "wlan0.wifi.width", set: func(c *model.Config) {
+			c.Interfaces[0].Wifi.Band, c.Interfaces[0].Wifi.Width = model.Ptr(api.WifiSettingsBandN24), model.Ptr(api.WifiSettingsWidth(80))
+		}},
+		{name: "only a client", want: "wlan0.wifi.role", card: func(x *Card) { x.AP = false }},
+		{name: "no card", want: "other.name", set: func(c *model.Config) {
+			c.Interfaces = append(c.Interfaces, api.Interface{Name: "other", Type: api.InterfaceTypeWifi})
+		}},
+	} {
+		x := x
+		if c.card != nil {
+			c.card(&x)
+		}
+		conf := model.Config{Interfaces: []api.Interface{
+			{Name: "wlan0", Type: api.InterfaceTypeWifi, Wifi: &api.WifiSettings{Role: ap, Country: model.Ptr(api.Country("BE"))}},
+			{Name: "guests", Type: api.InterfaceTypeWifi, Parent: model.Ptr("wlan0"), Wifi: &api.WifiSettings{Role: client}},
+		}}
+		if c.name == "not both" {
+			conf.Interfaces[1].Name = "up"
+		}
+		if c.set != nil {
+			c.set(&conf)
+		}
+		got := []string{}
+		for _, p := range lacks(conf, []Card{x}, true, func(Card) bool { return false }) {
+			got = append(got, strings.Join(p.Path[1:], "."))
+		}
+		if strings.Join(got, " ") != c.want {
+			t.Errorf("%s: %v", c.name, got)
+		}
 	}
 }
