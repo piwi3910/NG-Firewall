@@ -202,7 +202,7 @@ export function Updates() {
         )}
         {s?.supported && (
           <Panel title="Versions on this firewall">
-            <p className="px-5 pt-4 text-sm text-soft">
+            <p className="px-5 py-4 text-sm text-soft">
               The firewall has two partitions and runs from one of them{running && `, now ${running.name.toUpperCase()}`}. An update always goes to the other one, {running && `now ${other(running.name).toUpperCase()}, `}so there is a version to go back to.
             </p>
             <Table head={["Partition", "Version", "State", "Installed", ""]} empty="Loading…">
