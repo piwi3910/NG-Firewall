@@ -110,12 +110,22 @@ func (l *Log) malware(r decrypt.Report) {
 		action = api.EventActionBlock
 	}
 	e := event(api.EventKindMalware, action, r.Time, c)
-	l.explain(&e, c)
-	e.Severity, e.Signature, e.Url, e.SizeBytes, e.ServerName = &severity, &f.Name, &f.URL, optional(f.Size), optional(f.Host)
-	l.Add(e)
-	if l.Malware != nil {
-		l.Malware(e)
+	add := func() {
+		e.Severity, e.Signature, e.Url, e.SizeBytes, e.ServerName = &severity, &f.Name, &f.URL, optional(f.Size), optional(f.Host)
+		l.Add(e)
+		if l.Malware != nil {
+			l.Malware(e)
+		}
 	}
+	if l.explain(&e, c) {
+		add()
+		return
+	}
+	// A small file can arrive before the kernel names the policy.
+	time.AfterFunc(ownerDelay, func() {
+		l.explain(&e, c)
+		add()
+	})
 }
 
 // ownInside remembers a connection also the way that intrusion prevention sees

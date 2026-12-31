@@ -4465,7 +4465,8 @@ def t_dns_filter():
         wait(finds, "the tunnel to be found", 60)
         found = finds()
         assert len(found) == 1 and found[0]["kind"] == "tunnel" and found[0]["domain"] == "tunnel.example" and found[0]["device"] == "192.168.1.10", found
-        wait(lambda: "tunnel.example" in open(f"{state}/stopped.conf").read(), "the domain to be stopped")
+        stopped = f"{state}/stopped.conf"  # it comes with the first domain
+        wait(lambda: os.path.exists(stopped) and "tunnel.example" in open(stopped).read(), "the domain to be stopped")
         wait(held, "the quarantine")
         assert held()[0]["reason"] == "dns" and "192.168.1.10" in held()[0]["addresses"] and "tunnel.example" in held()[0]["text"], held()
         assert "attack" in [e["event"] for e in api("GET", "/status/alerts")]
