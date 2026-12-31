@@ -76,6 +76,32 @@ The first profile that fits decides, from top to bottom. If none fits, the gatew
 - After the budget is used up, the gateway refuses until the next day, week or month.
 - In a [cluster](cluster.md), each firewall counts for itself.
 
+## Keep personal data from the services
+
+A profile can replace email addresses, card numbers, bank accounts (IBAN) and API keys in every request. The
+service then gets `[email 1]` instead of the address.
+
+=== "Web interface"
+
+    1. **Services › AI gateway**: under **Who may use it**, edit the profile.
+    2. Under **Remove from requests**, choose what the services must not get.
+
+    ![A profile that removes personal data](images/gui/ai-gateway/ai+careful.png)
+
+=== "Command line"
+
+    ```
+    fw# set ai-gateway profile careful mask emails
+    fw# set ai-gateway profile careful mask cards
+    fw# set ai-gateway profile careful mask keys
+    ```
+
+- It is a help and not a guarantee. It misses what has another form, such as names, street addresses,
+  passwords, and text in pictures and documents.
+- The answers contain `[email 1]` too. A program that writes files for you, such as Claude Code, then writes
+  that into them. So use it for chat and analysis, not for programs that change files with such data.
+- Requests that are not JSON, such as recordings to write out, are refused in such a profile.
+
 ## A server of your own, and a second choice
 
 A model can have several targets. The next one is used when the one before it fails.

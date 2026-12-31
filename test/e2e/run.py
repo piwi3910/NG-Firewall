@@ -3120,7 +3120,7 @@ class H(http.server.BaseHTTPRequestHandler):
     def do_GET(self): self.reply({"object": "list", "data": [{"id": "small-1"}]})
     def do_POST(self):
         ask = json.loads(self.rfile.read(int(self.headers["Content-Length"])))
-        text = json.dumps({"key": self.headers.get("Authorization"), "others": [k for k in self.headers if k.lower().startswith("x-fastllm") or k.lower() in ("cookie", "x-api-key")], "model": ask["model"]})
+        text = json.dumps({"key": self.headers.get("Authorization"), "others": [k for k in self.headers if k.lower().startswith("x-fastllm") or k.lower() in ("cookie", "x-api-key")], "model": ask["model"], "asked": ask["messages"][0]["content"]})
         self.reply({"id": "1", "object": "chat.completion", "created": 1, "model": ask["model"], "choices": [{"index": 0, "finish_reason": "stop", "message": {"role": "assistant", "content": text}}], "usage": {"prompt_tokens": 3, "completion_tokens": 4, "total_tokens": 7}})
     def reply(self, x):
         b = json.dumps(x).encode()
@@ -3130,8 +3130,8 @@ http.server.ThreadingHTTPServer(("203.0.113.1", 8066), H).serve_forever()
     running = [spawn([sys.executable, "-c", code], "wan", "ai-service")]
     state = f"{tmp}/root/var/lib/ngfw-ai"
     status = lambda: api("GET", "/status/ai-gateway")
-    def ask(model, ns="lan", at="192.168.1.1", headers=""):
-        r = sh(f"""curl -s --max-time 20 -w '\n%{{http_code}}' http://{at}:4000/v1/chat/completions -H 'Content-Type: application/json' -H 'Authorization: Bearer mine' -H 'X-Api-Key: mine' {headers} -d '{{"model":"{model}","messages":[{{"role":"user","content":"hi"}}]}}'""", ns, check=False)
+    def ask(model, ns="lan", at="192.168.1.1", headers="", text="hi"):
+        r = sh(f"""curl -s --max-time 20 -w '\n%{{http_code}}' http://{at}:4000/v1/chat/completions -H 'Content-Type: application/json' -H 'Authorization: Bearer mine' -H 'X-Api-Key: mine' {headers} -d '{{"model":"{model}","messages":[{{"role":"user","content":"{text}"}}]}}'""", ns, check=False)
         text, _, number = r.stdout.rpartition("\n")
         return int(number or 0), json.loads(text) if text.startswith("{") else text
     def screen(path, method="GET"):
@@ -3160,7 +3160,7 @@ http.server.ThreadingHTTPServer(("203.0.113.1", 8066), H).serve_forever()
         wait(lambda: status()["working"] and status()["settled"], "the gateway", 90)
         wait(lambda: ask("small")[0] == 200, "the first answer", 40)
         got = ask("small")[1]["choices"][0]["message"]["content"]
-        assert json.loads(got) == {"key": "Bearer real-key", "others": [], "model": "small-1"}, got
+        assert json.loads(got) == {"key": "Bearer real-key", "others": [], "model": "small-1", "asked": "hi"}, got
         got = ask("big")
         assert got[0] == 200 and json.loads(got[1]["choices"][0]["message"]["content"])["model"] == "big-1", got
         # Each profile has its own models and limits.
@@ -3179,6 +3179,10 @@ http.server.ThreadingHTTPServer(("203.0.113.1", 8066), H).serve_forever()
         code, _, page = screen("/admin/config")
         assert code == 200 and json.loads(page)["you"] == "root", page[:200]
         assert screen("/admin/settings", "PUT")[0] == 403
+        # A profile can keep personal data from the service.
+        commit(lambda c: c["aiGateway"]["profiles"][0].update(mask=["emails", "cards"]))
+        said = lambda: json.loads(ask("small", text="mail ann@example.com or 4111 1111 1111 1111, not 4111 1111 1111 1112")[1]["choices"][0]["message"]["content"])["asked"]
+        wait(lambda: said() == "mail [email 1] or [card 1], not 4111 1111 1111 1112", "the service to get no personal data", 10)
         # A device that no longer belongs to somebody loses access.
         commit(lambda c: c["devices"][-1].update(user=None))
         wait(lambda: ask("small")[0] == 403, "the device to lose access", 10)

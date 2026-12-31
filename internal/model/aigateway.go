@@ -132,6 +132,11 @@ func (v *checker) aiGateway() {
 				v.add(at(f), "Enter a number above 0, or leave it empty for no limit")
 			}
 		}
+		for _, k := range List(x.Mask) {
+			if !k.Valid() {
+				v.add(at("mask"), "%q is not a kind of personal data. Choose emails, cards, accounts or keys", k)
+			}
+		}
 		if b := x.Budget; b != nil {
 			if b.Period != nil && *b.Period != "" && !b.Period.Valid() {
 				v.add(at("budget", "period"), "Choose day, week or month")

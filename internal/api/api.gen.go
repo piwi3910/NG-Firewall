@@ -187,6 +187,30 @@ func (e AiBudgetPeriod) Valid() bool {
 	}
 }
 
+// Defines values for AiProfileMask.
+const (
+	AiProfileMaskAccounts AiProfileMask = "accounts"
+	AiProfileMaskCards    AiProfileMask = "cards"
+	AiProfileMaskEmails   AiProfileMask = "emails"
+	AiProfileMaskKeys     AiProfileMask = "keys"
+)
+
+// Valid indicates whether the value is a known member of the AiProfileMask enum.
+func (e AiProfileMask) Valid() bool {
+	switch e {
+	case AiProfileMaskAccounts:
+		return true
+	case AiProfileMaskCards:
+		return true
+	case AiProfileMaskEmails:
+		return true
+	case AiProfileMaskKeys:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for AiProviderType.
 const (
 	AiProviderTypeAnthropic  AiProviderType = "anthropic"
@@ -3600,6 +3624,9 @@ type AiProfile struct {
 	// Disabled Skip this profile
 	Disabled *bool `json:"disabled,omitempty"`
 
+	// Mask Personal data to replace in requests before a service gets them. Keys are API keys and private keys
+	Mask *[]AiProfileMask `json:"mask,omitempty"`
+
 	// Models Models they may use. Empty means all
 	Models *[]string `json:"models,omitempty"`
 
@@ -3618,6 +3645,9 @@ type AiProfile struct {
 	// Users Users and groups. Empty means anybody
 	Users *[]string `json:"users,omitempty"`
 }
+
+// AiProfileMask defines model for AiProfile.Mask.
+type AiProfileMask string
 
 // AiProvider defines model for AiProvider.
 type AiProvider struct {

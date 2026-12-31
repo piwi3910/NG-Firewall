@@ -4048,6 +4048,10 @@ components:
         requestsPerMinute: { type: integer, minimum: 1, maximum: 100000, x-cli-name: requests-per-minute, description: 'Most requests in a minute, for all of them together' }
         tokensPerMinute: { type: integer, minimum: 1, maximum: 100000000, x-cli-name: tokens-per-minute, description: 'Most tokens in a minute, for all of them together' }
         budget: { $ref: '#/components/schemas/AiBudget' }
+        mask:
+          type: array
+          description: Personal data to replace in requests before a service gets them. Keys are API keys and private keys
+          items: { type: string, enum: [emails, cards, accounts, keys] }
     AiBudget:
       type: object
       description: Most that everybody in this profile may use together. Requests are refused after that until the next period

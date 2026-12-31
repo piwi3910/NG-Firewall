@@ -4082,6 +4082,8 @@ export interface components {
             /** @description Most tokens in a minute, for all of them together */
             tokensPerMinute?: number;
             budget?: components["schemas"]["AiBudget"];
+            /** @description Personal data to replace in requests before a service gets them. Keys are API keys and private keys */
+            mask?: ("emails" | "cards" | "accounts" | "keys")[];
         };
         /** @description Most that everybody in this profile may use together. Requests are refused after that until the next period */
         AiBudget: {

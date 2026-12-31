@@ -117,6 +117,9 @@ func people(c model.Config, known []identity.Known, contents objects.Contents) f
 			continue
 		}
 		p := front.Profile{Name: x.Name}
+		for _, k := range model.List(x.Mask) {
+			p.Mask = append(p.Mask, string(k))
+		}
 		users, sources := model.List(x.Users), model.List(x.Sources)
 		var from []ipset.Range
 		for _, n := range sources {

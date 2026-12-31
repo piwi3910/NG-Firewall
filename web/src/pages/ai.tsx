@@ -25,6 +25,7 @@ const services: Record<string, string> = {
   xai: "xAI (Grok)",
   other: "Another one, or a server of your own",
 };
+const masks: Record<string, string> = { emails: "Email addresses", cards: "Card numbers", accounts: "Bank accounts (IBAN)", keys: "API keys and private keys" };
 const periods: Record<string, string> = { day: "day", week: "week", month: "month" };
 
 const providers = making((c) => (c.aiGateway?.providers ?? []).map((x) => ({ value: x.name })), "aiGateway.providers");
@@ -145,6 +146,7 @@ const lists: List[] = [
       { key: "budget.period", label: "The budget starts again each", type: "choice", none: "month", options: () => ["day", "week"].map((value) => ({ value })) },
       { key: "budget.dollars", label: "Most US dollars", type: "number", placeholder: "No limit", help: "For everybody in this profile together. Only models with a known price count" },
       { key: "budget.tokens", label: "Most tokens", type: "number", placeholder: "No limit", help: "Questions and answers together" },
+      { key: "mask", label: "Remove from requests", type: "list", only: true, any: "Nothing", options: () => Object.entries(masks).map(([value, label]) => ({ value, label })), help: "The service gets a word such as [email 1] instead, and its answers have that too" },
       { key: "requestsPerMinute", label: "Most requests in a minute", type: "number", placeholder: "No limit", more: true },
       { key: "tokensPerMinute", label: "Most tokens in a minute", type: "number", placeholder: "No limit", more: true },
       { key: "disabled", label: "Turn off without deleting", type: "check", more: true },

@@ -4,6 +4,7 @@
 package front
 
 import (
+	"bytes"
 	"context"
 	"crypto/hmac"
 	"crypto/sha256"
@@ -13,6 +14,7 @@ import (
 	"fmt"
 	"io"
 	"log/slog"
+	"mime"
 	"net"
 	"net/http"
 	"net/http/httputil"
@@ -20,6 +22,7 @@ import (
 	"net/url"
 	"os"
 	"path"
+	"strconv"
 	"strings"
 	"sync/atomic"
 	"time"
@@ -47,6 +50,8 @@ type Profile struct {
 	Name   string   `json:"name"`
 	Any    bool     `json:"any,omitempty"`
 	Ranges []string `json:"ranges,omitempty"`
+	// Mask has the kinds of personal data that must not get to a service.
+	Mask []string `json:"mask,omitempty"`
 }
 
 // Hash changes with the state.
@@ -82,6 +87,9 @@ type Front struct {
 }
 
 type whoKey struct{}
+
+// largest is what a masked request can have. Services take no more either.
+const largest = 32 << 20
 
 type who struct{ secret, profile, name string }
 
@@ -160,7 +168,7 @@ func (f *Front) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	addr := a.Addr().Unmap().WithZone("")
-	name, ok := s.find(addr)
+	profile, ok := s.find(addr)
 	if !ok {
 		refuse(w, http.StatusForbidden, "permission_error", "No profile of the AI gateway of the firewall is for you or this device, "+addr.String())
 		return
@@ -174,20 +182,53 @@ func (f *Front) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		refuse(w, http.StatusNotImplemented, "invalid_request_error", "The AI gateway of the firewall does not support WebSockets")
 		return
 	}
-	who := who{secret: s.Secret, profile: name, name: s.Names[addr.String()]}
+	if len(profile.Mask) > 0 && !mask(w, r, profile.Mask) {
+		return
+	}
+	who := who{secret: s.Secret, profile: profile.Name, name: s.Names[addr.String()]}
 	if who.name == "" {
 		who.name = addr.String()
 	}
 	f.proxy.ServeHTTP(w, r.WithContext(context.WithValue(r.Context(), whoKey{}, who)))
 }
 
-func (s *state) find(a netip.Addr) (string, bool) {
+// mask replaces personal data in the request. What it can't read it refuses,
+// and then returns false.
+func mask(w http.ResponseWriter, r *http.Request, kinds []string) bool {
+	if r.Body == nil || r.ContentLength == 0 {
+		return true
+	}
+	const about = "This profile of the AI gateway of the firewall removes personal data, "
+	kind, _, _ := mime.ParseMediaType(r.Header.Get("Content-Type"))
+	if e := r.Header.Get("Content-Encoding"); kind != "application/json" || e != "" && e != "identity" {
+		refuse(w, http.StatusUnsupportedMediaType, "invalid_request_error", about+"and that only works in JSON that is not compressed")
+		return false
+	}
+	b, err := io.ReadAll(http.MaxBytesReader(w, r.Body, largest))
+	if big := (*http.MaxBytesError)(nil); errors.As(err, &big) {
+		refuse(w, http.StatusRequestEntityTooLarge, "request_too_large", about+"and that only works up to 32 MB")
+		return false
+	}
+	if err == nil && len(b) > 0 {
+		b, err = Mask(b, kinds)
+	}
+	if err != nil {
+		refuse(w, http.StatusBadRequest, "invalid_request_error", about+"and "+errNotJSON.Error())
+		return false
+	}
+	r.Body, r.ContentLength = io.NopCloser(bytes.NewReader(b)), int64(len(b))
+	r.TransferEncoding = nil
+	r.Header.Set("Content-Length", strconv.Itoa(len(b)))
+	return true
+}
+
+func (s *state) find(a netip.Addr) (Profile, bool) {
 	for _, p := range s.profiles {
 		if p.Any || ipset.Contains(p.ranges, a) {
-			return p.Name, true
+			return p.Profile, true
 		}
 	}
-	return "", false
+	return Profile{}, false
 }
 
 // Set takes over a state.
