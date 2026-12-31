@@ -10,8 +10,9 @@ import { LiveRoutes } from "./live";
 import { type Part, Section } from "./system";
 import { devices, dynamicObjects, fixedObjects, monitors, people } from "../objects";
 import { live as onFirewall } from "../scope";
+import { portOptions, serviceOptions } from "../services";
 
-export const names = (key: "interfaces" | "zones" | "addresses" | "services" | "subnets") =>
+export const names = (key: "interfaces" | "zones" | "addresses" | "subnets") =>
   making((c, item) => (key === "addresses" ? objects(c) : (c[key] ?? [])).filter((x) => x.name !== item.name).map((x) => ({ value: x.name })), key);
 
 /** What a policy can name: address objects, and the subnets and addresses of the plan. */
@@ -327,7 +328,7 @@ export function Policies() {
           help: "Traffic from their devices, sign-ins and VPN connections. An unknown device never matches",
         },
         { key: "destinations", label: "Destinations", at: "To", type: "list", only: true, options: names("addresses"), any: "Any address" },
-        { key: "services", label: "Services", at: "What", type: "list", only: true, options: names("services"), any: "Any service" },
+        { key: "services", label: "Services", at: "What", type: "list", only: true, options: serviceOptions, any: "Any service" },
         {
           key: "apps",
           label: "Apps",
@@ -485,29 +486,6 @@ export function Addresses() {
   );
 }
 
-export const Services = () => (
-  <CollectionPage
-    name="services"
-    noun="service"
-    title="Services"
-    about="Named protocols and ports for policies."
-    empty="No services yet."
-    fresh={() => ({ name: "", protocol: "tcp" })}
-    columns={[
-      nameColumn,
-      { head: "Protocol", cell: text("protocol") },
-      { head: "Ports or members", cell: (i) => <Words of={i.protocol === "group" ? i.members : i.ports} any={i.protocol === "icmp" ? "" : "all ports"} /> },
-    ]}
-    fields={[
-      nameField,
-      descriptionField,
-      { key: "protocol", label: "Protocol", type: "choice", options: choices("tcp", "udp", "icmp", "group") },
-      { key: "ports", label: "Ports", type: "list", placeholder: "443 or 8000-8100", help: "Empty means all ports", show: (i) => i.protocol === "tcp" || i.protocol === "udp" },
-      { key: "members", label: "Members", type: "list", only: true, options: names("services"), show: (i) => i.protocol === "group" },
-    ]}
-  />
-);
-
 const nat64: Part = {
   key: "nat64",
   title: "IPv4 internet for devices with only IPv6",
@@ -557,7 +535,7 @@ export const Nat = () => (
           { key: "sources", label: "Only from", type: "list", only: true, options: names("addresses"), help: "Such as the countries that may connect. Empty means any address" },
           { key: "address", label: "Arrives at address", options: fixedObjects, placeholder: "Any address of the firewall" },
           { key: "protocol", label: "Protocol", type: "choice", options: choices("tcp", "udp") },
-          { key: "port", label: "Port", placeholder: "443 or 8000-8100", options: making((c, i) => c.services.filter((s) => s.protocol === i.protocol && s.ports?.length).map((s) => ({ value: s.name })), "services"), help: "Or the name of a service with ports" },
+          { key: "port", label: "Port", placeholder: "443 or 8000-8100", options: portOptions, help: "Or the name of a service with ports" },
           { key: "target", label: "Inside address", options: fixedObjects, placeholder: "192.168.1.10", help: "IPv4 or IPv6. Traffic must arrive with the same kind" },
           { key: "targetPort", label: "Inside port", placeholder: "The same port" },
           tagsField,
@@ -589,7 +567,7 @@ export const Nat = () => (
           { key: "to", label: "To zone", type: "choice", options: names("zones") },
           { key: "sources", label: "Sources", type: "list", only: true, options: names("addresses"), help: "Empty means any address", show: (i) => !i.insidePrefix },
           { key: "destinations", label: "Destinations", type: "list", only: true, options: names("addresses"), help: "Empty means any address", show: (i) => !i.insidePrefix },
-          { key: "services", label: "Services", type: "list", only: true, options: names("services"), help: "Empty means any service", show: (i) => !i.insidePrefix },
+          { key: "services", label: "Services", type: "list", only: true, options: serviceOptions, help: "Empty means any service", show: (i) => !i.insidePrefix },
           { ...tagsField, show: (i) => !i.insidePrefix },
           { key: "keep", label: "Leave the sender as it is, as an exception to the rules below", type: "check", show: (i) => !i.insidePrefix && !i.address && !i.ipv6 },
           { key: "address", label: "New address", options: fixedObjects, placeholder: "Address of the outgoing interface", show: (i) => !i.insidePrefix && !i.keep },

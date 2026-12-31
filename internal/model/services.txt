@@ -217,8 +217,8 @@ ollama | Ollama | servers | tcp 11434
 home-assistant | Home Assistant | home | tcp 8123
 esphome | ESPHome devices | home | tcp 6053
 matter | Matter devices | home | udp 5540
-unifi | UniFi devices and their controller | home | tcp 8080, 8443, 8843, 8880-8882; udp 3478, 10001
-omada | Omada devices and their controller | home | tcp 8043, 8088, 8843, 29811-29817; udp 27001, 29810
+unifi-devices | UniFi devices and their controller | home | tcp 8080, 8443, 8843, 8880-8882; udp 3478, 10001
+omada-devices | Omada devices and their controller | home | tcp 8043, 8088, 8843, 29811-29817; udp 27001, 29810
 synology | Synology DSM | home | tcp 5000-5001
 plex | Plex | home | tcp 32400
 jellyfin | Jellyfin and Emby | home | tcp 8096, 8920; udp 7359

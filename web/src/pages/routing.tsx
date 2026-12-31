@@ -10,6 +10,7 @@ import { sdwanHubs, sdwanLines, sdwanQualities } from "./sdwan";
 import { descriptionField, disabledField, nameColumn, nameField, names, routeTunnels, tagOptions, tagsField, tagWords, text } from "./collections";
 import { fixedObjects, monitors } from "../objects";
 import { live as onFirewall } from "../scope";
+import { serviceOptions } from "../services";
 
 const prefer = {
   order: "the first line in the list",
@@ -54,7 +55,7 @@ export const PolicyRoutes = () => (
       { key: "from", label: "From zone", type: "choice", options: names("zones") },
       { key: "sources", label: "Sources", type: "list", only: true, options: names("addresses"), help: "Empty means any address" },
       { key: "destinations", label: "Destinations", type: "list", only: true, options: names("addresses"), help: "Empty means everything that would take the default route, so other inside networks stay reachable" },
-      { key: "services", label: "Services", type: "list", only: true, options: names("services"), help: "Empty means any service" },
+      { key: "services", label: "Services", type: "list", only: true, options: serviceOptions, help: "Empty means any service" },
       { ...tagsField, help: "One of them is enough. Only tagging rules count, because policies decide later. Empty means any traffic" },
       { key: "normal", label: "Follow the routing table, as an exception to the entries below", type: "check" },
       { key: "gateway", label: "Next router", options: fixedObjects, placeholder: "198.51.100.1", show: (i) => !i.normal && !steered(i), help: "Leave this empty for an interface that knows its own" },

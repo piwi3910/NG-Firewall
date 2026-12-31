@@ -66,8 +66,8 @@ func TestEffective(t *testing.T) {
 		t.Error("a second time changes something")
 	}
 	c.Subnets, c.Allocations, c.Interfaces, c.Policies, c.Routes = nil, nil, nil, nil, nil
-	if !reflect.DeepEqual(Effective(c), c) {
-		t.Error("something changed without a plan")
+	if !reflect.DeepEqual(Effective(c), withServices(c)) {
+		t.Error("more than the known services changed without a plan")
 	}
 }
 
