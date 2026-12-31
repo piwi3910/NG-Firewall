@@ -1,7 +1,7 @@
 # The AI gateway: Fast LLM Proxy, with PostgreSQL from Debian, in one image. The
 # proxy is compiled on Debian from the commit below.
 FROM scratch AS source
-ADD https://github.com/azrtydxb/Fastllm-proxy.git#f6221b9e0580b6649dd65608f9aa8593488ed0e5 /
+ADD https://github.com/azrtydxb/Fastllm-proxy.git#735df5d1df006eb10b2773daeff180caeffcd981 /
 
 FROM node:26-trixie-slim AS web
 COPY --from=source web /web

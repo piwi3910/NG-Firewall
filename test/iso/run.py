@@ -182,7 +182,7 @@ def catalogue(con, token):
 
 
 def modules(con, token):
-    """Intrusion prevention, the DNS filter and a container of the user start on
+    """Intrusion prevention, the DNS filter, the AI gateway and a container of the user start on
     demand, leave the network of the firewall alone, and go away completely."""
     state = lambda: {m["name"]: m for m in api("GET", "/status/modules", token=token)}
     assert {m["state"] for m in state().values()} == {"off"}, state()
@@ -196,6 +196,8 @@ def modules(con, token):
         c["policies"].insert(0, {"name": "to-apps", "from": "inside", "to": "apps", "action": "allow", "ips": "block"})
         c["ips"] = {"enabled": True}
         c["dnsFilter"] = {"enabled": True, "lists": [{"name": "Test", "kind": "block", "url": "http://192.168.1.2:8099/list.txt"}]}
+        c["aiGateway"] = {"enabled": True, "from": ["inside"], "providers": [{"name": "test", "type": "other", "address": "http://192.168.1.2:8098/v1", "key": "real-key"}],
+                          "models": [{"name": "fast", "targets": ["test/small"]}], "profiles": [{"name": "everybody", "mask": ["emails"]}]}
         c["system"]["identifyApps"] = True
         # An image that is on the firewall anyway, so this needs no download.
         c["containers"] = [{"name": "device", "image": "ngfw.local/pause:2", "interface": "ctr0", "address": "192.168.50.10", "hostPart": "::10", "volumes": ["/data"]}]
@@ -203,6 +205,22 @@ def modules(con, token):
     with open(W("list/list.txt"), "w") as f:
         f.write("ads.example\n")
     lists = subprocess.Popen([sys.executable, "-m", "http.server", "8099", "-b", "192.168.1.2", "-d", W("list")], stderr=subprocess.DEVNULL)
+    # A service for the AI gateway. It answers with what it got.
+    answers = subprocess.Popen([sys.executable, "-c", """
+import http.server, json
+class H(http.server.BaseHTTPRequestHandler):
+    def log_message(self, *a): pass
+    def do_GET(self): self.reply({"object": "list", "data": [{"id": "small"}]})
+    def do_POST(self):
+        ask = json.loads(self.rfile.read(int(self.headers["Content-Length"])))
+        text = " ".join([ask["model"], self.headers["Authorization"], ask["messages"][0]["content"]])
+        self.reply({"id": "1", "object": "chat.completion", "created": 1, "model": "small", "choices": [{"index": 0, "finish_reason": "stop", "message": {"role": "assistant", "content": text}}], "usage": {"prompt_tokens": 3, "completion_tokens": 4, "total_tokens": 7}})
+    def reply(self, x):
+        b = json.dumps(x).encode()
+        self.send_response(200); self.send_header("Content-Type", "application/json"); self.send_header("Content-Length", str(len(b))); self.end_headers(); self.wfile.write(b)
+http.server.ThreadingHTTPServer(("192.168.1.2", 8098), H).serve_forever()
+"""])
+    ask = lambda: subprocess.run(["curl", "-s", "-m", "10", "http://192.168.1.1:4000/v1/chat/completions", "-H", "Content-Type: application/json", "-d", '{"model":"fast","messages":[{"role":"user","content":"ann@example.com"}]}'], capture_output=True, text=True).stdout
     name = lambda n: subprocess.run(["dig", "+short", "+time=2", "+tries=1", "@192.168.1.1", n], capture_output=True, text=True).stdout.strip()
     took = change(token, on)
     print(f"commit took {took:.1f} seconds", flush=True)
@@ -220,11 +238,14 @@ def modules(con, token):
         assert api("GET", "/status/dns-filter", token=token)["filtering"]
         page = subprocess.run(["curl", "-sk", "-H", f"Authorization: Bearer {token}", "https://192.168.1.1/dns-filter/"], capture_output=True, text=True).stdout
         assert "<title>" in page, page[:300]
+        wait("an answer of the AI gateway", lambda: "small Bearer real-key [email 1]" in ask(), 120)
+        page = subprocess.run(["curl", "-sk", "-H", f"Authorization: Bearer {token}", "https://192.168.1.1/ai-gateway/?embed=usage"], capture_output=True, text=True).stdout
+        assert "<title>" in page, page[:300]
         wait("the signatures", lambda: api("GET", "/status/ips", token=token)["engines"][0]["signatures"] > 10000, 240)
         # So the next start does not prepare them again.
         wait("the signatures on the disk", lambda: con.run("ls /var/lib/ngfw-platform/signatures/*/*.hs >/dev/null && du -sh /var/lib/ngfw-platform/signatures")[0] == 0, 120)
     except RuntimeError:
-        print(state(), api("GET", "/status/containers", token=token), api("GET", "/status/ips", token=token), api("GET", "/status/dns-filter", token=token))
+        print(state(), api("GET", "/status/containers", token=token), api("GET", "/status/ips", token=token), api("GET", "/status/dns-filter", token=token), api("GET", "/status/ai-gateway", token=token), ask()[:300])
         con.run("/usr/lib/ngfw/platform/kubectl --kubeconfig /var/lib/ngfw-platform/admin.yaml get pods -A; /usr/lib/ngfw/platform/kubectl --kubeconfig /var/lib/ngfw-platform/admin.yaml describe pods -A | tail -40")
         con.run("journalctl -u ngfw-platform -u ngfwd -n 40 --no-pager -o cat | cut -c1-300")
         raise
@@ -259,6 +280,7 @@ def modules(con, token):
 
     # The engine alone goes on filtering. Without it, names still work.
     lists.terminate()
+    answers.terminate()
     con.run("systemctl stop ngfw-platform")
     assert name("ads.example") == "0.0.0.0", "the filter stops together with Kubernetes"
     con.run("pkill -9 nexora-engine")
@@ -268,7 +290,7 @@ def modules(con, token):
     con.run("systemctl start ngfw-platform")
 
     def off(c):
-        c["containers"] = c["ips"] = c["decryption"] = c["dnsFilter"] = None
+        c["containers"] = c["ips"] = c["decryption"] = c["dnsFilter"] = c["aiGateway"] = None
         c["policies"][0].update(ips=None, decrypt=None)
         c["system"]["identifyApps"] = None
     # One process of a container does not stop when asked.
@@ -277,7 +299,7 @@ def modules(con, token):
     took = change(token, off)
     start = time.time()
     # The commit does not wait for Kubernetes to end.
-    wait("the end of the modules", lambda: con.run("pgrep -af 'k3s|containerd|/pause|suricata|ngfw-decrypt|nexora|postgres|[s]tubborn'; systemctl is-active ngfw-containers")[1].split() == ["inactive"], 90)
+    wait("the end of the modules", lambda: con.run("pgrep -af 'k3s|containerd|/pause|suricata|ngfw-decrypt|nexora|fastllm|ngfw-ai-gateway|postgres|[s]tubborn'; systemctl is-active ngfw-containers")[1].split() == ["inactive"], 90)
     print(f"switching off: commit {took:.1f} seconds, all gone {time.time() - start:.0f} seconds later", flush=True)
     assert took < 5 * SLOW, "the commit waits for the modules to end"
     assert not pings("192.168.50.10")
