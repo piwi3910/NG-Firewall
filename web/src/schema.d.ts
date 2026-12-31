@@ -2647,17 +2647,17 @@ export interface components {
             /** @description Free text */
             description?: string;
             /**
-             * @description UniFi Network, TP-Link Omada, a MikroTik switch or router with RouterOS 7, a device with OpenWrt, a switch with SONiC, or any other switch through SNMP, which is only read
+             * @description UniFi Network, TP-Link Omada, a MikroTik switch or router with RouterOS 7, a device with OpenWrt, a switch with SONiC, Cisco Meraki, Zyxel Nebula, HPE Aruba Networking Central, RUCKUS One, or any other switch through SNMP. Aruba, RUCKUS and SNMP are only read
              * @default unifi
              * @enum {string}
              */
-            type: "unifi" | "omada" | "mikrotik" | "openwrt" | "sonic" | "snmp";
+            type: "unifi" | "omada" | "mikrotik" | "openwrt" | "sonic" | "meraki" | "nebula" | "aruba" | "ruckus" | "snmp";
             /**
-             * @description Address and port of its web interface, such as 192.168.1.5:8443. Without a port the usual one is used
+             * @description Address and port of its web interface, such as 192.168.1.5:8443. Without a port the usual one is used. Empty for Meraki and Nebula. For Aruba and RUCKUS, the API of your region, such as de1.api.central.arubanetworks.com or api.eu.ruckus.cloud
              * @default
              */
             address: string;
-            /** @description Site on the controller, for UniFi and Omada. Empty means the first */
+            /** @description Site on the controller, or network of Meraki. Empty means the first. For RUCKUS, the tenant ID */
             site?: string;
             /** @description Local account on the controller, without a second factor. For all but Omada. With SNMP, a user of version 3 with SHA and AES */
             username?: string;
@@ -2666,11 +2666,11 @@ export interface components {
              * @description Password of that account. Reads return ******** and sending that back keeps the stored password
              */
             password?: string;
-            /** @description Client ID of an Omada application in client mode. Empty with an API key */
+            /** @description Client ID for Aruba and RUCKUS, or of an Omada application in client mode. Empty with an API key */
             clientId?: string;
             /**
              * Format: password
-             * @description API key of UniFi or Omada, the client secret of an Omada application, or the community of SNMP version 2c, which anybody on the way can read
+             * @description API key of UniFi, Omada, Meraki or Nebula, the client secret for Omada, Aruba or RUCKUS, or the community of SNMP version 2c, which anybody on the way can read
              */
             key?: string;
             /** @description Fingerprint (SHA-256) of the certificate that the controller shows. A scan tells it. Empty accepts only a certificate that is valid for the address */

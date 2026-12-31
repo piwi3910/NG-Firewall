@@ -15,6 +15,7 @@ import (
 	"net/http"
 	"net/http/cookiejar"
 	"net/url"
+	"strconv"
 	"strings"
 	"time"
 
@@ -191,6 +192,25 @@ func (c *caller) do(ctx context.Context, method, path string, in, out any) error
 	resp, err := c.client.Do(r)
 	if err != nil {
 		return unreachable(err)
+	}
+	// A busy service tells how long to wait.
+	for range 3 {
+		n, _ := strconv.Atoi(resp.Header.Get("Retry-After"))
+		if resp.StatusCode != http.StatusTooManyRequests || n > 10 {
+			break
+		}
+		_ = resp.Body.Close()
+		for range max(n, 1) {
+			if !pause(ctx) {
+				return errors.New("the controller is too busy")
+			}
+		}
+		if r.GetBody != nil {
+			r.Body, _ = r.GetBody()
+		}
+		if resp, err = c.client.Do(r); err != nil {
+			return unreachable(err)
+		}
 	}
 	defer resp.Body.Close()
 	if c.after != nil {

@@ -471,9 +471,13 @@ func (e ChangeKind) Valid() bool {
 
 // Defines values for ControllerType.
 const (
+	ControllerTypeAruba    ControllerType = "aruba"
+	ControllerTypeMeraki   ControllerType = "meraki"
 	ControllerTypeMikrotik ControllerType = "mikrotik"
+	ControllerTypeNebula   ControllerType = "nebula"
 	ControllerTypeOmada    ControllerType = "omada"
 	ControllerTypeOpenwrt  ControllerType = "openwrt"
+	ControllerTypeRuckus   ControllerType = "ruckus"
 	ControllerTypeSnmp     ControllerType = "snmp"
 	ControllerTypeSonic    ControllerType = "sonic"
 	ControllerTypeUnifi    ControllerType = "unifi"
@@ -482,11 +486,19 @@ const (
 // Valid indicates whether the value is a known member of the ControllerType enum.
 func (e ControllerType) Valid() bool {
 	switch e {
+	case ControllerTypeAruba:
+		return true
+	case ControllerTypeMeraki:
+		return true
 	case ControllerTypeMikrotik:
+		return true
+	case ControllerTypeNebula:
 		return true
 	case ControllerTypeOmada:
 		return true
 	case ControllerTypeOpenwrt:
+		return true
+	case ControllerTypeRuckus:
 		return true
 	case ControllerTypeSnmp:
 		return true
@@ -4652,13 +4664,13 @@ type ContainerStatus struct {
 
 // Controller defines model for Controller.
 type Controller struct {
-	// Address Address and port of its web interface, such as 192.168.1.5:8443. Without a port the usual one is used
+	// Address Address and port of its web interface, such as 192.168.1.5:8443. Without a port the usual one is used. Empty for Meraki and Nebula. For Aruba and RUCKUS, the API of your region, such as de1.api.central.arubanetworks.com or api.eu.ruckus.cloud
 	Address string `json:"address"`
 
 	// Certificate Fingerprint (SHA-256) of the certificate that the controller shows. A scan tells it. Empty accepts only a certificate that is valid for the address
 	Certificate *string `json:"certificate,omitempty"`
 
-	// ClientId Client ID of an Omada application in client mode. Empty with an API key
+	// ClientId Client ID for Aruba and RUCKUS, or of an Omada application in client mode. Empty with an API key
 	ClientId *string `json:"clientId,omitempty"`
 
 	// Description Free text
@@ -4667,7 +4679,7 @@ type Controller struct {
 	// Disabled Turn off without deleting
 	Disabled *bool `json:"disabled,omitempty"`
 
-	// Key API key of UniFi or Omada, the client secret of an Omada application, or the community of SNMP version 2c, which anybody on the way can read
+	// Key API key of UniFi, Omada, Meraki or Nebula, the client secret for Omada, Aruba or RUCKUS, or the community of SNMP version 2c, which anybody on the way can read
 	Key *string `json:"key,omitempty"`
 
 	// Name Letters, digits, dash and underscore, starting with a letter
@@ -4676,20 +4688,20 @@ type Controller struct {
 	// Password Password of that account. Reads return ******** and sending that back keeps the stored password
 	Password *string `json:"password,omitempty"`
 
-	// Site Site on the controller, for UniFi and Omada. Empty means the first
+	// Site Site on the controller, or network of Meraki. Empty means the first. For RUCKUS, the tenant ID
 	Site *string `json:"site,omitempty"`
 
 	// Skip Differences that you want to keep. A scan still lists them, but does not choose them
 	Skip *[]string `json:"skip,omitempty"`
 
-	// Type UniFi Network, TP-Link Omada, a MikroTik switch or router with RouterOS 7, a device with OpenWrt, a switch with SONiC, or any other switch through SNMP, which is only read
+	// Type UniFi Network, TP-Link Omada, a MikroTik switch or router with RouterOS 7, a device with OpenWrt, a switch with SONiC, Cisco Meraki, Zyxel Nebula, HPE Aruba Networking Central, RUCKUS One, or any other switch through SNMP. Aruba, RUCKUS and SNMP are only read
 	Type ControllerType `json:"type"`
 
 	// Username Local account on the controller, without a second factor. For all but Omada. With SNMP, a user of version 3 with SHA and AES
 	Username *string `json:"username,omitempty"`
 }
 
-// ControllerType UniFi Network, TP-Link Omada, a MikroTik switch or router with RouterOS 7, a device with OpenWrt, a switch with SONiC, or any other switch through SNMP, which is only read
+// ControllerType UniFi Network, TP-Link Omada, a MikroTik switch or router with RouterOS 7, a device with OpenWrt, a switch with SONiC, Cisco Meraki, Zyxel Nebula, HPE Aruba Networking Central, RUCKUS One, or any other switch through SNMP. Aruba, RUCKUS and SNMP are only read
 type ControllerType string
 
 // ControllerChanges defines model for ControllerChanges.

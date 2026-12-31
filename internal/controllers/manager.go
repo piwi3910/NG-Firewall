@@ -25,6 +25,15 @@ const (
 	workTime   = 3 * time.Minute
 )
 
+// readTime is how often a controller is read. Services in the cloud limit it.
+func readTime(t api.ControllerType) time.Duration {
+	switch t {
+	case api.ControllerTypeMeraki, api.ControllerTypeNebula, api.ControllerTypeAruba, api.ControllerTypeRuckus:
+		return 4 * readEvery
+	}
+	return readEvery
+}
+
 // Manager follows the controllers in the configuration.
 type Manager struct {
 	// Running is the configuration in force, and whether it is there to stay.
@@ -153,7 +162,7 @@ func (m *Manager) follow(ctx context.Context, c model.Config, x api.Controller, 
 	w := m.Want(c, x)
 	facts, err := e.read(ctx, x)
 	if err == nil {
-		facts.mark(w.MACs)
+		facts.mark(w)
 		if confirmed && m.Active() {
 			err = m.write(ctx, c, x, e, &facts, w)
 		}
@@ -164,7 +173,7 @@ func (m *Manager) follow(ctx context.Context, c model.Config, x api.Controller, 
 		if e.failure != "" {
 			slog.Info("a controller works again", "name", x.Name)
 		}
-		e.facts, e.seen, e.failure, e.wait, e.retry = facts, time.Now(), "", 0, time.Now().Add(readEvery)
+		e.facts, e.seen, e.failure, e.wait, e.retry = facts, time.Now(), "", 0, time.Now().Add(readTime(x.Type))
 		return
 	}
 	if ctx.Err() == context.Canceled {
@@ -226,7 +235,7 @@ func (m *Manager) write(ctx context.Context, c model.Config, x api.Controller, e
 		if err != nil {
 			return err
 		}
-		next.mark(w.MACs)
+		next.mark(w)
 		*f = next
 	}
 	if m.Quarantined == nil {
@@ -262,11 +271,19 @@ func (m *Manager) write(ctx context.Context, c model.Config, x api.Controller, e
 	return nil
 }
 
-// mark finds the ports that lead to other equipment or the firewall.
-func (f *Facts) mark(macs []string) {
+// mark finds the ports that lead to other equipment or the firewall, and names
+// the VLANs of the firewall for equipment that has no names for them.
+func (f *Facts) mark(w Want) {
+	for _, n := range w.Networks {
+		if have := f.network(n.VLAN); have != nil && have.Name == fmt.Sprintf("VLAN %d", n.VLAN) {
+			have.Name = n.Name
+		} else if have == nil && slices.ContainsFunc(f.Carried, func(l string) bool { return vlanIn(l, n.VLAN) }) {
+			f.Networks = append(f.Networks, Network{ID: fmt.Sprint(n.VLAN), Name: n.Name, VLAN: n.VLAN})
+		}
+	}
 	leads := map[[2]string]bool{}
 	for _, c := range f.Clients {
-		if slices.Contains(macs, c.MAC) {
+		if slices.Contains(w.MACs, c.MAC) {
 			leads[[2]string{c.Equipment, c.Port}] = true
 		}
 	}
@@ -333,7 +350,7 @@ func (m *Manager) Status(c model.Config) []api.ControllerStatus {
 		return &s
 	}
 	for _, x := range model.List(c.Controllers) {
-		s := api.ControllerStatus{Name: x.Name, Type: string(x.Type), State: api.ControllerStatusStateOff, ReadOnly: x.Type == api.ControllerTypeSnmp, Equipment: []api.ControllerEquipment{}, Networks: []api.ControllerNetwork{}, Wifi: []api.ControllerWifi{}}
+		s := api.ControllerStatus{Name: x.Name, Type: string(x.Type), State: api.ControllerStatusStateOff, ReadOnly: model.ReadOnly(x.Type), Equipment: []api.ControllerEquipment{}, Networks: []api.ControllerNetwork{}, Wifi: []api.ControllerWifi{}}
 		if !model.Bool(x.Disabled) && (m.Active == nil || m.Active()) {
 			s.State = api.ControllerStatusStateStarting
 		}
@@ -383,7 +400,7 @@ func (m *Manager) With(ctx context.Context, x api.Controller, w Want, job func(c
 	if err != nil {
 		return err
 	}
-	f.mark(w.MACs)
+	f.mark(w)
 	return job(ctx, l, f)
 }
 

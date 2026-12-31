@@ -15,14 +15,17 @@ type Scan = components["schemas"]["ControllerScan"];
 type Finding = components["schemas"]["ControllerFinding"];
 type Result = components["schemas"]["ControllerResult"];
 
-const makers: Record<string, string> = { unifi: "UniFi Network", omada: "TP-Link Omada", mikrotik: "MikroTik", openwrt: "OpenWrt", sonic: "SONiC", snmp: "Another switch, with SNMP" };
+const makers: Record<string, string> = { unifi: "UniFi Network", omada: "TP-Link Omada", mikrotik: "MikroTik", openwrt: "OpenWrt", sonic: "SONiC", meraki: "Cisco Meraki", nebula: "Zyxel Nebula", aruba: "HPE Aruba Networking Central", ruckus: "RUCKUS One", snmp: "Another switch, with SNMP" };
 const states: Record<Status["state"], ["good" | "bad" | "plain", string]> = { connected: ["good", "connected"], fault: ["bad", "fault"], starting: ["plain", "connecting"], off: ["plain", "off"] };
 const is = (...types: string[]) => (i: Item) => types.includes(String(i.type));
 
 const fields: Field[] = [
-  { key: "type", label: "Maker", type: "choice", options: () => Object.entries(makers).map(([value, label]) => ({ value, label })), help: "For MikroTik, OpenWrt, SONiC and SNMP, add each device by itself. SNMP only reads" },
+  { key: "type", label: "Maker", type: "choice", options: () => Object.entries(makers).map(([value, label]) => ({ value, label })), help: "For MikroTik, OpenWrt, SONiC and SNMP, add each device by itself. Aruba, RUCKUS and SNMP are only read" },
   nameField,
-  { key: "address", label: "Address", placeholder: "192.168.1.5", help: "Of its web interface. Add a port if it is not the usual one, such as 192.168.1.5:8443" },
+  { key: "address", label: "Address", placeholder: "192.168.1.5", show: is("unifi", "omada", "mikrotik", "openwrt", "sonic", "snmp"), help: "Of its web interface. Add a port if it is not the usual one, such as 192.168.1.5:8443" },
+  { key: "address", label: "Address", placeholder: "The usual one", show: is("meraki", "nebula"), more: true, help: "Of the API, for regions with their own, such as api.meraki.cn" },
+  { key: "address", label: "Address", placeholder: "de1.api.central.arubanetworks.com", show: is("aruba"), help: "Of the API in your region" },
+  { key: "address", label: "Address", placeholder: "api.eu.ruckus.cloud", show: is("ruckus"), help: "Of the API in your region. api.ruckus.cloud is North America" },
   { key: "username", label: "User name", show: is("unifi", "mikrotik", "openwrt", "sonic"), help: "A local account that may change settings, without a second factor" },
   { key: "password", label: "Password", type: "password", show: is("unifi", "mikrotik", "openwrt", "sonic") },
   { key: "username", label: "User name", show: is("snmp"), help: "Of SNMP version 3, with SHA and AES. Reading is enough" },
@@ -30,8 +33,13 @@ const fields: Field[] = [
   { key: "key", label: "Community", type: "password", show: is("snmp"), help: "Instead of a user, for switches that only have version 2c. It crosses the network unencrypted" },
   { key: "key", label: "API key", type: "password", show: is("unifi"), help: "Instead of an account. With a key alone, UniFi can't block devices or change ports" },
   { key: "key", label: "API key or client secret", type: "password", show: is("omada") },
+  { key: "key", label: "API key", type: "password", show: is("meraki", "nebula") },
   { key: "clientId", label: "Client ID", show: is("omada"), help: "Only with a client secret. Empty with an API key" },
-  { key: "site", label: "Site", placeholder: "The first", show: is("unifi", "omada"), more: true },
+  { key: "clientId", label: "Client ID", show: is("aruba", "ruckus") },
+  { key: "key", label: "Client secret", type: "password", show: is("aruba", "ruckus") },
+  { key: "site", label: "Tenant ID", show: is("ruckus") },
+  { key: "site", label: "Network", placeholder: "The first", show: is("meraki") },
+  { key: "site", label: "Site", placeholder: "The first", show: is("unifi", "omada", "nebula", "aruba"), more: true },
   { key: "certificate", label: "Fingerprint of its certificate", placeholder: "Only a valid certificate", more: true, help: "The check fills it in when you accept the certificate" },
   { key: "skip", label: "Differences to keep", type: "list", more: true, help: "Those you left out in the check" },
   { ...descriptionField, more: true },
@@ -290,7 +298,7 @@ export function Switches() {
         noun="controller"
         title="Switches and Wi-Fi"
         about="Connects the controllers of your switches and access points, so that the firewall knows where devices are and creates VLANs there."
-        empty="No controller yet. Add UniFi Network, TP-Link Omada, or a device with RouterOS, OpenWrt, SONiC or SNMP."
+        empty="No controller yet. Add UniFi Network, TP-Link Omada, or a device with RouterOS, OpenWrt, SONiC or SNMP, or a service such as Meraki."
         fresh={() => ({ name: "", type: "unifi", address: "" })}
         adder={(x) => <Add {...x} />}
         columns={[

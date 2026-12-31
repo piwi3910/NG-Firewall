@@ -59,6 +59,9 @@ type Facts struct {
 	Clients          []Client
 	Networks         []Network
 	Wifi             []Wifi
+	// Carried has lists of VLANs, such as 1,10-20 or all, that ports let
+	// through without knowing them as networks.
+	Carried []string
 }
 
 // Wanted is a network of the firewall.
@@ -116,6 +119,10 @@ var makers = map[api.ControllerType]func(context.Context, *caller, api.Controlle
 	api.ControllerTypeOpenwrt:  openOpenwrt,
 	api.ControllerTypeSonic:    openSonic,
 	api.ControllerTypeSnmp:     openSnmp,
+	api.ControllerTypeMeraki:   openMeraki,
+	api.ControllerTypeNebula:   openNebula,
+	api.ControllerTypeAruba:    openAruba,
+	api.ControllerTypeRuckus:   openRuckus,
 }
 
 // Open signs in to a controller.

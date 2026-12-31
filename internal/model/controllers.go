@@ -1,6 +1,7 @@
 package model
 
 import (
+	"cmp"
 	"net"
 	"regexp"
 	"strconv"
@@ -13,12 +14,24 @@ var (
 	siteRE   = regexp.MustCompile(`^[^/?#%\\]{1,64}$`)
 )
 
-// ControllerAddress splits the address of a controller, and adds the usual
-// port of its type.
+var (
+	// usualPorts of what has an address of its own.
+	usualPorts = map[api.ControllerType]string{api.ControllerTypeOmada: "8043", api.ControllerTypeSnmp: "161"}
+	services   = map[api.ControllerType]string{api.ControllerTypeMeraki: "api.meraki.com", api.ControllerTypeNebula: "api.nebula.zyxel.com"}
+)
+
+// ReadOnly tells whether the firewall only reads from this kind of controller.
+func ReadOnly(t api.ControllerType) bool {
+	return t == api.ControllerTypeSnmp || t == api.ControllerTypeAruba || t == api.ControllerTypeRuckus
+}
+
+// ControllerAddress splits the address of a controller, and adds what is usual
+// for its type.
 func ControllerAddress(c api.Controller) (host, port string, ok bool) {
-	host, port, err := net.SplitHostPort(c.Address)
+	at := cmp.Or(c.Address, services[c.Type])
+	host, port, err := net.SplitHostPort(at)
 	if err != nil {
-		host, port = c.Address, map[api.ControllerType]string{api.ControllerTypeUnifi: "443", api.ControllerTypeOmada: "8043", api.ControllerTypeMikrotik: "443", api.ControllerTypeOpenwrt: "443", api.ControllerTypeSonic: "443", api.ControllerTypeSnmp: "161"}[c.Type]
+		host, port = at, cmp.Or(usualPorts[c.Type], "443")
 	}
 	n, err := strconv.Atoi(port)
 	return host, port, err == nil && n > 0 && n < 65536 && host != "" && HostOrAddress(host)
@@ -58,20 +71,31 @@ func (v *checker) controllers() {
 			if s := Str(c.Password); account && len(s) < 8 {
 				v.add(p("password"), "SNMP version 3 needs a password with at least 8 characters")
 			}
+		case api.ControllerTypeMeraki, api.ControllerTypeNebula:
+			if Str(c.Key) == "" {
+				v.add(p("key"), "Give an API key")
+			}
+		case api.ControllerTypeAruba, api.ControllerTypeRuckus:
+			if Str(c.ClientId) == "" || Str(c.Key) == "" {
+				v.add(p("clientId"), "Give the client ID and the client secret")
+			}
+			if c.Type == api.ControllerTypeRuckus && Str(c.Site) == "" {
+				v.add(p("site"), "Give the tenant ID as the site")
+			}
 		default:
 			v.add(p("type"), "%q is not a kind of controller", c.Type)
 		}
 	}
 	readOnly := map[string]bool{}
 	for _, c := range List(v.c.Controllers) {
-		readOnly[c.Name] = c.Type == api.ControllerTypeSnmp
+		readOnly[c.Name] = ReadOnly(c.Type)
 	}
 	for _, i := range v.c.Interfaces {
 		for _, n := range List(i.Controllers) {
 			if _, ok := known[n]; !ok {
 				v.add(at("interfaces", i.Name, "controllers"), "There is no controller %q", n)
 			} else if readOnly[n] {
-				v.add(at("interfaces", i.Name, "controllers"), "%q is only read through SNMP. Create the VLAN there by hand", n)
+				v.add(at("interfaces", i.Name, "controllers"), "The firewall only reads from %q. Create the VLAN there by hand", n)
 			}
 		}
 		if len(List(i.Controllers)) > 0 && i.Type != api.InterfaceTypeVlan {

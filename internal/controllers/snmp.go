@@ -198,8 +198,8 @@ func (s *snmp) Facts(ctx context.Context) (Facts, error) {
 }
 
 func (s *snmp) Check(ctx context.Context, f Facts, w Want) ([]Finding, error) {
-	var out []Finding
 	// A switch without names of VLANs may still have some.
+	out := byHand(w)
 	if len(f.Networks) > 1 {
 		out = missing(s, f, w)
 		for i := range out {
