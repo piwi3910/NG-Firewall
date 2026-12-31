@@ -161,6 +161,12 @@ func run(o options, sys *system.System, first func() model.Config) error {
 	web := webfirewall.NewManager(sys.Root + render.WebFirewallSocket)
 	filter := dnsfilter.New(sys.Root + render.DnsFilterDir)
 	filter.Nft, filter.Placed = system.Nft, mods.Again
+	filter.Reread = func(ctx context.Context) error {
+		if !sys.Services {
+			return nil
+		}
+		return exec.CommandContext(ctx, "systemctl", "kill", "--signal=HUP", "--kill-whom=main", "ngfw-dnsmasq.service").Run()
+	}
 	mods.Ready["dns-filter"] = filter.Ready
 	helper := assistant.New(o.state)
 	guest := guests.New(o.state)

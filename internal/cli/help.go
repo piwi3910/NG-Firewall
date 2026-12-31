@@ -62,6 +62,7 @@ var operational = []command{
 			return []Option{{"follow", "Show new entries as they come"}, {"ips|policy|threat|web|system", "Only this kind"}, {"<text>", "Only entries with this address, policy or signature"}}
 		}},
 		leaf("ips", "Engines and signatures of intrusion prevention"),
+		leaf("dns-finds", "Devices that hide data in DNS or try random names"),
 		leaf("dns-filter", "Whether names are filtered, and what is wrong if not"),
 		leaf("decryption", "What is decrypted for inspection, and what refuses it"),
 		leaf("threats", "What threat blocking stopped, and devices to check"),

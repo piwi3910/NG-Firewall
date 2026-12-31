@@ -453,6 +453,7 @@ func dnsmasq(c model.Config) string {
 	}
 	if model.DnsFiltering(c) {
 		p("host-record=%s,127.0.0.1", DnsFilterProbe)
+		p("servers-file=%s/%s", DnsFilterDir, DnsStoppedName)
 	}
 	b.WriteString(guestHost(c))
 	b.WriteString(relaying(c))

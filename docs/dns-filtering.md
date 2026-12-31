@@ -26,6 +26,59 @@ it on, and uses nothing until then.
     fw> show dns-filter
     ```
 
+## Suspicious questions
+
+A list only knows what somebody saw before. So the firewall also looks at how devices ask:
+
+- **Tunnels:** a program hides data in names, such as `mzxw6ytb.t.example.com`, to get it out past every policy. A
+  device counts if it asks for at least 60 different names below one domain within ten minutes, and they are long or of an unusual
+  kind.
+- **Random names:** malware tries many made-up domains until one answers. A device counts after 20 random-looking domains within ten
+  minutes that do not exist.
+
+You get an alert, unless you turn this off. The firewall can also stop the domain of a tunnel for everybody, and put
+the device in quarantine:
+
+=== "Web interface"
+
+    **Network › DNS**, part **Suspicious questions**: choose what happens, then **Save to draft** and commit. The devices that were
+    found are listed below it. **Never suspicious** is for a program that you know.
+
+    ![Suspicious questions](images/gui/dns-filtering/dns~suspicious-questions.png)
+
+=== "Command line"
+
+    ```
+    fw# set dns-filter enabled
+    fw# set dns-filter suspicious action block hours 24
+    fw# set dns-filter suspicious ignore example.com
+    fw# commit
+    fw# exit
+    fw> show dns-finds
+    fw> clear dns-find 192.168.1.32 example.net
+    ```
+
+- It works while the filter runs, for devices that ask the firewall. It does not see encrypted DNS to somebody else.
+- A tunnel that sends very little, less than about six names a minute, is not found. Neither are random domains made of real words.
+- Domains of well-known makers whose programs ask for many names, such as virus scanners, are left out. Somebody who controls names
+  there could use them.
+- If another DNS server inside asks for your devices, the firewall sees only that server. Leave quarantine off then, or add the server to its
+  exceptions.
+
+### New domains
+
+Many attacks use a domain that was registered days ago. **Block new domains** on the same page adds a list with all of them
+from the last seven days. It also stops new websites that are harmless, and has over two million names. By
+Nexora's own measurements, that takes roughly 60 MB of memory, and about 150 MB more while the list is updated:
+
+```
+fw# set dns-filter list "New domains" url https://cdn.jsdelivr.net/gh/hagezi/nrd@latest/domains/nrd7.txt
+```
+
+The list is made by [HaGeZi](https://github.com/hagezi/dns-blocklists) without any promise, and does not change every day.
+
+## Good to know
+
 - It is [Nexora](https://github.com/azrtydxb/nexora) in a container. Its screens
   are on the page DNS, with the questions of each device. They need no
   sign-in of their own.
