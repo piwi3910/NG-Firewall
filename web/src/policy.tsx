@@ -243,7 +243,7 @@ const meaning: Record<string, string> = {
   allow: "",
   deny: "Drops the traffic without an answer.",
   reject: "Refuses the traffic and tells the sender.",
-  continue: "Writes matching traffic to the log and leaves the decision to the policies below. It can also set the bandwidth, server, sender or way out.",
+  continue: "Leaves the decision to the policies below. It can write to the log, and set the bandwidth, server, sender or way out.",
   apply: "Runs the policies of the set here, then goes on with the policies below.",
 };
 

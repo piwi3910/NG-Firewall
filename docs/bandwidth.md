@@ -1,6 +1,6 @@
 # Bandwidth and priority
 
-<!-- pictures: set interface eth0 mode static address 198.51.100.10/24; delete interface eth0 request-prefix; delete interface eth1 prefix-from; set address nas value 192.168.1.20; set address backup-server value 203.0.113.80; set zone guest interface eth2; set time-range school-hours days monday days tuesday days wednesday days thursday days friday from 08:00 to 15:00 -->
+<!-- pictures: set interface eth0 mode static address 198.51.100.10/24; delete interface eth0 request-prefix; delete interface eth1 prefix-from; set address nas value 192.168.1.20; set address backup-server value 203.0.113.80; set zone guest interface eth2; set time-range school-hours period week day monday day tuesday day wednesday day thursday day friday start 08:00 end 15:00 -->
 
 Quality of service (QoS) has two parts. **Traffic shaping** keeps an internet connection
 from filling up. **Bandwidths** say how fast some traffic may be and what goes first. A
@@ -18,7 +18,7 @@ download program on the NAS marks with `cs1`, and lets everything else go first:
     2. On the same page, part **Bandwidths**: **Add bandwidth**.
     3. **Firewall › Policies**: **Add policy** with the action **Log or adjust only**.
     4. Below **Add**, choose **Bandwidth and priority** and **Only with a priority mark**.
-    5. Drag the policy above the one that allows the traffic, then **Review and commit**.
+    5. **Save to draft** puts it above the policies that allow or deny. Then **Review and commit**.
 
     ![A bandwidth for downloads](images/gui/bandwidth/shaping+downloads.png)
 
