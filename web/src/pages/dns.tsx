@@ -414,6 +414,7 @@ export function Dns() {
     <>
       <PageHead title="DNS" about="Turns names such as example.com into addresses, for the devices on your network and for the firewall itself.">
         {scope.kind !== "shared" && s && <Tag tone={s.filtering ? "good" : s.enabled ? "warn" : "plain"}>{s.filtering ? "Nexora is filtering" : s.enabled ? "Nexora is not filtering" : "Nexora is off"}</Tag>}
+        {scope.kind === "own" && s?.enabled && <Button onClick={() => document.getElementById("nexora")?.scrollIntoView({ behavior: "smooth" })}>All settings of Nexora</Button>}
       </PageHead>
       <div className="mb-4 space-y-2 empty:hidden">
         {live.error && <Notice tone="bad">{live.error.message}</Notice>}
@@ -470,14 +471,16 @@ export function Dns() {
             <Section part={{ key: "dnsFilter", title: "Answers set in Nexora", about: "These only work while Nexora runs. Names that are the same for all devices belong under Names on your network.", fields: rewrites }} config={config} look="plain" />
           )}
           {scope.kind === "own" && s?.enabled && (
-            <Panel title="All settings of Nexora">
-              <p className="border-b border-line px-5 py-3 text-sm text-soft">A change here works at once, without a commit, and is saved as its own version. Names of your own devices keep working, whatever servers you choose here.</p>
-              {s.screens ? (
-                <iframe src="/dns-filter/" title="All settings of Nexora" className="block h-[max(40rem,calc(100dvh-12rem))] w-full" />
-              ) : (
-                <p className="px-5 py-12 text-center text-sm text-soft">Loading…</p>
-              )}
-            </Panel>
+            <div id="nexora" className="scroll-mt-16">
+              <Panel title="All settings of Nexora">
+                <p className="border-b border-line px-5 py-3 text-sm text-soft">A change here works at once, without a commit, and is saved as its own version. Names of your own devices keep working, whatever servers you choose here.</p>
+                {s.screens ? (
+                  <iframe src="/dns-filter/" title="All settings of Nexora" className="block h-[max(40rem,calc(100dvh-12rem))] w-full" />
+                ) : (
+                  <p className="px-5 py-12 text-center text-sm text-soft">Loading…</p>
+                )}
+              </Panel>
+            </div>
           )}
         </Group>
       )}
