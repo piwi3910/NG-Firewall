@@ -79,6 +79,8 @@ type Server struct {
 	Radius *radius.Manager
 	// Traffic is the log of decisions and alerts.
 	Traffic *traffic.Log
+	// Past remembers measurements for graphs.
+	Past *Past
 	// Platform runs the modules and containers.
 	Platform *platform.Manager
 	// Updates brings new versions of the software.

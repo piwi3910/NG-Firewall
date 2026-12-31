@@ -185,6 +185,16 @@ chooses light. Pages get it from the shared parts and never import `src/azrty`:
   `text-link`. Surfaces: `bg-panel`, `bg-raised`, `bg-hover`, `border-line`.
   Status: `text-good`, `text-warn`, `text-bad`, always together with a word.
 
+- `Table`: a list of more than 15 rows gets a search by itself and scrolls below its heading. Say `filtered`
+  when the page has a search of its own.
+- `charts.tsx`: `TimeChart`, `Spark` and `Ranking`, with `colors` that mean the same everywhere. What a graph
+  needs over time goes into `internal/server/history.go`, which keeps it for a month.
+- `search.ts`: `logPage(word("policy", name))` links to the log with a filter.
+
+A new page in `main.tsx` gets `words`: what people may call it, also in other firewalls, and the settings on it. The search
+(`find.tsx`) finds it by them, and the entries of the lists in `of` by their names. A page of 1440 by 780 pixels
+should show what matters without scrolling.
+
 Do not write colour values, fonts or `dark:` variants in a page. Icons come from
 `lucide-react`. Names and addresses as the system writes them use `font-mono` or
 `<Tag mono>`. Labels are in sentence case, buttons start with a verb, numbers

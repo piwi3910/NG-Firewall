@@ -1330,6 +1330,48 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/status/history": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Measurements over time, for graphs
+         * @description The firewall keeps an hour in steps of 10 seconds, a day in steps of 2 minutes, a week in steps
+         *     of 15 minutes and 31 days in steps of an hour. A value is the average of its step.
+         */
+        get: operations["getMeasurements"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/status/usage": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Devices, apps and destinations with the most traffic
+         * @description Connections are read twice a minute, so those that end between two readings are missing or
+         *     count too little. Traffic between two inside networks counts for both devices.
+         */
+        get: operations["getUsage"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/status/dynamic-dns": {
         parameters: {
             query?: never;
@@ -1569,6 +1611,23 @@ export interface paths {
         };
         /** Decisions of policies and alerts of intrusion prevention, newest first */
         get: operations["getEvents"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/events/summary": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** How many events there were over time, and what they have most in common */
+        get: operations["getEventSummary"];
         put?: never;
         post?: never;
         delete?: never;
@@ -2784,6 +2843,100 @@ export interface components {
             reference?: string;
             /** @description Everything suspicious in the request, the worst first. The first is also the signature */
             findings?: components["schemas"]["WebFinding"][];
+        };
+        EventSummary: {
+            /** @description Events that match */
+            total: number;
+            /**
+             * Format: date-time
+             * @description Beginning of the first bar. Older events are no longer in memory
+             */
+            from: string;
+            /** @description Time of one bar */
+            stepSeconds: number;
+            bars: components["schemas"]["EventBar"][];
+            top: components["schemas"]["EventTop"][];
+        };
+        EventBar: {
+            allowed: number;
+            /** @description Dropped, refused or stopped */
+            blocked: number;
+            /** @description Alerts and events of the firewall itself */
+            other: number;
+        };
+        EventTop: {
+            /** @description Field of the search, such as source */
+            field: string;
+            /** @description The most frequent first */
+            values: components["schemas"]["EventCount"][];
+        };
+        EventCount: {
+            value: string;
+            /** @description What the value means */
+            label?: string;
+            count: number;
+        };
+        /** @enum {string} */
+        HistoryRange: "hour" | "day" | "week" | "month";
+        Measurements: {
+            /**
+             * Format: date-time
+             * @description Time of the first value
+             */
+            from: string;
+            /** @description Time from one value to the next */
+            stepSeconds: number;
+            interfaces: components["schemas"]["InterfaceMeasurements"][];
+            machine: components["schemas"]["MachineMeasurements"];
+            log: components["schemas"]["LogMeasurements"];
+        };
+        /** @description One for each step. It is -1 where nothing was measured */
+        Values: number[];
+        /** @description Bits per second */
+        InterfaceMeasurements: {
+            name: string;
+            receive: components["schemas"]["Values"];
+            send: components["schemas"]["Values"];
+        };
+        /** @description What is empty cannot be measured on this machine */
+        MachineMeasurements: {
+            /** @description Percent of all cores */
+            processor: components["schemas"]["Values"];
+            /** @description Percent in use */
+            memory: components["schemas"]["Values"];
+            /** @description Tracked connections */
+            connections: components["schemas"]["Values"];
+            /** @description Degrees Celsius of the processor */
+            temperature: components["schemas"]["Values"];
+        };
+        /** @description Events in the log per minute */
+        LogMeasurements: {
+            allowed: components["schemas"]["Values"];
+            /** @description Dropped, refused or stopped */
+            blocked: components["schemas"]["Values"];
+            /** @description Attack alerts, also of attacks that were stopped */
+            alerts: components["schemas"]["Values"];
+        };
+        Usage: {
+            devices: components["schemas"]["UsageEntry"][];
+            apps: components["schemas"]["UsageEntry"][];
+            destinations: components["schemas"]["UsageEntry"][];
+        };
+        UsageEntry: {
+            /** @description Address, or name of the app. An app that is not known has its protocol and port, such as tcp 443 */
+            key: string;
+            /** @description Name of the device */
+            name?: string;
+            /**
+             * Format: int64
+             * @description Received by the inside
+             */
+            receivedBytes: number;
+            /**
+             * Format: int64
+             * @description Sent by the inside
+             */
+            sentBytes: number;
         };
         WebFinding: {
             /** @description Number of the rule */
@@ -6008,7 +6161,20 @@ export interface components {
             };
         };
     };
-    parameters: never;
+    parameters: {
+        /**
+         * @description Only events that have all these words, in any place. `field:value` asks for one field, such as
+         *     `policy:guest`, `source:192.168.1.0/24`, `action:blocked`, `app:youtube*` or `policy:none`, and `-` in
+         *     front of a word leaves events out. Quotation marks keep words together. The fields are kind,
+         *     action, policy, source, destination, address, port, protocol, app, in, out, interface, signature,
+         *     severity, category, server, service, list, name and decryption.
+         */
+        EventSearch: string;
+        /** @description Only events from this time on */
+        EventsSince: string;
+        /** @description Only events before this time */
+        EventsUntil: string;
+    };
     requestBodies: never;
     headers: never;
     pathItems: never;
@@ -7834,6 +8000,54 @@ export interface operations {
             default: components["responses"]["Error"];
         };
     };
+    getMeasurements: {
+        parameters: {
+            query?: {
+                /** @description How far back, an hour unless you say otherwise */
+                range?: components["schemas"]["HistoryRange"];
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Measurements, the oldest first */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Measurements"];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    getUsage: {
+        parameters: {
+            query?: {
+                /** @description How far back, an hour unless you say otherwise */
+                range?: components["schemas"]["HistoryRange"];
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The ten largest of each */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Usage"];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
     getDynamicDns: {
         parameters: {
             query?: never;
@@ -8135,8 +8349,20 @@ export interface operations {
             query?: {
                 /** @description Only events of this kind */
                 kind?: components["schemas"]["EventKind"];
-                /** @description Only events with this text in an address, policy or signature */
-                search?: string;
+                /**
+                 * @description Only events that have all these words, in any place. `field:value` asks for one field, such as
+                 *     `policy:guest`, `source:192.168.1.0/24`, `action:blocked`, `app:youtube*` or `policy:none`, and `-` in
+                 *     front of a word leaves events out. Quotation marks keep words together. The fields are kind,
+                 *     action, policy, source, destination, address, port, protocol, app, in, out, interface, signature,
+                 *     severity, category, server, service, list, name and decryption.
+                 */
+                search?: components["parameters"]["EventSearch"];
+                /** @description Only events from this time on */
+                since?: components["parameters"]["EventsSince"];
+                /** @description Only events before this time */
+                until?: components["parameters"]["EventsUntil"];
+                /** @description Only events with a lower id. Send the lowest id you have to get older ones */
+                before?: number;
                 /** @description Only events with a higher id. Send the highest id you have to follow the log */
                 after?: number;
                 /** @description At most this many */
@@ -8155,6 +8381,42 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Event"][];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    getEventSummary: {
+        parameters: {
+            query?: {
+                /** @description Only events of this kind */
+                kind?: components["schemas"]["EventKind"];
+                /**
+                 * @description Only events that have all these words, in any place. `field:value` asks for one field, such as
+                 *     `policy:guest`, `source:192.168.1.0/24`, `action:blocked`, `app:youtube*` or `policy:none`, and `-` in
+                 *     front of a word leaves events out. Quotation marks keep words together. The fields are kind,
+                 *     action, policy, source, destination, address, port, protocol, app, in, out, interface, signature,
+                 *     severity, category, server, service, list, name and decryption.
+                 */
+                search?: components["parameters"]["EventSearch"];
+                /** @description Only events from this time on */
+                since?: components["parameters"]["EventsSince"];
+                /** @description Only events before this time */
+                until?: components["parameters"]["EventsUntil"];
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Answer */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EventSummary"];
                 };
             };
             default: components["responses"]["Error"];

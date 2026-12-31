@@ -49,6 +49,12 @@ var operational = []command{
 		}},
 		{word: "connections", help: "Tracked connections, the largest first", args: settingOptions(connectionSettings)},
 		leaf("traffic", "Traffic of each inside device now"),
+		{word: "usage", help: "Devices, apps and destinations with the most traffic", next: []command{
+			leaf("hour", "The last hour"),
+			leaf("day", "The last 24 hours"),
+			leaf("week", "The last seven days"),
+			leaf("month", "The last 31 days"),
+		}},
 		leaf("dynamic-dns", "Last update of each dynamic DNS name"),
 		leaf("alerts", "Recent events"),
 		{word: "log", help: "Decisions of policies and alerts. Add follow to keep watching", next: []command{
@@ -59,7 +65,7 @@ var operational = []command{
 			leaf("system", "Only what happened on the firewall itself"),
 			leaf("web", "Only suspicious requests to published services"),
 		}, args: func(*CLI, []string) []Option {
-			return []Option{{"follow", "Show new entries as they come"}, {"ips|policy|threat|web|system", "Only this kind"}, {"<text>", "Only entries with this address, policy or signature"}}
+			return []Option{{"follow", "Show new entries as they come"}, {"ips|policy|threat|web|system", "Only this kind"}, {"<text>", "Only entries with this in them, or in one field, such as policy:guest, source:192.168.1.0/24, -port:53 or action:blocked"}}
 		}},
 		leaf("ips", "Engines and signatures of intrusion prevention"),
 		leaf("dns-filter", "Whether names are filtered, and what is wrong if not"),

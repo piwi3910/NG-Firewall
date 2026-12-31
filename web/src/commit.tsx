@@ -147,7 +147,7 @@ export function CommitBar() {
   return (
     <>
       {until && (
-        <div role="status" className="sticky top-0 z-20 flex flex-wrap items-center justify-between gap-3 border-b border-line bg-raised px-5 py-2.5 md:px-9">
+        <div role="status" className="ml-auto flex flex-wrap items-center justify-end gap-x-3 gap-y-1.5">
           <p>
             <strong className="text-warn">Is everything still working?</strong> The previous version returns in <Countdown until={until} />.
             {(confirm.error ?? back.error) && <span className="ml-2 text-bad">{(confirm.error ?? back.error)?.message}</span>}
@@ -163,7 +163,7 @@ export function CommitBar() {
         </div>
       )}
       {!until && n > 0 && (
-        <div role="status" className="sticky top-0 z-20 flex flex-wrap items-center justify-between gap-3 border-b border-line bg-raised px-5 py-2.5 md:px-9">
+        <div role="status" className="ml-auto flex flex-wrap items-center justify-end gap-x-3 gap-y-1.5">
           <p>
             <strong>
               {n} uncommitted {n === 1 ? "change" : "changes"}

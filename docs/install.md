@@ -105,7 +105,7 @@ numbers often do not follow the names. The login screen shows the address of the
 
    ![The overview](images/gui/install/overview.png)
 
-Settings are on the pages of the menu, on the left. A change goes into a draft first, and applies when you choose
+Settings are on the pages of the menu, on the left. Ctrl K, or ⌘ K on a Mac, finds pages, objects and devices by name. A change goes into a draft first, and applies when you choose
 [**Review and commit**](configuration.md) at the top.
 
 The command line is there too: `ssh admin@192.168.1.1`, or sign in as `admin` at the machine.

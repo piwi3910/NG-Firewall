@@ -1,5 +1,5 @@
 import { Check as CheckIcon, CircleCheck, CircleX, Copy, Info, TriangleAlert, X } from "lucide-react";
-import { type ButtonHTMLAttributes, type InputHTMLAttributes, type ReactNode, useEffect, useRef, useState } from "react";
+import { type ButtonHTMLAttributes, type InputHTMLAttributes, type ReactNode, useEffect, useLayoutEffect, useRef, useState } from "react";
 
 const looks = {
   main: "az-btn--primary",
@@ -69,10 +69,10 @@ export function Notice({ tone, children }: { tone: keyof typeof notices; childre
 
 export function PageHead({ title, about, children }: { title: string; about?: string; children?: ReactNode }) {
   return (
-    <header className="mb-8 flex flex-wrap items-center justify-between gap-5 max-md:mb-6">
+    <header className="mb-4 flex flex-wrap items-center justify-between gap-x-5 gap-y-3">
       <div className="min-w-0">
-        <h1 className="text-2xl leading-tight font-semibold tracking-[-0.03em] break-words max-md:text-xl">{title}</h1>
-        {about && <p className="mt-1.5 max-w-2xl text-sm text-soft">{about}</p>}
+        <h1 className="text-xl leading-tight font-semibold tracking-[-0.02em] break-words">{title}</h1>
+        {about && <p className="mt-1 max-w-4xl text-sm text-soft">{about}</p>}
       </div>
       {children && <div className="flex flex-wrap gap-2">{children}</div>}
     </header>
@@ -82,27 +82,61 @@ export function PageHead({ title, about, children }: { title: string; about?: st
 export function Panel({ title, children, className = "" }: { title?: string; children: ReactNode; className?: string }) {
   return (
     <section className={`az-card overflow-hidden ${className}`}>
-      {title && <h2 className="border-b border-line px-5 py-4 font-semibold">{title}</h2>}
+      {title && <h2 className="border-b border-line px-4 py-2.5 font-semibold">{title}</h2>}
       {children}
     </section>
   );
 }
 
-export function Table({ head, children, empty }: { head: string[]; children: ReactNode[]; empty: string }) {
-  if (children.length === 0) return <p className="px-5 py-12 text-center text-sm text-soft">{empty}</p>;
+/** Lists longer than this get a search, and scroll in their frame. */
+const long = 15;
+
+/**
+ * A long list gets a search over what its rows show, and its heading stays in
+ * sight. A page that has filters of its own says so.
+ */
+export function Table({ head, children, empty, filtered }: { head: string[]; children: ReactNode[]; empty: string; filtered?: boolean }) {
+  const body = useRef<HTMLTableSectionElement>(null);
+  const [search, setSearch] = useState("");
+  const [left, setLeft] = useState(-1);
+  const find = !filtered && children.length > long;
+  const words = find ? search.trim().toLowerCase() : "";
+  // The rows come from the page, so look at what they show.
+  useLayoutEffect(() => {
+    const rows = body.current?.rows ?? [];
+    let n = 0;
+    for (const r of rows) {
+      const off = words !== "" && !words.split(/\s+/).every((w) => r.textContent.toLowerCase().includes(w));
+      if (r.hidden !== off) r.hidden = off;
+      if (!off) n++;
+    }
+    setLeft(n);
+  });
+  if (children.length === 0) return <p className="px-4 py-8 text-center text-sm text-soft">{empty}</p>;
   return (
-    <div className="relative overflow-x-auto">
-      <table className="az-table">
-        <thead>
-          <tr>
-            {head.map((h, i) => (
-              <th key={i}>{h || <span className="sr-only">Actions</span>}</th>
-            ))}
-          </tr>
-        </thead>
-        <tbody>{children}</tbody>
-      </table>
-    </div>
+    <>
+      {find && (
+        <div className="flex items-center gap-3 border-b border-line px-4 py-2">
+          <input aria-label="Search this list" type="search" className="field max-w-sm py-1.5!" placeholder="Search this list" value={search} onChange={(e) => setSearch(e.target.value)} />
+          <span role="status" className="text-xs text-soft tabular-nums">
+            {words ? `${left} of ${children.length}` : children.length}
+          </span>
+        </div>
+      )}
+      <div className="az-list relative overflow-auto">
+        <table className="az-table">
+          <thead>
+            <tr>
+              {head.map((h, i) => (
+                <th key={i}>{h || <span className="sr-only">Actions</span>}</th>
+              ))}
+            </tr>
+          </thead>
+          <tbody ref={body}>{children}</tbody>
+        </table>
+      </div>
+      {words && left === 0 && <p className="px-4 py-8 text-center text-sm text-soft">Nothing matches.</p>}
+    </>
   );
 }
 
@@ -167,6 +201,17 @@ export function bytes(n: number) {
 
 /** Shows a speed given in bytes per second. */
 export const bits = (perSecond: number | undefined) => (perSecond === undefined ? "" : `${((perSecond * 8) / 1e6).toFixed(perSecond > 1.25e6 ? 0 : 2)} Mbit/s`);
+
+/** Shows bits per second in a few letters, for graphs. */
+export function rate(perSecond: number) {
+  const units = ["bit/s", "kbit/s", "Mbit/s", "Gbit/s"];
+  let i = 0;
+  while (perSecond >= 1000 && i < units.length - 1) {
+    perSecond /= 1000;
+    i++;
+  }
+  return `${perSecond >= 100 || Number.isInteger(perSecond) ? Math.round(perSecond) : perSecond.toFixed(1)} ${units[i]}`;
+}
 
 export function duration(seconds: number) {
   const d = Math.floor(seconds / 86400);
