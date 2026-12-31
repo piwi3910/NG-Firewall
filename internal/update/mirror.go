@@ -507,8 +507,12 @@ func (n *newMirror) adapt(dir, system, oldRoot string) error {
 	return store.Write(name, []byte(strings.ReplaceAll(string(b), oldRoot, n.Systems[system].FS)), 0o644)
 }
 
+const deviceBound = "x-systemd.device-bound=no"
+
 // mirroredFstab changes file systems, and leaves out the partition for the
-// firmware: a drive that is gone must not keep the others from starting.
+// firmware: a drive that is gone must not keep the others from starting. The data
+// moves to another device while it is in use, which must not make systemd unmount
+// it and stop everything that needs it.
 func mirroredFstab(fstab string, to map[string]string) string {
 	var b strings.Builder
 	for line := range strings.Lines(fstab) {
@@ -519,6 +523,9 @@ func mirroredFstab(fstab string, to map[string]string) string {
 		if len(f) > 1 {
 			if id, ok := strings.CutPrefix(f[0], "UUID="); ok && to[id] != "" {
 				line = strings.Replace(line, id, to[id], 1)
+			}
+			if len(f) > 3 && f[2] == "btrfs" && !strings.Contains(f[3], deviceBound) {
+				line = strings.Replace(line, f[3], f[3]+","+deviceBound, 1)
 			}
 		}
 		b.WriteString(line)
@@ -645,6 +652,11 @@ func (r *root) moveData() error {
 		}
 	}
 	r.Data = partition{FS: r.Data.FS, Array: r.Mirror.Arrays["data"]}
+	// Services that start later wait for the name of the file system, which now
+	// belongs to the mirror.
+	if _, err := run("udevadm", "trigger", "--action=change", "--settle", to); err != nil {
+		slog.Warn("the system may not see that the data moved", "error", err)
+	}
 	return r.save()
 }
 
