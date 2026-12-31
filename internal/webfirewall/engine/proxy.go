@@ -230,6 +230,9 @@ func (p *Proxy) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 			io.Closer
 		}{io.MultiReader(bytes.NewReader(body), rest), rest}
 	}
+	// Otherwise the start of an answer closes the body of the request, which can
+	// break the way to the service. HTTP/2 needs no setting for this.
+	_ = http.NewResponseController(w).EnableFullDuplex()
 	p.forward.ServeHTTP(w, r.WithContext(context.WithValue(r.Context(), passKey{}, pass{name, source})))
 }
 
