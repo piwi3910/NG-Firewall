@@ -44,6 +44,7 @@ const tunnelFields: Field[] = [
   { key: "clientNetworks", label: "Networks that devices reach through the tunnel", type: "list", placeholder: "192.168.1.0/24", help: "Used for new devices. Empty sends all their traffic through the tunnel", show: is("wireguard") },
   { key: "serverName", label: "Internet name or address of this firewall", placeholder: "vpn.example.com", help: "People enter this as the server", show: is("users") },
   { key: "addressPool", label: "Network for users", placeholder: "10.9.0.0/24", help: "Each connection gets an address from it", show: is("users") },
+  { key: "addressPoolIpv6", label: "IPv6 network for users", placeholder: "fd00:9::/64", help: "Each connection gets an address from it too. Empty means only IPv4", show: is("users") },
   { key: "remoteAddress", label: "Internet name or address of the other firewall", placeholder: "branch.example.com", help: "Empty means the other firewall connects to this one", show: is("site") },
   { key: "remoteId", label: "Name the other firewall gives itself", help: "Optional when its address is an IP address", show: is("site") },
   { key: "localId", label: "Name this firewall gives itself", placeholder: "Its address", show: is("site") },

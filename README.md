@@ -179,7 +179,12 @@ fw# set interface four type dslite mode none tunnel remote aftr.example.net
   Prefixes for routers behind it are not passed on.
 - **Television over IPv6**: `set igmp-proxy ipv6 true` passes on what receivers
   ask for.
-- **Not there yet**: IPv6 for VPN users and Cloudflare Tunnel.
+- **VPN users** get IPv6 next to IPv4: phones from a private network of their own,
+  under the address of the firewall on the internet, other WireGuard devices from
+  the IPv6 address of the interface, and IPsec users from `address-pool-ipv6`.
+  Phone tunnels made before this have IPv4 only.
+- **Cloudflare Tunnel** reaches your services over IPv4. Visitors can use IPv6,
+  because Cloudflare takes care of their side.
 
 ## Mobile backup, power and devices
 

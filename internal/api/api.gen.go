@@ -4164,6 +4164,9 @@ type IpsecSettings struct {
 	// AddressPool Network that users get an address from, such as 10.9.0.0/24
 	AddressPool *string `json:"addressPool,omitempty"`
 
+	// AddressPoolIpv6 IPv6 network that users get a second address from, a /64 such as fd00:9::/64
+	AddressPoolIpv6 *string `json:"addressPoolIpv6,omitempty"`
+
 	// ClientDns DNS servers for users. Empty means they keep their own
 	ClientDns *[]string `json:"clientDns,omitempty"`
 
