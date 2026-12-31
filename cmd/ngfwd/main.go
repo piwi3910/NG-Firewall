@@ -319,6 +319,8 @@ func run(o options, sys *system.System, first func() model.Config) error {
 	discovered := make(chan struct{})
 	go func() { s.Discovery.Run(ctx, e.Here); close(discovered) }()
 	defer func() { stop(); <-discovered }() // it saves what it found
+	s.Controllers.Active = clu.Leads
+	go s.Controllers.Run(ctx)
 	go signatures.Run(ctx)
 	go decryption.Run(ctx, decisions.Decrypted)
 	go web.Run(ctx, decisions.Web)

@@ -97,7 +97,8 @@ func (s *Server) SearchDevices(context.Context, api.SearchDevicesRequestObject) 
 
 func (s *Server) GetDevices(context.Context, api.GetDevicesRequestObject) (api.GetDevicesResponseObject, error) {
 	c := s.engine.Effective()
-	return api.GetDevices200JSONResponse(devices(c, s.Discovery.List(), s.engine.Identities().All(c))), nil
+	list := devices(c, s.Discovery.List(), s.engine.Identities().All(c))
+	return api.GetDevices200JSONResponse(placed(list, s.Controllers.Places(), ownMACs())), nil
 }
 
 // devices adds what the configuration and sign-ins say about the devices that

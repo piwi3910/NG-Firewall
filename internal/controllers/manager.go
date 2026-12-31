@@ -280,7 +280,7 @@ func (f *Facts) mark(macs []string) {
 }
 
 // Place tells where a device is connected.
-type Place struct{ Controller, Equipment, EquipmentMAC, Port, Wifi string }
+type Place struct{ Controller, Equipment, EquipmentMAC, Port, Wifi, Name, Address string }
 
 // Places finds where devices are, by hardware address. Several switches see the
 // same device, and the one with the fewest others at that port is the nearest.
@@ -312,7 +312,7 @@ func (m *Manager) Places() map[string]Place {
 				continue
 			}
 			others[c.MAC] = n
-			out[c.MAC] = Place{name, f.Equipment[i].Name, c.Equipment, c.Port, c.Wifi}
+			out[c.MAC] = Place{name, f.Equipment[i].Name, c.Equipment, c.Port, c.Wifi, c.Name, c.Address}
 		}
 	}
 	return out
