@@ -573,6 +573,8 @@ func (c *CLI) show(ctx context.Context, ws []string) error {
 		return c.showConnections(ctx, ws[1:])
 	case "traffic":
 		return c.showTraffic(ctx)
+	case "usage":
+		return c.showUsage(ctx, arg(ws, 1))
 	case "dynamic-dns":
 		return c.showDynamicDNS(ctx)
 	case "alerts":

@@ -1717,6 +1717,30 @@ func (e GuestDeviceMethod) Valid() bool {
 	}
 }
 
+// Defines values for HistoryRange.
+const (
+	HistoryRangeDay   HistoryRange = "day"
+	HistoryRangeHour  HistoryRange = "hour"
+	HistoryRangeMonth HistoryRange = "month"
+	HistoryRangeWeek  HistoryRange = "week"
+)
+
+// Valid indicates whether the value is a known member of the HistoryRange enum.
+func (e HistoryRange) Valid() bool {
+	switch e {
+	case HistoryRangeDay:
+		return true
+	case HistoryRangeHour:
+		return true
+	case HistoryRangeMonth:
+		return true
+	case HistoryRangeWeek:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for InstalledSystemState.
 const (
 	InstalledSystemStateFailed   InstalledSystemState = "failed"
@@ -5018,8 +5042,52 @@ type EventAction string
 // EventListed Which of the two addresses is on the list
 type EventListed string
 
+// EventBar defines model for EventBar.
+type EventBar struct {
+	Allowed int `json:"allowed"`
+
+	// Blocked Dropped, refused or stopped
+	Blocked int `json:"blocked"`
+
+	// Other Alerts and events of the firewall itself
+	Other int `json:"other"`
+}
+
+// EventCount defines model for EventCount.
+type EventCount struct {
+	Count int `json:"count"`
+
+	// Label What the value means
+	Label *string `json:"label,omitempty"`
+	Value string  `json:"value"`
+}
+
 // EventKind Decision of a policy, an alert of intrusion prevention, traffic stopped because of a list of dangerous addresses, a suspicious request to a published service, or something else that happened on the firewall
 type EventKind string
+
+// EventSummary defines model for EventSummary.
+type EventSummary struct {
+	Bars []EventBar `json:"bars"`
+
+	// From Beginning of the first bar. Older events are no longer in memory
+	From time.Time `json:"from"`
+
+	// StepSeconds Time of one bar
+	StepSeconds int        `json:"stepSeconds"`
+	Top         []EventTop `json:"top"`
+
+	// Total Events that match
+	Total int `json:"total"`
+}
+
+// EventTop defines model for EventTop.
+type EventTop struct {
+	// Field Field of the search, such as source
+	Field string `json:"field"`
+
+	// Values The most frequent first
+	Values []EventCount `json:"values"`
+}
 
 // EvpnDevice defines model for EvpnDevice.
 type EvpnDevice struct {
@@ -5214,6 +5282,9 @@ type GuestStatus struct {
 	Error *string `json:"error,omitempty"`
 }
 
+// HistoryRange defines model for HistoryRange.
+type HistoryRange string
+
 // IgmpProxy Multicast from the provider, such as television (IPTV). A policy must also allow it, from the zone of the provider to the zone of the receivers
 type IgmpProxy struct {
 	// Downstream Interfaces with television receivers
@@ -5362,6 +5433,17 @@ type InterfaceMode string
 
 // InterfaceType A physical port, an interface built on top of others, a 4G or 5G modem (mobile), or a tunnel. Of the tunnels, gre and ipip carry IP, sit carries IPv6 over IPv4 (6in4), 6rd carries IPv6 over the IPv4 of a provider, dslite, map-e and map-t carry IPv4 over the IPv6 of a provider, and vxlan, geneve and l2tp carry Ethernet and can join a bridge. None of these encrypts. The others are VPN tunnels
 type InterfaceType string
+
+// InterfaceMeasurements Bits per second
+type InterfaceMeasurements struct {
+	Name string `json:"name"`
+
+	// Receive One for each step. It is -1 where nothing was measured
+	Receive Values `json:"receive"`
+
+	// Send One for each step. It is -1 where nothing was measured
+	Send Values `json:"send"`
+}
 
 // InterfaceStatus defines model for InterfaceStatus.
 type InterfaceStatus struct {
@@ -5635,6 +5717,18 @@ type LoadRequest struct {
 // LogKind defines model for LogKind.
 type LogKind string
 
+// LogMeasurements Events in the log per minute
+type LogMeasurements struct {
+	// Alerts Attack alerts, also of attacks that were stopped
+	Alerts Values `json:"alerts"`
+
+	// Allowed One for each step. It is -1 where nothing was measured
+	Allowed Values `json:"allowed"`
+
+	// Blocked Dropped, refused or stopped
+	Blocked Values `json:"blocked"`
+}
+
 // LogServer defines model for LogServer.
 type LogServer struct {
 	// Certificate Tls - certificate of your own authority, or of the server if it made its own. Empty trusts the public authorities
@@ -5664,6 +5758,21 @@ type LogServer struct {
 
 // LogServerProtocol Only tls hides the log from others on the way
 type LogServerProtocol string
+
+// MachineMeasurements What is empty cannot be measured on this machine
+type MachineMeasurements struct {
+	// Connections Tracked connections
+	Connections Values `json:"connections"`
+
+	// Memory Percent in use
+	Memory Values `json:"memory"`
+
+	// Processor Percent of all cores
+	Processor Values `json:"processor"`
+
+	// Temperature Degrees Celsius of the processor
+	Temperature Values `json:"temperature"`
+}
 
 // ManagedFirewall defines model for ManagedFirewall.
 type ManagedFirewall struct {
@@ -5712,6 +5821,22 @@ type ManagedFirewallStatus struct {
 type Mdns struct {
 	// Interfaces Interfaces whose devices find each other. A policy must still allow the connections
 	Interfaces *[]string `json:"interfaces,omitempty"`
+}
+
+// Measurements defines model for Measurements.
+type Measurements struct {
+	// From Time of the first value
+	From       time.Time               `json:"from"`
+	Interfaces []InterfaceMeasurements `json:"interfaces"`
+
+	// Log Events in the log per minute
+	Log LogMeasurements `json:"log"`
+
+	// Machine What is empty cannot be measured on this machine
+	Machine MachineMeasurements `json:"machine"`
+
+	// StepSeconds Time from one value to the next
+	StepSeconds int `json:"stepSeconds"`
 }
 
 // MobileSettings Settings of a mobile connection (4G or 5G)
@@ -7829,6 +7954,28 @@ type UpsStatus struct {
 	ShuttingDown *bool `json:"shuttingDown,omitempty"`
 }
 
+// Usage defines model for Usage.
+type Usage struct {
+	Apps         []UsageEntry `json:"apps"`
+	Destinations []UsageEntry `json:"destinations"`
+	Devices      []UsageEntry `json:"devices"`
+}
+
+// UsageEntry defines model for UsageEntry.
+type UsageEntry struct {
+	// Key Address, or name of the app. An app that is not known has its protocol and port, such as tcp 443
+	Key string `json:"key"`
+
+	// Name Name of the device
+	Name *string `json:"name,omitempty"`
+
+	// ReceivedBytes Received by the inside
+	ReceivedBytes int64 `json:"receivedBytes"`
+
+	// SentBytes Sent by the inside
+	SentBytes int64 `json:"sentBytes"`
+}
+
 // User defines model for User.
 type User struct {
 	// Description Free text
@@ -7891,6 +8038,9 @@ type UserStatus struct {
 	// TwoFactor Signs in with a second factor
 	TwoFactor bool `json:"twoFactor"`
 }
+
+// Values One for each step. It is -1 where nothing was measured
+type Values = []float64
 
 // Version defines model for Version.
 type Version struct {
@@ -8201,6 +8351,15 @@ type Zone struct {
 // ZoneAccess defines model for Zone.Access.
 type ZoneAccess string
 
+// EventSearch defines model for EventSearch.
+type EventSearch = string
+
+// EventsSince defines model for EventsSince.
+type EventsSince = time.Time
+
+// EventsUntil defines model for EventsUntil.
+type EventsUntil = time.Time
+
 // GetAuditParams defines parameters for GetAudit.
 type GetAuditParams struct {
 	Limit *int `form:"limit,omitempty" json:"limit,omitempty"`
@@ -8230,14 +8389,46 @@ type GetEventsParams struct {
 	// Kind Only events of this kind
 	Kind *EventKind `form:"kind,omitempty" json:"kind,omitempty"`
 
-	// Search Only events with this text in an address, policy or signature
-	Search *string `form:"search,omitempty" json:"search,omitempty"`
+	// Search Only events that have all these words, in any place. `field:value` asks for one field, such as
+	// `policy:guest`, `source:192.168.1.0/24`, `action:blocked`, `app:youtube*` or `policy:none`, and `-` in
+	// front of a word leaves events out. Quotation marks keep words together. The fields are kind,
+	// action, policy, source, destination, address, port, protocol, app, in, out, interface, signature,
+	// severity, category, server, service, list, name and decryption.
+	Search *EventSearch `form:"search,omitempty" json:"search,omitempty"`
+
+	// Since Only events from this time on
+	Since *EventsSince `form:"since,omitempty" json:"since,omitempty"`
+
+	// Until Only events before this time
+	Until *EventsUntil `form:"until,omitempty" json:"until,omitempty"`
+
+	// Before Only events with a lower id. Send the lowest id you have to get older ones
+	Before *int64 `form:"before,omitempty" json:"before,omitempty"`
 
 	// After Only events with a higher id. Send the highest id you have to follow the log
 	After *int64 `form:"after,omitempty" json:"after,omitempty"`
 
 	// Limit At most this many
 	Limit *int `form:"limit,omitempty" json:"limit,omitempty"`
+}
+
+// GetEventSummaryParams defines parameters for GetEventSummary.
+type GetEventSummaryParams struct {
+	// Kind Only events of this kind
+	Kind *EventKind `form:"kind,omitempty" json:"kind,omitempty"`
+
+	// Search Only events that have all these words, in any place. `field:value` asks for one field, such as
+	// `policy:guest`, `source:192.168.1.0/24`, `action:blocked`, `app:youtube*` or `policy:none`, and `-` in
+	// front of a word leaves events out. Quotation marks keep words together. The fields are kind,
+	// action, policy, source, destination, address, port, protocol, app, in, out, interface, signature,
+	// severity, category, server, service, list, name and decryption.
+	Search *EventSearch `form:"search,omitempty" json:"search,omitempty"`
+
+	// Since Only events from this time on
+	Since *EventsSince `form:"since,omitempty" json:"since,omitempty"`
+
+	// Until Only events before this time
+	Until *EventsUntil `form:"until,omitempty" json:"until,omitempty"`
 }
 
 // GetConnectionsParams defines parameters for GetConnections.
@@ -8256,6 +8447,12 @@ type GetConnectionsParams struct {
 	Limit *int    `form:"limit,omitempty" json:"limit,omitempty"`
 }
 
+// GetMeasurementsParams defines parameters for GetMeasurements.
+type GetMeasurementsParams struct {
+	// Range How far back, an hour unless you say otherwise
+	Range *HistoryRange `form:"range,omitempty" json:"range,omitempty"`
+}
+
 // GetRoutesParams defines parameters for GetRoutes.
 type GetRoutesParams struct {
 	// Table Only this routing table. Main, the name of a VRF, or the way out of a policy route
@@ -8263,6 +8460,12 @@ type GetRoutesParams struct {
 
 	// Protocol Only routes from this source, such as bgp
 	Protocol *string `form:"protocol,omitempty" json:"protocol,omitempty"`
+}
+
+// GetUsageParams defines parameters for GetUsage.
+type GetUsageParams struct {
+	// Range How far back, an hour unless you say otherwise
+	Range *HistoryRange `form:"range,omitempty" json:"range,omitempty"`
 }
 
 // TestAlertJSONBody defines body for TestAlert for application/json ContentType.
@@ -8923,6 +9126,11 @@ type ClientInterface interface {
 	// Corresponds with GET /events (the `GetEvents` operationId).
 	GetEvents(ctx context.Context, params *GetEventsParams, reqEditors ...RequestEditorFn) (*http.Response, error)
 
+	// GetEventSummary How many events there were over time, and what they have most in common
+	//
+	// Corresponds with GET /events/summary (the `GetEventSummary` operationId).
+	GetEventSummary(ctx context.Context, params *GetEventSummaryParams, reqEditors ...RequestEditorFn) (*http.Response, error)
+
 	// RemoveInstalledApp Take an app out of the draft
 	//
 	// Removes its containers, and the policies, services and address object that installing it
@@ -9256,6 +9464,14 @@ type ClientInterface interface {
 	// Corresponds with DELETE /status/guests/vouchers/{code} (the `DeleteVoucher` operationId).
 	DeleteVoucher(ctx context.Context, code string, reqEditors ...RequestEditorFn) (*http.Response, error)
 
+	// GetMeasurements Measurements over time, for graphs
+	//
+	// The firewall keeps an hour in steps of 10 seconds, a day in steps of 2 minutes, a week in steps
+	// of 15 minutes and 31 days in steps of an hour. A value is the average of its step.
+	//
+	// Corresponds with GET /status/history (the `GetMeasurements` operationId).
+	GetMeasurements(ctx context.Context, params *GetMeasurementsParams, reqEditors ...RequestEditorFn) (*http.Response, error)
+
 	// GetInterfaceStatus Network ports present on the machine
 	//
 	// Corresponds with GET /status/interfaces (the `GetInterfaceStatus` operationId).
@@ -9348,6 +9564,14 @@ type ClientInterface interface {
 	//
 	// Corresponds with GET /status/ups (the `GetUpsStatus` operationId).
 	GetUpsStatus(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// GetUsage Devices, apps and destinations with the most traffic
+	//
+	// Connections are read twice a minute, so those that end between two readings are missing or
+	// count too little. Traffic between two inside networks counts for both devices.
+	//
+	// Corresponds with GET /status/usage (the `GetUsage` operationId).
+	GetUsage(ctx context.Context, params *GetUsageParams, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// GetVpnStatus VPN tunnels and who is connected
 	//
@@ -10639,6 +10863,21 @@ func (c *Client) GetEvents(ctx context.Context, params *GetEventsParams, reqEdit
 	return c.Client.Do(req)
 }
 
+// GetEventSummary How many events there were over time, and what they have most in common
+//
+// Corresponds with GET /events/summary (the `GetEventSummary` operationId).
+func (c *Client) GetEventSummary(ctx context.Context, params *GetEventSummaryParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewGetEventSummaryRequest(c.Server, params)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
 // RemoveInstalledApp Take an app out of the draft
 //
 // Removes its containers, and the policies, services and address object that installing it
@@ -11492,6 +11731,24 @@ func (c *Client) DeleteVoucher(ctx context.Context, code string, reqEditors ...R
 	return c.Client.Do(req)
 }
 
+// GetMeasurements Measurements over time, for graphs
+//
+// The firewall keeps an hour in steps of 10 seconds, a day in steps of 2 minutes, a week in steps
+// of 15 minutes and 31 days in steps of an hour. A value is the average of its step.
+//
+// Corresponds with GET /status/history (the `GetMeasurements` operationId).
+func (c *Client) GetMeasurements(ctx context.Context, params *GetMeasurementsParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewGetMeasurementsRequest(c.Server, params)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
 // GetInterfaceStatus Network ports present on the machine
 //
 // Corresponds with GET /status/interfaces (the `GetInterfaceStatus` operationId).
@@ -11755,6 +12012,24 @@ func (c *Client) GetUpdates(ctx context.Context, reqEditors ...RequestEditorFn) 
 // Corresponds with GET /status/ups (the `GetUpsStatus` operationId).
 func (c *Client) GetUpsStatus(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	req, err := NewGetUpsStatusRequest(c.Server)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// GetUsage Devices, apps and destinations with the most traffic
+//
+// Connections are read twice a minute, so those that end between two readings are missing or
+// count too little. Traffic between two inside networks counts for both devices.
+//
+// Corresponds with GET /status/usage (the `GetUsage` operationId).
+func (c *Client) GetUsage(ctx context.Context, params *GetUsageParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewGetUsageRequest(c.Server, params)
 	if err != nil {
 		return nil, err
 	}
@@ -13903,6 +14178,42 @@ func NewGetEventsRequest(server string, params *GetEventsParams) (*http.Request,
 
 		}
 
+		if params.Since != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "since", *params.Since, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: "date-time"}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.Until != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "until", *params.Until, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: "date-time"}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.Before != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "before", *params.Before, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "integer", Format: "int64"}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
 		if params.After != nil {
 
 			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "after", *params.After, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "integer", Format: "int64"}); err != nil {
@@ -13918,6 +14229,96 @@ func NewGetEventsRequest(server string, params *GetEventsParams) (*http.Request,
 		if params.Limit != nil {
 
 			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "limit", *params.Limit, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "integer", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if encoded := queryValues.Encode(); encoded != "" {
+			rawQueryFragments = append(rawQueryFragments, encoded)
+		}
+		queryURL.RawQuery = strings.Join(rawQueryFragments, "&")
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewGetEventSummaryRequest constructs an http.Request for the GetEventSummary method
+func NewGetEventSummaryRequest(server string, params *GetEventSummaryParams) (*http.Request, error) {
+	var err error
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/events/summary"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	if params != nil {
+		// queryValues collects non-styled parameters (passthrough, JSON)
+		// that are safe to round-trip through url.Values.Encode().
+		queryValues := queryURL.Query()
+		// rawQueryFragments collects pre-encoded query fragments from
+		// styled parameters, preserving literal commas as delimiters
+		// per the OpenAPI spec (e.g. "color=blue,black,brown").
+		var rawQueryFragments []string
+
+		if params.Kind != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "kind", *params.Kind, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.Search != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "search", *params.Search, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.Since != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "since", *params.Since, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: "date-time"}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.Until != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "until", *params.Until, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: "date-time"}); err != nil {
 				return nil, err
 			} else {
 				for _, qp := range strings.Split(queryFrag, "&") {
@@ -15434,6 +15835,60 @@ func NewDeleteVoucherRequest(server string, code string) (*http.Request, error) 
 	return req, nil
 }
 
+// NewGetMeasurementsRequest constructs an http.Request for the GetMeasurements method
+func NewGetMeasurementsRequest(server string, params *GetMeasurementsParams) (*http.Request, error) {
+	var err error
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/status/history"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	if params != nil {
+		// queryValues collects non-styled parameters (passthrough, JSON)
+		// that are safe to round-trip through url.Values.Encode().
+		queryValues := queryURL.Query()
+		// rawQueryFragments collects pre-encoded query fragments from
+		// styled parameters, preserving literal commas as delimiters
+		// per the OpenAPI spec (e.g. "color=blue,black,brown").
+		var rawQueryFragments []string
+
+		if params.Range != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "range", *params.Range, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if encoded := queryValues.Encode(); encoded != "" {
+			rawQueryFragments = append(rawQueryFragments, encoded)
+		}
+		queryURL.RawQuery = strings.Join(rawQueryFragments, "&")
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
 // NewGetInterfaceStatusRequest constructs an http.Request for the GetInterfaceStatus method
 func NewGetInterfaceStatusRequest(server string) (*http.Request, error) {
 	var err error
@@ -15949,6 +16404,60 @@ func NewGetUpsStatusRequest(server string) (*http.Request, error) {
 	queryURL, err := serverURL.Parse(operationPath)
 	if err != nil {
 		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewGetUsageRequest constructs an http.Request for the GetUsage method
+func NewGetUsageRequest(server string, params *GetUsageParams) (*http.Request, error) {
+	var err error
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/status/usage"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	if params != nil {
+		// queryValues collects non-styled parameters (passthrough, JSON)
+		// that are safe to round-trip through url.Values.Encode().
+		queryValues := queryURL.Query()
+		// rawQueryFragments collects pre-encoded query fragments from
+		// styled parameters, preserving literal commas as delimiters
+		// per the OpenAPI spec (e.g. "color=blue,black,brown").
+		var rawQueryFragments []string
+
+		if params.Range != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "range", *params.Range, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if encoded := queryValues.Encode(); encoded != "" {
+			rawQueryFragments = append(rawQueryFragments, encoded)
+		}
+		queryURL.RawQuery = strings.Join(rawQueryFragments, "&")
 	}
 
 	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
@@ -17429,6 +17938,13 @@ type ClientWithResponsesInterface interface {
 	// Corresponds with GET /events (the `GetEvents` operationId).
 	GetEventsWithResponse(ctx context.Context, params *GetEventsParams, reqEditors ...RequestEditorFn) (*GetEventsResponse, error)
 
+	// GetEventSummaryWithResponse How many events there were over time, and what they have most in common
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with GET /events/summary (the `GetEventSummary` operationId).
+	GetEventSummaryWithResponse(ctx context.Context, params *GetEventSummaryParams, reqEditors ...RequestEditorFn) (*GetEventSummaryResponse, error)
+
 	// RemoveInstalledAppWithResponse Take an app out of the draft
 	//
 	// Removes its containers, and the policies, services and address object that installing it
@@ -17842,6 +18358,16 @@ type ClientWithResponsesInterface interface {
 	// Corresponds with DELETE /status/guests/vouchers/{code} (the `DeleteVoucher` operationId).
 	DeleteVoucherWithResponse(ctx context.Context, code string, reqEditors ...RequestEditorFn) (*DeleteVoucherResponse, error)
 
+	// GetMeasurementsWithResponse Measurements over time, for graphs
+	//
+	// The firewall keeps an hour in steps of 10 seconds, a day in steps of 2 minutes, a week in steps
+	// of 15 minutes and 31 days in steps of an hour. A value is the average of its step.
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with GET /status/history (the `GetMeasurements` operationId).
+	GetMeasurementsWithResponse(ctx context.Context, params *GetMeasurementsParams, reqEditors ...RequestEditorFn) (*GetMeasurementsResponse, error)
+
 	// GetInterfaceStatusWithResponse Network ports present on the machine
 	//
 	// Returns a wrapper object for the known response body format(s).
@@ -17970,6 +18496,16 @@ type ClientWithResponsesInterface interface {
 	//
 	// Corresponds with GET /status/ups (the `GetUpsStatus` operationId).
 	GetUpsStatusWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*GetUpsStatusResponse, error)
+
+	// GetUsageWithResponse Devices, apps and destinations with the most traffic
+	//
+	// Connections are read twice a minute, so those that end between two readings are missing or
+	// count too little. Traffic between two inside networks counts for both devices.
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with GET /status/usage (the `GetUsage` operationId).
+	GetUsageWithResponse(ctx context.Context, params *GetUsageParams, reqEditors ...RequestEditorFn) (*GetUsageResponse, error)
 
 	// GetVpnStatusWithResponse VPN tunnels and who is connected
 	//
@@ -20152,6 +20688,54 @@ func (r GetEventsResponse) ContentType() string {
 	return ""
 }
 
+type GetEventSummaryResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *EventSummary
+	// JSONDefault the response for an HTTP default `application/json` response
+	JSONDefault *Error
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r GetEventSummaryResponse) GetJSON200() *EventSummary {
+	return r.JSON200
+}
+
+// GetJSONDefault returns the response for an HTTP default `application/json` response
+func (r GetEventSummaryResponse) GetJSONDefault() *Error {
+	return r.JSONDefault
+}
+
+// GetBody returns the raw response body bytes
+func (r GetEventSummaryResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r GetEventSummaryResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r GetEventSummaryResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r GetEventSummaryResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
 type RemoveInstalledAppResponse struct {
 	Body         []byte
 	HTTPResponse *http.Response
@@ -22241,6 +22825,54 @@ func (r DeleteVoucherResponse) ContentType() string {
 	return ""
 }
 
+type GetMeasurementsResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *Measurements
+	// JSONDefault the response for an HTTP default `application/json` response
+	JSONDefault *Error
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r GetMeasurementsResponse) GetJSON200() *Measurements {
+	return r.JSON200
+}
+
+// GetJSONDefault returns the response for an HTTP default `application/json` response
+func (r GetMeasurementsResponse) GetJSONDefault() *Error {
+	return r.JSONDefault
+}
+
+// GetBody returns the raw response body bytes
+func (r GetMeasurementsResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r GetMeasurementsResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r GetMeasurementsResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r GetMeasurementsResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
 type GetInterfaceStatusResponse struct {
 	Body         []byte
 	HTTPResponse *http.Response
@@ -23099,6 +23731,54 @@ func (r GetUpsStatusResponse) StatusCode() int {
 
 // ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
 func (r GetUpsStatusResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type GetUsageResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *Usage
+	// JSONDefault the response for an HTTP default `application/json` response
+	JSONDefault *Error
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r GetUsageResponse) GetJSON200() *Usage {
+	return r.JSON200
+}
+
+// GetJSONDefault returns the response for an HTTP default `application/json` response
+func (r GetUsageResponse) GetJSONDefault() *Error {
+	return r.JSONDefault
+}
+
+// GetBody returns the raw response body bytes
+func (r GetUsageResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r GetUsageResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r GetUsageResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r GetUsageResponse) ContentType() string {
 	if r.HTTPResponse != nil {
 		return r.HTTPResponse.Header.Get("Content-Type")
 	}
@@ -25006,6 +25686,19 @@ func (c *ClientWithResponses) GetEventsWithResponse(ctx context.Context, params 
 	return ParseGetEventsResponse(rsp)
 }
 
+// GetEventSummaryWithResponse How many events there were over time, and what they have most in common
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with GET /events/summary (the `GetEventSummary` operationId).
+func (c *ClientWithResponses) GetEventSummaryWithResponse(ctx context.Context, params *GetEventSummaryParams, reqEditors ...RequestEditorFn) (*GetEventSummaryResponse, error) {
+	rsp, err := c.GetEventSummary(ctx, params, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseGetEventSummaryResponse(rsp)
+}
+
 // RemoveInstalledAppWithResponse Take an app out of the draft
 //
 // Removes its containers, and the policies, services and address object that installing it
@@ -25731,6 +26424,22 @@ func (c *ClientWithResponses) DeleteVoucherWithResponse(ctx context.Context, cod
 	return ParseDeleteVoucherResponse(rsp)
 }
 
+// GetMeasurementsWithResponse Measurements over time, for graphs
+//
+// The firewall keeps an hour in steps of 10 seconds, a day in steps of 2 minutes, a week in steps
+// of 15 minutes and 31 days in steps of an hour. A value is the average of its step.
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with GET /status/history (the `GetMeasurements` operationId).
+func (c *ClientWithResponses) GetMeasurementsWithResponse(ctx context.Context, params *GetMeasurementsParams, reqEditors ...RequestEditorFn) (*GetMeasurementsResponse, error) {
+	rsp, err := c.GetMeasurements(ctx, params, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseGetMeasurementsResponse(rsp)
+}
+
 // GetInterfaceStatusWithResponse Network ports present on the machine
 //
 // Returns a wrapper object for the known response body format(s).
@@ -25966,6 +26675,22 @@ func (c *ClientWithResponses) GetUpsStatusWithResponse(ctx context.Context, reqE
 		return nil, err
 	}
 	return ParseGetUpsStatusResponse(rsp)
+}
+
+// GetUsageWithResponse Devices, apps and destinations with the most traffic
+//
+// Connections are read twice a minute, so those that end between two readings are missing or
+// count too little. Traffic between two inside networks counts for both devices.
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with GET /status/usage (the `GetUsage` operationId).
+func (c *ClientWithResponses) GetUsageWithResponse(ctx context.Context, params *GetUsageParams, reqEditors ...RequestEditorFn) (*GetUsageResponse, error) {
+	rsp, err := c.GetUsage(ctx, params, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseGetUsageResponse(rsp)
 }
 
 // GetVpnStatusWithResponse VPN tunnels and who is connected
@@ -27794,6 +28519,39 @@ func ParseGetEventsResponse(rsp *http.Response) (*GetEventsResponse, error) {
 	return response, nil
 }
 
+// ParseGetEventSummaryResponse parses an HTTP response from a GetEventSummaryWithResponse call
+func ParseGetEventSummaryResponse(rsp *http.Response) (*GetEventSummaryResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &GetEventSummaryResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest EventSummary
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSONDefault = &dest
+
+	}
+
+	return response, nil
+}
+
 // ParseRemoveInstalledAppResponse parses an HTTP response from a RemoveInstalledAppWithResponse call
 func ParseRemoveInstalledAppResponse(rsp *http.Response) (*RemoveInstalledAppResponse, error) {
 	bodyBytes, err := io.ReadAll(rsp.Body)
@@ -29241,6 +29999,39 @@ func ParseDeleteVoucherResponse(rsp *http.Response) (*DeleteVoucherResponse, err
 	return response, nil
 }
 
+// ParseGetMeasurementsResponse parses an HTTP response from a GetMeasurementsWithResponse call
+func ParseGetMeasurementsResponse(rsp *http.Response) (*GetMeasurementsResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &GetMeasurementsResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest Measurements
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSONDefault = &dest
+
+	}
+
+	return response, nil
+}
+
 // ParseGetInterfaceStatusResponse parses an HTTP response from a GetInterfaceStatusWithResponse call
 func ParseGetInterfaceStatusResponse(rsp *http.Response) (*GetInterfaceStatusResponse, error) {
 	bodyBytes, err := io.ReadAll(rsp.Body)
@@ -29818,6 +30609,39 @@ func ParseGetUpsStatusResponse(rsp *http.Response) (*GetUpsStatusResponse, error
 	switch {
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
 		var dest UpsStatus
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSONDefault = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseGetUsageResponse parses an HTTP response from a GetUsageWithResponse call
+func ParseGetUsageResponse(rsp *http.Response) (*GetUsageResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &GetUsageResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest Usage
 		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}
@@ -30703,6 +31527,9 @@ type ServerInterface interface {
 	// GetEvents Decisions of policies and alerts of intrusion prevention, newest first
 	// (GET /events)
 	GetEvents(w http.ResponseWriter, r *http.Request, params GetEventsParams)
+	// GetEventSummary How many events there were over time, and what they have most in common
+	// (GET /events/summary)
+	GetEventSummary(w http.ResponseWriter, r *http.Request, params GetEventSummaryParams)
 	// RemoveInstalledApp Take an app out of the draft
 	// (DELETE /installed-apps/{name})
 	RemoveInstalledApp(w http.ResponseWriter, r *http.Request, name string)
@@ -30841,6 +31668,9 @@ type ServerInterface interface {
 	// DeleteVoucher Withdraw a voucher
 	// (DELETE /status/guests/vouchers/{code})
 	DeleteVoucher(w http.ResponseWriter, r *http.Request, code string)
+	// GetMeasurements Measurements over time, for graphs
+	// (GET /status/history)
+	GetMeasurements(w http.ResponseWriter, r *http.Request, params GetMeasurementsParams)
 	// GetInterfaceStatus Network ports present on the machine
 	// (GET /status/interfaces)
 	GetInterfaceStatus(w http.ResponseWriter, r *http.Request)
@@ -30895,6 +31725,9 @@ type ServerInterface interface {
 	// GetUpsStatus State of the UPS
 	// (GET /status/ups)
 	GetUpsStatus(w http.ResponseWriter, r *http.Request)
+	// GetUsage Devices, apps and destinations with the most traffic
+	// (GET /status/usage)
+	GetUsage(w http.ResponseWriter, r *http.Request, params GetUsageParams)
 	// GetVpnStatus VPN tunnels and who is connected
 	// (GET /status/vpn)
 	GetVpnStatus(w http.ResponseWriter, r *http.Request)
@@ -31778,6 +32611,45 @@ func (siw *ServerInterfaceWrapper) GetEvents(w http.ResponseWriter, r *http.Requ
 		return
 	}
 
+	// ------------- Optional query parameter "since" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "since", r.URL.Query(), &params.Since, runtime.BindQueryParameterOptions{Type: "string", Format: "date-time"})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "since"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "since", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "until" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "until", r.URL.Query(), &params.Until, runtime.BindQueryParameterOptions{Type: "string", Format: "date-time"})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "until"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "until", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "before" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "before", r.URL.Query(), &params.Before, runtime.BindQueryParameterOptions{Type: "integer", Format: "int64"})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "before"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "before", Err: err})
+		}
+		return
+	}
+
 	// ------------- Optional query parameter "after" -------------
 
 	err = runtime.BindQueryParameterWithOptions("form", true, false, "after", r.URL.Query(), &params.After, runtime.BindQueryParameterOptions{Type: "integer", Format: "int64"})
@@ -31806,6 +32678,78 @@ func (siw *ServerInterfaceWrapper) GetEvents(w http.ResponseWriter, r *http.Requ
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.GetEvents(w, r, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// GetEventSummary operation middleware
+func (siw *ServerInterfaceWrapper) GetEventSummary(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params GetEventSummaryParams
+
+	// ------------- Optional query parameter "kind" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "kind", r.URL.Query(), &params.Kind, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "kind"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "kind", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "search" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "search", r.URL.Query(), &params.Search, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "search"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "search", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "since" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "since", r.URL.Query(), &params.Since, runtime.BindQueryParameterOptions{Type: "string", Format: "date-time"})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "since"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "since", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "until" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "until", r.URL.Query(), &params.Until, runtime.BindQueryParameterOptions{Type: "string", Format: "date-time"})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "until"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "until", Err: err})
+		}
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetEventSummary(w, r, params)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -32698,6 +33642,39 @@ func (siw *ServerInterfaceWrapper) DeleteVoucher(w http.ResponseWriter, r *http.
 	handler.ServeHTTP(w, r)
 }
 
+// GetMeasurements operation middleware
+func (siw *ServerInterfaceWrapper) GetMeasurements(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params GetMeasurementsParams
+
+	// ------------- Optional query parameter "range" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "range", r.URL.Query(), &params.Range, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "range"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "range", Err: err})
+		}
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetMeasurements(w, r, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // GetInterfaceStatus operation middleware
 func (siw *ServerInterfaceWrapper) GetInterfaceStatus(w http.ResponseWriter, r *http.Request) {
 
@@ -32973,6 +33950,39 @@ func (siw *ServerInterfaceWrapper) GetUpsStatus(w http.ResponseWriter, r *http.R
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.GetUpsStatus(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// GetUsage operation middleware
+func (siw *ServerInterfaceWrapper) GetUsage(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params GetUsageParams
+
+	// ------------- Optional query parameter "range" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "range", r.URL.Query(), &params.Range, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "range"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "range", Err: err})
+		}
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetUsage(w, r, params)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -33685,6 +34695,8 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 	m.HandleFunc(http.MethodDelete+" "+options.BaseURL+"/status/connections", wrapper.ClearConnections)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/status/connections", wrapper.GetConnections)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/status/traffic", wrapper.GetTraffic)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/status/history", wrapper.GetMeasurements)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/status/usage", wrapper.GetUsage)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/status/dynamic-dns", wrapper.GetDynamicDns)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/status/alerts", wrapper.GetAlerts)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/tools/alert-test", wrapper.TestAlert)
@@ -33698,6 +34710,7 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/updates/install", wrapper.InstallUpdate)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/updates/start", wrapper.StartSystem)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/events", wrapper.GetEvents)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/events/summary", wrapper.GetEventSummary)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/metrics", wrapper.GetMetrics)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/status/telemetry", wrapper.GetTelemetryStatus)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/apps", wrapper.GetApps)
@@ -35309,6 +36322,45 @@ type GetEventsdefaultJSONResponse struct {
 }
 
 func (response GetEventsdefaultJSONResponse) VisitGetEventsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetEventSummaryRequestObject struct {
+	Params GetEventSummaryParams
+}
+
+type GetEventSummaryResponseObject interface {
+	VisitGetEventSummaryResponse(w http.ResponseWriter) error
+}
+
+type GetEventSummary200JSONResponse EventSummary
+
+func (response GetEventSummary200JSONResponse) VisitGetEventSummaryResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetEventSummarydefaultJSONResponse struct {
+	Body       Error
+	StatusCode int
+}
+
+func (response GetEventSummarydefaultJSONResponse) VisitGetEventSummaryResponse(w http.ResponseWriter) error {
 
 	var buf bytes.Buffer
 	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
@@ -37011,6 +38063,45 @@ func (response DeleteVoucherdefaultJSONResponse) VisitDeleteVoucherResponse(w ht
 	return err
 }
 
+type GetMeasurementsRequestObject struct {
+	Params GetMeasurementsParams
+}
+
+type GetMeasurementsResponseObject interface {
+	VisitGetMeasurementsResponse(w http.ResponseWriter) error
+}
+
+type GetMeasurements200JSONResponse Measurements
+
+func (response GetMeasurements200JSONResponse) VisitGetMeasurementsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetMeasurementsdefaultJSONResponse struct {
+	Body       Error
+	StatusCode int
+}
+
+func (response GetMeasurementsdefaultJSONResponse) VisitGetMeasurementsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
 type GetInterfaceStatusRequestObject struct {
 }
 
@@ -37685,6 +38776,45 @@ type GetUpsStatusdefaultJSONResponse struct {
 }
 
 func (response GetUpsStatusdefaultJSONResponse) VisitGetUpsStatusResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetUsageRequestObject struct {
+	Params GetUsageParams
+}
+
+type GetUsageResponseObject interface {
+	VisitGetUsageResponse(w http.ResponseWriter) error
+}
+
+type GetUsage200JSONResponse Usage
+
+func (response GetUsage200JSONResponse) VisitGetUsageResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetUsagedefaultJSONResponse struct {
+	Body       Error
+	StatusCode int
+}
+
+func (response GetUsagedefaultJSONResponse) VisitGetUsageResponse(w http.ResponseWriter) error {
 
 	var buf bytes.Buffer
 	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
@@ -38725,6 +39855,9 @@ type StrictServerInterface interface {
 	// GetEvents Decisions of policies and alerts of intrusion prevention, newest first
 	// (GET /events)
 	GetEvents(ctx context.Context, request GetEventsRequestObject) (GetEventsResponseObject, error)
+	// GetEventSummary How many events there were over time, and what they have most in common
+	// (GET /events/summary)
+	GetEventSummary(ctx context.Context, request GetEventSummaryRequestObject) (GetEventSummaryResponseObject, error)
 	// RemoveInstalledApp Take an app out of the draft
 	// (DELETE /installed-apps/{name})
 	RemoveInstalledApp(ctx context.Context, request RemoveInstalledAppRequestObject) (RemoveInstalledAppResponseObject, error)
@@ -38863,6 +39996,9 @@ type StrictServerInterface interface {
 	// DeleteVoucher Withdraw a voucher
 	// (DELETE /status/guests/vouchers/{code})
 	DeleteVoucher(ctx context.Context, request DeleteVoucherRequestObject) (DeleteVoucherResponseObject, error)
+	// GetMeasurements Measurements over time, for graphs
+	// (GET /status/history)
+	GetMeasurements(ctx context.Context, request GetMeasurementsRequestObject) (GetMeasurementsResponseObject, error)
 	// GetInterfaceStatus Network ports present on the machine
 	// (GET /status/interfaces)
 	GetInterfaceStatus(ctx context.Context, request GetInterfaceStatusRequestObject) (GetInterfaceStatusResponseObject, error)
@@ -38917,6 +40053,9 @@ type StrictServerInterface interface {
 	// GetUpsStatus State of the UPS
 	// (GET /status/ups)
 	GetUpsStatus(ctx context.Context, request GetUpsStatusRequestObject) (GetUpsStatusResponseObject, error)
+	// GetUsage Devices, apps and destinations with the most traffic
+	// (GET /status/usage)
+	GetUsage(ctx context.Context, request GetUsageRequestObject) (GetUsageResponseObject, error)
 	// GetVpnStatus VPN tunnels and who is connected
 	// (GET /status/vpn)
 	GetVpnStatus(ctx context.Context, request GetVpnStatusRequestObject) (GetVpnStatusResponseObject, error)
@@ -40132,6 +41271,32 @@ func (sh *strictHandler) GetEvents(w http.ResponseWriter, r *http.Request, param
 	}
 }
 
+// GetEventSummary operation middleware
+func (sh *strictHandler) GetEventSummary(w http.ResponseWriter, r *http.Request, params GetEventSummaryParams) {
+	var request GetEventSummaryRequestObject
+
+	request.Params = params
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.GetEventSummary(ctx, request.(GetEventSummaryRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "GetEventSummary")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(GetEventSummaryResponseObject); ok {
+		if err := validResponse.VisitGetEventSummaryResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
 // RemoveInstalledApp operation middleware
 func (sh *strictHandler) RemoveInstalledApp(w http.ResponseWriter, r *http.Request, name string) {
 	var request RemoveInstalledAppRequestObject
@@ -41308,6 +42473,32 @@ func (sh *strictHandler) DeleteVoucher(w http.ResponseWriter, r *http.Request, c
 	}
 }
 
+// GetMeasurements operation middleware
+func (sh *strictHandler) GetMeasurements(w http.ResponseWriter, r *http.Request, params GetMeasurementsParams) {
+	var request GetMeasurementsRequestObject
+
+	request.Params = params
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.GetMeasurements(ctx, request.(GetMeasurementsRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "GetMeasurements")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(GetMeasurementsResponseObject); ok {
+		if err := validResponse.VisitGetMeasurementsResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
 // GetInterfaceStatus operation middleware
 func (sh *strictHandler) GetInterfaceStatus(w http.ResponseWriter, r *http.Request) {
 	var request GetInterfaceStatusRequestObject
@@ -41735,6 +42926,32 @@ func (sh *strictHandler) GetUpsStatus(w http.ResponseWriter, r *http.Request) {
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(GetUpsStatusResponseObject); ok {
 		if err := validResponse.VisitGetUpsStatusResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// GetUsage operation middleware
+func (sh *strictHandler) GetUsage(w http.ResponseWriter, r *http.Request, params GetUsageParams) {
+	var request GetUsageRequestObject
+
+	request.Params = params
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.GetUsage(ctx, request.(GetUsageRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "GetUsage")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(GetUsageResponseObject); ok {
+		if err := validResponse.VisitGetUsageResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {

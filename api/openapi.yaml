@@ -1222,6 +1222,40 @@ paths:
                 type: array
                 items: { $ref: '#/components/schemas/DeviceTraffic' }
         default: { $ref: '#/components/responses/Error' }
+  /status/history:
+    get:
+      operationId: getMeasurements
+      tags: [status]
+      summary: Measurements over time, for graphs
+      description: |
+        The firewall keeps an hour in steps of 10 seconds, a day in steps of 2 minutes, a week in steps
+        of 15 minutes and 31 days in steps of an hour. A value is the average of its step.
+      parameters:
+        - { name: range, in: query, description: 'How far back, an hour unless you say otherwise', schema: { $ref: '#/components/schemas/HistoryRange' } }
+      responses:
+        '200':
+          description: Measurements, the oldest first
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Measurements' }
+        default: { $ref: '#/components/responses/Error' }
+  /status/usage:
+    get:
+      operationId: getUsage
+      tags: [status]
+      summary: Devices, apps and destinations with the most traffic
+      description: |
+        Connections are read twice a minute, so those that end between two readings are missing or
+        count too little. Traffic between two inside networks counts for both devices.
+      parameters:
+        - { name: range, in: query, description: 'How far back, an hour unless you say otherwise', schema: { $ref: '#/components/schemas/HistoryRange' } }
+      responses:
+        '200':
+          description: The ten largest of each
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Usage' }
+        default: { $ref: '#/components/responses/Error' }
   /status/dynamic-dns:
     get:
       operationId: getDynamicDns
@@ -1429,7 +1463,10 @@ paths:
       summary: Decisions of policies and alerts of intrusion prevention, newest first
       parameters:
         - { name: kind, in: query, description: Only events of this kind, schema: { $ref: '#/components/schemas/EventKind' } }
-        - { name: search, in: query, description: 'Only events with this text in an address, policy or signature', schema: { type: string, maxLength: 200 } }
+        - { $ref: '#/components/parameters/EventSearch' }
+        - { $ref: '#/components/parameters/EventsSince' }
+        - { $ref: '#/components/parameters/EventsUntil' }
+        - { name: before, in: query, description: Only events with a lower id. Send the lowest id you have to get older ones, schema: { type: integer, format: int64 } }
         - { name: after, in: query, description: Only events with a higher id. Send the highest id you have to follow the log, schema: { type: integer, format: int64 } }
         - { name: limit, in: query, description: At most this many, schema: { type: integer, minimum: 1, maximum: 1000, default: 100 } }
       responses:
@@ -1440,6 +1477,23 @@ paths:
               schema:
                 type: array
                 items: { $ref: '#/components/schemas/Event' }
+        default: { $ref: '#/components/responses/Error' }
+  /events/summary:
+    get:
+      operationId: getEventSummary
+      tags: [status]
+      summary: How many events there were over time, and what they have most in common
+      parameters:
+        - { name: kind, in: query, description: Only events of this kind, schema: { $ref: '#/components/schemas/EventKind' } }
+        - { $ref: '#/components/parameters/EventSearch' }
+        - { $ref: '#/components/parameters/EventsSince' }
+        - { $ref: '#/components/parameters/EventsUntil' }
+      responses:
+        '200':
+          description: Answer
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/EventSummary' }
         default: { $ref: '#/components/responses/Error' }
   /metrics:
     get:
@@ -1916,6 +1970,19 @@ paths:
             application/x-apple-aspen-config: { schema: { type: string, format: binary } }
         default: { $ref: '#/components/responses/Error' }
 components:
+  parameters:
+    EventSearch:
+      name: search
+      in: query
+      description: |
+        Only events that have all these words, in any place. `field:value` asks for one field, such as
+        `policy:guest`, `source:192.168.1.0/24`, `action:blocked`, `app:youtube*` or `policy:none`, and `-` in
+        front of a word leaves events out. Quotation marks keep words together. The fields are kind,
+        action, policy, source, destination, address, port, protocol, app, in, out, interface, signature,
+        severity, category, server, service, list, name and decryption.
+      schema: { type: string, maxLength: 1000 }
+    EventsSince: { name: since, in: query, description: Only events from this time on, schema: { type: string, format: date-time } }
+    EventsUntil: { name: until, in: query, description: Only events before this time, schema: { type: string, format: date-time } }
   securitySchemes:
     bearer: { type: http, scheme: bearer }
     cookie: { type: apiKey, in: cookie, name: __Host-ngfw }
@@ -2601,6 +2668,106 @@ components:
           type: array
           description: Everything suspicious in the request, the worst first. The first is also the signature
           items: { $ref: '#/components/schemas/WebFinding' }
+    EventSummary:
+      type: object
+      required: [total, from, stepSeconds, bars, top]
+      properties:
+        total: { type: integer, description: Events that match }
+        from: { type: string, format: date-time, description: Beginning of the first bar. Older events are no longer in memory }
+        stepSeconds: { type: integer, description: Time of one bar }
+        bars:
+          type: array
+          items: { $ref: '#/components/schemas/EventBar' }
+        top:
+          type: array
+          items: { $ref: '#/components/schemas/EventTop' }
+    EventBar:
+      type: object
+      required: [allowed, blocked, other]
+      properties:
+        allowed: { type: integer }
+        blocked: { type: integer, description: 'Dropped, refused or stopped' }
+        other: { type: integer, description: Alerts and events of the firewall itself }
+    EventTop:
+      type: object
+      required: [field, values]
+      properties:
+        field: { type: string, description: 'Field of the search, such as source' }
+        values:
+          type: array
+          description: The most frequent first
+          items: { $ref: '#/components/schemas/EventCount' }
+    EventCount:
+      type: object
+      required: [value, count]
+      properties:
+        value: { type: string }
+        label: { type: string, description: What the value means, such as the text of a signature }
+        count: { type: integer }
+    HistoryRange:
+      type: string
+      enum: [hour, day, week, month]
+    Measurements:
+      type: object
+      required: [from, stepSeconds, interfaces, machine, log]
+      properties:
+        from: { type: string, format: date-time, description: Time of the first value }
+        stepSeconds: { type: integer, description: Time from one value to the next }
+        interfaces:
+          type: array
+          items: { $ref: '#/components/schemas/InterfaceMeasurements' }
+        machine: { $ref: '#/components/schemas/MachineMeasurements' }
+        log: { $ref: '#/components/schemas/LogMeasurements' }
+    Values:
+      type: array
+      description: One for each step. It is -1 where nothing was measured
+      items: { type: number, format: double }
+    InterfaceMeasurements:
+      type: object
+      required: [name, receive, send]
+      description: Bits per second
+      properties:
+        name: { type: string }
+        receive: { $ref: '#/components/schemas/Values' }
+        send: { $ref: '#/components/schemas/Values' }
+    MachineMeasurements:
+      type: object
+      required: [processor, memory, connections, temperature]
+      description: What is empty cannot be measured on this machine
+      properties:
+        processor: { $ref: '#/components/schemas/Values', description: Percent of all cores }
+        memory: { $ref: '#/components/schemas/Values', description: Percent in use }
+        connections: { $ref: '#/components/schemas/Values', description: Tracked connections }
+        temperature: { $ref: '#/components/schemas/Values', description: Degrees Celsius of the processor }
+    LogMeasurements:
+      type: object
+      required: [allowed, blocked, alerts]
+      description: Events in the log per minute
+      properties:
+        allowed: { $ref: '#/components/schemas/Values' }
+        blocked: { $ref: '#/components/schemas/Values', description: 'Dropped, refused or stopped' }
+        alerts: { $ref: '#/components/schemas/Values', description: 'Attack alerts, also of attacks that were stopped' }
+    Usage:
+      type: object
+      required: [devices, apps, destinations]
+      properties:
+        devices:
+          type: array
+          items: { $ref: '#/components/schemas/UsageEntry' }
+        apps:
+          type: array
+          items: { $ref: '#/components/schemas/UsageEntry' }
+        destinations:
+          type: array
+          items: { $ref: '#/components/schemas/UsageEntry' }
+    UsageEntry:
+      type: object
+      required: [key, receivedBytes, sentBytes]
+      properties:
+        key: { type: string, description: 'Address, or name of the app. An app that is not known has its protocol and port, such as tcp 443' }
+        name: { type: string, description: Name of the device }
+        receivedBytes: { type: integer, format: int64, description: Received by the inside }
+        sentBytes: { type: integer, format: int64, description: Sent by the inside }
     WebFinding:
       type: object
       required: [rule, message, severity]
