@@ -1,15 +1,15 @@
 import { useQuery } from "@tanstack/react-query";
-import type { Config } from "../api";
 import { client, take } from "../api";
 import { CollectionPage, Words } from "../collection";
 import { choices, type Field, type Item } from "../form";
+import { making } from "../making";
 import { Tag, when } from "../ui";
 import { descriptionField, disabledField, nameColumn, nameField, names } from "./collections";
-import { fixedObjects } from "../objects";
+import { dynamicObjects, fixedObjects } from "../objects";
 import { live as onFirewall } from "../scope";
 
 const is = (...t: string[]) => (i: Item) => t.includes(String(i.type));
-const actions = (c: Config) => (c.actions ?? []).map((a) => ({ value: a.name }));
+const actions = making((c) => (c.actions ?? []).map((a) => ({ value: a.name })), "actions");
 const label = (options: { value: string; label: string }[], v: unknown) => options.find((o) => o.value === v)?.label ?? String(v);
 
 const tests = [
@@ -101,8 +101,8 @@ export const Actions = () => (
       { key: "type", label: "What it does", type: "choice", options: () => kinds },
       { key: "url", label: "Web address", type: "password", show: is("webhook"), help: "Gets a JSON message. Kept secret, because such addresses often hold a key" },
       { key: "text", label: "Extra text", show: is("alert", "webhook") },
-      { key: "interface", label: "Interface", type: "choice", show: is("reconnect"), options: (c) => c.interfaces.filter((i) => i.type === "pppoe" || i.mode === "dhcp").map((i) => ({ value: i.name })) },
-      { key: "object", label: "Object", type: "choice", show: is("add-address", "remove-address"), options: (c) => c.addresses.filter((a) => a.type === "dynamic").map((a) => ({ value: a.name })) },
+      { key: "interface", label: "Interface", type: "choice", show: is("reconnect"), options: making((c) => c.interfaces.filter((i) => i.type === "pppoe" || i.mode === "dhcp").map((i) => ({ value: i.name })), { kind: "interfaces", with: { type: "pppoe" } }) },
+      { key: "object", label: "Object", type: "choice", show: is("add-address", "remove-address"), options: dynamicObjects },
       { key: "address", label: "Address", show: is("add-address", "remove-address"), help: "Host, network or range" },
     ]}
   />

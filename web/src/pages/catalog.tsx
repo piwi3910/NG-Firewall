@@ -3,6 +3,7 @@ import { ArrowUp, Download, ExternalLink, Trash2 } from "lucide-react";
 import { type ReactNode, useState } from "react";
 import { client, take, useAction, useDraft, useRights } from "../api";
 import { type Field, Input, type Item } from "../form";
+import { making } from "../making";
 import type { components } from "../schema";
 import { bytes, Button, Cell, Check, Dialog, IconButton, Notice, PageHead, Panel, Table, Tag } from "../ui";
 import { names } from "./collections";
@@ -49,7 +50,7 @@ function Install({ app, onClose }: { app: App; onClose: () => void }) {
       label: "Network",
       type: "choice",
       none: "A network of its own for apps",
-      options: (c) => c.interfaces.filter((i) => i.type === "bridge" && i.mode === "static" && i.name !== "apps").map((i) => ({ value: i.name })),
+      options: making((c) => c.interfaces.filter((i) => i.type === "bridge" && i.mode === "static" && i.name !== "apps").map((i) => ({ value: i.name })), { kind: "interfaces", with: { type: "bridge", mode: "static" } }),
       help: "Apart from your devices, or in the network of one of your bridges",
     },
     { key: "address", label: "Address", placeholder: "A free one" },
