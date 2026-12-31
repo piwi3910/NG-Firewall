@@ -1341,6 +1341,75 @@ paths:
       responses:
         '204': { description: Sent }
         default: { $ref: '#/components/responses/Error' }
+  /tools/telegram-chats:
+    post:
+      operationId: findTelegramChats
+      tags: [status]
+      summary: Chats that wrote to a Telegram bot lately
+      description: Send your bot a message first. Uses the token in the draft if none is given.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                name: { type: string, description: Name of an alert in the draft that has the token }
+                token: { type: string, format: password }
+      responses:
+        '200':
+          description: Chats
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: '#/components/schemas/TelegramChat' }
+        default: { $ref: '#/components/responses/Error' }
+  /status/backups:
+    get:
+      operationId: getBackups
+      tags: [status]
+      summary: Copies of the configuration outside the firewall
+      responses:
+        '200':
+          description: State
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/BackupsStatus' }
+        default: { $ref: '#/components/responses/Error' }
+  /tools/backup-copy:
+    post:
+      operationId: copyBackup
+      tags: [configuration]
+      summary: Store a copy of the running configuration now
+      description: Uses the settings in the draft, so they can be tried before a commit.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [name]
+              properties:
+                name: { type: string, description: Name of the place }
+      responses:
+        '200':
+          description: Stored
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/BackupPlaceStatus' }
+        default: { $ref: '#/components/responses/Error' }
+  /tools/backup-key/{name}:
+    delete:
+      operationId: forgetBackupKey
+      tags: [configuration]
+      summary: Forget the remembered key of an sftp server
+      description: The next connection remembers the key that the server shows then.
+      parameters:
+        - { name: name, in: path, required: true, schema: { type: string } }
+      responses:
+        '204': { description: Forgotten }
+        default: { $ref: '#/components/responses/Error' }
   /status/address-plan:
     get:
       operationId: getAddressPlan
@@ -2792,8 +2861,18 @@ components:
         time: { type: string, format: date-time }
         event: { type: string }
         message: { type: string }
+        name: { type: string, description: What it is about }
         resolved: { type: boolean, description: The event reports that a problem is over }
+        rule: { type: string, description: Notification rule that sent it }
+        importance: { type: string, enum: [low, normal, high] }
+        sentTo: { type: array, description: Alerts that got the message, items: { type: string } }
         error: { type: string, description: Why the message could not be sent yet }
+    TelegramChat:
+      type: object
+      required: [id, title]
+      properties:
+        id: { type: string }
+        title: { type: string, description: Name of the person or group }
     PolicyTest:
       type: object
       required: [source, destination, protocol]
@@ -3665,6 +3744,18 @@ components:
           x-cli-key: name
           description: Where to send a message when something needs attention
           items: { $ref: '#/components/schemas/AlertTarget' }
+        notificationRules:
+          type: array
+          x-cli-name: notification-rule
+          x-cli-key: name
+          description: If this happens, then tell these alerts
+          items: { $ref: '#/components/schemas/NotificationRule' }
+        backups:
+          type: array
+          x-cli-name: backup
+          x-cli-key: name
+          description: Places outside the firewall that get a copy of the configuration after each change
+          items: { $ref: '#/components/schemas/BackupPlace' }
         ips: { $ref: '#/components/schemas/Ips' }
         dnsFilter: { $ref: '#/components/schemas/DnsFilter' }
         decryption: { $ref: '#/components/schemas/Decryption' }
@@ -3879,7 +3970,7 @@ components:
           type: string
           enum: [admin, operator, viewer]
           x-cli-name: server-role
-          description: Client - the most that people signed in at the server may do on this firewall. Empty means admin. Below admin, the server cannot change groups, sign-in, the SSH bastion and the assistant either
+          description: Client - the most that people signed in at the server may do on this firewall. Empty means admin. Below admin, the server cannot change groups, sign-in, the SSH bastion, the assistant and backups either
     ManagedFirewall:
       type: object
       required: [name]
@@ -4212,8 +4303,8 @@ components:
           type: string
           enum: [oidc, saml, ldap, radius]
           default: oidc
-          description: OpenID Connect, such as Google, SAML, LDAP including Active Directory, or RADIUS. LDAP and RADIUS check the passwords people type on the sign-in page of this firewall
-        issuer: { type: string, description: 'OpenID Connect - address of the service, such as https://accounts.google.com' }
+          description: OpenID Connect, such as Google or Microsoft 365, SAML, LDAP including Active Directory, or RADIUS. LDAP and RADIUS check the passwords people type on the sign-in page of this firewall
+        issuer: { type: string, description: 'OpenID Connect - address of the service, such as https://accounts.google.com, or https://login.microsoftonline.com/TENANT-ID/v2.0 for Microsoft 365' }
         clientId: { type: string, x-cli-name: client-id, description: OpenID Connect - identifier the service gave this firewall }
         clientSecret: { type: string, format: password, x-cli-name: client-secret, description: OpenID Connect - secret the service gave this firewall }
         metadataUrl: { type: string, x-cli-name: metadata-url, description: SAML - address of the description of the service }
@@ -5848,42 +5939,74 @@ components:
           description: Interfaces with television receivers
           items: { type: string }
         ipv6: { type: boolean, description: Also pass on IPv6 multicast (MLD) }
+    AlertKind:
+      type: string
+      enum: [link, fault, service, commit, sign-in, storage, monitor, schedule, power, mobile, threat, attack, quarantine, update, access, module, container, certificate, signatures, sdwan, cluster, firewall, shared-configuration, assistant, ssh-host-key, backup]
+      description: |
+        Link is an interface that goes down or comes back, fault is
+        a configuration that could not be applied, service is a service that stopped, commit is a new
+        configuration, sign-in is repeated failed sign-ins, storage is a disk that
+        fills up, monitor is a monitor that goes down or comes back, schedule is an alert sent by a schedule,
+        power is a power cut and other news of the UPS, mobile is a mobile connection that takes over,
+        threat is a device inside that tries to reach a dangerous address, attack is one that intrusion
+        prevention found in what a device inside sends or could not stop from outside, or a connection
+        to a decoy, quarantine is a device that is cut off or released,
+        update is a newer version, or how a change to one ended, access is a user or VPN device whose time is over,
+        module is an optional feature that stops working, container is one of your containers that does,
+        certificate is one that was received or could not be, signatures is a failed download for
+        intrusion prevention, sdwan is a line or site that goes down or comes back, cluster is news of
+        the members, firewall is a managed firewall that comes or goes, shared-configuration is one from the
+        central server that was refused, assistant is what the AI assistant noticed, ssh-host-key is
+        a server behind the SSH bastion with another key, backup is a copy of the configuration that
+        could not be stored elsewhere
     AlertTarget:
       type: object
       required: [name, type]
       properties:
         name: { $ref: '#/components/schemas/Name' }
-        type: { type: string, enum: [email, webhook], default: email, description: How to send the message }
+        type:
+          type: string
+          enum: [email, microsoft365, google, ntfy, telegram, pushover, whatsapp, sms, slack, teams, google-chat, discord, matrix, gotify, pagerduty, webhook]
+          default: email
+          description: |
+            How to send the message. Email uses a mail server, microsoft365 and google the mail of your company
+            without one. Ntfy, telegram, pushover and gotify are apps for a phone. Whatsapp needs a business
+            account at Meta, sms an account at Twilio. Slack, teams, google-chat, discord and matrix are chats,
+            and pagerduty calls who is on duty
         events:
           type: array
           x-cli-name: event
-          description: |
-            What to tell about. Empty means everything. Link is an interface that goes down or comes back, fault is
-            a configuration that could not be applied, service is a service that stopped, commit is a new
-            configuration, sign-in is repeated failed sign-ins, storage is a disk that
-            fills up, monitor is a monitor that goes down or comes back, schedule is an alert sent by a schedule,
-            power is a power cut and other news of the UPS, mobile is a mobile connection that takes over,
-            threat is a device inside that tries to reach a dangerous address, attack is one that intrusion
-            prevention found in what a device inside sends or could not stop from outside, or a connection
-            to a decoy, quarantine is a device that is cut off or released,
-            update is a newer version, or how a change to one ended, access is a user or VPN device whose time is over,
-            module is an optional feature that stops working, container is one of your containers that does,
-            certificate is one that was received or could not be, signatures is a failed download for
-            intrusion prevention, sdwan is a line or site that goes down or comes back, cluster is news of
-            the members, firewall is a managed firewall that comes or goes, shared-configuration is one from the
-            central server that was refused, assistant is what the AI assistant noticed, ssh-host-key is
-            a server behind the SSH bastion with another key
-          items: { type: string, enum: [link, fault, service, commit, sign-in, storage, monitor, schedule, power, mobile, threat, attack, quarantine, update, access, module, container, certificate, signatures, sdwan, cluster, firewall, shared-configuration, assistant, ssh-host-key] }
+          description: What to tell about. Empty means everything
+          items: { $ref: '#/components/schemas/AlertKind' }
+        rulesOnly: { type: boolean, x-cli-name: rules-only, description: Only send what notification rules send here }
         url:
           type: string
           format: password
-          description: Address of the webhook. It is stored as a secret because it often holds a key
+          description: |
+            Address of the webhook, also for slack, teams, google-chat and discord. For ntfy the address of the
+            topic, such as https://ntfy.sh/fw-k3v9x2mq7t, for matrix and gotify the one of the server. It is
+            stored as a secret, because whoever knows it can often use it
+        token:
+          type: string
+          format: password
+          description: |
+            Secret the service gave you. Token of the telegram bot, the pushover or gotify application, the
+            matrix user, whatsapp or sms, client secret for microsoft365, key file of the service account for
+            google, integration key for pagerduty. For ntfy, only if the server wants one
+        account:
+          type: string
+          description: Client ID of the application for microsoft365, ID of the phone number for whatsapp, or account SID for sms
+        tenant: { type: string, description: Directory (tenant) ID of microsoft365 }
+        template:
+          type: string
+          description: Name of the message template for whatsapp that Meta approved. Its text has one variable, which gets the message
+        language: { type: string, description: Language of that template. Empty means en }
         recipients:
           type: array
           x-cli-name: recipient
-          description: E-mail addresses to send to
+          description: Who gets it. E-mail addresses, numbers of telegram chats, user keys of pushover, rooms of matrix, or phone numbers such as +971501234567
           items: { type: string }
-        sender: { type: string, description: E-mail address to send from }
+        sender: { type: string, description: 'E-mail address to send from, or phone number for sms' }
         server: { type: string, description: 'Mail server with optional port, such as smtp.gmail.com:587' }
         security:
           type: string
@@ -5896,6 +6019,98 @@ components:
           format: password
           description: Password for the mail server. Reads return ******** and sending that back keeps the stored password
         disabled: { type: boolean, description: Turn off without deleting }
+    NotificationRule:
+      type: object
+      required: [name]
+      description: If this happens, then tell these. It looks at events of the firewall or at entries of the log
+      properties:
+        name: { $ref: '#/components/schemas/Name' }
+        disabled: { type: boolean, description: Turn off without deleting }
+        events:
+          type: array
+          x-cli-name: event
+          description: Events of the firewall that count
+          items: { $ref: '#/components/schemas/AlertKind' }
+        log:
+          type: string
+          description: |
+            Entries of the log that count, written like a search on the log page, such as
+            "action:blocked policy:guest port:22". Instead of events
+        count: { type: integer, minimum: 1, maximum: 100000, description: Only after so many of them. Empty means 1 }
+        minutes: { type: integer, minimum: 1, maximum: 1440, description: They must happen within this many minutes. Empty means 10 }
+        quietMinutes:
+          type: integer
+          minimum: 0
+          maximum: 10080
+          x-cli-name: quiet-minutes
+          description: |
+            After a message, wait this many minutes before the next one, which then tells how many there were.
+            Empty means 10 for the log, and no wait for events
+        to:
+          type: array
+          x-ref: [alerts]
+          description: Alerts that get the message
+          items: { type: string }
+        importance:
+          type: string
+          enum: [low, normal, high]
+          description: How much a phone draws attention. Low makes no sound. Empty means what fits the event
+        text: { type: string, maxLength: 300, description: What the message says before the details. Empty means the name of the rule }
+    BackupPlace:
+      type: object
+      required: [name, type]
+      properties:
+        name: { $ref: '#/components/schemas/Name' }
+        type:
+          type: string
+          enum: [sftp, webdav, s3]
+          default: sftp
+          description: How to reach it. Sftp is a NAS or server with SSH, webdav is a NAS or a service such as Nextcloud, s3 is storage of Amazon and many others
+        server: { type: string, description: 'Name or address of the sftp server, with an optional port, such as nas.example.com:22' }
+        url: { type: string, description: 'Address of the webdav folder, or of the s3 service, such as https://s3.eu-central-1.amazonaws.com' }
+        bucket: { type: string, description: Bucket of the s3 service }
+        region: { type: string, description: Region of the s3 service. Empty means us-east-1 }
+        folder: { type: string, description: 'Folder that exists already, for sftp seen from where the user starts. For s3 it is made. Empty means the first one' }
+        username: { type: string, description: User name, or the access key of s3 }
+        password:
+          type: string
+          format: password
+          description: Password, or the secret key of s3. Without one, sftp signs in with the key of the firewall, which show backups prints
+        hostKey: { type: string, x-cli-name: host-key, description: 'Public key of the sftp server. Empty means the one it shows first, which is then remembered' }
+        certificate: { type: string, description: 'SHA-256 fingerprint of the certificate of a webdav or s3 server that made its own. Empty means that a known authority must have signed it' }
+        filePassword:
+          type: string
+          format: password
+          x-cli-name: file-password
+          description: Protects the copies, with at least 10 characters. You need it to use one. Keep it somewhere else than on this firewall
+        encrypt:
+          type: string
+          enum: [secrets, everything]
+          default: secrets
+          description: With secrets the copies can be read and only passwords and keys in them are encrypted. With everything the place learns nothing about your network
+        keep: { type: integer, minimum: 1, maximum: 1000, default: 30, description: How many copies stay. Older ones of this firewall are removed }
+        disabled: { type: boolean, description: Turn off without deleting }
+    BackupPlaceStatus:
+      type: object
+      required: [name, current]
+      properties:
+        name: { type: string }
+        current: { type: boolean, description: The running configuration is there }
+        version: { type: integer, description: Version of the newest copy }
+        time: { type: string, format: date-time, description: When the newest copy was stored }
+        file: { type: string, description: Name of the newest copy }
+        checked: { type: string, format: date-time, description: When the firewall last saw it there }
+        copies: { type: integer, description: Copies of this firewall that are there }
+        hostKey: { type: string, description: Key that the sftp server showed }
+        error: { type: string, description: Why it does not work. It is tried again }
+    BackupsStatus:
+      type: object
+      required: [places, publicKey]
+      properties:
+        places:
+          type: array
+          items: { $ref: '#/components/schemas/BackupPlaceStatus' }
+        publicKey: { type: string, description: Key with which the firewall signs in to sftp servers without a password }
     ThreatBlocking:
       type: object
       x-cli-name: threat-blocking

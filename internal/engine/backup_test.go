@@ -45,6 +45,27 @@ func TestBackup(t *testing.T) {
 		t.Error("a secret can be read in the file")
 	}
 
+	if _, err := old.HiddenBackup(""); err == nil {
+		t.Error("everything is encrypted without a password")
+	}
+	hidden, err := old.HiddenBackup("a long password")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if strings.Contains(hidden, "pppoe") {
+		t.Errorf("not everything is encrypted:\n%s", hidden)
+	}
+	third := open(t, t.TempDir(), &fakeSystem{})
+	if _, err := third.LoadFile(hidden, "another password"); err != ErrWrongPassword {
+		t.Error(err)
+	}
+	if _, err := third.LoadFile(hidden, ""); err != ErrNoPassword {
+		t.Error(err)
+	}
+	if d, err := third.LoadFile(hidden, "a long password"); err != nil || len(d.Config.Interfaces) != len(old.Draft().Config.Interfaces) {
+		t.Error(err)
+	}
+
 	other := open(t, t.TempDir(), &fakeSystem{})
 	var refused Refused
 	if _, err := other.LoadFile(own, ""); !errors.As(err, &refused) || !strings.Contains(err.Error(), "with a password") {

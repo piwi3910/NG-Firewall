@@ -1464,6 +1464,83 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/tools/telegram-chats": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Chats that wrote to a Telegram bot lately
+         * @description Send your bot a message first. Uses the token in the draft if none is given.
+         */
+        post: operations["findTelegramChats"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/status/backups": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Copies of the configuration outside the firewall */
+        get: operations["getBackups"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/tools/backup-copy": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Store a copy of the running configuration now
+         * @description Uses the settings in the draft, so they can be tried before a commit.
+         */
+        post: operations["copyBackup"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/tools/backup-key/{name}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * Forget the remembered key of an sftp server
+         * @description The next connection remembers the key that the server shows then.
+         */
+        delete: operations["forgetBackupKey"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/status/address-plan": {
         parameters: {
             query?: never;
@@ -2933,10 +3010,23 @@ export interface components {
             time: string;
             event: string;
             message: string;
+            /** @description What it is about */
+            name?: string;
             /** @description The event reports that a problem is over */
             resolved?: boolean;
+            /** @description Notification rule that sent it */
+            rule?: string;
+            /** @enum {string} */
+            importance?: "low" | "normal" | "high";
+            /** @description Alerts that got the message */
+            sentTo?: string[];
             /** @description Why the message could not be sent yet */
             error?: string;
+        };
+        TelegramChat: {
+            id: string;
+            /** @description Name of the person or group */
+            title: string;
         };
         PolicyTest: {
             /** @description Address of the sender */
@@ -3792,6 +3882,10 @@ export interface components {
             igmpProxy?: components["schemas"]["IgmpProxy"];
             /** @description Where to send a message when something needs attention */
             alerts?: components["schemas"]["AlertTarget"][];
+            /** @description If this happens, then tell these alerts */
+            notificationRules?: components["schemas"]["NotificationRule"][];
+            /** @description Places outside the firewall that get a copy of the configuration after each change */
+            backups?: components["schemas"]["BackupPlace"][];
             ips?: components["schemas"]["Ips"];
             dnsFilter?: components["schemas"]["DnsFilter"];
             decryption?: components["schemas"]["Decryption"];
@@ -3935,7 +4029,7 @@ export interface components {
             /** @description Client - fingerprint that the server proves to have */
             serverKey?: string;
             /**
-             * @description Client - the most that people signed in at the server may do on this firewall. Empty means admin. Below admin, the server cannot change groups, sign-in, the SSH bastion and the assistant either
+             * @description Client - the most that people signed in at the server may do on this firewall. Empty means admin. Below admin, the server cannot change groups, sign-in, the SSH bastion, the assistant and backups either
              * @enum {string}
              */
             serverRole?: "admin" | "operator" | "viewer";
@@ -4249,12 +4343,12 @@ export interface components {
             /** @description Do not offer this service */
             disabled?: boolean;
             /**
-             * @description OpenID Connect, such as Google, SAML, LDAP including Active Directory, or RADIUS. LDAP and RADIUS check the passwords people type on the sign-in page of this firewall
+             * @description OpenID Connect, such as Google or Microsoft 365, SAML, LDAP including Active Directory, or RADIUS. LDAP and RADIUS check the passwords people type on the sign-in page of this firewall
              * @default oidc
              * @enum {string}
              */
             type: "oidc" | "saml" | "ldap" | "radius";
-            /** @description OpenID Connect - address of the service, such as https://accounts.google.com */
+            /** @description OpenID Connect - address of the service, such as https://accounts.google.com, or https://login.microsoftonline.com/TENANT-ID/v2.0 for Microsoft 365 */
             issuer?: string;
             /** @description OpenID Connect - identifier the service gave this firewall */
             clientId?: string;
@@ -5818,40 +5912,66 @@ export interface components {
             /** @description Also pass on IPv6 multicast (MLD) */
             ipv6?: boolean;
         };
+        /**
+         * @description Link is an interface that goes down or comes back, fault is
+         *     a configuration that could not be applied, service is a service that stopped, commit is a new
+         *     configuration, sign-in is repeated failed sign-ins, storage is a disk that
+         *     fills up, monitor is a monitor that goes down or comes back, schedule is an alert sent by a schedule,
+         *     power is a power cut and other news of the UPS, mobile is a mobile connection that takes over,
+         *     threat is a device inside that tries to reach a dangerous address, attack is one that intrusion
+         *     prevention found in what a device inside sends or could not stop from outside, or a connection
+         *     to a decoy, quarantine is a device that is cut off or released,
+         *     update is a newer version, or how a change to one ended, access is a user or VPN device whose time is over,
+         *     module is an optional feature that stops working, container is one of your containers that does,
+         *     certificate is one that was received or could not be, signatures is a failed download for
+         *     intrusion prevention, sdwan is a line or site that goes down or comes back, cluster is news of
+         *     the members, firewall is a managed firewall that comes or goes, shared-configuration is one from the
+         *     central server that was refused, assistant is what the AI assistant noticed, ssh-host-key is
+         *     a server behind the SSH bastion with another key, backup is a copy of the configuration that
+         *     could not be stored elsewhere
+         * @enum {string}
+         */
+        AlertKind: "link" | "fault" | "service" | "commit" | "sign-in" | "storage" | "monitor" | "schedule" | "power" | "mobile" | "threat" | "attack" | "quarantine" | "update" | "access" | "module" | "container" | "certificate" | "signatures" | "sdwan" | "cluster" | "firewall" | "shared-configuration" | "assistant" | "ssh-host-key" | "backup";
         AlertTarget: {
             name: components["schemas"]["Name"];
             /**
-             * @description How to send the message
+             * @description How to send the message. Email uses a mail server, microsoft365 and google the mail of your company
+             *     without one. Ntfy, telegram, pushover and gotify are apps for a phone. Whatsapp needs a business
+             *     account at Meta, sms an account at Twilio. Slack, teams, google-chat, discord and matrix are chats,
+             *     and pagerduty calls who is on duty
              * @default email
              * @enum {string}
              */
-            type: "email" | "webhook";
-            /**
-             * @description What to tell about. Empty means everything. Link is an interface that goes down or comes back, fault is
-             *     a configuration that could not be applied, service is a service that stopped, commit is a new
-             *     configuration, sign-in is repeated failed sign-ins, storage is a disk that
-             *     fills up, monitor is a monitor that goes down or comes back, schedule is an alert sent by a schedule,
-             *     power is a power cut and other news of the UPS, mobile is a mobile connection that takes over,
-             *     threat is a device inside that tries to reach a dangerous address, attack is one that intrusion
-             *     prevention found in what a device inside sends or could not stop from outside, or a connection
-             *     to a decoy, quarantine is a device that is cut off or released,
-             *     update is a newer version, or how a change to one ended, access is a user or VPN device whose time is over,
-             *     module is an optional feature that stops working, container is one of your containers that does,
-             *     certificate is one that was received or could not be, signatures is a failed download for
-             *     intrusion prevention, sdwan is a line or site that goes down or comes back, cluster is news of
-             *     the members, firewall is a managed firewall that comes or goes, shared-configuration is one from the
-             *     central server that was refused, assistant is what the AI assistant noticed, ssh-host-key is
-             *     a server behind the SSH bastion with another key
-             */
-            events?: ("link" | "fault" | "service" | "commit" | "sign-in" | "storage" | "monitor" | "schedule" | "power" | "mobile" | "threat" | "attack" | "quarantine" | "update" | "access" | "module" | "container" | "certificate" | "signatures" | "sdwan" | "cluster" | "firewall" | "shared-configuration" | "assistant" | "ssh-host-key")[];
+            type: "email" | "microsoft365" | "google" | "ntfy" | "telegram" | "pushover" | "whatsapp" | "sms" | "slack" | "teams" | "google-chat" | "discord" | "matrix" | "gotify" | "pagerduty" | "webhook";
+            /** @description What to tell about. Empty means everything */
+            events?: components["schemas"]["AlertKind"][];
+            /** @description Only send what notification rules send here */
+            rulesOnly?: boolean;
             /**
              * Format: password
-             * @description Address of the webhook. It is stored as a secret because it often holds a key
+             * @description Address of the webhook, also for slack, teams, google-chat and discord. For ntfy the address of the
+             *     topic, such as https://ntfy.sh/fw-k3v9x2mq7t, for matrix and gotify the one of the server. It is
+             *     stored as a secret, because whoever knows it can often use it
              */
             url?: string;
-            /** @description E-mail addresses to send to */
+            /**
+             * Format: password
+             * @description Secret the service gave you. Token of the telegram bot, the pushover or gotify application, the
+             *     matrix user, whatsapp or sms, client secret for microsoft365, key file of the service account for
+             *     google, integration key for pagerduty. For ntfy, only if the server wants one
+             */
+            token?: string;
+            /** @description Client ID of the application for microsoft365, ID of the phone number for whatsapp, or account SID for sms */
+            account?: string;
+            /** @description Directory (tenant) ID of microsoft365 */
+            tenant?: string;
+            /** @description Name of the message template for whatsapp that Meta approved. Its text has one variable, which gets the message */
+            template?: string;
+            /** @description Language of that template. Empty means en */
+            language?: string;
+            /** @description Who gets it. E-mail addresses, numbers of telegram chats, user keys of pushover, rooms of matrix, or phone numbers such as +971501234567 */
             recipients?: string[];
-            /** @description E-mail address to send from */
+            /** @description E-mail address to send from, or phone number for sms */
             sender?: string;
             /** @description Mail server with optional port, such as smtp.gmail.com:587 */
             server?: string;
@@ -5870,6 +5990,115 @@ export interface components {
             password?: string;
             /** @description Turn off without deleting */
             disabled?: boolean;
+        };
+        /** @description If this happens, then tell these. It looks at events of the firewall or at entries of the log */
+        NotificationRule: {
+            name: components["schemas"]["Name"];
+            /** @description Turn off without deleting */
+            disabled?: boolean;
+            /** @description Events of the firewall that count */
+            events?: components["schemas"]["AlertKind"][];
+            /**
+             * @description Entries of the log that count, written like a search on the log page, such as
+             *     "action:blocked policy:guest port:22". Instead of events
+             */
+            log?: string;
+            /** @description Only after so many of them. Empty means 1 */
+            count?: number;
+            /** @description They must happen within this many minutes. Empty means 10 */
+            minutes?: number;
+            /**
+             * @description After a message, wait this many minutes before the next one, which then tells how many there were.
+             *     Empty means 10 for the log, and no wait for events
+             */
+            quietMinutes?: number;
+            /** @description Alerts that get the message */
+            to?: string[];
+            /**
+             * @description How much a phone draws attention. Low makes no sound. Empty means what fits the event
+             * @enum {string}
+             */
+            importance?: "low" | "normal" | "high";
+            /** @description What the message says before the details. Empty means the name of the rule */
+            text?: string;
+        };
+        BackupPlace: {
+            name: components["schemas"]["Name"];
+            /**
+             * @description How to reach it. Sftp is a NAS or server with SSH, webdav is a NAS or a service such as Nextcloud, s3 is storage of Amazon and many others
+             * @default sftp
+             * @enum {string}
+             */
+            type: "sftp" | "webdav" | "s3";
+            /** @description Name or address of the sftp server, with an optional port, such as nas.example.com:22 */
+            server?: string;
+            /** @description Address of the webdav folder, or of the s3 service, such as https://s3.eu-central-1.amazonaws.com */
+            url?: string;
+            /** @description Bucket of the s3 service */
+            bucket?: string;
+            /** @description Region of the s3 service. Empty means us-east-1 */
+            region?: string;
+            /** @description Folder that exists already, for sftp seen from where the user starts. For s3 it is made. Empty means the first one */
+            folder?: string;
+            /** @description User name */
+            username?: string;
+            /**
+             * Format: password
+             * @description Password, or the secret key of s3. Without one, sftp signs in with the key of the firewall, which show backups prints
+             */
+            password?: string;
+            /** @description Public key of the sftp server. Empty means the one it shows first, which is then remembered */
+            hostKey?: string;
+            /** @description SHA-256 fingerprint of the certificate of a webdav or s3 server that made its own. Empty means that a known authority must have signed it */
+            certificate?: string;
+            /**
+             * Format: password
+             * @description Protects the copies, with at least 10 characters. You need it to use one. Keep it somewhere else than on this firewall
+             */
+            filePassword?: string;
+            /**
+             * @description With secrets the copies can be read and only passwords and keys in them are encrypted. With everything the place learns nothing about your network
+             * @default secrets
+             * @enum {string}
+             */
+            encrypt: "secrets" | "everything";
+            /**
+             * @description How many copies stay. Older ones of this firewall are removed
+             * @default 30
+             */
+            keep: number;
+            /** @description Turn off without deleting */
+            disabled?: boolean;
+        };
+        BackupPlaceStatus: {
+            name: string;
+            /** @description The running configuration is there */
+            current: boolean;
+            /** @description Version of the newest copy */
+            version?: number;
+            /**
+             * Format: date-time
+             * @description When the newest copy was stored
+             */
+            time?: string;
+            /** @description Name of the newest copy */
+            file?: string;
+            /**
+             * Format: date-time
+             * @description When the firewall last saw it there
+             */
+            checked?: string;
+            /** @description Copies of this firewall that are there */
+            copies?: number;
+            /** @description Key that the sftp server showed */
+            hostKey?: string;
+            /** @description Why it does not work. It is tried again */
+            error?: string;
+        };
+        BackupsStatus: {
+            places: components["schemas"]["BackupPlaceStatus"][];
+            /** @description Key with which the firewall signs in to sftp servers without a password */
+            publicKey: string;
         };
         /**
          * @description Drops traffic from and to dangerous addresses before any policy sees it. Private addresses are
@@ -8650,6 +8879,106 @@ export interface operations {
         };
         responses: {
             /** @description Sent */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    findTelegramChats: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** @description Name of an alert in the draft that has the token */
+                    name?: string;
+                    /** Format: password */
+                    token?: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Chats */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TelegramChat"][];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    getBackups: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description State */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BackupsStatus"];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    copyBackup: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** @description Name of the place */
+                    name: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Stored */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BackupPlaceStatus"];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    forgetBackupKey: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                name: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Forgotten */
             204: {
                 headers: {
                     [name: string]: unknown;

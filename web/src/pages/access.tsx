@@ -126,7 +126,7 @@ export function Users() {
           descriptionField,
           { key: "members", label: "Members", type: "list", only: true, options: users },
           roleField,
-          { key: "external", label: "Outside groups", type: "list", help: "Names of groups at your sign-in service. Their members are in this group too" },
+          { key: "external", label: "Outside groups", type: "list", help: "Names of groups at your sign-in service, or for Microsoft 365 their object IDs. Their members are in this group too" },
         ]}
       />
     </div>
@@ -210,13 +210,13 @@ const providerFields: Field[] = [
     label: "Type",
     type: "choice",
     options: () => [
-      { value: "oidc", label: "OpenID Connect, such as Google" },
+      { value: "oidc", label: "OpenID Connect, such as Google or Microsoft 365" },
       { value: "saml", label: "SAML" },
       { value: "ldap", label: "LDAP or Active Directory" },
       { value: "radius", label: "RADIUS" },
     ],
   },
-  { key: "issuer", label: "Address of the service", placeholder: "https://accounts.google.com", show: kind("oidc") },
+  { key: "issuer", label: "Address of the service", placeholder: "https://accounts.google.com", show: kind("oidc"), below: (i) => (String(i.issuer).includes("login.microsoftonline.com") ? <p className="mt-1.5 text-xs text-soft">Put the directory (tenant) ID of your company in this address. The overview of the application in the Entra admin center shows it</p> : null) },
   { key: "clientId", label: "Client ID", show: kind("oidc") },
   { key: "clientSecret", label: "Client secret", type: "password", show: kind("oidc") },
   { key: "metadataUrl", label: "Metadata address", help: "If the service has none, fill in the next three instead", show: kind("saml") },
@@ -239,7 +239,7 @@ const settings: Field[] = [
   { key: "requireTwoFactor", label: "Users with a password here need a second factor", type: "check" },
   { key: "identifyDevices", label: "Treat a device as the user's while they are signed in here", type: "check", help: "Policies for that user then apply to the device" },
   { key: "sessionHours", label: "Hours until signing in again", type: "number", placeholder: "12" },
-  { key: "url", label: "Address of this web interface", placeholder: "https://fw.example.com", help: "Outside services send people back there. Google needs a real domain name, not an IP address" },
+  { key: "url", label: "Address of this web interface", placeholder: "https://fw.example.com", help: "Outside services send people back there. Google and Microsoft need a real domain name, not an IP address" },
 ];
 
 export function SignInSettings() {
@@ -259,7 +259,7 @@ export function SignInSettings() {
   const base = (config.signIn.url ?? "").replace(/\/+$/, "") || "https://…";
   return (
     <>
-      <PageHead title="Sign-in" about="How people sign in to the firewall: with a password here, or with Google, OIDC, SAML, LDAP, Active Directory or RADIUS. One administrator with a password here always stays, for when an outside service is down." />
+      <PageHead title="Sign-in" about="How people sign in to the firewall: with a password here, or with Google, Microsoft 365, OIDC, SAML, LDAP, Active Directory or RADIUS. One administrator with a password here always stays, for when an outside service is down." />
       {edit.error && <Notice tone="bad">{edit.error.message}</Notice>}
       <div className="space-y-5">
         <Panel title="Settings">
@@ -316,6 +316,9 @@ export function SignInSettings() {
           <div className="flex flex-wrap gap-2 p-5">
             <Button onClick={() => setOpen({ item: { name: "google", label: "Google", type: "oidc", issuer: "https://accounts.google.com" }, at: -1 })}>
               <Plus size={16} /> Add Google
+            </Button>
+            <Button onClick={() => setOpen({ item: { name: "microsoft", label: "Microsoft", type: "oidc", issuer: "https://login.microsoftonline.com/TENANT-ID/v2.0" }, at: -1 })}>
+              <Plus size={16} /> Add Microsoft 365
             </Button>
             <Button onClick={() => setOpen({ item: { name: "", type: "oidc" }, at: -1 })}>
               <Plus size={16} /> Add another service

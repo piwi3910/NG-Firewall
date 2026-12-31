@@ -1,0 +1,327 @@
+import { useMutation, useQuery } from "@tanstack/react-query";
+import { type ReactNode, useEffect, useMemo, useState } from "react";
+import { Link, useSearchParams } from "react-router";
+import { renderSVG } from "uqr";
+import { client, take, useDraft, useRights } from "../api";
+import { CollectionPage, Words } from "../collection";
+import type { Field, Item } from "../form";
+import { making, type Option } from "../making";
+import { live as onFirewall, scope } from "../scope";
+import { logPage } from "../search";
+import { Button, Cell, CopyButton, Notice, PageHead, Panel, Table, Tag, when } from "../ui";
+import { disabledField, nameColumn, nameField } from "./collections";
+
+const is = (...t: string[]) => (i: Item) => t.includes(String(i.type));
+
+/** What can happen, as people would say it. */
+const kinds: Option[] = Object.entries({
+  link: "an interface goes down or comes back",
+  sdwan: "an internet line or site goes down or comes back",
+  mobile: "the mobile connection takes over",
+  monitor: "a monitor goes down or comes back",
+  "sign-in": "repeated failed sign-ins",
+  threat: "a device inside tries to reach a dangerous address",
+  attack: "a device sends an attack, one from outside got through, or something touches a decoy",
+  quarantine: "a device is cut off or released",
+  commit: "a new configuration runs",
+  fault: "a configuration could not be applied",
+  backup: "a copy of the configuration could not be stored",
+  service: "a service of the firewall stopped",
+  module: "an optional feature stopped",
+  container: "one of your containers stopped",
+  storage: "a disk fills up or a drive fails",
+  power: "a power cut, and other news of the battery backup",
+  certificate: "a certificate was received or could not be",
+  update: "a newer version, or how an update ended",
+  signatures: "new signatures could not be downloaded",
+  access: "the time of a user or VPN device is over",
+  cluster: "news of the members of the cluster",
+  firewall: "a managed firewall comes or goes",
+  "shared-configuration": "a configuration of the central server was refused",
+  assistant: "what the AI assistant noticed",
+  "ssh-host-key": "an SSH server shows another key",
+  schedule: "an alert that a schedule or monitor sends",
+}).map(([value, label]) => ({ value, label: `${value}: ${label}` }));
+
+const types: Record<string, { label: string; group: string }> = {
+  email: { label: "Email through a mail server", group: "Email" },
+  microsoft365: { label: "Email through Microsoft 365", group: "Email" },
+  google: { label: "Email through Google Workspace", group: "Email" },
+  ntfy: { label: "ntfy", group: "Phone" },
+  telegram: { label: "Telegram", group: "Phone" },
+  pushover: { label: "Pushover", group: "Phone" },
+  whatsapp: { label: "WhatsApp Business", group: "Phone" },
+  sms: { label: "SMS through Twilio", group: "Phone" },
+  gotify: { label: "Gotify", group: "Phone" },
+  slack: { label: "Slack", group: "Chat" },
+  teams: { label: "Microsoft Teams", group: "Chat" },
+  "google-chat": { label: "Google Chat", group: "Chat" },
+  discord: { label: "Discord", group: "Chat" },
+  matrix: { label: "Matrix", group: "Chat" },
+  pagerduty: { label: "PagerDuty", group: "Others" },
+  webhook: { label: "Webhook of any other service", group: "Others" },
+};
+
+/** What to do at the service first. */
+const steps: Record<string, ReactNode> = {
+  email: "For Gmail, use smtp.gmail.com:587 and an app password. Microsoft is ending passwords for sending mail, so choose Microsoft 365 for that.",
+  microsoft365: "In the Entra admin center, register an application, give it the application permission Mail.Send of Microsoft Graph with admin consent, and add a client secret. Such an application may send as anyone in the company, so limit it to one mailbox in Exchange.",
+  google: "In the Google Cloud console, turn on the Gmail API and make a service account with a JSON key. In the Google Admin console, allow its client ID the scope https://www.googleapis.com/auth/gmail.send under domain-wide delegation. For a personal account, use Email through a mail server.",
+  ntfy: "Install the app ntfy and subscribe to the topic below. Whoever knows the topic can read its messages, so keep the random name.",
+  telegram: "Write /newbot to BotFather in Telegram and paste the token it gives. Then send your new bot any message, and find your chat below.",
+  pushover: "Install the app Pushover, which costs a few dollars once. At pushover.net, your user key is on the first page. Make an application there for the token.",
+  whatsapp: "Meta only takes these messages from a business account with a number of its own, and only in a text that it approved before. Make a template of the category Utility with one variable in the body, such as: Message from the firewall: {{1}} End of message. Meta charges for each message.",
+  sms: "This needs an account with a number at Twilio, which charges for each SMS. Some countries require that the sender is registered.",
+  gotify: "Make an application in Gotify and paste its token.",
+  slack: "At api.slack.com/apps, make an app, turn on Incoming Webhooks and add one for your channel.",
+  teams: "In the channel, open Workflows and choose the template that posts to a channel when a webhook request is received. Paste the address it shows.",
+  "google-chat": "In the space, open Apps & integrations and add a webhook. This needs Google Workspace.",
+  discord: "In the settings of the channel, open Integrations and make a webhook.",
+  matrix: "Use the access token of a user who is in the room. In Element, the ID of the room is under Settings, Advanced.",
+  pagerduty: "Add the integration Events API v2 to a service and paste its key. The end of a problem also closes the incident.",
+  webhook: "The address gets a JSON message with the fields text, event, name, message, time, resolved, rule and importance.",
+};
+
+const randomTopic = () => `https://ntfy.sh/fw-${Array.from(crypto.getRandomValues(new Uint8Array(12)), (b) => "abcdefghijkmnpqrstuvwxyz23456789"[b % 32]).join("")}`;
+
+/** The topic as a code for the camera. */
+function Subscribe({ url }: { url: string }) {
+  const m = /^(https?):\/\/([^/]+)\/([A-Za-z0-9_-]+)$/.exec(url);
+  if (!m) return null;
+  const code = `ntfy://${m[2]}/${m[3]}${m[1] === "http" ? "?secure=false" : ""}`;
+  return (
+    <div className="mt-2 flex items-center gap-3 text-xs text-soft">
+      <img alt="QR code that subscribes the ntfy app" className="w-28 shrink-0 rounded-md" src={`data:image/svg+xml,${encodeURIComponent(renderSVG(code, { border: 2 }))}`} />
+      <span className="space-y-1.5">
+        <p>Android: scan this with the camera.</p>
+        <p>
+          iPhone: add the topic <b className="font-mono break-all">{m[3]}</b> in the app.
+        </p>
+        <CopyButton text={m[3]!} />
+        <p>You see the topic only until you save.</p>
+      </span>
+    </div>
+  );
+}
+
+/** Lists who wrote to the bot, because Telegram does not show the number of a chat. */
+function FindChat({ item, set }: { item: Item; set: (v: unknown) => void }) {
+  const find = useMutation({ mutationFn: () => take(client.POST("/tools/telegram-chats", { body: { name: String(item.name ?? "") || undefined, token: String(item.token ?? "") || undefined } })) });
+  const chosen = (item.recipients as string[] | undefined) ?? [];
+  if (!onFirewall) return null;
+  return (
+    <div className="mt-2 space-y-2 text-sm">
+      <Button disabled={find.isPending || !item.token} onClick={() => find.mutate()}>
+        {find.isPending ? "Looking…" : "Find my chat"}
+      </Button>
+      {find.error && <p className="text-xs text-bad">{find.error.message}</p>}
+      {find.data?.length === 0 && <p className="text-xs text-warn">Nobody wrote to the bot in the last day. Send it a message in Telegram first.</p>}
+      <div className="flex flex-wrap gap-1.5">
+        {(find.data ?? [])
+          .filter((c) => !chosen.includes(c.id))
+          .map((c) => (
+            <Button key={c.id} onClick={() => set([...chosen, c.id])}>
+              Add {c.title}
+            </Button>
+          ))}
+      </div>
+    </div>
+  );
+}
+
+/** What a search finds in the log now, to see how often a rule would send something. */
+function Preview({ search }: { search: string }) {
+  const [asked, setAsked] = useState(search);
+  useEffect(() => {
+    const t = setTimeout(() => setAsked(search), 400);
+    return () => clearTimeout(t);
+  }, [search]);
+  const since = useMemo(() => new Date(Date.now() - 24 * 3600_000).toISOString(), [asked]);
+  const found = useQuery({ queryKey: ["event-summary", "rule", asked], queryFn: () => take(client.GET("/events/summary", { params: { query: { search: asked, since } } })), enabled: onFirewall && asked.trim() !== "" });
+  if (!onFirewall || !search.trim()) return null;
+  return (
+    <p className="mt-1.5 text-xs text-soft">
+      {found.error ? (
+        <span className="text-bad">{found.error.message}</span>
+      ) : found.data ? (
+        <>
+          {found.data.total.toLocaleString()} of these in the last day.{" "}
+          <Link to={logPage(asked, "1440")} target="_blank">
+            See them in the log
+          </Link>
+        </>
+      ) : (
+        "Counting…"
+      )}
+    </p>
+  );
+}
+
+const channelFields: Field[] = [
+  nameField,
+  {
+    key: "type", label: "Send by", type: "choice", options: () => Object.entries(types).map(([value, t]) => ({ value, ...t })),
+    // What belongs to one service must not go to another.
+    then: (v) => ({ url: v === "ntfy" ? randomTopic() : undefined, token: undefined, account: undefined, recipients: undefined, sender: undefined, ...(v === "email" && { security: "starttls" }) }),
+    below: (i) => <p className="mt-1.5 text-xs text-soft">{steps[String(i.type)]}</p>,
+  },
+  { key: "url", label: "Address of the webhook", type: "password", show: is("webhook", "slack", "teams", "google-chat", "discord"), help: "Kept secret, because whoever has it can use it" },
+  { key: "url", label: "Address of the topic", show: is("ntfy"), help: "Or a topic on a server of your own", below: (i) => <Subscribe url={String(i.url ?? "")} /> },
+  { key: "url", label: "Address of the server", placeholder: "https://matrix.example.com", show: is("matrix", "gotify") },
+  { key: "tenant", label: "Directory (tenant) ID", show: is("microsoft365") },
+  { key: "account", label: "Application (client) ID", show: is("microsoft365") },
+  { key: "account", label: "Phone number ID", show: is("whatsapp"), help: "From the page API Setup at Meta. Not the number itself" },
+  { key: "account", label: "Account SID", placeholder: "AC…", show: is("sms") },
+  { key: "token", label: "Client secret", type: "password", show: is("microsoft365"), help: "Its value, not its ID. It expires, so note the date" },
+  { key: "token", label: "JSON key of the service account", type: "password", show: is("google"), help: "Paste all of the file" },
+  { key: "token", label: "Token", type: "password", show: is("telegram", "pushover", "whatsapp", "matrix", "gotify", "sms") },
+  { key: "token", label: "Token, if the server wants one", type: "password", show: is("ntfy"), more: true },
+  { key: "token", label: "Integration key", type: "password", show: is("pagerduty") },
+  { key: "template", label: "Name of the template", placeholder: "firewall_message", show: is("whatsapp") },
+  { key: "language", label: "Language of the template", placeholder: "en", show: is("whatsapp"), help: "Exactly as Meta shows it, such as en or en_US" },
+  { key: "recipients", label: "Send to", type: "list", placeholder: "you@example.com", show: is("email", "microsoft365", "google") },
+  { key: "recipients", label: "Phone numbers", type: "list", placeholder: "+971501234567", show: is("whatsapp", "sms") },
+  { key: "recipients", label: "Chats", type: "list", placeholder: "Number of the chat", show: is("telegram"), below: (i, set) => <FindChat item={i} set={set} /> },
+  { key: "recipients", label: "User keys", type: "list", show: is("pushover") },
+  { key: "recipients", label: "Rooms", type: "list", placeholder: "!abc:example.com", show: is("matrix") },
+  { key: "sender", label: "Send from", placeholder: "firewall@example.com", show: is("email", "microsoft365", "google") },
+  { key: "sender", label: "Your number at Twilio", placeholder: "+12025550123", show: is("sms") },
+  { key: "server", label: "Mail server", placeholder: "smtp.gmail.com:587", show: is("email") },
+  {
+    key: "security", label: "Encryption", type: "choice", show: is("email"),
+    options: () => [
+      { value: "starttls", label: "STARTTLS, usually port 587" },
+      { value: "tls", label: "TLS, usually port 465" },
+      { value: "none", label: "None" },
+    ],
+  },
+  { key: "username", label: "User name", show: is("email") },
+  { key: "password", label: "Password", type: "password", show: is("email"), help: "For Gmail, an app password" },
+  { key: "rulesOnly", label: "Only what rules send", type: "check", help: "Without this, it also gets the events below by itself" },
+  { key: "events", label: "Events", type: "list", only: true, any: "Every event", options: () => kinds, show: (i) => i.rulesOnly !== true },
+  disabledField,
+];
+
+const what = (i: Item) => (i.look === "log" ? "log" : "events");
+const ruleFields: Field[] = [
+  nameField,
+  {
+    key: "look", label: "If this happens", type: "choice", start: (i) => (i.log ? "log" : "events"),
+    options: () => [
+      { value: "events", label: "An event of the firewall" },
+      { value: "log", label: "An entry in the log" },
+    ],
+  },
+  { key: "events", label: "Events", type: "list", only: true, options: () => kinds, show: (i) => what(i) === "events" },
+  {
+    key: "log", label: "Entries with", placeholder: "action:blocked policy:guest port:22", show: (i) => what(i) === "log",
+    help: "Written like a search on the log page. Policies only write there when their log setting is on",
+    below: (i) => <Preview search={String(i.log ?? "")} />,
+  },
+  { key: "to", label: "Then tell", type: "list", only: true, options: making((c) => (c.alerts ?? []).map((a) => ({ value: a.name })), "alerts") },
+  { key: "text", label: "Message", placeholder: "The name of the rule", help: "Comes before the details" },
+  { key: "count", label: "Only after this many", type: "number", placeholder: "1" },
+  { key: "minutes", label: "Within minutes", type: "number", placeholder: "10", show: (i) => Number(i.count ?? 1) > 1 },
+  { key: "quietMinutes", label: "Then stay quiet for minutes", type: "number", placeholder: "10 for the log, 0 for events", help: "The next message tells how many there were meanwhile" },
+  {
+    key: "importance", label: "Importance", type: "choice", none: "What fits the event",
+    options: () => [
+      { value: "low", label: "Low: no sound on a phone" },
+      { value: "normal", label: "Normal" },
+      { value: "high", label: "High" },
+    ],
+  },
+  disabledField,
+];
+
+export function Notifications() {
+  const recent = useQuery({ queryKey: ["alerts"], queryFn: () => take(client.GET("/status/alerts")), refetchInterval: 5000, enabled: onFirewall });
+  const { operate } = useRights();
+  const draft = useDraft();
+  const test = useMutation({ mutationFn: (name: string) => take(client.POST("/tools/alert-test", { body: { name } })) });
+  // The log leads here with a search to make a rule of.
+  const [query, setQuery] = useSearchParams();
+  const log = query.get("log");
+  const channels = draft.data?.config.alerts?.length ?? 0;
+  return (
+    <>
+      <PageHead title="Notifications" about="Tells you by email, phone or chat when something happens. Messages wait while the internet connection is down." />
+      <CollectionPage
+        part
+        minor={channels === 0}
+        name="notificationRules"
+        noun="rule"
+        title="Rules"
+        about="If this happens, then tell these channels."
+        empty={channels ? "No rules. Channels still get the events chosen in them." : "Add a channel below first. It says where messages go."}
+        fresh={() => ({ name: "", to: channels === 1 ? [draft.data!.config.alerts![0]!.name] : [] })}
+        prefill={log === null ? undefined : { log }}
+        onPrefilled={() => setQuery((q) => (q.delete("log"), q), { replace: true })}
+        columns={[
+          nameColumn,
+          { head: "If", cell: (i) => (i.log ? <code className="break-all">{String(i.log)}</code> : <Words of={i.events} any="nothing" />) },
+          { head: "How often", cell: (i) => (Number(i.count ?? 1) > 1 ? `${String(i.count)} in ${String(i.minutes ?? 10)} minutes` : "each time") },
+          { head: "Then tell", cell: (i) => <Words of={i.to} any="nobody" /> },
+        ]}
+        fields={ruleFields}
+        convert={{ in: (i) => i, out: ({ look: _look, ...i }) => i }}
+      />
+      <CollectionPage
+        part
+        name="alerts"
+        noun="channel"
+        title="Channels"
+        about="Where messages go. A channel can also get events without a rule."
+        empty="No channels yet."
+        fresh={() => ({ name: "", type: "email", security: "starttls" })}
+        columns={[
+          nameColumn,
+          { head: "Sends by", cell: (i) => types[String(i.type)]?.label ?? String(i.type) },
+          { head: "To", cell: (i) => ((i.recipients as string[] | undefined)?.length ? <Words of={i.recipients} /> : null) },
+          { head: "Gets", cell: (i) => (i.rulesOnly ? "what rules send" : <Words of={i.events} any="every event" />) },
+          {
+            head: "Test", live: true,
+            cell: (i) => (
+              <Button className="whitespace-nowrap" disabled={!operate || test.isPending || scope.kind === "shared"} onClick={() => test.mutate(String(i.name))}>
+                Send a test
+              </Button>
+            ),
+          },
+        ]}
+        fields={channelFields}
+      >
+        <div className="mt-4 empty:hidden">
+          {test.isPending && <p className="text-sm text-soft">Sending a test to {test.variables}…</p>}
+          {test.isSuccess && <Notice tone="good">The test for {test.variables} was sent. Check that it arrived.</Notice>}
+          {test.error && (
+            <Notice tone="bad">
+              {test.variables}: {test.error.message}
+            </Notice>
+          )}
+        </div>
+      </CollectionPage>
+      {scope.kind !== "shared" && (
+        <Panel title="Recent events" className="mt-6">
+          <Table head={["Time", "Event", "What happened", "Told"]} empty={recent.error?.message ?? "Nothing has happened since the firewall started."}>
+            {(recent.data ?? []).map((e, i) => (
+              <tr key={i}>
+                <Cell className="whitespace-nowrap">{when(e.time)}</Cell>
+                <Cell>
+                  <Tag tone={e.resolved ? "good" : "plain"}>{e.event}</Tag>
+                </Cell>
+                <Cell>
+                  {e.message}
+                  {e.error && <p className="mt-1 text-xs text-warn">Not sent yet. {e.error}</p>}
+                </Cell>
+                <Cell>
+                  <Words of={e.sentTo} />
+                  {e.rule && <p className="mt-1 text-xs text-soft">rule {e.rule}</p>}
+                </Cell>
+              </tr>
+            ))}
+          </Table>
+        </Panel>
+      )}
+    </>
+  );
+}

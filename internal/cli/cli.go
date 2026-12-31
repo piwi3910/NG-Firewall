@@ -604,6 +604,8 @@ func (c *CLI) show(ctx context.Context, ws []string) error {
 		return c.showDynamicDNS(ctx)
 	case "alerts":
 		return c.showAlerts(ctx)
+	case "backups":
+		return c.showBackups(ctx)
 	case "vpn":
 		return c.showVPN(ctx)
 	case "vpn-certificate":

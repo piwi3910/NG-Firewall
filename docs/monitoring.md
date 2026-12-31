@@ -1,4 +1,4 @@
-# Monitoring and alerts
+# Monitoring
 
 <!-- pictures: set interface eth0 mode none; delete interface eth0 request-prefix; set interface dsl type pppoe parent eth0 username name@provider password secret request-prefix 56; delete zone outside interface eth0; set zone outside interface dsl; set interface eth1 prefix-from dsl -->
 
@@ -64,31 +64,7 @@ The search looks at the latest 20,000 entries or more. To keep all of them,
 
 To send logs, flows and measurements elsewhere, see [Telemetry](telemetry.md).
 
-## Alerts
-
-By mail or as a JSON message to a web address:
-
-=== "Web interface"
-
-    **Diagnosis › Alerts**: **Add alert**. After the commit, **Send a test** in the list tries it.
-
-    ![An alert to a web address](images/gui/monitoring/alerts+ops.png)
-
-=== "Command line"
-
-    ```
-    fw# set alert ops type webhook url https://chat.example.com/hooks/abc event link event service event threat event attack event quarantine
-    fw# commit
-    fw# exit
-    fw> test alert ops
-    ```
-
-Without `event` you get everything: links that go down, services that stop, commits, failed
-sign-ins, disks that fill up, drives that fail, monitors, power cuts, mobile connections that take over, devices that
-reach for dangerous addresses, new versions, access that ends, modules and containers that stop
-working, certificates, signatures that cannot be downloaded, SD-WAN lines and sites, members of a
-cluster, managed firewalls, shared configurations, problems the assistant finds and SSH servers
-with another key.
+To get a message when something happens, see [Notifications](notifications.md).
 
 ## Monitors
 

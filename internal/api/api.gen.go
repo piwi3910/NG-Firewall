@@ -166,87 +166,111 @@ func (e AddressUseKind) Valid() bool {
 	}
 }
 
-// Defines values for AlertTargetEvents.
+// Defines values for AlertEventImportance.
 const (
-	AlertTargetEventsAccess              AlertTargetEvents = "access"
-	AlertTargetEventsAssistant           AlertTargetEvents = "assistant"
-	AlertTargetEventsAttack              AlertTargetEvents = "attack"
-	AlertTargetEventsCertificate         AlertTargetEvents = "certificate"
-	AlertTargetEventsCluster             AlertTargetEvents = "cluster"
-	AlertTargetEventsCommit              AlertTargetEvents = "commit"
-	AlertTargetEventsContainer           AlertTargetEvents = "container"
-	AlertTargetEventsFault               AlertTargetEvents = "fault"
-	AlertTargetEventsFirewall            AlertTargetEvents = "firewall"
-	AlertTargetEventsLink                AlertTargetEvents = "link"
-	AlertTargetEventsMobile              AlertTargetEvents = "mobile"
-	AlertTargetEventsModule              AlertTargetEvents = "module"
-	AlertTargetEventsMonitor             AlertTargetEvents = "monitor"
-	AlertTargetEventsPower               AlertTargetEvents = "power"
-	AlertTargetEventsQuarantine          AlertTargetEvents = "quarantine"
-	AlertTargetEventsSchedule            AlertTargetEvents = "schedule"
-	AlertTargetEventsSdwan               AlertTargetEvents = "sdwan"
-	AlertTargetEventsService             AlertTargetEvents = "service"
-	AlertTargetEventsSharedConfiguration AlertTargetEvents = "shared-configuration"
-	AlertTargetEventsSignIn              AlertTargetEvents = "sign-in"
-	AlertTargetEventsSignatures          AlertTargetEvents = "signatures"
-	AlertTargetEventsSshHostKey          AlertTargetEvents = "ssh-host-key"
-	AlertTargetEventsStorage             AlertTargetEvents = "storage"
-	AlertTargetEventsThreat              AlertTargetEvents = "threat"
-	AlertTargetEventsUpdate              AlertTargetEvents = "update"
+	AlertEventImportanceHigh   AlertEventImportance = "high"
+	AlertEventImportanceLow    AlertEventImportance = "low"
+	AlertEventImportanceNormal AlertEventImportance = "normal"
 )
 
-// Valid indicates whether the value is a known member of the AlertTargetEvents enum.
-func (e AlertTargetEvents) Valid() bool {
+// Valid indicates whether the value is a known member of the AlertEventImportance enum.
+func (e AlertEventImportance) Valid() bool {
 	switch e {
-	case AlertTargetEventsAccess:
+	case AlertEventImportanceHigh:
 		return true
-	case AlertTargetEventsAssistant:
+	case AlertEventImportanceLow:
 		return true
-	case AlertTargetEventsAttack:
+	case AlertEventImportanceNormal:
 		return true
-	case AlertTargetEventsCertificate:
+	default:
+		return false
+	}
+}
+
+// Defines values for AlertKind.
+const (
+	AlertKindAccess              AlertKind = "access"
+	AlertKindAssistant           AlertKind = "assistant"
+	AlertKindAttack              AlertKind = "attack"
+	AlertKindBackup              AlertKind = "backup"
+	AlertKindCertificate         AlertKind = "certificate"
+	AlertKindCluster             AlertKind = "cluster"
+	AlertKindCommit              AlertKind = "commit"
+	AlertKindContainer           AlertKind = "container"
+	AlertKindFault               AlertKind = "fault"
+	AlertKindFirewall            AlertKind = "firewall"
+	AlertKindLink                AlertKind = "link"
+	AlertKindMobile              AlertKind = "mobile"
+	AlertKindModule              AlertKind = "module"
+	AlertKindMonitor             AlertKind = "monitor"
+	AlertKindPower               AlertKind = "power"
+	AlertKindQuarantine          AlertKind = "quarantine"
+	AlertKindSchedule            AlertKind = "schedule"
+	AlertKindSdwan               AlertKind = "sdwan"
+	AlertKindService             AlertKind = "service"
+	AlertKindSharedConfiguration AlertKind = "shared-configuration"
+	AlertKindSignIn              AlertKind = "sign-in"
+	AlertKindSignatures          AlertKind = "signatures"
+	AlertKindSshHostKey          AlertKind = "ssh-host-key"
+	AlertKindStorage             AlertKind = "storage"
+	AlertKindThreat              AlertKind = "threat"
+	AlertKindUpdate              AlertKind = "update"
+)
+
+// Valid indicates whether the value is a known member of the AlertKind enum.
+func (e AlertKind) Valid() bool {
+	switch e {
+	case AlertKindAccess:
 		return true
-	case AlertTargetEventsCluster:
+	case AlertKindAssistant:
 		return true
-	case AlertTargetEventsCommit:
+	case AlertKindAttack:
 		return true
-	case AlertTargetEventsContainer:
+	case AlertKindBackup:
 		return true
-	case AlertTargetEventsFault:
+	case AlertKindCertificate:
 		return true
-	case AlertTargetEventsFirewall:
+	case AlertKindCluster:
 		return true
-	case AlertTargetEventsLink:
+	case AlertKindCommit:
 		return true
-	case AlertTargetEventsMobile:
+	case AlertKindContainer:
 		return true
-	case AlertTargetEventsModule:
+	case AlertKindFault:
 		return true
-	case AlertTargetEventsMonitor:
+	case AlertKindFirewall:
 		return true
-	case AlertTargetEventsPower:
+	case AlertKindLink:
 		return true
-	case AlertTargetEventsQuarantine:
+	case AlertKindMobile:
 		return true
-	case AlertTargetEventsSchedule:
+	case AlertKindModule:
 		return true
-	case AlertTargetEventsSdwan:
+	case AlertKindMonitor:
 		return true
-	case AlertTargetEventsService:
+	case AlertKindPower:
 		return true
-	case AlertTargetEventsSharedConfiguration:
+	case AlertKindQuarantine:
 		return true
-	case AlertTargetEventsSignIn:
+	case AlertKindSchedule:
 		return true
-	case AlertTargetEventsSignatures:
+	case AlertKindSdwan:
 		return true
-	case AlertTargetEventsSshHostKey:
+	case AlertKindService:
 		return true
-	case AlertTargetEventsStorage:
+	case AlertKindSharedConfiguration:
 		return true
-	case AlertTargetEventsThreat:
+	case AlertKindSignIn:
 		return true
-	case AlertTargetEventsUpdate:
+	case AlertKindSignatures:
+		return true
+	case AlertKindSshHostKey:
+		return true
+	case AlertKindStorage:
+		return true
+	case AlertKindThreat:
+		return true
+	case AlertKindUpdate:
 		return true
 	default:
 		return false
@@ -276,16 +300,58 @@ func (e AlertTargetSecurity) Valid() bool {
 
 // Defines values for AlertTargetType.
 const (
-	AlertTargetTypeEmail   AlertTargetType = "email"
-	AlertTargetTypeWebhook AlertTargetType = "webhook"
+	AlertTargetTypeDiscord      AlertTargetType = "discord"
+	AlertTargetTypeEmail        AlertTargetType = "email"
+	AlertTargetTypeGoogle       AlertTargetType = "google"
+	AlertTargetTypeGoogleChat   AlertTargetType = "google-chat"
+	AlertTargetTypeGotify       AlertTargetType = "gotify"
+	AlertTargetTypeMatrix       AlertTargetType = "matrix"
+	AlertTargetTypeMicrosoft365 AlertTargetType = "microsoft365"
+	AlertTargetTypeNtfy         AlertTargetType = "ntfy"
+	AlertTargetTypePagerduty    AlertTargetType = "pagerduty"
+	AlertTargetTypePushover     AlertTargetType = "pushover"
+	AlertTargetTypeSlack        AlertTargetType = "slack"
+	AlertTargetTypeSms          AlertTargetType = "sms"
+	AlertTargetTypeTeams        AlertTargetType = "teams"
+	AlertTargetTypeTelegram     AlertTargetType = "telegram"
+	AlertTargetTypeWebhook      AlertTargetType = "webhook"
+	AlertTargetTypeWhatsapp     AlertTargetType = "whatsapp"
 )
 
 // Valid indicates whether the value is a known member of the AlertTargetType enum.
 func (e AlertTargetType) Valid() bool {
 	switch e {
+	case AlertTargetTypeDiscord:
+		return true
 	case AlertTargetTypeEmail:
 		return true
+	case AlertTargetTypeGoogle:
+		return true
+	case AlertTargetTypeGoogleChat:
+		return true
+	case AlertTargetTypeGotify:
+		return true
+	case AlertTargetTypeMatrix:
+		return true
+	case AlertTargetTypeMicrosoft365:
+		return true
+	case AlertTargetTypeNtfy:
+		return true
+	case AlertTargetTypePagerduty:
+		return true
+	case AlertTargetTypePushover:
+		return true
+	case AlertTargetTypeSlack:
+		return true
+	case AlertTargetTypeSms:
+		return true
+	case AlertTargetTypeTeams:
+		return true
+	case AlertTargetTypeTelegram:
+		return true
 	case AlertTargetTypeWebhook:
+		return true
+	case AlertTargetTypeWhatsapp:
 		return true
 	default:
 		return false
@@ -307,6 +373,45 @@ func (e AllocationUse) Valid() bool {
 	case AllocationUseDhcp:
 		return true
 	case AllocationUseReserved:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for BackupPlaceEncrypt.
+const (
+	BackupPlaceEncryptEverything BackupPlaceEncrypt = "everything"
+	BackupPlaceEncryptSecrets    BackupPlaceEncrypt = "secrets"
+)
+
+// Valid indicates whether the value is a known member of the BackupPlaceEncrypt enum.
+func (e BackupPlaceEncrypt) Valid() bool {
+	switch e {
+	case BackupPlaceEncryptEverything:
+		return true
+	case BackupPlaceEncryptSecrets:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for BackupPlaceType.
+const (
+	BackupPlaceTypeS3     BackupPlaceType = "s3"
+	BackupPlaceTypeSftp   BackupPlaceType = "sftp"
+	BackupPlaceTypeWebdav BackupPlaceType = "webdav"
+)
+
+// Valid indicates whether the value is a known member of the BackupPlaceType enum.
+func (e BackupPlaceType) Valid() bool {
+	switch e {
+	case BackupPlaceTypeS3:
+		return true
+	case BackupPlaceTypeSftp:
+		return true
+	case BackupPlaceTypeWebdav:
 		return true
 	default:
 		return false
@@ -2368,6 +2473,27 @@ func (e MonitorType) Valid() bool {
 	}
 }
 
+// Defines values for NotificationRuleImportance.
+const (
+	NotificationRuleImportanceHigh   NotificationRuleImportance = "high"
+	NotificationRuleImportanceLow    NotificationRuleImportance = "low"
+	NotificationRuleImportanceNormal NotificationRuleImportance = "normal"
+)
+
+// Valid indicates whether the value is a known member of the NotificationRuleImportance enum.
+func (e NotificationRuleImportance) Valid() bool {
+	switch e {
+	case NotificationRuleImportanceHigh:
+		return true
+	case NotificationRuleImportanceLow:
+		return true
+	case NotificationRuleImportanceNormal:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for OspfRedistribute.
 const (
 	OspfRedistributeBgp       OspfRedistribute = "bgp"
@@ -3735,36 +3861,59 @@ type AddressUseKind string
 // AlertEvent defines model for AlertEvent.
 type AlertEvent struct {
 	// Error Why the message could not be sent yet
-	Error   *string `json:"error,omitempty"`
-	Event   string  `json:"event"`
-	Message string  `json:"message"`
+	Error      *string               `json:"error,omitempty"`
+	Event      string                `json:"event"`
+	Importance *AlertEventImportance `json:"importance,omitempty"`
+	Message    string                `json:"message"`
+
+	// Name What it is about
+	Name *string `json:"name,omitempty"`
 
 	// Resolved The event reports that a problem is over
-	Resolved *bool     `json:"resolved,omitempty"`
-	Time     time.Time `json:"time"`
+	Resolved *bool `json:"resolved,omitempty"`
+
+	// Rule Notification rule that sent it
+	Rule *string `json:"rule,omitempty"`
+
+	// SentTo Alerts that got the message
+	SentTo *[]string `json:"sentTo,omitempty"`
+	Time   time.Time `json:"time"`
 }
+
+// AlertEventImportance defines model for AlertEvent.Importance.
+type AlertEventImportance string
+
+// AlertKind Link is an interface that goes down or comes back, fault is
+// a configuration that could not be applied, service is a service that stopped, commit is a new
+// configuration, sign-in is repeated failed sign-ins, storage is a disk that
+// fills up, monitor is a monitor that goes down or comes back, schedule is an alert sent by a schedule,
+// power is a power cut and other news of the UPS, mobile is a mobile connection that takes over,
+// threat is a device inside that tries to reach a dangerous address, attack is one that intrusion
+// prevention found in what a device inside sends or could not stop from outside, or a connection
+// to a decoy, quarantine is a device that is cut off or released,
+// update is a newer version, or how a change to one ended, access is a user or VPN device whose time is over,
+// module is an optional feature that stops working, container is one of your containers that does,
+// certificate is one that was received or could not be, signatures is a failed download for
+// intrusion prevention, sdwan is a line or site that goes down or comes back, cluster is news of
+// the members, firewall is a managed firewall that comes or goes, shared-configuration is one from the
+// central server that was refused, assistant is what the AI assistant noticed, ssh-host-key is
+// a server behind the SSH bastion with another key, backup is a copy of the configuration that
+// could not be stored elsewhere
+type AlertKind string
 
 // AlertTarget defines model for AlertTarget.
 type AlertTarget struct {
+	// Account Client ID of the application for microsoft365, ID of the phone number for whatsapp, or account SID for sms
+	Account *string `json:"account,omitempty"`
+
 	// Disabled Turn off without deleting
 	Disabled *bool `json:"disabled,omitempty"`
 
-	// Events What to tell about. Empty means everything. Link is an interface that goes down or comes back, fault is
-	// a configuration that could not be applied, service is a service that stopped, commit is a new
-	// configuration, sign-in is repeated failed sign-ins, storage is a disk that
-	// fills up, monitor is a monitor that goes down or comes back, schedule is an alert sent by a schedule,
-	// power is a power cut and other news of the UPS, mobile is a mobile connection that takes over,
-	// threat is a device inside that tries to reach a dangerous address, attack is one that intrusion
-	// prevention found in what a device inside sends or could not stop from outside, or a connection
-	// to a decoy, quarantine is a device that is cut off or released,
-	// update is a newer version, or how a change to one ended, access is a user or VPN device whose time is over,
-	// module is an optional feature that stops working, container is one of your containers that does,
-	// certificate is one that was received or could not be, signatures is a failed download for
-	// intrusion prevention, sdwan is a line or site that goes down or comes back, cluster is news of
-	// the members, firewall is a managed firewall that comes or goes, shared-configuration is one from the
-	// central server that was refused, assistant is what the AI assistant noticed, ssh-host-key is
-	// a server behind the SSH bastion with another key
-	Events *[]AlertTargetEvents `json:"events,omitempty"`
+	// Events What to tell about. Empty means everything
+	Events *[]AlertKind `json:"events,omitempty"`
+
+	// Language Language of that template. Empty means en
+	Language *string `json:"language,omitempty"`
 
 	// Name Letters, digits, dash and underscore, starting with a letter
 	Name Name `json:"name"`
@@ -3772,35 +3921,54 @@ type AlertTarget struct {
 	// Password Password for the mail server. Reads return ******** and sending that back keeps the stored password
 	Password *string `json:"password,omitempty"`
 
-	// Recipients E-mail addresses to send to
+	// Recipients Who gets it. E-mail addresses, numbers of telegram chats, user keys of pushover, rooms of matrix, or phone numbers such as +971501234567
 	Recipients *[]string `json:"recipients,omitempty"`
+
+	// RulesOnly Only send what notification rules send here
+	RulesOnly *bool `json:"rulesOnly,omitempty"`
 
 	// Security Encryption towards the mail server. Usual ports are 587 for starttls and 465 for tls
 	Security *AlertTargetSecurity `json:"security,omitempty"`
 
-	// Sender E-mail address to send from
+	// Sender E-mail address to send from, or phone number for sms
 	Sender *string `json:"sender,omitempty"`
 
 	// Server Mail server with optional port, such as smtp.gmail.com:587
 	Server *string `json:"server,omitempty"`
 
-	// Type How to send the message
+	// Template Name of the message template for whatsapp that Meta approved. Its text has one variable, which gets the message
+	Template *string `json:"template,omitempty"`
+
+	// Tenant Directory (tenant) ID of microsoft365
+	Tenant *string `json:"tenant,omitempty"`
+
+	// Token Secret the service gave you. Token of the telegram bot, the pushover or gotify application, the
+	// matrix user, whatsapp or sms, client secret for microsoft365, key file of the service account for
+	// google, integration key for pagerduty. For ntfy, only if the server wants one
+	Token *string `json:"token,omitempty"`
+
+	// Type How to send the message. Email uses a mail server, microsoft365 and google the mail of your company
+	// without one. Ntfy, telegram, pushover and gotify are apps for a phone. Whatsapp needs a business
+	// account at Meta, sms an account at Twilio. Slack, teams, google-chat, discord and matrix are chats,
+	// and pagerduty calls who is on duty
 	Type AlertTargetType `json:"type"`
 
-	// Url Address of the webhook. It is stored as a secret because it often holds a key
+	// Url Address of the webhook, also for slack, teams, google-chat and discord. For ntfy the address of the
+	// topic, such as https://ntfy.sh/fw-k3v9x2mq7t, for matrix and gotify the one of the server. It is
+	// stored as a secret, because whoever knows it can often use it
 	Url *string `json:"url,omitempty"`
 
 	// Username User name for the mail server
 	Username *string `json:"username,omitempty"`
 }
 
-// AlertTargetEvents defines model for AlertTarget.Events.
-type AlertTargetEvents string
-
 // AlertTargetSecurity Encryption towards the mail server. Usual ports are 587 for starttls and 465 for tls
 type AlertTargetSecurity string
 
-// AlertTargetType How to send the message
+// AlertTargetType How to send the message. Email uses a mail server, microsoft365 and google the mail of your company
+// without one. Ntfy, telegram, pushover and gotify are apps for a phone. Whatsapp needs a business
+// account at Meta, sms an account at Twilio. Slack, teams, google-chat, discord and matrix are chats,
+// and pagerduty calls who is on duty
 type AlertTargetType string
 
 // Allocation defines model for Allocation.
@@ -3939,10 +4107,100 @@ type AuditEntry struct {
 	User  string  `json:"user"`
 }
 
+// BackupPlace defines model for BackupPlace.
+type BackupPlace struct {
+	// Bucket Bucket of the s3 service
+	Bucket *string `json:"bucket,omitempty"`
+
+	// Certificate SHA-256 fingerprint of the certificate of a webdav or s3 server that made its own. Empty means that a known authority must have signed it
+	Certificate *string `json:"certificate,omitempty"`
+
+	// Disabled Turn off without deleting
+	Disabled *bool `json:"disabled,omitempty"`
+
+	// Encrypt With secrets the copies can be read and only passwords and keys in them are encrypted. With everything the place learns nothing about your network
+	Encrypt *BackupPlaceEncrypt `json:"encrypt,omitempty"`
+
+	// FilePassword Protects the copies, with at least 10 characters. You need it to use one. Keep it somewhere else than on this firewall
+	FilePassword *string `json:"filePassword,omitempty"`
+
+	// Folder Folder that exists already, for sftp seen from where the user starts. For s3 it is made. Empty means the first one
+	Folder *string `json:"folder,omitempty"`
+
+	// HostKey Public key of the sftp server. Empty means the one it shows first, which is then remembered
+	HostKey *string `json:"hostKey,omitempty"`
+
+	// Keep How many copies stay. Older ones of this firewall are removed
+	Keep *int `json:"keep,omitempty"`
+
+	// Name Letters, digits, dash and underscore, starting with a letter
+	Name Name `json:"name"`
+
+	// Password Password, or the secret key of s3. Without one, sftp signs in with the key of the firewall, which show backups prints
+	Password *string `json:"password,omitempty"`
+
+	// Region Region of the s3 service. Empty means us-east-1
+	Region *string `json:"region,omitempty"`
+
+	// Server Name or address of the sftp server, with an optional port, such as nas.example.com:22
+	Server *string `json:"server,omitempty"`
+
+	// Type How to reach it. Sftp is a NAS or server with SSH, webdav is a NAS or a service such as Nextcloud, s3 is storage of Amazon and many others
+	Type BackupPlaceType `json:"type"`
+
+	// Url Address of the webdav folder, or of the s3 service, such as https://s3.eu-central-1.amazonaws.com
+	Url *string `json:"url,omitempty"`
+
+	// Username User name
+	Username *string `json:"username,omitempty"`
+}
+
+// BackupPlaceEncrypt With secrets the copies can be read and only passwords and keys in them are encrypted. With everything the place learns nothing about your network
+type BackupPlaceEncrypt string
+
+// BackupPlaceType How to reach it. Sftp is a NAS or server with SSH, webdav is a NAS or a service such as Nextcloud, s3 is storage of Amazon and many others
+type BackupPlaceType string
+
+// BackupPlaceStatus defines model for BackupPlaceStatus.
+type BackupPlaceStatus struct {
+	// Checked When the firewall last saw it there
+	Checked *time.Time `json:"checked,omitempty"`
+
+	// Copies Copies of this firewall that are there
+	Copies *int `json:"copies,omitempty"`
+
+	// Current The running configuration is there
+	Current bool `json:"current"`
+
+	// Error Why it does not work. It is tried again
+	Error *string `json:"error,omitempty"`
+
+	// File Name of the newest copy
+	File *string `json:"file,omitempty"`
+
+	// HostKey Key that the sftp server showed
+	HostKey *string `json:"hostKey,omitempty"`
+	Name    string  `json:"name"`
+
+	// Time When the newest copy was stored
+	Time *time.Time `json:"time,omitempty"`
+
+	// Version Version of the newest copy
+	Version *int `json:"version,omitempty"`
+}
+
 // BackupRequest defines model for BackupRequest.
 type BackupRequest struct {
 	// Password Protects the secrets in the file. Needed to use it on another firewall
 	Password *string `json:"password,omitempty"`
+}
+
+// BackupsStatus defines model for BackupsStatus.
+type BackupsStatus struct {
+	Places []BackupPlaceStatus `json:"places"`
+
+	// PublicKey Key with which the firewall signs in to sftp servers without a password
+	PublicKey string `json:"publicKey"`
 }
 
 // Bastion One place to sign in with SSH and go on to the servers inside. Users sign in with their own
@@ -4144,7 +4402,7 @@ type Central struct {
 	// ServerKey Client - fingerprint that the server proves to have
 	ServerKey *string `json:"serverKey,omitempty"`
 
-	// ServerRole Client - the most that people signed in at the server may do on this firewall. Empty means admin. Below admin, the server cannot change groups, sign-in, the SSH bastion and the assistant either
+	// ServerRole Client - the most that people signed in at the server may do on this firewall. Empty means admin. Below admin, the server cannot change groups, sign-in, the SSH bastion, the assistant and backups either
 	ServerRole *CentralServerRole `json:"serverRole,omitempty"`
 
 	// Shared Server - configurations for several firewalls. When two say something different, the first one counts
@@ -4154,7 +4412,7 @@ type Central struct {
 // CentralRole Whether this firewall manages others or is managed. Empty turns central management off. Join a server with the join command or in the web interface
 type CentralRole string
 
-// CentralServerRole Client - the most that people signed in at the server may do on this firewall. Empty means admin. Below admin, the server cannot change groups, sign-in, the SSH bastion and the assistant either
+// CentralServerRole Client - the most that people signed in at the server may do on this firewall. Empty means admin. Below admin, the server cannot change groups, sign-in, the SSH bastion, the assistant and backups either
 type CentralServerRole string
 
 // CentralCode defines model for CentralCode.
@@ -4462,6 +4720,9 @@ type Config struct {
 	// and keys do not
 	Assistant *Assistant `json:"assistant,omitempty"`
 
+	// Backups Places outside the firewall that get a copy of the configuration after each change
+	Backups *[]BackupPlace `json:"backups,omitempty"`
+
 	// Bastion One place to sign in with SSH and go on to the servers inside. Users sign in with their own
 	// password, second factor or key, and never see the password or key of a server
 	Bastion *Bastion `json:"bastion,omitempty"`
@@ -4545,6 +4806,9 @@ type Config struct {
 
 	// NetworkAccounts Names and passwords for Wi-Fi and network sockets, checked by the RADIUS server
 	NetworkAccounts *[]NetworkAccount `json:"networkAccounts,omitempty"`
+
+	// NotificationRules If this happens, then tell these alerts
+	NotificationRules *[]NotificationRule `json:"notificationRules,omitempty"`
 
 	// Ntp Time service. Zones with ntp access can use this firewall as their time server
 	Ntp Ntp `json:"ntp"`
@@ -6566,6 +6830,44 @@ type NewToken struct {
 	Token   string     `json:"token"`
 }
 
+// NotificationRule If this happens, then tell these. It looks at events of the firewall or at entries of the log
+type NotificationRule struct {
+	// Count Only after so many of them. Empty means 1
+	Count *int `json:"count,omitempty"`
+
+	// Disabled Turn off without deleting
+	Disabled *bool `json:"disabled,omitempty"`
+
+	// Events Events of the firewall that count
+	Events *[]AlertKind `json:"events,omitempty"`
+
+	// Importance How much a phone draws attention. Low makes no sound. Empty means what fits the event
+	Importance *NotificationRuleImportance `json:"importance,omitempty"`
+
+	// Log Entries of the log that count, written like a search on the log page, such as
+	// "action:blocked policy:guest port:22". Instead of events
+	Log *string `json:"log,omitempty"`
+
+	// Minutes They must happen within this many minutes. Empty means 10
+	Minutes *int `json:"minutes,omitempty"`
+
+	// Name Letters, digits, dash and underscore, starting with a letter
+	Name Name `json:"name"`
+
+	// QuietMinutes After a message, wait this many minutes before the next one, which then tells how many there were.
+	// Empty means 10 for the log, and no wait for events
+	QuietMinutes *int `json:"quietMinutes,omitempty"`
+
+	// Text What the message says before the details. Empty means the name of the rule
+	Text *string `json:"text,omitempty"`
+
+	// To Alerts that get the message
+	To *[]string `json:"to,omitempty"`
+}
+
+// NotificationRuleImportance How much a phone draws attention. Low makes no sound. Empty means what fits the event
+type NotificationRuleImportance string
+
 // Ntp Time service. Zones with ntp access can use this firewall as their time server
 type Ntp struct {
 	// Servers Time servers this firewall follows
@@ -6998,7 +7300,7 @@ type Provider struct {
 	// GroupsClaim Claim or attribute that lists the groups of a user. Empty means groups
 	GroupsClaim *string `json:"groupsClaim,omitempty"`
 
-	// Issuer OpenID Connect - address of the service, such as https://accounts.google.com
+	// Issuer OpenID Connect - address of the service, such as https://accounts.google.com, or https://login.microsoftonline.com/TENANT-ID/v2.0 for Microsoft 365
 	Issuer *string `json:"issuer,omitempty"`
 
 	// Label Text on the sign-in button. Empty means the name
@@ -7022,14 +7324,14 @@ type Provider struct {
 	// TrustEmail OpenID Connect - accept addresses the service does not mark as verified. Only for a service whose users cannot choose their address
 	TrustEmail *bool `json:"trustEmail,omitempty"`
 
-	// Type OpenID Connect, such as Google, SAML, LDAP including Active Directory, or RADIUS. LDAP and RADIUS check the passwords people type on the sign-in page of this firewall
+	// Type OpenID Connect, such as Google or Microsoft 365, SAML, LDAP including Active Directory, or RADIUS. LDAP and RADIUS check the passwords people type on the sign-in page of this firewall
 	Type ProviderType `json:"type"`
 
 	// UserAttribute LDAP - attribute with the user name. Empty means sAMAccountName for Active Directory and uid for others
 	UserAttribute *string `json:"userAttribute,omitempty"`
 }
 
-// ProviderType OpenID Connect, such as Google, SAML, LDAP including Active Directory, or RADIUS. LDAP and RADIUS check the passwords people type on the sign-in page of this firewall
+// ProviderType OpenID Connect, such as Google or Microsoft 365, SAML, LDAP including Active Directory, or RADIUS. LDAP and RADIUS check the passwords people type on the sign-in page of this firewall
 type ProviderType string
 
 // ProviderRule Rule of the provider for a 6rd, map-e or map-t interface, which says how IPv4 and IPv6 addresses belong together
@@ -8243,6 +8545,14 @@ type TailscaleSettings struct {
 	ServerUrl *string `json:"serverUrl,omitempty"`
 }
 
+// TelegramChat defines model for TelegramChat.
+type TelegramChat struct {
+	Id string `json:"id"`
+
+	// Title Name of the person or group
+	Title string `json:"title"`
+}
+
 // Telemetry Send logs, measurements and flow records to monitoring tools, and answer SNMP
 type Telemetry struct {
 	// FlowCollectors Programs that analyse traffic from IPFIX flow records
@@ -9197,6 +9507,12 @@ type TestAlertJSONBody struct {
 	Name string `json:"name"`
 }
 
+// CopyBackupJSONBody defines body for CopyBackup for application/json ContentType.
+type CopyBackupJSONBody struct {
+	// Name Name of the place
+	Name string `json:"name"`
+}
+
 // CapturePacketsParams defines parameters for CapturePackets.
 type CapturePacketsParams struct {
 	Interface string `form:"interface" json:"interface"`
@@ -9219,6 +9535,13 @@ type CapturePacketsParamsFormat string
 
 // CapturePacketsParamsProtocol defines parameters for CapturePackets.
 type CapturePacketsParamsProtocol string
+
+// FindTelegramChatsJSONBody defines body for FindTelegramChats for application/json ContentType.
+type FindTelegramChatsJSONBody struct {
+	// Name Name of an alert in the draft that has the token
+	Name  *string `json:"name,omitempty"`
+	Token *string `json:"token,omitempty"`
+}
 
 // InstallUpdateJSONBody defines body for InstallUpdate for application/json ContentType.
 type InstallUpdateJSONBody struct {
@@ -9325,11 +9648,17 @@ type ControlPowerJSONRequestBody = PowerRequest
 // TestAlertJSONRequestBody defines body for TestAlert for application/json ContentType.
 type TestAlertJSONRequestBody TestAlertJSONBody
 
+// CopyBackupJSONRequestBody defines body for CopyBackup for application/json ContentType.
+type CopyBackupJSONRequestBody CopyBackupJSONBody
+
 // FindFreeAddressJSONRequestBody defines body for FindFreeAddress for application/json ContentType.
 type FindFreeAddressJSONRequestBody = FreeAddressRequest
 
 // TestPolicyJSONRequestBody defines body for TestPolicy for application/json ContentType.
 type TestPolicyJSONRequestBody = PolicyTest
+
+// FindTelegramChatsJSONRequestBody defines body for FindTelegramChats for application/json ContentType.
+type FindTelegramChatsJSONRequestBody FindTelegramChatsJSONBody
 
 // DisableTwoFactorJSONRequestBody defines body for DisableTwoFactor for application/json ContentType.
 type DisableTwoFactorJSONRequestBody = Code
@@ -10117,6 +10446,11 @@ type ClientInterface interface {
 	// Corresponds with GET /status/alerts (the `GetAlerts` operationId).
 	GetAlerts(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error)
 
+	// GetBackups Copies of the configuration outside the firewall
+	//
+	// Corresponds with GET /status/backups (the `GetBackups` operationId).
+	GetBackups(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error)
+
 	// GetBastionStatus The SSH bastion, who uses it now and the server keys it remembers
 	//
 	// Corresponds with GET /status/bastion (the `GetBastionStatus` operationId).
@@ -10492,6 +10826,31 @@ type ClientInterface interface {
 	// Corresponds with POST /tools/alert-test (the `TestAlert` operationId).
 	TestAlert(ctx context.Context, body TestAlertJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
 
+	// CopyBackupWithBody Store a copy of the running configuration now
+	//
+	// Uses the settings in the draft, so they can be tried before a commit.
+	//
+	// Takes any type of body and a specified content type.
+	//
+	// Corresponds with POST /tools/backup-copy (the `CopyBackup` operationId).
+	CopyBackupWithBody(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// CopyBackup Store a copy of the running configuration now
+	//
+	// Uses the settings in the draft, so they can be tried before a commit.
+	//
+	// Takes a body of the `application/json` content type.
+	//
+	// Corresponds with POST /tools/backup-copy (the `CopyBackup` operationId).
+	CopyBackup(ctx context.Context, body CopyBackupJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// ForgetBackupKey Forget the remembered key of an sftp server
+	//
+	// The next connection remembers the key that the server shows then.
+	//
+	// Corresponds with DELETE /tools/backup-key/{name} (the `ForgetBackupKey` operationId).
+	ForgetBackupKey(ctx context.Context, name string, reqEditors ...RequestEditorFn) (*http.Response, error)
+
 	// CapturePackets Record packets on an interface
 	//
 	// The answer streams while packets arrive. It ends after the given time or number of packets, or
@@ -10536,6 +10895,24 @@ type ClientInterface interface {
 	//
 	// Corresponds with POST /tools/policy-test (the `TestPolicy` operationId).
 	TestPolicy(ctx context.Context, body TestPolicyJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// FindTelegramChatsWithBody Chats that wrote to a Telegram bot lately
+	//
+	// Send your bot a message first. Uses the token in the draft if none is given.
+	//
+	// Takes any type of body and a specified content type.
+	//
+	// Corresponds with POST /tools/telegram-chats (the `FindTelegramChats` operationId).
+	FindTelegramChatsWithBody(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// FindTelegramChats Chats that wrote to a Telegram bot lately
+	//
+	// Send your bot a message first. Uses the token in the draft if none is given.
+	//
+	// Takes a body of the `application/json` content type.
+	//
+	// Corresponds with POST /tools/telegram-chats (the `FindTelegramChats` operationId).
+	FindTelegramChats(ctx context.Context, body FindTelegramChatsJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// DisableTwoFactorWithBody Turn off your second factor
 	//
@@ -12354,6 +12731,21 @@ func (c *Client) GetAlerts(ctx context.Context, reqEditors ...RequestEditorFn) (
 	return c.Client.Do(req)
 }
 
+// GetBackups Copies of the configuration outside the firewall
+//
+// Corresponds with GET /status/backups (the `GetBackups` operationId).
+func (c *Client) GetBackups(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewGetBackupsRequest(c.Server)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
 // GetBastionStatus The SSH bastion, who uses it now and the server keys it remembers
 //
 // Corresponds with GET /status/bastion (the `GetBastionStatus` operationId).
@@ -13329,6 +13721,61 @@ func (c *Client) TestAlert(ctx context.Context, body TestAlertJSONRequestBody, r
 	return c.Client.Do(req)
 }
 
+// CopyBackupWithBody Store a copy of the running configuration now
+//
+// Uses the settings in the draft, so they can be tried before a commit.
+//
+// Takes any type of body and a specified content type.
+//
+// Corresponds with POST /tools/backup-copy (the `CopyBackup` operationId).
+func (c *Client) CopyBackupWithBody(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewCopyBackupRequestWithBody(c.Server, contentType, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// CopyBackup Store a copy of the running configuration now
+//
+// Uses the settings in the draft, so they can be tried before a commit.
+//
+// Takes a body of the `application/json` content type.
+//
+// Corresponds with POST /tools/backup-copy (the `CopyBackup` operationId).
+func (c *Client) CopyBackup(ctx context.Context, body CopyBackupJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewCopyBackupRequest(c.Server, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// ForgetBackupKey Forget the remembered key of an sftp server
+//
+// The next connection remembers the key that the server shows then.
+//
+// Corresponds with DELETE /tools/backup-key/{name} (the `ForgetBackupKey` operationId).
+func (c *Client) ForgetBackupKey(ctx context.Context, name string, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewForgetBackupKeyRequest(c.Server, name)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
 // CapturePackets Record packets on an interface
 //
 // The answer streams while packets arrive. It ends after the given time or number of packets, or
@@ -13414,6 +13861,44 @@ func (c *Client) TestPolicyWithBody(ctx context.Context, contentType string, bod
 // Corresponds with POST /tools/policy-test (the `TestPolicy` operationId).
 func (c *Client) TestPolicy(ctx context.Context, body TestPolicyJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	req, err := NewTestPolicyRequest(c.Server, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// FindTelegramChatsWithBody Chats that wrote to a Telegram bot lately
+//
+// Send your bot a message first. Uses the token in the draft if none is given.
+//
+// Takes any type of body and a specified content type.
+//
+// Corresponds with POST /tools/telegram-chats (the `FindTelegramChats` operationId).
+func (c *Client) FindTelegramChatsWithBody(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewFindTelegramChatsRequestWithBody(c.Server, contentType, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// FindTelegramChats Chats that wrote to a Telegram bot lately
+//
+// Send your bot a message first. Uses the token in the draft if none is given.
+//
+// Takes a body of the `application/json` content type.
+//
+// Corresponds with POST /tools/telegram-chats (the `FindTelegramChats` operationId).
+func (c *Client) FindTelegramChats(ctx context.Context, body FindTelegramChatsJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewFindTelegramChatsRequest(c.Server, body)
 	if err != nil {
 		return nil, err
 	}
@@ -16433,6 +16918,33 @@ func NewGetAlertsRequest(server string) (*http.Request, error) {
 	return req, nil
 }
 
+// NewGetBackupsRequest constructs an http.Request for the GetBackups method
+func NewGetBackupsRequest(server string) (*http.Request, error) {
+	var err error
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/status/backups"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
 // NewGetBastionStatusRequest constructs an http.Request for the GetBastionStatus method
 func NewGetBastionStatusRequest(server string) (*http.Request, error) {
 	var err error
@@ -18223,6 +18735,80 @@ func NewTestAlertRequestWithBody(server string, contentType string, body io.Read
 	return req, nil
 }
 
+// NewCopyBackupRequest calls the generic CopyBackup builder with application/json body
+func NewCopyBackupRequest(server string, body CopyBackupJSONRequestBody) (*http.Request, error) {
+	var bodyReader io.Reader
+	buf, err := runtime.JSONMarshal(body)
+	if err != nil {
+		return nil, err
+	}
+	bodyReader = bytes.NewReader(buf)
+	return NewCopyBackupRequestWithBody(server, "application/json", bodyReader)
+}
+
+// NewCopyBackupRequestWithBody constructs an http.Request for the CopyBackup method, with any body, and a specified content type
+func NewCopyBackupRequestWithBody(server string, contentType string, body io.Reader) (*http.Request, error) {
+	var err error
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/tools/backup-copy"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPost, queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
+
+	return req, nil
+}
+
+// NewForgetBackupKeyRequest constructs an http.Request for the ForgetBackupKey method
+func NewForgetBackupKeyRequest(server string, name string) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "name", name, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/tools/backup-key/" + pathParam0
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodDelete, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
 // NewCapturePacketsRequest constructs an http.Request for the CapturePackets method
 func NewCapturePacketsRequest(server string, params *CapturePacketsParams) (*http.Request, error) {
 	var err error
@@ -18406,6 +18992,46 @@ func NewTestPolicyRequestWithBody(server string, contentType string, body io.Rea
 	}
 
 	operationPath := "/tools/policy-test"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPost, queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
+
+	return req, nil
+}
+
+// NewFindTelegramChatsRequest calls the generic FindTelegramChats builder with application/json body
+func NewFindTelegramChatsRequest(server string, body FindTelegramChatsJSONRequestBody) (*http.Request, error) {
+	var bodyReader io.Reader
+	buf, err := runtime.JSONMarshal(body)
+	if err != nil {
+		return nil, err
+	}
+	bodyReader = bytes.NewReader(buf)
+	return NewFindTelegramChatsRequestWithBody(server, "application/json", bodyReader)
+}
+
+// NewFindTelegramChatsRequestWithBody constructs an http.Request for the FindTelegramChats method, with any body, and a specified content type
+func NewFindTelegramChatsRequestWithBody(server string, contentType string, body io.Reader) (*http.Request, error) {
+	var err error
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/tools/telegram-chats"
 	if operationPath[0] == '/' {
 		operationPath = "." + operationPath
 	}
@@ -19827,6 +20453,13 @@ type ClientWithResponsesInterface interface {
 	// Corresponds with GET /status/alerts (the `GetAlerts` operationId).
 	GetAlertsWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*GetAlertsResponse, error)
 
+	// GetBackupsWithResponse Copies of the configuration outside the firewall
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with GET /status/backups (the `GetBackups` operationId).
+	GetBackupsWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*GetBackupsResponse, error)
+
 	// GetBastionStatusWithResponse The SSH bastion, who uses it now and the server keys it remembers
 	//
 	// Returns a wrapper object for the known response body format(s).
@@ -20302,6 +20935,33 @@ type ClientWithResponsesInterface interface {
 	// Corresponds with POST /tools/alert-test (the `TestAlert` operationId).
 	TestAlertWithResponse(ctx context.Context, body TestAlertJSONRequestBody, reqEditors ...RequestEditorFn) (*TestAlertResponse, error)
 
+	// CopyBackupWithBodyWithResponse Store a copy of the running configuration now
+	//
+	// Uses the settings in the draft, so they can be tried before a commit.
+	//
+	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /tools/backup-copy (the `CopyBackup` operationId).
+	CopyBackupWithBodyWithResponse(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*CopyBackupResponse, error)
+
+	// CopyBackupWithResponse Store a copy of the running configuration now
+	//
+	// Uses the settings in the draft, so they can be tried before a commit.
+	//
+	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /tools/backup-copy (the `CopyBackup` operationId).
+	CopyBackupWithResponse(ctx context.Context, body CopyBackupJSONRequestBody, reqEditors ...RequestEditorFn) (*CopyBackupResponse, error)
+
+	// ForgetBackupKeyWithResponse Forget the remembered key of an sftp server
+	//
+	// The next connection remembers the key that the server shows then.
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with DELETE /tools/backup-key/{name} (the `ForgetBackupKey` operationId).
+	ForgetBackupKeyWithResponse(ctx context.Context, name string, reqEditors ...RequestEditorFn) (*ForgetBackupKeyResponse, error)
+
 	// CapturePacketsWithResponse Record packets on an interface
 	//
 	// The answer streams while packets arrive. It ends after the given time or number of packets, or
@@ -20348,6 +21008,24 @@ type ClientWithResponsesInterface interface {
 	//
 	// Corresponds with POST /tools/policy-test (the `TestPolicy` operationId).
 	TestPolicyWithResponse(ctx context.Context, body TestPolicyJSONRequestBody, reqEditors ...RequestEditorFn) (*TestPolicyResponse, error)
+
+	// FindTelegramChatsWithBodyWithResponse Chats that wrote to a Telegram bot lately
+	//
+	// Send your bot a message first. Uses the token in the draft if none is given.
+	//
+	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /tools/telegram-chats (the `FindTelegramChats` operationId).
+	FindTelegramChatsWithBodyWithResponse(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*FindTelegramChatsResponse, error)
+
+	// FindTelegramChatsWithResponse Chats that wrote to a Telegram bot lately
+	//
+	// Send your bot a message first. Uses the token in the draft if none is given.
+	//
+	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /tools/telegram-chats (the `FindTelegramChats` operationId).
+	FindTelegramChatsWithResponse(ctx context.Context, body FindTelegramChatsJSONRequestBody, reqEditors ...RequestEditorFn) (*FindTelegramChatsResponse, error)
 
 	// DisableTwoFactorWithBodyWithResponse Turn off your second factor
 	//
@@ -23741,6 +24419,54 @@ func (r GetAlertsResponse) ContentType() string {
 	return ""
 }
 
+type GetBackupsResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *BackupsStatus
+	// JSONDefault the response for an HTTP default `application/json` response
+	JSONDefault *Error
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r GetBackupsResponse) GetJSON200() *BackupsStatus {
+	return r.JSON200
+}
+
+// GetJSONDefault returns the response for an HTTP default `application/json` response
+func (r GetBackupsResponse) GetJSONDefault() *Error {
+	return r.JSONDefault
+}
+
+// GetBody returns the raw response body bytes
+func (r GetBackupsResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r GetBackupsResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r GetBackupsResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r GetBackupsResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
 type GetBastionStatusResponse struct {
 	Body         []byte
 	HTTPResponse *http.Response
@@ -26297,6 +27023,95 @@ func (r TestAlertResponse) ContentType() string {
 	return ""
 }
 
+type CopyBackupResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *BackupPlaceStatus
+	// JSONDefault the response for an HTTP default `application/json` response
+	JSONDefault *Error
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r CopyBackupResponse) GetJSON200() *BackupPlaceStatus {
+	return r.JSON200
+}
+
+// GetJSONDefault returns the response for an HTTP default `application/json` response
+func (r CopyBackupResponse) GetJSONDefault() *Error {
+	return r.JSONDefault
+}
+
+// GetBody returns the raw response body bytes
+func (r CopyBackupResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r CopyBackupResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r CopyBackupResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r CopyBackupResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type ForgetBackupKeyResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSONDefault the response for an HTTP default `application/json` response
+	JSONDefault *Error
+}
+
+// GetJSONDefault returns the response for an HTTP default `application/json` response
+func (r ForgetBackupKeyResponse) GetJSONDefault() *Error {
+	return r.JSONDefault
+}
+
+// GetBody returns the raw response body bytes
+func (r ForgetBackupKeyResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r ForgetBackupKeyResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r ForgetBackupKeyResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r ForgetBackupKeyResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
 type CapturePacketsResponse struct {
 	Body         []byte
 	HTTPResponse *http.Response
@@ -26428,6 +27243,54 @@ func (r TestPolicyResponse) StatusCode() int {
 
 // ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
 func (r TestPolicyResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type FindTelegramChatsResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *[]TelegramChat
+	// JSONDefault the response for an HTTP default `application/json` response
+	JSONDefault *Error
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r FindTelegramChatsResponse) GetJSON200() *[]TelegramChat {
+	return r.JSON200
+}
+
+// GetJSONDefault returns the response for an HTTP default `application/json` response
+func (r FindTelegramChatsResponse) GetJSONDefault() *Error {
+	return r.JSONDefault
+}
+
+// GetBody returns the raw response body bytes
+func (r FindTelegramChatsResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r FindTelegramChatsResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r FindTelegramChatsResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r FindTelegramChatsResponse) ContentType() string {
 	if r.HTTPResponse != nil {
 		return r.HTTPResponse.Header.Get("Content-Type")
 	}
@@ -28489,6 +29352,19 @@ func (c *ClientWithResponses) GetAlertsWithResponse(ctx context.Context, reqEdit
 	return ParseGetAlertsResponse(rsp)
 }
 
+// GetBackupsWithResponse Copies of the configuration outside the firewall
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with GET /status/backups (the `GetBackups` operationId).
+func (c *ClientWithResponses) GetBackupsWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*GetBackupsResponse, error) {
+	rsp, err := c.GetBackups(ctx, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseGetBackupsResponse(rsp)
+}
+
 // GetBastionStatusWithResponse The SSH bastion, who uses it now and the server keys it remembers
 //
 // Returns a wrapper object for the known response body format(s).
@@ -29324,6 +30200,51 @@ func (c *ClientWithResponses) TestAlertWithResponse(ctx context.Context, body Te
 	return ParseTestAlertResponse(rsp)
 }
 
+// CopyBackupWithBodyWithResponse Store a copy of the running configuration now
+//
+// Uses the settings in the draft, so they can be tried before a commit.
+//
+// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /tools/backup-copy (the `CopyBackup` operationId).
+func (c *ClientWithResponses) CopyBackupWithBodyWithResponse(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*CopyBackupResponse, error) {
+	rsp, err := c.CopyBackupWithBody(ctx, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseCopyBackupResponse(rsp)
+}
+
+// CopyBackupWithResponse Store a copy of the running configuration now
+//
+// Uses the settings in the draft, so they can be tried before a commit.
+//
+// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /tools/backup-copy (the `CopyBackup` operationId).
+func (c *ClientWithResponses) CopyBackupWithResponse(ctx context.Context, body CopyBackupJSONRequestBody, reqEditors ...RequestEditorFn) (*CopyBackupResponse, error) {
+	rsp, err := c.CopyBackup(ctx, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseCopyBackupResponse(rsp)
+}
+
+// ForgetBackupKeyWithResponse Forget the remembered key of an sftp server
+//
+// The next connection remembers the key that the server shows then.
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with DELETE /tools/backup-key/{name} (the `ForgetBackupKey` operationId).
+func (c *ClientWithResponses) ForgetBackupKeyWithResponse(ctx context.Context, name string, reqEditors ...RequestEditorFn) (*ForgetBackupKeyResponse, error) {
+	rsp, err := c.ForgetBackupKey(ctx, name, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseForgetBackupKeyResponse(rsp)
+}
+
 // CapturePacketsWithResponse Record packets on an interface
 //
 // The answer streams while packets arrive. It ends after the given time or number of packets, or
@@ -29399,6 +30320,36 @@ func (c *ClientWithResponses) TestPolicyWithResponse(ctx context.Context, body T
 		return nil, err
 	}
 	return ParseTestPolicyResponse(rsp)
+}
+
+// FindTelegramChatsWithBodyWithResponse Chats that wrote to a Telegram bot lately
+//
+// Send your bot a message first. Uses the token in the draft if none is given.
+//
+// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /tools/telegram-chats (the `FindTelegramChats` operationId).
+func (c *ClientWithResponses) FindTelegramChatsWithBodyWithResponse(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*FindTelegramChatsResponse, error) {
+	rsp, err := c.FindTelegramChatsWithBody(ctx, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseFindTelegramChatsResponse(rsp)
+}
+
+// FindTelegramChatsWithResponse Chats that wrote to a Telegram bot lately
+//
+// Send your bot a message first. Uses the token in the draft if none is given.
+//
+// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /tools/telegram-chats (the `FindTelegramChats` operationId).
+func (c *ClientWithResponses) FindTelegramChatsWithResponse(ctx context.Context, body FindTelegramChatsJSONRequestBody, reqEditors ...RequestEditorFn) (*FindTelegramChatsResponse, error) {
+	rsp, err := c.FindTelegramChats(ctx, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseFindTelegramChatsResponse(rsp)
 }
 
 // DisableTwoFactorWithBodyWithResponse Turn off your second factor
@@ -31964,6 +32915,39 @@ func ParseGetAlertsResponse(rsp *http.Response) (*GetAlertsResponse, error) {
 	return response, nil
 }
 
+// ParseGetBackupsResponse parses an HTTP response from a GetBackupsWithResponse call
+func ParseGetBackupsResponse(rsp *http.Response) (*GetBackupsResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &GetBackupsResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest BackupsStatus
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSONDefault = &dest
+
+	}
+
+	return response, nil
+}
+
 // ParseGetBastionStatusResponse parses an HTTP response from a GetBastionStatusWithResponse call
 func ParseGetBastionStatusResponse(rsp *http.Response) (*GetBastionStatusResponse, error) {
 	bodyBytes, err := io.ReadAll(rsp.Body)
@@ -33728,6 +34712,68 @@ func ParseTestAlertResponse(rsp *http.Response) (*TestAlertResponse, error) {
 	return response, nil
 }
 
+// ParseCopyBackupResponse parses an HTTP response from a CopyBackupWithResponse call
+func ParseCopyBackupResponse(rsp *http.Response) (*CopyBackupResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &CopyBackupResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest BackupPlaceStatus
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSONDefault = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseForgetBackupKeyResponse parses an HTTP response from a ForgetBackupKeyWithResponse call
+func ParseForgetBackupKeyResponse(rsp *http.Response) (*ForgetBackupKeyResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &ForgetBackupKeyResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case rsp.StatusCode == 204:
+		break // No content-type
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSONDefault = &dest
+
+	}
+
+	return response, nil
+}
+
 // ParseCapturePacketsResponse parses an HTTP response from a CapturePacketsWithResponse call
 func ParseCapturePacketsResponse(rsp *http.Response) (*CapturePacketsResponse, error) {
 	bodyBytes, err := io.ReadAll(rsp.Body)
@@ -33803,6 +34849,39 @@ func ParseTestPolicyResponse(rsp *http.Response) (*TestPolicyResponse, error) {
 	switch {
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
 		var dest PolicyTestResult
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSONDefault = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseFindTelegramChatsResponse parses an HTTP response from a FindTelegramChatsWithResponse call
+func ParseFindTelegramChatsResponse(rsp *http.Response) (*FindTelegramChatsResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &FindTelegramChatsResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest []TelegramChat
 		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}
@@ -34526,6 +35605,9 @@ type ServerInterface interface {
 	// GetAlerts Recent events, newest first
 	// (GET /status/alerts)
 	GetAlerts(w http.ResponseWriter, r *http.Request)
+	// GetBackups Copies of the configuration outside the firewall
+	// (GET /status/backups)
+	GetBackups(w http.ResponseWriter, r *http.Request)
 	// GetBastionStatus The SSH bastion, who uses it now and the server keys it remembers
 	// (GET /status/bastion)
 	GetBastionStatus(w http.ResponseWriter, r *http.Request)
@@ -34691,6 +35773,12 @@ type ServerInterface interface {
 	// TestAlert Send a test message
 	// (POST /tools/alert-test)
 	TestAlert(w http.ResponseWriter, r *http.Request)
+	// CopyBackup Store a copy of the running configuration now
+	// (POST /tools/backup-copy)
+	CopyBackup(w http.ResponseWriter, r *http.Request)
+	// ForgetBackupKey Forget the remembered key of an sftp server
+	// (DELETE /tools/backup-key/{name})
+	ForgetBackupKey(w http.ResponseWriter, r *http.Request, name string)
 	// CapturePackets Record packets on an interface
 	// (GET /tools/capture)
 	CapturePackets(w http.ResponseWriter, r *http.Request, params CapturePacketsParams)
@@ -34700,6 +35788,9 @@ type ServerInterface interface {
 	// TestPolicy Which rule would this traffic hit?
 	// (POST /tools/policy-test)
 	TestPolicy(w http.ResponseWriter, r *http.Request)
+	// FindTelegramChats Chats that wrote to a Telegram bot lately
+	// (POST /tools/telegram-chats)
+	FindTelegramChats(w http.ResponseWriter, r *http.Request)
 	// DisableTwoFactor Turn off your second factor
 	// (DELETE /two-factor)
 	DisableTwoFactor(w http.ResponseWriter, r *http.Request)
@@ -36207,6 +37298,20 @@ func (siw *ServerInterfaceWrapper) GetAlerts(w http.ResponseWriter, r *http.Requ
 	handler.ServeHTTP(w, r)
 }
 
+// GetBackups operation middleware
+func (siw *ServerInterfaceWrapper) GetBackups(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetBackups(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // GetBastionStatus operation middleware
 func (siw *ServerInterfaceWrapper) GetBastionStatus(w http.ResponseWriter, r *http.Request) {
 
@@ -37221,6 +38326,46 @@ func (siw *ServerInterfaceWrapper) TestAlert(w http.ResponseWriter, r *http.Requ
 	handler.ServeHTTP(w, r)
 }
 
+// CopyBackup operation middleware
+func (siw *ServerInterfaceWrapper) CopyBackup(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.CopyBackup(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ForgetBackupKey operation middleware
+func (siw *ServerInterfaceWrapper) ForgetBackupKey(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "name" -------------
+	var name string
+
+	err = runtime.BindStyledParameterWithOptions("simple", "name", r.PathValue("name"), &name, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "name", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ForgetBackupKey(w, r, name)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // CapturePackets operation middleware
 func (siw *ServerInterfaceWrapper) CapturePackets(w http.ResponseWriter, r *http.Request) {
 
@@ -37351,6 +38496,20 @@ func (siw *ServerInterfaceWrapper) TestPolicy(w http.ResponseWriter, r *http.Req
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.TestPolicy(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// FindTelegramChats operation middleware
+func (siw *ServerInterfaceWrapper) FindTelegramChats(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.FindTelegramChats(w, r)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -37861,6 +39020,10 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/status/dynamic-dns", wrapper.GetDynamicDns)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/status/alerts", wrapper.GetAlerts)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/tools/alert-test", wrapper.TestAlert)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/tools/telegram-chats", wrapper.FindTelegramChats)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/status/backups", wrapper.GetBackups)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/tools/backup-copy", wrapper.CopyBackup)
+	m.HandleFunc(http.MethodDelete+" "+options.BaseURL+"/tools/backup-key/{name}", wrapper.ForgetBackupKey)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/status/address-plan", wrapper.GetAddressPlan)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/tools/free-address", wrapper.FindFreeAddress)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/tools/policy-test", wrapper.TestPolicy)
@@ -40570,6 +41733,44 @@ func (response GetAlertsdefaultJSONResponse) VisitGetAlertsResponse(w http.Respo
 	return err
 }
 
+type GetBackupsRequestObject struct {
+}
+
+type GetBackupsResponseObject interface {
+	VisitGetBackupsResponse(w http.ResponseWriter) error
+}
+
+type GetBackups200JSONResponse BackupsStatus
+
+func (response GetBackups200JSONResponse) VisitGetBackupsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetBackupsdefaultJSONResponse struct {
+	Body       Error
+	StatusCode int
+}
+
+func (response GetBackupsdefaultJSONResponse) VisitGetBackupsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
 type GetBastionStatusRequestObject struct {
 }
 
@@ -42617,6 +43818,78 @@ func (response TestAlertdefaultJSONResponse) VisitTestAlertResponse(w http.Respo
 	return err
 }
 
+type CopyBackupRequestObject struct {
+	Body *CopyBackupJSONRequestBody
+}
+
+type CopyBackupResponseObject interface {
+	VisitCopyBackupResponse(w http.ResponseWriter) error
+}
+
+type CopyBackup200JSONResponse BackupPlaceStatus
+
+func (response CopyBackup200JSONResponse) VisitCopyBackupResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CopyBackupdefaultJSONResponse struct {
+	Body       Error
+	StatusCode int
+}
+
+func (response CopyBackupdefaultJSONResponse) VisitCopyBackupResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ForgetBackupKeyRequestObject struct {
+	Name string `json:"name"`
+}
+
+type ForgetBackupKeyResponseObject interface {
+	VisitForgetBackupKeyResponse(w http.ResponseWriter) error
+}
+
+type ForgetBackupKey204Response struct {
+}
+
+func (response ForgetBackupKey204Response) VisitForgetBackupKeyResponse(w http.ResponseWriter) error {
+	w.WriteHeader(204)
+	return nil
+}
+
+type ForgetBackupKeydefaultJSONResponse struct {
+	Body       Error
+	StatusCode int
+}
+
+func (response ForgetBackupKeydefaultJSONResponse) VisitForgetBackupKeyResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
 type CapturePacketsRequestObject struct {
 	Params CapturePacketsParams
 }
@@ -42740,6 +44013,45 @@ type TestPolicydefaultJSONResponse struct {
 }
 
 func (response TestPolicydefaultJSONResponse) VisitTestPolicyResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type FindTelegramChatsRequestObject struct {
+	Body *FindTelegramChatsJSONRequestBody
+}
+
+type FindTelegramChatsResponseObject interface {
+	VisitFindTelegramChatsResponse(w http.ResponseWriter) error
+}
+
+type FindTelegramChats200JSONResponse []TelegramChat
+
+func (response FindTelegramChats200JSONResponse) VisitFindTelegramChatsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type FindTelegramChatsdefaultJSONResponse struct {
+	Body       Error
+	StatusCode int
+}
+
+func (response FindTelegramChatsdefaultJSONResponse) VisitFindTelegramChatsResponse(w http.ResponseWriter) error {
 
 	var buf bytes.Buffer
 	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
@@ -43553,6 +44865,9 @@ type StrictServerInterface interface {
 	// GetAlerts Recent events, newest first
 	// (GET /status/alerts)
 	GetAlerts(ctx context.Context, request GetAlertsRequestObject) (GetAlertsResponseObject, error)
+	// GetBackups Copies of the configuration outside the firewall
+	// (GET /status/backups)
+	GetBackups(ctx context.Context, request GetBackupsRequestObject) (GetBackupsResponseObject, error)
 	// GetBastionStatus The SSH bastion, who uses it now and the server keys it remembers
 	// (GET /status/bastion)
 	GetBastionStatus(ctx context.Context, request GetBastionStatusRequestObject) (GetBastionStatusResponseObject, error)
@@ -43718,6 +45033,12 @@ type StrictServerInterface interface {
 	// TestAlert Send a test message
 	// (POST /tools/alert-test)
 	TestAlert(ctx context.Context, request TestAlertRequestObject) (TestAlertResponseObject, error)
+	// CopyBackup Store a copy of the running configuration now
+	// (POST /tools/backup-copy)
+	CopyBackup(ctx context.Context, request CopyBackupRequestObject) (CopyBackupResponseObject, error)
+	// ForgetBackupKey Forget the remembered key of an sftp server
+	// (DELETE /tools/backup-key/{name})
+	ForgetBackupKey(ctx context.Context, request ForgetBackupKeyRequestObject) (ForgetBackupKeyResponseObject, error)
 	// CapturePackets Record packets on an interface
 	// (GET /tools/capture)
 	CapturePackets(ctx context.Context, request CapturePacketsRequestObject) (CapturePacketsResponseObject, error)
@@ -43727,6 +45048,9 @@ type StrictServerInterface interface {
 	// TestPolicy Which rule would this traffic hit?
 	// (POST /tools/policy-test)
 	TestPolicy(ctx context.Context, request TestPolicyRequestObject) (TestPolicyResponseObject, error)
+	// FindTelegramChats Chats that wrote to a Telegram bot lately
+	// (POST /tools/telegram-chats)
+	FindTelegramChats(ctx context.Context, request FindTelegramChatsRequestObject) (FindTelegramChatsResponseObject, error)
 	// DisableTwoFactor Turn off your second factor
 	// (DELETE /two-factor)
 	DisableTwoFactor(ctx context.Context, request DisableTwoFactorRequestObject) (DisableTwoFactorResponseObject, error)
@@ -45690,6 +47014,30 @@ func (sh *strictHandler) GetAlerts(w http.ResponseWriter, r *http.Request) {
 	}
 }
 
+// GetBackups operation middleware
+func (sh *strictHandler) GetBackups(w http.ResponseWriter, r *http.Request) {
+	var request GetBackupsRequestObject
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.GetBackups(ctx, request.(GetBackupsRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "GetBackups")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(GetBackupsResponseObject); ok {
+		if err := validResponse.VisitGetBackupsResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
 // GetBastionStatus operation middleware
 func (sh *strictHandler) GetBastionStatus(w http.ResponseWriter, r *http.Request) {
 	var request GetBastionStatusRequestObject
@@ -47069,6 +48417,63 @@ func (sh *strictHandler) TestAlert(w http.ResponseWriter, r *http.Request) {
 	}
 }
 
+// CopyBackup operation middleware
+func (sh *strictHandler) CopyBackup(w http.ResponseWriter, r *http.Request) {
+	var request CopyBackupRequestObject
+
+	var body CopyBackupJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.CopyBackup(ctx, request.(CopyBackupRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "CopyBackup")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(CopyBackupResponseObject); ok {
+		if err := validResponse.VisitCopyBackupResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// ForgetBackupKey operation middleware
+func (sh *strictHandler) ForgetBackupKey(w http.ResponseWriter, r *http.Request, name string) {
+	var request ForgetBackupKeyRequestObject
+
+	request.Name = name
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.ForgetBackupKey(ctx, request.(ForgetBackupKeyRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "ForgetBackupKey")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(ForgetBackupKeyResponseObject); ok {
+		if err := validResponse.VisitForgetBackupKeyResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
 // CapturePackets operation middleware
 func (sh *strictHandler) CapturePackets(w http.ResponseWriter, r *http.Request, params CapturePacketsParams) {
 	var request CapturePacketsRequestObject
@@ -47150,6 +48555,37 @@ func (sh *strictHandler) TestPolicy(w http.ResponseWriter, r *http.Request) {
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(TestPolicyResponseObject); ok {
 		if err := validResponse.VisitTestPolicyResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// FindTelegramChats operation middleware
+func (sh *strictHandler) FindTelegramChats(w http.ResponseWriter, r *http.Request) {
+	var request FindTelegramChatsRequestObject
+
+	var body FindTelegramChatsJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.FindTelegramChats(ctx, request.(FindTelegramChatsRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "FindTelegramChats")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(FindTelegramChatsResponseObject); ok {
+		if err := validResponse.VisitFindTelegramChatsResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {
