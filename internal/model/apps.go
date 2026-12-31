@@ -27,7 +27,7 @@ func OwnApps(c Config) []apps.App {
 // IdentifiesApps reports whether the rules need to know the app of any
 // connection.
 func IdentifiesApps(c Config) bool {
-	return Bool(c.System.IdentifyApps) || slices.ContainsFunc(c.Policies, func(p api.Policy) bool {
+	return IdentifiesAll(c) || slices.ContainsFunc(c.Policies, func(p api.Policy) bool {
 		return !Bool(p.Disabled) && p.To != Firewall && len(List(p.Apps)) > 0
 	})
 }

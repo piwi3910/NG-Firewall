@@ -83,6 +83,7 @@ nav:
       - Wi-Fi accounts: wifi-accounts.md
       - SSH bastion: ssh-bastion.md
   - Operation:
+      - Reports: reports.md
       - Monitoring: monitoring.md
       - Notifications: notifications.md
       - Telemetry: telemetry.md

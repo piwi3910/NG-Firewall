@@ -1322,6 +1322,81 @@ paths:
             application/json:
               schema: { $ref: '#/components/schemas/Usage' }
         default: { $ref: '#/components/responses/Error' }
+  /reports/traffic:
+    get:
+      operationId: getTrafficReport
+      tags: [status]
+      summary: What passed the firewall or was stopped, counted by website, app, device and more
+      description: |
+        Needs reporting to be on. The firewall keeps a day in steps of ten minutes, a week in steps of an
+        hour, and whole days for as long as the configuration says.
+      parameters:
+        - { name: range, in: query, description: 'How far back, a day unless you say otherwise', schema: { $ref: '#/components/schemas/ReportRange' } }
+        - { name: kind, in: query, description: 'What to count, connections unless you say otherwise', schema: { $ref: '#/components/schemas/ReportKind' } }
+        - name: by
+          in: query
+          description: 'What to count by. Each gives a list, so ask for all you need at once'
+          schema: { type: array, maxItems: 12, items: { $ref: '#/components/schemas/ReportField' } }
+        - name: search
+          in: query
+          description: |
+            Only what has all these words, such as `device:tablet category:video -app:netflix`. A word asks for one of
+            the fields of `by`. `-` in front leaves out, `*` at the end finds what begins like this, and `none` is
+            for what is not known.
+          schema: { type: string, maxLength: 1000 }
+        - { name: limit, in: query, description: Length of each list, schema: { type: integer, minimum: 1, maximum: 1000, default: 10 } }
+      responses:
+        '200':
+          description: Answer
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/TrafficReport' }
+        default: { $ref: '#/components/responses/Error' }
+  /reports/advice:
+    get:
+      operationId: getReportAdvice
+      tags: [status]
+      summary: What stands out in the traffic and in how policies are used, with rules to consider
+      parameters:
+        - { name: range, in: query, description: 'How far back, a week unless you say otherwise', schema: { $ref: '#/components/schemas/ReportRange' } }
+      responses:
+        '200':
+          description: The most important first
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: '#/components/schemas/ReportAdvice' }
+        default: { $ref: '#/components/responses/Error' }
+  /tools/report-test:
+    post:
+      operationId: sendReport
+      tags: [status]
+      summary: Send the report by email now
+      responses:
+        '204': { description: Sent }
+        default: { $ref: '#/components/responses/Error' }
+  /policies/from-traffic:
+    post:
+      operationId: ruleFromTraffic
+      tags: [configuration]
+      summary: Make a policy from traffic that was seen
+      description: |
+        Finds or makes the objects it needs. With apply, only this change is committed, at once and without
+        waiting for a confirmation. Other changes in the draft stay there. Open connections that a new rule blocks end.
+        Without apply, the rule goes into the draft to be changed first.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/TrafficRule' }
+      responses:
+        '200':
+          description: The policy
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/TrafficRuleResult' }
+        default: { $ref: '#/components/responses/Error' }
   /status/dynamic-dns:
     get:
       operationId: getDynamicDns
@@ -2254,7 +2329,7 @@ components:
         `policy:guest`, `source:192.168.1.0/24`, `action:blocked`, `app:youtube*` or `policy:none`, and `-` in
         front of a word leaves events out. Quotation marks keep words together. The fields are kind,
         action, policy, source, destination, address, port, protocol, app, in, out, interface, signature,
-        severity, category, server, service, list, name and decryption.
+        severity, category, server, service, list, name, decryption, device, user, country, site, from and to.
       schema: { type: string, maxLength: 1000 }
     EventsSince: { name: since, in: query, description: Only events from this time on, schema: { type: string, format: date-time } }
     EventsUntil: { name: until, in: query, description: Only events before this time, schema: { type: string, format: date-time } }
@@ -2928,8 +3003,8 @@ components:
           items: { type: string }
     EventKind:
       type: string
-      enum: [policy, ips, threat, web, system]
-      description: 'Decision of a policy, an alert of intrusion prevention, traffic stopped because of a list of dangerous addresses, a suspicious request to a published service, or something else that happened on the firewall'
+      enum: [policy, ips, threat, web, system, connection]
+      description: 'Connection has every new connection while reporting is on, also those that no policy logs. The others are a decision of a policy that logs, an alert of intrusion prevention, traffic stopped because of a list of dangerous addresses, a suspicious request to a published service, or something else that happened on the firewall'
     Event:
       type: object
       required: [id, time, kind]
@@ -2956,11 +3031,20 @@ components:
         severity: { $ref: '#/components/schemas/IpsSeverity' }
         category: { type: string }
         serverName: { type: string, description: Name of the server the client asked for }
+        site: { type: string, description: 'Website that the server belongs to, such as example.com' }
+        device: { type: string, description: 'Inside device, by its hardware address or IP address. These fields need reporting to be on' }
+        deviceName: { type: string }
+        user: { type: string }
+        country: { type: string, description: Two letters of the country of the outside address }
+        from: { type: string, description: Zone where the traffic came in }
+        to: { type: string, description: Zone where it leaves }
+        direction: { type: string, enum: [out, in, between, firewall], description: 'How the device is involved. With in, others connect to it' }
         decryption: { $ref: '#/components/schemas/DecryptionResult' }
         decryptionReason: { type: string, description: Why the connection was not decrypted }
         list: { type: string, description: Address object of threat blocking that has the address }
         listed: { type: string, enum: [source, destination], description: Which of the two addresses is on the list }
         event: { type: string, description: 'Kind of a system event, such as firewall-offline' }
+        keyword: { type: string, description: Keyword of the policy that wrote this entry }
         name: { type: string, description: What a system event is about }
         text: { type: string, description: What happened }
         service: { type: string, description: Published service that the request was for }
@@ -3009,6 +3093,106 @@ components:
     HistoryRange:
       type: string
       enum: [hour, day, week, month]
+    ReportRange:
+      type: string
+      enum: [hour, day, week, month, quarter, year]
+    ReportKind:
+      type: string
+      enum: [connection, attack, threat, request]
+      description: Connections, alerts of intrusion prevention, traffic stopped by threat blocking, or requests to published services
+    ReportField:
+      type: string
+      enum: [device, user, from, to, policy, app, category, site, host, port, country, direction, action, decryption, reason, service, status, detail, severity]
+      description: |
+        Site is the website, such as example.com, and host the full name of the server. Detail is the
+        signature of an attack, or the list of a threat. Status is the answer to a request. Host is only kept
+        for a week
+    TrafficReport:
+      type: object
+      required: [enabled, from, until, stepSeconds, total, bars, lists]
+      properties:
+        enabled: { type: boolean, description: Whether reporting is on in the running configuration }
+        since: { type: string, format: date-time, description: The oldest record there is. Missing when there is none }
+        from: { type: string, format: date-time, description: Beginning of the first bar }
+        until: { type: string, format: date-time }
+        stepSeconds: { type: integer, description: Time of one bar }
+        total: { $ref: '#/components/schemas/ReportCount' }
+        bars: { type: array, items: { $ref: '#/components/schemas/ReportCount' } }
+        lists: { type: array, items: { $ref: '#/components/schemas/ReportList' } }
+    ReportCount:
+      type: object
+      required: [count, blocked, sentBytes, receivedBytes]
+      properties:
+        count: { type: integer, format: int64, description: Connections, alerts or requests, with the blocked ones }
+        blocked: { type: integer, format: int64 }
+        sentBytes: { type: integer, format: int64, description: Seen from the device }
+        receivedBytes: { type: integer, format: int64 }
+    ReportList:
+      type: object
+      required: [by, total, rows]
+      properties:
+        by: { $ref: '#/components/schemas/ReportField' }
+        total: { type: integer, description: How many different ones there are }
+        rows: { type: array, items: { $ref: '#/components/schemas/ReportRow' } }
+    ReportRow:
+      type: object
+      required: [key, count, blocked, sentBytes, receivedBytes, devices, first, last]
+      properties:
+        key: { type: string, description: 'Value to search for. Empty means not known, and * stands for many small ones together' }
+        label: { type: string, description: Name for people }
+        count: { type: integer, format: int64 }
+        blocked: { type: integer, format: int64 }
+        sentBytes: { type: integer, format: int64 }
+        receivedBytes: { type: integer, format: int64 }
+        devices: { type: integer, description: How many devices this is about }
+        first: { type: string, format: date-time, description: 'First seen in this time, as exact as the steps' }
+        last: { type: string, format: date-time }
+    ReportAdvice:
+      type: object
+      required: [kind, importance, title, text]
+      properties:
+        kind: { type: string, enum: [unused-policy, wide-policy, no-policy, outside-dns, not-encrypted, risky-app, unknown-traffic, not-inspected, new-device] }
+        importance: { type: string, enum: [high, medium, low] }
+        title: { type: string }
+        text: { type: string }
+        policy: { type: string, description: Policy this is about }
+        search: { type: string, description: Search that shows the traffic in the report }
+        rule: { $ref: '#/components/schemas/TrafficRule' }
+    TrafficRule:
+      type: object
+      required: [action, from, to]
+      properties:
+        action: { type: string, enum: [allow, block], description: What to do with such traffic }
+        from: { type: string, description: Zone where the traffic comes in }
+        to: { type: string, description: Zone where it leaves }
+        device: { type: string, description: 'Only this device, by its hardware address or IP address' }
+        user: { type: string, description: Only devices of this user }
+        site: { type: string, description: 'Only this website and everything below it, such as example.com' }
+        app: { type: string, description: Only this app or category of apps }
+        port: { type: string, description: 'Only this protocol and port, such as tcp 443' }
+        address: { type: string, description: Only this address on the other side }
+        incoming: { type: boolean, description: Others connect to the device. Otherwise the device connects to others }
+        apply: { type: boolean, description: Commit it now. Otherwise it goes into the draft }
+    TrafficRuleResult:
+      type: object
+      required: [policy, made]
+      properties:
+        policy: { type: string, description: Name of the policy }
+        made: { type: boolean, description: False when an earlier policy got one more entry }
+        version: { type: integer, description: Version that was committed }
+        ended: { type: integer, description: Open connections that were ended }
+        note: { type: string, description: What to know about it }
+    Reporting:
+      type: object
+      description: |
+        Remembers which devices use which websites and apps, how much, and what policies did with it. Turning this on
+        makes the firewall look at the first data of every connection. It stays on this firewall
+      properties:
+        enabled: { type: boolean, description: Keep records of all connections for reports }
+        keepDays: { type: integer, minimum: 1, maximum: 400, x-cli-name: keep-days, description: How many days to keep. Empty means 90 }
+        noSites: { type: boolean, x-cli-name: no-sites, description: Do not remember which websites and servers were used. Apps still show }
+        email: { type: string, x-ref: [alerts], description: 'Channel for email whose recipients get the report, from the notifications. Empty sends none' }
+        every: { type: string, enum: [day, week, month], description: How often to send the report. Empty means every week }
     Measurements:
       type: object
       required: [from, stepSeconds, interfaces, machine, log]
@@ -3856,6 +4040,7 @@ components:
         signIn: { $ref: '#/components/schemas/SignIn' }
         assistant: { $ref: '#/components/schemas/Assistant' }
         telemetry: { $ref: '#/components/schemas/Telemetry' }
+        reporting: { $ref: '#/components/schemas/Reporting' }
         bastion: { $ref: '#/components/schemas/Bastion' }
         sshServers:
           type: array

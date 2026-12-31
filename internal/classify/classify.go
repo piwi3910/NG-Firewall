@@ -44,6 +44,9 @@ type Classifier struct {
 	catalog *apps.Catalog
 	flows   map[key]*flow
 	swept   time.Time
+
+	// Found hears which app and server a connection has. It must return quickly.
+	Found func(Report)
 }
 
 // New returns a classifier for the apps of c.
@@ -92,6 +95,9 @@ func (c *Classifier) judge(fromClient bool, mark uint32, b []byte, now time.Time
 	if f.app == 0 {
 		if r, ok := f.Add(fromClient, h.seq, h.data); ok {
 			f.app = Number(c.catalog, r.App)
+			if c.Found != nil && r.Host != "" {
+				c.Found(Report{Protocol: h.proto, Source: k.client.Addr().String(), SourcePort: int(k.client.Port()), Dest: k.server.Addr().String(), DestPort: int(k.server.Port()), Host: r.Host})
+			}
 		}
 	}
 	if f.app != 0 && fromClient {

@@ -237,17 +237,25 @@ func run(o options, sys *system.System, first func() model.Config) error {
 	defer decisions.Flush()
 	s.UseTelemetry(tele)
 	tele.Metrics = s.Metrics
-	tele.Owner = func(t telemetry.Tuple) (o telemetry.Owner) {
-		o.Policy, o.In, o.Out, o.App = decisions.Owner(traffic.Conn{Protocol: t.Name(), Source: t.Source.String(), Dest: t.Dest.String(), SrcPort: int(t.SourcePort), DstPort: int(t.DestPort)})
-		return o
+	tele.Owner = func(t telemetry.Tuple) telemetry.Owner {
+		return telemetry.Owner(decisions.About(traffic.Conn{Protocol: t.Name(), Source: t.Source.String(), Dest: t.Dest.String(), SrcPort: int(t.SourcePort), DstPort: int(t.DestPort)}))
 	}
 	s.Past = server.NewPast(history.Open(o.log))
 	defer s.Past.Save()
+	s.Reports = server.NewReports(filepath.Join(o.log, "reports"), filepath.Join(o.state, "report-sent"))
+	defer s.Reports.Save()
+	tele.Report, decisions.Describe, decisions.Refused = s.Reports.Flow, s.Reports.Describe, s.Reports.Event
+	if sys.Services || sys.Tunnels {
+		s.UseCut()
+	}
 	decisions.OnAdd = func(e api.Event) {
 		tele.Event(e)
 		s.Past.Seen(e)
 		isolated.Event(e)
 		s.Alerts().Seen(e)
+		if e.Kind != api.EventKindConnection {
+			s.Reports.Event(e)
+		}
 	}
 	s.Alerts().Device = s.DeviceName
 	s.Offsite = offsite.New(filepath.Join(o.state, "backups.json"), e)
@@ -346,6 +354,7 @@ func run(o options, sys *system.System, first func() model.Config) error {
 	s.FastPath = !sys.NoFastPath
 	go background(ctx, e, s, sys.Services, o.state)
 	go s.Measure(ctx)
+	go s.RunReports(ctx, sys.Root+render.AppsSocket, sys.Root+render.ProxySocket)
 	go signatures.Run(ctx)
 	go decryption.Run(ctx, decisions.Decrypted)
 	go decryption.ServeTrust(ctx)

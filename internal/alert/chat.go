@@ -149,10 +149,6 @@ func toPagerduty(ctx context.Context, a api.AlertTarget, e api.AlertEvent) error
 	return call(ctx, "PagerDuty", strings.TrimRight(to, "/")+"/v2/enqueue", "", m, nil)
 }
 
-func mails(a api.AlertTarget) bool {
-	return a.Type == api.AlertTargetTypeEmail || a.Type == api.AlertTargetTypeMicrosoft365 || a.Type == api.AlertTargetTypeGoogle
-}
-
 // Mail sends a message to the recipients of a, which must be one of the types for mail.
 func Mail(ctx context.Context, a api.AlertTarget, subject, text string) error {
 	switch a.Type {

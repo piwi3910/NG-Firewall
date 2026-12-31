@@ -81,6 +81,9 @@ func FlowPort(d api.FlowCollector) int {
 
 // FollowsConnections tells whether anybody wants to know about connections.
 func FollowsConnections(c Config) bool {
+	if Reports(c) {
+		return true
+	}
 	t := c.Telemetry
 	if t == nil {
 		return false

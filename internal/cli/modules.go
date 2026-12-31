@@ -317,7 +317,7 @@ func (c *CLI) log(ctx context.Context, ws []string) error {
 	q := api.GetEventsParams{Limit: &limit}
 	follow := false
 	for _, w := range ws {
-		k, err := conf.Pick(w, []string{"follow", "ips", "policy", "threat", "web", "system"})
+		k, err := conf.Pick(w, []string{"follow", "connection", "ips", "policy", "threat", "web", "system"})
 		switch {
 		case err != nil:
 			if strings.Contains(w, " ") {

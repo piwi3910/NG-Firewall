@@ -35,6 +35,8 @@ type Manager struct {
 	Metrics func(ctx context.Context) []Metric
 	// Owner tells which policy allowed a connection, its interfaces and its app.
 	Owner func(c Tuple) Owner
+	// Report hears about connections while reporting is on.
+	Report func(Flow)
 
 	mu        sync.Mutex
 	ctx       context.Context // nil until Run
@@ -249,6 +251,7 @@ func (m *Manager) zoned(r *Record) {
 
 func (m *Manager) flow(f Flow) {
 	m.mu.Lock()
+	reports := m.Report != nil && model.Reports(m.c)
 	for _, s := range m.sinks {
 		if s.flows != nil {
 			select {
@@ -259,6 +262,9 @@ func (m *Manager) flow(f Flow) {
 		}
 	}
 	m.mu.Unlock()
+	if reports {
+		m.Report(f)
+	}
 	if f.Ended && m.wants(api.LogKindConnection) {
 		r := connectionRecord(f)
 		m.zoned(&r)

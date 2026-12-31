@@ -32,7 +32,7 @@ type refusal struct{ error }
 // rings reports whether a message makes a sound for somebody, so that several
 // events at once are better one message.
 func rings(a api.AlertTarget) bool {
-	return !mails(a) && a.Type != api.AlertTargetTypeWebhook && a.Type != api.AlertTargetTypePagerduty
+	return !model.Mails(a) && a.Type != api.AlertTargetTypeWebhook && a.Type != api.AlertTargetTypePagerduty
 }
 
 type urgency int

@@ -11,6 +11,7 @@ import (
 	"slices"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"time"
 
 	"github.com/piwi3910/NG-Firewall/internal/api"
@@ -41,14 +42,15 @@ type Conn struct {
 func (c Conn) back() Conn { return Conn{c.Protocol, c.Dest, c.Source, c.DstPort, c.SrcPort} }
 
 type owner struct {
-	policy, in, out, app string
-	decrypted            *decrypt.Report
-	port                 int // of the server, when intrusion prevention sees another
+	policy, in, out, app, action string
+	decrypted                    *decrypt.Report
+	port                         int // of the server, when intrusion prevention sees another
 }
 
 // Log keeps the latest events in memory and on disk.
 type Log struct {
 	path string
+	most int // entries in memory, or a usual number
 
 	mu     sync.Mutex
 	list   []api.Event
@@ -64,6 +66,10 @@ type Log struct {
 	undecided map[Conn]*waiting
 	// early has what the proxy said about connections not seen yet.
 	early map[Conn]*decrypt.Report
+	// hosts has the servers that clients asked for, in two halves like owners.
+	hosts, hostsBefore map[Conn]string
+	// refused has when a connection was last refused, because its owner tries again.
+	refused map[Conn]time.Time
 
 	// OnAdd gets every new event. It must return quickly.
 	OnAdd func(api.Event)
@@ -71,6 +77,12 @@ type Log struct {
 	App func(number uint32) string
 	// Threat hears about traffic that threat blocking stopped.
 	Threat func(api.Event)
+	// Describe adds who and where the addresses of an event are.
+	Describe func(*api.Event)
+	// All gets every connection, also those that no policy logs. Nil turns it off.
+	All atomic.Pointer[Log]
+	// Refused hears about each new connection that was not allowed.
+	Refused func(api.Event)
 }
 
 // app reads the app from the mark of a packet. Zero means not known.
@@ -84,7 +96,7 @@ func (l *Log) app(mark uint32) string {
 // Open reads the latest events from dir and continues there. The log also works
 // after an error, but only in memory.
 func Open(dir string) (*Log, error) {
-	l := &Log{path: filepath.Join(dir, fileName), owners: map[Conn]owner{}, undecided: map[Conn]*waiting{}, early: map[Conn]*decrypt.Report{}}
+	l := &Log{path: filepath.Join(dir, fileName), owners: map[Conn]owner{}, undecided: map[Conn]*waiting{}, early: map[Conn]*decrypt.Report{}, hosts: map[Conn]string{}, refused: map[Conn]time.Time{}}
 	if err := os.MkdirAll(dir, 0o750); err != nil {
 		return l, err
 	}
@@ -127,13 +139,20 @@ func (l *Log) open() error {
 func (l *Log) keep(e api.Event) {
 	l.last = e.Id
 	l.list = append(l.list, e)
-	if len(l.list) >= 2*keepInMemory {
-		l.list = slices.Clone(l.list[len(l.list)-keepInMemory:])
+	most := l.most
+	if most == 0 {
+		most = keepInMemory
+	}
+	if len(l.list) >= 2*most {
+		l.list = slices.Clone(l.list[len(l.list)-most:])
 	}
 }
 
 // Add writes an event. Its number is set here.
 func (l *Log) Add(e api.Event) {
+	if l.Describe != nil {
+		l.Describe(&e)
+	}
 	if l.OnAdd != nil {
 		l.OnAdd(e)
 	}
@@ -170,19 +189,41 @@ func (l *Log) Flush() {
 }
 
 // Own remembers which policy allowed a connection.
-func (l *Log) Own(c Conn, policy, in, out, app string) {
+func (l *Log) Own(c Conn, policy, action, in, out, app string) {
 	l.mu.Lock()
 	defer l.mu.Unlock()
 	if len(l.owners) >= keepOwners/2 {
 		l.before, l.owners = l.owners, map[Conn]owner{}
 	}
-	l.owners[c] = owner{policy: policy, in: in, out: out, app: app}
+	l.owners[c] = owner{policy: policy, in: in, out: out, app: app, action: action}
 }
 
 // Owner tells which policy decided about a connection, its interfaces and its app.
 func (l *Log) Owner(c Conn) (policy, in, out, app string) {
 	o, _ := l.owner(c)
 	return o.policy, o.in, o.out, o.app
+}
+
+// Ownership is all that is known about a connection.
+type Ownership struct{ Policy, In, Out, App, Host, Action, Decryption, Reason string }
+
+// About tells what is known about a connection.
+func (l *Log) About(c Conn) Ownership {
+	o, _ := l.owner(c)
+	a := Ownership{Policy: o.policy, In: o.in, Out: o.out, App: o.app, Host: l.host(c), Action: o.action}
+	if r := o.decrypted; r != nil {
+		a.Decryption, a.Reason = string(r.Result), r.Reason
+		if r.Host != "" {
+			a.Host = r.Host
+		}
+		if r.Decision != nil {
+			a.Action = string(r.Decision.Action)
+		}
+		if r.Result == api.DecryptionResultStopped {
+			a.Action = string(api.EventActionDeny)
+		}
+	}
+	return a
 }
 
 func (l *Log) owner(c Conn) (owner, bool) {
@@ -201,7 +242,7 @@ func (l *Log) owner(c Conn) (owner, bool) {
 func has(e api.Event, s string) bool {
 	for _, v := range []string{model.Str(e.Policy), model.Str(e.Source), model.Str(e.Destination), model.Str(e.Signature), model.Str(e.SignatureId),
 		model.Str(e.Category), model.Str(e.Protocol), model.Str(e.Application), model.Str(e.App), model.Str(e.In), model.Str(e.Out), action(e), model.Str(e.Event), model.Str(e.Name), model.Str(e.Text),
-		model.Str(e.ServerName), model.Str(e.Service), model.Str(e.Request), model.Str(e.Reference), result(e), model.Str(e.List), number(e.DestinationPort), number(e.SourcePort)} {
+		model.Str(e.ServerName), model.Str(e.Service), model.Str(e.Request), model.Str(e.Reference), result(e), model.Str(e.List), model.Str(e.Keyword), model.Str(e.Site), model.Str(e.Device), model.Str(e.DeviceName), model.Str(e.User), number(e.DestinationPort), number(e.SourcePort)} {
 		if strings.Contains(strings.ToLower(v), s) {
 			return true
 		}
