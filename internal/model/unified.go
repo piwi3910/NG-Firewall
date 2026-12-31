@@ -71,7 +71,7 @@ func (v *checker) unified(c Config) {
 			if p.To != Firewall {
 				ref(v, zones, "zone", p.To, where("to"))
 			}
-			if len(List(p.Sources))+len(List(p.Destinations))+len(List(p.Services))+len(List(p.Apps))+len(List(p.Users))+len(List(p.Tags))+len(List(p.Dscp))+len(List(p.During)) > 0 || HasParts(p) || p.Ips != nil {
+			if len(List(p.Sources))+len(List(p.Destinations))+len(List(p.Services))+len(List(p.Apps))+len(List(p.Users))+len(List(p.Tags))+len(List(p.Dscp))+len(List(p.During)) > 0 || HasParts(p) || p.Ips != nil || p.Antivirus != nil || Str(p.WebFilter) != "" {
 				v.add(where("action"), "What a rule set is about stands in its own policies. Here only the zones count")
 			}
 			continue
@@ -121,7 +121,7 @@ func (v *checker) parts(c Config, p api.Policy, pools map[string]api.ServerPool,
 		if !Bool(p.Log) && p.SendTo == nil && p.Sender == nil && p.WayOut == nil && Str(p.Bandwidth) == "" && p.Guard == nil {
 			v.add(where("action"), "Without a log entry, limits, server, sender, way out or bandwidth this does nothing")
 		}
-		for f, set := range map[string]bool{"apps": len(List(p.Apps)) > 0 && Str(p.Bandwidth) == "", "setTag": Str(p.SetTag) != "", "addSourceTo": Str(p.AddSourceTo) != "", "ips": p.Ips != nil} {
+		for f, set := range map[string]bool{"apps": len(List(p.Apps)) > 0 && Str(p.Bandwidth) == "", "setTag": Str(p.SetTag) != "", "addSourceTo": Str(p.AddSourceTo) != "", "ips": p.Ips != nil, "antivirus": p.Antivirus != nil} {
 			if set {
 				v.add(where(f), "This goes with the decision, so it needs the action allow, deny or reject")
 			}
@@ -134,6 +134,16 @@ func (v *checker) parts(c Config, p api.Policy, pools map[string]api.ServerPool,
 	}
 	if len(List(p.Apps)) > 0 && (p.SendTo != nil || p.Sender != nil || p.WayOut != nil) {
 		v.add(where("apps"), "The app shows only after the connection has its server, sender and way out. Choose by service instead")
+	}
+	if Str(p.WebFilter) != "" {
+		switch f := where("webFilter"); {
+		case p.Action != api.PolicyActionAllow:
+			v.add(f, "A web filter chooses among websites that are allowed, so it needs the action allow")
+		case p.To == Firewall:
+			v.add(f, "Traffic to the firewall itself goes to no website")
+		case p.SendTo != nil || p.Sender != nil || p.WayOut != nil:
+			v.add(f, "The website shows only after the connection has its server, sender and way out. Set those in a policy with the action continue, or for all traffic between the zones")
+		}
 	}
 	if p.To == Firewall && (p.SendTo != nil || p.Sender != nil || p.WayOut != nil) {
 		v.add(where("to"), "Choose the zone where the traffic goes. With a server that can be left empty")
@@ -205,7 +215,7 @@ func (v *checker) sendTo(c Config, p api.Policy, pools map[string]api.ServerPool
 			v.add(where("action"), "The firewall answers for the pool itself, so choose allow")
 		}
 		for f, set := range map[string]bool{"tags": len(List(p.Tags)) > 0, "dscp": len(List(p.Dscp)) > 0, "bandwidth": Str(p.Bandwidth) != "", "during": len(List(p.During)) > 0, "setTag": Str(p.SetTag) != "",
-			"addSourceTo": Str(p.AddSourceTo) != "", "sender": p.Sender != nil, "ips": p.Ips != nil && *p.Ips != api.IpsModeOff, "tls": Tls(p) != "", "ai": p.Ai != nil && *p.Ai != "", "companyAccounts": Bool(p.CompanyAccounts)} {
+			"addSourceTo": Str(p.AddSourceTo) != "", "sender": p.Sender != nil, "ips": p.Ips != nil && *p.Ips != api.IpsModeOff, "antivirus": p.Antivirus != nil && *p.Antivirus != "", "tls": Tls(p) != "", "ai": p.Ai != nil && *p.Ai != "", "companyAccounts": Bool(p.CompanyAccounts)} {
 			if set {
 				v.add(where(f), "This does not work with a pool, because the firewall answers for the servers itself. Use the web firewall, or send to one address")
 			}

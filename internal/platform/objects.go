@@ -219,6 +219,9 @@ func workloads(c model.Config, image func(module string) string) []object {
 	if model.DnsFiltering(c) {
 		out = append(out, dnsFilter(image("dns-filter"))...)
 	}
+	if model.Scans(c) {
+		out = append(out, antivirus(image("antivirus")))
+	}
 	if _, on := model.AiGateway(c); on {
 		out = append(out, aiGateway(c, image("ai-gateway"), render.AiGatewaySecrets)...)
 	}

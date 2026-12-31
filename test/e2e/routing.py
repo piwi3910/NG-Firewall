@@ -330,7 +330,7 @@ def t_policy_routes():
     # The same while the app is looked for, which uses other bits of the marks.
     apply(lambda c: c["system"].update(identifyApps=True))
     p = spawn([f"{bins}/ngfw-apps", "-apps", f"{tmp}/root/etc/ngfw/generated/apps.json"], "fw", "ngfw-apps")
-    wait(lambda: len(sh("cat /proc/net/netfilter/nfnetlink_queue", "fw", check=False).stdout.splitlines()) == 2, "the classifier")
+    wait(lambda: len(sh("cat /proc/net/netfilter/nfnetlink_queue", "fw", check=False).stdout.splitlines()) == 3, "the classifier")
     try:
         assert line() == "198.18.0.2" and line("198.51.100.8") == "203.0.113.2", "looking for the app changes the way"
         assert sh("nc -s 192.0.2.50 -w 2 198.18.0.2 8080", "line2", check=False).stdout.endswith("192.0.2.50"), "looking for the app changes the way of answers"

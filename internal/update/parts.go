@@ -22,6 +22,7 @@ const announcedParts = "announced-parts.json"
 var moduleTitles = map[string]string{
 	"platform":   "Kubernetes for modules (K3s)",
 	"ips":        "Intrusion prevention (Suricata)",
+	"antivirus":  "Malware scanning (ClamAV)",
 	"dns-filter": "DNS filter (Nexora)",
 	"ai-gateway": "AI gateway (Fast LLM Proxy)",
 }

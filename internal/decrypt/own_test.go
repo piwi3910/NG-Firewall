@@ -16,7 +16,9 @@ import (
 )
 
 // in makes the proxy of w treat its clients in another way.
-func (w *world) in(mode api.PolicyTls) {
+func (w *world) in(mode api.PolicyTls) { w.acceptsAs(Way{Tls: mode}) }
+
+func (w *world) acceptsAs(way Way) {
 	w.t.Helper()
 	l, err := net.Listen("tcp", "127.0.0.1:0")
 	if err != nil {
@@ -25,7 +27,7 @@ func (w *world) in(mode api.PolicyTls) {
 	w.t.Cleanup(func() { _ = l.Close() })
 	none := func(_, _ netip.AddrPort) (ctmark.Marks, error) { return ctmark.Marks{Mark: 1}, nil }
 	w.proxy.marks, w.proxy.answers = none, none
-	go func() { _ = w.proxy.Accept(l, 0, mode) }()
+	go func() { _ = w.proxy.Accept(l, way) }()
 	w.address = l.Addr().String()
 }
 

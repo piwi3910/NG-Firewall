@@ -61,7 +61,9 @@ nav:
       - Traffic and route tags: tags.md
       - Bandwidth and priority: bandwidth.md
       - Policies by app: apps.md
+      - Web filter: web-filter.md
       - Intrusion prevention: intrusion-prevention.md
+      - Malware scanning: malware-scanning.md
       - SSL inspection: decryption.md
       - Company accounts only: company-accounts.md
       - Threat blocking: threat-blocking.md

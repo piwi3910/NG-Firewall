@@ -30,5 +30,22 @@ COPY --from=large-packets-build /large-packets.so /usr/lib/ngfw/large-packets.so
 ENV LD_PRELOAD=/usr/lib/ngfw/large-packets.so
 ENTRYPOINT ["/usr/bin/suricata"]
 
+FROM golang:1.27-trixie AS first-signatures-build
+COPY antivirus/main.go /src/main.go
+RUN CGO_ENABLED=0 go build -trimpath -ldflags "-s -w" -o /first-signatures /src/main.go
+
+FROM debian AS antivirus-build
+COPY distroless /usr/local/bin/
+# The certificates are for the download, and in newer versions also for the
+# signature on what was downloaded.
+RUN apt-get update -q && apt-get install -y -q --no-install-recommends clamav-daemon clamav-freshclam ca-certificates \
+ && distroless /out /usr/sbin/clamd /usr/bin/freshclam $(find /etc/clamav/certs -type f 2>/dev/null) \
+ && install -Dm644 -t /out/etc/ssl/certs /etc/ssl/certs/ca-certificates.crt
+
+FROM scratch AS antivirus
+COPY --from=antivirus-build /out /
+COPY --from=first-signatures-build /first-signatures /usr/lib/ngfw/first-signatures
+ENTRYPOINT ["/usr/sbin/clamd"]
+
 # Kubernetes in one program, as its makers publish it for amd64 and arm64.
 FROM rancher/k3s:v1.36.8-k3s1@sha256:be6b5f16c4979560eb7a6450470bff646e84e7c1f00d6cfc473c6c0894b2a834 AS k3s

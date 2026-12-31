@@ -331,7 +331,7 @@ func (s *Server) reporting() bool { return model.Reports(s.engine.View()) }
 // RunReports keeps records while reporting is on, until ctx ends.
 func (s *Server) RunReports(ctx context.Context, appsSocket, proxySocket string) {
 	r := s.Reports
-	go classify.Listen(ctx, appsSocket, s.reporting, func(x classify.Report) {
+	go classify.Listen(ctx, appsSocket, func() bool { return s.reporting() || len(model.List(s.engine.Effective().WebFilters)) > 0 }, func(x classify.Report) {
 		s.Traffic.Named(traffic.Conn{Protocol: traffic.Protocol(x.Protocol), Source: x.Source, Dest: x.Dest, SrcPort: x.SourcePort, DstPort: x.DestPort}, x.Host)
 	})
 	go followProxy(ctx, proxySocket, func() bool { v := s.engine.Effective(); return model.Reports(v) && len(model.Published(v)) > 0 }, r.Request)

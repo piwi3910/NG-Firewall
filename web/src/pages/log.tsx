@@ -4,16 +4,18 @@ import { type ReactNode, useEffect, useRef, useState } from "react";
 import { Link, useSearchParams } from "react-router";
 import { client, type Event, take, useDraft, useRights } from "../api";
 import { colors, Legend, TimeChart } from "../charts";
+import { openAt } from "../policy";
 import { RuleDialog, type Seen, seenIn } from "../rule";
 import { live as onFirewall } from "../scope";
 import { toggle, word, words } from "../search";
-import { Button, Choice, IconButton, Notice, PageHead, Tag } from "../ui";
+import { Button, bytes, Choice, IconButton, Notice, PageHead, Tag } from "../ui";
 
 const kinds = [
   { value: "", label: "Logged" },
   { value: "connection", label: "All connections" },
   { value: "policy", label: "Policies" },
   { value: "ips", label: "Attacks" },
+  { value: "malware", label: "Malware" },
   { value: "threat", label: "Threats" },
   { value: "web", label: "Published services" },
   { value: "system", label: "Firewall" },
@@ -107,6 +109,7 @@ function What({ e }: { e: Event }) {
       {e.deviceName && e.direction !== "in" ? <span className="font-medium text-ink" title={e.source}>{e.deviceName}</span> : <span className="font-mono text-ink">{end(e.source, e.kind === "web" ? undefined : e.sourcePort)}</span>}
       <ArrowRight size={12} aria-label="to" className="mx-1.5 inline text-soft" />
       <span className="font-mono text-ink">{e.kind === "web" ? e.service : end(e.destination, e.destinationPort)}</span>
+      {e.kind === "malware" && <span className="ml-2.5 break-all">{e.url}</span>}
       {(e.signature ?? e.serverName ?? e.list) && <span className="ml-2.5 text-ink-2">{e.signature ?? e.serverName ?? `on the list ${e.list}`}</span>}
     </>
   );
@@ -415,6 +418,8 @@ function Details({ e, used, onFilter, onClose }: { e: Event; used: string[]; onF
           {row("Protocol", e.protocol, "protocol", [e.protocol, e.application].filter(Boolean).join(", "))}
           {row("App", e.app, "app")}
           {row("Server", e.serverName, "server")}
+          {row("File", e.url, "url")}
+          {row("Size", e.sizeBytes, undefined, bytes(e.sizeBytes ?? 0))}
           {row("Country", e.country, "country")}
           {row("From zone", e.from, "from")}
           {row("To zone", e.to, "to")}
@@ -427,6 +432,7 @@ function Details({ e, used, onFilter, onClose }: { e: Event; used: string[]; onF
           {row("Service", e.service, "service")}
           {row("Request", e.request)}
           {row("Reference", e.reference)}
+          {row("Web filter", e.webFilter, "webfilter", e.webFilter && <Link className="text-link" to={openAt("/web-filters", "webFilters", e.webFilter)}>{e.webFilter}</Link>)}
           {row("Decryption", e.decryption, "decryption", e.decryption && results[e.decryption] + (e.decryptionReason ? `: ${e.decryptionReason}` : ""))}
         </dl>
         {!!e.findings?.length && (
@@ -461,6 +467,11 @@ function Details({ e, used, onFilter, onClose }: { e: Event; used: string[]; onF
           {e.kind === "web" && (
             <li>
               <Link to="/web-firewall">Web firewall</Link>
+            </li>
+          )}
+          {e.kind === "malware" && (
+            <li>
+              <Link to="/antivirus">Malware scanning</Link>
             </li>
           )}
           {e.kind === "threat" && (

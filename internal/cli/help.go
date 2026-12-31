@@ -72,12 +72,14 @@ var operational = []command{
 			leaf("connection", "Every connection of the last while, also those that no policy logs. Needs reporting"),
 			leaf("ips", "Only alerts of intrusion prevention"),
 			leaf("policy", "Only decisions of policies"),
+			leaf("malware", "Only malware in downloads"),
 			leaf("threat", "Only what threat blocking stopped"),
 			leaf("system", "Only what happened on the firewall itself"),
 			leaf("web", "Only suspicious requests to published services"),
 		}, args: func(*CLI, []string) []Option {
-			return []Option{{"follow", "Show new entries as they come"}, {"connection|ips|policy|threat|web|system", "Only this kind"}, {"<text>", "Only entries with this in them, or in one field, such as policy:guest, source:192.168.1.0/24, -port:53, keyword:debug1 or action:blocked"}}
+			return []Option{{"follow", "Show new entries as they come"}, {"connection|ips|policy|malware|threat|web|system", "Only this kind"}, {"<text>", "Only entries with this in them, or in one field, such as policy:guest, source:192.168.1.0/24, -port:53, keyword:debug1 or action:blocked"}}
 		}},
+		leaf("antivirus", "What the malware scanner does and found"),
 		leaf("ips", "Engines and signatures of intrusion prevention"),
 		leaf("ai-gateway", "Whether programs can use the AI gateway, and what is wrong if not"),
 		leaf("dns-finds", "Devices that hide data in DNS or try random names"),

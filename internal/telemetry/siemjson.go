@@ -97,6 +97,8 @@ func ecs(r Record, from origin) string {
 			typ = []string{"info", "denied"}
 			category = []string{"intrusion_detection", "web", "network"}
 		}
+	case api.LogKindMalware:
+		kind, category, typ = "alert", []string{"malware", "network"}, []string{"info", allowed}
 	case api.LogKindSystem:
 		category, typ = []string{"host"}, []string{"info"}
 	case api.LogKindAudit:
@@ -132,7 +134,7 @@ func ecs(r Record, from origin) string {
 		"user": {"user", "name"}, "policy": {"rule", "name"}, "category": {"rule", "category"}, "signature": {"rule", "name"}, "signature_id": {"rule", "id"},
 	}
 	switch r.Kind {
-	case api.LogKindIps, api.LogKindWeb:
+	case api.LogKindIps, api.LogKindWeb, api.LogKindMalware:
 		// The rule is the signature. The policy only let the connection through.
 		names["policy"] = []string{"ngfw", "policy"}
 	}
@@ -160,6 +162,8 @@ func ecs(r Record, from origin) string {
 			o.put(m, "http", "request", "method")
 			o.put(path, "url", "path")
 			o.put(r.get("host"), "url", "domain")
+		case "url":
+			o.put(f.Value, "url", "original")
 		case "text", "ok", "began", "seconds": // elsewhere
 		default:
 			if p := names[f.Key]; p != nil {
@@ -322,7 +326,7 @@ func ocsf(r Record, from origin) string {
 		o.put(source, "src_endpoint")
 		o.put(target, "dst_endpoint")
 		o.put(conn, "connection_info")
-	case api.LogKindIps, api.LogKindWeb, api.LogKindThreat:
+	case api.LogKindIps, api.LogKindWeb, api.LogKindThreat, api.LogKindMalware:
 		class(2004, "Detection Finding", 2, "Findings", 1, "Create")
 		control()
 		o["status_id"], o["status"] = 1, "New"
@@ -333,7 +337,10 @@ func ocsf(r Record, from origin) string {
 			o.put([]string{c}, "finding_info", "types")
 		}
 		o.put(object{"type_id": 1, "type": "Rule", "name": r.title(), "uid": r.id()}, "finding_info", "analytic")
-		p.skip("category", "signature", "signature_id")
+		p.skip("category", "signature_id")
+		if r.Kind != api.LogKindMalware { // whose title does not have the name
+			p.skip("signature")
+		}
 		e := object{}
 		e.put(source, "src_endpoint")
 		e.put(target, "dst_endpoint")

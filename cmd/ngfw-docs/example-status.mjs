@@ -292,7 +292,23 @@ export const status = {
       peers: [],
     },
   ],
+  "/web-filter/categories": () => {
+    const list = (name, title, description, domains) => ({ name, title, description, used: !!domains, ...(domains ? { domains, updated: ago(180) } : {}) });
+    return {
+      credit: "IPFire Domain Blocklist by the IPFire project. Free to use under CC BY-SA 4.0",
+      terms: "https://www.ipfire.org/dbl",
+      categories: [
+        list("porn", "Adult", "Pornography and other sexual content", 306314),
+        list("violence", "Violence", "Extreme violence and gore", 295),
+        list("gambling", "Gambling", "Casinos, betting and lotteries", 150020),
+        list("social", "Social networks", "Such as Facebook, Instagram and TikTok"),
+        list("malware", "Malware", "Websites that spread harmful software or control it", 194876),
+        list("phishing", "Phishing", "Fake websites that steal passwords", 454564),
+      ],
+    };
+  },
   "/status/web-firewall": { running: true, services: [{ name: "shop", mode: "detect", inspected: 18230, suspicious: 6, blocked: 0 }] },
+  "/status/antivirus": () => ({ active: true, ready: true, version: "1.4.3", signatures: "27860", signaturesFrom: ago(400), scanned: 48210, found: 2, stopped: 2, skipped: 14, failed: 0 }),
   "/status/visitors": () => [
     { user: "ann", source: "google", address: "198.51.100.24", since: ago(14), until: ago(14 - 12 * 60), servers: ["photos", "wiki"] },
     { user: "tom", address: "203.0.113.90", since: ago(190), until: ago(190 - 12 * 60), servers: ["wiki"] },
@@ -326,6 +342,7 @@ export const status = {
   "/status/modules": [
     { name: "platform", description: "Runs the modules and your own containers", state: "running", version: "0.1.0" },
     { name: "ips", description: "Looks for attacks in the traffic of policies that ask for it", state: "running", version: "0.1.0" },
+    { name: "antivirus", description: "Scans downloads for malware, for policies that ask for it", state: "running", version: "1.4.3" },
     { name: "dns-filter", description: "Blocks unwanted names for the zones with dns access", state: "off", message: "Not used by the configuration" },
     { name: "ai-gateway", description: "One address for AI services, with limits for each person and device", state: "running", version: "0.1.0" },
   ],

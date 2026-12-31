@@ -374,6 +374,9 @@ func line(e api.Event) string {
 	if e.DecryptionReason != nil {
 		s += fmt.Sprintf(" (%s)", *e.DecryptionReason)
 	}
+	if e.Url != nil {
+		s += " url=" + *e.Url
+	}
 	if e.Signature != nil {
 		severity := ""
 		if e.Severity != nil {
@@ -390,7 +393,7 @@ func (c *CLI) log(ctx context.Context, ws []string) error {
 	q := api.GetEventsParams{Limit: &limit}
 	follow := false
 	for _, w := range ws {
-		k, err := conf.Pick(w, []string{"follow", "connection", "ips", "policy", "threat", "web", "system"})
+		k, err := conf.Pick(w, []string{"follow", "connection", "ips", "policy", "malware", "threat", "web", "system"})
 		switch {
 		case err != nil:
 			if strings.Contains(w, " ") {
@@ -463,4 +466,27 @@ func learnedHost(l api.DecryptionRefusal) string {
 		return l.Host + " at " + a
 	}
 	return l.Host
+}
+
+func (c *CLI) showAntivirus(ctx context.Context) error {
+	var s api.AntivirusStatus
+	r, err := c.Client.GetAntivirusStatus(ctx)
+	if err := read(r, err, &s); err != nil {
+		return err
+	}
+	switch {
+	case !s.Active:
+		fmt.Fprintln(c.Out, "Not running, because no policy scans downloads")
+		return nil
+	case !s.Ready:
+		fmt.Fprintln(c.Out, "The scanner does not answer yet. See: show modules")
+	default:
+		fmt.Fprintf(c.Out, "Running. ClamAV %s", or(s.Version, "?"))
+		if s.SignaturesFrom != nil {
+			fmt.Fprintf(c.Out, " with signatures of %s (%s)", s.SignaturesFrom.Local().Format(time.DateTime), or(s.Signatures, "?"))
+		}
+		fmt.Fprintln(c.Out)
+	}
+	fmt.Fprintf(c.Out, "Since the start %d files scanned, %d with malware, of these %d stopped. %d skipped, %d without a verdict\n", s.Scanned, s.Found, s.Stopped, s.Skipped, s.Failed)
+	return nil
 }

@@ -62,6 +62,7 @@ An entry must have all words, in any place. A word can ask for one field:
 | `port:443`, `protocol:udp`, `app:youtube` | What the traffic was |
 | `in:eth1`, `out:eth0`, `interface:eth0` | Where it came in or left |
 | `signature:…`, `severity:critical`, `category:…`, `list:…` | Attacks and threats |
+| `kind:malware`, `url:http://example.com/*` | Files with malware, and where they came from |
 | `-port:53` | Leaves out what matches |
 | `app:goo*` | What begins like this |
 | `"link is down"` | Words that belong together |

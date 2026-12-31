@@ -73,7 +73,7 @@ become one message on a phone or in a chat.
 
 - **Events** are what the firewall itself notices, such as `link`, `commit` or `sign-in`.
 - **Log** finds entries with the same words as [the search of the log](monitoring.md#search-the-log). Policies write there when
-  their log setting is on. Attacks, threats and requests that the web firewall stops are always there.
+  their log setting is on. Attacks, threats, malware and requests that the web firewall stops are always there.
 - `count` and `minutes` wait until something happens often, such as 5 times in 10 minutes.
 - After a message about the log, a rule stays quiet for 10 minutes. The next message then tells how
   many entries there were. `quiet-minutes` changes that.

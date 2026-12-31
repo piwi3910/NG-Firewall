@@ -2276,6 +2276,40 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/web-filter/categories": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Kinds of websites that web filters can block */
+        get: operations["getWebCategories"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/web-filter/check": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** What the running web filters do with a website */
+        get: operations["checkWebsite"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/services": {
         parameters: {
             query?: never;
@@ -2948,6 +2982,23 @@ export interface paths {
         };
         /** What is decrypted, and what refused it */
         get: operations["getDecryptionStatus"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/status/antivirus": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** What the malware scanner does now, and what it found */
+        get: operations["getAntivirusStatus"];
         put?: never;
         post?: never;
         delete?: never;
@@ -3912,10 +3963,10 @@ export interface components {
             steps: string[];
         };
         /**
-         * @description Connection has every new connection while reporting is on, also those that no policy logs. The others are a decision of a policy that logs, an alert of intrusion prevention, traffic stopped because of a list of dangerous addresses, a suspicious request to a published service, or something else that happened on the firewall
+         * @description Connection has every new connection while reporting is on, also those that no policy logs. The others are a decision of a policy that logs, an alert of intrusion prevention, traffic stopped because of a list of dangerous addresses, a suspicious request to a published service, malware in a download, or something else that happened on the firewall
          * @enum {string}
          */
-        EventKind: "policy" | "ips" | "threat" | "web" | "system" | "connection";
+        EventKind: "policy" | "ips" | "threat" | "web" | "malware" | "system" | "connection";
         Event: {
             /** Format: int64 */
             id: number;
@@ -3976,6 +4027,8 @@ export interface components {
             decryption?: components["schemas"]["DecryptionResult"];
             /** @description Why the connection was not decrypted */
             decryptionReason?: string;
+            /** @description Web filter that blocked the website. The category says why */
+            webFilter?: string;
             /** @description Address object of threat blocking that has the address */
             list?: string;
             /**
@@ -3993,6 +4046,13 @@ export interface components {
             service?: string;
             /** @description Method and path of the request, without what comes after the question mark */
             request?: string;
+            /** @description Address of the file with malware, without what comes after the question mark */
+            url?: string;
+            /**
+             * Format: int64
+             * @description Size of the file with malware. Missing when it was not downloaded again
+             */
+            sizeBytes?: number;
             /** @description Shown to the visitor whose request was stopped, to find it here */
             reference?: string;
             /** @description Everything suspicious in the request, the worst first. The first is also the signature */
@@ -4741,7 +4801,7 @@ export interface components {
         /**
          * @description What to do with encrypted (TLS, SSL) connections. Needs decryption switched on. check
          *     only looks at the certificate of the server and stops the connection when it is not in order,
-         *     without opening it. open reads what is inside, so ips can look at it; devices must trust the certificate
+         *     without opening it. open reads what is inside, so ips and antivirus can look at it; devices must trust the certificate
          *     of this firewall. own-servers does that for connections to your own servers with the
          *     certificates on this firewall, so visitors need nothing. Empty leaves them closed
          * @enum {string}
@@ -4990,6 +5050,46 @@ export interface components {
             updated?: string;
             /** @description Why the last download failed. The previous signatures stay in use */
             error?: string;
+        };
+        AntivirusStatus: {
+            /** @description False while no policy in the running configuration needs it */
+            active: boolean;
+            /** @description Whether the scanner answers */
+            ready: boolean;
+            /** @description Version of ClamAV */
+            version?: string;
+            /** @description Number of the latest daily list of signatures */
+            signatures?: string;
+            /**
+             * Format: date-time
+             * @description When that list was made
+             */
+            signaturesFrom?: string;
+            /**
+             * Format: int64
+             * @description Files that were scanned since the start
+             */
+            scanned: number;
+            /**
+             * Format: int64
+             * @description Files with malware
+             */
+            found: number;
+            /**
+             * Format: int64
+             * @description Files with malware that did not get through
+             */
+            stopped: number;
+            /**
+             * Format: int64
+             * @description Files that are too large to scan or come from an exception
+             */
+            skipped: number;
+            /**
+             * Format: int64
+             * @description Files without a verdict
+             */
+            failed: number;
         };
         DnsFind: {
             /**
@@ -5493,6 +5593,7 @@ export interface components {
             /** @description Internet connections whose speed, delay and outages are measured and remembered */
             internetLines?: components["schemas"]["InternetLine"][];
             ips?: components["schemas"]["Ips"];
+            antivirus?: components["schemas"]["Antivirus"];
             dnsFilter?: components["schemas"]["DnsFilter"];
             aiGateway?: components["schemas"]["AiGateway"];
             companyAccounts?: components["schemas"]["CompanyAccounts"];
@@ -5506,6 +5607,8 @@ export interface components {
             blockAttackers?: components["schemas"]["BlockAttackers"];
             /** @description Your own apps, next to those the firewall knows */
             apps?: components["schemas"]["App"][];
+            /** @description Which websites may be visited. A policy that allows traffic can name one */
+            webFilters?: components["schemas"]["WebFilter"][];
             /** @description Your own containers. Each is a device on a bridge, so the zone of the bridge decides what it may do */
             containers?: components["schemas"]["Container"][];
             acme?: components["schemas"]["Acme"];
@@ -6667,6 +6770,9 @@ export interface components {
             /** @description Word of your own that comes with the log entries, to find them by */
             logKeyword?: string;
             ips?: components["schemas"]["IpsMode"];
+            antivirus?: components["schemas"]["AntivirusMode"];
+            /** @description Web filter that decides which websites this policy allows. It goes by the name of the website, which the first data of a connection has */
+            webFilter?: string;
             /** @description Speed limit and priority for the connections that match. The first matching policy that has one decides. With the action continue it counts for whatever policy below allows them */
             bandwidth?: string;
             tls?: components["schemas"]["PolicyTls"];
@@ -8102,7 +8208,7 @@ export interface components {
          *     fills up or a mirrored drive that fails, hardware is heat, a fan, a drive, memory or a network card
          *     that needs attention, monitor is a monitor that goes down or comes back, schedule is an alert sent by a schedule,
          *     power is a power cut and other news of the UPS, time is a clock without a source or a receiver that fails, mobile is a mobile connection that takes over,
-         *     threat is a device inside that tries to reach a dangerous address, attack is one that intrusion
+         *     threat is a device inside that tries to reach a dangerous address, malware is a file with malware that a device downloads, attack is one that intrusion
          *     prevention found in what a device inside sends or could not stop from outside, or a connection
          *     to a decoy, behaviour is a device that does something unusual for it, quarantine is a device that is cut off or released,
          *     update is a newer version, or how a change to one ended, access is a user or VPN device whose time is over,
@@ -8116,7 +8222,7 @@ export interface components {
          *     detection reports them, line is an internet line that does not work or is slower than promised
          * @enum {string}
          */
-        AlertKind: "link" | "fault" | "service" | "commit" | "sign-in" | "storage" | "hardware" | "monitor" | "schedule" | "power" | "time" | "mobile" | "threat" | "attack" | "behaviour" | "quarantine" | "update" | "access" | "module" | "container" | "certificate" | "signatures" | "sdwan" | "cluster" | "firewall" | "shared-configuration" | "assistant" | "ssh-host-key" | "backup" | "device" | "line";
+        AlertKind: "link" | "fault" | "service" | "commit" | "sign-in" | "storage" | "hardware" | "monitor" | "schedule" | "power" | "time" | "mobile" | "threat" | "malware" | "attack" | "behaviour" | "quarantine" | "update" | "access" | "module" | "container" | "certificate" | "signatures" | "sdwan" | "cluster" | "firewall" | "shared-configuration" | "assistant" | "ssh-host-key" | "backup" | "device" | "line";
         AlertTarget: {
             name: components["schemas"]["Name"];
             /**
@@ -8428,6 +8534,29 @@ export interface components {
             earlyDrop?: "auto" | "off";
         };
         /**
+         * @description Scan the files that come in through web connections for malware. Detect only writes to the log,
+         *     block also stops the file. Needs antivirus switched on. Encrypted connections are only scanned with tls open
+         * @enum {string}
+         */
+        AntivirusMode: "detect" | "block";
+        /** @description Scans downloads for malware with ClamAV. Policies choose whose downloads */
+        Antivirus: {
+            /** @description Run the scanner. When off */
+            enabled?: boolean;
+            /** @description Largest file to scan, in MB. Larger ones pass without a scan. Empty means 100 */
+            maxSize?: number;
+            /**
+             * @description What happens to files while the scanner starts or is down. Empty means allow
+             * @default allow
+             * @enum {string}
+             */
+            onFailure: "allow" | "deny";
+            /** @description Sites whose files are not scanned. example.com includes every name below it */
+            exceptHosts?: string[];
+            /** @description Ports or port ranges with web connections that are not encrypted. Empty means 80 and 8080 */
+            ports?: string[];
+        };
+        /**
          * @description Cuts a device inside off for a while when it attacks others. It keeps its address, but reaches
          *     nothing through the firewall, and nobody reaches it
          */
@@ -8626,6 +8755,60 @@ export interface components {
          * @enum {string}
          */
         IpsMode: "detect" | "block" | "off";
+        WebFilter: {
+            name: components["schemas"]["Name"];
+            /** @description Free text */
+            description?: string;
+            /** @description Kinds of websites to block. The firewall downloads the lists and keeps them up to date */
+            categories?: components["schemas"]["WebCategoryName"][];
+            /** @description Websites to block, such as example.com. Names below them count too */
+            block?: string[];
+            /** @description Websites that are never blocked, also when a category or a name in block has them. Names below them count too */
+            allow?: string[];
+            /** @description Block every website that is not in allow */
+            onlyAllowed?: boolean;
+            /**
+             * @description What happens to connections that do not say to which website they go, such as those of games, calls and VPNs. Empty means allow
+             * @enum {string}
+             */
+            unnamed?: "allow" | "block";
+        };
+        /** @enum {string} */
+        WebCategoryName: "porn" | "violence" | "dating" | "gambling" | "social" | "streaming" | "games" | "shopping" | "piracy" | "malware" | "phishing" | "ads" | "vpn-proxies" | "doh" | "dynamic-dns" | "url-shorteners" | "smart-tv";
+        WebCategory: {
+            name: components["schemas"]["WebCategoryName"];
+            title: string;
+            description: string;
+            /** @description A web filter that runs names it */
+            used: boolean;
+            /** @description Names in the list. Missing before the first download */
+            domains?: number;
+            /**
+             * Format: date-time
+             * @description When the list was last found to be current
+             */
+            updated?: string;
+            /** @description Why the last download failed */
+            error?: string;
+        };
+        WebCategories: {
+            categories: components["schemas"]["WebCategory"][];
+            /** @description Whose work the lists are */
+            credit: string;
+            /** @description Web page with the terms of use */
+            terms: string;
+        };
+        WebsiteCheck: {
+            site: string;
+            /** @description Categories that have it, of those that are downloaded */
+            categories: components["schemas"]["WebCategoryName"][];
+            filters: {
+                name: string;
+                blocked: boolean;
+                /** @description Empty when nothing is said about the website */
+                reason: string;
+            }[];
+        };
         App: {
             name: components["schemas"]["Name"];
             /** @description Free text */
@@ -9199,7 +9382,7 @@ export interface components {
             snmp?: components["schemas"]["Snmp"];
         };
         /** @enum {string} */
-        LogKind: "policy" | "ips" | "threat" | "web" | "system" | "audit" | "connection";
+        LogKind: "policy" | "ips" | "threat" | "web" | "malware" | "system" | "audit" | "connection";
         LogServer: {
             name: components["schemas"]["Name"];
             /** @description Free text */
@@ -9236,7 +9419,7 @@ export interface components {
              * @enum {string}
              */
             framing?: "length" | "line";
-            /** @description What to send: policy decisions that are logged, ips alerts, blocked threats, system events, the audit record, and every connection when it ends, with its traffic. Empty means all except connection */
+            /** @description What to send: policy decisions that are logged, ips alerts, blocked threats, malware, system events, the audit record, and every connection when it ends, with its traffic. Empty means all except connection */
             kinds?: components["schemas"]["LogKind"][];
         };
         FlowCollector: {
@@ -12383,6 +12566,50 @@ export interface operations {
             default: components["responses"]["Error"];
         };
     };
+    getWebCategories: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Answer */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WebCategories"];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    checkWebsite: {
+        parameters: {
+            query: {
+                site: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Answer */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WebsiteCheck"];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
     getServices: {
         parameters: {
             query?: never;
@@ -13332,6 +13559,27 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["DecryptionStatus"];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    getAntivirusStatus: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Answer */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AntivirusStatus"];
                 };
             };
             default: components["responses"]["Error"];

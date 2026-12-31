@@ -36,7 +36,7 @@ func NewPast(h *history.History) *Past { return &Past{History: h} }
 
 // Seen counts an event of the log.
 func (p *Past) Seen(e api.Event) {
-	if e.Kind == api.EventKindIps || e.Kind == api.EventKindWeb {
+	if e.Kind == api.EventKindIps || e.Kind == api.EventKindWeb || e.Kind == api.EventKindMalware {
 		p.alerts.Add(1)
 	}
 	if e.Action == nil {

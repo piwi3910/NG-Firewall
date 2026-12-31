@@ -78,8 +78,12 @@ type Log struct {
 	// Keyword gives the word that a policy puts in its log entries, or what is
 	// blocked between two interfaces when no policy decided.
 	Keyword func(policy, in, out string) string
+	// Website gives the web filter of a policy and why it blocks a host.
+	Website func(policy, host string) (filter, reason string)
 	// Threat hears about traffic that threat blocking stopped.
 	Threat func(api.Event)
+	// Malware hears about each file with malware.
+	Malware func(api.Event)
 	// Describe adds who and where the addresses of an event are.
 	Describe func(*api.Event)
 	// All gets every connection, also those that no policy logs. Nil turns it off.
@@ -253,7 +257,7 @@ func (l *Log) owner(c Conn) (owner, bool) {
 func has(e api.Event, s string) bool {
 	for _, v := range []string{model.Str(e.Policy), model.Str(e.Source), model.Str(e.Destination), model.Str(e.Signature), model.Str(e.SignatureId),
 		model.Str(e.Category), model.Str(e.Protocol), model.Str(e.Application), model.Str(e.App), model.Str(e.In), model.Str(e.Out), action(e), model.Str(e.Event), model.Str(e.Name), model.Str(e.Text),
-		model.Str(e.ServerName), model.Str(e.Service), model.Str(e.Request), model.Str(e.Reference), result(e), model.Str(e.List), model.Str(e.Keyword), model.Str(e.Site), model.Str(e.Device), model.Str(e.DeviceName), model.Str(e.User), number(e.DestinationPort), number(e.SourcePort)} {
+		model.Str(e.ServerName), model.Str(e.Url), model.Str(e.Service), model.Str(e.Request), model.Str(e.Reference), result(e), model.Str(e.List), model.Str(e.Keyword), model.Str(e.Site), model.Str(e.Device), model.Str(e.DeviceName), model.Str(e.User), number(e.DestinationPort), number(e.SourcePort)} {
 		if strings.Contains(strings.ToLower(v), s) {
 			return true
 		}

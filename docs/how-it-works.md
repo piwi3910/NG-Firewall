@@ -14,11 +14,13 @@
 | Acceleration of connections between sites | `internal/accelerate`, `cmd/ngfw-accelerate` |
 | Signatures of intrusion prevention | `internal/ips` |
 | DNS filter: its settings, screens and health | `internal/dnsfilter` |
+| Malware scanning | `internal/malware`, in the proxy of SSL inspection |
 | AI gateway: its settings, screens, and who asks | `internal/aigateway`, `cmd/ngfw-ai-gateway` |
 | Clock: receivers, pulses and how chrony is doing | `internal/clock` |
 | SSL inspection (decryption) | `internal/decrypt`, `cmd/ngfw-decrypt` |
 | Ready-made threat lists, early drop and what was blocked | `internal/feeds`, `internal/threats` |
 | Apps and how to recognize them | `internal/apps`, `internal/classify`, `cmd/ngfw-apps` |
+| Web filters and their lists | `internal/websites`, `internal/render/apps.go`, judged in `cmd/ngfw-apps` and `cmd/ngfw-decrypt` |
 | Log of decisions and alerts | `internal/traffic` |
 | Command line | `cmd/ngfw`, `internal/cli` |
 | Updates, and which system starts | `internal/update`, `cmd/ngfw-update` |

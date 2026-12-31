@@ -19,7 +19,7 @@ func samples(t *testing.T) []Record {
 	m := New()
 	m.zones = map[string]string{"lan0": "inside", "wan0": "outside"}
 	all := make(chan Record, 100)
-	m.sinks["all"] = &sink{logs: all, kinds: []api.LogKind{"policy", "ips", "threat", "web", "system", "audit", "connection"}}
+	m.sinks["all"] = &sink{logs: all, kinds: []api.LogKind{"policy", "ips", "threat", "web", "system", "audit", "connection", "malware"}}
 	at := time.Unix(1700000000, 123456000)
 	ptr := model.Ptr[string]
 	conn := func(kind api.EventKind, action api.EventAction, src, dst string) api.Event {
@@ -52,12 +52,15 @@ func samples(t *testing.T) []Record {
 	m.flow(Flow{Tuple: Tuple{6, a("192.168.1.10"), a("198.51.100.7"), 50000, p}, Reply: Tuple{6, a("198.51.100.7"), a("203.0.113.2"), p, 61000},
 		Policy: "inside-to-internet", App: "youtube", In: "lan0", Out: "wan0", Began: at.Add(-90 * time.Second), End: at, Ended: true,
 		Total: [2]Count{{10, 1000}, {20, 5_000_000_000}}})
+	e = conn("malware", "block", "192.168.1.10", "198.51.100.7")
+	e.Policy, e.Signature, e.Severity, e.Url = ptr("inside-to-internet"), ptr("Win.Test.EICAR_HDB-1"), model.Ptr(api.IpsSeverityMajor), ptr("https://site.test/a.zip")
+	m.Event(e)
 	close(all)
 	var out []Record
 	for r := range all {
 		out = append(out, r)
 	}
-	if len(out) != 14 {
+	if len(out) != 15 {
 		t.Fatalf("%d entries", len(out))
 	}
 	return out
@@ -135,6 +138,7 @@ func TestSplunk(t *testing.T) {
 		9:  `action="success" app="ngfw" dest="fw1" src="192.168.1.10"`,
 		12: `action="modified" status="success" change_type="firewall"`,
 		13: `action="teardown"`,
+		14: `action="blocked" vendor_action="block" severity="high" ids_type="network"`,
 	} {
 		if !strings.Contains(l[i], part) {
 			t.Errorf("%s\nis not in %s", part, l[i])
@@ -167,6 +171,7 @@ func TestECS(t *testing.T) {
 		{1, "ipv6", "network.type"}, {4, "2010935", "rule.id"}, {4, "web", "ngfw.policy"}, {4, "alert", "event.kind"},
 		{6, "spamhaus", "ngfw.list"}, {7, "/a=b\n|c", "url.path"}, {10, "failure", "event.outcome"},
 		{13, 5e9, "destination.bytes"}, {13, 9e10, "event.duration"}, {13, "203.0.113.2", "source.nat.ip"}, {13, 5000001000.0, "network.bytes"},
+		{14, "Win.Test.EICAR_HDB-1", "rule.name"}, {14, "https://site.test/a.zip", "url.original"}, {14, "malware-found", "event.code"},
 	} {
 		if got := at(t, l[c.n], strings.Split(c.path, ".")...); got != c.want {
 			t.Errorf("%d %s is %v, not %v", c.n, c.path, got, c.want)
@@ -185,6 +190,7 @@ func TestOCSF(t *testing.T) {
 		{4, 200401.0, "type_uid"}, {4, 5.0, "severity_id"}, {8, 0.0, "class_uid"}, {8, "firewall-offline", "unmapped.event"},
 		{9, 300201.0, "type_uid"}, {10, "Failure", "status"}, {11, 300202.0, "type_uid"}, {12, 600399.0, "type_uid"}, {12, "console", "src_endpoint.name"},
 		{13, 400102.0, "type_uid"}, {13, 90000.0, "duration"}, {13, 5e9, "traffic.bytes_in"}, {13, "203.0.113.2", "unmapped.source_nat"},
+		{14, 200401.0, "type_uid"}, {14, "Win.Test.EICAR_HDB-1", "unmapped.signature"}, {14, "https://site.test/a.zip", "unmapped.url"},
 	} {
 		if got := at(t, l[c.n], strings.Split(c.path, ".")...); got != c.want {
 			t.Errorf("%d %s is %v, not %v", c.n, c.path, got, c.want)
