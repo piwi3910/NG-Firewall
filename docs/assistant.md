@@ -4,14 +4,23 @@ An outside language model can explain the firewall, look for problems in the
 configuration and the logs, and propose fixes. It is off until you turn it on.
 It needs a key for the Claude API, which you pay for:
 
-```
-fw# set assistant enabled api-key <key>
-fw# commit
-fw> assistant check
-fw> assistant ask "Why can the TV not reach the NAS?"
-fw> assistant apply 1
-fw> confirm
-```
+=== "Web interface"
+
+    1. **Assistant › Assistant settings**: turn on **Use the assistant** and enter the key. **Save to draft** and commit.
+    2. **Assistant › Assistant**: ask, or choose **Check the firewall**. **Review and apply** shows what a proposal changes.
+
+    ![The settings of the assistant](images/gui/assistant/assistant-settings.png)
+
+=== "Command line"
+
+    ```
+    fw# set assistant enabled api-key <key>
+    fw# commit
+    fw> assistant check
+    fw> assistant ask "Why can the TV not reach the NAS?"
+    fw> assistant apply 1
+    fw> confirm
+    ```
 
 - **It only reads.** A fix is a proposal until an administrator applies it. The
   list of changes and the warnings come from the firewall, not from the model, and

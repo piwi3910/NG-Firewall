@@ -6,35 +6,56 @@ The web interface, the command line and other programs all use one API and one c
 
 Changes go into a draft that everybody shares. Nothing happens until you commit it:
 
-```
-fw> configure
-fw# set zone guest interface eth2
-fw# show | compare
-fw# commit check
-fw# commit comment "Guest network"
-fw# confirm
-```
+=== "Web interface"
+
+    Each page changes the draft. The bar at the top counts the changes.
+
+    ![The bar with uncommitted changes](images/gui/configuration/_draft.png)
+
+    **Review and commit** lists them. **Commit** checks everything and applies it as a whole.
+
+    ![Review and commit](images/gui/configuration/_commit.png)
+
+    Then a bar asks **Is everything still working?** Choose **Keep the change** within 5 minutes, or the previous version
+    returns by itself.
+
+=== "Command line"
+
+    ```
+    fw> configure
+    fw# set zone guest interface eth2
+    fw# show | compare
+    fw# commit check
+    fw# commit comment "Guest network"
+    fw# confirm
+    ```
 
 - `commit` checks everything and applies it as a whole, or not at all. **Unless you type `confirm`
   within 5 minutes, the previous version returns.** So a change that cuts off your own connection
   undoes itself. `cancel` goes back at once.
 - `commit confirmed 20` waits 20 minutes. `commit permanent` does not ask, such as in a script.
 - `discard` drops the draft.
-- In the web interface, the bar at the top shows the uncommitted changes, with a button to review
-  and commit them.
 
 ## Versions
 
 Every commit is kept as a numbered version, the last 200 of them. `show history` lists them, `show
 version 12` tells what one changed, and `show audit` who did what.
 
-```
-fw# rollback 1
-fw# commit
-```
+=== "Web interface"
 
-`rollback 1` loads the version before the running one into the draft. On the page History, "Load into
-draft" does the same.
+    **Firewall itself › History** lists the versions. Open one to see what it changed. **Load into draft** goes back to it,
+    once you commit.
+
+    ![The page History](images/gui/configuration/history.png)
+
+=== "Command line"
+
+    ```
+    fw# rollback 1
+    fw# commit
+    ```
+
+`rollback 1` loads the version before the running one into the draft.
 
 ## The command line
 
@@ -65,6 +86,9 @@ has a shell. Passwords in it are encrypted with `/var/lib/ngfw/secret.key`, whic
 On the page **History**, choose **Download a backup** and give it a password of at least 10
 characters. It protects the passwords and keys in the file, and with it the file works on any
 firewall, also after a new installation. Without a password, only this firewall can read them.
+
+![Download a backup](images/gui/configuration/history!download-a-backup.png)
+
 From the command line, `backup <file>` does the same with `ngfw -connect` on your own computer.
 
 Not in the file: logs, recordings, API tokens, second factors, certificates from Let's Encrypt and the
@@ -87,9 +111,17 @@ Interfaces have the names of the machine they were made on. On other hardware, c
 
 The API is described in [API](reference/api.md). Make a token for the program:
 
-```
-fw> token add backup script admin
-```
+=== "Web interface"
+
+    **Your account**, at the bottom of the menu: enter a name under **API tokens** and choose **Make token**. It is shown only once.
+
+    ![Make a token](images/gui/configuration/account~api-tokens.png)
+
+=== "Command line"
+
+    ```
+    fw> token add backup script admin
+    ```
 
 The `ngfw` program also works from another Linux machine: `NGFW_TOKEN=... ngfw -connect 192.168.1.1
 show status`. Build it with `go build ./cmd/ngfw`.

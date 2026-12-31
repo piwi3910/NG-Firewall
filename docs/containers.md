@@ -3,11 +3,20 @@
 Your own programs can run on the firewall as containers. Each is a device with its own address on a
 bridge, and the zone of the bridge decides what it may do:
 
-```
-fw# set interface apps type bridge mode static address 192.168.50.1/24
-fw# set zone apps interface apps
-fw# set container web image docker.io/library/nginx:1.29 interface apps address 192.168.50.10
-```
+=== "Web interface"
+
+    1. **Network › Interfaces**: **Add interface** with the type **Bridge**, and put it in a zone of its own.
+    2. **Services › Containers**: **Add container**.
+
+    ![A container](images/gui/containers/containers+web.png)
+
+=== "Command line"
+
+    ```
+    fw# set interface apps type bridge mode static address 192.168.50.1/24
+    fw# set zone apps interface apps
+    fw# set container web image docker.io/library/nginx:1.29 interface apps address 192.168.50.10
+    ```
 
 With an IPv6 network on the bridge, a container has IPv6 too. `host-part ::10` fixes
 the end of its address. An address object of the type `interface` with the same
@@ -20,13 +29,23 @@ What this needs in memory is described in [Modules](modules.md).
 Ready-made apps need no image name or settings to look up: UniFi Network, Omada
 Controller, Home Assistant, Uptime Kuma, Grafana, ntfy, Vaultwarden and LibreSpeed.
 
-```
-fw> show app-catalog
-fw> show app-catalog unifi
-fw# app install unifi from inside accept-terms
-fw# commit
-fw> show containers
-```
+=== "Web interface"
+
+    **Services › App catalogue**: choose **Install** at an app, who may open it, and **Add to draft**.
+
+    ![The app catalogue](images/gui/containers/catalog.png)
+
+    ![Install UniFi Network](images/gui/containers/catalog!install-unifi-network.png)
+
+=== "Command line"
+
+    ```
+    fw> show app-catalog
+    fw> show app-catalog unifi
+    fw# app install unifi from inside accept-terms
+    fw# commit
+    fw> show containers
+    ```
 
 - Installing adds ordinary containers, objects and policies to the draft, so you can see
   and change all of it before the commit. Without `interface`, the app gets a network and

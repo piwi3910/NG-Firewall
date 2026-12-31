@@ -30,8 +30,10 @@ The boot loader itself is not updated together with the firewall.
 
 `iso/board/build.sh` makes the images. `iso/board/boards.sh` says how to add a board.
 
-Sign in on the console or with SSH (`ssh admin@192.168.1.1`) as `admin`, or another user
-of the firewall, for the command line:
+Then go on with the [first sign-in](install.md#5-first-sign-in) in the web interface.
+
+For the command line, sign in on the console or with SSH (`ssh admin@192.168.1.1`) as `admin`, or
+another user of the firewall:
 
 ```
 fw> configure

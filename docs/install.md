@@ -82,16 +82,30 @@ numbers often do not follow the names. The login screen shows the address of the
    itself. Go on anyway.
 2. Type the **setup code** from the login screen of the firewall, and choose a password of at
    least 10 characters for `admin`.
+   ![The first sign-in](images/gui/install/_setup.png)
+
 3. The overview appears. Devices on the inside can use the internet now, if the first port gets
    an address from the provider or your present router.
+
+   ![The overview](images/gui/install/overview.png)
+
+Settings are on the pages of the menu, on the left. A change goes into a draft first, and applies when you choose
+[**Review and commit**](configuration.md) at the top.
 
 The command line is there too: `ssh admin@192.168.1.1`, or sign in as `admin` at the machine.
 
 ## 6. Before you rely on it
 
-1. Turn on a second factor: the name at the bottom of the menu opens your account.
+1. Turn on a second factor: **Your account**, the name at the bottom of the menu, has it. Scan the QR code
+   with an authenticator app and type the code it shows.
+
+    ![Second factor](images/gui/install/account~second-factor.png)
+
 2. Set up [your internet line, VLANs and the rest](home-network.md).
-3. Set the time zone on the page System, which schedules use.
+3. Set the time zone under **Firewall itself › System**, which schedules use.
+
+    ![The settings of the firewall](images/gui/install/system~firewall.png)
+
 4. Make a [copy of the configuration](configuration.md#make-a-copy).
 
 Before you unplug it, shut it down on the page System or with `shut-down now`. `restart now` restarts it.

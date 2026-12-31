@@ -1,12 +1,33 @@
 # Routing
 
-```
-fw# set route-policy backup-line from inside source cameras gateway 198.51.100.1 strict
-fw# set routing ospf interface eth2 password "a password"
-fw# set routing bgp as 65001 network 10.1.0.0/16 neighbor 192.0.2.1 as 65002 accept partners bfd
-fw# set interface site2 type gre mode static address 10.255.0.1/30 tunnel remote 203.0.113.9
-fw# set vrf lab interface eth3
-```
+<!-- pictures: set interface eth0 mode static address 198.51.100.10/24; delete interface eth0 request-prefix; delete interface eth1 prefix-from; set route 0.0.0.0/0 gateway 198.51.100.1; set interface eth2 mode static address 192.0.2.2/24; set zone inside interface eth2; set address cameras value 192.168.1.128/25; set address partners value 10.20.0.0/16 -->
+
+=== "Web interface"
+
+    - Policy routes: **Network › Policy routes**, **Add policy route**.
+    - OSPF, BGP, IS-IS and RIP: **Network › Routing protocols**. Each has its settings, and a list of neighbors or interfaces.
+    - Tunnels: **Network › Interfaces**, **Add interface** with the type of the tunnel.
+    - VRFs: **Network › VRFs**, **Add VRF**.
+
+    ![A policy route](images/gui/routing/policy-routes+backup-line.png)
+
+    ![BGP with one neighbor](images/gui/routing/routing~bgp.png)
+
+    ![A BGP neighbor](images/gui/routing/routing+192.0.2.1.png)
+
+    ![A GRE tunnel](images/gui/routing/interfaces+site2.png)
+
+    ![A VRF](images/gui/routing/vrfs+lab.png)
+
+=== "Command line"
+
+    ```
+    fw# set route-policy backup-line from inside source cameras gateway 198.51.100.1 strict
+    fw# set routing ospf interface eth2 password a-password
+    fw# set routing bgp as 65001 network 10.1.0.0/16 neighbor 192.0.2.1 as 65002 accept partners bfd
+    fw# set interface site2 type gre mode static address 10.255.0.1/30 tunnel remote 203.0.113.9
+    fw# set vrf lab interface eth3
+    ```
 
 - **Policy routes** send traffic another way by zone, address objects and
   service. The first match decides. `strict` drops the traffic while that way is
@@ -23,15 +44,29 @@ fw# set vrf lab interface eth3
 
 ## Networks over several sites (EVPN)
 
-```
-fw# set routing bgp as 65001 neighbor 10.0.0.2 as 65001 evpn
-fw# set interface vx-office type vxlan mode none tunnel evpn local 10.0.0.1 id 100
-fw# set interface office type bridge mode static address 10.50.0.1/24 member eth3 member vx-office
-fw# set interface shops type vxlan mode none tunnel evpn local 10.0.0.1 id 4000
-fw# set vrf red interface shops interface eth4
-fw# set vrf red routing bgp as 65001 redistribute connected
-fw# set zone sites interface shops
-```
+<!-- pictures: delete vrf lab; set interface eth2 address 10.0.0.1/24 -->
+
+=== "Web interface"
+
+    1. **Network › Routing protocols**, part **BGP**: add each site as a neighbor with **Also exchange networks shared over sites (EVPN)**.
+    2. **Network › Interfaces**: **Add interface** with the type **VXLAN tunnel** and **Connect many sites, which BGP finds (EVPN)**.
+    3. Put it in a bridge with the port of the network, or in a VRF.
+
+    ![A VXLAN interface with EVPN](images/gui/routing/interfaces+vx-office.png)
+
+    ![The bridge that stretches the network](images/gui/routing/interfaces+office.png)
+
+=== "Command line"
+
+    ```
+    fw# set routing bgp as 65001 neighbor 10.0.0.2 as 65001 evpn
+    fw# set interface vx-office type vxlan mode none tunnel evpn local 10.0.0.1 id 100
+    fw# set interface office type bridge mode static address 10.50.0.1/24 member eth3 member vx-office
+    fw# set interface shops type vxlan mode none tunnel evpn local 10.0.0.1 id 4000
+    fw# set vrf red interface shops interface eth4
+    fw# set vrf red routing bgp as 65001 redistribute connected
+    fw# set zone sites interface shops
+    ```
 
 - **In a bridge**, the interface stretches that network: devices at all sites
   with the same number are on one network. Policies apply to what enters or leaves

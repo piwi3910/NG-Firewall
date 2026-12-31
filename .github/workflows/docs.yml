@@ -4,7 +4,7 @@ on:
   push:
     branches: [main]
   pull_request:
-    paths: [docs/**, mkdocs.yml, Makefile, api/openapi.yaml, internal/cli/**, internal/schema/**, cmd/ngfw-docs/**, .github/workflows/docs.yml]
+    paths: [docs/**, mkdocs.yml, Makefile, api/openapi.yaml, internal/**, cmd/**, web/**, .github/workflows/docs.yml]
   workflow_dispatch:
 permissions:
   contents: read

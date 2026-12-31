@@ -9,8 +9,8 @@ command line in the style of Cisco and Juniper both use one API, described in
 [api/openapi.yaml](api/openapi.yaml).
 
 **[Documentation](https://piwi3910.github.io/NG-Firewall/)** ·
-[Install](docs/install.md) ·
-[Set up a home network](docs/home-network.md) ·
+[Install](https://piwi3910.github.io/NG-Firewall/install/) ·
+[Set up a home network](https://piwi3910.github.io/NG-Firewall/home-network/) ·
 [Builds](https://github.com/piwi3910/NG-Firewall/actions/workflows/build.yml?query=branch%3Amain)
 
 ![The policies of a firewall in the web interface](docs/images/policies.png)
@@ -23,14 +23,14 @@ command line in the style of Cisco and Juniper both use one API, described in
 
 | | |
 | --- | --- |
-| **Firewall** | One [policy](docs/policies.md) for zone, address, user, device, [app](docs/apps.md), [intrusion prevention](docs/intrusion-prevention.md) and [decryption](docs/decryption.md). Shared address objects, an [address plan](docs/address-plan.md) for one or many firewalls, NAT, [tags](docs/tags.md) on traffic and routes, [threat blocking](docs/threat-blocking.md), [DNS filtering](docs/dns-filtering.md) |
-| **Internet** | [PPPoE, DHCP, VLANs, bridges, bonds](docs/home-network.md), [4G and 5G](docs/mobile-power.md), [IPv6, NAT64, DS-Lite, MAP and 6rd](docs/ipv6.md), traffic shaping, dynamic DNS, IPTV |
-| **Routing** | [BGP, OSPF, IS-IS, RIP, BFD, EVPN, VRFs, policy routes and tunnels](docs/routing.md), [SD-WAN](docs/sd-wan.md) with acceleration |
-| **VPN** | [WireGuard with QR codes, IPsec, Tailscale, Cloudflare Tunnel](docs/vpn.md) |
-| **Publishing** | [Reverse proxy, load balancer, ACME certificates](docs/published-services.md), [web application firewall](docs/web-firewall.md) |
-| **Access** | [Users, roles, second factor, OpenID Connect, SAML, LDAP, RADIUS](docs/users.md), [guest Wi-Fi](docs/guest-wifi.md), [accounts for Wi-Fi](docs/wifi-accounts.md), [SSH bastion](docs/ssh-bastion.md) |
-| **Operation** | [Draft, commit and automatic undo](docs/configuration.md), [updates](docs/updates.md) on A and B partitions, [clusters](docs/cluster.md), [central management](docs/central-management.md), [monitors and alerts](docs/monitoring.md), [telemetry](docs/telemetry.md), [assistant](docs/assistant.md) |
-| **Extras** | [Containers and an app catalogue](docs/containers.md), [Kubernetes operator](docs/kubernetes.md) |
+| **Firewall** | One [policy](https://piwi3910.github.io/NG-Firewall/policies/) for zone, address, user, device, [app](https://piwi3910.github.io/NG-Firewall/apps/), [intrusion prevention](https://piwi3910.github.io/NG-Firewall/intrusion-prevention/) and [decryption](https://piwi3910.github.io/NG-Firewall/decryption/). Shared address objects, an [address plan](https://piwi3910.github.io/NG-Firewall/address-plan/) for one or many firewalls, NAT, [tags](https://piwi3910.github.io/NG-Firewall/tags/) on traffic and routes, [threat blocking](https://piwi3910.github.io/NG-Firewall/threat-blocking/), [DNS filtering](https://piwi3910.github.io/NG-Firewall/dns-filtering/) |
+| **Internet** | [PPPoE, DHCP, VLANs, bridges, bonds](https://piwi3910.github.io/NG-Firewall/home-network/), [4G and 5G](https://piwi3910.github.io/NG-Firewall/mobile-power/), [IPv6, NAT64, DS-Lite, MAP and 6rd](docs/ipv6.md), traffic shaping, dynamic DNS, IPTV |
+| **Routing** | [BGP, OSPF, IS-IS, RIP, BFD, EVPN, VRFs, policy routes and tunnels](https://piwi3910.github.io/NG-Firewall/routing/), [SD-WAN](https://piwi3910.github.io/NG-Firewall/sd-wan/) with acceleration |
+| **VPN** | [WireGuard with QR codes, IPsec, Tailscale, Cloudflare Tunnel](https://piwi3910.github.io/NG-Firewall/vpn/) |
+| **Publishing** | [Reverse proxy, load balancer, ACME certificates](https://piwi3910.github.io/NG-Firewall/published-services/), [web application firewall](https://piwi3910.github.io/NG-Firewall/web-firewall/) |
+| **Access** | [Users, roles, second factor, OpenID Connect, SAML, LDAP, RADIUS](https://piwi3910.github.io/NG-Firewall/users/), [guest Wi-Fi](https://piwi3910.github.io/NG-Firewall/guest-wifi/), [accounts for Wi-Fi](https://piwi3910.github.io/NG-Firewall/wifi-accounts/), [SSH bastion](https://piwi3910.github.io/NG-Firewall/ssh-bastion/) |
+| **Operation** | [Draft, commit and automatic undo](https://piwi3910.github.io/NG-Firewall/configuration/), [updates](https://piwi3910.github.io/NG-Firewall/updates/) on A and B partitions, [clusters](https://piwi3910.github.io/NG-Firewall/cluster/), [central management](https://piwi3910.github.io/NG-Firewall/central-management/), [monitors and alerts](https://piwi3910.github.io/NG-Firewall/monitoring/), [telemetry](https://piwi3910.github.io/NG-Firewall/telemetry/), [assistant](https://piwi3910.github.io/NG-Firewall/assistant/) |
+| **Extras** | [Containers and an app catalogue](https://piwi3910.github.io/NG-Firewall/containers/), [Kubernetes operator](https://piwi3910.github.io/NG-Firewall/kubernetes/) |
 
 ## Try it
 
@@ -41,8 +41,8 @@ command line in the style of Cisco and Juniper both use one API, described in
    internet, the second serves 192.168.1.0/24.
 3. After the restart, the screen shows the address of the web interface and a setup code.
 
-[Install](docs/install.md) has every step. Raspberry Pi, Orange Pi and Banana Pi use
-[disk images](docs/boards.md).
+[Install](https://piwi3910.github.io/NG-Firewall/install/) has every step. Raspberry Pi, Orange Pi and Banana Pi use
+[disk images](https://piwi3910.github.io/NG-Firewall/boards/).
 
 ```
 $ ssh admin@192.168.1.1
@@ -56,7 +56,7 @@ fw# confirm
 
 ## Development
 
-[How it works](docs/how-it-works.md) shows where things are. Read [CONTRIBUTING.md](CONTRIBUTING.md)
+[How it works](https://piwi3910.github.io/NG-Firewall/how-it-works/) shows where things are. Read [CONTRIBUTING.md](CONTRIBUTING.md)
 before adding a feature.
 
 Needs Go, Node.js 26 and, for the traffic tests, root on Linux with the packages in

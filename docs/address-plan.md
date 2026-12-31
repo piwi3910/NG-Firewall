@@ -2,17 +2,31 @@
 
 Plan your networks and addresses once and use their names everywhere:
 
-```
-fw# set subnet company prefix 10.0.0.0/8
-fw# set subnet lan prefix 10.1.1.0/24
-fw# set allocation lan-dhcp subnet lan address 10.1.1.100-10.1.1.199 use dhcp
-fw# set allocation nas subnet lan address 10.1.1.10 mac 00:11:22:33:44:55
-fw# set interface eth2 mode static address lan
-fw# set dhcp eth2
-fw# set policy nas-offline from inside to outside source nas action deny
-fw# free-address lan
-fw# run show address-plan
-```
+=== "Web interface"
+
+    1. **Network › Address plan**: **Add subnet** for the whole network and for each part of it.
+    2. **Get addresses** finds free ones in a subnet: for a device, a DHCP range or a new subnet. **Add address** takes one you type.
+    3. Use the names elsewhere, such as in the address of an interface.
+
+    ![The address plan](images/gui/address-plan/address-plan.png)
+
+    ![Get addresses or a network that nobody uses](images/gui/address-plan/address-plan!get-addresses.png)
+
+    ![An interface with an address from the plan](images/gui/address-plan/interfaces=eth2.png)
+
+=== "Command line"
+
+    ```
+    fw# set subnet company prefix 10.0.0.0/8
+    fw# set subnet lan prefix 10.1.1.0/24
+    fw# set allocation lan-dhcp subnet lan address 10.1.1.100-10.1.1.199 use dhcp
+    fw# set allocation nas subnet lan address 10.1.1.10 mac 00:11:22:33:44:55
+    fw# set interface eth2 mode static address lan
+    fw# set dhcp eth2
+    fw# set policy nas-offline from inside to outside source nas action deny
+    fw# free-address lan
+    fw# run show address-plan
+    ```
 
 - **Subnets** lie inside each other by their addresses. The firewall takes the
   first address of a subnet, unless `gateway` says another. An address belongs
@@ -32,9 +46,15 @@ fw# run show address-plan
 **With several firewalls**, the plan of the central server goes to all of them by
 itself and overrides theirs. Say who uses each part:
 
-```
-fw# set subnet site-dubai prefix 10.3.0.0/16 firewall dubai
-```
+=== "Web interface"
+
+    **Add subnet**, and choose the firewall under **Used by these firewalls**.
+
+=== "Command line"
+
+    ```
+    fw# set subnet site-dubai prefix 10.3.0.0/16 firewall dubai
+    ```
 
 - Only that firewall hands out addresses of the subnet and what is inside it, so
   two sites never give out the same one, also while the server is down. It can
