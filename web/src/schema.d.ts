@@ -1576,6 +1576,47 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/status/hardware": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The machine itself, with processor, memory, sensors, drives and network cards
+         * @description Speeds and percentages are averages since the measurement before, which is 2 seconds ago while somebody
+         *     asks and 10 seconds otherwise. What the machine cannot measure is left out.
+         */
+        get: operations["getHardware"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/status/hardware/history": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Measurements of the hardware over time, for graphs
+         * @description In the same steps as the measurements of the overview.
+         */
+        get: operations["getHardwareHistory"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/status/usage": {
         parameters: {
             query?: never;
@@ -1800,6 +1841,60 @@ export interface paths {
          * @description The next connection remembers the key that the server shows then.
          */
         delete: operations["forgetBackupKey"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/status/internet-lines": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Speed, delay and outages of the internet lines */
+        get: operations["getInternetLines"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/status/speed-test": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Whether a speed test runs now, and how far it is */
+        get: operations["getSpeedTest"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/tools/speed-test": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Test the speed of an internet line
+         * @description It fills the line for about 20 seconds. The result appears in the list of tests.
+         */
+        post: operations["startSpeedTest"];
+        delete?: never;
         options?: never;
         head?: never;
         patch?: never;
@@ -2353,6 +2448,27 @@ export interface paths {
         put?: never;
         post?: never;
         delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/status/dns-finds": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Devices that asked for names in a suspicious way in the last month */
+        get: operations["getDnsFinds"];
+        put?: never;
+        post?: never;
+        /**
+         * Forget something suspicious
+         * @description A domain that was stopped because of it is answered again at once. It is found again if the device goes on.
+         */
+        delete: operations["deleteDnsFind"];
         options?: never;
         head?: never;
         patch?: never;
@@ -3876,6 +3992,387 @@ export interface components {
             /** @description Attack alerts, also of attacks that were stopped */
             alerts: components["schemas"]["Values"];
         };
+        Hardware: {
+            /**
+             * Format: date-time
+             * @description When this was measured
+             */
+            time: string;
+            /** @description What needs attention, the worst first */
+            problems: components["schemas"]["HardwareProblem"][];
+            machine: components["schemas"]["HardwareMachine"];
+            processor: components["schemas"]["HardwareProcessor"];
+            memory: components["schemas"]["HardwareMemory"];
+            temperatures: components["schemas"]["HardwareTemperature"][];
+            fans: components["schemas"]["HardwareFan"][];
+            /** @description Voltages and power */
+            readings: components["schemas"]["HardwareReading"][];
+            fileSystems: components["schemas"]["HardwareFileSystem"][];
+            drives: components["schemas"]["HardwareDrive"][];
+            /** @description Ports of network cards */
+            ports: components["schemas"]["HardwarePort"][];
+            /** @description Programs that use the most, those with the same name together */
+            processes: components["schemas"]["HardwareProcess"][];
+        };
+        HardwareProblem: {
+            /** @enum {string} */
+            part: "processor" | "memory" | "temperature" | "fan" | "drive" | "port";
+            /** @description Which one, such as nvme0n1 */
+            name: string;
+            /** @description What is wrong and what to do */
+            text: string;
+            /** @description It can stop the firewall or lose data */
+            severe: boolean;
+        };
+        HardwareMachine: {
+            vendor?: string;
+            product?: string;
+            serial?: string;
+            /** @description Mainboard */
+            board?: string;
+            /** @description Version of the BIOS or UEFI */
+            firmware?: string;
+            firmwareDate?: string;
+            /** @description Version of Linux */
+            kernel: string;
+            /** @description Left out on machines without UEFI */
+            secureBoot?: boolean;
+            /** @description This is a virtual machine */
+            virtual: boolean;
+        };
+        HardwareProcessor: {
+            model?: string;
+            sockets?: number;
+            cores?: number;
+            /** @description Average number of programs that want to run, over 1, 5 and 15 minutes */
+            load: number[];
+            /**
+             * Format: double
+             * @description How busy all threads together are
+             */
+            percent?: number;
+            /**
+             * Format: double
+             * @description Percent for programs
+             */
+            programs?: number;
+            /**
+             * Format: double
+             * @description Percent for Linux without network
+             */
+            system?: number;
+            /**
+             * Format: double
+             * @description Percent for handling packets, and other interrupts
+             */
+            network?: number;
+            /**
+             * Format: double
+             * @description Percent that waited for a drive. This time is free for others
+             */
+            waiting?: number;
+            /** @description Average clock of all threads */
+            megahertz?: number;
+            maxMegahertz?: number;
+            /**
+             * Format: int64
+             * @description How often the processor slowed down because of heat since the start
+             */
+            throttled?: number;
+            /**
+             * Format: int64
+             * @description Packets that were lost since the start because the processor was too busy
+             */
+            dropped: number;
+            threads: components["schemas"]["HardwareThread"][];
+        };
+        HardwareThread: {
+            number: number;
+            /** Format: double */
+            percent?: number;
+            /**
+             * Format: double
+             * @description Part of percent that handles packets, and other interrupts
+             */
+            network?: number;
+            megahertz?: number;
+        };
+        /** @description In bytes */
+        HardwareMemory: {
+            /** Format: int64 */
+            total: number;
+            /**
+             * Format: int64
+             * @description What programs and Linux need
+             */
+            used: number;
+            /**
+             * Format: int64
+             * @description Copies of files. Programs get this memory when they need it
+             */
+            cache: number;
+            /** Format: int64 */
+            free: number;
+            /** Format: int64 */
+            swapTotal: number;
+            /** Format: int64 */
+            swapUsed: number;
+            /**
+             * Format: int64
+             * @description Errors that ECC memory corrected since the start. Left out without ECC
+             */
+            corrected?: number;
+            /**
+             * Format: int64
+             * @description Errors that ECC memory found but could not correct
+             */
+            uncorrected?: number;
+            modules: components["schemas"]["HardwareMemoryModule"][];
+        };
+        HardwareMemoryModule: {
+            slot: string;
+            /**
+             * Format: int64
+             * @description Bytes
+             */
+            size: number;
+            /** @description Such as DDR5 */
+            type?: string;
+            /** @description Speed in millions of transfers per second */
+            megatransfers?: number;
+            vendor?: string;
+            /** @description Part number */
+            part?: string;
+        };
+        HardwareTemperature: {
+            name: string;
+            /**
+             * @description Part of the machine
+             * @enum {string}
+             */
+            of: "processor" | "memory" | "drive" | "port" | "board";
+            /** Format: double */
+            celsius: number;
+            /**
+             * Format: double
+             * @description From here on it is too hot
+             */
+            limit?: number;
+            hot: boolean;
+        };
+        HardwareFan: {
+            name: string;
+            /** @description Turns per minute */
+            rpm: number;
+            /** @description It turned before and does not now */
+            stopped: boolean;
+        };
+        HardwareReading: {
+            name: string;
+            /** @enum {string} */
+            unit: "volt" | "watt";
+            /** Format: double */
+            value: number;
+        };
+        HardwareFileSystem: {
+            path: string;
+            device: string;
+            /** @description Such as ext4 */
+            type: string;
+            /**
+             * Format: int64
+             * @description Bytes that can be used
+             */
+            size: number;
+            /**
+             * Format: int64
+             * @description Bytes
+             */
+            used: number;
+        };
+        HardwareDrive: {
+            /** @description Such as nvme0n1 */
+            name: string;
+            /**
+             * @description Flash is an SD card or eMMC
+             * @enum {string}
+             */
+            kind: "nvme" | "ssd" | "hdd" | "flash";
+            model?: string;
+            serial?: string;
+            firmware?: string;
+            /**
+             * Format: int64
+             * @description Bytes
+             */
+            size: number;
+            /** Format: double */
+            readBytesPerSecond?: number;
+            /** Format: double */
+            writeBytesPerSecond?: number;
+            /**
+             * Format: double
+             * @description Part of the time in which it had work
+             */
+            busyPercent?: number;
+            /**
+             * @description What the drive reports about itself. Unknown when it reports nothing
+             * @enum {string}
+             */
+            health: "good" | "warning" | "failing" | "unknown";
+            /** @description Why the health is not good */
+            reasons: string[];
+            /** Format: double */
+            celsius?: number;
+            /** @description How much of its planned life is used. It can be more than 100 */
+            wearPercent?: number;
+            /** @description Spare space that is left */
+            sparePercent?: number;
+            /**
+             * Format: int64
+             * @description How long it was on
+             */
+            hours?: number;
+            /**
+             * Format: int64
+             * @description How often it was switched on
+             */
+            starts?: number;
+            /**
+             * Format: int64
+             * @description Written in its whole life
+             */
+            writtenBytes?: number;
+            /**
+             * Format: int64
+             * @description Places that could not be read or were replaced
+             */
+            errors?: number;
+            /**
+             * Format: date-time
+             * @description When the drive was asked
+             */
+            checked?: string;
+        };
+        HardwarePort: {
+            name: string;
+            mac?: string;
+            up: boolean;
+            /** @description Speed of the link in Mbit/s */
+            megabits?: number;
+            /** @description It cannot send and receive at the same time, which is nearly always a fault */
+            halfDuplex?: boolean;
+            vendor?: string;
+            model?: string;
+            driver?: string;
+            firmware?: string;
+            /** @description Connection to the mainboard now, such as 8.0 GT/s x4 */
+            slot?: string;
+            /** @description The fastest one that the card can have */
+            slotMax?: string;
+            /** @description Receive queues. Several spread the packets over the processor */
+            queues: number;
+            /** Format: double */
+            receiveBitsPerSecond?: number;
+            /** Format: double */
+            sendBitsPerSecond?: number;
+            /** Format: double */
+            receivePacketsPerSecond?: number;
+            /** Format: double */
+            sendPacketsPerSecond?: number;
+            /**
+             * Format: int64
+             * @description Packets since the start
+             */
+            received: number;
+            /**
+             * Format: int64
+             * @description Packets since the start
+             */
+            sent: number;
+            /**
+             * Format: int64
+             * @description Packets with errors since the start, received or sent
+             */
+            damaged: number;
+            /**
+             * Format: int64
+             * @description Packets that the card lost because the firewall did not take them in time
+             */
+            missed: number;
+            /**
+             * Format: int64
+             * @description Packets that Linux did not want, such as unknown protocols, or had no room for
+             */
+            dropped: number;
+            /**
+             * Format: int64
+             * @description How often the link went down since the start
+             */
+            linkLosses: number;
+            module?: components["schemas"]["HardwarePortModule"];
+        };
+        /** @description SFP or QSFP module in the port */
+        HardwarePortModule: {
+            vendor?: string;
+            part?: string;
+            serial?: string;
+            /** Format: double */
+            celsius?: number;
+            /** Format: double */
+            volts?: number;
+            /**
+             * Format: double
+             * @description Light that arrives. The weakest one if there are several
+             */
+            receiveDbm?: number;
+            /**
+             * Format: double
+             * @description Light that is sent
+             */
+            sendDbm?: number;
+            /**
+             * Format: double
+             * @description Below this the module warns
+             */
+            receiveLowDbm?: number;
+        };
+        HardwareProcess: {
+            name: string;
+            count: number;
+            /**
+             * Format: double
+             * @description Part of all processor threads
+             */
+            percent?: number;
+            /**
+             * Format: int64
+             * @description Bytes. Memory that programs share counts for each
+             */
+            memory: number;
+        };
+        HardwareHistory: {
+            /**
+             * Format: date-time
+             * @description Time of the first value
+             */
+            from: string;
+            /** @description Time from one value to the next */
+            stepSeconds: number;
+            series: components["schemas"]["HardwareSeries"][];
+        };
+        HardwareSeries: {
+            /**
+             * @description Processor is percent, with the names all, network and waiting. Memory and file-system are percent
+             *     in use, temperature is degrees Celsius, fan is turns per minute, power is watts, read and write are
+             *     bytes per second of a drive, packets is packets per second of a port in both directions, and lost is
+             *     damaged and missed packets per second
+             * @enum {string}
+             */
+            kind: "processor" | "memory" | "temperature" | "fan" | "power" | "file-system" | "read" | "write" | "packets" | "lost";
+            name: string;
+            values: components["schemas"]["Values"];
+        };
         Usage: {
             devices: components["schemas"]["UsageEntry"][];
             apps: components["schemas"]["UsageEntry"][];
@@ -4190,6 +4687,30 @@ export interface components {
             updated?: string;
             /** @description Why the last download failed. The previous signatures stay in use */
             error?: string;
+        };
+        DnsFind: {
+            /**
+             * @description tunnel is a device that asks for many different names below one domain, as programs do that hide data in
+             *     DNS. random-names is one that asks for many random domains that do not exist, as malware does
+             * @enum {string}
+             */
+            kind: "tunnel" | "random-names";
+            /** @description Address of the device */
+            device: string;
+            /** @description The domain of a tunnel */
+            domain?: string;
+            /** Format: date-time */
+            first: string;
+            /** Format: date-time */
+            last: string;
+            /** @description Most different names within ten minutes */
+            names: number;
+            samples: string[];
+            /**
+             * Format: date-time
+             * @description Nobody gets an answer about the domain until then
+             */
+            stoppedUntil?: string;
         };
         DnsFilterStatus: {
             /** @description Whether the running configuration filters */
@@ -4573,6 +5094,8 @@ export interface components {
             notificationRules?: components["schemas"]["NotificationRule"][];
             /** @description Places outside the firewall that get a copy of the configuration after each change */
             backups?: components["schemas"]["BackupPlace"][];
+            /** @description Internet connections whose speed, delay and outages are measured and remembered */
+            internetLines?: components["schemas"]["InternetLine"][];
             ips?: components["schemas"]["Ips"];
             dnsFilter?: components["schemas"]["DnsFilter"];
             decryption?: components["schemas"]["Decryption"];
@@ -6802,7 +7325,8 @@ export interface components {
          * @description Link is an interface that goes down or comes back, fault is
          *     a configuration that could not be applied, service is a service that stopped, commit is a new
          *     configuration, sign-in is repeated failed sign-ins, storage is a disk that
-         *     fills up, monitor is a monitor that goes down or comes back, schedule is an alert sent by a schedule,
+         *     fills up or a mirrored drive that fails, hardware is heat, a fan, a drive, memory or a network card
+         *     that needs attention, monitor is a monitor that goes down or comes back, schedule is an alert sent by a schedule,
          *     power is a power cut and other news of the UPS, time is a clock without a source or a receiver that fails, mobile is a mobile connection that takes over,
          *     threat is a device inside that tries to reach a dangerous address, attack is one that intrusion
          *     prevention found in what a device inside sends or could not stop from outside, or a connection
@@ -6815,10 +7339,10 @@ export interface components {
          *     central server that was refused, assistant is what the AI assistant noticed, ssh-host-key is
          *     a server behind the SSH bastion with another key, backup is a copy of the configuration that
          *     could not be stored elsewhere, device is one that was never seen before, if device
-         *     detection reports them
+         *     detection reports them, line is an internet line that does not work or is slower than promised
          * @enum {string}
          */
-        AlertKind: "link" | "fault" | "service" | "commit" | "sign-in" | "storage" | "monitor" | "schedule" | "power" | "time" | "mobile" | "threat" | "attack" | "quarantine" | "update" | "access" | "module" | "container" | "certificate" | "signatures" | "sdwan" | "cluster" | "firewall" | "shared-configuration" | "assistant" | "ssh-host-key" | "backup" | "device";
+        AlertKind: "link" | "fault" | "service" | "commit" | "sign-in" | "storage" | "hardware" | "monitor" | "schedule" | "power" | "time" | "mobile" | "threat" | "attack" | "quarantine" | "update" | "access" | "module" | "container" | "certificate" | "signatures" | "sdwan" | "cluster" | "firewall" | "shared-configuration" | "assistant" | "ssh-host-key" | "backup" | "device" | "line";
         AlertTarget: {
             name: components["schemas"]["Name"];
             /**
@@ -6987,6 +7511,129 @@ export interface components {
             /** @description Key with which the firewall signs in to sftp servers without a password */
             publicKey: string;
         };
+        InternetLine: {
+            /** @description Interface of the internet connection */
+            interface: string;
+            /** @description Speed for receiving that the provider promises in Mbit/s */
+            downloadMbit?: number;
+            /** @description Speed for sending that the provider promises in Mbit/s */
+            uploadMbit?: number;
+            /** @description Tell when two tests in a row are slower than this part of the promised speed. Empty means 70 */
+            alertBelowPercent?: number;
+            /**
+             * @description How often to test the speed. A test fills the line for about 20 seconds and moves about 1 GB on a line of 1 Gbit/s
+             * @default daily
+             * @enum {string}
+             */
+            test: "never" | "daily" | "six-hourly" | "hourly";
+            /** @description Local time of the first test of the day, such as 04:30. Empty means a time in the night that differs between firewalls */
+            time?: string;
+            /** @description Address of your own LibreSpeed server to test with. Empty means Cloudflare */
+            server?: string;
+            /** @description Address that is asked every 10 seconds, for the delay and outages. Empty means 9.9.9.9, and 1.1.1.1 when that one does not answer */
+            ping?: string;
+            /** @description Measure nothing on this line */
+            disabled?: boolean;
+        };
+        SpeedTest: {
+            interface: string;
+            /** Format: date-time */
+            time: string;
+            /**
+             * Format: double
+             * @description 0 if it was not measured
+             */
+            downloadMbit: number;
+            /**
+             * Format: double
+             * @description 0 if it was not measured
+             */
+            uploadMbit: number;
+            /**
+             * Format: double
+             * @description Delay to the server while the test did nothing yet
+             */
+            milliseconds: number;
+            /**
+             * Format: double
+             * @description How much the delay changes from one packet to the next in ms
+             */
+            jitter?: number;
+            /**
+             * Format: double
+             * @description Delay while receiving at full speed
+             */
+            downloadMilliseconds?: number;
+            /**
+             * Format: double
+             * @description Delay while sending at full speed
+             */
+            uploadMilliseconds?: number;
+            /** @description Traffic that the test caused */
+            megabytes?: number;
+            server: string;
+            /** @description Nobody asked for it */
+            scheduled: boolean;
+            /** @description Traffic shaping was on, so the result is not higher than its limits */
+            shaped: boolean;
+            /** @description Others used much of the line at the same time */
+            busy: boolean;
+            /** @description Why it was not completed */
+            error?: string;
+        };
+        SpeedTestProgress: {
+            running: boolean;
+            interface?: string;
+            /** @enum {string} */
+            step?: "delay" | "download" | "upload";
+            /**
+             * Format: double
+             * @description Speed at the moment
+             */
+            mbit?: number;
+        };
+        LineOutage: {
+            interface: string;
+            /** Format: date-time */
+            start: string;
+            /**
+             * Format: date-time
+             * @description Missing while it lasts
+             */
+            end?: string;
+        };
+        LineStatus: {
+            interface: string;
+            /** @description False until the first answer or outage */
+            measured: boolean;
+            up: boolean;
+            /**
+             * Format: double
+             * @description Delay in the last hour
+             */
+            milliseconds?: number;
+            /**
+             * Format: double
+             * @description Packets without an answer in the last hour
+             */
+            lossPercent?: number;
+            /**
+             * Format: double
+             * @description Part of the last 30 days, or since measuring began, that the line worked. Time when the firewall was off does not count
+             */
+            availablePercent?: number;
+            /** @description Outages in the last 30 days */
+            outages: number;
+            /** Format: date-time */
+            nextTest?: string;
+        };
+        LinesStatus: {
+            lines: components["schemas"]["LineStatus"][];
+            /** @description Newest first */
+            outages: components["schemas"]["LineOutage"][];
+            /** @description Newest first */
+            tests: components["schemas"]["SpeedTest"][];
+        };
         /**
          * @description Drops traffic from and to dangerous addresses before any policy sees it. Private addresses are
          *     never blocked here
@@ -7018,9 +7665,9 @@ export interface components {
             /**
              * @description What puts a device in quarantine. Attack is one that intrusion prevention finds in what the
              *     device sends, threat is an attempt to reach an address on a list of threat blocking, decoy is a
-             *     connection to a decoy. Empty means attack
+             *     connection to a decoy, dns is a tunnel or random names that the DNS filter finds. Empty means attack
              */
-            reasons?: ("attack" | "threat" | "decoy")[];
+            reasons?: ("attack" | "threat" | "decoy" | "dns")[];
             /**
              * @description Least severity of an attack that counts. Empty means major
              * @enum {string}
@@ -7318,8 +7965,26 @@ export interface components {
             groups?: components["schemas"]["DnsGroup"][];
             /** @description Names that get another answer */
             rewrites?: components["schemas"]["DnsRewrite"][];
+            suspicious?: components["schemas"]["DnsSuspicious"];
             /** @description Accept the terms of lists that are only free for non-commercial use. Some categories need it */
             acceptTerms?: boolean;
+        };
+        /** @description Devices that hide data in DNS or try many random names, which no list knows */
+        DnsSuspicious: {
+            /**
+             * @description What to do about them. Alert shows them and sends an alert. Block also stops the domain of a tunnel for
+             *     everybody. Empty means alert
+             * @default alert
+             * @enum {string}
+             */
+            action: "alert" | "block" | "off";
+            /**
+             * @description Hours that a domain stays stopped after the last such question
+             * @default 24
+             */
+            hours: number;
+            /** @description Domains whose questions are never suspicious */
+            ignore?: string[];
         };
         /** @description Make search engines leave out explicit results */
         SafeSearch: {
@@ -9915,6 +10580,51 @@ export interface operations {
             default: components["responses"]["Error"];
         };
     };
+    getHardware: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description State */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Hardware"];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    getHardwareHistory: {
+        parameters: {
+            query?: {
+                /** @description How far back, an hour unless you say otherwise */
+                range?: components["schemas"]["HistoryRange"];
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Measurements, the oldest first */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HardwareHistory"];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
     getUsage: {
         parameters: {
             query?: {
@@ -10203,6 +10913,73 @@ export interface operations {
         responses: {
             /** @description Forgotten */
             204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    getInternetLines: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description State */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LinesStatus"];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    getSpeedTest: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description State */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SpeedTestProgress"];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    startSpeedTest: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    interface: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Started */
+            202: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -10934,6 +11711,51 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["DnsFilterStatus"];
                 };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    getDnsFinds: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Answer */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DnsFind"][];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    deleteDnsFind: {
+        parameters: {
+            query: {
+                /** @description Address of the device */
+                device: string;
+                /** @description The domain, if it is about one */
+                domain?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Forgotten */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
             default: components["responses"]["Error"];
         };

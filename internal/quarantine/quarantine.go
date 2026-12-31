@@ -44,6 +44,7 @@ const (
 	Attack = "attack"
 	Threat = "threat"
 	Decoy  = "decoy"
+	Dns    = "dns"
 	SignIn = "sign-in"
 	Manual = "manual"
 )
@@ -430,6 +431,14 @@ func (m *Manager) Caught(from netip.Addr, text string) {
 	q, _ := model.Quarantine(m.c)
 	m.mu.Unlock()
 	m.Report(Finding{Addr: from, Reason: Decoy, Text: text, Act: slices.Contains(model.List(q.Reasons), api.QuarantineReasonsDecoy)})
+}
+
+// Asked takes a device that asks for names in a suspicious way.
+func (m *Manager) Asked(from netip.Addr, text string) {
+	m.mu.Lock()
+	q, _ := model.Quarantine(m.c)
+	m.mu.Unlock()
+	m.Report(Finding{Addr: from, Reason: Dns, Text: text, Act: slices.Contains(model.List(q.Reasons), api.QuarantineReasonsDns)})
 }
 
 func (m *Manager) judge(ctx context.Context, f Finding) {

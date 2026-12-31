@@ -63,6 +63,7 @@ var operational = []command{
 		{word: "report", help: "Websites, apps, devices and more on record, or suggestions for policies", next: reportCommands()},
 		leaf("dynamic-dns", "Last update of each dynamic DNS name"),
 		leaf("alerts", "Recent events, and who was told"),
+		leaf("internet-lines", "Speed, delay and outages of the internet connections"),
 		leaf("backups", "Copies of the configuration elsewhere"),
 		{word: "log", help: "Decisions of policies and alerts. Add follow to keep watching", next: []command{
 			leaf("follow", "Show new entries as they come"),
@@ -76,12 +77,20 @@ var operational = []command{
 			return []Option{{"follow", "Show new entries as they come"}, {"connection|ips|policy|threat|web|system", "Only this kind"}, {"<text>", "Only entries with this in them, or in one field, such as policy:guest, source:192.168.1.0/24, -port:53, keyword:debug1 or action:blocked"}}
 		}},
 		leaf("ips", "Engines and signatures of intrusion prevention"),
+		leaf("dns-finds", "Devices that hide data in DNS or try random names"),
 		leaf("dns-filter", "Whether names are filtered, and what is wrong if not"),
 		leaf("decryption", "What is decrypted for inspection, and what refuses it"),
 		leaf("blocked", "Senders on the internet that are blocked for a while"),
 		leaf("quarantine", "Devices that are cut off, and why"),
 		leaf("threats", "What threat blocking stopped, and devices to check"),
 		leaf("threat-feeds", "Ready-made lists of dangerous addresses"),
+		{word: "hardware", help: "Health of the machine itself, or one part of it", next: []command{
+			leaf("processor", "Load, clock and temperature of the processor, and the busiest programs"),
+			leaf("memory", "Memory, its modules and errors"),
+			leaf("sensors", "Temperatures, fans, power and voltages"),
+			leaf("drives", "Health, wear and speed of the drives, and free space"),
+			leaf("ports", "Network cards, their packets and errors, and modules in them"),
+		}},
 		leaf("drives", "Drives of the firewall, and whether they are mirrored"),
 		leaf("updates", "Installed versions and newer ones"),
 		leaf("web-firewall", "What the web application firewall inspected and stopped"),
@@ -142,6 +151,12 @@ var operational = []command{
 				return c.entryNames(schema.Root.ByJSON("backups"), c.tree())
 			}
 			return []Option{{"trust-new-key", "Forget the key of its server first"}}
+		}},
+		{word: "speed", help: "Test the speed of an internet connection. Fills it for about 20 seconds", args: func(c *CLI, ws []string) []Option {
+			if len(ws) == 0 {
+				return c.entryNames(schema.Root.ByJSON("interfaces"), c.tree())
+			}
+			return nil
 		}},
 	}},
 	{word: "find", help: "Look for something on the network", next: []command{leaf("devices", "Look for devices now, instead of in a while")}},

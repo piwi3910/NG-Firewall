@@ -35,7 +35,9 @@ import (
 	"github.com/piwi3910/NG-Firewall/internal/engine"
 	"github.com/piwi3910/NG-Firewall/internal/events"
 	"github.com/piwi3910/NG-Firewall/internal/guests"
+	hw "github.com/piwi3910/NG-Firewall/internal/hardware"
 	"github.com/piwi3910/NG-Firewall/internal/ips"
+	"github.com/piwi3910/NG-Firewall/internal/linetest"
 	"github.com/piwi3910/NG-Firewall/internal/mobile"
 	"github.com/piwi3910/NG-Firewall/internal/model"
 	"github.com/piwi3910/NG-Firewall/internal/monitor"
@@ -97,8 +99,12 @@ type Server struct {
 	Controllers *controllers.Manager
 	// Past remembers measurements for graphs.
 	Past *Past
+	// Hardware watches the machine itself.
+	Hardware *hw.Monitor
 	// Offsite stores copies of the configuration elsewhere.
 	Offsite *offsite.Manager
+	// Lines measures the internet connections.
+	Lines *linetest.Manager
 	// Platform runs the modules and containers.
 	Platform *platform.Manager
 	// Updates brings new versions of the software.
@@ -141,7 +147,7 @@ func New(e *engine.Engine, m *certs.Manager, usersPath, version string, web fs.F
 	}
 	s := &Server{
 		engine: e, certs: m, auth: auth.New(e), audit: audit.New(filepath.Join(filepath.Dir(usersPath), "audit.jsonl")),
-		web: web, version: version, VPN: &vpn.Monitor{Vici: "/run/charon.vici"}, OnSetup: func() {},
+		web: web, version: version, VPN: &vpn.Monitor{Vici: "/run/charon.vici"}, OnSetup: func() {}, Hardware: hw.New(false),
 	}
 	s.UseControllers(controllers.New(filepath.Join(filepath.Dir(usersPath), "controllers.json")))
 	s.UseDiscovery(discover.New(filepath.Join(filepath.Dir(usersPath), "devices.json")))

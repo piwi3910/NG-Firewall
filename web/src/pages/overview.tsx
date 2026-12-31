@@ -112,19 +112,27 @@ function Traffic() {
   );
 }
 
-type Range = "hour" | "day" | "week" | "month";
-const ranges: { value: Range; label: string; /** Minutes, for the log. */ back: string }[] = [
+export type Range = "hour" | "day" | "week" | "month";
+export const ranges: { value: Range; label: string; /** Minutes, for the log. */ back: string }[] = [
   { value: "hour", label: "Hour", back: "60" },
   { value: "day", label: "Day", back: "1440" },
   { value: "week", label: "Week", back: "10080" },
   { value: "month", label: "Month", back: "44640" },
 ];
 const rangeKey = "ngfw-overview-range";
-const storedRange = (): Range => {
+export const storedRange = (): Range => {
   try {
     return ranges.find((r) => r.value === localStorage.getItem(rangeKey))?.value ?? "hour";
   } catch {
     return "hour";
+  }
+};
+
+export const storeRange = (v: Range) => {
+  try {
+    localStorage.setItem(rangeKey, v);
+  } catch {
+    // It lasts until the page is loaded again.
   }
 };
 
@@ -142,7 +150,7 @@ function joined(values: number[], by: number, perMinute: number) {
 const last = (v: number[]) => v.slice(-3).findLast((x) => x >= 0) ?? -1;
 const whole = (v: number) => (v >= 10_000 ? `${Math.round(v / 1000).toLocaleString()} k` : Math.round(v).toLocaleString());
 
-function Tile({ label, value, about, share, children, to }: { label: string; value: string; about?: ReactNode; /** From 0 to 1, to warn. */ share?: number; children?: ReactNode; to?: string }) {
+export function Tile({ label, value, about, share, children, to }: { label: string; value: string; about?: ReactNode; /** From 0 to 1, to warn. */ share?: number; children?: ReactNode; to?: string }) {
   const full = share !== undefined && share > 0.9;
   return (
     <section className="az-card relative min-w-0 px-4 pt-2.5 pb-2">
@@ -164,7 +172,7 @@ function Tile({ label, value, about, share, children, to }: { label: string; val
   );
 }
 
-function Part({ title, children, more, className = "" }: { title: string; children: ReactNode; more?: ReactNode; className?: string }) {
+export function Part({ title, children, more, className = "" }: { title: string; children: ReactNode; more?: ReactNode; className?: string }) {
   return (
     <section className={`az-card flex min-w-0 flex-col ${className}`}>
       <header className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 border-b border-line px-4 py-2">
@@ -187,6 +195,8 @@ export function Overview() {
   const past = useQuery({ queryKey: ["measurements", range], queryFn: () => take(client.GET("/status/history", { params: { query: { range } } })), refetchInterval: every, placeholderData: keepPreviousData });
   const usage = useQuery({ queryKey: ["usage", range], queryFn: () => take(client.GET("/status/usage", { params: { query: { range } } })), refetchInterval: 30_000, placeholderData: keepPreviousData });
   const stopped = useQuery({ queryKey: ["events", "stopped"], queryFn: () => take(client.GET("/events", { params: { query: { search: "action:blocked", limit: 8 } } })), refetchInterval: 5000 });
+  // Asking often would make the firewall measure more often.
+  const machine = useQuery({ queryKey: ["hardware-problems"], queryFn: () => take(client.GET("/status/hardware")), refetchInterval: 60_000 });
   const s = status.data;
   if (!s) return <p className="text-soft">{status.error?.message ?? "Loading…"}</p>;
   const m = past.data;
@@ -234,11 +244,7 @@ export function Overview() {
           options={ranges}
           onChange={(v) => {
             setRange(v);
-            try {
-              localStorage.setItem(rangeKey, v);
-            } catch {
-              // It lasts until the page is loaded again.
-            }
+            storeRange(v);
           }}
         />
       </PageHead>
@@ -246,22 +252,29 @@ export function Overview() {
         {(status.error ?? past.error) && <Notice tone="bad">{(status.error ?? past.error)?.message}</Notice>}
         {s.fault && <Notice tone="bad">The running configuration is not fully in force: {s.fault}</Notice>}
         {s.notice && <Notice tone="warn">{s.notice}</Notice>}
+        {machine.data?.problems.map((p) => (
+          <Notice key={p.text} tone={p.severe ? "bad" : "warn"}>
+            <span>
+              {p.text}. <Link to="/hardware">Hardware</Link>
+            </span>
+          </Notice>
+        ))}
         {interfaces.filter((i) => i.problem).map((i) => (
           <Notice key={i.name} tone="warn">{i.name}: {i.problem}</Notice>
         ))}
       </div>
       <div className={`grid gap-3 transition-opacity lg:grid-cols-12 ${past.isPlaceholderData ? "opacity-60" : ""}`}>
         <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:col-span-12 xl:grid-cols-6">
-          <Tile label="Processor" value={processor < 0 ? "—" : `${Math.round(processor)}%`} about={`load ${s.load.toFixed(2)} on ${s.cpuCount} cores`} share={processor / 100}>
+          <Tile label="Processor" value={processor < 0 ? "—" : `${Math.round(processor)}%`} about={`load ${s.load.toFixed(2)} on ${s.cpuCount} cores`} share={processor / 100} to="/hardware?part=processor">
             <Spark values={m?.machine.processor ?? []} top={100} />
           </Tile>
-          <Tile label="Memory" value={`${Math.round((100 * s.memoryUsed) / s.memoryTotal)}%`} about={`${bytes(s.memoryUsed)} of ${bytes(s.memoryTotal)}`} share={s.memoryUsed / s.memoryTotal}>
+          <Tile label="Memory" value={`${Math.round((100 * s.memoryUsed) / s.memoryTotal)}%`} about={`${bytes(s.memoryUsed)} of ${bytes(s.memoryTotal)}`} share={s.memoryUsed / s.memoryTotal} to="/hardware?part=processor">
             <Spark values={m?.machine.memory ?? []} top={100} />
           </Tile>
           <Tile label="Connections" value={s.connections.toLocaleString()} about={`of ${s.connectionsMax.toLocaleString()}`} share={s.connections / s.connectionsMax} to="/live">
             <Spark values={m?.machine.connections ?? []} />
           </Tile>
-          <Tile label="Temperature" value={warmth < 0 ? "—" : `${Math.round(warmth)} °C`} about={warmth < 0 ? "no sensor" : "of the processor"}>
+          <Tile label="Temperature" value={warmth < 0 ? "—" : `${Math.round(warmth)} °C`} about={warmth < 0 ? "no sensor" : "of the processor"} to="/hardware?part=sensors">
             <Spark values={m?.machine.temperature ?? []} top={100} />
           </Tile>
           <Tile label="Blocked" value={whole(blocked)} about={`in the last ${range}`} to={logPage("action:blocked", back)}>
