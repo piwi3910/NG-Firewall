@@ -17,6 +17,7 @@ require (
 	github.com/gosnmp/gosnmp v1.47.0
 	github.com/klauspost/compress v1.21.0
 	github.com/oapi-codegen/runtime v1.11.0
+	github.com/pkg/sftp v1.13.11
 	github.com/strongswan/govici v0.8.2
 	golang.org/x/crypto v0.62.0
 	golang.org/x/net v0.65.0
@@ -53,6 +54,7 @@ require (
 	github.com/jonboulle/clockwork v0.5.0 // indirect
 	github.com/kaptinlin/go-i18n v0.1.4 // indirect
 	github.com/kaptinlin/jsonschema v0.4.6 // indirect
+	github.com/kr/fs v0.1.0 // indirect
 	github.com/letsencrypt/challtestsrv v1.4.2 // indirect
 	github.com/letsencrypt/pebble/v2 v2.10.3 // indirect
 	github.com/magefile/mage v1.17.0 // indirect

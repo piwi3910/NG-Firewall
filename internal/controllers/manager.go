@@ -9,6 +9,7 @@ import (
 	"fmt"
 	"log/slog"
 	"slices"
+	"strings"
 	"sync"
 	"time"
 
@@ -47,8 +48,9 @@ type Manager struct {
 	// only one does.
 	Active func() bool
 
-	path  string
-	again chan struct{}
+	path     string
+	again    chan struct{}
+	isolated string // what was in quarantine in the last round
 
 	mu      sync.Mutex
 	entries map[string]*entry
@@ -115,7 +117,24 @@ func (m *Manager) Run(ctx context.Context) {
 	}
 }
 
+// hurry looks at the controllers now if the quarantine changed.
+func (m *Manager) hurry() {
+	if m.Quarantined == nil {
+		return
+	}
+	now := strings.Join(slices.Sorted(slices.Values(m.Quarantined())), " ")
+	if now != m.isolated {
+		m.isolated = now
+		m.mu.Lock()
+		for _, e := range m.entries {
+			e.retry = time.Time{}
+		}
+		m.mu.Unlock()
+	}
+}
+
 func (m *Manager) round(ctx context.Context) {
+	m.hurry()
 	c, confirmed := m.Running()
 	known := map[string]bool{}
 	var wg sync.WaitGroup
@@ -247,7 +266,9 @@ func (m *Manager) write(ctx context.Context, c model.Config, x api.Controller, e
 	m.mu.Unlock()
 	for _, a := range append(slices.Clone(want), now...) {
 		on, was := slices.Contains(want, a), slices.Contains(now, a)
-		if on == was || slices.Contains(w.MACs, a) {
+		// Without its switch or access point, many others would be cut off.
+		own := slices.ContainsFunc(f.Equipment, func(e Equipment) bool { return e.MAC == a })
+		if on == was || slices.Contains(w.MACs, a) || on && own {
 			continue
 		}
 		if err := e.link.Block(ctx, a, on); errors.Is(err, ErrUnsupported) {

@@ -10,8 +10,7 @@ import (
 )
 
 var (
-	sha256RE = regexp.MustCompile(`^[0-9a-f]{64}$`)
-	siteRE   = regexp.MustCompile(`^[^/?#%\\]{1,64}$`)
+	siteRE = regexp.MustCompile(`^[^/?#%\\]{1,64}$`)
 )
 
 var (

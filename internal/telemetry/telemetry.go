@@ -29,14 +29,19 @@ const timeout = 10 * time.Second
 
 // Manager runs the destinations in the running configuration.
 type Manager struct {
+	// Version of the firewall, which some formats of the log name.
+	Version string
 	// Metrics measures the firewall.
 	Metrics func(ctx context.Context) []Metric
 	// Owner tells which policy allowed a connection, its interfaces and its app.
 	Owner func(c Tuple) Owner
+	// Report hears about connections while reporting is on.
+	Report func(Flow)
 
 	mu        sync.Mutex
 	ctx       context.Context // nil until Run
 	c         model.Config
+	zones     map[string]string // by interface
 	sinks     map[string]*sink
 	stopFlows context.CancelFunc
 }
@@ -70,6 +75,12 @@ func (m *Manager) Running(c model.Config) {
 	m.mu.Lock()
 	defer m.mu.Unlock()
 	m.c = c
+	m.zones = map[string]string{}
+	for _, z := range c.Zones {
+		for _, i := range z.Interfaces {
+			m.zones[i] = z.Name
+		}
+	}
 	next := map[string]*sink{}
 	for key, s := range m.wanted(c) {
 		if old := m.sinks[key]; old != nil && reflect.DeepEqual(old.def, s.def) {
@@ -92,14 +103,15 @@ func (m *Manager) wanted(c model.Config) map[string]*sink {
 		return out
 	}
 	host := c.System.Hostname
+	from := origin{host, m.Version}
 	for _, d := range model.List(c.Telemetry.LogServers) {
 		if model.Bool(d.Disabled) {
 			continue
 		}
 		out["log "+d.Name] = &sink{
-			name: d.Name, kind: api.TelemetryStatusTypeLogServer, def: []any{host, d}, kinds: model.LogKinds(d),
+			name: d.Name, kind: api.TelemetryStatusTypeLogServer, def: []any{from, d}, kinds: model.LogKinds(d),
 			logs: make(chan Record, keepLogs),
-			run:  func(ctx context.Context, s *sink) { syslog(ctx, s, d, host) },
+			run:  func(ctx context.Context, s *sink) { syslog(ctx, s, d, from) },
 		}
 	}
 	for _, d := range model.List(c.Telemetry.FlowCollectors) {
@@ -229,8 +241,17 @@ func (m *Manager) wants(k api.LogKind) bool {
 	return false
 }
 
+// zoned adds the zones of the interfaces in r, which security products ask for.
+func (m *Manager) zoned(r *Record) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	r.add("in_zone", m.zones[r.get("in")])
+	r.add("out_zone", m.zones[r.get("out")])
+}
+
 func (m *Manager) flow(f Flow) {
 	m.mu.Lock()
+	reports := m.Report != nil && model.Reports(m.c)
 	for _, s := range m.sinks {
 		if s.flows != nil {
 			select {
@@ -241,8 +262,13 @@ func (m *Manager) flow(f Flow) {
 		}
 	}
 	m.mu.Unlock()
+	if reports {
+		m.Report(f)
+	}
 	if f.Ended && m.wants(api.LogKindConnection) {
-		m.log(connectionRecord(f))
+		r := connectionRecord(f)
+		m.zoned(&r)
+		m.log(r)
 	}
 }
 

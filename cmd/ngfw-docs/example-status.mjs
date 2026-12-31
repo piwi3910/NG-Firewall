@@ -7,7 +7,35 @@ const day = 24 * 60;
 const wave = (n, from, to, seed = 1) => Array.from({ length: n }, (_, i) => from + (to - from) * (0.5 + 0.28 * Math.sin(i / 23 + seed) + 0.14 * Math.sin(i / 5 + 2 * seed) + 0.08 * Math.sin(i * 1.7 + seed)));
 const used = (names) => names.map(([key, gigabytes, name], i) => ({ key, name, receivedBytes: gigabytes * 0.93e9, sentBytes: gigabytes * (0.07 + i * 0.001) * 1e9 }));
 
+const reported = {
+  site: [["youtube.com", 14.1, 402, 0, 4], ["netflix.com", 9.6, 88, 0, 2], ["example.com", 5.2, 1290, 0, 9], ["whatsapp.net", 1.9, 611, 0, 5], ["games.example", 0.8, 214, 131, 1], ["example.org", 0.4, 95, 0, 3], ["ads.example", 0, 340, 340, 7]],
+  app: [["youtube", 14.1, 402, 0, 4, "YouTube"], ["netflix", 9.6, 88, 0, 2, "Netflix"], ["web", 6.9, 1604, 471, 9, "Other websites"], ["whatsapp", 1.9, 611, 0, 5, "WhatsApp"], ["dns", 0.1, 5120, 0, 9, "DNS"]],
+  device: [["02:00:00:00:00:20", 18.4, 2107, 12, 1, "laptop"], ["02:00:00:00:00:31", 11.2, 640, 2, 1, "television"], ["02:00:00:00:00:52", 2.8, 1377, 131, 1, "tablet"], ["02:00:00:00:00:10", 0.9, 310, 0, 1, "nas"]],
+  category: [["video", 23.7, 490, 0, 5, "Video"], ["general", 6.9, 1604, 471, 9, "Websites and large providers"], ["messaging", 1.9, 611, 0, 5, "Messaging"], ["network", 0.1, 5120, 0, 9, "Network services"]],
+  country: [["US", 19.7, 3011, 17, 9], ["NL", 7.4, 1820, 0, 8], ["DE", 4.2, 990, 3, 6], ["IE", 1.3, 402, 0, 5]],
+  policy: [["inside-to-internet", 31.1, 7320, 0, 9], ["", 0, 340, 340, 7], ["no-games", 0, 131, 131, 1], ["guest-web", 1.4, 312, 0, 2]],
+  user: [["ann", 19.6, 2400, 12, 2], ["", 9.1, 3120, 340, 6], ["ben", 2.8, 1377, 131, 1]],
+  port: [["tcp 443", 22.4, 2650, 471, 9], ["udp 443", 9.9, 410, 0, 6], ["udp 53", 0.1, 5120, 0, 9], ["tcp 80", 0.1, 88, 0, 5]],
+  host: [["rr1.youtube.com", 9.4, 120, 0, 4], ["www.example.com", 3.1, 800, 0, 9]],
+};
+
 export const status = {
+  "/reports/traffic": (query) => {
+    const row = ([key, gigabytes, count, blocked, devices, label], i) => ({ key, label, count, blocked, devices, receivedBytes: Math.round(gigabytes * 0.93e9), sentBytes: Math.round(gigabytes * 0.07e9), first: ago(day - 17 * i), last: ago(3 + 11 * i) });
+    const n = 144;
+    const bars = Array.from({ length: n }, (_, i) => ({ count: Math.round(wave(n, 12, 90, 2)[i]), blocked: Math.round(wave(n, 0, 9, 7)[i]), receivedBytes: wave(n, 2e7, 4.4e8, 2)[i], sentBytes: wave(n, 2e6, 3e7, 5)[i] }));
+    return {
+      enabled: true, since: ago(40 * day), from: ago(day), until: ago(0), stepSeconds: 600, bars,
+      total: { count: 8103, blocked: 471, receivedBytes: 30.2e9, sentBytes: 2.3e9 },
+      lists: query.getAll("by").map((by) => ({ by, total: reported[by]?.length ?? 0, rows: (reported[by] ?? []).map(row) })),
+    };
+  },
+  "/reports/advice": [
+    { kind: "risky-app", importance: "high", title: "BitTorrent is used", text: "1 device in inside share files with strangers. Block it unless you know about it.", search: "app:bittorrent", rule: { action: "block", from: "inside", to: "outside", app: "bittorrent" } },
+    { kind: "wide-policy", importance: "medium", title: "Policy guest-web allows more than is used", text: "It allows every service, but only tcp 443, tcp 80 was used. Name these services in the policy, so nothing else gets through.", policy: "guest-web", search: "policy:guest-web" },
+    { kind: "no-policy", importance: "medium", title: "tcp 8883 from inside to outside is refused again and again", text: "214 connections from 1 device found no policy that allows it. If something does not work there, allow it. Otherwise find out what tries.", search: "port:\"tcp 8883\"", rule: { action: "allow", from: "inside", to: "outside", port: "tcp 8883" } },
+    { kind: "unused-policy", importance: "low", title: "Policy old-server is not used", text: "Nothing matched it in this time. If it is not for something rare, turn it off and delete it later.", policy: "old-server" },
+  ],
   "/status/history": () => {
     const n = 360;
     return {
@@ -89,6 +117,17 @@ export const status = {
     { address: "192.168.1.120", mac: "02:00:00:00:00:20", hostname: "laptop", expires: ago(-600) },
     { address: "192.168.1.131", mac: "02:00:00:00:00:31", hostname: "television", expires: ago(-420) },
   ],
+  "/status/quarantine": () => ({
+    enabled: true,
+    devices: [{ id: "02:00:00:00:00:31", mac: "02:00:00:00:00:31", addresses: ["192.168.1.31"], interface: "eth1", hostname: "television", reason: "attack", text: "Attack on 203.0.113.17: ET MALWARE Mirai variant. It was stopped", since: ago(12), until: ago(-48) }],
+  }),
+  "/status/blocked": () => ({
+    enabled: true,
+    senders: [
+      { address: "203.0.113.66", reason: "sign-in", text: "Repeated failed sign-ins", since: ago(7), until: ago(-53) },
+      { address: "2001:db8:66:1::/64", reason: "manual", text: "Keeps trying", by: "admin", since: ago(190), until: ago(-1250) },
+    ],
+  }),
   "/status/devices": () => {
     const d = (last, address, name, kind, maker, more = {}) => {
       const other = address.startsWith("192.168.20.");
@@ -151,6 +190,8 @@ export const status = {
     ],
     online: { version: "0.2.0", built: ago(2 * day), size: 912e6, newer: true },
     checked: ago(90),
+    nextCheck: ago(-10 * 60),
+    nextInstall: ago(-3 * day),
   }),
   "/status/drives": {
     supported: true, state: "single",
@@ -180,6 +221,11 @@ export const status = {
   }),
   "/events": (query) =>
     [
+      {
+        id: 9, time: ago(0), kind: "connection", action: "allow", policy: "inside-to-internet", keyword: "debug1", protocol: "tcp", source: "192.168.1.52", sourcePort: 50771, destination: "203.0.113.90", destinationPort: 443, app: "web", serverName: "play.games.example", site: "games.example",
+        device: "02:00:00:00:00:52", deviceName: "tablet", user: "ben", country: "US", from: "inside", to: "outside", direction: "out", in: "eth1", out: "eth0",
+      },
+      { id: 8, time: ago(0), kind: "connection", action: "allow", policy: "inside-to-internet", protocol: "tcp", source: "192.168.1.31", sourcePort: 41822, destination: "203.0.113.17", destinationPort: 443, app: "netflix", serverName: "www.netflix.com", site: "netflix.com", device: "02:00:00:00:00:31", deviceName: "television", country: "NL", from: "inside", to: "outside", direction: "out", in: "eth1", out: "eth0" },
       { id: 7, time: ago(1), kind: "policy", action: "allow", policy: "inside-to-internet", protocol: "tcp", source: "192.168.1.20", sourcePort: 50112, destination: "203.0.113.80", destinationPort: 443, app: "web", serverName: "www.example.com", in: "eth1", out: "eth0" },
       {
         id: 6, time: ago(4), kind: "web", action: "alert", service: "shop", request: "GET /search", source: "203.0.113.66", reference: "k7d2m9xq", signature: "SQL Injection Attack Detected via libinjection", signatureId: "942100", severity: "critical",
@@ -196,6 +242,23 @@ export const status = {
     { name: "ips", description: "Looks for attacks in the traffic of policies that ask for it", state: "running", version: "0.1.0" },
     { name: "dns-filter", description: "Blocks unwanted names for the zones with dns access", state: "off", message: "Not used by the configuration" },
   ],
+  "/status/time/devices": [
+    { path: "/dev/ttyACM0", kind: "gps", label: "u-blox GNSS receiver" },
+    { path: "/dev/ttyS1", kind: "gps", label: "Serial port" },
+  ],
+  "/status/time": {
+    answers: true, synchronized: true, source: "roof", stratum: 1, offsetSeconds: 1.2e-6, accuracySeconds: 6.1e-5, serving: true, requests: 1834, dropped: 0,
+    sources: [
+      { name: "roof", state: "spare", stratum: 0, answered: 8, offsetSeconds: -0.082, errorSeconds: 0.51, lastSeconds: 4 },
+      { name: "roof", pulse: true, state: "followed", stratum: 0, answered: 8, offsetSeconds: 1.4e-6, errorSeconds: 8e-6, lastSeconds: 4 },
+      { name: "time.cloudflare.com", address: "203.0.113.123", state: "spare", stratum: 3, answered: 8, offsetSeconds: 0.0004, errorSeconds: 0.006, lastSeconds: 41, authenticated: "nts" },
+    ],
+    receivers: [{ name: "roof", device: "/dev/ttyACM0", connected: true, working: true, satellites: 11, inView: 19, pulse: true }],
+    clients: [
+      { address: "192.168.1.20", requests: 412, dropped: 0, lastSeconds: 12 },
+      { address: "192.168.1.31", requests: 388, dropped: 0, lastSeconds: 55 },
+    ],
+  },
   "/status/telemetry": () => [
     { name: "siem", type: "log-server", state: "working", sent: 48211, lost: 0, lastSent: ago(0) },
     { name: "ntop", type: "flow-collector", state: "working", sent: 90377, lost: 0, lastSent: ago(0) },

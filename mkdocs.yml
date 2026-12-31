@@ -60,8 +60,11 @@ nav:
       - Traffic and route tags: tags.md
       - Policies by app: apps.md
       - Intrusion prevention: intrusion-prevention.md
-      - Decryption: decryption.md
+      - SSL inspection: decryption.md
       - Threat blocking: threat-blocking.md
+      - Quarantine: quarantine.md
+      - Decoy: decoy.md
+      - Automatic blocks: automatic-blocks.md
       - DNS filtering: dns-filtering.md
   - Network:
       - Address plan: address-plan.md
@@ -69,6 +72,7 @@ nav:
       - IPv6 and IPv4 together: ipv6.md
       - Mobile backup, power and devices: mobile-power.md
       - Routing: routing.md
+      - Time: time.md
       - SD-WAN: sd-wan.md
       - VPN: vpn.md
   - Publishing:
@@ -81,8 +85,11 @@ nav:
       - Wi-Fi accounts: wifi-accounts.md
       - SSH bastion: ssh-bastion.md
   - Operation:
-      - Monitoring and alerts: monitoring.md
+      - Reports: reports.md
+      - Monitoring: monitoring.md
+      - Notifications: notifications.md
       - Telemetry: telemetry.md
+      - SIEM products: siem.md
       - Updates: updates.md
       - Mirrored drives: drives.md
       - Cluster: cluster.md

@@ -61,7 +61,7 @@ class Switch(http.server.BaseHTTPRequestHandler):
             many[menu].append({".id": f"*F{count}"} | body)
             return self.reply(201, many[menu][-1])
         menu, _, id = menu.rpartition("/")
-        entry = next((e for e in many.get(menu, []) if e[".id"] == id), None)
+        entry = next((e for e in many.get(menu, []) if e.get(".id") == id), None)
         if entry and self.command == "PATCH":
             entry.update(body)
             return self.reply(200, entry)

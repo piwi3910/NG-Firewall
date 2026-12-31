@@ -11,6 +11,7 @@ import (
 	"net"
 	"net/http"
 	"path/filepath"
+	"regexp"
 	"strings"
 	"time"
 
@@ -23,6 +24,7 @@ import (
 	"github.com/piwi3910/NG-Firewall/internal/bastion/broker"
 	"github.com/piwi3910/NG-Firewall/internal/central"
 	"github.com/piwi3910/NG-Firewall/internal/certs"
+	clocks "github.com/piwi3910/NG-Firewall/internal/clock"
 	"github.com/piwi3910/NG-Firewall/internal/cluster"
 	"github.com/piwi3910/NG-Firewall/internal/controllers"
 	"github.com/piwi3910/NG-Firewall/internal/ddns"
@@ -38,7 +40,9 @@ import (
 	"github.com/piwi3910/NG-Firewall/internal/model"
 	"github.com/piwi3910/NG-Firewall/internal/monitor"
 	"github.com/piwi3910/NG-Firewall/internal/objects"
+	"github.com/piwi3910/NG-Firewall/internal/offsite"
 	"github.com/piwi3910/NG-Firewall/internal/platform"
+	"github.com/piwi3910/NG-Firewall/internal/quarantine"
 	"github.com/piwi3910/NG-Firewall/internal/radius"
 	"github.com/piwi3910/NG-Firewall/internal/sdwan"
 	"github.com/piwi3910/NG-Firewall/internal/telemetry"
@@ -81,12 +85,20 @@ type Server struct {
 	Radius *radius.Manager
 	// Traffic is the log of decisions and alerts.
 	Traffic *traffic.Log
+	// Reports counts all traffic for reports.
+	Reports *Reports
+	// Cut ends open connections and returns them, and Refuse keeps them from
+	// going on. Without a kernel to ask they do nothing.
+	Cut    func(ctx context.Context, match func(diag.Tracked) bool) ([]diag.Tracked, error)
+	Refuse func(ctx context.Context, l []diag.Tracked) error
 	// Discovery finds the devices on the inside networks.
 	Discovery *discover.Manager
 	// Controllers works with switches and access points.
 	Controllers *controllers.Manager
 	// Past remembers measurements for graphs.
 	Past *Past
+	// Offsite stores copies of the configuration elsewhere.
+	Offsite *offsite.Manager
 	// Platform runs the modules and containers.
 	Platform *platform.Manager
 	// Updates brings new versions of the software.
@@ -99,6 +111,8 @@ type Server struct {
 	Mobile *mobile.Manager
 	// Ups watches the battery backup.
 	Ups *ups.Manager
+	// Clock reads time sources and knows how the clock is doing.
+	Clock *clocks.Manager
 	// Decryption knows the authority and the proxy that decrypts.
 	Decryption *decrypt.Manager
 	telemetry  *telemetry.Manager
@@ -108,6 +122,8 @@ type Server struct {
 	WebFirewall *webfirewall.Manager
 	// Guests lets guest devices through that signed in.
 	Guests *guests.Manager
+	// Quarantine cuts off devices that attack others.
+	Quarantine *quarantine.Manager
 	// Power restarts or stops the machine. Nil where that is not ours to do.
 	Power func(verb string) error
 	// OnSetup runs when a setup code may be needed or no longer needed.
@@ -134,7 +150,10 @@ func New(e *engine.Engine, m *certs.Manager, usersPath, version string, web fs.F
 		s.auth.Sweep()
 	}
 	s.auth.OnBlocked = func(addr string) {
-		events.Publish("sign-in", addr, "Repeated failed sign-ins from "+addr+". It is blocked for a few minutes")
+		events.Publish("sign-in", addr, "Repeated failed sign-ins from "+addr+". It has to wait before it can try again")
+		if s.Quarantine != nil {
+			s.Quarantine.Failed(addr)
+		}
 	}
 	s.network.ddns = ddns.New(filepath.Join(filepath.Dir(usersPath), "ddns.json"))
 	s.network.alerts = alert.New()
@@ -251,7 +270,7 @@ func (s *Server) Handler(local bool) http.Handler {
 func headers(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		h := w.Header()
-		h.Set("Content-Security-Policy", "default-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; frame-ancestors 'none'; base-uri 'none'; form-action 'self'")
+		h.Set("Content-Security-Policy", "default-src 'self'; connect-src 'self'"+trustSource(r.Host)+"; style-src 'self' 'unsafe-inline'; img-src 'self' data:; frame-ancestors 'none'; base-uri 'none'; form-action 'self'")
 		h.Set("X-Content-Type-Options", "nosniff")
 		h.Set("Referrer-Policy", "no-referrer")
 		if strings.HasPrefix(r.URL.Path, "/api/") {
@@ -259,6 +278,18 @@ func headers(next http.Handler) http.Handler {
 		}
 		next.ServeHTTP(w, r)
 	})
+}
+
+var hostRE = regexp.MustCompile(`^([A-Za-z0-9.-]+|\[[0-9A-Fa-f:.]+\])(:[0-9]+)?$`)
+
+// trustSource allows the page about the certificate to try whether the browser
+// trusts it, on another port of this firewall.
+func trustSource(host string) string {
+	m := hostRE.FindStringSubmatch(host)
+	if m == nil {
+		return ""
+	}
+	return fmt.Sprintf(" https://%s:%d", m[1], model.TrustPort)
 }
 
 // static serves the web interface. Unknown paths get the start page, because

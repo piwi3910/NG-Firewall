@@ -141,7 +141,7 @@ func devices(c model.Config, found []discover.Device, known []identity.Known) []
 		if x.Addresses == nil {
 			x.Addresses = []string{}
 		}
-		if k, ok := named(c, d); ok {
+		if k, ok := givenDevice(c, d); ok {
 			x.Device, x.Name = &k.Name, &k.Name
 			kind, system = objects.As(k, objects.Found{Kind: d.Kind, System: d.System})
 			if kind != d.Kind && d.Kind != "" {
@@ -203,10 +203,10 @@ func devices(c model.Config, found []discover.Device, known []identity.Known) []
 	return list
 }
 
-// named finds a device in the configuration. Its hardware address tells more
+// givenDevice finds a device in the configuration. Its hardware address tells more
 // than an IP address: a device can be on several networks, and an address can
 // have belonged to another one before.
-func named(c model.Config, d discover.Device) (api.Device, bool) {
+func givenDevice(c model.Config, d discover.Device) (api.Device, bool) {
 	i := slices.IndexFunc(c.Devices, func(k api.Device) bool { return slices.Contains(model.MACs(k), d.MAC) })
 	if i < 0 {
 		i = slices.IndexFunc(c.Devices, func(k api.Device) bool {

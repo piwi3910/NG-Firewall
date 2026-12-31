@@ -205,6 +205,17 @@ func (c *CLI) operational(ctx context.Context, ws []string) error {
 		return c.capture(ctx, ws[1:])
 	case "update":
 		return c.update(ctx, ws[1:])
+	case "make":
+		if len(ws) != 2 || !strings.HasPrefix("decryption-certificate", ws[1]) {
+			return errors.New("use: make decryption-certificate")
+		}
+		var a api.DecryptionAuthority
+		r, err := c.Client.MakeDecryptionAuthority(ctx)
+		if err := read(r, err, &a); err != nil {
+			return err
+		}
+		c.trust(a)
+		return nil
 	case "drive":
 		return c.drive(ctx, ws[1:])
 	case "renew":
@@ -228,6 +239,12 @@ func (c *CLI) operational(ctx context.Context, ws []string) error {
 		return c.twoFactor(ctx, ws[1:])
 	case "token":
 		return c.token(ctx, ws[1:])
+	case "quarantine":
+		return c.quarantine(ctx, ws[1:])
+	case "block":
+		return c.block(ctx, ws[1:])
+	case "unblock":
+		return c.unblock(ctx, ws[1:])
 	case "voucher":
 		return c.voucher(ctx, ws[1:])
 	case "central":
@@ -423,6 +440,11 @@ func (c *CLI) show(ctx context.Context, ws []string) error {
 				line("Firewall", "shutting down")
 			}
 		})
+	case "time":
+		if arg(ws, 1) == "devices" {
+			return c.showTimeDevices(ctx)
+		}
+		return c.showTime(ctx)
 	case "sdwan":
 		return c.showSdwan(ctx)
 	case "telemetry":
@@ -544,6 +566,10 @@ func (c *CLI) show(ctx context.Context, ws []string) error {
 		return c.showEvpn(ctx)
 	case "log":
 		return c.log(ctx, ws[1:])
+	case "quarantine":
+		return c.showQuarantine(ctx)
+	case "blocked":
+		return c.showBlocked(ctx)
 	case "threats":
 		return c.showThreats(ctx)
 	case "threat-feeds":
@@ -594,10 +620,14 @@ func (c *CLI) show(ctx context.Context, ws []string) error {
 		return c.showTraffic(ctx)
 	case "usage":
 		return c.showUsage(ctx, arg(ws, 1))
+	case "report":
+		return c.showReport(ctx, ws[1:])
 	case "dynamic-dns":
 		return c.showDynamicDNS(ctx)
 	case "alerts":
 		return c.showAlerts(ctx)
+	case "backups":
+		return c.showBackups(ctx)
 	case "vpn":
 		return c.showVPN(ctx)
 	case "vpn-certificate":
