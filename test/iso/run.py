@@ -441,7 +441,25 @@ def backup(con, token):
         next(i for i in c["interfaces"] if i["type"] == "ethernet")["lldp"] = True
     code, out = con.run("pgrep 'upsd|usbhid-ups|ModemManager|nut-'")
     assert code != 0, "runs without a need: " + out
-    change(token, on)
+    # Neither is there, so new settings for them are refused. A backup of another machine keeps them.
+    before = api("GET", "/config/draft", token=token)
+    ours = before["config"]
+    on(ours)
+    d = api("PUT", "/config/draft", {"revision": before["revision"], "config": ours}, token)
+    assert {tuple(p["path"]) for p in d["problems"]} == {("ups", "connection"), ("interfaces", "wwan0")}, d["problems"]
+    try:
+        api("POST", "/config/commit", {"revision": d["revision"], "confirmMinutes": 0}, token)
+        raise AssertionError("a UPS that is not there was accepted")
+    except RuntimeError as e:
+        assert "409" in str(e) or "422" in str(e) or "400" in str(e), e
+    can = {c["name"]: c["available"] for c in api("GET", "/status/capabilities", token=token)["capabilities"]}
+    assert not can["ups"] and not can["mobile"] and can["modules"], can
+    api("DELETE", "/config/draft", token=token)
+    text = api("POST", "/config/backup", {}, token)["text"]
+    text += "\nups {\n    connection usb;\n}\ninterface wwan0 {\n    type mobile;\n    mode none;\n    mobile {\n        on-demand true;\n    }\n}\n"
+    d = api("PUT", "/config/draft/file", {"text": text}, token)
+    assert not d["problems"] and len(d["missing"]) == 2, d
+    api("POST", "/config/commit", {"revision": d["revision"], "confirmMinutes": 0}, token)
     try:
         for cmd in ("systemctl is-active ngfw-ups ModemManager", "journalctl -b -u ngfw-ups-driver | grep -i 'no matching HID UPS found'", "ss -Hltn sport = :3493 | grep 127.0.0.1"):
             wait(cmd, lambda: con.run(cmd)[0] == 0, 60)

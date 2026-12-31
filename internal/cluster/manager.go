@@ -484,7 +484,7 @@ func (m *Manager) adopt(ctx context.Context, in configuration) error {
 	if ms := model.List(model.Cluster(in.Config).Members); in.From >= 0 && in.From < len(ms) {
 		from = ms[in.From].Name
 	}
-	_, err = m.engine.Change(ctx, "cluster member", from+": "+in.Comment, 0, func(c *model.Config) error {
+	_, err = m.engine.Take(ctx, "cluster member", from+": "+in.Comment, 0, func(c *model.Config) error {
 		*c = model.Clone(in.Config)
 		return nil
 	})

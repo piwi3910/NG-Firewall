@@ -987,6 +987,44 @@ paths:
             application/json:
               schema: { $ref: '#/components/schemas/NetworkMap' }
         default: { $ref: '#/components/responses/Error' }
+  /status/wifi:
+    get:
+      operationId: getWifiStatus
+      tags: [status]
+      summary: Wi-Fi cards, what they can do and who is connected
+      responses:
+        '200':
+          description: Wi-Fi cards
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: '#/components/schemas/WifiCard' }
+        default: { $ref: '#/components/responses/Error' }
+  /tools/wifi-scan:
+    post:
+      operationId: scanWifi
+      tags: [status]
+      summary: Look for Wi-Fi networks in the neighborhood
+      description: Takes some seconds. Devices at an access point on the same card can lose their connection for a moment.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [interface]
+              properties:
+                interface: { type: string, description: The Wi-Fi card }
+      responses:
+        '200':
+          description: Networks, the strongest first
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: '#/components/schemas/WifiFound' }
+        default: { $ref: '#/components/responses/Error' }
   /status/mobile:
     get:
       operationId: getMobileStatus
@@ -1461,6 +1499,21 @@ paths:
           content:
             application/json:
               schema: { $ref: '#/components/schemas/Hardware' }
+        default: { $ref: '#/components/responses/Error' }
+  /status/capabilities:
+    get:
+      operationId: getCapabilities
+      tags: [status]
+      summary: What the hardware of this machine can do
+      description: |
+        Looked up at the start and again each time, so a part that is plugged in counts at once. A commit
+        refuses new settings for hardware that is not there. What this machine cannot tell counts as available.
+      responses:
+        '200':
+          description: Capabilities
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Capabilities' }
         default: { $ref: '#/components/responses/Error' }
   /status/hardware/history:
     get:
@@ -3152,6 +3205,12 @@ components:
           type: array
           description: What has to be fixed before this draft can be committed
           items: { $ref: '#/components/schemas/Problem' }
+        missing:
+          type: array
+          description: |
+            Settings that this machine lacks the hardware for, and that were there already or came with a loaded
+            configuration. They do not stop a commit. They have no effect until the hardware is there
+          items: { $ref: '#/components/schemas/Problem' }
         serverZones:
           type: object
           description: 'For policies that send traffic to servers without naming a zone, the zone where the servers are. A policy is missing where nothing tells'
@@ -3259,6 +3318,10 @@ components:
           items: { $ref: '#/components/schemas/Change' }
         problems:
           type: array
+          items: { $ref: '#/components/schemas/Problem' }
+        missing:
+          type: array
+          description: Settings of that version that this machine lacks the hardware for
           items: { $ref: '#/components/schemas/Problem' }
     Status:
       type: object
@@ -3993,6 +4056,26 @@ components:
           type: array
           description: Programs that use the most, those with the same name together
           items: { $ref: '#/components/schemas/HardwareProcess' }
+    Capabilities:
+      type: object
+      required: [capabilities, missing]
+      properties:
+        capabilities:
+          type: array
+          items: { $ref: '#/components/schemas/Capability' }
+        missing:
+          type: array
+          description: Settings of the running configuration that have no effect, because the hardware is not there
+          items: { $ref: '#/components/schemas/Problem' }
+    Capability:
+      type: object
+      required: [name, title, available, found]
+      properties:
+        name: { type: string, enum: [mobile, ups, gps, pulse, clock, mirror, early-drop, modules, wifi] }
+        title: { type: string, description: What it is, in words }
+        available: { type: boolean }
+        found: { type: array, items: { type: string }, description: 'The parts that do it, such as the interface of a modem' }
+        reason: { type: string, description: Why it is not available }
     HardwareProblem:
       type: object
       required: [part, name, text, severe]
@@ -5946,10 +6029,10 @@ components:
         description: { type: string, description: Free text }
         type:
           type: string
-          enum: [ethernet, vlan, bridge, pppoe, bond, mobile, gre, ipip, sit, 6rd, dslite, map-e, map-t, vxlan, geneve, l2tp, wireguard, ipsec, tailscale, cloudflared]
+          enum: [ethernet, vlan, bridge, pppoe, bond, wifi, mobile, gre, ipip, sit, 6rd, dslite, map-e, map-t, vxlan, geneve, l2tp, wireguard, ipsec, tailscale, cloudflared]
           default: ethernet
-          description: 'A physical port, an interface built on top of others, a 4G or 5G modem (mobile), or a tunnel. Of the tunnels, gre and ipip carry IP, sit carries IPv6 over IPv4 (6in4), 6rd carries IPv6 over the IPv4 of a provider, dslite, map-e and map-t carry IPv4 over the IPv6 of a provider, and vxlan, geneve and l2tp carry Ethernet and can join a bridge. None of these encrypts. The others are VPN tunnels'
-        parent: { type: string, x-ref: [interfaces], description: Interface that carries this VLAN or PPPoE connection }
+          description: 'A physical port, an interface built on top of others, a Wi-Fi card (wifi), a 4G or 5G modem (mobile), or a tunnel. Of the tunnels, gre and ipip carry IP, sit carries IPv6 over IPv4 (6in4), 6rd carries IPv6 over the IPv4 of a provider, dslite, map-e and map-t carry IPv4 over the IPv6 of a provider, and vxlan, geneve and l2tp carry Ethernet and can join a bridge. None of these encrypts. The others are VPN tunnels'
+        parent: { type: string, x-ref: [interfaces], description: 'Interface that carries this VLAN or PPPoE connection. For wifi, the Wi-Fi card that sends this network as well as its own. Empty for the card itself' }
         vlanId: { type: integer, minimum: 1, maximum: 4094, x-cli-name: vlan-id, description: VLAN number }
         members:
           type: array
@@ -5961,7 +6044,7 @@ components:
         password:
           type: string
           format: password
-          description: Password for PPPoE or mobile. Reads return ******** and sending that back keeps the stored password
+          description: Password for PPPoE, mobile or the Wi-Fi network. Reads return ******** and sending that back keeps the stored password
         mode:
           type: string
           enum: [static, dhcp, none]
@@ -5978,6 +6061,7 @@ components:
           description: IPv4 or IPv6 address with prefix length, such as 192.168.1.1/24, or the name of a subnet or allocation of the address plan
           items: { type: string }
         mobile: { $ref: '#/components/schemas/MobileSettings' }
+        wifi: { $ref: '#/components/schemas/WifiSettings' }
         lldp: { type: boolean, description: 'Tell the switch or device at the other end of the cable who this is, and listen to what it says (LLDP). For physical ports. Leave it off towards the internet' }
         controllers:
           type: array
@@ -7672,6 +7756,125 @@ components:
         shutdownMinutes: { type: integer, minimum: 0, maximum: 1440, x-cli-name: shutdown-minutes, description: Shut down when the battery lasts this long or shorter. Empty means 5 }
         onlyWarn: { type: boolean, x-cli-name: only-warn, description: Never shut down, only warn }
         keepOutlets: { type: boolean, x-cli-name: keep-outlets, description: 'Leave the outlets of the UPS on after the shutdown. Without this they go off and come back with the power, so the firewall starts again by itself. All else on the UPS then loses its power too' }
+    WifiSettings:
+      type: object
+      description: 'What a Wi-Fi card does. Without a role it is off. The password of the network is the password of the interface'
+      properties:
+        role: { type: string, enum: [client, access-point], description: 'Client joins a network of others, for example as a way to the internet. Access-point makes a network that devices join' }
+        ssid: { type: string, maxLength: 32, description: Name of the Wi-Fi network }
+        security:
+          type: string
+          enum: [wpa2-wpa3, wpa3, wpa2, accounts, open]
+          description: 'How devices join. Wpa2-wpa3 takes both, and is what empty means. On 6 GHz only wpa3, accounts and open work. Accounts gives everybody a name and password of their own from the list of network accounts, only for an access point. Open has no password and no encryption, except on 6 GHz, where it encrypts without a password'
+        country: { $ref: '#/components/schemas/Country' }
+        band: { type: string, enum: ['2.4', '5', '6'], description: 'Frequency band in GHz of an access point. Empty means 5. A client finds the network on any band' }
+        channel: { type: integer, minimum: 1, maximum: 233, description: 'Channel of an access point. Empty means 6, 36 or 37, depending on the band' }
+        width: { type: integer, enum: [20, 40, 80, 160], description: 'Width of the channel in MHz. Wider is faster and disturbs more neighbors. Empty means 20 on 2.4 GHz and else 80. The card can make it less' }
+        hidden: { type: boolean, description: 'Do not announce the name of the network. This does not protect it' }
+        isolate: { type: boolean, description: 'Devices on this network cannot reach each other, for example for guests' }
+        fourAddress: { type: boolean, x-cli-name: four-address, description: 'Lets a client be a member of a bridge. The other access point must have the same (4-address mode or WDS), which most do not' }
+    WifiCard:
+      type: object
+      description: A Wi-Fi card, what it can do and what it does now
+      required: [name, active, state, roles, bands]
+      properties:
+        name: { type: string, description: 'Interface, or the place of a card that has none' }
+        driver: { type: string }
+        device: { type: string, description: 'Numbers of the maker and the model, such as 14c3:0616' }
+        active: { type: boolean, description: Connected as a client or in use as an access point }
+        state: { type: string, description: 'What it does, in words' }
+        problem: { type: string, description: Why it does not work }
+        country: { type: string, description: Country whose radio rules are in force. 00 stands for the rules that hold everywhere }
+        roles:
+          type: array
+          description: What the card can be
+          items: { type: string, enum: [client, access-point] }
+        maxNetworks: { type: integer, description: Networks that it can send at the same time as an access point }
+        together:
+          type: string
+          enum: ['no', same-channel, any-channel]
+          description: 'Whether it can be an access point and a client at the same time. With same-channel, the access point uses the channel of the network that the client joins'
+        fourAddress: { type: boolean, description: Whether a client can be a member of a bridge }
+        client: { $ref: '#/components/schemas/WifiClient' }
+        bands:
+          type: array
+          items: { $ref: '#/components/schemas/WifiBand' }
+        ssid: { type: string, description: The network it is connected to as a client }
+        accessPoint: { type: string, description: Hardware address of the access point it is connected to }
+        signalDbm: { type: integer }
+        receiveMbps: { type: number }
+        sendMbps: { type: number }
+        channel: { type: integer }
+        width: { type: integer, description: Width of the channel in use in MHz }
+        band: { type: string }
+        networks:
+          type: array
+          description: Networks it sends as an access point
+          items: { $ref: '#/components/schemas/WifiNetwork' }
+    WifiClient:
+      type: object
+      description: The client that works on a card next to the access point
+      required: [interface, active, state]
+      properties:
+        interface: { type: string }
+        active: { type: boolean, description: Connected }
+        state: { type: string, description: 'What it does, in words' }
+        problem: { type: string, description: Why it does not work }
+        ssid: { type: string, description: The network it is connected to }
+        accessPoint: { type: string, description: Hardware address of the access point it is connected to }
+        signalDbm: { type: integer }
+        receiveMbps: { type: number }
+        sendMbps: { type: number }
+        channel: { type: integer }
+        width: { type: integer, description: Width of the channel in MHz }
+        band: { type: string }
+    WifiBand:
+      type: object
+      required: [band, width, accessPoint, channels]
+      properties:
+        band: { type: string, enum: ['2.4', '5', '6'] }
+        accessPoint: { type: boolean, description: 'Whether the card can be an access point on this band, where the country allows it' }
+        width: { type: integer, description: Widest channel in MHz }
+        channels:
+          type: array
+          items: { $ref: '#/components/schemas/WifiChannel' }
+    WifiChannel:
+      type: object
+      required: [number, accessPoint]
+      properties:
+        number: { type: integer }
+        accessPoint: { type: boolean, description: 'Whether an access point may use it here with this card' }
+        reason: { type: string, description: Why not }
+        radar: { type: boolean, description: 'Radar has priority there, and this card cannot listen for it, whatever the country' }
+    WifiNetwork:
+      type: object
+      required: [interface, ssid, devices]
+      properties:
+        interface: { type: string }
+        ssid: { type: string }
+        devices:
+          type: array
+          items: { $ref: '#/components/schemas/WifiDevice' }
+    WifiDevice:
+      type: object
+      required: [mac]
+      properties:
+        mac: { type: string }
+        signalDbm: { type: integer }
+        receiveMbps: { type: number, description: Speed from the device }
+        sendMbps: { type: number, description: Speed to the device }
+        connectedSeconds: { type: integer }
+    WifiFound:
+      type: object
+      description: A Wi-Fi network in the neighborhood
+      required: [ssid, accessPoint, band, channel, security]
+      properties:
+        ssid: { type: string, description: Empty when it is hidden }
+        accessPoint: { type: string, description: Hardware address }
+        band: { type: string }
+        channel: { type: integer }
+        signalDbm: { type: integer }
+        security: { type: string, description: 'Such as wpa2, wpa2-wpa3, accounts or open' }
     MobileSettings:
       type: object
       description: Settings of a mobile connection (4G or 5G)

@@ -31,7 +31,7 @@ line in the style of Cisco and Juniper both use one API.
 - **Internet lines of all kinds**
 
     PPPoE, DHCP, fixed addresses, VLANs, 4G and 5G, IPv6 with changing prefixes, DS-Lite, MAP and NAT64.
-    [Home network](home-network.md), [IPv6](ipv6.md), [mobile backup](mobile-power.md)
+    [Home network](home-network.md), [IPv6](ipv6.md), [Wi-Fi card](wifi.md), [mobile backup](mobile-power.md)
 
 - **VPN and sites**
 

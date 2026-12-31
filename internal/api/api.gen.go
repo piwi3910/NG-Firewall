@@ -703,6 +703,45 @@ func (e BlockAttackersReasons) Valid() bool {
 	}
 }
 
+// Defines values for CapabilityName.
+const (
+	CapabilityNameClock     CapabilityName = "clock"
+	CapabilityNameEarlyDrop CapabilityName = "early-drop"
+	CapabilityNameGps       CapabilityName = "gps"
+	CapabilityNameMirror    CapabilityName = "mirror"
+	CapabilityNameMobile    CapabilityName = "mobile"
+	CapabilityNameModules   CapabilityName = "modules"
+	CapabilityNamePulse     CapabilityName = "pulse"
+	CapabilityNameUps       CapabilityName = "ups"
+	CapabilityNameWifi      CapabilityName = "wifi"
+)
+
+// Valid indicates whether the value is a known member of the CapabilityName enum.
+func (e CapabilityName) Valid() bool {
+	switch e {
+	case CapabilityNameClock:
+		return true
+	case CapabilityNameEarlyDrop:
+		return true
+	case CapabilityNameGps:
+		return true
+	case CapabilityNameMirror:
+		return true
+	case CapabilityNameMobile:
+		return true
+	case CapabilityNameModules:
+		return true
+	case CapabilityNamePulse:
+		return true
+	case CapabilityNameUps:
+		return true
+	case CapabilityNameWifi:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for CentralRole.
 const (
 	CentralRoleClient CentralRole = "client"
@@ -2761,6 +2800,7 @@ const (
 	InterfaceTypeTailscale   InterfaceType = "tailscale"
 	InterfaceTypeVlan        InterfaceType = "vlan"
 	InterfaceTypeVxlan       InterfaceType = "vxlan"
+	InterfaceTypeWifi        InterfaceType = "wifi"
 	InterfaceTypeWireguard   InterfaceType = "wireguard"
 )
 
@@ -2804,6 +2844,8 @@ func (e InterfaceType) Valid() bool {
 	case InterfaceTypeVlan:
 		return true
 	case InterfaceTypeVxlan:
+		return true
+	case InterfaceTypeWifi:
 		return true
 	case InterfaceTypeWireguard:
 		return true
@@ -5044,6 +5086,156 @@ func (e WebFirewallMode) Valid() bool {
 	}
 }
 
+// Defines values for WifiBandBand.
+const (
+	WifiBandBandN24 WifiBandBand = "2.4"
+	WifiBandBandN5  WifiBandBand = "5"
+	WifiBandBandN6  WifiBandBand = "6"
+)
+
+// Valid indicates whether the value is a known member of the WifiBandBand enum.
+func (e WifiBandBand) Valid() bool {
+	switch e {
+	case WifiBandBandN24:
+		return true
+	case WifiBandBandN5:
+		return true
+	case WifiBandBandN6:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for WifiCardRoles.
+const (
+	WifiCardRolesAccessPoint WifiCardRoles = "access-point"
+	WifiCardRolesClient      WifiCardRoles = "client"
+)
+
+// Valid indicates whether the value is a known member of the WifiCardRoles enum.
+func (e WifiCardRoles) Valid() bool {
+	switch e {
+	case WifiCardRolesAccessPoint:
+		return true
+	case WifiCardRolesClient:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for WifiCardTogether.
+const (
+	WifiCardTogetherAnyChannel  WifiCardTogether = "any-channel"
+	WifiCardTogetherNo          WifiCardTogether = "no"
+	WifiCardTogetherSameChannel WifiCardTogether = "same-channel"
+)
+
+// Valid indicates whether the value is a known member of the WifiCardTogether enum.
+func (e WifiCardTogether) Valid() bool {
+	switch e {
+	case WifiCardTogetherAnyChannel:
+		return true
+	case WifiCardTogetherNo:
+		return true
+	case WifiCardTogetherSameChannel:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for WifiSettingsBand.
+const (
+	WifiSettingsBandN24 WifiSettingsBand = "2.4"
+	WifiSettingsBandN5  WifiSettingsBand = "5"
+	WifiSettingsBandN6  WifiSettingsBand = "6"
+)
+
+// Valid indicates whether the value is a known member of the WifiSettingsBand enum.
+func (e WifiSettingsBand) Valid() bool {
+	switch e {
+	case WifiSettingsBandN24:
+		return true
+	case WifiSettingsBandN5:
+		return true
+	case WifiSettingsBandN6:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for WifiSettingsRole.
+const (
+	WifiSettingsRoleAccessPoint WifiSettingsRole = "access-point"
+	WifiSettingsRoleClient      WifiSettingsRole = "client"
+)
+
+// Valid indicates whether the value is a known member of the WifiSettingsRole enum.
+func (e WifiSettingsRole) Valid() bool {
+	switch e {
+	case WifiSettingsRoleAccessPoint:
+		return true
+	case WifiSettingsRoleClient:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for WifiSettingsSecurity.
+const (
+	WifiSettingsSecurityAccounts WifiSettingsSecurity = "accounts"
+	WifiSettingsSecurityOpen     WifiSettingsSecurity = "open"
+	WifiSettingsSecurityWpa2     WifiSettingsSecurity = "wpa2"
+	WifiSettingsSecurityWpa2Wpa3 WifiSettingsSecurity = "wpa2-wpa3"
+	WifiSettingsSecurityWpa3     WifiSettingsSecurity = "wpa3"
+)
+
+// Valid indicates whether the value is a known member of the WifiSettingsSecurity enum.
+func (e WifiSettingsSecurity) Valid() bool {
+	switch e {
+	case WifiSettingsSecurityAccounts:
+		return true
+	case WifiSettingsSecurityOpen:
+		return true
+	case WifiSettingsSecurityWpa2:
+		return true
+	case WifiSettingsSecurityWpa2Wpa3:
+		return true
+	case WifiSettingsSecurityWpa3:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for WifiSettingsWidth.
+const (
+	WifiSettingsWidthN160 WifiSettingsWidth = 160
+	WifiSettingsWidthN20  WifiSettingsWidth = 20
+	WifiSettingsWidthN40  WifiSettingsWidth = 40
+	WifiSettingsWidthN80  WifiSettingsWidth = 80
+)
+
+// Valid indicates whether the value is a known member of the WifiSettingsWidth enum.
+func (e WifiSettingsWidth) Valid() bool {
+	switch e {
+	case WifiSettingsWidthN160:
+		return true
+	case WifiSettingsWidthN20:
+		return true
+	case WifiSettingsWidthN40:
+		return true
+	case WifiSettingsWidthN80:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for ZoneAccess.
 const (
 	ZoneAccessCentral ZoneAccess = "central"
@@ -6223,6 +6415,32 @@ type BlockedStatus struct {
 	// Senders Blocked senders, the latest first
 	Senders []BlockedSender `json:"senders"`
 }
+
+// Capabilities defines model for Capabilities.
+type Capabilities struct {
+	Capabilities []Capability `json:"capabilities"`
+
+	// Missing Settings of the running configuration that have no effect, because the hardware is not there
+	Missing []Problem `json:"missing"`
+}
+
+// Capability defines model for Capability.
+type Capability struct {
+	Available bool `json:"available"`
+
+	// Found The parts that do it, such as the interface of a modem
+	Found []string       `json:"found"`
+	Name  CapabilityName `json:"name"`
+
+	// Reason Why it is not available
+	Reason *string `json:"reason,omitempty"`
+
+	// Title What it is
+	Title string `json:"title"`
+}
+
+// CapabilityName defines model for Capability.Name.
+type CapabilityName string
 
 // Central Central management. A server gives shared configurations to other firewalls, a client follows a server
 type Central struct {
@@ -7884,6 +8102,10 @@ type Draft struct {
 	Changes []Change `json:"changes"`
 	Config  Config   `json:"config"`
 
+	// Missing Settings that this machine lacks the hardware for, and that were there already or came with a loaded
+	// configuration. They do not stop a commit. They have no effect until the hardware is there
+	Missing *[]Problem `json:"missing,omitempty"`
+
 	// Problems What has to be fixed before this draft can be committed
 	Problems []Problem `json:"problems"`
 	Revision int       `json:"revision"`
@@ -8880,10 +9102,10 @@ type Interface struct {
 	// Name Port name as Debian reports it, also for a modem (such as wwan0), or a name you choose for a VLAN, bridge or PPPoE interface
 	Name string `json:"name"`
 
-	// Parent Interface that carries this VLAN or PPPoE connection
+	// Parent Interface that carries this VLAN or PPPoE connection. For wifi, the Wi-Fi card that sends this network as well as its own. Empty for the card itself
 	Parent *string `json:"parent,omitempty"`
 
-	// Password Password for PPPoE or mobile. Reads return ******** and sending that back keeps the stored password
+	// Password Password for PPPoE, mobile or the Wi-Fi network. Reads return ******** and sending that back keeps the stored password
 	Password *string `json:"password,omitempty"`
 
 	// PrefixFrom Take an IPv6 network from the prefix that this interface got, and announce it to the devices here
@@ -8904,7 +9126,7 @@ type Interface struct {
 	// Tunnel Far end and numbers of a gre, ipip, sit, 6rd, dslite, map-e, map-t, vxlan, geneve or l2tp interface
 	Tunnel *Tunnel `json:"tunnel,omitempty"`
 
-	// Type A physical port, an interface built on top of others, a 4G or 5G modem (mobile), or a tunnel. Of the tunnels, gre and ipip carry IP, sit carries IPv6 over IPv4 (6in4), 6rd carries IPv6 over the IPv4 of a provider, dslite, map-e and map-t carry IPv4 over the IPv6 of a provider, and vxlan, geneve and l2tp carry Ethernet and can join a bridge. None of these encrypts. The others are VPN tunnels
+	// Type A physical port, an interface built on top of others, a Wi-Fi card (wifi), a 4G or 5G modem (mobile), or a tunnel. Of the tunnels, gre and ipip carry IP, sit carries IPv6 over IPv4 (6in4), 6rd carries IPv6 over the IPv4 of a provider, dslite, map-e and map-t carry IPv4 over the IPv6 of a provider, and vxlan, geneve and l2tp carry Ethernet and can join a bridge. None of these encrypts. The others are VPN tunnels
 	Type InterfaceType `json:"type"`
 
 	// Username User name from the provider for PPPoE or mobile
@@ -8912,6 +9134,9 @@ type Interface struct {
 
 	// VlanId VLAN number
 	VlanId *int `json:"vlanId,omitempty"`
+
+	// Wifi What a Wi-Fi card does. Without a role it is off. The password of the network is the password of the interface
+	Wifi *WifiSettings `json:"wifi,omitempty"`
 
 	// Wireguard Settings of a WireGuard tunnel. The interface address is the address of the firewall inside the tunnel
 	Wireguard *WireguardSettings `json:"wireguard,omitempty"`
@@ -8926,7 +9151,7 @@ type InterfaceIpv6Mode string
 // InterfaceMode How the interface gets its IPv4 address. Use none for bridge members, PPPoE, mobile and dslite, and where only IPv6 is used. As long as ipv6-mode is empty, this also decides about IPv6
 type InterfaceMode string
 
-// InterfaceType A physical port, an interface built on top of others, a 4G or 5G modem (mobile), or a tunnel. Of the tunnels, gre and ipip carry IP, sit carries IPv6 over IPv4 (6in4), 6rd carries IPv6 over the IPv4 of a provider, dslite, map-e and map-t carry IPv4 over the IPv6 of a provider, and vxlan, geneve and l2tp carry Ethernet and can join a bridge. None of these encrypts. The others are VPN tunnels
+// InterfaceType A physical port, an interface built on top of others, a Wi-Fi card (wifi), a 4G or 5G modem (mobile), or a tunnel. Of the tunnels, gre and ipip carry IP, sit carries IPv6 over IPv4 (6in4), 6rd carries IPv6 over the IPv4 of a provider, dslite, map-e and map-t carry IPv4 over the IPv6 of a provider, and vxlan, geneve and l2tp carry Ethernet and can join a bridge. None of these encrypts. The others are VPN tunnels
 type InterfaceType string
 
 // InterfaceMeasurements Bits per second
@@ -10795,8 +11020,11 @@ type Reservation struct {
 
 // RestorePreview What going back to this version would change now. Absent for the running version
 type RestorePreview struct {
-	Changes  []Change  `json:"changes"`
-	Problems []Problem `json:"problems"`
+	Changes []Change `json:"changes"`
+
+	// Missing Settings of that version that this machine lacks the hardware for
+	Missing  *[]Problem `json:"missing,omitempty"`
+	Problems []Problem  `json:"problems"`
 }
 
 // Rip RIP version 2, on as soon as it has an interface
@@ -13176,6 +13404,81 @@ type WebsiteCheck struct {
 	Site string `json:"site"`
 }
 
+// WifiBand defines model for WifiBand.
+type WifiBand struct {
+	// AccessPoint Whether the card can be an access point on this band, where the country allows it
+	AccessPoint bool          `json:"accessPoint"`
+	Band        WifiBandBand  `json:"band"`
+	Channels    []WifiChannel `json:"channels"`
+
+	// Width Widest channel in MHz
+	Width int `json:"width"`
+}
+
+// WifiBandBand defines model for WifiBand.Band.
+type WifiBandBand string
+
+// WifiCard A Wi-Fi card, what it can do and what it does now
+type WifiCard struct {
+	// AccessPoint Hardware address of the access point it is connected to
+	AccessPoint *string `json:"accessPoint,omitempty"`
+
+	// Active Connected as a client or in use as an access point
+	Active  bool       `json:"active"`
+	Band    *string    `json:"band,omitempty"`
+	Bands   []WifiBand `json:"bands"`
+	Channel *int       `json:"channel,omitempty"`
+
+	// Client The client that works on a card next to the access point
+	Client *WifiClient `json:"client,omitempty"`
+
+	// Country Country whose radio rules are in force. 00 stands for the rules that hold everywhere
+	Country *string `json:"country,omitempty"`
+
+	// Device Numbers of the maker and the model, such as 14c3:0616
+	Device *string `json:"device,omitempty"`
+	Driver *string `json:"driver,omitempty"`
+
+	// FourAddress Whether a client can be a member of a bridge
+	FourAddress *bool `json:"fourAddress,omitempty"`
+
+	// MaxNetworks Networks that it can send at the same time as an access point
+	MaxNetworks *int `json:"maxNetworks,omitempty"`
+
+	// Name Interface, or the place of a card that has none
+	Name string `json:"name"`
+
+	// Networks Networks it sends as an access point
+	Networks *[]WifiNetwork `json:"networks,omitempty"`
+
+	// Problem Why it does not work
+	Problem     *string  `json:"problem,omitempty"`
+	ReceiveMbps *float32 `json:"receiveMbps,omitempty"`
+
+	// Roles What the card can be
+	Roles     []WifiCardRoles `json:"roles"`
+	SendMbps  *float32        `json:"sendMbps,omitempty"`
+	SignalDbm *int            `json:"signalDbm,omitempty"`
+
+	// Ssid The network it is connected to as a client
+	Ssid *string `json:"ssid,omitempty"`
+
+	// State What it does, in words
+	State string `json:"state"`
+
+	// Together Whether it can be an access point and a client at the same time. With same-channel, the access point uses the channel of the network that the client joins
+	Together *WifiCardTogether `json:"together,omitempty"`
+
+	// Width Width of the channel in use in MHz
+	Width *int `json:"width,omitempty"`
+}
+
+// WifiCardRoles defines model for WifiCard.Roles.
+type WifiCardRoles string
+
+// WifiCardTogether Whether it can be an access point and a client at the same time. With same-channel, the access point uses the channel of the network that the client joins
+type WifiCardTogether string
+
 // WifiChange defines model for WifiChange.
 type WifiChange struct {
 	// Vlan Zero is the network without a number
@@ -13184,6 +13487,126 @@ type WifiChange struct {
 	// Wifi ID of the Wi-Fi network
 	Wifi string `json:"wifi"`
 }
+
+// WifiChannel defines model for WifiChannel.
+type WifiChannel struct {
+	// AccessPoint Whether an access point may use it here with this card
+	AccessPoint bool `json:"accessPoint"`
+	Number      int  `json:"number"`
+
+	// Radar Radar has priority there, and this card cannot listen for it, whatever the country
+	Radar *bool `json:"radar,omitempty"`
+
+	// Reason Why not
+	Reason *string `json:"reason,omitempty"`
+}
+
+// WifiClient The client that works on a card next to the access point
+type WifiClient struct {
+	// AccessPoint Hardware address of the access point it is connected to
+	AccessPoint *string `json:"accessPoint,omitempty"`
+
+	// Active Connected
+	Active    bool    `json:"active"`
+	Band      *string `json:"band,omitempty"`
+	Channel   *int    `json:"channel,omitempty"`
+	Interface string  `json:"interface"`
+
+	// Problem Why it does not work
+	Problem     *string  `json:"problem,omitempty"`
+	ReceiveMbps *float32 `json:"receiveMbps,omitempty"`
+	SendMbps    *float32 `json:"sendMbps,omitempty"`
+	SignalDbm   *int     `json:"signalDbm,omitempty"`
+
+	// Ssid The network it is connected to
+	Ssid *string `json:"ssid,omitempty"`
+
+	// State What it does, in words
+	State string `json:"state"`
+
+	// Width Width of the channel in MHz
+	Width *int `json:"width,omitempty"`
+}
+
+// WifiDevice defines model for WifiDevice.
+type WifiDevice struct {
+	ConnectedSeconds *int   `json:"connectedSeconds,omitempty"`
+	Mac              string `json:"mac"`
+
+	// ReceiveMbps Speed from the device
+	ReceiveMbps *float32 `json:"receiveMbps,omitempty"`
+
+	// SendMbps Speed to the device
+	SendMbps  *float32 `json:"sendMbps,omitempty"`
+	SignalDbm *int     `json:"signalDbm,omitempty"`
+}
+
+// WifiFound A Wi-Fi network in the neighborhood
+type WifiFound struct {
+	// AccessPoint Hardware address
+	AccessPoint string `json:"accessPoint"`
+	Band        string `json:"band"`
+	Channel     int    `json:"channel"`
+
+	// Security Such as wpa2, wpa2-wpa3, accounts or open
+	Security  string `json:"security"`
+	SignalDbm *int   `json:"signalDbm,omitempty"`
+
+	// Ssid Empty when it is hidden
+	Ssid string `json:"ssid"`
+}
+
+// WifiNetwork defines model for WifiNetwork.
+type WifiNetwork struct {
+	Devices   []WifiDevice `json:"devices"`
+	Interface string       `json:"interface"`
+	Ssid      string       `json:"ssid"`
+}
+
+// WifiSettings What a Wi-Fi card does. Without a role it is off. The password of the network is the password of the interface
+type WifiSettings struct {
+	// Band Frequency band in GHz of an access point. Empty means 5. A client finds the network on any band
+	Band *WifiSettingsBand `json:"band,omitempty"`
+
+	// Channel Channel of an access point. Empty means 6, 36 or 37, depending on the band
+	Channel *int `json:"channel,omitempty"`
+
+	// Country Two letters of a country (ISO 3166)
+	Country *Country `json:"country,omitempty"`
+
+	// FourAddress Lets a client be a member of a bridge. The other access point must have the same (4-address mode or WDS), which most do not
+	FourAddress *bool `json:"fourAddress,omitempty"`
+
+	// Hidden Do not announce the name of the network. This does not protect it
+	Hidden *bool `json:"hidden,omitempty"`
+
+	// Isolate Devices on this network cannot reach each other, for example for guests
+	Isolate *bool `json:"isolate,omitempty"`
+
+	// Role Client joins a network of others, for example as a way to the internet. Access-point makes a network that devices join
+	Role *WifiSettingsRole `json:"role,omitempty"`
+
+	// Security How devices join. Wpa2-wpa3 takes both, and is what empty means. On 6 GHz only wpa3, accounts and open work. Accounts gives everybody a name and password of their own from the list of network accounts, only for an access point. Open has no password and no encryption, except on 6 GHz, where it encrypts without a password
+	Security *WifiSettingsSecurity `json:"security,omitempty"`
+
+	// Ssid Name of the Wi-Fi network
+	Ssid *string `json:"ssid,omitempty"`
+
+	// Width Width of the channel in MHz. Wider is faster and disturbs more neighbors. Empty means 20 on 2.4 GHz and else 80. The card can make it less
+	Width *WifiSettingsWidth `json:"width,omitempty"`
+}
+
+// WifiSettingsBand Frequency band in GHz of an access point. Empty means 5. A client finds the network on any band
+type WifiSettingsBand string
+
+// WifiSettingsRole Client joins a network of others, for example as a way to the internet. Access-point makes a network that devices join
+type WifiSettingsRole string
+
+// WifiSettingsSecurity How devices join. Wpa2-wpa3 takes both, and is what empty means. On 6 GHz only wpa3, accounts and open work. Accounts gives everybody a name and password of their own from the list of network accounts, only for an access point. Open has no password and no encryption, except on 6 GHz, where it encrypts without a password
+type WifiSettingsSecurity string
+
+// WifiSettingsWidth Width of the channel in MHz. Wider is faster and disturbs more neighbors. Empty means 20 on 2.4 GHz and else 80. The card can make it less
+type WifiSettingsWidth int
 
 // WireguardPeer defines model for WireguardPeer.
 type WireguardPeer struct {
@@ -13498,6 +13921,12 @@ type FindTelegramChatsJSONBody struct {
 	Token *string `json:"token,omitempty"`
 }
 
+// ScanWifiJSONBody defines body for ScanWifi for application/json ContentType.
+type ScanWifiJSONBody struct {
+	// Interface The Wi-Fi card
+	Interface string `json:"interface"`
+}
+
 // InstallUpdateJSONBody defines body for InstallUpdate for application/json ContentType.
 type InstallUpdateJSONBody struct {
 	// Complete Also bring newer parts of Debian, such as the kernel. That always needs a restart. It is allowed for the running version too
@@ -13643,6 +14072,9 @@ type StartSpeedTestJSONRequestBody StartSpeedTestJSONBody
 
 // FindTelegramChatsJSONRequestBody defines body for FindTelegramChats for application/json ContentType.
 type FindTelegramChatsJSONRequestBody FindTelegramChatsJSONBody
+
+// ScanWifiJSONRequestBody defines body for ScanWifi for application/json ContentType.
+type ScanWifiJSONRequestBody ScanWifiJSONBody
 
 // DisableTwoFactorJSONRequestBody defines body for DisableTwoFactor for application/json ContentType.
 type DisableTwoFactorJSONRequestBody = Code
@@ -14642,6 +15074,14 @@ type ClientInterface interface {
 	// Corresponds with POST /status/blocked (the `BlockSender` operationId).
 	BlockSender(ctx context.Context, body BlockSenderJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
 
+	// GetCapabilities What the hardware of this machine can do
+	//
+	// Looked up at the start and again each time, so a part that is plugged in counts at once. A commit
+	// refuses new settings for hardware that is not there. What this machine cannot tell counts as available.
+	//
+	// Corresponds with GET /status/capabilities (the `GetCapabilities` operationId).
+	GetCapabilities(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error)
+
 	// GetCentralStatus The firewalls this one manages, or the server it follows
 	//
 	// Corresponds with GET /status/central (the `GetCentralStatus` operationId).
@@ -15006,6 +15446,11 @@ type ClientInterface interface {
 	// Corresponds with GET /status/web-firewall (the `GetWebFirewallStatus` operationId).
 	GetWebFirewallStatus(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error)
 
+	// GetWifiStatus Wi-Fi cards, what they can do and who is connected
+	//
+	// Corresponds with GET /status/wifi (the `GetWifiStatus` operationId).
+	GetWifiStatus(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error)
+
 	// ControlPowerWithBody Restart the firewall or shut it down
 	//
 	// Traffic stops meanwhile. An update that is being installed has to finish first.
@@ -15157,6 +15602,24 @@ type ClientInterface interface {
 	//
 	// Corresponds with POST /tools/telegram-chats (the `FindTelegramChats` operationId).
 	FindTelegramChats(ctx context.Context, body FindTelegramChatsJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// ScanWifiWithBody Look for Wi-Fi networks in the neighborhood
+	//
+	// Takes some seconds. Devices at an access point on the same card can lose their connection for a moment.
+	//
+	// Takes any type of body and a specified content type.
+	//
+	// Corresponds with POST /tools/wifi-scan (the `ScanWifi` operationId).
+	ScanWifiWithBody(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// ScanWifi Look for Wi-Fi networks in the neighborhood
+	//
+	// Takes some seconds. Devices at an access point on the same card can lose their connection for a moment.
+	//
+	// Takes a body of the `application/json` content type.
+	//
+	// Corresponds with POST /tools/wifi-scan (the `ScanWifi` operationId).
+	ScanWifi(ctx context.Context, body ScanWifiJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// DisableTwoFactorWithBody Turn off your second factor
 	//
@@ -17501,6 +17964,24 @@ func (c *Client) BlockSender(ctx context.Context, body BlockSenderJSONRequestBod
 	return c.Client.Do(req)
 }
 
+// GetCapabilities What the hardware of this machine can do
+//
+// Looked up at the start and again each time, so a part that is plugged in counts at once. A commit
+// refuses new settings for hardware that is not there. What this machine cannot tell counts as available.
+//
+// Corresponds with GET /status/capabilities (the `GetCapabilities` operationId).
+func (c *Client) GetCapabilities(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewGetCapabilitiesRequest(c.Server)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
 // GetCentralStatus The firewalls this one manages, or the server it follows
 //
 // Corresponds with GET /status/central (the `GetCentralStatus` operationId).
@@ -18475,6 +18956,21 @@ func (c *Client) GetWebFirewallStatus(ctx context.Context, reqEditors ...Request
 	return c.Client.Do(req)
 }
 
+// GetWifiStatus Wi-Fi cards, what they can do and who is connected
+//
+// Corresponds with GET /status/wifi (the `GetWifiStatus` operationId).
+func (c *Client) GetWifiStatus(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewGetWifiStatusRequest(c.Server)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
 // ControlPowerWithBody Restart the firewall or shut it down
 //
 // Traffic stops meanwhile. An update that is being installed has to finish first.
@@ -18797,6 +19293,44 @@ func (c *Client) FindTelegramChatsWithBody(ctx context.Context, contentType stri
 // Corresponds with POST /tools/telegram-chats (the `FindTelegramChats` operationId).
 func (c *Client) FindTelegramChats(ctx context.Context, body FindTelegramChatsJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	req, err := NewFindTelegramChatsRequest(c.Server, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// ScanWifiWithBody Look for Wi-Fi networks in the neighborhood
+//
+// Takes some seconds. Devices at an access point on the same card can lose their connection for a moment.
+//
+// Takes any type of body and a specified content type.
+//
+// Corresponds with POST /tools/wifi-scan (the `ScanWifi` operationId).
+func (c *Client) ScanWifiWithBody(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewScanWifiRequestWithBody(c.Server, contentType, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// ScanWifi Look for Wi-Fi networks in the neighborhood
+//
+// Takes some seconds. Devices at an access point on the same card can lose their connection for a moment.
+//
+// Takes a body of the `application/json` content type.
+//
+// Corresponds with POST /tools/wifi-scan (the `ScanWifi` operationId).
+func (c *Client) ScanWifi(ctx context.Context, body ScanWifiJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewScanWifiRequest(c.Server, body)
 	if err != nil {
 		return nil, err
 	}
@@ -22771,6 +23305,33 @@ func NewBlockSenderRequestWithBody(server string, contentType string, body io.Re
 	return req, nil
 }
 
+// NewGetCapabilitiesRequest constructs an http.Request for the GetCapabilities method
+func NewGetCapabilitiesRequest(server string) (*http.Request, error) {
+	var err error
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/status/capabilities"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
 // NewGetCentralStatusRequest constructs an http.Request for the GetCentralStatus method
 func NewGetCentralStatusRequest(server string) (*http.Request, error) {
 	var err error
@@ -24705,6 +25266,33 @@ func NewGetWebFirewallStatusRequest(server string) (*http.Request, error) {
 	return req, nil
 }
 
+// NewGetWifiStatusRequest constructs an http.Request for the GetWifiStatus method
+func NewGetWifiStatusRequest(server string) (*http.Request, error) {
+	var err error
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/status/wifi"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
 // NewControlPowerRequest calls the generic ControlPower builder with application/json body
 func NewControlPowerRequest(server string, body ControlPowerJSONRequestBody) (*http.Request, error) {
 	var bodyReader io.Reader
@@ -25176,6 +25764,46 @@ func NewFindTelegramChatsRequestWithBody(server string, contentType string, body
 	}
 
 	operationPath := "/tools/telegram-chats"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPost, queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
+
+	return req, nil
+}
+
+// NewScanWifiRequest calls the generic ScanWifi builder with application/json body
+func NewScanWifiRequest(server string, body ScanWifiJSONRequestBody) (*http.Request, error) {
+	var bodyReader io.Reader
+	buf, err := runtime.JSONMarshal(body)
+	if err != nil {
+		return nil, err
+	}
+	bodyReader = bytes.NewReader(buf)
+	return NewScanWifiRequestWithBody(server, "application/json", bodyReader)
+}
+
+// NewScanWifiRequestWithBody constructs an http.Request for the ScanWifi method, with any body, and a specified content type
+func NewScanWifiRequestWithBody(server string, contentType string, body io.Reader) (*http.Request, error) {
+	var err error
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/tools/wifi-scan"
 	if operationPath[0] == '/' {
 		operationPath = "." + operationPath
 	}
@@ -26922,6 +27550,16 @@ type ClientWithResponsesInterface interface {
 	// Corresponds with POST /status/blocked (the `BlockSender` operationId).
 	BlockSenderWithResponse(ctx context.Context, body BlockSenderJSONRequestBody, reqEditors ...RequestEditorFn) (*BlockSenderResponse, error)
 
+	// GetCapabilitiesWithResponse What the hardware of this machine can do
+	//
+	// Looked up at the start and again each time, so a part that is plugged in counts at once. A commit
+	// refuses new settings for hardware that is not there. What this machine cannot tell counts as available.
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with GET /status/capabilities (the `GetCapabilities` operationId).
+	GetCapabilitiesWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*GetCapabilitiesResponse, error)
+
 	// GetCentralStatusWithResponse The firewalls this one manages, or the server it follows
 	//
 	// Returns a wrapper object for the known response body format(s).
@@ -27400,6 +28038,13 @@ type ClientWithResponsesInterface interface {
 	// Corresponds with GET /status/web-firewall (the `GetWebFirewallStatus` operationId).
 	GetWebFirewallStatusWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*GetWebFirewallStatusResponse, error)
 
+	// GetWifiStatusWithResponse Wi-Fi cards, what they can do and who is connected
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with GET /status/wifi (the `GetWifiStatus` operationId).
+	GetWifiStatusWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*GetWifiStatusResponse, error)
+
 	// ControlPowerWithBodyWithResponse Restart the firewall or shut it down
 	//
 	// Traffic stops meanwhile. An update that is being installed has to finish first.
@@ -27559,6 +28204,24 @@ type ClientWithResponsesInterface interface {
 	//
 	// Corresponds with POST /tools/telegram-chats (the `FindTelegramChats` operationId).
 	FindTelegramChatsWithResponse(ctx context.Context, body FindTelegramChatsJSONRequestBody, reqEditors ...RequestEditorFn) (*FindTelegramChatsResponse, error)
+
+	// ScanWifiWithBodyWithResponse Look for Wi-Fi networks in the neighborhood
+	//
+	// Takes some seconds. Devices at an access point on the same card can lose their connection for a moment.
+	//
+	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /tools/wifi-scan (the `ScanWifi` operationId).
+	ScanWifiWithBodyWithResponse(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*ScanWifiResponse, error)
+
+	// ScanWifiWithResponse Look for Wi-Fi networks in the neighborhood
+	//
+	// Takes some seconds. Devices at an access point on the same card can lose their connection for a moment.
+	//
+	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /tools/wifi-scan (the `ScanWifi` operationId).
+	ScanWifiWithResponse(ctx context.Context, body ScanWifiJSONRequestBody, reqEditors ...RequestEditorFn) (*ScanWifiResponse, error)
 
 	// DisableTwoFactorWithBodyWithResponse Turn off your second factor
 	//
@@ -32066,6 +32729,54 @@ func (r BlockSenderResponse) ContentType() string {
 	return ""
 }
 
+type GetCapabilitiesResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *Capabilities
+	// JSONDefault the response for an HTTP default `application/json` response
+	JSONDefault *Error
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r GetCapabilitiesResponse) GetJSON200() *Capabilities {
+	return r.JSON200
+}
+
+// GetJSONDefault returns the response for an HTTP default `application/json` response
+func (r GetCapabilitiesResponse) GetJSONDefault() *Error {
+	return r.JSONDefault
+}
+
+// GetBody returns the raw response body bytes
+func (r GetCapabilitiesResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r GetCapabilitiesResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r GetCapabilitiesResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r GetCapabilitiesResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
 type GetCentralStatusResponse struct {
 	Body         []byte
 	HTTPResponse *http.Response
@@ -34835,6 +35546,54 @@ func (r GetWebFirewallStatusResponse) ContentType() string {
 	return ""
 }
 
+type GetWifiStatusResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *[]WifiCard
+	// JSONDefault the response for an HTTP default `application/json` response
+	JSONDefault *Error
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r GetWifiStatusResponse) GetJSON200() *[]WifiCard {
+	return r.JSON200
+}
+
+// GetJSONDefault returns the response for an HTTP default `application/json` response
+func (r GetWifiStatusResponse) GetJSONDefault() *Error {
+	return r.JSONDefault
+}
+
+// GetBody returns the raw response body bytes
+func (r GetWifiStatusResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r GetWifiStatusResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r GetWifiStatusResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r GetWifiStatusResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
 type ControlPowerResponse struct {
 	Body         []byte
 	HTTPResponse *http.Response
@@ -35315,6 +36074,54 @@ func (r FindTelegramChatsResponse) StatusCode() int {
 
 // ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
 func (r FindTelegramChatsResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type ScanWifiResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *[]WifiFound
+	// JSONDefault the response for an HTTP default `application/json` response
+	JSONDefault *Error
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r ScanWifiResponse) GetJSON200() *[]WifiFound {
+	return r.JSON200
+}
+
+// GetJSONDefault returns the response for an HTTP default `application/json` response
+func (r ScanWifiResponse) GetJSONDefault() *Error {
+	return r.JSONDefault
+}
+
+// GetBody returns the raw response body bytes
+func (r ScanWifiResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r ScanWifiResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r ScanWifiResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r ScanWifiResponse) ContentType() string {
 	if r.HTTPResponse != nil {
 		return r.HTTPResponse.Header.Get("Content-Type")
 	}
@@ -37900,6 +38707,22 @@ func (c *ClientWithResponses) BlockSenderWithResponse(ctx context.Context, body 
 	return ParseBlockSenderResponse(rsp)
 }
 
+// GetCapabilitiesWithResponse What the hardware of this machine can do
+//
+// Looked up at the start and again each time, so a part that is plugged in counts at once. A commit
+// refuses new settings for hardware that is not there. What this machine cannot tell counts as available.
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with GET /status/capabilities (the `GetCapabilities` operationId).
+func (c *ClientWithResponses) GetCapabilitiesWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*GetCapabilitiesResponse, error) {
+	rsp, err := c.GetCapabilities(ctx, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseGetCapabilitiesResponse(rsp)
+}
+
 // GetCentralStatusWithResponse The firewalls this one manages, or the server it follows
 //
 // Returns a wrapper object for the known response body format(s).
@@ -38744,6 +39567,19 @@ func (c *ClientWithResponses) GetWebFirewallStatusWithResponse(ctx context.Conte
 	return ParseGetWebFirewallStatusResponse(rsp)
 }
 
+// GetWifiStatusWithResponse Wi-Fi cards, what they can do and who is connected
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with GET /status/wifi (the `GetWifiStatus` operationId).
+func (c *ClientWithResponses) GetWifiStatusWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*GetWifiStatusResponse, error) {
+	rsp, err := c.GetWifiStatus(ctx, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseGetWifiStatusResponse(rsp)
+}
+
 // ControlPowerWithBodyWithResponse Restart the firewall or shut it down
 //
 // Traffic stops meanwhile. An update that is being installed has to finish first.
@@ -39010,6 +39846,36 @@ func (c *ClientWithResponses) FindTelegramChatsWithResponse(ctx context.Context,
 		return nil, err
 	}
 	return ParseFindTelegramChatsResponse(rsp)
+}
+
+// ScanWifiWithBodyWithResponse Look for Wi-Fi networks in the neighborhood
+//
+// Takes some seconds. Devices at an access point on the same card can lose their connection for a moment.
+//
+// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /tools/wifi-scan (the `ScanWifi` operationId).
+func (c *ClientWithResponses) ScanWifiWithBodyWithResponse(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*ScanWifiResponse, error) {
+	rsp, err := c.ScanWifiWithBody(ctx, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseScanWifiResponse(rsp)
+}
+
+// ScanWifiWithResponse Look for Wi-Fi networks in the neighborhood
+//
+// Takes some seconds. Devices at an access point on the same card can lose their connection for a moment.
+//
+// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /tools/wifi-scan (the `ScanWifi` operationId).
+func (c *ClientWithResponses) ScanWifiWithResponse(ctx context.Context, body ScanWifiJSONRequestBody, reqEditors ...RequestEditorFn) (*ScanWifiResponse, error) {
+	rsp, err := c.ScanWifi(ctx, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseScanWifiResponse(rsp)
 }
 
 // DisableTwoFactorWithBodyWithResponse Turn off your second factor
@@ -42362,6 +43228,39 @@ func ParseBlockSenderResponse(rsp *http.Response) (*BlockSenderResponse, error) 
 	return response, nil
 }
 
+// ParseGetCapabilitiesResponse parses an HTTP response from a GetCapabilitiesWithResponse call
+func ParseGetCapabilitiesResponse(rsp *http.Response) (*GetCapabilitiesResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &GetCapabilitiesResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest Capabilities
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSONDefault = &dest
+
+	}
+
+	return response, nil
+}
+
 // ParseGetCentralStatusResponse parses an HTTP response from a GetCentralStatusWithResponse call
 func ParseGetCentralStatusResponse(rsp *http.Response) (*GetCentralStatusResponse, error) {
 	bodyBytes, err := io.ReadAll(rsp.Body)
@@ -44273,6 +45172,39 @@ func ParseGetWebFirewallStatusResponse(rsp *http.Response) (*GetWebFirewallStatu
 	return response, nil
 }
 
+// ParseGetWifiStatusResponse parses an HTTP response from a GetWifiStatusWithResponse call
+func ParseGetWifiStatusResponse(rsp *http.Response) (*GetWifiStatusResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &GetWifiStatusResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest []WifiCard
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSONDefault = &dest
+
+	}
+
+	return response, nil
+}
+
 // ParseControlPowerResponse parses an HTTP response from a ControlPowerWithResponse call
 func ParseControlPowerResponse(rsp *http.Response) (*ControlPowerResponse, error) {
 	bodyBytes, err := io.ReadAll(rsp.Body)
@@ -44592,6 +45524,39 @@ func ParseFindTelegramChatsResponse(rsp *http.Response) (*FindTelegramChatsRespo
 	switch {
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
 		var dest []TelegramChat
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSONDefault = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseScanWifiResponse parses an HTTP response from a ScanWifiWithResponse call
+func ParseScanWifiResponse(rsp *http.Response) (*ScanWifiResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &ScanWifiResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest []WifiFound
 		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}
@@ -45453,6 +46418,9 @@ type ServerInterface interface {
 	// BlockSender Block a sender now
 	// (POST /status/blocked)
 	BlockSender(w http.ResponseWriter, r *http.Request)
+	// GetCapabilities What the hardware of this machine can do
+	// (GET /status/capabilities)
+	GetCapabilities(w http.ResponseWriter, r *http.Request)
 	// GetCentralStatus The firewalls this one manages, or the server it follows
 	// (GET /status/central)
 	GetCentralStatus(w http.ResponseWriter, r *http.Request)
@@ -45630,6 +46598,9 @@ type ServerInterface interface {
 	// GetWebFirewallStatus What the web application firewall inspected and stopped
 	// (GET /status/web-firewall)
 	GetWebFirewallStatus(w http.ResponseWriter, r *http.Request)
+	// GetWifiStatus Wi-Fi cards, what they can do and who is connected
+	// (GET /status/wifi)
+	GetWifiStatus(w http.ResponseWriter, r *http.Request)
 	// ControlPower Restart the firewall or shut it down
 	// (POST /system/power)
 	ControlPower(w http.ResponseWriter, r *http.Request)
@@ -45663,6 +46634,9 @@ type ServerInterface interface {
 	// FindTelegramChats Chats that wrote to a Telegram bot lately
 	// (POST /tools/telegram-chats)
 	FindTelegramChats(w http.ResponseWriter, r *http.Request)
+	// ScanWifi Look for Wi-Fi networks in the neighborhood
+	// (POST /tools/wifi-scan)
+	ScanWifi(w http.ResponseWriter, r *http.Request)
 	// DisableTwoFactor Turn off your second factor
 	// (DELETE /two-factor)
 	DisableTwoFactor(w http.ResponseWriter, r *http.Request)
@@ -47741,6 +48715,20 @@ func (siw *ServerInterfaceWrapper) BlockSender(w http.ResponseWriter, r *http.Re
 	handler.ServeHTTP(w, r)
 }
 
+// GetCapabilities operation middleware
+func (siw *ServerInterfaceWrapper) GetCapabilities(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetCapabilities(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // GetCentralStatus operation middleware
 func (siw *ServerInterfaceWrapper) GetCentralStatus(w http.ResponseWriter, r *http.Request) {
 
@@ -48857,6 +49845,20 @@ func (siw *ServerInterfaceWrapper) GetWebFirewallStatus(w http.ResponseWriter, r
 	handler.ServeHTTP(w, r)
 }
 
+// GetWifiStatus operation middleware
+func (siw *ServerInterfaceWrapper) GetWifiStatus(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetWifiStatus(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // ControlPower operation middleware
 func (siw *ServerInterfaceWrapper) ControlPower(w http.ResponseWriter, r *http.Request) {
 
@@ -49111,6 +50113,20 @@ func (siw *ServerInterfaceWrapper) FindTelegramChats(w http.ResponseWriter, r *h
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.FindTelegramChats(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ScanWifi operation middleware
+func (siw *ServerInterfaceWrapper) ScanWifi(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ScanWifi(w, r)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -49643,6 +50659,8 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/status/devices/search", wrapper.SearchDevices)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/status/devices/traffic", wrapper.GetDeviceFlows)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/status/network-map", wrapper.GetNetworkMap)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/status/wifi", wrapper.GetWifiStatus)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/tools/wifi-scan", wrapper.ScanWifi)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/status/mobile", wrapper.GetMobileStatus)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/status/ups", wrapper.GetUpsStatus)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/status/time", wrapper.GetTimeStatus)
@@ -49676,6 +50694,7 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/status/traffic", wrapper.GetTraffic)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/status/history", wrapper.GetMeasurements)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/status/hardware", wrapper.GetHardware)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/status/capabilities", wrapper.GetCapabilities)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/status/hardware/history", wrapper.GetHardwareHistory)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/status/usage", wrapper.GetUsage)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/reports/traffic", wrapper.GetTrafficReport)
@@ -53310,6 +54329,44 @@ func (response BlockSenderdefaultJSONResponse) VisitBlockSenderResponse(w http.R
 	return err
 }
 
+type GetCapabilitiesRequestObject struct {
+}
+
+type GetCapabilitiesResponseObject interface {
+	VisitGetCapabilitiesResponse(w http.ResponseWriter) error
+}
+
+type GetCapabilities200JSONResponse Capabilities
+
+func (response GetCapabilities200JSONResponse) VisitGetCapabilitiesResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetCapabilitiesdefaultJSONResponse struct {
+	Body       Error
+	StatusCode int
+}
+
+func (response GetCapabilitiesdefaultJSONResponse) VisitGetCapabilitiesResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
 type GetCentralStatusRequestObject struct {
 }
 
@@ -55513,6 +56570,44 @@ func (response GetWebFirewallStatusdefaultJSONResponse) VisitGetWebFirewallStatu
 	return err
 }
 
+type GetWifiStatusRequestObject struct {
+}
+
+type GetWifiStatusResponseObject interface {
+	VisitGetWifiStatusResponse(w http.ResponseWriter) error
+}
+
+type GetWifiStatus200JSONResponse []WifiCard
+
+func (response GetWifiStatus200JSONResponse) VisitGetWifiStatusResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetWifiStatusdefaultJSONResponse struct {
+	Body       Error
+	StatusCode int
+}
+
+func (response GetWifiStatusdefaultJSONResponse) VisitGetWifiStatusResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
 type ControlPowerRequestObject struct {
 	Body *ControlPowerJSONRequestBody
 }
@@ -55916,6 +57011,45 @@ type FindTelegramChatsdefaultJSONResponse struct {
 }
 
 func (response FindTelegramChatsdefaultJSONResponse) VisitFindTelegramChatsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ScanWifiRequestObject struct {
+	Body *ScanWifiJSONRequestBody
+}
+
+type ScanWifiResponseObject interface {
+	VisitScanWifiResponse(w http.ResponseWriter) error
+}
+
+type ScanWifi200JSONResponse []WifiFound
+
+func (response ScanWifi200JSONResponse) VisitScanWifiResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ScanWifidefaultJSONResponse struct {
+	Body       Error
+	StatusCode int
+}
+
+func (response ScanWifidefaultJSONResponse) VisitScanWifiResponse(w http.ResponseWriter) error {
 
 	var buf bytes.Buffer
 	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
@@ -56878,6 +58012,9 @@ type StrictServerInterface interface {
 	// BlockSender Block a sender now
 	// (POST /status/blocked)
 	BlockSender(ctx context.Context, request BlockSenderRequestObject) (BlockSenderResponseObject, error)
+	// GetCapabilities What the hardware of this machine can do
+	// (GET /status/capabilities)
+	GetCapabilities(ctx context.Context, request GetCapabilitiesRequestObject) (GetCapabilitiesResponseObject, error)
 	// GetCentralStatus The firewalls this one manages, or the server it follows
 	// (GET /status/central)
 	GetCentralStatus(ctx context.Context, request GetCentralStatusRequestObject) (GetCentralStatusResponseObject, error)
@@ -57055,6 +58192,9 @@ type StrictServerInterface interface {
 	// GetWebFirewallStatus What the web application firewall inspected and stopped
 	// (GET /status/web-firewall)
 	GetWebFirewallStatus(ctx context.Context, request GetWebFirewallStatusRequestObject) (GetWebFirewallStatusResponseObject, error)
+	// GetWifiStatus Wi-Fi cards, what they can do and who is connected
+	// (GET /status/wifi)
+	GetWifiStatus(ctx context.Context, request GetWifiStatusRequestObject) (GetWifiStatusResponseObject, error)
 	// ControlPower Restart the firewall or shut it down
 	// (POST /system/power)
 	ControlPower(ctx context.Context, request ControlPowerRequestObject) (ControlPowerResponseObject, error)
@@ -57088,6 +58228,9 @@ type StrictServerInterface interface {
 	// FindTelegramChats Chats that wrote to a Telegram bot lately
 	// (POST /tools/telegram-chats)
 	FindTelegramChats(ctx context.Context, request FindTelegramChatsRequestObject) (FindTelegramChatsResponseObject, error)
+	// ScanWifi Look for Wi-Fi networks in the neighborhood
+	// (POST /tools/wifi-scan)
+	ScanWifi(ctx context.Context, request ScanWifiRequestObject) (ScanWifiResponseObject, error)
 	// DisableTwoFactor Turn off your second factor
 	// (DELETE /two-factor)
 	DisableTwoFactor(ctx context.Context, request DisableTwoFactorRequestObject) (DisableTwoFactorResponseObject, error)
@@ -59701,6 +60844,30 @@ func (sh *strictHandler) BlockSender(w http.ResponseWriter, r *http.Request) {
 	}
 }
 
+// GetCapabilities operation middleware
+func (sh *strictHandler) GetCapabilities(w http.ResponseWriter, r *http.Request) {
+	var request GetCapabilitiesRequestObject
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.GetCapabilities(ctx, request.(GetCapabilitiesRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "GetCapabilities")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(GetCapabilitiesResponseObject); ok {
+		if err := validResponse.VisitGetCapabilitiesResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
 // GetCentralStatus operation middleware
 func (sh *strictHandler) GetCentralStatus(w http.ResponseWriter, r *http.Request) {
 	var request GetCentralStatusRequestObject
@@ -61157,6 +62324,30 @@ func (sh *strictHandler) GetWebFirewallStatus(w http.ResponseWriter, r *http.Req
 	}
 }
 
+// GetWifiStatus operation middleware
+func (sh *strictHandler) GetWifiStatus(w http.ResponseWriter, r *http.Request) {
+	var request GetWifiStatusRequestObject
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.GetWifiStatus(ctx, request.(GetWifiStatusRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "GetWifiStatus")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(GetWifiStatusResponseObject); ok {
+		if err := validResponse.VisitGetWifiStatusResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
 // ControlPower operation middleware
 func (sh *strictHandler) ControlPower(w http.ResponseWriter, r *http.Request) {
 	var request ControlPowerRequestObject
@@ -61467,6 +62658,37 @@ func (sh *strictHandler) FindTelegramChats(w http.ResponseWriter, r *http.Reques
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(FindTelegramChatsResponseObject); ok {
 		if err := validResponse.VisitFindTelegramChatsResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// ScanWifi operation middleware
+func (sh *strictHandler) ScanWifi(w http.ResponseWriter, r *http.Request) {
+	var request ScanWifiRequestObject
+
+	var body ScanWifiJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.ScanWifi(ctx, request.(ScanWifiRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "ScanWifi")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(ScanWifiResponseObject); ok {
+		if err := validResponse.VisitScanWifiResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {

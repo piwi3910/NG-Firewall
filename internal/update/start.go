@@ -245,7 +245,7 @@ func ask(ctx context.Context, path string, v any) error {
 }
 
 // carriers are the kinds of interfaces that work without another site.
-var carriers = []api.InterfaceType{api.InterfaceTypeEthernet, api.InterfaceTypeVlan, api.InterfaceTypeBridge, api.InterfaceTypeBond, api.InterfaceTypePppoe}
+var carriers = []api.InterfaceType{api.InterfaceTypeEthernet, api.InterfaceTypeWifi, api.InterfaceTypeVlan, api.InterfaceTypeBridge, api.InterfaceTypeBond, api.InterfaceTypePppoe}
 
 // look finds out what works now.
 func look(ctx context.Context) (Before, error) {

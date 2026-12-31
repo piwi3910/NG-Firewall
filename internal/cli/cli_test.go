@@ -10,6 +10,7 @@ import (
 	"slices"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/piwi3910/NG-Firewall/internal/api"
 	"github.com/piwi3910/NG-Firewall/internal/conf"
@@ -166,6 +167,21 @@ func TestCompletion(t *testing.T) {
 		if got, _ := c.complete(line); got != want {
 			t.Errorf("%q became %q, want %q", line, got, want)
 		}
+	}
+	// Values for hardware that is not there are not offered. What nothing tells is.
+	words := func(line string) (out []string) {
+		_, l := c.complete(line)
+		for _, o := range l {
+			out = append(out, o.Word)
+		}
+		return out
+	}
+	c.can, c.asked = []api.Capability{{Name: api.CapabilityNameMobile}, {Name: api.CapabilityNameWifi}, {Name: api.CapabilityNameGps, Available: true}}, time.Now()
+	if l := words("set interface x type "); slices.Contains(l, "mobile") || slices.Contains(l, "wifi") || !slices.Contains(l, "vlan") {
+		t.Errorf("types without a modem: %v", l)
+	}
+	if l := words("set time-source x type "); !slices.Contains(l, "gps") || !slices.Contains(l, "pulse") || !slices.Contains(l, "server") {
+		t.Errorf("types of time sources: %v", l)
 	}
 	c.configuring = false
 	for line, want := range map[string]string{
