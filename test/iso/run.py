@@ -11,6 +11,7 @@ ap.add_argument("iso")
 ap.add_argument("--work", default="build/iso-test")
 ap.add_argument("--install-minutes", type=int, default=30)
 ap.add_argument("--updates", help="directory with the files of updates.sh")
+ap.add_argument("--upgrade", help="only install the ISO, of an earlier version, and update it with this file")
 ap.add_argument("--quiet-minutes", type=int, default=5)
 args = ap.parse_args()
 arm = platform.machine() == "aarch64"
@@ -24,24 +25,32 @@ def sh(*cmd, check=True):
     return subprocess.run(cmd, check=check)
 
 
-def qemu(*extra, wan=True):
+def qemu(*extra, wan=True, drives=("disk.qcow2",)):
     kvm = os.access("/dev/kvm", os.W_OK)
     print("kvm" if kvm else "no kvm, this is slow", flush=True)
     code, vars_ = ("/usr/share/AAVMF/AAVMF_CODE.fd", "/usr/share/AAVMF/AAVMF_VARS.fd") if arm else \
                   ("/usr/share/OVMF/OVMF_CODE_4M.fd", "/usr/share/OVMF/OVMF_VARS_4M.fd")
+    if qemu.secure:
+        # The firmware trusts only what Microsoft signed.
+        code, vars_ = code.replace(".fd", ".ms.fd"), vars_.replace(".fd", ".ms.fd")
+        extra = ("-global", "driver=cfi.pflash01,property=secure,value=on", *extra)
     if not os.path.exists(W("vars.fd")):
         shutil.copy(vars_, W("vars.fd"))
-    cmd = ["qemu-system-aarch64" if arm else "qemu-system-x86_64", "-machine", "virt" if arm else "q35",
+    cmd = ["qemu-system-aarch64" if arm else "qemu-system-x86_64", "-machine", "virt" if arm else "q35,smm=on",
            "-cpu", "host" if kvm else "max", "-smp", str(os.cpu_count()), "-m", "3072", "-display", "none",
            "-drive", f"if=pflash,format=raw,readonly=on,file={code}", "-drive", f"if=pflash,format=raw,file={W('vars.fd')}",
-           "-drive", f"file={W('disk.qcow2')},if=virtio",
+           *(x for i, d in enumerate(drives) for x in ("-drive", f"file={W(d)},if=none,id=d{i}", "-device", f"virtio-blk-pci,drive=d{i},serial={d.split('.')[0]},addr={5 + i}")),
            "-netdev", "user,id=wan" + ("" if wan else ",restrict=on"), "-device", "virtio-net-pci,netdev=wan,addr=10",
            "-netdev", "tap,id=lan,ifname=ngfwlan,script=no,downscript=no", "-device", "virtio-net-pci,netdev=lan,addr=11",
            "-chardev", f"socket,id=ser,path={W('serial')},server=on,wait=off,logfile={W('serial.log')},logappend=on",
            "-serial", "chardev:ser", *extra]
     if kvm:
         cmd.append("-enable-kvm")
-    return subprocess.Popen(cmd)
+    qemu.vm = subprocess.Popen(cmd)
+    return qemu.vm
+
+
+qemu.secure = False
 
 
 def log():
@@ -82,12 +91,12 @@ def api(method, path, body=None, token=None):
 
 class Console:
     last = None
+    n = 0  # goes on for the next machine, which writes to the same log
 
     def __init__(self):
         Console.last = self
         self.s = socket.socket(socket.AF_UNIX)
         self.s.connect(W("serial"))
-        self.n = 0
         # The console stops when nobody reads what it sends. The log has it all.
         threading.Thread(target=self.drain, daemon=True).start()
 
@@ -113,7 +122,7 @@ class Console:
             self.run("true", 20)
 
     def run(self, cmd, seconds=90):
-        self.n += 1
+        Console.n += 1
         mark = f"END{self.n}"
         # Written with '' so that the typed command does not match, only its output.
         self.s.sendall(f"echo BEGIN''{self.n}=; {cmd}; echo {mark[:3]}''{mark[3:]}=$?\n".encode())
@@ -468,7 +477,7 @@ def install_update(name, token):
     is not on trial, with a new session."""
     print(f"update: {name}", flush=True)
     before = api("GET", "/status/updates", token=token)
-    out = subprocess.run(["curl", "-sSk", "--fail-with-body", "-T", os.path.join(args.updates, f"test-{name}.update"), "-H", "Authorization: Bearer " + token,
+    out = subprocess.run(["curl", "-sSk", "--fail-with-body", "-T", name if os.path.exists(name) else os.path.join(args.updates, f"test-{name}.update"), "-H", "Authorization: Bearer " + token,
                           "-H", "Content-Type: application/octet-stream", "https://192.168.1.1/api/v1/updates/file"], capture_output=True, text=True)
     assert out.returncode == 0 and json.loads(out.stdout)["newer"], out.stdout + out.stderr
     start = time.time()
@@ -544,6 +553,70 @@ def updates(con, token):
     return token
 
 
+def off(vm, con):
+    con.s.sendall(b"systemctl poweroff\n")
+    vm.wait(300 * SLOW)
+
+
+def upgrade(con, token, vm):
+    """An installation as people have it takes an update, goes back, and comes
+    again. Then the firmware may insist on signed software."""
+    state = lambda s: {x["state"]: x["version"] for x in s["systems"]}
+    config = lambda t: api("GET", "/config/running", token=t)
+
+    # What was done by hand on the first firewall.
+    code, out = con.run("mount -o remount,rw,bind /boot && echo nomodeset >>/etc/ngfw/cmdline && /usr/lib/ngfw/ngfw-update entry && grep nomodeset /boot/ngfw.cfg")
+    assert code == 0, out
+
+    def mine(c):
+        next(z for z in c["zones"] if z["name"] == "outside")["access"] = ["https", "ssh", "ping"]
+        c["zones"].append({"name": "before-update"})
+        inside = next(i for i in c["interfaces"] if "192.168.1.1/24" in (i.get("addresses") or []))
+        inside["addresses"].append("10.99.0.1/24")
+    change(token, mine)
+    before = config(token)
+
+    def kept(t):
+        now = config(t)
+        lost = [f"{k}: {x}" for k, v in before.items() if isinstance(v, list) for x in v if x not in (now.get(k) or [])]
+        assert not lost, "the update changed the configuration: " + "; ".join(lost)
+        st = api("GET", "/status", token=t)
+        assert not st.get("fault"), st
+        con.login()
+        code, out = con.run("systemctl --failed --no-legend --plain")
+        assert not re.search(r"\.(service|mount|timer)\s", out), "failed units: " + out
+        assert subprocess.run(["ping", "-c", "3", "-W", "2", "-I", "ngfwlan", "10.0.2.2"], capture_output=True).returncode == 0, "no forwarding"
+        return st["softwareVersion"]
+    old = kept(token)
+    token, s = install_update(args.upgrade, token)
+    assert not s["last"]["undone"], s
+    new = kept(token)
+    assert new != old and state(s) == {"running": new, "previous": old}, s
+    print(f"updated from {old} to {new}", con.run("cat /proc/cmdline; efibootmgr; ls -l /boot/efi/EFI/*")[1], flush=True)
+
+    def start(t, s, version):
+        api("POST", "/updates/start", {"system": next(x["name"] for x in s["systems"] if x["state"] == "previous")}, t)
+        t, s = settled(s["last"])
+        assert not s["last"]["undone"] and state(s)["running"] == version == kept(t), s
+        return t, s
+    change(token, lambda c: c["zones"].append({"name": "after-update"}))
+    before = config(token)
+    token, s = start(token, s, old)
+    print("went back", flush=True)
+    token, s = start(token, s, new)
+
+    off(vm, con)
+    os.remove(W("vars.fd"))
+    qemu.secure = True
+    vm = qemu()
+    token = wait("a start with Secure Boot", lambda: api("POST", "/session", {"username": "admin", "password": ADMIN})["token"], 600)
+    con = Console()
+    kept(token)
+    code, out = con.run("dmesg | grep -i 'secure boot enabled'")
+    assert code == 0, out
+    print("starts with Secure Boot", flush=True)
+
+
 def arguments(con):
     """Root can give the kernel arguments, although /boot is read-only."""
     code, out = con.run("cp /etc/ngfw/cmdline /tmp/cmdline && echo ngfw.test=1 >>/etc/ngfw/cmdline && /usr/lib/ngfw/ngfw-update entry && grep -c ngfw.test=1 /boot/ngfw.cfg && ! touch /boot/x && cp /tmp/cmdline /etc/ngfw/cmdline && /usr/lib/ngfw/ngfw-update entry && ! grep ngfw.test /boot/ngfw.cfg")
@@ -604,6 +677,10 @@ def main():
         con = Console()
         con.login()
         assert not st.get("fault"), st
+        if args.upgrade:
+            upgrade(con, token, vm)
+            print("PASS", flush=True)
+            return
         ifs = wait("an address from the provider", lambda: [i for i in api("GET", "/status/interfaces", token=token) if any(a.startswith("10.0.2.") for a in i["addresses"])], 60)
         print("outside:", ifs[0]["name"], ifs[0]["addresses"], flush=True)
 
@@ -810,7 +887,7 @@ def main():
         assert code == 0, "AppArmor keeps services from working: " + out
         print("PASS", flush=True)
     except Exception:
-        if Console.last and vm.poll() is None:
+        if Console.last and qemu.vm.poll() is None:
             try:
                 for c in ("systemctl --failed --no-pager", "journalctl -b -p warning -n 60 --no-pager", "journalctl -b -u ngfwd -n 30 --no-pager"):
                     print("----", c, Console.last.run(c, 30)[1], flush=True)
@@ -818,8 +895,8 @@ def main():
                 print("no details:", e)
         raise
     finally:
-        if vm.poll() is None:
-            vm.terminate()
+        if qemu.vm.poll() is None:
+            qemu.vm.terminate()
         sh("ip", "link", "del", "ngfwlan", check=False)
 
 
