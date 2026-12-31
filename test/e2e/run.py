@@ -1573,7 +1573,7 @@ def charon(ns, directory):
     os.makedirs(f"{directory}/etc/swanctl/conf.d", exist_ok=True)
     open(f"{directory}/etc/swanctl/swanctl.conf", "w").write("include conf.d/*.conf\n")
     open(f"{directory}/strongswan.conf", "w").write(
-        "charon-systemd {\n load_modular = yes\n install_routes = %s\n plugins {\n  include /etc/strongswan.d/charon/*.conf\n  vici { socket = unix://%s/run/charon.vici }\n }\n}\n"
+        "charon-systemd {\n filelog { stdout { flush_line = yes } }\n load_modular = yes\n install_routes = %s\n plugins {\n  include /etc/strongswan.d/charon/*.conf\n  vici { socket = unix://%s/run/charon.vici }\n }\n}\n"
         % ("no" if ns == "fw" else "yes", directory))
     p = spawn(["env", f"STRONGSWAN_CONF={directory}/strongswan.conf", "/usr/sbin/charon-systemd"], ns, f"charon-{ns}")
     wait(lambda: os.path.exists(f"{directory}/run/charon.vici"), "strongSwan", 30)
