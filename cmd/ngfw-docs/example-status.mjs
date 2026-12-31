@@ -77,6 +77,7 @@ export const status = {
       { name: "Mainboard, SYSTIN", of: "board", celsius: 38, hot: false },
     ],
     fans: [{ name: "Fan 1", rpm: 1240, stopped: false }, { name: "Fan 2", rpm: 980, stopped: false }],
+    sensorChips: ["coretemp", "nct6798", "nvme"], sensorDrivers: [{ name: "nct6775", loaded: true }],
     readings: [{ name: "Processor", unit: "watt", value: 9.4 }],
     fileSystems: [
       { path: "/", device: "nvme0n1p2", type: "ext4", size: 6.1e9, used: 2.4e9 },

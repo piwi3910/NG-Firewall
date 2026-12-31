@@ -39,6 +39,10 @@ Memory in **Copies of files** is free when programs need it. The number of error
 What is there depends on the machine. Virtual machines have no sensors. A connector without a fan is
 left out, and so are voltages of the mainboard that have no name, because nobody knows what they measure.
 
+Fans show when Debian has a driver for the chip that measures them, which many small machines
+lack. The page then says so, and `show hardware sensors` also lists the chips that were found and the drivers
+that were tried.
+
 ## Drives
 
 ![Drives](images/gui/hardware/_drives.png)
