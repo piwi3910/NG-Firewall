@@ -208,7 +208,7 @@ func (l *Log) packet(attrs []byte, names map[uint32]string) {
 	if policy == "-" {
 		policy = ""
 	}
-	if policy != "" || w[0] == "A" {
+	if (policy != "" || w[0] == "A") && w[0] != render.NotePrefix {
 		l.Own(c, policy, w[2], in, out, app)
 	}
 	e := event(api.EventKindPolicy, api.EventAction(w[2]), time.Now(), c)

@@ -1,3 +1,4 @@
+import type { Config } from "./api";
 import { making } from "./making";
 
 /** Names that can stand for a typed address: address objects with fixed contents, and the address plan. */
@@ -5,6 +6,9 @@ export const fixedObjects = making(
   (c) => [...c.addresses.filter((a) => (a.type ?? "static") === "static" || a.type === "group"), ...(c.subnets ?? []), ...(c.allocations ?? [])].map((x) => ({ value: x.name })),
   { kind: "addresses", with: { type: "static" } },
 );
+
+/** Zones where inside senders get another address, which is where the internet is. */
+export const outsideZones = (c: Config) => new Set([...(c.standards ?? []), ...c.policies].filter((x) => !x.disabled && x.to && (x.sender?.use === "outgoing" || x.sender?.use === "address")).map((x) => x.to));
 
 /** People that a policy or a service can name. */
 export const people = making((c) => [...c.users, ...c.groups].map((x) => ({ value: x.name })), "users", "groups");

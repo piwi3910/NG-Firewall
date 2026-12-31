@@ -857,12 +857,24 @@ def upgrade(con, token, vm):
         inside = next(i for i in c["interfaces"] if "192.168.1.1/24" in (i.get("addresses") or []))
         inside["addresses"].append("10.99.0.1/24")
     change(token, mine)
-    before = config(token)
+    first = before = config(token)
     if args.trust:
         trust(con, args.trust)
 
+    # Versions up to 0.1 kept these apart from the policies. A newer one turns
+    # them into policies and standards, which the older one cannot read. It then
+    # goes back to the configuration it had before the update.
+    apart = ("sourceNat", "destinationNat", "policyRoutes", "publishedServices")
+    older = lambda c: any(c.get(k) for k in apart)
+
     def kept(t):
+        nonlocal before
         now = config(t)
+        if older(now) and not older(before):
+            before = first
+        elif older(before) and not older(now):
+            assert [x["to"] for x in now.get("standards") or [] if x.get("sender")] == [x["to"] for x in before["sourceNat"]], now
+            before = {k: v for k, v in before.items() if k not in apart}
         lost = [f"{k}: {x}" for k, v in before.items() if isinstance(v, list) for x in v if x not in (now.get(k) or [])]
         assert not lost, "the update changed the configuration: " + "; ".join(lost)
         st = api("GET", "/status", token=t)
@@ -936,7 +948,9 @@ def install(drives):
                f"passwd/root-password={PASSWORD}", f"passwd/root-password-again={PASSWORD}", "partman-auto/disk=/dev/vda",
                "partman-partitioning/confirm_write_new_label=true", "partman/choose_partition=finish",
                *(["ngfw.mirror=vdb"] if args.mirror else []), "partman/confirm=true", "partman/confirm_nooverwrite=true", "---", f"console={tty},115200"]
-    return qemu("-cdrom", args.iso, "-kernel", W("vmlinuz"), "-initrd", W("initrd.gz"), "-append", " ".join(answers), "-no-reboot", wan=False, drives=drives)
+    # A virtual ARM machine has no IDE: its CD is one more virtio drive, which must come after the disk to leave it /dev/vda.
+    cd = ("-drive", f"file={args.iso},if=none,id=cd,media=cdrom,readonly=on", "-device", "virtio-blk-pci,drive=cd,addr=12") if arm else ("-cdrom", args.iso)
+    return qemu(*cd, "-kernel", W("vmlinuz"), "-initrd", W("initrd.gz"), "-append", " ".join(answers), "-no-reboot", wan=False, drives=drives)
 
 
 def finish(vm):
@@ -1066,7 +1080,9 @@ def main():
 
         # The proxy answers for a published service, here that its server is away.
         draft = api("GET", "/config/draft", token=token)
-        draft["config"]["publishedServices"] = [{"name": "test", "from": ["inside"], "mode": "http", "port": 8081, "protection": {"mode": "block"}, "servers": [{"name": "none", "address": "192.168.1.250", "port": 80}]}]
+        draft["config"]["serverPools"] = [{"name": "none", "servers": [{"name": "none", "address": "192.168.1.250", "port": 80}]}]
+        draft["config"]["services"].append({"name": "test-port", "protocol": "tcp", "ports": ["8081"]})
+        draft["config"]["policies"].append({"name": "test", "from": "inside", "services": ["test-port"], "action": "allow", "sendTo": {"pool": "none", "mode": "http"}, "webFirewall": {"mode": "block"}})
         rev = api("PUT", "/config/draft", {"revision": draft["revision"], "config": draft["config"]}, token)["revision"]
         api("POST", "/config/commit", {"revision": rev, "confirmMinutes": 0}, token)
         web = lambda path="": subprocess.run(["curl", "-s", "-m", "10", "-o", "/dev/null", "-w", "%{http_code}", "http://192.168.1.1:8081/" + path], capture_output=True, text=True).stdout
@@ -1147,7 +1163,7 @@ def main():
             {"name": "l2tp0", "type": "l2tp", "mode": "none", "tunnel": {**far, "id": 42}}]
         draft["config"]["vrfs"] = [{"name": "lab", "interfaces": ["vx0"]}]
         draft["config"]["addresses"].append({"name": "movers", "type": "static", "values": ["192.168.1.200"]})
-        draft["config"]["policyRoutes"] = [{"name": "over-vpn", "from": "inside", "sources": ["movers"], "interface": "vpn0", "strict": True}]
+        draft["config"]["policies"].insert(0, {"name": "over-vpn", "from": "inside", "sources": ["movers"], "action": "continue", "wayOut": {"interface": "vpn0", "strict": True}})
         draft["config"]["routing"] = {"bgp": {"as": 65001, "neighbors": [{"address": "10.40.0.2", "as": 65002}]}, "ospf": {"interfaces": [{"interface": "site1"}]}}
         rev = api("PUT", "/config/draft", {"revision": draft["revision"], "config": draft["config"]}, token)["revision"]
         api("POST", "/config/commit", {"revision": rev, "confirmMinutes": 0}, token)

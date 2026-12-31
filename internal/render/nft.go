@@ -20,6 +20,7 @@ import (
 const Table = "inet ngfw"
 
 type nft struct {
+	written map[string]bool // policies that have their chain
 	strings.Builder
 	c        model.Config
 	contents objects.Contents
@@ -158,7 +159,7 @@ func Ruleset(c model.Config, contents objects.Contents, fastPath []string) strin
 
 func ruleset(c model.Config, contents objects.Contents, steer Steering, guests []SignedIn, isolated []Isolated, fastPath []string) string {
 	contents = WithNat64(c, contents)
-	n := &nft{c: c, contents: contents, used: usedObjects(c), macs: map[string]bool{}, via: viaLink(c), vrfOf: model.VrfOf(c), paths: paths(c), steer: steer}
+	n := &nft{c: c, written: map[string]bool{}, contents: contents, used: usedObjects(c), macs: map[string]bool{}, via: viaLink(c), vrfOf: model.VrfOf(c), paths: paths(c), steer: steer}
 	zones := map[string]api.Zone{}
 	for _, z := range c.Zones {
 		if len(z.Interfaces) > 0 {
@@ -181,7 +182,15 @@ func ruleset(c model.Config, contents objects.Contents, steer Steering, guests [
 	for _, p := range c.Policies {
 		n.line("  counter policy_%s { }", p.Name)
 	}
+	offers := map[string]bool{}
+	for _, l := range model.Listeners(c) {
+		if name := offeredBy(l); name != "" && !offers[name] {
+			offers[name] = true
+			n.line("  counter policy_%s { }", name)
+		}
+	}
 	n.userSets()
+	n.timeSets()
 	n.dnsFilterSet()
 	for _, p := range LearningPolicies(c) {
 		for _, v4 := range []bool{true, false} {
@@ -269,6 +278,7 @@ func UpdateSets(c model.Config, contents objects.Contents) string {
 		}
 	}
 	updateUserSets(&b, c, contents)
+	updateTimeSets(&b, c)
 	return b.String()
 }
 
@@ -372,6 +382,7 @@ func (n *nft) input(zones map[string]api.Zone) {
 			}
 		}
 	}
+	n.refusedHere(zones)
 	n.line("  }")
 	for _, z := range n.c.Zones {
 		if _, ok := zones[z.Name]; ok && z.Access != nil && len(*z.Access) > 0 {
@@ -396,18 +407,70 @@ type pair struct{ from, to string }
 // firewall itself or the others.
 func (n *nft) pairs(zones map[string]api.Zone, toFirewall bool) []pair {
 	var out []pair
-	for _, p := range n.c.Policies {
-		k := pair{p.From, p.To}
-		_, okFrom := zones[p.From]
-		_, okTo := zones[p.To]
+	add := func(from, to string) {
+		k := pair{from, to}
+		_, okFrom := zones[from]
+		_, okTo := zones[to]
 		if toFirewall {
-			okTo = p.To == model.Firewall
+			okTo = to == model.Firewall
 		}
-		if !model.Bool(p.Disabled) && okFrom && okTo && !slices.Contains(out, k) {
+		if okFrom && okTo && !slices.Contains(out, k) {
 			out = append(out, k)
 		}
 	}
+	// Some policies are for any zone, and need a place in every pair.
+	each := func(from, to string) {
+		froms, tos := []string{from}, []string{to}
+		if from == "" {
+			froms = zoneNames(n.c)
+		}
+		if to == "" {
+			tos = append(zoneNames(n.c), model.Firewall)
+		}
+		for _, f := range froms {
+			for _, t := range tos {
+				add(f, t)
+			}
+		}
+	}
+	for _, p := range n.c.Policies {
+		if !model.Bool(p.Disabled) {
+			each(p.From, p.To)
+		}
+	}
+	for _, s := range model.List(n.c.Standards) {
+		if !model.Bool(s.Disabled) && model.Bool(s.Quiet) && !toFirewall {
+			each(model.Str(s.From), s.To)
+		}
+	}
 	return out
+}
+
+func zoneNames(c model.Config) []string {
+	var out []string
+	for _, z := range c.Zones {
+		out = append(out, z.Name)
+	}
+	return out
+}
+
+// about reports whether p is asked about traffic between the zones of k.
+func (k pair) about(p api.Policy) bool {
+	return !model.Bool(p.Disabled) && (p.From == "" || p.From == k.from) && (p.To == "" || p.To == k.to)
+}
+
+// refusedHere logs what the firewall itself does not accept. The policy of the
+// chain drops it.
+func (n *nft) refusedHere(zones map[string]api.Zone) {
+	for _, z := range n.c.Zones {
+		if _, ok := zones[z.Name]; ok && model.Quiet(n.c, z.Name, model.Firewall) {
+			for _, m := range from(n.vrfOf, z.Interfaces) {
+				n.line("    %sdrop", m)
+			}
+		}
+	}
+	// Not what devices tell everybody all the time.
+	n.line("    fib daddr type local limit rate 10/second burst 20 packets %s", logTo(true, "", api.EventActionDeny))
 }
 
 func (n *nft) forward(zones map[string]api.Zone, fastPath bool) {
@@ -499,23 +562,27 @@ func (n *nft) policies(pairs []pair) {
 	for _, k := range pairs {
 		denied := false
 		for _, p := range n.c.Policies {
-			if !model.Bool(p.Disabled) && p.From == k.from && p.To == k.to {
+			if k.about(p) {
 				unsure[p.Name] = denied
 				denied = denied || len(model.List(p.Apps)) > 0 && p.Action != api.PolicyActionAllow
 			}
 		}
 		n.line("  chain from_%s_to_%s {", k.from, k.to)
 		for _, p := range n.c.Policies {
-			if !model.Bool(p.Disabled) && p.From == k.from && p.To == k.to {
-				n.line("    jump policy_%s", p.Name)
+			if k.about(p) {
+				n.line("    %sjump policy_%s", during(p.During), p.Name)
 			}
+		}
+		if k.to != model.Firewall && model.Quiet(n.c, k.from, k.to) {
+			n.line("    drop")
 		}
 		n.line("  }")
 	}
 	for _, p := range n.c.Policies {
-		if model.Bool(p.Disabled) || !slices.Contains(pairs, pair{p.From, p.To}) {
+		if !slices.ContainsFunc(pairs, func(k pair) bool { return k.about(p) }) || n.written[p.Name] {
 			continue
 		}
+		n.written[p.Name] = true
 		n.dnsPorts = nil
 		if p.To == model.Firewall {
 			n.dnsPorts = dnsPorts(n.c)
@@ -552,6 +619,9 @@ var verdicts = map[api.PolicyAction]string{
 // verdict writes what happens to a connection that p matches. All ways to match
 // a policy end here.
 func (n *nft) verdict(p api.Policy) string {
+	if p.Action == api.PolicyActionContinue {
+		return fmt.Sprintf(`log prefix "%s %s %s" group %d snaplen 128`, NotePrefix, p.Name, p.Action, LogGroup)
+	}
 	v, end := setTag(n.c, p.SetTag), verdicts[p.Action]
 	allowed := uint32(0)
 	if p.To != model.Firewall && model.IdentifiesApps(n.c) {
@@ -687,6 +757,12 @@ func (n *nft) services(names []string) []string {
 	return out
 }
 
+// otherFamily reports whether a match is only about the other kind of IP
+// addresses.
+func otherFamily(m string, v4 bool) bool {
+	return strings.Contains(m, "ip6 ") && v4 || strings.Contains(" "+m, " ip ") && !v4
+}
+
 func portAddr(p int) netip.Addr { return netip.AddrFrom4([4]byte{0, 0, byte(p >> 8), byte(p)}) }
 
 func portOf(a netip.Addr) int { b := a.As4(); return int(b[2])<<8 | int(b[3]) }
@@ -753,16 +829,20 @@ func (n *nft) nat(zones map[string]api.Zone) {
 			if a := model.Str(r.Address); a != "" {
 				dst = ip + " daddr " + a
 			}
-			for _, m := range n.match(r.Sources, nil, nil, "") {
-				if strings.HasPrefix(m, "ip ") && ip == "ip6" || strings.HasPrefix(m, "ip6 ") && ip == "ip" {
+			for _, m := range each(fromUsers(r.Name, r.Users, true), n.match(r.Sources, nil, nil, "")) {
+				if otherFamily(m, ip == "ip") {
 					continue
 				}
+				m += during(r.During)
 				n.line("    iifname %s meta nfproto %s %s %s%s%s dport %s dnat %s to %s", quoted(ifs), family, dst, m, n.tagged(r.Tags), r.Protocol, ports, ip, target)
 			}
 		}
 	}
 	n.guestRedirect()
 	n.prefixNat(zones, false)
+	for _, l := range n.proxyRedirects() {
+		n.line("    %s", l)
+	}
 	for _, f := range dstnatRules {
 		for _, l := range f(n.c) {
 			n.line("    %s", l)
@@ -823,6 +903,13 @@ func (n *nft) nat(zones map[string]api.Zone) {
 				}
 				sources = both
 			}
+			if len(model.List(r.Users)) > 0 {
+				i := 0
+				if !v4 {
+					i = 1
+				}
+				sources = each(fromUsers(r.Name, r.Users, false)[i:i+1], sources)
+			}
 			services := n.services(model.List(r.Services))
 			for _, f := range from {
 				if !v4 && strings.Contains(f, "ip saddr") {
@@ -830,7 +917,7 @@ func (n *nft) nat(zones map[string]api.Zone) {
 				}
 				for _, s := range sources {
 					for _, svc := range services {
-						n.line("    %soifname %s meta nfproto %s %s%s%s%s", f, quoted(z.Interfaces), family, s, svc, n.tagged(r.Tags), action)
+						n.line("    %soifname %s meta nfproto %s %s%s%s%s%s", f, quoted(z.Interfaces), family, s, svc, during(r.During), n.tagged(r.Tags), action)
 					}
 				}
 			}

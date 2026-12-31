@@ -40,7 +40,7 @@ line in the style of Cisco and Juniper both use one API.
 
 - **Routing**
 
-    BGP, OSPF, IS-IS, RIP, BFD, EVPN, VRFs and policy routes. [Routing](routing.md)
+    BGP, OSPF, IS-IS, RIP, BFD, EVPN, VRFs, and another way out for chosen traffic. [Routing](routing.md)
 
 - **Protection for the whole house**
 

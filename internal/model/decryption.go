@@ -72,7 +72,7 @@ const maxDecryptLabels = 128
 func DecryptWalk(c Config, from, to string) (ps []api.Policy, byApp bool) {
 	last, again := 0, false // again: what no app matches goes on to later policies
 	for _, p := range c.Policies {
-		if p.From != from || p.To != to || Bool(p.Disabled) {
+		if p.From != from || p.To != to || Bool(p.Disabled) || p.Action == api.PolicyActionContinue {
 			continue
 		}
 		ps = append(ps, p)
@@ -91,7 +91,7 @@ func DecryptWalk(c Config, from, to string) (ps []api.Policy, byApp bool) {
 func DecryptServersWalk(c Config, from, to string) (ps []api.Policy) {
 	last := 0
 	for _, p := range c.Policies {
-		if p.From != from || p.To != to || Bool(p.Disabled) {
+		if p.From != from || p.To != to || Bool(p.Disabled) || p.Action == api.PolicyActionContinue {
 			continue
 		}
 		ps = append(ps, p)

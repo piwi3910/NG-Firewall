@@ -230,7 +230,7 @@ func describe(path string) (string, error) {
 	if n.Description != "" {
 		fmt.Fprintf(&b, "%s: %s\n", n.Name, n.Description)
 	}
-	list := n.Children
+	list := n.Shown()
 	if n.Kind == schema.Leaf || n.Kind == schema.List {
 		list = []*schema.Node{n}
 	}

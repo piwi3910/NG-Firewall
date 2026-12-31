@@ -10,6 +10,7 @@ import (
 	"os/exec"
 	"slices"
 	"strings"
+	"time"
 
 	"github.com/piwi3910/NG-Firewall/internal/api"
 	"github.com/piwi3910/NG-Firewall/internal/apps"
@@ -94,6 +95,17 @@ var ownServices = []struct {
 }{
 	{api.ZoneAccessHttps, []string{"tcp"}, 443}, {api.ZoneAccessSsh, []string{"tcp"}, 22}, {api.ZoneAccessPing, []string{"icmp"}, 0},
 	{api.ZoneAccessDns, []string{"tcp", "udp"}, 53}, {api.ZoneAccessNtp, []string{"udp"}, 123},
+}
+
+// who names what an entry of the effective configuration comes from.
+func who(name string) string {
+	if s, ok := strings.CutPrefix(name, "std/"); ok {
+		return "Standard " + s
+	}
+	if s, ok := strings.CutPrefix(name, "net/"); ok {
+		return "Network translation " + s
+	}
+	return "Policy " + model.PolicyOf(name)
 }
 
 // Policy works out what the rules of c do with new traffic. It follows the
@@ -208,13 +220,17 @@ func Policy(c model.Config, contents objects.Contents, sys System, q Question) (
 	}
 	// The way out is chosen before addresses are translated.
 	var way *wayOut
+	sender := func(name string, users *[]string) bool {
+		return len(model.List(users)) == 0 || isUser(c, contents, api.Policy{Name: model.PolicyOf(name), Users: users}, q)
+	}
+	now := time.Now()
 	if !hop.Local {
 		way = chooseWay(c, sys, func(r api.PolicyRoute) bool {
-			return r.From == from && tagged(r.Tags) && sends(r.Sources) && within(r.Destinations, dst) && serves(c, model.List(r.Services), q.Protocol, port)
+			return (r.From == from || r.From == "") && (model.Str(r.To) == "" || *r.To == zoneOf(hop.Interface)) && sender(r.Name, r.Users) && model.Holds(c, r.During, now) && tagged(r.Tags) && sends(r.Sources) && within(r.Destinations, dst) && serves(c, model.List(r.Services), q.Protocol, port)
 		}, dst)
 	}
 	for _, r := range c.DestinationNat {
-		if model.Bool(r.Disabled) || !tagged(r.Tags) || r.From != from || string(r.Protocol) != q.Protocol || strings.Contains(r.Target, ":") != dst.Is6() {
+		if model.Bool(r.Disabled) || !tagged(r.Tags) || r.From != from || !sender(r.Name, r.Users) || !model.Holds(c, r.During, now) || string(r.Protocol) != q.Protocol || strings.Contains(r.Target, ":") != dst.Is6() {
 			continue
 		}
 		if !model.Forwards(c, r, port) || !sends(r.Sources) {
@@ -231,7 +247,7 @@ func Policy(c model.Config, contents objects.Contents, sys System, q Question) (
 		if p, _, err := model.PortRange(model.Str(r.TargetPort)); err == nil {
 			port = p
 		}
-		step("Port forward %s sends it to %s port %d", r.Name, dst, port)
+		step("%s sends it to %s port %d", who(r.Name), dst, port)
 		if hop, err = route(dst); err != nil {
 			return res, err
 		}
@@ -248,19 +264,51 @@ func Policy(c model.Config, contents objects.Contents, sys System, q Question) (
 		}
 	}
 
+	// mismatch says why a policy is not for this traffic.
+	mismatch := func(p api.Policy) (why []string) {
+		if !tagged(p.Tags) {
+			why = append(why, "tag")
+		}
+		if !sends(p.Sources) {
+			why = append(why, "source")
+		}
+		if !within(p.Destinations, dst) {
+			why = append(why, "destination")
+		}
+		if !serves(c, model.List(p.Services), q.Protocol, port) {
+			why = append(why, "service")
+		}
+		if !model.Holds(c, p.During, now) {
+			why = append(why, "time, because it only holds during "+strings.Join(*p.During, " or "))
+		}
+		if !sender(p.Name, p.Users) {
+			why = append(why, "user, because this sender is not known as "+strings.Join(*p.Users, " or "))
+		}
+		return why
+	}
+
 	published := ""
 	if hop.Local && dst == q.Destination && q.Protocol == "tcp" {
 		if l, ok := listener(c, from, in, dst, port); ok {
+			for _, p := range model.Before(c, l) {
+				if len(mismatch(p)) == 0 {
+					step("Policy %s matches", p.Name)
+					res.Policy = &p.Name
+					return decide(string(p.Action), "Policy %s decides: %s", p.Name, p.Action)
+				}
+			}
 			names := []string{}
 			for _, s := range l.All() {
-				names = append(names, s.Name)
+				if n := model.PolicyOf(s.Name); !slices.Contains(names, n) {
+					names = append(names, n)
+				}
 			}
 			published = strings.Join(names, " or ")
 			if sources := l.Sources(); !within(&sources, q.Source) {
-				step("Published service %s is not for this sender", published)
+				step("Policy %s is not for this sender", published)
 				published = ""
 			} else {
-				step("Goes to the reverse proxy, for the published service %s", published)
+				step("Policy %s sends it to servers. The firewall answers for them", published)
 				port = l.Local
 			}
 		}
@@ -304,25 +352,10 @@ func Policy(c model.Config, contents objects.Contents, sys System, q Question) (
 	// policy finds the first policy from here to a zone that matches.
 	policy := func(to string) bool {
 		for _, p := range c.Policies {
-			if model.Bool(p.Disabled) || p.From != from || p.To != to {
+			if model.Bool(p.Disabled) || p.From != from && p.From != "" || p.To != to && p.To != "" {
 				continue
 			}
-			var why []string
-			if !tagged(p.Tags) {
-				why = append(why, "tag")
-			}
-			if !sends(p.Sources) {
-				why = append(why, "source")
-			}
-			if !within(p.Destinations, dst) {
-				why = append(why, "destination")
-			}
-			if !serves(c, model.List(p.Services), q.Protocol, port) {
-				why = append(why, "service")
-			}
-			if users := model.List(p.Users); len(users) > 0 && !isUser(c, contents, p, q) {
-				why = append(why, "user, because this sender is not known as "+strings.Join(users, " or "))
-			}
+			why := mismatch(p)
 			if names := model.List(p.Apps); len(names) > 0 && len(why) == 0 {
 				if q.App == "" {
 					step("Policy %s decides only for these apps: %s. Test again with an app to include it", p.Name, strings.Join(names, ", "))
@@ -337,6 +370,10 @@ func Policy(c model.Config, contents objects.Contents, sys System, q Question) (
 				step("Policy %s does not match: %s", p.Name, strings.Join(why, ", "))
 				continue
 			}
+			if p.Action == api.PolicyActionContinue {
+				step("Policy %s writes it to the log and leaves the decision to the policies below", p.Name)
+				continue
+			}
 			step("Policy %s matches", p.Name)
 			switch model.PolicyIps(c, p) {
 			case api.IpsModeDetect:
@@ -349,7 +386,7 @@ func Policy(c model.Config, contents objects.Contents, sys System, q Question) (
 			if p.Action == "allow" {
 				sourceNat(c, func(r api.SourceNat) bool {
 					// The hardware address is gone when the packet leaves.
-					return within(r.Sources, q.Source) && within(r.Destinations, dst) && serves(c, model.List(r.Services), q.Protocol, port) && tagged(r.Tags)
+					return within(r.Sources, q.Source) && within(r.Destinations, dst) && serves(c, model.List(r.Services), q.Protocol, port) && tagged(r.Tags) && sender(r.Name, r.Users) && model.Holds(c, r.During, now)
 				}, step, from, to, q.Source)
 			}
 			_, _ = decide(string(p.Action), "Policy %s decides: %s", p.Name, p.Action)
@@ -364,7 +401,7 @@ func Policy(c model.Config, contents objects.Contents, sys System, q Question) (
 			return res, nil
 		}
 		if published != "" {
-			return decide("allow", "Published service %s answers there. Its own list of sources and the name that the visitor asks for decide as well", published)
+			return decide("allow", "Policy %s sends it to its servers. The name that the visitor asks for decides as well", published)
 		}
 		var access []api.ZoneAccess
 		for _, z := range c.Zones {
@@ -396,6 +433,9 @@ func Policy(c model.Config, contents objects.Contents, sys System, q Question) (
 
 	if policy(to) {
 		return res, nil
+	}
+	if model.Quiet(c, from, to) {
+		step("What is blocked between these zones does not go to the log")
 	}
 	return decide("deny", "No policy from %s to %s matches, so it is denied", from, to)
 }
@@ -434,7 +474,7 @@ func sourceNat(c model.Config, matches func(api.SourceNat) bool, step func(strin
 		inside, outside, prefix := model.PrefixNat(r)
 		a := model.Str(r.Address)
 		if model.Bool(r.Keep) {
-			step("Source NAT %s leaves the sender as it is", r.Name)
+			step("%s leaves the sender as it is", who(r.Name))
 			return
 		}
 		switch {
@@ -446,14 +486,20 @@ func sourceNat(c model.Config, matches func(api.SourceNat) bool, step func(strin
 			continue
 		}
 		if a != "" {
-			step("Source NAT %s changes the sender to %s", r.Name, a)
+			step("%s changes the sender to %s", who(r.Name), a)
 		} else if inside.IsValid() {
-			step("Source NAT %s changes the network of the sender to %s", r.Name, outside)
+			step("%s changes the network of the sender to %s", who(r.Name), outside)
 		} else {
-			step("Source NAT %s changes the sender to the address of the outgoing interface", r.Name)
+			step("%s changes the sender to the address of the outgoing interface", who(r.Name))
 		}
 		return
 	}
+}
+
+// Serves reports whether one of the services of c includes the traffic. No names
+// mean any service.
+func Serves(c model.Config, names []string, proto string, port int) bool {
+	return serves(c, names, proto, port)
 }
 
 // serves reports whether one of the services includes the traffic.

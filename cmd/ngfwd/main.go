@@ -198,8 +198,9 @@ func run(o options, sys *system.System, first func() model.Config) error {
 	names := &classify.Names{}
 	updates := update.NewManager(sys.Services)
 	shell := console.New(sys.Root, o.run, sys.Services)
+	words := server.NewKeywords()
 	var err error
-	e, err = engine.Open(o.state, sys, first, mon, wan, certificates, mods, signatures, ssh, decryption, web, filter, names, cen, clu, tele, helper, updates, guest, isolated, trap, fast, shell)
+	e, err = engine.Open(o.state, sys, first, mon, wan, certificates, mods, signatures, ssh, decryption, web, filter, names, cen, clu, tele, helper, updates, guest, isolated, trap, fast, shell, words)
 	if err != nil {
 		return err
 	}
@@ -283,6 +284,7 @@ func run(o options, sys *system.System, first func() model.Config) error {
 	s.Lines = linetest.New(filepath.Join(o.state, "lines.json"), e.Effective)
 	s.Lines.Active = clu.Active
 	decisions.App = names.Name
+	decisions.Keyword, s.Keywords = words.Of, words
 	s.Mobile, s.Ups, s.Clock = mobile.New(mon.Down), ups.New(sys.Services), clock.New(sys.Services)
 	s.Mobile.Active = clu.Active
 	mon.Power, mon.Redial = s.Ups.Power, s.Mobile.Redial

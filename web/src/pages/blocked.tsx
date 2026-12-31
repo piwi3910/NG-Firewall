@@ -4,6 +4,7 @@ import { useState } from "react";
 import { client, type Config, take, useAction, useDraft, useRights } from "../api";
 import { Feature, turn } from "../feature";
 import { type Field, Input, type Item } from "../form";
+import { outsideZones } from "../objects";
 import type { components } from "../schema";
 import { live as onFirewall, scope } from "../scope";
 import { Button, Cell, Dialog, Notice, PageHead, Panel, Table, when } from "../ui";
@@ -124,7 +125,7 @@ export function Blocked() {
         onChange={(c, v) => {
           turn(c, "blockAttackers", v === "on");
           // Where the firewall hides inside addresses is where the internet is.
-          if (v === "on" && c.blockAttackers && !c.blockAttackers.zones?.length) c.blockAttackers.zones = [...new Set(c.sourceNat.filter((n) => !n.disabled).map((n) => n.to))];
+          if (v === "on" && c.blockAttackers && !c.blockAttackers.zones?.length) c.blockAttackers.zones = [...outsideZones(c)];
         }}
       />
       {scope.kind !== "shared" && <Live config={config} />}

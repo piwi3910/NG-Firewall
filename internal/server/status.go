@@ -118,15 +118,42 @@ func (s *Server) GetPolicyStatus(ctx context.Context, _ api.GetPolicyStatusReque
 		return nil, fail(http.StatusServiceUnavailable, "The firewall rules are not loaded")
 	}
 	c, _ := s.engine.Running()
-	out := api.GetPolicyStatus200JSONResponse{}
-	for _, p := range c.Policies {
-		n := matches["policy_"+p.Name]
+	return api.GetPolicyStatus200JSONResponse(policyStatus(c, func(name string) (int64, bool) {
+		n, ok := matches["policy_"+name]
 		if s.Decryption != nil {
-			n += s.Decryption.Matches(p.Name)
+			n += s.Decryption.Matches(name)
 		}
-		out = append(out, api.PolicyStatus{Name: p.Name, Matches: n})
+		return n, ok
+	})), nil
+}
+
+// policyStatus lists the policies of c, as people entered them, with what the
+// counters say. The policies of a rule set follow the one that applies it.
+func policyStatus(c model.Config, count func(name string) (int64, bool)) []api.PolicyStatus {
+	out := []api.PolicyStatus{}
+	effective := model.Effective(c)
+	for _, p := range c.Policies {
+		if p.Action != api.PolicyActionApply {
+			if n, ok := count(p.Name); ok {
+				out = append(out, api.PolicyStatus{Name: p.Name, Matches: n})
+			}
+			continue
+		}
+		var all int64
+		at := len(out)
+		seen := map[string]bool{}
+		for _, r := range effective.Policies {
+			if strings.HasPrefix(r.Name, p.Name+".") && !seen[r.Name] {
+				seen[r.Name] = true
+				if n, ok := count(r.Name); ok {
+					out = append(out, api.PolicyStatus{Name: r.Name, Matches: n})
+					all += n
+				}
+			}
+		}
+		out = slices.Insert(out, at, api.PolicyStatus{Name: p.Name, Matches: all})
 	}
-	return out, nil
+	return out
 }
 
 func (s *Server) GetLeases(context.Context, api.GetLeasesRequestObject) (api.GetLeasesResponseObject, error) {

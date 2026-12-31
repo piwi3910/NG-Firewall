@@ -65,7 +65,7 @@ Everything that can follow `+"`set`"+`, made from the API specification of this 
 the setting `+"`vlan-id`"+` of an `+"`interface`"+` is written `+"`set interface guest vlan-id 20`"+`.
 
 `)
-	for _, n := range schema.Root.Children {
+	for _, n := range schema.Root.Shown() {
 		fmt.Fprintf(w, "## %s\n\n", n.Name)
 		if n.Description != "" {
 			fmt.Fprintf(w, "%s.\n\n", strings.TrimSuffix(inTable.Replace(n.Description), "."))
@@ -84,7 +84,7 @@ the setting `+"`vlan-id`"+` of an `+"`interface`"+` is written `+"`set interface
 }
 
 func settings(w io.Writer, n *schema.Node, prefix string) {
-	for _, x := range n.Children {
+	for _, x := range n.Shown() {
 		if n.Kind == schema.Collection && x.JSON == n.Key {
 			continue
 		}

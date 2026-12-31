@@ -41,7 +41,7 @@ func guarded(change func(*model.Config) error, guard engine.Guard) func(*model.C
 			return err
 		}
 		next := model.Clone(*c)
-		model.Normalize(&next)
+		model.Modernize(&next)
 		err := guard(old, next)
 		var m *central.Managed
 		if errors.As(err, &m) {

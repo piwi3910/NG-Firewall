@@ -143,7 +143,7 @@ The policy cannot name apps, and has to come before policies between the same zo
 - Earlier versions wrote `decrypt` for `tls open`. It still works.
 
 Zones with interfaces in a VRF cannot be opened or checked yet. Port forwards are only opened with
-`own-servers`. Policy routes apply to these connections too. Servers on the internet see the address of
-the firewall, and source NAT rules with a `from` zone do not apply. A
+`own-servers`. The way out of a policy applies to these connections too. Servers on the internet see the
+address of the firewall, and a change of the sender with a `from` zone does not apply. A
 connection to an exception is recognised by the name that the client asks for,
 which a malicious program can make up.

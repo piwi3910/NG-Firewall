@@ -492,7 +492,7 @@ func TestWarnings(t *testing.T) {
 		"set container x image a.example/x:1 interface eth1 address 192.168.1.9": "may not change",
 		"set ssh-server nas address 192.168.1.10 login root":                     "may not change",
 		"set alert x type webhook url https://evil.example":                      "may not change",
-		"set route-policy x from inside gateway 192.168.1.9":                     "takes another way",
+		"set policy guarded way-out interface eth0":                              "takes another way",
 		"set app erp domain erp.example.com":                                     "App erp changes",
 	} {
 		_, warn, err := plan(c, []string{cmd})

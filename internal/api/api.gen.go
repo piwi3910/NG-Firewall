@@ -2064,11 +2064,12 @@ func (e ErrorReason) Valid() bool {
 
 // Defines values for EventAction.
 const (
-	EventActionAlert  EventAction = "alert"
-	EventActionAllow  EventAction = "allow"
-	EventActionBlock  EventAction = "block"
-	EventActionDeny   EventAction = "deny"
-	EventActionReject EventAction = "reject"
+	EventActionAlert    EventAction = "alert"
+	EventActionAllow    EventAction = "allow"
+	EventActionBlock    EventAction = "block"
+	EventActionContinue EventAction = "continue"
+	EventActionDeny     EventAction = "deny"
+	EventActionReject   EventAction = "reject"
 )
 
 // Valid indicates whether the value is a known member of the EventAction enum.
@@ -2079,6 +2080,8 @@ func (e EventAction) Valid() bool {
 	case EventActionAllow:
 		return true
 	case EventActionBlock:
+		return true
+	case EventActionContinue:
 		return true
 	case EventActionDeny:
 		return true
@@ -2672,6 +2675,7 @@ func (e IpsExceptionAction) Valid() bool {
 const (
 	IpsModeBlock  IpsMode = "block"
 	IpsModeDetect IpsMode = "detect"
+	IpsModeOff    IpsMode = "off"
 )
 
 // Valid indicates whether the value is a known member of the IpsMode enum.
@@ -2680,6 +2684,8 @@ func (e IpsMode) Valid() bool {
 	case IpsModeBlock:
 		return true
 	case IpsModeDetect:
+		return true
+	case IpsModeOff:
 		return true
 	default:
 		return false
@@ -3078,15 +3084,21 @@ func (e PhoneRequestReach) Valid() bool {
 
 // Defines values for PolicyAction.
 const (
-	PolicyActionAllow  PolicyAction = "allow"
-	PolicyActionDeny   PolicyAction = "deny"
-	PolicyActionReject PolicyAction = "reject"
+	PolicyActionAllow    PolicyAction = "allow"
+	PolicyActionApply    PolicyAction = "apply"
+	PolicyActionContinue PolicyAction = "continue"
+	PolicyActionDeny     PolicyAction = "deny"
+	PolicyActionReject   PolicyAction = "reject"
 )
 
 // Valid indicates whether the value is a known member of the PolicyAction enum.
 func (e PolicyAction) Valid() bool {
 	switch e {
 	case PolicyActionAllow:
+		return true
+	case PolicyActionApply:
+		return true
+	case PolicyActionContinue:
 		return true
 	case PolicyActionDeny:
 		return true
@@ -3118,6 +3130,27 @@ func (e PolicyRoutePrefer) Valid() bool {
 	case PolicyRoutePreferOrder:
 		return true
 	case PolicyRoutePreferShare:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for PolicySenderUse.
+const (
+	PolicySenderUseAddress  PolicySenderUse = "address"
+	PolicySenderUseKeep     PolicySenderUse = "keep"
+	PolicySenderUseOutgoing PolicySenderUse = "outgoing"
+)
+
+// Valid indicates whether the value is a known member of the PolicySenderUse enum.
+func (e PolicySenderUse) Valid() bool {
+	switch e {
+	case PolicySenderUseAddress:
+		return true
+	case PolicySenderUseKeep:
+		return true
+	case PolicySenderUseOutgoing:
 		return true
 	default:
 		return false
@@ -3160,6 +3193,33 @@ func (e PolicyTls) Valid() bool {
 	case PolicyTlsOpen:
 		return true
 	case PolicyTlsOwnServers:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for PolicyWayOutPrefer.
+const (
+	PolicyWayOutPreferJitter  PolicyWayOutPrefer = "jitter"
+	PolicyWayOutPreferLatency PolicyWayOutPrefer = "latency"
+	PolicyWayOutPreferLoss    PolicyWayOutPrefer = "loss"
+	PolicyWayOutPreferOrder   PolicyWayOutPrefer = "order"
+	PolicyWayOutPreferShare   PolicyWayOutPrefer = "share"
+)
+
+// Valid indicates whether the value is a known member of the PolicyWayOutPrefer enum.
+func (e PolicyWayOutPrefer) Valid() bool {
+	switch e {
+	case PolicyWayOutPreferJitter:
+		return true
+	case PolicyWayOutPreferLatency:
+		return true
+	case PolicyWayOutPreferLoss:
+		return true
+	case PolicyWayOutPreferOrder:
+		return true
+	case PolicyWayOutPreferShare:
 		return true
 	default:
 		return false
@@ -3721,6 +3781,75 @@ func (e SdwanMeasureState) Valid() bool {
 	}
 }
 
+// Defines values for SendToMode.
+const (
+	SendToModeHttp           SendToMode = "http"
+	SendToModeHttps          SendToMode = "https"
+	SendToModeTcp            SendToMode = "tcp"
+	SendToModeTls            SendToMode = "tls"
+	SendToModeTlsPassthrough SendToMode = "tls-passthrough"
+)
+
+// Valid indicates whether the value is a known member of the SendToMode enum.
+func (e SendToMode) Valid() bool {
+	switch e {
+	case SendToModeHttp:
+		return true
+	case SendToModeHttps:
+		return true
+	case SendToModeTcp:
+		return true
+	case SendToModeTls:
+		return true
+	case SendToModeTlsPassthrough:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for ServerPoolBalance.
+const (
+	ServerPoolBalanceLeastConnections ServerPoolBalance = "least-connections"
+	ServerPoolBalanceRoundRobin       ServerPoolBalance = "round-robin"
+	ServerPoolBalanceSource           ServerPoolBalance = "source"
+)
+
+// Valid indicates whether the value is a known member of the ServerPoolBalance enum.
+func (e ServerPoolBalance) Valid() bool {
+	switch e {
+	case ServerPoolBalanceLeastConnections:
+		return true
+	case ServerPoolBalanceRoundRobin:
+		return true
+	case ServerPoolBalanceSource:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for ServerPoolServerTls.
+const (
+	ServerPoolServerTlsNoVerify ServerPoolServerTls = "no-verify"
+	ServerPoolServerTlsNone     ServerPoolServerTls = "none"
+	ServerPoolServerTlsVerify   ServerPoolServerTls = "verify"
+)
+
+// Valid indicates whether the value is a known member of the ServerPoolServerTls enum.
+func (e ServerPoolServerTls) Valid() bool {
+	switch e {
+	case ServerPoolServerTlsNoVerify:
+		return true
+	case ServerPoolServerTlsNone:
+		return true
+	case ServerPoolServerTlsVerify:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for ServiceProtocol.
 const (
 	ServiceProtocolAh    ServiceProtocol = "ah"
@@ -4069,6 +4198,39 @@ func (e TimeKeyType) Valid() bool {
 	case TimeKeyTypeSha1:
 		return true
 	case TimeKeyTypeSha256:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for TimePeriodDays.
+const (
+	TimePeriodDaysFriday    TimePeriodDays = "friday"
+	TimePeriodDaysMonday    TimePeriodDays = "monday"
+	TimePeriodDaysSaturday  TimePeriodDays = "saturday"
+	TimePeriodDaysSunday    TimePeriodDays = "sunday"
+	TimePeriodDaysThursday  TimePeriodDays = "thursday"
+	TimePeriodDaysTuesday   TimePeriodDays = "tuesday"
+	TimePeriodDaysWednesday TimePeriodDays = "wednesday"
+)
+
+// Valid indicates whether the value is a known member of the TimePeriodDays enum.
+func (e TimePeriodDays) Valid() bool {
+	switch e {
+	case TimePeriodDaysFriday:
+		return true
+	case TimePeriodDaysMonday:
+		return true
+	case TimePeriodDaysSaturday:
+		return true
+	case TimePeriodDaysSunday:
+		return true
+	case TimePeriodDaysThursday:
+		return true
+	case TimePeriodDaysTuesday:
+		return true
+	case TimePeriodDaysWednesday:
 		return true
 	default:
 		return false
@@ -5812,13 +5974,16 @@ type Config struct {
 	// NetworkAccounts Names and passwords for Wi-Fi and network sockets, checked by the RADIUS server
 	NetworkAccounts *[]NetworkAccount `json:"networkAccounts,omitempty"`
 
+	// NetworkTranslations Translate whole networks one to one, in both directions
+	NetworkTranslations *[]NetworkTranslation `json:"networkTranslations,omitempty"`
+
 	// NotificationRules If this happens, then tell these alerts
 	NotificationRules *[]NotificationRule `json:"notificationRules,omitempty"`
 
 	// Ntp Time service. Zones with ntp access can use this firewall as their time server
 	Ntp Ntp `json:"ntp"`
 
-	// Policies Rules for traffic between zones. The first match decides; no match is denied
+	// Policies What happens to traffic. The first match decides; no match is denied
 	Policies []Policy `json:"policies"`
 
 	// PolicyRoutes Send chosen traffic another way than the routing table says. The first match decides
@@ -5848,11 +6013,17 @@ type Config struct {
 	// Routing Routing protocols
 	Routing *Routing `json:"routing,omitempty"`
 
+	// RuleSets Policies to use in several places. A policy with the action apply runs them between its own zones
+	RuleSets *[]RuleSet `json:"ruleSets,omitempty"`
+
 	// Schedules Actions at set times
 	Schedules *[]Schedule `json:"schedules,omitempty"`
 
 	// Sdwan Several internet lines used as one, and tunnels between sites that follow the best of them
 	Sdwan *Sdwan `json:"sdwan,omitempty"`
+
+	// ServerPools Inside servers that share work. Policies send traffic to them through the reverse proxy and load balancer
+	ServerPools *[]ServerPool `json:"serverPools,omitempty"`
 
 	// Services Named protocols and ports, besides those that every firewall knows. An own service takes the place of a known one with the same name
 	Services []Service `json:"services"`
@@ -5868,6 +6039,9 @@ type Config struct {
 
 	// SshServers Servers that users reach through the SSH bastion
 	SshServers *[]SshServer `json:"sshServers,omitempty"`
+
+	// Standards What holds between two zones where a policy says nothing else. For each setting, the first standard that has it decides
+	Standards *[]Standard `json:"standards,omitempty"`
 
 	// Subnets The address plan, network by network. A subnet inside another one belongs to it. Its name can stand for its addresses wherever an address object can. A central server gives its plan to all firewalls
 	Subnets *[]Subnet `json:"subnets,omitempty"`
@@ -5891,6 +6065,9 @@ type Config struct {
 	// TimeKeys Keys that this firewall shares with other time servers and with devices that ask it for the time
 	TimeKeys *[]TimeKey `json:"timeKeys,omitempty"`
 
+	// TimeRanges Named times, such as school days, for policies that only hold then. Schedules are something else, they run actions
+	TimeRanges *[]TimeRange `json:"timeRanges,omitempty"`
+
 	// TimeSources Time sources with settings of their own, such as a signed time server or a GPS receiver. They count next to the plain time servers
 	TimeSources *[]TimeSource `json:"timeSources,omitempty"`
 
@@ -5906,7 +6083,7 @@ type Config struct {
 	// Vrfs Separate routing tables. Interfaces in one do not see the routes of others, and may use the same addresses
 	Vrfs *[]Vrf `json:"vrfs,omitempty"`
 
-	// WebFirewall Looks for attacks in requests to published services. Each service chooses its own protection
+	// WebFirewall Looks for attacks in requests to web servers. Policies choose which requests, how strict and with which exceptions
 	WebFirewall *WebFirewall `json:"webFirewall,omitempty"`
 
 	// Zones Groups of interfaces with the same level of trust
@@ -6397,6 +6574,9 @@ type DestinationNat struct {
 	// Disabled Skip this rule
 	Disabled *bool `json:"disabled,omitempty"`
 
+	// During Set by policies
+	During *[]string `json:"during,omitempty"`
+
 	// From Zone where the traffic comes in
 	From string `json:"from"`
 
@@ -6420,6 +6600,9 @@ type DestinationNat struct {
 
 	// TargetPort Inside port. Empty keeps the original
 	TargetPort *string `json:"targetPort,omitempty"`
+
+	// Users Set by policies
+	Users *[]string `json:"users,omitempty"`
 }
 
 // DestinationNatProtocol Protocol
@@ -6965,6 +7148,9 @@ type Draft struct {
 	// Problems What has to be fixed before this draft can be committed
 	Problems []Problem `json:"problems"`
 	Revision int       `json:"revision"`
+
+	// ServerZones For policies that send traffic to servers without naming a zone, the zone where the servers are. A policy is missing where nothing tells
+	ServerZones *map[string]string `json:"serverZones,omitempty"`
 }
 
 // DraftUpdate defines model for DraftUpdate.
@@ -7102,7 +7288,7 @@ type ErrorReason string
 
 // Event defines model for Event.
 type Event struct {
-	// Action What happened to the traffic. An alert lets it pass
+	// Action What happened to the traffic. An alert lets it pass, and continue leaves the decision to the policies below
 	Action *EventAction `json:"action,omitempty"`
 
 	// App App the connection belongs to
@@ -7196,7 +7382,7 @@ type Event struct {
 	User *string `json:"user,omitempty"`
 }
 
-// EventAction What happened to the traffic. An alert lets it pass
+// EventAction What happened to the traffic. An alert lets it pass, and continue leaves the decision to the policies below
 type EventAction string
 
 // EventDirection How the device is involved. With in, others connect to it
@@ -8065,7 +8251,7 @@ type IpsEngine struct {
 	// Failed Signatures the engine did not understand
 	Failed *int `json:"failed,omitempty"`
 
-	// Mode Look for attacks in allowed traffic. Detect only raises alerts, block also stops the connection. Needs ips enabled
+	// Mode Look for attacks in allowed traffic. Detect only raises alerts, block also stops the connection. Needs ips enabled. Off is for a policy that differs from the standard between its zones
 	Mode    IpsMode `json:"mode"`
 	Running bool    `json:"running"`
 
@@ -8088,7 +8274,7 @@ type IpsException struct {
 // IpsExceptionAction Ignore turns the signature off, detect only raises an alert, block stops traffic where a policy blocks
 type IpsExceptionAction string
 
-// IpsMode Look for attacks in allowed traffic. Detect only raises alerts, block also stops the connection. Needs ips enabled
+// IpsMode Look for attacks in allowed traffic. Detect only raises alerts, block also stops the connection. Needs ips enabled. Off is for a policy that differs from the standard between its zones
 type IpsMode string
 
 // IpsSeverity defines model for IpsSeverity.
@@ -8660,6 +8846,30 @@ type NetworkMap struct {
 	Networks []MapInterface `json:"networks"`
 }
 
+// NetworkTranslation defines model for NetworkTranslation.
+type NetworkTranslation struct {
+	// Description Free text
+	Description *string `json:"description,omitempty"`
+
+	// Disabled Skip this translation
+	Disabled *bool `json:"disabled,omitempty"`
+
+	// From Zone of the inside network. Empty means any
+	From *string `json:"from,omitempty"`
+
+	// Inside Network to translate one to one, such as fd00:1::/56. Each device keeps an address of its own, and can be reached under it
+	Inside string `json:"inside"`
+
+	// Name Letters, digits, dash and underscore, starting with a letter
+	Name Name `json:"name"`
+
+	// Outside Network of the same size that others see instead of the inside prefix
+	Outside string `json:"outside"`
+
+	// To Zone where the traffic leaves
+	To string `json:"to"`
+}
+
 // NewPassword defines model for NewPassword.
 type NewPassword struct {
 	Password string `json:"password"`
@@ -8907,7 +9117,7 @@ type PhoneVpn struct {
 
 // Policy defines model for Policy.
 type Policy struct {
-	// Action Deny drops silently, reject tells the sender
+	// Action Apply runs the policies of a rule set here and then goes on with the policies below. Deny drops silently, reject tells the sender. Continue leaves the decision to the policies below. It only sets the way out, the sender or the server, or writes to the log
 	Action PolicyAction `json:"action"`
 
 	// AddSourceMinutes How long the source is remembered after its last matching connection. Empty means 60
@@ -8925,25 +9135,40 @@ type Policy struct {
 	// Description Free text
 	Description *string `json:"description,omitempty"`
 
-	// Destinations Address objects the traffic goes to. Empty means any
+	// Destinations Address objects the traffic goes to. Empty means any. With send-to, the addresses of the firewall that the sender uses
 	Destinations *[]string `json:"destinations,omitempty"`
 
 	// Disabled Skip this policy
 	Disabled *bool `json:"disabled,omitempty"`
 
-	// From Zone where the traffic comes in
+	// During Time ranges in which this policy holds, one of them. Outside those it is skipped, and what it allowed is judged again. Empty means always
+	During *[]string `json:"during,omitempty"`
+
+	// From Zone where the traffic comes in. Only with the action continue it can be empty
 	From string `json:"from"`
 
-	// Ips Look for attacks in allowed traffic. Detect only raises alerts, block also stops the connection. Needs ips enabled
+	// Ips Look for attacks in allowed traffic. Detect only raises alerts, block also stops the connection. Needs ips enabled. Off is for a policy that differs from the standard between its zones
 	Ips *IpsMode `json:"ips,omitempty"`
 
 	// Log Write a log entry for each new connection
 	Log *bool `json:"log,omitempty"`
 
+	// LogKeyword Word of your own that comes with the log entries, to find them by
+	LogKeyword *string `json:"logKeyword,omitempty"`
+
 	// Name Letters, digits, dash and underscore, starting with a letter
 	Name Name `json:"name"`
 
-	// Services Service objects. Empty means any
+	// RuleSet Rule set to apply here, for the action apply
+	RuleSet *string `json:"ruleSet,omitempty"`
+
+	// SendTo Send the traffic to inside servers instead, to one address or to a pool
+	SendTo *SendTo `json:"sendTo,omitempty"`
+
+	// Sender The sender that the other side sees
+	Sender *PolicySender `json:"sender,omitempty"`
+
+	// Services Service objects. Empty means any. With send-to, the ports that the sender uses
 	Services *[]string `json:"services,omitempty"`
 
 	// SetTag Tag for the connections that match, in place of the one they have. The way out is chosen before, so use a tagging rule for that
@@ -8962,14 +9187,20 @@ type Policy struct {
 	// certificates on this firewall, so visitors need nothing. Empty leaves them closed
 	Tls *PolicyTls `json:"tls,omitempty"`
 
-	// To Zone where the traffic leaves, or firewall for traffic to the firewall itself. Such policies come before the access settings of the zone
+	// To With send-to, the zone of the servers, which can be empty. Zone where the traffic leaves, or firewall for traffic to the firewall itself. Such policies come before the access settings of the zone
 	To string `json:"to"`
 
 	// Users Users and groups whose devices the traffic comes from. Empty means any. An unknown device never matches
 	Users *[]string `json:"users,omitempty"`
+
+	// WayOut Send the traffic another way than the routing table says. Without destinations this is only for what the default route reaches, so other inside networks stay reachable
+	WayOut *PolicyWayOut `json:"wayOut,omitempty"`
+
+	// WebFirewall Look for attacks in the requests, such as SQL injection. Needs a pool with https or http
+	WebFirewall *PolicyWebFirewall `json:"webFirewall,omitempty"`
 }
 
-// PolicyAction Deny drops silently, reject tells the sender
+// PolicyAction Apply runs the policies of a rule set here and then goes on with the policies below. Deny drops silently, reject tells the sender. Continue leaves the decision to the policies below. It only sets the way out, the sender or the server, or writes to the log
 type PolicyAction string
 
 // PolicyRoute defines model for PolicyRoute.
@@ -8982,6 +9213,9 @@ type PolicyRoute struct {
 
 	// Disabled Skip this policy route
 	Disabled *bool `json:"disabled,omitempty"`
+
+	// During Set by policies
+	During *[]string `json:"during,omitempty"`
 
 	// From Zone where the traffic comes in
 	From string `json:"from"`
@@ -9021,14 +9255,35 @@ type PolicyRoute struct {
 
 	// Tags Tags of the traffic, one of them. Empty means any
 	Tags *[]string `json:"tags,omitempty"`
+
+	// To Set by policies: zone where the routing table sends it
+	To *string `json:"to,omitempty"`
+
+	// Users Set by policies
+	Users *[]string `json:"users,omitempty"`
 }
 
 // PolicyRoutePrefer How to choose between the lines that are good enough. Empty means the first in the list. Share divides the connections by the weight of the lines
 type PolicyRoutePrefer string
 
+// PolicySender The sender that the other side sees
+type PolicySender struct {
+	// Address IPv4 or IPv6 address to use
+	Address *string `json:"address,omitempty"`
+
+	// Ipv6 Outgoing also for IPv6. Only for connections that give no prefix for the inside networks, such as a backup line
+	Ipv6 *bool `json:"ipv6,omitempty"`
+
+	// Use Outgoing is the address of the port where the traffic leaves, address is the one given here, keep leaves the sender as it is
+	Use *PolicySenderUse `json:"use,omitempty"`
+}
+
+// PolicySenderUse Outgoing is the address of the port where the traffic leaves, address is the one given here, keep leaves the sender as it is
+type PolicySenderUse string
+
 // PolicyStatus defines model for PolicyStatus.
 type PolicyStatus struct {
-	// Matches New connections that matched
+	// Matches New connections that matched. A policy is missing where this is not known, such as when several share a port of the firewall
 	Matches int64  `json:"matches"`
 	Name    string `json:"name"`
 }
@@ -9091,6 +9346,45 @@ type PolicyTestResult struct {
 // of this firewall. own-servers does that for connections to your own servers with the
 // certificates on this firewall, so visitors need nothing. Empty leaves them closed
 type PolicyTls string
+
+// PolicyWayOut Send the traffic another way than the routing table says. Without destinations this is only for what the default route reaches, so other inside networks stay reachable
+type PolicyWayOut struct {
+	// Gateway Next router. Leave it empty for an interface that knows its own
+	Gateway *string `json:"gateway,omitempty"`
+
+	// Interface Interface to leave through, for tunnels, PPPoE and DHCP
+	Interface *string `json:"interface,omitempty"`
+
+	// Lines SD-WAN lines to choose from, instead of a gateway or interface. Traffic to other sites uses the tunnels over these lines. Over lines that are an interface, IPv6 traffic to the internet is only steered with strict, because its addresses belong to one provider
+	Lines *[]string `json:"lines,omitempty"`
+
+	// Normal Follow the routing table
+	Normal *bool `json:"normal,omitempty"`
+
+	// Prefer How to choose between the lines that are good enough. Empty means the first in the list. Share divides the connections by the weight of the lines
+	Prefer *PolicyWayOutPrefer `json:"prefer,omitempty"`
+
+	// Quality What a line must offer. A line that does not is only used when no other does
+	Quality *string `json:"quality,omitempty"`
+
+	// Site Hub that all this traffic goes through, such as to use its internet connection. Without lines, all lines can carry it
+	Site *string `json:"site,omitempty"`
+
+	// Strict Drop the traffic while this way out is down. Otherwise it follows the routing table meanwhile
+	Strict *bool `json:"strict,omitempty"`
+}
+
+// PolicyWayOutPrefer How to choose between the lines that are good enough. Empty means the first in the list. Share divides the connections by the weight of the lines
+type PolicyWayOutPrefer string
+
+// PolicyWebFirewall Look for attacks in the requests, such as SQL injection. Needs a pool with https or http
+type PolicyWebFirewall struct {
+	// Mode Detect only writes to the log what it would stop, block stops it
+	Mode *WebFirewallMode `json:"mode,omitempty"`
+
+	// Profile How to look. Empty means the first level without exceptions
+	Profile *string `json:"profile,omitempty"`
+}
 
 // PowerRequest defines model for PowerRequest.
 type PowerRequest struct {
@@ -9253,6 +9547,9 @@ type PublishedService struct {
 	// Address Address of the firewall it is offered on. Empty means any
 	Address *string `json:"address,omitempty"`
 
+	// After Set by policies: those that refuse traffic before
+	After *[]string `json:"after,omitempty"`
+
 	// Balance How to choose a server. Source keeps a visitor on one server by address. Empty means round-robin
 	Balance *PublishedServiceBalance `json:"balance,omitempty"`
 
@@ -9279,6 +9576,9 @@ type PublishedService struct {
 
 	// Log Write a log entry for each request or connection
 	Log *bool `json:"log,omitempty"`
+
+	// LogKeyword Set by policies
+	LogKeyword *string `json:"logKeyword,omitempty"`
 
 	// Mode https and http look at each request and can share a port by host name. tls removes the
 	// encryption from any other protocol. tls-passthrough chooses by host name and leaves the
@@ -9796,6 +10096,18 @@ type RoutingNeighbor struct {
 // RoutingNeighborProtocol defines model for RoutingNeighbor.Protocol.
 type RoutingNeighborProtocol string
 
+// RuleSet defines model for RuleSet.
+type RuleSet struct {
+	// Description Free text
+	Description *string `json:"description,omitempty"`
+
+	// Name Letters, digits, dash and underscore, starting with a letter
+	Name Name `json:"name"`
+
+	// Policies Like the other policies. An empty zone is that of the place where the set is applied. Otherwise the policy only counts where the zones are the same
+	Policies []Policy `json:"policies"`
+}
+
 // SafeSearch Make search engines leave out explicit results
 type SafeSearch struct {
 	// Bing Bing
@@ -10021,6 +10333,75 @@ type SdwanTunnelStatus struct {
 	Site       string `json:"site"`
 }
 
+// SendTo Send the traffic to inside servers instead, to one address or to a pool
+type SendTo struct {
+	// Address Inside IPv4 or IPv6 address to forward to
+	Address *string `json:"address,omitempty"`
+
+	// Certificate Certificate to show
+	Certificate *string `json:"certificate,omitempty"`
+
+	// HostNames Names it answers to, such as www.example.com or *.example.com. Empty means any
+	HostNames *[]string `json:"hostNames,omitempty"`
+
+	// Mode For a pool. https and http look at each request and can share a port by host name. tls
+	// removes the encryption from any other protocol. tls-passthrough chooses by host name and
+	// leaves the encryption alone. tcp forwards everything. Empty means https with a
+	// certificate and tcp without
+	Mode *SendToMode `json:"mode,omitempty"`
+
+	// Path Only requests below this path, such as /shop, for https and http
+	Path *string `json:"path,omitempty"`
+
+	// Pool Servers that share the work. The firewall answers for them
+	Pool *string `json:"pool,omitempty"`
+
+	// Port Port at the address, such as 8080. Empty keeps the original
+	Port *string `json:"port,omitempty"`
+
+	// RedirectHttp Also listen on port 80 and send visitors to https
+	RedirectHttp *bool `json:"redirectHttp,omitempty"`
+}
+
+// SendToMode For a pool. https and http look at each request and can share a port by host name. tls
+// removes the encryption from any other protocol. tls-passthrough chooses by host name and
+// leaves the encryption alone. tcp forwards everything. Empty means https with a
+// certificate and tcp without
+type SendToMode string
+
+// ServerPool defines model for ServerPool.
+type ServerPool struct {
+	// Balance How to choose a server. Source keeps a visitor on one server by address. Empty means round-robin
+	Balance *ServerPoolBalance `json:"balance,omitempty"`
+
+	// Description Free text
+	Description *string `json:"description,omitempty"`
+
+	// HealthPath Path that must answer with 2xx or 3xx, such as /health, for https and http. Empty only checks if the server accepts connections
+	HealthPath *string `json:"healthPath,omitempty"`
+
+	// HealthSeconds Time between health checks. Empty means 5
+	HealthSeconds *int `json:"healthSeconds,omitempty"`
+
+	// Name Letters, digits, dash and underscore, starting with a letter
+	Name Name `json:"name"`
+
+	// ServerTls Encryption to the servers. Verify needs a certificate that Debian trusts. Empty means none
+	ServerTls *ServerPoolServerTls `json:"serverTls,omitempty"`
+
+	// Servers Inside servers that share the work
+	Servers []PublishedServer `json:"servers"`
+
+	// Sticky Keep a visitor on one server with a cookie, for https and http
+	Sticky *bool `json:"sticky,omitempty"`
+}
+
+// ServerPoolBalance How to choose a server. Source keeps a visitor on one server by address. Empty means round-robin
+type ServerPoolBalance string
+
+// ServerPoolServerTls Encryption to the servers. Verify needs a certificate that Debian trusts. Empty means none
+type ServerPoolServerTls string
+
 // Service defines model for Service.
 type Service struct {
 	// Description Free text
@@ -10225,6 +10606,9 @@ type SourceNat struct {
 	// Disabled Skip this rule
 	Disabled *bool `json:"disabled,omitempty"`
 
+	// During Set by policies
+	During *[]string `json:"during,omitempty"`
+
 	// From Zone where the traffic comes in. Empty means any
 	From *string `json:"from,omitempty"`
 
@@ -10254,6 +10638,9 @@ type SourceNat struct {
 
 	// To Zone where the traffic leaves
 	To string `json:"to"`
+
+	// Users Set by policies
+	Users *[]string `json:"users,omitempty"`
 }
 
 // SpeedTest defines model for SpeedTest.
@@ -10392,6 +10779,39 @@ type SshSession struct {
 
 // SshSessionKind defines model for SshSession.Kind.
 type SshSessionKind string
+
+// Standard defines model for Standard.
+type Standard struct {
+	// Description Free text
+	Description *string `json:"description,omitempty"`
+
+	// Disabled Skip this standard
+	Disabled *bool `json:"disabled,omitempty"`
+
+	// From Zone where the traffic comes in. Empty means any
+	From *string `json:"from,omitempty"`
+
+	// Ips Look for attacks in allowed traffic. Detect only raises alerts, block also stops the connection. Needs ips enabled. Off is for a policy that differs from the standard between its zones
+	Ips *IpsMode `json:"ips,omitempty"`
+
+	// LogKeyword Word of your own that comes with the log entries, to find them by
+	LogKeyword *string `json:"logKeyword,omitempty"`
+
+	// Name Letters, digits, dash and underscore, starting with a letter
+	Name Name `json:"name"`
+
+	// Quiet Do not log what is blocked between these zones because no policy allows it
+	Quiet *bool `json:"quiet,omitempty"`
+
+	// Sender The sender that the other side sees
+	Sender *PolicySender `json:"sender,omitempty"`
+
+	// To Zone where the traffic leaves, or firewall for traffic to the firewall itself
+	To string `json:"to"`
+
+	// WayOut Send the traffic another way than the routing table says. Without destinations this is only for what the default route reaches, so other inside networks stay reachable
+	WayOut *PolicyWayOut `json:"wayOut,omitempty"`
+}
 
 // Status defines model for Status.
 type Status struct {
@@ -10758,6 +11178,36 @@ type TimeKey struct {
 
 // TimeKeyType How answers are signed. Both sides use the same. Older equipment often knows only sha1 or md5
 type TimeKeyType string
+
+// TimePeriod defines model for TimePeriod.
+type TimePeriod struct {
+	// Days Days on which it starts. Empty means every day
+	Days *[]TimePeriodDays `json:"days,omitempty"`
+
+	// End Such as 15:30. A time before the start is on the next day. Empty means midnight at the end of the day
+	End *string `json:"end,omitempty"`
+
+	// Name Letters, digits, dash and underscore, starting with a letter
+	Name Name `json:"name"`
+
+	// Start Such as 08:00. Empty means midnight
+	Start *string `json:"start,omitempty"`
+}
+
+// TimePeriodDays defines model for TimePeriod.Days.
+type TimePeriodDays string
+
+// TimeRange defines model for TimeRange.
+type TimeRange struct {
+	// Description Free text
+	Description *string `json:"description,omitempty"`
+
+	// Name Letters, digits, dash and underscore, starting with a letter
+	Name Name `json:"name"`
+
+	// Periods Times of the week, in the time zone of the firewall. The range holds in each of them
+	Periods []TimePeriod `json:"periods"`
+}
 
 // TimeReceiver defines model for TimeReceiver.
 type TimeReceiver struct {
@@ -11532,10 +11982,13 @@ type WebFinding struct {
 // WebFindingPlace Where in the request
 type WebFindingPlace string
 
-// WebFirewall Looks for attacks in requests to published services. Each service chooses its own protection
+// WebFirewall Looks for attacks in requests to web servers. Policies choose which requests, how strict and with which exceptions
 type WebFirewall struct {
 	// OnFailure What happens to requests while the inspection starts or is down. With deny, visitors of protected services get an error. Empty means allow
 	OnFailure *WebFirewallOnFailure `json:"onFailure,omitempty"`
+
+	// Profiles Ways to look for attacks, for use in policies
+	Profiles *[]WebFirewallProfile `json:"profiles,omitempty"`
 }
 
 // WebFirewallOnFailure What happens to requests while the inspection starts or is down. With deny, visitors of protected services get an error. Empty means allow
@@ -11546,6 +11999,24 @@ type WebFirewallApp string
 
 // WebFirewallMode Detect only writes to the log what it would stop, block stops it
 type WebFirewallMode string
+
+// WebFirewallProfile defines model for WebFirewallProfile.
+type WebFirewallProfile struct {
+	// Apps Applications that run there, for their ready-made exceptions
+	Apps *[]WebFirewallApp `json:"apps,omitempty"`
+
+	// Description Free text
+	Description *string `json:"description,omitempty"`
+
+	// Exceptions Normal requests that were taken for an attack
+	Exceptions *[]WebFirewallRuleException `json:"exceptions,omitempty"`
+
+	// Level How suspicious to be. Each level finds more attacks and also stops more normal requests. Empty means 1
+	Level *int `json:"level,omitempty"`
+
+	// Name Letters, digits, dash and underscore, starting with a letter
+	Name Name `json:"name"`
+}
 
 // WebFirewallProtection Look for attacks in the requests, such as SQL injection, for https and http
 type WebFirewallProtection struct {

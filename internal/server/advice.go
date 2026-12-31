@@ -104,7 +104,8 @@ func (s *Server) advice(c model.Config, span string, now time.Time) []api.Report
 	// A list that was cut short does not tell how many ports there were.
 	whole := lists[1].Total <= len(lists[1].Rows)
 	for _, p := range c.Policies {
-		if model.Bool(p.Disabled) || p.To == model.Firewall {
+		// The reports know a policy by what it decided, and published services by their own log.
+		if model.Bool(p.Disabled) || p.To == model.Firewall || p.Action == api.PolicyActionContinue || p.Action == api.PolicyActionApply || p.SendTo != nil && model.Str(p.SendTo.Pool) != "" {
 			continue
 		}
 		w, seen := used[p.Name]
