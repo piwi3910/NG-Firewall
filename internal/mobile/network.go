@@ -10,6 +10,7 @@ import (
 	"os/exec"
 	"slices"
 	"strings"
+	"time"
 )
 
 // metric is above that of all other routes, so a mobile connection is used
@@ -32,6 +33,12 @@ func ip(ctx context.Context, args ...string) ([]byte, error) {
 		return nil, fmt.Errorf("ip %s: %s", strings.Join(args, " "), strings.TrimSpace(string(e.Stderr)))
 	}
 	return out, err
+}
+
+// whole lets a clean-up go on to its end when ctx ends. What it leaves behind
+// would keep taking traffic.
+func whole(ctx context.Context) (context.Context, context.CancelFunc) {
+	return context.WithTimeout(context.WithoutCancel(ctx), 20*time.Second)
 }
 
 // setUp gives the interface the address of the data connection.
@@ -119,6 +126,8 @@ func listen(dev string, s six) error {
 
 // tearDown takes the interface out of use. It can be gone already.
 func tearDown(ctx context.Context, dev string) {
+	ctx, cancel := whole(ctx)
+	defer cancel()
 	for _, a := range [][]string{{"-4", "address", "flush", "dev", dev}, {"-6", "address", "flush", "dev", dev}, {"link", "set", dev, "down"}} {
 		if _, err := ip(ctx, a...); err != nil {
 			slog.Debug("taking down a mobile connection", "error", err)
@@ -130,6 +139,8 @@ func tearDown(ctx context.Context, dev string) {
 // exists, or stops doing so.
 func take(ctx context.Context, dev string, b bearer, on bool) error {
 	if !on {
+		ctx, cancel := whole(ctx)
+		defer cancel()
 		for _, family := range []string{"-4", "-6"} {
 			// It fails when the interface went down, which removes the route too.
 			if _, err := ip(ctx, family, "route", "del", "default", "dev", dev, "table", takenTable); err != nil {

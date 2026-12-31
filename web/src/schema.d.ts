@@ -4267,6 +4267,8 @@ export interface components {
             enabled: boolean;
             /** @description False means connections pass without acceleration */
             running: boolean;
+            /** @description The other member of the cluster has the lines and accelerates */
+            reserve?: boolean;
             sites: components["schemas"]["AccelerationSite"][];
             /** @description Accelerated now */
             connections: number;

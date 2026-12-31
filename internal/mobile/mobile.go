@@ -185,6 +185,8 @@ func (l *line) end() {
 
 // hangUp ends the data connection.
 func (l *line) hangUp(ctx context.Context) {
+	ctx, cancel := whole(ctx)
+	defer cancel()
 	if l.up && l.bus != nil && l.path != "" {
 		if err := disconnect(ctx, l.bus, l.path); err != nil {
 			slog.Warn("the modem does not disconnect", "interface", l.i.Name, "error", err)
@@ -331,6 +333,9 @@ func (l *line) modem(ctx context.Context, s *api.MobileStatus) error {
 	quick, cancel := context.WithTimeout(ctx, 10*time.Second)
 	defer cancel()
 	m, err := find(quick, l.bus, l.i.Name)
+	if ctx.Err() != nil {
+		return ctx.Err() // that says nothing about the modem, and end cleans up
+	}
 	if err != nil {
 		s.State = "no modem"
 		l.path = ""

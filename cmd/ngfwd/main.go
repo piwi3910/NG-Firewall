@@ -152,7 +152,7 @@ func run(o options, sys *system.System, first func() model.Config) error {
 	cen.Attach(e)
 	clu.Attach(e)
 	clu.Central, clu.Certificates, clu.Monitors, clu.Guests = cen, certificates, mon, guest
-	mon.Active, wan.Leads = clu.Active, clu.Leads
+	mon.Active, wan.Leads, fast.Leads = clu.Active, clu.Leads, clu.Leads
 	again := func(unit string) {
 		if !sys.Services {
 			return

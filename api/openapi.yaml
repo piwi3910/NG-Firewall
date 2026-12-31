@@ -4184,6 +4184,7 @@ components:
       properties:
         enabled: { type: boolean }
         running: { type: boolean, description: False means connections pass without acceleration }
+        reserve: { type: boolean, description: The other member of the cluster has the lines and accelerates }
         sites:
           type: array
           items: { $ref: '#/components/schemas/AccelerationSite' }

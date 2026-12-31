@@ -2,7 +2,10 @@ package mobile
 
 import (
 	"context"
+	"os"
+	"path/filepath"
 	"slices"
+	"strings"
 	"testing"
 
 	"github.com/godbus/dbus/v5"
@@ -83,6 +86,27 @@ func TestPin(t *testing.T) {
 		// Without a bus, sending would panic.
 		if err := unlock(t.Context(), nil, x.m, x.pin, x.refused); err == nil {
 			t.Error(name)
+		}
+	}
+}
+
+// A change of the configuration can end a line in the middle of its work. The
+// traffic it had taken must not stay there.
+func TestCleanUpGoesOn(t *testing.T) {
+	dir := t.TempDir()
+	log := filepath.Join(dir, "log")
+	if err := os.WriteFile(filepath.Join(dir, "ip"), []byte("#!/bin/sh\necho \"$@\" >>"+log+"\n"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	t.Setenv("PATH", dir+":"+os.Getenv("PATH"))
+	ctx, cancel := context.WithCancel(context.Background())
+	cancel()
+	l := &line{m: New(nil), i: api.Interface{Name: "wwan0"}, up: true, taken: true}
+	l.drop(ctx)
+	got, _ := os.ReadFile(log)
+	for _, want := range []string{"route del default dev wwan0 table " + takenTable, "address flush dev wwan0", "link set wwan0 down"} {
+		if !strings.Contains(string(got), want) {
+			t.Errorf("%s is missing in\n%s", want, got)
 		}
 	}
 }

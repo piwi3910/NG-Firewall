@@ -152,6 +152,9 @@ func (t *tracker) run(ctx context.Context, p render.ClusterPlan, self int) {
 			}
 			if t.ask("-n") {
 				asked.Store(time.Now().UnixNano())
+				// The other member may have asked for ours while nobody
+				// answered here, and does not ask again.
+				t.ask("-B")
 				return
 			}
 		}
