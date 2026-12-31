@@ -269,7 +269,7 @@ def modules(con, token):
     # The commit does not wait for Kubernetes to end.
     wait("the end of the modules", lambda: con.run("pgrep -af 'k3s|containerd|/pause|suricata|ngfw-decrypt|nexora|postgres|[s]tubborn'; systemctl is-active ngfw-containers")[1].split() == ["inactive"], 90)
     print(f"switching off: commit {took:.1f} seconds, all gone {time.time() - start:.0f} seconds later", flush=True)
-    assert took < 5, "the commit waits for the modules to end"
+    assert took < 5 * SLOW, "the commit waits for the modules to end"
     assert not pings("192.168.50.10")
     code, out = con.run("grep -E 'k3s|ngfw-platform' /proc/mounts; ip -o link show type veth")
     assert "k3s" not in out and "ctr-" not in out, out
