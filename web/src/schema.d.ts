@@ -2647,11 +2647,11 @@ export interface components {
             /** @description Free text */
             description?: string;
             /**
-             * @description UniFi Network, TP-Link Omada, a MikroTik switch or router with RouterOS 7, a device with OpenWrt, or a switch with SONiC
+             * @description UniFi Network, TP-Link Omada, a MikroTik switch or router with RouterOS 7, a device with OpenWrt, a switch with SONiC, or any other switch through SNMP, which is only read
              * @default unifi
              * @enum {string}
              */
-            type: "unifi" | "omada" | "mikrotik" | "openwrt" | "sonic";
+            type: "unifi" | "omada" | "mikrotik" | "openwrt" | "sonic" | "snmp";
             /**
              * @description Address and port of its web interface, such as 192.168.1.5:8443. Without a port the usual one is used
              * @default
@@ -2659,7 +2659,7 @@ export interface components {
             address: string;
             /** @description Site on the controller, for UniFi and Omada. Empty means the first */
             site?: string;
-            /** @description Local account on the controller, without a second factor. For all but Omada */
+            /** @description Local account on the controller, without a second factor. For all but Omada. With SNMP, a user of version 3 with SHA and AES */
             username?: string;
             /**
              * Format: password
@@ -2670,7 +2670,7 @@ export interface components {
             clientId?: string;
             /**
              * Format: password
-             * @description API key of UniFi or Omada, or the client secret of an Omada application
+             * @description API key of UniFi or Omada, the client secret of an Omada application, or the community of SNMP version 2c, which anybody on the way can read
              */
             key?: string;
             /** @description Fingerprint (SHA-256) of the certificate that the controller shows. A scan tells it. Empty accepts only a certificate that is valid for the address */
@@ -2685,6 +2685,8 @@ export interface components {
             type: string;
             /** @enum {string} */
             state: "starting" | "connected" | "fault" | "off";
+            /** @description This firewall only reads from it and changes nothing there */
+            readOnly: boolean;
             /** @description Why it does not work */
             error?: string;
             product?: string;

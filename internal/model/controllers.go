@@ -18,7 +18,7 @@ var (
 func ControllerAddress(c api.Controller) (host, port string, ok bool) {
 	host, port, err := net.SplitHostPort(c.Address)
 	if err != nil {
-		host, port = c.Address, map[api.ControllerType]string{api.ControllerTypeUnifi: "443", api.ControllerTypeOmada: "8043", api.ControllerTypeMikrotik: "443", api.ControllerTypeOpenwrt: "443", api.ControllerTypeSonic: "443"}[c.Type]
+		host, port = c.Address, map[api.ControllerType]string{api.ControllerTypeUnifi: "443", api.ControllerTypeOmada: "8043", api.ControllerTypeMikrotik: "443", api.ControllerTypeOpenwrt: "443", api.ControllerTypeSonic: "443", api.ControllerTypeSnmp: "161"}[c.Type]
 	}
 	n, err := strconv.Atoi(port)
 	return host, port, err == nil && n > 0 && n < 65536 && host != "" && HostOrAddress(host)
@@ -51,14 +51,27 @@ func (v *checker) controllers() {
 			if !account {
 				v.add(p("username"), "Give a user of the device and its password")
 			}
+		case api.ControllerTypeSnmp:
+			if !account && Str(c.Key) == "" {
+				v.add(p("username"), "Give a user of SNMP version 3 and its password, or the community of version 2c")
+			}
+			if s := Str(c.Password); account && len(s) < 8 {
+				v.add(p("password"), "SNMP version 3 needs a password with at least 8 characters")
+			}
 		default:
 			v.add(p("type"), "%q is not a kind of controller", c.Type)
 		}
+	}
+	readOnly := map[string]bool{}
+	for _, c := range List(v.c.Controllers) {
+		readOnly[c.Name] = c.Type == api.ControllerTypeSnmp
 	}
 	for _, i := range v.c.Interfaces {
 		for _, n := range List(i.Controllers) {
 			if _, ok := known[n]; !ok {
 				v.add(at("interfaces", i.Name, "controllers"), "There is no controller %q", n)
+			} else if readOnly[n] {
+				v.add(at("interfaces", i.Name, "controllers"), "%q is only read through SNMP. Create the VLAN there by hand", n)
 			}
 		}
 		if len(List(i.Controllers)) > 0 && i.Type != api.InterfaceTypeVlan {

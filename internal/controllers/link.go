@@ -115,6 +115,7 @@ var makers = map[api.ControllerType]func(context.Context, *caller, api.Controlle
 	api.ControllerTypeMikrotik: openMikrotik,
 	api.ControllerTypeOpenwrt:  openOpenwrt,
 	api.ControllerTypeSonic:    openSonic,
+	api.ControllerTypeSnmp:     openSnmp,
 }
 
 // Open signs in to a controller.

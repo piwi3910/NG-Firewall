@@ -53,7 +53,7 @@ export const text = (key: string, any = "") => (i: Item) => (i[key] ? String(i[k
 
 export function Interfaces() {
   const live = useInterfaces();
-  const switches = (useDraft().data?.config.controllers ?? []).filter((x) => !x.disabled).map((x) => x.name);
+  const switches = (useDraft().data?.config.controllers ?? []).filter((x) => !x.disabled && x.type !== "snmp").map((x) => x.name);
   const { data: mobile } = useQuery({ queryKey: ["mobile"], queryFn: () => take(client.GET("/status/mobile")), refetchInterval: 5000 });
   const { data: neighbors } = useQuery({ queryKey: ["lldp"], queryFn: () => take(client.GET("/status/lldp")), refetchInterval: 10000 });
   const is = (...t: string[]) => (i: Item) => t.includes(String(i.type));
@@ -150,7 +150,7 @@ export function Interfaces() {
         descriptionField,
         { key: "parent", label: "On interface", type: "choice", options: names("interfaces"), show: is("vlan", "pppoe") },
         { key: "vlanId", label: "VLAN number", type: "number", show: is("vlan") },
-        { key: "controllers", label: "Also create it on these switches", type: "list", only: true, options: (c) => (c.controllers ?? []).map((x) => ({ value: x.name })), show: (i) => is("vlan")(i) && (switches.length > 0 || Boolean((i.controllers as string[] | undefined)?.length)), help: "After the commit is confirmed. Deleting the VLAN here leaves it on the switches" },
+        { key: "controllers", label: "Also create it on these switches", type: "list", only: true, options: (c) => (c.controllers ?? []).filter((x) => x.type !== "snmp").map((x) => ({ value: x.name })), show: (i) => is("vlan")(i) && (switches.length > 0 || Boolean((i.controllers as string[] | undefined)?.length)), help: "After the commit is confirmed. Deleting the VLAN here leaves it on the switches" },
         { key: "members", label: "Members", type: "list", only: true, options: names("interfaces"), show: is("bridge", "bond"), help: "Members need no address: None for IPv4 and Off for IPv6" },
         {
           key: "bondMode",

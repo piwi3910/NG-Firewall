@@ -15,16 +15,19 @@ type Scan = components["schemas"]["ControllerScan"];
 type Finding = components["schemas"]["ControllerFinding"];
 type Result = components["schemas"]["ControllerResult"];
 
-const makers: Record<string, string> = { unifi: "UniFi Network", omada: "TP-Link Omada", mikrotik: "MikroTik", openwrt: "OpenWrt", sonic: "SONiC" };
+const makers: Record<string, string> = { unifi: "UniFi Network", omada: "TP-Link Omada", mikrotik: "MikroTik", openwrt: "OpenWrt", sonic: "SONiC", snmp: "Another switch, with SNMP" };
 const states: Record<Status["state"], ["good" | "bad" | "plain", string]> = { connected: ["good", "connected"], fault: ["bad", "fault"], starting: ["plain", "connecting"], off: ["plain", "off"] };
 const is = (...types: string[]) => (i: Item) => types.includes(String(i.type));
 
 const fields: Field[] = [
-  { key: "type", label: "Maker", type: "choice", options: () => Object.entries(makers).map(([value, label]) => ({ value, label })), help: "For MikroTik, OpenWrt and SONiC, add each device by itself" },
+  { key: "type", label: "Maker", type: "choice", options: () => Object.entries(makers).map(([value, label]) => ({ value, label })), help: "For MikroTik, OpenWrt, SONiC and SNMP, add each device by itself. SNMP only reads" },
   nameField,
   { key: "address", label: "Address", placeholder: "192.168.1.5", help: "Of its web interface. Add a port if it is not the usual one, such as 192.168.1.5:8443" },
   { key: "username", label: "User name", show: is("unifi", "mikrotik", "openwrt", "sonic"), help: "A local account that may change settings, without a second factor" },
   { key: "password", label: "Password", type: "password", show: is("unifi", "mikrotik", "openwrt", "sonic") },
+  { key: "username", label: "User name", show: is("snmp"), help: "Of SNMP version 3, with SHA and AES. Reading is enough" },
+  { key: "password", label: "Password", type: "password", show: is("snmp"), help: "The same for signing in and for encryption" },
+  { key: "key", label: "Community", type: "password", show: is("snmp"), help: "Instead of a user, for switches that only have version 2c. It crosses the network unencrypted" },
   { key: "key", label: "API key", type: "password", show: is("unifi"), help: "Instead of an account. With a key alone, UniFi can't block devices or change ports" },
   { key: "key", label: "API key or client secret", type: "password", show: is("omada") },
   { key: "clientId", label: "Client ID", show: is("omada"), help: "Only with a client secret. Empty with an API key" },
@@ -245,7 +248,7 @@ function Ports({ status, equipment, onClose }: { status: Status; equipment: Equi
   const { operate } = useRights();
   return (
     <Dialog title={`Ports of ${equipment.name}`} onClose={onClose} wide>
-      <p className="mb-3 text-sm text-soft">The VLAN of devices that do not use VLAN numbers themselves, such as computers and printers. A change works at once.</p>
+      <p className="mb-3 text-sm text-soft">The VLAN of devices that do not use VLAN numbers themselves, such as computers and printers. {status.readOnly ? "This switch is only read, so change them there." : "A change works at once."}</p>
       <Table head={["Port", "State", "VLAN"]} empty="It does not tell its ports.">
         {equipment.ports.map((p) => (
           <tr key={p.id}>
@@ -254,7 +257,7 @@ function Ports({ status, equipment, onClose }: { status: Status; equipment: Equi
             <Cell>
               {p.uplink ? (
                 <span className="text-soft">to other equipment or this firewall</span>
-              ) : p.vlan === undefined || !operate ? (
+              ) : p.vlan === undefined || !operate || status.readOnly ? (
                 p.vlan === undefined ? "—" : nameOfVlan(status, p.vlan)
               ) : (
                 <Vlan of={status} vlan={p.vlan} label={`VLAN of port ${p.id}`} save={(vlan) => take(client.POST("/controllers/{name}/port", { params: { path: { name: status.name } }, body: { equipment: equipment.mac, port: p.id, vlan } }))} />
@@ -287,7 +290,7 @@ export function Switches() {
         noun="controller"
         title="Switches and Wi-Fi"
         about="Connects the controllers of your switches and access points, so that the firewall knows where devices are and creates VLANs there."
-        empty="No controller yet. Add UniFi Network, TP-Link Omada, or a device with RouterOS, OpenWrt or SONiC."
+        empty="No controller yet. Add UniFi Network, TP-Link Omada, or a device with RouterOS, OpenWrt, SONiC or SNMP."
         fresh={() => ({ name: "", type: "unifi", address: "" })}
         adder={(x) => <Add {...x} />}
         columns={[

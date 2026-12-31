@@ -474,6 +474,7 @@ const (
 	ControllerTypeMikrotik ControllerType = "mikrotik"
 	ControllerTypeOmada    ControllerType = "omada"
 	ControllerTypeOpenwrt  ControllerType = "openwrt"
+	ControllerTypeSnmp     ControllerType = "snmp"
 	ControllerTypeSonic    ControllerType = "sonic"
 	ControllerTypeUnifi    ControllerType = "unifi"
 )
@@ -486,6 +487,8 @@ func (e ControllerType) Valid() bool {
 	case ControllerTypeOmada:
 		return true
 	case ControllerTypeOpenwrt:
+		return true
+	case ControllerTypeSnmp:
 		return true
 	case ControllerTypeSonic:
 		return true
@@ -4664,7 +4667,7 @@ type Controller struct {
 	// Disabled Turn off without deleting
 	Disabled *bool `json:"disabled,omitempty"`
 
-	// Key API key of UniFi or Omada, or the client secret of an Omada application
+	// Key API key of UniFi or Omada, the client secret of an Omada application, or the community of SNMP version 2c, which anybody on the way can read
 	Key *string `json:"key,omitempty"`
 
 	// Name Letters, digits, dash and underscore, starting with a letter
@@ -4679,14 +4682,14 @@ type Controller struct {
 	// Skip Differences that you want to keep. A scan still lists them, but does not choose them
 	Skip *[]string `json:"skip,omitempty"`
 
-	// Type UniFi Network, TP-Link Omada, a MikroTik switch or router with RouterOS 7, a device with OpenWrt, or a switch with SONiC
+	// Type UniFi Network, TP-Link Omada, a MikroTik switch or router with RouterOS 7, a device with OpenWrt, a switch with SONiC, or any other switch through SNMP, which is only read
 	Type ControllerType `json:"type"`
 
-	// Username Local account on the controller, without a second factor. For all but Omada
+	// Username Local account on the controller, without a second factor. For all but Omada. With SNMP, a user of version 3 with SHA and AES
 	Username *string `json:"username,omitempty"`
 }
 
-// ControllerType UniFi Network, TP-Link Omada, a MikroTik switch or router with RouterOS 7, a device with OpenWrt, or a switch with SONiC
+// ControllerType UniFi Network, TP-Link Omada, a MikroTik switch or router with RouterOS 7, a device with OpenWrt, a switch with SONiC, or any other switch through SNMP, which is only read
 type ControllerType string
 
 // ControllerChanges defines model for ControllerChanges.
@@ -4796,6 +4799,9 @@ type ControllerStatus struct {
 	Name     string              `json:"name"`
 	Networks []ControllerNetwork `json:"networks"`
 	Product  *string             `json:"product,omitempty"`
+
+	// ReadOnly This firewall only reads from it and changes nothing there
+	ReadOnly bool `json:"readOnly"`
 
 	// Seen Last answer
 	Seen    *time.Time            `json:"seen,omitempty"`

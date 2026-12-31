@@ -2411,15 +2411,15 @@ components:
         description: { type: string, description: Free text }
         type:
           type: string
-          enum: [unifi, omada, mikrotik, openwrt, sonic]
+          enum: [unifi, omada, mikrotik, openwrt, sonic, snmp]
           default: unifi
-          description: UniFi Network, TP-Link Omada, a MikroTik switch or router with RouterOS 7, a device with OpenWrt, or a switch with SONiC
+          description: UniFi Network, TP-Link Omada, a MikroTik switch or router with RouterOS 7, a device with OpenWrt, a switch with SONiC, or any other switch through SNMP, which is only read
         address: { type: string, default: '', description: 'Address and port of its web interface, such as 192.168.1.5:8443. Without a port the usual one is used' }
         site: { type: string, description: 'Site on the controller, for UniFi and Omada. Empty means the first' }
-        username: { type: string, description: 'Local account on the controller, without a second factor. For all but Omada' }
+        username: { type: string, description: 'Local account on the controller, without a second factor. For all but Omada. With SNMP, a user of version 3 with SHA and AES' }
         password: { type: string, format: password, description: Password of that account. Reads return ******** and sending that back keeps the stored password }
         clientId: { type: string, x-cli-name: client-id, description: 'Client ID of an Omada application in client mode. Empty with an API key' }
-        key: { type: string, format: password, description: 'API key of UniFi or Omada, or the client secret of an Omada application' }
+        key: { type: string, format: password, description: 'API key of UniFi or Omada, the client secret of an Omada application, or the community of SNMP version 2c, which anybody on the way can read' }
         certificate: { type: string, description: 'Fingerprint (SHA-256) of the certificate that the controller shows. A scan tells it. Empty accepts only a certificate that is valid for the address' }
         skip:
           type: array
@@ -2429,11 +2429,12 @@ components:
         disabled: { type: boolean, description: Turn off without deleting }
     ControllerStatus:
       type: object
-      required: [name, type, state, devices, equipment, networks, wifi]
+      required: [name, type, state, readOnly, devices, equipment, networks, wifi]
       properties:
         name: { type: string }
         type: { type: string }
         state: { type: string, enum: [starting, connected, fault, off] }
+        readOnly: { type: boolean, description: This firewall only reads from it and changes nothing there }
         error: { type: string, description: Why it does not work }
         product: { type: string }
         version: { type: string }

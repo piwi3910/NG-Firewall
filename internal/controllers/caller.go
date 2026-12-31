@@ -63,6 +63,9 @@ func trust(c api.Controller, host string, roots *x509.CertPool) func(tls.Connect
 // Certificate asks for the certificate of a controller, and tells whether it is
 // the expected one. It sends nothing else.
 func Certificate(ctx context.Context, c api.Controller) (print string, trusted bool, err error) {
+	if c.Type == api.ControllerTypeSnmp {
+		return "", true, nil // it has none
+	}
 	host, port, ok := model.ControllerAddress(c)
 	if !ok {
 		return "", false, errors.New("the address of the controller is not valid")

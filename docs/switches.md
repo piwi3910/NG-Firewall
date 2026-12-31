@@ -10,8 +10,12 @@ port or Wi-Fi network each device is, creates new VLANs there, and checks that b
 | **MikroTik** with RouterOS 7 | Each switch by itself | A user of the switch that may use the REST API. It needs the service `www-ssl` |
 | **OpenWrt** 21.02 or newer | Each device by itself | The user root, with the file below |
 | **SONiC** with its management framework, such as Enterprise SONiC of Dell | Each switch by itself | A user with the role admin |
+| **Any other switch** with SNMP | Each switch by itself | A user of SNMP version 3 with SHA and AES, with one password for both. Or the community of version 2c |
 
 The firewall must reach that address, and the account needs the right to change settings.
+
+Through SNMP the firewall only reads: ports, VLANs and which device is where. It lists what is missing, and you
+change it on the switch. The community of version 2c crosses the network unencrypted, so prefer version 3.
 
 OpenWrt needs a file that says what the firewall may do. Copy [ng-firewall.json](files/ng-firewall.json) to
 `/usr/share/rpcd/acl.d/` on the device, and run `/etc/init.d/rpcd restart` there. It also needs LuCI with
@@ -21,7 +25,8 @@ SONiC forgets changes at a restart until you save them there with `write memory`
 
 !!! note
     The link was tried with the program of UniFi Network 10.6 and with the settings service of OpenWrt, without
-    switches. For Omada, MikroTik and SONiC it was tried only against an imitation of their interfaces. Watch the
+    switches. For Omada, MikroTik and SONiC it was tried only against an imitation of their interfaces, and for SNMP
+    against the usual Linux program with the tables of an invented switch. Watch the
     first changes on your own equipment.
 
 ## Connect a controller
@@ -60,16 +65,16 @@ stays in the list but is not chosen next time. **Check settings** repeats the ch
 
 ## What is checked
 
-| Setting | UniFi | Omada | MikroTik | OpenWrt | SONiC |
-| --- | --- | --- | --- | --- | --- |
-| VLANs of the firewall exist on the switches | yes | yes | yes | yes | yes |
-| LLDP, so both show what is connected | on by default, not checked | access points | yes | with `lldpd` | if it is turned off |
-| Same time server and time zone | yes | time zone by hand | yes | yes | time server only |
-| Equipment uses the DNS of the firewall | with a fixed address | no | yes | yes | no |
-| No second DHCP server | yes | yes | yes | yes | no |
-| Only the firewall may hand out addresses | yes | yes | yes | no | yes, in VLANs |
-| No second NAT or gateway | yes | yes | yes | no | no |
-| VLANs separate ports | always | always | tells you what to do | tells you what to do | always |
+| Setting | UniFi | Omada | MikroTik | OpenWrt | SONiC | SNMP |
+| --- | --- | --- | --- | --- | --- | --- |
+| VLANs of the firewall exist on the switches | yes | yes | yes | yes | yes | tells you |
+| LLDP, so both show what is connected | on by default, not checked | access points | yes | with `lldpd` | if it is turned off | tells you |
+| Same time server and time zone | yes | time zone by hand | yes | yes | time server only | no |
+| Equipment uses the DNS of the firewall | with a fixed address | no | yes | yes | no | no |
+| No second DHCP server | yes | yes | yes | yes | no | no |
+| Only the firewall may hand out addresses | yes | yes | yes | no | yes, in VLANs | no |
+| No second NAT or gateway | yes | yes | yes | no | no | no |
+| VLANs separate ports | always | always | tells you what to do | tells you what to do | always | no |
 
 DNS and time are offered only if the controller is in a network of the firewall, whose zone may use
 these services. With an API key alone, UniFi lets the firewall read and create VLANs, but not change
