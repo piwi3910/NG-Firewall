@@ -3754,7 +3754,7 @@ http.server.ThreadingHTTPServer(("203.0.113.1", 8066), H).serve_forever()
         rules = sh("nft list ruleset", "fw").stdout
         assert "tcp dport 4000 accept" in rules
         os.makedirs(f"{tmp}/root/run/ngfw-ai-gateway", exist_ok=True)
-        front = lambda: spawn([f"{bins}/ngfw-ai-gateway", "-listen", ":4000", "-socket", f"{tmp}/root/run/ngfw-ai-gateway/control.sock"], "fw", "ai-front")
+        front = lambda: spawn([f"{bins}/ngfw-ai-gateway", "-listen", ":4000", "-socket", f"{tmp}/root/run/ngfw-ai-gateway/control.sock", "-taken", f"{tmp}/root/run/ngfw-ai-gateway/taken.sock"], "fw", "ai-front")
         running.append(front())
         wait(lambda: os.path.exists(f"{state}/secrets.json"), "the secrets of the gateway")
         parts = start_ai(state)
@@ -3816,9 +3816,9 @@ def t_ai_on_the_way():
     d, seven, state = tempfile.mkdtemp(dir=tmp), "198.51.100.7", f"{tmp}/root/var/lib/ngfw-ai"
     os.chmod(tmp, 0o755); os.chmod(d, 0o755)
     ec = "-newkey ec -pkeyopt ec_paramgen_curve:prime256v1 -nodes"
-    sh(f"openssl req -x509 {ec} -days 2 -subj /CN=real -keyout {d}/ca.key -out {d}/real.pem")
+    sh(f"openssl req -x509 {ec} -days 2 -subj /CN=real -addext keyUsage=critical,keyCertSign,cRLSign -keyout {d}/ca.key -out {d}/real.pem")
     sh(f"openssl req {ec} -subj /CN=site -keyout {d}/site.key -out {d}/site.csr")
-    open(d + "/ext", "w").write("subjectAltName=DNS:api.anthropic.com,DNS:claude.ai,DNS:www.google.com,DNS:site.test")
+    open(d + "/ext", "w").write("subjectAltName=DNS:api.anthropic.com,DNS:claude.ai,DNS:www.google.com,DNS:site.test\nauthorityKeyIdentifier=keyid\nsubjectKeyIdentifier=hash")
     sh(f"openssl x509 -req -in {d}/site.csr -CA {d}/real.pem -CAkey {d}/ca.key -CAcreateserial -days 2 -extfile {d}/ext -out {d}/site.pem")
     code = f"""
 import http.server, json, ssl
