@@ -5,6 +5,7 @@ import { CollectionPage, Words } from "../collection";
 import { choices, type Field, type Item } from "../form";
 import { Tag, when } from "../ui";
 import { descriptionField, disabledField, nameColumn, nameField, names } from "./collections";
+import { fixedObjects } from "../objects";
 
 const is = (...t: string[]) => (i: Item) => t.includes(String(i.type));
 const actions = (c: Config) => (c.actions ?? []).map((a) => ({ value: a.name }));
@@ -59,7 +60,7 @@ export function Monitors() {
         nameField,
         descriptionField,
         { key: "type", label: "Test", type: "choice", options: () => tests },
-        { key: "target", label: "Target", show: is("ping", "tcp", "http", "dns"), help: "Host name or address. For a web address, start with https://" },
+        { key: "target", label: "Target", options: fixedObjects, show: is("ping", "tcp", "http", "dns"), help: "Host name or address. For a web address, start with https://" },
         { key: "port", label: "Port", type: "number", show: is("tcp") },
         { key: "interface", label: "Send it out of", type: "choice", none: "Follow the routes", options: names("interfaces"), show: is("ping", "tcp", "http"), help: "Choose the interface of the gateway when a route depends on this monitor" },
         { key: "intervalSeconds", label: "Seconds between tests", type: "number", placeholder: "10" },

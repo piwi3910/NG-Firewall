@@ -36,6 +36,7 @@ type Node struct {
 	Default     any
 	Refs        []string // collections that offer completions
 	Values      []string // completions besides those
+	Object      string   // address, network or host, where the name of an address object stands for what is typed
 	Key         string   // identifying property, for Collection
 	Ordered     bool
 	Children    []*Node // of an Object, or of a Collection's entries
@@ -128,6 +129,9 @@ func build(json string, raw, schemas *yaml.Node, omit []string) *Node {
 	if slices.Contains(n.Refs, "addresses") && !slices.Contains(dynamicOnly, json) {
 		// Names of the address plan work like address objects.
 		n.Refs = append(n.Refs, "subnets", "allocations")
+	}
+	if n.Object = text(s, "x-object"); n.Object != "" {
+		n.Description = strings.TrimSuffix(n.Description, ".") + ". The name of an address object works too"
 	}
 	n.Values = list(s, "x-cli-values")
 	n.Key = text(s, "x-cli-key")

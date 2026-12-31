@@ -10,6 +10,7 @@ import { scope } from "../scope";
 import { Button, Cell, IconButton, Notice, PageHead, Panel, Table, Tag } from "../ui";
 import { descriptionField, nameField, names } from "./collections";
 import { mono } from "./live";
+import { fixedObjects } from "../objects";
 
 type Status = components["schemas"]["SdwanStatus"];
 type Measure = components["schemas"]["SdwanMeasure"];
@@ -47,8 +48,8 @@ const lists: List[] = [
       { ...nameField, placeholder: "fiber" },
       descriptionField,
       { key: "interface", label: "Interface", type: "choice", options: names("interfaces") },
-      { key: "gateway", label: "Next router", placeholder: "198.51.100.1", help: "Leave this empty for PPPoE and DHCP" },
-      { key: "targets", label: "Measure with", type: "list", placeholder: "9.9.9.9", help: "Addresses on the internet that answer ping. The line works while one of them answers. Two from different owners are best" },
+      { key: "gateway", label: "Next router", options: fixedObjects, placeholder: "198.51.100.1", help: "Leave this empty for PPPoE and DHCP" },
+      { key: "targets", label: "Measure with", type: "list", options: fixedObjects, placeholder: "9.9.9.9", help: "Addresses on the internet that answer ping. The line works while one of them answers. Two from different owners are best" },
       { key: "number", label: "Number for tunnels", type: "number", placeholder: "1", help: "From 1 to 4, the same as in the entry of this site below. Traffic between sites prefers the lowest. Not needed without other sites" },
       { key: "weight", label: "Share of the connections", type: "number", placeholder: "1", help: "Where connections are divided over lines, a line with 3 gets three times as many as one with 1" },
     ],
@@ -89,7 +90,7 @@ const lists: List[] = [
       { ...nameField, placeholder: "warehouse" },
       descriptionField,
       { key: "publicKey", label: "Public key", help: "This page shows it on the firewall of that site" },
-      { key: "networks", label: "Networks others can reach there", type: "list", placeholder: "10.1.0.0/16" },
+      { key: "networks", label: "Networks others can reach there", type: "list", options: fixedObjects, placeholder: "10.1.0.0/16" },
       { key: "hub", label: "Hub number", type: "number", placeholder: "Not a hub", help: "From 1 to 4. All sites connect to the hubs, which pass traffic on between them. The lowest number is preferred, the others take over" },
       { key: "direct", label: "Connect directly to other sites that allow it too", type: "check", show: (i) => !i.hub, help: "Otherwise traffic to them goes through a hub" },
       {
@@ -98,7 +99,7 @@ const lists: List[] = [
         type: "items",
         fields: [
           { key: "number", label: "Number", placeholder: "1" },
-          { key: "address", label: "Name or address", placeholder: "None of its own" },
+          { key: "address", label: "Name or address", options: fixedObjects, placeholder: "None of its own" },
         ],
         help: "Leave the address empty for a line that cannot be reached from the internet, such as 4G. Of two sites that connect, one needs an address",
       },

@@ -418,6 +418,24 @@ def t_nat_conditions():
     commit(back)
 
 
+def t_object_names():
+    "an object stands for the address of a gateway and of a server, and a change of it reaches both"
+    before = json.loads(json.dumps(api("GET", "/config/running")))
+    def f(c):
+        c["addresses"] += [{"name": "server", "type": "static", "values": ["192.168.1.10"]}, {"name": "next", "type": "static", "values": ["203.0.113.1"]}]
+        c["routes"].append({"destination": "10.77.0.0/16", "gateway": "next"})
+        c["destinationNat"] = [{"name": "named", "from": "outside", "protocol": "tcp", "port": "8443", "target": "server"}]
+        c["policies"].append({"name": "to-server", "from": "outside", "to": "inside", "destinations": ["server"], "action": "allow"})
+    commit(f)
+    assert reaches("wan", "203.0.113.2", 8443), "the port forward to the object"
+    assert api("GET", "/config/running")["destinationNat"][0]["target"] == "server", "the configuration lost the name"
+    def g(c): next(a for a in c["addresses"] if a["name"] == "server")["values"] = ["192.168.1.99"]
+    commit(g)
+    assert not reaches("wan", "203.0.113.2", 8443), "the port forward still goes to the old address"
+    def back(c): c.clear(); c.update(before)
+    commit(back)
+
+
 def t_objects():
     "groups, ranges and exclusion order decide by address"
     def f(c):

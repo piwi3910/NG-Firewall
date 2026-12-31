@@ -159,6 +159,7 @@ var features = []func(v *checker){
 
 // Validate lists everything that prevents c from being committed.
 func Validate(c Config) []api.Problem {
+	raw := c
 	c = Effective(c)
 	v := &checker{c: c, problems: []api.Problem{}}
 	if !labelRE.MatchString(c.System.Hostname) {
@@ -190,6 +191,7 @@ func Validate(c Config) []api.Problem {
 	for _, f := range features {
 		f(v)
 	}
+	v.unsuited(raw)
 	return v.problems
 }
 

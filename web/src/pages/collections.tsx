@@ -8,6 +8,7 @@ import { Cell, Panel, Table, Tag, when } from "../ui";
 import { appChoices, useApps } from "./apps";
 import { LiveRoutes } from "./live";
 import { type Part, Section } from "./system";
+import { fixedObjects } from "../objects";
 
 export const names = (key: "interfaces" | "zones" | "addresses" | "services" | "subnets") => (c: Config, item: Item) =>
   (key === "addresses" ? objects(c) : (c[key] ?? [])).filter((x) => x.name !== item.name).map((x) => ({ value: x.name }));
@@ -152,16 +153,16 @@ export function Interfaces() {
         },
         { key: "mobile.roaming", label: "Also connect abroad (roaming)", type: "check", show: is("mobile"), help: "This can be expensive" },
         { key: "tunnel.evpn", label: "Connect many sites, which BGP finds (EVPN)", type: "check", show: is("vxlan"), help: "In a bridge, this stretches the network to all sites. In a VRF, it routes between the sites. Needs a BGP neighbor with EVPN" },
-        { key: "tunnel.remote", label: "Far end at the provider", placeholder: "aftr.example.net", show: is("dslite", "map-e"), help: "Name or IPv6 address of the AFTR or border relay. The IPv6 connection must work first" },
-        { key: "tunnel.remote", label: "Far end at the provider (border relay)", placeholder: "192.0.2.1", show: is("6rd") },
+        { key: "tunnel.remote", label: "Far end at the provider", options: fixedObjects, placeholder: "aftr.example.net", show: is("dslite", "map-e"), help: "Name or IPv6 address of the AFTR or border relay. The IPv6 connection must work first" },
+        { key: "tunnel.remote", label: "Far end at the provider (border relay)", options: fixedObjects, placeholder: "192.0.2.1", show: is("6rd") },
         { key: "tunnel.remote", label: "Network that stands for IPv4 (default mapping rule)", placeholder: "2001:db8:ffff::/64", show: is("map-t") },
         { key: "providerRule.ipv6Prefix", label: "IPv6 network of the provider's rule", placeholder: "2001:db8::/32", show: is("6rd", "map-e", "map-t") },
         { key: "providerRule.ipv4Prefix", label: "IPv4 network of the provider's rule", placeholder: "192.0.2.0/24", show: is("6rd", "map-e", "map-t"), help: "For 6rd the part that all customers have in common. It can be empty there" },
         { key: "providerRule.eaLength", label: "Length of the embedded address bits", type: "number", placeholder: "16", show: is("map-e", "map-t") },
         { key: "providerRule.psidOffset", label: "Offset of the port numbers", type: "number", placeholder: "6", show: is("map-e", "map-t") },
         { key: "providerRule.draftAddress", label: "Address as in the draft of the standard", type: "check", show: is("map-e", "map-t"), help: "Some providers in Japan need this" },
-        { key: "tunnel.remote", label: "Address of the far end", placeholder: "203.0.113.9", show: (i) => is(...tunnels)(i) && !evpn(i), help: "Tunnels do not encrypt. Use a VPN across the internet" },
-        { key: "tunnel.local", label: "Address of this firewall", show: is("gre", "ipip", "sit", "6rd", "dslite", "vxlan", "l2tp"), help: "Empty uses the one that leads to the far end. Needed for L2TP and EVPN, and for GRE and IPIP over IPv6" },
+        { key: "tunnel.remote", label: "Address of the far end", options: fixedObjects, placeholder: "203.0.113.9", show: (i) => is(...tunnels)(i) && !evpn(i), help: "Tunnels do not encrypt. Use a VPN across the internet" },
+        { key: "tunnel.local", label: "Address of this firewall", options: fixedObjects, show: is("gre", "ipip", "sit", "6rd", "dslite", "vxlan", "l2tp"), help: "Empty uses the one that leads to the far end. Needed for L2TP and EVPN, and for GRE and IPIP over IPv6" },
         { key: "tunnel.farEnds", label: "Far ends that may send", type: "list", only: true, options: names("addresses"), show: evpn, help: "Empty means the BGP neighbors with EVPN. Tunnels do not encrypt. Use a VPN across the internet" },
         { key: "tunnel.routeTarget", label: "Route target", placeholder: "Automatic", show: evpn, help: "Only when other routers use a fixed one, such as 65001:100" },
         { key: "tunnel.id", label: "Tunnel number", type: "number", show: is("gre", "vxlan", "geneve", "l2tp"), help: "The same on both ends. Called key for GRE and VNI for VXLAN and Geneve. GRE works without" },
@@ -532,10 +533,10 @@ export const Nat = () => (
           descriptionField,
           { key: "from", label: "From zone", type: "choice", options: names("zones") },
           { key: "sources", label: "Only from", type: "list", only: true, options: names("addresses"), help: "Such as the countries that may connect. Empty means any address" },
-          { key: "address", label: "Arrives at address", placeholder: "Any address of the firewall" },
+          { key: "address", label: "Arrives at address", options: fixedObjects, placeholder: "Any address of the firewall" },
           { key: "protocol", label: "Protocol", type: "choice", options: choices("tcp", "udp") },
           { key: "port", label: "Port", placeholder: "443 or 8000-8100", options: (c, i) => c.services.filter((s) => s.protocol === i.protocol && s.ports?.length).map((s) => ({ value: s.name })), help: "Or the name of a service with ports" },
-          { key: "target", label: "Inside address", placeholder: "192.168.1.10", help: "IPv4 or IPv6. Traffic must arrive with the same kind" },
+          { key: "target", label: "Inside address", options: fixedObjects, placeholder: "192.168.1.10", help: "IPv4 or IPv6. Traffic must arrive with the same kind" },
           { key: "targetPort", label: "Inside port", placeholder: "The same port" },
           tagsField,
           disabledField,
@@ -569,10 +570,10 @@ export const Nat = () => (
           { key: "services", label: "Services", type: "list", only: true, options: names("services"), help: "Empty means any service", show: (i) => !i.insidePrefix },
           { ...tagsField, show: (i) => !i.insidePrefix },
           { key: "keep", label: "Leave the sender as it is, as an exception to the rules below", type: "check", show: (i) => !i.insidePrefix && !i.address && !i.ipv6 },
-          { key: "address", label: "New address", placeholder: "Address of the outgoing interface", show: (i) => !i.insidePrefix && !i.keep },
+          { key: "address", label: "New address", options: fixedObjects, placeholder: "Address of the outgoing interface", show: (i) => !i.insidePrefix && !i.keep },
           { key: "ipv6", label: "Also for IPv6", type: "check", show: (i) => !i.insidePrefix && !i.address && !i.keep, help: "Only for a connection that gives no IPv6 prefix for your networks, such as a backup line" },
-          { key: "insidePrefix", label: "Or translate a whole network", placeholder: "fd00:1::/56", show: (i) => !i.keep, help: "Every device keeps an address of its own" },
-          { key: "outsidePrefix", label: "Into this network", placeholder: "2001:db8:1::/56", show: (i) => Boolean(i.insidePrefix), help: "Of the same size" },
+          { key: "insidePrefix", label: "Or translate a whole network", options: fixedObjects, placeholder: "fd00:1::/56", show: (i) => !i.keep, help: "Every device keeps an address of its own" },
+          { key: "outsidePrefix", label: "Into this network", options: fixedObjects, placeholder: "2001:db8:1::/56", show: (i) => Boolean(i.insidePrefix), help: "Of the same size" },
           disabledField,
         ]}
       />
@@ -598,12 +599,12 @@ export const Routes = () => (
     ]}
     fields={[
       { key: "destination", label: "Destination", placeholder: "10.20.0.0/16", options: names("addresses"), help: "A network or an address object. 0.0.0.0/0 is the way to the IPv4 internet, and ::/0 to the IPv6 internet" },
-      { key: "gateway", label: "Gateway", placeholder: "192.168.1.2", show: (i) => !i.interface },
+      { key: "gateway", label: "Gateway", options: fixedObjects, placeholder: "192.168.1.2", show: (i) => !i.interface },
       { key: "interface", label: "Or into a tunnel", type: "choice", none: "No tunnel", options: (c) => c.interfaces.filter((i) => ["wireguard", "ipsec", "gre", "ipip", "sit"].includes(i.type ?? "")).map((i) => ({ value: i.name })) },
       { key: "metric", label: "Metric", type: "number", help: "The lower number wins when routes compete" },
       { key: "tag", label: "Tag", type: "choice", none: "None", options: tagOptions, help: "Routing protocols and address objects can ask for it" },
       { key: "monitor", label: "Monitor of the gateway", type: "choice", none: "None", options: (c) => (c.monitors ?? []).map((x) => ({ value: x.name })), help: "Traffic uses the backup gateway while this monitor is down" },
-      { key: "backupGateway", label: "Backup gateway", show: (i) => Boolean(i.monitor || i.backupGateway) },
+      { key: "backupGateway", label: "Backup gateway", options: fixedObjects, show: (i) => Boolean(i.monitor || i.backupGateway) },
     ]}
   >
     <LiveRoutes />
@@ -643,7 +644,7 @@ export function Dhcp() {
           help: "Android devices cannot use assigned addresses, so choose Both if there are any",
         },
         { key: "leaseMinutes", label: "Lease time (minutes)", type: "number", placeholder: "720" },
-        { key: "dnsServers", label: "DNS servers", type: "list", help: "Empty means this firewall" },
+        { key: "dnsServers", label: "DNS servers", type: "list", options: fixedObjects, help: "Empty means this firewall" },
         {
           key: "reservations",
           label: "Reservations",
@@ -652,7 +653,7 @@ export function Dhcp() {
           fields: [
             { key: "name", label: "Name" },
             { key: "mac", label: "Hardware address" },
-            { key: "address", label: "Address" },
+            { key: "address", label: "Address", options: fixedObjects },
             { key: "hostPart", label: "End of IPv6 address" },
           ],
         },
@@ -696,7 +697,7 @@ export function Dhcp() {
         ]}
         fields={[
           { key: "interface", label: "Interface with the devices", type: "choice", options: names("interfaces") },
-          { key: "servers", label: "DHCP servers", type: "list", placeholder: "192.168.1.10", help: "IPv4 or IPv6 addresses. An IPv6 address is a DHCPv6 server" },
+          { key: "servers", label: "DHCP servers", type: "list", options: fixedObjects, placeholder: "192.168.1.10", help: "IPv4 or IPv6 addresses. An IPv6 address is a DHCPv6 server" },
         ]}
       />
     </CollectionPage>

@@ -91,6 +91,19 @@ addresses, DNS names, lists from the web and interfaces, an object can follow
 
 An object without contents matches nobody.
 
+Static objects, groups of them and names from the address plan also stand for typed addresses:
+gateways, DNS and DHCP servers, the target of a port forward, networks behind a VPN,
+SD-WAN sites, BGP networks, RADIUS clients, SSH servers and log servers. Such as
+
+```
+fw# set address nas value 192.168.1.10
+fw# set destination-nat web from outside protocol tcp port 443 target nas
+fw# set route 10.20.0.0/16 gateway core-router
+```
+
+Where one address is needed, the object must have exactly one. A host name that is
+also the name of an object with several addresses stays a host name.
+
 **Tags** mark traffic and routes. A tag is on a whole connection, in both directions.
 
 ```

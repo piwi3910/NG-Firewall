@@ -8,6 +8,7 @@ import { Button, Cell, duration, IconButton, Notice, PageHead, Panel, Table, Tag
 import { mono } from "./live";
 import { sdwanHubs, sdwanLines, sdwanQualities } from "./sdwan";
 import { descriptionField, disabledField, nameColumn, nameField, names, tagOptions, tagsField, tagWords, text } from "./collections";
+import { fixedObjects } from "../objects";
 
 const prefer = {
   order: "the first line in the list",
@@ -55,7 +56,7 @@ export const PolicyRoutes = () => (
       { key: "services", label: "Services", type: "list", only: true, options: names("services"), help: "Empty means any service" },
       { ...tagsField, help: "One of them is enough. Only tagging rules count, because policies decide later. Empty means any traffic" },
       { key: "normal", label: "Follow the routing table, as an exception to the entries below", type: "check" },
-      { key: "gateway", label: "Next router", placeholder: "198.51.100.1", show: (i) => !i.normal && !steered(i), help: "Leave this empty for an interface that knows its own" },
+      { key: "gateway", label: "Next router", options: fixedObjects, placeholder: "198.51.100.1", show: (i) => !i.normal && !steered(i), help: "Leave this empty for an interface that knows its own" },
       { key: "interface", label: "Or through interface", type: "choice", none: "None", options: names("interfaces"), show: (i) => !i.normal && !i.gateway && !steered(i), help: "For PPPoE, DHCP and tunnels" },
       { key: "lines", label: "SD-WAN lines", type: "list", only: true, options: sdwanLines, show: (i) => !i.normal && !i.gateway && !i.interface, help: "The best of them is used. Traffic to other sites takes the tunnels over these lines" },
       { key: "site", label: "Through an SD-WAN hub", type: "choice", none: "No, directly", options: sdwanHubs, show: (i) => !i.normal && !i.gateway && !i.interface, help: "Sends all this traffic to that site first, such as to use its internet connection" },
@@ -90,7 +91,7 @@ export const Vrfs = () => (
         type: "items",
         fields: [
           { key: "destination", label: "Destination", placeholder: "10.20.0.0/16" },
-          { key: "gateway", label: "Gateway", placeholder: "192.168.1.2" },
+          { key: "gateway", label: "Gateway", options: fixedObjects, placeholder: "192.168.1.2" },
           { key: "tag", label: "Tag", type: "choice", none: "None", options: tagOptions },
         ],
       },
@@ -150,7 +151,7 @@ const parts: Part[] = [
     about: "Between networks of different owners, or many sites",
     settings: [
       { key: "as", label: "Autonomous system number", type: "number", placeholder: "65001", help: "BGP is on when this is set. 64512 to 65534 are free for private use" },
-      { key: "networks", label: "Networks to announce", type: "list", placeholder: "10.1.0.0/16", help: "Each is announced only while the firewall has a route to it" },
+      { key: "networks", label: "Networks to announce", type: "list", options: fixedObjects, placeholder: "10.1.0.0/16", help: "Each is announced only while the firewall has a route to it" },
       sources("ospf", "isis", "rip"),
       onlyTagged,
       { key: "maxPaths", label: "Equally good ways to use at the same time", type: "number", placeholder: "1" },
