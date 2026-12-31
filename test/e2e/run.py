@@ -2648,6 +2648,10 @@ for l in sys.stdin: print(say(b"more"))
     commit(clean)
     classifier.terminate()
     assert visit("play.games.example.com")[1] == "ok"
+    # It ends within 20 seconds of the commit, and what was kept goes too.
+    wait(lambda: api("GET", "/events?kind=connection") == [], "the end of the list of connections", 40)
+    assert visit("play.games.example.com")[1] == "ok"
+    time.sleep(1)
     assert api("GET", "/events?kind=connection") == [], "connections are kept while reporting is off"
 
 
@@ -3055,15 +3059,21 @@ def t_time():
         assert any(x["address"].endswith("192.168.1.10") for x in status()["clients"]), status()["clients"]
 
         # A wrong key is not believed. The receiver alone keeps the clock right.
+        # The clock of the host goes: it can be a second away from the one of this
+        # machine, which the receiver imitates, and of two nobody knows who is right.
         mine.terminate(); mine.wait(); remote.terminate(); remote.wait()
         def g(c):
             named(c["timeSources"], "office")["key"] = "6"
+            c["timeSources"] = [t for t in c["timeSources"] if t["name"] != "host"]
             c["ntp"].update(intercept=True, certificate="time")
         remote = chrony("wan", f"local stratum 3\nallow\nkeyfile {tmp}/remote.keys\ncmdport 0\nbindcmdaddress /\n", "remote-time")
         commit(g)
         assert os.stat(f"{tmp}/root/etc/chrony/ngfw.keys").st_mode & 0o007 == 0
         mine = chrony("fw", conf(), "time")
-        wait(lambda: status()["synchronized"] and status()["source"] in ("roof", "host"), "the receiver", 60)
+        try:
+            wait(lambda: status()["synchronized"] and status()["source"] == "roof", "the receiver", 60)
+        except RuntimeError:
+            raise RuntimeError(f"the receiver is not followed: {status()}")
         assert source("203.0.113.1")["answered"] == 0 and status()["stratum"] == 1, status()
         # A device that asks somebody else still gets an answer.
         assert asks("lan", "server 203.0.113.77 iburst") is not None
