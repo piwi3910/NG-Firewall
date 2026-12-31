@@ -48,7 +48,8 @@ ones they know.
     carry all of it. `set cluster failback false` keeps the work where it is after
     a repair.
 - **Updates**: `cluster standby fw-1` hands its work over first, and `cluster
-  active fw-1` gives it back.
+  active fw-1` gives it back. [Automatic updates](updates.md#set-times-and-automatic-updates)
+  update one member after the other.
 - A member that loses the connection on a port hands over its work if the other
   one has more working ports. When only the cable breaks, the members still see
   each other through the networks, so they do not both take the same address.

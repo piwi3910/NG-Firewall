@@ -337,7 +337,6 @@ func (m *Manager) suspect(found []api.DnsFind) {
 		return // it was just turned off
 	}
 	action, stop := suspicion(m.config)
-	isolate := m.config.Suspicious != nil && model.Bool(m.config.Suspicious.Quarantine)
 	for _, n := range found {
 		i := slices.IndexFunc(m.finds, func(o *api.DnsFind) bool {
 			return o.Kind == n.Kind && o.Device == n.Device && model.Str(o.Domain) == model.Str(n.Domain)
@@ -348,17 +347,17 @@ func (m *Manager) suspect(found []api.DnsFind) {
 		}
 		f := m.finds[i]
 		f.Last, f.Names, f.Samples = n.Last, max(f.Names, n.Names), n.Samples
-		what := fmt.Sprintf("%s asks for many random names that do not exist, such as %s. Malware does this to find its master. Check this device", f.Device, n.Samples[0])
+		what := fmt.Sprintf("Asks for many random names that do not exist, such as %s. Malware does this to find its master. Check this device", n.Samples[0])
 		if d := model.Str(f.Domain); d != "" {
-			what = fmt.Sprintf("%s asks for many different names below %s, as programs do that hide data in DNS. Check this device", f.Device, d)
+			what = fmt.Sprintf("Asks for many different names below %s, as programs do that hide data in DNS. Check this device", d)
 			if action == api.DnsSuspiciousActionBlock {
 				until := time.Now().Add(stop)
 				f.StoppedUntil = &until
-				what = fmt.Sprintf("%s asked for many different names below %s, as programs do that hide data in DNS. The domain is stopped for everybody. Check this device", f.Device, d)
+				what = fmt.Sprintf("Asked for many different names below %s, as programs do that hide data in DNS. The domain is stopped for everybody. Check this device", d)
 			}
 		}
 		if a, err := netip.ParseAddr(f.Device); err == nil {
-			m.Report(a, what, isolate)
+			m.Report(a, what)
 		}
 		m.changed = true
 	}

@@ -103,6 +103,40 @@ From the command line, `backup <file>` does the same with `ngfw -connect` on you
 Not in the file: logs, recordings, API tokens, second factors, certificates from Let's Encrypt and the
 data of containers.
 
+### Store copies somewhere else by itself
+
+The firewall can store a copy after every commit that was confirmed, on a NAS, a server or in the
+cloud. Once a day it looks whether the newest one is still there. When it fails several times, that is
+an event for [notifications](notifications.md).
+
+=== "Web interface"
+
+    **Firewall itself › Backups**: **Add place**. **Store a copy now** tries it, also before the commit.
+
+    ![A place for copies](images/gui/configuration/backups+nas.png)
+
+=== "Command line"
+
+    ```
+    fw# set backup nas type sftp server nas.example.com username firewall folder backups file-password "a long password"
+    fw# commit
+    fw# exit
+    fw> test backup nas
+    fw> show backups
+    ```
+
+- `sftp` signs in with a password, or with the key of the firewall that `show backups` prints. The
+  folder must exist. The firewall remembers the key of the server and refuses another one. After you
+  installed the server again, `test backup nas trust-new-key` accepts the new key.
+- `webdav` works with Nextcloud and most NAS systems, `s3` with Amazon and services like it.
+- `file-password` protects the passwords in the copies. You need it to use one, so keep it somewhere
+  other than on the firewall.
+- `encrypt everything` also hides your networks and policies. Use it for a place you do not run yourself.
+- The newest 30 copies stay. `keep` changes that. Other files in the folder are not touched.
+
+Give the firewall a user of its own that can only reach this folder. In a cluster, only one member
+stores copies.
+
 ### Use a copy
 
 On the page **History**, choose **Load a file**. It goes into the draft, so you see the differences before

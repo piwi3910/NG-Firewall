@@ -28,6 +28,14 @@ type Settings struct {
 	Detect int `json:"detect"`
 	Block  int `json:"block"`
 	Clear  int `json:"clear"`
+	// Check is for clients whose connections stay closed after a look at the
+	// certificate, and Servers for those of our own servers. Inside stands in
+	// for the port of such a server between the two halves. ModeMask has the
+	// bits of a connection mark that tell how to inspect these.
+	Check    int    `json:"check"`
+	Servers  int    `json:"servers"`
+	Inside   int    `json:"inside"`
+	ModeMask uint32 `json:"modeMask"`
 	// The marks that tell the rules how to inspect.
 	DetectMark uint32 `json:"detectMark"`
 	BlockMark  uint32 `json:"blockMark"`
@@ -54,14 +62,14 @@ type Settings struct {
 // Policy is what the proxy has to know of a policy.
 type Policy struct {
 	// Label is on every connection that matches in all but the app.
-	Label   int              `json:"label"`
-	Name    string           `json:"name"`
-	Apps    []string         `json:"apps,omitempty"`
-	Action  api.PolicyAction `json:"action"`
-	Mark    uint32           `json:"mark"`
-	Tag     uint32           `json:"tag,omitempty"` // replaces the one of the connection
-	Decrypt bool             `json:"decrypt"`
-	Log     bool             `json:"log"`
+	Label  int              `json:"label"`
+	Name   string           `json:"name"`
+	Apps   []string         `json:"apps,omitempty"`
+	Action api.PolicyAction `json:"action"`
+	Mark   uint32           `json:"mark"`
+	Tag    uint32           `json:"tag,omitempty"` // replaces the one of the connection
+	Tls    api.PolicyTls    `json:"tls,omitempty"`
+	Log    bool             `json:"log"`
 	// Learn4 and Learn6 are the kernel's lists for the sources, if any.
 	Learn4 string `json:"learn4,omitempty"`
 	Learn6 string `json:"learn6,omitempty"`
@@ -90,6 +98,9 @@ type Report struct {
 	// Via is the address the firewall used towards the server.
 	Via string `json:"via,omitempty"`
 	App string `json:"app,omitempty"`
+	// Inside is the port in place of the server's between the two halves, where
+	// intrusion prevention sees the connection. Zero means the real one.
+	Inside int `json:"inside,omitempty"`
 	// Decision is there when the policy depended on the app.
 	Decision *Decision `json:"decision,omitempty"`
 }

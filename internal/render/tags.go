@@ -33,7 +33,16 @@ func (n *nft) macSets() {
 		if !n.used[a.Name] {
 			continue
 		}
-		if macs := objects.MACs(n.c, a.Name); len(macs) > 0 {
+		macs := n.contents.MACs(n.c, a.Name)
+		if objects.HardwareChanges(n.c, a.Name) {
+			n.macs[a.Name] = true
+			n.line("  set %s {", macSet(a.Name))
+			n.line("    type ether_addr")
+			if len(macs) > 0 {
+				n.line("    elements = { %s }", strings.Join(macs, ", "))
+			}
+			n.line("  }")
+		} else if len(macs) > 0 {
 			n.macs[a.Name] = true
 			n.line("  set %s { type ether_addr; elements = { %s }; }", macSet(a.Name), strings.Join(macs, ", "))
 		}

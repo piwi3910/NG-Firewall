@@ -22,9 +22,23 @@ func TestDecryptionChecks(t *testing.T) {
 		"vrf": {func(c *model.Config, _ *api.Policy) {
 			c.Vrfs = &[]api.Vrf{{Name: "red", Interfaces: []string{"eth1"}}}
 		}, "in a VRF cannot be decrypted"},
-		"wildcard":     {func(c *model.Config, _ *api.Policy) { c.Decryption.ExceptHosts = &[]string{"*.example.com"} }, "not a host name"},
-		"address":      {func(c *model.Config, _ *api.Policy) { c.Decryption.ExceptAddresses = &[]string{"nobody"} }, "nobody"},
-		"port":         {func(c *model.Config, _ *api.Policy) { c.Decryption.Ports = &[]string{"https"} }, "not a port"},
+		"wildcard": {func(c *model.Config, _ *api.Policy) { c.Decryption.ExceptHosts = &[]string{"*.example.com"} }, "not a host name"},
+		"address":  {func(c *model.Config, _ *api.Policy) { c.Decryption.ExceptAddresses = &[]string{"nobody"} }, "nobody"},
+		"port":     {func(c *model.Config, _ *api.Policy) { c.Decryption.Ports = &[]string{"https"} }, "not a port"},
+		"check needs no ips": {func(_ *model.Config, p *api.Policy) {
+			p.Ips, p.Decrypt, p.Tls = nil, nil, model.Ptr(api.PolicyTlsCheck)
+		}, ""},
+		"both ways": {func(_ *model.Config, p *api.Policy) { p.Tls = model.Ptr(api.PolicyTlsCheck) }, "earlier way"},
+		"servers": {func(_ *model.Config, p *api.Policy) {
+			p.From, p.To, p.Decrypt, p.Tls = "outside", "inside", nil, model.Ptr(api.PolicyTlsOwnServers)
+		}, ""},
+		"servers after apps": {func(c *model.Config, p *api.Policy) {
+			c.Policies = append(c.Policies, api.Policy{Name: "earlier", From: "outside", To: "inside", Action: api.PolicyActionDeny, Apps: &[]string{"web"}})
+			p.From, p.To, p.Decrypt, p.Tls = "outside", "inside", nil, model.Ptr(api.PolicyTlsOwnServers)
+		}, "before earlier"},
+		"servers in the same zone": {func(_ *model.Config, p *api.Policy) {
+			p.To, p.Decrypt, p.Tls = "inside", nil, model.Ptr(api.PolicyTlsOwnServers)
+		}, "another zone"},
 		"port overlap": {func(c *model.Config, _ *api.Policy) { c.Decryption.Ports = &[]string{"443", "400-500"} }, "listed twice"},
 	} {
 		c := engine.FirstConfig([]string{"eth0", "eth1"})
@@ -36,5 +50,13 @@ func TestDecryptionChecks(t *testing.T) {
 		if got := problems(c); x.want == "" && got != "" || !strings.Contains(got, x.want) {
 			t.Errorf("%s: got %q, want %q", name, got, x.want)
 		}
+	}
+}
+
+func TestReadsEarlierDecrypt(t *testing.T) {
+	c := model.Config{Policies: []api.Policy{{Name: "a", Decrypt: model.Ptr(true)}, {Name: "b", Decrypt: model.Ptr(false)}}}
+	model.Normalize(&c)
+	if p := c.Policies[0]; p.Decrypt != nil || p.Tls == nil || *p.Tls != api.PolicyTlsOpen || c.Policies[1].Tls != nil {
+		t.Errorf("got %+v", c.Policies)
 	}
 }

@@ -251,21 +251,66 @@ func (c *CLI) showAlerts(ctx context.Context) error {
 		return err
 	}
 	c.table(func(w io.Writer) {
-		fmt.Fprintln(w, "TIME\tEVENT\tMESSAGE")
+		fmt.Fprintln(w, "TIME\tEVENT\tTOLD\tMESSAGE")
 		for _, e := range l {
-			fmt.Fprintf(w, "%s\t%s\t%s\n", stamp(e.Time), e.Event, e.Message)
+			fmt.Fprintf(w, "%s\t%s\t%s\t%s\n", stamp(e.Time), e.Event, strings.Join(model.List(e.SentTo), ", "), e.Message)
 			if e.Error != nil {
-				fmt.Fprintf(w, "\t\tNot sent yet: %s\n", *e.Error)
+				fmt.Fprintf(w, "\t\t\tNot sent yet: %s\n", *e.Error)
 			}
 		}
 	})
 	return nil
 }
 
+func (c *CLI) showBackups(ctx context.Context) error {
+	var s api.BackupsStatus
+	r, err := c.Client.GetBackups(ctx)
+	if err := read(r, err, &s); err != nil {
+		return err
+	}
+	c.table(func(w io.Writer) {
+		fmt.Fprintln(w, "PLACE\tVERSION\tSTORED\tCOPIES\tSTATE")
+		for _, p := range s.Places {
+			state, at, version := "current", "never", "-"
+			if !p.Current {
+				state = "waiting"
+			}
+			if p.Error != nil {
+				state = *p.Error
+			}
+			if p.Time != nil {
+				at, version = stamp(*p.Time), strconv.Itoa(model.Int(p.Version))
+			}
+			fmt.Fprintf(w, "%s\t%s\t%s\t%d\t%s\n", p.Name, version, at, model.Int(p.Copies), state)
+		}
+	})
+	fmt.Fprintf(c.Out, "\nKey of this firewall for sftp servers:\n%s\n", s.PublicKey)
+	return nil
+}
+
+func (c *CLI) testBackup(ctx context.Context, ws []string) error {
+	if len(ws) == 0 || len(ws) > 2 || len(ws) == 2 && ws[1] != "trust-new-key" {
+		return errors.New("use: test backup <name> [trust-new-key]")
+	}
+	if len(ws) == 2 {
+		r, err := c.Client.ForgetBackupKey(ctx, ws[0])
+		if err := read(r, err, nil); err != nil {
+			return err
+		}
+	}
+	var s api.BackupPlaceStatus
+	r, err := c.Client.CopyBackup(ctx, api.CopyBackupJSONRequestBody{Name: ws[0]})
+	if err := read(r, err, &s); err != nil {
+		return err
+	}
+	fmt.Fprintln(c.Out, "Stored as", model.Str(s.File))
+	return nil
+}
+
 func (c *CLI) test(ctx context.Context, ws []string) error {
-	what, err := conf.Pick(arg(ws, 0), []string{"policy", "alert"})
+	what, err := conf.Pick(arg(ws, 0), []string{"policy", "alert", "backup"})
 	if err != nil {
-		return errors.New("use: test policy|alert ...")
+		return errors.New("use: test policy|alert|backup ...")
 	}
 	if what == "alert" {
 		if len(ws) != 2 {
@@ -277,6 +322,9 @@ func (c *CLI) test(ctx context.Context, ws []string) error {
 		}
 		fmt.Fprintln(c.Out, "Sent")
 		return nil
+	}
+	if what == "backup" {
+		return c.testBackup(ctx, ws[1:])
 	}
 	m, err := readSettings(ws[1:], policyTestSettings)
 	if err != nil {

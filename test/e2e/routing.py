@@ -306,7 +306,7 @@ def t_policy_routes():
             c["ips"] = c["decryption"] = {"enabled": True} if on else None
             for p in c["policies"]:
                 if p["from"] == "inside" and p["to"] in ("outside", "second"):
-                    p.update(ips="detect" if on else None, decrypt=on or None)
+                    p.update(ips="detect" if on else None, tls="open" if on else None)
         apply(f)
     os.makedirs(f"{tmp}/root/run/ngfw-decrypt", exist_ok=True)
     decrypted(True)

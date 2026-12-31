@@ -5,6 +5,7 @@ package diag
 import (
 	"bufio"
 	"bytes"
+	"cmp"
 	"context"
 	"fmt"
 	"io"
@@ -30,6 +31,7 @@ type flow struct {
 	dport    int
 	rsrc     netip.Addr // who answers
 	rdst     netip.Addr // who the answer is for
+	rport    int        // port that answers
 	sent     int64
 	received int64
 	mark     uint32
@@ -88,10 +90,13 @@ func parseFlow(line string) (flow, bool) {
 			}
 		case "sport", "dport":
 			n, _ := strconv.Atoi(v)
-			if k == "sport" && !second {
+			switch {
+			case k == "sport" && !second:
 				f.sport = n
-			} else if !second {
+			case !second:
 				f.dport = n
+			case k == "sport":
+				f.rport = n
 			}
 		case "mark":
 			n, _ := strconv.ParseUint(v, 10, 32)
@@ -208,11 +213,38 @@ func list(fs []flow, q Filter) api.ConnectionList {
 	return out
 }
 
+// Tracked is an open connection as the policies see it, after a port forward.
+type Tracked struct {
+	Protocol     string
+	Source, Dest netip.Addr
+	SrcPort      int
+	DstPort      int
+}
+
 // Cut ends the connections that go to or come from an address that matches.
 func Cut(ctx context.Context, match func(netip.Addr) bool) error {
+	_, err := cut(ctx, func(f flow) bool { return match(f.src) || match(f.dst) || match(f.rsrc) })
+	return err
+}
+
+// CutThese ends the connections that match, and returns them.
+func CutThese(ctx context.Context, match func(Tracked) bool) ([]Tracked, error) {
+	found, err := cut(ctx, func(f flow) bool { return match(f.tracked()) })
+	out := make([]Tracked, 0, len(found))
+	for _, f := range found {
+		out = append(out, f.tracked())
+	}
+	return out, err
+}
+
+func (f flow) tracked() Tracked {
+	return Tracked{f.proto, f.src.Unmap(), f.rsrc.Unmap(), f.sport, cmp.Or(f.rport, f.dport)}
+}
+
+func cut(ctx context.Context, match func(flow) bool) ([]flow, error) {
 	var found []flow
 	err := flows(ctx, func(f flow) {
-		if match(f.src) || match(f.dst) || match(f.rsrc) {
+		if match(f) {
 			found = append(found, f)
 		}
 	})
@@ -224,5 +256,5 @@ func Cut(ctx context.Context, match func(netip.Addr) bool) error {
 		// It fails when the connection ended meanwhile.
 		_ = exec.CommandContext(ctx, "conntrack", args...).Run()
 	}
-	return err
+	return found, err
 }

@@ -72,9 +72,8 @@ type Manager struct {
 	Change func(ctx context.Context, user, comment string, change func(c *model.Config) error) error
 	// Reread lets the DNS server of the firewall read which domains are stopped.
 	Reread func(ctx context.Context) error
-	// Report tells about a suspicious device, and puts it in quarantine if act
-	// is set. It must return at once.
-	Report func(device netip.Addr, text string, act bool)
+	// Report tells about a suspicious device.
+	Report func(device netip.Addr, text string)
 	// Blocked says why nothing can be changed now, or is empty.
 	Blocked func() string
 
@@ -117,7 +116,7 @@ func New(dir string) *Manager {
 		Change:  func(context.Context, string, string, func(*model.Config) error) error { return errors.ErrUnsupported },
 		Blocked: func() string { return "" },
 		Reread:  func(context.Context) error { return nil },
-		Report:  func(netip.Addr, string, bool) {},
+		Report:  func(netip.Addr, string) {},
 	}
 	m.load()
 	return m

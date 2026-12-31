@@ -12,9 +12,11 @@ import (
 	"net"
 	"os"
 	"os/exec"
+	"os/user"
 	"path"
 	"path/filepath"
 	"slices"
+	"strconv"
 	"strings"
 	"time"
 
@@ -262,6 +264,11 @@ func (s *System) ApplyFiles(ctx context.Context, r render.Rendered) error {
 		if err := store.Write(full, []byte(f.Content), f.Mode); err != nil {
 			return err
 		}
+		if f.Group != "" && s.Root == "" {
+			if err := giveGroup(full, f.Group); err != nil {
+				return err
+			}
+		}
 		ch.written = append(ch.written, file)
 	}
 	for _, file := range stale {
@@ -287,10 +294,22 @@ func (s *System) ApplyFiles(ctx context.Context, r render.Rendered) error {
 	return errors.Join(errs...)
 }
 
+func giveGroup(file, name string) error {
+	g, err := user.LookupGroup(name)
+	if err != nil {
+		return err
+	}
+	id, err := strconv.Atoi(g.Gid)
+	if err != nil {
+		return err
+	}
+	return os.Chown(file, -1, id)
+}
+
 // stale lists files we wrote earlier that r no longer has.
 func (s *System) stale(r render.Rendered) ([]string, error) {
 	var out []string
-	for dir, prefix := range map[string]string{render.NetworkDir: render.FilePrefix, render.PeerDir: render.PeerPrefix, render.GeneratedDir: "",
+	for dir, prefix := range map[string]string{render.NetworkDir: render.FilePrefix, render.PeerDir: render.PeerPrefix, render.GeneratedDir: "", render.ChronyDir: render.ChronyPrefix,
 		render.IPsecDir: render.IPsecPrefix, path.Dir(render.IPsecCert): render.IPsecPrefix, path.Dir(render.IPsecKey): render.IPsecPrefix} {
 		es, err := os.ReadDir(s.Root + dir)
 		if err != nil && !errors.Is(err, fs.ErrNotExist) {

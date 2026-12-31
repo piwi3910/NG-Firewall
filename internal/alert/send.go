@@ -30,6 +30,7 @@ func post(ctx context.Context, to string, e api.AlertEvent) error {
 	b, err := json.Marshal(map[string]any{
 		"text": subject(e), "content": subject(e), "firewall": host, "event": e.Event,
 		"message": e.Message, "time": e.Time.UTC().Format(time.RFC3339), "resolved": model.Bool(e.Resolved),
+		"name": model.Str(e.Name), "rule": model.Str(e.Rule), "importance": urgencyOf(e).String(),
 	})
 	if err != nil {
 		return err
@@ -136,11 +137,28 @@ func mailTo(ctx context.Context, a api.AlertTarget, subject, text string) error 
 	if err != nil {
 		return err
 	}
+	m, err := compose(a, subject, text)
+	if err != nil {
+		return err
+	}
+	if _, err := w.Write(m); err != nil {
+		return err
+	}
+	if err := w.Close(); err != nil {
+		return err
+	}
+	_ = c.Quit() // the message is accepted already
+	return nil
+}
+
+// compose writes a mail with its headers.
+func compose(a api.AlertTarget, subject, text string) ([]byte, error) {
+	from := model.Str(a.Sender)
 	_, domain, _ := strings.Cut(from, "@")
 	var m bytes.Buffer
 	for _, h := range [][2]string{
 		{"From", "NG Firewall <" + from + ">"}, {"To", strings.Join(model.List(a.Recipients), ", ")},
-		{"Subject", mime.QEncoding.Encode("utf-8", strings.Join(strings.Fields(subject), " "))},
+		{"Subject", mime.QEncoding.Encode("utf-8", oneLine(subject))},
 		{"Date", time.Now().Format(time.RFC1123Z)}, {"Message-ID", "<" + rand.Text() + "@" + domain + ">"},
 		{"MIME-Version", "1.0"}, {"Content-Type", "text/plain; charset=utf-8"},
 		{"Content-Transfer-Encoding", "quoted-printable"}, {"Auto-Submitted", "auto-generated"},
@@ -149,14 +167,9 @@ func mailTo(ctx context.Context, a api.AlertTarget, subject, text string) error 
 	}
 	m.WriteString("\r\n")
 	q := quotedprintable.NewWriter(&m)
-	_, _ = io.WriteString(q, text)
-	_ = q.Close()
-	if _, err := w.Write(m.Bytes()); err != nil {
-		return err
+	if _, err := io.WriteString(q, text); err != nil {
+		return nil, err
 	}
-	if err := w.Close(); err != nil {
-		return err
-	}
-	_ = c.Quit() // the message is accepted already
-	return nil
+	err := q.Close()
+	return m.Bytes(), err
 }

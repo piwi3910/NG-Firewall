@@ -117,13 +117,8 @@ func TestLooksRandom(t *testing.T) {
 func TestStopped(t *testing.T) {
 	dir := t.TempDir()
 	m := New(dir)
-	told, isolated, reread := 0, 0, 0
-	m.Report = func(_ netip.Addr, _ string, act bool) {
-		told++
-		if act {
-			isolated++
-		}
-	}
+	told, reread := 0, 0
+	m.Report = func(netip.Addr, string) { told++ }
 	m.Reread = func(context.Context) error { reread++; return nil }
 	block := api.DnsSuspiciousActionBlock
 	m.config = &api.DnsFilter{Suspicious: &api.DnsSuspicious{}}
@@ -131,15 +126,15 @@ func TestStopped(t *testing.T) {
 	m.suspect([]api.DnsFind{found})
 	m.restop(t.Context())
 	file := filepath.Join(dir, render.DnsStoppedName)
-	if _, err := os.Stat(file); err == nil || reread != 0 || told != 1 || isolated != 0 {
-		t.Fatalf("alert alone did more: reread %d, told %d, isolated %d", reread, told, isolated)
+	if _, err := os.Stat(file); err == nil || reread != 0 || told != 1 {
+		t.Fatalf("alert alone did more: reread %d, told %d", reread, told)
 	}
-	m.config.Suspicious = &api.DnsSuspicious{Action: &block, Quarantine: model.Ptr(true)}
+	m.config.Suspicious = &api.DnsSuspicious{Action: &block}
 	m.suspect([]api.DnsFind{found})
 	m.restop(t.Context())
 	m.restop(t.Context())
-	if b, _ := os.ReadFile(file); string(b) != "server=/evil.net/\n" || reread != 1 || isolated != 1 || len(m.Finds()) != 1 {
-		t.Fatalf("stopped %q, reread %d, isolated %d, finds %v", b, reread, isolated, m.Finds())
+	if b, _ := os.ReadFile(file); string(b) != "server=/evil.net/\n" || reread != 1 || told != 2 || len(m.Finds()) != 1 {
+		t.Fatalf("stopped %q, reread %d, told %d, finds %v", b, reread, told, m.Finds())
 	}
 	if again := New(dir).Finds(); len(again) != 1 || again[0].StoppedUntil == nil {
 		t.Errorf("after a restart: %+v", again)

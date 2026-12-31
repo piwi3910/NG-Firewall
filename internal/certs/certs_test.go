@@ -194,3 +194,33 @@ func TestPruneKeepsWhatIsValid(t *testing.T) {
 		t.Errorf("%d files, the unused stand-in should be gone", len(files))
 	}
 }
+
+func TestOwnIsNeverRequested(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		b, err := SelfSigned("Elsewhere", []string{"www.example.com"})
+		if err != nil {
+			t.Fatal(err)
+		}
+		ctx, stop := context.WithCancel(t.Context())
+		defer stop()
+		f := &fake{}
+		m := New(t.TempDir(), f, func() {})
+		c := model.Config{System: api.System{Certificate: model.Ptr("mine")}, Certificates: &[]api.Certificate{
+			{Name: "mine", Challenge: api.CertificateChallengeUpload, Chain: model.Ptr(string(b)), Key: model.Ptr(string(b))}}}
+		if err := m.Prepare(c); err != nil {
+			t.Fatal(err)
+		}
+		m.Running(c)
+		go m.Run(ctx)
+		later()
+		s := m.Status(c)[0]
+		if f.count() != 0 || m.Web() == nil || len(m.All()) != 1 || s.State != "valid" || s.Domains[0] != "www.example.com" {
+			t.Errorf("%d requests, %d certificates, %+v", f.count(), len(m.All()), s)
+		}
+		if err := m.Renew("mine"); !errors.Is(err, ErrUploaded) {
+			t.Errorf("got %v", err)
+		}
+		stop()
+		synctest.Wait()
+	})
+}

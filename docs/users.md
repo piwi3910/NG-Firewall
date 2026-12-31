@@ -12,7 +12,7 @@ within seconds.
 === "Web interface"
 
     1. **Access › Users and groups**: **Add user** with a role, or without one for somebody who only needs policies.
-    2. **Access › Devices**: **Add device**, or choose one from the list **On your network now**.
+    2. **Access › Devices**: **Add device**, or **Add to object** in the list of [devices that the firewall found](devices.md).
     3. **Firewall › Policies**: name the user in a policy.
 
     ![A user](images/gui/users/users+ann.png)
@@ -55,6 +55,16 @@ in through a service you add under Sign-in:
   an OAuth client of the type web application with the redirect address that the
   Sign-in page shows, and enter its ID and secret. Google does not send groups:
   give each user a mail address, or name your domain and a group for everyone.
+- **Microsoft 365 (Entra ID).** In the [Entra admin center](https://entra.microsoft.com),
+  register an application for accounts in this directory only, with the redirect
+  address that the Sign-in page shows, of the type web. Make a client secret under
+  **Certificates & secrets**. On the Sign-in page, **Add Microsoft 365** and put the
+  directory (tenant) ID into the address, then enter the application (client) ID
+  and the secret. Addresses that let in every Microsoft account, such as those
+  with `common`, are refused. Guests of your directory count as members of it, so
+  name your mail domains if you give everyone a group. To use your groups, add the
+  groups claim under **Token configuration**, best with **Groups assigned to the
+  application**, and enter the object IDs of the groups as outside groups.
 - **SAML.** Enter the metadata address of the service, and give it the one that
   the Sign-in page shows.
 - **LDAP and Active Directory.** `ldaps://`, or `ldap://` which switches to TLS.

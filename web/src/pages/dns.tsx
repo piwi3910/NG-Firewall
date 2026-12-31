@@ -50,10 +50,9 @@ const suspicious: Field[] = [
       { value: "block", label: "Send an alert and stop the domain" },
       { value: "off", label: "Do not look for it" },
     ],
-    help: "Stopping a domain works for everybody, and only for tunnels. Random names lead nowhere already",
+    help: "Stopping a domain works for everybody, and only for tunnels. Random names lead nowhere already. Firewall › Quarantine can also cut the device off",
   },
   { key: "suspicious.hours", label: "Hours that a domain stays stopped", type: "number", placeholder: "24", help: "After the last such question", show: (i) => i["suspicious.action"] === "block" },
-  { key: "suspicious.quarantine", label: "Put the device in quarantine", type: "check", help: "As set there. Not if another DNS server inside asks for the devices, because it would be the one", show: (i) => i["suspicious.action"] !== "off" },
   { key: "suspicious.ignore", label: "Never suspicious", type: "list", placeholder: "example.com", help: "Domains of programs that need many names, such as a virus scanner", show: (i) => i["suspicious.action"] !== "off" },
 ];
 
