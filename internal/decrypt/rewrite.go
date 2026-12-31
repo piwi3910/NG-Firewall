@@ -204,6 +204,10 @@ func (r *rewriter) serve(ctx context.Context, first *tls.Conn, again func(contex
 	s := &http.Server{
 		Protocols: new(http.Protocols), ErrorLog: quiet, ReadHeaderTimeout: 0, IdleTimeout: 10 * time.Minute,
 		Handler: http.HandlerFunc(func(w http.ResponseWriter, q *http.Request) {
+			// Otherwise the start of an answer closes the body of the request, and the
+			// way to the server ends when it has not seen the end of that body yet.
+			// HTTP/2 needs no setting for this.
+			_ = http.NewResponseController(w).EnableFullDuplex()
 			switch {
 			case gateway == nil || !model.AiRequest(hostOf(q.Host), q.URL.Path):
 				straight.ServeHTTP(w, q)
