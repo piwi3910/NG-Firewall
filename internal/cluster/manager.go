@@ -204,6 +204,9 @@ func (m *Manager) Place(c model.Config) model.Config {
 		}
 		if i.Type != api.InterfaceTypePppoe {
 			c.Interfaces[n].RequestPrefix = nil
+			if model.SetsIPv6(i) && model.LearnsIPv6(i) {
+				c.Interfaces[n].Ipv6Mode = model.Ptr(api.InterfaceIpv6ModeLinkLocal)
+			}
 		}
 	}
 	away := func(iface string) bool { return !m.serves(c, iface) }

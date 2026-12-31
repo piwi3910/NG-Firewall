@@ -17,10 +17,45 @@ func bondOptions(i api.Interface) string {
 	return "\n[Bond]\nMode=802.3ad\nMIIMonitorSec=100ms\nLACPTransmitRate=fast\nTransmitHashPolicy=layer3+4\n"
 }
 
-// asksPrefix reports whether i has a fixed IPv4 address and gets IPv6 from the
-// provider.
-func asksPrefix(i api.Interface) bool {
-	return i.Mode == api.InterfaceModeStatic && i.RequestPrefix != nil
+// learning returns the lines for [Network] with which networkd gets addresses,
+// and the sections that go with them. Only IPv4 comes with dhcp4.
+func learning(c model.Config, i api.Interface) (network, sections string) {
+	dhcp4 := i.Mode == api.InterfaceModeDhcp
+	m := model.IPv6Mode(i)
+	dhcp6, ra := model.AsksDHCPv6(i), model.LearnsIPv6(i) || i.RequestPrefix != nil
+	dhcp := map[[2]bool]string{{true, true}: "yes", {true, false}: "ipv4", {false, true}: "ipv6", {false, false}: "no"}[[2]bool{dhcp4, dhcp6}]
+	network = fmt.Sprintf("DHCP=%s\nIPv6AcceptRA=%s\n", dhcp, map[bool]string{true: "yes", false: "no"}[ra])
+	// The firewall uses its own DNS and NTP settings.
+	const own = "UseDNS=no\nUseNTP=no\nUseHostname=no\nUseDomains=no\n"
+	if dhcp4 {
+		sections += "\n[DHCPv4]\n" + own
+	}
+	if dhcp6 {
+		sections += "\n[DHCPv6]\n" + own + prefixRequest(i)
+		if m == api.InterfaceIpv6ModeDhcpv6 && i.RequestPrefix == nil {
+			sections += "WithoutRA=solicit\n"
+		}
+		if m == api.InterfaceIpv6ModeSlaac || m == api.InterfaceIpv6ModeStatic {
+			sections += "UseAddress=no\n"
+		}
+	}
+	if ra {
+		sections += "\n[IPv6AcceptRA]\nUseDNS=no\nUseDomains=no\n"
+		switch {
+		case m == api.InterfaceIpv6ModeDhcpv6:
+			sections += "UseAutonomousPrefix=no\nDHCPv6Client=always\n"
+		case m == api.InterfaceIpv6ModeStatic:
+			sections += "UseAutonomousPrefix=no\n"
+		case m == api.InterfaceIpv6ModeSlaac && !dhcp6:
+			sections += "DHCPv6Client=no\n"
+		}
+		// pppd makes the default routes of PPPoE. A static one wins elsewhere.
+		fixed := slices.ContainsFunc(c.Routes, func(r api.Route) bool { return r.Destination == "::/0" })
+		if i.Type == api.InterfaceTypePppoe || fixed && (!dhcp4 || model.SetsIPv6(i)) {
+			sections += "UseGateway=no\n"
+		}
+	}
+	return network, sections
 }
 
 // prefixRequest asks for an IPv6 prefix, below the heading [DHCPv6]. Many
@@ -32,29 +67,36 @@ func prefixRequest(i api.Interface) string {
 	return fmt.Sprintf("WithoutRA=solicit\nPrefixDelegationHint=::/%d\n", *i.RequestPrefix)
 }
 
-// pppoeNetwork lets networkd ask for an IPv6 prefix on a PPPoE connection.
-// pppd keeps the IPv4 address and both default routes.
+// pppoeManaged reports whether networkd looks after IPv6 of a PPPoE connection.
+func pppoeManaged(i api.Interface) bool {
+	return i.Type == api.InterfaceTypePppoe && (model.LearnsIPv6(i) || model.IPv6Mode(i) == api.InterfaceIpv6ModeStatic)
+}
+
+// pppoeNetwork lets networkd get the IPv6 address and prefix of a PPPoE
+// connection. pppd keeps the IPv4 address and both default routes.
 func pppoeNetwork(r *Rendered, c model.Config, _ objects.Contents) {
 	ways := wayRoutes(c)
 	for _, i := range c.Interfaces {
-		if i.Type != api.InterfaceTypePppoe || i.RequestPrefix == nil {
+		if !pppoeManaged(i) {
 			continue
+		}
+		network, sections := learning(c, i)
+		for _, a := range model.List(i.Addresses) {
+			network += "Address=" + a + "\n"
 		}
 		r.Files[NetworkDir+"/"+FilePrefix+i.Name+".network"] = File{Mode: 0o644, Content: header +
 			"[Match]\nName=" + i.Name + "\n" +
 			"\n[Link]\nRequiredForOnline=no\n" +
-			"\n[Network]\nKeepConfiguration=yes\nLinkLocalAddressing=ipv6\nLLDP=no\nDHCP=ipv6\nIPv6AcceptRA=yes\n" +
-			"\n[DHCPv6]\nUseDNS=no\nUseNTP=no\nUseHostname=no\nUseDomains=no\n" + prefixRequest(i) +
-			"\n[IPv6AcceptRA]\nUseDNS=no\nUseDomains=no\nUseGateway=no\n" + ways[i.Name]}
+			"\n[Network]\nKeepConfiguration=yes\nLinkLocalAddressing=ipv6\nLLDP=no\n" + network + sections + ways[i.Name]}
 	}
 }
 
-// prefixRules lets in the answers to a request for a prefix. Interfaces with
+// prefixRules lets in the answers of DHCPv6 servers. Interfaces with
 // the mode dhcp have this rule already.
 func prefixRules(c model.Config) []string {
 	var up []string
 	for _, i := range c.Interfaces {
-		if i.RequestPrefix != nil && i.Type == api.InterfaceTypePppoe || asksPrefix(i) {
+		if i.Mode != api.InterfaceModeDhcp && i.Type != api.InterfaceTypeMobile && model.AsksDHCPv6(i) {
 			up = append(up, i.Name)
 		}
 	}

@@ -3885,11 +3885,16 @@ components:
           type: string
           enum: [static, dhcp, none]
           default: static
-          description: How the interface gets its address. Use none for bridge members, PPPoE, mobile and dslite
+          description: 'How the interface gets its IPv4 address. Use none for bridge members, PPPoE, mobile and dslite, and where only IPv6 is used. As long as ipv6-mode is empty, this also decides about IPv6'
+        ipv6Mode:
+          type: string
+          enum: [auto, slaac, dhcpv6, static, prefix, link-local, 'off']
+          x-cli-name: ipv6-mode
+          description: 'How the interface gets its IPv6 address, apart from IPv4. Auto takes what the provider offers, slaac only follows router advertisements, and dhcpv6 only asks a DHCPv6 server. Static uses the addresses set here, and prefix a part of the prefix that another interface got (prefix-from). Link-local gives only the address that works on the same cable, and off none at all. Empty follows mode: auto with dhcp or request-prefix, prefix with prefix-from, off with none, and else static or link-local'
         addresses:
           type: array
           x-cli-name: address
-          description: Address with prefix length, such as 192.168.1.1/24, or the name of a subnet or allocation of the address plan
+          description: IPv4 or IPv6 address with prefix length, such as 192.168.1.1/24, or the name of a subnet or allocation of the address plan
           items: { type: string }
         mobile: { $ref: '#/components/schemas/MobileSettings' }
         lldp: { type: boolean, description: 'Tell the switch or device at the other end of the cable who this is, and listen to what it says (LLDP). For physical ports. Leave it off towards the internet' }

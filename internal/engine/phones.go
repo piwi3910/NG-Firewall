@@ -54,7 +54,7 @@ func internetZones(c model.Config) []string {
 	for _, z := range c.Zones {
 		if slices.ContainsFunc(z.Interfaces, func(n string) bool {
 			i := interfaceNamed(&c, n)
-			return i != nil && (i.Type == api.InterfaceTypePppoe || i.Type == api.InterfaceTypeMobile || i.Mode == api.InterfaceModeDhcp)
+			return i != nil && model.FromProvider(*i)
 		}) {
 			out = append(out, z.Name)
 		}
