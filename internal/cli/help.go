@@ -66,6 +66,7 @@ var operational = []command{
 		leaf("decryption", "What is decrypted for inspection, and what refuses it"),
 		leaf("threats", "What threat blocking stopped, and devices to check"),
 		leaf("threat-feeds", "Ready-made lists of dangerous addresses"),
+		leaf("drives", "Drives of the firewall, and whether they are mirrored"),
 		leaf("updates", "Installed versions and newer ones"),
 		leaf("web-firewall", "What the web application firewall inspected and stopped"),
 		leaf("modules", "Optional features and what they use"),
@@ -120,6 +121,7 @@ var operational = []command{
 		return settingOptions(captureSettings)(c, ws[1:])
 	}},
 	{word: "update", help: "Bring in new software or signatures", next: updateCommands},
+	{word: "drive", help: "Mirror everything on several drives", next: driveCommands},
 	{word: "renew", help: "Request something again", next: []command{{word: "certificate", help: "Request a certificate now", args: func(*CLI, []string) []Option {
 		return []Option{{"<name>", "Certificate in the running configuration"}}
 	}}}},

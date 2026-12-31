@@ -1483,6 +1483,60 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/status/drives": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The drives of the firewall, and whether they are mirrored */
+        get: operations["getDrives"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/drives/mirror": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Erase a drive and keep everything on it too
+         * @description The first time, the firewall restarts once. If it does not work from the new drive, it returns to the first one. A drive added to an existing mirror, such as a replacement, needs no restart
+         */
+        post: operations["mirrorDrive"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/drives/remove": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Take a drive out of the mirror and erase it */
+        post: operations["removeDrive"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/updates/file": {
         parameters: {
             query?: never;
@@ -3234,6 +3288,49 @@ export interface components {
              * @enum {string}
              */
             state: "running" | "trial" | "ready" | "previous" | "failed";
+        };
+        Drive: {
+            /** @description Such as sda, or missing */
+            name: string;
+            /**
+             * Format: int64
+             * @description Bytes
+             */
+            size?: number;
+            model?: string;
+            serial?: string;
+            /**
+             * @description system is the only drive in use, good has everything, and free can be used for a mirror
+             * @enum {string}
+             */
+            state: "system" | "good" | "rebuilding" | "failed" | "missing" | "free" | "unusable";
+            /** @description Why it cannot be used */
+            reason?: string;
+            /** @description There is something on this free drive */
+            used?: boolean;
+            /** @description How much of a rebuilding drive is up to date */
+            percent?: number;
+        };
+        DriveStatus: {
+            /** @description This firewall can mirror its drives */
+            supported: boolean;
+            /** @description Why it cannot */
+            reason?: string;
+            /**
+             * @description In the state degraded, a drive failed or is missing
+             * @enum {string}
+             */
+            state: "single" | "preparing" | "mirrored" | "rebuilding" | "degraded";
+            drives: components["schemas"]["Drive"][];
+            job?: {
+                /** @enum {string} */
+                step: "copying" | "restarting" | "moving-data" | "adding" | "removing";
+                percent: number;
+                /** @description The work ended with this error */
+                error?: string;
+            };
+            /** @description Why the firewall returned to its first drive */
+            undone?: string;
         };
         UpdateStatus: {
             /** @description This firewall can update itself */
@@ -8018,6 +8115,79 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["UpdateStatus"];
                 };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    getDrives: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description State */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DriveStatus"];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    mirrorDrive: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** @description Name of the drive, such as sdb. Everything on it is erased */
+                    drive: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Started */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    removeDrive: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** @description Name of the drive, or missing for those that are gone */
+                    drive: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Started */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
             default: components["responses"]["Error"];
         };

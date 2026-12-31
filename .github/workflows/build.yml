@@ -145,6 +145,9 @@ jobs:
           sudo apt-get update -q
           sudo apt-get install -y -q ${{ matrix.firmware }} qemu-utils xorriso dnsutils openssh-client sshpass
           sudo python3 test/iso/run.py build/*.iso --updates build --install-minutes ${{ matrix.minutes }} --quiet-minutes ${{ matrix.quiet }}
+      - name: Install it on two mirrored drives
+        if: matrix.arch == 'amd64'
+        run: sudo python3 test/iso/run.py build/*.iso --mirror --install-minutes ${{ matrix.minutes }}
       - name: Console of the virtual machine
         if: failure() || cancelled()
         run: sudo tail -c 12000 build/iso-test/serial.log | sed 's/\x1b\[[0-9;?]*[a-zA-Z]//g' || true

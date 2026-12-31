@@ -11,6 +11,7 @@ ap.add_argument("iso")
 ap.add_argument("--work", default="build/iso-test")
 ap.add_argument("--install-minutes", type=int, default=30)
 ap.add_argument("--updates", help="directory with the files of updates.sh")
+ap.add_argument("--mirror", action="store_true", help="only install on two drives, and start from either")
 ap.add_argument("--quiet-minutes", type=int, default=5)
 args = ap.parse_args()
 arm = platform.machine() == "aarch64"
@@ -24,7 +25,7 @@ def sh(*cmd, check=True):
     return subprocess.run(cmd, check=check)
 
 
-def qemu(*extra, wan=True):
+def qemu(*extra, wan=True, drives=("disk.qcow2",)):
     kvm = os.access("/dev/kvm", os.W_OK)
     print("kvm" if kvm else "no kvm, this is slow", flush=True)
     code, vars_ = ("/usr/share/AAVMF/AAVMF_CODE.fd", "/usr/share/AAVMF/AAVMF_VARS.fd") if arm else \
@@ -34,14 +35,15 @@ def qemu(*extra, wan=True):
     cmd = ["qemu-system-aarch64" if arm else "qemu-system-x86_64", "-machine", "virt" if arm else "q35",
            "-cpu", "host" if kvm else "max", "-smp", str(os.cpu_count()), "-m", "3072", "-display", "none",
            "-drive", f"if=pflash,format=raw,readonly=on,file={code}", "-drive", f"if=pflash,format=raw,file={W('vars.fd')}",
-           "-drive", f"file={W('disk.qcow2')},if=virtio",
+           *(x for i, d in enumerate(drives) for x in ("-drive", f"file={W(d)},if=none,id=d{i}", "-device", f"virtio-blk-pci,drive=d{i},serial={d.split('.')[0]},addr={5 + i}")),
            "-netdev", "user,id=wan" + ("" if wan else ",restrict=on"), "-device", "virtio-net-pci,netdev=wan,addr=10",
            "-netdev", "tap,id=lan,ifname=ngfwlan,script=no,downscript=no", "-device", "virtio-net-pci,netdev=lan,addr=11",
            "-chardev", f"socket,id=ser,path={W('serial')},server=on,wait=off,logfile={W('serial.log')},logappend=on",
            "-serial", "chardev:ser", *extra]
     if kvm:
         cmd.append("-enable-kvm")
-    return subprocess.Popen(cmd)
+    qemu.vm = subprocess.Popen(cmd)
+    return qemu.vm
 
 
 def log():
@@ -463,14 +465,14 @@ def shells(con, token):
     assert con.run("getent passwd eve")[0] != 0
 
 
-def install_update(name, token):
+def install_update(name, token, newer=True):
     """Uploads an update and restarts into it. Returns once a system is up that
     is not on trial, with a new session."""
     print(f"update: {name}", flush=True)
     before = api("GET", "/status/updates", token=token)
     out = subprocess.run(["curl", "-sSk", "--fail-with-body", "-T", os.path.join(args.updates, f"test-{name}.update"), "-H", "Authorization: Bearer " + token,
                           "-H", "Content-Type: application/octet-stream", "https://192.168.1.1/api/v1/updates/file"], capture_output=True, text=True)
-    assert out.returncode == 0 and json.loads(out.stdout)["newer"], out.stdout + out.stderr
+    assert out.returncode == 0 and json.loads(out.stdout)["newer"] == newer, out.stdout + out.stderr
     start = time.time()
     api("POST", "/updates/install", {"source": "uploaded", "restart": True}, token)
     lost = 0
@@ -544,6 +546,130 @@ def updates(con, token):
     return token
 
 
+def blank(name):
+    if os.path.exists(W(name)):
+        os.remove(W(name))
+    sh("qemu-img", "create", "-q", "-f", "qcow2", W(name), "16G")
+
+
+def off(vm, con):
+    con.s.sendall(b"systemctl poweroff\n")
+    vm.wait(120 * SLOW)
+
+
+def drives(con, token, vm):
+    """Everything goes to a second drive. The firewall works without the first
+    one, updates itself on the mirror, and fills an empty drive again."""
+    st = lambda: api("GET", "/status/drives", token=token)
+    states = lambda: {d.get("serial", "missing"): d["state"] for d in st()["drives"]}
+    started = lambda: wait("a session", lambda: api("POST", "/session", {"username": "admin", "password": ADMIN})["token"], 300)
+    config = lambda: api("GET", "/config/running", token=token)
+
+    def expect(want, seconds=600):
+        def there():
+            job = st().get("job") or {}
+            assert not job.get("error"), job
+            return states() == want
+        try:
+            wait(f"the drives {want}", there, seconds)
+        except RuntimeError:
+            print(st(), con.run("cat /proc/mdstat /var/log/ngfw/update.log; lsblk")[1], flush=True)
+            raise
+    s = st()
+    assert s["supported"] and s["state"] == "single" and states() == {"disk": "system", "second": "free"}, s
+    name = lambda serial: next(d["name"] for d in st()["drives"] if d.get("serial") == serial)
+    try:
+        api("POST", "/drives/mirror", {"drive": name("disk")}, token)
+        raise AssertionError("the only drive can be erased")
+    except RuntimeError as e:
+        assert "in use" in str(e), e
+    versions = {x["version"] for x in api("GET", "/status/updates", token=token)["systems"]}
+    api("POST", "/drives/mirror", {"drive": name("second")}, token)
+    start = time.time()
+
+    def moved():
+        global_token = api("POST", "/session", {"username": "admin", "password": ADMIN})["token"]
+        s = api("GET", "/status/drives", token=global_token)
+        assert not s.get("undone") and not (s.get("job") or {}).get("error"), s
+        return global_token if s["state"] in ("rebuilding", "mirrored") else None
+    token = wait("the mirror", moved, 900)
+    print(f"runs from the mirror after {time.time() - start:.0f} seconds", flush=True)
+    con.login()
+    expect({"disk": "good", "second": "good"})
+    print(f"mirrored after {time.time() - start:.0f} seconds", con.run("cat /proc/mdstat; cat /proc/cmdline; efibootmgr; btrfs filesystem show")[1], flush=True)
+    assert {x["version"] for x in api("GET", "/status/updates", token=token)["systems"]} == versions, "a version is gone"
+    assert con.run("btrfs filesystem show | grep -c devid | grep -x 1")[0] == 0, "the data is on more than the mirror"
+
+    # The first drive breaks while the firewall runs, and later it starts without.
+    code, out = con.run(f"echo 1 >$(readlink -f /sys/block/{name('disk')}/device/..)/remove")
+    assert code == 0, out
+    wait("the loss of a drive", lambda: st()["state"] == "degraded" and states() == {"missing": "missing", "second": "good"}, 120)
+    wait("the event", lambda: "storage-drive-failed" in json.dumps(api("GET", "/status/alerts", token=token)), 30)
+    change(token, lambda c: c["zones"].append({"name": "one-drive"}))
+    off(vm, con)
+    blank("third.qcow2")
+    vm = qemu(drives=("second.qcow2", "third.qcow2"))
+    token = started()
+    con = Console()
+    con.login()
+    assert "one-drive" in [z["name"] for z in config()["zones"]]
+    code, out = con.run("systemctl --failed --no-legend --plain --type=mount")
+    assert not out.strip(), out
+    # The one that is not used right away has to be there for updates.
+    api("POST", "/drives/mirror", {"drive": name("third")}, token)
+    expect({"second": "good", "third": "good"})
+    if args.updates and SLOW == 1:
+        con.run("echo 240 >/etc/ngfw/trial-seconds")
+        token, s = install_update("b.hanging", token, newer=False)
+        assert s["last"]["undone"] and "hung" in s["last"]["reason"], s
+        token, s = install_update("c.good", token, newer=False)
+        assert not s["last"]["undone"], s
+        con.login()
+    # Take the older one out. The replacement alone starts the new version.
+    api("POST", "/drives/remove", {"drive": name("second")}, token)
+    wait("the drive to be out", lambda: states().get("second") == "free", 120)
+    assert not st().get("job"), st()
+    off(vm, con)
+    vm = qemu(drives=("third.qcow2",))
+    token = started()
+    con = Console()
+    con.login()
+    assert states()["third"] == "good" and "one-drive" in [z["name"] for z in config()["zones"]], st()
+    if args.updates and SLOW == 1:
+        assert next(x["version"] for x in api("GET", "/status/updates", token=token)["systems"] if x["state"] == "running").endswith("c.good")
+    return con
+
+
+def mirrored(con, token, vm):
+    """The installer put everything on two drives. Each starts alone."""
+    print(con.run("tail -n 60 /var/log/ngfw-install.log; cat /etc/fstab")[1], flush=True)
+    for left in ("second", "disk"):
+        state = lambda: {d.get("serial"): d["state"] for d in api("GET", "/status/drives", token=token)["drives"]}
+        try:
+            wait("the mirror", lambda: state() == {"disk": "good", "second": "good"}, 600)
+        except RuntimeError:
+            print(api("GET", "/status/drives", token=token), con.run("cat /proc/mdstat /var/log/ngfw/update.log")[1], flush=True)
+            raise
+        off(vm, con)
+        if left == "disk":
+            break
+        vm = qemu(drives=(left + ".qcow2",))
+        token = wait("a session", lambda: api("POST", "/session", {"username": "admin", "password": ADMIN})["token"], 300)
+        assert api("GET", "/status/drives", token=token)["state"] == "degraded"
+        con = Console()
+        con.login()
+        off(vm, con)
+        # Together again, the one that was away has to be added.
+        vm = qemu(drives=("disk.qcow2", "second.qcow2"))
+        token = wait("a session", lambda: api("POST", "/session", {"username": "admin", "password": ADMIN})["token"], 300)
+        con = Console()
+        con.login()
+        wait("the drive that was away", lambda: state()["disk"] == "failed", 90)
+        api("POST", "/drives/mirror", {"drive": next(d["name"] for d in api("GET", "/status/drives", token=token)["drives"] if d["serial"] == "disk")}, token)
+    qemu(drives=("disk.qcow2",))
+    wait("the first drive alone", lambda: api("GET", "/setup")["required"] is False, 300)
+
+
 def on_again(c):
     c["ips"] = {"enabled": True}
     c["policies"][0]["ips"] = "block"
@@ -554,19 +680,21 @@ def main():
     sh("ip", "tuntap", "add", "ngfwlan", "mode", "tap")
     sh("ip", "addr", "add", "192.168.1.2/24", "dev", "ngfwlan")
     sh("ip", "link", "set", "ngfwlan", "up")
-    for n in ("vars.fd", "disk.qcow2", "serial.log"):
+    for n in ("vars.fd", "serial.log"):
         if os.path.exists(W(n)):
             os.remove(W(n))
-    sh("qemu-img", "create", "-q", "-f", "qcow2", W("disk.qcow2"), "16G")
+    blank("disk.qcow2")
+    blank("second.qcow2")
+    both = "disk.qcow2", "second.qcow2"
     d = "/install.a64" if arm else "/install.amd"
     sh("xorriso", "-osirrox", "on", "-indev", args.iso, "-extract", d + "/vmlinuz", W("vmlinuz"), "-extract", d + "/initrd.gz", W("initrd.gz"))
     # The answers a person gives, plus the ones from the ISO.
     answers = ["file=/cdrom/ngfw/preseed.cfg", "auto=true", "priority=critical", "DEBIAN_FRONTEND=text",
                f"passwd/root-password={PASSWORD}", f"passwd/root-password-again={PASSWORD}", "partman-auto/disk=/dev/vda",
                "partman-partitioning/confirm_write_new_label=true", "partman/choose_partition=finish",
-               "partman/confirm=true", "partman/confirm_nooverwrite=true", "---", f"console={tty},115200"]
+               *(["ngfw.mirror=vdb"] if args.mirror else []), "partman/confirm=true", "partman/confirm_nooverwrite=true", "---", f"console={tty},115200"]
     start = time.time()
-    vm = qemu("-cdrom", args.iso, "-kernel", W("vmlinuz"), "-initrd", W("initrd.gz"), "-append", " ".join(answers), "-no-reboot", wan=False)
+    vm = qemu("-cdrom", args.iso, "-kernel", W("vmlinuz"), "-initrd", W("initrd.gz"), "-append", " ".join(answers), "-no-reboot", wan=False, drives=both if args.mirror else both[:1])
     try:
         # The installer shows what it does. When it goes quiet, it waits for an answer.
         while vm.poll() is None:
@@ -578,7 +706,7 @@ def main():
         print(f"installed in {(time.time() - start) / 60:.1f} minutes", flush=True)
         os.remove(W("serial.log"))
         start = time.time()
-        vm = qemu()
+        vm = qemu(drives=both)
         code = wait("the setup code on the login screen", lambda: re.search(r"first sign-in: (\w+)", log()), 900)[1]
         assert "https://192.168.1.1" in log(), "the login screen does not show the address"
         api_up = wait("the web interface", lambda: api("GET", "/setup"), 60)
@@ -590,6 +718,10 @@ def main():
         con = Console()
         con.login()
         assert not st.get("fault"), st
+        if args.mirror:
+            mirrored(con, token, vm)
+            print("PASS", flush=True)
+            return
         ifs = wait("an address from the provider", lambda: [i for i in api("GET", "/status/interfaces", token=token) if any(a.startswith("10.0.2.") for a in i["addresses"])], 60)
         print("outside:", ifs[0]["name"], ifs[0]["addresses"], flush=True)
 
@@ -790,10 +922,13 @@ def main():
             updates(con, token)
             con.login()
             hardened(con)
+        if not arm:
+            con = drives(con, token, vm)
         code, out = con.run("journalctl -q -k --grep 'apparmor=.DENIED' --no-pager -o cat | grep -v unconfined | cut -c1-300 | sort | uniq -c | tail -20 | tee /tmp/denied; test ! -s /tmp/denied")
         assert code == 0, "AppArmor keeps services from working: " + out
         print("PASS", flush=True)
     except Exception:
+        vm = qemu.vm
         if Console.last and vm.poll() is None:
             try:
                 for c in ("systemctl --failed --no-pager", "journalctl -b -p warning -n 60 --no-pager", "journalctl -b -u ngfwd -n 30 --no-pager"):
@@ -802,6 +937,7 @@ def main():
                 print("no details:", e)
         raise
     finally:
+        vm = qemu.vm
         if vm.poll() is None:
             vm.terminate()
         sh("ip", "link", "del", "ngfwlan", check=False)

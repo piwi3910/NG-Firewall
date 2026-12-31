@@ -29,7 +29,7 @@ command line in the style of Cisco and Juniper both use one API, described in
 | **VPN** | [WireGuard with QR codes, IPsec, Tailscale, Cloudflare Tunnel](docs/vpn.md) |
 | **Publishing** | [Reverse proxy, load balancer, ACME certificates](docs/published-services.md), [web application firewall](docs/web-firewall.md) |
 | **Access** | [Users, roles, second factor, OpenID Connect, SAML, LDAP, RADIUS](docs/users.md), [guest Wi-Fi](docs/guest-wifi.md), [accounts for Wi-Fi](docs/wifi-accounts.md), [SSH bastion](docs/ssh-bastion.md) |
-| **Operation** | [Draft, commit and automatic undo](docs/configuration.md), [updates](docs/updates.md) on A and B partitions, [clusters](docs/cluster.md), [central management](docs/central-management.md), [monitors and alerts](docs/monitoring.md), [telemetry](docs/telemetry.md), [assistant](docs/assistant.md) |
+| **Operation** | [Draft, commit and automatic undo](docs/configuration.md), [updates](docs/updates.md) on A and B partitions, [mirrored drives](docs/drives.md), [clusters](docs/cluster.md), [central management](docs/central-management.md), [monitors and alerts](docs/monitoring.md), [telemetry](docs/telemetry.md), [assistant](docs/assistant.md) |
 | **Extras** | [Containers and an app catalogue](docs/containers.md), [Kubernetes operator](docs/kubernetes.md) |
 
 ## Try it
