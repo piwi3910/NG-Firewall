@@ -25,8 +25,13 @@ import (
 //	good   the system to start
 //	trial  the system to start once instead
 //	tried  1 when that start has happened
+//
+// GRUB cannot write to an array. So on mirrored drives, each has a copy on the
+// partition that the firmware reads. The one with the highest number counts,
+// because a drive may have been away for a while.
 const (
 	envGood, envTrial, envTried = "good", "trial", "tried"
+	envNumber                   = "number"
 	envHeader                   = "# GRUB Environment Block\n"
 	envSize                     = 1024
 )
@@ -79,19 +84,29 @@ func (e grubEnv) bytes() ([]byte, error) {
 }
 
 func readEnv() (grubEnv, error) {
+	if l, err := readLayout(); err == nil && l.Mirror != nil {
+		return l.Mirror.readEnv()
+	}
 	b, err := os.ReadFile(filepath.Join(grubDir, "grubenv"))
 	return parseEnv(b), err
 }
 
 func (e grubEnv) save() error {
+	if l, err := readLayout(); err == nil && l.Mirror != nil {
+		return l.Mirror.saveEnv(e)
+	}
+	return e.saveIn(grubDir)
+}
+
+func (e grubEnv) saveIn(dir string) error {
 	b, err := e.bytes()
 	if err != nil {
 		return err
 	}
-	if err := store.Write(filepath.Join(grubDir, "grubenv"), b, 0o600); err != nil {
+	if err := store.Write(filepath.Join(dir, "grubenv"), b, 0o600); err != nil {
 		return err
 	}
-	return settle(grubDir)
+	return settle(dir)
 }
 
 // settle writes everything of the file system with path to its final place. The
@@ -127,14 +142,13 @@ insmod gzio
 if [ "$grub_platform" = efi ]; then insmod all_video; fi
 %s
 good=%s
-load_env good trial tried
-timeout=3
+%stimeout=3
 default="$good"
 fallback=0
 # A new system starts once. Without the note that it did, it does not start.
 if [ -n "$trial" -a "$tried" != 1 ]; then
 	tried=1
-	if save_env tried; then
+	if remember; then
 		default="$trial"
 		fallback="$good"
 		on_trial="$trial"
@@ -150,10 +164,68 @@ function start_system {
 }
 `
 
+const envOnePlace = `load_env good trial tried
+function remember {
+	save_env tried
+}
+`
+
+// envOnDrives has the file systems of all drives in the place of %[1]s.
+const envOnDrives = `insmod fat
+insmod mdraid1x
+insmod test
+best=0
+best_good="$good"
+for id in %[1]s; do
+	unset drive
+	number=0
+	good=
+	trial=
+	tried=
+	if search --no-floppy --fs-uuid --set=drive "$id"; then
+		load_env -f "($drive)/ngfw/grubenv" number good trial tried
+	fi
+	if [ "$number" -gt "$best" ]; then
+		best="$number"
+		best_good="$good"
+		best_trial="$trial"
+		best_tried="$tried"
+	elif [ "$number" -eq "$best" -a "$tried" = 1 ]; then
+		best_tried=1
+	fi
+done
+good="$best_good"
+trial="$best_trial"
+tried="$best_tried"
+function remember {
+	saved=0
+	for id in %[1]s; do
+		unset drive
+		if search --no-floppy --fs-uuid --set=drive "$id"; then
+			if save_env -f "($drive)/ngfw/grubenv" tried; then saved=1; fi
+		fi
+	done
+	[ "$saved" = 1 ]
+}
+`
+
+// handOver starts the copy of the system on a mirror, while that is on trial.
+const handOver = `menuentry 'NG Firewall on mirrored drives' --unrestricted --id '` + mirrorEntry + `' {
+	insmod mdraid1x
+	search --no-floppy --fs-uuid --set=root '%s'
+	set prefix=($root)/boot/grub
+	configfile $prefix/grub.cfg
+}
+`
+
 // menu returns the boot menu. The first entry is the running system.
 func menu(l layout, running, serial string, systems []System) string {
 	var b strings.Builder
-	fmt.Fprintf(&b, menuHead, serial, running, secondsForTrial())
+	env := envOnePlace
+	if l.Mirror != nil {
+		env = fmt.Sprintf(envOnDrives, strings.Join(l.Mirror.envs(), " "))
+	}
+	fmt.Fprintf(&b, menuHead, serial, running, env, secondsForTrial())
 	sorted := slices.Clone(systems)
 	slices.SortStableFunc(sorted, func(a, b System) int {
 		if a.Name == running {
@@ -170,6 +242,9 @@ func menu(l layout, running, serial string, systems []System) string {
 		}
 		fmt.Fprintf(&b, "menuentry 'NG Firewall %s%s' --unrestricted --id '%s' {\n\tstart_system '%s' '%s'\n}\n", s.Version, note, s.Name, s.Name, l.Systems[s.Name].FS)
 	}
+	if l.Next != "" {
+		fmt.Fprintf(&b, handOver, l.Next)
+	}
 	return b.String()
 }
 
@@ -185,12 +260,14 @@ func serialMenu(cmdline string) string {
 	return fmt.Sprintf("if [ \"$grub_platform\" = pc ]; then\n\tinsmod serial\n\tserial --unit=%s --speed=%s\n\tterminal_input console serial\n\tterminal_output console serial\nfi", m[1], m[2])
 }
 
-func writeMenu(r root, systems []System) error {
+func writeMenu(r root, systems []System) error { return writeMenuIn(grubDir, r, systems) }
+
+func writeMenuIn(dir string, r root, systems []System) error {
 	cmdline, _ := os.ReadFile(cmdlineFile)
-	if err := store.Write(filepath.Join(grubDir, "grub.cfg"), []byte(menu(r.layout, r.system, serialMenu(string(cmdline)), systems)), 0o600); err != nil {
+	if err := store.Write(filepath.Join(dir, "grub.cfg"), []byte(menu(r.layout, r.system, serialMenu(string(cmdline)), systems)), 0o600); err != nil {
 		return err
 	}
-	return settle(grubDir)
+	return settle(dir)
 }
 
 // cmdlineFile has the kernel arguments of this machine.

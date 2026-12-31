@@ -117,7 +117,7 @@ async function signIn() {
     await page.getByLabel("New password for admin").fill(password);
     await page.getByLabel("Repeat the password").fill(password);
     await page.keyboard.press("Enter");
-    await page.getByRole("link", { name: "Policies" }).first().waitFor();
+    await page.getByRole("link", { name: "Overview" }).first().waitFor();
   }
   // What a firewall in use would say. Everything else is the real answer.
   await page.route("**/api/v1/**", async (route) => {
@@ -183,6 +183,15 @@ const special = {
     await page.waitForTimeout(150);
     await dialog().screenshot({ path: file });
     calm = true;
+  },
+  /** The dialog that shows what an earlier version changes. */
+  async "_go-back"(file) {
+    await open("history");
+    await page.getByRole("button", { name: "Go back to this version" }).first().click();
+    await dialog().getByText("What changes on the firewall").waitFor();
+    await page.setViewportSize({ width: 1280, height: 620 });
+    await page.waitForTimeout(150);
+    await dialog().screenshot({ path: file });
   },
   /** The bar that says there is something to commit. */
   async _draft(file) {

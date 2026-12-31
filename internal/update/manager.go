@@ -31,7 +31,7 @@ const (
 
 var (
 	// ErrBusy is returned while an update is being installed.
-	ErrBusy = errors.New("an update is in progress already")
+	ErrBusy = errors.New("the firewall is busy with an update or its drives. Try again later")
 	// ErrUnsupported is returned on a machine that was not set up for it.
 	ErrUnsupported = errors.New("this firewall was not installed from the NG Firewall image, so it cannot update itself")
 )
@@ -51,6 +51,7 @@ type Manager struct {
 	uploaded   *Manifest
 	download   *Job // while downloading, or when that failed
 	announced  time.Time
+	drives     driveNotes
 	wake       chan struct{}
 }
 
@@ -109,6 +110,7 @@ func (m *Manager) Run(ctx context.Context) {
 	defer t.Stop()
 	for {
 		m.announce()
+		m.watchDrives()
 		m.mu.Lock()
 		due := m.check && m.url != "" && time.Since(m.checked) > checkEvery && uptime() > 2*time.Minute
 		m.mu.Unlock()
@@ -132,6 +134,12 @@ func (m *Manager) announce() {
 	m.announced = s.Last.Time
 	if err := store.WriteJSON(filepath.Join(Dir, "announced.json"), m.announced); err != nil {
 		slog.Error("remembering what was announced", "error", err)
+	}
+	if s.Last.Mirror {
+		if s.Last.Undone {
+			events.Publish("storage-mirror-undone", "drives", "The firewall did not start from the new drive, so it runs from the first one again. "+s.Last.Reason)
+		}
+		return
 	}
 	if s.Last.Undone {
 		events.Publish("update-undone", s.Last.Version, fmt.Sprintf("Version %s did not work, so version %s is back. %s", s.Last.Version, s.Last.From, s.Last.Reason))
@@ -391,6 +399,7 @@ func (m *Manager) Start(name string) error {
 // first, so it only gets what is left of the processor and the disk.
 func (m *Manager) work(args ...string) error {
 	_ = os.Remove(jobFile)
+	_ = os.Remove(drivesFile)
 	if err := os.MkdirAll(filepath.Dir(logFile), 0o750); err != nil {
 		return err
 	}
@@ -433,7 +442,7 @@ func (m *Manager) Status() api.UpdateStatus {
 		out.Systems = append(out.Systems, api.InstalledSystem{Name: x.Name, Version: x.Version, Installed: x.Installed, State: st})
 	}
 	slices.SortStableFunc(out.Systems, func(a, b api.InstalledSystem) int { return b.Installed.Compare(a.Installed) })
-	if l := s.Last; l != nil {
+	if l := s.Last; l != nil && !l.Mirror {
 		out.Last = &struct {
 			From    string    `json:"from"`
 			Reason  *string   `json:"reason,omitempty"`
@@ -447,7 +456,7 @@ func (m *Manager) Status() api.UpdateStatus {
 	}
 	m.mu.Lock()
 	defer m.mu.Unlock()
-	j := readJob()
+	j := readJob(jobFile)
 	if m.download != nil {
 		j = *m.download
 	}

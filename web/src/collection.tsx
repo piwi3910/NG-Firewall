@@ -1,6 +1,7 @@
 import { ChevronDown, GripVertical, Pencil, Plus, Trash2 } from "lucide-react";
 import { Fragment, type PointerEvent, type ReactNode, useContext, useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
+import { useSearchParams } from "react-router";
 import { type Config, samePath, useDraft, useEdit, useReferences, useRename, useRights } from "./api";
 import { Replaced, useGlobal } from "./central";
 import { Editor, type Field, type Item } from "./form";
@@ -35,10 +36,16 @@ export type CollectionProps = {
   children?: ReactNode;
   /** The page already has another main button. */
   minor?: boolean;
+  /** Another dialog for adding, instead of the form with all fields. It saves by itself. */
+  adder?: (x: { config: Config; onClose: () => void; onDone: (name: string) => void }) => ReactNode;
+  /** For fields that are not settings of the entry as they are. */
+  convert?: { in: (item: Item) => Item; out: (item: Item) => Item };
 };
 
+const asIs = { in: (i: Item) => i, out: (i: Item) => i };
+
 /** A page that lists and edits one collection of the draft. */
-export function CollectionPage({ name, title, about, noun, keyField = "name", ordered, group, groups: kinds, columns: all, fields, fresh, empty, part, children, minor }: CollectionProps) {
+export function CollectionPage({ name, title, about, noun, keyField = "name", ordered, group, groups: kinds, columns: all, fields, fresh, empty, part, children, minor, adder, convert = asIs }: CollectionProps) {
   const draft = useDraft();
   const edit = useEdit();
   const { operate } = useRights();
@@ -51,6 +58,17 @@ export function CollectionPage({ name, title, about, noun, keyField = "name", or
   const [folded, setFolded] = useState<string[]>([]);
   const [said, setSaid] = useState("");
   const making = useContext(Making);
+  // The search leads here with the name of an entry.
+  const [query, setQuery] = useSearchParams();
+  const wanted = query.get("open");
+  const list = draft.data?.config[name] as unknown as Item[] | undefined;
+  useEffect(() => {
+    if (making || !list || !wanted?.startsWith(`${name}:`)) return;
+    const at = list.findIndex((x) => `${name}:${String(x[keyField])}` === wanted);
+    if (at >= 0 && operate && !global.paths.some((p) => p.length === 2 && samePath(p, [name, wanted.slice(name.length + 1)]))) setOpen({ item: list[at]!, at });
+    else setSearch(wanted.slice(name.length + 1));
+    setQuery((q) => (q.delete("open"), q), { replace: true });
+  }, [wanted, !list]);
   if (making && making.kind !== name) return children;
   if (!draft.data) return <p className="text-soft">{draft.error?.message ?? "Loading…"}</p>;
   const { config, problems, changes } = draft.data;
@@ -68,18 +86,19 @@ export function CollectionPage({ name, title, about, noun, keyField = "name", or
     </Button>
   );
   // A menu of another page asks for a new entry.
+  if (making && adder) return createPortal(adder({ config, onClose: () => making.onDone(), onDone: making.onDone }), document.body);
   if (making)
     return createPortal(
       <Editor
         title={`Add ${noun}`}
         fields={fields}
-        initial={{ ...fresh(), ...making.with }}
+        initial={convert.in({ ...fresh(), ...making.with })}
         config={config}
         keyField={keyField}
         taken={items.map((x) => String(x[keyField]))}
         onClose={() => making.onDone()}
         onSave={async (item) => {
-          await change((l) => void l.push(item));
+          await change((l) => void l.push(convert.out(item)));
           // It may have become something else that the menu does not take.
           if (Object.entries(making.with ?? {}).every(([k, v]) => item[k] === v)) making.onDone(String(item[keyField]));
         }}
@@ -95,7 +114,7 @@ export function CollectionPage({ name, title, about, noun, keyField = "name", or
   return (
     <>
       {part ? (
-        <div className="mt-10 mb-4 flex flex-wrap items-center justify-between gap-4">
+        <div className="mt-6 mb-3 flex flex-wrap items-center justify-between gap-4">
           <div className="min-w-0">
             <h2 className="text-lg font-semibold">{title}</h2>
             <p className="mt-1 max-w-2xl text-sm text-soft">{about}</p>
@@ -116,10 +135,10 @@ export function CollectionPage({ name, title, about, noun, keyField = "name", or
         ))}
       </div>
       {(items.length > 8 || search) && (
-        <input aria-label={`Search ${plural}`} type="search" className="field mb-4" placeholder="Search" value={search} onChange={(e) => setSearch(e.target.value)} />
+        <input aria-label={`Search ${plural}`} type="search" className="field mb-3 max-w-md" placeholder="Search" value={search} onChange={(e) => setSearch(e.target.value)} />
       )}
       <Panel>
-        <Table head={[...(ordered ? ["Order"] : []), ...columns.map((c) => c.head), ""]} empty={words ? "Nothing matches." : empty}>
+        <Table filtered head={[...(ordered ? ["Order"] : []), ...columns.map((c) => c.head), ""]} empty={words ? "Nothing matches." : empty}>
           {groups.map(({ title, of }) => (
             <Fragment key={title}>
               {group && (
@@ -133,7 +152,7 @@ export function CollectionPage({ name, title, about, noun, keyField = "name", or
                       {kinds?.[title] && <span className="text-xs font-normal text-soft">{kinds[title].about}</span>}
                     </button>
                     {operate && kinds?.[title] && (
-                      <Button look="quiet" aria-label={`Add ${noun}: ${kinds[title].title}`} onClick={() => setOpen({ item: { ...fresh(), ...kinds[title]!.fresh }, at: -1 })}>
+                      <Button look="quiet" className="py-1.5!" aria-label={`Add ${noun}: ${kinds[title].title}`} onClick={() => setOpen({ item: { ...fresh(), ...kinds[title]!.fresh }, at: -1 })}>
                         <Plus size={16} /> Add
                       </Button>
                     )}
@@ -159,16 +178,18 @@ export function CollectionPage({ name, title, about, noun, keyField = "name", or
                 )}
                 {columns.map((c, j) => (
                   <Cell key={c.head}>
-                    {c.cell(item, config)}
+                    {j === 0 && touched ? (
+                      <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1">
+                        <div>{c.cell(item, config)}</div>
+                        <Tag tone="warn">edited</Tag>
+                      </div>
+                    ) : (
+                      c.cell(item, config)
+                    )}
                     {j === 0 && central && (
                       <div className="mt-1.5">
                         <Tag>from the central server</Tag>
                         <Replaced own={global.own([name, key])} />
-                      </div>
-                    )}
-                    {j === 0 && touched && (
-                      <div className="mt-1.5">
-                        <Tag tone="warn">edited</Tag>
                       </div>
                     )}
                     {j === 0 &&
@@ -201,18 +222,20 @@ export function CollectionPage({ name, title, about, noun, keyField = "name", or
       </Panel>
       {children}
       {leaving && <Removal collection={name} name={leaving} noun={noun} onClose={() => setLeaving("")} onRemove={() => remove(leaving)} />}
-      {open && (
+      {open && open.at < 0 && adder && adder({ config, onClose: () => setOpen(null), onDone: () => setOpen(null) })}
+      {open && !(open.at < 0 && adder) && (
         <Editor
           title={open.at < 0 ? `Add ${noun}` : `Edit ${noun} ${String(open.item[keyField])}`}
           fields={open.at < 0 ? fields : fields.map((f) => (f.key === keyField ? { ...f, help: "A new name also goes into everything that uses it" } : f))}
-          initial={open.item}
+          initial={convert.in(open.item)}
           config={config}
           problems={problems}
           path={open.at < 0 ? [] : [name, String(open.item[keyField])]}
           keyField={keyField}
           taken={items.filter((x) => x !== open.item).map((x) => String(x[keyField]))}
           onClose={() => setOpen(null)}
-          onSave={async (item) => {
+          onSave={async (edited) => {
+            const item = convert.out(edited);
             const old = open.item[keyField];
             await change((l) => {
               const i = open.at < 0 ? -1 : l.findIndex((x) => x[keyField] === old);
@@ -238,8 +261,11 @@ function Handle({ name, at, of, busy, onMove }: { name: string; at: number; of: 
   const over = (e: PointerEvent) => {
     const d = drag.current;
     if (!d) return;
-    if (e.clientY < 60) window.scrollBy(0, -12);
-    else if (e.clientY > window.innerHeight - 60) window.scrollBy(0, 12);
+    const by = e.clientY < 110 ? -12 : e.clientY > window.innerHeight - 60 ? 12 : 0;
+    if (by) {
+      d.row.closest(".az-list")?.scrollBy(0, by);
+      window.scrollBy(0, by);
+    }
     // Its place is after all the others whose middle is above the pointer.
     const others = d.rows.filter((r) => r !== d.row);
     d.to = others.filter((r) => r.getBoundingClientRect().top + r.offsetHeight / 2 < e.clientY).length;
