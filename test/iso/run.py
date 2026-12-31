@@ -406,8 +406,9 @@ def shells(con, token):
     assert code == 0 and "Software" in out, out
     code, out = ssh("admin", password="wrong-password")
     assert code == 255 and "denied" in out, out
-    code, out = ssh("root", "id", password=PASSWORD)
+    code, out = ssh("root", "id", password=PASSWORD, extra=["-o", "LogLevel=INFO"])
     assert code == 255 and "uid=" not in out, "root gets in with a password: " + out
+    assert "only with a key" in out, "root does not read why: " + out
     code, out = ssh("admin", "show status")
     assert code == 255, "a key that nobody added works: " + out
     pub = open(key + ".pub").read().strip()
