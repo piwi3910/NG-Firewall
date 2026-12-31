@@ -129,7 +129,7 @@ func ClusterPlanFile(c model.Config, contents objects.Contents) File {
 		if i.Type == api.InterfaceTypeBridge && len(model.List(i.Members)) > 1 {
 			p.Bridges = append(p.Bridges, i.Name)
 		}
-		e := ClusterInterface{Name: i.Name, Owner: owner, Via: n + 1, Outside: i.Mode == api.InterfaceModeDhcp || model.DialsUp(i.Type)}
+		e := ClusterInterface{Name: i.Name, Owner: owner, Via: n + 1, Outside: model.FromProvider(i)}
 		if v := vrfOf[i.Name]; v != "" {
 			e.Table = model.VrfTable(v)
 		}

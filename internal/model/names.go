@@ -186,7 +186,7 @@ func (v *checker) multicast() {
 	check := func(p []string, name string) {
 		if i, ok := v.byName(name); !ok {
 			v.add(p, "There is no interface named %q", name)
-		} else if i.Mode == api.InterfaceModeNone && !DialsUp(i.Type) {
+		} else if Unaddressed(i) {
 			v.add(p, "%s has no address", name)
 		}
 	}

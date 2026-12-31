@@ -51,6 +51,11 @@ func TestEveryAppIsComplete(t *testing.T) {
 		if strings.Contains(a.License, "Proprietary") && len(a.Terms) == 0 {
 			t.Errorf("%s has no terms to accept", a.Name)
 		}
+		for _, k := range model.KnownServices() {
+			if k.Name == a.Name+"-tcp" || k.Name == a.Name+"-udp" {
+				t.Errorf("installing %s takes the place of the known service %s", a.Name, k.Name)
+			}
+		}
 		for _, p := range a.Parts {
 			if !pinned.MatchString(p.Image) {
 				t.Errorf("%s: the image %s can change by itself", a.Name, p.Image)

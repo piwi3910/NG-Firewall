@@ -1,0 +1,43 @@
+import { createContext, type ReactNode } from "react";
+import type { Config } from "./api";
+import type { Item } from "./form";
+
+/** What a menu can add when the entry it should name does not exist yet. */
+export const nouns = {
+  addresses: "address object",
+  services: "service",
+  zones: "zone",
+  interfaces: "interface",
+  subnets: "subnet",
+  vrfs: "VRF",
+  users: "user",
+  groups: "group",
+  devices: "device",
+  tags: "tag",
+  apps: "app",
+  monitors: "monitor",
+  actions: "action",
+  certificates: "certificate",
+  dnsAccounts: "DNS account",
+  "sdwan.lines": "line",
+  "sdwan.qualities": "quality",
+};
+export type Kind = keyof typeof nouns;
+
+/** with holds what the new entry must have to fit, such as the type of an object. */
+export type Make = { kind: Kind; with?: Item };
+/** group is a heading in the menu. */
+export type Option = { value: string; label?: string; group?: string };
+export type Options = ((config: Config, item: Item) => Option[]) & { makes?: Make[] };
+
+/** Lets a menu with these options also add what is not there yet. */
+export const making = <F extends (config: Config, item: Item) => Option[]>(options: F, ...makes: (Kind | Make)[]) => Object.assign(options, { makes: makes.map((m) => (typeof m === "string" ? { kind: m } : m)) as Make[] });
+
+/** The page that adds an entry of a kind, or nothing when this user may not. main.tsx fills it. */
+export const Makers = createContext<(kind: Kind) => ReactNode>(() => null);
+
+/**
+ * Set while a page is only there for its dialog. The list of that kind then shows
+ * the dialog for a new entry and nothing else.
+ */
+export const Making = createContext<{ kind: string; with?: Item; onDone: (name?: string) => void } | null>(null);

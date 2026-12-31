@@ -3,6 +3,7 @@ import { client, take, useDraft } from "../api";
 import { CollectionPage, Words } from "../collection";
 import type { Item } from "../form";
 import { PageHead, Tag, when } from "../ui";
+import { devices } from "../objects";
 import { descriptionField, disabledField, nameColumn, nameField, names, tagsField, tagWords } from "./collections";
 import { type Part, Section } from "./system";
 import { live as onFirewall } from "../scope";
@@ -36,7 +37,7 @@ const limits = (
     fields={[
       nameField,
       descriptionField,
-      { key: "devices", label: "Devices", type: "list", only: true, options: (c) => (c.devices ?? []).map((d) => ({ value: d.name })), help: "From the page Devices. All addresses of such a device share the limit" },
+      { key: "devices", label: "Devices", type: "list", only: true, options: devices, help: "From the page Devices. All addresses of such a device share the limit" },
       { key: "addresses", label: "Address objects", type: "list", only: true, options: names("addresses"), help: "Each address in them has the limit for itself" },
       { key: "zones", label: "Zones", type: "list", only: true, options: names("zones"), help: "Each address in the zone has the limit for itself" },
       { key: "with", label: "Only traffic with these zones", type: "list", only: true, options: names("zones"), help: "Such as the zone of the internet. Empty limits all traffic" },
@@ -54,7 +55,7 @@ export const Shaping = () => (
     noun="connection"
     keyField="interface"
     title="Traffic shaping"
-    about="Keeps calls and games smooth while the line is full, and shares it fairly between devices."
+    about="Quality of service (QoS): keeps calls and games smooth while the line is full, and shares it fairly between devices."
     empty="No connection is shaped."
     fresh={() => ({ interface: "" })}
     columns={[
@@ -89,7 +90,7 @@ export function DynamicDns() {
       noun="name"
       keyField="hostname"
       title="Dynamic DNS"
-      about="Names on the internet that follow the address your provider gives you."
+      about="DDNS: names on the internet that follow the address your provider gives you."
       empty="No names yet."
       fresh={() => ({ hostname: "", interface: "", provider: "cloudflare" })}
       columns={[
@@ -159,7 +160,7 @@ export function Discovery() {
   if (!data) return <p className="text-soft">{error?.message ?? "Loading…"}</p>;
   return (
     <>
-      <PageHead title="Discovery and TV" about="Traffic that is meant for many devices at once and does not cross networks by itself." />
+      <PageHead title="Discovery and TV" about="mDNS and IGMP proxy: lets phones find printers and speakers in other networks, and brings the television of your provider to them." />
       <div className="grid items-start gap-5 xl:grid-cols-2">
         {parts.map((p) => (
           <Section key={p.key} part={p} config={data.config} />

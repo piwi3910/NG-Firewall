@@ -4,6 +4,7 @@ import type { components } from "../schema";
 import { client, take, useDraft, useEdit, useRights } from "../api";
 import { CollectionPage, Words } from "../collection";
 import { type Field, Input, type Item } from "../form";
+import { making } from "../making";
 import { Button, Cell, Dialog, Notice, PageHead, Panel, Table, Tag } from "../ui";
 import { descriptionField, nameColumn, nameField, names, text } from "./collections";
 
@@ -34,7 +35,7 @@ export function AddressPlan() {
   const several = (draft.data?.config.central?.firewalls ?? []).length > 0 || subnets.some((s) => s.firewalls.length > 0);
   return (
     <>
-      <PageHead title="Address plan" about="Your networks and who has which address. Use the names for interfaces, DHCP, policies, NAT and routes. A central server shares its plan with all firewalls." />
+      <PageHead title="Address plan" about="IP address management (IPAM): your networks and who has which address. Use the names for interfaces, DHCP, policies, NAT and routes. A central server shares its plan with all firewalls." />
       <div className="mb-4 space-y-2 empty:hidden">
         {plan.error && <Notice tone="bad">{plan.error.message}</Notice>}
         {plan.data?.warnings.map((w) => (
@@ -102,7 +103,7 @@ export function AddressPlan() {
             options: (c) => [...(c.central?.firewalls ?? []).map((f) => ({ value: f.name })), { value: c.system.hostname, label: `${c.system.hostname} (this one)` }],
             help: "Only they hand out its addresses. Choose several only for one network that reaches all of them. Empty means what the subnet around it says",
           },
-          { key: "vrf", label: "VRF", type: "choice", none: "Main routing table", options: (c) => (c.vrfs ?? []).map((v) => ({ value: v.name })) },
+          { key: "vrf", label: "VRF", type: "choice", none: "Main routing table", options: making((c) => (c.vrfs ?? []).map((v) => ({ value: v.name })), "vrfs") },
         ]}
       />
       <CollectionPage

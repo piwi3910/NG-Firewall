@@ -107,8 +107,10 @@ func (v *checker) prefixes() {
 			}
 			if Str(i.PrefixFrom) != "" {
 				v.add(p("requestPrefix"), "An interface that has a part of a prefix cannot ask for one itself")
-			} else if i.Type != api.InterfaceTypePppoe && (i.Mode == api.InterfaceModeNone || !CarriesEthernet(i.Type)) {
+			} else if i.Type != api.InterfaceTypePppoe && (!SetsIPv6(i) && i.Mode == api.InterfaceModeNone || !CarriesEthernet(i.Type)) {
 				v.add(p("requestPrefix"), "Only the interface with the address of the internet connection can get a prefix. With PPPoE, that is the PPPoE interface")
+			} else if m := IPv6Mode(i); m != api.InterfaceIpv6ModeStatic && !LearnsIPv6(i) {
+				v.add(p("requestPrefix"), "Asking for a prefix needs ipv6-mode auto, slaac, dhcpv6 or static")
 			}
 		}
 		from := Str(i.PrefixFrom)
@@ -126,8 +128,8 @@ func (v *checker) prefixes() {
 		case up.RequestPrefix == nil && up.Type != api.InterfaceTypeN6rd:
 			v.add(p("prefixFrom"), "%s does not ask for a prefix. Set the prefix length to request there", from)
 			continue
-		case i.Mode != api.InterfaceModeStatic:
-			v.add(p("prefixFrom"), "Only an interface with the mode static can use a part of the prefix")
+		case !SetsIPv6(i) && i.Mode != api.InterfaceModeStatic:
+			v.add(p("prefixFrom"), "Set ipv6-mode to prefix to use a part of the prefix")
 		}
 		id := ids[i.Name]
 		if id < 0 || id >= Networks(v.c, from) {
@@ -149,7 +151,7 @@ func (v *checker) shaping() {
 		p := func(f string) []string { return at("shaping", s.Interface, f) }
 		if i, ok := v.byName(s.Interface); !ok {
 			v.add(at("shaping", s.Interface), "There is no interface named %q", s.Interface)
-		} else if i.Mode == api.InterfaceModeNone && !DialsUp(i.Type) {
+		} else if Unaddressed(i) {
 			v.add(at("shaping", s.Interface), "%s has no address. Shape the interface that connects to the internet", s.Interface)
 		}
 		if seen[s.Interface] {

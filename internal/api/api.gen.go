@@ -1849,6 +1849,39 @@ func (e InterfaceBondMode) Valid() bool {
 	}
 }
 
+// Defines values for InterfaceIpv6Mode.
+const (
+	InterfaceIpv6ModeAuto      InterfaceIpv6Mode = "auto"
+	InterfaceIpv6ModeDhcpv6    InterfaceIpv6Mode = "dhcpv6"
+	InterfaceIpv6ModeLinkLocal InterfaceIpv6Mode = "link-local"
+	InterfaceIpv6ModeOff       InterfaceIpv6Mode = "off"
+	InterfaceIpv6ModePrefix    InterfaceIpv6Mode = "prefix"
+	InterfaceIpv6ModeSlaac     InterfaceIpv6Mode = "slaac"
+	InterfaceIpv6ModeStatic    InterfaceIpv6Mode = "static"
+)
+
+// Valid indicates whether the value is a known member of the InterfaceIpv6Mode enum.
+func (e InterfaceIpv6Mode) Valid() bool {
+	switch e {
+	case InterfaceIpv6ModeAuto:
+		return true
+	case InterfaceIpv6ModeDhcpv6:
+		return true
+	case InterfaceIpv6ModeLinkLocal:
+		return true
+	case InterfaceIpv6ModeOff:
+		return true
+	case InterfaceIpv6ModePrefix:
+		return true
+	case InterfaceIpv6ModeSlaac:
+		return true
+	case InterfaceIpv6ModeStatic:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for InterfaceMode.
 const (
 	InterfaceModeDhcp   InterfaceMode = "dhcp"
@@ -2670,6 +2703,9 @@ func (e SdwanMeasureState) Valid() bool {
 
 // Defines values for ServiceProtocol.
 const (
+	ServiceProtocolAh    ServiceProtocol = "ah"
+	ServiceProtocolEsp   ServiceProtocol = "esp"
+	ServiceProtocolGre   ServiceProtocol = "gre"
 	ServiceProtocolGroup ServiceProtocol = "group"
 	ServiceProtocolIcmp  ServiceProtocol = "icmp"
 	ServiceProtocolTcp   ServiceProtocol = "tcp"
@@ -2679,6 +2715,12 @@ const (
 // Valid indicates whether the value is a known member of the ServiceProtocol enum.
 func (e ServiceProtocol) Valid() bool {
 	switch e {
+	case ServiceProtocolAh:
+		return true
+	case ServiceProtocolEsp:
+		return true
+	case ServiceProtocolGre:
+		return true
 	case ServiceProtocolGroup:
 		return true
 	case ServiceProtocolIcmp:
@@ -4183,7 +4225,7 @@ type Config struct {
 	// Sdwan Several internet lines used as one, and tunnels between sites that follow the best of them
 	Sdwan *Sdwan `json:"sdwan,omitempty"`
 
-	// Services Named protocols and ports
+	// Services Named protocols and ports, besides those that every firewall knows. An own service takes the place of a known one with the same name
 	Services []Service `json:"services"`
 
 	// Shaping Traffic shaping, per internet connection. Keeps calls and games smooth while the line is full
@@ -5376,7 +5418,7 @@ type InstalledSystemState string
 
 // Interface defines model for Interface.
 type Interface struct {
-	// Addresses Address with prefix length, such as 192.168.1.1/24, or the name of a subnet or allocation of the address plan
+	// Addresses IPv4 or IPv6 address with prefix length, such as 192.168.1.1/24, or the name of a subnet or allocation of the address plan
 	Addresses *[]string `json:"addresses,omitempty"`
 
 	// AnySource Accept senders that are reached through another interface. Without this they count as forged and are dropped. Only for networks where answers take another way
@@ -5394,6 +5436,9 @@ type Interface struct {
 	// Ipsec Settings of an IPsec tunnel with IKEv2
 	Ipsec *IpsecSettings `json:"ipsec,omitempty"`
 
+	// Ipv6Mode How the interface gets its IPv6 address, apart from IPv4. Auto takes what the provider offers, slaac only follows router advertisements, and dhcpv6 only asks a DHCPv6 server. Static uses the addresses set here, and prefix a part of the prefix that another interface got (prefix-from). Link-local gives only the address that works on the same cable, and off none at all. Empty follows mode: auto with dhcp or request-prefix, prefix with prefix-from, off with none, and else static or link-local
+	Ipv6Mode *InterfaceIpv6Mode `json:"ipv6Mode,omitempty"`
+
 	// Lldp Tell the switch or device at the other end of the cable who this is, and listen to what it says (LLDP). For physical ports. Leave it off towards the internet
 	Lldp *bool `json:"lldp,omitempty"`
 
@@ -5403,7 +5448,7 @@ type Interface struct {
 	// Mobile Settings of a mobile connection (4G or 5G)
 	Mobile *MobileSettings `json:"mobile,omitempty"`
 
-	// Mode How the interface gets its address. Use none for bridge members, PPPoE, mobile and dslite
+	// Mode How the interface gets its IPv4 address. Use none for bridge members, PPPoE, mobile and dslite, and where only IPv6 is used. As long as ipv6-mode is empty, this also decides about IPv6
 	Mode InterfaceMode `json:"mode"`
 
 	// Mtu Largest packet size
@@ -5452,7 +5497,10 @@ type Interface struct {
 // InterfaceBondMode How a bond uses its ports. Lacp uses all of them and needs a switch with LACP (802.3ad). Active-backup uses one and works with any switch
 type InterfaceBondMode string
 
-// InterfaceMode How the interface gets its address. Use none for bridge members, PPPoE, mobile and dslite
+// InterfaceIpv6Mode How the interface gets its IPv6 address, apart from IPv4. Auto takes what the provider offers, slaac only follows router advertisements, and dhcpv6 only asks a DHCPv6 server. Static uses the addresses set here, and prefix a part of the prefix that another interface got (prefix-from). Link-local gives only the address that works on the same cable, and off none at all. Empty follows mode: auto with dhcp or request-prefix, prefix with prefix-from, off with none, and else static or link-local
+type InterfaceIpv6Mode string
+
+// InterfaceMode How the interface gets its IPv4 address. Use none for bridge members, PPPoE, mobile and dslite, and where only IPv6 is used. As long as ipv6-mode is empty, this also decides about IPv6
 type InterfaceMode string
 
 // InterfaceType A physical port, an interface built on top of others, a 4G or 5G modem (mobile), or a tunnel. Of the tunnels, gre and ipip carry IP, sit carries IPv6 over IPv4 (6in4), 6rd carries IPv6 over the IPv4 of a provider, dslite, map-e and map-t carry IPv4 over the IPv6 of a provider, and vxlan, geneve and l2tp carry Ethernet and can join a bridge. None of these encrypts. The others are VPN tunnels
@@ -7092,12 +7140,43 @@ type Service struct {
 	// Ports Port or range, such as 443 or 8000-8100
 	Ports *[]string `json:"ports,omitempty"`
 
-	// Protocol Protocol, or group to join other services
+	// Protocol Protocol, or group to join other services. esp and ah carry IPsec, and gre carries tunnels
 	Protocol ServiceProtocol `json:"protocol"`
 }
 
-// ServiceProtocol Protocol, or group to join other services
+// ServiceProtocol Protocol, or group to join other services. esp and ah carry IPsec, and gre carries tunnels
 type ServiceProtocol string
+
+// ServiceCatalog defines model for ServiceCatalog.
+type ServiceCatalog struct {
+	Categories []ServiceCategory `json:"categories"`
+	Services   []ServiceInfo     `json:"services"`
+}
+
+// ServiceCategory defines model for ServiceCategory.
+type ServiceCategory struct {
+	Name  string `json:"name"`
+	Title string `json:"title"`
+}
+
+// ServiceInfo defines model for ServiceInfo.
+type ServiceInfo struct {
+	Category string `json:"category"`
+
+	// Members Services joined by a group
+	Members *[]string `json:"members,omitempty"`
+
+	// Name The name that policies use
+	Name string `json:"name"`
+
+	// PartOf The service that this is one protocol of
+	PartOf *string   `json:"partOf,omitempty"`
+	Ports  *[]string `json:"ports,omitempty"`
+
+	// Protocol As in a service of the configuration
+	Protocol string `json:"protocol"`
+	Title    string `json:"title"`
+}
 
 // Session defines model for Session.
 type Session struct {
@@ -9121,6 +9200,11 @@ type ClientInterface interface {
 	// Corresponds with POST /password (the `ChangePassword` operationId).
 	ChangePassword(ctx context.Context, body ChangePasswordJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
 
+	// GetServices Services that every firewall knows, and their categories
+	//
+	// Corresponds with GET /services (the `GetServices` operationId).
+	GetServices(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error)
+
 	// DeleteSession Sign out
 	//
 	// Corresponds with DELETE /session (the `DeleteSession` operationId).
@@ -11009,6 +11093,21 @@ func (c *Client) ChangePasswordWithBody(ctx context.Context, contentType string,
 // Corresponds with POST /password (the `ChangePassword` operationId).
 func (c *Client) ChangePassword(ctx context.Context, body ChangePasswordJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	req, err := NewChangePasswordRequest(c.Server, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// GetServices Services that every firewall knows, and their categories
+//
+// Corresponds with GET /services (the `GetServices` operationId).
+func (c *Client) GetServices(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewGetServicesRequest(c.Server)
 	if err != nil {
 		return nil, err
 	}
@@ -14490,6 +14589,33 @@ func NewChangePasswordRequestWithBody(server string, contentType string, body io
 	return req, nil
 }
 
+// NewGetServicesRequest constructs an http.Request for the GetServices method
+func NewGetServicesRequest(server string) (*http.Request, error) {
+	var err error
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/services"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
 // NewDeleteSessionRequest constructs an http.Request for the DeleteSession method
 func NewDeleteSessionRequest(server string) (*http.Request, error) {
 	var err error
@@ -17821,6 +17947,13 @@ type ClientWithResponsesInterface interface {
 	// Corresponds with POST /password (the `ChangePassword` operationId).
 	ChangePasswordWithResponse(ctx context.Context, body ChangePasswordJSONRequestBody, reqEditors ...RequestEditorFn) (*ChangePasswordResponse, error)
 
+	// GetServicesWithResponse Services that every firewall knows, and their categories
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with GET /services (the `GetServices` operationId).
+	GetServicesWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*GetServicesResponse, error)
+
 	// DeleteSessionWithResponse Sign out
 	//
 	// Returns a wrapper object for the known response body format(s).
@@ -20889,6 +21022,54 @@ func (r ChangePasswordResponse) StatusCode() int {
 
 // ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
 func (r ChangePasswordResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type GetServicesResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *ServiceCatalog
+	// JSONDefault the response for an HTTP default `application/json` response
+	JSONDefault *Error
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r GetServicesResponse) GetJSON200() *ServiceCatalog {
+	return r.JSON200
+}
+
+// GetJSONDefault returns the response for an HTTP default `application/json` response
+func (r GetServicesResponse) GetJSONDefault() *Error {
+	return r.JSONDefault
+}
+
+// GetBody returns the raw response body bytes
+func (r GetServicesResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r GetServicesResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r GetServicesResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r GetServicesResponse) ContentType() string {
 	if r.HTTPResponse != nil {
 		return r.HTTPResponse.Header.Get("Content-Type")
 	}
@@ -25602,6 +25783,19 @@ func (c *ClientWithResponses) ChangePasswordWithResponse(ctx context.Context, bo
 	return ParseChangePasswordResponse(rsp)
 }
 
+// GetServicesWithResponse Services that every firewall knows, and their categories
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with GET /services (the `GetServices` operationId).
+func (c *ClientWithResponses) GetServicesWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*GetServicesResponse, error) {
+	rsp, err := c.GetServices(ctx, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseGetServicesResponse(rsp)
+}
+
 // DeleteSessionWithResponse Sign out
 //
 // Returns a wrapper object for the known response body format(s).
@@ -28537,6 +28731,39 @@ func ParseChangePasswordResponse(rsp *http.Response) (*ChangePasswordResponse, e
 	return response, nil
 }
 
+// ParseGetServicesResponse parses an HTTP response from a GetServicesWithResponse call
+func ParseGetServicesResponse(rsp *http.Response) (*GetServicesResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &GetServicesResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest ServiceCatalog
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSONDefault = &dest
+
+	}
+
+	return response, nil
+}
+
 // ParseDeleteSessionResponse parses an HTTP response from a DeleteSessionWithResponse call
 func ParseDeleteSessionResponse(rsp *http.Response) (*DeleteSessionResponse, error) {
 	bodyBytes, err := io.ReadAll(rsp.Body)
@@ -31227,6 +31454,9 @@ type ServerInterface interface {
 	// ChangePassword Change your password
 	// (POST /password)
 	ChangePassword(w http.ResponseWriter, r *http.Request)
+	// GetServices Services that every firewall knows, and their categories
+	// (GET /services)
+	GetServices(w http.ResponseWriter, r *http.Request)
 	// DeleteSession Sign out
 	// (DELETE /session)
 	DeleteSession(w http.ResponseWriter, r *http.Request)
@@ -32494,6 +32724,20 @@ func (siw *ServerInterfaceWrapper) ChangePassword(w http.ResponseWriter, r *http
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.ChangePassword(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// GetServices operation middleware
+func (siw *ServerInterfaceWrapper) GetServices(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetServices(w, r)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -34232,6 +34476,7 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/metrics", wrapper.GetMetrics)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/status/telemetry", wrapper.GetTelemetryStatus)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/apps", wrapper.GetApps)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/services", wrapper.GetServices)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/status/modules", wrapper.GetModules)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/status/containers", wrapper.GetContainers)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/status/container-data", wrapper.GetContainerData)
@@ -36201,6 +36446,44 @@ type ChangePassworddefaultJSONResponse struct {
 }
 
 func (response ChangePassworddefaultJSONResponse) VisitChangePasswordResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetServicesRequestObject struct {
+}
+
+type GetServicesResponseObject interface {
+	VisitGetServicesResponse(w http.ResponseWriter) error
+}
+
+type GetServices200JSONResponse ServiceCatalog
+
+func (response GetServices200JSONResponse) VisitGetServicesResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetServicesdefaultJSONResponse struct {
+	Body       Error
+	StatusCode int
+}
+
+func (response GetServicesdefaultJSONResponse) VisitGetServicesResponse(w http.ResponseWriter) error {
 
 	var buf bytes.Buffer
 	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
@@ -39351,6 +39634,9 @@ type StrictServerInterface interface {
 	// ChangePassword Change your password
 	// (POST /password)
 	ChangePassword(ctx context.Context, request ChangePasswordRequestObject) (ChangePasswordResponseObject, error)
+	// GetServices Services that every firewall knows, and their categories
+	// (GET /services)
+	GetServices(ctx context.Context, request GetServicesRequestObject) (GetServicesResponseObject, error)
 	// DeleteSession Sign out
 	// (DELETE /session)
 	DeleteSession(ctx context.Context, request DeleteSessionRequestObject) (DeleteSessionResponseObject, error)
@@ -41010,6 +41296,30 @@ func (sh *strictHandler) ChangePassword(w http.ResponseWriter, r *http.Request) 
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(ChangePasswordResponseObject); ok {
 		if err := validResponse.VisitChangePasswordResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// GetServices operation middleware
+func (sh *strictHandler) GetServices(w http.ResponseWriter, r *http.Request) {
+	var request GetServicesRequestObject
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.GetServices(ctx, request.(GetServicesRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "GetServices")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(GetServicesResponseObject); ok {
+		if err := validResponse.VisitGetServicesResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {

@@ -1685,6 +1685,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/services": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Services that every firewall knows, and their categories */
+        get: operations["getServices"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/status/modules": {
         parameters: {
             query?: never;
@@ -3381,7 +3398,7 @@ export interface components {
             zones: components["schemas"]["Zone"][];
             /** @description Named hosts and networks */
             addresses: components["schemas"]["Address"][];
-            /** @description Named protocols and ports */
+            /** @description Named protocols and ports, besides those that every firewall knows. An own service takes the place of a known one with the same name */
             services: components["schemas"]["Service"][];
             /** @description Marks for traffic and routes, such as voice or backup. Tagging rules, policies and routes set them, and most features can match them */
             tags?: components["schemas"]["Tag"][];
@@ -4059,12 +4076,17 @@ export interface components {
              */
             password?: string;
             /**
-             * @description How the interface gets its address. Use none for bridge members, PPPoE, mobile and dslite
+             * @description How the interface gets its IPv4 address. Use none for bridge members, PPPoE, mobile and dslite, and where only IPv6 is used. As long as ipv6-mode is empty, this also decides about IPv6
              * @default static
              * @enum {string}
              */
             mode: "static" | "dhcp" | "none";
-            /** @description Address with prefix length, such as 192.168.1.1/24, or the name of a subnet or allocation of the address plan */
+            /**
+             * @description How the interface gets its IPv6 address, apart from IPv4. Auto takes what the provider offers, slaac only follows router advertisements, and dhcpv6 only asks a DHCPv6 server. Static uses the addresses set here, and prefix a part of the prefix that another interface got (prefix-from). Link-local gives only the address that works on the same cable, and off none at all. Empty follows mode: auto with dhcp or request-prefix, prefix with prefix-from, off with none, and else static or link-local
+             * @enum {string}
+             */
+            ipv6Mode?: "auto" | "slaac" | "dhcpv6" | "static" | "prefix" | "link-local" | "off";
+            /** @description IPv4 or IPv6 address with prefix length, such as 192.168.1.1/24, or the name of a subnet or allocation of the address plan */
             addresses?: string[];
             mobile?: components["schemas"]["MobileSettings"];
             /** @description Tell the switch or device at the other end of the cable who this is, and listen to what it says (LLDP). For physical ports. Leave it off towards the internet */
@@ -4314,15 +4336,36 @@ export interface components {
             /** @description Free text */
             description?: string;
             /**
-             * @description Protocol, or group to join other services
+             * @description Protocol, or group to join other services. esp and ah carry IPsec, and gre carries tunnels
              * @default tcp
              * @enum {string}
              */
-            protocol: "tcp" | "udp" | "icmp" | "group";
+            protocol: "tcp" | "udp" | "icmp" | "esp" | "ah" | "gre" | "group";
             /** @description Port or range, such as 443 or 8000-8100 */
             ports?: string[];
             /** @description Services joined by a group */
             members?: string[];
+        };
+        ServiceCatalog: {
+            services: components["schemas"]["ServiceInfo"][];
+            categories: components["schemas"]["ServiceCategory"][];
+        };
+        ServiceCategory: {
+            name: string;
+            title: string;
+        };
+        ServiceInfo: {
+            /** @description The name that policies use */
+            name: string;
+            title: string;
+            category: string;
+            /** @description As in a service of the configuration */
+            protocol: string;
+            ports?: string[];
+            /** @description Services joined by a group */
+            members?: string[];
+            /** @description The service that this is one protocol of */
+            partOf?: string;
         };
         /**
          * @description Two letters of a country (ISO 3166)
@@ -8388,6 +8431,27 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["AppCatalog"];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    getServices: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Answer */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ServiceCatalog"];
                 };
             };
             default: components["responses"]["Error"];

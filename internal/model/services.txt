@@ -1,0 +1,248 @@
+# Services that every firewall knows. One per line:
+#
+#   name | title | category | what it is
+#
+# What it is: "tcp 80, 8000-8100", "icmp", "esp", "ah" or "gre", with semicolons
+# between protocols, or "group" with the names of other services here. A service
+# with several protocols becomes a group of parts, such as dns with dns-tcp and
+# dns-udp. A name stays forever, because configurations use it.
+#
+# Ports come from the registry of IANA, and from the documentation of the maker
+# for what is not in there.
+
+web | Websites (HTTP, HTTPS and QUIC) | web | group http https quic
+http | Websites without encryption | web | tcp 80
+https | Websites with encryption | web | tcp 443
+quic | Websites over UDP (HTTP/3) | web | udp 443
+http-alt | Websites on another port (8080) | web | tcp 8080
+https-alt | Encrypted websites on another port (8443) | web | tcp 8443
+squid | Squid web proxy | web | tcp 3128
+socks | SOCKS proxy | web | tcp 1080
+
+ping | Ping and other ICMP messages | network | icmp
+dns | Names (DNS) | network | tcp 53; udp 53
+dns-over-tls | Encrypted DNS over TLS | network | tcp 853
+dns-over-quic | Encrypted DNS over QUIC | network | udp 853
+mdns | Discovery on the local network (mDNS, Bonjour) | network | udp 5353
+llmnr | Windows names on the local network (LLMNR) | network | tcp 5355; udp 5355
+ssdp | Discovery of UPnP devices (SSDP) | network | udp 1900
+ws-discovery | Discovery of printers, scanners and cameras (WS-Discovery) | network | udp 3702
+dhcp | Automatic addresses (DHCP) | network | udp 67-68
+dhcpv6 | Automatic IPv6 addresses (DHCPv6) | network | udp 546-547
+ntp | Time (NTP) | network | udp 123
+nts | Keys for protected time (NTS) | network | tcp 4460
+ptp | Precise time (PTP) | network | udp 319-320
+nat-pmp | Ports opened by devices (NAT-PMP and PCP) | network | udp 5351
+whois | Whois | network | tcp 43
+traceroute | Traceroute with UDP | network | udp 33434-33534
+wake-on-lan | Wake-on-LAN | network | udp 7, 9
+iperf3 | Speed tests with iperf3 | network | tcp 5201; udp 5201
+bgp | Routing between networks (BGP) | network | tcp 179
+bfd | Fast failure detection (BFD) | network | udp 3784-3785, 4784
+capwap | Wi-Fi access points and their controller (CAPWAP) | network | udp 5246-5247
+
+ssh | SSH and SFTP | remote-access | tcp 22
+mosh | Mosh | remote-access | udp 60000-61000
+telnet | Telnet | remote-access | tcp 23
+rdp | Windows Remote Desktop (RDP) | remote-access | tcp 3389; udp 3389
+vnc | VNC | remote-access | tcp 5900
+apple-remote-desktop | Apple Remote Desktop | remote-access | tcp 3283, 5900; udp 3283, 5900-5902
+teamviewer | TeamViewer | remote-access | tcp 5938; udp 5938
+anydesk | AnyDesk | remote-access | tcp 6568; udp 50001-50003
+rustdesk | RustDesk server | remote-access | tcp 21115-21119; udp 21116
+citrix | Citrix sessions (ICA and session reliability) | remote-access | tcp 1494, 2598; udp 1494, 2598
+x11 | X Window System | remote-access | tcp 6000-6063
+winrm | Windows Remote Management | remote-access | tcp 5985-5986
+ipmi | Server management (IPMI) | remote-access | udp 623
+intel-amt | Intel Active Management | remote-access | tcp 16992-16995
+winbox | MikroTik WinBox | remote-access | tcp 8291
+cockpit | Cockpit | remote-access | tcp 9090
+webmin | Webmin | remote-access | tcp 10000
+
+mail | Mail programs, for sending and reading | mail | group submission smtps imap imaps pop3 pop3s
+smtp | Mail between servers (SMTP) | mail | tcp 25
+submission | Sending mail (SMTP with STARTTLS) | mail | tcp 587
+smtps | Sending mail (SMTP with TLS) | mail | tcp 465
+imap | Reading mail (IMAP) | mail | tcp 143
+imaps | Reading mail with TLS (IMAP) | mail | tcp 993
+pop3 | Reading mail (POP3) | mail | tcp 110
+pop3s | Reading mail with TLS (POP3) | mail | tcp 995
+managesieve | Mail filters (ManageSieve) | mail | tcp 4190
+
+ftp | File transfer (FTP), without ports for data | files | tcp 21
+ftps | File transfer with TLS (FTPS) | files | tcp 989-990
+tftp | Simple file transfer (TFTP) | files | udp 69
+smb | Windows file sharing (SMB) | files | tcp 445
+netbios | Old Windows file sharing and names (NetBIOS) | files | tcp 139; udp 137-138
+nfs | NFS version 4 | files | tcp 2049
+nfs3 | NFS version 3, without mountd and locks | files | tcp 111, 2049; udp 111, 2049
+rpcbind | Finds services of NFS version 3 (rpcbind) | files | tcp 111; udp 111
+afp | Old Apple file sharing (AFP) | files | tcp 548
+rsync | Rsync | files | tcp 873
+iscsi | iSCSI disks | files | tcp 3260
+nvme-tcp | NVMe disks over TCP | files | tcp 4420, 8009
+ceph | Ceph storage | files | tcp 3300, 6789, 6800-7568
+syncthing | Syncthing | files | tcp 22000; udp 21027, 22000
+bacula | Bacula backup | files | tcp 9101-9103
+git | Git without SSH or HTTPS | files | tcp 9418
+svn | Subversion | files | tcp 3690
+dicom | Medical images (DICOM) | files | tcp 104, 11112
+bittorrent | BitTorrent, usual ports | files | tcp 6881-6889; udp 6881-6889
+
+active-directory | Members of a Windows domain | directory | group dns kerberos kpasswd ldap ldaps global-catalog msrpc windows-rpc smb ntp
+ldap | Directory (LDAP) | directory | tcp 389; udp 389
+ldaps | Directory with TLS (LDAPS) | directory | tcp 636
+global-catalog | Global catalogue of a Windows domain | directory | tcp 3268-3269
+kerberos | Sign-in (Kerberos) | directory | tcp 88; udp 88
+kpasswd | Password changes (Kerberos) | directory | tcp 464; udp 464
+msrpc | Finds Windows services (RPC endpoint mapper) | directory | tcp 135
+windows-rpc | Changing ports of Windows services (RPC) | directory | tcp 49152-65535
+adws | Active Directory web services | directory | tcp 9389
+radius | Network sign-in (RADIUS) | directory | udp 1812-1813
+radius-old | Network sign-in on the old ports (RADIUS) | directory | udp 1645-1646
+radsec | Network sign-in with TLS (RadSec) | directory | tcp 2083
+tacacs | Sign-in on network equipment (TACACS+) | directory | tcp 49
+
+ipsec | IPsec, also for calls over Wi-Fi | vpn | udp 500, 4500; esp
+ipsec-ah | IPsec without encryption (AH) | vpn | ah
+wireguard | WireGuard | vpn | udp 51820
+openvpn | OpenVPN | vpn | tcp 1194; udp 1194
+l2tp | L2TP | vpn | udp 1701
+pptp | PPTP | vpn | tcp 1723; gre
+gre | GRE tunnels | vpn | gre
+vxlan | VXLAN tunnels | vpn | udp 4789
+geneve | Geneve tunnels | vpn | udp 6081
+tailscale | Tailscale, direct connections | vpn | udp 41641
+zerotier | ZeroTier | vpn | udp 9993
+nebula | Nebula | vpn | udp 4242
+cloudflared | Cloudflare Tunnel | vpn | tcp 7844; udp 7844
+tor-relay | Tor relays, usual port | vpn | tcp 9001
+
+sip | Internet telephones (SIP) | calls | tcp 5060; udp 5060
+sips | Internet telephones with TLS (SIP) | calls | tcp 5061
+rtp-asterisk | Sound of calls with Asterisk and FreePBX (RTP) | calls | udp 10000-20000
+iax2 | Asterisk telephones (IAX2) | calls | udp 4569
+h323 | Video conferences (H.323) | calls | tcp 1720
+mgcp | Telephone gateways (MGCP) | calls | udp 2427, 2727
+sccp | Cisco telephones (SCCP) | calls | tcp 2000
+stun | Help for direct calls (STUN and TURN) | calls | tcp 3478; udp 3478
+stuns | Help for direct calls with TLS (STUN and TURN) | calls | tcp 5349; udp 5349
+teams | Microsoft Teams, sound and video | calls | udp 3478-3481
+zoom | Zoom, sound and video | calls | tcp 8801-8802; udp 3478-3479, 8801-8810
+google-meet | Google Meet, sound and video | calls | udp 3478, 19302-19309
+webex | Webex, sound and video | calls | tcp 5004; udp 5004, 9000
+facetime | FaceTime | calls | udp 3478-3497, 16384-16387, 16393-16402
+jitsi | Jitsi Meet, sound and video | calls | udp 10000
+teamspeak | TeamSpeak server | calls | tcp 30033; udp 9987
+mumble | Mumble | calls | tcp 64738; udp 64738
+xmpp | Chat (XMPP) | calls | tcp 5222
+xmpp-server | Chat between servers (XMPP) | calls | tcp 5269
+matrix-federation | Chat between servers (Matrix) | calls | tcp 8448
+irc | Chat (IRC) | calls | tcp 6667, 6697
+apple-push | Notifications on Apple devices | calls | tcp 2197, 5223
+google-push | Notifications on Android devices | calls | tcp 5228-5230
+
+printing | Printers | printing | group ipp jetdirect lpd
+ipp | Printing (IPP, AirPrint) | printing | tcp 631
+jetdirect | Printing (raw, port 9100) | printing | tcp 9100
+lpd | Printing (LPD) | printing | tcp 515
+wsd | Windows printers and scanners (WSD) | printing | tcp 5357-5358; udp 3702
+
+mysql | MySQL and MariaDB | databases | tcp 3306
+postgresql | PostgreSQL | databases | tcp 5432
+mssql | Microsoft SQL Server | databases | tcp 1433
+mssql-browser | Finds instances of Microsoft SQL Server | databases | udp 1434
+oracle | Oracle database | databases | tcp 1521
+mongodb | MongoDB | databases | tcp 27017
+redis | Redis and Valkey | databases | tcp 6379
+memcached | Memcached | databases | tcp 11211
+cassandra | Cassandra | databases | tcp 9042
+elasticsearch | Elasticsearch and OpenSearch | databases | tcp 9200, 9300
+influxdb | InfluxDB | databases | tcp 8086
+clickhouse | ClickHouse | databases | tcp 8123, 9000
+couchdb | CouchDB | databases | tcp 5984
+neo4j | Neo4j | databases | tcp 7474, 7687
+db2 | IBM Db2 | databases | tcp 50000
+firebird | Firebird | databases | tcp 3050
+cockroachdb | CockroachDB | databases | tcp 26257
+
+mqtt | Messages of smart devices (MQTT) | messages | tcp 1883
+mqtts | Messages of smart devices with TLS (MQTT) | messages | tcp 8883
+coap | Messages of small devices (CoAP) | messages | udp 5683-5684
+amqp | RabbitMQ and others (AMQP) | messages | tcp 5672
+amqps | RabbitMQ and others with TLS (AMQP) | messages | tcp 5671
+kafka | Kafka | messages | tcp 9092
+nats | NATS | messages | tcp 4222
+activemq | ActiveMQ | messages | tcp 61616
+zookeeper | ZooKeeper | messages | tcp 2181
+
+snmp | Measurements of devices (SNMP) | monitoring | udp 161
+snmp-trap | Messages of devices (SNMP traps) | monitoring | udp 162
+syslog | Logs (syslog) | monitoring | udp 514
+syslog-tls | Logs with TLS (syslog) | monitoring | tcp 6514
+netflow | Traffic reports (NetFlow) | monitoring | udp 2055
+ipfix | Traffic reports (IPFIX) | monitoring | udp 4739
+sflow | Traffic samples (sFlow) | monitoring | udp 6343
+otlp | OpenTelemetry | monitoring | tcp 4317-4318
+prometheus | Prometheus | monitoring | tcp 9090
+node-exporter | Prometheus node exporter | monitoring | tcp 9100
+grafana | Grafana | monitoring | tcp 3000
+loki | Grafana Loki | monitoring | tcp 3100
+zabbix | Zabbix server and agents | monitoring | tcp 10050-10051
+icinga | Icinga | monitoring | tcp 5665
+nrpe | Nagios agents (NRPE) | monitoring | tcp 5666
+checkmk | Checkmk agents | monitoring | tcp 6556
+graphite | Graphite | monitoring | tcp 2003-2004
+statsd | StatsD | monitoring | udp 8125
+splunk | Splunk forwarders and management | monitoring | tcp 8089, 9997
+gelf | Graylog messages (GELF) | monitoring | tcp 12201; udp 12201
+beats | Logstash input for Beats | monitoring | tcp 5044
+fluentd | Fluentd | monitoring | tcp 24224; udp 24224
+ups | State of a UPS (NUT) | monitoring | tcp 3493
+
+kubernetes-api | Kubernetes API | servers | tcp 6443
+kubelet | Kubernetes nodes (kubelet) | servers | tcp 10250
+kubernetes-nodeports | Services on Kubernetes nodes (NodePort) | servers | tcp 30000-32767; udp 30000-32767
+etcd | etcd | servers | tcp 2379-2380
+docker | Docker API | servers | tcp 2375-2376
+docker-swarm | Docker Swarm | servers | tcp 2377, 7946; udp 4789, 7946
+consul | Consul | servers | tcp 8300-8302, 8500-8503, 8600; udp 8301-8302, 8600
+vault | HashiCorp Vault | servers | tcp 8200-8201
+puppet | Puppet | servers | tcp 8140
+salt | Salt | servers | tcp 4505-4506
+proxmox | Proxmox VE | servers | tcp 8006
+vmware-esxi | VMware ESXi hosts | servers | tcp 443, 902; udp 902
+ollama | Ollama | servers | tcp 11434
+
+home-assistant | Home Assistant | home | tcp 8123
+esphome | ESPHome devices | home | tcp 6053
+matter | Matter devices | home | udp 5540
+unifi-devices | UniFi devices and their controller | home | tcp 8080, 8443, 8843, 8880-8882; udp 3478, 10001
+omada-devices | Omada devices and their controller | home | tcp 8043, 8088, 8843, 29811-29817; udp 27001, 29810
+synology | Synology DSM | home | tcp 5000-5001
+plex | Plex | home | tcp 32400
+jellyfin | Jellyfin and Emby | home | tcp 8096, 8920; udp 7359
+chromecast | Chromecast and Google Cast | home | tcp 8008-8009
+sonos | Sonos speakers | home | tcp 1400, 1443, 1500, 1543, 1600, 1643, 1700, 1743, 1843, 1943, 2043, 2143, 3400-3401, 3500, 4444, 15173; udp 1900-1901, 6969
+roku | Roku | home | tcp 8060
+rtsp | Cameras and streams (RTSP) | home | tcp 554
+rtmp | Live video (RTMP) | home | tcp 1935
+icecast | Internet radio (Icecast) | home | tcp 8000
+
+modbus | Industrial devices (Modbus) | industry | tcp 502
+s7 | Siemens S7 controllers | industry | tcp 102
+opc-ua | Industrial data (OPC UA) | industry | tcp 4840
+ethernet-ip | Industrial devices (EtherNet/IP) | industry | tcp 44818; udp 2222, 44818
+bacnet | Buildings (BACnet) | industry | udp 47808
+knx | Buildings (KNXnet/IP) | industry | tcp 3671; udp 3671
+dnp3 | Power and water (DNP3) | industry | tcp 20000; udp 20000
+
+steam | Steam | games | tcp 27014-27050; udp 3478, 4379-4380, 27000-27100
+xbox | Xbox network | games | tcp 3074; udp 88, 500, 3074, 3544, 4500
+playstation | PlayStation Network | games | tcp 3478-3480; udp 3478-3479
+minecraft | Minecraft Java server | games | tcp 25565
+minecraft-bedrock | Minecraft Bedrock server | games | udp 19132-19133
+valheim | Valheim server | games | udp 2456-2457
+factorio | Factorio server | games | udp 34197
+terraria | Terraria server | games | tcp 7777
+palworld | Palworld server | games | udp 8211

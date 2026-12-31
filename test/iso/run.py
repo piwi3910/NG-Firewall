@@ -12,6 +12,8 @@ ap.add_argument("--work", default="build/iso-test")
 ap.add_argument("--install-minutes", type=int, default=30)
 ap.add_argument("--updates", help="directory with the files of updates.sh")
 ap.add_argument("--mirror", action="store_true", help="only install on two drives, and start from either")
+ap.add_argument("--upgrade", help="only install the ISO, of an earlier version, and update it with this file")
+ap.add_argument("--drives", action="store_true", help="only install, and then move to two drives")
 ap.add_argument("--quiet-minutes", type=int, default=5)
 args = ap.parse_args()
 arm = platform.machine() == "aarch64"
@@ -406,8 +408,9 @@ def shells(con, token):
     assert code == 0 and "Software" in out, out
     code, out = ssh("admin", password="wrong-password")
     assert code == 255 and "denied" in out, out
-    code, out = ssh("root", "id", password=PASSWORD)
+    code, out = ssh("root", "id", password=PASSWORD, extra=["-o", "LogLevel=INFO"])
     assert code == 255 and "uid=" not in out, "root gets in with a password: " + out
+    assert "only with a key" in out, "root does not read why: " + out
     code, out = ssh("admin", "show status")
     assert code == 255, "a key that nobody added works: " + out
     pub = open(key + ".pub").read().strip()
@@ -472,14 +475,14 @@ def shells(con, token):
     assert con.run("getent passwd eve")[0] != 0
 
 
-def install_update(name, token, newer=True):
+def install_update(name, token):
     """Uploads an update and restarts into it. Returns once a system is up that
     is not on trial, with a new session."""
     print(f"update: {name}", flush=True)
     before = api("GET", "/status/updates", token=token)
-    out = subprocess.run(["curl", "-sSk", "--fail-with-body", "-T", os.path.join(args.updates, f"test-{name}.update"), "-H", "Authorization: Bearer " + token,
+    out = subprocess.run(["curl", "-sSk", "--fail-with-body", "-T", name if os.path.exists(name) else os.path.join(args.updates, f"test-{name}.update"), "-H", "Authorization: Bearer " + token,
                           "-H", "Content-Type: application/octet-stream", "https://192.168.1.1/api/v1/updates/file"], capture_output=True, text=True)
-    assert out.returncode == 0 and json.loads(out.stdout)["newer"] == newer, out.stdout + out.stderr
+    assert out.returncode == 0 and json.loads(out.stdout)["newer"], out.stdout + out.stderr
     start = time.time()
     api("POST", "/updates/install", {"source": "uploaded", "restart": True}, token)
     lost = 0
@@ -590,6 +593,13 @@ def drives(con, token, vm):
         raise AssertionError("the only drive can be erased")
     except RuntimeError as e:
         assert "in use" in str(e), e
+    if args.updates and SLOW == 1:
+        # The version that did not work stays on the other partition.
+        wait("the way to the internet", lambda: subprocess.run(["ping", "-c", "1", "-W", "2", "-I", "ngfwlan", "10.0.2.2"], capture_output=True).returncode == 0, 60)
+        con.run("echo 240 >/etc/ngfw/trial-seconds")
+        token, s = install_update("a.broken", token)
+        assert s["last"]["undone"], s
+        con.login()
     versions = {x["version"] for x in api("GET", "/status/updates", token=token)["systems"]}
     api("POST", "/drives/mirror", {"drive": name("second")}, token)
     start = time.time()
@@ -626,8 +636,7 @@ def drives(con, token, vm):
     api("POST", "/drives/mirror", {"drive": name("third")}, token)
     expect({"second": "good", "third": "good"})
     if args.updates and SLOW == 1:
-        con.run("echo 240 >/etc/ngfw/trial-seconds")
-        token, s = install_update("b.hanging", token, newer=False)
+        token, s = install_update("b.hanging", token)
         assert s["last"]["undone"] and "hung" in s["last"]["reason"], s
         token, s = install_update("c.good", token)
         assert not s["last"]["undone"], s
@@ -643,7 +652,6 @@ def drives(con, token, vm):
     assert states()["third"] == "good" and "one-drive" in [z["name"] for z in config()["zones"]], st()
     if args.updates and SLOW == 1:
         assert next(x["version"] for x in api("GET", "/status/updates", token=token)["systems"] if x["state"] == "running").endswith("c.good")
-    return con
 
 
 def mirrored(con, token, vm):
@@ -689,6 +697,65 @@ def mirrored(con, token, vm):
     con.login()
     code, out = con.run("efibootmgr | grep \"^Boot$(efibootmgr | sed -n 's/^BootCurrent: //p')\"")
     assert "DVD" in out, "it did not start from the medium: " + out
+
+
+def upgrade(con, token, vm):
+    """An installation as people have it takes an update, goes back, and comes
+    again. Then the firmware may insist on signed software."""
+    state = lambda s: {x["state"]: x["version"] for x in s["systems"]}
+    config = lambda t: api("GET", "/config/running", token=t)
+
+    # What was done by hand on the first firewall.
+    code, out = con.run("mount -o remount,rw,bind /boot && echo nomodeset >>/etc/ngfw/cmdline && /usr/lib/ngfw/ngfw-update entry && grep nomodeset /boot/ngfw.cfg")
+    assert code == 0, out
+
+    def mine(c):
+        next(z for z in c["zones"] if z["name"] == "outside")["access"] = ["https", "ssh", "ping"]
+        c["zones"].append({"name": "before-update"})
+        inside = next(i for i in c["interfaces"] if "192.168.1.1/24" in (i.get("addresses") or []))
+        inside["addresses"].append("10.99.0.1/24")
+    change(token, mine)
+    before = config(token)
+
+    def kept(t):
+        now = config(t)
+        lost = [f"{k}: {x}" for k, v in before.items() if isinstance(v, list) for x in v if x not in (now.get(k) or [])]
+        assert not lost, "the update changed the configuration: " + "; ".join(lost)
+        st = api("GET", "/status", token=t)
+        assert not st.get("fault"), st
+        con.login()
+        code, out = con.run("systemctl --failed --no-legend --plain")
+        assert not re.search(r"\.(service|mount|timer)\s", out), "failed units: " + out
+        assert subprocess.run(["ping", "-c", "3", "-W", "2", "-I", "ngfwlan", "10.0.2.2"], capture_output=True).returncode == 0, "no forwarding"
+        return st["softwareVersion"]
+    old = kept(token)
+    token, s = install_update(args.upgrade, token)
+    assert not s["last"]["undone"], s
+    new = kept(token)
+    assert new != old and state(s) == {"running": new, "previous": old}, s
+    print(f"updated from {old} to {new}", con.run("cat /proc/cmdline; efibootmgr; ls -l /boot/efi/EFI/*")[1], flush=True)
+
+    def start(t, s, version):
+        api("POST", "/updates/start", {"system": next(x["name"] for x in s["systems"] if x["state"] == "previous")}, t)
+        t, s = settled(s["last"])
+        assert not s["last"]["undone"] and state(s)["running"] == version == kept(t), s
+        return t, s
+    change(token, lambda c: c["zones"].append({"name": "after-update"}))
+    before = config(token)
+    token, s = start(token, s, old)
+    print("went back", flush=True)
+    token, s = start(token, s, new)
+
+    off(vm, con)
+    os.remove(W("vars.fd"))
+    qemu.secure = True
+    vm = qemu()
+    token = wait("a start with Secure Boot", lambda: api("POST", "/session", {"username": "admin", "password": ADMIN})["token"], 600)
+    con = Console()
+    kept(token)
+    code, out = con.run("dmesg | grep -i 'secure boot enabled'")
+    assert code == 0, out
+    print("starts with Secure Boot", flush=True)
 
 
 def arguments(con):
@@ -759,6 +826,14 @@ def main():
         assert not st.get("fault"), st
         if args.mirror:
             mirrored(con, token, vm)
+            print("PASS", flush=True)
+            return
+        if args.drives:
+            drives(con, token, vm)
+            print("PASS", flush=True)
+            return
+        if args.upgrade:
+            upgrade(con, token, vm)
             print("PASS", flush=True)
             return
         ifs = wait("an address from the provider", lambda: [i for i in api("GET", "/status/interfaces", token=token) if any(a.startswith("10.0.2.") for a in i["addresses"])], 60)
@@ -960,17 +1035,14 @@ def main():
         assert not api("GET", "/status", token=token).get("fault")
         assert subprocess.run(["ping", "-c", "3", "-W", "2", "-I", "ngfwlan", "10.0.2.2"]).returncode == 0, "no forwarding without Kubernetes"
         if args.updates:
-            token = updates(con, token)
+            updates(con, token)
             con.login()
             hardened(con)
-        if not arm:
-            con = drives(con, token, vm)
         code, out = con.run("journalctl -q -k --grep 'apparmor=.DENIED' --no-pager -o cat | grep -v unconfined | cut -c1-300 | sort | uniq -c | tail -20 | tee /tmp/denied; test ! -s /tmp/denied")
         assert code == 0, "AppArmor keeps services from working: " + out
         print("PASS", flush=True)
     except Exception:
-        vm = qemu.vm
-        if Console.last and vm.poll() is None:
+        if Console.last and qemu.vm.poll() is None:
             try:
                 for c in ("systemctl --failed --no-pager", "journalctl -b -p warning -n 60 --no-pager", "journalctl -b -u ngfwd -n 30 --no-pager"):
                     print("----", c, Console.last.run(c, 30)[1], flush=True)
@@ -978,9 +1050,8 @@ def main():
                 print("no details:", e)
         raise
     finally:
-        vm = qemu.vm
-        if vm.poll() is None:
-            vm.terminate()
+        if qemu.vm.poll() is None:
+            qemu.vm.terminate()
         sh("ip", "link", "del", "ngfwlan", check=False)
 
 
