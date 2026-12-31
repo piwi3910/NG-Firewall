@@ -40,6 +40,7 @@ func (s *Server) UseAssistant(m *assistant.Manager) {
 		"connections":  {About: "The 100 largest connections now", Read: source(s.GetConnections, api.GetConnectionsRequestObject{Params: api.GetConnectionsParams{Limit: model.Ptr(100)}})},
 		"dynamic-dns":  {About: "Last update of each dynamic DNS name", Read: source(s.GetDynamicDns, api.GetDynamicDnsRequestObject{})},
 		"sdwan":        {About: "SD-WAN: quality of each internet line, which line traffic uses, and connections to other sites", Read: source(s.GetSdwanStatus, api.GetSdwanStatusRequestObject{})},
+		"capabilities": {About: "What the hardware of this firewall can do and what not, with the reason, and settings that have no effect because hardware is missing", Read: source(s.GetCapabilities, api.GetCapabilitiesRequestObject{})},
 		"hardware":     {About: "The machine: processor, memory, temperatures, fans, health of the drives, network cards, programs, and what needs attention", Read: source(s.GetHardware, api.GetHardwareRequestObject{})},
 		"drives":       {About: "Drives of the firewall, whether they are mirrored, and which one failed", Read: source(s.GetDrives, api.GetDrivesRequestObject{})},
 		"updates":      {About: "Installed versions, newer ones, and how the last update ended", Read: source(s.GetUpdates, api.GetUpdatesRequestObject{})},
@@ -48,6 +49,7 @@ func (s *Server) UseAssistant(m *assistant.Manager) {
 		"app-catalog":  {About: "Ready-made apps that can run as containers on the firewall", Read: source(s.GetContainerApps, api.GetContainerAppsRequestObject{})},
 		"ips":          {About: "Engines and signatures of intrusion prevention", Read: source(s.GetIpsStatus, api.GetIpsStatusRequestObject{})},
 		"acceleration": {About: "Accelerated connections to other sites, and which sites take part", Read: source(s.GetAccelerationStatus, api.GetAccelerationStatusRequestObject{})},
+		"antivirus":    {About: "The malware scanner for downloads, and how much it found", Log: true, Read: source(s.GetAntivirusStatus, api.GetAntivirusStatusRequestObject{})},
 		"decryption":   {About: "What is decrypted, and which sites refused it", Log: true, Read: source(s.GetDecryptionStatus, api.GetDecryptionStatusRequestObject{})},
 		"threats":      {About: "Threat blocking: lists, what they stopped, and devices inside that tried to reach a listed address", Log: true, Read: source(s.GetThreatStatus, api.GetThreatStatusRequestObject{})},
 		"ai-gateway":   {About: "AI gateway: whether it works and has its settings", Read: source(s.GetAiGatewayStatus, api.GetAiGatewayStatusRequestObject{})},
@@ -55,6 +57,7 @@ func (s *Server) UseAssistant(m *assistant.Manager) {
 		"dns-filter":   {About: "DNS filter: whether it works and has its settings", Read: source(s.GetDnsFilterStatus, api.GetDnsFilterStatusRequestObject{})},
 		"cluster":      {About: "Cluster: which member does what, and what failed", Read: source(s.GetClusterStatus, api.GetClusterStatusRequestObject{})},
 		"mobile":       {About: "4G and 5G connections: state, signal and provider", Read: source(s.GetMobileStatus, api.GetMobileStatusRequestObject{})},
+		"wifi":         {About: "Wi-Fi cards: what they can do, whether they work and which devices are connected", Read: source(s.GetWifiStatus, api.GetWifiStatusRequestObject{})},
 		"ups":          {About: "Battery backup: whether the power is out, and what is left", Read: source(s.GetUpsStatus, api.GetUpsStatusRequestObject{})},
 		"time":         {About: "The clock: whether it is right, the time servers and receivers it follows, and who asks this firewall for the time", Read: source(s.GetTimeStatus, api.GetTimeStatusRequestObject{})},
 		"bastion":      {About: "SSH bastion: open sessions and known servers", Read: source(s.GetBastionStatus, api.GetBastionStatusRequestObject{})},
@@ -92,7 +95,7 @@ func assistantStatus(err error) int {
 	switch {
 	case errors.Is(err, assistant.ErrNotFound):
 		return http.StatusNotFound
-	case errors.Is(err, assistant.ErrOff), errors.Is(err, assistant.ErrBusy), errors.Is(err, assistant.ErrApplied), errors.Is(err, assistant.ErrOutdated):
+	case errors.Is(err, assistant.ErrOff), errors.Is(err, assistant.ErrBusy), errors.Is(err, assistant.ErrApplied), errors.Is(err, assistant.ErrOutdated), errors.Is(err, assistant.ErrNoService):
 		return http.StatusConflict
 	case errors.Is(err, assistant.ErrSpent):
 		return http.StatusTooManyRequests
@@ -105,7 +108,15 @@ func question(q *api.Question) (string, error) {
 	if t == "" || len([]rune(t)) > 8000 {
 		return "", fail(http.StatusUnprocessableEntity, "Ask something in at most 8000 characters")
 	}
+	if s := q.Screen; s != nil && (len(s.Page) > 500 || len(s.Title) > 500 || len([]rune(model.Str(s.Text))) > 20000) {
+		return "", fail(http.StatusUnprocessableEntity, "The description of the page is too long")
+	}
 	return t, nil
+}
+
+func (s *Server) GetAssistantModels(ctx context.Context, _ api.GetAssistantModelsRequestObject) (api.GetAssistantModelsResponseObject, error) {
+	m, err := s.assistant.Models(ctx)
+	return api.GetAssistantModels200JSONResponse(m), err
 }
 
 func (s *Server) GetAssistant(context.Context, api.GetAssistantRequestObject) (api.GetAssistantResponseObject, error) {
@@ -117,7 +128,7 @@ func (s *Server) AskAssistant(ctx context.Context, r api.AskAssistantRequestObje
 	if err != nil {
 		return nil, err
 	}
-	c, err := s.assistant.Ask(from(ctx).Name, t)
+	c, err := s.assistant.Ask(from(ctx).Name, t, r.Body.Screen)
 	return api.AskAssistant200JSONResponse(c), err
 }
 
@@ -136,7 +147,7 @@ func (s *Server) ContinueConversation(_ context.Context, r api.ContinueConversat
 	if err != nil {
 		return nil, err
 	}
-	c, err := s.assistant.Continue(r.Id, t)
+	c, err := s.assistant.Continue(r.Id, t, r.Body.Screen)
 	return api.ContinueConversation200JSONResponse(c), err
 }
 

@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"github.com/piwi3910/NG-Firewall/internal/apps"
+	"github.com/piwi3910/NG-Firewall/internal/websites"
 )
 
 // The numbers that the classifier and the firewall rules share.
@@ -20,6 +21,12 @@ const (
 	AppMask = 0x00000fff
 	// Seen is on packets that did not tell enough yet.
 	Seen = 0x00002000
+	// SiteQueue has packets whose policy has a web filter. The number of the
+	// filter, counted from 1, is where the app was. The answer is a bit next to
+	// the app.
+	SiteQueue = Queue + 2
+	Passed    = 0x00080000
+	Blocked   = 0x00100000
 )
 
 const (
@@ -36,6 +43,19 @@ type flow struct {
 	*apps.Flow
 	started time.Time
 	app     uint32 // number, when an answer already told it
+	site
+}
+
+// site is what a connection says about the website it is for.
+type site struct {
+	host string
+	web  bool // for a website, also when host is empty
+}
+
+type identified struct {
+	site
+	app uint32
+	at  time.Time
 }
 
 // Classifier remembers the connections whose app is not known yet.
@@ -44,14 +64,18 @@ type Classifier struct {
 	catalog *apps.Catalog
 	flows   map[key]*flow
 	swept   time.Time
+	// sites has the connections that a web filter may ask about next.
+	sites map[key]identified
 
+	// Judges has the web filters.
+	Judges *websites.Judges
 	// Found hears which app and server a connection has. It must return quickly.
 	Found func(Report)
 }
 
 // New returns a classifier for the apps of c.
 func New(c *apps.Catalog) *Classifier {
-	return &Classifier{catalog: c, flows: map[key]*flow{}}
+	return &Classifier{catalog: c, flows: map[key]*flow{}, sites: map[key]identified{}, Judges: websites.NewJudges("")}
 }
 
 // Use changes the known apps.
@@ -94,7 +118,7 @@ func (c *Classifier) judge(fromClient bool, mark uint32, b []byte, now time.Time
 	}
 	if f.app == 0 {
 		if r, ok := f.Add(fromClient, h.seq, h.data); ok {
-			f.app = Number(c.catalog, r.App)
+			f.app, f.site = Number(c.catalog, r.App), site{r.Host, r.App == "web"}
 			if c.Found != nil && r.Host != "" {
 				c.Found(Report{Protocol: h.proto, Source: k.client.Addr().String(), SourcePort: int(k.client.Port()), Dest: k.server.Addr().String(), DestPort: int(k.server.Port()), Host: r.Host})
 			}
@@ -102,8 +126,31 @@ func (c *Classifier) judge(fromClient bool, mark uint32, b []byte, now time.Time
 	}
 	if f.app != 0 && fromClient {
 		delete(c.flows, k)
+		if c.Judges.Any() && len(c.sites) < maxFlows {
+			c.sites[k] = identified{f.site, f.app, now}
+		}
 	}
 	return c.answer(fromClient, mark, f.app)
+}
+
+// judgeSite lets a web filter decide about a packet that judge sent through
+// the rules, and sends it there again.
+func (c *Classifier) judgeSite(mark uint32, b []byte) (verdict, newMark uint32) {
+	number := int(mark&AppMask) - 1
+	mark &^= AppMask | Passed | Blocked
+	h, _ := header(b)
+	k := key{h.proto, h.src, h.dst}
+	c.mu.Lock()
+	s, ok := c.sites[k]
+	delete(c.sites, k)
+	if !ok {
+		s.app = Number(c.catalog, apps.Unknown)
+	}
+	c.mu.Unlock()
+	if blocked, _ := c.Judges.Number(number, s.host, s.web); blocked {
+		return repeat, mark | s.app | Blocked
+	}
+	return repeat, mark | s.app | Passed
 }
 
 func (c *Classifier) number(app string) uint32 {
@@ -131,6 +178,11 @@ func (c *Classifier) sweep(now time.Time) {
 			delete(c.flows, k)
 		}
 	}
+	for k, s := range c.sites {
+		if now.Sub(s.at) > forget {
+			delete(c.sites, k)
+		}
+	}
 }
 
 // Run answers the kernel until ctx ends. It calls ready once packets arrive.
@@ -138,7 +190,7 @@ func (c *Classifier) Run(ctx context.Context, ready func()) error {
 	ctx, cancel := context.WithCancel(ctx)
 	defer cancel()
 	var queues []*queue
-	for i := range uint16(2) {
+	for i := range uint16(3) {
 		q, err := openQueue(Queue + i)
 		if err != nil {
 			return err
@@ -148,13 +200,20 @@ func (c *Classifier) Run(ctx context.Context, ready func()) error {
 	errs := make(chan error, len(queues))
 	for i, q := range queues {
 		go func() {
-			errs <- q.run(ctx, func(mark uint32, b []byte) (uint32, uint32) { return c.judge(i == 0, mark, b, time.Now()) })
+			errs <- q.run(ctx, func(mark uint32, b []byte) (uint32, uint32) {
+				if q.number == SiteQueue {
+					return c.judgeSite(mark, b)
+				}
+				return c.judge(i == 0, mark, b, time.Now())
+			})
 		}()
 	}
 	ready()
 	err := <-errs
 	cancel()
-	<-errs
+	for range len(queues) - 1 {
+		<-errs
+	}
 	return err
 }
 

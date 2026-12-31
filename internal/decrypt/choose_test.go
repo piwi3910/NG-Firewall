@@ -35,16 +35,16 @@ func TestChoosesByApp(t *testing.T) {
 
 func TestFindsAppInPieces(t *testing.T) {
 	c := newChooser(Settings{Apps: []apps.App{}})
-	if app, all := c.app(bytes.NewReader([]byte("H-2.0-x\r\n")), []byte("SS"), 443, true); app != "ssh" || string(all) != "SSH-2.0-x\r\n" {
-		t.Errorf("got %s, %q", app, all)
+	if app, all := c.app(bytes.NewReader([]byte("H-2.0-x\r\n")), []byte("SS"), 443, true); app.App != "ssh" || string(all) != "SSH-2.0-x\r\n" {
+		t.Errorf("got %v, %q", app, all)
 	}
-	if app, _ := c.app(bytes.NewReader(nil), []byte("SS"), 443, true); app != apps.Unknown {
-		t.Errorf("got %s", app)
+	if app, _ := c.app(bytes.NewReader(nil), []byte("SS"), 443, true); app.App != apps.Unknown {
+		t.Errorf("got %v", app)
 	}
 	one, two := net.Pipe()
 	defer one.Close()
 	defer two.Close()
-	if app, _ := c.app(one, []byte("SS"), 443, false); app != apps.Unknown {
-		t.Errorf("got %s", app) // and it did not wait
+	if app, _ := c.app(one, []byte("SS"), 443, false); app.App != apps.Unknown {
+		t.Errorf("got %v", app) // and it did not wait
 	}
 }

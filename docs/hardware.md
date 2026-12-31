@@ -67,6 +67,40 @@ A disk that sleeps is not woken up, and shows its last answer.
 
 For SFP and QSFP modules that measure, it shows temperature, voltage and light.
 
+## What the firewall can do
+
+Settings that this machine has no hardware for are left out of the web interface and of the choices on the command
+line. The firewall looks when it starts and again all the time, so a modem or UPS that you connect counts at once.
+
+=== "Web interface"
+
+    **Firewall itself › Hardware › What it can do** lists what is here, and the reason for what is not.
+
+    ![What this machine can do](images/gui/hardware/_capabilities.png)
+
+=== "Command line"
+
+    ```
+    fw> show capabilities
+    ```
+
+| Left out | Unless there is |
+| --- | --- |
+| Interfaces of the type Mobile | A 4G or 5G modem |
+| A UPS on a USB cable | A UPS that the program NUT knows. One that another machine shares needs nothing |
+| GPS receiver, pulse and hardware clock as time sources | A serial port or USB receiver, a PPS device, a PTP clock |
+| The page Drives | A second drive |
+| Letting the network card drop blocked senders | A card whose driver can |
+| Modules and containers, with the pages that need them | 2 GB of memory |
+
+A commit also refuses such settings when they are new, and so does the API. The same goes for a network port that
+is not there, and for packets (MTU) larger than the card can send. **What was set up before stays**: when a part breaks or is
+unplugged, when you restore a backup on another machine, go back to an earlier version, edit the configuration file or get settings
+from a central server. The review before a commit, the page Hardware and `show capabilities` name these
+settings. They have no effect until the hardware is there.
+
+What the firewall cannot find out, it offers.
+
 ## Alerts
 
 Choose the event `hardware` for a [notification](notifications.md), or no event at all to get everything. You hear when

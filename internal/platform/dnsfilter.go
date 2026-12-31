@@ -66,6 +66,7 @@ func dnsFilter(image string) []object {
 		// Only the path counts: the screens are part of our web interface.
 		{"NEXORA_PUBLIC_URL", "https://firewall" + dnsfilter.ScreensPath},
 		{"NEXORA_PROXY_AUTH_PUBLIC_KEY_FILE", "/keys/proxy.pub"},
+		{"NEXORA_KEK_FILE", "/state/secret.key"},
 		{"NEXORA_QUERYLOG_BUILTIN_CAPACITY", "50000"},
 	} {
 		env = append(env, object{"name": e[0], "value": e[1]})

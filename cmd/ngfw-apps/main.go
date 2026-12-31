@@ -15,6 +15,7 @@ import (
 
 	"github.com/piwi3910/NG-Firewall/internal/apps"
 	"github.com/piwi3910/NG-Firewall/internal/classify"
+	"github.com/piwi3910/NG-Firewall/internal/websites"
 )
 
 func load(file string) (*apps.Catalog, error) {
@@ -31,6 +32,8 @@ func load(file string) (*apps.Catalog, error) {
 
 func main() {
 	file := flag.String("apps", "/etc/ngfw/generated/apps.json", "apps of the configuration")
+	filters := flag.String("web-filters", "/etc/ngfw/generated/web-filters.json", "web filters of the configuration")
+	lists := flag.String("lists", websites.Dir, "directory with the lists of websites")
 	socket := flag.String("socket", "/run/ngfw-apps/control.sock", "where ngfwd asks which servers are used")
 	flag.Parse()
 	catalog, err := load(*file)
@@ -39,14 +42,25 @@ func main() {
 		os.Exit(1)
 	}
 	c := classify.New(catalog)
+	c.Judges = websites.NewJudges(*lists)
+	judge := func() {
+		if f, err := websites.Load(*filters); err != nil {
+			slog.Error("keeping the web filters from before", "error", err)
+		} else {
+			c.Judges.Use(f)
+		}
+	}
+	judge()
 	reports := classify.NewReports()
 	c.Found = reports.Add
 	ctx, stop := signal.NotifyContext(context.Background(), syscall.SIGINT, syscall.SIGTERM)
 	defer stop()
+	go c.Judges.Follow(ctx)
 	reload := make(chan os.Signal, 1)
 	signal.Notify(reload, syscall.SIGHUP)
 	go func() {
 		for range reload {
+			judge()
 			if catalog, err := load(*file); err != nil {
 				slog.Error("keeping the apps from before", "error", err)
 			} else {

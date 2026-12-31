@@ -112,7 +112,7 @@ func newWorld(t *testing.T, s Settings, maker func(w *world) *issuer, change fun
 		t.Fatal(err)
 	}
 	t.Cleanup(func() { _ = l.Close() })
-	go func() { _ = p.Accept(l, 1, api.PolicyTlsOpen) }()
+	go func() { _ = p.Accept(l, Way{Mark: 1, Tls: api.PolicyTlsOpen}) }()
 	w.address = l.Addr().String()
 	return w
 }

@@ -43,6 +43,13 @@ follows from them. The checks, `internal/render` and the followers of the engine
 the result. Code that reads the configuration for a status page calls
 `engine.Effective()`, and code that changes it works on the stored one.
 
+What needs hardware that not every machine has gets a name in `Capability`, a look at the machine in
+`Capabilities` and a check in `Lacks`, both in `internal/hardware/abilities.go`. What a Wi-Fi card can do is in
+`internal/wifi/lacks.go`. The engine refuses such a setting
+only when it is new, so one that is in force, restored or shared stays and is shown as missing. What cannot be found out
+counts as available. Leave it out of the web interface with `useHardware().can(...)`, or `needs` of a page in `main.tsx`,
+unless it is set already, and out of the command line in `needed` in `internal/cli/capabilities.go`.
+
 ## 3. Files and services: `internal/render/<feature>.go`
 
 Write a function that only looks at its input, and add it to `features` in
@@ -163,6 +170,9 @@ that only serve a person at the keyboard are not welcome: see `packaging/files/h
 
 What is happening now, such as connected peers, is a `GET` below `/status`. It is
 never part of the configuration. Add a `show` command in `internal/cli`.
+
+The assistant gets the text of the page that is open. Put `data-private` on an
+element that shows a key, code or password, and it is left out.
 
 If the assistant should be able to look at it, add it to `UseAssistant` in
 `internal/server/assistant.go`. The assistant may only propose changes to the

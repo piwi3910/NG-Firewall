@@ -75,6 +75,11 @@ jobs:
       - name: The real list of countries is readable
         continue-on-error: true
         run: COUNTRIES=yes go test -count=1 -v -run RealCountries ./internal/feeds
+      # Not on every pull request, because the makers want few downloads.
+      - name: The real lists of websites are readable
+        if: github.event_name == 'workflow_dispatch'
+        continue-on-error: true
+        run: REAL_LISTS=yes go test -count=1 -v -run RealLists ./internal/websites
       - name: Generated code matches the API specification
         run: make generate && git diff --exit-code
       - run: shellcheck packaging/build-*.sh packaging/files/take-over packaging/files/harden packaging/files/cloudflared-net packaging/files/ups-cut packaging/files/update-grub packaging/files/initramfs-trial packaging/modules/distroless packaging/modules/platform/stop-containers packaging/modules/platform/stop-containerd iso/*.sh test/iso/*.sh
@@ -98,7 +103,7 @@ jobs:
       - uses: actions/setup-go@v7
         with: { go-version-file: go.mod }
       - run: |
-          CGO_ENABLED=0 go build -o build/ ./cmd/ngfwd ./cmd/ngfw-apps ./cmd/ngfw-bastion ./cmd/ngfw-decrypt ./cmd/ngfw-accelerate ./cmd/ngfw-webfirewall ./cmd/ngfw-ai-gateway
+          CGO_ENABLED=0 go build -o build/ ./cmd/ngfwd ./cmd/ngfw-apps ./cmd/ngfw-bastion ./cmd/ngfw-decrypt ./cmd/ngfw-accelerate ./cmd/ngfw-webfirewall ./cmd/ngfw-ai-gateway ./cmd/ngfw-wifi
           gcc -O2 -Wall -Werror -shared -fPIC -o build/large-packets.so packaging/modules/large-packets.c
           packaging/build-mlkem.sh build/ngfw-mlkem.so
           CGO_ENABLED=0 go build -C dnsproof -o ../build/ngfw-dnsproof .

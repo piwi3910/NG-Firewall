@@ -13,7 +13,7 @@ type List = "logServers" | "flowCollectors";
 
 const is = (key: string, ...values: string[]) => (i: Item) => values.includes(String(i[key]));
 const on = (i: Item) => i.enabled === true;
-const kinds = choices("policy", "ips", "threat", "web", "system", "audit", "connection");
+const kinds = choices("policy", "ips", "threat", "web", "malware", "system", "audit", "connection");
 
 const lists: Record<List, { noun: string; type: "log-server" | "flow-collector"; fresh: Item; fields: Field[] }> = {
   logServers: {

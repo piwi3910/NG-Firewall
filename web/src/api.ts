@@ -1,7 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import createClient from "openapi-fetch";
 import type { components, paths } from "./schema";
-import { scope } from "./scope";
+import { live, scope } from "./scope";
 
 type Schemas = components["schemas"];
 export type Config = Schemas["Config"];
@@ -63,6 +63,26 @@ export const useStatus = () =>
 
 export const useInterfaces = () =>
   useQuery({ queryKey: ["interfaces"], queryFn: () => take(client.GET("/status/interfaces")), refetchInterval: 5000 });
+
+const useCapabilities = () =>
+  useQuery({ queryKey: ["capabilities"], queryFn: () => take(client.GET("/status/capabilities")), refetchInterval: 10000, enabled: live });
+
+export type Capability = Schemas["Capability"];
+
+/**
+ * What the hardware can do. A page offers a setting only if `can` says so, or if it is set already.
+ * `found` names the parts. A configuration for several firewalls has everything.
+ */
+export function useHardware() {
+  const { data } = useCapabilities();
+  const of = (name: Capability["name"]) => data?.capabilities.find((c) => c.name === name);
+  return {
+    can: (name: Capability["name"]) => of(name)?.available ?? true,
+    found: (name: Capability["name"]) => of(name)?.found ?? [],
+    all: data?.capabilities ?? [],
+    missing: data?.missing ?? [],
+  };
+}
 
 export const useHistory = () => useQuery({ queryKey: ["history"], queryFn: () => take(client.GET("/config/history")) });
 

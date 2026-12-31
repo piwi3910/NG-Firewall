@@ -34,6 +34,8 @@ type CLI struct {
 	draft        *api.Draft
 	conversation string // with the assistant, where the last one is not meant
 	cached       conf.Tree
+	can          []api.Capability // of the hardware, as of asked
+	asked        time.Time
 	// typed returns a channel that closes when the user presses Enter. It is
 	// only set on a terminal, and whoever calls it has to wait for the channel.
 	typed func() <-chan struct{}
@@ -409,6 +411,8 @@ func (c *CLI) show(ctx context.Context, ws []string) error {
 				fmt.Fprintf(w, "%s\t%s\t%s\t%s\t%s\t%s\t%s\n", m.Name, m.State, used, network, signal, model.Str(m.Address), model.Str(m.Error))
 			}
 		})
+	case "wifi":
+		return c.showWifi(ctx, ws[1:])
 	case "ups":
 		var s api.UpsStatus
 		r, err := c.Client.GetUpsStatus(ctx)
@@ -587,6 +591,8 @@ func (c *CLI) show(ctx context.Context, ws []string) error {
 		return c.showThreats(ctx)
 	case "threat-feeds":
 		return c.showThreatFeeds(ctx)
+	case "antivirus":
+		return c.showAntivirus(ctx)
 	case "ips":
 		return c.showIps(ctx)
 	case "ai-gateway":
@@ -605,6 +611,8 @@ func (c *CLI) show(ctx context.Context, ws []string) error {
 		return c.showApps(ctx, strings.Join(ws[1:], " "))
 	case "hardware":
 		return c.showHardware(ctx, arg(ws, 1))
+	case "capabilities":
+		return c.showCapabilities(ctx)
 	case "drives":
 		return c.showDrives(ctx)
 	case "updates":
@@ -924,15 +932,17 @@ func (c *CLI) commit(ctx context.Context, ws []string) error {
 			return &apiError{api.Error{Message: "The draft has problems", Problems: &c.draft.Problems}}
 		}
 		fmt.Fprintf(c.Out, "No problems found in %d change(s)\n", len(c.draft.Changes))
+		c.sayMissing(c.draft.Missing)
 		c.sayWorse(c.worse(ctx))
 		return nil
 	}
 	req.Revision = c.draft.Revision
-	worse := c.worse(ctx)
+	worse, missing := c.worse(ctx), c.draft.Missing
 	r, err := c.Client.CommitDraft(ctx, req)
 	if err := c.committed(ctx, r, err); err != nil {
 		return err
 	}
+	c.sayMissing(missing)
 	c.sayWorse(worse)
 	return nil
 }

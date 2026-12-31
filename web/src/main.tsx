@@ -1,9 +1,9 @@
 import { QueryCache, QueryClient, QueryClientProvider, useQueryClient } from "@tanstack/react-query";
-import { type LucideIcon, Activity, AppWindow, ArrowLeft, ArrowLeftRight, AtSign, BadgeCheck, Ban, BatteryCharging, Bell, Boxes, BrainCircuit, Bug, Building2, Cable, CalendarClock, CalendarRange, Cast, ChartNoAxesColumn, ChartPie, Clock, Clock4, Container, Cpu, Download, EthernetPort, Funnel, Gauge, Globe, HardDrive, HeartPulse, KeyRound, Layers, Layers2, List, ListChecks, LockOpen, LogOut, Map as MapIcon, MapPinned, Network, OctagonX, Plug, Puzzle, Radar, Radio, Route as RouteIcon, Save, ScanEye, ScrollText, Server, Settings, Shield, ShieldAlert, ShieldCheck, ShieldBan, SlidersHorizontal, Smartphone, Sparkles, SquareTerminal, Stethoscope, Store, Tag, Tags, Users as UsersIcon, Waypoints, Wifi, Workflow, Zap } from "lucide-react";
+import { type LucideIcon, Activity, AppWindow, ArrowLeft, ArrowLeftRight, AtSign, BadgeCheck, Ban, BatteryCharging, Bell, Boxes, BrainCircuit, Bug, Building2, Cable, CalendarClock, CalendarRange, Cast, ChartNoAxesColumn, ChartPie, Clock, Clock4, Container, Cpu, Download, EthernetPort, FileSearch, Funnel, Gauge, ListFilter, Globe, HardDrive, HeartPulse, KeyRound, Layers, Layers2, List, ListChecks, LockOpen, LogOut, Map as MapIcon, MapPinned, Network, OctagonX, Plug, Puzzle, Radar, Radio, Route as RouteIcon, Save, ScanEye, ScrollText, Server, Settings, Shield, ShieldAlert, ShieldCheck, ShieldBan, Smartphone, Sparkles, SquareTerminal, Stethoscope, Store, Tag, Tags, Users as UsersIcon, Waypoints, Wifi, Workflow, Zap } from "lucide-react";
 import { type ReactNode, StrictMode, useCallback, useEffect, useState } from "react";
 import { createRoot } from "react-dom/client";
 import { BrowserRouter, Link, Navigate, Route, Routes as Pages, useLocation } from "react-router";
-import { ApiError, home, take, useRights, useSession, useStatus } from "./api";
+import { ApiError, type Capability, home, take, useHardware, useRights, useSession, useStatus } from "./api";
 import { Global, ScopeBanner, ScopeChoice } from "./central";
 import { CommitBar } from "./commit";
 import { Find, type Place } from "./find";
@@ -11,7 +11,9 @@ import "./index.css";
 import { MainMenu, SearchButton, type Section } from "./menu";
 import { Account, TwoFactor } from "./pages/account";
 import { Audit, Devices, SignInSettings, Users } from "./pages/access";
-import { Assistant, AssistantSettings } from "./pages/assistant";
+import { Asking } from "./asking";
+import { AssistantPanel } from "./assistant";
+import { AssistantSettings } from "./pages/assistant";
 import { Apps } from "./pages/apps";
 import { Addresses, Dhcp, Interfaces, NetworkTranslation, Routes, Zones } from "./pages/collections";
 import { Central } from "./pages/central";
@@ -25,6 +27,7 @@ import { Dns } from "./pages/dns";
 import { Decryption, InstallCertificate } from "./pages/decryption";
 import { InternetLines } from "./pages/lines";
 import { History } from "./pages/history";
+import { Antivirus } from "./pages/antivirus";
 import { Ips } from "./pages/ips";
 import { Log } from "./pages/log";
 import { Catalog } from "./pages/catalog";
@@ -65,11 +68,12 @@ import { SecurityCheck } from "./pages/securitycheck";
 import { Ups } from "./pages/ups";
 import { LiveTraffic, Troubleshoot } from "./pages/tools";
 import { Vpn } from "./pages/vpn";
+import { WebFilters } from "./pages/webfilters";
 import { WebFirewall } from "./pages/webfirewall";
 import { applyTheme } from "./theme";
 import { Button, PageHead } from "./ui";
 
-const menu: { to: string; label: string; icon: LucideIcon; page: ReactNode; group?: string; manage?: boolean; /** Can be shared with several firewalls. */ share?: boolean; /** Parts of the configuration that this page edits. */ of?: string[]; /** Other words for it and settings on it, for the search. */ words: string }[] = [
+const menu: { to: string; label: string; icon: LucideIcon; page: ReactNode; group?: string; manage?: boolean; /** Can be shared with several firewalls. */ share?: boolean; /** Hidden while the hardware cannot do it, unless it is set up. */ needs?: Capability["name"]; /** Parts of the configuration that this page edits. */ of?: string[]; /** Other words for it and settings on it, for the search. */ words: string }[] = [
   { to: "/", label: "Overview", icon: Activity, page: <Overview />, words: "dashboard home status health processor memory temperature graphs traffic bandwidth" },
   { to: "/policies", label: "Policies", icon: Shield, page: <Policies />, group: "Firewall", share: true, of: ["policies", "standards"], words: "nat snat dnat masquerade source destination port forward published services publish policy based routing pbr way out rules acl allow deny block access security policy zone inspection logging schedule" },
   { to: "/security-check", label: "Security check", icon: ShieldCheck, page: <SecurityCheck />, share: true, of: ["securityCheck"], words: "score rating audit best practice assessment advice unused policies shadowed hygiene optimizer hardening compliance" },
@@ -79,7 +83,9 @@ const menu: { to: string; label: string; icon: LucideIcon; page: ReactNode; grou
   { to: "/services", label: "Services", icon: Plug, page: <Services />, share: true, of: ["services"], words: "ports tcp udp protocols" },
   { to: "/tags", label: "Traffic tags", icon: Tag, page: <TrafficTags />, share: true, of: ["tags", "tagging"], words: "mark label" },
   { to: "/apps", label: "Apps", icon: AppWindow, page: <Apps />, share: true, of: ["apps", "system"], words: "application control layer 7 categories youtube facebook" },
-  { to: "/ips", label: "Intrusion prevention", icon: Bug, page: <Ips />, share: true, of: ["ips"], words: "ids suricata signatures attacks threat prevention inspection" },
+  { to: "/web-filters", label: "Web filters", icon: ListFilter, page: <WebFilters />, share: true, of: ["webFilters"], words: "url filtering websites categories content filter parental adult gambling social block sites school" },
+  { to: "/ips", label: "Intrusion prevention", icon: Bug, page: <Ips />, share: true, of: ["ips"], needs: "modules", words: "ids suricata signatures attacks threat prevention inspection" },
+  { to: "/antivirus", label: "Malware scanning", icon: FileSearch, page: <Antivirus />, share: true, of: ["antivirus"], needs: "modules", words: "antivirus gateway virus clamav downloads files" },
   { to: "/company-accounts", label: "Company accounts", icon: Building2, page: <Company />, share: true, of: ["companyAccounts"], words: "tenant restrictions google workspace microsoft 365 chatgpt claude slack personal private accounts" },
   { to: "/decryption", label: "SSL inspection", icon: LockOpen, page: <Decryption />, share: true, of: ["decryption"], words: "ssl tls decryption interception https certificate authority" },
   { to: "/threats", label: "Threat blocking", icon: ShieldBan, page: <Threats />, share: true, of: ["threatBlocking"], words: "blocklist reputation feeds botnet malicious addresses" },
@@ -92,7 +98,7 @@ const menu: { to: string; label: string; icon: LucideIcon; page: ReactNode; grou
   { to: "/server-pools", label: "Server pools", icon: Server, page: <ServerPools />, group: "Publishing", share: true, of: ["serverPools"], words: "published services reverse proxy load balancer balancing health check website" },
   { to: "/web-firewall", label: "Web firewall", icon: ShieldAlert, page: <WebFirewall />, share: true, of: ["webFirewall"], words: "waf owasp sql injection" },
   { to: "/certificates", label: "Certificates", icon: BadgeCheck, page: <Certificates />, share: true, of: ["certificates", "acme", "dnsAccounts"], words: "acme lets encrypt tls ssl dns accounts" },
-  { to: "/interfaces", label: "Interfaces", icon: Cable, page: <Interfaces />, group: "Network", words: "ports vlan bridge bond lag pppoe wan lan mtu mac address ipv6 prefix wireguard tunnel link speed" },
+  { to: "/interfaces", label: "Interfaces", icon: Cable, page: <Interfaces />, group: "Network", words: "ports vlan bridge bond lag pppoe wan lan mtu mac address ipv6 prefix wireguard tunnel link speed wifi wi-fi wlan wireless ssid access point client hotspot" },
   { to: "/switches", label: "Switches and Wi-Fi", icon: EthernetPort, page: <Switches />, of: ["controllers"], words: "unifi ubiquiti omada tp-link mikrotik routeros openwrt sonic dell snmp meraki cisco zyxel nebula aruba hpe ruckus controller access points ap vlan ports ssid sdn" },
   { to: "/zones", label: "Zones", icon: Boxes, page: <Zones />, words: "segments management access ping" },
   { to: "/routes", label: "Static routes", icon: RouteIcon, page: <Routes />, share: true, of: ["routes"], words: "gateway default route" },
@@ -116,10 +122,10 @@ const menu: { to: string; label: string; icon: LucideIcon; page: ReactNode; grou
   { to: "/monitors", label: "Monitors", icon: HeartPulse, page: <Monitors />, share: true, of: ["monitors"], words: "ping check health watch" },
   { to: "/actions", label: "Actions", icon: Zap, page: <Actions />, share: true, of: ["actions"], words: "script webhook redial" },
   { to: "/schedules", label: "Schedules", icon: CalendarClock, page: <Schedules />, share: true, of: ["schedules"], words: "cron time every night" },
-  { to: "/catalog", label: "App catalogue", icon: Store, page: <Catalog />, group: "Services", words: "docker containers install unifi home assistant" },
-  { to: "/containers", label: "Containers", icon: Container, page: <Containers />, share: true, of: ["containers"], words: "docker kubernetes pods images" },
-  { to: "/ai", label: "AI gateway", icon: BrainCircuit, page: <Ai />, share: true, of: ["aiGateway"], words: "llm claude anthropic openai chatgpt gemini ollama tokens budget models api keys fast llm proxy" },
-  { to: "/modules", label: "Modules", icon: Puzzle, page: <Modules />, words: "k3s memory optional features" },
+  { to: "/catalog", label: "App catalogue", icon: Store, page: <Catalog />, group: "Services", needs: "modules", words: "docker containers install unifi home assistant" },
+  { to: "/containers", label: "Containers", icon: Container, page: <Containers />, share: true, of: ["containers"], needs: "modules", words: "docker kubernetes pods images" },
+  { to: "/ai", label: "AI gateway", icon: BrainCircuit, page: <Ai />, share: true, of: ["aiGateway"], needs: "modules", words: "llm claude anthropic openai chatgpt gemini ollama tokens budget models api keys fast llm proxy" },
+  { to: "/modules", label: "Modules", icon: Puzzle, page: <Modules />, needs: "modules", words: "k3s memory optional features" },
   { to: "/users", label: "Users and groups", icon: UsersIcon, page: <Users />, group: "Access", manage: true, share: true, of: ["groups"], words: "accounts roles administrators passwords groups" },
   { to: "/devices", label: "Devices", icon: Smartphone, page: <Devices />, share: true, of: ["devices", "deviceDetection"], words: "clients mac addresses owners found detected discover inventory unknown new phone printer tv camera" },
   { to: "/guests", label: "Guest Wi-Fi", icon: Wifi, page: <Guests />, share: true, of: ["guestAccess"], words: "captive portal vouchers hotspot" },
@@ -127,12 +133,11 @@ const menu: { to: string; label: string; icon: LucideIcon; page: ReactNode; grou
   { to: "/radius", label: "Wi-Fi accounts", icon: Wifi, page: <RadiusPage />, share: true, of: ["radius", "radiusClients", "networkAccounts"], words: "802.1x wpa enterprise" },
   { to: "/bastion", label: "SSH bastion", icon: SquareTerminal, page: <Bastion />, manage: true, share: true, of: ["bastion", "sshServers"], words: "jump host ssh proxy recordings" },
   { to: "/audit", label: "Audit record", icon: ScrollText, page: <Audit />, manage: true, words: "who changed what" },
-  { to: "/assistant", label: "Assistant", icon: Sparkles, page: <Assistant />, group: "Assistant", manage: true, words: "ai chat help llm" },
-  { to: "/assistant-settings", label: "Assistant settings", icon: SlidersHorizontal, page: <AssistantSettings />, manage: true, share: true, of: ["assistant"], words: "ai model api key" },
   { to: "/system", label: "System", icon: Settings, page: <System />, group: "Firewall itself", words: "hostname time zone keyboard language restart shut down power backup" },
   { to: "/hardware", label: "Hardware", icon: Cpu, page: <HardwarePage />, words: "health monitoring sensors cpu processor cores memory ram temperature heat fans rpm power watts voltage smart disk ssd nvme wear space network cards nic sfp errors driver firmware bios serial number programs processes" },
+  { to: "/assistant", label: "Assistant", icon: Sparkles, page: <AssistantSettings />, manage: true, share: true, of: ["assistant"], words: "ai chat help llm model api key openai compatible chatgpt claude ollama endpoint" },
   { to: "/ups", label: "Battery backup", icon: BatteryCharging, page: <Ups />, words: "power battery nut" },
-  { to: "/drives", label: "Drives", icon: HardDrive, page: <Drives />, words: "raid mirror disk ssd storage" },
+  { to: "/drives", label: "Drives", icon: HardDrive, page: <Drives />, needs: "mirror", words: "raid mirror disk ssd storage" },
   { to: "/updates", label: "Updates", icon: Download, page: <Updates />, share: true, of: ["updates"], words: "upgrade version firmware rollback" },
   { to: "/central", label: "Central management", icon: Building2, page: <Central />, words: "manage several firewalls" },
   { to: "/cluster", label: "Cluster", icon: Layers2, page: <Cluster />, words: "high availability ha failover vrrp active passive" },
@@ -144,12 +149,12 @@ const menu: { to: string; label: string; icon: LucideIcon; page: ReactNode; grou
 /** The pages with the dialogs that menus open to add what is not there yet. */
 const makers: Record<Kind, string> = {
   addresses: "/addresses", services: "/services", zones: "/zones", interfaces: "/interfaces", subnets: "/address-plan", vrfs: "/vrfs", users: "/users", groups: "/users",
-  devices: "/devices", tags: "/tags", apps: "/apps", monitors: "/monitors", actions: "/actions", alerts: "/notifications", certificates: "/certificates", timeKeys: "/time", dnsAccounts: "/certificates", serverPools: "/server-pools", timeRanges: "/time-ranges", ruleSets: "/rule-sets", bandwidths: "/shaping", "webFirewall.profiles": "/web-firewall", "sdwan.lines": "/sdwan", "sdwan.qualities": "/sdwan", "aiGateway.providers": "/ai", "aiGateway.models": "/ai",
+  devices: "/devices", tags: "/tags", apps: "/apps", monitors: "/monitors", actions: "/actions", alerts: "/notifications", certificates: "/certificates", timeKeys: "/time", dnsAccounts: "/certificates", serverPools: "/server-pools", timeRanges: "/time-ranges", webFilters: "/web-filters", ruleSets: "/rule-sets", bandwidths: "/shaping", "webFirewall.profiles": "/web-firewall", "sdwan.lines": "/sdwan", "sdwan.qualities": "/sdwan", "aiGateway.providers": "/ai", "aiGateway.models": "/ai",
 };
 
 /** Pages next to the sections in the menu, and not in one. */
 const alone = ["/", "/map", "/reports", "/log", "/live"];
-const groups: Record<string, LucideIcon> = { Firewall: Shield, Publishing: Globe, Network, Diagnosis: Stethoscope, Services: Container, Access: KeyRound, Assistant: Sparkles, "Firewall itself": Settings };
+const groups: Record<string, LucideIcon> = { Firewall: Shield, Publishing: Globe, Network, Diagnosis: Stethoscope, Services: Container, Access: KeyRound, "Firewall itself": Settings };
 
 /** Leads back to where a link to these settings was, such as a policy. */
 function WayBack() {
@@ -174,6 +179,9 @@ function Shell({ user }: { user: string }) {
   const status = useStatus();
   const { look, operate, manage } = useRights();
   const shown = menu.filter((m) => look && (manage || !m.manage) && (scope.kind !== "shared" || m.share));
+  const { can, missing } = useHardware();
+  // A page of the menu that is not offered still opens by its address. A commit then says what is missing.
+  const offered = shown.filter((m) => !m.needs || can(m.needs) || missing.some((p) => m.of?.includes(p.path[0]!)));
   const maker = (kind: Kind) => {
     if (!operate) return null;
     // Lines belong to one firewall.
@@ -184,6 +192,10 @@ function Shell({ user }: { user: string }) {
     await take(home.DELETE("/session")).catch(() => {});
     await cache.resetQueries();
   };
+  const [asking, setAsking] = useState(false);
+  const [conversation, setConversation] = useState("");
+  const { pathname } = useLocation();
+  const openAssistant = useCallback(() => setAsking(true), []);
   const [finding, setFinding] = useState(false);
   const openFind = useCallback(() => setFinding(true), []);
   const name = scope.kind === "own" ? (status.data?.hostname ?? "NG Firewall") : scope.name;
@@ -192,7 +204,7 @@ function Shell({ user }: { user: string }) {
   let group = "";
   for (const m of menu) {
     group = m.group ?? group;
-    if (!shown.includes(m)) continue;
+    if (!offered.includes(m)) continue;
     // What people look at most has a place of its own.
     const title = alone.includes(m.to) ? m.label : group;
     const s = sections.find((x) => x.title === title);
@@ -205,14 +217,22 @@ function Shell({ user }: { user: string }) {
     <div className="min-h-dvh md:flex">
       <MainMenu sections={sections} name={name} user={user} leave={() => void leave()} />
       <Makers value={maker}>
-      <div className="min-w-0 flex-1">
+      <Asking value={manage && !asking ? openAssistant : null}>
+      <div className="min-w-0 flex-1 xl:pr-[var(--assist)]">
         <ScopeBanner />
         {look && (
-          <div className="sticky top-0 z-20 flex min-h-[var(--bar)] flex-wrap items-center gap-x-4 gap-y-2 border-b border-line bg-panel px-4 py-1.5 md:px-6">
+          <div className="sticky top-0 z-20 flex min-h-[var(--bar)] flex-wrap items-center gap-x-4 gap-y-2 border-b border-line bg-panel px-4 py-1.5 md:px-6 lg:max-xl:pr-[calc(24px+var(--assist))]">
             <div className="hidden md:block empty:hidden md:w-48 md:empty:hidden">
               <ScopeChoice />
             </div>
-            <SearchButton onOpen={openFind} />
+            <div className="flex min-w-0 flex-1 basis-64 items-center gap-2">
+              <SearchButton onOpen={openFind} />
+              {manage && (
+                <Button className="py-2!" aria-label="Assistant" aria-expanded={asking} onClick={() => setAsking(!asking)}>
+                  <Sparkles size={15} aria-hidden /> <span className="max-md:hidden">Assistant</span>
+                </Button>
+              )}
+            </div>
             <CommitBar />
           </div>
         )}
@@ -238,12 +258,15 @@ function Shell({ user }: { user: string }) {
             {["/nat", "/published", "/policy-routes"].map((p) => (
               <Route key={p} path={p} element={<Navigate to="/policies" replace />} />
             ))}
+            <Route path="/assistant-settings" element={<Navigate to="/assistant" replace />} />
             <Route path="/alerts" element={<Navigate to="/notifications" replace />} />
             <Route path="/dns-filtering" element={<Navigate to="/dns" replace />} />
             <Route path="*" element={<PageHead title="Page not found" about="Choose a page from the menu." />} />
           </Pages>
         </main>
       </div>
+      {asking && manage && <AssistantPanel page={menu.find((m) => m.to === pathname)?.label ?? "Your account"} chosen={conversation} choose={setConversation} onClose={() => setAsking(false)} />}
+      </Asking>
       </Makers>
     </div>
   );

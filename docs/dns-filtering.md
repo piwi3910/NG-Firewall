@@ -7,7 +7,7 @@ it on, and uses nothing until then.
 === "Web interface"
 
     1. **Network › DNS**: choose **On** under **Nexora: block advertising, malware and other names** and commit. The page shows when it runs, usually after one to two minutes.
-    2. When the filter runs, its own screens appear below on the same page, under **Lists, categories and questions**. Choose there what to
+    2. When the filter runs, its own screens appear below on the same page, under **All settings of Nexora**. Choose there what to
        block for whom, and add lists and groups of devices. A change in them works at once, without a commit.
 
     ![The switch of DNS filtering](images/gui/dns-filtering/dns~nexora-block-advertising-malware-and-other-names.png)
@@ -77,6 +77,42 @@ fw# set dns-filter list "New domains" url https://cdn.jsdelivr.net/gh/hagezi/nrd
 
 The list is made by [HaGeZi](https://github.com/hagezi/dns-blocklists) without any promise, and does not change every day.
 
+## Zones of your own
+
+Nexora can also be the DNS server for whole domains, for your devices or for the internet. Its screens **Zones**, **Catalog zones**
+and **RPZ** are on the page DNS, and transfer keys and trust anchors are under **Zones** and **DNSSEC**. For a few names inside,
+`dns host` is easier, and it also works while Nexora is off.
+
+What you make there is saved in the configuration as `dns-filter hosted`, so going back to an earlier version also brings
+back your zones. The name says what an item is:
+
+| Name | What it is |
+| --- | --- |
+| `zone/example.com` | A zone, with its records |
+| `view/example.com/inside` | Other answers for some networks |
+| `catalog/example.com` | A list of zones for other DNS servers |
+| `rpz/example.com` | A response policy zone: rules for answers, as a file or from another server |
+| `key/example` | A key for transfers and dynamic updates |
+| `trust-anchor/example.com/12345` | A DNSSEC key that you trust, besides those of the internet |
+| `no-validation/example.com` | A domain whose signatures are not checked for a while |
+| `odoh` | Oblivious DNS over HTTPS |
+
+The settings are those of [Nexora's API](https://github.com/azrtydxb/nexora/blob/main/docs/operations.md), as JSON. Records can be
+changed without the screens:
+
+```
+fw# set dns-filter hosted zone/house.example record "www.house.example. 300 A 192.0.2.10"
+```
+
+- Zones answer only while Nexora runs, and the firewall itself does not see them.
+- Everybody who may ask the firewall gets answers from your zones, unless the zone or **Access control** says otherwise. For questions
+  from the internet, the zone `outside` needs `dns` access. Limit **Access control** to your own networks first, so
+  that strangers get only answers from your zones.
+- Secrets of keys are encrypted in the configuration file. The private keys of a signed zone are not in it. If Nexora loses its
+  database, the zone gets new ones, and you must give the new DS record to your registrar.
+- Not saved in the configuration: records that other programs change (dynamic updates), zones with more than 5000 records, and
+  response policy files above 256 KiB. They stay in Nexora only.
+
 ## Good to know
 
 - It is [Nexora](https://github.com/azrtydxb/nexora) in a container. Its screens
@@ -92,6 +128,19 @@ The list is made by [HaGeZi](https://github.com/hagezi/dns-blocklists) without a
 - The firewall's own DNS server always runs, and Nexora stands in front of it for your devices. Names of your
   own belong to that server (`dns host`), so they also work while Nexora is off. Only an answer for one group of
   devices, or another name as the answer, needs `dns-filter rewrite`.
+- The screens of Nexora also set where it looks names up (servers with DNS over TLS or HTTPS, or by itself), DNSSEC,
+  who may ask, and its cache. Once you change something there, Nexora asks the firewall only for your own names,
+  devices and domains with other servers. Then the DNS servers of your network, their encryption and the protection against
+  outside names with inside addresses no longer count for your devices. Nexora has a switch of its own for the last, under
+  **Settings**. The command line has the same as `dns-filter upstream`, `dns-filter forward-zone` and `dns-filter option`:
+
+    ```
+    fw# set dns-filter upstream quad9 protocol dot address 9.9.9.9:853 tls-name dns.quad9.net
+    fw# set dns-filter option resolver.cache_min_ttl value 60
+    fw# set dns-filter forward-zone corp.example address 10.0.0.53:53
+    ```
+
+- Users, API tokens and engines of Nexora have no screen here, because the firewall takes care of them.
 - `set dns-filter intercept` also catches devices that ask another DNS server.
   It cannot catch encrypted DNS, such as in some browsers.
 - Some lists are only free for non-commercial use, also one of those against malware. Categories that

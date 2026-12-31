@@ -15,6 +15,7 @@ import (
 	"time"
 
 	"github.com/piwi3910/NG-Firewall/internal/api"
+	"github.com/piwi3910/NG-Firewall/internal/model"
 )
 
 // Where the packets between the two halves are looked up.
@@ -64,6 +65,7 @@ func (p *Proxy) Run(ctx context.Context, socket string, ready func()) error {
 	defer unsteer()
 	ctx, stop := context.WithCancel(ctx)
 	defer stop()
+	go p.judges.Follow(ctx)
 	failed := make(chan error, 8)
 	serve := func(l net.Listener, f func() error) {
 		context.AfterFunc(ctx, func() { _ = l.Close() })
@@ -82,19 +84,25 @@ func (p *Proxy) Run(ctx context.Context, socket string, ready func()) error {
 	}
 	lc := net.ListenConfig{}
 	lc.SetMultipathTCP(false)
-	for _, x := range []struct {
+	type door struct {
 		port int
-		mark uint32
-		mode api.PolicyTls
-	}{{s.Detect, s.DetectMark, api.PolicyTlsOpen}, {s.Block, s.BlockMark, api.PolicyTlsOpen}, {s.Check, 0, api.PolicyTlsCheck}, {s.Servers, 0, api.PolicyTlsOwnServers}} {
-		if lc.Control = nil; x.mode == api.PolicyTlsOwnServers {
+		way  Way
+	}
+	doors := []door{{s.Detect, Way{Mark: s.DetectMark, Tls: api.PolicyTlsOpen}}, {s.Block, Way{Mark: s.BlockMark, Tls: api.PolicyTlsOpen}},
+		{s.Check, Way{Tls: api.PolicyTlsCheck}}, {s.Servers, Way{Tls: api.PolicyTlsOwnServers}}}
+	// Always open, because the settings can change without a new start.
+	for _, m := range []api.AntivirusMode{api.AntivirusModeDetect, api.AntivirusModeBlock} {
+		doors = append(doors, door{model.ScanPortsOpen[m], Way{Tls: api.PolicyTlsOpen, Scan: m}}, door{model.ScanPortsPlain[m], Way{Scan: m}})
+	}
+	for _, x := range doors {
+		if lc.Control = nil; x.way.Tls == api.PolicyTlsOwnServers {
 			lc.Control = visited
 		}
 		l, err := lc.Listen(ctx, "tcp", ":"+strconv.Itoa(x.port))
 		if err != nil {
 			return err
 		}
-		serve(l, func() error { return p.Accept(l, x.mark, x.mode) })
+		serve(l, func() error { return p.Accept(l, x.way) })
 	}
 	if err := os.Remove(socket); err != nil && !errors.Is(err, fs.ErrNotExist) {
 		return err
@@ -118,6 +126,7 @@ func (p *Proxy) Run(ctx context.Context, socket string, ready func()) error {
 func (p *Proxy) handler() http.Handler {
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET /status", func(w http.ResponseWriter, _ *http.Request) { _ = json.NewEncoder(w).Encode(p.Status()) })
+	mux.HandleFunc("GET /scans", func(w http.ResponseWriter, _ *http.Request) { _ = json.NewEncoder(w).Encode(p.scanner.Counts()) })
 	mux.HandleFunc("PUT /certificates", func(w http.ResponseWriter, r *http.Request) {
 		var l [][]byte
 		if err := json.NewDecoder(http.MaxBytesReader(w, r.Body, 16<<20)).Decode(&l); err != nil {

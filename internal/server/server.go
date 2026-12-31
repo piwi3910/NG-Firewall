@@ -39,6 +39,7 @@ import (
 	hw "github.com/piwi3910/NG-Firewall/internal/hardware"
 	"github.com/piwi3910/NG-Firewall/internal/ips"
 	"github.com/piwi3910/NG-Firewall/internal/linetest"
+	"github.com/piwi3910/NG-Firewall/internal/malware"
 	"github.com/piwi3910/NG-Firewall/internal/mobile"
 	"github.com/piwi3910/NG-Firewall/internal/model"
 	"github.com/piwi3910/NG-Firewall/internal/monitor"
@@ -57,6 +58,7 @@ import (
 	"github.com/piwi3910/NG-Firewall/internal/visitors"
 	"github.com/piwi3910/NG-Firewall/internal/vpn"
 	"github.com/piwi3910/NG-Firewall/internal/webfirewall"
+	"github.com/piwi3910/NG-Firewall/internal/websites"
 )
 
 const maxBody = 16 << 20
@@ -128,7 +130,11 @@ type Server struct {
 	Clock *clocks.Manager
 	// Decryption knows the authority and the proxy that decrypts.
 	Decryption *decrypt.Manager
-	telemetry  *telemetry.Manager
+	// Scanner is the engine that looks for malware.
+	Scanner   *malware.Engine
+	telemetry *telemetry.Manager
+	// Websites keeps the lists of web filters.
+	Websites *websites.Manager
 	// Threats keeps what threat blocking stopped.
 	Threats *threats.Manager
 	// WebFirewall knows what happens to requests for published services.

@@ -1,7 +1,7 @@
 import { useQuery } from "@tanstack/react-query";
 import { useState } from "react";
 import type { Config } from "../api";
-import { client, take, useDraft, useInterfaces } from "../api";
+import { client, take, useDraft, useHardware, useInterfaces } from "../api";
 import { CollectionPage, type Column, Words } from "../collection";
 import { choices, type Field, type Item } from "../form";
 import { making } from "../making";
@@ -10,6 +10,7 @@ import { Cell, Dialog, Notice, Panel, Table, Tag, when } from "../ui";
 import { type DeviceKind, kindOptions, kinds, systemOptions, systems } from "./found";
 import { LiveRoutes } from "./live";
 import { type Part, Section } from "./system";
+import { useNetworks, useWifi, wifiWords, wifiFields, WifiPanels, WifiState } from "./wifi";
 import { devices, fixedObjects, ipv6Mode, ipv6Modes, learnsIpv6, monitors, people } from "../objects";
 import { live as onFirewall } from "../scope";
 
@@ -58,10 +59,14 @@ export function Interfaces() {
   const live = useInterfaces();
   const switches = (useDraft().data?.config.controllers ?? []).filter((x) => !x.disabled && !readOnlyMakers.includes(x.type)).map((x) => x.name);
   const { data: mobile } = useQuery({ queryKey: ["mobile"], queryFn: () => take(client.GET("/status/mobile")), refetchInterval: 5000 });
+  const { can, found } = useHardware();
   const { data: neighbors } = useQuery({ queryKey: ["lldp"], queryFn: () => take(client.GET("/status/lldp")), refetchInterval: 10000 });
+  const { data: cards = [] } = useWifi();
+  const around = useNetworks();
+  const wifiConfig = useDraft().data?.config;
   const is = (...t: string[]) => (i: Item) => t.includes(String(i.type));
   const typeNames: Record<string, string> = {
-    ethernet: "Port", vlan: "VLAN", bridge: "Bridge", pppoe: "PPPoE", mobile: "Mobile (4G or 5G)", bond: "Joined ports",
+    ethernet: "Port", wifi: "Wi-Fi", vlan: "VLAN", bridge: "Bridge", pppoe: "PPPoE", mobile: "Mobile (4G or 5G)", bond: "Joined ports",
     gre: "GRE tunnel", ipip: "IPIP tunnel", sit: "IPv6 over IPv4 (6in4)", "6rd": "IPv6 over IPv4 (6rd)", "map-e": "IPv4 over IPv6 (MAP-E)", "map-t": "IPv4 over IPv6 (MAP-T)", dslite: "IPv4 over IPv6 (DS-Lite)", vxlan: "VXLAN tunnel", geneve: "Geneve tunnel", l2tp: "L2TP tunnel",
     wireguard: "WireGuard", ipsec: "IPsec", tailscale: "Tailscale", cloudflared: "Cloudflare Tunnel",
   };
@@ -77,7 +82,7 @@ export function Interfaces() {
       name="interfaces"
       noun="interface"
       title="Interfaces"
-      about="Physical ports, and the VLANs, bridges, PPPoE connections and tunnels built on them."
+      about="Physical ports and Wi-Fi cards, and the VLANs, bridges, PPPoE connections and tunnels built on them."
       empty="No interfaces yet."
       fresh={() => ({ name: "", type: "vlan", mode: "static", ipv6Mode: "link-local" })}
       columns={[
@@ -97,6 +102,8 @@ export function Interfaces() {
                 </>
               );
             }
+            const card = i.type === "wifi" && (cards.find((x) => x.name === i.name) ?? cards.find((x) => x.client?.interface === i.name)?.client);
+            if (card) return <WifiState card={card} />;
             const s = live.data?.find((x) => x.name === i.name);
             return (
               <>
@@ -112,6 +119,7 @@ export function Interfaces() {
             <>
               {typeNames[String(i.type)]}
               {i.type === "vlan" && ` ${i.vlanId ?? "?"} on ${i.parent ?? "?"}`}
+              {i.type === "wifi" && wifiWords(i)}
               {i.type === "pppoe" && ` on ${i.parent ?? "?"}`}
               {is("bridge", "bond")(i) && <Words of={i.members} any="no members" />}
               {evpn(i) ? <> {String((i.tunnel as Item).id ?? "?")}, sites from BGP</> : (tunnels.includes(String(i.type)) || carried.includes(String(i.type))) && <> to <span className="font-mono">{String((i.tunnel as Item | undefined)?.remote ?? "?")}</span></>}
@@ -147,10 +155,11 @@ export function Interfaces() {
           type: "choice",
           // Most providers with PPPoE and IPv6 announce it.
           then: (v) => (v === "pppoe" ? { mode: "none", ipv6Mode: "auto" } : v === "vlan" && switches.length ? { controllers: switches } : {}),
-          options: (_, item) => Object.entries(typeNames).filter(([value]) => value === item.type || !onVpnPage({ type: value })).map(([value, label]) => ({ value, label })),
+          options: (_, item) => Object.entries(typeNames).filter(([value]) => value === item.type || (!onVpnPage({ type: value }) && (value !== "wifi" || can("wifi")) && (value !== "mobile" || can("mobile")))).map(([value, label]) => ({ value, label })),
         },
-        { ...nameField, help: "For a port, the name Debian reports. Otherwise choose one, up to 15 characters" },
+        { ...nameField, options: (_, i) => (i.type === "mobile" || i.type === "wifi" ? found(i.type).map((value) => ({ value })) : []), help: "For a port, a card or a modem, the name Debian reports. Otherwise choose one, up to 15 characters" },
         descriptionField,
+        ...wifiFields(cards, around, countries, wifiConfig),
         { key: "parent", label: "On interface", type: "choice", options: names("interfaces"), show: is("vlan", "pppoe") },
         { key: "vlanId", label: "VLAN number", type: "number", show: is("vlan") },
         { key: "controllers", label: "Also create it on these switches", type: "list", only: true, options: (c) => (c.controllers ?? []).filter((x) => !readOnlyMakers.includes(x.type)).map((x) => ({ value: x.name })), show: (i) => is("vlan")(i) && (switches.length > 0 || Boolean((i.controllers as string[] | undefined)?.length)), help: "After the commit is confirmed. Deleting the VLAN here leaves it on the switches" },
@@ -241,11 +250,12 @@ export function Interfaces() {
         { key: "prefixId", label: "IPv6 network number", at: "IPv6", type: "number", placeholder: "Automatic", show: (i) => hasIpv6(i) && i.ipv6Mode === "prefix" },
         { key: "addresses", label: "Fixed IPv6 addresses", at: "IPv6", type: "list", part: isIpv6, placeholder: "2001:db8:1::1/64", options: plannedOf(true), show: (i) => hasIpv6(i) && !["off", "link-local"].includes(String(i.ipv6Mode)) && (i.ipv6Mode === "static" || i.ipv6Mode === "prefix" || ((i.addresses as string[] | undefined) ?? []).some((a) => !/^[0-9.]+\//.test(a))), help: "Or the name of a subnet or address of the address plan" },
         { key: "requestPrefix", label: "Ask the provider for an IPv6 prefix of length", at: "IPv6", type: "number", placeholder: "Do not ask", show: (i) => hasIpv6(i) && !is("gre", "ipip", "sit")(i) && ["auto", "slaac", "dhcpv6", "static"].includes(String(i.ipv6Mode)), help: "For an internet connection. Often 56 or 48. Your provider can tell. Inside interfaces can then take their IPv6 network from it" },
-        { key: "mtu", label: "MTU", type: "number", placeholder: "Automatic" },
-        { key: "anySource", label: "Accept senders that belong to another interface", type: "check", help: "Otherwise they count as forged. Only for networks where answers take another way" },
+        { key: "mtu", label: "MTU", type: "number", placeholder: "Automatic", more: true },
+        { key: "anySource", label: "Accept senders that belong to another interface", type: "check", more: true, help: "Otherwise they count as forged. Only for networks where answers take another way" },
         { key: "lldp", label: "Show what is connected here (LLDP)", type: "check", show: is("ethernet"), help: "Switches and access points tell their name and port, and learn the name of this firewall. Better off towards the internet" },
       ]}
     >
+      <WifiPanels />
       {Boolean(neighbors?.length) && (
         <div className="mt-6">
           <Panel title="Connected equipment">

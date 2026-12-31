@@ -21,7 +21,7 @@ line in the style of Cisco and Juniper both use one API.
 
     Zone, user, device, app, intrusion prevention and SSL inspection in one rule, and one line in the log
     that explains it. [Policies](policies.md), [apps](apps.md),
-    [intrusion prevention](intrusion-prevention.md), [SSL inspection](decryption.md)
+    [intrusion prevention](intrusion-prevention.md), [malware scanning](malware-scanning.md), [SSL inspection](decryption.md)
 
 - **Changes that cannot lock you out**
 
@@ -31,7 +31,7 @@ line in the style of Cisco and Juniper both use one API.
 - **Internet lines of all kinds**
 
     PPPoE, DHCP, fixed addresses, VLANs, 4G and 5G, IPv6 with changing prefixes, DS-Lite, MAP and NAT64.
-    [Home network](home-network.md), [IPv6](ipv6.md), [mobile backup](mobile-power.md)
+    [Home network](home-network.md), [IPv6](ipv6.md), [Wi-Fi card](wifi.md), [mobile backup](mobile-power.md)
 
 - **VPN and sites**
 
@@ -45,7 +45,7 @@ line in the style of Cisco and Juniper both use one API.
 - **Protection for the whole house**
 
     DNS filtering, threat lists, guest Wi-Fi, accounts for Wi-Fi and speed limits per device.
-    [DNS filtering](dns-filtering.md), [threat blocking](threat-blocking.md), [quarantine](quarantine.md), [decoys](decoy.md), [unusual behaviour](unusual-behaviour.md), [automatic blocks](automatic-blocks.md), [limits against floods and port scans](limits.md), [security check](security-check.md), [guests](guest-wifi.md)
+    [Web filter](web-filter.md), [DNS filtering](dns-filtering.md), [threat blocking](threat-blocking.md), [quarantine](quarantine.md), [decoys](decoy.md), [unusual behaviour](unusual-behaviour.md), [automatic blocks](automatic-blocks.md), [limits against floods and port scans](limits.md), [security check](security-check.md), [guests](guest-wifi.md)
 
 - **AI services under control**
 

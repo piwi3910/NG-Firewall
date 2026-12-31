@@ -10,6 +10,7 @@ import (
 	"github.com/piwi3910/NG-Firewall/internal/decrypt"
 	"github.com/piwi3910/NG-Firewall/internal/model"
 	"github.com/piwi3910/NG-Firewall/internal/objects"
+	"github.com/piwi3910/NG-Firewall/internal/websites"
 )
 
 const (
@@ -30,7 +31,7 @@ func init() {
 		if !model.Decrypts(c) {
 			return nil
 		}
-		return model.List(c.Decryption.ExceptAddresses)
+		return neverOpened(c)
 	})
 }
 
@@ -39,7 +40,10 @@ func decryption(r *Rendered, c model.Config, _ objects.Contents) {
 	if !model.Decrypts(c) {
 		return
 	}
-	d := *c.Decryption
+	var d api.Decryption
+	if c.Decryption != nil {
+		d = *c.Decryption
+	}
 	s := decrypt.Settings{
 		Detect: model.DecryptPortDetect, Block: model.DecryptPortBlock, Clear: model.DecryptPortClear,
 		DetectMark: marks[api.IpsModeDetect], BlockMark: marks[api.IpsModeBlock],
@@ -47,6 +51,7 @@ func decryption(r *Rendered, c model.Config, _ objects.Contents) {
 		Check: model.DecryptPortCheck, Servers: model.DecryptPortServers, Inside: model.DecryptPortInside, ModeMask: markMode,
 		StopOnFailure: d.OnFailure != nil && *d.OnFailure == api.DecryptionOnFailureDeny,
 	}
+	s.Scan = scanning(c)
 	if len(paths(c)) > 0 {
 		s.WayMask, s.WayBack = pathMask, returnFlag
 	}
@@ -63,9 +68,12 @@ func decryption(r *Rendered, c model.Config, _ objects.Contents) {
 			continue
 		}
 		x := decrypt.Policy{Label: label, Name: p.Name, Apps: model.List(p.Apps), Action: p.Action, Mark: marks[model.PolicyIps(c, p)],
-			Log: model.Bool(p.Log), Ai: model.PolicyAi(c, p), Company: model.PolicyCompany(c, p)}
+			Log: model.Bool(p.Log), Scan: model.PolicyScan(c, p), Ai: model.PolicyAi(c, p), Company: model.PolicyCompany(c, p)}
 		if t := model.PolicyTls(c, p); t != api.PolicyTlsOwnServers {
 			x.Tls = t
+		}
+		if _, number := webFilter(c, p); number > 0 {
+			x.WebFilter, s.WebFilters = model.Str(p.WebFilter), websites.Filters(c)
 		}
 		if x.Company {
 			s.Company = model.CompanyHeaders(c)
@@ -97,6 +105,9 @@ func decryptInput(c model.Config) []string {
 	if slices.ContainsFunc(c.Policies, func(p api.Policy) bool { return model.PolicyTls(c, p) == api.PolicyTlsCheck }) {
 		out = append(out, fmt.Sprintf("ct status dnat tcp dport %d accept", model.DecryptPortCheck))
 	}
+	if model.Scans(c) {
+		out = append(out, fmt.Sprintf("ct status dnat tcp dport %d-%d accept", model.ScanPortsOpen[api.AntivirusModeDetect], model.ScanPortsPlain[api.AntivirusModeBlock]))
+	}
 	if opensServers(c) {
 		out = append(out, fmt.Sprintf("meta mark and 0x%08x != 0 meta l4proto tcp accept", decrypt.Mark))
 	}
@@ -109,9 +120,25 @@ func opensServers(c model.Config) bool {
 
 func portSet(c model.Config) string { return "{ " + strings.Join(model.DecryptPorts(c), ", ") + " }" }
 
+// interceptSet has all ports that the proxy may get connections to.
+func interceptSet(c model.Config) string {
+	if !model.Scans(c) {
+		return portSet(c)
+	}
+	return "{ " + strings.Join(append(slices.Clone(model.WebPorts(c)), model.DecryptPorts(c)...), ", ") + " }"
+}
+
+// neverOpened lists the address objects whose connections stay closed.
+func neverOpened(c model.Config) []string {
+	if c.Decryption == nil {
+		return nil
+	}
+	return model.List(c.Decryption.ExceptAddresses)
+}
+
 // exceptions writes a rule for each address object that is never decrypted.
 func (n *nft) exceptions(match, verdict string) {
-	for _, o := range model.List(n.c.Decryption.ExceptAddresses) {
+	for _, o := range neverOpened(n.c) {
 		for _, v4 := range []bool{true, false} {
 			ip := "ip6"
 			if v4 {
@@ -161,10 +188,14 @@ func (n *nft) decrypt(zones map[string]api.Zone) {
 	if ports := model.GuestInterfaces(n.c); len(ports) > 0 {
 		n.line("    iifname %s jump guest_decrypt", quoted(ports))
 	}
-	n.exceptions("", "accept")
+	closed := ""
+	if model.Scans(n.c) { // what is not encrypted anyway is still scanned
+		closed = "tcp dport " + portSet(n.c) + " "
+	}
+	n.exceptions(closed, "accept")
 	for _, k := range pairs {
 		n.line("    iifname %s tcp dport %s fib daddr . mark oifname %s jump decrypt_%s_to_%s",
-			quoted(zones[k.from].Interfaces), portSet(n.c), quoted(zones[k.to].Interfaces), k.from, k.to)
+			quoted(zones[k.from].Interfaces), interceptSet(n.c), quoted(zones[k.to].Interfaces), k.from, k.to)
 	}
 	n.line("  }")
 	labels := model.DecryptLabels(n.c)
@@ -261,12 +292,38 @@ func (n *nft) decrypt(zones map[string]api.Zone) {
 // redirect writes how a connection of p gets to the proxy. The proxy reports
 // what it did, so a policy that logs waits for that.
 func (n *nft) redirect(p api.Policy) string {
+	tls, scan := model.PolicyTls(n.c, p), model.PolicyScan(n.c, p)
 	return n.toProxy(p, "d_", func(what string) string {
 		port := decryptPorts[model.PolicyIps(n.c, p)]
-		if model.PolicyTls(n.c, p) == api.PolicyTlsCheck {
+		switch {
+		case tls == api.PolicyTlsCheck:
 			port = model.DecryptPortCheck
+		case scan != "":
+			port = model.ScanPortsOpen[scan]
 		}
-		return what + fmt.Sprintf("meta l4proto tcp redirect to :%d", port)
+		if !model.Scans(n.c) {
+			return what + fmt.Sprintf("meta l4proto tcp redirect to :%d", port)
+		}
+		// Which ports go to the proxy depends on what the policy wants.
+		opens := tls == api.PolicyTlsCheck || tls == api.PolicyTlsOpen
+		var ports []string
+		if opens {
+			ports = append(ports, model.DecryptPorts(n.c)...)
+		}
+		if scan != "" {
+			ports = append(ports, model.WebPorts(n.c)...)
+		}
+		n.line("  chain d_ways_%s {", p.Name)
+		n.line("    tcp dport != { %s } accept", strings.Join(ports, ", "))
+		n.line("    %s", what)
+		if opens {
+			n.line("    meta l4proto tcp tcp dport %s redirect to :%d", portSet(n.c), port)
+		}
+		if scan != "" {
+			n.line("    meta l4proto tcp redirect to :%d", model.ScanPortsPlain[scan])
+		}
+		n.line("  }")
+		return "goto d_ways_" + p.Name
 	})
 }
 

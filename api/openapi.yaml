@@ -987,6 +987,44 @@ paths:
             application/json:
               schema: { $ref: '#/components/schemas/NetworkMap' }
         default: { $ref: '#/components/responses/Error' }
+  /status/wifi:
+    get:
+      operationId: getWifiStatus
+      tags: [status]
+      summary: Wi-Fi cards, what they can do and who is connected
+      responses:
+        '200':
+          description: Wi-Fi cards
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: '#/components/schemas/WifiCard' }
+        default: { $ref: '#/components/responses/Error' }
+  /tools/wifi-scan:
+    post:
+      operationId: scanWifi
+      tags: [status]
+      summary: Look for Wi-Fi networks in the neighborhood
+      description: Takes some seconds. Devices at an access point on the same card can lose their connection for a moment.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [interface]
+              properties:
+                interface: { type: string, description: The Wi-Fi card }
+      responses:
+        '200':
+          description: Networks, the strongest first
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: '#/components/schemas/WifiFound' }
+        default: { $ref: '#/components/responses/Error' }
   /status/mobile:
     get:
       operationId: getMobileStatus
@@ -1461,6 +1499,21 @@ paths:
           content:
             application/json:
               schema: { $ref: '#/components/schemas/Hardware' }
+        default: { $ref: '#/components/responses/Error' }
+  /status/capabilities:
+    get:
+      operationId: getCapabilities
+      tags: [status]
+      summary: What the hardware of this machine can do
+      description: |
+        Looked up at the start and again each time, so a part that is plugged in counts at once. A commit
+        refuses new settings for hardware that is not there. What this machine cannot tell counts as available.
+      responses:
+        '200':
+          description: Capabilities
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Capabilities' }
         default: { $ref: '#/components/responses/Error' }
   /status/hardware/history:
     get:
@@ -2046,6 +2099,32 @@ paths:
             application/json:
               schema: { $ref: '#/components/schemas/AppCatalog' }
         default: { $ref: '#/components/responses/Error' }
+  /web-filter/categories:
+    get:
+      operationId: getWebCategories
+      tags: [status]
+      summary: Kinds of websites that web filters can block
+      responses:
+        '200':
+          description: Answer
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/WebCategories' }
+        default: { $ref: '#/components/responses/Error' }
+  /web-filter/check:
+    get:
+      operationId: checkWebsite
+      tags: [status]
+      summary: What the running web filters do with a website
+      parameters:
+        - { name: site, in: query, required: true, schema: { type: string, maxLength: 253 } }
+      responses:
+        '200':
+          description: Answer
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/WebsiteCheck' }
+        default: { $ref: '#/components/responses/Error' }
   /services:
     get:
       operationId: getServices
@@ -2507,6 +2586,19 @@ paths:
             application/json:
               schema: { $ref: '#/components/schemas/AssistantStatus' }
         default: { $ref: '#/components/responses/Error' }
+  /assistant/models:
+    get:
+      operationId: getAssistantModels
+      tags: [status]
+      summary: Models of the service in the draft
+      description: Asks the service with the address and key in the draft, so it also shows whether they work.
+      responses:
+        '200':
+          description: Names of the models, or what went wrong
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/AssistantModels' }
+        default: { $ref: '#/components/responses/Error' }
   /assistant/conversations:
     post:
       operationId: askAssistant
@@ -2626,6 +2718,18 @@ paths:
           content:
             application/json:
               schema: { $ref: '#/components/schemas/DecryptionStatus' }
+        default: { $ref: '#/components/responses/Error' }
+  /status/antivirus:
+    get:
+      operationId: getAntivirusStatus
+      tags: [status]
+      summary: What the malware scanner does now, and what it found
+      responses:
+        '200':
+          description: Answer
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/AntivirusStatus' }
         default: { $ref: '#/components/responses/Error' }
   /status/decryption/learned:
     delete:
@@ -3114,6 +3218,12 @@ components:
           type: array
           description: What has to be fixed before this draft can be committed
           items: { $ref: '#/components/schemas/Problem' }
+        missing:
+          type: array
+          description: |
+            Settings that this machine lacks the hardware for, and that were there already or came with a loaded
+            configuration. They do not stop a commit. They have no effect until the hardware is there
+          items: { $ref: '#/components/schemas/Problem' }
         serverZones:
           type: object
           description: 'For policies that send traffic to servers without naming a zone, the zone where the servers are. A policy is missing where nothing tells'
@@ -3221,6 +3331,10 @@ components:
           items: { $ref: '#/components/schemas/Change' }
         problems:
           type: array
+          items: { $ref: '#/components/schemas/Problem' }
+        missing:
+          type: array
+          description: Settings of that version that this machine lacks the hardware for
           items: { $ref: '#/components/schemas/Problem' }
     Status:
       type: object
@@ -3617,8 +3731,8 @@ components:
           items: { type: string }
     EventKind:
       type: string
-      enum: [policy, ips, threat, web, system, connection]
-      description: 'Connection has every new connection while reporting is on, also those that no policy logs. The others are a decision of a policy that logs, an alert of intrusion prevention, traffic stopped because of a list of dangerous addresses, a suspicious request to a published service, or something else that happened on the firewall'
+      enum: [policy, ips, threat, web, malware, system, connection]
+      description: 'Connection has every new connection while reporting is on, also those that no policy logs. The others are a decision of a policy that logs, an alert of intrusion prevention, traffic stopped because of a list of dangerous addresses, a suspicious request to a published service, malware in a download, or something else that happened on the firewall'
     Event:
       type: object
       required: [id, time, kind]
@@ -3657,6 +3771,7 @@ components:
         direction: { type: string, enum: [out, in, between, firewall], description: 'How the device is involved. With in, others connect to it' }
         decryption: { $ref: '#/components/schemas/DecryptionResult' }
         decryptionReason: { type: string, description: Why the connection was not decrypted }
+        webFilter: { type: string, description: 'Web filter that blocked the website. The category says why' }
         list: { type: string, description: Address object of threat blocking that has the address }
         listed: { type: string, enum: [source, destination], description: Which of the two addresses is on the list }
         event: { type: string, description: 'Kind of a system event, such as firewall-offline' }
@@ -3664,6 +3779,8 @@ components:
         text: { type: string, description: What happened }
         service: { type: string, description: Published service that the request was for }
         request: { type: string, description: 'Method and path of the request, without what comes after the question mark' }
+        url: { type: string, description: 'Address of the file with malware, without what comes after the question mark' }
+        sizeBytes: { type: integer, format: int64, description: Size of the file with malware. Missing when it was not downloaded again }
         reference: { type: string, description: 'Shown to the visitor whose request was stopped, to find it here' }
         findings:
           type: array
@@ -3952,6 +4069,26 @@ components:
           type: array
           description: Programs that use the most, those with the same name together
           items: { $ref: '#/components/schemas/HardwareProcess' }
+    Capabilities:
+      type: object
+      required: [capabilities, missing]
+      properties:
+        capabilities:
+          type: array
+          items: { $ref: '#/components/schemas/Capability' }
+        missing:
+          type: array
+          description: Settings of the running configuration that have no effect, because the hardware is not there
+          items: { $ref: '#/components/schemas/Problem' }
+    Capability:
+      type: object
+      required: [name, title, available, found]
+      properties:
+        name: { type: string, enum: [mobile, ups, gps, pulse, clock, mirror, early-drop, modules, wifi] }
+        title: { type: string, description: What it is, in words }
+        available: { type: boolean }
+        found: { type: array, items: { type: string }, description: 'The parts that do it, such as the interface of a modem' }
+        reason: { type: string, description: Why it is not available }
     HardwareProblem:
       type: object
       required: [part, name, text, severe]
@@ -4217,7 +4354,7 @@ components:
       description: |
         What to do with encrypted (TLS, SSL) connections. Needs decryption switched on. check
         only looks at the certificate of the server and stops the connection when it is not in order,
-        without opening it. open reads what is inside, so ips can look at it; devices must trust the certificate
+        without opening it. open reads what is inside, so ips and antivirus can look at it; devices must trust the certificate
         of this firewall. own-servers does that for connections to your own servers with the
         certificates on this firewall, so visitors need nothing. Empty leaves them closed
     DecryptionResult:
@@ -4448,6 +4585,20 @@ components:
         signatures: { type: integer }
         updated: { type: string, format: date-time }
         error: { type: string, description: Why the last download failed. The previous signatures stay in use }
+    AntivirusStatus:
+      type: object
+      required: [active, ready, scanned, found, stopped, skipped, failed]
+      properties:
+        active: { type: boolean, description: False while no policy in the running configuration needs it }
+        ready: { type: boolean, description: Whether the scanner answers }
+        version: { type: string, description: Version of ClamAV }
+        signatures: { type: string, description: Number of the latest daily list of signatures }
+        signaturesFrom: { type: string, format: date-time, description: When that list was made }
+        scanned: { type: integer, format: int64, description: Files that were scanned since the start }
+        found: { type: integer, format: int64, description: Files with malware }
+        stopped: { type: integer, format: int64, description: Files with malware that did not get through }
+        skipped: { type: integer, format: int64, description: Files that are too large to scan or come from an exception }
+        failed: { type: integer, format: int64, description: Files without a verdict, because the scanner did not answer }
     DnsFind:
       type: object
       required: [kind, device, first, last, names, samples]
@@ -5041,6 +5192,7 @@ components:
           description: Internet connections whose speed, delay and outages are measured and remembered
           items: { $ref: '#/components/schemas/InternetLine' }
         ips: { $ref: '#/components/schemas/Ips' }
+        antivirus: { $ref: '#/components/schemas/Antivirus' }
         dnsFilter: { $ref: '#/components/schemas/DnsFilter' }
         aiGateway: { $ref: '#/components/schemas/AiGateway' }
         companyAccounts: { $ref: '#/components/schemas/CompanyAccounts' }
@@ -5058,6 +5210,12 @@ components:
           x-cli-key: name
           description: Your own apps, next to those the firewall knows
           items: { $ref: '#/components/schemas/App' }
+        webFilters:
+          type: array
+          x-cli-name: web-filter
+          x-cli-key: name
+          description: Which websites may be visited. A policy that allows traffic can name one
+          items: { $ref: '#/components/schemas/WebFilter' }
         containers:
           type: array
           x-cli-name: container
@@ -5776,18 +5934,19 @@ components:
         and keys do not
       properties:
         enabled: { type: boolean, description: Use the assistant }
-        apiKey: { type: string, format: password, x-cli-name: api-key, description: Key for the Claude API }
-        model: { type: string, description: Model to use. Empty means claude-opus-5-6 }
-        url: { type: string, description: 'Address of the service, such as a gateway of your own that speaks the Claude API. Empty means the service of Anthropic' }
+        url: { type: string, description: 'Address of any service that speaks the Chat Completions API of OpenAI, such as https://api.openai.com/v1. A program on your own network can also have an address like http://192.168.1.20:11434/v1' }
+        apiKey: { type: string, format: password, x-cli-name: api-key, description: Key for the service. A program of your own may need none }
+        model: { type: string, description: Name of the model as the service calls it. It must be able to call functions }
         withoutLogs: { type: boolean, x-cli-name: without-logs, description: Never send log lines or the audit record }
         checkHours: { type: integer, minimum: 1, maximum: 720, x-cli-name: check-hours, description: Look for problems by itself every so many hours. Empty means only when asked }
         dailyTokens: { type: integer, minimum: 10000, maximum: 100000000, x-cli-name: daily-tokens, description: 'Stop for the day after this many tokens, which limits the cost. Empty means 1000000' }
     AssistantStatus:
       type: object
-      required: [enabled, model, tokensToday, dailyTokens, conversations]
+      required: [enabled, model, withoutLogs, tokensToday, dailyTokens, conversations]
       properties:
         enabled: { type: boolean }
         model: { type: string }
+        withoutLogs: { type: boolean, description: 'Log lines stay here, and so does the text of pages' }
         tokensToday: { type: integer }
         dailyTokens: { type: integer }
         lastCheck: { type: string, format: date-time, description: When the last regular check started }
@@ -5822,7 +5981,8 @@ components:
           enum: [question, answer, step, problem, proposal, error]
           description: step is something the assistant looked at, and so was sent to the outside service
         time: { type: string, format: date-time }
-        text: { type: string, description: Plain text. For everything but question and error it comes from the outside service }
+        screen: { type: string, description: The page that was open when it was asked }
+        text: { type: string, description: Plain text. For everything but question it comes from the outside service, and an error can quote it }
         severity: { type: string, enum: [high, medium, low] }
         proposal: { $ref: '#/components/schemas/Proposal' }
     Proposal:
@@ -5848,6 +6008,21 @@ components:
       required: [text]
       properties:
         text: { type: string, maxLength: 8000 }
+        screen: { $ref: '#/components/schemas/Screen' }
+    Screen:
+      type: object
+      description: What the user looks at while asking, so that the question can be about it
+      required: [page, title]
+      properties:
+        page: { type: string, maxLength: 500, description: Address of the page in the web interface }
+        title: { type: string, maxLength: 500, description: 'Name of the page, and of the dialog that is open on it' }
+        text: { type: string, maxLength: 20000, description: What it shows. Not used when logs must stay on the firewall }
+    AssistantModels:
+      type: object
+      required: [models]
+      properties:
+        models: { type: array, items: { type: string } }
+        error: { type: string, description: Why the service did not answer }
     ApplyRequest:
       type: object
       properties:
@@ -5884,10 +6059,10 @@ components:
         description: { type: string, description: Free text }
         type:
           type: string
-          enum: [ethernet, vlan, bridge, pppoe, bond, mobile, gre, ipip, sit, 6rd, dslite, map-e, map-t, vxlan, geneve, l2tp, wireguard, ipsec, tailscale, cloudflared]
+          enum: [ethernet, vlan, bridge, pppoe, bond, wifi, mobile, gre, ipip, sit, 6rd, dslite, map-e, map-t, vxlan, geneve, l2tp, wireguard, ipsec, tailscale, cloudflared]
           default: ethernet
-          description: 'A physical port, an interface built on top of others, a 4G or 5G modem (mobile), or a tunnel. Of the tunnels, gre and ipip carry IP, sit carries IPv6 over IPv4 (6in4), 6rd carries IPv6 over the IPv4 of a provider, dslite, map-e and map-t carry IPv4 over the IPv6 of a provider, and vxlan, geneve and l2tp carry Ethernet and can join a bridge. None of these encrypts. The others are VPN tunnels'
-        parent: { type: string, x-ref: [interfaces], description: Interface that carries this VLAN or PPPoE connection }
+          description: 'A physical port, an interface built on top of others, a Wi-Fi card (wifi), a 4G or 5G modem (mobile), or a tunnel. Of the tunnels, gre and ipip carry IP, sit carries IPv6 over IPv4 (6in4), 6rd carries IPv6 over the IPv4 of a provider, dslite, map-e and map-t carry IPv4 over the IPv6 of a provider, and vxlan, geneve and l2tp carry Ethernet and can join a bridge. None of these encrypts. The others are VPN tunnels'
+        parent: { type: string, x-ref: [interfaces], description: 'Interface that carries this VLAN or PPPoE connection. For wifi, the Wi-Fi card that sends this network as well as its own. Empty for the card itself' }
         vlanId: { type: integer, minimum: 1, maximum: 4094, x-cli-name: vlan-id, description: VLAN number }
         members:
           type: array
@@ -5899,7 +6074,7 @@ components:
         password:
           type: string
           format: password
-          description: Password for PPPoE or mobile. Reads return ******** and sending that back keeps the stored password
+          description: Password for PPPoE, mobile or the Wi-Fi network. Reads return ******** and sending that back keeps the stored password
         mode:
           type: string
           enum: [static, dhcp, none]
@@ -5916,6 +6091,7 @@ components:
           description: IPv4 or IPv6 address with prefix length, such as 192.168.1.1/24, or the name of a subnet or allocation of the address plan
           items: { type: string }
         mobile: { $ref: '#/components/schemas/MobileSettings' }
+        wifi: { $ref: '#/components/schemas/WifiSettings' }
         lldp: { type: boolean, description: 'Tell the switch or device at the other end of the cable who this is, and listen to what it says (LLDP). For physical ports. Leave it off towards the internet' }
         controllers:
           type: array
@@ -6380,6 +6556,8 @@ components:
         log: { type: boolean, description: Write a log entry for each new connection }
         logKeyword: { type: string, x-cli-name: log-keyword, description: 'Word of your own that comes with the log entries, to find them by' }
         ips: { $ref: '#/components/schemas/IpsMode' }
+        antivirus: { $ref: '#/components/schemas/AntivirusMode' }
+        webFilter: { type: string, x-cli-name: web-filter, x-ref: [webFilters], description: 'Web filter that decides which websites this policy allows. It goes by the name of the website, which the first data of a connection has' }
         bandwidth: { type: string, x-ref: [bandwidths], description: 'Speed limit and priority for the connections that match. The first matching policy that has one decides. With the action continue it counts for whatever policy below allows them' }
         tls: { $ref: '#/components/schemas/PolicyTls' }
         ai:
@@ -7608,6 +7786,125 @@ components:
         shutdownMinutes: { type: integer, minimum: 0, maximum: 1440, x-cli-name: shutdown-minutes, description: Shut down when the battery lasts this long or shorter. Empty means 5 }
         onlyWarn: { type: boolean, x-cli-name: only-warn, description: Never shut down, only warn }
         keepOutlets: { type: boolean, x-cli-name: keep-outlets, description: 'Leave the outlets of the UPS on after the shutdown. Without this they go off and come back with the power, so the firewall starts again by itself. All else on the UPS then loses its power too' }
+    WifiSettings:
+      type: object
+      description: 'What a Wi-Fi card does. Without a role it is off. The password of the network is the password of the interface'
+      properties:
+        role: { type: string, enum: [client, access-point], description: 'Client joins a network of others, for example as a way to the internet. Access-point makes a network that devices join' }
+        ssid: { type: string, maxLength: 32, description: Name of the Wi-Fi network }
+        security:
+          type: string
+          enum: [wpa2-wpa3, wpa3, wpa2, accounts, open]
+          description: 'How devices join. Wpa2-wpa3 takes both, and is what empty means. On 6 GHz only wpa3, accounts and open work. Accounts gives everybody a name and password of their own from the list of network accounts, only for an access point. Open has no password and no encryption, except on 6 GHz, where it encrypts without a password'
+        country: { $ref: '#/components/schemas/Country' }
+        band: { type: string, enum: ['2.4', '5', '6'], description: 'Frequency band in GHz of an access point. Empty means 5. A client finds the network on any band' }
+        channel: { type: integer, minimum: 1, maximum: 233, description: 'Channel of an access point. Empty means 6, 36 or 37, depending on the band' }
+        width: { type: integer, enum: [20, 40, 80, 160], description: 'Width of the channel in MHz. Wider is faster and disturbs more neighbors. Empty means 20 on 2.4 GHz and else 80. The card can make it less' }
+        hidden: { type: boolean, description: 'Do not announce the name of the network. This does not protect it' }
+        isolate: { type: boolean, description: 'Devices on this network cannot reach each other, for example for guests' }
+        fourAddress: { type: boolean, x-cli-name: four-address, description: 'Lets a client be a member of a bridge. The other access point must have the same (4-address mode or WDS), which most do not' }
+    WifiCard:
+      type: object
+      description: A Wi-Fi card, what it can do and what it does now
+      required: [name, active, state, roles, bands]
+      properties:
+        name: { type: string, description: 'Interface, or the place of a card that has none' }
+        driver: { type: string }
+        device: { type: string, description: 'Numbers of the maker and the model, such as 14c3:0616' }
+        active: { type: boolean, description: Connected as a client or in use as an access point }
+        state: { type: string, description: 'What it does, in words' }
+        problem: { type: string, description: Why it does not work }
+        country: { type: string, description: Country whose radio rules are in force. 00 stands for the rules that hold everywhere }
+        roles:
+          type: array
+          description: What the card can be
+          items: { type: string, enum: [client, access-point] }
+        maxNetworks: { type: integer, description: Networks that it can send at the same time as an access point }
+        together:
+          type: string
+          enum: ['no', same-channel, any-channel]
+          description: 'Whether it can be an access point and a client at the same time. With same-channel, the access point uses the channel of the network that the client joins'
+        fourAddress: { type: boolean, description: Whether a client can be a member of a bridge }
+        client: { $ref: '#/components/schemas/WifiClient' }
+        bands:
+          type: array
+          items: { $ref: '#/components/schemas/WifiBand' }
+        ssid: { type: string, description: The network it is connected to as a client }
+        accessPoint: { type: string, description: Hardware address of the access point it is connected to }
+        signalDbm: { type: integer }
+        receiveMbps: { type: number }
+        sendMbps: { type: number }
+        channel: { type: integer }
+        width: { type: integer, description: Width of the channel in use in MHz }
+        band: { type: string }
+        networks:
+          type: array
+          description: Networks it sends as an access point
+          items: { $ref: '#/components/schemas/WifiNetwork' }
+    WifiClient:
+      type: object
+      description: The client that works on a card next to the access point
+      required: [interface, active, state]
+      properties:
+        interface: { type: string }
+        active: { type: boolean, description: Connected }
+        state: { type: string, description: 'What it does, in words' }
+        problem: { type: string, description: Why it does not work }
+        ssid: { type: string, description: The network it is connected to }
+        accessPoint: { type: string, description: Hardware address of the access point it is connected to }
+        signalDbm: { type: integer }
+        receiveMbps: { type: number }
+        sendMbps: { type: number }
+        channel: { type: integer }
+        width: { type: integer, description: Width of the channel in MHz }
+        band: { type: string }
+    WifiBand:
+      type: object
+      required: [band, width, accessPoint, channels]
+      properties:
+        band: { type: string, enum: ['2.4', '5', '6'] }
+        accessPoint: { type: boolean, description: 'Whether the card can be an access point on this band, where the country allows it' }
+        width: { type: integer, description: Widest channel in MHz }
+        channels:
+          type: array
+          items: { $ref: '#/components/schemas/WifiChannel' }
+    WifiChannel:
+      type: object
+      required: [number, accessPoint]
+      properties:
+        number: { type: integer }
+        accessPoint: { type: boolean, description: 'Whether an access point may use it here with this card' }
+        reason: { type: string, description: Why not }
+        radar: { type: boolean, description: 'Radar has priority there, and this card cannot listen for it, whatever the country' }
+    WifiNetwork:
+      type: object
+      required: [interface, ssid, devices]
+      properties:
+        interface: { type: string }
+        ssid: { type: string }
+        devices:
+          type: array
+          items: { $ref: '#/components/schemas/WifiDevice' }
+    WifiDevice:
+      type: object
+      required: [mac]
+      properties:
+        mac: { type: string }
+        signalDbm: { type: integer }
+        receiveMbps: { type: number, description: Speed from the device }
+        sendMbps: { type: number, description: Speed to the device }
+        connectedSeconds: { type: integer }
+    WifiFound:
+      type: object
+      description: A Wi-Fi network in the neighborhood
+      required: [ssid, accessPoint, band, channel, security]
+      properties:
+        ssid: { type: string, description: Empty when it is hidden }
+        accessPoint: { type: string, description: Hardware address }
+        band: { type: string }
+        channel: { type: integer }
+        signalDbm: { type: integer }
+        security: { type: string, description: 'Such as wpa2, wpa2-wpa3, accounts or open' }
     MobileSettings:
       type: object
       description: Settings of a mobile connection (4G or 5G)
@@ -7723,7 +8020,7 @@ components:
         ipv6: { type: boolean, description: Also pass on IPv6 multicast (MLD) }
     AlertKind:
       type: string
-      enum: [link, fault, service, commit, sign-in, storage, hardware, monitor, schedule, power, time, mobile, threat, attack, behaviour, quarantine, update, access, module, container, certificate, signatures, sdwan, cluster, firewall, shared-configuration, assistant, ssh-host-key, backup, device, line]
+      enum: [link, fault, service, commit, sign-in, storage, hardware, monitor, schedule, power, time, mobile, threat, malware, attack, behaviour, quarantine, update, access, module, container, certificate, signatures, sdwan, cluster, firewall, shared-configuration, assistant, ssh-host-key, backup, device, line]
       description: |
         Link is an interface that goes down or comes back, fault is
         a configuration that could not be applied, service is a service that stopped, commit is a new
@@ -7731,7 +8028,7 @@ components:
         fills up or a mirrored drive that fails, hardware is heat, a fan, a drive, memory or a network card
         that needs attention, monitor is a monitor that goes down or comes back, schedule is an alert sent by a schedule,
         power is a power cut and other news of the UPS, time is a clock without a source or a receiver that fails, mobile is a mobile connection that takes over,
-        threat is a device inside that tries to reach a dangerous address, attack is one that intrusion
+        threat is a device inside that tries to reach a dangerous address, malware is a file with malware that a device downloads, attack is one that intrusion
         prevention found in what a device inside sends or could not stop from outside, or a connection
         to a decoy, behaviour is a device that does something unusual for it, quarantine is a device that is cut off or released,
         update is a newer version, or how a change to one ended, access is a user or VPN device whose time is over,
@@ -8003,6 +8300,39 @@ components:
           x-cli-name: early-drop
           enum: [auto, 'off']
           description: Let the driver of the network card drop packets where it can. Empty means auto. Use off if a card misbehaves
+    AntivirusMode:
+      type: string
+      enum: [detect, block]
+      description: |
+        Scan the files that come in through web connections for malware. Detect only writes to the log,
+        block also stops the file. Needs antivirus switched on. Encrypted connections are only scanned with tls open
+    Antivirus:
+      type: object
+      description: Scans downloads for malware with ClamAV. Policies choose whose downloads
+      properties:
+        enabled: { type: boolean, description: Run the scanner. When off, files pass without a look into them }
+        maxSize:
+          type: integer
+          minimum: 1
+          maximum: 1000
+          x-cli-name: max-size
+          description: Largest file to scan, in MB. Larger ones pass without a scan. Empty means 100
+        onFailure:
+          type: string
+          enum: [allow, deny]
+          default: allow
+          x-cli-name: on-failure
+          description: What happens to files while the scanner starts or is down. Empty means allow
+        exceptHosts:
+          type: array
+          x-cli-name: except-host
+          description: 'Sites whose files are not scanned. example.com includes every name below it'
+          items: { type: string }
+        ports:
+          type: array
+          x-cli-name: port
+          description: Ports or port ranges with web connections that are not encrypted. Empty means 80 and 8080
+          items: { type: string }
     Quarantine:
       type: object
       description: |
@@ -8210,6 +8540,73 @@ components:
       type: string
       enum: [detect, block, 'off']
       description: 'Look for attacks in allowed traffic. Detect only raises alerts, block also stops the connection. Needs ips enabled. Off is for a policy that differs from the standard between its zones'
+    WebFilter:
+      type: object
+      required: [name]
+      properties:
+        name: { $ref: '#/components/schemas/Name' }
+        description: { type: string, description: Free text }
+        categories:
+          type: array
+          x-cli-name: category
+          description: Kinds of websites to block. The firewall downloads the lists and keeps them up to date
+          items: { $ref: '#/components/schemas/WebCategoryName' }
+        block:
+          type: array
+          x-cli-name: block
+          description: Websites to block, such as example.com. Names below them count too
+          items: { type: string }
+        allow:
+          type: array
+          x-cli-name: allow
+          description: Websites that are never blocked, also when a category or a name in block has them. Names below them count too
+          items: { type: string }
+        onlyAllowed: { type: boolean, x-cli-name: only-allowed, description: Block every website that is not in allow }
+        unnamed:
+          type: string
+          enum: [allow, block]
+          description: 'What happens to connections that do not say to which website they go, such as those of games, calls and VPNs. Empty means allow'
+    WebCategoryName:
+      type: string
+      enum: [porn, violence, dating, gambling, social, streaming, games, shopping, piracy, malware, phishing, ads, vpn-proxies, doh, dynamic-dns, url-shorteners, smart-tv]
+    WebCategory:
+      type: object
+      required: [name, title, description, used]
+      properties:
+        name: { $ref: '#/components/schemas/WebCategoryName' }
+        title: { type: string }
+        description: { type: string }
+        used: { type: boolean, description: A web filter that runs names it, so its list is downloaded }
+        domains: { type: integer, description: Names in the list. Missing before the first download }
+        updated: { type: string, format: date-time, description: When the list was last found to be current }
+        error: { type: string, description: Why the last download failed }
+    WebCategories:
+      type: object
+      required: [categories, credit, terms]
+      properties:
+        categories:
+          type: array
+          items: { $ref: '#/components/schemas/WebCategory' }
+        credit: { type: string, description: Whose work the lists are }
+        terms: { type: string, description: Web page with the terms of use }
+    WebsiteCheck:
+      type: object
+      required: [site, categories, filters]
+      properties:
+        site: { type: string }
+        categories:
+          type: array
+          description: Categories that have it, of those that are downloaded
+          items: { $ref: '#/components/schemas/WebCategoryName' }
+        filters:
+          type: array
+          items:
+            type: object
+            required: [name, blocked, reason]
+            properties:
+              name: { type: string }
+              blocked: { type: boolean }
+              reason: { type: string, description: 'Empty when nothing is said about the website' }
     App:
       type: object
       required: [name, domains]
@@ -8444,10 +8841,86 @@ components:
           description: Names that get another answer
           items: { $ref: '#/components/schemas/DnsRewrite' }
         suspicious: { $ref: '#/components/schemas/DnsSuspicious' }
+        upstreams:
+          type: array
+          x-cli-name: upstream
+          x-cli-key: name
+          description: |
+            Servers that Nexora asks, in this order. Empty means the DNS server of the firewall, which asks the
+            forwarders. Names of your own devices always come from the firewall
+          items: { $ref: '#/components/schemas/DnsUpstream' }
+        forwardZones:
+          type: array
+          x-cli-name: forward-zone
+          x-cli-key: domain
+          description: Domains that Nexora asks other servers about
+          items: { $ref: '#/components/schemas/DnsForwardZone' }
+        options:
+          type: array
+          x-cli-name: option
+          x-cli-key: name
+          description: Other settings of Nexora that differ from what the firewall uses, as its screens call them
+          items: { $ref: '#/components/schemas/DnsOption' }
+        hosted:
+          type: array
+          x-cli-name: hosted
+          x-cli-key: name
+          description: Zones that Nexora answers for, response policy zones, transfer keys and trust anchors. Its screens are the easy way to change them
+          items: { $ref: '#/components/schemas/DnsHosted' }
         acceptTerms:
           type: boolean
           x-cli-name: accept-terms
           description: Accept the terms of lists that are only free for non-commercial use. Some categories need it
+    DnsUpstream:
+      type: object
+      required: [name, protocol]
+      properties:
+        name: { type: string, description: Name of this server }
+        protocol:
+          type: string
+          enum: [udp, tcp, dot, doh]
+          default: udp
+          description: How to ask it. dot is DNS over TLS, doh is DNS over HTTPS
+        address: { type: string, description: 'Its IP address and port, such as 9.9.9.9:853. Not for doh' }
+        tlsName: { type: string, x-cli-name: tls-name, description: 'Name in its certificate, such as dns.quad9.net. Only for dot' }
+        url: { type: string, description: 'Its address for doh, such as https://dns.quad9.net/dns-query' }
+        timeout: { type: integer, minimum: 50, maximum: 5000, description: Milliseconds to wait for an answer. Empty means 2000 }
+        ca: { type: string, description: Certificate in PEM format of the authority that signed its certificate. Empty means the well-known ones }
+        disabled: { type: boolean, description: Do not ask it }
+    DnsForwardZone:
+      type: object
+      required: [domain, addresses]
+      properties:
+        domain: { type: string, description: 'Domain, such as corp.example.com. Names below it count too' }
+        addresses:
+          type: array
+          x-cli-name: address
+          description: IP addresses and ports of its servers, such as 10.0.0.53:53
+          items: { type: string }
+        validate: { type: boolean, description: Check the signatures of its answers }
+    DnsOption:
+      type: object
+      required: [name, value]
+      properties:
+        name: { type: string, description: 'Name of the setting, such as resolver.cache_min_ttl' }
+        value: { type: string, default: '', description: 'Its value. Several values have a space between them' }
+    DnsHosted:
+      type: object
+      required: [name]
+      properties:
+        name:
+          type: string
+          description: |
+            What it is and its name: zone/example.com, view/example.com/inside, catalog/example.com, rpz/example.com,
+            key/example, trust-anchor/example.com/12345, no-validation/example.com or odoh. Response policy zones count in their order
+        settings: { type: string, description: 'Its settings as JSON, with the names that the API of Nexora has for them' }
+        records:
+          type: array
+          x-cli-name: record
+          description: 'Records of a zone or view, such as "www.example.com. 300 A 192.0.2.1"'
+          items: { type: string }
+        file: { type: string, description: Zone file of a response policy zone }
+        secret: { type: string, format: password, description: 'Secret of a key, or of the key of a response policy zone' }
     DnsSuspicious:
       type: object
       description: Devices that hide data in DNS or try many random names, which no list knows
@@ -8824,7 +9297,7 @@ components:
         snmp: { $ref: '#/components/schemas/Snmp' }
     LogKind:
       type: string
-      enum: [policy, ips, threat, web, system, audit, connection]
+      enum: [policy, ips, threat, web, malware, system, audit, connection]
     LogServer:
       type: object
       required: [name, host, protocol]
@@ -8851,7 +9324,7 @@ components:
         kinds:
           type: array
           x-cli-name: kind
-          description: 'What to send: policy decisions that are logged, ips alerts, blocked threats, system events, the audit record, and every connection when it ends, with its traffic. Empty means all except connection'
+          description: 'What to send: policy decisions that are logged, ips alerts, blocked threats, malware, system events, the audit record, and every connection when it ends, with its traffic. Empty means all except connection'
           items: { $ref: '#/components/schemas/LogKind' }
     FlowCollector:
       type: object

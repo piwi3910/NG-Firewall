@@ -62,6 +62,10 @@ func (l *Log) joins(c Conn, e api.Event) bool {
 
 // Decrypted takes what the proxy did with a connection.
 func (l *Log) Decrypted(r decrypt.Report) {
+	if r.Found != nil {
+		l.malware(r)
+		return
+	}
 	c := Conn{"tcp", r.Source, r.Dest, r.SourcePort, r.DestPort}
 	via := throughInterface(r.Via)
 	l.mu.Lock()
@@ -95,6 +99,33 @@ func (l *Log) Decrypted(r decrypt.Report) {
 	l.ownInside(c, r, o)
 	l.mu.Unlock()
 	l.write(w.events, &r, via)
+}
+
+// malware adds a file that the scanner found.
+func (l *Log) malware(r decrypt.Report) {
+	f := *r.Found
+	c := Conn{"tcp", r.Source, r.Dest, r.SourcePort, r.DestPort}
+	action, severity := api.EventActionAlert, api.IpsSeverityMajor
+	if f.Stopped {
+		action = api.EventActionBlock
+	}
+	e := event(api.EventKindMalware, action, r.Time, c)
+	add := func() {
+		e.Severity, e.Signature, e.Url, e.SizeBytes, e.ServerName = &severity, &f.Name, &f.URL, optional(f.Size), optional(f.Host)
+		l.Add(e)
+		if l.Malware != nil {
+			l.Malware(e)
+		}
+	}
+	if l.explain(&e, c) {
+		add()
+		return
+	}
+	// A small file can arrive before the kernel names the policy.
+	time.AfterFunc(ownerDelay, func() {
+		l.explain(&e, c)
+		add()
+	})
 }
 
 // ownInside remembers a connection also the way that intrusion prevention sees

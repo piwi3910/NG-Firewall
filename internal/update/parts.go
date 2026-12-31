@@ -22,6 +22,7 @@ const announcedParts = "announced-parts.json"
 var moduleTitles = map[string]string{
 	"platform":   "Kubernetes for modules (K3s)",
 	"ips":        "Intrusion prevention (Suricata)",
+	"antivirus":  "Malware scanning (ClamAV)",
 	"dns-filter": "DNS filter (Nexora)",
 	"ai-gateway": "AI gateway (Fast LLM Proxy)",
 }
@@ -102,7 +103,8 @@ func packages(n int) string {
 	return strconv.Itoa(n) + " packages"
 }
 
-// tell announces what is new besides releases of the firewall, each once.
+// tell announces what is new, each once. The file remembers it, because an update
+// starts this program again.
 func (m *Manager) tell() {
 	if m.system == "" {
 		return
@@ -114,13 +116,23 @@ func (m *Manager) tell() {
 	if err != nil {
 		return
 	}
-	now := map[string]string{}
-	say := func(key, what, subject, text string) {
-		if now[key] = what; told[key] != what {
-			events.Publish("update-available", subject, text)
+	if !m.tellNew(s, m.debian(), told) {
+		return
+	}
+	if err := store.WriteJSON(file, told); err != nil {
+		slog.Error("remembering what was announced", "error", err)
+	}
+}
+
+// tellNew announces what is not in told yet, and adds it there.
+func (m *Manager) tellNew(s State, d Debian, told map[string]string) (changed bool) {
+	publish := func(kind, key, what, subject, text string) {
+		if told[key] != what {
+			told[key], changed = what, true
+			events.Publish(kind, subject, text)
 		}
 	}
-	d := m.debian()
+	say := func(key, what, subject, text string) { publish("update-available", key, what, subject, text) }
 	var fixes, all []string
 	for _, p := range d.besides(s.ready(m.system)) {
 		if p.Security {
@@ -136,6 +148,20 @@ func (m *Manager) tell() {
 		say(key, strings.Join(all, " "), "base OS", "Debian has security fixes for "+strings.Join(fixes, ", "))
 	}
 	m.mu.Lock()
+	// Not the one that is being installed.
+	fresh := func(x *found) bool {
+		return x != nil && s.lacks(x.Manifest) && (s.Live == nil || s.Live.To != x.Version)
+	}
+	if x := m.online; fresh(x) {
+		text := "Version " + x.Version + " of NG Firewall is available"
+		if x.secures {
+			text += ", with security fixes"
+		}
+		say("firewall", x.Version, x.Version, text)
+	}
+	if x := m.held; fresh(x) {
+		publish("update-held", "held", x.Version, x.Version, "Version "+x.Version+" of NG Firewall has security fixes, but the channel "+string(m.channel)+" leaves it out")
+	}
 	for name := range m.modules {
 		if x := m.newModule(name); x != nil {
 			say("module/"+name, x.Version, name, "There is an update of the module "+name+": "+cmp.Or(x.Program, x.Version))
@@ -147,7 +173,5 @@ func (m *Manager) tell() {
 		}
 	}
 	m.mu.Unlock()
-	if err := store.WriteJSON(file, now); err != nil {
-		slog.Error("remembering what was announced", "error", err)
-	}
+	return changed
 }

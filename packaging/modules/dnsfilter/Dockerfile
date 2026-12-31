@@ -1,7 +1,7 @@
 # The DNS filter: Nexora, with PostgreSQL from Debian, in one image. Nexora is
 # compiled on Debian from the commit below.
 FROM scratch AS source
-ADD https://github.com/azrtydxb/nexora.git#e1e2b3e217a56ba655e6cf0478d3e9dfbcc6621d /
+ADD https://github.com/azrtydxb/nexora.git#f39d03428b719591ed02e121faeeb4c4c506f1b6 /
 
 FROM rust:1.97-trixie AS engine
 RUN apt-get update -q && apt-get install -y -q --no-install-recommends protobuf-compiler cmake

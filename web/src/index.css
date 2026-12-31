@@ -51,7 +51,15 @@
 }
 
 /* Height of the bar with the search. */
-:root { --bar: 48px; }
+:root { --bar: 48px; --assist: 0px; }
+
+/* While the assistant is open on a wide screen, dialogs and the bar leave it its place on the right. The page does so from 1280 pixels on. */
+@media (min-width: 1024px) {
+  [data-assisted] { --assist: 420px; }
+  [data-assistant] { --assist: 0px; }
+}
+/* Its place inside a dialog must not move along when that slides in. */
+[data-assisted] dialog { animation-duration: 0s; }
 
 @layer components {
   /* Browser text size settings keep working; Azrty sizes are in pixels. */

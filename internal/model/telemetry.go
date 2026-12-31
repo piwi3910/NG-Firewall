@@ -19,7 +19,7 @@ func LogKinds(d api.LogServer) []api.LogKind {
 	if k := List(d.Kinds); len(k) > 0 {
 		return k
 	}
-	return []api.LogKind{api.LogKindPolicy, api.LogKindIps, api.LogKindThreat, api.LogKindWeb, api.LogKindSystem, api.LogKindAudit}
+	return []api.LogKind{api.LogKindPolicy, api.LogKindIps, api.LogKindThreat, api.LogKindWeb, api.LogKindMalware, api.LogKindSystem, api.LogKindAudit}
 }
 
 // LogFormat is how a log server gets its entries.

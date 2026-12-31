@@ -41,8 +41,25 @@ function movesTo(changes: Change[]): string | undefined {
   return list(c.after).find((a) => /^[\d.]+$/.test(a)) ?? "";
 }
 
+/** Settings that stay, for hardware that is not there. */
+export function Missing({ list }: { list: Problem[] }) {
+  if (list.length === 0) return null;
+  return (
+    <Notice tone="warn">
+      <p className="font-semibold">These settings have no effect until the hardware is there</p>
+      <ul className="mt-1 space-y-1">
+        {list.map((p, i) => (
+          <li key={i}>
+            {p.path.join(" › ")}: {p.message}
+          </li>
+        ))}
+      </ul>
+    </Notice>
+  );
+}
+
 /** What stands in the way of a commit, and what it does to this page. */
-function Before({ changes, problems }: { changes: Change[]; problems: Problem[] }) {
+function Before({ changes, problems, missing = [] }: { changes: Change[]; problems: Problem[]; /** Settings without hardware that may stay. */ missing?: Problem[] }) {
   const next = movesTo(changes);
   return (
     <>
@@ -58,6 +75,7 @@ function Before({ changes, problems }: { changes: Change[]; problems: Problem[] 
             </ul>
           </Notice>
         )}
+        <Missing list={missing} />
         {next !== undefined && (
           <Notice tone="warn">
             <p>
@@ -139,7 +157,7 @@ function Review({ onClose }: { onClose: () => void }) {
             </button>
           </Notice>
         )}
-        <Before changes={seen.changes} problems={seen.problems} />
+        <Before changes={seen.changes} problems={seen.problems} missing={seen.missing} />
         {seen.changes.length > 0 && <LessSafe />}
         <Changes list={seen.changes} none="The draft has no changes." />
         <Terms value={terms} onChange={setTerms} placeholder="What is this change for?" />
@@ -202,7 +220,7 @@ export function GoBack({ version, onClose }: { version: number; onClose: () => v
             )}
             {to ? (
               <>
-                <Before changes={to.changes} problems={to.problems} />
+                <Before changes={to.changes} problems={to.problems} missing={to.missing} />
                 <div>
                   <h3 className="mb-2 text-sm font-medium text-ink-2">What changes on the firewall</h3>
                   <Changes list={to.changes} none="Nothing. This version is the same as the running one." />

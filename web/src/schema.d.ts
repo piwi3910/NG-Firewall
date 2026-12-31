@@ -1012,6 +1012,43 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/status/wifi": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Wi-Fi cards, what they can do and who is connected */
+        get: operations["getWifiStatus"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/tools/wifi-scan": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Look for Wi-Fi networks in the neighborhood
+         * @description Takes some seconds. Devices at an access point on the same card can lose their connection for a moment.
+         */
+        post: operations["scanWifi"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/status/mobile": {
         parameters: {
             query?: never;
@@ -1606,6 +1643,27 @@ export interface paths {
          *     asks and 10 seconds otherwise. What the machine cannot measure is left out.
          */
         get: operations["getHardware"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/status/capabilities": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * What the hardware of this machine can do
+         * @description Looked up at the start and again each time, so a part that is plugged in counts at once. A commit
+         *     refuses new settings for hardware that is not there. What this machine cannot tell counts as available.
+         */
+        get: operations["getCapabilities"];
         put?: never;
         post?: never;
         delete?: never;
@@ -2276,6 +2334,40 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/web-filter/categories": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Kinds of websites that web filters can block */
+        get: operations["getWebCategories"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/web-filter/check": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** What the running web filters do with a website */
+        get: operations["checkWebsite"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/services": {
         parameters: {
             query?: never;
@@ -2844,6 +2936,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/assistant/models": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Models of the service in the draft
+         * @description Asks the service with the address and key in the draft, so it also shows whether they work.
+         */
+        get: operations["getAssistantModels"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/assistant/conversations": {
         parameters: {
             query?: never;
@@ -2948,6 +3060,23 @@ export interface paths {
         };
         /** What is decrypted, and what refused it */
         get: operations["getDecryptionStatus"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/status/antivirus": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** What the malware scanner does now, and what it found */
+        get: operations["getAntivirusStatus"];
         put?: never;
         post?: never;
         delete?: never;
@@ -3408,6 +3537,11 @@ export interface components {
             changes: components["schemas"]["Change"][];
             /** @description What has to be fixed before this draft can be committed */
             problems: components["schemas"]["Problem"][];
+            /**
+             * @description Settings that this machine lacks the hardware for, and that were there already or came with a loaded
+             *     configuration. They do not stop a commit. They have no effect until the hardware is there
+             */
+            missing?: components["schemas"]["Problem"][];
             /** @description For policies that send traffic to servers without naming a zone, the zone where the servers are. A policy is missing where nothing tells */
             serverZones?: {
                 [key: string]: string;
@@ -3489,6 +3623,8 @@ export interface components {
         RestorePreview: {
             changes: components["schemas"]["Change"][];
             problems: components["schemas"]["Problem"][];
+            /** @description Settings of that version that this machine lacks the hardware for */
+            missing?: components["schemas"]["Problem"][];
         };
         Status: {
             hostname: string;
@@ -3912,10 +4048,10 @@ export interface components {
             steps: string[];
         };
         /**
-         * @description Connection has every new connection while reporting is on, also those that no policy logs. The others are a decision of a policy that logs, an alert of intrusion prevention, traffic stopped because of a list of dangerous addresses, a suspicious request to a published service, or something else that happened on the firewall
+         * @description Connection has every new connection while reporting is on, also those that no policy logs. The others are a decision of a policy that logs, an alert of intrusion prevention, traffic stopped because of a list of dangerous addresses, a suspicious request to a published service, malware in a download, or something else that happened on the firewall
          * @enum {string}
          */
-        EventKind: "policy" | "ips" | "threat" | "web" | "system" | "connection";
+        EventKind: "policy" | "ips" | "threat" | "web" | "malware" | "system" | "connection";
         Event: {
             /** Format: int64 */
             id: number;
@@ -3976,6 +4112,8 @@ export interface components {
             decryption?: components["schemas"]["DecryptionResult"];
             /** @description Why the connection was not decrypted */
             decryptionReason?: string;
+            /** @description Web filter that blocked the website. The category says why */
+            webFilter?: string;
             /** @description Address object of threat blocking that has the address */
             list?: string;
             /**
@@ -3993,6 +4131,13 @@ export interface components {
             service?: string;
             /** @description Method and path of the request, without what comes after the question mark */
             request?: string;
+            /** @description Address of the file with malware, without what comes after the question mark */
+            url?: string;
+            /**
+             * Format: int64
+             * @description Size of the file with malware. Missing when it was not downloaded again
+             */
+            sizeBytes?: number;
             /** @description Shown to the visitor whose request was stopped, to find it here */
             reference?: string;
             /** @description Everything suspicious in the request, the worst first. The first is also the signature */
@@ -4309,6 +4454,22 @@ export interface components {
             ports: components["schemas"]["HardwarePort"][];
             /** @description Programs that use the most, those with the same name together */
             processes: components["schemas"]["HardwareProcess"][];
+        };
+        Capabilities: {
+            capabilities: components["schemas"]["Capability"][];
+            /** @description Settings of the running configuration that have no effect, because the hardware is not there */
+            missing: components["schemas"]["Problem"][];
+        };
+        Capability: {
+            /** @enum {string} */
+            name: "mobile" | "ups" | "gps" | "pulse" | "clock" | "mirror" | "early-drop" | "modules" | "wifi";
+            /** @description What it is */
+            title: string;
+            available: boolean;
+            /** @description The parts that do it, such as the interface of a modem */
+            found: string[];
+            /** @description Why it is not available */
+            reason?: string;
         };
         HardwareProblem: {
             /** @enum {string} */
@@ -4741,7 +4902,7 @@ export interface components {
         /**
          * @description What to do with encrypted (TLS, SSL) connections. Needs decryption switched on. check
          *     only looks at the certificate of the server and stops the connection when it is not in order,
-         *     without opening it. open reads what is inside, so ips can look at it; devices must trust the certificate
+         *     without opening it. open reads what is inside, so ips and antivirus can look at it; devices must trust the certificate
          *     of this firewall. own-servers does that for connections to your own servers with the
          *     certificates on this firewall, so visitors need nothing. Empty leaves them closed
          * @enum {string}
@@ -4990,6 +5151,46 @@ export interface components {
             updated?: string;
             /** @description Why the last download failed. The previous signatures stay in use */
             error?: string;
+        };
+        AntivirusStatus: {
+            /** @description False while no policy in the running configuration needs it */
+            active: boolean;
+            /** @description Whether the scanner answers */
+            ready: boolean;
+            /** @description Version of ClamAV */
+            version?: string;
+            /** @description Number of the latest daily list of signatures */
+            signatures?: string;
+            /**
+             * Format: date-time
+             * @description When that list was made
+             */
+            signaturesFrom?: string;
+            /**
+             * Format: int64
+             * @description Files that were scanned since the start
+             */
+            scanned: number;
+            /**
+             * Format: int64
+             * @description Files with malware
+             */
+            found: number;
+            /**
+             * Format: int64
+             * @description Files with malware that did not get through
+             */
+            stopped: number;
+            /**
+             * Format: int64
+             * @description Files that are too large to scan or come from an exception
+             */
+            skipped: number;
+            /**
+             * Format: int64
+             * @description Files without a verdict
+             */
+            failed: number;
         };
         DnsFind: {
             /**
@@ -5493,6 +5694,7 @@ export interface components {
             /** @description Internet connections whose speed, delay and outages are measured and remembered */
             internetLines?: components["schemas"]["InternetLine"][];
             ips?: components["schemas"]["Ips"];
+            antivirus?: components["schemas"]["Antivirus"];
             dnsFilter?: components["schemas"]["DnsFilter"];
             aiGateway?: components["schemas"]["AiGateway"];
             companyAccounts?: components["schemas"]["CompanyAccounts"];
@@ -5506,6 +5708,8 @@ export interface components {
             blockAttackers?: components["schemas"]["BlockAttackers"];
             /** @description Your own apps, next to those the firewall knows */
             apps?: components["schemas"]["App"][];
+            /** @description Which websites may be visited. A policy that allows traffic can name one */
+            webFilters?: components["schemas"]["WebFilter"][];
             /** @description Your own containers. Each is a device on a bridge, so the zone of the bridge decides what it may do */
             containers?: components["schemas"]["Container"][];
             acme?: components["schemas"]["Acme"];
@@ -6137,15 +6341,15 @@ export interface components {
         Assistant: {
             /** @description Use the assistant */
             enabled?: boolean;
+            /** @description Address of any service that speaks the Chat Completions API of OpenAI, such as https://api.openai.com/v1. A program on your own network can also have an address like http://192.168.1.20:11434/v1 */
+            url?: string;
             /**
              * Format: password
-             * @description Key for the Claude API
+             * @description Key for the service. A program of your own may need none
              */
             apiKey?: string;
-            /** @description Model to use. Empty means claude-opus-5-6 */
+            /** @description Name of the model as the service calls it. It must be able to call functions */
             model?: string;
-            /** @description Address of the service, such as a gateway of your own that speaks the Claude API. Empty means the service of Anthropic */
-            url?: string;
             /** @description Never send log lines or the audit record */
             withoutLogs?: boolean;
             /** @description Look for problems by itself every so many hours. Empty means only when asked */
@@ -6156,6 +6360,8 @@ export interface components {
         AssistantStatus: {
             enabled: boolean;
             model: string;
+            /** @description Log lines stay here, and so does the text of pages */
+            withoutLogs: boolean;
             tokensToday: number;
             dailyTokens: number;
             /**
@@ -6190,7 +6396,9 @@ export interface components {
             kind: "question" | "answer" | "step" | "problem" | "proposal" | "error";
             /** Format: date-time */
             time: string;
-            /** @description Plain text. For everything but question and error it comes from the outside service */
+            /** @description The page that was open when it was asked */
+            screen?: string;
+            /** @description Plain text. For everything but question it comes from the outside service */
             text: string;
             /** @enum {string} */
             severity?: "high" | "medium" | "low";
@@ -6210,6 +6418,21 @@ export interface components {
         };
         Question: {
             text: string;
+            screen?: components["schemas"]["Screen"];
+        };
+        /** @description What the user looks at while asking, so that the question can be about it */
+        Screen: {
+            /** @description Address of the page in the web interface */
+            page: string;
+            /** @description Name of the page, and of the dialog that is open on it */
+            title: string;
+            /** @description What it shows. Not used when logs must stay on the firewall */
+            text?: string;
+        };
+        AssistantModels: {
+            models: string[];
+            /** @description Why the service did not answer */
+            error?: string;
         };
         ApplyRequest: {
             /** @description Return to the previous version unless confirmed within this time. 0 keeps the change at once */
@@ -6239,12 +6462,12 @@ export interface components {
             /** @description Free text */
             description?: string;
             /**
-             * @description A physical port, an interface built on top of others, a 4G or 5G modem (mobile), or a tunnel. Of the tunnels, gre and ipip carry IP, sit carries IPv6 over IPv4 (6in4), 6rd carries IPv6 over the IPv4 of a provider, dslite, map-e and map-t carry IPv4 over the IPv6 of a provider, and vxlan, geneve and l2tp carry Ethernet and can join a bridge. None of these encrypts. The others are VPN tunnels
+             * @description A physical port, an interface built on top of others, a Wi-Fi card (wifi), a 4G or 5G modem (mobile), or a tunnel. Of the tunnels, gre and ipip carry IP, sit carries IPv6 over IPv4 (6in4), 6rd carries IPv6 over the IPv4 of a provider, dslite, map-e and map-t carry IPv4 over the IPv6 of a provider, and vxlan, geneve and l2tp carry Ethernet and can join a bridge. None of these encrypts. The others are VPN tunnels
              * @default ethernet
              * @enum {string}
              */
-            type: "ethernet" | "vlan" | "bridge" | "pppoe" | "bond" | "mobile" | "gre" | "ipip" | "sit" | "6rd" | "dslite" | "map-e" | "map-t" | "vxlan" | "geneve" | "l2tp" | "wireguard" | "ipsec" | "tailscale" | "cloudflared";
-            /** @description Interface that carries this VLAN or PPPoE connection */
+            type: "ethernet" | "vlan" | "bridge" | "pppoe" | "bond" | "wifi" | "mobile" | "gre" | "ipip" | "sit" | "6rd" | "dslite" | "map-e" | "map-t" | "vxlan" | "geneve" | "l2tp" | "wireguard" | "ipsec" | "tailscale" | "cloudflared";
+            /** @description Interface that carries this VLAN or PPPoE connection. For wifi, the Wi-Fi card that sends this network as well as its own. Empty for the card itself */
             parent?: string;
             /** @description VLAN number */
             vlanId?: number;
@@ -6254,7 +6477,7 @@ export interface components {
             username?: string;
             /**
              * Format: password
-             * @description Password for PPPoE or mobile. Reads return ******** and sending that back keeps the stored password
+             * @description Password for PPPoE, mobile or the Wi-Fi network. Reads return ******** and sending that back keeps the stored password
              */
             password?: string;
             /**
@@ -6271,6 +6494,7 @@ export interface components {
             /** @description IPv4 or IPv6 address with prefix length, such as 192.168.1.1/24, or the name of a subnet or allocation of the address plan */
             addresses?: string[];
             mobile?: components["schemas"]["MobileSettings"];
+            wifi?: components["schemas"]["WifiSettings"];
             /** @description Tell the switch or device at the other end of the cable who this is, and listen to what it says (LLDP). For physical ports. Leave it off towards the internet */
             lldp?: boolean;
             /** @description Controllers and switches on which to create this VLAN, once a commit is confirmed. Taking one out, or deleting the VLAN here, does not delete it there */
@@ -6667,6 +6891,9 @@ export interface components {
             /** @description Word of your own that comes with the log entries, to find them by */
             logKeyword?: string;
             ips?: components["schemas"]["IpsMode"];
+            antivirus?: components["schemas"]["AntivirusMode"];
+            /** @description Web filter that decides which websites this policy allows. It goes by the name of the website, which the first data of a connection has */
+            webFilter?: string;
             /** @description Speed limit and priority for the connections that match. The first matching policy that has one decides. With the action continue it counts for whatever policy below allows them */
             bandwidth?: string;
             tls?: components["schemas"]["PolicyTls"];
@@ -7960,6 +8187,147 @@ export interface components {
             /** @description Leave the outlets of the UPS on after the shutdown. Without this they go off and come back with the power, so the firewall starts again by itself. All else on the UPS then loses its power too */
             keepOutlets?: boolean;
         };
+        /** @description What a Wi-Fi card does. Without a role it is off. The password of the network is the password of the interface */
+        WifiSettings: {
+            /**
+             * @description Client joins a network of others, for example as a way to the internet. Access-point makes a network that devices join
+             * @enum {string}
+             */
+            role?: "client" | "access-point";
+            /** @description Name of the Wi-Fi network */
+            ssid?: string;
+            /**
+             * @description How devices join. Wpa2-wpa3 takes both, and is what empty means. On 6 GHz only wpa3, accounts and open work. Accounts gives everybody a name and password of their own from the list of network accounts, only for an access point. Open has no password and no encryption, except on 6 GHz, where it encrypts without a password
+             * @enum {string}
+             */
+            security?: "wpa2-wpa3" | "wpa3" | "wpa2" | "accounts" | "open";
+            country?: components["schemas"]["Country"];
+            /**
+             * @description Frequency band in GHz of an access point. Empty means 5. A client finds the network on any band
+             * @enum {string}
+             */
+            band?: "2.4" | "5" | "6";
+            /** @description Channel of an access point. Empty means 6, 36 or 37, depending on the band */
+            channel?: number;
+            /**
+             * @description Width of the channel in MHz. Wider is faster and disturbs more neighbors. Empty means 20 on 2.4 GHz and else 80. The card can make it less
+             * @enum {integer}
+             */
+            width?: 20 | 40 | 80 | 160;
+            /** @description Do not announce the name of the network. This does not protect it */
+            hidden?: boolean;
+            /** @description Devices on this network cannot reach each other, for example for guests */
+            isolate?: boolean;
+            /** @description Lets a client be a member of a bridge. The other access point must have the same (4-address mode or WDS), which most do not */
+            fourAddress?: boolean;
+        };
+        /** @description A Wi-Fi card, what it can do and what it does now */
+        WifiCard: {
+            /** @description Interface, or the place of a card that has none */
+            name: string;
+            driver?: string;
+            /** @description Numbers of the maker and the model, such as 14c3:0616 */
+            device?: string;
+            /** @description Connected as a client or in use as an access point */
+            active: boolean;
+            /** @description What it does, in words */
+            state: string;
+            /** @description Why it does not work */
+            problem?: string;
+            /** @description Country whose radio rules are in force. 00 stands for the rules that hold everywhere */
+            country?: string;
+            /** @description What the card can be */
+            roles: ("client" | "access-point")[];
+            /** @description Networks that it can send at the same time as an access point */
+            maxNetworks?: number;
+            /**
+             * @description Whether it can be an access point and a client at the same time. With same-channel, the access point uses the channel of the network that the client joins
+             * @enum {string}
+             */
+            together?: "no" | "same-channel" | "any-channel";
+            /** @description Whether a client can be a member of a bridge */
+            fourAddress?: boolean;
+            client?: components["schemas"]["WifiClient"];
+            bands: components["schemas"]["WifiBand"][];
+            /** @description The network it is connected to as a client */
+            ssid?: string;
+            /** @description Hardware address of the access point it is connected to */
+            accessPoint?: string;
+            signalDbm?: number;
+            receiveMbps?: number;
+            sendMbps?: number;
+            channel?: number;
+            /** @description Width of the channel in use in MHz */
+            width?: number;
+            band?: string;
+            /** @description Networks it sends as an access point */
+            networks?: components["schemas"]["WifiNetwork"][];
+        };
+        /** @description The client that works on a card next to the access point */
+        WifiClient: {
+            interface: string;
+            /** @description Connected */
+            active: boolean;
+            /** @description What it does, in words */
+            state: string;
+            /** @description Why it does not work */
+            problem?: string;
+            /** @description The network it is connected to */
+            ssid?: string;
+            /** @description Hardware address of the access point it is connected to */
+            accessPoint?: string;
+            signalDbm?: number;
+            receiveMbps?: number;
+            sendMbps?: number;
+            channel?: number;
+            /** @description Width of the channel in MHz */
+            width?: number;
+            band?: string;
+        };
+        WifiBand: {
+            /** @enum {string} */
+            band: "2.4" | "5" | "6";
+            /** @description Whether the card can be an access point on this band, where the country allows it */
+            accessPoint: boolean;
+            /** @description Widest channel in MHz */
+            width: number;
+            channels: components["schemas"]["WifiChannel"][];
+        };
+        WifiChannel: {
+            number: number;
+            /** @description Whether an access point may use it here with this card */
+            accessPoint: boolean;
+            /** @description Why not */
+            reason?: string;
+            /** @description Radar has priority there, and this card cannot listen for it, whatever the country */
+            radar?: boolean;
+        };
+        WifiNetwork: {
+            interface: string;
+            ssid: string;
+            devices: components["schemas"]["WifiDevice"][];
+        };
+        WifiDevice: {
+            mac: string;
+            signalDbm?: number;
+            /** @description Speed from the device */
+            receiveMbps?: number;
+            /** @description Speed to the device */
+            sendMbps?: number;
+            connectedSeconds?: number;
+        };
+        /** @description A Wi-Fi network in the neighborhood */
+        WifiFound: {
+            /** @description Empty when it is hidden */
+            ssid: string;
+            /** @description Hardware address */
+            accessPoint: string;
+            band: string;
+            channel: number;
+            signalDbm?: number;
+            /** @description Such as wpa2, wpa2-wpa3, accounts or open */
+            security: string;
+        };
         /** @description Settings of a mobile connection (4G or 5G) */
         MobileSettings: {
             /** @description Access point name from the mobile provider, such as internet. Empty lets the modem choose */
@@ -8102,7 +8470,7 @@ export interface components {
          *     fills up or a mirrored drive that fails, hardware is heat, a fan, a drive, memory or a network card
          *     that needs attention, monitor is a monitor that goes down or comes back, schedule is an alert sent by a schedule,
          *     power is a power cut and other news of the UPS, time is a clock without a source or a receiver that fails, mobile is a mobile connection that takes over,
-         *     threat is a device inside that tries to reach a dangerous address, attack is one that intrusion
+         *     threat is a device inside that tries to reach a dangerous address, malware is a file with malware that a device downloads, attack is one that intrusion
          *     prevention found in what a device inside sends or could not stop from outside, or a connection
          *     to a decoy, behaviour is a device that does something unusual for it, quarantine is a device that is cut off or released,
          *     update is a newer version, or how a change to one ended, access is a user or VPN device whose time is over,
@@ -8116,7 +8484,7 @@ export interface components {
          *     detection reports them, line is an internet line that does not work or is slower than promised
          * @enum {string}
          */
-        AlertKind: "link" | "fault" | "service" | "commit" | "sign-in" | "storage" | "hardware" | "monitor" | "schedule" | "power" | "time" | "mobile" | "threat" | "attack" | "behaviour" | "quarantine" | "update" | "access" | "module" | "container" | "certificate" | "signatures" | "sdwan" | "cluster" | "firewall" | "shared-configuration" | "assistant" | "ssh-host-key" | "backup" | "device" | "line";
+        AlertKind: "link" | "fault" | "service" | "commit" | "sign-in" | "storage" | "hardware" | "monitor" | "schedule" | "power" | "time" | "mobile" | "threat" | "malware" | "attack" | "behaviour" | "quarantine" | "update" | "access" | "module" | "container" | "certificate" | "signatures" | "sdwan" | "cluster" | "firewall" | "shared-configuration" | "assistant" | "ssh-host-key" | "backup" | "device" | "line";
         AlertTarget: {
             name: components["schemas"]["Name"];
             /**
@@ -8428,6 +8796,29 @@ export interface components {
             earlyDrop?: "auto" | "off";
         };
         /**
+         * @description Scan the files that come in through web connections for malware. Detect only writes to the log,
+         *     block also stops the file. Needs antivirus switched on. Encrypted connections are only scanned with tls open
+         * @enum {string}
+         */
+        AntivirusMode: "detect" | "block";
+        /** @description Scans downloads for malware with ClamAV. Policies choose whose downloads */
+        Antivirus: {
+            /** @description Run the scanner. When off */
+            enabled?: boolean;
+            /** @description Largest file to scan, in MB. Larger ones pass without a scan. Empty means 100 */
+            maxSize?: number;
+            /**
+             * @description What happens to files while the scanner starts or is down. Empty means allow
+             * @default allow
+             * @enum {string}
+             */
+            onFailure: "allow" | "deny";
+            /** @description Sites whose files are not scanned. example.com includes every name below it */
+            exceptHosts?: string[];
+            /** @description Ports or port ranges with web connections that are not encrypted. Empty means 80 and 8080 */
+            ports?: string[];
+        };
+        /**
          * @description Cuts a device inside off for a while when it attacks others. It keeps its address, but reaches
          *     nothing through the firewall, and nobody reaches it
          */
@@ -8626,6 +9017,60 @@ export interface components {
          * @enum {string}
          */
         IpsMode: "detect" | "block" | "off";
+        WebFilter: {
+            name: components["schemas"]["Name"];
+            /** @description Free text */
+            description?: string;
+            /** @description Kinds of websites to block. The firewall downloads the lists and keeps them up to date */
+            categories?: components["schemas"]["WebCategoryName"][];
+            /** @description Websites to block, such as example.com. Names below them count too */
+            block?: string[];
+            /** @description Websites that are never blocked, also when a category or a name in block has them. Names below them count too */
+            allow?: string[];
+            /** @description Block every website that is not in allow */
+            onlyAllowed?: boolean;
+            /**
+             * @description What happens to connections that do not say to which website they go, such as those of games, calls and VPNs. Empty means allow
+             * @enum {string}
+             */
+            unnamed?: "allow" | "block";
+        };
+        /** @enum {string} */
+        WebCategoryName: "porn" | "violence" | "dating" | "gambling" | "social" | "streaming" | "games" | "shopping" | "piracy" | "malware" | "phishing" | "ads" | "vpn-proxies" | "doh" | "dynamic-dns" | "url-shorteners" | "smart-tv";
+        WebCategory: {
+            name: components["schemas"]["WebCategoryName"];
+            title: string;
+            description: string;
+            /** @description A web filter that runs names it */
+            used: boolean;
+            /** @description Names in the list. Missing before the first download */
+            domains?: number;
+            /**
+             * Format: date-time
+             * @description When the list was last found to be current
+             */
+            updated?: string;
+            /** @description Why the last download failed */
+            error?: string;
+        };
+        WebCategories: {
+            categories: components["schemas"]["WebCategory"][];
+            /** @description Whose work the lists are */
+            credit: string;
+            /** @description Web page with the terms of use */
+            terms: string;
+        };
+        WebsiteCheck: {
+            site: string;
+            /** @description Categories that have it, of those that are downloaded */
+            categories: components["schemas"]["WebCategoryName"][];
+            filters: {
+                name: string;
+                blocked: boolean;
+                /** @description Empty when nothing is said about the website */
+                reason: string;
+            }[];
+        };
         App: {
             name: components["schemas"]["Name"];
             /** @description Free text */
@@ -8821,8 +9266,76 @@ export interface components {
             /** @description Names that get another answer */
             rewrites?: components["schemas"]["DnsRewrite"][];
             suspicious?: components["schemas"]["DnsSuspicious"];
+            /**
+             * @description Servers that Nexora asks, in this order. Empty means the DNS server of the firewall, which asks the
+             *     forwarders. Names of your own devices always come from the firewall
+             */
+            upstreams?: components["schemas"]["DnsUpstream"][];
+            /** @description Domains that Nexora asks other servers about */
+            forwardZones?: components["schemas"]["DnsForwardZone"][];
+            /** @description Other settings of Nexora that differ from what the firewall uses, as its screens call them */
+            options?: components["schemas"]["DnsOption"][];
+            /** @description Zones that Nexora answers for, response policy zones, transfer keys and trust anchors. Its screens are the easy way to change them */
+            hosted?: components["schemas"]["DnsHosted"][];
             /** @description Accept the terms of lists that are only free for non-commercial use. Some categories need it */
             acceptTerms?: boolean;
+        };
+        DnsUpstream: {
+            /** @description Name of this server */
+            name: string;
+            /**
+             * @description How to ask it. dot is DNS over TLS, doh is DNS over HTTPS
+             * @default udp
+             * @enum {string}
+             */
+            protocol: "udp" | "tcp" | "dot" | "doh";
+            /** @description Its IP address and port, such as 9.9.9.9:853. Not for doh */
+            address?: string;
+            /** @description Name in its certificate, such as dns.quad9.net. Only for dot */
+            tlsName?: string;
+            /** @description Its address for doh, such as https://dns.quad9.net/dns-query */
+            url?: string;
+            /** @description Milliseconds to wait for an answer. Empty means 2000 */
+            timeout?: number;
+            /** @description Certificate in PEM format of the authority that signed its certificate. Empty means the well-known ones */
+            ca?: string;
+            /** @description Do not ask it */
+            disabled?: boolean;
+        };
+        DnsForwardZone: {
+            /** @description Domain, such as corp.example.com. Names below it count too */
+            domain: string;
+            /** @description IP addresses and ports of its servers, such as 10.0.0.53:53 */
+            addresses: string[];
+            /** @description Check the signatures of its answers */
+            validate?: boolean;
+        };
+        DnsOption: {
+            /** @description Name of the setting, such as resolver.cache_min_ttl */
+            name: string;
+            /**
+             * @description Its value. Several values have a space between them
+             * @default
+             */
+            value: string;
+        };
+        DnsHosted: {
+            /**
+             * @description What it is and its name: zone/example.com, view/example.com/inside, catalog/example.com, rpz/example.com,
+             *     key/example, trust-anchor/example.com/12345, no-validation/example.com or odoh. Response policy zones count in their order
+             */
+            name: string;
+            /** @description Its settings as JSON, with the names that the API of Nexora has for them */
+            settings?: string;
+            /** @description Records of a zone or view, such as "www.example.com. 300 A 192.0.2.1" */
+            records?: string[];
+            /** @description Zone file of a response policy zone */
+            file?: string;
+            /**
+             * Format: password
+             * @description Secret of a key, or of the key of a response policy zone
+             */
+            secret?: string;
         };
         /** @description Devices that hide data in DNS or try many random names, which no list knows */
         DnsSuspicious: {
@@ -9199,7 +9712,7 @@ export interface components {
             snmp?: components["schemas"]["Snmp"];
         };
         /** @enum {string} */
-        LogKind: "policy" | "ips" | "threat" | "web" | "system" | "audit" | "connection";
+        LogKind: "policy" | "ips" | "threat" | "web" | "malware" | "system" | "audit" | "connection";
         LogServer: {
             name: components["schemas"]["Name"];
             /** @description Free text */
@@ -9236,7 +9749,7 @@ export interface components {
              * @enum {string}
              */
             framing?: "length" | "line";
-            /** @description What to send: policy decisions that are logged, ips alerts, blocked threats, system events, the audit record, and every connection when it ends, with its traffic. Empty means all except connection */
+            /** @description What to send: policy decisions that are logged, ips alerts, blocked threats, malware, system events, the audit record, and every connection when it ends, with its traffic. Empty means all except connection */
             kinds?: components["schemas"]["LogKind"][];
         };
         FlowCollector: {
@@ -10768,6 +11281,55 @@ export interface operations {
             default: components["responses"]["Error"];
         };
     };
+    getWifiStatus: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Wi-Fi cards */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WifiCard"][];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    scanWifi: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** @description The Wi-Fi card */
+                    interface: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Networks, the strongest first */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WifiFound"][];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
     getMobileStatus: {
         parameters: {
             query?: never;
@@ -11493,6 +12055,27 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Hardware"];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    getCapabilities: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Capabilities */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Capabilities"];
                 };
             };
             default: components["responses"]["Error"];
@@ -12383,6 +12966,50 @@ export interface operations {
             default: components["responses"]["Error"];
         };
     };
+    getWebCategories: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Answer */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WebCategories"];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    checkWebsite: {
+        parameters: {
+            query: {
+                site: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Answer */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WebsiteCheck"];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
     getServices: {
         parameters: {
             query?: never;
@@ -13150,6 +13777,27 @@ export interface operations {
             default: components["responses"]["Error"];
         };
     };
+    getAssistantModels: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Names of the models, or what went wrong */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AssistantModels"];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
     askAssistant: {
         parameters: {
             query?: never;
@@ -13332,6 +13980,27 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["DecryptionStatus"];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    getAntivirusStatus: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Answer */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AntivirusStatus"];
                 };
             };
             default: components["responses"]["Error"];

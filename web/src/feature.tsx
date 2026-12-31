@@ -5,7 +5,7 @@ import { client, type Config, type ModuleState, take, useDraft, useEdit, useRigh
 import { live as onFirewall } from "./scope";
 import { Cell, Choice, Notice, Panel, Table, Tag } from "./ui";
 
-export const moduleNames: Record<string, string> = { platform: "Kubernetes, which modules share", ips: "Intrusion prevention", "dns-filter": "Nexora, which filters DNS", "ai-gateway": "Fast LLM Proxy, which answers for AI services" };
+export const moduleNames: Record<string, string> = { platform: "Kubernetes, which modules share", ips: "Intrusion prevention", antivirus: "Malware scanning", "dns-filter": "Nexora, which filters DNS", "ai-gateway": "Fast LLM Proxy, which answers for AI services" };
 const tones = { off: "plain", starting: "warn", running: "good", fault: "bad" } as const;
 
 export function State({ state, message }: { state: ModuleState; message?: string }) {
@@ -86,7 +86,7 @@ export function Feature<T extends string>({ title, part, choice = part, value, m
 }
 
 /** Turns a part of the configuration on or off and keeps its settings. */
-export const turn = (c: Config, part: "ips" | "dnsFilter" | "threatBlocking" | "quarantine" | "decoy" | "behaviour" | "blockAttackers" | "bastion" | "radius" | "guestAccess" | "assistant" | "decryption" | "reporting" | "aiGateway", on: boolean) => void Object.assign(c, { [part]: { ...c[part], enabled: on } });
+export const turn = (c: Config, part: "ips" | "antivirus" | "dnsFilter" | "threatBlocking" | "quarantine" | "decoy" | "behaviour" | "blockAttackers" | "bastion" | "radius" | "guestAccess" | "assistant" | "decryption" | "reporting" | "aiGateway", on: boolean) => void Object.assign(c, { [part]: { ...c[part], enabled: on } });
 
 type Policy = Config["policies"][number];
 

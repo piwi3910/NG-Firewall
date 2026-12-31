@@ -43,7 +43,7 @@ func TestBandwidths(t *testing.T) {
 	rules := Ruleset(e, objects.New(t.TempDir()+"/objects", func() {}).Resolve(e), nil)
 	for chain, want := range map[string][]string{
 		"forward":                  {"ct mark and 0x487000 vmap { 0x2000 : jump bandwidth_news, 0x3000 : jump bandwidth_kids, 0x4000 : jump bandwidth_calls }"},
-		"policy_downloads":         {"ip dscp { cs1, af11 } counter name policy_downloads goto matched_downloads", "ip6 dscp { cs1, af11 }"},
+		"policy_downloads":         {"ip dscp { cs1, af11 } goto matched_downloads", "ip6 dscp { cs1, af11 }"},
 		"matched_downloads":        {"ct mark and 0x487000 == 0 ct mark set ct mark or 0x2000"},
 		"app_video":                {"return", "goto matched_video"},
 		"app_known":                {"ct mark set ct mark and 0xff878fff or"},

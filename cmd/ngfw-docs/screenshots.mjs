@@ -89,7 +89,7 @@ function sections(text) {
 }
 
 // These sections are alternatives to what comes before, as in reference_test.go.
-const instead = ["Internet with a fixed address", "Change the inside network"];
+const instead = ["Internet with a fixed address", "Change the inside network", "Put it in one network with a cable", "Join a Wi-Fi network", "Both on one card"];
 
 const home = "https://192.168.1.1";
 let browser, page, clean;
@@ -185,6 +185,16 @@ const special = {
     await dialog().screenshot({ path: file });
     calm = true;
   },
+  /** The assistant next to a page, with an example of an answer. */
+  async _panel(file) {
+    await open("policies");
+    await page.getByRole("button", { name: "Assistant", exact: true }).click();
+    await page.getByRole("button", { name: /^Why does the guest/ }).click();
+    await page.getByText("Proposed fix").waitFor();
+    await page.setViewportSize({ width: 1440, height: 860 });
+    await page.waitForTimeout(150);
+    await page.screenshot({ path: file });
+  },
   /** What the log offers to do about a connection. */
   async _block(file) {
     await open("log?kind=connection&event=9");
@@ -244,7 +254,7 @@ const special = {
   },
 };
 
-for (const part of ["processor", "sensors", "drives", "ports"])
+for (const part of ["processor", "sensors", "drives", "ports", "capabilities"])
   special[`_${part}`] = async (file) => {
     await open(`hardware?part=${part}`);
     await whole(file);

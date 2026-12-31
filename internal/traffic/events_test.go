@@ -3,9 +3,11 @@ package traffic
 import (
 	"encoding/binary"
 	"testing"
+	"time"
 
 	"github.com/piwi3910/NG-Firewall/internal/api"
 	"github.com/piwi3910/NG-Firewall/internal/decrypt"
+	"github.com/piwi3910/NG-Firewall/internal/malware"
 	"github.com/piwi3910/NG-Firewall/internal/model"
 )
 
@@ -133,5 +135,28 @@ func TestLogWaitsForDecryption(t *testing.T) {
 	l.packet(first, map[uint32]string{})
 	if got := l.Find(Query{Limit: 10}); len(got) != 1 || *got[0].Action != api.EventActionDeny || *got[0].DecryptionReason != "why" {
 		t.Fatalf("got %+v", got)
+	}
+}
+
+// A small file with malware can arrive before the kernel names the policy.
+func TestMalwareWaitsForPolicy(t *testing.T) {
+	l, _ := Open(t.TempDir())
+	told := make(chan api.Event, 1)
+	l.Malware = func(e api.Event) { told <- e }
+	found := decrypt.Report{Source: "10.0.0.2", SourcePort: 1000, Dest: "192.0.2.1", DestPort: 80, Found: &malware.Finding{Name: "Test.Bad", URL: "http://site.test/bad", Stopped: true}}
+	l.Decrypted(found)
+	l.packet(append(attribute(attrPrefix, []byte("d open allow\x00")), attribute(attrPayload, packet())...), map[uint32]string{})
+	select {
+	case e := <-told:
+		if model.Str(e.Policy) != "open" || *e.Action != api.EventActionBlock || model.Str(e.Signature) != "Test.Bad" {
+			t.Errorf("got %+v", e)
+		}
+	case <-time.After(5 * time.Second):
+		t.Fatal("nothing written")
+	}
+	// Now the policy is known, so nothing has to wait.
+	l.Decrypted(found)
+	if len(told) != 1 {
+		t.Error("the second file waits")
 	}
 }

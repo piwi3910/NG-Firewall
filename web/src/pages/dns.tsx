@@ -218,6 +218,43 @@ const more: Field[] = [
   },
 ];
 
+const resolution: Field[] = [
+  {
+    key: "upstreams",
+    label: "Servers that Nexora asks",
+    type: "items",
+    fresh: { protocol: "udp" },
+    help: "Empty means the DNS servers of your network above. Names of your own devices always come from the firewall",
+    fields: [
+      { key: "name", label: "Name" },
+      { key: "protocol", label: "How", type: "choice", options: choices("udp", "tcp", "dot", "doh") },
+      { key: "address", label: "Address and port", placeholder: "9.9.9.9:53" },
+      { key: "tlsName", label: "Name in its certificate, for dot" },
+      { key: "url", label: "Web address, for doh" },
+    ],
+  },
+  {
+    key: "forwardZones",
+    label: "Other servers for some domains",
+    type: "items",
+    fields: [
+      { key: "domain", label: "Domain" },
+      { key: "addresses", label: "Addresses and ports", type: "list", placeholder: "10.0.0.53:53" },
+      { key: "validate", label: "Check signatures", type: "check" },
+    ],
+  },
+  {
+    key: "options",
+    label: "Other settings of Nexora",
+    type: "items",
+    help: "Only those that differ from what the firewall uses",
+    fields: [
+      { key: "name", label: "Setting", placeholder: "resolver.cache_min_ttl" },
+      { key: "value", label: "Value" },
+    ],
+  },
+];
+
 // The firewall has names of its own for this. Nexora can also answer differently for a group of
 // devices, which only the command line offers.
 const rewrites: Field[] = [
@@ -279,8 +316,9 @@ const itself: Field[] = [
   { key: "dnsServers", label: "Ask other servers", type: "list", options: fixedObjects, placeholder: "Same as your network", help: "Asked without encryption. Local names and domains with servers of their own are still found. If these servers do not answer, the firewall asks like your network" },
 ];
 
-// The screens of Nexora that make sense here. The rest is set by the firewall.
-const screens = "dashboard,query-log,filtering,filter-categories,policies";
+// The screens of Nexora whose changes the configuration can hold. Its users, API tokens and engines
+// are the work of the firewall itself.
+const screens = "dashboard,query-log,resolution,filtering,filter-categories,policies,rpz,rewrites,dnssec,zones,catalog-zones,access-control,settings,audit,help";
 
 /** One stop of a question on its way. */
 function Stop({ name, skipped, children }: { name: string; skipped?: boolean; children: ReactNode }) {
@@ -313,6 +351,10 @@ function Path({ config }: { config: Config }) {
   const outside = encrypted.length ? `${encrypted.join(", ")}, encrypted` : dns.forwarders.join(", ") || "none set";
   const own = config.system.dnsServers ?? [];
   const names = "Knows your own names and devices";
+  const filter = config.dnsFilter?.enabled ? config.dnsFilter : undefined;
+  const recursive = filter?.options?.some((o) => o.name === "resolution.mode" && o.value === "recursive");
+  const chosen = (filter?.upstreams ?? []).filter((u) => !u.disabled && u.address !== "127.0.0.1:53");
+  const apart = recursive || (filter?.upstreams?.length && !filter.upstreams.some((u) => !u.disabled && u.address === "127.0.0.1:53"));
   return (
     <Panel title="How a name is looked up" className="mb-8">
       <div className="space-y-5 p-5">
@@ -320,8 +362,8 @@ function Path({ config }: { config: Config }) {
           <Stop name="Nexora" skipped={!config.dnsFilter?.enabled}>
             {config.dnsFilter?.enabled ? "Blocks what you chose" : "Off, so skipped"}
           </Stop>
-          <Stop name="DNS server of the firewall">{names}</Stop>
-          <Stop name="Servers on the internet">{outside}</Stop>
+          <Stop name="DNS server of the firewall">{apart ? "Asked by Nexora only for your own names and devices" : names}</Stop>
+          <Stop name="Servers on the internet">{recursive ? "Nexora asks the servers of each domain itself" : apart ? `Set in Nexora: ${chosen.map((u) => u.name).join(", ") || "none"}` : outside}</Stop>
         </Way>
         {scope.kind !== "shared" && (
           <Way from="The firewall itself">
@@ -372,6 +414,7 @@ export function Dns() {
     <>
       <PageHead title="DNS" about="Turns names such as example.com into addresses, for the devices on your network and for the firewall itself.">
         {scope.kind !== "shared" && s && <Tag tone={s.filtering ? "good" : s.enabled ? "warn" : "plain"}>{s.filtering ? "Nexora is filtering" : s.enabled ? "Nexora is not filtering" : "Nexora is off"}</Tag>}
+        {scope.kind === "own" && s?.enabled && <Button onClick={() => document.getElementById("nexora")?.scrollIntoView({ behavior: "smooth" })}>All settings of Nexora</Button>}
       </PageHead>
       <div className="mb-4 space-y-2 empty:hidden">
         {live.error && <Notice tone="bad">{live.error.message}</Notice>}
@@ -415,7 +458,7 @@ export function Dns() {
         </Group>
       )}
       {(on || scope.kind !== "own") && (
-        <Group title="Nexora" about="What it blocks, for whom, and the questions of each device.">
+        <Group title="Nexora" about="What it blocks and for whom, where it looks names up, and the questions of each device.">
           <Section part={{ key: "dnsFilter", title: "Options of Nexora", fields: settings }} config={config} />
           <Section
             part={{ key: "dnsFilter", title: "Suspicious questions", about: "Finds devices that hide data in DNS, and malware that tries many random names. No list knows these.", fields: suspicious }}
@@ -423,19 +466,21 @@ export function Dns() {
           />
           {scope.kind === "own" && s?.enabled && <Finds />}
           <NewDomains config={config} />
-          {scope.kind !== "own" && <Section part={{ key: "dnsFilter", title: "Lists and categories", fields: [...rules, ...more] }} config={config} look="plain" />}
-          {Boolean(config.dnsFilter?.rewrites?.length) && (
+          {scope.kind !== "own" && <Section part={{ key: "dnsFilter", title: "Lists and categories", fields: [...rules, ...more, ...resolution] }} config={config} look="plain" />}
+          {scope.kind !== "own" && Boolean(config.dnsFilter?.rewrites?.length) && (
             <Section part={{ key: "dnsFilter", title: "Answers set in Nexora", about: "These only work while Nexora runs. Names that are the same for all devices belong under Names on your network.", fields: rewrites }} config={config} look="plain" />
           )}
           {scope.kind === "own" && s?.enabled && (
-            <Panel title="Lists, categories and questions">
-              <p className="border-b border-line px-5 py-3 text-sm text-soft">A change here works at once, without a commit, and is saved as its own version.</p>
-              {s.screens ? (
-                <iframe src="/dns-filter/" title="Lists, categories and questions" className="block h-[max(40rem,calc(100dvh-12rem))] w-full" />
-              ) : (
-                <p className="px-5 py-12 text-center text-sm text-soft">Loading…</p>
-              )}
-            </Panel>
+            <div id="nexora" className="scroll-mt-16">
+              <Panel title="All settings of Nexora">
+                <p className="border-b border-line px-5 py-3 text-sm text-soft">A change here works at once, without a commit, and is saved as its own version. Names of your own devices keep working, whatever servers you choose here.</p>
+                {s.screens ? (
+                  <iframe src="/dns-filter/" title="All settings of Nexora" className="block h-[max(40rem,calc(100dvh-12rem))] w-full" />
+                ) : (
+                  <p className="px-5 py-12 text-center text-sm text-soft">Loading…</p>
+                )}
+              </Panel>
+            </div>
           )}
         </Group>
       )}

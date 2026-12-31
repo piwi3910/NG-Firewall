@@ -4,17 +4,18 @@ import (
 	"net/netip"
 	"net/url"
 	"regexp"
+	"strings"
 
 	"github.com/piwi3910/NG-Firewall/internal/api"
 )
 
-// Defaults of the assistant.
-const (
-	AssistantModel       = "claude-opus-5-6"
-	AssistantDailyTokens = 1_000_000
-)
+// AssistantDailyTokens is the limit when none is set.
+const AssistantDailyTokens = 1_000_000
 
-var modelRE = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9._:/@-]{0,99}$`)
+var modelRE = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9._:/@+-]{0,199}$`)
+
+// ModelName reports whether s can be the name of a language model.
+func ModelName(s string) bool { return modelRE.MatchString(s) }
 
 // Assistant returns the settings of the assistant, with defaults filled in.
 func Assistant(c Config) api.Assistant {
@@ -22,8 +23,8 @@ func Assistant(c Config) api.Assistant {
 	if c.Assistant != nil {
 		a = *c.Assistant
 	}
-	if Str(a.Model) == "" {
-		a.Model = Ptr(AssistantModel)
+	if a.Model == nil {
+		a.Model = Ptr("")
 	}
 	if a.DailyTokens == nil {
 		a.DailyTokens = Ptr(AssistantDailyTokens)
@@ -31,15 +32,39 @@ func Assistant(c Config) api.Assistant {
 	return a
 }
 
-// safeService accepts https, and http only to this machine, because the key
-// and parts of the configuration go there.
-func safeService(s string) bool {
+// ServiceBase returns the address of a service without the part that people
+// copy along from its examples.
+func ServiceBase(s string) string {
+	return strings.TrimRight(strings.TrimSuffix(strings.TrimRight(s, "/"), "/chat/completions"), "/")
+}
+
+// SafeService accepts https, and http only to an address on an own network,
+// because the key and parts of the configuration go there. A name does not
+// say where it leads, so it needs https.
+func SafeService(s string) bool {
 	u, err := url.Parse(s)
-	if err != nil || u.Hostname() == "" || u.User != nil {
+	if err != nil || u.Hostname() == "" || u.User != nil || u.RawQuery != "" || u.Fragment != "" {
 		return false
 	}
 	ip, err := netip.ParseAddr(u.Hostname())
-	return u.Scheme == "https" || u.Scheme == "http" && err == nil && ip.IsLoopback()
+	return u.Scheme == "https" || u.Scheme == "http" && err == nil && (ip.IsLoopback() || ip.IsPrivate())
+}
+
+// convertAssistant gives settings from when only the service of Anthropic was
+// possible the address of that service. Its keys can be recognised.
+func convertAssistant(c *Config) {
+	if c.Assistant == nil || !strings.HasPrefix(Str(c.Assistant.ApiKey), "sk-ant-") {
+		return
+	}
+	a := *c.Assistant
+	if u := ServiceBase(Str(a.Url)); u != "" && u != "https://api.anthropic.com" {
+		return
+	}
+	a.Url = Ptr("https://api.anthropic.com/v1")
+	if Str(a.Model) == "" {
+		a.Model = Ptr("claude-opus-5-6")
+	}
+	c.Assistant = &a
 }
 
 func (v *checker) assistant() {
@@ -48,14 +73,17 @@ func (v *checker) assistant() {
 	}
 	a := *v.c.Assistant
 	p := func(f string) []string { return at("assistant", f) }
-	if Bool(a.Enabled) && Str(a.ApiKey) == "" {
-		v.add(p("apiKey"), "The assistant needs a key for the Claude API. Make one at https://platform.claude.com")
+	if Bool(a.Enabled) && Str(a.Url) == "" {
+		v.add(p("url"), "The assistant needs the address of a service, such as https://api.openai.com/v1")
 	}
-	if m := Str(a.Model); m != "" && !modelRE.MatchString(m) {
+	if Bool(a.Enabled) && Str(a.Model) == "" {
+		v.add(p("model"), "Enter the name of a model of the service")
+	}
+	if m := Str(a.Model); m != "" && !ModelName(m) {
 		v.add(p("model"), "%q is not the name of a model", m)
 	}
-	if u := Str(a.Url); u != "" && !safeService(u) {
-		v.add(p("url"), "Give an address that starts with https://, because the key goes there")
+	if u := Str(a.Url); u != "" && !SafeService(u) {
+		v.add(p("url"), "Give an address that starts with https://, because the key and parts of the configuration go there. http:// works only with an IP address on your own network")
 	}
 	within(v, p("checkHours"), a.CheckHours, 1, 720)
 	within(v, p("dailyTokens"), a.DailyTokens, 10_000, 100_000_000)

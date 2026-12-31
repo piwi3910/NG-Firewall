@@ -164,7 +164,7 @@ function AddDevice({ tunnel, config, onClose }: { tunnel: Interface; config: Con
           {made.config ? (
             <>
               <p>Import this in the WireGuard app of the device.</p>
-              <pre className="overflow-x-auto rounded-sm bg-hover p-4 font-mono text-sm">{made.config}</pre>
+              <pre data-private className="overflow-x-auto rounded-sm bg-hover p-4 font-mono text-sm">{made.config}</pre>
               <div className="flex flex-wrap justify-end gap-2">
                 <CopyButton text={made.config} />
                 <a className="az-btn az-btn--primary" href={file} download={`${made.name.slice(0, 15)}.conf`}>
@@ -178,7 +178,9 @@ function AddDevice({ tunnel, config, onClose }: { tunnel: Interface; config: Con
               <dl className="space-y-3">
                 <Fact label="Server and remote ID">{made.server}</Fact>
                 <Fact label="User name">{made.username}</Fact>
-                <Fact label="Password">{made.password}</Fact>
+                <Fact label="Password">
+                  <span data-private>{made.password}</span>
+                </Fact>
               </dl>
               <div className="flex flex-wrap justify-end gap-2">
                 <CopyButton text={made.password ?? ""} />
