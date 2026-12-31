@@ -15,7 +15,7 @@ import (
 var secretREs = []*regexp.Regexp{
 	regexp.MustCompile(`(?s)-----BEGIN [A-Z ]*PRIVATE KEY-----.*?(-----END [A-Z ]*PRIVATE KEY-----|$)`),
 	regexp.MustCompile(`(?i)\b(?:bearer|basic)\s+[A-Za-z0-9._~+/=-]{8,}`),
-	regexp.MustCompile(`(?i)\b(?:pass(?:word|wd|phrase)?|pwd|secret|token|api[_-]?key|psk)\\?["']?\s*[=:]\s*\\?["']?[^\s"',;&\\]{3,}`),
+	regexp.MustCompile(`(?i)\b(?:pass(?:word|wd|phrase)?|pwd|secret|token|api[_-]?key|psk|(?:private|pre-?shared)[ _-]?key)\\?["']?\s*[=:]\s*\\?["']?[^\s"',;&\\]{3,}`),
 	regexp.MustCompile(`://[^/\s:@"]+:[^/\s@"]+@`),
 	regexp.MustCompile(`\bsk-[A-Za-z0-9_-]{16,}`),
 }

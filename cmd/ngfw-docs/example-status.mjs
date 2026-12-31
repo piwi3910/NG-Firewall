@@ -19,7 +19,32 @@ const reported = {
   host: [["rr1.youtube.com", 9.4, 120, 0, 4], ["www.example.com", 3.1, 800, 0, 9]],
 };
 
+const talk = { id: "example", title: "Why does the guest network have no websites?", user: "admin", started: ago(4), busy: false, problems: 0, proposals: 1 };
+
 export const status = {
+  "/assistant": { enabled: true, model: "example-model", withoutLogs: false, tokensToday: 18400, dailyTokens: 1000000, conversations: [talk] },
+  "/assistant/conversations/example": {
+    info: talk,
+    entries: [
+      { kind: "question", time: ago(4), text: talk.title, screen: "Policies" },
+      { kind: "step", time: ago(4), text: "Read the configuration of policy" },
+      { kind: "step", time: ago(4), text: 'Read 40 lines of the traffic log with "guest"' },
+      {
+        kind: "proposal", time: ago(3), text: "Allow websites for guests",
+        proposal: {
+          number: 1, reason: "Guests can only ask for names now. This lets them open websites, and nothing else.", commands: [], warnings: [],
+          changes: [
+            { kind: "added", path: ["policies", "guest-web"] },
+            { kind: "added", path: ["policies", "guest-web", "from"], after: "guest" },
+            { kind: "added", path: ["policies", "guest-web", "to"], after: "outside" },
+            { kind: "added", path: ["policies", "guest-web", "services"], after: "http, https" },
+            { kind: "added", path: ["policies", "guest-web", "action"], after: "allow" },
+          ],
+        },
+      },
+      { kind: "answer", time: ago(3), text: "No policy on this page lets the zone guest reach the internet, so the block at the end stops it. The log shows the same. Apply the fix if guests may open websites." },
+    ],
+  },
   "/reports/traffic": (query) => {
     const row = ([key, gigabytes, count, blocked, devices, label], i) => ({ key, label, count, blocked, devices, receivedBytes: Math.round(gigabytes * 0.93e9), sentBytes: Math.round(gigabytes * 0.07e9), first: ago(day - 17 * i), last: ago(3 + 11 * i) });
     const n = 144;

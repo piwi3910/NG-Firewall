@@ -1,5 +1,5 @@
 import { QueryCache, QueryClient, QueryClientProvider, useQueryClient } from "@tanstack/react-query";
-import { type LucideIcon, Activity, AppWindow, ArrowLeft, ArrowLeftRight, AtSign, BadgeCheck, Ban, BatteryCharging, Bell, Boxes, BrainCircuit, Bug, Building2, Cable, CalendarClock, CalendarRange, Cast, ChartNoAxesColumn, ChartPie, Clock, Clock4, Container, Cpu, Download, EthernetPort, FileSearch, Funnel, Gauge, ListFilter, Globe, HardDrive, HeartPulse, KeyRound, Layers, Layers2, List, ListChecks, LockOpen, LogOut, Map as MapIcon, MapPinned, Network, OctagonX, Plug, Puzzle, Radar, Radio, Route as RouteIcon, Save, ScanEye, ScrollText, Server, Settings, Shield, ShieldAlert, ShieldCheck, ShieldBan, SlidersHorizontal, Smartphone, Sparkles, SquareTerminal, Stethoscope, Store, Tag, Tags, Users as UsersIcon, Waypoints, Wifi, Workflow, Zap } from "lucide-react";
+import { type LucideIcon, Activity, AppWindow, ArrowLeft, ArrowLeftRight, AtSign, BadgeCheck, Ban, BatteryCharging, Bell, Boxes, BrainCircuit, Bug, Building2, Cable, CalendarClock, CalendarRange, Cast, ChartNoAxesColumn, ChartPie, Clock, Clock4, Container, Cpu, Download, EthernetPort, FileSearch, Funnel, Gauge, ListFilter, Globe, HardDrive, HeartPulse, KeyRound, Layers, Layers2, List, ListChecks, LockOpen, LogOut, Map as MapIcon, MapPinned, Network, OctagonX, Plug, Puzzle, Radar, Radio, Route as RouteIcon, Save, ScanEye, ScrollText, Server, Settings, Shield, ShieldAlert, ShieldCheck, ShieldBan, Smartphone, Sparkles, SquareTerminal, Stethoscope, Store, Tag, Tags, Users as UsersIcon, Waypoints, Wifi, Workflow, Zap } from "lucide-react";
 import { type ReactNode, StrictMode, useCallback, useEffect, useState } from "react";
 import { createRoot } from "react-dom/client";
 import { BrowserRouter, Link, Navigate, Route, Routes as Pages, useLocation } from "react-router";
@@ -11,7 +11,9 @@ import "./index.css";
 import { MainMenu, SearchButton, type Section } from "./menu";
 import { Account, TwoFactor } from "./pages/account";
 import { Audit, Devices, SignInSettings, Users } from "./pages/access";
-import { Assistant, AssistantSettings } from "./pages/assistant";
+import { Asking } from "./asking";
+import { AssistantPanel } from "./assistant";
+import { AssistantSettings } from "./pages/assistant";
 import { Apps } from "./pages/apps";
 import { Addresses, Dhcp, Interfaces, NetworkTranslation, Routes, Zones } from "./pages/collections";
 import { Central } from "./pages/central";
@@ -131,10 +133,9 @@ const menu: { to: string; label: string; icon: LucideIcon; page: ReactNode; grou
   { to: "/radius", label: "Wi-Fi accounts", icon: Wifi, page: <RadiusPage />, share: true, of: ["radius", "radiusClients", "networkAccounts"], words: "802.1x wpa enterprise" },
   { to: "/bastion", label: "SSH bastion", icon: SquareTerminal, page: <Bastion />, manage: true, share: true, of: ["bastion", "sshServers"], words: "jump host ssh proxy recordings" },
   { to: "/audit", label: "Audit record", icon: ScrollText, page: <Audit />, manage: true, words: "who changed what" },
-  { to: "/assistant", label: "Assistant", icon: Sparkles, page: <Assistant />, group: "Assistant", manage: true, words: "ai chat help llm" },
-  { to: "/assistant-settings", label: "Assistant settings", icon: SlidersHorizontal, page: <AssistantSettings />, manage: true, share: true, of: ["assistant"], words: "ai model api key" },
   { to: "/system", label: "System", icon: Settings, page: <System />, group: "Firewall itself", words: "hostname time zone keyboard language restart shut down power backup" },
   { to: "/hardware", label: "Hardware", icon: Cpu, page: <HardwarePage />, words: "health monitoring sensors cpu processor cores memory ram temperature heat fans rpm power watts voltage smart disk ssd nvme wear space network cards nic sfp errors driver firmware bios serial number programs processes" },
+  { to: "/assistant", label: "Assistant", icon: Sparkles, page: <AssistantSettings />, manage: true, share: true, of: ["assistant"], words: "ai chat help llm model api key openai compatible chatgpt claude ollama endpoint" },
   { to: "/ups", label: "Battery backup", icon: BatteryCharging, page: <Ups />, words: "power battery nut" },
   { to: "/drives", label: "Drives", icon: HardDrive, page: <Drives />, needs: "mirror", words: "raid mirror disk ssd storage" },
   { to: "/updates", label: "Updates", icon: Download, page: <Updates />, share: true, of: ["updates"], words: "upgrade version firmware rollback" },
@@ -153,7 +154,7 @@ const makers: Record<Kind, string> = {
 
 /** Pages next to the sections in the menu, and not in one. */
 const alone = ["/", "/map", "/reports", "/log", "/live"];
-const groups: Record<string, LucideIcon> = { Firewall: Shield, Publishing: Globe, Network, Diagnosis: Stethoscope, Services: Container, Access: KeyRound, Assistant: Sparkles, "Firewall itself": Settings };
+const groups: Record<string, LucideIcon> = { Firewall: Shield, Publishing: Globe, Network, Diagnosis: Stethoscope, Services: Container, Access: KeyRound, "Firewall itself": Settings };
 
 /** Leads back to where a link to these settings was, such as a policy. */
 function WayBack() {
@@ -191,6 +192,10 @@ function Shell({ user }: { user: string }) {
     await take(home.DELETE("/session")).catch(() => {});
     await cache.resetQueries();
   };
+  const [asking, setAsking] = useState(false);
+  const [conversation, setConversation] = useState("");
+  const { pathname } = useLocation();
+  const openAssistant = useCallback(() => setAsking(true), []);
   const [finding, setFinding] = useState(false);
   const openFind = useCallback(() => setFinding(true), []);
   const name = scope.kind === "own" ? (status.data?.hostname ?? "NG Firewall") : scope.name;
@@ -212,14 +217,22 @@ function Shell({ user }: { user: string }) {
     <div className="min-h-dvh md:flex">
       <MainMenu sections={sections} name={name} user={user} leave={() => void leave()} />
       <Makers value={maker}>
-      <div className="min-w-0 flex-1">
+      <Asking value={manage && !asking ? openAssistant : null}>
+      <div className="min-w-0 flex-1 xl:pr-[var(--assist)]">
         <ScopeBanner />
         {look && (
-          <div className="sticky top-0 z-20 flex min-h-[var(--bar)] flex-wrap items-center gap-x-4 gap-y-2 border-b border-line bg-panel px-4 py-1.5 md:px-6">
+          <div className="sticky top-0 z-20 flex min-h-[var(--bar)] flex-wrap items-center gap-x-4 gap-y-2 border-b border-line bg-panel px-4 py-1.5 md:px-6 lg:max-xl:pr-[calc(24px+var(--assist))]">
             <div className="hidden md:block empty:hidden md:w-48 md:empty:hidden">
               <ScopeChoice />
             </div>
-            <SearchButton onOpen={openFind} />
+            <div className="flex min-w-0 flex-1 basis-64 items-center gap-2">
+              <SearchButton onOpen={openFind} />
+              {manage && (
+                <Button className="py-2!" aria-label="Assistant" aria-expanded={asking} onClick={() => setAsking(!asking)}>
+                  <Sparkles size={15} aria-hidden /> <span className="max-md:hidden">Assistant</span>
+                </Button>
+              )}
+            </div>
             <CommitBar />
           </div>
         )}
@@ -245,12 +258,15 @@ function Shell({ user }: { user: string }) {
             {["/nat", "/published", "/policy-routes"].map((p) => (
               <Route key={p} path={p} element={<Navigate to="/policies" replace />} />
             ))}
+            <Route path="/assistant-settings" element={<Navigate to="/assistant" replace />} />
             <Route path="/alerts" element={<Navigate to="/notifications" replace />} />
             <Route path="/dns-filtering" element={<Navigate to="/dns" replace />} />
             <Route path="*" element={<PageHead title="Page not found" about="Choose a page from the menu." />} />
           </Pages>
         </main>
       </div>
+      {asking && manage && <AssistantPanel page={menu.find((m) => m.to === pathname)?.label ?? "Your account"} chosen={conversation} choose={setConversation} onClose={() => setAsking(false)} />}
+      </Asking>
       </Makers>
     </div>
   );

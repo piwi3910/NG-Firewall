@@ -1,5 +1,6 @@
-import { Check as CheckIcon, CircleCheck, CircleX, Copy, Info, TriangleAlert, X } from "lucide-react";
-import { type ButtonHTMLAttributes, type InputHTMLAttributes, type ReactNode, useEffect, useId, useLayoutEffect, useRef, useState } from "react";
+import { Check as CheckIcon, CircleCheck, CircleX, Copy, Info, Sparkles, TriangleAlert, X } from "lucide-react";
+import { type ButtonHTMLAttributes, type InputHTMLAttributes, type ReactNode, useContext, useEffect, useId, useLayoutEffect, useRef, useState } from "react";
+import { Asking } from "./asking";
 
 const looks = {
   main: "az-btn--primary",
@@ -178,6 +179,7 @@ export const Cell = ({ children, className = "" }: { children?: ReactNode; class
 /** wide is for forms with many inputs. */
 export function Dialog({ title, onClose, children, side = false, wide = false }: { title: string; onClose: () => void; children: ReactNode; side?: boolean; wide?: boolean }) {
   const ref = useRef<HTMLDialogElement>(null);
+  const ask = useContext(Asking);
   useEffect(() => {
     ref.current?.showModal();
   }, []);
@@ -195,13 +197,20 @@ export function Dialog({ title, onClose, children, side = false, wide = false }:
         ref.current?.close();
       }}
       onCancel={(e) => e.target !== ref.current && e.stopPropagation()}
-      className={`p-0 ${side ? "az-drawer mr-0 ml-auto h-dvh max-h-none w-full max-w-xl" : `az-modal m-auto max-h-[94dvh] w-full p-0 ${wide ? "max-w-[min(1080px,calc(100vw-24px))]" : "max-w-[min(570px,calc(100vw-24px))]"}`} not-open:hidden`}
+      className={`p-0 ${side ? "az-drawer right-[var(--assist)] mr-0 ml-auto h-dvh max-h-none w-full max-w-[min(36rem,calc(100vw-var(--assist)))]" : `az-modal right-[var(--assist)] m-auto max-h-[94dvh] w-full p-0 ${wide ? "max-w-[min(1080px,calc(100vw-24px-var(--assist)))]" : "max-w-[min(570px,calc(100vw-24px-var(--assist)))]"}`} not-open:hidden`}
     >
       <div className="sticky top-0 z-10 flex w-full items-center justify-between gap-4 border-b border-line bg-raised px-6 py-3">
         <h2 className="text-lg font-semibold">{title}</h2>
-        <IconButton label="Close" onClick={() => ref.current?.close()}>
-          <X size={18} />
-        </IconButton>
+        <div className="flex shrink-0 gap-1">
+          {ask && (
+            <IconButton label="Ask the assistant" onClick={ask}>
+              <Sparkles size={16} />
+            </IconButton>
+          )}
+          <IconButton label="Close" onClick={() => ref.current?.close()}>
+            <X size={18} />
+          </IconButton>
+        </div>
       </div>
       <div className={`w-full p-6 ${side ? "min-h-0 flex-1 overflow-auto" : ""}`}>{children}</div>
     </dialog>

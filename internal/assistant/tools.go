@@ -12,8 +12,6 @@ import (
 	"time"
 	"unicode/utf8"
 
-	"github.com/anthropics/anthropic-sdk-go/v2"
-
 	"github.com/piwi3910/NG-Firewall/internal/api"
 	"github.com/piwi3910/NG-Firewall/internal/conf"
 	"github.com/piwi3910/NG-Firewall/internal/model"
@@ -22,11 +20,12 @@ import (
 
 const maxResult = 60_000 // bytes
 
-func tool(name, about string, required []string, properties map[string]any) anthropic.BetaToolUnionParam {
-	return anthropic.BetaToolUnionParam{OfTool: &anthropic.BetaToolParam{
-		Name: name, Description: anthropic.String(about),
-		InputSchema: anthropic.BetaToolInputSchemaParam{Properties: properties, Required: required},
-	}}
+func tool(name, about string, required []string, properties map[string]any) toolParam {
+	p := map[string]any{"type": "object", "properties": properties}
+	if len(required) > 0 {
+		p["required"] = required
+	}
+	return toolParam{Type: "function", Function: function{Name: name, Description: about, Parameters: p}}
 }
 
 func text(about string) map[string]any { return map[string]any{"type": "string", "description": about} }
@@ -37,10 +36,11 @@ func number(about string) map[string]any {
 
 // toolParams are all functions of the model. None of them changes anything on
 // the firewall or sends anything elsewhere.
-var toolParams = []anthropic.BetaToolUnionParam{
+var toolParams = []toolParam{
 	tool("show_configuration", "Shows the running configuration, or a part of it, as the commands that build it.", nil, map[string]any{
 		"path": text(`Words of the part to show, such as "policy" or "interface eth0". Empty shows all`),
 	}),
+	tool("show_draft", "Shows the changes in the draft that are not committed yet, and what is wrong with them.", nil, map[string]any{}),
 	tool("describe_settings", "Explains the settings that exist at a place in the configuration: their words, meaning and values.", nil, map[string]any{
 		"path": text(`Words without names of entries, such as "policy" or "interface wireguard peer". Empty lists the top level`),
 	}),
@@ -115,6 +115,11 @@ func (m *Manager) use(ctx context.Context, c *conversation, set api.Assistant, n
 			step("Read the configuration of %s", in.Path)
 		}
 		return data(out)
+
+	case "show_draft":
+		d := m.engine.Draft()
+		step("Read the changes that are not committed")
+		return data(map[string]any{"changes": d.Changes, "problems": d.Problems})
 
 	case "describe_settings":
 		var in struct{ Path string }

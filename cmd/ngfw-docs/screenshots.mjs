@@ -185,6 +185,16 @@ const special = {
     await dialog().screenshot({ path: file });
     calm = true;
   },
+  /** The assistant next to a page, with an example of an answer. */
+  async _panel(file) {
+    await open("policies");
+    await page.getByRole("button", { name: "Assistant", exact: true }).click();
+    await page.getByRole("button", { name: /^Why does the guest/ }).click();
+    await page.getByText("Proposed fix").waitFor();
+    await page.setViewportSize({ width: 1440, height: 860 });
+    await page.waitForTimeout(150);
+    await page.screenshot({ path: file });
+  },
   /** What the log offers to do about a connection. */
   async _block(file) {
     await open("log?kind=connection&event=9");

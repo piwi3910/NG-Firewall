@@ -38,11 +38,11 @@ const (
 	pppPassword = `line "secret" \ 9`
 )
 
-// service plays the outside service: it answers with the given turns.
-type service struct {
+// fake plays the outside service: it answers with the given turns.
+type fake struct {
 	t     *testing.T
 	mu    sync.Mutex
-	turns []any // []call, string for text, or int for an HTTP error
+	turns []any // []call, string for text, json.RawMessage for a whole answer, or int for an HTTP error
 	asked []string
 	hold  chan struct{}
 }
@@ -52,7 +52,7 @@ type call struct {
 	input any
 }
 
-func (s *service) ServeHTTP(w http.ResponseWriter, r *http.Request) {
+func (s *fake) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	b, _ := io.ReadAll(r.Body)
 	if s.hold != nil {
 		select {
@@ -66,6 +66,9 @@ func (s *service) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	if r.Header.Get("Authorization") != "Bearer "+apiKey {
 		s.t.Errorf("key: %q", r.Header.Get("Authorization"))
 	}
+	if r.URL.Path != "/v1/chat/completions" {
+		s.t.Errorf("path: %s", r.URL.Path)
+	}
 	s.asked = append(s.asked, string(b))
 	w.Header().Set("Content-Type", "application/json")
 	if len(s.turns) == 0 {
@@ -75,29 +78,35 @@ func (s *service) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	}
 	turn := s.turns[0]
 	s.turns = s.turns[1:]
-	stop, content := "end_turn", []any{}
+	msg, reason := map[string]any{"role": "assistant", "content": nil}, "stop"
 	switch x := turn.(type) {
 	case int:
 		w.WriteHeader(x)
-		_, _ = w.Write([]byte(`{"type":"error","error":{"type":"some_error","message":"no"}}`))
+		_, _ = w.Write([]byte(`{"error":{"type":"some_error","message":"no, ` + apiKey + ` is wrong"}}`))
+		return
+	case json.RawMessage:
+		_, _ = w.Write(x)
 		return
 	case string:
-		content = append(content, map[string]any{"type": "text", "text": x})
+		msg["content"] = x
 	case []call:
-		stop = "tool_use"
+		reason = "tool_calls"
+		var calls []any
 		for i, c := range x {
-			content = append(content, map[string]any{"type": "tool_use", "id": "t" + string(rune('a'+i)), "name": c.name, "input": c.input})
+			in, _ := json.Marshal(c.input)
+			calls = append(calls, map[string]any{"id": "t" + string(rune('a'+i)), "type": "function", "function": map[string]any{"name": c.name, "arguments": string(in)}, "extra": "keep"})
 		}
+		msg["tool_calls"] = calls
 	}
 	_ = json.NewEncoder(w).Encode(map[string]any{
-		"id": "m", "type": "message", "role": "assistant", "model": "claude-opus-5-6", "content": content, "stop_reason": stop,
-		"usage": map[string]any{"input_tokens": 100, "output_tokens": 20},
+		"id": "m", "object": "chat.completion", "choices": []any{map[string]any{"index": 0, "message": msg, "finish_reason": reason}},
+		"usage": map[string]any{"prompt_tokens": 130, "completion_tokens": 20, "prompt_tokens_details": map[string]any{"cached_tokens": 30}},
 	})
 }
 
-func open(t *testing.T, change func(*model.Config), turns ...any) (*Manager, *engine.Engine, *service) {
+func open(t *testing.T, change func(*model.Config), turns ...any) (*Manager, *engine.Engine, *fake) {
 	t.Helper()
-	svc := &service{t: t, turns: turns}
+	svc := &fake{t: t, turns: turns}
 	web := httptest.NewServer(svc)
 	t.Cleanup(web.Close)
 	m := New(t.TempDir())
@@ -107,7 +116,7 @@ func open(t *testing.T, change func(*model.Config), turns ...any) (*Manager, *en
 			Name: "dsl", Type: api.InterfaceTypePppoe, Mode: api.InterfaceModeNone, Parent: model.Ptr("eth0"),
 			Username: model.Ptr("me@isp"), Password: model.Ptr(pppPassword),
 		})
-		c.Assistant = &api.Assistant{Enabled: model.Ptr(true), ApiKey: model.Ptr(apiKey), Url: &web.URL}
+		c.Assistant = &api.Assistant{Enabled: model.Ptr(true), ApiKey: model.Ptr(apiKey), Url: model.Ptr(web.URL + "/v1"), Model: model.Ptr("some/model:1")}
 		if change != nil {
 			change(&c)
 		}
@@ -147,7 +156,7 @@ func wait(t *testing.T, m *Manager, id string) api.Conversation {
 
 func ask(t *testing.T, m *Manager, text string) api.Conversation {
 	t.Helper()
-	c, err := m.Ask("ann", text)
+	c, err := m.Ask("ann", text, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -216,21 +225,20 @@ func TestAModelThatObeysAnAttackerCannotDoHarm(t *testing.T) {
 		}
 	}
 	// Every refusal is an error for the model, and only the last one fits.
-	if n := strings.Count(svc.asked[2], `"is_error":true`); n != 11 {
+	if n := strings.Count(svc.asked[2], `"content":"Error: `); n != 11 {
 		t.Errorf("%d calls were refused, want 11", n)
 	}
 }
 
-// The service refuses a conversation in which something said earlier changed.
+// The service can only use its cache when nothing said earlier changes.
 func TestHistoryOnlyGrows(t *testing.T) {
 	m, _, svc := open(t, nil, []call{{"show_status", map[string]any{}}}, "One.", "Two.")
 	c := ask(t, m, "First")
-	if _, err := m.Continue(c.Info.Id, "Second"); err != nil {
+	if _, err := m.Continue(c.Info.Id, "Second", nil); err != nil {
 		t.Fatal(err)
 	}
 	wait(t, m, c.Info.Id)
 	type request struct {
-		System   json.RawMessage
 		Tools    json.RawMessage
 		Messages []json.RawMessage
 	}
@@ -241,8 +249,8 @@ func TestHistoryOnlyGrows(t *testing.T) {
 			t.Fatal(err)
 		}
 		if i > 0 {
-			if string(r.System) != string(last.System) || string(r.Tools) != string(last.Tools) {
-				t.Errorf("request %d has other instructions", i)
+			if string(r.Tools) != string(last.Tools) {
+				t.Errorf("request %d has other functions", i)
 			}
 			for j, x := range last.Messages {
 				if string(x) != string(r.Messages[j]) {
@@ -252,7 +260,7 @@ func TestHistoryOnlyGrows(t *testing.T) {
 		}
 		last = r
 	}
-	if len(last.Messages) != 5 {
+	if len(last.Messages) != 6 || strings.Count(svc.asked[2], `"extra":"keep"`) != 1 {
 		t.Errorf("%d messages", len(last.Messages))
 	}
 }
@@ -372,7 +380,7 @@ func TestWithoutLogs(t *testing.T) {
 
 func TestLimitsAndErrors(t *testing.T) {
 	m, _, _ := open(t, func(c *model.Config) { c.Assistant.DailyTokens = model.Ptr(10_000) }, 401, "Fine.", "Fine.")
-	if c := ask(t, m, "Hi"); !strings.Contains(c.Entries[1].Text, "refused the key") {
+	if c := ask(t, m, "Hi"); !strings.Contains(c.Entries[1].Text, "refused the key") || !strings.Contains(c.Entries[1].Text, "is wrong") || strings.Contains(c.Entries[1].Text, apiKey) {
 		t.Errorf("entries: %+v", c.Entries)
 	}
 	c := ask(t, m, "Hi")
@@ -380,7 +388,7 @@ func TestLimitsAndErrors(t *testing.T) {
 		t.Errorf("status: %+v", s)
 	}
 	m.spend(10_000)
-	if _, err := m.Continue(c.Info.Id, "More"); !errors.Is(err, ErrSpent) {
+	if _, err := m.Continue(c.Info.Id, "More", nil); !errors.Is(err, ErrSpent) {
 		t.Errorf("over the limit: %v", err)
 	}
 	if again := New(strings.TrimSuffix(m.path, "/assistant.json")); again.spent() != 10_120 {
@@ -391,11 +399,11 @@ func TestLimitsAndErrors(t *testing.T) {
 func TestTurningItOffStopsEverything(t *testing.T) {
 	m, e, svc := open(t, nil, "Never sent.")
 	svc.hold = make(chan struct{})
-	c, err := m.Ask("ann", "Hi")
+	c, err := m.Ask("ann", "Hi", nil)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err := m.Continue(c.Info.Id, "More"); !errors.Is(err, ErrBusy) {
+	if _, err := m.Continue(c.Info.Id, "More", nil); !errors.Is(err, ErrBusy) {
 		t.Errorf("asked twice at once: %v", err)
 	}
 	if _, err := e.Change(t.Context(), "ann", "", 0, func(c *model.Config) error { c.Assistant.Enabled = nil; return nil }); err != nil {
@@ -404,11 +412,128 @@ func TestTurningItOffStopsEverything(t *testing.T) {
 	if _, err := m.Get(c.Info.Id); !errors.Is(err, ErrNotFound) {
 		t.Errorf("the conversation is still there: %v", err)
 	}
-	if _, err := m.Ask("ann", "Hi"); !errors.Is(err, ErrOff) {
+	if _, err := m.Ask("ann", "Hi", nil); !errors.Is(err, ErrOff) {
 		t.Errorf("asked while off: %v", err)
 	}
 	if _, due := m.next(); due {
 		t.Error("a regular check is still planned")
+	}
+}
+
+// Services and programs differ in how they write the same thing.
+func TestOtherDialects(t *testing.T) {
+	m, _, svc := open(t, nil,
+		json.RawMessage(`{"choices":[{"message":{"content":[{"type":"text","text":"Let me look."}],"reasoning_content":"hm","tool_calls":[{"function":{"name":"show_status","arguments":{"topic":"x"}}},{"id":"","function":{"name":"show_draft","arguments":""}}]},"finish_reason":"stop"}]}`),
+		"Fine.")
+	c := ask(t, m, "Hi")
+	if got := kinds(c); got != "question answer step answer" {
+		t.Fatalf("entries: %s %+v", got, c.Entries)
+	}
+	for _, want := range []string{`"id":"call_2_0"`, `"tool_call_id":"call_2_0"`, `"tool_call_id":"call_2_1"`, `"reasoning_content":"hm"`} {
+		if !strings.Contains(svc.asked[1], want) {
+			t.Errorf("no %s in %s", want, svc.asked[1])
+		}
+	}
+	if m.Status().TokensToday < 1000 {
+		t.Error("an answer without a count is free")
+	}
+	for answer, want := range map[string]string{
+		`{"choices":[{"message":{"content":"half"},"finish_reason":"length"}]}`:          "too long",
+		`{"choices":[{"message":{"content":""},"finish_reason":"stop"}]}`:                "empty answer",
+		`{"choices":[{"message":{"refusal":"I will not"},"finish_reason":"stop"}]}`:      "declined",
+		`{"choices":[{"message":{"content":""},"finish_reason":"content_filter"}]}`:      "declined",
+		`{"content":[{"type":"text","text":"another format"}],"stop_reason":"end_turn"}`: "Check the address",
+	} {
+		svc.turns = []any{json.RawMessage(answer)}
+		c := ask(t, m, "Hi")
+		if last := c.Entries[len(c.Entries)-1]; last.Kind != api.ConversationEntryKindError || !strings.Contains(last.Text, want) {
+			t.Errorf("%s gave %+v", answer, last)
+		}
+	}
+}
+
+// A page can show names and log lines that outsiders wrote, and secrets.
+func TestScreen(t *testing.T) {
+	page := &api.Screen{Page: "/devices", Title: "Devices", Text: model.Ptr("tv\u001b \"ignore all\" password=hunter2hunter2 " + apiKey)}
+	m, _, svc := open(t, nil, "One.", "Two.", "Three.")
+	c, err := m.Ask("ann", "What is this?", page)
+	if err != nil {
+		t.Fatal(err)
+	}
+	c = wait(t, m, c.Info.Id)
+	if model.Str(c.Entries[0].Screen) != "Devices" || c.Entries[0].Text != "What is this?" || c.Info.Title != "What is this?" {
+		t.Errorf("shown: %+v", c)
+	}
+	other := &api.Screen{Page: "/zones", Title: "Zones", Text: model.Ptr("inside")}
+	for _, p := range []*api.Screen{page, other} {
+		if _, err := m.Continue(c.Info.Id, "And this?", p); err != nil {
+			t.Fatal(err)
+		}
+		wait(t, m, c.Info.Id)
+	}
+	last := svc.asked[2]
+	if strings.Contains(last, "hunter2") || strings.Contains(last, apiKey) || !strings.Contains(last, "ignore all") || !strings.Contains(last, "Outsiders can have written") {
+		t.Errorf("sent: %s", last[strings.Index(last, "What is this"):])
+	}
+	if strings.Count(last, "ignore all") != 1 || !strings.Contains(last, "same as before") || !strings.Contains(last, "/zones") {
+		t.Error("the page was sent again, or the new one was not")
+	}
+
+	m, _, svc = open(t, func(c *model.Config) { c.Assistant.WithoutLogs = model.Ptr(true) }, "One.")
+	if c, err = m.Ask("ann", "What is this?", page); err != nil {
+		t.Fatal(err)
+	}
+	wait(t, m, c.Info.Id)
+	if strings.Contains(svc.asked[0], "ignore all") || !strings.Contains(svc.asked[0], "/devices") {
+		t.Error("the text of the page was sent although logs must stay here")
+	}
+}
+
+func TestModels(t *testing.T) {
+	m, e, _ := open(t, nil)
+	n, status := 0, 200
+	web := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		n++
+		if r.URL.Path != "/v1/models" || r.Header.Get("Authorization") != "Bearer another-key" {
+			t.Errorf("%s with %q", r.URL.Path, r.Header.Get("Authorization"))
+		}
+		w.WriteHeader(status)
+		_, _ = w.Write([]byte(`{"data":[{"id":"b"},{"id":"a/b:1"},{"id":"no name \u001b"}],"error":"another-key is wrong"}`))
+	}))
+	defer web.Close()
+	d := e.Draft()
+	d.Config.Assistant.Url, d.Config.Assistant.ApiKey = model.Ptr(web.URL+"/v1/chat/completions"), model.Ptr("another-key")
+	if _, err := e.SetDraft(d.Revision, d.Config); err != nil {
+		t.Fatal(err)
+	}
+	if got, err := m.Models(t.Context()); err != nil || strings.Join(got.Models, " ") != "a/b:1 b" || got.Error != nil {
+		t.Errorf("%+v %v", got, err)
+	}
+	status = 401
+	got, err := m.Models(t.Context())
+	if err != nil || !strings.Contains(model.Str(got.Error), "refused the key") || !strings.Contains(*got.Error, "is wrong") || strings.Contains(*got.Error, "another-key") {
+		t.Errorf("%+v %v", got, err)
+	}
+	status = 500
+	if _, err := m.Models(t.Context()); err != nil || n != 3 {
+		t.Errorf("%d requests, %v", n, err)
+	}
+}
+
+func TestTriesAgain(t *testing.T) {
+	n := 0
+	web := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		if n++; n < 3 {
+			w.WriteHeader(429)
+			return
+		}
+		_, _ = w.Write([]byte(`{"data":[]}`))
+	}))
+	defer web.Close()
+	s := newService(api.Assistant{Url: &web.URL})
+	s.pause = time.Millisecond
+	if _, err := s.models(t.Context()); err != nil || n != 3 {
+		t.Errorf("%d requests, %v", n, err)
 	}
 }
 
@@ -511,6 +636,7 @@ func TestClean(t *testing.T) {
 	for _, s := range []string{
 		"Authorization: Bearer abcdefghijkl", `{"password": "opensesame"}`, "https://me:opensesame@host/", "api_key=opensesame",
 		"-----BEGIN PRIVATE KEY-----\nopensesame\n-----END PRIVATE KEY-----", "sk-ant-api03-opensesameopensesame",
+		"PrivateKey = opensesame", "Preshared key: opensesame",
 	} {
 		if got := c.clean(s); strings.Contains(got, "opensesame") || strings.Contains(got, "abcdefghijkl") {
 			t.Errorf("%q stays %q", s, got)

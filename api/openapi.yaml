@@ -2586,6 +2586,19 @@ paths:
             application/json:
               schema: { $ref: '#/components/schemas/AssistantStatus' }
         default: { $ref: '#/components/responses/Error' }
+  /assistant/models:
+    get:
+      operationId: getAssistantModels
+      tags: [status]
+      summary: Models of the service in the draft
+      description: Asks the service with the address and key in the draft, so it also shows whether they work.
+      responses:
+        '200':
+          description: Names of the models, or what went wrong
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/AssistantModels' }
+        default: { $ref: '#/components/responses/Error' }
   /assistant/conversations:
     post:
       operationId: askAssistant
@@ -5921,18 +5934,19 @@ components:
         and keys do not
       properties:
         enabled: { type: boolean, description: Use the assistant }
-        apiKey: { type: string, format: password, x-cli-name: api-key, description: Key for the Claude API }
-        model: { type: string, description: Model to use. Empty means claude-opus-5-6 }
-        url: { type: string, description: 'Address of the service, such as a gateway of your own that speaks the Claude API. Empty means the service of Anthropic' }
+        url: { type: string, description: 'Address of any service that speaks the Chat Completions API of OpenAI, such as https://api.openai.com/v1. A program on your own network can also have an address like http://192.168.1.20:11434/v1' }
+        apiKey: { type: string, format: password, x-cli-name: api-key, description: Key for the service. A program of your own may need none }
+        model: { type: string, description: Name of the model as the service calls it. It must be able to call functions }
         withoutLogs: { type: boolean, x-cli-name: without-logs, description: Never send log lines or the audit record }
         checkHours: { type: integer, minimum: 1, maximum: 720, x-cli-name: check-hours, description: Look for problems by itself every so many hours. Empty means only when asked }
         dailyTokens: { type: integer, minimum: 10000, maximum: 100000000, x-cli-name: daily-tokens, description: 'Stop for the day after this many tokens, which limits the cost. Empty means 1000000' }
     AssistantStatus:
       type: object
-      required: [enabled, model, tokensToday, dailyTokens, conversations]
+      required: [enabled, model, withoutLogs, tokensToday, dailyTokens, conversations]
       properties:
         enabled: { type: boolean }
         model: { type: string }
+        withoutLogs: { type: boolean, description: 'Log lines stay here, and so does the text of pages' }
         tokensToday: { type: integer }
         dailyTokens: { type: integer }
         lastCheck: { type: string, format: date-time, description: When the last regular check started }
@@ -5967,7 +5981,8 @@ components:
           enum: [question, answer, step, problem, proposal, error]
           description: step is something the assistant looked at, and so was sent to the outside service
         time: { type: string, format: date-time }
-        text: { type: string, description: Plain text. For everything but question and error it comes from the outside service }
+        screen: { type: string, description: The page that was open when it was asked }
+        text: { type: string, description: Plain text. For everything but question it comes from the outside service, and an error can quote it }
         severity: { type: string, enum: [high, medium, low] }
         proposal: { $ref: '#/components/schemas/Proposal' }
     Proposal:
@@ -5993,6 +6008,21 @@ components:
       required: [text]
       properties:
         text: { type: string, maxLength: 8000 }
+        screen: { $ref: '#/components/schemas/Screen' }
+    Screen:
+      type: object
+      description: What the user looks at while asking, so that the question can be about it
+      required: [page, title]
+      properties:
+        page: { type: string, maxLength: 500, description: Address of the page in the web interface }
+        title: { type: string, maxLength: 500, description: 'Name of the page, and of the dialog that is open on it' }
+        text: { type: string, maxLength: 20000, description: What it shows. Not used when logs must stay on the firewall }
+    AssistantModels:
+      type: object
+      required: [models]
+      properties:
+        models: { type: array, items: { type: string } }
+        error: { type: string, description: Why the service did not answer }
     ApplyRequest:
       type: object
       properties:

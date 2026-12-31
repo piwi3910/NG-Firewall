@@ -2936,6 +2936,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/assistant/models": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Models of the service in the draft
+         * @description Asks the service with the address and key in the draft, so it also shows whether they work.
+         */
+        get: operations["getAssistantModels"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/assistant/conversations": {
         parameters: {
             query?: never;
@@ -6321,15 +6341,15 @@ export interface components {
         Assistant: {
             /** @description Use the assistant */
             enabled?: boolean;
+            /** @description Address of any service that speaks the Chat Completions API of OpenAI, such as https://api.openai.com/v1. A program on your own network can also have an address like http://192.168.1.20:11434/v1 */
+            url?: string;
             /**
              * Format: password
-             * @description Key for the Claude API
+             * @description Key for the service. A program of your own may need none
              */
             apiKey?: string;
-            /** @description Model to use. Empty means claude-opus-5-6 */
+            /** @description Name of the model as the service calls it. It must be able to call functions */
             model?: string;
-            /** @description Address of the service, such as a gateway of your own that speaks the Claude API. Empty means the service of Anthropic */
-            url?: string;
             /** @description Never send log lines or the audit record */
             withoutLogs?: boolean;
             /** @description Look for problems by itself every so many hours. Empty means only when asked */
@@ -6340,6 +6360,8 @@ export interface components {
         AssistantStatus: {
             enabled: boolean;
             model: string;
+            /** @description Log lines stay here, and so does the text of pages */
+            withoutLogs: boolean;
             tokensToday: number;
             dailyTokens: number;
             /**
@@ -6374,7 +6396,9 @@ export interface components {
             kind: "question" | "answer" | "step" | "problem" | "proposal" | "error";
             /** Format: date-time */
             time: string;
-            /** @description Plain text. For everything but question and error it comes from the outside service */
+            /** @description The page that was open when it was asked */
+            screen?: string;
+            /** @description Plain text. For everything but question it comes from the outside service */
             text: string;
             /** @enum {string} */
             severity?: "high" | "medium" | "low";
@@ -6394,6 +6418,21 @@ export interface components {
         };
         Question: {
             text: string;
+            screen?: components["schemas"]["Screen"];
+        };
+        /** @description What the user looks at while asking, so that the question can be about it */
+        Screen: {
+            /** @description Address of the page in the web interface */
+            page: string;
+            /** @description Name of the page, and of the dialog that is open on it */
+            title: string;
+            /** @description What it shows. Not used when logs must stay on the firewall */
+            text?: string;
+        };
+        AssistantModels: {
+            models: string[];
+            /** @description Why the service did not answer */
+            error?: string;
         };
         ApplyRequest: {
             /** @description Return to the previous version unless confirmed within this time. 0 keeps the change at once */
@@ -13733,6 +13772,27 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["AssistantStatus"];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    getAssistantModels: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Names of the models, or what went wrong */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AssistantModels"];
                 };
             };
             default: components["responses"]["Error"];
