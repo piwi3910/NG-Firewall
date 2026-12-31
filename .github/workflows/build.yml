@@ -82,7 +82,7 @@ jobs:
         run: REAL_LISTS=yes go test -count=1 -v -run RealLists ./internal/websites
       - name: Generated code matches the API specification
         run: make generate && git diff --exit-code
-      - run: shellcheck packaging/build-*.sh packaging/files/take-over packaging/files/harden packaging/files/cloudflared-net packaging/files/ups-cut packaging/files/update-grub packaging/files/initramfs-trial packaging/modules/distroless packaging/modules/platform/stop-containers packaging/modules/platform/stop-containerd iso/*.sh test/iso/*.sh
+      - run: shellcheck packaging/build-*.sh packaging/files/take-over packaging/files/harden packaging/files/cloudflared-net packaging/files/ups-cut packaging/files/update-grub packaging/files/initramfs-trial packaging/modules/distroless packaging/modules/platform/stop-containers packaging/modules/platform/stop-containerd test/security/*.sh iso/*.sh test/iso/*.sh
       - run: shellcheck -x iso/board/build.sh
       - uses: actions/upload-artifact@v7
         with: { name: web, path: web/dist }
@@ -214,6 +214,13 @@ jobs:
             iso/build-update.sh $VERSION build/notes &&
             rm build/update.key &&
             test/iso/updates.sh $VERSION"
+      # The list of weaknesses changes every day, so each minor release and
+      # nightly build looks again. A fix that Debian has and this build lacks fails it.
+      - name: No known weaknesses in the packages and images
+        if: matrix.arch == 'amd64' && (github.event_name != 'pull_request' && github.event_name != 'push' || endsWith(github.ref_name, '.0'))
+        run: |
+          go install golang.org/x/vuln/cmd/govulncheck@v1.11.0
+          test/security/known.py build/update-amd64/packages --govulncheck "$(go env GOPATH)/bin/govulncheck"
       # On its own and not in a zip, because programs that write sticks can't use one with several files.
       - uses: actions/upload-artifact@v7
         if: needs.plan.outputs.install == 'true'

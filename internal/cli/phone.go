@@ -77,7 +77,7 @@ func (c *CLI) phone(ctx context.Context, ws []string) error {
 		return err
 	}
 	fmt.Fprintf(c.Out, "# Settings for %s. They are shown only now\n%s\n", v.Name, or(v.Config, ""))
-	if err := drawQR(c.Out, or(v.Config, "")); err != nil {
+	if err := drawQR(c.colours(), or(v.Config, "")); err != nil {
 		return err
 	}
 	fmt.Fprintln(c.Out, "Install the WireGuard app, tap + and scan this code. The device can connect now")

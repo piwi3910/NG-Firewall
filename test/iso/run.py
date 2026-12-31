@@ -513,6 +513,18 @@ def hardened(con):
     print(con.run("df -h / /var/log /var/lib/ngfw; dpkg-query -W | wc -l; dpkg-query -W -f '${Installed-Size} ${Package}\\n' | sort -rn | head -25 | paste -sd' '; systemd-analyze security --no-pager | grep -e ngfw -e ssh -e snmp | cut -c1-60")[1], flush=True)
 
 
+def attacked(con):
+    """Tries known kinds of attacks on the web interface and API, from an address
+    of its own, because the firewall blocks it."""
+    memory = lambda: int(con.run("ps -o rss= -p $(systemctl show -p MainPID --value ngfwd)")[1].split()[-1]) // 1024
+    before = memory()
+    sh("ip", "addr", "replace", "192.168.1.66/24", "dev", "ngfwlan")
+    sh(sys.executable, os.path.join(os.path.dirname(os.path.abspath(__file__)), "../security/attack.py"), "192.168.1.1", ADMIN, "--from", "192.168.1.66")
+    sh("ip", "addr", "del", "192.168.1.66/24", "dev", "ngfwlan")
+    after = memory()
+    assert after < before + 150, f"strangers use up the memory: {before} MB before, {after} MB after"
+
+
 def shells(con, token):
     """Users of the firewall get its command line on the console and with SSH.
     Only root gets a shell."""
@@ -1432,6 +1444,7 @@ def main():
             updates(con, token)
             con.login()
             hardened(con)
+        attacked(con)
         code, out = con.run("journalctl -q -k --grep 'apparmor=.DENIED' --no-pager -o cat | grep -v unconfined | cut -c1-300 | sort | uniq -c | tail -20 | tee /tmp/denied; test ! -s /tmp/denied")
         assert code == 0, "AppArmor keeps services from working: " + out
         print("PASS", flush=True)

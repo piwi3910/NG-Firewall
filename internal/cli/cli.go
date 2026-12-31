@@ -52,7 +52,7 @@ func (e *apiError) Error() string {
 			s += fmt.Sprintf("\n  %s: %s", conf.PathWords(p.Path), p.Message)
 		}
 	}
-	return s
+	return harmless(s)
 }
 
 // read decodes an answer into v.
@@ -140,6 +140,9 @@ func (c *CLI) Run(ctx context.Context, line string) (bool, error) {
 	ws, err := conf.Split(line)
 	if err != nil || len(ws) == 0 {
 		return true, err
+	}
+	if _, ok := c.Out.(plain); !ok {
+		c.Out = plain{c.Out}
 	}
 	run := c.operational
 	if c.configuring {

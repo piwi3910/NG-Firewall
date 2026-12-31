@@ -61,7 +61,11 @@ import (
 	"github.com/piwi3910/NG-Firewall/internal/websites"
 )
 
-const maxBody = 16 << 20
+const (
+	maxBody = 16 << 20
+	// For who cannot change the configuration. The largest is the answer of a SAML service.
+	maxSmall = 256 << 10
+)
 
 // Server implements the API.
 type Server struct {
@@ -265,7 +269,25 @@ func (s *Server) routes() http.Handler {
 			writeError(w, fail(http.StatusBadRequest, "The request is not valid: %v", err))
 		},
 	})
-	return withUploads(routes, http.MaxBytesHandler(routes, maxBody))
+	return early(withUploads(routes, http.MaxBytesHandler(routes, maxBody)))
+}
+
+// early turns away who may not send a request before its body is read. A few
+// megabytes of JSON can need hundreds of times as much memory once they are
+// configuration, so a stranger could take the whole memory of the firewall.
+func early(next http.Handler) http.Handler {
+	small := http.MaxBytesHandler(next, maxSmall)
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		c := from(r.Context())
+		switch {
+		case !c.signedIn && !openPath(r.URL.Path):
+			writeError(w, fail(http.StatusUnauthorized, "Sign in first"))
+		case !c.signedIn, c.Rights&(model.Operate|model.Objects|model.Manage) == 0:
+			small.ServeHTTP(w, r)
+		default:
+			next.ServeHTTP(w, r)
+		}
+	})
 }
 
 // Handler returns the handler for HTTPS, or for the local socket.
