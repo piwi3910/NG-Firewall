@@ -82,6 +82,7 @@ nav:
       - Monitoring and alerts: monitoring.md
       - Telemetry: telemetry.md
       - Updates: updates.md
+      - Mirrored drives: drives.md
       - Cluster: cluster.md
       - Central management: central-management.md
       - Assistant: assistant.md

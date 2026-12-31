@@ -2,10 +2,10 @@ package cli
 
 import (
 	"context"
-	"errors"
 	"fmt"
 	"io"
 	"slices"
+	"strconv"
 	"strings"
 	"time"
 
@@ -311,9 +311,13 @@ func (c *CLI) log(ctx context.Context, ws []string) error {
 	for _, w := range ws {
 		k, err := conf.Pick(w, []string{"follow", "ips", "policy", "threat", "web", "system"})
 		switch {
-		case err != nil && q.Search != nil:
-			return errors.New("use: show log [follow] [ips|policy|threat|web|system] [<text>]")
 		case err != nil:
+			if strings.Contains(w, " ") {
+				w = strconv.Quote(w)
+			}
+			if q.Search != nil {
+				w = *q.Search + " " + w
+			}
 			q.Search = &w
 		case k == "follow":
 			follow = true
