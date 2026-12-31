@@ -3484,9 +3484,9 @@ def t_published():
     assert not reaches("wan", "203.0.113.2", 443, timeout=1), "port 443 stays open"
 
     # A certificate that someone brings, with the files in any order.
-    sh(f"""cd {tmp} && openssl req -x509 -newkey ec -pkeyopt ec_paramgen_curve:prime256v1 -nodes -days 9 -subj /CN=own-authority -keyout ca.key -out ca.pem
+    sh(f"""cd {tmp} && openssl req -x509 -newkey ec -pkeyopt ec_paramgen_curve:prime256v1 -nodes -days 9 -subj /CN=own-authority -addext keyUsage=critical,keyCertSign -keyout ca.key -out ca.pem
 openssl req -newkey rsa:2048 -nodes -subj /CN=own -keyout own.key -out own.csr
-printf 'subjectAltName=DNS:own.example.test' >own.ext && openssl x509 -req -in own.csr -CA ca.pem -CAkey ca.key -CAcreateserial -days 9 -extfile own.ext -out own.pem
+printf 'subjectAltName=DNS:own.example.test\\nauthorityKeyIdentifier=keyid\\n' >own.ext && openssl x509 -req -in own.csr -CA ca.pem -CAkey ca.key -CAcreateserial -days 9 -extfile own.ext -out own.pem
 cat ca.pem >>roots.pem""")
     text = lambda n: open(f"{tmp}/{n}").read()
     problems = edit(lambda c: c["certificates"].append({"name": "own", "domains": [], "challenge": "upload", "chain": text("ca.pem") + text("own.pem"), "key": text("ca.key").replace("\n", " ")}))["problems"]
@@ -3535,7 +3535,8 @@ cat ca.pem >>roots.pem""")
         assert status == 301 and {k.lower(): v for k, v in headers.items()}["location"] == "https://www.example.test/a?b", (status, headers)
         assert fetch("wan", "https://443/", "other.example.test", "203.0.113.2")[0] == 0, "an unknown name was served"
 
-        assert fetch("wan", "https://443/", "own.example.test", "203.0.113.2")[0] == 200, "the uploaded certificate is not used"
+        got = fetch("wan", "https://443/", "own.example.test", "203.0.113.2")
+        assert got[0] == 200, ("the uploaded certificate is not used", got)
 
         # Inside, the same name works, and the web interface stays where it was.
         assert fetch("lan", "https://443/", "www.example.test", "203.0.113.2")[0] == 200
