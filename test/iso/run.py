@@ -837,7 +837,7 @@ def main():
 
         def tunnels():
             for cmd in ("wg show vpn0 allowed-ips | grep 10.20.0.0/16", "systemctl is-active ngfw-ipsec",
-                        "swanctl --list-conns | grep -E '^(site0|users0):' | wc -l | grep -x 2", "swanctl --list-certs | grep vpn.example.com",
+                        "swanctl --list-conns | grep -E '^(site0|users0):' | wc -l | grep -x 2", "swanctl --list-certs | grep vpn.example.com", "swanctl --list-algs | grep ML_KEM_768",
                         "networkctl list vpn0 site0 users0 --no-legend --no-pager | grep -vc unmanaged | grep -x 3",
                         "systemctl is-active ngfw-tailscale && ip link show ts0", "systemctl restart systemd-networkd; sleep 3; ip rule | grep 'lookup 52'",
                         "ip netns exec ngfw-cloudflared ping -c 1 -W 2 10.255.77.1 || ping -c 1 -W 2 10.255.77.2", "journalctl -b -u ngfw-cloudflared | grep 'Starting tunnel'",

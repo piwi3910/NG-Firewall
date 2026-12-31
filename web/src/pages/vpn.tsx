@@ -66,6 +66,18 @@ const tunnelFields: Field[] = [
     ],
     show: is("site", "users"),
   },
+  {
+    key: "postQuantum",
+    label: "Protection from quantum computers",
+    type: "choice",
+    none: "When the other side can",
+    options: () => [
+      { value: "required", label: "Always, and refuse others" },
+      { value: "off", label: "Off" },
+    ],
+    help: "Keeps traffic that somebody records today unreadable later. IPsec only",
+    show: is("site", "users"),
+  },
   { key: "networks", label: "Networks that the Tailscale network can reach", type: "list", options: fixedObjects, placeholder: "192.168.1.0/24", help: "Approve them on its admin page too", show: is("tailscale") },
   { key: "acceptRoutes", label: "Use the networks that other devices offer", type: "check", show: is("tailscale") },
   { key: "exitNode", label: "Offer to be an exit node", type: "check", help: "Other devices can then use the internet through this firewall, if a policy allows it", show: is("tailscale") },
@@ -340,7 +352,9 @@ export function Vpn() {
                               </p>
                             ))}
                       </Cell>
-                      <Cell>{e.disabled ? <Tag>off</Tag> : ended(e.expires) ? <Tag tone="warn">expired</Tag> : s ? <Tag tone={s.connected ? "good" : "plain"}>{s.connected ? "connected" : "not connected"}</Tag> : <Tag>not committed</Tag>}</Cell>
+                      <Cell>{e.disabled ? <Tag>off</Tag> : ended(e.expires) ? <Tag tone="warn">expired</Tag> : s ? <Tag tone={s.connected ? "good" : "plain"}>{s.connected ? "connected" : "not connected"}</Tag> : <Tag>not committed</Tag>}
+                        {s?.connected && s.postQuantum !== undefined && <p className="mt-1 text-xs text-soft">{s.postQuantum ? "Post-quantum keys" : "No post-quantum keys"}</p>}
+                      </Cell>
                       <Cell>{String(e.user ?? "") || "—"}</Cell>
                       <Cell>
                         <Words of={s?.addresses ?? e.networks} any="—" />

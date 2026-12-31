@@ -3178,6 +3178,8 @@ export interface components {
              * @description Last handshake of WireGuard
              */
             since?: string;
+            /** @description The keys of this IPsec connection are safe from quantum computers. Only given while it is connected */
+            postQuantum?: boolean;
             /** Format: int64 */
             rxBytes: number;
             /** Format: int64 */
@@ -4140,6 +4142,11 @@ export interface components {
              * @enum {string}
              */
             encryption?: "modern" | "compatible";
+            /**
+             * @description A second key exchange (ML-KEM) next to the usual one, so that traffic recorded today cannot be read with a quantum computer later. Preferred uses it when the other side can and is the default. Required refuses others
+             * @enum {string}
+             */
+            postQuantum?: "preferred" | "required" | "off";
             /** @description Name or address of the other firewall. Empty means it connects to this one */
             remoteAddress?: string;
             /** @description Name this firewall gives itself. Empty means its address */

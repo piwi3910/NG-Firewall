@@ -2941,6 +2941,7 @@ components:
           description: Networks or addresses inside the tunnel
           items: { type: string }
         since: { type: string, format: date-time, description: Last handshake of WireGuard, or start of the IPsec connection }
+        postQuantum: { type: boolean, description: The keys of this IPsec connection are safe from quantum computers. Only given while it is connected }
         rxBytes: { type: integer, format: int64 }
         txBytes: { type: integer, format: int64 }
     VpnClientRequest:
@@ -4059,6 +4060,7 @@ components:
       properties:
         role: { type: string, enum: [site, users], description: 'Site connects one other firewall and is the default. Users lets people connect with the VPN client of their system' }
         encryption: { type: string, enum: [modern, compatible], description: 'Modern is AES-GCM with elliptic curves. Compatible also accepts AES-CBC with SHA-256 and 2048 bit groups. Empty means modern between sites and compatible for users' }
+        postQuantum: { type: string, enum: [preferred, required, 'off'], x-cli-name: post-quantum, description: 'A second key exchange (ML-KEM) next to the usual one, so that traffic recorded today cannot be read with a quantum computer later. Preferred uses it when the other side can and is the default. Required refuses others' }
         remoteAddress: { type: string, x-ref: [addresses], x-object: host, x-cli-name: remote-address, description: Name or address of the other firewall. Empty means it connects to this one }
         localId: { type: string, x-cli-name: local-id, description: Name this firewall gives itself. Empty means its address }
         remoteId: { type: string, x-cli-name: remote-id, description: Name the other firewall gives itself. Empty means its address }
