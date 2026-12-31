@@ -5,6 +5,7 @@ import (
 	"errors"
 	"os"
 	"path/filepath"
+	"slices"
 	"strconv"
 	"strings"
 	"testing"
@@ -297,6 +298,9 @@ func TestNoFans(t *testing.T) {
 	x.link("sys/devices/nvme/nvme0/nvme0n1", "sys/devices/nvme/n")
 	x.link("sys/class/hwmon/hwmon0", "sys/devices/nvme/hwmon")
 	x.link("sys/class/hwmon/hwmon1", "sys/devices/cpu/hwmon")
+	x.put(map[string]string{"sys/devices/wifi/hwmon/name": "mt7921_phy0\n", "sys/devices/wifi/hwmon/temp1_input": "46000\n"})
+	x.link("sys/devices/wifi/hwmon/device", "sys/devices/wifi/ieee80211/phy0")
+	x.link("sys/class/hwmon/hwmon2", "sys/devices/wifi/hwmon")
 	m := New(false)
 	m.root = x.root + "/"
 	look := func() api.Hardware { m.look(time.Unix(1_800_000_000, 0)); return m.now }
@@ -304,8 +308,11 @@ func TestNoFans(t *testing.T) {
 	if len(h.Drives) != 1 || h.Drives[0].Celsius == nil || *h.Drives[0].Celsius != 38 {
 		t.Errorf("drives %+v %+v", h.Drives, h.Temperatures)
 	}
-	if h.NoFans == nil || !strings.Contains(*h.NoFans, "IT5571") || strings.Join(h.SensorChips, " ") != "k10temp nvme" {
+	if h.NoFans == nil || !strings.Contains(*h.NoFans, "IT5571") || strings.Join(h.SensorChips, " ") != "k10temp mt7921_phy0 nvme" {
 		t.Errorf("%v %v", h.NoFans, h.SensorChips)
+	}
+	if !slices.ContainsFunc(h.Temperatures, func(t api.HardwareTemperature) bool { return t.Name == "Wi-Fi card" && t.Celsius == 46 }) {
+		t.Errorf("temperatures %+v", h.Temperatures)
 	}
 	if d := h.SensorDrivers; len(d) != 2 || d[0].Loaded || *d[0].Error != "No such device" || !d[1].Loaded {
 		t.Errorf("drivers %+v", d)
