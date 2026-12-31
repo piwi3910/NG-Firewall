@@ -308,9 +308,9 @@ func (c *CLI) testBackup(ctx context.Context, ws []string) error {
 }
 
 func (c *CLI) test(ctx context.Context, ws []string) error {
-	what, err := conf.Pick(arg(ws, 0), []string{"policy", "alert", "backup"})
+	what, err := conf.Pick(arg(ws, 0), []string{"policy", "alert", "backup", "speed"})
 	if err != nil {
-		return errors.New("use: test policy|alert|backup ...")
+		return errors.New("use: test policy|alert|backup|speed ...")
 	}
 	if what == "alert" {
 		if len(ws) != 2 {
@@ -325,6 +325,9 @@ func (c *CLI) test(ctx context.Context, ws []string) error {
 	}
 	if what == "backup" {
 		return c.testBackup(ctx, ws[1:])
+	}
+	if what == "speed" {
+		return c.testSpeed(ctx, ws[1:])
 	}
 	m, err := readSettings(ws[1:], policyTestSettings)
 	if err != nil {

@@ -7,6 +7,7 @@
 | Command | Page | Shows |
 | --- | --- | --- |
 | `show status` | Overview | Health, load, memory, problems |
+| `show hardware` | Hardware | Temperatures, fans, drives, memory and network cards. See [Hardware](hardware.md) |
 | `show interfaces` | Overview | Links, addresses and traffic |
 | `show report apps week` | Reports | [Websites, apps, devices and more](reports.md) on record |
 | `show usage day` | Overview | Devices, apps and destinations with the most traffic |
