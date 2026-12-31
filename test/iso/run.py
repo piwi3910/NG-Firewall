@@ -398,7 +398,7 @@ def shells(con, token):
 
     def ssh(who, *cmd, password=None, extra=(), program="ssh", **kw):
         with_password = ["-o", "PubkeyAuthentication=no", "-o", "NumberOfPasswordPrompts=1"] if password else ["-i", key, "-o", "IdentitiesOnly=yes", "-o", "BatchMode=yes"]
-        r = subprocess.run((["sshpass", "-p", password] if password else []) + [program, "-F", "none", "-o", "StrictHostKeyChecking=no", "-o", "UserKnownHostsFile=/dev/null", "-o", "LogLevel=ERROR", *with_password, *extra,
+        r = subprocess.run((["sshpass", "-p", password] if password else []) + [program, "-F", "none", *extra, "-o", "StrictHostKeyChecking=no", "-o", "UserKnownHostsFile=/dev/null", "-o", "LogLevel=ERROR", *with_password,
                            who + "@192.168.1.1", *cmd], capture_output=True, text=True, timeout=60 * SLOW, **kw)
         return r.returncode, r.stdout + r.stderr
 
