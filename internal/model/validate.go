@@ -48,6 +48,40 @@ func PortRange(s string) (from, to int, err error) {
 	return from, to, nil
 }
 
+// ForwardPorts lists the ports and ranges of a port forward, also when it names
+// a service object.
+func ForwardPorts(c Config, r api.DestinationNat) ([]string, error) {
+	if !nameRE.MatchString(r.Port) || strings.Trim(r.Port, "0123456789-") == "" {
+		from, to, err := PortRange(r.Port)
+		if err != nil {
+			return nil, err
+		}
+		if from == to {
+			return []string{strconv.Itoa(from)}, nil
+		}
+		return []string{fmt.Sprintf("%d-%d", from, to)}, nil
+	}
+	for _, s := range c.Services {
+		if s.Name != r.Port {
+			continue
+		}
+		if string(s.Protocol) != string(r.Protocol) || len(List(s.Ports)) == 0 {
+			return nil, fmt.Errorf("%s is not a %s service with ports", r.Port, r.Protocol)
+		}
+		return *s.Ports, nil
+	}
+	return nil, fmt.Errorf("%q is not a port, a port range or a service object", r.Port)
+}
+
+// Forwards reports whether a port forward takes traffic to a port.
+func Forwards(c Config, r api.DestinationNat, port int) bool {
+	ports, _ := ForwardPorts(c, r)
+	return slices.ContainsFunc(ports, func(s string) bool {
+		from, to, err := PortRange(s)
+		return err == nil && from <= port && port <= to
+	})
+}
+
 type checker struct {
 	c        Config
 	problems []api.Problem
@@ -147,7 +181,7 @@ func Validate(c Config) []api.Problem {
 	v.addresses(addrs, ifaces)
 	v.services(svcs)
 	v.policies(zones, addrs, svcs)
-	v.nat(zones, addrs)
+	v.nat(zones, addrs, svcs)
 	v.staticRoutes("", c.Routes, addrs, at("routes"))
 	v.dhcp(ifaces)
 	v.dnsAndNtp()
@@ -535,7 +569,7 @@ func oneAddress(s string) (netip.Addr, bool) {
 	return a, err == nil && !a.Is4In6() && a.Zone() == "" && !a.IsUnspecified() && !a.IsMulticast()
 }
 
-func (v *checker) nat(zones map[string]api.Zone, addrs map[string]api.Address) {
+func (v *checker) nat(zones map[string]api.Zone, addrs map[string]api.Address, svcs map[string]api.Service) {
 	for _, r := range v.c.SourceNat {
 		p := func(f string) []string { return at("sourceNat", r.Name, f) }
 		if Str(r.From) != "" {
@@ -543,6 +577,14 @@ func (v *checker) nat(zones map[string]api.Zone, addrs map[string]api.Address) {
 		}
 		ref(v, zones, "zone", r.To, p("to"))
 		refs(v, addrs, "address object", List(r.Sources), p("sources"))
+		refs(v, addrs, "address object", List(r.Destinations), p("destinations"))
+		refs(v, svcs, "service", List(r.Services), p("services"))
+		if _, _, prefix := PrefixNat(r); prefix && len(List(r.Destinations))+len(List(r.Services)) > 0 {
+			v.add(p("insidePrefix"), "Translating whole networks one to one works in both directions, so it cannot depend on the destination or the service")
+		}
+		if Bool(r.Keep) && (Str(r.Address) != "" || Str(r.InsidePrefix) != "" || Bool(r.Ipv6)) {
+			v.add(p("keep"), "Leave the sender as it is, or give it another address, not both")
+		}
 		if a := Str(r.Address); a != "" {
 			if _, ok := oneAddress(a); !ok {
 				v.add(p("address"), "%q is not an IP address", a)
@@ -555,6 +597,7 @@ func (v *checker) nat(zones map[string]api.Zone, addrs map[string]api.Address) {
 	for _, r := range v.c.DestinationNat {
 		p := func(f string) []string { return at("destinationNat", r.Name, f) }
 		ref(v, zones, "zone", r.From, p("from"))
+		refs(v, addrs, "address object", List(r.Sources), p("sources"))
 		target, ok := oneAddress(r.Target)
 		if !ok {
 			v.add(p("target"), "%q is not an IP address", r.Target)
@@ -569,7 +612,7 @@ func (v *checker) nat(zones map[string]api.Zone, addrs map[string]api.Address) {
 		if r.Protocol != api.DestinationNatProtocolTcp && r.Protocol != api.DestinationNatProtocolUdp {
 			v.add(p("protocol"), "Choose tcp or udp")
 		}
-		from, to, err := PortRange(r.Port)
+		ports, err := ForwardPorts(v.c, r)
 		if err != nil {
 			v.add(p("port"), "%v", err)
 		}
@@ -577,8 +620,8 @@ func (v *checker) nat(zones map[string]api.Zone, addrs map[string]api.Address) {
 			tf, tt, err := PortRange(t)
 			if err != nil {
 				v.add(p("targetPort"), "%v", err)
-			} else if tf != tt || from != to {
-				v.add(p("targetPort"), "Only a single port can be changed. Leave this empty for a range")
+			} else if tf != tt || len(ports) != 1 || strings.Contains(ports[0], "-") {
+				v.add(p("targetPort"), "Only a single port can be changed. Leave this empty for a range or several ports")
 			}
 		}
 	}

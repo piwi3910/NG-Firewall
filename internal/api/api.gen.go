@@ -4097,11 +4097,14 @@ type DestinationNat struct {
 	// Name Letters, digits, dash and underscore, starting with a letter
 	Name Name `json:"name"`
 
-	// Port Port or range the traffic is sent to
+	// Port Port or range the traffic is sent to, or the name of a service object with ports
 	Port string `json:"port"`
 
 	// Protocol Protocol
 	Protocol DestinationNatProtocol `json:"protocol"`
+
+	// Sources Address objects of the senders. Empty means any
+	Sources *[]string `json:"sources,omitempty"`
 
 	// Tags Tags of the traffic, one of them. Empty means any
 	Tags *[]string `json:"tags,omitempty"`
@@ -6682,6 +6685,9 @@ type SourceNat struct {
 	// Description Free text
 	Description *string `json:"description,omitempty"`
 
+	// Destinations Address objects the traffic goes to, after a port forward. Empty means any
+	Destinations *[]string `json:"destinations,omitempty"`
+
 	// Disabled Skip this rule
 	Disabled *bool `json:"disabled,omitempty"`
 
@@ -6694,11 +6700,17 @@ type SourceNat struct {
 	// Ipv6 Also translate IPv6 to the address of the outgoing port. Only for connections that give no prefix for the inside networks, such as a backup line
 	Ipv6 *bool `json:"ipv6,omitempty"`
 
+	// Keep Leave the sender as it is, as an exception to the rules below
+	Keep *bool `json:"keep,omitempty"`
+
 	// Name Letters, digits, dash and underscore, starting with a letter
 	Name Name `json:"name"`
 
 	// OutsidePrefix Network of the same size that others see instead of the inside prefix
 	OutsidePrefix *string `json:"outsidePrefix,omitempty"`
+
+	// Services Service objects. Empty means any
+	Services *[]string `json:"services,omitempty"`
 
 	// Sources Address objects to translate. Empty means any
 	Sources *[]string `json:"sources,omitempty"`

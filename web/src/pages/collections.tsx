@@ -517,7 +517,7 @@ export const Nat = () => (
         fresh={() => ({ name: "", from: "", protocol: "tcp", port: "", target: "" })}
         columns={[
           nameColumn,
-          { head: "From", cell: (i) => <>{text("from")(i)}{tagWords(i)}</> },
+          { head: "From", cell: (i) => <>{text("from")(i)}{(i.sources as string[] | undefined)?.length ? <Words of={i.sources} /> : null}{tagWords(i)}</> },
           { head: "Arrives at", cell: (i) => `${i.address ?? "firewall"}, ${i.protocol} ${i.port}` },
           { head: "Goes to", cell: (i) => `${i.target}${i.targetPort ? `, port ${i.targetPort}` : ""}` },
         ]}
@@ -525,9 +525,10 @@ export const Nat = () => (
           nameField,
           descriptionField,
           { key: "from", label: "From zone", type: "choice", options: names("zones") },
+          { key: "sources", label: "Only from", type: "list", only: true, options: names("addresses"), help: "Such as the countries that may connect. Empty means any address" },
           { key: "address", label: "Arrives at address", placeholder: "Any address of the firewall" },
           { key: "protocol", label: "Protocol", type: "choice", options: choices("tcp", "udp") },
-          { key: "port", label: "Port", placeholder: "443 or 8000-8100" },
+          { key: "port", label: "Port", placeholder: "443 or 8000-8100", options: (c, i) => c.services.filter((s) => s.protocol === i.protocol && s.ports?.length).map((s) => ({ value: s.name })), help: "Or the name of a service with ports" },
           { key: "target", label: "Inside address", placeholder: "192.168.1.10", help: "IPv4 or IPv6. Traffic must arrive with the same kind" },
           { key: "targetPort", label: "Inside port", placeholder: "The same port" },
           tagsField,
@@ -549,7 +550,8 @@ export const Nat = () => (
           { head: "From", cell: text("from", "any") },
           { head: "To", cell: text("to") },
           { head: "Sources", cell: (i) => <><Words of={i.sources} any="any" />{tagWords(i)}</> },
-          { head: "New address", cell: (i) => (i.insidePrefix ? <span className="font-mono">{`${i.insidePrefix} becomes ${i.outsidePrefix ?? "?"}`}</span> : <>{text("address", "outgoing interface")(i)}{i.ipv6 ? " (IPv4 and IPv6)" : ""}</>) },
+          { head: "Destinations", cell: (i) => <><Words of={i.destinations} any="any" />{(i.services as string[] | undefined)?.length ? <Words of={i.services} /> : null}</> },
+          { head: "New address", cell: (i) => (i.keep ? "unchanged" : i.insidePrefix ? <span className="font-mono">{`${i.insidePrefix} becomes ${i.outsidePrefix ?? "?"}`}</span> : <>{text("address", "outgoing interface")(i)}{i.ipv6 ? " (IPv4 and IPv6)" : ""}</>) },
         ]}
         fields={[
           nameField,
@@ -557,10 +559,13 @@ export const Nat = () => (
           { key: "from", label: "From zone", type: "choice", options: names("zones"), none: "Any zone" },
           { key: "to", label: "To zone", type: "choice", options: names("zones") },
           { key: "sources", label: "Sources", type: "list", only: true, options: names("addresses"), help: "Empty means any address", show: (i) => !i.insidePrefix },
+          { key: "destinations", label: "Destinations", type: "list", only: true, options: names("addresses"), help: "Empty means any address", show: (i) => !i.insidePrefix },
+          { key: "services", label: "Services", type: "list", only: true, options: names("services"), help: "Empty means any service", show: (i) => !i.insidePrefix },
           { ...tagsField, show: (i) => !i.insidePrefix },
-          { key: "address", label: "New address", placeholder: "Address of the outgoing interface", show: (i) => !i.insidePrefix },
-          { key: "ipv6", label: "Also for IPv6", type: "check", show: (i) => !i.insidePrefix && !i.address, help: "Only for a connection that gives no IPv6 prefix for your networks, such as a backup line" },
-          { key: "insidePrefix", label: "Or translate a whole network", placeholder: "fd00:1::/56", help: "Every device keeps an address of its own" },
+          { key: "keep", label: "Leave the sender as it is, as an exception to the rules below", type: "check", show: (i) => !i.insidePrefix && !i.address && !i.ipv6 },
+          { key: "address", label: "New address", placeholder: "Address of the outgoing interface", show: (i) => !i.insidePrefix && !i.keep },
+          { key: "ipv6", label: "Also for IPv6", type: "check", show: (i) => !i.insidePrefix && !i.address && !i.keep, help: "Only for a connection that gives no IPv6 prefix for your networks, such as a backup line" },
+          { key: "insidePrefix", label: "Or translate a whole network", placeholder: "fd00:1::/56", show: (i) => !i.keep, help: "Every device keeps an address of its own" },
           { key: "outsidePrefix", label: "Into this network", placeholder: "2001:db8:1::/56", show: (i) => Boolean(i.insidePrefix), help: "Of the same size" },
           disabledField,
         ]}

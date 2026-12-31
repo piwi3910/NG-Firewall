@@ -4148,8 +4148,14 @@ export interface components {
             to: string;
             /** @description Address objects to translate. Empty means any */
             sources?: string[];
+            /** @description Address objects the traffic goes to, after a port forward. Empty means any */
+            destinations?: string[];
+            /** @description Service objects. Empty means any */
+            services?: string[];
             /** @description Tags of the traffic, one of them. Empty means any */
             tags?: string[];
+            /** @description Leave the sender as it is, as an exception to the rules below */
+            keep?: boolean;
             /** @description IPv4 or IPv6 address to use. Empty means the address of the outgoing port */
             address?: string;
             /** @description Also translate IPv6 to the address of the outgoing port. Only for connections that give no prefix for the inside networks, such as a backup line */
@@ -4170,6 +4176,8 @@ export interface components {
              * @default
              */
             from: string;
+            /** @description Address objects of the senders. Empty means any */
+            sources?: string[];
             /** @description Tags of the traffic, one of them. Empty means any */
             tags?: string[];
             /** @description Address the traffic is sent to, of the same kind as the target. Empty means any address of the firewall */
@@ -4181,7 +4189,7 @@ export interface components {
              */
             protocol: "tcp" | "udp";
             /**
-             * @description Port or range the traffic is sent to
+             * @description Port or range the traffic is sent to, or the name of a service object with ports
              * @default
              */
             port: string;

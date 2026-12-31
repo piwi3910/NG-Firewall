@@ -4104,12 +4104,25 @@ components:
           x-ref: [addresses]
           description: Address objects to translate. Empty means any
           items: { type: string }
+        destinations:
+          type: array
+          x-cli-name: destination
+          x-ref: [addresses]
+          description: 'Address objects the traffic goes to, after a port forward. Empty means any'
+          items: { type: string }
+        services:
+          type: array
+          x-cli-name: service
+          x-ref: [services]
+          description: Service objects. Empty means any
+          items: { type: string }
         tags:
           type: array
           x-cli-name: tag
           x-ref: [tags]
           description: Tags of the traffic, one of them. Empty means any
           items: { type: string }
+        keep: { type: boolean, description: 'Leave the sender as it is, as an exception to the rules below' }
         address: { type: string, description: IPv4 or IPv6 address to use. Empty means the address of the outgoing port }
         ipv6: { type: boolean, description: 'Also translate IPv6 to the address of the outgoing port. Only for connections that give no prefix for the inside networks, such as a backup line' }
         insidePrefix: { type: string, x-cli-name: inside-prefix, description: 'Network to translate one to one, such as fd00:1::/56. Each device keeps an address of its own, and can be reached under it' }
@@ -4122,6 +4135,12 @@ components:
         description: { type: string, description: Free text }
         disabled: { type: boolean, description: Skip this rule }
         from: { type: string, x-ref: [zones], default: '', description: Zone where the traffic comes in }
+        sources:
+          type: array
+          x-cli-name: source
+          x-ref: [addresses]
+          description: Address objects of the senders. Empty means any
+          items: { type: string }
         tags:
           type: array
           x-cli-name: tag
@@ -4130,7 +4149,7 @@ components:
           items: { type: string }
         address: { type: string, description: 'Address the traffic is sent to, of the same kind as the target. Empty means any address of the firewall' }
         protocol: { type: string, enum: [tcp, udp], default: tcp, description: Protocol }
-        port: { type: string, default: '', description: Port or range the traffic is sent to }
+        port: { type: string, x-ref: [services], default: '', description: 'Port or range the traffic is sent to, or the name of a service object with ports' }
         target: { type: string, default: '', description: Inside IPv4 or IPv6 address to forward to }
         targetPort: { type: string, x-cli-name: target-port, description: Inside port. Empty keeps the original }
     Route:

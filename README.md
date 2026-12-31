@@ -111,6 +111,9 @@ fw# set routing ospf redistribute static redistribute-tag partner
   policy routes and port forwards, but counts for source NAT and speed limits.
 - Port forwards, source NAT, policy routes with or without SD-WAN, and speed
   limits match tags with `tag`.
+- **NAT** takes the same objects. Port forwards can be limited to `source` objects, and their
+  port can be a service object. Source NAT rules also match `destination` and
+  `service`, and `keep` leaves the sender unchanged, such as towards a VPN.
 - A tag with `dscp` writes that priority into every packet, which traffic shaping and
   other routers follow. Those connections do not use the fast path.
 - **On routes** a tag is a number in OSPF, IS-IS and RIP, and a community in BGP. Set it with
