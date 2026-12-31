@@ -143,6 +143,40 @@ func TestPolicy(t *testing.T) {
 	}
 }
 
+func TestPolicyWithPublishedServices(t *testing.T) {
+	c := model.Config{
+		Interfaces: []api.Interface{{Name: "lan0", Addresses: &[]string{"192.168.1.1/24"}}, {Name: "wan0"}},
+		Zones:      []api.Zone{{Name: "inside", Interfaces: []string{"lan0"}, Access: &[]api.ZoneAccess{"https"}}, {Name: "outside", Interfaces: []string{"wan0"}}},
+		PublishedServices: &[]api.PublishedService{
+			{Name: "shop", From: []string{"outside", "inside"}, Mode: "https", Port: 443},
+			{Name: "office", From: []string{"outside"}, Mode: "tcp", Port: 25, Sources: &[]string{"partner"}},
+		},
+	}
+	r, _ := ipset.Parse("198.51.100.0/24")
+	route := func(a netip.Addr) (Hop, error) {
+		local := a.String() == "192.168.1.1" || a.String() == "203.0.113.2"
+		return Hop{map[bool]string{true: "lan0", false: "wan0"}[strings.HasPrefix(a.String(), "192.168.1.")], local}, nil
+	}
+	for _, x := range []struct {
+		from, to string
+		port     int
+		action   string
+		says     string
+	}{
+		{"203.0.113.9", "203.0.113.2", 443, "allow", "service shop"},
+		{"192.168.1.5", "203.0.113.2", 443, "allow", "service shop"},
+		{"192.168.1.5", "192.168.1.1", 443, "allow", "may use https"},
+		{"198.51.100.4", "203.0.113.2", 25, "allow", "service office"},
+		{"203.0.113.9", "203.0.113.2", 25, "deny", ""},
+		{"192.168.1.5", "203.0.113.2", 25, "deny", ""},
+	} {
+		got, err := Policy(c, objects.Contents{"partner": {r}}, route, Question{Source: netip.MustParseAddr(x.from), Destination: netip.MustParseAddr(x.to), Protocol: "tcp", Port: x.port})
+		if err != nil || got.Action != x.action || !strings.Contains(got.Reason, x.says) {
+			t.Errorf("%+v: %+v %v", x, got, err)
+		}
+	}
+}
+
 func TestPolicyWithIPv6(t *testing.T) {
 	c := model.Config{
 		Zones: []api.Zone{{Name: "inside", Interfaces: []string{"lan0"}}, {Name: "outside", Interfaces: []string{"wan0"}}},

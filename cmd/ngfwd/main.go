@@ -216,6 +216,8 @@ func run(o options, sys *system.System, first func() model.Config) error {
 	helper.Attach(e)
 	s.UseAssistant(helper)
 	s.Updates, s.Acceleration = updates, fast
+	carriers := carrier.New(func() model.Config { c, _ := e.Running(); return c }, sys.Services, filepath.Join(o.run, "map-t.conf"))
+	s.CarrierProblems = carriers.Problems
 	var own atomic.Pointer[tls.Certificate]
 	cert, err := certificate(o.state)
 	if err != nil {
@@ -289,7 +291,7 @@ func run(o options, sys *system.System, first func() model.Config) error {
 	tele.Run(ctx)
 	if sys.Services || sys.Tunnels {
 		go followTunnels(ctx, e, s.VPN)
-		go carrier.New(func() model.Config { c, _ := e.Running(); return c }, sys.Services, filepath.Join(o.run, "map-t.conf")).Run(ctx)
+		go carriers.Run(ctx)
 	}
 	go s.Radius.Run(ctx, e.View, func(known []identity.Entry) { e.Identities().Set("radius", known) })
 	go certificates.Run(ctx)

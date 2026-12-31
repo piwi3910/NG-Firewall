@@ -199,7 +199,8 @@ def modules(con, token):
     sh("ip", "route", "replace", "10.0.2.0/24", "via", "192.168.1.1")
     start = time.time()
     try:
-        wait("the modules", lambda: {m["state"] for m in state().values()} == {"running"}, 420)
+        # An emulated processor needs up to 45 minutes to compile the signatures.
+        wait("the modules", lambda: {m["state"] for m in state().values()} == {"running"}, 420 if SLOW == 1 else 900)
         print(f"modules ready in {time.time() - start:.0f} seconds", flush=True)
         wait("the container", lambda: pings("192.168.50.10"), 120)
         wait("its IPv6 address", lambda: con.run("ping -6 -c1 -W2 fd00:50::10")[0] == 0, 30)

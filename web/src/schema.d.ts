@@ -2203,6 +2203,8 @@ export interface components {
             mac: string;
             /** @description Link is connected */
             up: boolean;
+            /** @description Why a connection over the other internet protocol, such as DS-Lite, does not work */
+            problem?: string;
             speedMbps?: number;
             addresses: string[];
             /** Format: int64 */
@@ -3342,6 +3344,13 @@ export interface components {
             server?: components["schemas"]["CentralLink"];
             /** @description On a client, the parts of the configuration that only the server can change */
             managed: string[][];
+            /** @description On a client, those of them where the server replaced something that this firewall had itself */
+            overridden?: components["schemas"]["OverriddenSetting"][];
+        };
+        OverriddenSetting: {
+            path: string[];
+            /** @description The commands for what the firewall had itself. It comes back once the server no longer sets this */
+            own: string[];
         };
         /** @description On a client, its server */
         CentralLink: {

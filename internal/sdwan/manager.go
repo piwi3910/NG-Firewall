@@ -396,8 +396,14 @@ func (m *Manager) Status() api.SdwanStatus {
 	if k := model.WireguardPublic(model.Str(model.Sdwan(m.c).PrivateKey)); k != "" {
 		out.PublicKey = &k
 	}
-	if m.fault != "" {
-		out.Error = &m.fault
+	if s := model.Sdwan(m.c); m.fault != "" {
+		out.Error = model.Ptr(m.fault)
+	} else if name := model.Str(s.Name); name != "" {
+		// Not a mistake in the configuration: the list may come later, from the
+		// central server.
+		if _, ok := model.OwnSite(m.c); !ok {
+			out.Error = model.Ptr("There is no site " + name + " in the list of sites, so this firewall has no tunnels to the others")
+		}
 	}
 	ms := m.measures()
 	for _, l := range model.SdwanLines(m.c) {

@@ -1,6 +1,6 @@
 # shellcheck shell=bash disable=SC2034 # iso/board/build.sh uses these
 # The boards that get an image. To add one, find its configuration in U-Boot,
-# describe it here, and name it in the README.
+# describe it here, and name it in docs/boards.md.
 #   uboot    configuration of U-Boot, or empty for the Raspberry Pi
 #   bl31     Trusted Firmware: a platform of Debian's package, source:PLATFORM
 #            to build it from Debian's source, or a file of Rockchip

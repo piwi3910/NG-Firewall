@@ -22,10 +22,10 @@ func show(n *schema.Node, v any) string {
 		}
 		return x
 	case bool:
-		if !x {
+		if !x && !n.False {
 			return ""
 		}
-		return "true"
+		return strconv.FormatBool(x)
 	case float64:
 		return strconv.FormatFloat(x, 'f', -1, 64)
 	case []any:
