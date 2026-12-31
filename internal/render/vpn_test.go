@@ -23,7 +23,7 @@ func withTunnels() model.Config {
 			{Name: "site0", Type: api.InterfaceTypeIpsec, Mode: api.InterfaceModeNone, Ipsec: &api.IpsecSettings{
 				RemoteAddress: model.Ptr("198.51.100.7"), PresharedKey: model.Ptr(`se"cret\ }`), RemoteNetworks: &[]string{"10.30.0.0/16"}}},
 			{Name: "ike0", Type: api.InterfaceTypeIpsec, Mode: api.InterfaceModeStatic, Addresses: &[]string{"10.9.0.1/24"}, Ipsec: &api.IpsecSettings{
-				Role: model.Ptr(api.IpsecSettingsRoleUsers), ServerName: model.Ptr("vpn.example.com"), AddressPool: model.Ptr("10.9.0.0/24"),
+				Role: model.Ptr(api.IpsecSettingsRoleUsers), ServerName: model.Ptr("vpn.example.com"), AddressPool: model.Ptr("10.9.0.0/24"), AddressPoolIpv6: model.Ptr("fd00:9::/64"),
 				LocalNetworks: &[]string{"192.168.1.0/24"}, ClientDns: &[]string{"10.9.0.1"},
 				Clients: &[]api.IpsecClient{{Name: "a", User: model.Ptr("anna"), Password: model.Ptr("one")}, {Name: "b", User: model.Ptr("bob"), Password: model.Ptr("two")}}}},
 		},
@@ -64,7 +64,7 @@ func TestTunnelFiles(t *testing.T) {
 		t.Error("site to site uses older methods without being asked")
 	}
 	users := r.Files[IPsecFile("ike0")]
-	has(t, "ike0", users.Content, "addrs = 10.9.0.2-10.9.0.254", "local_ts = 192.168.1.0/24,10.9.0.1/32")
+	has(t, "ike0", users.Content, "addrs = 10.9.0.2-10.9.0.254", "pools = ike0,ike0-six", "addrs = fd00:9::1:0-fd00:9::1:ffff", "local_ts = 192.168.1.0/24,10.9.0.1/32")
 	clients := r.Files[IPsecClients]
 	has(t, "clients", clients.Content, `secret = "one"`)
 	if strings.Contains(clients.Content, "two") {
@@ -103,7 +103,7 @@ func TestTunnelPortsAndRoutes(t *testing.T) {
 			got = append(got, i.Name+" "+p.String())
 		}
 	}
-	if s := strings.Join(got, ", "); s != "wg0 10.20.0.0/16, site0 10.30.0.0/16" {
+	if s := strings.Join(got, ", "); s != "wg0 10.20.0.0/16, site0 10.30.0.0/16, ike0 fd00:9::/64" {
 		t.Errorf("routes: %s", s)
 	}
 }

@@ -18,7 +18,7 @@ import (
 // the assistant.
 var changeable = []string{
 	"interfaces", "zones", "addresses", "services", "policies", "sourceNat", "destinationNat",
-	"routes", "policyRoutes", "vrfs", "routing", "monitors", "schedules", "dhcp", "dhcpRelay", "dns", "ntp", "mdns", "igmpProxy",
+	"routes", "policyRoutes", "vrfs", "routing", "monitors", "schedules", "dhcp", "dhcpRelay", "dns", "ntp", "mdns", "igmpProxy", "nat64",
 	"publishedServices", "shaping", "ips", "apps",
 }
 

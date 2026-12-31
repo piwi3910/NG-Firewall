@@ -4,7 +4,7 @@ import { type Field, Input, type Item } from "../form";
 import { scope } from "../scope";
 import { Button, Notice, PageHead, Panel } from "../ui";
 
-export type Part = { key: "system" | "dns" | "ntp" | "acme" | "mdns" | "igmpProxy" | "ips" | "assistant" | "decryption" | "dnsFilter" | "webFirewall" | "threatBlocking" | "updates" | "ups"; title: string; about?: string; fields: Field[] };
+export type Part = { key: "system" | "dns" | "ntp" | "acme" | "mdns" | "igmpProxy" | "ips" | "assistant" | "decryption" | "dnsFilter" | "webFirewall" | "threatBlocking" | "updates" | "ups" | "nat64"; title: string; about?: string; fields: Field[] };
 
 const sections: Part[] = [
   {
@@ -78,7 +78,7 @@ export function Section({ part, config, look = "main" }: { part: Part; config: C
         onSubmit={async (e) => {
           e.preventDefault();
           const kept = Object.fromEntries(Object.entries(now).filter(([k, v]) => (v !== "" && v !== undefined) || k === "hostname"));
-          const unused = (part.key === "mdns" || part.key === "igmpProxy") && Object.values(kept).every((v) => Array.isArray(v) && v.length === 0) || (part.key === "ups" && !kept.connection);
+          const unused = (part.key === "mdns" || part.key === "igmpProxy") && Object.values(kept).every((v) => Array.isArray(v) && v.length === 0) || (part.key === "ups" && !kept.connection) || (part.key === "nat64" && !kept.enabled && !kept.zone);
           // Other settings of this part may have changed in the meantime.
           const own = (c: Config) => Object.fromEntries(Object.entries(c[part.key] ?? {}).filter(([k]) => !part.fields.some((f) => f.key === k)));
           const mine = Object.fromEntries(Object.entries(kept).filter(([k]) => shown.some((f) => f.key === k)));

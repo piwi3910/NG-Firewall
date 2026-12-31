@@ -144,7 +144,12 @@ func guestHost(c model.Config) string {
 	}
 	for _, n := range model.GuestInterfaces(c) {
 		if i, ok := model.FindInterface(c, n); ok && model.FirstIPv4(i).IsValid() {
-			return fmt.Sprintf("host-record=%s,%s\n", model.GuestName(c), model.FirstIPv4(i))
+			s := fmt.Sprintf("host-record=%s,%s\n", model.GuestName(c), model.FirstIPv4(i))
+			if model.HasIPv6Network(i) {
+				// The provider can change this one.
+				s += fmt.Sprintf("interface-name=%s,%s/6\n", model.GuestName(c), n)
+			}
+			return s
 		}
 	}
 	return ""

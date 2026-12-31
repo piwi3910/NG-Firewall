@@ -24,7 +24,7 @@ type nft struct {
 	c        model.Config
 	contents objects.Contents
 	used     map[string]bool // objects that need sets
-	filtered bool            // questions about names may have gone to the filter
+	dnsPorts []int           // where questions about names may have been sent
 	apps     *apps.Catalog   // see catalog
 	vrfOf    map[string]string
 	paths    []path
@@ -152,6 +152,7 @@ func Ruleset(c model.Config, contents objects.Contents, fastPath []string) strin
 }
 
 func ruleset(c model.Config, contents objects.Contents, steer Steering, guests []SignedIn, fastPath []string) string {
+	contents = WithNat64(c, contents)
 	n := &nft{c: c, contents: contents, used: usedObjects(c), via: viaLink(c), vrfOf: model.VrfOf(c), paths: paths(c), steer: steer}
 	zones := map[string]api.Zone{}
 	for _, z := range c.Zones {
@@ -195,6 +196,7 @@ func ruleset(c model.Config, contents objects.Contents, steer Steering, guests [
 	n.limits(zones)
 	n.forward(zones, len(fastPath) > 0)
 	n.nat(zones)
+	n.dns64Filter()
 	n.decrypt(zones)
 	n.line("}")
 	return n.String()
@@ -235,6 +237,7 @@ func (n *nft) sets() {
 // in one step, leaving the rules and connections alone.
 func UpdateSets(c model.Config, contents objects.Contents) string {
 	var b strings.Builder
+	contents = WithNat64(c, contents)
 	used := usedObjects(c)
 	for _, a := range c.Addresses {
 		if !used[a.Name] {
@@ -387,8 +390,12 @@ func (n *nft) forward(zones map[string]api.Zone, fastPath bool) {
 	n.line("  chain forward {")
 	n.line("    type filter hook forward priority filter; policy drop;")
 	n.line("    tcp flags syn / syn,rst tcp option maxseg size set rt mtu")
+	n.mobileSix(false)
 	n.hubLoop()
+	// First, so that no translation is a way around it.
 	n.guestGate()
+	n.translated(zones)
+	n.mapT()
 	limited := len(model.ActiveLimits(n.c)) > 0
 	if limited {
 		n.line("    jump limit_up")
@@ -437,7 +444,7 @@ func (n *nft) forward(zones map[string]api.Zone, fastPath bool) {
 				if n.vrfOf[a] != "" {
 					in = "meta sdifname"
 				}
-				for _, b := range n.outOf(zones[k.to].Interfaces) {
+				for _, b := range n.waysInto(zones[k.to]) {
 					m[in] = append(m[in], fmt.Sprintf(`"%s" . "%s" : jump from_%s_to_%s`, a, b, k.from, k.to))
 				}
 			}
@@ -482,7 +489,10 @@ func (n *nft) policies(pairs []pair) {
 		if model.Bool(p.Disabled) || !slices.Contains(pairs, pair{p.From, p.To}) {
 			continue
 		}
-		n.filtered = p.To == model.Firewall && model.DnsFiltering(n.c)
+		n.dnsPorts = nil
+		if p.To == model.Firewall {
+			n.dnsPorts = dnsPorts(n.c)
+		}
 		verdict := n.verdict(p)
 		if model.Str(p.AddSourceTo) != "" {
 			// A separate chain, so a full set does not stop the verdict.
@@ -627,10 +637,12 @@ func (n *nft) services(names []string) []string {
 				}
 			}
 			out = append(out, fmt.Sprintf("%s dport { %s } ", proto, strings.Join(ps, ", ")))
-			// The filter answers questions on another port. Policies about DNS
-			// have to match all the same.
-			if n.filtered && slices.ContainsFunc(ports[proto], func(r ipset.Range) bool { return portOf(r.From) <= 53 && portOf(r.To) >= 53 }) {
-				out = append(out, fmt.Sprintf("%s dport %d ct original proto-dst 53 ", proto, DnsFilterPort))
+			// Some questions are answered on another port. Policies about DNS have
+			// to match all the same.
+			if len(n.dnsPorts) > 0 && slices.ContainsFunc(ports[proto], func(r ipset.Range) bool { return portOf(r.From) <= 53 && portOf(r.To) >= 53 }) {
+				for _, p := range n.dnsPorts {
+					out = append(out, fmt.Sprintf("%s dport %d ct original proto-dst 53 ", proto, p))
+				}
 			}
 		}
 	}
@@ -652,7 +664,10 @@ func (n *nft) nat(zones map[string]api.Zone) {
 		if model.Bool(r.Disabled) || !ok {
 			continue
 		}
-		target := r.Target
+		target, ip, family := r.Target, "ip", "ipv4"
+		if !isV4(r.Target) {
+			ip, family = "ip6", "ipv6"
+		}
 		if p := model.Str(r.TargetPort); p != "" {
 			target = net.JoinHostPort(target, p)
 		}
@@ -671,12 +686,13 @@ func (n *nft) nat(zones map[string]api.Zone) {
 			}
 			dst := []string{"fib daddr type local", "fib daddr . iif type local"}[i]
 			if a := model.Str(r.Address); a != "" {
-				dst = "ip daddr " + a
+				dst = ip + " daddr " + a
 			}
-			n.line("    iifname %s meta nfproto ipv4 %s %s dport %s dnat ip to %s", quoted(ifs), dst, r.Protocol, r.Port, target)
+			n.line("    iifname %s meta nfproto %s %s %s dport %s dnat %s to %s", quoted(ifs), family, dst, r.Protocol, r.Port, ip, target)
 		}
 	}
 	n.guestRedirect()
+	n.prefixNat(zones, false)
 	for _, f := range dstnatRules {
 		for _, l := range f(n.c) {
 			n.line("    %s", l)
@@ -689,9 +705,10 @@ func (n *nft) nat(zones map[string]api.Zone) {
 		n.line("    %saccept", lineSide) // done on the plain side
 	}
 	n.memberNat()
+	n.prefixNat(zones, true)
 	for _, r := range n.c.SourceNat {
 		z, ok := zones[r.To]
-		if model.Bool(r.Disabled) || !ok {
+		if _, _, prefix := model.PrefixNat(r); model.Bool(r.Disabled) || !ok || prefix {
 			continue
 		}
 		from := []string{""}
@@ -715,22 +732,65 @@ func (n *nft) nat(zones map[string]api.Zone) {
 				from = append(from, l)
 			}
 		}
-		action := "masquerade"
-		if a := model.Str(r.Address); a != "" {
-			action = "snat ip to " + a
-		}
-		sources := []string{""}
-		if l := model.List(r.Sources); len(l) > 0 {
-			sources = nil
-			for _, o := range l {
-				sources = append(sources, "ip saddr @"+setName(true, o)+" ")
+		for _, v4 := range []bool{true, false} {
+			ip, family, action := "ip", "ipv4", "masquerade"
+			if !v4 {
+				ip, family = "ip6", "ipv6"
 			}
-		}
-		for _, f := range from {
-			for _, s := range sources {
-				n.line("    %soifname %s meta nfproto ipv4 %s%s", f, quoted(z.Interfaces), s, action)
+			if a := model.Str(r.Address); a != "" {
+				if isV4(a) != v4 {
+					continue
+				}
+				action = "snat " + ip + " to " + a
+			} else if !v4 && !model.Bool(r.Ipv6) {
+				continue
+			}
+			sources := []string{""}
+			if l := model.List(r.Sources); len(l) > 0 {
+				sources = nil
+				for _, o := range l {
+					sources = append(sources, ip+" saddr @"+setName(v4, o)+" ")
+				}
+			}
+			for _, f := range from {
+				if !v4 && strings.Contains(f, "ip saddr") {
+					continue
+				}
+				for _, s := range sources {
+					n.line("    %soifname %s meta nfproto %s %s%s", f, quoted(z.Interfaces), family, s, action)
+				}
 			}
 		}
 	}
+	n.translatedNat(zones)
+	n.mobileSix(true)
 	n.line("  }")
+}
+
+// prefixNat replaces the network part of addresses and keeps the rest, for
+// traffic that leaves (out) or for traffic from outside to such an address.
+func (n *nft) prefixNat(zones map[string]api.Zone, out bool) {
+	for _, r := range n.c.SourceNat {
+		z, ok := zones[r.To]
+		inside, outside, prefix := model.PrefixNat(r)
+		if model.Bool(r.Disabled) || !ok || !prefix {
+			continue
+		}
+		ip := "ip6"
+		if inside.Addr().Is4() {
+			ip = "ip"
+		}
+		if out {
+			from := ""
+			if f := model.Str(r.From); f != "" {
+				if len(zones[f].Interfaces) == 0 {
+					continue
+				}
+				from = "iifname " + quoted(zones[f].Interfaces) + " "
+			}
+			n.line("    %soifname %s %s saddr %s snat %s prefix to %s saddr map { %s : %s }", from, quoted(z.Interfaces), ip, inside, ip, ip, inside, outside)
+		} else {
+			n.line("    iifname %s fib daddr type != local %s daddr %s dnat %s prefix to %s daddr map { %s : %s }", quoted(z.Interfaces), ip, outside, ip, ip, outside, inside)
+		}
+	}
 }

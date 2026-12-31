@@ -44,7 +44,7 @@ func acceleration(r *Rendered, c model.Config, _ objects.Contents) {
 	}
 	b, _ := json.MarshalIndent(s, "", "  ")
 	r.Files[AccelerateFile] = File{Content: string(b) + "\n", Mode: 0o644}
-	r.Units = append(r.Units, Unit{Name: AccelerateUnit, Files: []string{AccelerateFile}, Reload: true})
+	r.Units = append(r.Units, Unit{Name: AccelerateUnit, Files: []string{AccelerateFile}, Reload: true, Leader: true})
 }
 
 func accelerateInput(c model.Config) []string {

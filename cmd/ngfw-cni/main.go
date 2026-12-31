@@ -141,6 +141,10 @@ func add(version, pod, link string) error {
 	h := sha256.Sum256([]byte(pod))
 	mac := fmt.Sprintf("02:%02x:%02x:%02x:%02x:%02x", h[0], h[1], h[2], h[3], h[4])
 	err = ip("link", "add", link, "type", "veth", "peer", "name", inside, "address", mac, "netns", ns)
+	if err == nil && a.HostPart != "" {
+		// The network comes from the announcements of the firewall.
+		err = ip("-n", ns, "token", "set", a.HostPart, "dev", inside)
+	}
 	for _, args := range [][]string{
 		{"link", "set", link, "master", a.Bridge},
 		{"link", "set", link, "up"},

@@ -118,13 +118,14 @@ export function DynamicDns() {
       ]}
       fields={[
         { key: "hostname", label: "Name", placeholder: "home.example.com" },
-        { key: "interface", label: "Internet connection", type: "choice", options: names("interfaces") },
+        { key: "interface", label: "Interface", type: "choice", options: names("interfaces") },
         { key: "provider", label: "Provider", type: "choice", options: () => providers },
         { key: "server", label: "Server", placeholder: "dynupdate.no-ip.com", show: is("dyndns2") },
         { key: "url", label: "Web address", show: is("url"), help: "{hostname}, {ip}, {ip6}, {username} and {password} are filled in" },
         { key: "username", label: "User name", show: is("dyndns2", "url") },
         { key: "password", label: "Password or API token", type: "password", help: "For Cloudflare, a token that may edit the DNS records of this domain" },
-        { key: "ipv6", label: "Also publish the IPv6 address", type: "check" },
+        { key: "ipv6", label: "Also publish the IPv6 address", type: "check", show: (i) => !i.hostPart },
+        { key: "hostPart", label: "Or the IPv6 address of a device, ending with", placeholder: "::10", help: "Then choose the interface the device is connected to. Only its IPv6 address is published" },
         disabledField,
       ]}
     />
@@ -145,6 +146,7 @@ const parts: Part[] = [
     fields: [
       { key: "upstream", label: "Comes in on", type: "choice", none: "Off", options: names("interfaces") },
       { key: "downstream", label: "Receivers are on", type: "list", only: true, options: names("interfaces") },
+      { key: "ipv6", label: "Also over IPv6", type: "check" },
     ],
   },
 ];

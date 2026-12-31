@@ -19,19 +19,22 @@ const askEvery = time.Second
 // Manager is the part of the acceleration in ngfwd. It knows which sites can
 // take part.
 type Manager struct {
+	// Leads tells whether this member of a cluster has the lines.
+	Leads  func() bool
 	client *http.Client
 	wake   chan struct{}
 
-	mu     sync.Mutex
-	active bool
-	sites  []string // that have a tunnel to this one
-	last   Status
-	at     time.Time // of last
+	mu      sync.Mutex
+	active  bool
+	reserve bool     // the other member of the cluster does it
+	sites   []string // that have a tunnel to this one
+	last    Status
+	at      time.Time // of last
 }
 
 // NewManager finds the proxy at socket.
 func NewManager(socket string) *Manager {
-	return &Manager{wake: make(chan struct{}, 1), client: &http.Client{Timeout: 2 * time.Second, Transport: &http.Transport{
+	return &Manager{Leads: func() bool { return true }, wake: make(chan struct{}, 1), client: &http.Client{Timeout: 2 * time.Second, Transport: &http.Transport{
 		DialContext: func(ctx context.Context, _, _ string) (net.Conn, error) {
 			return new(net.Dialer).DialContext(ctx, "unix", socket)
 		},
@@ -41,11 +44,15 @@ func NewManager(socket string) *Manager {
 // Prepare has nothing to do.
 func (m *Manager) Prepare(model.Config) error { return nil }
 
+// Local is part of engine.Local.
+func (m *Manager) Local() {}
+
 // Running takes over a configuration that came into force.
 func (m *Manager) Running(c model.Config) {
+	on, leads := model.Accelerates(c), m.Leads()
 	m.mu.Lock()
 	defer m.mu.Unlock()
-	m.active, m.sites = model.Accelerates(c), nil
+	m.active, m.reserve, m.sites = on && leads, on && !leads, nil
 	for _, l := range model.Overlay(c) {
 		for _, p := range l.Peers {
 			if !slices.Contains(m.sites, p.Site.Name) {
@@ -134,6 +141,10 @@ func (m *Manager) Status() api.AccelerationStatus {
 	m.mu.Lock()
 	defer m.mu.Unlock()
 	out := api.AccelerationStatus{Enabled: m.active, Running: m.running(), Sites: []api.AccelerationSite{}}
+	if m.reserve {
+		out.Enabled, out.Reserve = true, model.Ptr(true)
+		return out
+	}
 	if !m.active {
 		return out
 	}

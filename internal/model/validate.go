@@ -95,6 +95,7 @@ var features = []func(v *checker){
 	(*checker).dnsExtras,
 	(*checker).dynamicDns,
 	(*checker).multicast,
+	(*checker).nat64,
 	(*checker).alerts,
 	(*checker).ips,
 	(*checker).dnsFilter,
@@ -142,7 +143,7 @@ func Validate(c Config) []api.Problem {
 	}
 	v.interfaces(ifaces)
 	v.zones(ifaces)
-	v.addresses(addrs)
+	v.addresses(addrs, ifaces)
 	v.services(svcs)
 	v.policies(zones, addrs, svcs)
 	v.nat(zones, addrs)
@@ -255,7 +256,7 @@ func (v *checker) interfaces(ifaces map[string]api.Interface) {
 		}
 		v.tunnel(i)
 		switch i.Type {
-		case api.InterfaceTypeEthernet, api.InterfaceTypeGre, api.InterfaceTypeIpip, api.InterfaceTypeVxlan, api.InterfaceTypeGeneve, api.InterfaceTypeL2tp:
+		case api.InterfaceTypeEthernet, api.InterfaceTypeGre, api.InterfaceTypeIpip, api.InterfaceTypeSit, api.InterfaceTypeN6rd, api.InterfaceTypeDslite, api.InterfaceTypeMapE, api.InterfaceTypeMapT, api.InterfaceTypeVxlan, api.InterfaceTypeGeneve, api.InterfaceTypeL2tp:
 		case api.InterfaceTypeVlan:
 			if id := Int(i.VlanId); id < 1 || id > 4094 {
 				v.add(p("vlanId"), "The VLAN number must be between 1 and 4094")
@@ -398,9 +399,10 @@ func (v *checker) zones(ifaces map[string]api.Interface) {
 	}
 }
 
-func (v *checker) addresses(addrs map[string]api.Address) {
+func (v *checker) addresses(addrs map[string]api.Address, ifaces map[string]api.Interface) {
 	for _, a := range v.c.Addresses {
 		p := func(f string) []string { return at("addresses", a.Name, f) }
+		v.interfaceObject(a, ifaces)
 		if len(List(a.Values)) > 0 && a.Type != api.AddressTypeStatic && a.Type != api.AddressTypeDns {
 			v.add(p("values"), "A %s object has no values", a.Type)
 		}
@@ -456,7 +458,7 @@ func (v *checker) addresses(addrs map[string]api.Address) {
 			if u, err := url.Parse(Str(a.Url)); err != nil || u.Host == "" || (u.Scheme != "https" && u.Scheme != "http") {
 				v.add(p("url"), "Enter an http or https address")
 			}
-		case api.AddressTypeDynamic:
+		case api.AddressTypeDynamic, api.AddressTypeInterface:
 		default:
 			v.add(p("type"), "%q is not an object type", a.Type)
 		}
@@ -522,8 +524,14 @@ func (v *checker) policies(zones map[string]api.Zone, addrs map[string]api.Addre
 }
 
 func v4(s string) bool {
+	a, ok := oneAddress(s)
+	return ok && a.Is4()
+}
+
+// oneAddress reads the address of one machine.
+func oneAddress(s string) (netip.Addr, bool) {
 	a, err := netip.ParseAddr(s)
-	return err == nil && a.Is4() && !a.IsUnspecified() && !a.IsMulticast()
+	return a, err == nil && !a.Is4In6() && a.Zone() == "" && !a.IsUnspecified() && !a.IsMulticast()
 }
 
 func (v *checker) nat(zones map[string]api.Zone, addrs map[string]api.Address) {
@@ -534,15 +542,28 @@ func (v *checker) nat(zones map[string]api.Zone, addrs map[string]api.Address) {
 		}
 		ref(v, zones, "zone", r.To, p("to"))
 		refs(v, addrs, "address object", List(r.Sources), p("sources"))
-		if a := Str(r.Address); a != "" && !v4(a) {
-			v.add(p("address"), "%q is not an IPv4 address", a)
+		if a := Str(r.Address); a != "" {
+			if _, ok := oneAddress(a); !ok {
+				v.add(p("address"), "%q is not an IP address", a)
+			} else if Bool(r.Ipv6) {
+				v.add(p("ipv6"), "Give an address or turn on ipv6, not both")
+			}
 		}
+		v.prefixNat(r, p)
 	}
 	for _, r := range v.c.DestinationNat {
 		p := func(f string) []string { return at("destinationNat", r.Name, f) }
 		ref(v, zones, "zone", r.From, p("from"))
-		if a := Str(r.Address); a != "" && !v4(a) {
-			v.add(p("address"), "%q is not an IPv4 address", a)
+		target, ok := oneAddress(r.Target)
+		if !ok {
+			v.add(p("target"), "%q is not an IP address", r.Target)
+		}
+		if s := Str(r.Address); s != "" {
+			if a, good := oneAddress(s); !good {
+				v.add(p("address"), "%q is not an IP address", s)
+			} else if ok && a.Is4() != target.Is4() {
+				v.add(p("address"), "The address and the target must both be IPv4 or both IPv6")
+			}
 		}
 		if r.Protocol != api.DestinationNatProtocolTcp && r.Protocol != api.DestinationNatProtocolUdp {
 			v.add(p("protocol"), "Choose tcp or udp")
@@ -550,9 +571,6 @@ func (v *checker) nat(zones map[string]api.Zone, addrs map[string]api.Address) {
 		from, to, err := PortRange(r.Port)
 		if err != nil {
 			v.add(p("port"), "%v", err)
-		}
-		if !v4(r.Target) {
-			v.add(p("target"), "%q is not an IPv4 address", r.Target)
 		}
 		if t := Str(r.TargetPort); t != "" {
 			tf, tt, err := PortRange(t)
@@ -574,8 +592,8 @@ func (v *checker) staticRoutes(vrf string, routes []api.Route, addrs map[string]
 		gw, err := netip.ParseAddr(r.Gateway)
 		if out := Str(r.Interface); out != "" {
 			ref(v, ifaces, "interface", out, p("interface"))
-			if i, ok := ifaces[out]; ok && !Tunnel(i.Type) && i.Type != api.InterfaceTypeGre && i.Type != api.InterfaceTypeIpip {
-				v.add(p("interface"), "Only a VPN, gre or ipip tunnel can be used without a gateway")
+			if i, ok := ifaces[out]; ok && !Tunnel(i.Type) && i.Type != api.InterfaceTypeGre && i.Type != api.InterfaceTypeIpip && i.Type != api.InterfaceTypeSit {
+				v.add(p("interface"), "Only a VPN, gre, ipip or sit tunnel can be used without a gateway")
 			} else if ok && vrfOf[out] != vrf {
 				v.add(p("interface"), "%s uses another routing table", out)
 			} else if ok && i.Type == api.InterfaceTypeTailscale {
@@ -624,7 +642,10 @@ func (v *checker) dhcp(ifaces map[string]api.Interface) {
 		end, err2 := netip.ParseAddr(d.End)
 		net1, ok1 := DHCPNetwork(i, start)
 		net2, ok2 := DHCPNetwork(i, end)
+		without := d.Start == "" && d.End == "" && !FirstIPv4(i).IsValid() && HasIPv6Network(i)
+		v.dhcpv6(d, i)
 		switch {
+		case without: // only IPv6
 		case err1 != nil || !ok1:
 			v.add(p("start"), "The first address must be in the network of %s", d.Interface)
 		case err2 != nil || !ok2 || net1 != net2:
@@ -636,8 +657,8 @@ func (v *checker) dhcp(ifaces map[string]api.Interface) {
 			v.add(p("leaseMinutes"), "The lease must be between 2 minutes and a year")
 		}
 		for _, s := range List(d.DnsServers) {
-			if !v4(s) {
-				v.add(p("dnsServers"), "%q is not an IPv4 address", s)
+			if _, ok := oneAddress(s); !ok {
+				v.add(p("dnsServers"), "%q is not an IP address", s)
 			}
 		}
 		if d.Reservations == nil {
@@ -654,10 +675,15 @@ func (v *checker) dhcp(ifaces map[string]api.Interface) {
 				v.add(rp("mac"), "%q is not a hardware address, such as 00:11:22:33:44:55", r.Mac)
 			}
 			a, err := netip.ParseAddr(r.Address)
-			if _, ok := DHCPNetwork(i, a); err != nil || !ok {
+			if only6 := r.Address == "" && Str(r.HostPart) != ""; only6 {
+				// Only IPv6 is fixed.
+			} else if _, ok := DHCPNetwork(i, a); err != nil || !ok {
 				v.add(rp("address"), "The address must be in the network of %s", d.Interface)
 			}
 			for _, k := range []string{"n" + r.Name, "m" + mac.String(), "a" + r.Address} {
+				if k == "a" {
+					continue
+				}
 				if other, dup := seen[k]; dup {
 					v.add(rp("address"), "The name, hardware address or address is already used by %s", other)
 					break

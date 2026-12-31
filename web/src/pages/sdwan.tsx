@@ -278,7 +278,7 @@ const amount = (bytes: number) => (bytes < 1e9 ? `${(bytes / 1e6).toFixed(1)} MB
 function Accelerated() {
   const live = useQuery({ queryKey: ["acceleration"], queryFn: () => take(client.GET("/status/acceleration")), refetchInterval: 2000 });
   const s = live.data;
-  if (!s?.enabled) return null;
+  if (!s?.enabled || s.reserve) return null;
   return (
     <div className="space-y-3 border-t border-line px-5 py-4 text-sm">
       {!s.running && <Notice tone="warn">It is not running. Connections pass without it.</Notice>}
