@@ -32,6 +32,10 @@ func prefixRequest(i api.Interface) string {
 	return fmt.Sprintf("WithoutRA=solicit\nPrefixDelegationHint=::/%d\n", *i.RequestPrefix)
 }
 
+// acceptRA is what announcements of the provider's router may do. Any device on
+// that network can announce routes to other networks, so those don't count.
+const acceptRA = "\n[IPv6AcceptRA]\nUseDNS=no\nUseDomains=no\nUseRoutePrefix=no"
+
 // pppoeNetwork lets networkd ask for an IPv6 prefix on a PPPoE connection.
 // pppd keeps the IPv4 address and both default routes.
 func pppoeNetwork(r *Rendered, c model.Config, _ objects.Contents) {
@@ -45,7 +49,7 @@ func pppoeNetwork(r *Rendered, c model.Config, _ objects.Contents) {
 			"\n[Link]\nRequiredForOnline=no\n" +
 			"\n[Network]\nKeepConfiguration=yes\nLinkLocalAddressing=ipv6\nLLDP=no\nDHCP=ipv6\nIPv6AcceptRA=yes\n" +
 			"\n[DHCPv6]\nUseDNS=no\nUseNTP=no\nUseHostname=no\nUseDomains=no\n" + prefixRequest(i) +
-			"\n[IPv6AcceptRA]\nUseDNS=no\nUseDomains=no\nUseGateway=no\n" + ways[i.Name]}
+			acceptRA + "\nUseGateway=no\n" + ways[i.Name]}
 	}
 }
 

@@ -15,7 +15,7 @@ import (
 
 func TestFirstConfigHasIPv6(t *testing.T) {
 	r := result(t, "")
-	has(t, net(r, "eth0"), "DHCP=yes", "PrefixDelegationHint=::/56")
+	has(t, net(r, "eth0"), "DHCP=yes", "PrefixDelegationHint=::/56", "UseDomains=no\nUseRoutePrefix=no\n")
 	has(t, net(r, "eth1"), "UplinkInterface=eth0")
 	has(t, r.Files[render.DnsmasqFile].Content, "constructor:eth1,ra-stateless,ra-names")
 }

@@ -7,7 +7,6 @@ import (
 
 	"github.com/piwi3910/NG-Firewall/internal/apps"
 	"github.com/piwi3910/NG-Firewall/internal/conf"
-	"github.com/piwi3910/NG-Firewall/internal/model"
 	"github.com/piwi3910/NG-Firewall/internal/schema"
 )
 
@@ -220,11 +219,7 @@ func (c *CLI) tableArg(ws []string) []Option {
 	if len(ws) > 0 {
 		return nil
 	}
-	out := []Option{{"main", "The main routing table"}}
-	for _, v := range model.List(c.draft.Config.Vrfs) {
-		out = append(out, Option{v.Name, "VRF"})
-	}
-	return out
+	return append([]Option{{"main", "The main routing table"}}, c.entryNames(schema.Root.ByJSON("vrfs"), c.tree())...)
 }
 
 func numberArg(*CLI, []string) []Option { return []Option{{"<number>", "From show history"}} }

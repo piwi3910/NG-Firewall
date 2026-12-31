@@ -264,3 +264,33 @@ func TestNamedEntry(t *testing.T) {
 		}
 	}
 }
+
+// Help must work in both modes, before anything was read, and when the firewall
+// doesn't answer.
+func TestHelpEverywhere(t *testing.T) {
+	srv := httptest.NewServer(http.NotFoundHandler())
+	defer srv.Close()
+	for _, configuring := range []bool{false, true} {
+		for _, x := range []conf.Tree{nil, tree(t)} {
+			client, err := api.NewClient(srv.URL)
+			if err != nil {
+				t.Fatal(err)
+			}
+			c := &CLI{Client: client, Out: io.Discard, configuring: configuring, cached: x}
+			var ask func(before []string, cs []command)
+			ask = func(before []string, cs []command) {
+				for _, cmd := range cs {
+					ws := append(slices.Clone(before), cmd.word)
+					c.options(ws)
+					c.options(append(slices.Clone(ws), "x"))
+					c.options(append(slices.Clone(ws), "x", "y"))
+					if len(ws) < 4 {
+						ask(ws, cmd.next)
+					}
+				}
+			}
+			ask(nil, operational)
+			ask(nil, configuration)
+		}
+	}
+}

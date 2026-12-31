@@ -261,11 +261,11 @@ func networkd(r *Rendered, c model.Config, contents objects.Contents) {
 			p("\n[DHCPv4]\nUseDNS=no\nUseNTP=no\nUseHostname=no\nUseDomains=no")
 			p("\n[DHCPv6]\nUseDNS=no\nUseNTP=no\nUseHostname=no\nUseDomains=no")
 			b.WriteString(prefixRequest(i))
-			p("\n[IPv6AcceptRA]\nUseDNS=no\nUseDomains=no")
+			p(acceptRA)
 		} else if asksPrefix(i) {
 			p("\n[DHCPv6]\nUseDNS=no\nUseNTP=no\nUseHostname=no\nUseDomains=no")
 			b.WriteString(prefixRequest(i))
-			p("\n[IPv6AcceptRA]\nUseDNS=no\nUseDomains=no")
+			p(acceptRA)
 			if slices.ContainsFunc(c.Routes, func(r api.Route) bool { return r.Destination == "::/0" }) {
 				p("UseGateway=no")
 			}
