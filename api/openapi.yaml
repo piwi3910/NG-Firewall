@@ -1526,6 +1526,42 @@ paths:
                 type: array
                 items: { $ref: '#/components/schemas/ReportAdvice' }
         default: { $ref: '#/components/responses/Error' }
+  /status/security-check:
+    get:
+      operationId: getSecurityCheck
+      tags: [status]
+      summary: How safe the configuration is, and advice on policies
+      description: Everything is worked out on this firewall and nothing leaves it
+      parameters:
+        - { name: draft, in: query, description: Look at the draft and mark what it would make worse. Otherwise at the running configuration, schema: { type: boolean } }
+      responses:
+        '200':
+          description: The most important first
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/SecurityReport' }
+        default: { $ref: '#/components/responses/Error' }
+  /config/draft/advice:
+    post:
+      operationId: applyAdvice
+      tags: [configuration]
+      summary: Put the change that the security check proposes in the draft
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [finding]
+              properties:
+                finding: { type: string, description: 'Finding of the security check, such as unused/old-camera' }
+      responses:
+        '200':
+          description: The draft with the change
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Draft' }
+        default: { $ref: '#/components/responses/Error' }
   /tools/report-test:
     post:
       operationId: sendReport
@@ -3254,7 +3290,10 @@ components:
         matches:
           type: integer
           format: int64
-          description: 'New connections that matched. A policy is missing where this is not known, such as when several share a port of the firewall'
+          description: 'New connections that matched since the last commit. A policy is missing where this is not known, such as when several share a port of the firewall'
+        total: { type: integer, format: int64, description: 'New connections that matched, also before earlier commits' }
+        last: { type: string, format: date-time, description: 'When a connection last matched, to about half a minute. Missing if none did' }
+        since: { type: string, format: date-time, description: Since when the policy is as it is now }
     RouteTable:
       type: object
       required: [total, routes]
@@ -3717,6 +3756,65 @@ components:
         policy: { type: string, description: Policy this is about }
         search: { type: string, description: Search that shows the traffic in the report }
         rule: { $ref: '#/components/schemas/TrafficRule' }
+    SecurityCheck:
+      type: object
+      x-cli-name: security-check
+      description: What the security check leaves alone. The check itself always runs and changes nothing
+      properties:
+        accepted:
+          type: array
+          x-cli-key: finding
+          description: Findings that are as you want them. They no longer lower the score
+          items: { $ref: '#/components/schemas/AcceptedFinding' }
+    AcceptedFinding:
+      type: object
+      required: [finding]
+      properties:
+        finding: { type: string, description: 'Finding as show security-check names it, such as unused/old-camera' }
+        reason: { type: string, description: Why it is fine }
+    SecurityReport:
+      type: object
+      required: [score, checks, findings]
+      properties:
+        score: { type: integer, description: 'From 0 to 100, from the checks that apply to this firewall. It stays below 60 while something important is open. Advice on policies does not count' }
+        checks:
+          type: array
+          description: Every check that applies
+          items: { $ref: '#/components/schemas/SecurityCheckResult' }
+        findings:
+          type: array
+          items: { $ref: '#/components/schemas/SecurityFinding' }
+        policiesSince: { type: string, format: date-time, description: Since when the use of policies is on record }
+    SecurityCheckResult:
+      type: object
+      required: [name, area, title, importance, state]
+      properties:
+        name: { type: string }
+        area: { type: string, enum: [access, traffic, protection, upkeep] }
+        title: { type: string, description: What is right when the check passes }
+        importance: { $ref: '#/components/schemas/Importance' }
+        state: { type: string, enum: [passed, failed, accepted] }
+    Importance:
+      type: string
+      enum: [high, medium, low]
+    SecurityFinding:
+      type: object
+      required: [id, check, kind, importance, title, text]
+      properties:
+        id: { type: string, description: Stays the same while the finding is there }
+        check: { type: string, description: The check that found it }
+        kind: { type: string, enum: [security, policy], description: Security counts for the score. Policy is advice that keeps the list of policies short and right }
+        importance: { $ref: '#/components/schemas/Importance' }
+        title: { type: string }
+        text: { type: string, description: 'Why it matters, and what to do' }
+        path:
+          type: array
+          description: The part of the configuration it is about
+          items: { type: string }
+        fix: { type: string, description: 'What the proposed change does, such as Turn it off. Missing where only a person can decide' }
+        accepted: { type: boolean, description: Somebody said that this is fine }
+        reason: { type: string, description: Why it is fine }
+        new: { type: boolean, description: The draft brings this. It is not in the running configuration }
     TrafficRule:
       type: object
       required: [action, from, to]
@@ -4913,6 +5011,7 @@ components:
         quarantine: { $ref: '#/components/schemas/Quarantine' }
         decoy: { $ref: '#/components/schemas/Decoy' }
         behaviour: { $ref: '#/components/schemas/Behaviour' }
+        securityCheck: { $ref: '#/components/schemas/SecurityCheck' }
         blockAttackers: { $ref: '#/components/schemas/BlockAttackers' }
         apps:
           type: array

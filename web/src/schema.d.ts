@@ -1676,6 +1676,43 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/status/security-check": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * How safe the configuration is, and advice on policies
+         * @description Everything is worked out on this firewall and nothing leaves it
+         */
+        get: operations["getSecurityCheck"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/config/draft/advice": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Put the change that the security check proposes in the draft */
+        post: operations["applyAdvice"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/tools/report-test": {
         parameters: {
             query?: never;
@@ -3508,9 +3545,24 @@ export interface components {
             name: string;
             /**
              * Format: int64
-             * @description New connections that matched. A policy is missing where this is not known, such as when several share a port of the firewall
+             * @description New connections that matched since the last commit. A policy is missing where this is not known, such as when several share a port of the firewall
              */
             matches: number;
+            /**
+             * Format: int64
+             * @description New connections that matched, also before earlier commits
+             */
+            total?: number;
+            /**
+             * Format: date-time
+             * @description When a connection last matched, to about half a minute. Missing if none did
+             */
+            last?: string;
+            /**
+             * Format: date-time
+             * @description Since when the policy is as it is now
+             */
+            since?: string;
         };
         RouteTable: {
             /** @description Number of routes that match */
@@ -4046,6 +4098,66 @@ export interface components {
             /** @description Search that shows the traffic in the report */
             search?: string;
             rule?: components["schemas"]["TrafficRule"];
+        };
+        /** @description What the security check leaves alone. The check itself always runs and changes nothing */
+        SecurityCheck: {
+            /** @description Findings that are as you want them. They no longer lower the score */
+            accepted?: components["schemas"]["AcceptedFinding"][];
+        };
+        AcceptedFinding: {
+            /** @description Finding as show security-check names it, such as unused/old-camera */
+            finding: string;
+            /** @description Why it is fine */
+            reason?: string;
+        };
+        SecurityReport: {
+            /** @description From 0 to 100, from the checks that apply to this firewall. It stays below 60 while something important is open. Advice on policies does not count */
+            score: number;
+            /** @description Every check that applies */
+            checks: components["schemas"]["SecurityCheckResult"][];
+            findings: components["schemas"]["SecurityFinding"][];
+            /**
+             * Format: date-time
+             * @description Since when the use of policies is on record
+             */
+            policiesSince?: string;
+        };
+        SecurityCheckResult: {
+            name: string;
+            /** @enum {string} */
+            area: "access" | "traffic" | "protection" | "upkeep";
+            /** @description What is right when the check passes */
+            title: string;
+            importance: components["schemas"]["Importance"];
+            /** @enum {string} */
+            state: "passed" | "failed" | "accepted";
+        };
+        /** @enum {string} */
+        Importance: "high" | "medium" | "low";
+        SecurityFinding: {
+            /** @description Stays the same while the finding is there */
+            id: string;
+            /** @description The check that found it */
+            check: string;
+            /**
+             * @description Security counts for the score. Policy is advice that keeps the list of policies short and right
+             * @enum {string}
+             */
+            kind: "security" | "policy";
+            importance: components["schemas"]["Importance"];
+            title: string;
+            /** @description Why it matters, and what to do */
+            text: string;
+            /** @description The part of the configuration it is about */
+            path?: string[];
+            /** @description What the proposed change does, such as Turn it off. Missing where only a person can decide */
+            fix?: string;
+            /** @description Somebody said that this is fine */
+            accepted?: boolean;
+            /** @description Why it is fine */
+            reason?: string;
+            /** @description The draft brings this. It is not in the running configuration */
+            new?: boolean;
         };
         TrafficRule: {
             /**
@@ -5349,6 +5461,7 @@ export interface components {
             quarantine?: components["schemas"]["Quarantine"];
             decoy?: components["schemas"]["Decoy"];
             behaviour?: components["schemas"]["Behaviour"];
+            securityCheck?: components["schemas"]["SecurityCheck"];
             blockAttackers?: components["schemas"]["BlockAttackers"];
             /** @description Your own apps, next to those the firewall knows */
             apps?: components["schemas"]["App"][];
@@ -11352,6 +11465,58 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ReportAdvice"][];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    getSecurityCheck: {
+        parameters: {
+            query?: {
+                /** @description Look at the draft and mark what it would make worse. Otherwise at the running configuration */
+                draft?: boolean;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The most important first */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SecurityReport"];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    applyAdvice: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** @description Finding of the security check, such as unused/old-camera */
+                    finding: string;
+                };
+            };
+        };
+        responses: {
+            /** @description The draft with the change */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Draft"];
                 };
             };
             default: components["responses"]["Error"];

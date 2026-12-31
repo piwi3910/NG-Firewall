@@ -62,6 +62,8 @@ type hello struct {
 	Guests string `json:"guests,omitempty"`
 	// Quarantine is the same for the devices in quarantine.
 	Quarantine string `json:"quarantine,omitempty"`
+	// Usage is the same for when policies were last used.
+	Usage string `json:"usage,omitempty"`
 	// Behaviour is the same for what devices usually do.
 	Behaviour string `json:"behaviour,omitempty"`
 	// Down has the results of the monitors that run on this member.
@@ -162,6 +164,12 @@ func (m *Manager) handler() http.Handler {
 		}
 		return struct{}{}, nil
 	})
+	handle(mux, "PUT /usage", func(_ context.Context, in map[string]int64) (struct{}, error) {
+		if m.Usage != nil {
+			m.Usage.Import(in)
+		}
+		return struct{}{}, nil
+	})
 	handle(mux, "PUT /behaviour", func(_ context.Context, in behaviour.State) (struct{}, error) {
 		if m.Behaviour != nil {
 			m.Behaviour.Import(in)
@@ -249,6 +257,9 @@ func (m *Manager) hello(s stamp) hello {
 	}
 	if m.Quarantine != nil {
 		h.Quarantine = m.Quarantine.Digest()
+	}
+	if m.Usage != nil {
+		h.Usage = m.Usage.Digest()
 	}
 	if m.Behaviour != nil {
 		h.Behaviour = m.Behaviour.Digest()
@@ -469,6 +480,11 @@ func (m *Manager) talk(ctx context.Context) {
 	if m.Quarantine != nil && h.Quarantine != "" && h.Quarantine != m.Quarantine.Digest() {
 		if err := m.ask(ctx, other, "PUT", "/quarantine", m.Quarantine.Export(), nil); err != nil {
 			slog.Warn("the other member did not take the devices in quarantine", "error", err)
+		}
+	}
+	if m.Usage != nil && h.Usage != "" && h.Usage != m.Usage.Digest() {
+		if err := m.ask(ctx, other, "PUT", "/usage", m.Usage.Export(), nil); err != nil {
+			slog.Warn("the other member did not take when policies were used", "error", err)
 		}
 	}
 	if m.Behaviour != nil && h.Behaviour != "" {

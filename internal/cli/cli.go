@@ -357,9 +357,16 @@ func (c *CLI) show(ctx context.Context, ws []string) error {
 			return err
 		}
 		c.table(func(w io.Writer) {
-			fmt.Fprintln(w, "POLICY\tNEW CONNECTIONS")
+			fmt.Fprintln(w, "POLICY\tNEW CONNECTIONS\tIN TOTAL\tLAST\tCOUNTED SINCE")
 			for _, p := range s {
-				fmt.Fprintf(w, "%s\t%d\n", p.Name, p.Matches)
+				total, last, since := "-", "-", "-"
+				if p.Total != nil && p.Since != nil {
+					total, last, since = strconv.FormatInt(*p.Total, 10), "never", stamp(*p.Since)
+				}
+				if p.Last != nil {
+					last = stamp(*p.Last)
+				}
+				fmt.Fprintf(w, "%s\t%d\t%s\t%s\t%s\n", p.Name, p.Matches, total, last, since)
 			}
 		})
 	case "acceleration":
@@ -570,6 +577,8 @@ func (c *CLI) show(ctx context.Context, ws []string) error {
 		return c.log(ctx, ws[1:])
 	case "behaviour":
 		return c.showBehaviour(ctx, ws[1:])
+	case "security-check":
+		return c.showSecurityCheck(ctx, ws[1:])
 	case "quarantine":
 		return c.showQuarantine(ctx)
 	case "blocked":
@@ -800,6 +809,8 @@ func (c *CLI) configure(ctx context.Context, ws []string) error {
 		return c.rename(ctx, rest)
 	case "references":
 		return c.references(ctx, rest)
+	case "security-check":
+		return c.securityCheck(ctx, rest)
 	case "show":
 		if err := c.load(ctx); err != nil {
 			return err
@@ -911,11 +922,17 @@ func (c *CLI) commit(ctx context.Context, ws []string) error {
 			return &apiError{api.Error{Message: "The draft has problems", Problems: &c.draft.Problems}}
 		}
 		fmt.Fprintf(c.Out, "No problems found in %d change(s)\n", len(c.draft.Changes))
+		c.sayWorse(c.worse(ctx))
 		return nil
 	}
 	req.Revision = c.draft.Revision
+	worse := c.worse(ctx)
 	r, err := c.Client.CommitDraft(ctx, req)
-	return c.committed(ctx, r, err)
+	if err := c.committed(ctx, r, err); err != nil {
+		return err
+	}
+	c.sayWorse(worse)
+	return nil
 }
 
 // commitRequest reads the words after commit.

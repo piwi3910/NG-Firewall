@@ -2515,6 +2515,27 @@ func (e HistoryRange) Valid() bool {
 	}
 }
 
+// Defines values for Importance.
+const (
+	ImportanceHigh   Importance = "high"
+	ImportanceLow    Importance = "low"
+	ImportanceMedium Importance = "medium"
+)
+
+// Valid indicates whether the value is a known member of the Importance enum.
+func (e Importance) Valid() bool {
+	switch e {
+	case ImportanceHigh:
+		return true
+	case ImportanceLow:
+		return true
+	case ImportanceMedium:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for InstalledSystemState.
 const (
 	InstalledSystemStateFailed   InstalledSystemState = "failed"
@@ -3901,6 +3922,69 @@ func (e SdwanMeasureState) Valid() bool {
 	}
 }
 
+// Defines values for SecurityCheckResultArea.
+const (
+	SecurityCheckResultAreaAccess     SecurityCheckResultArea = "access"
+	SecurityCheckResultAreaProtection SecurityCheckResultArea = "protection"
+	SecurityCheckResultAreaTraffic    SecurityCheckResultArea = "traffic"
+	SecurityCheckResultAreaUpkeep     SecurityCheckResultArea = "upkeep"
+)
+
+// Valid indicates whether the value is a known member of the SecurityCheckResultArea enum.
+func (e SecurityCheckResultArea) Valid() bool {
+	switch e {
+	case SecurityCheckResultAreaAccess:
+		return true
+	case SecurityCheckResultAreaProtection:
+		return true
+	case SecurityCheckResultAreaTraffic:
+		return true
+	case SecurityCheckResultAreaUpkeep:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for SecurityCheckResultState.
+const (
+	SecurityCheckResultStateAccepted SecurityCheckResultState = "accepted"
+	SecurityCheckResultStateFailed   SecurityCheckResultState = "failed"
+	SecurityCheckResultStatePassed   SecurityCheckResultState = "passed"
+)
+
+// Valid indicates whether the value is a known member of the SecurityCheckResultState enum.
+func (e SecurityCheckResultState) Valid() bool {
+	switch e {
+	case SecurityCheckResultStateAccepted:
+		return true
+	case SecurityCheckResultStateFailed:
+		return true
+	case SecurityCheckResultStatePassed:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for SecurityFindingKind.
+const (
+	SecurityFindingKindPolicy   SecurityFindingKind = "policy"
+	SecurityFindingKindSecurity SecurityFindingKind = "security"
+)
+
+// Valid indicates whether the value is a known member of the SecurityFindingKind enum.
+func (e SecurityFindingKind) Valid() bool {
+	switch e {
+	case SecurityFindingKindPolicy:
+		return true
+	case SecurityFindingKindSecurity:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for SendToMode.
 const (
 	SendToModeHttp           SendToMode = "http"
@@ -4923,6 +5007,15 @@ type AccelerationTraffic struct {
 
 	// OnLine What of it went over the line
 	OnLine int64 `json:"onLine"`
+}
+
+// AcceptedFinding defines model for AcceptedFinding.
+type AcceptedFinding struct {
+	// Finding Finding as show security-check names it, such as unused/old-camera
+	Finding string `json:"finding"`
+
+	// Reason Why it is fine
+	Reason *string `json:"reason,omitempty"`
 }
 
 // Acme Account at the authority that issues certificates
@@ -6337,6 +6430,9 @@ type Config struct {
 
 	// Sdwan Several internet lines used as one, and tunnels between sites that follow the best of them
 	Sdwan *Sdwan `json:"sdwan,omitempty"`
+
+	// SecurityCheck What the security check leaves alone. The check itself always runs and changes nothing
+	SecurityCheck *SecurityCheck `json:"securityCheck,omitempty"`
 
 	// ServerPools Inside servers that share work. Policies send traffic to them through the reverse proxy and load balancer
 	ServerPools *[]ServerPool `json:"serverPools,omitempty"`
@@ -8326,6 +8422,9 @@ type IgmpProxy struct {
 	Upstream *string `json:"upstream,omitempty"`
 }
 
+// Importance defines model for Importance.
+type Importance string
+
 // InstallRequest defines model for InstallRequest.
 type InstallRequest struct {
 	// AcceptTerms The person accepts the terms that the app lists
@@ -9611,9 +9710,18 @@ type PolicySenderUse string
 
 // PolicyStatus defines model for PolicyStatus.
 type PolicyStatus struct {
-	// Matches New connections that matched. A policy is missing where this is not known, such as when several share a port of the firewall
+	// Last When a connection last matched, to about half a minute. Missing if none did
+	Last *time.Time `json:"last,omitempty"`
+
+	// Matches New connections that matched since the last commit. A policy is missing where this is not known, such as when several share a port of the firewall
 	Matches int64  `json:"matches"`
 	Name    string `json:"name"`
+
+	// Since Since when the policy is as it is now
+	Since *time.Time `json:"since,omitempty"`
+
+	// Total New connections that matched, also before earlier commits
+	Total *int64 `json:"total,omitempty"`
 }
 
 // PolicyTest defines model for PolicyTest.
@@ -10665,6 +10773,77 @@ type SdwanTunnelStatus struct {
 	// RemoteLine Number of the line of the other site
 	RemoteLine int    `json:"remoteLine"`
 	Site       string `json:"site"`
+}
+
+// SecurityCheck What the security check leaves alone. The check itself always runs and changes nothing
+type SecurityCheck struct {
+	// Accepted Findings that are as you want them. They no longer lower the score
+	Accepted *[]AcceptedFinding `json:"accepted,omitempty"`
+}
+
+// SecurityCheckResult defines model for SecurityCheckResult.
+type SecurityCheckResult struct {
+	Area       SecurityCheckResultArea  `json:"area"`
+	Importance Importance               `json:"importance"`
+	Name       string                   `json:"name"`
+	State      SecurityCheckResultState `json:"state"`
+
+	// Title What is right when the check passes
+	Title string `json:"title"`
+}
+
+// SecurityCheckResultArea defines model for SecurityCheckResult.Area.
+type SecurityCheckResultArea string
+
+// SecurityCheckResultState defines model for SecurityCheckResult.State.
+type SecurityCheckResultState string
+
+// SecurityFinding defines model for SecurityFinding.
+type SecurityFinding struct {
+	// Accepted Somebody said that this is fine
+	Accepted *bool `json:"accepted,omitempty"`
+
+	// Check The check that found it
+	Check string `json:"check"`
+
+	// Fix What the proposed change does, such as Turn it off. Missing where only a person can decide
+	Fix *string `json:"fix,omitempty"`
+
+	// Id Stays the same while the finding is there
+	Id         string     `json:"id"`
+	Importance Importance `json:"importance"`
+
+	// Kind Security counts for the score. Policy is advice that keeps the list of policies short and right
+	Kind SecurityFindingKind `json:"kind"`
+
+	// New The draft brings this. It is not in the running configuration
+	New *bool `json:"new,omitempty"`
+
+	// Path The part of the configuration it is about
+	Path *[]string `json:"path,omitempty"`
+
+	// Reason Why it is fine
+	Reason *string `json:"reason,omitempty"`
+
+	// Text Why it matters, and what to do
+	Text  string `json:"text"`
+	Title string `json:"title"`
+}
+
+// SecurityFindingKind Security counts for the score. Policy is advice that keeps the list of policies short and right
+type SecurityFindingKind string
+
+// SecurityReport defines model for SecurityReport.
+type SecurityReport struct {
+	// Checks Every check that applies
+	Checks   []SecurityCheckResult `json:"checks"`
+	Findings []SecurityFinding     `json:"findings"`
+
+	// PoliciesSince Since when the use of policies is on record
+	PoliciesSince *time.Time `json:"policiesSince,omitempty"`
+
+	// Score From 0 to 100, from the checks that apply to this firewall. It stays below 60 while something important is open. Advice on policies does not count
+	Score int `json:"score"`
 }
 
 // SendTo Send the traffic to inside servers instead, to one address or to a pool
@@ -12607,6 +12786,12 @@ type GetAuditParams struct {
 	User *string `form:"user,omitempty" json:"user,omitempty"`
 }
 
+// ApplyAdviceJSONBody defines body for ApplyAdvice for application/json ContentType.
+type ApplyAdviceJSONBody struct {
+	// Finding Finding of the security check, such as unused/old-camera
+	Finding string `json:"finding"`
+}
+
 // GetReferencesParams defines parameters for GetReferences.
 type GetReferencesParams struct {
 	// Collection Such as addresses or sdwan.sites
@@ -12763,6 +12948,12 @@ type GetRoutesParams struct {
 	Protocol *string `form:"protocol,omitempty" json:"protocol,omitempty"`
 }
 
+// GetSecurityCheckParams defines parameters for GetSecurityCheck.
+type GetSecurityCheckParams struct {
+	// Draft Look at the draft and mark what it would make worse. Otherwise at the running configuration
+	Draft *bool `form:"draft,omitempty" json:"draft,omitempty"`
+}
+
 // GetUsageParams defines parameters for GetUsage.
 type GetUsageParams struct {
 	// Range How far back, an hour unless you say otherwise
@@ -12875,6 +13066,9 @@ type CommitDraftJSONRequestBody = CommitRequest
 
 // PutDraftJSONRequestBody defines body for PutDraft for application/json ContentType.
 type PutDraftJSONRequestBody = DraftUpdate
+
+// ApplyAdviceJSONRequestBody defines body for ApplyAdvice for application/json ContentType.
+type ApplyAdviceJSONRequestBody ApplyAdviceJSONBody
 
 // LoadFileJSONRequestBody defines body for LoadFile for application/json ContentType.
 type LoadFileJSONRequestBody = LoadFileRequest
@@ -13368,6 +13562,20 @@ type ClientInterface interface {
 	//
 	// Corresponds with PUT /config/draft (the `PutDraft` operationId).
 	PutDraft(ctx context.Context, body PutDraftJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// ApplyAdviceWithBody Put the change that the security check proposes in the draft
+	//
+	// Takes any type of body and a specified content type.
+	//
+	// Corresponds with POST /config/draft/advice (the `ApplyAdvice` operationId).
+	ApplyAdviceWithBody(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// ApplyAdvice Put the change that the security check proposes in the draft
+	//
+	// Takes a body of the `application/json` content type.
+	//
+	// Corresponds with POST /config/draft/advice (the `ApplyAdvice` operationId).
+	ApplyAdvice(ctx context.Context, body ApplyAdviceJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// LoadFileWithBody Replace the draft with a configuration file
 	//
@@ -14207,6 +14415,13 @@ type ClientInterface interface {
 	//
 	// Corresponds with GET /status/sdwan (the `GetSdwanStatus` operationId).
 	GetSdwanStatus(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// GetSecurityCheck How safe the configuration is, and advice on policies
+	//
+	// Everything is worked out on this firewall and nothing leaves it.
+	//
+	// Corresponds with GET /status/security-check (the `GetSecurityCheck` operationId).
+	GetSecurityCheck(ctx context.Context, params *GetSecurityCheckParams, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// GetSpeedTest Whether a speed test runs now, and how far it is
 	//
@@ -15347,6 +15562,40 @@ func (c *Client) PutDraftWithBody(ctx context.Context, contentType string, body 
 // Corresponds with PUT /config/draft (the `PutDraft` operationId).
 func (c *Client) PutDraft(ctx context.Context, body PutDraftJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	req, err := NewPutDraftRequest(c.Server, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// ApplyAdviceWithBody Put the change that the security check proposes in the draft
+//
+// Takes any type of body and a specified content type.
+//
+// Corresponds with POST /config/draft/advice (the `ApplyAdvice` operationId).
+func (c *Client) ApplyAdviceWithBody(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewApplyAdviceRequestWithBody(c.Server, contentType, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// ApplyAdvice Put the change that the security check proposes in the draft
+//
+// Takes a body of the `application/json` content type.
+//
+// Corresponds with POST /config/draft/advice (the `ApplyAdvice` operationId).
+func (c *Client) ApplyAdvice(ctx context.Context, body ApplyAdviceJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewApplyAdviceRequest(c.Server, body)
 	if err != nil {
 		return nil, err
 	}
@@ -17456,6 +17705,23 @@ func (c *Client) GetSdwanStatus(ctx context.Context, reqEditors ...RequestEditor
 	return c.Client.Do(req)
 }
 
+// GetSecurityCheck How safe the configuration is, and advice on policies
+//
+// Everything is worked out on this firewall and nothing leaves it.
+//
+// Corresponds with GET /status/security-check (the `GetSecurityCheck` operationId).
+func (c *Client) GetSecurityCheck(ctx context.Context, params *GetSecurityCheckParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewGetSecurityCheckRequest(c.Server, params)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
 // GetSpeedTest Whether a speed test runs now, and how far it is
 //
 // Corresponds with GET /status/speed-test (the `GetSpeedTest` operationId).
@@ -19447,6 +19713,46 @@ func NewPutDraftRequestWithBody(server string, contentType string, body io.Reade
 	}
 
 	req, err := http.NewRequest(http.MethodPut, queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
+
+	return req, nil
+}
+
+// NewApplyAdviceRequest calls the generic ApplyAdvice builder with application/json body
+func NewApplyAdviceRequest(server string, body ApplyAdviceJSONRequestBody) (*http.Request, error) {
+	var bodyReader io.Reader
+	buf, err := runtime.JSONMarshal(body)
+	if err != nil {
+		return nil, err
+	}
+	bodyReader = bytes.NewReader(buf)
+	return NewApplyAdviceRequestWithBody(server, "application/json", bodyReader)
+}
+
+// NewApplyAdviceRequestWithBody constructs an http.Request for the ApplyAdvice method, with any body, and a specified content type
+func NewApplyAdviceRequestWithBody(server string, contentType string, body io.Reader) (*http.Request, error) {
+	var err error
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/config/draft/advice"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPost, queryURL.String(), body)
 	if err != nil {
 		return nil, err
 	}
@@ -23330,6 +23636,60 @@ func NewGetSdwanStatusRequest(server string) (*http.Request, error) {
 	return req, nil
 }
 
+// NewGetSecurityCheckRequest constructs an http.Request for the GetSecurityCheck method
+func NewGetSecurityCheckRequest(server string, params *GetSecurityCheckParams) (*http.Request, error) {
+	var err error
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/status/security-check"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	if params != nil {
+		// queryValues collects non-styled parameters (passthrough, JSON)
+		// that are safe to round-trip through url.Values.Encode().
+		queryValues := queryURL.Query()
+		// rawQueryFragments collects pre-encoded query fragments from
+		// styled parameters, preserving literal commas as delimiters
+		// per the OpenAPI spec (e.g. "color=blue,black,brown").
+		var rawQueryFragments []string
+
+		if params.Draft != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "draft", *params.Draft, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "boolean", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if encoded := queryValues.Encode(); encoded != "" {
+			rawQueryFragments = append(rawQueryFragments, encoded)
+		}
+		queryURL.RawQuery = strings.Join(rawQueryFragments, "&")
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
 // NewGetSpeedTestRequest constructs an http.Request for the GetSpeedTest method
 func NewGetSpeedTestRequest(server string) (*http.Request, error) {
 	var err error
@@ -25178,6 +25538,20 @@ type ClientWithResponsesInterface interface {
 	// Corresponds with PUT /config/draft (the `PutDraft` operationId).
 	PutDraftWithResponse(ctx context.Context, body PutDraftJSONRequestBody, reqEditors ...RequestEditorFn) (*PutDraftResponse, error)
 
+	// ApplyAdviceWithBodyWithResponse Put the change that the security check proposes in the draft
+	//
+	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /config/draft/advice (the `ApplyAdvice` operationId).
+	ApplyAdviceWithBodyWithResponse(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*ApplyAdviceResponse, error)
+
+	// ApplyAdviceWithResponse Put the change that the security check proposes in the draft
+	//
+	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /config/draft/advice (the `ApplyAdvice` operationId).
+	ApplyAdviceWithResponse(ctx context.Context, body ApplyAdviceJSONRequestBody, reqEditors ...RequestEditorFn) (*ApplyAdviceResponse, error)
+
 	// LoadFileWithBodyWithResponse Replace the draft with a configuration file
 	//
 	// The running configuration does not change until the draft is committed.
@@ -26192,6 +26566,15 @@ type ClientWithResponsesInterface interface {
 	//
 	// Corresponds with GET /status/sdwan (the `GetSdwanStatus` operationId).
 	GetSdwanStatusWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*GetSdwanStatusResponse, error)
+
+	// GetSecurityCheckWithResponse How safe the configuration is, and advice on policies
+	//
+	// Everything is worked out on this firewall and nothing leaves it.
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with GET /status/security-check (the `GetSecurityCheck` operationId).
+	GetSecurityCheckWithResponse(ctx context.Context, params *GetSecurityCheckParams, reqEditors ...RequestEditorFn) (*GetSecurityCheckResponse, error)
 
 	// GetSpeedTestWithResponse Whether a speed test runs now, and how far it is
 	//
@@ -27955,6 +28338,54 @@ func (r PutDraftResponse) StatusCode() int {
 
 // ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
 func (r PutDraftResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type ApplyAdviceResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *Draft
+	// JSONDefault the response for an HTTP default `application/json` response
+	JSONDefault *Error
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r ApplyAdviceResponse) GetJSON200() *Draft {
+	return r.JSON200
+}
+
+// GetJSONDefault returns the response for an HTTP default `application/json` response
+func (r ApplyAdviceResponse) GetJSONDefault() *Error {
+	return r.JSONDefault
+}
+
+// GetBody returns the raw response body bytes
+func (r ApplyAdviceResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r ApplyAdviceResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r ApplyAdviceResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r ApplyAdviceResponse) ContentType() string {
 	if r.HTTPResponse != nil {
 		return r.HTTPResponse.Header.Get("Content-Type")
 	}
@@ -32908,6 +33339,54 @@ func (r GetSdwanStatusResponse) ContentType() string {
 	return ""
 }
 
+type GetSecurityCheckResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *SecurityReport
+	// JSONDefault the response for an HTTP default `application/json` response
+	JSONDefault *Error
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r GetSecurityCheckResponse) GetJSON200() *SecurityReport {
+	return r.JSON200
+}
+
+// GetJSONDefault returns the response for an HTTP default `application/json` response
+func (r GetSecurityCheckResponse) GetJSONDefault() *Error {
+	return r.JSONDefault
+}
+
+// GetBody returns the raw response body bytes
+func (r GetSecurityCheckResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r GetSecurityCheckResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r GetSecurityCheckResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r GetSecurityCheckResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
 type GetSpeedTestResponse struct {
 	Body         []byte
 	HTTPResponse *http.Response
@@ -35319,6 +35798,32 @@ func (c *ClientWithResponses) PutDraftWithResponse(ctx context.Context, body Put
 	return ParsePutDraftResponse(rsp)
 }
 
+// ApplyAdviceWithBodyWithResponse Put the change that the security check proposes in the draft
+//
+// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /config/draft/advice (the `ApplyAdvice` operationId).
+func (c *ClientWithResponses) ApplyAdviceWithBodyWithResponse(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*ApplyAdviceResponse, error) {
+	rsp, err := c.ApplyAdviceWithBody(ctx, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseApplyAdviceResponse(rsp)
+}
+
+// ApplyAdviceWithResponse Put the change that the security check proposes in the draft
+//
+// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /config/draft/advice (the `ApplyAdvice` operationId).
+func (c *ClientWithResponses) ApplyAdviceWithResponse(ctx context.Context, body ApplyAdviceJSONRequestBody, reqEditors ...RequestEditorFn) (*ApplyAdviceResponse, error) {
+	rsp, err := c.ApplyAdvice(ctx, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseApplyAdviceResponse(rsp)
+}
+
 // LoadFileWithBodyWithResponse Replace the draft with a configuration file
 //
 // The running configuration does not change until the draft is committed.
@@ -37090,6 +37595,21 @@ func (c *ClientWithResponses) GetSdwanStatusWithResponse(ctx context.Context, re
 	return ParseGetSdwanStatusResponse(rsp)
 }
 
+// GetSecurityCheckWithResponse How safe the configuration is, and advice on policies
+//
+// Everything is worked out on this firewall and nothing leaves it.
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with GET /status/security-check (the `GetSecurityCheck` operationId).
+func (c *ClientWithResponses) GetSecurityCheckWithResponse(ctx context.Context, params *GetSecurityCheckParams, reqEditors ...RequestEditorFn) (*GetSecurityCheckResponse, error) {
+	rsp, err := c.GetSecurityCheck(ctx, params, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseGetSecurityCheckResponse(rsp)
+}
+
 // GetSpeedTestWithResponse Whether a speed test runs now, and how far it is
 //
 // Returns a wrapper object for the known response body format(s).
@@ -38767,6 +39287,39 @@ func ParsePutDraftResponse(rsp *http.Response) (*PutDraftResponse, error) {
 	}
 
 	response := &PutDraftResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest Draft
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSONDefault = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseApplyAdviceResponse parses an HTTP response from a ApplyAdviceWithResponse call
+func ParseApplyAdviceResponse(rsp *http.Response) (*ApplyAdviceResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &ApplyAdviceResponse{
 		Body:         bodyBytes,
 		HTTPResponse: rsp,
 	}
@@ -42217,6 +42770,39 @@ func ParseGetSdwanStatusResponse(rsp *http.Response) (*GetSdwanStatusResponse, e
 	return response, nil
 }
 
+// ParseGetSecurityCheckResponse parses an HTTP response from a GetSecurityCheckWithResponse call
+func ParseGetSecurityCheckResponse(rsp *http.Response) (*GetSecurityCheckResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &GetSecurityCheckResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest SecurityReport
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSONDefault = &dest
+
+	}
+
+	return response, nil
+}
+
 // ParseGetSpeedTestResponse parses an HTTP response from a GetSpeedTestWithResponse call
 func ParseGetSpeedTestResponse(rsp *http.Response) (*GetSpeedTestResponse, error) {
 	bodyBytes, err := io.ReadAll(rsp.Body)
@@ -43561,6 +44147,9 @@ type ServerInterface interface {
 	// PutDraft Replace the draft
 	// (PUT /config/draft)
 	PutDraft(w http.ResponseWriter, r *http.Request)
+	// ApplyAdvice Put the change that the security check proposes in the draft
+	// (POST /config/draft/advice)
+	ApplyAdvice(w http.ResponseWriter, r *http.Request)
 	// LoadFile Replace the draft with a configuration file
 	// (PUT /config/draft/file)
 	LoadFile(w http.ResponseWriter, r *http.Request)
@@ -43882,6 +44471,9 @@ type ServerInterface interface {
 	// GetSdwanStatus Quality of the internet lines and tunnels, and which are in use
 	// (GET /status/sdwan)
 	GetSdwanStatus(w http.ResponseWriter, r *http.Request)
+	// GetSecurityCheck How safe the configuration is, and advice on policies
+	// (GET /status/security-check)
+	GetSecurityCheck(w http.ResponseWriter, r *http.Request, params GetSecurityCheckParams)
 	// GetSpeedTest Whether a speed test runs now, and how far it is
 	// (GET /status/speed-test)
 	GetSpeedTest(w http.ResponseWriter, r *http.Request)
@@ -44534,6 +45126,20 @@ func (siw *ServerInterfaceWrapper) PutDraft(w http.ResponseWriter, r *http.Reque
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.PutDraft(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ApplyAdvice operation middleware
+func (siw *ServerInterfaceWrapper) ApplyAdvice(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ApplyAdvice(w, r)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -46854,6 +47460,39 @@ func (siw *ServerInterfaceWrapper) GetSdwanStatus(w http.ResponseWriter, r *http
 	handler.ServeHTTP(w, r)
 }
 
+// GetSecurityCheck operation middleware
+func (siw *ServerInterfaceWrapper) GetSecurityCheck(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params GetSecurityCheckParams
+
+	// ------------- Optional query parameter "draft" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "draft", r.URL.Query(), &params.Draft, runtime.BindQueryParameterOptions{Type: "boolean", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "draft"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "draft", Err: err})
+		}
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetSecurityCheck(w, r, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // GetSpeedTest operation middleware
 func (siw *ServerInterfaceWrapper) GetSpeedTest(w http.ResponseWriter, r *http.Request) {
 
@@ -47842,6 +48481,8 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/status/usage", wrapper.GetUsage)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/reports/traffic", wrapper.GetTrafficReport)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/reports/advice", wrapper.GetReportAdvice)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/status/security-check", wrapper.GetSecurityCheck)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/config/draft/advice", wrapper.ApplyAdvice)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/tools/report-test", wrapper.SendReport)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/policies/from-traffic", wrapper.RuleFromTraffic)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/status/dynamic-dns", wrapper.GetDynamicDns)
@@ -48950,6 +49591,45 @@ type PutDraftdefaultJSONResponse struct {
 }
 
 func (response PutDraftdefaultJSONResponse) VisitPutDraftResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ApplyAdviceRequestObject struct {
+	Body *ApplyAdviceJSONRequestBody
+}
+
+type ApplyAdviceResponseObject interface {
+	VisitApplyAdviceResponse(w http.ResponseWriter) error
+}
+
+type ApplyAdvice200JSONResponse Draft
+
+func (response ApplyAdvice200JSONResponse) VisitApplyAdviceResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ApplyAdvicedefaultJSONResponse struct {
+	Body       Error
+	StatusCode int
+}
+
+func (response ApplyAdvicedefaultJSONResponse) VisitApplyAdviceResponse(w http.ResponseWriter) error {
 
 	var buf bytes.Buffer
 	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
@@ -53026,6 +53706,45 @@ func (response GetSdwanStatusdefaultJSONResponse) VisitGetSdwanStatusResponse(w 
 	return err
 }
 
+type GetSecurityCheckRequestObject struct {
+	Params GetSecurityCheckParams
+}
+
+type GetSecurityCheckResponseObject interface {
+	VisitGetSecurityCheckResponse(w http.ResponseWriter) error
+}
+
+type GetSecurityCheck200JSONResponse SecurityReport
+
+func (response GetSecurityCheck200JSONResponse) VisitGetSecurityCheckResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetSecurityCheckdefaultJSONResponse struct {
+	Body       Error
+	StatusCode int
+}
+
+func (response GetSecurityCheckdefaultJSONResponse) VisitGetSecurityCheckResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
 type GetSpeedTestRequestObject struct {
 }
 
@@ -54609,6 +55328,9 @@ type StrictServerInterface interface {
 	// PutDraft Replace the draft
 	// (PUT /config/draft)
 	PutDraft(ctx context.Context, request PutDraftRequestObject) (PutDraftResponseObject, error)
+	// ApplyAdvice Put the change that the security check proposes in the draft
+	// (POST /config/draft/advice)
+	ApplyAdvice(ctx context.Context, request ApplyAdviceRequestObject) (ApplyAdviceResponseObject, error)
 	// LoadFile Replace the draft with a configuration file
 	// (PUT /config/draft/file)
 	LoadFile(ctx context.Context, request LoadFileRequestObject) (LoadFileResponseObject, error)
@@ -54930,6 +55652,9 @@ type StrictServerInterface interface {
 	// GetSdwanStatus Quality of the internet lines and tunnels, and which are in use
 	// (GET /status/sdwan)
 	GetSdwanStatus(ctx context.Context, request GetSdwanStatusRequestObject) (GetSdwanStatusResponseObject, error)
+	// GetSecurityCheck How safe the configuration is, and advice on policies
+	// (GET /status/security-check)
+	GetSecurityCheck(ctx context.Context, request GetSecurityCheckRequestObject) (GetSecurityCheckResponseObject, error)
 	// GetSpeedTest Whether a speed test runs now, and how far it is
 	// (GET /status/speed-test)
 	GetSpeedTest(ctx context.Context, request GetSpeedTestRequestObject) (GetSpeedTestResponseObject, error)
@@ -55860,6 +56585,37 @@ func (sh *strictHandler) PutDraft(w http.ResponseWriter, r *http.Request) {
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(PutDraftResponseObject); ok {
 		if err := validResponse.VisitPutDraftResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// ApplyAdvice operation middleware
+func (sh *strictHandler) ApplyAdvice(w http.ResponseWriter, r *http.Request) {
+	var request ApplyAdviceRequestObject
+
+	var body ApplyAdviceJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.ApplyAdvice(ctx, request.(ApplyAdviceRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "ApplyAdvice")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(ApplyAdviceResponseObject); ok {
+		if err := validResponse.VisitApplyAdviceResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {
@@ -58637,6 +59393,32 @@ func (sh *strictHandler) GetSdwanStatus(w http.ResponseWriter, r *http.Request) 
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(GetSdwanStatusResponseObject); ok {
 		if err := validResponse.VisitGetSdwanStatusResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// GetSecurityCheck operation middleware
+func (sh *strictHandler) GetSecurityCheck(w http.ResponseWriter, r *http.Request, params GetSecurityCheckParams) {
+	var request GetSecurityCheckRequestObject
+
+	request.Params = params
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.GetSecurityCheck(ctx, request.(GetSecurityCheckRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "GetSecurityCheck")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(GetSecurityCheckResponseObject); ok {
+		if err := validResponse.VisitGetSecurityCheckResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {

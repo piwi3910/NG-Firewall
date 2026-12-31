@@ -17,7 +17,7 @@ import (
 	"github.com/piwi3910/NG-Firewall/internal/api"
 	"github.com/piwi3910/NG-Firewall/internal/links"
 	"github.com/piwi3910/NG-Firewall/internal/model"
-	"github.com/piwi3910/NG-Firewall/internal/system"
+	"github.com/piwi3910/NG-Firewall/internal/review"
 )
 
 func readWord(path string) string {
@@ -113,18 +113,19 @@ func (s *Server) GetInterfaceStatus(ctx context.Context, _ api.GetInterfaceStatu
 }
 
 func (s *Server) GetPolicyStatus(ctx context.Context, _ api.GetPolicyStatusRequestObject) (api.GetPolicyStatusResponseObject, error) {
-	matches, err := system.Counters(ctx)
+	matches, err := s.counters(ctx)
 	if err != nil {
 		return nil, fail(http.StatusServiceUnavailable, "The firewall rules are not loaded")
 	}
 	c, _ := s.engine.Running()
-	return api.GetPolicyStatus200JSONResponse(policyStatus(c, func(name string) (int64, bool) {
-		n, ok := matches["policy_"+name]
+	out := policyStatus(c, func(name string) (int64, bool) {
+		n, ok := matches[review.CounterPrefix+name]
 		if s.Decryption != nil {
 			n += s.Decryption.Matches(name)
 		}
 		return n, ok
-	})), nil
+	})
+	return api.GetPolicyStatus200JSONResponse(s.withUse(out)), nil
 }
 
 // policyStatus lists the policies of c, as people entered them, with what the
