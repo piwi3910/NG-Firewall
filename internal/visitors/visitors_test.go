@@ -94,7 +94,7 @@ type firewall struct {
 }
 
 // open runs the proxy as it is on a firewall, with the page behind it.
-func open(t *testing.T, visitorHost string) *firewall {
+func open(t *testing.T, visitorHost string, change ...func(*model.Config)) *firewall {
 	t.Helper()
 	if _, err := exec.LookPath("haproxy"); err != nil {
 		t.Skip("haproxy is not installed")
@@ -106,6 +106,9 @@ func open(t *testing.T, visitorHost string) *firewall {
 	host, port, _ := net.SplitHostPort(server.Listener.Addr().String())
 	n, _ := strconv.Atoi(port)
 	c := configuration(t, host, n, visitorHost)
+	for _, f := range change {
+		f(&c)
+	}
 
 	dir := t.TempDir()
 	file := filepath.Join(dir, "visitors.map")
@@ -340,7 +343,23 @@ func TestVisitorsSignInFirst(t *testing.T) {
 		t.Fatal(err)
 	}
 	f.now()
-	f.until("anna to be out", func() bool { _, _, body := b.get("https://wiki.example.com/"); return strings.Contains(body, "Sign in to") })
+	f.until("anna to be out", func() bool {
+		_, _, body := b.get("https://wiki.example.com/")
+		return strings.Contains(body, "Sign in to")
+	})
+}
+
+func TestARequiredSecondFactorCounts(t *testing.T) {
+	f := open(t, "", func(c *model.Config) { c.SignIn.RequireTwoFactor = model.Ptr(true) })
+	b := f.browser()
+	_, at, body := b.get("https://wiki.example.com/")
+	_, _, body = b.signIn(at, body, "anna", password)
+	if strings.Contains(body, "path=/") || !strings.Contains(body, "second factor") {
+		t.Errorf("anna, who has no second factor: %s", body)
+	}
+	if _, _, body = b.get("https://wiki.example.com/"); strings.Contains(body, "path=/") || len(f.m.Status()) > 0 {
+		t.Errorf("anna is in: %s", body)
+	}
 }
 
 func TestOneSignInForAll(t *testing.T) {

@@ -189,7 +189,7 @@ func proxy(r *Rendered, c model.Config, contents objects.Contents) {
 	h.WriteString(header)
 	h.line(`global
     log stderr format raw daemon info
-    stats socket %s mode 600 level user
+    stats socket %s mode 600 level admin
     user haproxy
     group haproxy
     chroot /var/lib/haproxy
