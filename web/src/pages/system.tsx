@@ -4,7 +4,7 @@ import { type Field, flatten, Input, type Item, unflatten } from "../form";
 import { Button, Dialog, Notice, PageHead, Panel } from "../ui";
 import { certificates } from "../objects";
 
-export type Part = { key: "system" | "dns" | "ntp" | "acme" | "mdns" | "igmpProxy" | "ips" | "assistant" | "decryption" | "dnsFilter" | "webFirewall" | "threatBlocking" | "quarantine" | "decoy" | "blockAttackers" | "updates" | "ups" | "nat64" | "bastion" | "radius" | "guestAccess" | "reporting" | "aiGateway" | "companyAccounts"; title: string; about?: string; fields: Field[] };
+export type Part = { key: "system" | "dns" | "ntp" | "acme" | "mdns" | "igmpProxy" | "ips" | "assistant" | "decryption" | "dnsFilter" | "webFirewall" | "threatBlocking" | "quarantine" | "decoy" | "behaviour" | "blockAttackers" | "updates" | "ups" | "nat64" | "bastion" | "radius" | "guestAccess" | "reporting" | "aiGateway" | "companyAccounts"; title: string; about?: string; fields: Field[] };
 
 // The one of this browser comes first.
 const here = Intl.DateTimeFormat().resolvedOptions().timeZone;

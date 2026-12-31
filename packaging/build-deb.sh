@@ -55,6 +55,7 @@ ln -s /usr/bin/ngfw "$root/usr/lib/ngfw/ngfw-shell"
 install -Dm644 packaging/files/pam-ssh "$root/etc/pam.d/ngfw-ssh"
 install -Dm644 packaging/files/sshd.conf "$root/usr/lib/ngfw/sshd.conf"
 install -Dm644 packaging/files/ssh-root.txt "$root/usr/lib/ngfw/ssh-root.txt"
+install -Dm755 packaging/files/drive-health "$root/usr/lib/ngfw/drive-health"
 install -Dm755 packaging/files/ups-cut "$root/usr/lib/systemd/system-shutdown/ngfw-ups"
 install -Dm755 packaging/files/update-grub "$root/usr/lib/ngfw/update-grub"
 install -Dm755 packaging/files/initramfs-hook "$root/usr/share/initramfs-tools/hooks/ngfw"
@@ -90,7 +91,7 @@ Maintainer: NG Firewall <noreply@github.com>
 Section: net
 Priority: optional
 Installed-Size: $(du -sk "$root" | cut -f1)
-Depends: nftables, iputils-ping, dnsmasq-base, haproxy, snmpd, chrony, ppp, conntrack, conntrackd, tcpdump, unbound, tayga, igmpproxy, iproute2, udev, wireguard-tools, charon-systemd, strongswan-swanctl, libstrongswan-standard-plugins, libcharon-extauth-plugins, libcharon-extra-plugins, libstrongswan (>= 6.0.1), libstrongswan (<< 6.0.2~), libssl3t64 (>= 3.5), frr (>= 10), frr-pythontools, systemd (>= 257), btrfs-progs, e2fsprogs, mdadm, dosfstools, fdisk, apparmor, libnss-systemd, libpam-modules, dbus, nut-server, freeradius, modemmanager, polkitd, usb-modeswitch, ieee-data, console-setup, kbd,$signed ca-certificates
+Depends: nftables, iputils-ping, dnsmasq-base, haproxy, snmpd, chrony, ppp, conntrack, conntrackd, tcpdump, unbound, tayga, igmpproxy, iproute2, udev, wireguard-tools, charon-systemd, strongswan-swanctl, libstrongswan-standard-plugins, libcharon-extauth-plugins, libcharon-extra-plugins, libstrongswan (>= 6.0.1), libstrongswan (<< 6.0.2~), libssl3t64 (>= 3.5), frr (>= 10), frr-pythontools, systemd (>= 257), btrfs-progs, e2fsprogs, mdadm, dosfstools, fdisk, apparmor, libnss-systemd, libpam-modules, dbus, nut-server, smartmontools, kmod, freeradius, modemmanager, polkitd, usb-modeswitch, ieee-data, console-setup, kbd,$signed ca-certificates
 Recommends: openssh-server
 Homepage: https://github.com/piwi3910/NG-Firewall
 Description: next generation firewall with one API, web interface and command line
@@ -115,7 +116,7 @@ if [ "$1" = configure ] && [ -d /run/systemd/system ]; then
 	systemctl daemon-reload
 	# Ours run under names of their own, only when something uses them.
 	if systemctl is-enabled --quiet ngfwd.service; then
-		for unit in haproxy.service snmpd.service unbound.service tayga.service igmpproxy.service conntrackd.service freeradius.service nut-server.service nut-driver-enumerator.path nut-driver-enumerator.service nut.target; do
+		for unit in haproxy.service snmpd.service unbound.service tayga.service igmpproxy.service conntrackd.service freeradius.service nut-server.service nut-driver-enumerator.path nut-driver-enumerator.service nut.target smartmontools.service; do
 			systemctl disable --now "$unit" || true
 		done
 		# ngfwd starts this one again when it has a modem to look after.

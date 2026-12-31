@@ -237,6 +237,8 @@ func (c *CLI) operational(ctx context.Context, ws []string) error {
 		return c.twoFactor(ctx, ws[1:])
 	case "token":
 		return c.token(ctx, ws[1:])
+	case "behaviour":
+		return c.behaviour(ctx, ws[1:])
 	case "quarantine":
 		return c.quarantine(ctx, ws[1:])
 	case "block":
@@ -562,6 +564,8 @@ func (c *CLI) show(ctx context.Context, ws []string) error {
 		return c.showEvpn(ctx)
 	case "log":
 		return c.log(ctx, ws[1:])
+	case "behaviour":
+		return c.showBehaviour(ctx, ws[1:])
 	case "quarantine":
 		return c.showQuarantine(ctx)
 	case "blocked":
@@ -574,6 +578,8 @@ func (c *CLI) show(ctx context.Context, ws []string) error {
 		return c.showIps(ctx)
 	case "ai-gateway":
 		return c.showAiGateway(ctx)
+	case "dns-finds":
+		return c.showDnsFinds(ctx)
 	case "dns-filter":
 		return c.showDnsFilter(ctx)
 	case "decryption":
@@ -584,6 +590,8 @@ func (c *CLI) show(ctx context.Context, ws []string) error {
 		return c.showServices(ctx, strings.Join(ws[1:], " "))
 	case "apps":
 		return c.showApps(ctx, strings.Join(ws[1:], " "))
+	case "hardware":
+		return c.showHardware(ctx, arg(ws, 1))
 	case "drives":
 		return c.showDrives(ctx)
 	case "updates":
@@ -624,6 +632,8 @@ func (c *CLI) show(ctx context.Context, ws []string) error {
 		return c.showDynamicDNS(ctx)
 	case "alerts":
 		return c.showAlerts(ctx)
+	case "internet-lines":
+		return c.showLines(ctx)
 	case "backups":
 		return c.showBackups(ctx)
 	case "vpn":

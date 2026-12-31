@@ -65,6 +65,7 @@ nav:
       - Threat blocking: threat-blocking.md
       - Quarantine: quarantine.md
       - Decoy: decoy.md
+      - Unusual behaviour: unusual-behaviour.md
       - Automatic blocks: automatic-blocks.md
       - DNS filtering: dns-filtering.md
   - Network:
@@ -87,6 +88,8 @@ nav:
   - Operation:
       - Reports: reports.md
       - Monitoring: monitoring.md
+      - Internet lines: internet-lines.md
+      - Hardware: hardware.md
       - Notifications: notifications.md
       - Telemetry: telemetry.md
       - SIEM products: siem.md

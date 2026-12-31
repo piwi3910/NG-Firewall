@@ -104,6 +104,23 @@ func terminal(t *testing.T) (*os.File, string) {
 	return p, fmt.Sprintf("/dev/pts/%d", n)
 }
 
+// Between two reads, an unplugged port ends like a file.
+func TestUnpluggedBetweenReads(t *testing.T) {
+	port, path := terminal(t)
+	d, err := os.OpenFile(path, os.O_RDWR|unix.O_NOCTTY|unix.O_NONBLOCK, 0)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer d.Close()
+	port.Close()
+	if _, err := (&source{}).listen(t.Context(), d); !errors.Is(err, unix.EIO) {
+		t.Errorf("got %v", err)
+	}
+	if err := setSpeed(d, unix.B9600); !errors.Is(err, unix.EIO) {
+		t.Errorf("speed: got %v", err)
+	}
+}
+
 func TestReceiver(t *testing.T) {
 	port, path := terminal(t)
 	dir := t.TempDir()
