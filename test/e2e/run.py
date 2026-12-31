@@ -191,7 +191,7 @@ def start_branch():
 
 def start(fast):
     return spawn([args.ngfwd, "-state", f"{tmp}/state", "-run", f"{tmp}/run", "-log", f"{tmp}/log", "-root", f"{tmp}/root", "-listen", ":443",
-                  "-services=false", "-tunnels", f"-fast-path={'true' if fast else 'false'}", "-websites", "http://127.0.0.1:8098/%s.txt", "-ports", "wan0,lan0"], "fw", "ngfwd")
+                  "-services=false", "-tunnels", f"-fast-path={'true' if fast else 'false'}", "-websites", "http://127.0.0.1:8096/%s.txt", "-ports", "wan0,lan0"], "fw", "ngfwd")
 
 
 def configure(c):
@@ -2784,8 +2784,8 @@ def t_web_filter():
     got, say = talker()
     d = tempfile.mkdtemp(dir=tmp)
     open(d + "/social.txt", "w").write("# made up\nfriends.example\nchat.example\n")
-    lists = spawn([sys.executable, "-m", "http.server", "8098", "-b", "127.0.0.1", "-d", d], "fw", "website-lists")
-    wait(lambda: reaches("fw", "127.0.0.1", 8098), "the lists")
+    lists = spawn([sys.executable, "-m", "http.server", "8096", "-b", "127.0.0.1", "-d", d], "fw", "website-lists")
+    wait(lambda: reaches("fw", "127.0.0.1", 8096), "the lists")
     gen, cache = f"{tmp}/root/etc/ngfw/generated", f"{tmp}/root/var/cache/ngfw/websites"
     seven, eight = "198.51.100.7", "198.51.100.8"
     def f(c):
