@@ -1,14 +1,17 @@
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
-import { ArrowRight, Filter, FilterX, Pause, Play, X } from "lucide-react";
+import { ArrowRight, Ban, Bell, Check, Filter, FilterX, Pause, Play, ShieldPlus, X } from "lucide-react";
 import { type ReactNode, useEffect, useRef, useState } from "react";
 import { Link, useSearchParams } from "react-router";
-import { client, type Event, take } from "../api";
+import { client, type Event, take, useDraft, useRights } from "../api";
 import { colors, Legend, TimeChart } from "../charts";
+import { RuleDialog, type Seen, seenIn } from "../rule";
+import { live as onFirewall } from "../scope";
 import { toggle, word, words } from "../search";
 import { Button, bytes, Choice, IconButton, Notice, PageHead, Tag } from "../ui";
 
 const kinds = [
-  { value: "", label: "Everything" },
+  { value: "", label: "Logged" },
+  { value: "connection", label: "All connections" },
   { value: "policy", label: "Policies" },
   { value: "ips", label: "Attacks" },
   { value: "malware", label: "Malware" },
@@ -102,19 +105,20 @@ function What({ e }: { e: Event }) {
     );
   return (
     <>
-      <span className="font-mono text-ink">{end(e.source, e.kind === "web" ? undefined : e.sourcePort)}</span>
+      {e.deviceName && e.direction !== "in" ? <span className="font-medium text-ink" title={e.source}>{e.deviceName}</span> : <span className="font-mono text-ink">{end(e.source, e.kind === "web" ? undefined : e.sourcePort)}</span>}
       <ArrowRight size={12} aria-label="to" className="mx-1.5 inline text-soft" />
       <span className="font-mono text-ink">{e.kind === "web" ? e.service : end(e.destination, e.destinationPort)}</span>
       {e.kind === "malware" && <span className="ml-2.5 break-all">{e.url}</span>}
-      {(e.signature ?? e.serverName ?? e.list) && <span className="ml-2.5 text-soft">{e.signature ?? e.serverName ?? `on the list ${e.list}`}</span>}
+      {(e.signature ?? e.serverName ?? e.list) && <span className="ml-2.5 text-ink-2">{e.signature ?? e.serverName ?? `on the list ${e.list}`}</span>}
     </>
   );
 }
 
-const facets: Record<string, string> = { action: "Result", source: "Source", destination: "Destination", port: "Port", app: "App", policy: "Policy", signature: "Signature" };
+const facets: Record<string, string> = { action: "Result", keyword: "Keyword", device: "Device", user: "User", site: "Website", source: "Source", destination: "Destination", port: "Port", app: "App", policy: "Policy", signature: "Signature" };
 
 export function Log() {
   const [params, setParams] = useSearchParams();
+  const { operate } = useRights();
   const [live, setLive] = useState(true);
   const [search, back, from, to] = ["search", "back", "from", "to"].map((k) => params.get(k) ?? "") as [string, string, string, string];
   const kind = kinds.find((k) => k.value === params.get("kind"))?.value ?? "";
@@ -169,6 +173,7 @@ export function Log() {
   }, [listKey]);
   const waiting = top === null ? 0 : events.list.filter((e) => e.id > top).length;
   const rows = waiting ? events.list.slice(waiting) : events.list;
+  const keywords = rows.some((e) => e.keyword);
   const picked = params.get("event");
   const event = events.list.find((e) => String(e.id) === picked);
   const used = words(search);
@@ -187,6 +192,11 @@ export function Log() {
           )}
           {summary.data && <span className="tabular-nums">· {summary.data.total.toLocaleString()} entries</span>}
         </span>
+        {operate && (
+          <Link className="az-btn az-btn--secondary" to={`/notifications?${new URLSearchParams({ log: [kind && `kind:${kind}`, search].filter(Boolean).join(" ") })}`} title="Make a rule that sends a message about entries like these">
+            <Bell size={16} /> Tell me about these
+          </Link>
+        )}
         <Button disabled={!!to} onClick={() => setLive(!live)}>
           {live ? <Pause size={16} /> : <Play size={16} />} {live ? "Pause" : "Follow"}
         </Button>
@@ -212,8 +222,8 @@ export function Log() {
           autoCapitalize="none"
           className="field min-w-56 flex-1"
           maxLength={1000}
-          placeholder="Any words, or policy:guest source:192.168.1.0/24 -port:53"
-          title="Words can ask for one field: kind, action, policy, source, destination, address, port, protocol, app, in, out, interface, signature, severity, category, server, service, list or name. A minus in front leaves entries out, and a star at the end finds what begins like this."
+          placeholder="Any words, or device:tablet site:example.com -port:53"
+          title="Words can ask for one field: kind, action, policy, source, destination, address, port, protocol, app, in, out, interface, signature, severity, category, server, site, device, user, country, from, to, keyword, service, list or name. A minus in front leaves entries out, and a star at the end finds what begins like this."
           value={text}
           onChange={(e) => setText(e.target.value)}
         />
@@ -302,7 +312,7 @@ export function Log() {
               <table className="az-table log-table dense">
                 <thead>
                   <tr>
-                    {["Time", "Result", "What", "App", "Policy", "Interfaces"].map((h) => (
+                    {["Time", "Result", "What", "App", "Policy", ...(keywords ? ["Keyword"] : []), "Interfaces"].map((h) => (
                       <th key={h}>{h}</th>
                     ))}
                   </tr>
@@ -322,14 +332,15 @@ export function Log() {
                         <What e={e} />
                       </td>
                       <td className="max-w-40 truncate">{e.app ?? e.application ?? e.protocol}</td>
-                      <td className="max-w-44 truncate">{e.policy ?? (e.kind === "policy" ? <span className="text-soft">none matched</span> : "")}</td>
+                      <td className="max-w-44 truncate">{e.policy ?? (e.kind === "policy" || e.kind === "connection" ? <span className="text-soft">none matched</span> : "")}</td>
+                      {keywords && <td className="max-w-32 truncate">{e.keyword}</td>}
                       <td className="font-mono whitespace-nowrap">{[e.in, e.out].filter(Boolean).join(" → ")}</td>
                     </tr>
                   ))}
                 </tbody>
               </table>
               {rows.length === 0 && (
-                <p className="px-4 py-12 text-center text-sm text-soft">{events.pending ? "Loading…" : search || kind || back || from ? "Nothing matches." : "Nothing has been logged yet. Policies only write here when their log setting is on."}</p>
+                <p className="px-4 py-12 text-center text-sm text-soft">{events.pending ? "Loading…" : search || kind || back || from ? kind === "connection" ? "No connections. They only show here while reporting is on, which is a switch on the page Reports." : "Nothing matches." : "Nothing has been logged yet. Policies only write here when their log setting is on."}</p>
               )}
             </div>
           </section>
@@ -362,6 +373,11 @@ function Details({ e, used, onFilter, onClose }: { e: Event; used: string[]; onF
       </div>
     );
   };
+  const config = useDraft().data?.config;
+  const { operate } = useRights();
+  const [rule, setRule] = useState<Seen>();
+  const seen = onFirewall && operate ? seenIn(e, config) : undefined;
+  const passed = e.action === "allow" || e.action === "alert";
   const mono = (v?: string) => <span className="font-mono">{v}</span>;
   const inside = e.listed === "source" ? e.destination : e.source;
   return (
@@ -376,9 +392,24 @@ function Details({ e, used, onFilter, onClose }: { e: Event; used: string[]; onF
       </header>
       <div className="min-h-0 flex-1 overflow-y-auto py-2 text-xs">
         {(e.signature ?? e.text) && <p className="px-4 pb-2 text-sm break-words text-ink">{e.signature ?? e.text}</p>}
+        {seen && (
+          <div className="flex flex-wrap gap-2 px-4 pb-3">
+            <Button look={passed ? "danger" : "main"} onClick={() => setRule({ ...seen, action: passed ? "block" : "allow" })}>
+              {passed ? <Ban size={14} /> : <Check size={14} />} {passed ? "Block" : "Allow"}
+            </Button>
+            <Button onClick={() => setRule({ ...seen, action: passed ? "allow" : "block" })}>
+              <ShieldPlus size={14} /> Make a rule
+            </Button>
+          </div>
+        )}
+        {rule && <RuleDialog seen={rule} onClose={() => setRule(undefined)} />}
         <dl>
           {row("About", e.name, "name")}
           {row("Policy", e.policy ?? (e.kind === "policy" ? "none" : undefined), "policy", e.policy ?? "No policy matched")}
+          {row("Keyword", e.keyword, "keyword")}
+          {row("Device", e.device, "device", e.deviceName ? <>{e.deviceName} <span className="font-mono text-soft">{e.device}</span></> : mono(e.device))}
+          {row("User", e.user, "user")}
+          {row("Website", e.site, "site")}
           {row("Source", e.source, "source", mono(end(e.source, e.sourcePort)))}
           {row("Destination", e.destination, "destination", mono(e.destination))}
           {row("Port", e.destinationPort, "port")}
@@ -387,6 +418,9 @@ function Details({ e, used, onFilter, onClose }: { e: Event; used: string[]; onF
           {row("Server", e.serverName, "server")}
           {row("File", e.url, "url")}
           {row("Size", e.sizeBytes, undefined, bytes(e.sizeBytes ?? 0))}
+          {row("Country", e.country, "country")}
+          {row("From zone", e.from, "from")}
+          {row("To zone", e.to, "to")}
           {row("Came in at", e.in, "in", mono(e.in))}
           {row("Left at", e.out, "out", mono(e.out))}
           {row("List", e.list, "list", `${e.list}, which has the ${e.listed}`)}
@@ -418,6 +452,7 @@ function Details({ e, used, onFilter, onClose }: { e: Event; used: string[]; onF
           )}
           {inside && (
             <li>
+              {e.device && <Link className="mb-1.5 block" to={`/reports?${new URLSearchParams({ search: word("device", e.device) })}`}>Report about {e.deviceName ?? e.device}</Link>}
               <Link to={`/live?${new URLSearchParams({ address: inside })}`}>Connections of {inside} now</Link>
             </li>
           )}

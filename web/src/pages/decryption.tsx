@@ -136,7 +136,7 @@ export function Decryption() {
         ) : null}
         {on && !inspects && (opens.length > 0 || servers) && (
           <Notice tone="warn">
-            Nothing is opened while <Link to="/ips">intrusion prevention</Link> and <Link to="/antivirus">malware scanning</Link> are off, because nothing else reads what is inside.
+            <p>Nothing is opened while <Link to="/ips">intrusion prevention</Link> and <Link to="/antivirus">malware scanning</Link> are off, because nothing else reads what is inside.</p>
           </Notice>
         )}
       </Feature>

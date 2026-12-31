@@ -60,7 +60,7 @@ ones.
 | `dynamic` | What a program, a policy or a monitor puts in, without a commit |
 | `interface` | The networks of an interface, also when the provider changes the prefix |
 | `zone` | The networks on the interfaces of a zone and those behind them, without the default route |
-| `device`, `user` | The addresses that devices, users and groups have now, and the hardware address where the sender is asked for |
+| `device`, `user` | The addresses that devices, users and groups have now, and the hardware address where the sender is asked for. A device object can also hold [all devices of a kind](devices.md#all-devices-of-a-kind-in-a-policy), such as Android phones |
 | `country` | The networks used in some countries, such as `set address benelux type country country BE country NL country LU` |
 | `tag` | The networks of all routes with a [tag](tags.md) |
 
@@ -68,7 +68,8 @@ An object without contents matches nobody.
 
 === "Web interface"
 
-    **Firewall › Address objects**: **Add** next to a type. The list shows what each object holds now.
+    **Firewall › Address objects**: **Add** next to a type. The list tells static objects from dynamic ones,
+    which fill themselves, and shows what each object holds now.
 
     ![An object with hosts and a range](images/gui/policies/addresses+servers.png)
 

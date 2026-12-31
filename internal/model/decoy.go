@@ -1,0 +1,119 @@
+package model
+
+import (
+	"net/netip"
+	"slices"
+
+	"github.com/piwi3910/NG-Firewall/internal/api"
+)
+
+// DecoyPort is where the firewall takes the connections to its decoys.
+const DecoyPort = 28013
+
+// Decoys lists the addresses where the firewall pretends to be a computer.
+func Decoys(c Config) []netip.Addr {
+	if c.Decoy == nil || !Bool(c.Decoy.Enabled) {
+		return nil
+	}
+	var out []netip.Addr
+	for _, s := range List(c.Decoy.Addresses) {
+		if a, err := netip.ParseAddr(s); err == nil && a.Is4() {
+			out = append(out, a)
+		}
+	}
+	return out
+}
+
+// decoyInterface finds the interface with the network of a.
+func decoyInterface(c Config, a netip.Addr) (int, netip.Prefix) {
+	for n, i := range c.Interfaces {
+		if !CarriesEthernet(i.Type) || i.Mode != api.InterfaceModeStatic {
+			continue
+		}
+		for _, s := range List(i.Addresses) {
+			if p, err := netip.ParsePrefix(s); err == nil && p.Contains(a) && p.Bits() < 32 {
+				return n, p
+			}
+		}
+	}
+	return -1, netip.Prefix{}
+}
+
+// withDecoys gives the interfaces the addresses of the decoys, so everything
+// that follows an interface also follows them, such as a cluster.
+func withDecoys(c Config) Config {
+	cloned := false
+	for _, a := range Decoys(c) {
+		n, _ := decoyInterface(c, a)
+		own := netip.PrefixFrom(a, 32).String()
+		if n < 0 || slices.Contains(List(c.Interfaces[n].Addresses), own) {
+			continue
+		}
+		if !cloned {
+			c.Interfaces, cloned = slices.Clone(c.Interfaces), true
+		}
+		as := append(slices.Clone(*c.Interfaces[n].Addresses), own)
+		c.Interfaces[n].Addresses = &as
+	}
+	return c
+}
+
+func (v *checker) decoy() {
+	if v.c.Decoy == nil {
+		return
+	}
+	p := at("decoy", "addresses")
+	c := effective(v.c)
+	list := List(v.c.Decoy.Addresses)
+	if Bool(v.c.Decoy.Enabled) && len(list) == 0 {
+		v.add(p, "Add a free address on one of your networks")
+	}
+	for k, s := range list {
+		a, err := netip.ParseAddr(s)
+		if err != nil || !a.Is4() {
+			v.add(p, "%q is not an IPv4 address, such as 192.168.1.250", s)
+			continue
+		}
+		if slices.Contains(list[:k], s) {
+			v.add(p, "%s is there twice", s)
+			continue
+		}
+		n, network := decoyInterface(c, a)
+		if n < 0 {
+			v.add(p, "%s is not on a network of an interface with a fixed address", s)
+			continue
+		}
+		i := c.Interfaces[n]
+		if VrfOf(c)[i.Name] != "" {
+			v.add(p, "%s is on %s, which is in a VRF. Decoys work only in the main routing table", s, i.Name)
+		}
+		if a == network.Masked().Addr() || !network.Contains(a.Next()) {
+			v.add(p, "%s is the first or last address of its network, which no computer can have", s)
+		}
+		for _, x := range c.Interfaces {
+			for _, y := range List(x.Addresses) {
+				// The one with 32 bits is from withDecoys.
+				if o, err := netip.ParsePrefix(y); err == nil && o.Addr() == a && o.Bits() < 32 {
+					v.add(p, "%s belongs to the firewall itself", s)
+				}
+			}
+		}
+		for _, d := range c.Dhcp {
+			from, e1 := netip.ParseAddr(d.Start)
+			to, e2 := netip.ParseAddr(d.End)
+			if e1 == nil && e2 == nil && from.Compare(a) <= 0 && a.Compare(to) <= 0 {
+				v.add(p, "The DHCP server of %s hands out %s. Choose an address outside its range", d.Interface, s)
+			}
+			for _, r := range List(d.Reservations) {
+				if r.Address == s {
+					v.add(p, "%s is reserved for %s", s, r.Name)
+				}
+			}
+		}
+		for _, x := range c.Devices {
+			if slices.Contains(List(x.Addresses), s) {
+				v.add(p, "%s belongs to the device %s", s, x.Name)
+			}
+		}
+	}
+}

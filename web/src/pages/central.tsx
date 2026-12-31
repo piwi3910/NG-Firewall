@@ -25,7 +25,7 @@ const serverRole: Field = {
   type: "choice",
   none: "Everything (admin)",
   options: choices("operator", "viewer"),
-  help: "This goes to the draft. Below admin, the server cannot change groups, sign-in, the SSH bastion and the assistant either",
+  help: "This goes to the draft. Below admin, the server cannot change groups, sign-in, the SSH bastion, the assistant and backups either",
 };
 
 /** Edits a part of the central settings in the draft. */

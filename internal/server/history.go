@@ -36,7 +36,7 @@ func NewPast(h *history.History) *Past { return &Past{History: h} }
 
 // Seen counts an event of the log.
 func (p *Past) Seen(e api.Event) {
-	if e.Kind == api.EventKindIps || e.Kind == api.EventKindWeb {
+	if e.Kind == api.EventKindIps || e.Kind == api.EventKindWeb || e.Kind == api.EventKindMalware {
 		p.alerts.Add(1)
 	}
 	if e.Action == nil {
@@ -246,7 +246,7 @@ func (s *Server) GetMeasurements(_ context.Context, r api.GetMeasurementsRequest
 
 func (s *Server) GetUsage(ctx context.Context, r api.GetUsageRequestObject) (api.GetUsageResponseObject, error) {
 	u := s.Past.Used(rangeOf(r.Params.Range), time.Now())
-	name := deviceNames(ctx, s.engine.Effective())
+	name := s.deviceNames(ctx, s.engine.Effective())
 	top := func(m map[string]history.Traffic, named bool) []api.UsageEntry {
 		out := []api.UsageEntry{}
 		for _, k := range history.Top(m, 10) {

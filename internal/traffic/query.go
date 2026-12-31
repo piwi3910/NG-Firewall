@@ -55,6 +55,14 @@ var fields = map[string]func(e api.Event) []string{
 	"service":    func(e api.Event) []string { return []string{model.Str(e.Service)} },
 	"list":       func(e api.Event) []string { return []string{model.Str(e.List)} },
 	"name":       func(e api.Event) []string { return []string{model.Str(e.Name)} },
+	"event":      func(e api.Event) []string { return []string{model.Str(e.Event)} },
+	"keyword":    func(e api.Event) []string { return []string{model.Str(e.Keyword)} },
+	"device":     func(e api.Event) []string { return []string{model.Str(e.DeviceName), model.Str(e.Device)} },
+	"user":       func(e api.Event) []string { return []string{model.Str(e.User)} },
+	"country":    func(e api.Event) []string { return []string{model.Str(e.Country)} },
+	"site":       func(e api.Event) []string { return []string{model.Str(e.Site)} },
+	"from":       func(e api.Event) []string { return []string{model.Str(e.From)} },
+	"to":         func(e api.Event) []string { return []string{model.Str(e.To)} },
 	"decryption": func(e api.Event) []string { return []string{result(e)} },
 }
 
@@ -225,7 +233,7 @@ func (l *Log) Summary(q Query, now time.Time) api.EventSummary {
 	}
 	from = from.Truncate(step)
 	out := api.EventSummary{Total: len(found), From: from.UTC(), StepSeconds: int(step.Seconds()), Bars: make([]api.EventBar, min(int(to.Sub(from)/step)+1, 10*bars))}
-	tops := []string{"action", "source", "destination", "port", "app", "policy", "kind", "signature"}
+	tops := []string{"action", "keyword", "device", "user", "site", "app", "source", "destination", "port", "policy", "kind", "signature"}
 	counts := make([]map[string]int, len(tops))
 	for i := range counts {
 		counts[i] = map[string]int{}
@@ -271,4 +279,10 @@ func (l *Log) Summary(q Query, now time.Time) api.EventSummary {
 		out.Top = append(out.Top, t)
 	}
 	return out
+}
+
+// Matches returns the check whether an event fits a search.
+func Matches(search string) func(api.Event) bool {
+	terms := parseSearch(search)
+	return func(e api.Event) bool { return !slices.ContainsFunc(terms, func(t term) bool { return !t.match(e) }) }
 }

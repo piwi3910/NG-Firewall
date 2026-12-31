@@ -15,6 +15,7 @@
 | Signatures of intrusion prevention | `internal/ips` |
 | DNS filter: its settings, screens and health | `internal/dnsfilter` |
 | Malware scanning | `internal/malware`, in the proxy of SSL inspection |
+| Clock: receivers, pulses and how chrony is doing | `internal/clock` |
 | SSL inspection (decryption) | `internal/decrypt`, `cmd/ngfw-decrypt` |
 | Ready-made threat lists, early drop and what was blocked | `internal/feeds`, `internal/threats` |
 | Apps and how to recognize them | `internal/apps`, `internal/classify`, `cmd/ngfw-apps` |

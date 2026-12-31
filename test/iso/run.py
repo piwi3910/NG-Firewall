@@ -4,7 +4,7 @@ the result, and checks it from the inside network.
 
 Needs root, qemu, UEFI firmware, xorriso, and nothing else on 192.168.1.0/24.
 """
-import argparse, base64, http.client, json, os, platform, re, shutil, socket, ssl, subprocess, sys, threading, time
+import argparse, base64, http.client, json, os, platform, re, shutil, socket, ssl, subprocess, sys, tarfile, threading, time
 
 ap = argparse.ArgumentParser()
 ap.add_argument("iso", nargs="?")
@@ -212,7 +212,7 @@ def modules(con, token):
     start = time.time()
     try:
         # An emulated processor needs up to 45 minutes to compile the signatures.
-        wait("the modules", lambda: {m["state"] for m in state().values()} == {"running"}, 420 if SLOW == 1 else 900)
+        wait("the modules", lambda: {m["state"] for n, m in state().items() if n != "antivirus"} == {"running"}, 420 if SLOW == 1 else 900)
         print(f"modules ready in {time.time() - start:.0f} seconds", flush=True)
         wait("the container", lambda: pings("192.168.50.10"), 120)
         wait("its IPv6 address", lambda: con.run("ping -6 -c1 -W2 fd00:50::10")[0] == 0, 30)
@@ -284,6 +284,8 @@ def modules(con, token):
     code, out = con.run("grep -E 'k3s|ngfw-platform' /proc/mounts; ip -o link show type veth")
     assert "k3s" not in out and "ctr-" not in out, out
 
+    scanner(con, token, state)
+
     # Switch it on again, broken. That must not keep anybody from changing the
     # configuration. The checks after the restart use this too.
     code, out = con.run("chmod -x /usr/lib/ngfw/platform/k3s")
@@ -293,6 +295,45 @@ def modules(con, token):
     change(token, on_again)
     change(token, lambda c: c["zones"].append({"name": "after-fault"}))
     wait("the fault of Kubernetes", lambda: state()["platform"]["state"] == "fault", 120)
+
+
+def scanner(con, token, state):
+    """The malware scanner starts and scans. It has the machine for itself,
+    because its signatures need much memory."""
+    def on(c):
+        c["antivirus"] = {"enabled": True}
+        next(p for p in c["policies"] if p["action"] == "allow")["antivirus"] = "block"
+    def off(c):
+        c["antivirus"] = None
+        for p in c["policies"]: p["antivirus"] = None
+    kubectl = "/usr/lib/ngfw/platform/kubectl --kubeconfig /var/lib/ngfw-platform/admin.yaml -n ngfw-system "
+    said = lambda container: con.run(kubectl + f"logs deploy/antivirus -c {container} --tail=15")[1]
+    wait("the module to be off", lambda: state()["antivirus"]["state"] == "off", 60)
+    change(token, on)
+    start = time.time()
+    status = lambda: api("GET", "/status/antivirus", token=token)
+    # The servers with the signatures refuse networks that ask too often, and
+    # GitHub's machines share theirs. Then the scanner has to go on asking.
+    refused = lambda: "no signatures yet" in said("first-signatures")
+    try:
+        wait("the malware scanner", lambda: status()["ready"] or time.sleep(9) or refused(), 420)
+        if not status()["ready"]:
+            print("the malware scanner has no signatures, because their server refused:", said("first-signatures"), flush=True)
+            assert state()["antivirus"]["state"] == "starting", state()
+        else:
+            s = status()
+            print(f"malware scanner ready in {time.time() - start:.0f} seconds: {s}", flush=True)
+            assert s["signatures"], s
+            wait("the module", lambda: state()["antivirus"]["state"] == "running", 60)
+            time.sleep(20)
+            print(f"antivirus: {state()['antivirus'].get('memoryBytes', 0) / 1e6:.0f} MB", flush=True)
+        assert con.run("systemctl is-active ngfw-decrypt")[0] == 0, "nothing gives files to the scanner"
+    except (RuntimeError, AssertionError):
+        print(state(), status(), said("first-signatures"), said("scanner"), flush=True)
+        con.run(kubectl + "get pods; " + kubectl + "describe pods | tail -40")
+        raise
+    change(token, off)
+    wait("the end of the malware scanner", lambda: con.run("pgrep -af 'k3s|containerd|/pause|[c]lamd|[f]reshclam|[f]irst-signatures|ngfw-decrypt'; systemctl is-active ngfw-containers")[1].split() == ["inactive"], 90)
 
 
 def acceleration(con, token):
@@ -324,7 +365,13 @@ def acceleration(con, token):
         c["sdwan"] = None
         c["zones"] = [z for z in c["zones"] if z["name"] != "sites"]
     change(token, off)
-    wait("its end", lambda: con.run("pidof ngfw-accelerate; ip rule | grep 'lookup 531[12]'; ip -o link show sdw0-fast 2>/dev/null; true")[1].strip() == "", 30)
+    left = lambda: con.run("pidof ngfw-accelerate; ip rule | grep 'lookup 531[12]'; ip -o link show sdw0-fast 2>/dev/null; true")[1].strip()
+    try:
+        wait("its end", lambda: left() == "", 30)
+    except RuntimeError:
+        print("still there:", left(), flush=True)
+        con.run("systemctl status ngfw-accelerate --no-pager; journalctl -u ngfw-accelerate -n 20 --no-pager -o cat")
+        raise
 
 
 def backup(con, token):
@@ -484,8 +531,41 @@ def install_update(name, token):
     out = subprocess.run(["curl", "-sSk", "--fail-with-body", "-T", name if os.path.exists(name) else os.path.join(args.updates, f"test-{name}.update"), "-H", "Authorization: Bearer " + token,
                           "-H", "Content-Type: application/octet-stream", "https://192.168.1.1/api/v1/updates/file"], capture_output=True, text=True)
     assert out.returncode == 0 and json.loads(out.stdout)["newer"], out.stdout + out.stderr
-    start = time.time()
     api("POST", "/updates/install", {"source": "uploaded", "restart": True}, token)
+    return installed(before.get("last"), token)
+
+
+def scheduled_update(name, token):
+    """Lets the firewall find an update in a list, and install it and restart by
+    itself, because the time for that has come."""
+    print(f"update at a set time: {name}", flush=True)
+    last = api("GET", "/status/updates", token=token).get("last")
+    with tarfile.open(os.path.join(args.updates, f"test-{name}.update")) as t:
+        x = json.load(t.extractfile("manifest.json"))
+    file = f"test-{name}.update"
+    offer = {"version": x["version"], "architecture": x["architecture"], "built": x["built"], "security": False, "url": file}
+    os.makedirs(W("versions"), exist_ok=True)
+    if not os.path.exists(W("versions/" + file)):
+        os.symlink(os.path.abspath(os.path.join(args.updates, file)), W("versions/" + file))
+    with open(W("versions/versions.json"), "w") as f:
+        json.dump({"versions": [offer]}, f)
+    server = subprocess.Popen([sys.executable, "-m", "http.server", "8098", "-b", "192.168.1.2", "-d", W("versions")], stderr=subprocess.DEVNULL)
+    try:
+        # Releases leave out a build like this one.
+        change(token, lambda c: c.update(updates={"url": "http://192.168.1.2:8098/versions.json"}))
+        s = api("POST", "/updates/check", token=token)
+        assert "online" not in s and "held" not in s and not s.get("checkError"), s
+        change(token, lambda c: c["updates"].update(channel="nightly", automatic="restart", installTime=time.strftime("%H:%M", time.gmtime())))
+        token, s = installed(last, token)
+    finally:
+        server.kill()
+    assert s["nextInstall"], s
+    change(token, lambda c: c.pop("updates"))
+    return token, s
+
+
+def installed(last, token):
+    start = time.time()
     lost = 0
     while True:
         # Traffic goes on during the installation.
@@ -501,7 +581,7 @@ def install_update(name, token):
         time.sleep(1)
     print(f"installed in {time.time() - start:.0f} seconds, {lost} pings lost", flush=True)
     assert lost <= 1, "traffic stops during the installation"
-    return settled(before.get("last"))
+    return settled(last)
 
 
 def settled(last):
@@ -539,7 +619,7 @@ def updates(con, token):
             assert s["last"]["undone"] and reason in s["last"]["reason"] and state(s) == {"running": first, "failed": f"{first}+{name}"}, s
             assert "before-update" in zones(token), "the configuration is gone"
             assert not api("GET", "/status", token=token).get("fault")
-    token, s = install_update("c.good", token)
+    token, s = scheduled_update("c.good", token)
     assert not s["last"]["undone"] and state(s) == {"running": first + "+c.good", "previous": first}, s
     con.login()
     code, out = con.run("cat /proc/cmdline; findmnt -no OPTIONS / | cat; findmnt -no OPTIONS /var/log | cat; ls /boot; cat /boot/ngfw.cfg; cat /sys/class/watchdog/*/state; systemctl --failed --no-legend --plain")
@@ -1028,7 +1108,7 @@ def main():
 
         def tunnels():
             for cmd in ("wg show vpn0 allowed-ips | grep 10.20.0.0/16", "systemctl is-active ngfw-ipsec",
-                        "swanctl --list-conns | grep -E '^(site0|users0):' | wc -l | grep -x 2", "swanctl --list-certs | grep vpn.example.com",
+                        "swanctl --list-conns | grep -E '^(site0|users0):' | wc -l | grep -x 2", "swanctl --list-certs | grep vpn.example.com", "swanctl --list-algs | grep ML_KEM_768",
                         "networkctl list vpn0 site0 users0 --no-legend --no-pager | grep -vc unmanaged | grep -x 3",
                         "systemctl is-active ngfw-tailscale && ip link show ts0", "systemctl restart systemd-networkd; sleep 3; ip rule | grep 'lookup 52'",
                         "ip netns exec ngfw-cloudflared ping -c 1 -W 2 10.255.77.1 || ping -c 1 -W 2 10.255.77.2", "journalctl -b -u ngfw-cloudflared | grep 'Starting tunnel'",

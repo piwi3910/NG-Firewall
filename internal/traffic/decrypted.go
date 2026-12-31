@@ -90,7 +90,7 @@ func (l *Log) Decrypted(r decrypt.Report) {
 	}
 	o.decrypted, o.out = &r, via
 	if r.Decision != nil {
-		o.policy = r.Decision.Policy
+		o.policy, o.action = r.Decision.Policy, string(r.Decision.Action)
 	}
 	if r.App != "" {
 		o.app = r.App

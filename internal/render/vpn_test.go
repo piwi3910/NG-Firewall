@@ -47,6 +47,28 @@ func has(t *testing.T, what, text string, wants ...string) {
 	}
 }
 
+func TestPostQuantum(t *testing.T) {
+	for _, users := range []bool{false, true} {
+		ike, esp := proposals(api.IpsecSettings{}, users)
+		first, rest, _ := strings.Cut(ike, ",")
+		if !strings.Contains(first, "ke1_mlkem768") || !strings.Contains(rest, "aes256gcm16-prfsha384-ecp384,") || !strings.HasSuffix(esp, "aes128gcm16") && !users {
+			t.Errorf("by default it is offered first, and others are still accepted: %s / %s", ike, esp)
+		}
+		for _, e := range []api.IpsecSettingsEncryption{api.IpsecSettingsEncryptionModern, api.IpsecSettingsEncryptionCompatible} {
+			ike, _ = proposals(api.IpsecSettings{PostQuantum: model.Ptr(api.IpsecSettingsPostQuantumRequired), Encryption: &e}, users)
+			for _, p := range strings.Split(ike, ",") {
+				if !strings.Contains(p, "ke1_mlkem") {
+					t.Errorf("required accepts %s", p)
+				}
+			}
+			ike, esp = proposals(api.IpsecSettings{PostQuantum: model.Ptr(api.IpsecSettingsPostQuantumOff), Encryption: &e}, users)
+			if strings.Contains(ike+esp, "mlkem") {
+				t.Errorf("off still offers it: %s / %s", ike, esp)
+			}
+		}
+	}
+}
+
 func TestTunnelFiles(t *testing.T) {
 	c := withTunnels()
 	r := files(c)

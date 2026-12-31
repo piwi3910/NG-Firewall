@@ -1,0 +1,102 @@
+package model
+
+import (
+	"net"
+	"net/netip"
+	"net/url"
+	"regexp"
+	"strconv"
+	"strings"
+
+	"github.com/piwi3910/NG-Firewall/internal/api"
+)
+
+var (
+	bucketRE  = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9._-]{1,62}$`)
+	regionRE  = regexp.MustCompile(`^[a-z0-9-]{1,40}$`)
+	sha256RE  = regexp.MustCompile(`^[0-9a-f]{64}$`)
+	accountRE = regexp.MustCompile(`^[^\x00-\x1f\x7f]{1,200}$`)
+)
+
+// ShortestFilePassword is how long a password for a configuration file must be.
+const ShortestFilePassword = 10
+
+// SSHAddress adds the usual port to the address of a server. It returns
+// nothing for what is not an address.
+func SSHAddress(s string) string {
+	host, port, err := net.SplitHostPort(s)
+	if err != nil {
+		host, port = strings.Trim(s, "[]"), "22"
+	}
+	if a, err := netip.ParseAddr(host); err != nil && !HostName(host) || err == nil && a.Zone() != "" {
+		return ""
+	}
+	if n, err := strconv.Atoi(port); err != nil || n < 1 || n > 65535 {
+		return ""
+	}
+	return net.JoinHostPort(host, port)
+}
+
+// CertificateFingerprint reads a SHA-256 fingerprint in any usual notation.
+func CertificateFingerprint(s string) string {
+	s = strings.ToLower(strings.NewReplacer(":", "", " ", "").Replace(strings.TrimPrefix(strings.ToLower(s), "sha256:")))
+	if !sha256RE.MatchString(s) {
+		return ""
+	}
+	return s
+}
+
+func (v *checker) backups() {
+	keys(v, "backups", List(v.c.Backups), func(b api.BackupPlace) string { return b.Name }, nameRE, nameRule)
+	for _, b := range List(v.c.Backups) {
+		p := func(f string) []string { return at("backups", b.Name, f) }
+		if len(Str(b.FilePassword)) < ShortestFilePassword {
+			v.add(p("filePassword"), "Choose a password of at least %d characters for the copies. You need it to use one", ShortestFilePassword)
+		}
+		if b.Encrypt != nil && !b.Encrypt.Valid() {
+			v.add(p("encrypt"), "Use secrets or everything")
+		}
+		within(v, p("keep"), b.Keep, 1, 1000)
+		if u := Str(b.Username); u != "" && !accountRE.MatchString(u) {
+			v.add(p("username"), "%q is not a user name", u)
+		}
+		u, err := url.Parse(Str(b.Url))
+		valid := err == nil && u.Host != "" && u.User == nil && u.RawQuery == "" && u.Fragment == "" && (u.Scheme == "https" || u.Scheme == "http")
+		switch b.Type {
+		case api.BackupPlaceTypeSftp:
+			if SSHAddress(Str(b.Server)) == "" {
+				v.add(p("server"), "Enter the name or address of the server, such as nas.example.com")
+			}
+			if Str(b.Username) == "" {
+				v.add(p("username"), "Enter the user to sign in as")
+			}
+			if k := Str(b.HostKey); k != "" {
+				v.publicKey(k, p("hostKey"))
+			}
+		case api.BackupPlaceTypeWebdav:
+			if !valid {
+				v.add(p("url"), "Enter the address of the folder, such as https://cloud.example.com/remote.php/dav/files/anna/")
+			} else if u.Scheme == "http" && Str(b.Password) != "" {
+				v.add(p("url"), "A password must not be sent without encryption. Use an https address")
+			}
+		case api.BackupPlaceTypeS3:
+			if !valid {
+				v.add(p("url"), "Enter the address of the service, such as https://s3.eu-central-1.amazonaws.com")
+			}
+			if !bucketRE.MatchString(Str(b.Bucket)) {
+				v.add(p("bucket"), "Enter the name of the bucket")
+			}
+			if r := Str(b.Region); r != "" && !regionRE.MatchString(r) {
+				v.add(p("region"), "%q is not a region, such as eu-central-1", r)
+			}
+			if Str(b.Username) == "" || Str(b.Password) == "" {
+				v.add(p("username"), "Enter an access key, and its secret as the password")
+			}
+		default:
+			v.add(p("type"), "%q is not a kind of place", b.Type)
+		}
+		if c := Str(b.Certificate); c != "" && CertificateFingerprint(c) == "" {
+			v.add(p("certificate"), "Enter the SHA-256 fingerprint of the certificate, which has 64 digits and letters")
+		}
+	}
+}

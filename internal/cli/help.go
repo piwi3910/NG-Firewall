@@ -37,6 +37,9 @@ var operational = []command{
 		leaf("lldp", "Switches and other equipment at the ports"),
 		leaf("mobile", "4G and 5G connections"),
 		leaf("ups", "State of the battery backup"),
+		{word: "time", help: "The clock, the sources it follows and who asks for the time", next: []command{
+			leaf("devices", "Serial ports, pulses and clocks that a time source can use"),
+		}},
 		leaf("sdwan", "Quality of the internet lines and tunnels between sites, which are in use, and the key of this site"),
 		leaf("telemetry", "Whether log servers, flow collectors and OpenTelemetry receive what is sent"),
 		leaf("objects", "Current contents of the address objects"),
@@ -56,10 +59,13 @@ var operational = []command{
 			leaf("week", "The last seven days"),
 			leaf("month", "The last 31 days"),
 		}},
+		{word: "report", help: "Websites, apps, devices and more on record, or suggestions for policies", next: reportCommands()},
 		leaf("dynamic-dns", "Last update of each dynamic DNS name"),
-		leaf("alerts", "Recent events"),
+		leaf("alerts", "Recent events, and who was told"),
+		leaf("backups", "Copies of the configuration elsewhere"),
 		{word: "log", help: "Decisions of policies and alerts. Add follow to keep watching", next: []command{
 			leaf("follow", "Show new entries as they come"),
+			leaf("connection", "Every connection of the last while, also those that no policy logs. Needs reporting"),
 			leaf("ips", "Only alerts of intrusion prevention"),
 			leaf("policy", "Only decisions of policies"),
 			leaf("malware", "Only malware in downloads"),
@@ -67,12 +73,14 @@ var operational = []command{
 			leaf("system", "Only what happened on the firewall itself"),
 			leaf("web", "Only suspicious requests to published services"),
 		}, args: func(*CLI, []string) []Option {
-			return []Option{{"follow", "Show new entries as they come"}, {"ips|policy|malware|threat|web|system", "Only this kind"}, {"<text>", "Only entries with this in them, or in one field, such as policy:guest, source:192.168.1.0/24, -port:53 or action:blocked"}}
+			return []Option{{"follow", "Show new entries as they come"}, {"connection|ips|policy|malware|threat|web|system", "Only this kind"}, {"<text>", "Only entries with this in them, or in one field, such as policy:guest, source:192.168.1.0/24, -port:53, keyword:debug1 or action:blocked"}}
 		}},
 		leaf("antivirus", "What the malware scanner does and found"),
 		leaf("ips", "Engines and signatures of intrusion prevention"),
 		leaf("dns-filter", "Whether names are filtered, and what is wrong if not"),
 		leaf("decryption", "What is decrypted for inspection, and what refuses it"),
+		leaf("blocked", "Senders on the internet that are blocked for a while"),
+		leaf("quarantine", "Devices that are cut off, and why"),
 		leaf("threats", "What threat blocking stopped, and devices to check"),
 		leaf("threat-feeds", "Ready-made lists of dangerous addresses"),
 		leaf("drives", "Drives of the firewall, and whether they are mirrored"),
@@ -96,7 +104,10 @@ var operational = []command{
 			return c.refOptions(&schema.Node{Refs: []string{"builtinDnsProviders"}})
 		}},
 		leaf("users", "Users with their role, tokens and last sign-in"),
-		leaf("devices", "Devices on the connected networks and whose they are"),
+		{word: "devices", help: "Devices on the inside networks, what they are and whose", next: []command{leaf("all", "Also those that are away now")}},
+		{word: "device-traffic", help: "Where the traffic of one device goes now", args: func(*CLI, []string) []Option {
+			return []Option{{"<device>", "Name, IP address or hardware address"}}
+		}},
 		leaf("bastion", "Sessions of the SSH bastion, its key and the server keys it remembers"),
 		leaf("radius", "Who joined the network through the RADIUS server, and whom it refused"),
 		leaf("recordings", "Recorded SSH sessions"),
@@ -127,7 +138,14 @@ var operational = []command{
 		{word: "alert", help: "Send a test message", args: func(c *CLI, _ []string) []Option {
 			return c.entryNames(schema.Root.ByJSON("alerts"), c.tree())
 		}},
+		{word: "backup", help: "Store a copy of the configuration elsewhere now. Add trust-new-key after the server was installed again", args: func(c *CLI, ws []string) []Option {
+			if len(ws) == 0 {
+				return c.entryNames(schema.Root.ByJSON("backups"), c.tree())
+			}
+			return []Option{{"trust-new-key", "Forget the key of its server first"}}
+		}},
 	}},
+	{word: "find", help: "Look for something on the network", next: []command{leaf("devices", "Look for devices now, instead of in a while")}},
 	{word: "free-address", help: "Find the lowest free address, range or network in a subnet of the address plan", args: freeAddressArgs},
 	{word: "capture", help: "Record packets on an interface", args: func(c *CLI, ws []string) []Option {
 		if len(ws) == 0 {
@@ -165,6 +183,12 @@ var operational = []command{
 		{word: "add", help: "Make vouchers", args: settingOptions(voucherSettings)},
 		{word: "delete", help: "Take a voucher back, and end its devices", args: voucherCodes},
 	}},
+	{word: "quarantine", help: "Cut a device off, or let it back", next: []command{
+		{word: "add", help: "Cut a device off now", args: quarantineArgs},
+		{word: "release", help: "Let a device back", args: quarantined},
+	}},
+	{word: "block", help: "Block a sender on the internet for a while, at once", args: quarantineArgs},
+	{word: "unblock", help: "Let a blocked sender back", args: blockedSenders},
 	{word: "central", help: "Manage firewalls from one place", next: []command{
 		{word: "invite", help: "On the server: make a code with which a firewall joins", args: func(*CLI, []string) []Option {
 			return []Option{{"<name>", "Name for the firewall"}}

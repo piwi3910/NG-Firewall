@@ -57,6 +57,10 @@ type Flow struct {
 	Tuple, Reply Tuple
 	Policy       string // empty when not known
 	App          string // empty when not known
+	Host         string // name of the server, empty when not known
+	Action       string // of the policy, empty when not known
+	Decryption   string // what the decrypting proxy did, and why
+	Reason       string
 	In, Out      string // interfaces, seen from the side that began it
 	Began        time.Time
 	Start, End   time.Time // the time that Delta is about
@@ -256,7 +260,7 @@ type key struct {
 
 // Owner is what the policies decided about a connection.
 type Owner struct {
-	Policy, In, Out, App string
+	Policy, In, Out, App, Host, Action, Decryption, Reason string
 }
 
 // known is what was reported about a connection before.
@@ -297,14 +301,21 @@ func (t *tracker) see(e entry, now time.Time, ended bool) {
 		c.reported = c.began
 	}
 	// The app is often only known after a few packets.
-	if c.App == "" && t.owner != nil {
-		if o := t.owner(e.orig); o.In != "" {
+	if (c.App == "" || c.Host == "" || c.Decryption == "") && t.owner != nil {
+		o := t.owner(e.orig)
+		if o.In == "" && (e.reply.Source != e.orig.Dest || e.reply.SourcePort != e.orig.DestPort) {
+			// The policies see where a port forward leads.
+			to := e.orig
+			to.Dest, to.DestPort = e.reply.Source, e.reply.SourcePort
+			o = t.owner(to)
+		}
+		if o.In != "" {
 			c.Owner = o
 		}
 	}
 	c.round = t.round
 	f := Flow{
-		Tuple: e.orig, Reply: e.reply, Policy: c.Policy, App: c.App, In: c.In, Out: c.Out, Began: c.began, Start: c.reported, End: now,
+		Tuple: e.orig, Reply: e.reply, Policy: c.Policy, App: c.App, Host: c.Host, Action: c.Action, Decryption: c.Decryption, Reason: c.Reason, In: c.In, Out: c.Out, Began: c.began, Start: c.reported, End: now,
 		Delta: [2]Count{since(e.counts[0], c.counts[0]), since(e.counts[1], c.counts[1])}, Total: e.counts, Ended: ended,
 	}
 	if ended {

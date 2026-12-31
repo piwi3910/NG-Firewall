@@ -676,11 +676,65 @@ def t_users():
     commit(gone)
 
 
+def t_devices():
+    "devices are found and recognised, and a policy holds for all of a kind"
+    before = api("GET", "/config/running")
+    mac = sh("cat /sys/class/net/v20/address", "guest").stdout.strip()
+    here = lambda: next((d for d in api("GET", "/status/devices") if d.get("mac") == mac), {})
+    def f(c):
+        c["addresses"].append({"name": "android-phones", "type": "device", "kinds": ["phone"], "systems": ["android"]})
+        c["policies"].insert(0, {"name": "no-phones", "from": "guest", "to": "outside", "sources": ["android-phones"], "action": "reject"})
+    commit(f)
+    assert reaches("guest", "203.0.113.1"), "an object that knows no device matches"
+    try:
+        wait(lambda: here().get("connected") and here()["zone"] == "guest" and "192.168.20.10" in here()["addresses"], "the device to be found", 30)
+    except RuntimeError:
+        raise RuntimeError(f"not found: {mac} in {api('GET', '/status/devices')}, neighbours {sh('ip neigh', 'fw').stdout}")
+    # It asks for an address as an Android phone does.
+    ask = r"""import socket,struct,sys
+mac=bytes.fromhex(sys.argv[1].replace(':',''))
+d=struct.pack('!BBBBIHH16x',1,1,6,0,7,0,0)+mac+bytes(202)+bytes([99,130,83,99,53,1,1,55,10,1,3,6,15,26,28,51,58,59,43,60,15])+b'android-dhcp-16'+b'\xff'
+u=struct.pack('!HHHH',68,67,8+len(d),0)+d
+h=struct.pack('!BBHHHBBH4s4s',69,0,20+len(u),1,0,64,17,0,bytes(4),b'\xff'*4)
+n=sum(struct.unpack('!10H',h)); n=(n&65535)+(n>>16); h=h[:10]+struct.pack('!H',~n&65535)+h[12:]
+s=socket.socket(socket.AF_PACKET,socket.SOCK_RAW); s.bind(('v20',0)); s.send(b'\xff'*6+mac+b'\x08\x00'+h+u)"""
+    open(f"{tmp}/ask.py", "w").write(ask)
+    sh(f"{sys.executable} {tmp}/ask.py {mac}", "guest")
+    wait(lambda: (here().get("kind"), here().get("system")) == ("phone", "android"), "the device to be recognised", 15)
+    wait(lambda: not reaches("guest", "203.0.113.1", timeout=1), "the policy for its kind", 15)
+    assert here()["objects"] == ["android-phones"]
+    o = next(o for o in api("GET", "/objects") if o["name"] == "android-phones")
+    assert o["live"] and o["hardware"] == [mac] and "192.168.20.10" in o["entries"], o
+    # The rules know the device by its hardware address too, so by any IP address.
+    sh("ip addr add 192.168.20.66/24 dev v20", "guest")
+    try:
+        assert sh("nc -s 192.168.20.66 -z -w 2 203.0.113.1 80", "guest", check=False).returncode, "gets through with another address"
+    finally:
+        sh("ip addr del 192.168.20.66/24 dev v20", "guest")
+    # Somebody knows better.
+    commit(lambda c: c["devices"].append({"name": "kitchen-screen", "macs": [mac], "kind": "tablet"}))
+    wait(lambda: reaches("guest", "203.0.113.1", timeout=1), "the correction", 15)
+    d = here()
+    assert (d.get("kind"), d.get("detectedKind"), d.get("device")) == ("tablet", "phone", "kitchen-screen"), d
+    m = api("GET", "/status/network-map")
+    assert "wan0" in [x["interface"] for x in m["lines"]] and {"lan0", "guest20"} <= {x["interface"] for x in m["networks"]}, m
+    # Follow a connection of the device.
+    p = spawn([sys.executable, "-c", "import socket,time\nwhile 1:\n s=socket.create_connection(('203.0.113.1',80)); s.recv(99); time.sleep(0.2)"], "guest", "busy")
+    try:
+        wait(lambda: any(x["peer"] == "203.0.113.1" and x.get("port") == 80 for x in api("GET", f"/status/devices/traffic?device={mac}")), "its traffic", 15)
+    finally:
+        p.terminate()
+    def undo(c): c.clear(); c.update(before)
+    commit(undo)
+
+
 def t_telemetry():
     "log servers, flow collectors, SNMP and Prometheus learn what happened, and only who should"
     log, flows = f"{tmp}/syslog.txt", f"{tmp}/flows"
     os.makedirs(flows, exist_ok=True)
     receive = spawn([sys.executable, "-c", f"import socket\ns=socket.socket(socket.AF_INET,socket.SOCK_DGRAM);s.bind(('',5514))\nwhile 1: open({log!r},'ab').write(s.recv(65535)+b'\\n')"], "lan", "syslog")
+    ecs = f"{tmp}/ecs.txt"
+    products = spawn([sys.executable, "-c", f"import socket\ns=socket.create_server(('',5140))\nwhile 1:\n c,_=s.accept()\n while b:=c.recv(65535): open({ecs!r},'ab').write(b)"], "lan", "siem")
     capture = spawn(["nfcapd", "-w", flows, "-p", "4739", "-t", "60"], "lan", "nfcapd")
     blob = spawn([sys.executable, "-c", "import socket\ns=socket.create_server(('',7100))\nwhile 1:\n c,_=s.accept();c.sendall(b'x'*30000000);c.close()"], "wan", "blob")
     wait(lambda: ":5514" in sh("ss -lun", "lan").stdout and ":4739" in sh("ss -lun", "lan").stdout and ":7100" in sh("ss -ltn", "wan").stdout, "the receivers", 30)
@@ -688,7 +742,8 @@ def t_telemetry():
     before = sh("sysctl -n net.netfilter.nf_conntrack_acct", "fw").stdout
     def f(c):
         c["addresses"].append({"name": "watcher", "type": "static", "values": ["192.168.1.10"]})
-        c["telemetry"] = {"logServers": [{"name": "logs", "host": "192.168.1.10", "port": 5514, "protocol": "udp", "kinds": ["policy", "audit", "connection"]}],
+        c["telemetry"] = {"logServers": [{"name": "logs", "host": "192.168.1.10", "port": 5514, "protocol": "udp", "kinds": ["policy", "audit", "connection"]},
+                                           {"name": "elastic", "host": "192.168.1.10", "port": 5140, "protocol": "tcp", "format": "ecs", "kinds": ["policy", "audit", "connection"]}],
                           "flowCollectors": [{"name": "flows", "host": "192.168.1.10"}],
                           "snmp": {"enabled": True, "zones": ["inside"], "sources": ["watcher"], "users": [{"name": "mon", "password": password}]}}
     commit(f)
@@ -706,6 +761,13 @@ def t_telemetry():
         assert got["policy"] == "inside-to-internet" and got["source"] == "192.168.1.10" and got["in"] == "lan0" and got["out"] == "wan0", line
         assert int(got["bytes_received"]) >= 30000000, "the fast path was not counted: " + line
         assert " audit - " in said() and password not in said()
+        entries = lambda: [json.loads(l) for l in open(ecs).read().split("\n")[:-1]] if os.path.exists(ecs) else []
+        ended = lambda: next((e for e in entries() if e["event"]["code"] == "connection-end" and e["destination"].get("port") == 7100), None)
+        wait(ended, "the entry for a SIEM product", 20)
+        e = ended()
+        assert e["source"]["nat"]["ip"] == "203.0.113.2" and e["observer"]["ingress"]["zone"] == "inside" and e["observer"]["egress"]["zone"] == "outside", e
+        assert e["destination"]["bytes"] >= 30000000 and e["event"]["duration"] > 0 and e["rule"]["name"] == "inside-to-internet", e
+        assert any(e["event"]["code"] == "policy-allow" and e["rule"]["name"] == "guest-web" for e in entries()), "no policy"
         wait(lambda: state()["flows"]["sent"] >= 4, "the flow records")
         capture.send_signal(signal.SIGTERM); capture.wait(20)
         out = sh(f"nfdump -R {flows} -q -o 'fmt:%sa %da %sp %dp %byt %in %out %nsa' 'port 7100'").stdout
@@ -737,7 +799,7 @@ def t_telemetry():
             c["telemetry"] = None
             c["addresses"] = [a for a in c["addresses"] if a["name"] != "watcher"]
         commit(undo)
-        for p in (receive, capture, blob):
+        for p in (receive, products, capture, blob):
             p.terminate()
     assert api("GET", "/status/telemetry") == []
     wait(lambda: sh("sysctl -n net.netfilter.nf_conntrack_acct", "fw").stdout == before, "the setting to be put back")
@@ -1570,7 +1632,7 @@ def charon(ns, directory):
     os.makedirs(f"{directory}/etc/swanctl/conf.d", exist_ok=True)
     open(f"{directory}/etc/swanctl/swanctl.conf", "w").write("include conf.d/*.conf\n")
     open(f"{directory}/strongswan.conf", "w").write(
-        "charon-systemd {\n load_modular = yes\n install_routes = %s\n plugins {\n  include /etc/strongswan.d/charon/*.conf\n  vici { socket = unix://%s/run/charon.vici }\n }\n}\n"
+        "charon-systemd {\n filelog { stdout { flush_line = yes } }\n load_modular = yes\n install_routes = %s\n plugins {\n  include /etc/strongswan.d/charon/*.conf\n  vici { socket = unix://%s/run/charon.vici }\n }\n}\n"
         % ("no" if ns == "fw" else "yes", directory))
     p = spawn(["env", f"STRONGSWAN_CONF={directory}/strongswan.conf", "/usr/sbin/charon-systemd"], ns, f"charon-{ns}")
     wait(lambda: os.path.exists(f"{directory}/run/charon.vici"), "strongSwan", 30)
@@ -1587,14 +1649,137 @@ def xfrm_interface(name):
     sh(f"ip link add {name} type xfrm if_id {number}", "fw"); sh(f"ip link set {name} mtu 1400 up", "fw")
 
 
+def t_quarantine():
+    "a device that attacks others is cut off, also in open connections, until somebody releases it"
+    before = api("GET", "/config/running")
+    echo()
+    mac = sh("cat /sys/class/net/trunk/address", "lan").stdout.strip()
+    def talk():
+        p = subprocess.Popen(["ip", "netns", "exec", "lan", sys.executable, "-c",
+            "import socket,time\ns=socket.create_connection(('203.0.113.1',5001),5)\ns.settimeout(4)\nfor n in range(10**6):\n s.sendall(b'x'); assert s.recv(1); n==20 and print('open',flush=True); time.sleep(.02)"], stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, text=True)
+        assert p.stdout.readline() == "open\n"
+        return p
+    def attack(source, severity="Major"):
+        "what an engine of intrusion prevention writes when it finds an attack"
+        s = socket.socket(socket.AF_UNIX)
+        s.connect(f"{tmp}/root/run/ngfw/ips/block.events")
+        s.sendall(json.dumps({"timestamp": time.strftime("%Y-%m-%dT%H:%M:%S.000000+0000", time.gmtime()), "event_type": "alert", "src_ip": source, "src_port": 40000, "dest_ip": "203.0.113.1", "dest_port": 80, "proto": "TCP",
+            "alert": {"action": "blocked", "signature_id": 9000009, "signature": "TEST worm", "severity": 1, "metadata": {"signature_severity": [severity]}}}).encode() + b"\n")
+        s.close()
+    held = lambda: api("GET", "/status/quarantine")["devices"]
+    alerts = lambda: [e["event"] for e in api("GET", "/status/alerts")]
+    def f(c):
+        c["policies"][:0] = [{"name": "all-out", "from": "inside", "to": "outside", "action": "allow"}]
+        c["addresses"].append({"name": "updates", "type": "static", "values": ["198.51.100.8"]})
+        c["quarantine"] = {"enabled": True, "zones": ["inside"], "allow": ["updates"]}
+    commit(f)
+    try:
+        open_ = talk()
+        assert reaches("lan", "203.0.113.1", 80) and reaches("lan", "198.51.100.7", 80) and pings("lan", "192.168.1.1")
+        attack("192.168.1.10", "Minor")
+        attack("192.168.1.10")
+        wait(held, "the quarantine")
+        d = held()[0]
+        assert d["id"] == mac and "192.168.1.10" in d["addresses"] and "TEST worm" in d["text"], d
+        assert open_.wait(15) != 0, "an open connection went on"
+        assert not reaches("lan", "203.0.113.1", 80) and not pings("lan", "203.0.113.1") and not pings("lan", "192.168.1.1")
+        assert reaches("lan", "198.51.100.8", 80), "what stays reachable"
+        assert reaches("lan", "192.168.1.1", 443), "nobody could undo a mistake"
+        assert {"attack", "quarantine"} <= set(alerts()), alerts()
+        why = api("POST", "/tools/policy-test", {"source": "192.168.1.10", "destination": "203.0.113.1", "protocol": "tcp", "port": 80})
+        assert why["action"] == "deny" and "quarantine" in why["reason"], why
+        # A commit loads new rules. They begin with the device.
+        commit(lambda c: c["quarantine"].update(minutes=30))
+        assert not reaches("lan", "203.0.113.1", 80)
+        api("DELETE", f"/status/quarantine/{mac}")
+        assert held() == [] and reaches("lan", "203.0.113.1", 80)
+        attack("192.168.1.10"); time.sleep(1)
+        assert held() == [], "back at once after a release"
+        # By hand it can go back.
+        assert api("POST", "/status/quarantine", {"address": "192.168.1.10", "text": "Looks odd"})["reason"] == "manual"
+        assert not reaches("lan", "203.0.113.1", 80)
+        api("POST", "/status/quarantine", {"address": "203.0.113.1"}, want=(422,))
+        commit(lambda c: c["quarantine"].update(exceptions=["lan-host"]) or c["addresses"].append({"name": "lan-host", "type": "static", "values": ["192.168.1.10"]}))
+        wait(lambda: reaches("lan", "203.0.113.1", 80), "the exception", 10)
+    finally:
+        commit(lambda c: (c.clear(), c.update(before)))
+    assert reaches("lan", "203.0.113.1", 80), "all is as before"
+
+
+def t_decoy():
+    "whoever connects to a decoy raises an alert, and goes into quarantine if that is chosen"
+    before = api("GET", "/config/running")
+    trap = "192.168.1.250"
+    alerts = lambda: [e for e in api("GET", "/status/alerts") if e["event"] == "attack" and trap in e["message"]]
+    commit(lambda c: c.update(decoy={"enabled": True, "addresses": [trap]}))
+    sh(f"ip addr add {trap}/32 dev lan0", "fw", check=False)  # networkd does this
+    try:
+        assert pings("lan", trap)
+        time.sleep(1)
+        assert not alerts(), "a ping is no attack"
+        def knock(port):
+            return sh(f"timeout 3 bash -c 'exec 3<>/dev/tcp/{trap}/{port}; head -c 7 <&3'", "lan", check=False).stdout
+        wait(lambda: knock(22) == "SSH-2.0", "the decoy", 15)
+        wait(alerts, "the alert")
+        assert "192.168.1.10" in alerts()[0]["message"] and "port 22" in alerts()[0]["message"], alerts()
+        assert not reaches("lan", trap, 53), "a service of the firewall shows on the decoy"
+        assert reaches("lan", "192.168.1.1", 443) and reaches("lan", "203.0.113.1", 80)
+        assert reaches("guest", trap, 445), "from other zones too"
+        commit(lambda c: c.update(quarantine={"enabled": True, "zones": ["inside"], "reasons": ["attack", "decoy"]}))
+        knock(445)
+        wait(lambda: api("GET", "/status/quarantine")["devices"], "the quarantine")
+        assert not reaches("lan", "203.0.113.1", 80)
+    finally:
+        commit(lambda c: (c.clear(), c.update(before)))
+        sh(f"ip addr del {trap}/32 dev lan0", "fw", check=False)
+    assert reaches("lan", "203.0.113.1", 80), "all is as before"
+    wait(lambda: not sh("ss -Hltn sport = :28013", "fw").stdout, "the decoy to stop")
+
+
+def t_blocked():
+    "a sender outside that keeps guessing passwords is blocked for everything, until it is let back"
+    before = api("GET", "/config/running")
+    held = lambda: [x["address"] for x in api("GET", "/status/blocked")["senders"]]
+    def f(c):
+        c["blockAttackers"] = {"enabled": True, "zones": ["outside"], "exceptions": ["friend"]}
+        c["addresses"].append({"name": "friend", "type": "static", "values": ["198.51.100.8"]})
+        c["policies"][:0] = [{"name": "ping-us", "from": "outside", "to": "firewall", "action": "allow"}]
+    commit(f)
+    def guess(ns, source, to):
+        for _ in range(12):
+            sh(f"curl -sk -m 3 --interface {source} -H 'Content-Type: application/json' -d '{{\"username\":\"admin\",\"password\":\"wrong\"}}' https://{to}/api/v1/session", ns, check=False)
+    hits = lambda source: sh(f"ping -c1 -W1 -I {source} 203.0.113.2", "wan", check=False).returncode == 0
+    try:
+        assert hits("198.51.100.7") and hits("198.51.100.8")
+        guess("wan", "198.51.100.8", "203.0.113.2")
+        guess("wan", "198.51.100.7", "203.0.113.2")
+        wait(lambda: held() == ["198.51.100.7"], "the block")
+        assert not hits("198.51.100.7") and hits("198.51.100.8"), "the wrong sender is blocked"
+        assert not reaches("lan", "198.51.100.7", 80) and reaches("lan", "203.0.113.1", 80)
+        why = api("POST", "/tools/policy-test", {"source": "198.51.100.7", "destination": "203.0.113.2", "protocol": "tcp", "port": 443})
+        assert why["action"] == "deny" and "blocked" in why["reason"], why
+        commit(lambda c: c["blockAttackers"].update(minutes=30))
+        assert not hits("198.51.100.7"), "new rules forgot it"
+        api("DELETE", "/status/blocked?address=198.51.100.7")
+        assert held() == [] and hits("198.51.100.7")
+        api("POST", "/status/blocked", {"address": "2001:db8:1::1"}, want=(422,))
+        assert reaches("lan", "2001:db8:1::1"), "IPv6 out"
+        api("POST", "/status/blocked", {"address": "192.168.1.10"}, want=(422,))
+    finally:
+        commit(lambda c: (c.clear(), c.update(before)))
+
+
 def t_ipsec():
     "an IPsec site and an IPsec user reach what a policy allows and nothing else"
     setup_road()
+    # The package installs these two. Only once, as writing over a library in use crashes its program.
+    shutil.copy(f"{bins}/ngfw-mlkem.so", "/usr/lib/ipsec/plugins/libstrongswan-ngfw-mlkem.so")
+    shutil.copy("packaging/files/strongswan-mlkem.conf", "/etc/strongswan.d/charon/ngfw-mlkem.conf")
     root, road = f"{tmp}/root", f"{tmp}/road"
     running = [charon("fw", root), charon("road", road)]
     try:
         # A site, with another firewall that has a plain policy-based tunnel.
-        open(f"{road}/etc/swanctl/conf.d/site.conf", "w").write("""
+        site = """
 connections { fw { version = 2
  remote_addrs = 203.0.113.2
  proposals = aes256gcm16-prfsha384-ecp384
@@ -1605,7 +1790,8 @@ connections { fw { version = 2
   remote_ts = 192.168.1.0/24
   esp_proposals = aes256gcm16-ecp384 } } } }
 secrets { ike { secret = "shared \\"secret\\" #1" } }
-""")
+"""
+        open(f"{road}/etc/swanctl/conf.d/site.conf", "w").write(site)
         ok, out = swanctl("road", road, "--load-all", "--noprompt"); assert ok, out
         def f(c):
             add_tunnel(c, {"name": "branch", "type": "ipsec", "mode": "none", "ipsec": {
@@ -1624,6 +1810,27 @@ secrets { ike { secret = "shared \\"secret\\" #1" } }
         assert not vpn_peer("branch", "branch")["connected"] and not reaches("lan", "10.60.0.1")
         commit(lambda c: named(c["interfaces"], "branch")["ipsec"].update(presharedKey='shared "secret" #1'))
         wait(lambda: reaches("lan", "10.60.0.1", timeout=1), "the site to come back", 30)
+        # The other side cannot do post-quantum key exchange, until it is told to.
+        assert vpn_peer("branch", "branch")["postQuantum"] is False
+        commit(lambda c: named(c["interfaces"], "branch")["ipsec"].update(postQuantum="required"))
+        time.sleep(3)
+        assert not vpn_peer("branch", "branch")["connected"] and not reaches("lan", "10.60.0.1"), "required, but the tunnel came up without it"
+        open(f"{road}/etc/swanctl/conf.d/site.conf", "w").write(site.replace("ecp384", "ecp384-ke1_mlkem768"))
+        ok, out = swanctl("road", road, "--load-all", "--noprompt"); assert ok, out
+        ok, out = swanctl("road", road, "--initiate", "--child", "fw", "--timeout", "20"); assert ok, out
+        wait(lambda: vpn_peer("branch", "branch").get("postQuantum"), "the site with post-quantum keys", 30)
+        assert reaches("lan", "10.60.0.1")
+        # It stays so when the keys are renewed, for the connection and its traffic.
+        for what in ("--child", "--ike"):
+            ok, out = swanctl("road", road, "--rekey", what, "fw"); assert ok, out
+            wait(lambda: reaches("lan", "10.60.0.1", timeout=1), "the site after new keys", 15)
+        sas = ""
+        def renewed():
+            nonlocal sas
+            sas = swanctl("road", road, "--list-sas")[1]
+            return sas.count("KE1_ML_KEM_768") == 2 and sas.count("ESTABLISHED") == 1
+        wait(renewed, "post-quantum keys for both", 15)
+        assert vpn_peer("branch", "branch")["postQuantum"], sas
         commit(lambda c: drop_tunnel(c, "branch"))
         sh("ip link del branch", "fw")
         os.remove(f"{road}/etc/swanctl/conf.d/site.conf")
@@ -1920,7 +2127,10 @@ print(got.count(b"ok"))
     assert get(eight, "/") and get(eight, "/attack")
     assert not get(seven, "/attack"), "with apps, the attack got through"
     assert send("GET /att", "ack HTTP/1.1\r\nHost: x\r\n\r\n") == 0, "with apps, an attack in two parts got through"
-    wait(lambda: {(e.get("policy"), e["action"], e.get("app")) for e in log(kind="ips", after=last)} == {("stop", "block", "web"), ("look", "alert", "web")}, "alerts with their app")
+    try:
+        wait(lambda: {(e.get("policy"), e["action"], e.get("app")) for e in log(kind="ips", after=last)} == {("stop", "block", "web"), ("look", "alert", "web")}, "alerts with their app")
+    except RuntimeError:
+        raise RuntimeError(f"wrong alerts with apps: {log(after=last)}")
     def no_apps(c):
         del c["system"]["identifyApps"], named(c["policies"], "stop")["apps"]
     commit(no_apps)
@@ -2280,6 +2490,84 @@ def t_antivirus():
     assert not os.path.exists(f"{tmp}/root/etc/ngfw/generated/decrypt.json") and not api("GET", "/status/antivirus")["active"]
 
 
+def t_reports():
+    "reports count what passes and what does not, and a rule from the log works at once, also for open connections"
+    if not (api("GET", "/config/running").get("reporting") or {}).get("enabled"):
+        commit(lambda c: c.update(reporting={"enabled": True}))
+    os.makedirs(f"{tmp}/root/run/ngfw-apps", exist_ok=True)
+    sock = f"{tmp}/root/run/ngfw-apps/control.sock"
+    classifier = spawn([f"{bins}/ngfw-apps", "-apps", f"{tmp}/root/etc/ngfw/generated/apps.json", "-socket", sock], "fw", "ngfw-apps")
+    wait(lambda: os.path.exists(sock), "the classifier")
+    time.sleep(3)  # until the firewall listens to it
+    spawn([sys.executable, "-uc", """
+import socketserver
+class T(socketserver.BaseRequestHandler):
+    def handle(self):
+        while self.request.recv(65536): self.request.sendall(b"ok" * 500)
+socketserver.ThreadingTCPServer.allow_reuse_address = True
+socketserver.ThreadingTCPServer(("0.0.0.0", 7443), T).serve_forever()
+"""], "wan", "sites")
+    wait(lambda: reaches("fw", "203.0.113.1", 7443), "the websites")
+
+    def visit(name):
+        """Opens a website and keeps the connection."""
+        code = f"""
+import socket, sys
+s = socket.create_connection(("198.51.100.7", 7443), 3); s.settimeout(3)
+def say(b):
+    try: s.sendall(b); return "ok" if s.recv(4000) else "end"
+    except TimeoutError: return "silence"
+    except OSError: return "reset"
+print(say({client_hello(name)!r}))
+for l in sys.stdin: print(say(b"more"))
+"""
+        p = subprocess.Popen(["ip", "netns", "exec", "lan", sys.executable, "-uc", code], stdin=subprocess.PIPE, stdout=subprocess.PIPE, text=True)
+        procs.append(p)
+        return p, p.stdout.readline().strip()
+
+    def more(p):
+        p.stdin.write("x\n"); p.stdin.flush()
+        return p.stdout.readline().strip()
+    games, first = visit("play.games.example.com")
+    school, other = visit("www.school.example.org")
+    assert (first, other) == ("ok", "ok"), (first, other)
+    seen = lambda: {e.get("site"): e for e in api("GET", "/events?kind=connection&limit=500")}
+    wait(lambda: {"example.com", "example.org"} <= seen().keys(), "the websites in the log")
+    e = seen()["example.com"]
+    assert (e["from"], e["to"], e["direction"], e["action"], e["serverName"]) == ("inside", "outside", "out", "allow", "play.games.example.com"), e
+
+    # Something else in the draft has to wait.
+    edit(lambda c: c["devices"].append({"name": "waiting", "macs": ["02:00:00:00:00:99"]}))
+    r = api("POST", "/policies/from-traffic", {"action": "block", "from": "inside", "to": "outside", "device": e["device"], "site": "example.com", "apply": True})
+    assert r["made"] and r["ended"] == 1, r
+    assert more(games) == "reset", "an open connection goes on"
+    assert more(school) == "ok", "a connection to something else ended"
+    classifier.send_signal(signal.SIGHUP)  # on a real firewall, systemd does this
+    time.sleep(1)
+    again = visit("play.games.example.com")[1]
+    assert again == "reset", f"a new connection to the blocked website: {again}"
+    assert visit("www.school.example.org")[1] == "ok"
+    running = api("GET", "/config/running")
+    assert not any(d["name"] == "waiting" for d in running["devices"]), "the rest of the draft was committed"
+    assert any(d["name"] == "waiting" for d in api("GET", "/config/draft")["config"]["devices"])
+
+    def counted():
+        lists = {l["by"]: {r["key"]: r for r in l["rows"]} for l in api("GET", "/reports/traffic?range=hour&by=site&by=device&by=policy")["lists"]}
+        return lists if lists["site"].get("example.org", {}).get("count", 0) >= 2 and lists["site"].get("example.com", {}).get("blocked") else None
+    found = wait(counted, "the report", 90)
+    assert found["site"]["example.com"]["blocked"] == 1 and found["site"]["example.org"]["blocked"] == 0, found
+    assert found["site"]["example.org"]["receivedBytes"] > 1000 and r["policy"] in found["policy"], found
+
+    def clean(c):
+        c["policies"] = [p for p in c["policies"] if p["name"] != r["policy"]]
+        c["addresses"] = [a for a in c["addresses"] if a["type"] != "device"]
+        c["devices"], c["apps"], c["reporting"] = [], None, {"enabled": False}
+    commit(clean)
+    classifier.terminate()
+    assert visit("play.games.example.com")[1] == "ok"
+    assert api("GET", "/events?kind=connection") == [], "connections are kept while reporting is off"
+
+
 def client_hello(name):
     """What a browser sends first to a server with this name."""
     c = ssl.create_default_context()
@@ -2616,6 +2904,104 @@ def t_ups():
             p.terminate()
         commit(lambda c: (c.pop("ups", None), c.update(monitors=[])))
     wait(lambda: not ups()["configured"], "the end of watching")
+
+
+def chrony(ns, conf, name):
+    """Runs chrony without letting it touch the clock, which all share."""
+    os.makedirs("/run/chrony", mode=0o750, exist_ok=True)
+    os.makedirs("/var/lib/chrony", exist_ok=True)
+    if "4.5" in sh("chronyd --version").stdout:
+        conf = conf.replace("leapseclist", "#")
+    open(f"{tmp}/{name}.conf", "w").write(f"pidfile {tmp}/{name}.pid\n" + conf.replace("/etc/chrony/", f"{tmp}/root/etc/chrony/"))
+    return spawn(["chronyd", "-x", "-d", "-u", "root", "-f", f"{tmp}/{name}.conf"], ns, name)
+
+
+def asks(ns, *lines):
+    """Asks a time server once. Returns how wrong it says the clock is, or nothing."""
+    r = sh("timeout 15 chronyd -Q -u root -t 8 " + " ".join(shlex.quote(l) for l in lines), ns, check=False)
+    m = re.search(r"System clock wrong by (-?[\d.]+)", r.stdout + r.stderr)
+    return abs(float(m[1])) if m else None
+
+
+def t_time():
+    "the firewall gets the time from a signed server and a GPS receiver, and gives it only to who may ask"
+    status = lambda: api("GET", "/status/time")
+    source = lambda n: next((x for x in status()["sources"] if x["name"] == n), {})
+    receiver = lambda n: next(x for x in status()["receivers"] if x["name"] == n)
+    port, inner = os.openpty()
+    device, stop, sky = os.ttyname(inner), threading.Event(), threading.Event()
+    def gps():
+        def say(s):
+            os.write(port, f"${s}*{__import__('functools').reduce(lambda a, b: a ^ b, s.encode()):02X}\r\n".encode())
+        while not stop.wait(1.05 - time.time() % 1):
+            t = time.gmtime()
+            say(time.strftime("GNRMC,%H%M%S.00,", t) + ("A" if sky.is_set() else "V") + time.strftime(",5100.0,N,00400.0,E,0.0,0.0,%d%m%y,,,A", t))
+            say(time.strftime("GNGGA,%H%M%S.00,5100.0,N,00400.0,E,1,08,1.0,10.0,M,47.0,M,,", t))
+    threading.Thread(target=gps, daemon=True).start()
+    ptp = os.path.exists("/dev/ptp0")
+    open(f"{tmp}/remote.keys", "w").write("5 SHA1 HEX:0102030405060708090A0B0C\n"); os.chmod(f"{tmp}/remote.keys", 0o600)
+    remote = chrony("wan", f"local stratum 3\nallow\nkeyfile {tmp}/remote.keys\ncmdport 0\nbindcmdaddress /\n", "remote-time")
+    def f(c):
+        c["ntp"] = {"servers": []}
+        c["timeKeys"] = [{"id": "5", "type": "sha1", "secret": "HEX:0102030405060708090a0b0c"}, {"id": "6", "type": "sha1", "secret": "another one"}]
+        c["timeSources"] = [{"name": "office", "type": "server", "address": "203.0.113.1", "key": "5"}, {"name": "roof", "type": "gps", "device": device}]
+        if ptp:
+            c["timeSources"].append({"name": "host", "type": "clock", "device": "/dev/ptp0"})
+        c["acme"] = {"directory": "https://192.0.2.1:14000/dir", "acceptTerms": True}
+        c["certificates"] = [{"name": "time", "domains": ["time.example.test"], "challenge": "http", "zone": "outside"}]
+    commit(f)
+    conf = lambda: open(f"{tmp}/root/etc/chrony/ngfw.conf").read()
+    mine = chrony("fw", conf(), "time")
+    try:
+        assert isinstance(api("GET", "/status/time/devices"), list)
+        s = wait(lambda: source("203.0.113.1").get("authenticated") == "key" and source("203.0.113.1")["answered"] and source("203.0.113.1"), "the signed server", 30)
+        wait(lambda: status()["synchronized"], "the first source", 30)
+        assert abs(s["offsetSeconds"]) < 0.1, s
+        assert "satellites" in wait(lambda: receiver("roof").get("error"), "the receiver", 30) and not receiver("roof")["working"]
+        sky.set()
+        wait(lambda: receiver("roof")["working"] and receiver("roof")["satellites"] == 8, "the fix")
+        r = wait(lambda: source("roof").get("answered") and source("roof"), "the time of the receiver", 40)
+        assert abs(r["offsetSeconds"]) < 0.3, r
+        if ptp:
+            wait(lambda: receiver("host")["working"] and source("host").get("answered"), "the clock of the host", 30)
+
+        # Inside gets the time, also under the key. Outside and the guests do not.
+        assert asks("lan", "server 192.168.1.1 iburst") is not None, open(f"{tmp}/time.log").read()[-600:]
+        assert asks("wan", "server 203.0.113.2 iburst") is None and asks("guest", "server 192.168.20.1 iburst") is None
+        assert asks("lan", "server 203.0.113.77 iburst") is None, "nobody has this address"
+        assert any(x["address"].endswith("192.168.1.10") for x in status()["clients"]), status()["clients"]
+
+        # A wrong key is not believed. The receiver alone keeps the clock right.
+        mine.terminate(); mine.wait(); remote.terminate(); remote.wait()
+        def g(c):
+            named(c["timeSources"], "office")["key"] = "6"
+            c["ntp"].update(intercept=True, certificate="time")
+        remote = chrony("wan", f"local stratum 3\nallow\nkeyfile {tmp}/remote.keys\ncmdport 0\nbindcmdaddress /\n", "remote-time")
+        commit(g)
+        assert os.stat(f"{tmp}/root/etc/chrony/ngfw.keys").st_mode & 0o007 == 0
+        mine = chrony("fw", conf(), "time")
+        wait(lambda: status()["synchronized"] and status()["source"] in ("roof", "host"), "the receiver", 60)
+        assert source("203.0.113.1")["answered"] == 0 and status()["stratum"] == 1, status()
+        # A device that asks somebody else still gets an answer.
+        assert asks("lan", "server 203.0.113.77 iburst") is not None
+        # And with encryption, from a name that is in the certificate.
+        os.makedirs("/etc/netns/lan", exist_ok=True)
+        open("/etc/netns/lan/hosts", "w").write("192.168.1.1 time.example.test\n")
+        trust = f"ntstrustedcerts {tmp}/root/etc/chrony/ngfw-certificate.pem"
+        assert asks("lan", "server time.example.test iburst nts", trust) is not None, open(f"{tmp}/time.log").read()[-600:]
+        assert not reaches("wan", "203.0.113.2", 4460) and not reaches("guest", "192.168.20.1", 4460)
+
+        # Unplugged. The time service goes on.
+        os.close(inner); stop.set(); time.sleep(1.2); os.close(port); port = None
+        wait(lambda: not receiver("roof")["connected"], "the end of the receiver", 20)
+        assert status()["answers"] and mine.poll() is None
+    finally:
+        stop.set()
+        for p in (mine, remote):
+            p.terminate(); p.wait()
+        shutil.rmtree("/etc/netns/lan", ignore_errors=True)
+        commit(lambda c: (c.clear(), c.update(plain)))
+    assert not os.path.exists(f"{tmp}/root/etc/chrony/ngfw.keys")
 
 
 def t_mobile():
@@ -3316,7 +3702,57 @@ def t_alerts():
     said = lambda: open(f"{tmp}/webhook.log").read()
     wait(lambda: "/hook" in said() and "new name" in said(), "the message", 45)
     wait(lambda: not any(e.get("error") for e in api("GET", "/status/alerts") if "new name" in e["message"]), "the end of the error")
-    commit(lambda c: c.update(alerts=[]))
+    # A rule about the log.
+    def rule(c):
+        c["alerts"][0].update(rulesOnly=True)
+        c["policies"].insert(0, {"name": "no-gopher", "from": "inside", "to": "outside", "action": "deny", "log": True})
+        c["notificationRules"] = [{"name": "gopher", "log": "policy:no-gopher port:70", "count": 2, "to": ["phone"], "text": "Somebody uses gopher"}]
+    commit(rule, comment="not told")
+    for port in (71, 70, 70):
+        assert not reaches("lan", "198.51.100.8", port, timeout=1)
+    wait(lambda: "Somebody uses gopher: 2 times" in said() or "Somebody uses gopher: 3 times" in said(), "the message of the rule")
+    assert "not told" not in said() and '"rule": "gopher"' in said().replace('":"', '": "'), said()
+    assert any(e.get("rule") == "gopher" and e.get("sentTo") == ["phone"] for e in api("GET", "/status/alerts"))
+    def undo(c):
+        c.update(alerts=[], notificationRules=[])
+        c["policies"] = [p for p in c["policies"] if p["name"] != "no-gopher"]
+    commit(undo)
+
+
+def t_backups():
+    "a copy of the configuration goes to an SSH server after each commit, and only to the right one"
+    d = f"{tmp}/copies"
+    os.makedirs(f"{d}/here"); os.makedirs("/run/sshd", exist_ok=True)
+    os.chmod(d, 0o755)
+    for k in ("one", "two"):
+        sh(f"ssh-keygen -q -t ed25519 -N '' -f {d}/{k}")
+    open(f"{d}/authorized", "w").write(api("GET", "/status/backups")["publicKey"] + "\n")
+    def server(key):
+        p = spawn(["/usr/sbin/sshd", "-D", "-e", "-f", "/dev/null", "-p", "2201", "-h", f"{d}/{key}", "-o", f"AuthorizedKeysFile={d}/authorized", "-o", "StrictModes=no", "-o", "UsePAM=yes",
+                   "-o", "PidFile=none", "-o", "PermitRootLogin=yes", "-o", "PasswordAuthentication=no", "-o", "Subsystem=sftp internal-sftp"], "lan", "sshd-copies")
+        wait(lambda: ":2201" in sh("ss -ltn", "lan").stdout, "sshd")
+        return p
+    p = server("one")
+    commit(lambda c: c.update(backups=[{"name": "nas", "type": "sftp", "server": "192.168.1.10:2201", "folder": f"{d}/here", "username": "root", "filePassword": "a long password", "keep": 2}]))
+    state = lambda: api("GET", "/status/backups")["places"][0]
+    wait(lambda: state()["current"], "the first copy", 30)
+    for n in ("copied", "copied-again"):
+        commit(lambda c: c["system"].update(hostname=n))
+        wait(lambda: state()["current"], "the next copy", 30)
+    files = sorted(os.listdir(f"{d}/here"), key=lambda f: f.split("-v")[-1])  # by version
+    assert len(files) == 2 and files[-1].startswith("copied-again-"), files
+    text = open(f"{d}/here/{files[-1]}").read()
+    assert "a long password" not in text and "copied-again" in text, text[:300]
+    draft = api("PUT", "/config/draft/file", {"text": text, "password": "a long password"})
+    assert not draft["changes"], draft["changes"]
+    p.kill(); p.wait()
+    p = server("two")
+    refused = api("POST", "/tools/backup-copy", {"name": "nas"}, want=(502,))
+    assert "another key" in refused["message"], refused
+    api("DELETE", "/tools/backup-key/nas")
+    api("POST", "/tools/backup-copy", {"name": "nas"})
+    p.kill(); p.wait()
+    commit(lambda c: c.update(backups=[]))
 
 
 def t_tools():
@@ -3973,7 +4409,7 @@ def speed():
 
 # Seconds that the long tests take, to give each part about the same.
 LONG = {"cluster": 184, "share": 135, "mobile": 114, "acceleration": 96, "policy_routes": 76, "phones": 66, "going_back": 61, "evpn": 49, "wireguard": 49, "mobile_line": 49,
-        "ips": 46, "protocols": 45, "published": 45, "decrypt": 44, "acceleration_speed": 36, "map_e": 35, "map_t": 35, "ups": 34, "capture_vlan": 32, "tunnels": 30, "dns_filter": 30}
+        "ips": 46, "protocols": 45, "published": 45, "decrypt": 44, "acceleration_speed": 36, "map_e": 35, "map_t": 35, "ups": 34, "capture_vlan": 32, "tunnels": 30, "dns_filter": 30, "time": 70}
 
 
 # These build on what the one before left behind, so they stay together.
@@ -4070,7 +4506,7 @@ finally:
             p.terminate()
     time.sleep(0.5)
     if failed:
-        for n in ("ngfwd", "ngfwd-branch", "ngfwd-m1", "failover-m1", "ngfwd-m2", "failover-m2", "apps-m1", "apps-m2", "ngfwd-hub", "bastion", "sshd", "pebble", "haproxy", "charon-fw", "charon-road", "tailscaled-fw", "tailscaled-road", "testcontrol", "cloudflared", "pppd", "pppoe-server", "networkd", "pd-server", "unbound", "own-dns", "dot", "tayga", "tayga-fw", "tayga-wan", "dns64", "four-dns", "igmpproxy", "dnsmasq", "filter", "nexora-mgmt", "nexora-engine", "suricata-block", "suricata-detect", "ngfw-apps", "decrypt", "webfirewall", "echo", "ngfwd-west", "ngfwd-hq", "networkd-west", "nfcapd", "snmpd", "syslog", "iperf-client", "iperf-server", "fakemodem", "ups-driver", "upsd", "dbus", "accelerate-west", "accelerate-hq", "ngfwd-far", "accelerate-far", "accelerate-m1", "accelerate-m2", "radius", "dnszone"):
+        for n in ("ngfwd", "ngfwd-branch", "ngfwd-m1", "failover-m1", "ngfwd-m2", "failover-m2", "apps-m1", "apps-m2", "ngfwd-hub", "bastion", "sshd", "sshd-copies", "pebble", "haproxy", "charon-fw", "charon-road", "tailscaled-fw", "tailscaled-road", "testcontrol", "cloudflared", "pppd", "pppoe-server", "networkd", "pd-server", "unbound", "own-dns", "dot", "tayga", "tayga-fw", "tayga-wan", "dns64", "four-dns", "igmpproxy", "dnsmasq", "filter", "nexora-mgmt", "nexora-engine", "suricata-block", "suricata-detect", "ngfw-apps", "decrypt", "webfirewall", "echo", "ngfwd-west", "ngfwd-hq", "networkd-west", "nfcapd", "snmpd", "syslog", "iperf-client", "iperf-server", "fakemodem", "ups-driver", "upsd", "dbus", "accelerate-west", "accelerate-hq", "ngfwd-far", "accelerate-far", "accelerate-m1", "accelerate-m2", "radius", "dnszone"):
             if os.path.exists(f"{tmp}/{n}.log"):
                 print(f"---- {n}\n" + "".join(open(f"{tmp}/{n}.log", errors="replace").readlines()[-25:]))
     for n in NS:
