@@ -6,7 +6,7 @@ import { Uses } from "./collection";
 import { type Field, flatten, Input, type Item, unflatten } from "./form";
 import { making } from "./making";
 import { certificates, dynamicObjects, fixedObjects, people } from "./objects";
-import { descriptionField, disabledField, nameField, names, tagOptions } from "./pages/collections";
+import { descriptionField, disabledField, nameField, names, priorities, tagOptions } from "./pages/collections";
 import { appChoices, useApps } from "./pages/apps";
 import { sdwanHubs, sdwanLines, sdwanQualities } from "./pages/sdwan";
 import { serviceOptions } from "./services";
@@ -33,6 +33,8 @@ export const pools = making((c) => (c.serverPools ?? []).map((p) => ({ value: p.
 export const profiles = making((c) => (c.webFirewall?.profiles ?? []).map((p) => ({ value: p.name })), "webFirewall.profiles");
 export const timeRanges = making((c) => (c.timeRanges ?? []).map((t) => ({ value: t.name })), "timeRanges");
 export const ruleSets = making((c) => (c.ruleSets ?? []).map((t) => ({ value: t.name })), "ruleSets");
+
+export const bandwidths = making((c) => (c.bandwidths ?? []).map((b) => ({ value: b.name })), "bandwidths");
 
 export const senderFields: Field[] = [
   {
@@ -207,6 +209,42 @@ const parts: Part[] = [
     links: () => [{ label: "Open SSL inspection", to: "/decryption" }],
   },
   {
+    key: "ai",
+    title: "AI gateway",
+    about: "Takes requests that programs make to AI services, such as Anthropic, OpenAI and Gemini, to the AI gateway. Its profiles decide about them. The firewall opens these connections, so devices need its certificate.",
+    fits: (i) => i.action === "allow" && i.to !== "firewall" && !pooled(i),
+    start: { ai: "gateway" },
+    fields: [
+      {
+        key: "ai",
+        label: "AI services",
+        type: "choice",
+        options: () => [
+          { value: "gateway", label: "Take requests through the gateway" },
+          { value: "gateway-only", label: "And refuse all other AI apps" },
+        ],
+      },
+    ],
+    links: () => [{ label: "Open AI gateway", to: "/ai" }],
+  },
+  {
+    key: "companyAccounts",
+    title: "Only company accounts",
+    about: "People can sign in to services such as Google, Microsoft 365, ChatGPT and Slack only with accounts of your company. The firewall opens these connections, so devices need its certificate.",
+    fits: (i) => i.action === "allow" && i.to !== "firewall" && !pooled(i),
+    start: { companyAccounts: true },
+    fields: [{ key: "companyAccounts", label: "Refuse other accounts", type: "check" }],
+    links: () => [{ label: "Open company accounts", to: "/company-accounts" }],
+  },
+  {
+    key: "bandwidth",
+    title: "Bandwidth and priority",
+    about: "The first matching policy with a bandwidth counts, also when a policy further down makes the decision.",
+    fits: (i) => (i.action === "allow" || i.action === "continue") && i.to !== "firewall" && !pooled(i) && i.tls !== "own-servers",
+    fields: [{ key: "bandwidth", label: "Bandwidth", type: "choice", none: "As between these zones", options: bandwidths }],
+    links: (i) => (i.bandwidth ? [{ label: `Open ${String(i.bandwidth)}`, to: openAt("/shaping", "bandwidths", i.bandwidth) }] : []),
+  },
+  {
     key: "wayOut",
     title: "Way out",
     fits: (i) => (i.action === "allow" || i.action === "continue") && i.to !== "firewall" && !has(i, "apps") && !has(i, "sendTo"),
@@ -219,6 +257,28 @@ const parts: Part[] = [
     fits: (i) => (i.action === "allow" || i.action === "continue") && i.to !== "firewall" && !has(i, "apps") && !pooled(i),
     start: { "sender.use": "outgoing" },
     fields: senderFields.map((f) => (f.key === "sender.use" ? { ...f, none: undefined } : f)),
+  },
+  {
+    key: "guard",
+    title: "Limit each sender",
+    about: "Against floods and scans. With the action Log only, the limits also hold for traffic that no policy allows.",
+    fits: (i) => (i.action === "allow" || i.action === "continue") && !has(i, "apps"),
+    start: { "guard.scans": 30 },
+    fields: [
+      { key: "guard.newPerMinute", label: "New connections a minute", type: "number", placeholder: "No limit" },
+      { key: "guard.open", label: "Open connections", type: "number", placeholder: "No limit" },
+      { key: "guard.scans", label: "Different targets a minute", type: "number", placeholder: "No limit", help: "Each address and port counts once. Whoever tries many is scanning. A web page can open dozens" },
+      {
+        key: "guard.then",
+        label: "Above a limit",
+        type: "choice",
+        none: "Drop what is too much",
+        options: () => [{ value: "block", label: "Block the sender for a while" }],
+        help: "Block drops all its new connections from this zone",
+      },
+      { key: "guard.minutes", label: "For how many minutes", type: "number", placeholder: "10", show: (i) => i["guard.then"] === "block" },
+    ],
+    links: (i) => (i["guard.then"] === "block" ? [{ label: "Blocked now", to: "/blocked" }] : []),
   },
   {
     key: "during",
@@ -234,6 +294,13 @@ const parts: Part[] = [
     fits: (i) => !serves(i),
     fields: [{ key: "tags", label: "Tags", type: "list", only: true, options: tagOptions, help: "One of them is enough. Tagging rules and policies set tags" }],
     links: () => [{ label: "Open traffic tags", to: "/tags" }],
+  },
+  {
+    key: "dscp",
+    title: "Only with a priority mark",
+    about: "Programs, phones and switches write such a mark (DSCP) into their packets. The first packet of a connection counts.",
+    fits: (i) => !serves(i),
+    fields: [{ key: "dscp", label: "Marks", type: "list", only: true, options: priorities, help: "One of them is enough" }],
   },
   {
     key: "setTag",
@@ -262,7 +329,7 @@ const without = (i: Item, drop: (key: string) => boolean) => Object.fromEntries(
 /** What an action has no use for. A refused connection goes nowhere, and a rule set has its own policies. */
 function fitting(i: Item): Item {
   if (i.action === "apply") return without(i, (k) => !["name", "description", "disabled", "from", "to", "action", "ruleSet"].includes(k));
-  const no = refuses(i) ? ["sendTo", "webFirewall", "signIn", "ips", "antivirus", "tls", "wayOut", "sender", "setTag"] : i.action === "continue" ? ["webFirewall", "signIn", "ips", "antivirus", "tls", "setTag", "addSourceTo"] : [];
+  const no = refuses(i) ? ["sendTo", "webFirewall", "signIn", "ips", "antivirus", "tls", "ai", "companyAccounts", "bandwidth", "wayOut", "sender", "guard", "setTag"] : i.action === "continue" ? ["webFirewall", "signIn", "ips", "antivirus", "tls", "ai", "companyAccounts", "setTag", "addSourceTo"] : [];
   const unfit = parts.filter((p) => no.includes(p.key) || (p.key === "webFirewall" && !asked(i, "https", "http")) || (p.key === "signIn" && !asked(i, "https")));
   return without(i, (k) => k === "ruleSet" || unfit.some((p) => inPart(p, k)) || (k === "logKeyword" && !i.log));
 }
@@ -271,14 +338,14 @@ const actions = [
   { value: "allow", label: "Allow" },
   { value: "deny", label: "Deny" },
   { value: "reject", label: "Reject" },
-  { value: "continue", label: "Log only" },
+  { value: "continue", label: "Log or adjust only" },
   { value: "apply", label: "Apply a rule set" },
 ];
 const meaning: Record<string, string> = {
   allow: "",
   deny: "Drops the traffic without an answer.",
   reject: "Refuses the traffic and tells the sender.",
-  continue: "Writes matching traffic to the log and leaves the decision to the policies below. It can also set the server, sender or way out.",
+  continue: "Leaves the decision to the policies below. It can write to the log, and set the bandwidth, server, sender or way out.",
   apply: "Runs the policies of the set here, then goes on with the policies below.",
 };
 
@@ -350,6 +417,7 @@ export function PolicyDialog({ title, initial, config, problems = [], path = [],
   const anyZone = inSet || item.action === "continue";
   const none = inSet ? "Where the set is applied" : "Any zone";
   const served = has(item, "sendTo") || added.includes("sendTo");
+  const limited = has(item, "bandwidth") || added.includes("bandwidth");
   const zones = names("zones");
   const grid = "grid gap-x-5 gap-y-3 md:grid-cols-3";
   const shown = path.length ? problems.filter((p) => samePath(p.path, path) && !every.some((f) => mine.some((m) => m.fields.includes(f)) && samePath(p.path, [...path, ...f.key.split(".")])) && ![nameField, descriptionField].some((f) => p.path[path.length] === f.key)) : [];
@@ -397,7 +465,7 @@ export function PolicyDialog({ title, initial, config, problems = [], path = [],
               ) : (
                 <>
                   {input({ key: "services", label: "Services", type: "list", only: true, options: serviceOptions, any: served ? "Choose what to publish" : "Any service" })}
-                  {(!served || has(item, "apps")) && item.to !== "firewall" && item.action !== "continue" && !has(item, "wayOut") && !has(item, "sender")
+                  {(!served || has(item, "apps")) && item.to !== "firewall" && (item.action !== "continue" || limited) && !has(item, "wayOut") && !has(item, "sender")
                     ? input({ key: "apps", label: "Apps", type: "list", only: true, options: making((c) => appChoices(apps.data, c), "apps"), any: "Any app" })
                     : has(item, "apps") && input({ key: "apps", label: "Apps", type: "list", only: true, options: making((c) => appChoices(apps.data, c), "apps") })}
                 </>
@@ -405,7 +473,7 @@ export function PolicyDialog({ title, initial, config, problems = [], path = [],
             </div>
           </fieldset>
           <div className="flex flex-wrap items-center gap-x-6 gap-y-3 border-t border-line pt-3.5">
-            <Choice label="Action" value={String(item.action)} options={actions.filter((a) => !inSet || a.value !== "apply")} onChange={(action) => set({ ...latest.current, action, ...(action === "continue" ? { log: true } : {}) })} />
+            <Choice label="Action" value={String(item.action)} options={actions.filter((a) => !inSet || a.value !== "apply")} onChange={(action) => set({ ...latest.current, action, ...(action === "continue" && !["bandwidth", "sendTo", "sender", "wayOut"].some((k) => has(latest.current, k)) ? { log: true } : {}) })} />
             {!apply && (
               <Check checked={item.log === true} onChange={(e) => set({ ...latest.current, log: e.target.checked || undefined })}>
                 Log new connections

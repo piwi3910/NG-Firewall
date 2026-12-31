@@ -48,6 +48,7 @@ import (
 	"github.com/piwi3910/NG-Firewall/internal/platform"
 	"github.com/piwi3910/NG-Firewall/internal/quarantine"
 	"github.com/piwi3910/NG-Firewall/internal/radius"
+	"github.com/piwi3910/NG-Firewall/internal/review"
 	"github.com/piwi3910/NG-Firewall/internal/sdwan"
 	"github.com/piwi3910/NG-Firewall/internal/telemetry"
 	"github.com/piwi3910/NG-Firewall/internal/threats"
@@ -100,6 +101,8 @@ type Server struct {
 	Discovery *discover.Manager
 	// Controllers works with switches and access points.
 	Controllers *controllers.Manager
+	// Usage remembers how much each policy is used.
+	Usage *review.Usage
 	// Past remembers measurements for graphs.
 	Past *Past
 	// Hardware watches the machine itself.

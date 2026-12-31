@@ -11,6 +11,22 @@ import (
 
 // Counters returns the packets of the named counters in the loaded rules.
 func Counters(ctx context.Context) (map[string]int64, error) {
+	all, err := Counts(ctx)
+	if err != nil {
+		return nil, err
+	}
+	out := map[string]int64{}
+	for name, n := range all {
+		out[name] = n.Packets
+	}
+	return out, nil
+}
+
+// Count is what a counter in the rules has seen.
+type Count struct{ Packets, Bytes int64 }
+
+// Counts returns the named counters in the loaded rules.
+func Counts(ctx context.Context) (map[string]Count, error) {
 	b, err := run(ctx, "", "nft", append([]string{"-j", "list", "counters", "table"}, strings.Fields(render.Table)...)...)
 	if err != nil {
 		return nil, err
@@ -18,18 +34,18 @@ func Counters(ctx context.Context) (map[string]int64, error) {
 	var doc struct {
 		Nftables []struct {
 			Counter *struct {
-				Name    string
-				Packets int64
+				Name string
+				Count
 			}
 		}
 	}
 	if err := json.Unmarshal([]byte(b), &doc); err != nil {
 		return nil, fmt.Errorf("reading counters: %w", err)
 	}
-	out := map[string]int64{}
+	out := map[string]Count{}
 	for _, e := range doc.Nftables {
 		if e.Counter != nil {
-			out[e.Counter.Name] = e.Counter.Packets
+			out[e.Counter.Name] = e.Counter.Count
 		}
 	}
 	return out, nil

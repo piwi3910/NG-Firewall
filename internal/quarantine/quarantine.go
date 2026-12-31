@@ -45,6 +45,8 @@ const (
 	Threat = "threat"
 	Decoy  = "decoy"
 	Dns    = "dns"
+	Scan   = "scan"
+	Flood  = "flood"
 	SignIn = "sign-in"
 	Manual = "manual"
 )
@@ -389,6 +391,10 @@ var ranks = map[api.IpsSeverity]int{api.IpsSeverityCritical: 3, api.IpsSeverityM
 
 // Event takes an entry of the traffic log. It never waits.
 func (m *Manager) Event(e api.Event) {
+	if e.Limit != nil && e.Source != nil {
+		m.over(e)
+		return
+	}
 	if e.Source == nil || e.Kind != api.EventKindIps && e.Kind != api.EventKindThreat {
 		return
 	}
@@ -431,6 +437,62 @@ func (m *Manager) Event(e api.Event) {
 	}
 	f.Text = fmt.Sprintf("Attack on %s: %s. %s", model.Str(e.Destination), cmp.Or(model.Str(e.Signature), "unknown"), how)
 	m.Report(f)
+}
+
+// over takes a sender that went over a limit of a policy. People hear about a
+// scan, and about what gets a device blocked, but not about a busy one that
+// only has to slow down.
+func (m *Manager) over(e api.Event) {
+	a, err := netip.ParseAddr(*e.Source)
+	if err != nil {
+		return
+	}
+	m.mu.Lock()
+	c := m.c
+	m.mu.Unlock()
+	gs := model.Guards(c)
+	i := slices.IndexFunc(gs, func(g model.Guarded) bool { return g.Name == model.Str(e.Policy) })
+	if i < 0 || fromInternet(c, model.Str(e.In)) {
+		return
+	}
+	q, on := model.Quarantine(c)
+	text, reason := Over(gs[i], *e.Limit), Flood
+	if *e.Limit == api.EventLimitScan {
+		reason = Scan
+	}
+	f := Finding{Addr: a, Reason: reason, Text: text, kind: "behaviour", stopped: true, quiet: reason == Flood && !gs[i].Blocks(),
+		Act: on && slices.Contains(model.List(q.Reasons), api.QuarantineReasons(reason))}
+	if f.Act || !f.quiet {
+		m.Report(f)
+	}
+}
+
+// fromInternet reports whether what comes in at a port comes from the internet.
+// Neighbours on that line are no devices of ours either.
+func fromInternet(c model.Config, port string) bool {
+	zones := model.UplinkZones(c)
+	return slices.ContainsFunc(c.Zones, func(z api.Zone) bool {
+		return slices.Contains(zones, z.Name) && slices.Contains(z.Interfaces, port)
+	})
+}
+
+// Over says in words which limit of a policy somebody went over.
+func Over(g model.Guarded, limit api.EventLimit) string {
+	n, what := g.Guard.NewPerMinute, "new connections in a minute"
+	switch limit {
+	case api.EventLimitOpen:
+		n, what = g.Guard.Open, "open connections"
+	case api.EventLimitScan:
+		n, what = g.Guard.Scans, "different addresses and ports in a minute"
+	}
+	text := "Over a limit of the policy " + g.Name
+	if n != nil {
+		text = fmt.Sprintf("Tried more than %d %s, the limit of the policy %s", *n, what, g.Name)
+	}
+	if g.Blocks() {
+		return text + ". It is blocked for a while"
+	}
+	return text
 }
 
 // Caught takes a connection to a decoy.
@@ -511,7 +573,7 @@ func (m *Manager) tell(f Finding) {
 	if n.count++; n.count > maxAlerts {
 		text := "Many more attacks are going on. The log has them all. The next alert about attacks comes in an hour at most"
 		if kind == "behaviour" {
-			text = "Many more devices behave in an unusual way. The page Unusual behaviour has them all. The next alert about it comes in an hour at most"
+			text = "Many more devices behave in an unusual way. The page Unusual behaviour and the log have them all. The next alert about it comes in an hour at most"
 		}
 		events.Publish(kind, "many", text)
 		return

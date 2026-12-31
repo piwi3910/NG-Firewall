@@ -599,6 +599,20 @@ paths:
                 type: array
                 items: { $ref: '#/components/schemas/InterfaceStatus' }
         default: { $ref: '#/components/responses/Error' }
+  /status/bandwidths:
+    get:
+      operationId: getBandwidthStatus
+      tags: [status]
+      summary: What went through each bandwidth since the last commit
+      responses:
+        '200':
+          description: The bandwidths that policies use
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: '#/components/schemas/BandwidthStatus' }
+        default: { $ref: '#/components/responses/Error' }
   /status/policies:
     get:
       operationId: getPolicyStatus
@@ -1525,6 +1539,42 @@ paths:
               schema:
                 type: array
                 items: { $ref: '#/components/schemas/ReportAdvice' }
+        default: { $ref: '#/components/responses/Error' }
+  /status/security-check:
+    get:
+      operationId: getSecurityCheck
+      tags: [status]
+      summary: How safe the configuration is, and advice on policies
+      description: Everything is worked out on this firewall and nothing leaves it
+      parameters:
+        - { name: draft, in: query, description: Look at the draft and mark what it would make worse. Otherwise at the running configuration, schema: { type: boolean } }
+      responses:
+        '200':
+          description: The most important first
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/SecurityReport' }
+        default: { $ref: '#/components/responses/Error' }
+  /config/draft/advice:
+    post:
+      operationId: applyAdvice
+      tags: [configuration]
+      summary: Put the change that the security check proposes in the draft
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [finding]
+              properties:
+                finding: { type: string, description: 'Finding of the security check, such as unused/old-camera' }
+      responses:
+        '200':
+          description: The draft with the change
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Draft' }
         default: { $ref: '#/components/responses/Error' }
   /tools/report-test:
     post:
@@ -3266,7 +3316,10 @@ components:
         matches:
           type: integer
           format: int64
-          description: 'New connections that matched. A policy is missing where this is not known, such as when several share a port of the firewall'
+          description: 'New connections that matched since the last commit. A policy is missing where this is not known, such as when several share a port of the firewall'
+        total: { type: integer, format: int64, description: 'New connections that matched, also before earlier commits' }
+        last: { type: string, format: date-time, description: 'When a connection last matched, to about half a minute. Missing if none did' }
+        since: { type: string, format: date-time, description: Since when the policy is as it is now }
     RouteTable:
       type: object
       required: [total, routes]
@@ -3502,6 +3555,7 @@ components:
         translatedDestination: { type: string, description: Set when port forwarding replaced the destination }
         sentBytes: { type: integer, format: int64 }
         receivedBytes: { type: integer, format: int64 }
+        bandwidth: { type: string, description: The bandwidth that a policy gave this connection }
         tag: { type: string, description: Tag of the connection }
         fastPath: { type: boolean, description: Handled by the kernel flow table }
         expiresSeconds: { type: integer }
@@ -3567,6 +3621,7 @@ components:
         policy: { type: string, description: The policy that decides. Empty when none matches }
         from: { type: string, description: Zone of the sender }
         to: { type: string, description: Zone of the destination }
+        bandwidth: { type: string, description: The bandwidth that a policy gives it }
         tag: { type: string, description: Tag that the connection ends up with }
         steps:
           type: array
@@ -3589,6 +3644,7 @@ components:
           description: What happened to the traffic. An alert lets it pass, and continue leaves the decision to the policies below
         policy: { type: string, description: Policy that decided about the connection. Missing when no policy matched }
         keyword: { type: string, description: Keyword of the policy that wrote this entry }
+        limit: { type: string, enum: [new, open, scan], description: 'Limit of the policy that the sender went over, so the connection was dropped' }
         in: { type: string, description: Interface where the traffic came in }
         out: { type: string, description: Interface where the traffic leaves }
         protocol: { type: string }
@@ -3731,6 +3787,65 @@ components:
         policy: { type: string, description: Policy this is about }
         search: { type: string, description: Search that shows the traffic in the report }
         rule: { $ref: '#/components/schemas/TrafficRule' }
+    SecurityCheck:
+      type: object
+      x-cli-name: security-check
+      description: What the security check leaves alone. The check itself always runs and changes nothing
+      properties:
+        accepted:
+          type: array
+          x-cli-key: finding
+          description: Findings that are as you want them. They no longer lower the score
+          items: { $ref: '#/components/schemas/AcceptedFinding' }
+    AcceptedFinding:
+      type: object
+      required: [finding]
+      properties:
+        finding: { type: string, description: 'Finding as show security-check names it, such as unused/old-camera' }
+        reason: { type: string, description: Why it is fine }
+    SecurityReport:
+      type: object
+      required: [score, checks, findings]
+      properties:
+        score: { type: integer, description: 'From 0 to 100, from the checks that apply to this firewall. It stays below 60 while something important is open. Advice on policies does not count' }
+        checks:
+          type: array
+          description: Every check that applies
+          items: { $ref: '#/components/schemas/SecurityCheckResult' }
+        findings:
+          type: array
+          items: { $ref: '#/components/schemas/SecurityFinding' }
+        policiesSince: { type: string, format: date-time, description: Since when the use of policies is on record }
+    SecurityCheckResult:
+      type: object
+      required: [name, area, title, importance, state]
+      properties:
+        name: { type: string }
+        area: { type: string, enum: [access, traffic, protection, upkeep] }
+        title: { type: string, description: What is right when the check passes }
+        importance: { $ref: '#/components/schemas/Importance' }
+        state: { type: string, enum: [passed, failed, accepted] }
+    Importance:
+      type: string
+      enum: [high, medium, low]
+    SecurityFinding:
+      type: object
+      required: [id, check, kind, importance, title, text]
+      properties:
+        id: { type: string, description: Stays the same while the finding is there }
+        check: { type: string, description: The check that found it }
+        kind: { type: string, enum: [security, policy], description: Security counts for the score. Policy is advice that keeps the list of policies short and right }
+        importance: { $ref: '#/components/schemas/Importance' }
+        title: { type: string }
+        text: { type: string, description: 'Why it matters, and what to do' }
+        path:
+          type: array
+          description: The part of the configuration it is about
+          items: { type: string }
+        fix: { type: string, description: 'What the proposed change does, such as Turn it off. Missing where only a person can decide' }
+        accepted: { type: boolean, description: Somebody said that this is fine }
+        reason: { type: string, description: Why it is fine }
+        new: { type: boolean, description: The draft brings this. It is not in the running configuration }
     TrafficRule:
       type: object
       required: [action, from, to]
@@ -4883,6 +4998,12 @@ components:
           x-ref: [interfaces]
           description: Traffic shaping, per internet connection. Keeps calls and games smooth while the line is full
           items: { $ref: '#/components/schemas/Shaping' }
+        bandwidths:
+          type: array
+          x-cli-name: bandwidth
+          x-cli-key: name
+          description: How much of the lines traffic gets, and what goes first when a line is full. Policies choose one of these
+          items: { $ref: '#/components/schemas/Bandwidth' }
         deviceLimits:
           type: array
           x-cli-name: device-limit
@@ -4942,6 +5063,7 @@ components:
         quarantine: { $ref: '#/components/schemas/Quarantine' }
         decoy: { $ref: '#/components/schemas/Decoy' }
         behaviour: { $ref: '#/components/schemas/Behaviour' }
+        securityCheck: { $ref: '#/components/schemas/SecurityCheck' }
         blockAttackers: { $ref: '#/components/schemas/BlockAttackers' }
         apps:
           type: array
@@ -6239,6 +6361,10 @@ components:
           x-ref: [tags]
           description: Tags of the traffic, one of them. Empty means any
           items: { type: string }
+        dscp:
+          type: array
+          description: 'Priority marks (DSCP) that the first packet carries, one of them. Programs and phones set these themselves. Empty means any'
+          items: { $ref: '#/components/schemas/Dscp' }
         during: { type: array, x-ref: [timeRanges], description: 'Time ranges in which this policy holds, one of them. Outside those it is skipped, and what it allowed is judged again. Empty means always', items: { type: string } }
         setTag: { type: string, x-cli-name: set-tag, x-ref: [tags], description: 'Tag for the connections that match, in place of the one they have. The way out is chosen before, so use a tagging rule for that' }
         action:
@@ -6252,6 +6378,7 @@ components:
         signIn: { $ref: '#/components/schemas/VisitorSignIn' }
         wayOut: { $ref: '#/components/schemas/PolicyWayOut' }
         sender: { $ref: '#/components/schemas/PolicySender' }
+        guard: { $ref: '#/components/schemas/PolicyGuard' }
         addSourceTo:
           type: string
           x-cli-name: add-source-to
@@ -6267,6 +6394,7 @@ components:
         logKeyword: { type: string, x-cli-name: log-keyword, description: 'Word of your own that comes with the log entries, to find them by' }
         ips: { $ref: '#/components/schemas/IpsMode' }
         antivirus: { $ref: '#/components/schemas/AntivirusMode' }
+        bandwidth: { type: string, x-ref: [bandwidths], description: 'Speed limit and priority for the connections that match. The first matching policy that has one decides. With the action continue it counts for whatever policy below allows them' }
         tls: { $ref: '#/components/schemas/PolicyTls' }
         ai:
           type: string
@@ -6298,6 +6426,20 @@ components:
           items: { type: string }
         path: { type: string, description: 'Only requests below this path, such as /shop, for https and http' }
         redirectHttp: { type: boolean, x-cli-name: redirect-http, description: Also listen on port 80 and send visitors to https }
+    PolicyGuard:
+      type: object
+      description: |
+        Limits for each sender, against floods and scans. With the action continue they also hold where no
+        policy allows the traffic. Senders on the internet count by their /64 network with IPv6
+      properties:
+        newPerMinute: { type: integer, x-cli-name: new-per-minute, minimum: 1, maximum: 1000000, description: New connections in a minute }
+        open: { type: integer, minimum: 1, maximum: 1000000, description: Connections that are open at the same time }
+        scans: { type: integer, minimum: 1, maximum: 1000000, description: 'Different targets in a minute, each an address with a port. Whoever tries more is looking for a way in' }
+        then:
+          type: string
+          enum: [limit, block]
+          description: 'What happens above a limit. Limit drops the new connections that are too many. Block drops all new connections of the sender from this zone for a while, whatever they are for. Empty means limit'
+        minutes: { type: integer, minimum: 1, maximum: 525600, description: How long block lasts. Empty means 10 }
     PolicyWebFirewall:
       type: object
       x-cli-name: web-firewall
@@ -6393,6 +6535,7 @@ components:
         sender: { $ref: '#/components/schemas/PolicySender' }
         wayOut: { $ref: '#/components/schemas/PolicyWayOut' }
         ips: { $ref: '#/components/schemas/IpsMode' }
+        bandwidth: { type: string, x-ref: [bandwidths], description: Speed limit and priority for policies that allow traffic between these zones and have none themselves }
         quiet: { type: boolean, description: Do not log what is blocked between these zones because no policy allows it }
         logKeyword: { type: string, x-cli-name: log-keyword, description: 'Word of your own that comes with the log entries, to find them by' }
     ServerPool:
@@ -6441,6 +6584,7 @@ components:
         to: { type: string, x-ref: [zones], default: '', description: Zone where the traffic leaves }
         during: { type: array, x-ref: [timeRanges], description: 'Set by policies', items: { type: string } }
         users: { type: array, x-ref: [users, groups], description: Set by policies, items: { type: string } }
+        dscp: { type: array, description: Set by policies, items: { $ref: '#/components/schemas/Dscp' } }
         sources:
           type: array
           x-cli-name: source
@@ -6480,6 +6624,7 @@ components:
         from: { type: string, x-ref: [zones], default: '', description: Zone where the traffic comes in }
         during: { type: array, x-ref: [timeRanges], description: 'Set by policies', items: { type: string } }
         users: { type: array, x-ref: [users, groups], description: Set by policies, items: { type: string } }
+        dscp: { type: array, description: Set by policies, items: { $ref: '#/components/schemas/Dscp' } }
         sources:
           type: array
           x-cli-name: source
@@ -6519,6 +6664,7 @@ components:
         to: { type: string, x-ref: [zones], description: 'Set by policies: zone where the routing table sends it' }
         during: { type: array, x-ref: [timeRanges], description: 'Set by policies', items: { type: string } }
         users: { type: array, x-ref: [users, groups], description: Set by policies, items: { type: string } }
+        dscp: { type: array, description: Set by policies, items: { $ref: '#/components/schemas/Dscp' } }
         sources:
           type: array
           x-cli-name: source
@@ -7390,6 +7536,30 @@ components:
         uploadMbit: { type: integer, minimum: 1, maximum: 100000, default: 0, x-cli-name: upload-mbit, description: 'Speed to send with, in Mbit/s. Use 90 to 95 percent of what the line reaches' }
         overhead: { type: integer, minimum: -64, maximum: 256, description: Bytes the line adds to each packet. The default of 44 is safe for all common lines }
         disabled: { type: boolean, description: Turn off without deleting }
+    Bandwidth:
+      type: object
+      required: [name]
+      properties:
+        name: { $ref: '#/components/schemas/Name' }
+        description: { type: string, description: Free text }
+        downloadMbit: { type: integer, minimum: 1, maximum: 100000, x-cli-name: download-mbit, description: 'Highest speed towards the side that opened the connection, in Mbit/s. Empty is not limited' }
+        uploadMbit: { type: integer, minimum: 1, maximum: 100000, x-cli-name: upload-mbit, description: 'Highest speed from the side that opened the connection, in Mbit/s. Empty is not limited' }
+        share:
+          type: string
+          enum: [together, each]
+          description: 'Together: all connections of all policies with this bandwidth share the speed. Each: every address that opens connections has the speed for itself. Empty means together'
+        priority:
+          type: string
+          enum: [low, normal, high, highest]
+          description: 'What goes first while a shaped internet connection is full, in both directions. Low suits downloads, high suits video, highest suits calls. Empty follows the priority marks (DSCP) in the packets'
+    BandwidthStatus:
+      type: object
+      required: [name, uploadBytes, downloadBytes, droppedPackets]
+      properties:
+        name: { type: string }
+        uploadBytes: { type: integer, format: int64, description: From the side that opened the connections }
+        downloadBytes: { type: integer, format: int64, description: To the side that opened the connections }
+        droppedPackets: { type: integer, format: int64, description: Dropped to hold the speed. Some are normal }
     DeviceLimit:
       type: object
       required: [name]
@@ -7900,8 +8070,9 @@ components:
             What puts a device in quarantine. Attack is one that intrusion prevention finds in what the
             device sends, threat is an attempt to reach an address on a list of threat blocking, decoy is a
             connection to a decoy, dns is a tunnel or random names that the DNS filter finds, country and
-            volume are unusual behaviour, and scan is contact with many devices or ports. Empty means attack
-          items: { type: string, enum: [attack, threat, decoy, dns, country, volume, scan] }
+            volume are unusual behaviour, scan is contact with many devices or ports, and flood is going over
+            the limits of a policy. Empty means attack
+          items: { type: string, enum: [attack, threat, decoy, dns, country, volume, scan, flood] }
         severity:
           type: string
           enum: [critical, major, minor]
@@ -8034,7 +8205,7 @@ components:
       type: object
       required: [enabled, senders]
       properties:
-        enabled: { type: boolean }
+        enabled: { type: boolean, description: 'Automatic blocks are on. Policies can block senders without that' }
         senders:
           type: array
           description: Blocked senders, the latest first
@@ -8047,6 +8218,7 @@ components:
         reason: { type: string, description: 'Sign-in, attack, manual for a person, or another part of the firewall' }
         text: { type: string, description: What happened }
         by: { type: string, description: Who blocked it by hand }
+        policy: { type: string, description: 'Policy whose limits it went over. Only that zone is closed to it, for new connections' }
         since: { type: string, format: date-time }
         until: { type: string, format: date-time }
     QuarantineStatus:
@@ -8589,6 +8761,7 @@ components:
         log: { type: boolean, description: Write a log entry for each request or connection }
         protection: { $ref: '#/components/schemas/WebFirewallProtection' }
         signIn: { $ref: '#/components/schemas/VisitorSignIn' }
+        guard: { $ref: '#/components/schemas/PolicyGuard' }
         users: { type: array, x-ref: [users, groups], description: Set by policies, items: { type: string } }
     WebFirewall:
       type: object

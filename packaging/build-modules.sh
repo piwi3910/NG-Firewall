@@ -186,8 +186,9 @@ docker run --rm --platform "linux/$arch" --entrypoint /usr/bin/fastllm-proxy ngf
 docker run --rm --platform "linux/$arch" --entrypoint /usr/lib/postgresql/17/bin/postgres ngfw-ai-gateway --version
 commit=$(sed -n 's/.*Fastllm-proxy\.git#\([0-9a-f]\{12\}\).*/\1/p' packaging/modules/aigateway/Dockerfile)
 [ -n "$commit" ]
-docker tag ngfw-ai-gateway "ngfw.local/ai-gateway:$commit-${version//[^A-Za-z0-9._-]/-}"
-module ngfw-ai-gateway ai-gateway "$commit" "ngfw.local/ai-gateway:$commit-${version//[^A-Za-z0-9._-]/-}"
+tag=ngfw.local/ai-gateway:$commit-$(content ngfw-ai-gateway)
+docker tag ngfw-ai-gateway "$tag"
+module ngfw-ai-gateway ai-gateway "$commit" "$tag"
 package ngfw-ai-gateway "ngfw-platform" "AI gateway for NG Firewall" <<'TEXT'
  Fast LLM Proxy in a container: one address for AI services, with limits and
  budgets for each person and device. It only runs while the AI gateway is on.

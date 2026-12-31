@@ -29,7 +29,9 @@ bins = os.path.dirname(os.path.abspath(args.ngfwd))
 def sh(cmd, ns=None, check=True, timeout=30):
     if ns:
         cmd = f"ip netns exec {ns} " + cmd
-    r = subprocess.run(cmd, shell=True, capture_output=True, text=True, timeout=timeout)
+    # On GitHub, input of its own has a byte now and then. nc sends it, and a server that
+    # does not read it resets the connection, so its answer gets lost.
+    r = subprocess.run(cmd, shell=True, stdin=subprocess.DEVNULL, capture_output=True, text=True, timeout=timeout)
     if check and r.returncode:
         raise RuntimeError(f"{cmd}: {r.stdout}{r.stderr}")
     return r
@@ -215,15 +217,7 @@ def t_basic():
     plain.update(api("GET", "/config/running"))
     # The first commit brings the links up, which takes a moment.
     wait(lambda: pings("lan", "203.0.113.1"), "the first connection", 10)
-    # This first connection got no answer now and then, so what happens to it is recorded.
-    dump = spawn(["timeout", "20", "tcpdump", "-lnni", "any", "tcp port 80 or arp"], "fw", "first-connection")
-    time.sleep(0.5)
     seen = seen_as("lan", "203.0.113.1", 80)
-    if seen != "203.0.113.2":
-        print("---- the first connection\n" + sh("conntrack -L", "fw", check=False).stdout, sh("ss -tan", "wan").stdout, "and again:", repr(seen_as("lan", "203.0.113.1", 80)), flush=True)
-        time.sleep(0.5)
-        print(open(f"{tmp}/first-connection.log").read(), flush=True)
-    dump.terminate()
     assert seen == "203.0.113.2", f"no source NAT, the sender is {seen!r}"
     assert reaches("lan", "2001:db8:1::1"), "IPv6 out"
     assert not reaches("wan", "192.168.1.10") and not reaches("wan", "2001:db8:2::10")
@@ -1858,6 +1852,58 @@ def t_decoy():
     wait(lambda: not sh("ss -Hltn sport = :28013", "fw").stdout, "the decoy to stop")
 
 
+def t_security_check():
+    "the use of policies is kept over commits and restarts, and the security check finds what is wrong and proposes a change"
+    global fwd
+    before = api("GET", "/config/running")
+    use = lambda name: next((p for p in api("GET", "/status/policies") if p["name"] == name), {})
+    look = lambda draft="": api("GET", "/status/security-check" + draft)
+    ids = lambda r: [f["id"] for f in r["findings"] if not f.get("accepted")]
+    def rules(c):
+        c.setdefault("addresses", []).append({"name": "lan-pc", "type": "static", "values": ["192.168.1.10"]})
+        c["policies"].insert(0, {"name": "checked", "from": "inside", "to": "outside", "sources": ["lan-pc"], "services": ["http"], "action": "allow"})
+        c["policies"].insert(1, {"name": "same-again", "from": "inside", "to": "outside", "sources": ["lan-pc"], "services": ["http"], "action": "allow", "log": True})
+    try:
+        commit(rules)
+        assert use("checked")["matches"] == 0 and "last" not in use("checked"), use("checked")
+        for _ in range(3):
+            assert reaches("lan", "203.0.113.1", 80)
+        wait(lambda: use("checked")["matches"] == 3, "the matches")
+        # The counters start again with the next rules, before the firewall looked at them by itself.
+        commit(lambda c: c["system"].update(hostname="counted"))
+        now = use("checked")
+        assert now["matches"] == 0 and now["total"] == 3 and now["last"], now
+        assert reaches("lan", "203.0.113.1", 80)
+        wait(lambda: use("checked").get("total") == 4, "the sum")
+
+        r = look()
+        assert "never-reached/same-again" in ids(r), ids(r)
+        score = r["score"]
+        edit(lambda c: next(z for z in c["zones"] if z["name"] == "outside").update(access=["https"]))
+        r = look("?draft=true")
+        bad = next(f for f in r["findings"] if f["id"] == "management-from-internet/outside")
+        assert bad["new"] and bad["importance"] == "high" and r["score"] < min(60, score), r
+        assert "management-from-internet/outside" not in ids(look()), "the running configuration is not the draft"
+        for f in ("management-from-internet/outside", "never-reached/same-again"):
+            d = api("POST", "/config/draft/advice", {"finding": f})
+        assert not d["problems"], d["problems"]
+        api("POST", "/config/commit", {"revision": d["revision"]})
+        r = look()
+        assert not {"management-from-internet/outside", "never-reached/same-again"} & set(ids(r)), ids(r)
+        assert not reaches("wan", "203.0.113.2", 443), "the web interface is still open"
+        assert reaches("lan", "203.0.113.1", 80) and not use("same-again")
+
+        total = wait(lambda: use("checked").get("total") == 5 and 5, "the last connection")
+        fwd.terminate(); fwd.wait()
+        fwd = start(fast)
+        wait(ready, "ngfwd", 60)
+        assert use("checked")["total"] >= total and use("checked")["last"], use("checked")
+    finally:
+        d = api("GET", "/config/draft")
+        d = api("PUT", "/config/draft", {"revision": d["revision"], "config": before})
+        api("POST", "/config/commit", {"revision": d["revision"]})
+
+
 def t_behaviour():
     "a device that scans its network or sends far more than usual raises an alert, and goes into quarantine if that is chosen"
     before = api("GET", "/config/running")
@@ -1948,6 +1994,75 @@ def t_blocked():
         api("POST", "/status/blocked", {"address": "192.168.1.10"}, want=(422,))
     finally:
         commit(lambda c: (c.clear(), c.update(before)))
+
+
+def t_guard():
+    "limits of a policy stop floods and scans of one sender, and not the others"
+    before = api("GET", "/config/running")
+    echo()
+    code = """
+import socket, sys, time
+source, target, ports = sys.argv[1], sys.argv[2], [int(p) for p in sys.argv[3].split(',')]
+open_ = []
+for p in ports:
+    s = socket.socket(socket.AF_INET6 if ':' in target else socket.AF_INET)
+    s.settimeout(0.4)
+    s.bind((source, 0))
+    try:
+        s.connect((target, p)); print('open', end=' ')
+        if 'close' in sys.argv: s.close(); time.sleep(0.2)
+        else: open_.append(s)
+    except ConnectionRefusedError: print('refused', end=' ')
+    except OSError: print('silent', end=' ')
+"""
+    def connect(ns, source, target, *ports, how=""):
+        return sh(f"{sys.executable} -c {shlex.quote(code)} {source} {target} {','.join(map(str, ports))} {how}", ns).stdout.split()
+    limited = lambda name: {e["limit"] for e in api("GET", "/events?kind=policy&limit=500") if e.get("limit") and e.get("policy") == name}
+    held = lambda: [x["address"] for x in api("GET", "/status/blocked")["senders"]]
+    hits = lambda source: sh(f"ping -c1 -W1 -I {source} 203.0.113.2", "wan", check=False).returncode == 0
+    def f(c):
+        c["services"] = (c.get("services") or []) + [{"name": "pings", "protocol": "icmp"}, {"name": "pool-port", "protocol": "tcp", "ports": ["9443"]}]
+        c["serverPools"] = (c.get("serverPools") or []) + [{"name": "guarded", "servers": [{"name": "one", "address": "192.168.1.10", "port": 80}]}]
+        c["policies"][:0] = [
+            {"name": "no-scans", "from": "outside", "to": "", "action": "continue", "guard": {"scans": 5, "then": "block", "minutes": 5}},
+            {"name": "ping-us", "from": "outside", "to": "firewall", "services": ["pings"], "action": "allow"},
+            {"name": "site", "from": "outside", "to": "inside", "services": ["pool-port"], "action": "allow", "sendTo": {"pool": "guarded", "mode": "tcp"}, "guard": {"newPerMinute": 3}},
+            {"name": "calm", "from": "inside", "to": "outside", "action": "allow", "guard": {"newPerMinute": 12, "open": 3}}]
+    commit(f)
+    try:
+        # A scan from outside, of ports that no policy allows.
+        assert hits("198.51.100.7") and hits("198.51.100.8")
+        connect("wan", "198.51.100.8", "203.0.113.2", 1001, 1002, 1003, 1001, 1002, 1003, 1001, 1002, 1003)
+        assert held() == [], "somebody who tries the same again is no scanner"
+        connect("wan", "198.51.100.7", "203.0.113.2", *range(1001, 1009))
+        assert held() == ["198.51.100.7"], held()
+        assert not hits("198.51.100.7") and hits("198.51.100.8"), "the wrong sender is blocked"
+        assert reaches("lan", "198.51.100.7", 80), "connections to it are cut too"
+        wait(lambda: limited("no-scans") == {"scan"}, "the log")
+        why = api("POST", "/tools/policy-test", {"source": "198.51.100.7", "destination": "203.0.113.2", "protocol": "tcp", "port": 443})
+        assert why["action"] == "deny" and "no-scans" in why["reason"], why
+        api("DELETE", "/status/blocked?address=198.51.100.7")
+        assert held() == [] and hits("198.51.100.7"), "it is not let back"
+        # With IPv6 the whole network of a sender on the internet counts.
+        connect("wan", "2001:db8:1::1", "2001:db8:1::2", *range(1001, 1009))
+        assert held() == ["2001:db8:1::"], held()
+        api("DELETE", "/status/blocked?address=2001:db8:1::")
+        # The proxy answers for a pool, if it runs. The limit is before that.
+        got = connect("wan", "198.51.100.8", "203.0.113.2", *[9443] * 5)
+        assert "silent" not in got[:3] and got[3:] == ["silent"] * 2, got
+        # Open connections, and then new ones.
+        got = connect("lan", "192.168.1.10", "203.0.113.1", *[5001] * 5)
+        assert got == ["open"] * 3 + ["silent"] * 2, got
+        wait(lambda: "open" in limited("calm"), "the log")
+        # One program for all, as a slow machine would give the limit time to refill between them.
+        got = connect("lan", "192.168.1.10", "203.0.113.1", *[80] * 20, how="close")
+        assert "open" in got and "silent" in got, got
+        wait(lambda: limited("calm") == {"open", "new"}, "the log")
+        assert "192.168.1.10" not in held(), "a policy that only limits blocks"
+        assert not [e for e in api("GET", "/status/alerts") if "no-scans" in e["message"]], "an alert about the internet"
+    finally:
+        commit(lambda c: (c.clear(), c.update(before)))
+    assert reaches("lan", "203.0.113.1", 80), "all is as before"
 
 
 def t_ipsec():
@@ -2930,6 +3045,113 @@ def t_limits():
         commit(lambda c: c.update(deviceLimits=[], devices=[]))
         sh("ip addr del 192.168.1.11/24 dev trunk", "lan")
     assert speed_mbit("lan") > 50, "still slow"
+
+
+def streams(*what, seconds=5):
+    """Runs iperf3 on several ports at the same time. Each is a port with more options. Returns Mbit/s."""
+    got = {}
+    def run(port, more):
+        r = json.loads(sh(f"iperf3 -c 203.0.113.1 -p {port} -t {seconds} -O 1 -J {more}", "lan", timeout=60).stdout)
+        got[port] = r["end"]["sum_received"]["bits_per_second"] / 1e6
+    ts = []
+    for port, more in what:
+        spawn(["iperf3", "-s", "-1", "-p", str(port)], "wan", f"iperf-{port}")
+        wait(lambda: f":{port}" in sh("ss -ltn", "wan").stdout, "iperf3", 30)
+        ts.append(threading.Thread(target=run, args=(port, more)))
+    for t in ts: t.start()
+    for t in ts: t.join()
+    assert len(got) == len(what), got
+    return [got[port] for port, _ in what]
+
+
+def t_bandwidth():
+    "policies give traffic a speed limit by its priority mark, per device and by app, also to open connections"
+    keep = json.loads(json.dumps(api("GET", "/config/running")))
+    sh("ip addr add 192.168.1.11/24 dev trunk", "lan")
+    base = {"from": "inside", "to": "outside", "action": "continue"}
+    def use(bandwidth, *policies, **more):
+        def f(c):
+            c["bandwidths"] = [{"name": "spare", "uploadMbit": 1}, {"name": "news"} | bandwidth]
+            c["policies"] = [base | {"bandwidth": "news"} | p for p in policies] + keep["policies"]
+            c.update(more)
+        commit(f)
+    try:
+        # What a download program marks with cs1 is limited, the rest is not.
+        use({"downloadMbit": 30, "uploadMbit": 10}, {"name": "marked", "dscp": ["cs1"]})
+        up, down, free = speed_mbit("lan", "-S 0x20"), speed_mbit("lan", "-R -S 0x20"), speed_mbit("lan", "-R")
+        assert 7 < up < 11 and 21 < down < 32 and free > 50, f"up {up:.1f}, down {down:.1f}, without the mark {free:.1f} Mbit/s"
+        s = next(b for b in api("GET", "/status/bandwidths") if b["name"] == "news")
+        assert s["downloadBytes"] > 5e6 and s["uploadBytes"] > 2e6 and s["droppedPackets"] > 0, s
+        t = lambda **q: api("POST", "/tools/policy-test", {"source": "192.168.1.10", "destination": "203.0.113.1", "protocol": "tcp", "port": 80} | q).get("bandwidth")
+        assert t(dscp="cs1") == "news" and t() is None
+
+        # Two connections share the speed, or two devices have it each.
+        two = ((5202, "-R -B 192.168.1.10"), (5203, "-R -B 192.168.1.11"))
+        use({"downloadMbit": 30}, {"name": "all"})
+        got = streams(*two)
+        assert 20 < sum(got) < 34, f"together {got}"
+        use({"downloadMbit": 30, "share": "each"}, {"name": "all"})
+        got = streams(*two)
+        assert all(20 < x < 33 for x in got), f"each {got}"
+
+        # A limit that comes, and one that goes, reach a connection that is open.
+        use({"downloadMbit": 30}, {"name": "all", "disabled": True})
+        spawn(["iperf3", "-s", "-1", "-p", "5204"], "wan", "iperf-5204")
+        wait(lambda: ":5204" in sh("ss -ltn", "wan").stdout, "iperf3", 30)
+        p = subprocess.Popen(["ip", "netns", "exec", "lan", "iperf3", "-c", "203.0.113.1", "-p", "5204", "-R", "-t", "120"], stdout=subprocess.DEVNULL)
+        procs.append(p)
+        def rate():
+            """What arrives now, in Mbit/s."""
+            seen = lambda: (time.time(), json.loads(sh("ip -s -j link show trunk", "lan").stdout)[0]["stats64"]["rx"]["bytes"])
+            (t, n), _, (u, m) = seen(), time.sleep(2), seen()
+            return (m - n) * 8e-6 / (u - t)
+        wait(lambda: rate() > 50, "a fast connection", 20)
+        use({"downloadMbit": 30}, {"name": "all"})
+        wait(lambda: 15 < rate() < 34, "the limit on the open connection", 30)
+        assert [c.get("bandwidth") for c in api("GET", "/status/connections?port=5204")["connections"] if c["receivedBytes"] > 1e6] == ["news"]
+        use({"downloadMbit": 30}, {"name": "all", "disabled": True})
+        wait(lambda: rate() > 50, "the end of the limit", 30)
+        assert p.poll() is None, "the connection ended"
+        p.kill(); p.wait()
+
+        # An app, by a policy that leaves the decision to others.
+        spawn([sys.executable, "-uc", "import socketserver\nclass T(socketserver.BaseRequestHandler):\n def handle(self):\n  while self.request.recv(65536): self.request.sendall(b'ok')\nsocketserver.ThreadingTCPServer.allow_reuse_address = True\nsocketserver.ThreadingTCPServer(('0.0.0.0', 7072), T).serve_forever()"], "wan", "echo2")
+        use({"downloadMbit": 30}, {"name": "rest", "bandwidth": "spare", "sources": ["nobody"]}, {"name": "video", "apps": ["netflix"]}, addresses=keep["addresses"] + [{"name": "nobody", "type": "static", "values": ["192.0.2.99"]}])
+        a = spawn([f"{bins}/ngfw-apps", "-apps", f"{tmp}/root/etc/ngfw/generated/apps.json"], "fw", "ngfw-apps")
+        wait(lambda: len(sh("cat /proc/net/netfilter/nfnetlink_queue", "fw", check=False).stdout.splitlines()) == 2, "the classifier")
+        for name, want in (("www.netflix.com", "news"), ("www.example.org", None)):
+            code = f"import socket,time\ns=socket.create_connection(('203.0.113.1',7072),3); s.settimeout(3); s.sendall({client_hello(name)!r}); print(s.recv(9).decode(), flush=True); time.sleep(30)"
+            p = subprocess.Popen(["ip", "netns", "exec", "lan", sys.executable, "-uc", code], stdout=subprocess.PIPE, text=True)
+            procs.append(p)
+            assert p.stdout.readline().strip() == "ok", name
+            got = [c.get("bandwidth") for c in api("GET", "/status/connections?port=7072")["connections"] if c.get("state") in (None, "ESTABLISHED")]
+            assert got == [want], f"{name}: {got}"
+            p.kill(); p.wait()
+            sh("conntrack -D -p tcp --dport 7072", "fw", check=False)
+        a.terminate(); a.wait()
+    finally:
+        commit(lambda c: c.update(bandwidths=[], policies=keep["policies"], addresses=keep["addresses"]))
+        sh("ip addr del 192.168.1.11/24 dev trunk", "lan")
+    if fast:
+        offloaded("lan", "203.0.113.1")
+
+
+def t_bandwidth_priority():
+    "on a full line, traffic with a high priority goes before the rest, in both directions"
+    keep = json.loads(json.dumps(api("GET", "/config/running")))
+    def f(c):
+        c["shaping"] = [{"interface": "wan0", "downloadMbit": 20, "uploadMbit": 20}]
+        c["bandwidths"] = [{"name": "bulk", "priority": "low"}, {"name": "calls", "priority": "highest"}]
+        c["services"] = keep["services"] + [{"name": "port-low", "protocol": "tcp", "ports": ["5205"]}]
+        c["policies"] = [{"name": "low", "from": "inside", "to": "outside", "action": "continue", "services": ["port-low"], "bandwidth": "bulk"}] + keep["policies"]
+    commit(f)
+    try:
+        wait(lambda: "cake" in sh("tc qdisc show dev wan0", "fw").stdout, "the shaper")
+        for more in ("", "-R"):
+            low, rest = streams((5205, more), (5206, more))
+            assert rest > 3 * low and 14 < low + rest < 21, f"{more or 'up'}: low {low:.1f}, the rest {rest:.1f} Mbit/s"
+    finally:
+        commit(lambda c: c.update(shaping=[], bandwidths=[], services=keep["services"], policies=keep["policies"]))
 
 
 def nut(ns, state):
@@ -4354,6 +4576,8 @@ def dial(change):
         sh("ip link add isp0 netns fw type veth peer name dsl netns wan")
         sh("ip link set isp0 up", "fw"); sh("ip link set dsl up", "wan")
         os.makedirs("/etc/ppp", exist_ok=True)
+        os.makedirs("/etc/ppp/ipv6-up.d", exist_ok=True)
+        shutil.copy(os.path.dirname(os.path.abspath(__file__)) + "/../../packaging/files/ppp-ipv6-up", "/etc/ppp/ipv6-up.d/ngfw")
         open("/etc/ppp/chap-secrets", "a").write('"me@isp" * "p\\"a ss" *\n')
         open(f"{tmp}/pppoe-options", "w").write("require-chap\nlcp-echo-interval 10\nlcp-echo-failure 3\nnodefaultroute\n+ipv6\n")
         spawn(["pppoe-server", "-F", "-I", "dsl", "-L", "100.64.0.1", "-R", "100.64.0.2", "-O", f"{tmp}/pppoe-options"], "wan", "pppoe-server")
@@ -4405,6 +4629,7 @@ while True:
 
 def t_prefix():
     "an IPv6 prefix from a PPPoE provider reaches the VLANs, and devices use it"
+    global pppd
     def f(c):
         i = {x["name"]: x for x in c["interfaces"]}
         i["dsl"].update(requestPrefix=56)
@@ -4433,8 +4658,16 @@ def t_prefix():
             for ns in ("guest", "fw", "wan"):
                 print("----", ns, sh(f"ip -6 -o addr; ip netns exec {ns} ip -6 route", ns, check=False).stdout, flush=True)
             raise
+        # SSL inspection and policy routes have default routes in tables of their own.
+        # pppd takes them for a way to the internet and makes none.
+        sh("ip -6 route add local default dev lo table 1099", "fw")
+        pppd.terminate(); pppd.wait()
+        wait(lambda: "ppp" not in sh("ip link", "wan").stdout, "the end of the old connection", 40)
+        pppd = spawn(["pppd", "call", "ngfw-dsl", "nodetach"], "fw", "pppd")
+        wait(lambda: "default" in sh("ip -6 route show dev dsl", "fw", check=False).stdout, "the IPv6 way out, with another table that has one", 30)
         assert not reaches("wan", sh("ip -6 -o addr show v20 scope global", "guest").stdout.split()[3].split("/")[0], 80, timeout=1), "open from outside"
     finally:
+        sh("ip -6 route del local default table 1099", "fw", check=False)
         for p in (n, server, dns):
             if p:
                 p.terminate()
@@ -4980,7 +5213,7 @@ def speed():
 
 # Seconds that the long tests take, to give each part about the same.
 LONG = {"cluster": 184, "share": 135, "mobile": 114, "acceleration": 96, "policy_routes": 76, "phones": 66, "going_back": 61, "evpn": 49, "wireguard": 49, "mobile_line": 49,
-        "ips": 46, "protocols": 45, "published": 45, "decrypt": 44, "acceleration_speed": 36, "map_e": 35, "map_t": 35, "ups": 34, "capture_vlan": 32, "tunnels": 30, "dns_filter": 30, "ai_gateway": 30, "ai_on_the_way": 20, "time": 70, "behaviour": 60}
+        "bandwidth": 80, "ips": 46, "bandwidth_priority": 25, "protocols": 45, "published": 45, "decrypt": 44, "acceleration_speed": 36, "map_e": 35, "map_t": 35, "ups": 34, "capture_vlan": 32, "tunnels": 30, "dns_filter": 30, "ai_gateway": 30, "ai_on_the_way": 20, "time": 70, "behaviour": 60}
 
 
 # These build on what the one before left behind, so they stay together.

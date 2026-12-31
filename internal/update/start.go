@@ -144,6 +144,9 @@ func Boot() error {
 			slog.Error("the interrupted update is not undone", "error", err)
 		}
 	}
+	if err := r.addVolumes(true); err != nil {
+		slog.Error("new directories stay on the partition of the system", "error", err)
+	}
 	_, trial := cmdlineTrial()
 	switch {
 	case env[envTrial] == r.system && trial:

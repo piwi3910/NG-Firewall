@@ -13,9 +13,12 @@ the others. For that the firewall has to open the connections to these services,
     1. **Firewall › SSL inspection**: click **Make the certificate** and install it on the devices. Then choose
        **Check certificates only**, or open more if you like.
     2. **Firewall › Company accounts**: enter the accounts of your company.
-    3. Under **Where it counts**, choose **Company accounts only** for the policy of these devices, and commit.
+    3. Under **Where it counts**, choose **Company accounts only** for the policy of these devices, and commit. In the
+       policy itself it is the part **Only company accounts**.
 
     ![Company accounts](images/gui/company-accounts/company-accounts.png)
+
+    ![Company accounts in a policy](images/gui/company-accounts/policies=inside-to-internet.png)
 
 === "Command line"
 

@@ -278,6 +278,13 @@ func (s *Server) letter(c model.Config, span string, now time.Time) string {
 	list("Blocked most", stopped.Lists[0], false)
 	list("Devices that were blocked most", stopped.Lists[1], false)
 	list("Attacks", attacks.Lists[0], false)
+	stored, _ := s.engine.Running()
+	if l := s.openFindings(stored); len(l) > 0 {
+		b.WriteString("\nSecurity check\n")
+		for _, f := range l[:min(len(l), 5)] {
+			fmt.Fprintf(&b, "  %s. %s\n", f.Title, f.Text)
+		}
+	}
 	if l := s.advice(c, span, now); len(l) > 0 {
 		b.WriteString("\nWorth a look\n")
 		for _, a := range l[:min(len(l), 10)] {

@@ -12,6 +12,7 @@ import (
 
 	"github.com/piwi3910/NG-Firewall/internal/api"
 	"github.com/piwi3910/NG-Firewall/internal/model"
+	"github.com/piwi3910/NG-Firewall/internal/review"
 	"github.com/piwi3910/NG-Firewall/internal/telemetry"
 )
 
@@ -84,6 +85,17 @@ func (s *Server) Metrics(ctx context.Context) []telemetry.Metric {
 				m.counter("ngfw_policy_connections_total", "New connections that matched a policy, since the last commit", float64(p.Matches), "policy", p.Name)
 			}
 		}
+	}
+	check := review.Look(s.engine.View(), review.Facts{SecurityUpdate: s.securityUpdate()})
+	m.gauge("ngfw_security_score", "Result of the security check, from 0 to 100", float64(check.Score))
+	open := map[api.Importance]int{}
+	for _, f := range check.Findings {
+		if f.Kind == api.SecurityFindingKindSecurity && !model.Bool(f.Accepted) {
+			open[f.Importance]++
+		}
+	}
+	for _, i := range []api.Importance{api.ImportanceHigh, api.ImportanceMedium, api.ImportanceLow} {
+		m.gauge("ngfw_security_findings", "Open findings of the security check", float64(open[i]), "importance", string(i))
 	}
 	for _, o := range s.engine.Objects().Status("") {
 		m.gauge("ngfw_object_ranges", "Address ranges in an object", float64(o.Count), "object", o.Name)

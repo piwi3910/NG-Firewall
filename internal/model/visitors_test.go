@@ -43,6 +43,11 @@ func TestVisitorSignIn(t *testing.T) {
 			p.SendTo.Mode = ptr(api.SendToMode("http"))
 			p.SendTo.Certificate = nil
 		}, "policies wiki signIn enabled"},
+		"taken to the AI gateway": {func(c *Config, p *api.Policy) {
+			p.Ai = ptr(api.PolicyAiGateway)
+			c.Decryption = &api.Decryption{Enabled: ptr(true)}
+			c.AiGateway = &api.AiGateway{Enabled: ptr(true), From: &[]string{"inside"}, Profiles: &[]api.AiProfile{{Name: "all"}}}
+		}, "policies wiki ai"},
 		"a bad path":          {func(_ *Config, p *api.Policy) { p.SignIn.OpenPaths = &[]string{"/"} }, "policies wiki signIn openPaths"},
 		"users without it":    {func(_ *Config, p *api.Policy) { p.SignIn = nil }, "policies wiki users"},
 		"users, turned off":   {func(_ *Config, p *api.Policy) { p.SignIn.Enabled = nil }, "policies wiki users"},

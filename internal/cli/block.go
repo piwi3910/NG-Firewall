@@ -20,8 +20,8 @@ func (c *CLI) showBlocked(ctx context.Context) error {
 	if err != nil {
 		return err
 	}
-	if !s.Enabled {
-		fmt.Fprintln(c.Out, "Automatic blocks are off. Turn them on with: set block-attackers enabled zone <zone>")
+	if !s.Enabled && len(s.Senders) == 0 {
+		fmt.Fprintln(c.Out, "No policy blocks a sender, and automatic blocks are off. Turn them on with: set block-attackers enabled zone <zone>")
 		return nil
 	}
 	if len(s.Senders) == 0 {

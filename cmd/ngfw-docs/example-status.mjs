@@ -137,10 +137,12 @@ export const status = {
     { name: "eth1", mac: "02:00:00:00:00:02", up: true, speedMbps: 1000, addresses: ["192.168.1.1/24", "2001:db8:10::1/64"], rxBytes: 98e9, txBytes: 851e9 },
     { name: "eth2", mac: "02:00:00:00:00:03", up: false, addresses: [], rxBytes: 0, txBytes: 0 },
   ],
-  "/status/policies": [
-    { name: "inside-to-internet", matches: 48210 },
-    { name: "guest-web", matches: 3127 },
-    { name: "no-servers", matches: 14 },
+  "/status/policies": () => [
+    { name: "inside-to-internet", matches: 48210, total: 2914873, last: ago(0), since: ago(40 * day) },
+    { name: "guest-web", matches: 3127, total: 88412, last: ago(3), since: ago(40 * day) },
+    { name: "no-servers", matches: 14, total: 96, last: ago(5 * day), since: ago(40 * day) },
+    { name: "camera", matches: 0, total: 0, since: ago(40 * day) },
+    { name: "everything", matches: 212, total: 9120, last: ago(1), since: ago(40 * day) },
   ],
   "/status/traffic": [
     { address: "192.168.1.20", name: "laptop", mac: "02:00:00:00:00:20", interface: "eth1", connections: 96, receiveBitsPerSecond: 48.2e6, sendBitsPerSecond: 2.1e6 },
@@ -157,6 +159,7 @@ export const status = {
       { protocol: "tcp", state: "established", source: "192.168.1.10", sourcePort: 38220, destination: "203.0.113.5", destinationPort: 22, translatedSource: "198.51.100.10", sentBytes: 88e6, receivedBytes: 0.9e6, fastPath: false, expiresSeconds: 86000 },
     ],
   },
+  "/status/bandwidths": [{ name: "downloads", downloadBytes: 38.2e9, uploadBytes: 1.1e9, droppedPackets: 48210 }],
   "/certificates": () => [
     { name: "home", domains: ["*.home.example.com"], state: "valid", issuer: "Let's Encrypt E7", expires: ago(-81 * day), next: ago(-51 * day) },
     { name: "shop", domains: ["shop.example.com"], state: "valid", issuer: "Let's Encrypt E7", expires: ago(-62 * day), next: ago(-32 * day) },

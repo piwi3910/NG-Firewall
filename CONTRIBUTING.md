@@ -73,6 +73,7 @@ Connection and packet marks are shared, so always set them with a mask:
 | `0xff000000` | Policy routing and SD-WAN, with rule priorities 500 to 999, 32700, 32701 and 32770 |
 | `0x00000fff` | The tag of a connection, on the connection mark. Packets use these bits for other things |
 | `0x00070000` | Inspection |
+| `0x00487000` | The bandwidth of a connection, on the connection mark only. All bits set: ask the policies again |
 | `0x00400000` | Packets between the two halves of the decrypting proxy, with rule priority 400 and conntrack zone 1 |
 | `0x00300000` | Whether the app of a connection is known |
 | `0x00003fff` | On packets only: the app of a packet on its way through the forward chain |
@@ -142,6 +143,8 @@ Most updates go into the running system and must not interrupt traffic, see `int
 - A maintainer script leaves services alone when `NGFW_LIVE` is set.
 - Files that count for the start of the machine are in `startFiles`. A change of one needs a restart.
   Add yours there.
+- A directory that each system has for itself goes in `own` in `internal/update/disk.go`. Firewalls that
+  are installed already get it with the update or at the next start.
 - A newer version of a package in `Depends` needs a restart as well, a new package does not.
 
 An update with a restart installs the package in a copy of the system that does not run, without

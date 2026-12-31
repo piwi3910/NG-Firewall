@@ -45,7 +45,7 @@ line in the style of Cisco and Juniper both use one API.
 - **Protection for the whole house**
 
     DNS filtering, threat lists, guest Wi-Fi, accounts for Wi-Fi and speed limits per device.
-    [DNS filtering](dns-filtering.md), [threat blocking](threat-blocking.md), [quarantine](quarantine.md), [decoys](decoy.md), [unusual behaviour](unusual-behaviour.md), [automatic blocks](automatic-blocks.md), [guests](guest-wifi.md)
+    [DNS filtering](dns-filtering.md), [threat blocking](threat-blocking.md), [quarantine](quarantine.md), [decoys](decoy.md), [unusual behaviour](unusual-behaviour.md), [automatic blocks](automatic-blocks.md), [limits against floods and port scans](limits.md), [security check](security-check.md), [guests](guest-wifi.md)
 
 - **AI services under control**
 

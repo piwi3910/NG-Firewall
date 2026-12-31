@@ -64,10 +64,12 @@ The firewall has to open these connections. So each device needs its
     1. **Firewall › SSL inspection**: click **Make the certificate** and install it on the devices. Then choose
        **Check certificates only**, or open more if you like.
     2. **Services › AI gateway**: under **Programs that are not set up**, choose **Through the gateway** for the
-       policy of these devices.
+       policy of these devices. In the policy itself it is the part **AI gateway**.
     3. Commit.
 
     ![Policies that send requests to the gateway](images/gui/ai-gateway/ai~programs-that-are-not-set-up.png)
+
+    ![The AI gateway in a policy](images/gui/ai-gateway/policies=inside-to-internet.png)
 
 === "Command line"
 

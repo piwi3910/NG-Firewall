@@ -1,9 +1,10 @@
 #!/usr/bin/env python3
 """Lets the modules use the newest versions of their programs, where these stay
 compatible: the newest patch of K3s, the newest build of Debian, and the newest
-commit of Nexora whose checks passed. It changes the Dockerfiles, which name what
-was tried last by hand. Builds of main, releases and updates of modules run this,
-pull requests do not. When a server does not answer, the version stays.
+commits of Nexora and Fast LLM Proxy whose checks passed. It changes the
+Dockerfiles, which name what was tried last by hand. Builds of main, releases and
+updates of modules run this, pull requests do not. When a server does not answer,
+the version stays.
 
 Suricata and PostgreSQL come from Debian, so every build has the newest."""
 import json, os, re, sys, urllib.request
@@ -66,4 +67,5 @@ def debian(m):
 
 change("Dockerfile", r"rancher/k3s:(v\d+\.\d+)\.\S+", k3s)
 change("Dockerfile", r"debian:trixie@sha256:[0-9a-f]{64}", debian)
-change("dnsfilter/Dockerfile", r"azrtydxb/nexora\.git#([0-9a-f]{40})", lambda m: "azrtydxb/nexora.git#" + commit("azrtydxb/nexora", m[1]))
+for file, repository in ("dnsfilter/Dockerfile", "azrtydxb/nexora"), ("aigateway/Dockerfile", "azrtydxb/Fastllm-proxy"):
+    change(file, re.escape(repository) + r"\.git#([0-9a-f]{40})", lambda m: f"{repository}.git#" + commit(repository, m[1]))

@@ -129,6 +129,16 @@ func (s *starter) Write(b []byte) (int, error) {
 	return s.w.Write(b)
 }
 
+// Without does something while no connection is on the fast path. Afterwards the
+// rules look at every connection again before it may go back there.
+func (r *Recorder) Without(ctx context.Context, ports []string, allowed func() []string, do func() error) error {
+	if err := r.pause(ctx, ports); err != nil {
+		return err
+	}
+	defer r.resume(ports, allowed)
+	return do()
+}
+
 func (r *Recorder) pause(ctx context.Context, ports []string) error {
 	if len(ports) == 0 {
 		return nil

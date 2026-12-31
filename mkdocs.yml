@@ -57,7 +57,9 @@ nav:
       - When something is wrong: troubleshooting.md
   - Firewall:
       - Zones, objects and policies: policies.md
+      - Security check: security-check.md
       - Traffic and route tags: tags.md
+      - Bandwidth and priority: bandwidth.md
       - Policies by app: apps.md
       - Intrusion prevention: intrusion-prevention.md
       - Malware scanning: malware-scanning.md
@@ -68,6 +70,7 @@ nav:
       - Decoy: decoy.md
       - Unusual behaviour: unusual-behaviour.md
       - Automatic blocks: automatic-blocks.md
+      - Floods and port scans: limits.md
       - DNS filtering: dns-filtering.md
   - Network:
       - Address plan: address-plan.md
