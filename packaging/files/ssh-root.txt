@@ -1,0 +1,2 @@
+Root can sign in here only with a key. For the command line of the firewall,
+sign in as admin or another user with that user's own password.

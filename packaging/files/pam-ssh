@@ -1,5 +1,5 @@
 # Sign-in with SSH. The numbers are those of users of the firewall.
-# sshd refuses the password of root before this.
+# sshd does not take a password from root.
 auth     required   pam_exec.so quiet expose_authtok /usr/lib/ngfw/ngfw-login password
 auth     required   pam_permit.so
 account  required   pam_nologin.so

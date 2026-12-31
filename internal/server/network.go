@@ -172,7 +172,7 @@ func inside(c model.Config) []diag.Inside {
 	}
 	var out []diag.Inside
 	for _, i := range c.Interfaces {
-		if i.Mode != api.InterfaceModeStatic || outward[i.Name] {
+		if model.FromProvider(i) || model.Unaddressed(i) || outward[i.Name] {
 			continue
 		}
 		dev, err := net.InterfaceByName(i.Name)

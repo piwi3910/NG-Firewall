@@ -150,8 +150,8 @@ func (v *checker) evpn() {
 			v.add(p("routeTarget"), "%q is not a route target, such as 65001:100", s)
 		}
 		refs(v, addrs, "address object", List(t.FarEnds), p("farEnds"))
-		if i.Mode != api.InterfaceModeNone {
-			v.add(at("interfaces", i.Name, "mode"), "Set the mode to none. The bridge has the address of a stretched network")
+		if !Bare(i) {
+			v.add(at("interfaces", i.Name, "mode"), "Set the mode to none and ipv6-mode to off. The bridge has the address of a stretched network")
 		}
 		br, vrf := bridgeOf[i.Name], vrfOf[i.Name]
 		switch {

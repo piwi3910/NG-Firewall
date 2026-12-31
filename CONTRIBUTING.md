@@ -242,6 +242,11 @@ feature. A new page goes into `nav` in `mkdocs.yml`, and a new feature into the 
 
 ## Pull requests
 
+GitHub runs the usual tests on each pull request, with the traffic tests in four parts next to each
+other. It builds the ISO, installs it and updates it only when the change touches `iso/`, `packaging/`
+or the updates, and for each pull request to `main`. `iso/changed.sh` decides. A traffic test that takes
+over 30 seconds goes in `LONG` in `test/e2e/run.py`.
+
 Work on your own branch and keep it to one feature. In lists where several
 branches add a line, keep both lines when merging. Changes to the engine, the
 policy model or the way files are applied affect everybody, so discuss them

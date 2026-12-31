@@ -13,7 +13,7 @@ import { Account, TwoFactor } from "./pages/account";
 import { Audit, Devices, SignInSettings, Users } from "./pages/access";
 import { Assistant, AssistantSettings } from "./pages/assistant";
 import { Apps } from "./pages/apps";
-import { Addresses, Dhcp, Interfaces, Nat, Policies, Routes, Services, Zones } from "./pages/collections";
+import { Addresses, Dhcp, Interfaces, Nat, Policies, Routes, Zones } from "./pages/collections";
 import { Central } from "./pages/central";
 import { Cluster } from "./pages/cluster";
 import { Bastion } from "./pages/bastion";
@@ -32,6 +32,8 @@ import { Discovery, DynamicDns, Shaping } from "./pages/home";
 import { Overview } from "./pages/overview";
 import { AddressPlan } from "./pages/plan";
 import { Certificates, PublishedServices } from "./pages/publish";
+import { Services } from "./pages/services";
+import { useServices } from "./services";
 import { PolicyRoutes, Protocols, Vrfs } from "./pages/routing";
 import { Sdwan } from "./pages/sdwan";
 import { TrafficTags } from "./pages/tags";
@@ -117,6 +119,7 @@ const groups: Record<string, LucideIcon> = { Firewall: Shield, Publishing: Globe
 
 function Shell({ user }: { user: string }) {
   const cache = useQueryClient();
+  useServices(); // the menus of all pages show them
   const status = useStatus();
   const { look, operate, manage } = useRights();
   const shown = menu.filter((m) => look && (manage || !m.manage) && (scope.kind !== "shared" || m.share));

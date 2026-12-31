@@ -95,7 +95,7 @@ func (v *checker) monitoring() {
 			i, ok := ifaces[Str(a.Interface)]
 			if !ok {
 				v.add(p("interface"), "Choose the interface to reconnect")
-			} else if !DialsUp(i.Type) && i.Mode != api.InterfaceModeDhcp {
+			} else if !FromProvider(i) {
 				v.add(p("interface"), "%s has neither PPPoE, DHCP nor a modem, so there is nothing to reconnect", i.Name)
 			}
 		case api.ActionTypeAddAddress, api.ActionTypeRemoveAddress:

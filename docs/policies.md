@@ -126,21 +126,38 @@ moment does not move to its new name.
 
 ## Services
 
-Services name protocols and ports. A new firewall has `http`, `https`, `quic`, `web`, `dns`, `ssh` and
-`ping`.
+The firewall knows more than 200 services by name, from websites and mail to VPNs, calls, databases,
+cameras, building controls and games. Use them wherever a service can be chosen: policies, NAT,
+policy routes, tagging and SD-WAN.
 
 === "Web interface"
 
-    **Firewall › Services**: **Add service**. The protocol **group** joins several.
+    Every menu for services has them, with a search by name, use or port. **Firewall › Services** lists them
+    below your own. **Add service** makes one of your own, and
+    the protocol **group** joins several.
 
-    ![A service](images/gui/policies/services+minecraft.png)
+    ![A service of your own](images/gui/policies/services+erp.png)
 
 === "Command line"
 
     ```
-    fw# set service minecraft protocol tcp port 25565
-    fw# set service play protocol group member minecraft member ping
+    fw# set policy remote-help from inside to outside service rdp service teamviewer action allow
+    fw# set service erp protocol tcp port 8100 port 9200-9210
+    fw# set service office protocol group member erp member rdp
+    fw# commit
+    fw> show services mail
+    fw> show services 3389
     ```
+
+- A service with several protocols has parts, such as `dns` with `dns-tcp` and `dns-udp`. A port forward
+  takes the part of its own protocol by itself.
+- A service of your own takes the place of a known one with the same name, also in groups.
+- Known services are not in the configuration file. New ones come with updates of the firewall. A firewall
+  that a central server manages must know a service too, so update it before you share policies with new names.
+- Ports can only say so much: `teams` or `zoom` cover sound and video, and the rest of these goes over `https`.
+  To allow or stop a program on any port, name an [app](apps.md).
+- `ftp` is only the control connection. Files travel over ports that the server chooses, so add those of
+  your server.
 
 ## Policies
 
