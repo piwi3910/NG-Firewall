@@ -6,12 +6,14 @@ import (
 	"fmt"
 	"io"
 	"os"
+	"slices"
+	"strings"
 
 	"github.com/piwi3910/NG-Firewall/internal/api"
 	"github.com/piwi3910/NG-Firewall/internal/conf"
 )
 
-const updateUsage = "use: update check, update install [<file>] [restart], update start <version> or update signatures"
+const updateUsage = "use: update check, update install [<file> | held] [restart], update start <version | a | b> or update signatures"
 
 func (c *CLI) updates(ctx context.Context) (api.UpdateStatus, error) {
 	var s api.UpdateStatus
@@ -34,9 +36,15 @@ func (c *CLI) printUpdates(s api.UpdateStatus) {
 		return
 	}
 	c.table(func(w io.Writer) {
-		fmt.Fprintln(w, "VERSION\tINSTALLED\tSTATE")
-		for _, x := range s.Systems {
-			fmt.Fprintf(w, "%s\t%s\t%s\n", x.Version, stamp(x.Installed), x.State)
+		fmt.Fprintln(w, "PARTITION\tVERSION\tSTATE\tINSTALLED")
+		for _, name := range []string{"a", "b"} {
+			i := slices.IndexFunc(s.Systems, func(x api.InstalledSystem) bool { return x.Name == name })
+			if i < 0 {
+				fmt.Fprintf(w, "%s\t-\tempty\t-\n", strings.ToUpper(name))
+				continue
+			}
+			x := s.Systems[i]
+			fmt.Fprintf(w, "%s\t%s\t%s\t%s\n", strings.ToUpper(name), x.Version, x.State, stamp(x.Installed))
 		}
 	})
 	if j := s.Job; j != nil {
@@ -51,11 +59,24 @@ func (c *CLI) printUpdates(s api.UpdateStatus) {
 	}
 	for from, f := range map[string]*api.UpdateFile{"online": s.Online, "uploaded": s.Uploaded} {
 		if f != nil && f.Newer && (s.Job == nil || s.Job.Error != nil) {
-			fmt.Fprintf(c.Out, "\nVersion %s is available (%s, %s). Install it with: update install\n", f.Version, from, size(f.Size))
+			fixes := ""
+			if f.Security != nil && *f.Security {
+				fixes = ", with security fixes"
+			}
+			fmt.Fprintf(c.Out, "\nVersion %s is available (%s, %s%s). Install it with: update install\n", f.Version, from, size(f.Size), fixes)
 			if f.Notes != nil {
 				fmt.Fprintln(c.Out, *f.Notes)
 			}
 		}
+	}
+	if f := s.Held; f != nil && f.Newer {
+		fmt.Fprintf(c.Out, "\nVersion %s has security fixes, but your channel leaves it out. Install it anyway with: update install held\n", f.Version)
+	}
+	if s.NextCheck != nil {
+		fmt.Fprintf(c.Out, "\nLooks for a newer version at %s\n", stamp(*s.NextCheck))
+	}
+	if s.NextInstall != nil {
+		fmt.Fprintf(c.Out, "\nInstalls a newer version by itself at %s\n", stamp(*s.NextInstall))
 	}
 	if s.CheckError != nil {
 		fmt.Fprintf(c.Out, "\nLooking for a newer version did not work: %s\n", *s.CheckError)
@@ -110,6 +131,10 @@ func (c *CLI) installUpdate(ctx context.Context, ws []string) error {
 			return errors.New("there is no newer version. Look for one with update check, or name a file")
 		}
 	case 1:
+		if ws[0] == "held" {
+			body.Source = api.InstallUpdateJSONBodySourceHeld
+			break
+		}
 		if err := c.files(); err != nil {
 			return err
 		}
@@ -146,17 +171,17 @@ func (c *CLI) startSystem(ctx context.Context, version string) error {
 		return err
 	}
 	for _, x := range s.Systems {
-		if x.Version != version && x.Name != version {
+		if x.Version != version && !strings.EqualFold(x.Name, version) {
 			continue
 		}
 		r, err := c.Client.StartSystem(ctx, api.StartSystemJSONRequestBody{System: x.Name})
 		if err := read(r, err, nil); err != nil {
 			return err
 		}
-		fmt.Fprintf(c.Out, "The firewall restarts into version %s. If that does not work, this version returns by itself\n", x.Version)
+		fmt.Fprintf(c.Out, "The firewall restarts into version %s on partition %s. If that does not work, this version returns by itself\n", x.Version, strings.ToUpper(x.Name))
 		return nil
 	}
-	return errors.New("name an installed version from show updates")
+	return errors.New("name an installed version or its partition from show updates")
 }
 
 // otherVersions offers what update start accepts.
@@ -168,7 +193,7 @@ func (c *CLI) otherVersions(ws []string) []Option {
 	out := []Option{}
 	for _, x := range s.Systems {
 		if x.State != api.InstalledSystemStateRunning && x.State != api.InstalledSystemStateTrial {
-			out = append(out, Option{x.Version, string(x.State)})
+			out = append(out, Option{x.Version, string(x.State) + ", on partition " + strings.ToUpper(x.Name)}, Option{x.Name, "Version " + x.Version})
 		}
 	}
 	return out
@@ -177,7 +202,7 @@ func (c *CLI) otherVersions(ws []string) []Option {
 var updateCommands = []command{
 	leaf("check", "Look for a newer version of NG Firewall"),
 	{word: "install", help: "Install it next to the running version. Traffic goes on", args: func(*CLI, []string) []Option {
-		return []Option{{"<file>", "An update file on this machine. Without it, the newer version found online"}, {"restart", "Restart into it when it is installed"}}
+		return []Option{{"<file>", "An update file on this machine. Without it, the newer version found online"}, {"held", "The version with security fixes that your channel leaves out"}, {"restart", "Restart into it when it is installed"}}
 	}},
 	{word: "start", help: "Restart into another installed version, also to go back", args: (*CLI).otherVersions},
 	leaf("signatures", "Download signatures of intrusion prevention"),

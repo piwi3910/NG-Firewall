@@ -22,6 +22,8 @@ const (
 	// ProxySources starts the names of files with the contents of objects.
 	ProxySources = GeneratedDir + "/haproxy-sources-"
 	ProxySocket  = "/run/ngfw-proxy/stats.sock"
+	// ProxyRing has every request for the reports, also those that are not logged.
+	ProxyRing = "requests"
 	// ProxyBackend starts the names of published services in the proxy.
 	ProxyBackend = "svc_"
 	// CertificateDir has a certificate with its key in each .pem file.
@@ -190,6 +192,7 @@ type proxyConf struct {
 	c        model.Config
 	contents objects.Contents
 	certs    map[string]string // files by name
+	quiet    string            // level of what a service does not log
 }
 
 func (h *proxyConf) line(format string, args ...any) { fmt.Fprintf(h, format+"\n", args...) }
@@ -207,9 +210,14 @@ func proxy(r *Rendered, c model.Config, contents objects.Contents) {
 		h.certs[x.Name] = CertificateDir + "/" + model.CertificateID(c, x) + ".pem"
 	}
 	h.WriteString(header)
+	ring, level := "", "user"
+	if h.quiet = "silent"; model.Reports(c) {
+		level = "operator" // to read the requests
+		ring, h.quiet = "\n    log ring@"+ProxyRing+" format raw daemon debug", "debug"
+	}
 	h.line(`global
-    log stderr format raw daemon info
-    stats socket %s mode 600 level user
+    log stderr format raw daemon info%s
+    stats socket %s mode 600 level %s
     user haproxy
     group haproxy
     chroot /var/lib/haproxy
@@ -237,7 +245,10 @@ defaults
 resolvers firewall
     nameserver local 127.0.0.1:53
     accepted_payload_size 1232
-    hold valid 30s`, ProxySocket, ciphers)
+    hold valid 30s`, ring, ProxySocket, level, ciphers)
+	if ring != "" {
+		h.line("\nring %s\n    format raw\n    maxlen 2000\n    size 1048576", ProxyRing)
+	}
 	challenge, tlsChallenge := false, false
 	for _, l := range model.Listeners(c) {
 		h.listener(l)
@@ -397,9 +408,13 @@ backend inner_%[1]d
 		} else {
 			bind("")
 		}
-		if model.Bool(s.Log) {
+		switch {
+		case model.Bool(s.Log):
 			h.logTCP(s.Name)
-		} else {
+		case model.Reports(h.c):
+			h.logTCP(s.Name)
+			h.line("    tcp-request content set-log-level %s", h.quiet)
+		default:
 			h.line("    no log")
 		}
 		if f := sourceFiles(s); f != "" {
@@ -410,7 +425,7 @@ backend inner_%[1]d
 		bind("")
 		h.logTCP("%[var(txn.svc)]")
 		h.line("    tcp-request inspect-delay 5s")
-		h.line("    tcp-request content set-log-level silent")
+		h.line("    tcp-request content set-log-level %s", h.quiet)
 		h.line("    tcp-request content reject if !{ req.ssl_hello_type 1 }")
 		if l.Challenged(h.c) {
 			h.line("    tcp-request content accept if { req.ssl_alpn %s }", acmeProtocol)
@@ -451,7 +466,7 @@ const (
 func (h *proxyConf) web(l model.Listener, secure bool) {
 	h.line("    mode http")
 	h.line(`    log-format "ngfw service=%%[var(txn.svc)] source=%%ci method=%%HM host=%%[var(txn.host)] path=%%HP status=%%ST server=%%s ms=%%Ta sent=%%B"`)
-	h.line("    http-request set-log-level silent")
+	h.line("    http-request set-log-level %s", h.quiet)
 	h.line("    http-request set-var(txn.host) %s", cleanHost)
 	h.line("    http-request set-var(txn.path) %s", cleanPath)
 	challenge := ""

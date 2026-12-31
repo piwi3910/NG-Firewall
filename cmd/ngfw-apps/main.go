@@ -31,6 +31,7 @@ func load(file string) (*apps.Catalog, error) {
 
 func main() {
 	file := flag.String("apps", "/etc/ngfw/generated/apps.json", "apps of the configuration")
+	socket := flag.String("socket", "/run/ngfw-apps/control.sock", "where ngfwd asks which servers are used")
 	flag.Parse()
 	catalog, err := load(*file)
 	if err != nil {
@@ -38,6 +39,8 @@ func main() {
 		os.Exit(1)
 	}
 	c := classify.New(catalog)
+	reports := classify.NewReports()
+	c.Found = reports.Add
 	ctx, stop := signal.NotifyContext(context.Background(), syscall.SIGINT, syscall.SIGTERM)
 	defer stop()
 	reload := make(chan os.Signal, 1)
@@ -49,6 +52,12 @@ func main() {
 			} else {
 				c.Use(catalog)
 			}
+		}
+	}()
+	go func() {
+		// Recognizing apps matters more than reports.
+		if err := reports.Serve(ctx, *socket); err != nil && ctx.Err() == nil {
+			slog.Error("reports will not show which servers are used", "error", err)
 		}
 	}()
 	if err := c.Run(ctx, ready); err != nil {

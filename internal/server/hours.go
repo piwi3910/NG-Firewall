@@ -27,7 +27,7 @@ const refreshAfter = 6 * time.Hour
 type Hours struct {
 	contents   func(model.Config) objects.Contents
 	neighbours func(context.Context) map[string]string
-	cut        func(context.Context, func(diag.Ends) bool) error
+	cut        func(context.Context, func(diag.Tracked) bool) ([]diag.Tracked, error)
 	refresh    func()
 	now        func() time.Time
 
@@ -38,7 +38,7 @@ type Hours struct {
 
 // Hours returns a new follower.
 func (s *Server) Hours() *Hours {
-	return &Hours{contents: s.engine.Contents, neighbours: hardware, cut: diag.CutBetween, refresh: s.engine.RefreshSets, now: time.Now}
+	return &Hours{contents: s.engine.Contents, neighbours: hardware, cut: diag.CutThese, refresh: s.engine.RefreshSets, now: time.Now}
 }
 
 // Follow looks at the clock for c, the running configuration.
@@ -76,7 +76,7 @@ func (h *Hours) Follow(ctx context.Context, c model.Config) {
 		return
 	}
 	contents, cards := h.contents(c), h.neighbours(ctx)
-	err := h.cut(ctx, func(e diag.Ends) bool {
+	_, err := h.cut(ctx, func(e diag.Tracked) bool {
 		return slices.ContainsFunc(turned, func(p api.Policy) bool { return about(c, contents, cards, p, e) })
 	})
 	if err != nil {
@@ -86,28 +86,28 @@ func (h *Hours) Follow(ctx context.Context, c model.Config) {
 
 // about reports whether p can be what decided about a connection. It leaves out
 // what the connection does not tell, such as the app.
-func about(c model.Config, contents objects.Contents, cards map[string]string, p api.Policy, e diag.Ends) bool {
+func about(c model.Config, contents objects.Contents, cards map[string]string, p api.Policy, e diag.Tracked) bool {
 	in := func(names []string, a netip.Addr) bool {
 		return slices.ContainsFunc(names, func(n string) bool { return ipset.Contains(contents[n], a) })
 	}
-	card := strings.ToLower(cards[e.Sender.String()])
+	card := strings.ToLower(cards[e.Source.String()])
 	owns := func(macs []string) bool {
 		return card != "" && slices.ContainsFunc(macs, func(m string) bool { return strings.EqualFold(m, card) })
 	}
-	if l := model.List(p.Users); len(l) > 0 && !in([]string{render.PolicyUsers(p.Name)}, e.Sender) && !owns(render.UserMACs(c, p)) {
+	if l := model.List(p.Users); len(l) > 0 && !in([]string{render.PolicyUsers(p.Name)}, e.Source) && !owns(render.UserMACs(c, p)) {
 		return false
 	}
-	if l := model.List(p.Sources); len(l) > 0 && !in(l, e.Sender) && !slices.ContainsFunc(l, func(n string) bool { return owns(objects.MACs(c, n)) }) {
+	if l := model.List(p.Sources); len(l) > 0 && !in(l, e.Source) && !slices.ContainsFunc(l, func(n string) bool { return owns(objects.MACs(c, n)) }) {
 		return false
 	}
-	if l := model.List(p.Destinations); len(l) > 0 && !in(l, e.Server) {
+	if l := model.List(p.Destinations); len(l) > 0 && !in(l, e.Dest) {
 		return false
 	}
-	if z := model.ZoneOf(c, e.Sender); z != "" && p.From != "" && z != p.From {
+	if z := model.ZoneOf(c, e.Source); z != "" && p.From != "" && z != p.From {
 		return false
 	}
-	if z := model.ZoneOf(c, e.Server); z != "" && p.To != "" && p.To != model.Firewall && z != p.To {
+	if z := model.ZoneOf(c, e.Dest); z != "" && p.To != "" && p.To != model.Firewall && z != p.To {
 		return false
 	}
-	return diag.Serves(c, model.List(p.Services), e.Protocol, e.Port)
+	return diag.Serves(c, model.List(p.Services), e.Protocol, e.DstPort)
 }

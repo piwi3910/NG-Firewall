@@ -52,9 +52,9 @@ func TestConnectionsEndWithTheTimeOfTheirPolicy(t *testing.T) {
 	c := model.Effective(schoolConfig(t))
 	dubai := time.FixedZone("Dubai", 4*3600)
 	now := time.Date(2027, 1, 4, 19, 59, 30, 0, dubai) // a Monday
-	open := []diag.Ends{
-		{Protocol: "tcp", Sender: netip.MustParseAddr("192.168.30.5"), Server: netip.MustParseAddr("198.51.100.7"), Port: 443},
-		{Protocol: "tcp", Sender: netip.MustParseAddr("192.168.1.5"), Server: netip.MustParseAddr("198.51.100.7"), Port: 443},
+	open := []diag.Tracked{
+		{Protocol: "tcp", Source: netip.MustParseAddr("192.168.30.5"), Dest: netip.MustParseAddr("198.51.100.7"), DstPort: 443},
+		{Protocol: "tcp", Source: netip.MustParseAddr("192.168.1.5"), Dest: netip.MustParseAddr("198.51.100.7"), DstPort: 443},
 	}
 	var cut []string
 	refreshed := 0
@@ -62,13 +62,13 @@ func TestConnectionsEndWithTheTimeOfTheirPolicy(t *testing.T) {
 	h := &Hours{
 		contents:   func(model.Config) objects.Contents { return objects.Contents{"school-sites": {r}} },
 		neighbours: func(context.Context) map[string]string { return nil },
-		cut: func(_ context.Context, match func(diag.Ends) bool) error {
+		cut: func(_ context.Context, match func(diag.Tracked) bool) ([]diag.Tracked, error) {
 			for _, e := range open {
 				if match(e) {
-					cut = append(cut, e.Sender.String())
+					cut = append(cut, e.Source.String())
 				}
 			}
-			return nil
+			return nil, nil
 		},
 		refresh: func() { refreshed++ },
 		now:     func() time.Time { return now },

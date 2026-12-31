@@ -209,8 +209,12 @@ func (l *Log) packet(attrs []byte, names map[uint32]string) {
 		policy = ""
 	}
 	if (policy != "" || w[0] == "A") && w[0] != render.NotePrefix {
-		l.Own(c, policy, in, out, app)
+		l.Own(c, policy, w[2], in, out, app)
 	}
+	e := event(api.EventKindPolicy, api.EventAction(w[2]), time.Now(), c)
+	e.Policy, e.In, e.Out = optional(policy), optional(in), optional(out)
+	e.App = optional(app)
+	l.follow(e, c)
 	switch w[0] {
 	case "I":
 		return
@@ -218,11 +222,16 @@ func (l *Log) packet(attrs []byte, names map[uint32]string) {
 		l.decide(c)
 		return
 	}
-	e := event(api.EventKindPolicy, api.EventAction(w[2]), time.Now(), c)
-	e.Policy, e.In, e.Out = optional(policy), optional(in), optional(out)
-	e.App = optional(app)
 	if w[0] == "D" || w[0] == "A" { // A: the proxy also tells the policy
 		l.decide(c, e)
+		return
+	}
+	if l.All.Load() != nil {
+		// The classifier tells the name of the server at about the same time.
+		time.AfterFunc(hostDelay, func() {
+			e.ServerName = optional(l.host(c))
+			l.Add(e)
+		})
 		return
 	}
 	l.Add(e)

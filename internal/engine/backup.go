@@ -51,6 +51,27 @@ func (e *Engine) Backup(password string) (string, error) {
 	return header + "\n" + text, err
 }
 
+// A file of which everything is encrypted has one long word after its comments,
+// with another file inside.
+var hiddenRE = regexp.MustCompile(`(?m)^# All of it is encrypted\.\n\n(\S+)\n?$`)
+
+// HiddenBackup is like Backup, and nothing in it can be read without the password.
+func (e *Engine) HiddenBackup(password string) (string, error) {
+	text, err := e.Backup(password)
+	if err != nil {
+		return "", err
+	}
+	m := saltRE.FindStringSubmatch(text)
+	if m == nil {
+		return "", Refused("Everything can only be encrypted with a password")
+	}
+	key, err := seal.FromPassword(password, m[1])
+	if err != nil {
+		return "", err
+	}
+	return "# Configuration of a firewall.\n" + m[0] + "\n# All of it is encrypted.\n\n" + key.Seal(text) + "\n", nil
+}
+
 // sealed writes c as text with its secrets encrypted.
 func sealed(c model.Config, key *seal.Key) (string, error) {
 	t, err := conf.ToTree(c)
@@ -67,15 +88,28 @@ func sealed(c model.Config, key *seal.Key) (string, error) {
 func (e *Engine) LoadFile(text, password string, guards ...Guard) (api.Draft, error) {
 	// An editor on Windows ends lines in its own way.
 	text = strings.ReplaceAll(strings.TrimPrefix(text, "\ufeff"), "\r\n", "\n")
+	salt := saltRE.FindStringSubmatch(text)
+	if h := hiddenRE.FindStringSubmatch(text); h != nil && salt != nil {
+		if password == "" {
+			return api.Draft{}, ErrNoPassword
+		}
+		key, err := seal.FromPassword(password, salt[1])
+		if err != nil {
+			return api.Draft{}, err
+		}
+		if text, err = key.Open(h[1]); err != nil {
+			return api.Draft{}, ErrWrongPassword
+		}
+	}
 	t, err := conf.Parse(text)
 	if err != nil {
 		return api.Draft{}, Refused("This is not a configuration file: " + err.Error())
 	}
-	if m := saltRE.FindStringSubmatch(text); m != nil {
+	if salt != nil {
 		if password == "" {
 			return api.Draft{}, ErrNoPassword
 		}
-		key, err := seal.FromPassword(password, m[1])
+		key, err := seal.FromPassword(password, salt[1])
 		if err != nil {
 			return api.Draft{}, err
 		}
