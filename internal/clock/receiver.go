@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"context"
 	"errors"
+	"io"
 	"io/fs"
 	"os"
 	"path/filepath"
@@ -150,7 +151,9 @@ func (s *source) receiver(ctx context.Context) error {
 	first := s.m.lastSpeed(path)
 	for n := range speeds {
 		at := (first + n) % len(speeds)
-		if err := setSpeed(d, speeds[at]); err != nil {
+		if err := setSpeed(d, speeds[at]); errors.Is(err, unix.EIO) {
+			return err // unplugged just now
+		} else if err != nil {
 			return errors.New("the device is not a serial port")
 		}
 		understood, err := s.listen(ctx, d)
@@ -185,11 +188,13 @@ func (s *source) listen(ctx context.Context, d *os.File) (understood bool, err e
 		if errors.Is(err, os.ErrDeadlineExceeded) {
 			continue
 		}
+		if errors.Is(err, io.EOF) {
+			// The port of an unplugged device ends like a file, unless a read
+			// was already waiting. That one fails with EIO.
+			err = unix.EIO
+		}
 		if err != nil {
 			return understood, err
-		}
-		if n == 0 {
-			return understood, unix.EIO
 		}
 		if now.Sub(before).Abs() > pause {
 			start = now

@@ -76,6 +76,7 @@ func (s *Server) Metrics(ctx context.Context) []telemetry.Metric {
 	m.gauge("ngfw_config_version", "Number of the running configuration", float64(v.Version))
 	m.gauge("ngfw_config_fault", "1 when the running configuration is not fully applied", truth(s.engine.Fault() != ""))
 	machine(m)
+	hardwareMetrics(m, s.Hardware.Last())
 	ports(m, c, "/sys/class/net")
 	if st, err := s.GetPolicyStatus(ctx, api.GetPolicyStatusRequestObject{}); err == nil {
 		if l, ok := st.(api.GetPolicyStatus200JSONResponse); ok {

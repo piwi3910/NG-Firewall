@@ -41,9 +41,11 @@ import (
 	"github.com/piwi3910/NG-Firewall/internal/engine"
 	"github.com/piwi3910/NG-Firewall/internal/events"
 	"github.com/piwi3910/NG-Firewall/internal/guests"
+	"github.com/piwi3910/NG-Firewall/internal/hardware"
 	"github.com/piwi3910/NG-Firewall/internal/history"
 	"github.com/piwi3910/NG-Firewall/internal/identity"
 	"github.com/piwi3910/NG-Firewall/internal/ips"
+	"github.com/piwi3910/NG-Firewall/internal/linetest"
 	"github.com/piwi3910/NG-Firewall/internal/mobile"
 	"github.com/piwi3910/NG-Firewall/internal/model"
 	"github.com/piwi3910/NG-Firewall/internal/monitor"
@@ -241,6 +243,7 @@ func run(o options, sys *system.System, first func() model.Config) error {
 	tele.Owner = func(t telemetry.Tuple) telemetry.Owner {
 		return telemetry.Owner(decisions.About(traffic.Conn{Protocol: t.Name(), Source: t.Source.String(), Dest: t.Dest.String(), SrcPort: int(t.SourcePort), DstPort: int(t.DestPort)}))
 	}
+	s.Hardware = hardware.New(sys.Services)
 	s.Past = server.NewPast(history.Open(o.log))
 	defer s.Past.Save()
 	s.Reports = server.NewReports(filepath.Join(o.log, "reports"), filepath.Join(o.state, "report-sent"))
@@ -265,6 +268,8 @@ func run(o options, sys *system.System, first func() model.Config) error {
 	s.Alerts().Device = s.DeviceName
 	s.Offsite = offsite.New(filepath.Join(o.state, "backups.json"), e)
 	s.Offsite.Leads = clu.Leads
+	s.Lines = linetest.New(filepath.Join(o.state, "lines.json"), e.Effective)
+	s.Lines.Active = clu.Active
 	decisions.App = names.Name
 	s.Mobile, s.Ups, s.Clock = mobile.New(mon.Down), ups.New(sys.Services), clock.New(sys.Services)
 	s.Mobile.Active = clu.Active
@@ -358,6 +363,7 @@ func run(o options, sys *system.System, first func() model.Config) error {
 	go clu.Run(ctx)
 	s.FastPath = !sys.NoFastPath
 	go background(ctx, e, s, sys.Services, o.state)
+	go s.Hardware.Run(ctx)
 	go s.Measure(ctx)
 	go s.RunReports(ctx, sys.Root+render.AppsSocket, sys.Root+render.ProxySocket)
 	discovered := make(chan struct{})
@@ -370,6 +376,7 @@ func run(o options, sys *system.System, first func() model.Config) error {
 	go mods.Run(ctx)
 	go filter.Run(ctx)
 	go s.Offsite.Run(ctx)
+	go s.Lines.Run(ctx)
 	go guest.Run(ctx)
 	go isolated.Run(ctx)
 	go trap.Run(ctx)
