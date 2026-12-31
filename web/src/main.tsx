@@ -1,8 +1,8 @@
 import { QueryCache, QueryClient, QueryClientProvider, useQueryClient } from "@tanstack/react-query";
-import { type LucideIcon, Activity, AppWindow, ArrowLeftRight, AtSign, BadgeCheck, Ban, BatteryCharging, Bell, Boxes, Bug, Building2, Cable, CalendarClock, Cast, ChartNoAxesColumn, ChartPie, Clock, Clock4, Container, Cpu, Download, EthernetPort, FileSearch, Funnel, Gauge, Globe, HardDrive, HeartPulse, KeyRound, Layers, Layers2, List, LockOpen, LogOut, Map as MapIcon, MapPinned, Network, OctagonX, Plug, Puzzle, Radar, Radio, Route as RouteIcon, Save, ScanEye, ScrollText, Settings, Shield, ShieldAlert, ShieldBan, SlidersHorizontal, Smartphone, Sparkles, Split, SquareTerminal, Stethoscope, Store, Tag, Tags, Users as UsersIcon, Waypoints, Wifi, Workflow, Zap } from "lucide-react";
-import { type ReactNode, StrictMode, useCallback, useState } from "react";
+import { type LucideIcon, Activity, AppWindow, ArrowLeft, ArrowLeftRight, AtSign, BadgeCheck, Ban, BatteryCharging, Bell, Boxes, BrainCircuit, Bug, Building2, Cable, CalendarClock, CalendarRange, Cast, ChartNoAxesColumn, ChartPie, Clock, Clock4, Container, Cpu, Download, EthernetPort, FileSearch, Funnel, Gauge, Globe, HardDrive, HeartPulse, KeyRound, Layers, Layers2, List, ListChecks, LockOpen, LogOut, Map as MapIcon, MapPinned, Network, OctagonX, Plug, Puzzle, Radar, Radio, Route as RouteIcon, Save, ScanEye, ScrollText, Server, Settings, Shield, ShieldAlert, ShieldBan, SlidersHorizontal, Smartphone, Sparkles, SquareTerminal, Stethoscope, Store, Tag, Tags, Users as UsersIcon, Waypoints, Wifi, Workflow, Zap } from "lucide-react";
+import { type ReactNode, StrictMode, useCallback, useEffect, useState } from "react";
 import { createRoot } from "react-dom/client";
-import { BrowserRouter, Navigate, Route, Routes as Pages } from "react-router";
+import { BrowserRouter, Link, Navigate, Route, Routes as Pages, useLocation } from "react-router";
 import { ApiError, home, take, useRights, useSession, useStatus } from "./api";
 import { Global, ScopeBanner, ScopeChoice } from "./central";
 import { CommitBar } from "./commit";
@@ -13,7 +13,7 @@ import { Account, TwoFactor } from "./pages/account";
 import { Audit, Devices, SignInSettings, Users } from "./pages/access";
 import { Assistant, AssistantSettings } from "./pages/assistant";
 import { Apps } from "./pages/apps";
-import { Addresses, Dhcp, Interfaces, Nat, Policies, Routes, Zones } from "./pages/collections";
+import { Addresses, Dhcp, Interfaces, NetworkTranslation, Routes, Zones } from "./pages/collections";
 import { Central } from "./pages/central";
 import { Cluster } from "./pages/cluster";
 import { Backups } from "./pages/backups";
@@ -30,17 +30,21 @@ import { Ips } from "./pages/ips";
 import { Log } from "./pages/log";
 import { Catalog } from "./pages/catalog";
 import { Containers, Modules } from "./pages/modules";
+import { Ai } from "./pages/ai";
+import { Company } from "./pages/company";
 import { Actions, Monitors, Schedules } from "./pages/monitoring";
 import { NetworkMap } from "./pages/map";
 import { Discovery, DynamicDns, Shaping } from "./pages/home";
 import { Overview } from "./pages/overview";
 import { Reports } from "./pages/reports";
 import { AddressPlan } from "./pages/plan";
+import { Policies } from "./pages/policies";
+import { RuleSets, TimeRanges } from "./pages/rulesets";
 import { Certificates } from "./pages/certificates";
-import { PublishedServices } from "./pages/publish";
+import { ServerPools } from "./pages/publish";
 import { Services } from "./pages/services";
 import { useServices } from "./services";
-import { PolicyRoutes, Protocols, Vrfs } from "./pages/routing";
+import { Protocols, Vrfs } from "./pages/routing";
 import { Sdwan } from "./pages/sdwan";
 import { Switches } from "./pages/switches";
 import { TrafficTags } from "./pages/tags";
@@ -67,14 +71,16 @@ import { Button, PageHead } from "./ui";
 
 const menu: { to: string; label: string; icon: LucideIcon; page: ReactNode; group?: string; manage?: boolean; /** Can be shared with several firewalls. */ share?: boolean; /** Parts of the configuration that this page edits. */ of?: string[]; /** Other words for it and settings on it, for the search. */ words: string }[] = [
   { to: "/", label: "Overview", icon: Activity, page: <Overview />, words: "dashboard home status health processor memory temperature graphs traffic bandwidth" },
-  { to: "/policies", label: "Policies", icon: Shield, page: <Policies />, group: "Firewall", share: true, of: ["policies"], words: "rules acl allow deny block access security policy zone inspection logging schedule" },
-  { to: "/nat", label: "NAT", icon: ArrowLeftRight, page: <Nat />, share: true, of: ["sourceNat", "destinationNat", "nat64"], words: "port forward masquerade source destination translation nat64 dnat snat" },
+  { to: "/policies", label: "Policies", icon: Shield, page: <Policies />, group: "Firewall", share: true, of: ["policies", "standards"], words: "nat snat dnat masquerade source destination port forward published services publish policy based routing pbr way out rules acl allow deny block access security policy zone inspection logging schedule" },
+  { to: "/rule-sets", label: "Rule sets", icon: ListChecks, page: <RuleSets />, share: true, of: ["ruleSets"], words: "groups of policies jump chain baseline template" },
+  { to: "/time-ranges", label: "Time ranges", icon: CalendarRange, page: <TimeRanges />, share: true, of: ["timeRanges"], words: "schedule school days weekend office hours parental" },
   { to: "/addresses", label: "Address objects", icon: Tags, page: <Addresses />, share: true, of: ["addresses"], words: "networks ranges groups hosts geo ip country fqdn dns names dynamic lists" },
   { to: "/services", label: "Services", icon: Plug, page: <Services />, share: true, of: ["services"], words: "ports tcp udp protocols" },
   { to: "/tags", label: "Traffic tags", icon: Tag, page: <TrafficTags />, share: true, of: ["tags", "tagging"], words: "mark label" },
   { to: "/apps", label: "Apps", icon: AppWindow, page: <Apps />, share: true, of: ["apps", "system"], words: "application control layer 7 categories youtube facebook" },
   { to: "/ips", label: "Intrusion prevention", icon: Bug, page: <Ips />, share: true, of: ["ips"], words: "ids suricata signatures attacks threat prevention inspection" },
   { to: "/antivirus", label: "Malware scanning", icon: FileSearch, page: <Antivirus />, share: true, of: ["antivirus"], words: "antivirus gateway virus clamav downloads files" },
+  { to: "/company-accounts", label: "Company accounts", icon: Building2, page: <Company />, share: true, of: ["companyAccounts"], words: "tenant restrictions google workspace microsoft 365 chatgpt claude slack personal private accounts" },
   { to: "/decryption", label: "SSL inspection", icon: LockOpen, page: <Decryption />, share: true, of: ["decryption"], words: "ssl tls decryption interception https certificate authority" },
   { to: "/threats", label: "Threat blocking", icon: ShieldBan, page: <Threats />, share: true, of: ["threatBlocking"], words: "blocklist reputation feeds botnet malicious addresses" },
   { to: "/quarantine", label: "Quarantine", icon: OctagonX, page: <Quarantine />, share: true, of: ["quarantine"], words: "isolate infected device cut off attack compromised" },
@@ -83,14 +89,14 @@ const menu: { to: string; label: string; icon: LucideIcon; page: ReactNode; grou
   { to: "/blocked", label: "Automatic blocks", icon: Ban, page: <Blocked />, share: true, of: ["blockAttackers"], words: "fail2ban brute force ban black hole block sender failed sign-ins" },
   { to: "/log", label: "Log", icon: List, page: <Log />, words: "events traffic logs blocked denied search live" },
   { to: "/reports", label: "Reports", icon: ChartPie, page: <Reports />, share: true, of: ["reporting"], words: "reporting websites visited sites apps usage users devices statistics analytics top countries suggestions advice csv telemetry insight" },
-  { to: "/published", label: "Published services", icon: Globe, page: <PublishedServices />, group: "Publishing", share: true, of: ["publishedServices"], words: "reverse proxy load balancer website host port 443" },
+  { to: "/server-pools", label: "Server pools", icon: Server, page: <ServerPools />, group: "Publishing", share: true, of: ["serverPools"], words: "published services reverse proxy load balancer balancing health check website" },
   { to: "/web-firewall", label: "Web firewall", icon: ShieldAlert, page: <WebFirewall />, share: true, of: ["webFirewall"], words: "waf owasp sql injection" },
   { to: "/certificates", label: "Certificates", icon: BadgeCheck, page: <Certificates />, share: true, of: ["certificates", "acme", "dnsAccounts"], words: "acme lets encrypt tls ssl dns accounts" },
   { to: "/interfaces", label: "Interfaces", icon: Cable, page: <Interfaces />, group: "Network", words: "ports vlan bridge bond lag pppoe wan lan mtu mac address ipv6 prefix wireguard tunnel link speed" },
   { to: "/switches", label: "Switches and Wi-Fi", icon: EthernetPort, page: <Switches />, of: ["controllers"], words: "unifi ubiquiti omada tp-link mikrotik routeros openwrt sonic dell snmp meraki cisco zyxel nebula aruba hpe ruckus controller access points ap vlan ports ssid sdn" },
   { to: "/zones", label: "Zones", icon: Boxes, page: <Zones />, words: "segments management access ping" },
   { to: "/routes", label: "Static routes", icon: RouteIcon, page: <Routes />, share: true, of: ["routes"], words: "gateway default route" },
-  { to: "/policy-routes", label: "Policy routes", icon: Split, page: <PolicyRoutes />, share: true, of: ["policyRoutes"], words: "pbr policy based routing" },
+  { to: "/network-translation", label: "Network translation", icon: ArrowLeftRight, page: <NetworkTranslation />, share: true, of: ["networkTranslations", "nat64"], words: "nat nat64 dns64 nptv6 netmap prefix ipv6" },
   { to: "/routing", label: "Routing protocols", icon: Waypoints, page: <Protocols />, share: true, of: ["routing"], words: "bgp ospf rip isis bfd router id" },
   { to: "/sdwan", label: "SD-WAN", icon: Workflow, page: <Sdwan />, share: true, of: ["sdwan"], words: "lines sites failover quality latency wan acceleration" },
   { to: "/vrfs", label: "VRFs", icon: Layers, page: <Vrfs />, words: "virtual routing table" },
@@ -112,11 +118,12 @@ const menu: { to: string; label: string; icon: LucideIcon; page: ReactNode; grou
   { to: "/schedules", label: "Schedules", icon: CalendarClock, page: <Schedules />, share: true, of: ["schedules"], words: "cron time every night" },
   { to: "/catalog", label: "App catalogue", icon: Store, page: <Catalog />, group: "Services", words: "docker containers install unifi home assistant" },
   { to: "/containers", label: "Containers", icon: Container, page: <Containers />, share: true, of: ["containers"], words: "docker kubernetes pods images" },
+  { to: "/ai", label: "AI gateway", icon: BrainCircuit, page: <Ai />, share: true, of: ["aiGateway"], words: "llm claude anthropic openai chatgpt gemini ollama tokens budget models api keys fast llm proxy" },
   { to: "/modules", label: "Modules", icon: Puzzle, page: <Modules />, words: "k3s memory optional features" },
   { to: "/users", label: "Users and groups", icon: UsersIcon, page: <Users />, group: "Access", manage: true, share: true, of: ["groups"], words: "accounts roles administrators passwords groups" },
   { to: "/devices", label: "Devices", icon: Smartphone, page: <Devices />, share: true, of: ["devices", "deviceDetection"], words: "clients mac addresses owners found detected discover inventory unknown new phone printer tv camera" },
   { to: "/guests", label: "Guest Wi-Fi", icon: Wifi, page: <Guests />, share: true, of: ["guestAccess"], words: "captive portal vouchers hotspot" },
-  { to: "/sign-in", label: "Sign-in", icon: KeyRound, page: <SignInSettings />, manage: true, share: true, of: ["signIn"], words: "ldap active directory oidc saml google microsoft 365 entra azure two-factor password policy session" },
+  { to: "/sign-in", label: "Sign-in", icon: KeyRound, page: <SignInSettings />, manage: true, share: true, of: ["signIn"], words: "ldap active directory oidc saml google microsoft 365 entra azure two-factor password policy session visitors published zero trust forward authentication portal sso" },
   { to: "/radius", label: "Wi-Fi accounts", icon: Wifi, page: <RadiusPage />, share: true, of: ["radius", "radiusClients", "networkAccounts"], words: "802.1x wpa enterprise" },
   { to: "/bastion", label: "SSH bastion", icon: SquareTerminal, page: <Bastion />, manage: true, share: true, of: ["bastion", "sshServers"], words: "jump host ssh proxy recordings" },
   { to: "/audit", label: "Audit record", icon: ScrollText, page: <Audit />, manage: true, words: "who changed what" },
@@ -137,12 +144,29 @@ const menu: { to: string; label: string; icon: LucideIcon; page: ReactNode; grou
 /** The pages with the dialogs that menus open to add what is not there yet. */
 const makers: Record<Kind, string> = {
   addresses: "/addresses", services: "/services", zones: "/zones", interfaces: "/interfaces", subnets: "/address-plan", vrfs: "/vrfs", users: "/users", groups: "/users",
-  devices: "/devices", tags: "/tags", apps: "/apps", monitors: "/monitors", actions: "/actions", alerts: "/notifications", certificates: "/certificates", timeKeys: "/time", dnsAccounts: "/certificates", "sdwan.lines": "/sdwan", "sdwan.qualities": "/sdwan",
+  devices: "/devices", tags: "/tags", apps: "/apps", monitors: "/monitors", actions: "/actions", alerts: "/notifications", certificates: "/certificates", timeKeys: "/time", dnsAccounts: "/certificates", serverPools: "/server-pools", timeRanges: "/time-ranges", ruleSets: "/rule-sets", "webFirewall.profiles": "/web-firewall", "sdwan.lines": "/sdwan", "sdwan.qualities": "/sdwan", "aiGateway.providers": "/ai", "aiGateway.models": "/ai",
 };
 
 /** Pages next to the sections in the menu, and not in one. */
 const alone = ["/", "/map", "/reports", "/log", "/live"];
 const groups: Record<string, LucideIcon> = { Firewall: Shield, Publishing: Globe, Network, Diagnosis: Stethoscope, Services: Container, Access: KeyRound, Assistant: Sparkles, "Firewall itself": Settings };
+
+/** Leads back to where a link to these settings was, such as a policy. */
+function WayBack() {
+  const { pathname, state } = useLocation();
+  const [from, setFrom] = useState<{ here: string; to: string; label: string } | null>(null);
+  const back = (state as { back?: { to: string; label: string } } | null)?.back;
+  useEffect(() => {
+    // The page forgets it when it changes its own address, so keep it.
+    if (back) setFrom({ here: pathname, ...back });
+  }, [back?.to, pathname]);
+  if (from?.here !== pathname) return null;
+  return (
+    <Link to={from.to} className="mb-3 inline-flex items-center gap-1.5 text-sm text-link">
+      <ArrowLeft size={15} aria-hidden /> Back to {from.label}
+    </Link>
+  );
+}
 
 function Shell({ user }: { user: string }) {
   const cache = useQueryClient();
@@ -194,6 +218,7 @@ function Shell({ user }: { user: string }) {
         )}
         {finding && <Find places={places} onClose={() => setFinding(false)} />}
         <main className="mx-auto max-w-[1920px] p-4 md:px-6 md:py-4">
+          <WayBack />
           <Pages>
             {shown.map((m) => (
               <Route
@@ -210,6 +235,9 @@ function Shell({ user }: { user: string }) {
             {scope.kind === "own" && <Route path="/account" element={<Account />} />}
             {scope.kind === "shared" && look && <Route path="/" element={<Navigate to="/policies" replace />} />}
             {!look && <Route path="/" element={<Account />} />}
+            {["/nat", "/published", "/policy-routes"].map((p) => (
+              <Route key={p} path={p} element={<Navigate to="/policies" replace />} />
+            ))}
             <Route path="/alerts" element={<Navigate to="/notifications" replace />} />
             <Route path="/dns-filtering" element={<Navigate to="/dns" replace />} />
             <Route path="*" element={<PageHead title="Page not found" about="Choose a page from the menu." />} />

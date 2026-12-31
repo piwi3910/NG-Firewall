@@ -117,6 +117,7 @@ func startClient(ctx context.Context, m *Manager, id *peer.Identity, cfg api.Cen
 		return b
 	}
 	c.heldB, c.candB = read(&c.saved.Held), read(&c.saved.Candidate)
+	c.renewRecords()
 	c.wg.Go(c.work)
 	c.wg.Go(c.connect)
 	return c

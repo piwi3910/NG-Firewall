@@ -31,15 +31,15 @@ func chooseWay(c model.Config, sys System, matches func(api.PolicyRoute) bool, d
 		w := &wayOut{all: len(model.List(r.Destinations)) > 0}
 		strict := func() *wayOut {
 			if model.Bool(r.Strict) {
-				w.step = fmt.Sprintf("Policy route %s allows no other way", r.Name)
-				w.stopped = fmt.Sprintf("The way out of policy route %s does not work now, and it is strict", r.Name)
+				w.step = fmt.Sprintf("%s allows no other way", who(r.Name))
+				w.stopped = fmt.Sprintf("The way out of %s does not work now, and it is strict", lower(who(r.Name)))
 			} else {
-				w.step = fmt.Sprintf("Policy route %s has no way out that works now, so the routing table decides", r.Name)
+				w.step = fmt.Sprintf("%s has no way out that works now, so the routing table decides", who(r.Name))
 			}
 			return w
 		}
 		if model.Bool(r.Normal) {
-			w.all, w.step = true, fmt.Sprintf("Policy route %s leaves it to the routing table", r.Name)
+			w.all, w.step = true, fmt.Sprintf("%s leaves it to the routing table", who(r.Name))
 			return w
 		}
 		if !model.Steered(r) {
@@ -50,7 +50,7 @@ func chooseWay(c model.Config, sys System, matches func(api.PolicyRoute) bool, d
 			if iface == "" || !up(iface) {
 				return strict()
 			}
-			w.iface, w.step = iface, fmt.Sprintf("Policy route %s sends it out on %s", r.Name, iface)
+			w.iface, w.step = iface, fmt.Sprintf("%s sends it out on %s", who(r.Name), iface)
 			if gw.IsValid() {
 				w.step += " to " + gw.String()
 			}
@@ -78,11 +78,13 @@ func chooseWay(c model.Config, sys System, matches func(api.PolicyRoute) bool, d
 			names = append(names, cmp.Or(x.Tunnel, x.Line))
 		}
 		w.iface = interfaceOf(c, ways[0])
-		w.step = fmt.Sprintf("Policy route %s sends it over %s", r.Name, strings.Join(names, " or "))
+		w.step = fmt.Sprintf("%s sends it over %s", who(r.Name), strings.Join(names, " or "))
 		return w
 	}
 	return nil
 }
+
+func lower(s string) string { return strings.ToLower(s[:1]) + s[1:] }
 
 func interfaceOf(c model.Config, w render.Way) string {
 	if w.Tunnel != "" {

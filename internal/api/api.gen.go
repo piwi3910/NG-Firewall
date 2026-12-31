@@ -166,6 +166,108 @@ func (e AddressUseKind) Valid() bool {
 	}
 }
 
+// Defines values for AiBudgetPeriod.
+const (
+	AiBudgetPeriodDay   AiBudgetPeriod = "day"
+	AiBudgetPeriodMonth AiBudgetPeriod = "month"
+	AiBudgetPeriodWeek  AiBudgetPeriod = "week"
+)
+
+// Valid indicates whether the value is a known member of the AiBudgetPeriod enum.
+func (e AiBudgetPeriod) Valid() bool {
+	switch e {
+	case AiBudgetPeriodDay:
+		return true
+	case AiBudgetPeriodMonth:
+		return true
+	case AiBudgetPeriodWeek:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for AiGatewayOnFailure.
+const (
+	AiGatewayOnFailureAllow AiGatewayOnFailure = "allow"
+	AiGatewayOnFailureDeny  AiGatewayOnFailure = "deny"
+)
+
+// Valid indicates whether the value is a known member of the AiGatewayOnFailure enum.
+func (e AiGatewayOnFailure) Valid() bool {
+	switch e {
+	case AiGatewayOnFailureAllow:
+		return true
+	case AiGatewayOnFailureDeny:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for AiProfileMask.
+const (
+	AiProfileMaskAccounts AiProfileMask = "accounts"
+	AiProfileMaskCards    AiProfileMask = "cards"
+	AiProfileMaskEmails   AiProfileMask = "emails"
+	AiProfileMaskKeys     AiProfileMask = "keys"
+)
+
+// Valid indicates whether the value is a known member of the AiProfileMask enum.
+func (e AiProfileMask) Valid() bool {
+	switch e {
+	case AiProfileMaskAccounts:
+		return true
+	case AiProfileMaskCards:
+		return true
+	case AiProfileMaskEmails:
+		return true
+	case AiProfileMaskKeys:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for AiProviderType.
+const (
+	AiProviderTypeAnthropic  AiProviderType = "anthropic"
+	AiProviderTypeDeepseek   AiProviderType = "deepseek"
+	AiProviderTypeGemini     AiProviderType = "gemini"
+	AiProviderTypeGroq       AiProviderType = "groq"
+	AiProviderTypeMistral    AiProviderType = "mistral"
+	AiProviderTypeOpenai     AiProviderType = "openai"
+	AiProviderTypeOpenrouter AiProviderType = "openrouter"
+	AiProviderTypeOther      AiProviderType = "other"
+	AiProviderTypeXai        AiProviderType = "xai"
+)
+
+// Valid indicates whether the value is a known member of the AiProviderType enum.
+func (e AiProviderType) Valid() bool {
+	switch e {
+	case AiProviderTypeAnthropic:
+		return true
+	case AiProviderTypeDeepseek:
+		return true
+	case AiProviderTypeGemini:
+		return true
+	case AiProviderTypeGroq:
+		return true
+	case AiProviderTypeMistral:
+		return true
+	case AiProviderTypeOpenai:
+		return true
+	case AiProviderTypeOpenrouter:
+		return true
+	case AiProviderTypeOther:
+		return true
+	case AiProviderTypeXai:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for AlertEventImportance.
 const (
 	AlertEventImportanceHigh   AlertEventImportance = "high"
@@ -2103,11 +2205,12 @@ func (e ErrorReason) Valid() bool {
 
 // Defines values for EventAction.
 const (
-	EventActionAlert  EventAction = "alert"
-	EventActionAllow  EventAction = "allow"
-	EventActionBlock  EventAction = "block"
-	EventActionDeny   EventAction = "deny"
-	EventActionReject EventAction = "reject"
+	EventActionAlert    EventAction = "alert"
+	EventActionAllow    EventAction = "allow"
+	EventActionBlock    EventAction = "block"
+	EventActionContinue EventAction = "continue"
+	EventActionDeny     EventAction = "deny"
+	EventActionReject   EventAction = "reject"
 )
 
 // Valid indicates whether the value is a known member of the EventAction enum.
@@ -2118,6 +2221,8 @@ func (e EventAction) Valid() bool {
 	case EventActionAllow:
 		return true
 	case EventActionBlock:
+		return true
+	case EventActionContinue:
 		return true
 	case EventActionDeny:
 		return true
@@ -2714,6 +2819,7 @@ func (e IpsExceptionAction) Valid() bool {
 const (
 	IpsModeBlock  IpsMode = "block"
 	IpsModeDetect IpsMode = "detect"
+	IpsModeOff    IpsMode = "off"
 )
 
 // Valid indicates whether the value is a known member of the IpsMode enum.
@@ -2722,6 +2828,8 @@ func (e IpsMode) Valid() bool {
 	case IpsModeBlock:
 		return true
 	case IpsModeDetect:
+		return true
+	case IpsModeOff:
 		return true
 	default:
 		return false
@@ -3123,9 +3231,11 @@ func (e PhoneRequestReach) Valid() bool {
 
 // Defines values for PolicyAction.
 const (
-	PolicyActionAllow  PolicyAction = "allow"
-	PolicyActionDeny   PolicyAction = "deny"
-	PolicyActionReject PolicyAction = "reject"
+	PolicyActionAllow    PolicyAction = "allow"
+	PolicyActionApply    PolicyAction = "apply"
+	PolicyActionContinue PolicyAction = "continue"
+	PolicyActionDeny     PolicyAction = "deny"
+	PolicyActionReject   PolicyAction = "reject"
 )
 
 // Valid indicates whether the value is a known member of the PolicyAction enum.
@@ -3133,9 +3243,31 @@ func (e PolicyAction) Valid() bool {
 	switch e {
 	case PolicyActionAllow:
 		return true
+	case PolicyActionApply:
+		return true
+	case PolicyActionContinue:
+		return true
 	case PolicyActionDeny:
 		return true
 	case PolicyActionReject:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for PolicyAi.
+const (
+	PolicyAiGateway     PolicyAi = "gateway"
+	PolicyAiGatewayOnly PolicyAi = "gateway-only"
+)
+
+// Valid indicates whether the value is a known member of the PolicyAi enum.
+func (e PolicyAi) Valid() bool {
+	switch e {
+	case PolicyAiGateway:
+		return true
+	case PolicyAiGatewayOnly:
 		return true
 	default:
 		return false
@@ -3163,6 +3295,27 @@ func (e PolicyRoutePrefer) Valid() bool {
 	case PolicyRoutePreferOrder:
 		return true
 	case PolicyRoutePreferShare:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for PolicySenderUse.
+const (
+	PolicySenderUseAddress  PolicySenderUse = "address"
+	PolicySenderUseKeep     PolicySenderUse = "keep"
+	PolicySenderUseOutgoing PolicySenderUse = "outgoing"
+)
+
+// Valid indicates whether the value is a known member of the PolicySenderUse enum.
+func (e PolicySenderUse) Valid() bool {
+	switch e {
+	case PolicySenderUseAddress:
+		return true
+	case PolicySenderUseKeep:
+		return true
+	case PolicySenderUseOutgoing:
 		return true
 	default:
 		return false
@@ -3205,6 +3358,33 @@ func (e PolicyTls) Valid() bool {
 	case PolicyTlsOpen:
 		return true
 	case PolicyTlsOwnServers:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for PolicyWayOutPrefer.
+const (
+	PolicyWayOutPreferJitter  PolicyWayOutPrefer = "jitter"
+	PolicyWayOutPreferLatency PolicyWayOutPrefer = "latency"
+	PolicyWayOutPreferLoss    PolicyWayOutPrefer = "loss"
+	PolicyWayOutPreferOrder   PolicyWayOutPrefer = "order"
+	PolicyWayOutPreferShare   PolicyWayOutPrefer = "share"
+)
+
+// Valid indicates whether the value is a known member of the PolicyWayOutPrefer enum.
+func (e PolicyWayOutPrefer) Valid() bool {
+	switch e {
+	case PolicyWayOutPreferJitter:
+		return true
+	case PolicyWayOutPreferLatency:
+		return true
+	case PolicyWayOutPreferLoss:
+		return true
+	case PolicyWayOutPreferOrder:
+		return true
+	case PolicyWayOutPreferShare:
 		return true
 	default:
 		return false
@@ -3766,6 +3946,75 @@ func (e SdwanMeasureState) Valid() bool {
 	}
 }
 
+// Defines values for SendToMode.
+const (
+	SendToModeHttp           SendToMode = "http"
+	SendToModeHttps          SendToMode = "https"
+	SendToModeTcp            SendToMode = "tcp"
+	SendToModeTls            SendToMode = "tls"
+	SendToModeTlsPassthrough SendToMode = "tls-passthrough"
+)
+
+// Valid indicates whether the value is a known member of the SendToMode enum.
+func (e SendToMode) Valid() bool {
+	switch e {
+	case SendToModeHttp:
+		return true
+	case SendToModeHttps:
+		return true
+	case SendToModeTcp:
+		return true
+	case SendToModeTls:
+		return true
+	case SendToModeTlsPassthrough:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for ServerPoolBalance.
+const (
+	ServerPoolBalanceLeastConnections ServerPoolBalance = "least-connections"
+	ServerPoolBalanceRoundRobin       ServerPoolBalance = "round-robin"
+	ServerPoolBalanceSource           ServerPoolBalance = "source"
+)
+
+// Valid indicates whether the value is a known member of the ServerPoolBalance enum.
+func (e ServerPoolBalance) Valid() bool {
+	switch e {
+	case ServerPoolBalanceLeastConnections:
+		return true
+	case ServerPoolBalanceRoundRobin:
+		return true
+	case ServerPoolBalanceSource:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for ServerPoolServerTls.
+const (
+	ServerPoolServerTlsNoVerify ServerPoolServerTls = "no-verify"
+	ServerPoolServerTlsNone     ServerPoolServerTls = "none"
+	ServerPoolServerTlsVerify   ServerPoolServerTls = "verify"
+)
+
+// Valid indicates whether the value is a known member of the ServerPoolServerTls enum.
+func (e ServerPoolServerTls) Valid() bool {
+	switch e {
+	case ServerPoolServerTlsNoVerify:
+		return true
+	case ServerPoolServerTlsNone:
+		return true
+	case ServerPoolServerTlsVerify:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for ServiceProtocol.
 const (
 	ServiceProtocolAh    ServiceProtocol = "ah"
@@ -4120,6 +4369,39 @@ func (e TimeKeyType) Valid() bool {
 	}
 }
 
+// Defines values for TimePeriodDays.
+const (
+	TimePeriodDaysFriday    TimePeriodDays = "friday"
+	TimePeriodDaysMonday    TimePeriodDays = "monday"
+	TimePeriodDaysSaturday  TimePeriodDays = "saturday"
+	TimePeriodDaysSunday    TimePeriodDays = "sunday"
+	TimePeriodDaysThursday  TimePeriodDays = "thursday"
+	TimePeriodDaysTuesday   TimePeriodDays = "tuesday"
+	TimePeriodDaysWednesday TimePeriodDays = "wednesday"
+)
+
+// Valid indicates whether the value is a known member of the TimePeriodDays enum.
+func (e TimePeriodDays) Valid() bool {
+	switch e {
+	case TimePeriodDaysFriday:
+		return true
+	case TimePeriodDaysMonday:
+		return true
+	case TimePeriodDaysSaturday:
+		return true
+	case TimePeriodDaysSunday:
+		return true
+	case TimePeriodDaysThursday:
+		return true
+	case TimePeriodDaysTuesday:
+		return true
+	case TimePeriodDaysWednesday:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for TimeSourceType.
 const (
 	TimeSourceTypeClock  TimeSourceType = "clock"
@@ -4207,6 +4489,30 @@ func (e TrafficRuleAction) Valid() bool {
 	case TrafficRuleActionAllow:
 		return true
 	case TrafficRuleActionBlock:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for UpdatePartKind.
+const (
+	UpdatePartKindBaseOs    UpdatePartKind = "base-os"
+	UpdatePartKindContainer UpdatePartKind = "container"
+	UpdatePartKindFirewall  UpdatePartKind = "firewall"
+	UpdatePartKindModule    UpdatePartKind = "module"
+)
+
+// Valid indicates whether the value is a known member of the UpdatePartKind enum.
+func (e UpdatePartKind) Valid() bool {
+	switch e {
+	case UpdatePartKindBaseOs:
+		return true
+	case UpdatePartKindContainer:
+		return true
+	case UpdatePartKindFirewall:
+		return true
+	case UpdatePartKindModule:
 		return true
 	default:
 		return false
@@ -4584,7 +4890,9 @@ func (e CapturePacketsParamsProtocol) Valid() bool {
 
 // Defines values for InstallUpdateJSONBodySource.
 const (
+	InstallUpdateJSONBodySourceBaseOs   InstallUpdateJSONBodySource = "base-os"
 	InstallUpdateJSONBodySourceHeld     InstallUpdateJSONBodySource = "held"
+	InstallUpdateJSONBodySourceModule   InstallUpdateJSONBodySource = "module"
 	InstallUpdateJSONBodySourceOnline   InstallUpdateJSONBodySource = "online"
 	InstallUpdateJSONBodySourceUploaded InstallUpdateJSONBodySource = "uploaded"
 )
@@ -4592,7 +4900,11 @@ const (
 // Valid indicates whether the value is a known member of the InstallUpdateJSONBodySource enum.
 func (e InstallUpdateJSONBodySource) Valid() bool {
 	switch e {
+	case InstallUpdateJSONBodySourceBaseOs:
+		return true
 	case InstallUpdateJSONBodySourceHeld:
+		return true
+	case InstallUpdateJSONBodySourceModule:
 		return true
 	case InstallUpdateJSONBodySourceOnline:
 		return true
@@ -4802,6 +5114,139 @@ type AddressUse struct {
 
 // AddressUseKind Where this is known from. Seen is a device on the network that no lease or plan explains
 type AddressUseKind string
+
+// AiBudget Most that everybody in this profile may use together. Requests are refused after that until the next period
+type AiBudget struct {
+	// Dollars Most US dollars. Only models with a known price count
+	Dollars *int `json:"dollars,omitempty"`
+
+	// Period How often it starts again. Empty means each month
+	Period *AiBudgetPeriod `json:"period,omitempty"`
+
+	// Tokens Most tokens, of questions and answers together
+	Tokens *int64 `json:"tokens,omitempty"`
+}
+
+// AiBudgetPeriod How often it starts again. Empty means each month
+type AiBudgetPeriod string
+
+// AiGateway One address on this firewall for programs that use AI services, such as Claude Code or your
+// own scripts. The firewall keeps the keys, and profiles say who may use which model and how much
+type AiGateway struct {
+	// Enabled Run the gateway
+	Enabled *bool `json:"enabled,omitempty"`
+
+	// From Zones that may use the gateway. No policy is needed
+	From *[]string `json:"from,omitempty"`
+
+	// Models Models that programs can ask for
+	Models *[]AiModel `json:"models,omitempty"`
+
+	// OnFailure What happens to requests that a policy sends here while the gateway does not run. Allow lets them go straight to the service. Empty means allow
+	OnFailure *AiGatewayOnFailure `json:"onFailure,omitempty"`
+
+	// Port Port of the gateway. Empty means 4000
+	Port *int `json:"port,omitempty"`
+
+	// Profiles Who may use which models, and how much. The first match decides; no match is refused
+	Profiles *[]AiProfile `json:"profiles,omitempty"`
+
+	// Providers Services that answer, with your key for each
+	Providers *[]AiProvider `json:"providers,omitempty"`
+}
+
+// AiGatewayOnFailure What happens to requests that a policy sends here while the gateway does not run. Allow lets them go straight to the service. Empty means allow
+type AiGatewayOnFailure string
+
+// AiGatewayStatus defines model for AiGatewayStatus.
+type AiGatewayStatus struct {
+	// Enabled Whether the running configuration has the gateway
+	Enabled bool `json:"enabled"`
+
+	// Error What is wrong
+	Error *string `json:"error,omitempty"`
+
+	// Screens Whether the usage screens answer
+	Screens bool `json:"screens"`
+
+	// Settled Whether the gateway uses the settings of the running configuration
+	Settled *bool `json:"settled,omitempty"`
+
+	// Working Whether programs get answers through it now
+	Working bool `json:"working"`
+}
+
+// AiModel defines model for AiModel.
+type AiModel struct {
+	// Description Free text
+	Description *string `json:"description,omitempty"`
+
+	// Name Name that programs ask for, such as claude-sonnet-5-6 or fast
+	Name string `json:"name"`
+
+	// Targets Who answers, as provider/model, such as anthropic/claude-sonnet-5-6. The next one is used when the one before it fails
+	Targets *[]string `json:"targets,omitempty"`
+}
+
+// AiProfile defines model for AiProfile.
+type AiProfile struct {
+	// Budget Most that everybody in this profile may use together. Requests are refused after that until the next period
+	Budget *AiBudget `json:"budget,omitempty"`
+
+	// Description Free text
+	Description *string `json:"description,omitempty"`
+
+	// Disabled Skip this profile
+	Disabled *bool `json:"disabled,omitempty"`
+
+	// Mask Personal data to replace in requests before a service gets them. Keys are API keys and private keys
+	Mask *[]AiProfileMask `json:"mask,omitempty"`
+
+	// Models Models they may use. Empty means all
+	Models *[]string `json:"models,omitempty"`
+
+	// Name Letters, digits, dash and underscore, starting with a letter
+	Name Name `json:"name"`
+
+	// ReplaceKey Also use your keys, and the models of the gateway, for requests that a policy sends here. Otherwise each program pays with its own key
+	ReplaceKey *bool `json:"replaceKey,omitempty"`
+
+	// RequestsPerMinute Most requests in a minute, for all of them together
+	RequestsPerMinute *int `json:"requestsPerMinute,omitempty"`
+
+	// Sources Address objects. Empty means any device
+	Sources *[]string `json:"sources,omitempty"`
+
+	// TokensPerMinute Most tokens in a minute, for all of them together
+	TokensPerMinute *int `json:"tokensPerMinute,omitempty"`
+
+	// Users Users and groups. Empty means anybody
+	Users *[]string `json:"users,omitempty"`
+}
+
+// AiProfileMask defines model for AiProfile.Mask.
+type AiProfileMask string
+
+// AiProvider defines model for AiProvider.
+type AiProvider struct {
+	// Address Address of the service, such as http://192.168.1.20:11434/v1. Only needed for the type other
+	Address *string `json:"address,omitempty"`
+
+	// Description Free text
+	Description *string `json:"description,omitempty"`
+
+	// Key API key of your account there. It never leaves the firewall except to this service
+	Key *string `json:"key,omitempty"`
+
+	// Name Letters, digits, dash and underscore, starting with a letter
+	Name Name `json:"name"`
+
+	// Type The service. Choose other for a server of your own or another service that understands the OpenAI format, such as Ollama or vLLM
+	Type AiProviderType `json:"type"`
+}
+
+// AiProviderType The service. Choose other for a server of your own or another service that understands the OpenAI format, such as Ollama or vLLM
+type AiProviderType string
 
 // AlertEvent defines model for AlertEvent.
 type AlertEvent struct {
@@ -5790,6 +6235,31 @@ type CommitRequest struct {
 	Revision int `json:"revision"`
 }
 
+// CompanyAccounts Accounts that count as those of your company. Policies with company-accounts only let people
+// sign in with these. A service without an entry here stays as it is
+type CompanyAccounts struct {
+	// Chatgpt IDs of your ChatGPT Enterprise workspaces
+	Chatgpt *[]string `json:"chatgpt,omitempty"`
+
+	// Claude IDs of your Claude organizations, for the website, the apps and the API
+	Claude *[]string `json:"claude,omitempty"`
+
+	// Google Domains of your Google Workspace, such as example.com
+	Google *[]string `json:"google,omitempty"`
+
+	// Microsoft Domains or directory IDs of your Microsoft 365 tenants. Private Microsoft accounts are then refused too
+	Microsoft *[]string `json:"microsoft,omitempty"`
+
+	// MicrosoftDirectory Directory ID of your own tenant. Microsoft writes refused sign-ins to the log there
+	MicrosoftDirectory *string `json:"microsoftDirectory,omitempty"`
+
+	// Openai IDs of your organizations for the OpenAI API, such as org-abc123
+	Openai *[]string `json:"openai,omitempty"`
+
+	// Slack IDs of your Slack workspaces or organizations, such as T0123ABCD. The first is the one that asks
+	Slack *[]string `json:"slack,omitempty"`
+}
+
 // Config defines model for Config.
 type Config struct {
 	// Acme Account at the authority that issues certificates
@@ -5800,6 +6270,10 @@ type Config struct {
 
 	// Addresses Named hosts and networks
 	Addresses []Address `json:"addresses"`
+
+	// AiGateway One address on this firewall for programs that use AI services, such as Claude Code or your
+	// own scripts. The firewall keeps the keys, and profiles say who may use which model and how much
+	AiGateway *AiGateway `json:"aiGateway,omitempty"`
 
 	// Alerts Where to send a message when something needs attention
 	Alerts *[]AlertTarget `json:"alerts,omitempty"`
@@ -5842,6 +6316,10 @@ type Config struct {
 	// Cluster Two firewalls that act as one. Both have this same configuration, and each address of the
 	// interfaces is on one of them at a time
 	Cluster *Cluster `json:"cluster,omitempty"`
+
+	// CompanyAccounts Accounts that count as those of your company. Policies with company-accounts only let people
+	// sign in with these. A service without an entry here stays as it is
+	CompanyAccounts *CompanyAccounts `json:"companyAccounts,omitempty"`
 
 	// Containers Your own containers. Each is a device on a bridge, so the zone of the bridge decides what it may do
 	Containers *[]Container `json:"containers,omitempty"`
@@ -5918,13 +6396,16 @@ type Config struct {
 	// NetworkAccounts Names and passwords for Wi-Fi and network sockets, checked by the RADIUS server
 	NetworkAccounts *[]NetworkAccount `json:"networkAccounts,omitempty"`
 
+	// NetworkTranslations Translate whole networks one to one, in both directions
+	NetworkTranslations *[]NetworkTranslation `json:"networkTranslations,omitempty"`
+
 	// NotificationRules If this happens, then tell these alerts
 	NotificationRules *[]NotificationRule `json:"notificationRules,omitempty"`
 
 	// Ntp Time service. Zones with ntp access can use this firewall as their time server
 	Ntp Ntp `json:"ntp"`
 
-	// Policies Rules for traffic between zones. The first match decides; no match is denied
+	// Policies What happens to traffic. The first match decides; no match is denied
 	Policies []Policy `json:"policies"`
 
 	// PolicyRoutes Send chosen traffic another way than the routing table says. The first match decides
@@ -5954,11 +6435,17 @@ type Config struct {
 	// Routing Routing protocols
 	Routing *Routing `json:"routing,omitempty"`
 
+	// RuleSets Policies to use in several places. A policy with the action apply runs them between its own zones
+	RuleSets *[]RuleSet `json:"ruleSets,omitempty"`
+
 	// Schedules Actions at set times
 	Schedules *[]Schedule `json:"schedules,omitempty"`
 
 	// Sdwan Several internet lines used as one, and tunnels between sites that follow the best of them
 	Sdwan *Sdwan `json:"sdwan,omitempty"`
+
+	// ServerPools Inside servers that share work. Policies send traffic to them through the reverse proxy and load balancer
+	ServerPools *[]ServerPool `json:"serverPools,omitempty"`
 
 	// Services Named protocols and ports, besides those that every firewall knows. An own service takes the place of a known one with the same name
 	Services []Service `json:"services"`
@@ -5974,6 +6461,9 @@ type Config struct {
 
 	// SshServers Servers that users reach through the SSH bastion
 	SshServers *[]SshServer `json:"sshServers,omitempty"`
+
+	// Standards What holds between two zones where a policy says nothing else. For each setting, the first standard that has it decides
+	Standards *[]Standard `json:"standards,omitempty"`
 
 	// Subnets The address plan, network by network. A subnet inside another one belongs to it. Its name can stand for its addresses wherever an address object can. A central server gives its plan to all firewalls
 	Subnets *[]Subnet `json:"subnets,omitempty"`
@@ -5997,6 +6487,9 @@ type Config struct {
 	// TimeKeys Keys that this firewall shares with other time servers and with devices that ask it for the time
 	TimeKeys *[]TimeKey `json:"timeKeys,omitempty"`
 
+	// TimeRanges Named times, such as school days, for policies that only hold then. Schedules are something else, they run actions
+	TimeRanges *[]TimeRange `json:"timeRanges,omitempty"`
+
 	// TimeSources Time sources with settings of their own, such as a signed time server or a GPS receiver. They count next to the plain time servers
 	TimeSources *[]TimeSource `json:"timeSources,omitempty"`
 
@@ -6012,7 +6505,7 @@ type Config struct {
 	// Vrfs Separate routing tables. Interfaces in one do not see the routes of others, and may use the same addresses
 	Vrfs *[]Vrf `json:"vrfs,omitempty"`
 
-	// WebFirewall Looks for attacks in requests to published services. Each service chooses its own protection
+	// WebFirewall Looks for attacks in requests to web servers. Policies choose which requests, how strict and with which exceptions
 	WebFirewall *WebFirewall `json:"webFirewall,omitempty"`
 
 	// Zones Groups of interfaces with the same level of trust
@@ -6503,6 +6996,9 @@ type DestinationNat struct {
 	// Disabled Skip this rule
 	Disabled *bool `json:"disabled,omitempty"`
 
+	// During Set by policies
+	During *[]string `json:"during,omitempty"`
+
 	// From Zone where the traffic comes in
 	From string `json:"from"`
 
@@ -6526,6 +7022,9 @@ type DestinationNat struct {
 
 	// TargetPort Inside port. Empty keeps the original
 	TargetPort *string `json:"targetPort,omitempty"`
+
+	// Users Set by policies
+	Users *[]string `json:"users,omitempty"`
 }
 
 // DestinationNatProtocol Protocol
@@ -7071,6 +7570,9 @@ type Draft struct {
 	// Problems What has to be fixed before this draft can be committed
 	Problems []Problem `json:"problems"`
 	Revision int       `json:"revision"`
+
+	// ServerZones For policies that send traffic to servers without naming a zone, the zone where the servers are. A policy is missing where nothing tells
+	ServerZones *map[string]string `json:"serverZones,omitempty"`
 }
 
 // DraftUpdate defines model for DraftUpdate.
@@ -7208,7 +7710,7 @@ type ErrorReason string
 
 // Event defines model for Event.
 type Event struct {
-	// Action What happened to the traffic. An alert lets it pass
+	// Action What happened to the traffic. An alert lets it pass, and continue leaves the decision to the policies below
 	Action *EventAction `json:"action,omitempty"`
 
 	// App App the connection belongs to
@@ -7308,7 +7810,7 @@ type Event struct {
 	User *string `json:"user,omitempty"`
 }
 
-// EventAction What happened to the traffic. An alert lets it pass
+// EventAction What happened to the traffic. An alert lets it pass, and continue leaves the decision to the policies below
 type EventAction string
 
 // EventDirection How the device is involved. With in, others connect to it
@@ -8177,7 +8679,7 @@ type IpsEngine struct {
 	// Failed Signatures the engine did not understand
 	Failed *int `json:"failed,omitempty"`
 
-	// Mode Look for attacks in allowed traffic. Detect only raises alerts, block also stops the connection. Needs ips enabled
+	// Mode Look for attacks in allowed traffic. Detect only raises alerts, block also stops the connection. Needs ips enabled. Off is for a policy that differs from the standard between its zones
 	Mode    IpsMode `json:"mode"`
 	Running bool    `json:"running"`
 
@@ -8200,7 +8702,7 @@ type IpsException struct {
 // IpsExceptionAction Ignore turns the signature off, detect only raises an alert, block stops traffic where a policy blocks
 type IpsExceptionAction string
 
-// IpsMode Look for attacks in allowed traffic. Detect only raises alerts, block also stops the connection. Needs ips enabled
+// IpsMode Look for attacks in allowed traffic. Detect only raises alerts, block also stops the connection. Needs ips enabled. Off is for a policy that differs from the standard between its zones
 type IpsMode string
 
 // IpsSeverity defines model for IpsSeverity.
@@ -8772,6 +9274,30 @@ type NetworkMap struct {
 	Networks []MapInterface `json:"networks"`
 }
 
+// NetworkTranslation defines model for NetworkTranslation.
+type NetworkTranslation struct {
+	// Description Free text
+	Description *string `json:"description,omitempty"`
+
+	// Disabled Skip this translation
+	Disabled *bool `json:"disabled,omitempty"`
+
+	// From Zone of the inside network. Empty means any
+	From *string `json:"from,omitempty"`
+
+	// Inside Network to translate one to one, such as fd00:1::/56. Each device keeps an address of its own, and can be reached under it
+	Inside string `json:"inside"`
+
+	// Name Letters, digits, dash and underscore, starting with a letter
+	Name Name `json:"name"`
+
+	// Outside Network of the same size that others see instead of the inside prefix
+	Outside string `json:"outside"`
+
+	// To Zone where the traffic leaves
+	To string `json:"to"`
+}
+
 // NewPassword defines model for NewPassword.
 type NewPassword struct {
 	Password string `json:"password"`
@@ -9019,7 +9545,7 @@ type PhoneVpn struct {
 
 // Policy defines model for Policy.
 type Policy struct {
-	// Action Deny drops silently, reject tells the sender
+	// Action Apply runs the policies of a rule set here and then goes on with the policies below. Deny drops silently, reject tells the sender. Continue leaves the decision to the policies below. It only sets the way out, the sender or the server, or writes to the log
 	Action PolicyAction `json:"action"`
 
 	// AddSourceMinutes How long the source is remembered after its last matching connection. Empty means 60
@@ -9028,6 +9554,9 @@ type Policy struct {
 	// AddSourceTo Dynamic address object that remembers the source of matching traffic, a few seconds later
 	AddSourceTo *string `json:"addSourceTo,omitempty"`
 
+	// Ai What happens to requests that programs send to known AI services. With gateway, they go through the AI gateway, with the key of the program. With gateway-only, all other AI services and websites are refused as well. Devices have to trust the certificate of this firewall. Empty means nothing special
+	Ai *PolicyAi `json:"ai,omitempty"`
+
 	// Antivirus Scan the files that come in through web connections for malware. Detect only writes to the log,
 	// block also stops the file. Needs antivirus switched on. Encrypted connections are only scanned with tls open
 	Antivirus *AntivirusMode `json:"antivirus,omitempty"`
@@ -9035,35 +9564,56 @@ type Policy struct {
 	// Apps Apps and categories of apps, on any port. Empty means any. A connection that could match gets through until its first data shows the app
 	Apps *[]string `json:"apps,omitempty"`
 
+	// CompanyAccounts Only let people sign in to Google, Microsoft, ChatGPT, Claude and Slack with the accounts under company-accounts. Devices have to trust the certificate of this firewall
+	CompanyAccounts *bool `json:"companyAccounts,omitempty"`
+
 	// Decrypt Earlier way to write tls open. Use tls instead
 	Decrypt *bool `json:"decrypt,omitempty"`
 
 	// Description Free text
 	Description *string `json:"description,omitempty"`
 
-	// Destinations Address objects the traffic goes to. Empty means any
+	// Destinations Address objects the traffic goes to. Empty means any. With send-to, the addresses of the firewall that the sender uses
 	Destinations *[]string `json:"destinations,omitempty"`
 
 	// Disabled Skip this policy
 	Disabled *bool `json:"disabled,omitempty"`
 
-	// From Zone where the traffic comes in
+	// During Time ranges in which this policy holds, one of them. Outside those it is skipped, and what it allowed is judged again. Empty means always
+	During *[]string `json:"during,omitempty"`
+
+	// From Zone where the traffic comes in. Only with the action continue it can be empty
 	From string `json:"from"`
 
-	// Ips Look for attacks in allowed traffic. Detect only raises alerts, block also stops the connection. Needs ips enabled
+	// Ips Look for attacks in allowed traffic. Detect only raises alerts, block also stops the connection. Needs ips enabled. Off is for a policy that differs from the standard between its zones
 	Ips *IpsMode `json:"ips,omitempty"`
 
 	// Log Write a log entry for each new connection
 	Log *bool `json:"log,omitempty"`
 
+	// LogKeyword Word of your own that comes with the log entries, to find them by
+	LogKeyword *string `json:"logKeyword,omitempty"`
+
 	// Name Letters, digits, dash and underscore, starting with a letter
 	Name Name `json:"name"`
 
-	// Services Service objects. Empty means any
+	// RuleSet Rule set to apply here, for the action apply
+	RuleSet *string `json:"ruleSet,omitempty"`
+
+	// SendTo Send the traffic to inside servers instead, to one address or to a pool
+	SendTo *SendTo `json:"sendTo,omitempty"`
+
+	// Sender The sender that the other side sees
+	Sender *PolicySender `json:"sender,omitempty"`
+
+	// Services Service objects. Empty means any. With send-to, the ports that the sender uses
 	Services *[]string `json:"services,omitempty"`
 
 	// SetTag Tag for the connections that match, in place of the one they have. The way out is chosen before, so use a tagging rule for that
 	SetTag *string `json:"setTag,omitempty"`
+
+	// SignIn Visitors sign in at the firewall before they reach the servers. Needs a pool with https. The users of the policy say who may enter, and without any that is everyone who can sign in here
+	SignIn *VisitorSignIn `json:"signIn,omitempty"`
 
 	// Sources Address objects the traffic comes from. Empty means any
 	Sources *[]string `json:"sources,omitempty"`
@@ -9078,15 +9628,24 @@ type Policy struct {
 	// certificates on this firewall, so visitors need nothing. Empty leaves them closed
 	Tls *PolicyTls `json:"tls,omitempty"`
 
-	// To Zone where the traffic leaves, or firewall for traffic to the firewall itself. Such policies come before the access settings of the zone
+	// To With send-to, the zone of the servers, which can be empty. Zone where the traffic leaves, or firewall for traffic to the firewall itself. Such policies come before the access settings of the zone
 	To string `json:"to"`
 
 	// Users Users and groups whose devices the traffic comes from. Empty means any. An unknown device never matches
 	Users *[]string `json:"users,omitempty"`
+
+	// WayOut Send the traffic another way than the routing table says. Without destinations this is only for what the default route reaches, so other inside networks stay reachable
+	WayOut *PolicyWayOut `json:"wayOut,omitempty"`
+
+	// WebFirewall Look for attacks in the requests, such as SQL injection. Needs a pool with https or http
+	WebFirewall *PolicyWebFirewall `json:"webFirewall,omitempty"`
 }
 
-// PolicyAction Deny drops silently, reject tells the sender
+// PolicyAction Apply runs the policies of a rule set here and then goes on with the policies below. Deny drops silently, reject tells the sender. Continue leaves the decision to the policies below. It only sets the way out, the sender or the server, or writes to the log
 type PolicyAction string
+
+// PolicyAi What happens to requests that programs send to known AI services. With gateway, they go through the AI gateway, with the key of the program. With gateway-only, all other AI services and websites are refused as well. Devices have to trust the certificate of this firewall. Empty means nothing special
+type PolicyAi string
 
 // PolicyRoute defines model for PolicyRoute.
 type PolicyRoute struct {
@@ -9098,6 +9657,9 @@ type PolicyRoute struct {
 
 	// Disabled Skip this policy route
 	Disabled *bool `json:"disabled,omitempty"`
+
+	// During Set by policies
+	During *[]string `json:"during,omitempty"`
 
 	// From Zone where the traffic comes in
 	From string `json:"from"`
@@ -9137,14 +9699,35 @@ type PolicyRoute struct {
 
 	// Tags Tags of the traffic, one of them. Empty means any
 	Tags *[]string `json:"tags,omitempty"`
+
+	// To Set by policies: zone where the routing table sends it
+	To *string `json:"to,omitempty"`
+
+	// Users Set by policies
+	Users *[]string `json:"users,omitempty"`
 }
 
 // PolicyRoutePrefer How to choose between the lines that are good enough. Empty means the first in the list. Share divides the connections by the weight of the lines
 type PolicyRoutePrefer string
 
+// PolicySender The sender that the other side sees
+type PolicySender struct {
+	// Address IPv4 or IPv6 address to use
+	Address *string `json:"address,omitempty"`
+
+	// Ipv6 Outgoing also for IPv6. Only for connections that give no prefix for the inside networks, such as a backup line
+	Ipv6 *bool `json:"ipv6,omitempty"`
+
+	// Use Outgoing is the address of the port where the traffic leaves, address is the one given here, keep leaves the sender as it is
+	Use *PolicySenderUse `json:"use,omitempty"`
+}
+
+// PolicySenderUse Outgoing is the address of the port where the traffic leaves, address is the one given here, keep leaves the sender as it is
+type PolicySenderUse string
+
 // PolicyStatus defines model for PolicyStatus.
 type PolicyStatus struct {
-	// Matches New connections that matched
+	// Matches New connections that matched. A policy is missing where this is not known, such as when several share a port of the firewall
 	Matches int64  `json:"matches"`
 	Name    string `json:"name"`
 }
@@ -9207,6 +9790,45 @@ type PolicyTestResult struct {
 // of this firewall. own-servers does that for connections to your own servers with the
 // certificates on this firewall, so visitors need nothing. Empty leaves them closed
 type PolicyTls string
+
+// PolicyWayOut Send the traffic another way than the routing table says. Without destinations this is only for what the default route reaches, so other inside networks stay reachable
+type PolicyWayOut struct {
+	// Gateway Next router. Leave it empty for an interface that knows its own
+	Gateway *string `json:"gateway,omitempty"`
+
+	// Interface Interface to leave through, for tunnels, PPPoE and DHCP
+	Interface *string `json:"interface,omitempty"`
+
+	// Lines SD-WAN lines to choose from, instead of a gateway or interface. Traffic to other sites uses the tunnels over these lines. Over lines that are an interface, IPv6 traffic to the internet is only steered with strict, because its addresses belong to one provider
+	Lines *[]string `json:"lines,omitempty"`
+
+	// Normal Follow the routing table
+	Normal *bool `json:"normal,omitempty"`
+
+	// Prefer How to choose between the lines that are good enough. Empty means the first in the list. Share divides the connections by the weight of the lines
+	Prefer *PolicyWayOutPrefer `json:"prefer,omitempty"`
+
+	// Quality What a line must offer. A line that does not is only used when no other does
+	Quality *string `json:"quality,omitempty"`
+
+	// Site Hub that all this traffic goes through, such as to use its internet connection. Without lines, all lines can carry it
+	Site *string `json:"site,omitempty"`
+
+	// Strict Drop the traffic while this way out is down. Otherwise it follows the routing table meanwhile
+	Strict *bool `json:"strict,omitempty"`
+}
+
+// PolicyWayOutPrefer How to choose between the lines that are good enough. Empty means the first in the list. Share divides the connections by the weight of the lines
+type PolicyWayOutPrefer string
+
+// PolicyWebFirewall Look for attacks in the requests, such as SQL injection. Needs a pool with https or http
+type PolicyWebFirewall struct {
+	// Mode Detect only writes to the log what it would stop, block stops it
+	Mode *WebFirewallMode `json:"mode,omitempty"`
+
+	// Profile How to look. Empty means the first level without exceptions
+	Profile *string `json:"profile,omitempty"`
+}
 
 // PowerRequest defines model for PowerRequest.
 type PowerRequest struct {
@@ -9369,6 +9991,9 @@ type PublishedService struct {
 	// Address Address of the firewall it is offered on. Empty means any
 	Address *string `json:"address,omitempty"`
 
+	// After Set by policies: those that refuse traffic before
+	After *[]string `json:"after,omitempty"`
+
 	// Balance How to choose a server. Source keeps a visitor on one server by address. Empty means round-robin
 	Balance *PublishedServiceBalance `json:"balance,omitempty"`
 
@@ -9396,6 +10021,9 @@ type PublishedService struct {
 	// Log Write a log entry for each request or connection
 	Log *bool `json:"log,omitempty"`
 
+	// LogKeyword Set by policies
+	LogKeyword *string `json:"logKeyword,omitempty"`
+
 	// Mode https and http look at each request and can share a port by host name. tls removes the
 	// encryption from any other protocol. tls-passthrough chooses by host name and leaves the
 	// encryption alone. tcp forwards everything
@@ -9422,11 +10050,17 @@ type PublishedService struct {
 	// Servers Inside servers that share the work
 	Servers []PublishedServer `json:"servers"`
 
+	// SignIn Visitors sign in at the firewall before they reach the servers. Needs a pool with https. The users of the policy say who may enter, and without any that is everyone who can sign in here
+	SignIn *VisitorSignIn `json:"signIn,omitempty"`
+
 	// Sources Address objects that may use it. Empty means any
 	Sources *[]string `json:"sources,omitempty"`
 
 	// Sticky Keep a visitor on one server with a cookie, for https and http
 	Sticky *bool `json:"sticky,omitempty"`
+
+	// Users Set by policies
+	Users *[]string `json:"users,omitempty"`
 }
 
 // PublishedServiceBalance How to choose a server. Source keeps a visitor on one server by address. Empty means round-robin
@@ -9912,6 +10546,18 @@ type RoutingNeighbor struct {
 // RoutingNeighborProtocol defines model for RoutingNeighbor.Protocol.
 type RoutingNeighborProtocol string
 
+// RuleSet defines model for RuleSet.
+type RuleSet struct {
+	// Description Free text
+	Description *string `json:"description,omitempty"`
+
+	// Name Letters, digits, dash and underscore, starting with a letter
+	Name Name `json:"name"`
+
+	// Policies Like the other policies. An empty zone is that of the place where the set is applied. Otherwise the policy only counts where the zones are the same
+	Policies []Policy `json:"policies"`
+}
+
 // SafeSearch Make search engines leave out explicit results
 type SafeSearch struct {
 	// Bing Bing
@@ -10137,6 +10783,75 @@ type SdwanTunnelStatus struct {
 	Site       string `json:"site"`
 }
 
+// SendTo Send the traffic to inside servers instead, to one address or to a pool
+type SendTo struct {
+	// Address Inside IPv4 or IPv6 address to forward to
+	Address *string `json:"address,omitempty"`
+
+	// Certificate Certificate to show
+	Certificate *string `json:"certificate,omitempty"`
+
+	// HostNames Names it answers to, such as www.example.com or *.example.com. Empty means any
+	HostNames *[]string `json:"hostNames,omitempty"`
+
+	// Mode For a pool. https and http look at each request and can share a port by host name. tls
+	// removes the encryption from any other protocol. tls-passthrough chooses by host name and
+	// leaves the encryption alone. tcp forwards everything. Empty means https with a
+	// certificate and tcp without
+	Mode *SendToMode `json:"mode,omitempty"`
+
+	// Path Only requests below this path, such as /shop, for https and http
+	Path *string `json:"path,omitempty"`
+
+	// Pool Servers that share the work. The firewall answers for them
+	Pool *string `json:"pool,omitempty"`
+
+	// Port Port at the address, such as 8080. Empty keeps the original
+	Port *string `json:"port,omitempty"`
+
+	// RedirectHttp Also listen on port 80 and send visitors to https
+	RedirectHttp *bool `json:"redirectHttp,omitempty"`
+}
+
+// SendToMode For a pool. https and http look at each request and can share a port by host name. tls
+// removes the encryption from any other protocol. tls-passthrough chooses by host name and
+// leaves the encryption alone. tcp forwards everything. Empty means https with a
+// certificate and tcp without
+type SendToMode string
+
+// ServerPool defines model for ServerPool.
+type ServerPool struct {
+	// Balance How to choose a server. Source keeps a visitor on one server by address. Empty means round-robin
+	Balance *ServerPoolBalance `json:"balance,omitempty"`
+
+	// Description Free text
+	Description *string `json:"description,omitempty"`
+
+	// HealthPath Path that must answer with 2xx or 3xx, such as /health, for https and http. Empty only checks if the server accepts connections
+	HealthPath *string `json:"healthPath,omitempty"`
+
+	// HealthSeconds Time between health checks. Empty means 5
+	HealthSeconds *int `json:"healthSeconds,omitempty"`
+
+	// Name Letters, digits, dash and underscore, starting with a letter
+	Name Name `json:"name"`
+
+	// ServerTls Encryption to the servers. Verify needs a certificate that Debian trusts. Empty means none
+	ServerTls *ServerPoolServerTls `json:"serverTls,omitempty"`
+
+	// Servers Inside servers that share the work
+	Servers []PublishedServer `json:"servers"`
+
+	// Sticky Keep a visitor on one server with a cookie, for https and http
+	Sticky *bool `json:"sticky,omitempty"`
+}
+
+// ServerPoolBalance How to choose a server. Source keeps a visitor on one server by address. Empty means round-robin
+type ServerPoolBalance string
+
+// ServerPoolServerTls Encryption to the servers. Verify needs a certificate that Debian trusts. Empty means none
+type ServerPoolServerTls string
+
 // Service defines model for Service.
 type Service struct {
 	// Description Free text
@@ -10282,6 +10997,9 @@ type SignIn struct {
 
 	// Url Address of this web interface as browsers know it, such as https://fw.example.com. Outside services send users back there
 	Url *string `json:"url,omitempty"`
+
+	// VisitorHost Name where visitors of published servers sign in, such as login.example.com. One sign-in there counts for all of them. The name needs a certificate of a policy with sign-in on port 443, and must lead to the same address. Empty means that visitors sign in at each name separately
+	VisitorHost *string `json:"visitorHost,omitempty"`
 }
 
 // SignInOption defines model for SignInOption.
@@ -10341,6 +11059,9 @@ type SourceNat struct {
 	// Disabled Skip this rule
 	Disabled *bool `json:"disabled,omitempty"`
 
+	// During Set by policies
+	During *[]string `json:"during,omitempty"`
+
 	// From Zone where the traffic comes in. Empty means any
 	From *string `json:"from,omitempty"`
 
@@ -10370,6 +11091,9 @@ type SourceNat struct {
 
 	// To Zone where the traffic leaves
 	To string `json:"to"`
+
+	// Users Set by policies
+	Users *[]string `json:"users,omitempty"`
 }
 
 // SpeedTest defines model for SpeedTest.
@@ -10508,6 +11232,39 @@ type SshSession struct {
 
 // SshSessionKind defines model for SshSession.Kind.
 type SshSessionKind string
+
+// Standard defines model for Standard.
+type Standard struct {
+	// Description Free text
+	Description *string `json:"description,omitempty"`
+
+	// Disabled Skip this standard
+	Disabled *bool `json:"disabled,omitempty"`
+
+	// From Zone where the traffic comes in. Empty means any
+	From *string `json:"from,omitempty"`
+
+	// Ips Look for attacks in allowed traffic. Detect only raises alerts, block also stops the connection. Needs ips enabled. Off is for a policy that differs from the standard between its zones
+	Ips *IpsMode `json:"ips,omitempty"`
+
+	// LogKeyword Word of your own that comes with the log entries, to find them by
+	LogKeyword *string `json:"logKeyword,omitempty"`
+
+	// Name Letters, digits, dash and underscore, starting with a letter
+	Name Name `json:"name"`
+
+	// Quiet Do not log what is blocked between these zones because no policy allows it
+	Quiet *bool `json:"quiet,omitempty"`
+
+	// Sender The sender that the other side sees
+	Sender *PolicySender `json:"sender,omitempty"`
+
+	// To Zone where the traffic leaves, or firewall for traffic to the firewall itself
+	To string `json:"to"`
+
+	// WayOut Send the traffic another way than the routing table says. Without destinations this is only for what the default route reaches, so other inside networks stay reachable
+	WayOut *PolicyWayOut `json:"wayOut,omitempty"`
+}
 
 // Status defines model for Status.
 type Status struct {
@@ -10875,6 +11632,36 @@ type TimeKey struct {
 // TimeKeyType How answers are signed. Both sides use the same. Older equipment often knows only sha1 or md5
 type TimeKeyType string
 
+// TimePeriod defines model for TimePeriod.
+type TimePeriod struct {
+	// Days Days on which it starts. Empty means every day
+	Days *[]TimePeriodDays `json:"days,omitempty"`
+
+	// End Such as 15:30. A time before the start is on the next day. Empty means midnight at the end of the day
+	End *string `json:"end,omitempty"`
+
+	// Name Letters, digits, dash and underscore, starting with a letter
+	Name Name `json:"name"`
+
+	// Start Such as 08:00. Empty means midnight
+	Start *string `json:"start,omitempty"`
+}
+
+// TimePeriodDays defines model for TimePeriod.Days.
+type TimePeriodDays string
+
+// TimeRange defines model for TimeRange.
+type TimeRange struct {
+	// Description Free text
+	Description *string `json:"description,omitempty"`
+
+	// Name Letters, digits, dash and underscore, starting with a letter
+	Name Name `json:"name"`
+
+	// Periods Times of the week, in the time zone of the firewall. The range holds in each of them
+	Periods []TimePeriod `json:"periods"`
+}
+
 // TimeReceiver defines model for TimeReceiver.
 type TimeReceiver struct {
 	// Connected The device is there
@@ -11195,6 +11982,9 @@ type TwoFactorSetup struct {
 type UpdateFile struct {
 	Built time.Time `json:"built"`
 
+	// Module It is only for this module, such as ips
+	Module *string `json:"module,omitempty"`
+
 	// Newer It is newer than every version on this firewall
 	Newer bool `json:"newer"`
 
@@ -11212,6 +12002,60 @@ type UpdateFile struct {
 	Version string `json:"version"`
 }
 
+// UpdatePackage defines model for UpdatePackage.
+type UpdatePackage struct {
+	// From The version now. Missing for a package that others need from now on
+	From *string `json:"from,omitempty"`
+	Name string  `json:"name"`
+
+	// Security Debian published it as a security fix
+	Security *bool  `json:"security,omitempty"`
+	To       string `json:"to"`
+}
+
+// UpdatePart Something with updates of its own
+type UpdatePart struct {
+	// Checked When the firewall last looked
+	Checked *time.Time `json:"checked,omitempty"`
+
+	// Error Why looking for something newer did not work
+	Error *string `json:"error,omitempty"`
+
+	// Kind The firewall itself, Debian with the kernel, a module such as the DNS filter, or a container of the user
+	Kind UpdatePartKind `json:"kind"`
+
+	// Name Such as dns-filter, or the name of a container
+	Name string `json:"name"`
+
+	// Newer What can be installed, such as a version. Missing if there is nothing newer
+	Newer *string `json:"newer,omitempty"`
+
+	// Notes What is new
+	Notes *string `json:"notes,omitempty"`
+
+	// Packages The newer packages of Debian
+	Packages *[]UpdatePackage `json:"packages,omitempty"`
+
+	// Ready What is installed on the other partition and waits for a restart
+	Ready *string `json:"ready,omitempty"`
+
+	// Restart Why it needs a restart. Missing if traffic goes on
+	Restart *string `json:"restart,omitempty"`
+
+	// Security It has security fixes
+	Security *bool `json:"security,omitempty"`
+
+	// Size Bytes to download
+	Size  *int64 `json:"size,omitempty"`
+	Title string `json:"title"`
+
+	// Version What runs now
+	Version string `json:"version"`
+}
+
+// UpdatePartKind The firewall itself, Debian with the kernel, a module such as the DNS filter, or a container of the user
+type UpdatePartKind string
+
 // UpdateStatus defines model for UpdateStatus.
 type UpdateStatus struct {
 	// CheckError Why that did not work
@@ -11219,6 +12063,9 @@ type UpdateStatus struct {
 
 	// Checked When the firewall last looked for a newer version
 	Checked *time.Time `json:"checked,omitempty"`
+
+	// Checking The firewall is looking for newer versions now
+	Checking *bool `json:"checking,omitempty"`
 
 	// Held A later version with security fixes that the channel leaves out
 	Held *UpdateFile `json:"held,omitempty"`
@@ -11231,11 +12078,17 @@ type UpdateStatus struct {
 
 	// Last How the last change of the version ended
 	Last *struct {
+		// BaseOs Only parts of Debian changed
+		BaseOs *bool `json:"baseOs,omitempty"`
+
 		// From The version before
 		From string `json:"from"`
 
 		// Live The firewall did not restart
-		Live   *bool     `json:"live,omitempty"`
+		Live *bool `json:"live,omitempty"`
+
+		// Module Only this module changed
+		Module *string   `json:"module,omitempty"`
 		Reason *string   `json:"reason,omitempty"`
 		Time   time.Time `json:"time"`
 
@@ -11255,12 +12108,15 @@ type UpdateStatus struct {
 	// Online The latest version of the channel
 	Online *UpdateFile `json:"online,omitempty"`
 
+	// Parts Everything that has updates of its own
+	Parts []UpdatePart `json:"parts"`
+
 	// Supported This firewall can update itself
 	Supported bool              `json:"supported"`
 	Systems   []InstalledSystem `json:"systems"`
 	Uploaded  *UpdateFile       `json:"uploaded,omitempty"`
 
-	// Waiting Newer parts of Debian that the running version does not have yet, because they need a restart
+	// Waiting Newer parts of Debian in the update that was installed, which the running version does not have. Missing once the firewall has asked Debian itself
 	Waiting *struct {
 		Packages []string  `json:"packages"`
 		Since    time.Time `json:"since"`
@@ -11274,11 +12130,12 @@ type UpdateStatusJobStep string
 type Updates struct {
 	// Automatic What happens by itself at the time for installing. Install installs a newer version, without a restart
 	// if that is possible. One that needs a restart is prepared, and you restart into it. Restart also does
-	// that, which interrupts all traffic for a few minutes, and once parts of Debian have waited for 30 days.
+	// that, which interrupts all traffic for a few minutes. Updates of modules are installed too, and parts of
+	// Debian once they have waited for 30 days, or 7 days with security fixes.
 	// Empty means that you are only told
 	Automatic *UpdatesAutomatic `json:"automatic,omitempty"`
 
-	// Channel Which versions to offer. Releases is every release, major only the first of each major version, such
+	// Channel Which versions of the firewall to offer. Debian and modules do not depend on it. Releases is every release, major only the first of each major version, such
 	// as 3.0.0, security only releases with security fixes for the version in use, such as 2.1.4 for 2.1.3,
 	// and nightly also what was built last night. Empty means releases
 	Channel *UpdatesChannel `json:"channel,omitempty"`
@@ -11304,11 +12161,12 @@ type Updates struct {
 
 // UpdatesAutomatic What happens by itself at the time for installing. Install installs a newer version, without a restart
 // if that is possible. One that needs a restart is prepared, and you restart into it. Restart also does
-// that, which interrupts all traffic for a few minutes, and once parts of Debian have waited for 30 days.
+// that, which interrupts all traffic for a few minutes. Updates of modules are installed too, and parts of
+// Debian once they have waited for 30 days, or 7 days with security fixes.
 // Empty means that you are only told
 type UpdatesAutomatic string
 
-// UpdatesChannel Which versions to offer. Releases is every release, major only the first of each major version, such
+// UpdatesChannel Which versions of the firewall to offer. Debian and modules do not depend on it. Releases is every release, major only the first of each major version, such
 // as 3.0.0, security only releases with security fixes for the version in use, such as 2.1.4 for 2.1.3,
 // and nightly also what was built last night. Empty means releases
 type UpdatesChannel string
@@ -11498,6 +12356,30 @@ type VersionDetail struct {
 	Restore *RestorePreview `json:"restore,omitempty"`
 }
 
+// Visitor defines model for Visitor.
+type Visitor struct {
+	// Address Where the visitor signed in from
+	Address string `json:"address"`
+
+	// Servers Policies whose servers the visitor can reach
+	Servers []string  `json:"servers"`
+	Since   time.Time `json:"since"`
+
+	// Source Outside sign-in service. Missing for a password on this firewall
+	Source *string   `json:"source,omitempty"`
+	Until  time.Time `json:"until"`
+	User   string    `json:"user"`
+}
+
+// VisitorSignIn Visitors sign in at the firewall before they reach the servers. Needs a pool with https. The users of the policy say who may enter, and without any that is everyone who can sign in here
+type VisitorSignIn struct {
+	// Enabled Ask visitors to sign in
+	Enabled *bool `json:"enabled,omitempty"`
+
+	// OpenPaths Paths that work without signing in, with everything below them, such as /api/webhook. For apps and services that cannot show a sign-in page
+	OpenPaths *[]string `json:"openPaths,omitempty"`
+}
+
 // Voucher defines model for Voucher.
 type Voucher struct {
 	Code        string    `json:"code"`
@@ -11648,10 +12530,13 @@ type WebFinding struct {
 // WebFindingPlace Where in the request
 type WebFindingPlace string
 
-// WebFirewall Looks for attacks in requests to published services. Each service chooses its own protection
+// WebFirewall Looks for attacks in requests to web servers. Policies choose which requests, how strict and with which exceptions
 type WebFirewall struct {
 	// OnFailure What happens to requests while the inspection starts or is down. With deny, visitors of protected services get an error. Empty means allow
 	OnFailure *WebFirewallOnFailure `json:"onFailure,omitempty"`
+
+	// Profiles Ways to look for attacks, for use in policies
+	Profiles *[]WebFirewallProfile `json:"profiles,omitempty"`
 }
 
 // WebFirewallOnFailure What happens to requests while the inspection starts or is down. With deny, visitors of protected services get an error. Empty means allow
@@ -11662,6 +12547,24 @@ type WebFirewallApp string
 
 // WebFirewallMode Detect only writes to the log what it would stop, block stops it
 type WebFirewallMode string
+
+// WebFirewallProfile defines model for WebFirewallProfile.
+type WebFirewallProfile struct {
+	// Apps Applications that run there, for their ready-made exceptions
+	Apps *[]WebFirewallApp `json:"apps,omitempty"`
+
+	// Description Free text
+	Description *string `json:"description,omitempty"`
+
+	// Exceptions Normal requests that were taken for an attack
+	Exceptions *[]WebFirewallRuleException `json:"exceptions,omitempty"`
+
+	// Level How suspicious to be. Each level finds more attacks and also stops more normal requests. Empty means 1
+	Level *int `json:"level,omitempty"`
+
+	// Name Letters, digits, dash and underscore, starting with a letter
+	Name Name `json:"name"`
+}
 
 // WebFirewallProtection Look for attacks in the requests, such as SQL injection, for https and http
 type WebFirewallProtection struct {
@@ -12034,10 +12937,13 @@ type InstallUpdateJSONBody struct {
 	// Complete Also bring newer parts of Debian, such as the kernel. That always needs a restart. It is allowed for the running version too
 	Complete *bool `json:"complete,omitempty"`
 
+	// Name The module to update, such as ips
+	Name *string `json:"name,omitempty"`
+
 	// Restart If it needs a restart, restart into it when it is installed
 	Restart *bool `json:"restart,omitempty"`
 
-	// Source The uploaded file, the newer version found online, or the one with security fixes that the channel leaves out
+	// Source The uploaded file, the newer version found online, the one with security fixes that the channel leaves out, newer parts of Debian, or the update of a module
 	Source InstallUpdateJSONBodySource `json:"source"`
 }
 
@@ -12700,6 +13606,13 @@ type ClientInterface interface {
 	// Corresponds with POST /container-apps/{app}/install (the `InstallContainerApp` operationId).
 	InstallContainerApp(ctx context.Context, app string, body InstallContainerAppJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
 
+	// UpdateContainer Give a container in the draft the newer image that was found
+	//
+	// The image is named with its digest, so an earlier configuration brings the earlier image back
+	//
+	// Corresponds with POST /containers/{name}/update (the `UpdateContainer` operationId).
+	UpdateContainer(ctx context.Context, name string, reqEditors ...RequestEditorFn) (*http.Response, error)
+
 	// ChangeControllerWithBody Make the chosen changes on a controller or switch
 	//
 	// The changes work at once. The firewall reads the settings again first, and skips what is no longer needed
@@ -13034,6 +13947,11 @@ type ClientInterface interface {
 	//
 	// Corresponds with GET /status/address-plan (the `GetAddressPlan` operationId).
 	GetAddressPlan(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// GetAiGatewayStatus What the AI gateway does now
+	//
+	// Corresponds with GET /status/ai-gateway (the `GetAiGatewayStatus` operationId).
+	GetAiGatewayStatus(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// GetAlerts Recent events, newest first
 	//
@@ -13464,6 +14382,20 @@ type ClientInterface interface {
 	// Corresponds with GET /status/usage (the `GetUsage` operationId).
 	GetUsage(ctx context.Context, params *GetUsageParams, reqEditors ...RequestEditorFn) (*http.Response, error)
 
+	// GetVisitors Visitors of published servers who are signed in
+	//
+	// Those who may not manage users only see themselves.
+	//
+	// Corresponds with GET /status/visitors (the `GetVisitors` operationId).
+	GetVisitors(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// EndVisitor Sign a visitor out everywhere
+	//
+	// The next request gets the sign-in page. A connection that stays open, such as a WebSocket, can go on until it ends.
+	//
+	// Corresponds with DELETE /status/visitors/{user} (the `EndVisitor` operationId).
+	EndVisitor(ctx context.Context, user string, reqEditors ...RequestEditorFn) (*http.Response, error)
+
 	// GetVpnStatus VPN tunnels and who is connected
 	//
 	// Corresponds with GET /status/vpn (the `GetVpnStatus` operationId).
@@ -13661,7 +14593,9 @@ type ClientInterface interface {
 	// Corresponds with PUT /two-factor (the `EnableTwoFactor` operationId).
 	EnableTwoFactor(ctx context.Context, body EnableTwoFactorJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
 
-	// CheckUpdates Look for a newer version now
+	// CheckUpdates Look for newer versions now
+	//
+	// Asks for releases of the firewall and its modules, packages of Debian, and images of containers. If that takes long, the answer says that it goes on
 	//
 	// Corresponds with POST /updates/check (the `CheckUpdates` operationId).
 	CheckUpdates(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error)
@@ -14815,6 +15749,23 @@ func (c *Client) InstallContainerApp(ctx context.Context, app string, body Insta
 	return c.Client.Do(req)
 }
 
+// UpdateContainer Give a container in the draft the newer image that was found
+//
+// # The image is named with its digest, so an earlier configuration brings the earlier image back
+//
+// Corresponds with POST /containers/{name}/update (the `UpdateContainer` operationId).
+func (c *Client) UpdateContainer(ctx context.Context, name string, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewUpdateContainerRequest(c.Server, name)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
 // ChangeControllerWithBody Make the chosen changes on a controller or switch
 //
 // The changes work at once. The firewall reads the settings again first, and skips what is no longer needed
@@ -15620,6 +16571,21 @@ func (c *Client) GetAccelerationStatus(ctx context.Context, reqEditors ...Reques
 // Corresponds with GET /status/address-plan (the `GetAddressPlan` operationId).
 func (c *Client) GetAddressPlan(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	req, err := NewGetAddressPlanRequest(c.Server)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// GetAiGatewayStatus What the AI gateway does now
+//
+// Corresponds with GET /status/ai-gateway (the `GetAiGatewayStatus` operationId).
+func (c *Client) GetAiGatewayStatus(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewGetAiGatewayStatusRequest(c.Server)
 	if err != nil {
 		return nil, err
 	}
@@ -16769,6 +17735,40 @@ func (c *Client) GetUsage(ctx context.Context, params *GetUsageParams, reqEditor
 	return c.Client.Do(req)
 }
 
+// GetVisitors Visitors of published servers who are signed in
+//
+// Those who may not manage users only see themselves.
+//
+// Corresponds with GET /status/visitors (the `GetVisitors` operationId).
+func (c *Client) GetVisitors(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewGetVisitorsRequest(c.Server)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// EndVisitor Sign a visitor out everywhere
+//
+// The next request gets the sign-in page. A connection that stays open, such as a WebSocket, can go on until it ends.
+//
+// Corresponds with DELETE /status/visitors/{user} (the `EndVisitor` operationId).
+func (c *Client) EndVisitor(ctx context.Context, user string, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewEndVisitorRequest(c.Server, user)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
 // GetVpnStatus VPN tunnels and who is connected
 //
 // Corresponds with GET /status/vpn (the `GetVpnStatus` operationId).
@@ -17216,7 +18216,9 @@ func (c *Client) EnableTwoFactor(ctx context.Context, body EnableTwoFactorJSONRe
 	return c.Client.Do(req)
 }
 
-// CheckUpdates Look for a newer version now
+// CheckUpdates Look for newer versions now
+//
+// Asks for releases of the firewall and its modules, packages of Debian, and images of containers. If that takes long, the answer says that it goes on
 //
 // Corresponds with POST /updates/check (the `CheckUpdates` operationId).
 func (c *Client) CheckUpdates(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error) {
@@ -18989,6 +19991,40 @@ func NewInstallContainerAppRequestWithBody(server string, app string, contentTyp
 	return req, nil
 }
 
+// NewUpdateContainerRequest constructs an http.Request for the UpdateContainer method
+func NewUpdateContainerRequest(server string, name string) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "name", name, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/containers/" + pathParam0 + "/update"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPost, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
 // NewChangeControllerRequest calls the generic ChangeController builder with application/json body
 func NewChangeControllerRequest(server string, name string, body ChangeControllerJSONRequestBody) (*http.Request, error) {
 	var bodyReader io.Reader
@@ -20469,6 +21505,33 @@ func NewGetAddressPlanRequest(server string) (*http.Request, error) {
 	}
 
 	operationPath := "/status/address-plan"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewGetAiGatewayStatusRequest constructs an http.Request for the GetAiGatewayStatus method
+func NewGetAiGatewayStatusRequest(server string) (*http.Request, error) {
+	var err error
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/status/ai-gateway"
 	if operationPath[0] == '/' {
 		operationPath = "." + operationPath
 	}
@@ -22700,6 +23763,67 @@ func NewGetUsageRequest(server string, params *GetUsageParams) (*http.Request, e
 	return req, nil
 }
 
+// NewGetVisitorsRequest constructs an http.Request for the GetVisitors method
+func NewGetVisitorsRequest(server string) (*http.Request, error) {
+	var err error
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/status/visitors"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewEndVisitorRequest constructs an http.Request for the EndVisitor method
+func NewEndVisitorRequest(server string, user string) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "user", user, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/status/visitors/" + pathParam0
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodDelete, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
 // NewGetVpnStatusRequest constructs an http.Request for the GetVpnStatus method
 func NewGetVpnStatusRequest(server string) (*http.Request, error) {
 	var err error
@@ -24348,6 +25472,15 @@ type ClientWithResponsesInterface interface {
 	// Corresponds with POST /container-apps/{app}/install (the `InstallContainerApp` operationId).
 	InstallContainerAppWithResponse(ctx context.Context, app string, body InstallContainerAppJSONRequestBody, reqEditors ...RequestEditorFn) (*InstallContainerAppResponse, error)
 
+	// UpdateContainerWithResponse Give a container in the draft the newer image that was found
+	//
+	// The image is named with its digest, so an earlier configuration brings the earlier image back
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /containers/{name}/update (the `UpdateContainer` operationId).
+	UpdateContainerWithResponse(ctx context.Context, name string, reqEditors ...RequestEditorFn) (*UpdateContainerResponse, error)
+
 	// ChangeControllerWithBodyWithResponse Make the chosen changes on a controller or switch
 	//
 	// The changes work at once. The firewall reads the settings again first, and skips what is no longer needed
@@ -24734,6 +25867,13 @@ type ClientWithResponsesInterface interface {
 	//
 	// Corresponds with GET /status/address-plan (the `GetAddressPlan` operationId).
 	GetAddressPlanWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*GetAddressPlanResponse, error)
+
+	// GetAiGatewayStatusWithResponse What the AI gateway does now
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with GET /status/ai-gateway (the `GetAiGatewayStatus` operationId).
+	GetAiGatewayStatusWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*GetAiGatewayStatusResponse, error)
 
 	// GetAlertsWithResponse Recent events, newest first
 	//
@@ -25294,6 +26434,24 @@ type ClientWithResponsesInterface interface {
 	// Corresponds with GET /status/usage (the `GetUsage` operationId).
 	GetUsageWithResponse(ctx context.Context, params *GetUsageParams, reqEditors ...RequestEditorFn) (*GetUsageResponse, error)
 
+	// GetVisitorsWithResponse Visitors of published servers who are signed in
+	//
+	// Those who may not manage users only see themselves.
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with GET /status/visitors (the `GetVisitors` operationId).
+	GetVisitorsWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*GetVisitorsResponse, error)
+
+	// EndVisitorWithResponse Sign a visitor out everywhere
+	//
+	// The next request gets the sign-in page. A connection that stays open, such as a WebSocket, can go on until it ends.
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with DELETE /status/visitors/{user} (the `EndVisitor` operationId).
+	EndVisitorWithResponse(ctx context.Context, user string, reqEditors ...RequestEditorFn) (*EndVisitorResponse, error)
+
 	// GetVpnStatusWithResponse VPN tunnels and who is connected
 	//
 	// Returns a wrapper object for the known response body format(s).
@@ -25505,7 +26663,9 @@ type ClientWithResponsesInterface interface {
 	// Corresponds with PUT /two-factor (the `EnableTwoFactor` operationId).
 	EnableTwoFactorWithResponse(ctx context.Context, body EnableTwoFactorJSONRequestBody, reqEditors ...RequestEditorFn) (*EnableTwoFactorResponse, error)
 
-	// CheckUpdatesWithResponse Look for a newer version now
+	// CheckUpdatesWithResponse Look for newer versions now
+	//
+	// Asks for releases of the firewall and its modules, packages of Debian, and images of containers. If that takes long, the answer says that it goes on
 	//
 	// Returns a wrapper object for the known response body format(s).
 	//
@@ -27451,6 +28611,54 @@ func (r InstallContainerAppResponse) ContentType() string {
 	return ""
 }
 
+type UpdateContainerResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *Draft
+	// JSONDefault the response for an HTTP default `application/json` response
+	JSONDefault *Error
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r UpdateContainerResponse) GetJSON200() *Draft {
+	return r.JSON200
+}
+
+// GetJSONDefault returns the response for an HTTP default `application/json` response
+func (r UpdateContainerResponse) GetJSONDefault() *Error {
+	return r.JSONDefault
+}
+
+// GetBody returns the raw response body bytes
+func (r UpdateContainerResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r UpdateContainerResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r UpdateContainerResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r UpdateContainerResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
 type ChangeControllerResponse struct {
 	Body         []byte
 	HTTPResponse *http.Response
@@ -29130,6 +30338,54 @@ func (r GetAddressPlanResponse) StatusCode() int {
 
 // ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
 func (r GetAddressPlanResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type GetAiGatewayStatusResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *AiGatewayStatus
+	// JSONDefault the response for an HTTP default `application/json` response
+	JSONDefault *Error
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r GetAiGatewayStatusResponse) GetJSON200() *AiGatewayStatus {
+	return r.JSON200
+}
+
+// GetJSONDefault returns the response for an HTTP default `application/json` response
+func (r GetAiGatewayStatusResponse) GetJSONDefault() *Error {
+	return r.JSONDefault
+}
+
+// GetBody returns the raw response body bytes
+func (r GetAiGatewayStatusResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r GetAiGatewayStatusResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r GetAiGatewayStatusResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r GetAiGatewayStatusResponse) ContentType() string {
 	if r.HTTPResponse != nil {
 		return r.HTTPResponse.Header.Get("Content-Type")
 	}
@@ -32302,6 +33558,95 @@ func (r GetUsageResponse) ContentType() string {
 	return ""
 }
 
+type GetVisitorsResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *[]Visitor
+	// JSONDefault the response for an HTTP default `application/json` response
+	JSONDefault *Error
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r GetVisitorsResponse) GetJSON200() *[]Visitor {
+	return r.JSON200
+}
+
+// GetJSONDefault returns the response for an HTTP default `application/json` response
+func (r GetVisitorsResponse) GetJSONDefault() *Error {
+	return r.JSONDefault
+}
+
+// GetBody returns the raw response body bytes
+func (r GetVisitorsResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r GetVisitorsResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r GetVisitorsResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r GetVisitorsResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type EndVisitorResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSONDefault the response for an HTTP default `application/json` response
+	JSONDefault *Error
+}
+
+// GetJSONDefault returns the response for an HTTP default `application/json` response
+func (r EndVisitorResponse) GetJSONDefault() *Error {
+	return r.JSONDefault
+}
+
+// GetBody returns the raw response body bytes
+func (r EndVisitorResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r EndVisitorResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r EndVisitorResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r EndVisitorResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
 type GetVpnStatusResponse struct {
 	Body         []byte
 	HTTPResponse *http.Response
@@ -34413,6 +35758,21 @@ func (c *ClientWithResponses) InstallContainerAppWithResponse(ctx context.Contex
 	return ParseInstallContainerAppResponse(rsp)
 }
 
+// UpdateContainerWithResponse Give a container in the draft the newer image that was found
+//
+// # The image is named with its digest, so an earlier configuration brings the earlier image back
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /containers/{name}/update (the `UpdateContainer` operationId).
+func (c *ClientWithResponses) UpdateContainerWithResponse(ctx context.Context, name string, reqEditors ...RequestEditorFn) (*UpdateContainerResponse, error) {
+	rsp, err := c.UpdateContainer(ctx, name, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseUpdateContainerResponse(rsp)
+}
+
 // ChangeControllerWithBodyWithResponse Make the chosen changes on a controller or switch
 //
 // The changes work at once. The firewall reads the settings again first, and skips what is no longer needed
@@ -35086,6 +36446,19 @@ func (c *ClientWithResponses) GetAddressPlanWithResponse(ctx context.Context, re
 		return nil, err
 	}
 	return ParseGetAddressPlanResponse(rsp)
+}
+
+// GetAiGatewayStatusWithResponse What the AI gateway does now
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with GET /status/ai-gateway (the `GetAiGatewayStatus` operationId).
+func (c *ClientWithResponses) GetAiGatewayStatusWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*GetAiGatewayStatusResponse, error) {
+	rsp, err := c.GetAiGatewayStatus(ctx, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseGetAiGatewayStatusResponse(rsp)
 }
 
 // GetAlertsWithResponse Recent events, newest first
@@ -36073,6 +37446,36 @@ func (c *ClientWithResponses) GetUsageWithResponse(ctx context.Context, params *
 	return ParseGetUsageResponse(rsp)
 }
 
+// GetVisitorsWithResponse Visitors of published servers who are signed in
+//
+// Those who may not manage users only see themselves.
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with GET /status/visitors (the `GetVisitors` operationId).
+func (c *ClientWithResponses) GetVisitorsWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*GetVisitorsResponse, error) {
+	rsp, err := c.GetVisitors(ctx, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseGetVisitorsResponse(rsp)
+}
+
+// EndVisitorWithResponse Sign a visitor out everywhere
+//
+// The next request gets the sign-in page. A connection that stays open, such as a WebSocket, can go on until it ends.
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with DELETE /status/visitors/{user} (the `EndVisitor` operationId).
+func (c *ClientWithResponses) EndVisitorWithResponse(ctx context.Context, user string, reqEditors ...RequestEditorFn) (*EndVisitorResponse, error) {
+	rsp, err := c.EndVisitor(ctx, user, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseEndVisitorResponse(rsp)
+}
+
 // GetVpnStatusWithResponse VPN tunnels and who is connected
 //
 // Returns a wrapper object for the known response body format(s).
@@ -36434,7 +37837,9 @@ func (c *ClientWithResponses) EnableTwoFactorWithResponse(ctx context.Context, b
 	return ParseEnableTwoFactorResponse(rsp)
 }
 
-// CheckUpdatesWithResponse Look for a newer version now
+// CheckUpdatesWithResponse Look for newer versions now
+//
+// Asks for releases of the firewall and its modules, packages of Debian, and images of containers. If that takes long, the answer says that it goes on
 //
 // Returns a wrapper object for the known response body format(s).
 //
@@ -37947,6 +39352,39 @@ func ParseInstallContainerAppResponse(rsp *http.Response) (*InstallContainerAppR
 	return response, nil
 }
 
+// ParseUpdateContainerResponse parses an HTTP response from a UpdateContainerWithResponse call
+func ParseUpdateContainerResponse(rsp *http.Response) (*UpdateContainerResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &UpdateContainerResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest Draft
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSONDefault = &dest
+
+	}
+
+	return response, nil
+}
+
 // ParseChangeControllerResponse parses an HTTP response from a ChangeControllerWithResponse call
 func ParseChangeControllerResponse(rsp *http.Response) (*ChangeControllerResponse, error) {
 	bodyBytes, err := io.ReadAll(rsp.Body)
@@ -39105,6 +40543,39 @@ func ParseGetAddressPlanResponse(rsp *http.Response) (*GetAddressPlanResponse, e
 	switch {
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
 		var dest AddressPlan
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSONDefault = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseGetAiGatewayStatusResponse parses an HTTP response from a GetAiGatewayStatusWithResponse call
+func ParseGetAiGatewayStatusResponse(rsp *http.Response) (*GetAiGatewayStatusResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &GetAiGatewayStatusResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest AiGatewayStatus
 		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}
@@ -41307,6 +42778,68 @@ func ParseGetUsageResponse(rsp *http.Response) (*GetUsageResponse, error) {
 	return response, nil
 }
 
+// ParseGetVisitorsResponse parses an HTTP response from a GetVisitorsWithResponse call
+func ParseGetVisitorsResponse(rsp *http.Response) (*GetVisitorsResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &GetVisitorsResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest []Visitor
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSONDefault = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseEndVisitorResponse parses an HTTP response from a EndVisitorWithResponse call
+func ParseEndVisitorResponse(rsp *http.Response) (*EndVisitorResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &EndVisitorResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case rsp.StatusCode == 204:
+		break // No content-type
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSONDefault = &dest
+
+	}
+
+	return response, nil
+}
+
 // ParseGetVpnStatusResponse parses an HTTP response from a GetVpnStatusWithResponse call
 func ParseGetVpnStatusResponse(rsp *http.Response) (*GetVpnStatusResponse, error) {
 	bodyBytes, err := io.ReadAll(rsp.Body)
@@ -42322,6 +43855,9 @@ type ServerInterface interface {
 	// InstallContainerApp Add an app to the draft
 	// (POST /container-apps/{app}/install)
 	InstallContainerApp(w http.ResponseWriter, r *http.Request, app string)
+	// UpdateContainer Give a container in the draft the newer image that was found
+	// (POST /containers/{name}/update)
+	UpdateContainer(w http.ResponseWriter, r *http.Request, name string)
 	// ChangeController Make the chosen changes on a controller or switch
 	// (POST /controllers/{name}/changes)
 	ChangeController(w http.ResponseWriter, r *http.Request, name string)
@@ -42433,6 +43969,9 @@ type ServerInterface interface {
 	// GetAddressPlan Subnets of the address plan, how full they are and who uses them
 	// (GET /status/address-plan)
 	GetAddressPlan(w http.ResponseWriter, r *http.Request)
+	// GetAiGatewayStatus What the AI gateway does now
+	// (GET /status/ai-gateway)
+	GetAiGatewayStatus(w http.ResponseWriter, r *http.Request)
 	// GetAlerts Recent events, newest first
 	// (GET /status/alerts)
 	GetAlerts(w http.ResponseWriter, r *http.Request)
@@ -42637,6 +44176,12 @@ type ServerInterface interface {
 	// GetUsage Devices, apps and destinations with the most traffic
 	// (GET /status/usage)
 	GetUsage(w http.ResponseWriter, r *http.Request, params GetUsageParams)
+	// GetVisitors Visitors of published servers who are signed in
+	// (GET /status/visitors)
+	GetVisitors(w http.ResponseWriter, r *http.Request)
+	// EndVisitor Sign a visitor out everywhere
+	// (DELETE /status/visitors/{user})
+	EndVisitor(w http.ResponseWriter, r *http.Request, user string)
 	// GetVpnStatus VPN tunnels and who is connected
 	// (GET /status/vpn)
 	GetVpnStatus(w http.ResponseWriter, r *http.Request)
@@ -42685,7 +44230,7 @@ type ServerInterface interface {
 	// EnableTwoFactor Turn on your second factor
 	// (PUT /two-factor)
 	EnableTwoFactor(w http.ResponseWriter, r *http.Request)
-	// CheckUpdates Look for a newer version now
+	// CheckUpdates Look for newer versions now
 	// (POST /updates/check)
 	CheckUpdates(w http.ResponseWriter, r *http.Request)
 	// UploadUpdate Upload an update
@@ -43477,6 +45022,32 @@ func (siw *ServerInterfaceWrapper) InstallContainerApp(w http.ResponseWriter, r 
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.InstallContainerApp(w, r, app)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// UpdateContainer operation middleware
+func (siw *ServerInterfaceWrapper) UpdateContainer(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "name" -------------
+	var name string
+
+	err = runtime.BindStyledParameterWithOptions("simple", "name", r.PathValue("name"), &name, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "name", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.UpdateContainer(w, r, name)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -44396,6 +45967,20 @@ func (siw *ServerInterfaceWrapper) GetAddressPlan(w http.ResponseWriter, r *http
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.GetAddressPlan(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// GetAiGatewayStatus operation middleware
+func (siw *ServerInterfaceWrapper) GetAiGatewayStatus(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetAiGatewayStatus(w, r)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -45695,6 +47280,46 @@ func (siw *ServerInterfaceWrapper) GetUsage(w http.ResponseWriter, r *http.Reque
 	handler.ServeHTTP(w, r)
 }
 
+// GetVisitors operation middleware
+func (siw *ServerInterfaceWrapper) GetVisitors(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetVisitors(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// EndVisitor operation middleware
+func (siw *ServerInterfaceWrapper) EndVisitor(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "user" -------------
+	var user string
+
+	err = runtime.BindStyledParameterWithOptions("simple", "user", r.PathValue("user"), &user, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "user", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.EndVisitor(w, r, user)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // GetVpnStatus operation middleware
 func (siw *ServerInterfaceWrapper) GetVpnStatus(w http.ResponseWriter, r *http.Request) {
 
@@ -46535,11 +48160,15 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/container-apps", wrapper.GetContainerApps)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/container-apps/{app}/install", wrapper.InstallContainerApp)
 	m.HandleFunc(http.MethodDelete+" "+options.BaseURL+"/installed-apps/{name}", wrapper.RemoveInstalledApp)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/containers/{name}/update", wrapper.UpdateContainer)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/installed-apps/{name}/update", wrapper.UpdateInstalledApp)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/threat-feeds", wrapper.GetThreatFeeds)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/status/threats", wrapper.GetThreatStatus)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/status/ips", wrapper.GetIpsStatus)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/status/dns-filter", wrapper.GetDnsFilterStatus)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/status/visitors", wrapper.GetVisitors)
+	m.HandleFunc(http.MethodDelete+" "+options.BaseURL+"/status/visitors/{user}", wrapper.EndVisitor)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/status/ai-gateway", wrapper.GetAiGatewayStatus)
 	m.HandleFunc(http.MethodDelete+" "+options.BaseURL+"/status/dns-finds", wrapper.DeleteDnsFind)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/status/dns-finds", wrapper.GetDnsFinds)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/status/guests", wrapper.GetGuests)
@@ -48003,6 +49632,45 @@ func (response InstallContainerAppdefaultJSONResponse) VisitInstallContainerAppR
 	return err
 }
 
+type UpdateContainerRequestObject struct {
+	Name string `json:"name"`
+}
+
+type UpdateContainerResponseObject interface {
+	VisitUpdateContainerResponse(w http.ResponseWriter) error
+}
+
+type UpdateContainer200JSONResponse Draft
+
+func (response UpdateContainer200JSONResponse) VisitUpdateContainerResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UpdateContainerdefaultJSONResponse struct {
+	Body       Error
+	StatusCode int
+}
+
+func (response UpdateContainerdefaultJSONResponse) VisitUpdateContainerResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
 type ChangeControllerRequestObject struct {
 	Name string `json:"name"`
 	Body *ChangeControllerJSONRequestBody
@@ -49440,6 +51108,44 @@ type GetAddressPlandefaultJSONResponse struct {
 }
 
 func (response GetAddressPlandefaultJSONResponse) VisitGetAddressPlanResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetAiGatewayStatusRequestObject struct {
+}
+
+type GetAiGatewayStatusResponseObject interface {
+	VisitGetAiGatewayStatusResponse(w http.ResponseWriter) error
+}
+
+type GetAiGatewayStatus200JSONResponse AiGatewayStatus
+
+func (response GetAiGatewayStatus200JSONResponse) VisitGetAiGatewayStatusResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetAiGatewayStatusdefaultJSONResponse struct {
+	Body       Error
+	StatusCode int
+}
+
+func (response GetAiGatewayStatusdefaultJSONResponse) VisitGetAiGatewayStatusResponse(w http.ResponseWriter) error {
 
 	var buf bytes.Buffer
 	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
@@ -51983,6 +53689,77 @@ func (response GetUsagedefaultJSONResponse) VisitGetUsageResponse(w http.Respons
 	return err
 }
 
+type GetVisitorsRequestObject struct {
+}
+
+type GetVisitorsResponseObject interface {
+	VisitGetVisitorsResponse(w http.ResponseWriter) error
+}
+
+type GetVisitors200JSONResponse []Visitor
+
+func (response GetVisitors200JSONResponse) VisitGetVisitorsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetVisitorsdefaultJSONResponse struct {
+	Body       Error
+	StatusCode int
+}
+
+func (response GetVisitorsdefaultJSONResponse) VisitGetVisitorsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type EndVisitorRequestObject struct {
+	User string `json:"user"`
+}
+
+type EndVisitorResponseObject interface {
+	VisitEndVisitorResponse(w http.ResponseWriter) error
+}
+
+type EndVisitor204Response struct {
+}
+
+func (response EndVisitor204Response) VisitEndVisitorResponse(w http.ResponseWriter) error {
+	w.WriteHeader(204)
+	return nil
+}
+
+type EndVisitordefaultJSONResponse struct {
+	Body       Error
+	StatusCode int
+}
+
+func (response EndVisitordefaultJSONResponse) VisitEndVisitorResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
 type GetVpnStatusRequestObject struct {
 }
 
@@ -53182,6 +54959,9 @@ type StrictServerInterface interface {
 	// InstallContainerApp Add an app to the draft
 	// (POST /container-apps/{app}/install)
 	InstallContainerApp(ctx context.Context, request InstallContainerAppRequestObject) (InstallContainerAppResponseObject, error)
+	// UpdateContainer Give a container in the draft the newer image that was found
+	// (POST /containers/{name}/update)
+	UpdateContainer(ctx context.Context, request UpdateContainerRequestObject) (UpdateContainerResponseObject, error)
 	// ChangeController Make the chosen changes on a controller or switch
 	// (POST /controllers/{name}/changes)
 	ChangeController(ctx context.Context, request ChangeControllerRequestObject) (ChangeControllerResponseObject, error)
@@ -53293,6 +55073,9 @@ type StrictServerInterface interface {
 	// GetAddressPlan Subnets of the address plan, how full they are and who uses them
 	// (GET /status/address-plan)
 	GetAddressPlan(ctx context.Context, request GetAddressPlanRequestObject) (GetAddressPlanResponseObject, error)
+	// GetAiGatewayStatus What the AI gateway does now
+	// (GET /status/ai-gateway)
+	GetAiGatewayStatus(ctx context.Context, request GetAiGatewayStatusRequestObject) (GetAiGatewayStatusResponseObject, error)
 	// GetAlerts Recent events, newest first
 	// (GET /status/alerts)
 	GetAlerts(ctx context.Context, request GetAlertsRequestObject) (GetAlertsResponseObject, error)
@@ -53497,6 +55280,12 @@ type StrictServerInterface interface {
 	// GetUsage Devices, apps and destinations with the most traffic
 	// (GET /status/usage)
 	GetUsage(ctx context.Context, request GetUsageRequestObject) (GetUsageResponseObject, error)
+	// GetVisitors Visitors of published servers who are signed in
+	// (GET /status/visitors)
+	GetVisitors(ctx context.Context, request GetVisitorsRequestObject) (GetVisitorsResponseObject, error)
+	// EndVisitor Sign a visitor out everywhere
+	// (DELETE /status/visitors/{user})
+	EndVisitor(ctx context.Context, request EndVisitorRequestObject) (EndVisitorResponseObject, error)
 	// GetVpnStatus VPN tunnels and who is connected
 	// (GET /status/vpn)
 	GetVpnStatus(ctx context.Context, request GetVpnStatusRequestObject) (GetVpnStatusResponseObject, error)
@@ -53545,7 +55334,7 @@ type StrictServerInterface interface {
 	// EnableTwoFactor Turn on your second factor
 	// (PUT /two-factor)
 	EnableTwoFactor(ctx context.Context, request EnableTwoFactorRequestObject) (EnableTwoFactorResponseObject, error)
-	// CheckUpdates Look for a newer version now
+	// CheckUpdates Look for newer versions now
 	// (POST /updates/check)
 	CheckUpdates(ctx context.Context, request CheckUpdatesRequestObject) (CheckUpdatesResponseObject, error)
 	// UploadUpdate Upload an update
@@ -54684,6 +56473,32 @@ func (sh *strictHandler) InstallContainerApp(w http.ResponseWriter, r *http.Requ
 	}
 }
 
+// UpdateContainer operation middleware
+func (sh *strictHandler) UpdateContainer(w http.ResponseWriter, r *http.Request, name string) {
+	var request UpdateContainerRequestObject
+
+	request.Name = name
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.UpdateContainer(ctx, request.(UpdateContainerRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "UpdateContainer")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(UpdateContainerResponseObject); ok {
+		if err := validResponse.VisitUpdateContainerResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
 // ChangeController operation middleware
 func (sh *strictHandler) ChangeController(w http.ResponseWriter, r *http.Request, name string) {
 	var request ChangeControllerRequestObject
@@ -55676,6 +57491,30 @@ func (sh *strictHandler) GetAddressPlan(w http.ResponseWriter, r *http.Request) 
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(GetAddressPlanResponseObject); ok {
 		if err := validResponse.VisitGetAddressPlanResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// GetAiGatewayStatus operation middleware
+func (sh *strictHandler) GetAiGatewayStatus(w http.ResponseWriter, r *http.Request) {
+	var request GetAiGatewayStatusRequestObject
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.GetAiGatewayStatus(ctx, request.(GetAiGatewayStatusRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "GetAiGatewayStatus")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(GetAiGatewayStatusResponseObject); ok {
+		if err := validResponse.VisitGetAiGatewayStatusResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {
@@ -57363,6 +59202,56 @@ func (sh *strictHandler) GetUsage(w http.ResponseWriter, r *http.Request, params
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(GetUsageResponseObject); ok {
 		if err := validResponse.VisitGetUsageResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// GetVisitors operation middleware
+func (sh *strictHandler) GetVisitors(w http.ResponseWriter, r *http.Request) {
+	var request GetVisitorsRequestObject
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.GetVisitors(ctx, request.(GetVisitorsRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "GetVisitors")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(GetVisitorsResponseObject); ok {
+		if err := validResponse.VisitGetVisitorsResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// EndVisitor operation middleware
+func (sh *strictHandler) EndVisitor(w http.ResponseWriter, r *http.Request, user string) {
+	var request EndVisitorRequestObject
+
+	request.User = user
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.EndVisitor(ctx, request.(EndVisitorRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "EndVisitor")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(EndVisitorResponseObject); ok {
+		if err := validResponse.VisitEndVisitorResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {

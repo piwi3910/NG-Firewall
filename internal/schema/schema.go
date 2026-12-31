@@ -40,6 +40,8 @@ type Node struct {
 	Key         string   // identifying property, for Collection
 	Ordered     bool
 	Children    []*Node // of an Object, or of a Collection's entries
+	// Legacy parts are read and turned into others, and never shown.
+	Legacy bool
 	// False is a value of its own here, not the same as nothing. It is so for
 	// the settings of shared configurations, which can turn something off.
 	False bool
@@ -53,6 +55,11 @@ func (n *Node) Child(name string) *Node {
 		}
 	}
 	return nil
+}
+
+// Shown lists the children that people see and enter.
+func (n *Node) Shown() []*Node {
+	return slices.DeleteFunc(slices.Clone(n.Children), func(c *Node) bool { return c.Legacy })
 }
 
 // ByJSON finds a child by its property name.
@@ -154,6 +161,7 @@ func build(json string, raw, schemas *yaml.Node, omit []string) *Node {
 	n.Values = list(s, "x-cli-values")
 	n.Key = text(s, "x-cli-key")
 	n.Ordered = text(s, "x-cli-ordered") == "true"
+	n.Legacy = text(s, "x-legacy") == "true"
 	if d := get(s, "default"); d != nil {
 		_ = d.Decode(&n.Default)
 	}

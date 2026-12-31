@@ -53,7 +53,8 @@ Controller, Home Assistant, Uptime Kuma, Grafana, ntfy, Vaultwarden and LibreSpe
 - The firewall names the exact image, and downloads it from Docker Hub at the commit. It is
   not part of NG Firewall and has its own license. UniFi, Omada and the MongoDB they use
   are not open source, so `accept-terms` says that you agree to their terms.
-- New versions of apps come with new versions of the firewall and wait for `app update`. Going
+- New versions of apps that we tried come with new versions of the firewall and wait for `app update`. The
+  page [Updates](updates.md#containers) shows newer ones from the registry. Going
   back to an earlier configuration brings the earlier image back, but not earlier data. Make a
   backup in the app before you update it.
 - `app remove` keeps the data. `show container-data` lists it, and `clear container-data`

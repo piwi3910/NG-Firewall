@@ -6,27 +6,7 @@
 <meta name="color-scheme" content="light dark">
 <title>{{.Title}}</title>
 <style>
-/* Colours of the Azrty Design System. The page has no other files, because
-   nothing else can be reached before signing in. */
-:root{--bg:#f5f7f9;--surface:#fff;--input:#fff;--border:#dde3ea;--strong:#cfd8e3;--text:#141b25;--text2:#3a4555;--muted:#5d6a7c;--primary:#7fe0bd;--primary:oklch(.84 .11 170);--ink:#0d2620;--bad:#a32a2a;--badbg:#fbe9e8;--link:#17466f}
-@media (prefers-color-scheme:dark){:root{--bg:#090d14;--surface:#0f1520;--input:#0b1018;--border:#232d3d;--strong:#2a3a52;--text:#e3e8f0;--text2:#b0bed0;--muted:#8494ab;--bad:#f3a9a4;--badbg:#3a1c1c;--link:#8fd0f7}}
-*{box-sizing:border-box}
-body{margin:0;min-height:100vh;display:flex;align-items:center;justify-content:center;padding:24px 16px;background:var(--bg);color:var(--text);font:16px/1.5 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
-main{width:100%;max-width:420px;background:var(--surface);border:1px solid var(--border);border-radius:12px;padding:24px;overflow-wrap:break-word}
-h1{margin:0;font-size:24px;line-height:1.25}
-p{margin:8px 0 0;color:var(--text2)}
-section{margin-top:24px}
-section+section{border-top:1px solid var(--border);padding-top:24px}
-label{display:block;margin-top:12px;font-size:14px;font-weight:600}
-input{width:100%;margin-top:4px;padding:10px 12px;min-height:44px;font:inherit;color:var(--text);background:var(--input);border:1px solid var(--strong);border-radius:8px}
-.code{text-transform:uppercase;letter-spacing:.08em}
-button,.go{display:block;width:100%;margin-top:16px;padding:10px 16px;min-height:44px;font:inherit;font-weight:600;text-align:center;text-decoration:none;color:var(--ink);background:var(--primary);border:0;border-radius:8px;cursor:pointer}
-.plain{color:var(--text);background:none;border:1px solid var(--strong)}
-:focus-visible{outline:2px solid var(--link);outline-offset:2px}
-.terms{margin-top:16px;padding:0 12px 12px;max-height:200px;overflow:auto;border:1px solid var(--border);border-radius:8px;font-size:14px}
-.error{margin-top:16px;padding:10px 12px;border-radius:8px;color:var(--bad);background:var(--badbg)}
-.note{font-size:14px;color:var(--muted)}
-</style>
+{{style}}</style>
 </head>
 <body>
 <main>

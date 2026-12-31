@@ -78,7 +78,7 @@ function choose(c: Config, mode: Inspection) {
   turn(c, "ips", mode !== "off");
   if (mode === "off") return;
   const all = passing(c);
-  const chosen = all.filter((p) => p.ips);
+  const chosen = all.filter((p) => p.ips && p.ips !== "off");
   for (const p of chosen.length ? chosen : all.filter((p) => !p.disabled)) p.ips = mode;
 }
 
@@ -89,7 +89,7 @@ export function Ips() {
   if (!draft.data) return <p className="text-soft">{draft.error?.message ?? "Loading…"}</p>;
   const { config } = draft.data;
   const engines = live.data?.engines ?? [];
-  const used = passing(config).filter((p) => p.ips && !p.disabled);
+  const used = passing(config).filter((p) => p.ips && p.ips !== "off" && !p.disabled);
   const mode = !config.ips?.enabled ? "off" : used.some((p) => p.ips === "block") ? "block" : "detect";
   return (
     <>
@@ -118,10 +118,11 @@ export function Ips() {
       {mode !== "off" && (
         <PolicyModes
           title="Traffic to inspect"
-          about="Each policy has its own choice, so you can start blocking with one of them. It is the same setting as in the policy itself."
+          about="Each policy has its own choice, so you can start blocking with one of them. It is the same setting as in the policy itself. As its zones follows the standard between them on the page Policies, and without one the traffic is not inspected."
           value={(p) => p.ips ?? "none"}
           modes={[
-            { value: "none", label: "Do not inspect" },
+            { value: "none", label: "As its zones" },
+            { value: "off", label: "Never" },
             { value: "detect", label: "Detect" },
             { value: "block", label: "Block" },
           ]}

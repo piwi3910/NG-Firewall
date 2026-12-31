@@ -43,10 +43,8 @@ func (e *Engine) Effective() model.Config { return model.Effective(e.View()) }
 // users in policies.
 func (e *Engine) resolve(c model.Config) objects.Contents {
 	out := e.objects.Resolve(c)
-	for _, p := range c.Policies {
-		if len(model.List(p.Users)) > 0 {
-			out[render.PolicyUsers(p.Name)] = e.identities.Resolve(c, p)
-		}
+	for _, p := range model.UserPolicies(c) {
+		out[render.PolicyUsers(p.Name)] = e.identities.Resolve(c, p)
 	}
 	return out
 }

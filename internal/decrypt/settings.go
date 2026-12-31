@@ -12,6 +12,7 @@ import (
 	"github.com/piwi3910/NG-Firewall/internal/api"
 	"github.com/piwi3910/NG-Firewall/internal/apps"
 	"github.com/piwi3910/NG-Firewall/internal/malware"
+	"github.com/piwi3910/NG-Firewall/internal/model"
 )
 
 // Mark is the bit of the packet mark on the connection between the two halves
@@ -57,6 +58,13 @@ type Settings struct {
 
 	// Scan is there while a policy has files scanned for malware.
 	Scan *malware.Settings `json:"scan,omitempty"`
+	// Company has what services have to be told so that they only accept
+	// accounts of the company.
+	Company []model.HostHeaders `json:"company,omitempty"`
+	// AiGateway is the socket where the AI gateway takes requests that were not
+	// sent to it, and StopAi says to refuse them while it is away.
+	AiGateway string `json:"aiGateway,omitempty"`
+	StopAi    bool   `json:"stopAi,omitempty"`
 
 	ExceptHosts   []string `json:"exceptHosts"`
 	DecryptAll    bool     `json:"decryptAll"`
@@ -76,6 +84,9 @@ type Policy struct {
 	// Scan says whether files are scanned for malware, and then stopped.
 	Scan api.AntivirusMode `json:"scan,omitempty"`
 	Log  bool              `json:"log"`
+	// Ai and Company say which requests are changed on their way.
+	Ai      api.PolicyAi `json:"ai,omitempty"`
+	Company bool         `json:"company,omitempty"`
 	// Learn4 and Learn6 are the kernel's lists for the sources, if any.
 	Learn4 string `json:"learn4,omitempty"`
 	Learn6 string `json:"learn6,omitempty"`

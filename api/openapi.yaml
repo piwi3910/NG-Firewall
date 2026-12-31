@@ -12,7 +12,9 @@ info:
     The Config schema also defines the command line. `x-cli-name` is the word used there,
     `x-cli-key` is the property that identifies an entry in a list, and `x-ref` names the
     collections whose keys are offered as completions. `x-cli-omit` leaves out properties where
-    a schema is used again, such as `zones` or `routing.routerId`.
+    a schema is used again, such as `zones` or `routing.routerId`. `x-legacy` marks parts from
+    before policies held everything. The firewall still reads them and turns them into policies,
+    so an answer never has them.
 
     Where a property has `x-object`, the name of an address object can stand for its `address`,
     `network` or `host`. Only static objects, groups of them and names from the address plan
@@ -1866,7 +1868,8 @@ paths:
     post:
       operationId: checkUpdates
       tags: [updates]
-      summary: Look for a newer version now
+      summary: Look for newer versions now
+      description: Asks for releases of the firewall and its modules, packages of Debian, and images of containers. If that takes long, the answer says that it goes on
       responses:
         '200':
           description: Answer
@@ -1890,7 +1893,8 @@ paths:
               type: object
               required: [source]
               properties:
-                source: { type: string, enum: [uploaded, online, held], description: 'The uploaded file, the newer version found online, or the one with security fixes that the channel leaves out' }
+                source: { type: string, enum: [uploaded, online, held, base-os, module], description: 'The uploaded file, the newer version found online, the one with security fixes that the channel leaves out, newer parts of Debian, or the update of a module' }
+                name: { type: string, description: 'The module to update, such as ips' }
                 restart: { type: boolean, description: 'If it needs a restart, restart into it when it is installed' }
                 complete: { type: boolean, description: 'Also bring newer parts of Debian, such as the kernel. That always needs a restart. It is allowed for the running version too' }
       responses:
@@ -2111,6 +2115,21 @@ paths:
             application/json:
               schema: { $ref: '#/components/schemas/Draft' }
         default: { $ref: '#/components/responses/Error' }
+  /containers/{name}/update:
+    post:
+      operationId: updateContainer
+      tags: [configuration]
+      summary: Give a container in the draft the newer image that was found
+      description: The image is named with its digest, so an earlier configuration brings the earlier image back
+      parameters:
+        - { name: name, in: path, required: true, schema: { type: string }, description: Name of the container }
+      responses:
+        '200':
+          description: The draft with the newer image
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Draft' }
+        default: { $ref: '#/components/responses/Error' }
   /installed-apps/{name}/update:
     post:
       operationId: updateInstalledApp
@@ -2174,6 +2193,44 @@ paths:
           content:
             application/json:
               schema: { $ref: '#/components/schemas/DnsFilterStatus' }
+        default: { $ref: '#/components/responses/Error' }
+  /status/visitors:
+    get:
+      operationId: getVisitors
+      tags: [status]
+      summary: Visitors of published servers who are signed in
+      description: Those who may not manage users only see themselves.
+      responses:
+        '200':
+          description: Visitors, the newest first
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: '#/components/schemas/Visitor' }
+        default: { $ref: '#/components/responses/Error' }
+  /status/visitors/{user}:
+    delete:
+      operationId: endVisitor
+      tags: [status]
+      summary: Sign a visitor out everywhere
+      description: The next request gets the sign-in page. A connection that stays open, such as a WebSocket, can go on until it ends.
+      parameters:
+        - { name: user, in: path, required: true, schema: { type: string } }
+      responses:
+        '204': { description: Signed out }
+        default: { $ref: '#/components/responses/Error' }
+  /status/ai-gateway:
+    get:
+      operationId: getAiGatewayStatus
+      tags: [status]
+      summary: What the AI gateway does now
+      responses:
+        '200':
+          description: Answer
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/AiGatewayStatus' }
         default: { $ref: '#/components/responses/Error' }
   /status/dns-finds:
     get:
@@ -2748,6 +2805,19 @@ components:
         tokens:
           type: array
           items: { $ref: '#/components/schemas/TokenStatus' }
+    Visitor:
+      type: object
+      required: [user, address, since, until, servers]
+      properties:
+        user: { type: string }
+        source: { type: string, description: Outside sign-in service. Missing for a password on this firewall }
+        address: { type: string, description: Where the visitor signed in from }
+        since: { type: string, format: date-time }
+        until: { type: string, format: date-time }
+        servers:
+          type: array
+          description: Policies whose servers the visitor can reach
+          items: { type: string }
     AuditEntry:
       type: object
       required: [time, user, action, ok]
@@ -3006,6 +3076,10 @@ components:
           type: array
           description: What has to be fixed before this draft can be committed
           items: { $ref: '#/components/schemas/Problem' }
+        serverZones:
+          type: object
+          description: 'For policies that send traffic to servers without naming a zone, the zone where the servers are. A policy is missing where nothing tells'
+          additionalProperties: { type: string }
     DraftUpdate:
       type: object
       required: [revision, config]
@@ -3192,7 +3266,7 @@ components:
         matches:
           type: integer
           format: int64
-          description: New connections that matched
+          description: 'New connections that matched. A policy is missing where this is not known, such as when several share a port of the firewall'
     RouteTable:
       type: object
       required: [total, routes]
@@ -3511,9 +3585,10 @@ components:
         kind: { $ref: '#/components/schemas/EventKind' }
         action:
           type: string
-          enum: [allow, deny, reject, alert, block]
-          description: What happened to the traffic. An alert lets it pass
+          enum: [allow, deny, reject, continue, alert, block]
+          description: What happened to the traffic. An alert lets it pass, and continue leaves the decision to the policies below
         policy: { type: string, description: Policy that decided about the connection. Missing when no policy matched }
+        keyword: { type: string, description: Keyword of the policy that wrote this entry }
         in: { type: string, description: Interface where the traffic came in }
         out: { type: string, description: Interface where the traffic leaves }
         protocol: { type: string }
@@ -3541,7 +3616,6 @@ components:
         list: { type: string, description: Address object of threat blocking that has the address }
         listed: { type: string, enum: [source, destination], description: Which of the two addresses is on the list }
         event: { type: string, description: 'Kind of a system event, such as firewall-offline' }
-        keyword: { type: string, description: Keyword of the policy that wrote this entry }
         name: { type: string, description: What a system event is about }
         text: { type: string, description: What happened }
         service: { type: string, description: Published service that the request was for }
@@ -4299,6 +4373,15 @@ components:
         screens: { type: boolean, description: Whether the screens of the filter answer }
         settled: { type: boolean, description: Whether the filter uses the settings of the running configuration }
         error: { type: string, description: What is wrong }
+    AiGatewayStatus:
+      type: object
+      required: [enabled, working, screens]
+      properties:
+        enabled: { type: boolean, description: Whether the running configuration has the gateway }
+        working: { type: boolean, description: Whether programs get answers through it now }
+        screens: { type: boolean, description: Whether the usage screens answer }
+        settled: { type: boolean, description: Whether the gateway uses the settings of the running configuration }
+        error: { type: string, description: What is wrong }
     CertificateStatus:
       type: object
       required: [name, domains, state]
@@ -4457,6 +4540,36 @@ components:
         newer: { type: boolean, description: It is newer than every version on this firewall }
         security: { type: boolean, description: It fixes security problems that the running version has }
         restart: { type: string, description: Why its makers want a restart into it }
+        module: { type: string, description: 'It is only for this module, such as ips' }
+    UpdatePackage:
+      type: object
+      required: [name, to]
+      properties:
+        name: { type: string }
+        from: { type: string, description: The version now. Missing for a package that others need from now on }
+        to: { type: string }
+        security: { type: boolean, description: Debian published it as a security fix }
+    UpdatePart:
+      type: object
+      description: Something with updates of its own
+      required: [kind, name, title, version]
+      properties:
+        kind:
+          type: string
+          enum: [firewall, base-os, module, container]
+          description: 'The firewall itself, Debian with the kernel, a module such as the DNS filter, or a container of the user'
+        name: { type: string, description: 'Such as dns-filter, or the name of a container' }
+        title: { type: string }
+        version: { type: string, description: What runs now }
+        newer: { type: string, description: 'What can be installed, such as a version. Missing if there is nothing newer' }
+        ready: { type: string, description: What is installed on the other partition and waits for a restart }
+        security: { type: boolean, description: It has security fixes }
+        restart: { type: string, description: Why it needs a restart. Missing if traffic goes on }
+        size: { type: integer, format: int64, description: Bytes to download }
+        notes: { type: string, description: What is new }
+        packages: { type: array, items: { $ref: '#/components/schemas/UpdatePackage' }, description: The newer packages of Debian }
+        checked: { type: string, format: date-time, description: When the firewall last looked }
+        error: { type: string, description: Why looking for something newer did not work }
     InstalledSystem:
       type: object
       required: [name, version, installed, state]
@@ -4507,9 +4620,14 @@ components:
         undone: { type: string, description: Why the firewall returned to its first drive }
     UpdateStatus:
       type: object
-      required: [supported, systems]
+      required: [supported, systems, parts]
       properties:
         supported: { type: boolean, description: This firewall can update itself }
+        parts:
+          type: array
+          description: Everything that has updates of its own
+          items: { $ref: '#/components/schemas/UpdatePart' }
+        checking: { type: boolean, description: The firewall is looking for newer versions now }
         systems:
           type: array
           items: { $ref: '#/components/schemas/InstalledSystem' }
@@ -4529,7 +4647,7 @@ components:
             error: { type: string, description: The work ended with this error }
         waiting:
           type: object
-          description: Newer parts of Debian that the running version does not have yet, because they need a restart
+          description: Newer parts of Debian in the update that was installed, which the running version does not have. Missing once the firewall has asked Debian itself
           required: [packages, since]
           properties:
             packages: { type: array, items: { type: string } }
@@ -4543,6 +4661,8 @@ components:
             from: { type: string, description: The version before }
             undone: { type: boolean, description: It did not work and the version before is back }
             live: { type: boolean, description: The firewall did not restart }
+            baseOs: { type: boolean, description: Only parts of Debian changed }
+            module: { type: string, description: Only this module changed }
             reason: { type: string }
             time: { type: string, format: date-time }
     Updates:
@@ -4553,7 +4673,7 @@ components:
           type: string
           enum: [releases, major, security, nightly]
           description: |
-            Which versions to offer. Releases is every release, major only the first of each major version, such
+            Which versions of the firewall to offer. Debian and modules do not depend on it. Releases is every release, major only the first of each major version, such
             as 3.0.0, security only releases with security fixes for the version in use, such as 2.1.4 for 2.1.3,
             and nightly also what was built last night. Empty means releases
         checkTime: { type: string, x-cli-name: check-time, description: 'When to look, in the local time of the firewall, such as 02:00. Empty means once a day at no fixed time' }
@@ -4568,7 +4688,8 @@ components:
           description: |
             What happens by itself at the time for installing. Install installs a newer version, without a restart
             if that is possible. One that needs a restart is prepared, and you restart into it. Restart also does
-            that, which interrupts all traffic for a few minutes, and once parts of Debian have waited for 30 days.
+            that, which interrupts all traffic for a few minutes. Updates of modules are installed too, and parts of
+            Debian once they have waited for 30 days, or 7 days with security fixes.
             Empty means that you are only told
         installTime: { type: string, x-cli-name: install-time, description: 'When to install by itself, in the local time of the firewall, such as 03:30' }
         installDays:
@@ -4625,11 +4746,44 @@ components:
           x-cli-name: policy
           x-cli-key: name
           x-cli-ordered: true
-          description: Rules for traffic between zones. The first match decides; no match is denied
+          description: What happens to traffic. The first match decides; no match is denied
           items: { $ref: '#/components/schemas/Policy' }
+        standards:
+          type: array
+          x-cli-name: standard
+          x-cli-key: name
+          x-cli-ordered: true
+          description: What holds between two zones where a policy says nothing else. For each setting, the first standard that has it decides
+          items: { $ref: '#/components/schemas/Standard' }
+        ruleSets:
+          type: array
+          x-cli-name: rule-set
+          x-cli-key: name
+          description: Policies to use in several places. A policy with the action apply runs them between its own zones
+          items: { $ref: '#/components/schemas/RuleSet' }
+        timeRanges:
+          type: array
+          x-cli-name: time-range
+          x-cli-key: name
+          description: Named times, such as school days, for policies that only hold then. Schedules are something else, they run actions
+          items: { $ref: '#/components/schemas/TimeRange' }
+        serverPools:
+          type: array
+          x-cli-name: server-pool
+          x-cli-key: name
+          description: Inside servers that share work. Policies send traffic to them through the reverse proxy and load balancer
+          items: { $ref: '#/components/schemas/ServerPool' }
+        networkTranslations:
+          type: array
+          x-cli-name: network-translation
+          x-cli-key: name
+          x-cli-ordered: true
+          description: Translate whole networks one to one, in both directions
+          items: { $ref: '#/components/schemas/NetworkTranslation' }
         sourceNat:
           type: array
           x-cli-name: source-nat
+          x-legacy: true
           x-cli-key: name
           x-cli-ordered: true
           description: Replace the sender's address, such as to share one internet address
@@ -4637,6 +4791,7 @@ components:
         destinationNat:
           type: array
           x-cli-name: destination-nat
+          x-legacy: true
           x-cli-key: name
           x-cli-ordered: true
           description: Port forwarding. A policy must also allow the traffic to the inside address
@@ -4650,6 +4805,7 @@ components:
         policyRoutes:
           type: array
           x-cli-name: route-policy
+          x-legacy: true
           x-cli-key: name
           x-cli-ordered: true
           description: Send chosen traffic another way than the routing table says. The first match decides
@@ -4778,6 +4934,8 @@ components:
         ips: { $ref: '#/components/schemas/Ips' }
         antivirus: { $ref: '#/components/schemas/Antivirus' }
         dnsFilter: { $ref: '#/components/schemas/DnsFilter' }
+        aiGateway: { $ref: '#/components/schemas/AiGateway' }
+        companyAccounts: { $ref: '#/components/schemas/CompanyAccounts' }
         decryption: { $ref: '#/components/schemas/Decryption' }
         guestAccess: { $ref: '#/components/schemas/GuestAccess' }
         threatBlocking: { $ref: '#/components/schemas/ThreatBlocking' }
@@ -4813,6 +4971,7 @@ components:
         publishedServices:
           type: array
           x-cli-name: published-service
+          x-legacy: true
           x-cli-key: name
           description: Inside servers offered to other zones through the reverse proxy and load balancer
           items: { $ref: '#/components/schemas/PublishedService' }
@@ -5192,6 +5351,145 @@ components:
         port: { type: integer, minimum: 1024, maximum: 65535, description: Port of the bastion. Empty means 2222 }
         idleMinutes: { type: integer, minimum: 1, maximum: 10080, x-cli-name: idle-minutes, description: End a session without traffic after this time. Empty means never }
         recordingDays: { type: integer, minimum: 1, maximum: 3650, x-cli-name: recording-days, description: How long recordings are kept. Empty means 90 }
+    AiGateway:
+      type: object
+      x-cli-name: ai-gateway
+      description: |
+        One address on this firewall for programs that use AI services, such as Claude Code or your
+        own scripts. The firewall keeps the keys, and profiles say who may use which model and how much
+      properties:
+        enabled: { type: boolean, description: Run the gateway }
+        from:
+          type: array
+          x-ref: [zones]
+          description: Zones that may use the gateway. No policy is needed
+          items: { type: string }
+        port: { type: integer, minimum: 1024, maximum: 65535, description: Port of the gateway. Empty means 4000 }
+        providers:
+          type: array
+          x-cli-name: provider
+          x-cli-key: name
+          description: Services that answer, with your key for each
+          items: { $ref: '#/components/schemas/AiProvider' }
+        models:
+          type: array
+          x-cli-name: model
+          x-cli-key: name
+          description: Models that programs can ask for
+          items: { $ref: '#/components/schemas/AiModel' }
+        profiles:
+          type: array
+          x-cli-name: profile
+          x-cli-key: name
+          x-cli-ordered: true
+          description: Who may use which models, and how much. The first match decides; no match is refused
+          items: { $ref: '#/components/schemas/AiProfile' }
+        onFailure:
+          type: string
+          enum: [allow, deny]
+          default: allow
+          x-cli-name: on-failure
+          description: 'What happens to requests that a policy sends here while the gateway does not run. Allow lets them go straight to the service. Empty means allow'
+    CompanyAccounts:
+      type: object
+      x-cli-name: company-accounts
+      description: |
+        Accounts that count as those of your company. Policies with company-accounts only let people
+        sign in with these. A service without an entry here stays as it is
+      properties:
+        google:
+          type: array
+          description: Domains of your Google Workspace, such as example.com
+          items: { type: string }
+        microsoft:
+          type: array
+          description: Domains or directory IDs of your Microsoft 365 tenants. Private Microsoft accounts are then refused too
+          items: { type: string }
+        microsoftDirectory: { type: string, x-cli-name: microsoft-directory, description: Directory ID of your own tenant. Microsoft writes refused sign-ins to the log there }
+        chatgpt:
+          type: array
+          description: IDs of your ChatGPT Enterprise workspaces
+          items: { type: string }
+        openai:
+          type: array
+          description: 'IDs of your organizations for the OpenAI API, such as org-abc123'
+          items: { type: string }
+        claude:
+          type: array
+          description: 'IDs of your Claude organizations, for the website, the apps and the API'
+          items: { type: string }
+        slack:
+          type: array
+          description: 'IDs of your Slack workspaces or organizations, such as T0123ABCD. The first is the one that asks'
+          items: { type: string }
+    AiProvider:
+      type: object
+      required: [name, type]
+      properties:
+        name: { $ref: '#/components/schemas/Name' }
+        description: { type: string, description: Free text }
+        type:
+          type: string
+          enum: [anthropic, openai, gemini, openrouter, mistral, groq, deepseek, xai, other]
+          default: anthropic
+          description: The service. Choose other for a server of your own or another service that understands the OpenAI format, such as Ollama or vLLM
+        address: { type: string, description: 'Address of the service, such as http://192.168.1.20:11434/v1. Only needed for the type other' }
+        key: { type: string, format: password, description: API key of your account there. It never leaves the firewall except to this service }
+    AiModel:
+      type: object
+      required: [name]
+      properties:
+        name: { type: string, description: 'Name that programs ask for, such as claude-sonnet-5-6 or fast' }
+        description: { type: string, description: Free text }
+        targets:
+          type: array
+          x-cli-name: target
+          description: 'Who answers, as provider/model, such as anthropic/claude-sonnet-5-6. The next one is used when the one before it fails'
+          items: { type: string }
+    AiProfile:
+      type: object
+      required: [name]
+      properties:
+        name: { $ref: '#/components/schemas/Name' }
+        description: { type: string, description: Free text }
+        disabled: { type: boolean, description: Skip this profile }
+        users:
+          type: array
+          x-cli-name: user
+          x-ref: [users, groups]
+          description: Users and groups. Empty means anybody
+          items: { type: string }
+        sources:
+          type: array
+          x-cli-name: source
+          x-ref: [addresses]
+          description: Address objects. Empty means any device
+          items: { type: string }
+        models:
+          type: array
+          x-cli-name: model
+          x-ref: [aiGateway.models]
+          description: Models they may use. Empty means all
+          items: { type: string }
+        requestsPerMinute: { type: integer, minimum: 1, maximum: 100000, x-cli-name: requests-per-minute, description: 'Most requests in a minute, for all of them together' }
+        tokensPerMinute: { type: integer, minimum: 1, maximum: 100000000, x-cli-name: tokens-per-minute, description: 'Most tokens in a minute, for all of them together' }
+        budget: { $ref: '#/components/schemas/AiBudget' }
+        mask:
+          type: array
+          description: Personal data to replace in requests before a service gets them. Keys are API keys and private keys
+          items: { type: string, enum: [emails, cards, accounts, keys] }
+        replaceKey: { type: boolean, x-cli-name: replace-key, description: 'Also use your keys, and the models of the gateway, for requests that a policy sends here. Otherwise each program pays with its own key' }
+    AiBudget:
+      type: object
+      description: Most that everybody in this profile may use together. Requests are refused after that until the next period
+      properties:
+        period:
+          type: string
+          enum: [day, week, month]
+          default: month
+          description: How often it starts again. Empty means each month
+        tokens: { type: integer, format: int64, minimum: 1, description: 'Most tokens, of questions and answers together' }
+        dollars: { type: integer, minimum: 1, maximum: 1000000, description: 'Most US dollars. Only models with a known price count' }
     Radius:
       type: object
       description: |
@@ -5320,6 +5618,7 @@ components:
           x-cli-name: session-hours
           description: How long a sign-in lasts. Empty means 12
         url: { type: string, description: 'Address of this web interface as browsers know it, such as https://fw.example.com. Outside services send users back there' }
+        visitorHost: { type: string, x-cli-name: visitor-host, description: 'Name where visitors of published servers sign in, such as login.example.com. One sign-in there counts for all of them. The name needs a certificate of a policy with sign-in on port 443, and must lead to the same address. Empty means that visitors sign in at each name separately' }
         providers:
           type: array
           x-cli-name: provider
@@ -5902,8 +6201,8 @@ components:
         name: { $ref: '#/components/schemas/Name' }
         description: { type: string, description: Free text }
         disabled: { type: boolean, description: Skip this policy }
-        from: { type: string, x-ref: [zones], default: '', description: Zone where the traffic comes in }
-        to: { type: string, x-ref: [zones], x-cli-values: [firewall], default: '', description: 'Zone where the traffic leaves, or firewall for traffic to the firewall itself. Such policies come before the access settings of the zone' }
+        from: { type: string, x-ref: [zones], default: '', description: Zone where the traffic comes in. Only with the action continue it can be empty, for any }
+        to: { type: string, x-ref: [zones], x-cli-values: [firewall], default: '', description: 'With send-to, the zone of the servers, which can be empty. Zone where the traffic leaves, or firewall for traffic to the firewall itself. Such policies come before the access settings of the zone' }
         sources:
           type: array
           x-cli-name: source
@@ -5920,13 +6219,13 @@ components:
           type: array
           x-cli-name: destination
           x-ref: [addresses]
-          description: Address objects the traffic goes to. Empty means any
+          description: 'Address objects the traffic goes to. Empty means any. With send-to, the addresses of the firewall that the sender uses'
           items: { type: string }
         services:
           type: array
           x-cli-name: service
           x-ref: [services]
-          description: Service objects. Empty means any
+          description: 'Service objects. Empty means any. With send-to, the ports that the sender uses'
           items: { type: string }
         apps:
           type: array
@@ -5940,12 +6239,19 @@ components:
           x-ref: [tags]
           description: Tags of the traffic, one of them. Empty means any
           items: { type: string }
+        during: { type: array, x-ref: [timeRanges], description: 'Time ranges in which this policy holds, one of them. Outside those it is skipped, and what it allowed is judged again. Empty means always', items: { type: string } }
         setTag: { type: string, x-cli-name: set-tag, x-ref: [tags], description: 'Tag for the connections that match, in place of the one they have. The way out is chosen before, so use a tagging rule for that' }
         action:
           type: string
-          enum: [allow, deny, reject]
+          enum: [allow, deny, reject, continue, apply]
           default: deny
-          description: Deny drops silently, reject tells the sender
+          description: 'Apply runs the policies of a rule set here and then goes on with the policies below. Deny drops silently, reject tells the sender. Continue leaves the decision to the policies below. It only sets the way out, the sender or the server, or writes to the log'
+        ruleSet: { type: string, x-cli-name: rule-set, x-ref: [ruleSets], description: 'Rule set to apply here, for the action apply' }
+        sendTo: { $ref: '#/components/schemas/SendTo' }
+        webFirewall: { $ref: '#/components/schemas/PolicyWebFirewall' }
+        signIn: { $ref: '#/components/schemas/VisitorSignIn' }
+        wayOut: { $ref: '#/components/schemas/PolicyWayOut' }
+        sender: { $ref: '#/components/schemas/PolicySender' }
         addSourceTo:
           type: string
           x-cli-name: add-source-to
@@ -5958,10 +6264,172 @@ components:
           maximum: 525600
           description: How long the source is remembered after its last matching connection. Empty means 60
         log: { type: boolean, description: Write a log entry for each new connection }
+        logKeyword: { type: string, x-cli-name: log-keyword, description: 'Word of your own that comes with the log entries, to find them by' }
         ips: { $ref: '#/components/schemas/IpsMode' }
         antivirus: { $ref: '#/components/schemas/AntivirusMode' }
         tls: { $ref: '#/components/schemas/PolicyTls' }
+        ai:
+          type: string
+          enum: [gateway, gateway-only]
+          description: 'What happens to requests that programs send to known AI services. With gateway, they go through the AI gateway, with the key of the program. With gateway-only, all other AI services and websites are refused as well. Devices have to trust the certificate of this firewall. Empty means nothing special'
+        companyAccounts: { type: boolean, x-cli-name: company-accounts, description: 'Only let people sign in to Google, Microsoft, ChatGPT, Claude and Slack with the accounts under company-accounts. Devices have to trust the certificate of this firewall' }
         decrypt: { type: boolean, description: 'Earlier way to write tls open. Use tls instead' }
+    SendTo:
+      type: object
+      x-cli-name: send-to
+      description: Send the traffic to inside servers instead, to one address or to a pool
+      properties:
+        address: { type: string, x-ref: [addresses], x-object: address, description: Inside IPv4 or IPv6 address to forward to }
+        port: { type: string, description: 'Port at the address, such as 8080. Empty keeps the original' }
+        pool: { type: string, x-ref: [serverPools], description: Servers that share the work. The firewall answers for them }
+        mode:
+          type: string
+          enum: [https, http, tls, tls-passthrough, tcp]
+          description: |
+            For a pool. https and http look at each request and can share a port by host name. tls
+            removes the encryption from any other protocol. tls-passthrough chooses by host name and
+            leaves the encryption alone. tcp forwards everything. Empty means https with a
+            certificate and tcp without
+        certificate: { type: string, x-ref: [certificates], description: Certificate to show, for https and tls }
+        hostNames:
+          type: array
+          x-cli-name: host-name
+          description: Names it answers to, such as www.example.com or *.example.com. Empty means any
+          items: { type: string }
+        path: { type: string, description: 'Only requests below this path, such as /shop, for https and http' }
+        redirectHttp: { type: boolean, x-cli-name: redirect-http, description: Also listen on port 80 and send visitors to https }
+    PolicyWebFirewall:
+      type: object
+      x-cli-name: web-firewall
+      description: Look for attacks in the requests, such as SQL injection. Needs a pool with https or http
+      properties:
+        mode: { $ref: '#/components/schemas/WebFirewallMode' }
+        profile: { type: string, x-ref: [webFirewall.profiles], description: How to look. Empty means the first level without exceptions }
+    VisitorSignIn:
+      type: object
+      x-cli-name: sign-in
+      description: 'Visitors sign in at the firewall before they reach the servers. Needs a pool with https. The users of the policy say who may enter, and without any that is everyone who can sign in here'
+      properties:
+        enabled: { type: boolean, description: Ask visitors to sign in }
+        openPaths:
+          type: array
+          x-cli-name: open-path
+          description: 'Paths that work without signing in, with everything below them, such as /api/webhook. For apps and services that cannot show a sign-in page'
+          items: { type: string }
+    PolicyWayOut:
+      type: object
+      x-cli-name: way-out
+      description: 'Send the traffic another way than the routing table says. Without destinations this is only for what the default route reaches, so other inside networks stay reachable'
+      properties:
+        gateway: { type: string, x-ref: [addresses], x-object: address, description: Next router. Leave it empty for an interface that knows its own }
+        interface: { type: string, x-ref: [interfaces], description: 'Interface to leave through, for tunnels, PPPoE and DHCP' }
+        lines:
+          type: array
+          x-cli-name: line
+          x-ref: [sdwan.lines]
+          description: 'SD-WAN lines to choose from, instead of a gateway or interface. Traffic to other sites uses the tunnels over these lines. Over lines that are an interface, IPv6 traffic to the internet is only steered with strict, because its addresses belong to one provider'
+          items: { type: string }
+        site: { type: string, x-ref: [sdwan.sites], description: 'Hub that all this traffic goes through, such as to use its internet connection. Without lines, all lines can carry it' }
+        prefer: { type: string, enum: [order, latency, jitter, loss, share], description: 'How to choose between the lines that are good enough. Empty means the first in the list. Share divides the connections by the weight of the lines' }
+        quality: { type: string, x-ref: [sdwan.qualities], description: What a line must offer. A line that does not is only used when no other does }
+        normal: { type: boolean, description: Follow the routing table, as an exception to the policies below and the standards }
+        strict: { type: boolean, description: Drop the traffic while this way out is down. Otherwise it follows the routing table meanwhile }
+    PolicySender:
+      type: object
+      description: The sender that the other side sees
+      properties:
+        use:
+          type: string
+          enum: [outgoing, address, keep]
+          description: 'Outgoing is the address of the port where the traffic leaves, address is the one given here, keep leaves the sender as it is'
+        address: { type: string, x-ref: [addresses], x-object: address, description: IPv4 or IPv6 address to use }
+        ipv6: { type: boolean, description: 'Outgoing also for IPv6. Only for connections that give no prefix for the inside networks, such as a backup line' }
+    RuleSet:
+      type: object
+      required: [name, policies]
+      properties:
+        name: { $ref: '#/components/schemas/Name' }
+        description: { type: string, description: Free text }
+        policies:
+          type: array
+          x-cli-name: policy
+          x-cli-key: name
+          x-cli-ordered: true
+          description: Like the other policies. An empty zone is that of the place where the set is applied. Otherwise the policy only counts where the zones are the same
+          items: { $ref: '#/components/schemas/Policy' }
+    TimeRange:
+      type: object
+      required: [name, periods]
+      properties:
+        name: { $ref: '#/components/schemas/Name' }
+        description: { type: string, description: Free text }
+        periods:
+          type: array
+          x-cli-name: period
+          x-cli-key: name
+          description: Times of the week, in the time zone of the firewall. The range holds in each of them
+          items: { $ref: '#/components/schemas/TimePeriod' }
+    TimePeriod:
+      type: object
+      required: [name]
+      properties:
+        name: { $ref: '#/components/schemas/Name' }
+        days:
+          type: array
+          x-cli-name: day
+          description: Days on which it starts. Empty means every day
+          items: { type: string, enum: [monday, tuesday, wednesday, thursday, friday, saturday, sunday] }
+        start: { type: string, description: 'Such as 08:00. Empty means midnight' }
+        end: { type: string, description: 'Such as 15:30. A time before the start is on the next day. Empty means midnight at the end of the day' }
+    Standard:
+      type: object
+      required: [name, to]
+      properties:
+        name: { $ref: '#/components/schemas/Name' }
+        description: { type: string, description: Free text }
+        disabled: { type: boolean, description: Skip this standard }
+        from: { type: string, x-ref: [zones], description: Zone where the traffic comes in. Empty means any }
+        to: { type: string, x-ref: [zones], x-cli-values: [firewall], default: '', description: 'Zone where the traffic leaves, or firewall for traffic to the firewall itself' }
+        sender: { $ref: '#/components/schemas/PolicySender' }
+        wayOut: { $ref: '#/components/schemas/PolicyWayOut' }
+        ips: { $ref: '#/components/schemas/IpsMode' }
+        quiet: { type: boolean, description: Do not log what is blocked between these zones because no policy allows it }
+        logKeyword: { type: string, x-cli-name: log-keyword, description: 'Word of your own that comes with the log entries, to find them by' }
+    ServerPool:
+      type: object
+      required: [name, servers]
+      properties:
+        name: { $ref: '#/components/schemas/Name' }
+        description: { type: string, description: Free text }
+        servers:
+          type: array
+          x-cli-name: server
+          x-cli-key: name
+          description: Inside servers that share the work
+          items: { $ref: '#/components/schemas/PublishedServer' }
+        serverTls:
+          type: string
+          x-cli-name: server-tls
+          enum: [none, verify, no-verify]
+          description: Encryption to the servers. Verify needs a certificate that Debian trusts. Empty means none
+        balance:
+          type: string
+          enum: [round-robin, least-connections, source]
+          description: How to choose a server. Source keeps a visitor on one server by address. Empty means round-robin
+        sticky: { type: boolean, description: 'Keep a visitor on one server with a cookie, for https and http' }
+        healthPath: { type: string, x-cli-name: health-path, description: 'Path that must answer with 2xx or 3xx, such as /health, for https and http. Empty only checks if the server accepts connections' }
+        healthSeconds: { type: integer, minimum: 1, maximum: 3600, x-cli-name: health-seconds, description: Time between health checks. Empty means 5 }
+    NetworkTranslation:
+      type: object
+      required: [name, to, inside, outside]
+      properties:
+        name: { $ref: '#/components/schemas/Name' }
+        description: { type: string, description: Free text }
+        disabled: { type: boolean, description: Skip this translation }
+        from: { type: string, x-ref: [zones], description: Zone of the inside network. Empty means any }
+        to: { type: string, x-ref: [zones], default: '', description: Zone where the traffic leaves }
+        inside: { type: string, x-ref: [addresses], x-object: network, default: '', description: 'Network to translate one to one, such as fd00:1::/56. Each device keeps an address of its own, and can be reached under it' }
+        outside: { type: string, x-ref: [addresses], x-object: network, default: '', description: Network of the same size that others see instead of the inside prefix }
     SourceNat:
       type: object
       required: [name, to]
@@ -5971,6 +6439,8 @@ components:
         disabled: { type: boolean, description: Skip this rule }
         from: { type: string, x-ref: [zones], description: Zone where the traffic comes in. Empty means any }
         to: { type: string, x-ref: [zones], default: '', description: Zone where the traffic leaves }
+        during: { type: array, x-ref: [timeRanges], description: 'Set by policies', items: { type: string } }
+        users: { type: array, x-ref: [users, groups], description: Set by policies, items: { type: string } }
         sources:
           type: array
           x-cli-name: source
@@ -6008,6 +6478,8 @@ components:
         description: { type: string, description: Free text }
         disabled: { type: boolean, description: Skip this rule }
         from: { type: string, x-ref: [zones], default: '', description: Zone where the traffic comes in }
+        during: { type: array, x-ref: [timeRanges], description: 'Set by policies', items: { type: string } }
+        users: { type: array, x-ref: [users, groups], description: Set by policies, items: { type: string } }
         sources:
           type: array
           x-cli-name: source
@@ -6044,6 +6516,9 @@ components:
         description: { type: string, description: Free text }
         disabled: { type: boolean, description: Skip this policy route }
         from: { type: string, x-ref: [zones], default: '', description: Zone where the traffic comes in }
+        to: { type: string, x-ref: [zones], description: 'Set by policies: zone where the routing table sends it' }
+        during: { type: array, x-ref: [timeRanges], description: 'Set by policies', items: { type: string } }
+        users: { type: array, x-ref: [users, groups], description: Set by policies, items: { type: string } }
         sources:
           type: array
           x-cli-name: source
@@ -7608,8 +8083,8 @@ components:
         text: { type: string, maxLength: 200, description: Why }
     IpsMode:
       type: string
-      enum: [detect, block]
-      description: Look for attacks in allowed traffic. Detect only raises alerts, block also stops the connection. Needs ips enabled
+      enum: [detect, block, 'off']
+      description: 'Look for attacks in allowed traffic. Detect only raises alerts, block also stops the connection. Needs ips enabled. Off is for a policy that differs from the standard between its zones'
     App:
       type: object
       required: [name, domains]
@@ -8067,6 +8542,8 @@ components:
           x-ref: [zones]
           description: Zones that may use this service. No policy is needed
           items: { type: string }
+        after: { type: array, description: 'Set by policies: those that refuse traffic before', items: { type: string } }
+        logKeyword: { type: string, x-cli-name: log-keyword, description: Set by policies }
         sources:
           type: array
           x-cli-name: source
@@ -8111,11 +8588,19 @@ components:
         healthSeconds: { type: integer, minimum: 1, maximum: 3600, x-cli-name: health-seconds, description: Time between health checks. Empty means 5 }
         log: { type: boolean, description: Write a log entry for each request or connection }
         protection: { $ref: '#/components/schemas/WebFirewallProtection' }
+        signIn: { $ref: '#/components/schemas/VisitorSignIn' }
+        users: { type: array, x-ref: [users, groups], description: Set by policies, items: { type: string } }
     WebFirewall:
       type: object
       x-cli-name: web-firewall
-      description: Looks for attacks in requests to published services. Each service chooses its own protection
+      description: Looks for attacks in requests to web servers. Policies choose which requests, how strict and with which exceptions
       properties:
+        profiles:
+          type: array
+          x-cli-name: profile
+          x-cli-key: name
+          description: Ways to look for attacks, for use in policies
+          items: { $ref: '#/components/schemas/WebFirewallProfile' }
         onFailure:
           type: string
           enum: [allow, deny]
@@ -8136,6 +8621,28 @@ components:
       properties:
         mode:
           $ref: '#/components/schemas/WebFirewallMode'
+        level:
+          type: integer
+          minimum: 1
+          maximum: 4
+          description: 'How suspicious to be. Each level finds more attacks and also stops more normal requests. Empty means 1'
+        apps:
+          type: array
+          x-cli-name: app
+          description: Applications that run there, for their ready-made exceptions
+          items: { $ref: '#/components/schemas/WebFirewallApp' }
+        exceptions:
+          type: array
+          x-cli-name: exception
+          x-cli-key: name
+          description: Normal requests that were taken for an attack
+          items: { $ref: '#/components/schemas/WebFirewallRuleException' }
+    WebFirewallProfile:
+      type: object
+      required: [name]
+      properties:
+        name: { $ref: '#/components/schemas/Name' }
+        description: { type: string, description: Free text }
         level:
           type: integer
           minimum: 1

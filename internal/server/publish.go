@@ -115,7 +115,7 @@ func publishedStatus(names []string, stats string) []api.PublishedStatus {
 	out := []api.PublishedStatus{}
 	at := map[string]int{}
 	for i, n := range names {
-		at[render.ProxyBackend+n] = i
+		at[render.BackendOf(n)] = i
 		out = append(out, api.PublishedStatus{Name: n, Servers: []api.PublishedServerStatus{}})
 	}
 	r := csv.NewReader(strings.NewReader(strings.TrimPrefix(stats, "# ")))

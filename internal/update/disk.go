@@ -41,6 +41,7 @@ var shared = []volume{
 var own = []volume{
 	{"@platform-", "/var/lib/ngfw-platform", 0o700, "nodev"},
 	{"@dns-", "/var/lib/ngfw-dns", 0o755, "nosuid,nodev,noexec"},
+	{"@ai-", "/var/lib/ngfw-ai", 0o755, "nosuid,nodev,noexec"},
 }
 
 // The names of the systems, which are also those of their partitions.
@@ -296,8 +297,10 @@ func deleteSubvolume(path string) error {
 	return err
 }
 
-func versionOf(dir string) (string, error) {
-	return run("dpkg-query", "--admindir="+filepath.Join(dir, "var/lib/dpkg"), "-W", "-f", "${Version}", "ngfw")
+func versionOf(dir string) (string, error) { return packageVersion(dir, ours) }
+
+func packageVersion(dir, name string) (string, error) {
+	return run("dpkg-query", "--admindir="+filepath.Join(dir, "var/lib/dpkg"), "-W", "-f", "${Version}", name)
 }
 
 func freeSpace(dir string) (int64, error) {

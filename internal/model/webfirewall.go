@@ -55,6 +55,11 @@ func (v *checker) protection(s api.PublishedService, x api.WebFirewallProtection
 	case s.Mode != "https" && s.Mode != "http":
 		v.add(p("mode"), "Only https and http services can be protected, because the firewall cannot read the requests of others")
 	}
+	v.protects(x, p)
+}
+
+// protects checks how to look for attacks, as a profile says it.
+func (v *checker) protects(x api.WebFirewallProtection, p func(...string) []string) {
 	if n := x.Level; n != nil && (*n < 1 || *n > 4) {
 		v.add(p("level"), "The level must be between 1 and 4")
 	}

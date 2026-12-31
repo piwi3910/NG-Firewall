@@ -37,7 +37,7 @@ func InstallAndStart(ctx context.Context, start, all bool) error {
 	if r.Mirror != nil && r.Mirror.First != nil {
 		return errors.New("the drives are still being mirrored. Try again later")
 	}
-	m, err := unpack(func(done, size int64) { installing(int(done * 20 / max(size, 1))) })
+	m, err := unpack(UpdateFile, func(done, size int64) { installing(int(done * 20 / max(size, 1))) })
 	if err != nil {
 		return err
 	}
@@ -72,21 +72,32 @@ func InstallAndStart(ctx context.Context, start, all bool) error {
 // copy to the version of the update. The running system stays as it is.
 func (r root) installBeside(s State, m Manifest, why string) (name string, err error) {
 	name = other(r.system)
-	if err := r.copySystem(&s, name); err != nil {
+	debian, err := r.prepareBeside(&s, name)
+	if err != nil {
 		return "", err
 	}
 	installing(30)
 	version, err := r.installIn(name, m, func(p int) { installing(30 + p*65/100) })
 	if err != nil {
-		return "", err
+		return "", errors.Join(err, forget(r, &s))
 	}
 	if version != m.Version {
 		return "", fmt.Errorf("the update has version %s inside instead of %s", version, m.Version)
 	}
 	unix.Sync()
-	s.Systems = append(s.Systems, System{Name: name, Version: version, Installed: time.Now(), Reason: why})
+	s.Systems = append(slices.DeleteFunc(s.Systems, func(x System) bool { return x.Name == name }), System{Name: name, Version: version, Installed: time.Now(), Reason: why, Debian: debian})
 	s.Patches = 0
 	return name, errors.Join(s.save(), writeMenu(r, s.Systems))
+}
+
+// prepareBeside makes the other system a copy of the running one. If it already
+// waits for a restart it stays, so what was installed there comes along. The
+// result lists the newer parts of Debian that it has.
+func (r root) prepareBeside(s *State, name string) (debian []Package, err error) {
+	if x := s.ready(r.system); x != nil {
+		return x.Debian, nil
+	}
+	return nil, r.copySystem(s, name)
 }
 
 // copySystem fills the other partition with a copy of the running system, which
@@ -111,13 +122,13 @@ func (r root) copySystem(s *State, name string) (err error) {
 	return r.copyOwn(disk, name)
 }
 
-func unpack(progress func(done, all int64)) (Manifest, error) {
+func unpack(file string, progress func(done, all int64)) (Manifest, error) {
 	var m Manifest
 	keys, err := Keys(KeyDir)
 	if err != nil {
 		return m, err
 	}
-	f, err := os.Open(filepath.Join(Dir, UpdateFile))
+	f, err := os.Open(filepath.Join(Dir, file))
 	if err != nil {
 		return m, err
 	}
@@ -281,6 +292,12 @@ func installAt(at string, m Manifest, progress func(int)) (string, error) {
 	if err := apt("dist-upgrade"); err != nil {
 		return "", err
 	}
+	return completeAt(at, in, apt)
+}
+
+// completeAt does what follows after packages of a new system changed. It returns
+// the version of the firewall in it.
+func completeAt(at string, in inside, apt func(...string) error) (string, error) {
 	if err := apt("autoremove", "--purge"); err != nil {
 		return "", err
 	}
@@ -322,8 +339,8 @@ func (n inside) run(args ...string) error {
 	_ = w.Close()
 	sc := bufio.NewScanner(status)
 	for sc.Scan() {
-		// Such as pmstatus:ngfw:45.5:Installing ngfw
-		if f := strings.SplitN(sc.Text(), ":", 4); len(f) == 4 && f[0] == "pmstatus" {
+		// Such as pmstatus:ngfw:45.5:Installing ngfw, or dlstatus while downloading.
+		if f := strings.SplitN(sc.Text(), ":", 4); len(f) == 4 && (f[0] == "pmstatus" || f[0] == "dlstatus") {
 			if p, err := strconv.ParseFloat(f[2], 64); err == nil {
 				n.progress(int(p))
 			}

@@ -18,7 +18,7 @@ cat >/target/etc/apt/sources.list.d/ngfw-install.list <<LIST
 deb [trusted=yes] file:/opt/ngfw-packages ./
 LIST
 in-target apt-get update
-in-target apt-get install -y --no-install-recommends ngfw ngfw-platform ngfw-ips ngfw-antivirus ngfw-dns-filter openssh-server
+in-target apt-get install -y --no-install-recommends ngfw ngfw-platform ngfw-ips ngfw-antivirus ngfw-dns-filter ngfw-ai-gateway openssh-server
 rm -rf /target/opt/ngfw-packages /target/etc/apt/sources.list.d/ngfw-install.list
 cat >/target/etc/apt/sources.list <<LIST
 deb http://deb.debian.org/debian trixie main non-free-firmware

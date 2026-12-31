@@ -38,7 +38,7 @@ func config(t *testing.T, commands string) model.Config {
 		}
 		ws, err := conf.Split(l)
 		if err == nil {
-			err = conf.Set(x, ws)
+			err = conf.SetOlder(x, ws)
 		}
 		if err != nil {
 			t.Fatalf("%s: %v", l, err)

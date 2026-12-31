@@ -58,11 +58,17 @@ function near(network: string, address: string) {
   return !network.includes(":") && !address.includes(":") && Math.floor(bits(own!) / size) === Math.floor(bits(address) / size);
 }
 
-function set(p: Policy, way: "none" | "check" | "open" | "own-servers") {
+/** How the standard for the zones of a policy looks for attacks, if it does. */
+const standardIps = (c: Config, p: Policy) => {
+  const mode = c.standards?.find((s) => !s.disabled && s.ips && (!s.from || s.from === p.from) && s.to === p.to)?.ips;
+  return mode === "off" ? undefined : mode;
+};
+
+function set(c: Config, p: Policy, way: "none" | "check" | "open" | "own-servers") {
   if (way === "none") delete p.tls;
   else p.tls = way;
   // Without this, nothing reads what is opened.
-  if ((way === "open" || way === "own-servers") && !p.ips && !(way === "open" && p.antivirus)) p.ips = "detect";
+  if ((way === "open" || way === "own-servers") && (!p.ips || p.ips === "off") && !(way === "open" && p.antivirus)) p.ips = standardIps(c, p) ?? "detect";
 }
 
 /** Policies to the internet follow the choice. Guests cannot be asked to install a certificate, so theirs stay closed. */
@@ -73,7 +79,7 @@ function choose(c: Config, way: Way) {
   const guests = new Set(c.guestAccess?.zones ?? []);
   const all = passing(c).filter((p) => out.has(p.to) && !out.has(p.from));
   const chosen = all.filter((p) => p.tls === "check" || p.tls === "open");
-  for (const p of chosen.length ? chosen : all.filter((p) => !p.disabled)) set(p, way === "open" && guests.has(p.from) ? "check" : way);
+  for (const p of chosen.length ? chosen : all.filter((p) => !p.disabled)) set(c, p, way === "open" && guests.has(p.from) ? "check" : way);
 }
 
 function Step({ number, done, title, children }: { number: number; done?: boolean; title: string; children: ReactNode }) {
@@ -108,7 +114,7 @@ export function Decryption() {
   const { config } = draft.data;
   const s = live.data;
   const shared = scope.kind === "shared";
-  const used = passing(config).filter((p) => p.tls && !p.disabled);
+  const used = passing(config).filter((p) => (p.tls || p.ai || p.companyAccounts) && !p.disabled);
   const opens = used.filter((p) => p.tls === "open");
   const servers = used.some((p) => p.tls === "own-servers");
   const on = !!config.decryption?.enabled;
@@ -213,7 +219,7 @@ export function Decryption() {
             { value: "open", label: "Open" },
             { value: "own-servers", label: "Own servers" },
           ]}
-          onChange={set}
+          onChange={(p, v, c) => set(c, p, v)}
         />
       )}
       <Panel title="Connections to your own servers" className="mb-6">
@@ -221,7 +227,7 @@ export function Decryption() {
           <p>Visitors from the internet cannot be asked to install a certificate, and need not: the firewall uses the certificate of your server itself.</p>
           <ul className="list-disc space-y-1.5 pl-5">
             <li>
-              For websites, <Link to="/published">publish the service</Link>. The firewall then also inspects the requests with its web application firewall.
+              For websites, let the policy send visitors to a <Link to="/server-pools">server pool</Link>. The firewall then also inspects the requests with its web application firewall.
             </li>
             <li>
               For servers behind a port forward, add their certificate and key under <Link to="/certificates">Certificates</Link>, and choose Own servers above for the policy that lets visitors in.

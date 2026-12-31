@@ -16,6 +16,7 @@ import (
 	"time"
 
 	"github.com/piwi3910/NG-Firewall/internal/accelerate"
+	"github.com/piwi3910/NG-Firewall/internal/aigateway"
 	"github.com/piwi3910/NG-Firewall/internal/alert"
 	"github.com/piwi3910/NG-Firewall/internal/api"
 	"github.com/piwi3910/NG-Firewall/internal/assistant"
@@ -53,6 +54,7 @@ import (
 	"github.com/piwi3910/NG-Firewall/internal/traffic"
 	"github.com/piwi3910/NG-Firewall/internal/update"
 	"github.com/piwi3910/NG-Firewall/internal/ups"
+	"github.com/piwi3910/NG-Firewall/internal/visitors"
 	"github.com/piwi3910/NG-Firewall/internal/vpn"
 	"github.com/piwi3910/NG-Firewall/internal/webfirewall"
 )
@@ -112,6 +114,8 @@ type Server struct {
 	Updates *update.Manager
 	// Ips feeds the intrusion prevention engines.
 	Ips *ips.Manager
+	// AiGateway gives the AI gateway its settings and shows its screens.
+	AiGateway *aigateway.Manager
 	// DnsFilter gives the DNS filter its settings and shows its screens.
 	DnsFilter *dnsfilter.Manager
 	// Mobile runs the 4G and 5G connections.
@@ -129,8 +133,12 @@ type Server struct {
 	Threats *threats.Manager
 	// WebFirewall knows what happens to requests for published services.
 	WebFirewall *webfirewall.Manager
+	// Keywords knows the words that policies put in the log.
+	Keywords *Keywords
 	// Guests lets guest devices through that signed in.
 	Guests *guests.Manager
+	// Visitors asks people to sign in before they reach published servers.
+	Visitors *visitors.Manager
 	// Quarantine cuts off devices that attack others.
 	Quarantine *quarantine.Manager
 	// Power restarts or stops the machine. Nil where that is not ours to do.
@@ -264,6 +272,7 @@ func (s *Server) Handler(local bool) http.Handler {
 	mux.HandleFunc("/api/", func(w http.ResponseWriter, _ *http.Request) {
 		writeError(w, fail(http.StatusNotFound, "There is no such address in the API"))
 	})
+	mux.Handle(aigateway.ScreensPath, s.identify(local, http.HandlerFunc(s.aiScreens)))
 	mux.Handle(dnsfilter.ScreensPath, s.identify(local, http.HandlerFunc(s.filterScreens)))
 	if s.web != nil {
 		mux.Handle("/", s.static())

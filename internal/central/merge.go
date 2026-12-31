@@ -13,6 +13,7 @@ import (
 	"reflect"
 	"slices"
 
+	"github.com/piwi3910/NG-Firewall/internal/api"
 	"github.com/piwi3910/NG-Firewall/internal/conf"
 	"github.com/piwi3910/NG-Firewall/internal/schema"
 )
@@ -128,12 +129,30 @@ func mixList(n *schema.Node, local conf.Tree, shared []any, enforce bool, path [
 		block = append(block, e)
 		*placed = append(*placed, p)
 	}
+	first, second := list, block
 	if enforce && n.Ordered {
-		list = append(block, list...)
-	} else {
-		list = append(list, block...)
+		first, second = block, list
 	}
-	local[n.JSON] = list
+	// Policies at the top that leave the decision to others stay above those that
+	// decide, also above those of the other side. Otherwise they would no longer
+	// count for the traffic that a policy of the other side allows.
+	a, b := 0, 0
+	if len(path) == 1 && path[0] == "policies" {
+		a, b = goingOn(first), goingOn(second)
+	}
+	local[n.JSON] = slices.Concat(first[:a], second[:b], first[a:], second[b:])
+}
+
+// goingOn counts the policies at the top that leave the decision to others.
+func goingOn(list []any) int {
+	n := slices.IndexFunc(list, func(e any) bool {
+		m, _ := e.(conf.Tree)
+		return m["action"] != string(api.PolicyActionContinue)
+	})
+	if n < 0 {
+		return len(list)
+	}
+	return n
 }
 
 // tidy removes what says nothing on a firewall itself: settings that are off, and

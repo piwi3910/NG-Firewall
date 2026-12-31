@@ -156,3 +156,23 @@ func TestScanRules(t *testing.T) {
 		t.Error("something is left")
 	}
 }
+
+// The proxy has to know the policy when that changes requests, but opens only
+// what it needs for that.
+func TestRequestsChange(t *testing.T) {
+	c := withDecryption()
+	ai := api.PolicyAiGatewayOnly
+	c.Policies[1].Ips, c.Policies[1].Decrypt, c.Policies[1].Ai, c.Policies[2].CompanyAccounts = nil, nil, &ai, model.Ptr(true)
+	c.Ips = nil
+	c.CompanyAccounts = &api.CompanyAccounts{Slack: &[]string{"T1", "E2"}}
+	c.AiGateway = &api.AiGateway{Enabled: model.Ptr(true)}
+	r := Render(c, objects.Contents{"tv": nil})
+	rules := r.Ruleset(nil)
+	has(t, rules, part(rules, "chain d_decides_open"), "ct label set 1", "goto decrypt_by_app")
+	has(t, rules, part(rules, "chain opened_after"), "udp dport { 443, 8443 } reject")
+	has(t, "settings", r.Files[DecryptFile].Content, `"ai": "gateway-only"`, `"company": true`, `"X-Slack-Allowed-Workspaces": "T1,E2"`, `"X-Slack-Allowed-Workspaces-Requester": "T1"`, AiGatewayTaken)
+	c.AiGateway, c.CompanyAccounts = nil, nil
+	if r := Render(c, objects.Contents{"tv": nil}); r.Files[DecryptFile].Content != "" {
+		t.Error("the proxy runs for nothing")
+	}
+}

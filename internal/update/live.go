@@ -96,7 +96,7 @@ func planLive(m Manifest) (p plan, err error) {
 			p.packages = append(p.packages, x)
 		}
 	}
-	if !slices.Contains(p.packages, ours) {
+	if m.Module == "" && !slices.Contains(p.packages, ours) {
 		return p, errors.New("the update does not have our own package")
 	}
 	will, err := simulate(append([]string{"install"}, p.packages...)...)
@@ -112,6 +112,9 @@ func planLive(m Manifest) (p plan, err error) {
 		return p, nil
 	}
 	p.replaced = slices.DeleteFunc(will.upgraded, func(x string) bool { return !isOurs(x) })
+	if m.Module != "" {
+		return p, nil
+	}
 	fresh := filepath.Join(workDir, "new")
 	if err := unpackOurs(m, fresh); err != nil {
 		return p, err
@@ -252,14 +255,21 @@ func inRunning(progress func(int)) inside {
 // live brings the running system to the version of the update.
 func (r root) live(ctx context.Context, s State, m Manifest, p plan) (err error) {
 	defer os.RemoveAll(workDir)
-	if s.backupDue(other(r.system), time.Now()) {
+	// What waits there for a restart must not get lost, so it comes along below.
+	// A module can be taken back without the other system.
+	waits := s.ready(r.system) != nil
+	if !waits && m.Module == "" && s.backupDue(other(r.system), time.Now()) {
 		_ = Job{Step: StepBackup}.save()
 		if err := r.backup(&s); err != nil {
 			return fmt.Errorf("the backup on the other partition: %w", err)
 		}
 	}
 	installing(20)
-	from, err := versionOf("/")
+	name := ours
+	if m.Module != "" {
+		name = modulePackage(m.Module)
+	}
+	from, err := packageVersion("/", name)
 	if err != nil {
 		return err
 	}
@@ -277,7 +287,7 @@ func (r root) live(ctx context.Context, s State, m Manifest, p plan) (err error)
 	if err := saveConfig(r.system); err != nil {
 		return fmt.Errorf("keeping a copy of the configuration: %w", err)
 	}
-	s.Live = &Live{System: r.system, From: from, To: m.Version, Time: time.Now(), Before: before}
+	s.Live = &Live{System: r.system, From: from, To: m.Version, Time: time.Now(), Before: before, Module: m.Module}
 	if err := s.save(); err != nil {
 		return err
 	}
@@ -306,10 +316,39 @@ func (r root) live(ctx context.Context, s State, m Manifest, p plan) (err error)
 		slog.Error("the new version does not work, going back", "problem", problem)
 		return errors.Join(errors.New(problem), r.undoLive(&s, problem, true))
 	}
-	return r.keepLive(&s, m)
+	if err := r.keepLive(&s, m); err != nil || !waits {
+		return err
+	}
+	if err := r.follow(&s, m); err != nil {
+		// The running system is good. The other one is made again when needed.
+		slog.Error("the system that waits for a restart cannot follow", "error", err)
+		return forget(r, &s)
+	}
+	return nil
+}
+
+// follow brings the system that waits for a restart to the version that the
+// running one has now.
+func (r root) follow(s *State, m Manifest) error {
+	name := other(r.system)
+	installing(90)
+	version, err := r.installIn(name, m, func(int) {})
+	if err != nil {
+		return err
+	}
+	x := s.find(name)
+	x.Version, x.Installed = version, time.Now()
+	unix.Sync()
+	return errors.Join(s.save(), writeMenu(r, s.Systems))
 }
 
 func (r root) keepLive(s *State, m Manifest) error {
+	if m.Module != "" {
+		s.Last = &Last{Version: s.Live.To, From: s.Live.From, Time: time.Now(), Live: true, Module: m.Module}
+		s.Live = nil
+		slog.Info("the new version of the module is good and stays", "module", m.Module, "version", m.Version)
+		return errors.Join(s.save(), os.RemoveAll(previousDir()), os.RemoveAll(savedDir(r.system)))
+	}
 	x := s.find(r.system)
 	if x == nil {
 		s.Systems = append(s.Systems, System{Name: r.system})
@@ -385,7 +424,7 @@ func (r root) undoLive(s *State, reason string, running bool) error {
 	if err != nil {
 		return fmt.Errorf("version %s did not come back completely: %w", l.From, err)
 	}
-	s.Live, s.Last = nil, &Last{Version: l.To, From: l.From, Undone: true, Reason: reason, Time: time.Now(), Live: true}
+	s.Live, s.Last = nil, &Last{Version: l.To, From: l.From, Undone: true, Reason: reason, Time: time.Now(), Live: true, Module: l.Module}
 	if err := s.save(); err != nil {
 		return err
 	}

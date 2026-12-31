@@ -48,7 +48,7 @@ func TestSharedPartsHaveAPage(t *testing.T) {
 		}
 	}
 	all := strings.Join(pages, "\n")
-	for _, c := range Root.At("central.shared.config").Children {
+	for _, c := range Root.At("central.shared.config").Shown() {
 		if !strings.Contains(all, `"`+c.JSON+`"`) {
 			t.Errorf("no page in web/src/main.tsx edits %s in a shared configuration", c.JSON)
 		}

@@ -5,7 +5,6 @@ import (
 	"fmt"
 	"net"
 	"net/netip"
-	urlpath "path"
 	"slices"
 	"strconv"
 	"strings"
@@ -41,7 +40,6 @@ const (
 func init() {
 	features = append(features, proxy)
 	inputRules = append(inputRules, proxyInput)
-	dstnatRules = append(dstnatRules, proxyRedirects)
 	objectUsers = append(objectUsers, proxySources)
 }
 
@@ -75,7 +73,8 @@ func proxyInput(c model.Config) []string {
 }
 
 // proxyRedirects sends traffic for published services to the proxy.
-func proxyRedirects(c model.Config) []string {
+func (n *nft) proxyRedirects() []string {
+	c := n.c
 	zones := map[string]api.Zone{}
 	for _, z := range c.Zones {
 		if len(z.Interfaces) > 0 {
@@ -101,7 +100,8 @@ func proxyRedirects(c model.Config) []string {
 		default:
 			m += "fib daddr type local "
 		}
-		to := fmt.Sprintf("tcp dport %d redirect to :%d", l.Port, l.Local)
+		out = append(out, n.refusedBefore(l, m)...)
+		to := fmt.Sprintf("tcp dport %d %sredirect to :%d", l.Port, counted(l), l.Local)
 		sources := l.Sources()
 		if len(sources) == 0 {
 			out = append(out, m+to)
@@ -132,6 +132,57 @@ func proxyRedirects(c model.Config) []string {
 	return out
 }
 
+// offeredBy names the policy behind a listener, if it is only one.
+func offeredBy(l model.Listener) string {
+	name := ""
+	for _, s := range l.All() {
+		p := model.PolicyOf(s.Name)
+		if name != "" && p != name {
+			return ""
+		}
+		name = p
+	}
+	return name
+}
+
+// counted counts and logs what goes to the only policy behind a listener.
+func counted(l model.Listener) string {
+	name := offeredBy(l)
+	if name == "" {
+		return ""
+	}
+	out := "counter name policy_" + name + " "
+	if len(l.Services) > 0 && model.Bool(l.Services[0].Log) {
+		out += logTo(true, name, api.EventActionAllow) + " "
+	}
+	return out
+}
+
+// refusedBefore writes the policies that refuse traffic to the servers of a
+// listener, and come before the one that publishes them. The proxy would
+// otherwise answer before any policy between those zones is asked.
+func (n *nft) refusedBefore(l model.Listener, start string) []string {
+	var out []string
+	for _, p := range model.Before(n.c, l) {
+		verdict := during(p.During) + n.tagged(p.Tags) + "counter name policy_" + p.Name + " "
+		if model.Bool(p.Log) {
+			verdict += logTo(true, p.Name, api.EventAction(p.Action)) + " "
+		}
+		for _, m := range each(fromUsers(p.Name, p.Users, true), n.match(p.Sources, p.Destinations, p.Services, "")) {
+			if l.Address.IsValid() && otherFamily(m, l.Address.Is4()) || otherFamily(m, true) && otherFamily(m, false) || !tcpOnly(m) {
+				continue
+			}
+			out = append(out, fmt.Sprintf("%stcp dport %d %s%sdrop", start, l.Port, m, verdict))
+		}
+	}
+	return out
+}
+
+// tcpOnly reports whether a match can be true for tcp.
+func tcpOnly(m string) bool {
+	return !strings.Contains(m, "l4proto") && !strings.Contains(m, "udp ") || strings.Contains(m, "l4proto tcp")
+}
+
 // The list of modern programs that Mozilla calls intermediate.
 const ciphers = "ECDHE-ECDSA-AES128-GCM-SHA256:ECDHE-RSA-AES128-GCM-SHA256:ECDHE-ECDSA-AES256-GCM-SHA384:ECDHE-RSA-AES256-GCM-SHA384:ECDHE-ECDSA-CHACHA20-POLY1305:ECDHE-RSA-CHACHA20-POLY1305"
 
@@ -145,6 +196,9 @@ type proxyConf struct {
 
 func (h *proxyConf) line(format string, args ...any) { fmt.Fprintf(h, format+"\n", args...) }
 
+// BackendOf is the name of a service in HAProxy, which takes no slash there.
+func BackendOf(service string) string { return ProxyBackend + strings.ReplaceAll(service, "/", ":") }
+
 func proxy(r *Rendered, c model.Config, contents objects.Contents) {
 	services := model.Published(c)
 	if len(services) == 0 {
@@ -155,14 +209,13 @@ func proxy(r *Rendered, c model.Config, contents objects.Contents) {
 		h.certs[x.Name] = CertificateDir + "/" + model.CertificateID(c, x) + ".pem"
 	}
 	h.WriteString(header)
-	ring, level := "", "user"
+	ring := ""
 	if h.quiet = "silent"; model.Reports(c) {
-		level = "operator" // to read the requests
 		ring, h.quiet = "\n    log ring@"+ProxyRing+" format raw daemon debug", "debug"
 	}
 	h.line(`global
     log stderr format raw daemon info%s
-    stats socket %s mode 600 level %s
+    stats socket %s mode 600 level admin
     user haproxy
     group haproxy
     chroot /var/lib/haproxy
@@ -190,7 +243,7 @@ defaults
 resolvers firewall
     nameserver local 127.0.0.1:53
     accepted_payload_size 1232
-    hold valid 30s`, ring, ProxySocket, level, ciphers)
+    hold valid 30s`, ring, ProxySocket, ciphers)
 	if ring != "" {
 		h.line("\nring %s\n    format raw\n    maxlen 2000\n    size 1048576", ProxyRing)
 	}
@@ -210,6 +263,7 @@ resolvers firewall
 		h.backend(s)
 	}
 	h.inspection()
+	h.visitorPage()
 	webFirewall(r, c)
 	files := []string{ProxyFile}
 	r.Files[ProxyFile] = File{Content: h.String(), Mode: 0o644}
@@ -237,7 +291,7 @@ func matches(services []api.PublishedService) []match {
 	var out []match
 	for _, s := range services {
 		// Written the way that requests are compared.
-		under := strings.TrimRight(urlpath.Clean("/"+model.Str(s.Path)), "/")
+		under := cleaned(model.Str(s.Path))
 		hosts := model.List(s.HostNames)
 		if len(hosts) == 0 {
 			hosts = []string{""}
@@ -365,7 +419,7 @@ backend inner_%[1]d
 		if f := sourceFiles(s); f != "" {
 			h.line("    tcp-request connection reject if !{ src%s }", f)
 		}
-		h.line("    default_backend %s%s", ProxyBackend, s.Name)
+		h.line("    default_backend %s", BackendOf(s.Name))
 	case "tls-passthrough":
 		bind("")
 		h.logTCP("%[var(txn.svc)]")
@@ -390,7 +444,7 @@ backend inner_%[1]d
 		if l.Challenged(h.c) {
 			h.line("    use_backend challenge_tls if { req.ssl_alpn %s }", acmeProtocol)
 		}
-		h.line("    use_backend %s%%[var(txn.svc)]", ProxyBackend)
+		h.line("    use_backend %s%%[var(txn.svc),regsub(/,:)]", ProxyBackend)
 	}
 }
 
@@ -410,7 +464,11 @@ const (
 // web writes what happens to requests, either encrypted or not.
 func (h *proxyConf) web(l model.Listener, secure bool) {
 	h.line("    mode http")
-	h.line(`    log-format "ngfw service=%%[var(txn.svc)] source=%%ci method=%%HM host=%%[var(txn.host)] path=%%HP status=%%ST server=%%s ms=%%Ta sent=%%B"`)
+	user := ""
+	if asksVisitors(l) {
+		user = " user=%{+Q}[var(txn.user)]"
+	}
+	h.line(`    log-format "ngfw service=%%[var(txn.svc)] source=%%ci method=%%HM host=%%[var(txn.host)] path=%%HP status=%%ST server=%%s ms=%%Ta sent=%%B%s"`, user)
 	h.line("    http-request set-log-level %s", h.quiet)
 	h.line("    http-request set-var(txn.host) %s", cleanHost)
 	h.line("    http-request set-var(txn.path) %s", cleanPath)
@@ -437,7 +495,12 @@ func (h *proxyConf) web(l model.Listener, secure bool) {
 			h.line("    http-request deny status 403 if %s !{ src%s }%s", is, f, challenge)
 		}
 	}
-	h.line("    http-request deny status 404 if !{ var(txn.svc) -m found }%s", challenge)
+	own := challenge
+	if asksVisitors(l) {
+		h.line("    acl visitors var(txn.path) -m beg %s", model.VisitorPath)
+		own += " !visitors"
+	}
+	h.line("    http-request deny status 404 if !{ var(txn.svc) -m found }%s", own)
 	for _, s := range l.Redirects {
 		port := ""
 		if s.Port != 443 {
@@ -446,6 +509,7 @@ func (h *proxyConf) web(l model.Listener, secure bool) {
 		h.line("    http-request redirect location https://%%[var(txn.host)]%s%%[capture.req.uri] code 301 if { var(txn.svc) -m str %s }%s", port, s.Name, challenge)
 	}
 	// What a client says about itself is not to be believed.
+	h.noVisitors()
 	for _, n := range []string{"Forwarded", "X-Forwarded-For", "X-Forwarded-Host", "X-Forwarded-Port", "X-Real-IP", webfirewall.HeaderService, webfirewall.HeaderSource} {
 		h.line("    http-request del-header %s", n)
 	}
@@ -457,15 +521,23 @@ func (h *proxyConf) web(l model.Listener, secure bool) {
 	h.line("    http-request set-header X-Forwarded-Proto %s", proto)
 	h.line("    http-request set-header X-Forwarded-Host %%[req.hdr(host)]")
 	h.line("    http-request set-header X-Forwarded-Port %d", l.Port)
+	h.askVisitors(l)
+	inspected := h.inspect(l.Services)
+	// HAProxy wants these last. The firewall's own pages come first.
 	if challenge != "" {
 		h.line("    use_backend challenge if challenge")
 	}
-	h.inspect(l.Services)
-	h.line("    use_backend %s%%[var(txn.svc)]", ProxyBackend)
+	if asksVisitors(l) {
+		h.line("    use_backend %s if visitors", visitorBackend)
+	}
+	if inspected != "" {
+		h.line("    use_backend %s %s", inspectBackend, inspected)
+	}
+	h.line("    use_backend %s%%[var(txn.svc),regsub(/,:)]", ProxyBackend)
 }
 
 func (h *proxyConf) backend(s api.PublishedService) {
-	h.line("\nbackend %s%s", ProxyBackend, s.Name)
+	h.line("\nbackend %s", BackendOf(s.Name))
 	web := s.Mode == "https" || s.Mode == "http"
 	if web {
 		h.line("    mode http")
@@ -486,7 +558,7 @@ func (h *proxyConf) backend(s api.PublishedService) {
 		if s.Mode == "https" {
 			secure = " secure"
 		}
-		h.line("    cookie ngfw-%s insert indirect nocache httponly%s", s.Name, secure)
+		h.line("    cookie ngfw-%s insert indirect nocache httponly%s", strings.ReplaceAll(s.Name, "/", "-"), secure)
 	}
 	// Names to use where a health check has no visitor to take one from.
 	checkName := ""

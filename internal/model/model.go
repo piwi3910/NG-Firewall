@@ -86,10 +86,16 @@ func Normalize(c *Config) {
 	for i := range c.Zones {
 		filled(&c.Zones[i].Interfaces)
 	}
-	for i := range c.Policies {
-		// The earlier way to write it.
-		if p := &c.Policies[i]; Bool(p.Decrypt) && (Tls(*p) == api.PolicyTlsOpen) {
-			p.Tls, p.Decrypt = Ptr(api.PolicyTlsOpen), nil
+	lists := [][]api.Policy{c.Policies}
+	for _, s := range List(c.RuleSets) {
+		lists = append(lists, s.Policies)
+	}
+	for _, l := range lists {
+		for i := range l {
+			// The earlier way to write it.
+			if p := &l[i]; Bool(p.Decrypt) && Tls(*p) == api.PolicyTlsOpen {
+				p.Tls, p.Decrypt = Ptr(api.PolicyTlsOpen), nil
+			}
 		}
 	}
 	for i := range c.Interfaces {

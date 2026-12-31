@@ -45,10 +45,7 @@ func UserMACs(c model.Config, p api.Policy) []string {
 // policy: hardware addresses on networks of this firewall, and IP addresses
 // for sign-ins, VPN clients and devices behind other routers.
 func (n *nft) userSets() {
-	for _, p := range n.c.Policies {
-		if len(model.List(p.Users)) == 0 {
-			continue
-		}
+	for _, p := range model.UserPolicies(n.c) {
 		n.line("  set um_%s {", p.Name)
 		n.line("    type ether_addr")
 		if macs := UserMACs(n.c, p); len(macs) > 0 {
@@ -72,10 +69,7 @@ func (n *nft) userSets() {
 }
 
 func updateUserSets(b *strings.Builder, c model.Config, contents objects.Contents) {
-	for _, p := range c.Policies {
-		if len(model.List(p.Users)) == 0 {
-			continue
-		}
+	for _, p := range model.UserPolicies(c) {
 		for _, v4 := range []bool{true, false} {
 			fmt.Fprintf(b, "flush set %s %s\n", Table, userSet(v4, p.Name))
 			if rs := ipset.Family(contents[PolicyUsers(p.Name)], v4); len(rs) > 0 {
@@ -100,4 +94,18 @@ func (n *nft) gate(p api.Policy, prefix string) string {
 	n.line("    ip6 saddr @%s goto %s", userSet(false, p.Name), rules)
 	n.line("  }")
 	return rules
+}
+
+// fromUsers writes the matches for the users of a policy, for places where the
+// policy has no chain of its own. No users match everything.
+func fromUsers(policy string, users *[]string, hardware bool) []string {
+	if len(model.List(users)) == 0 {
+		return []string{""}
+	}
+	policy = model.PolicyOf(policy)
+	out := []string{"ip saddr @" + userSet(true, policy) + " ", "ip6 saddr @" + userSet(false, policy) + " "}
+	if hardware {
+		out = append(out, "ether saddr @um_"+policy+" ")
+	}
+	return out
 }

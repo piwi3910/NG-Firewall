@@ -35,6 +35,7 @@ func savedDir(system string) string { return filepath.Join(Dir, "saved", system)
 const (
 	stateFile  = "state.json"
 	UpdateFile = "update.file"
+	moduleFile = "module.file"
 )
 
 // System is a complete installation, on the partition with its name.
@@ -47,6 +48,8 @@ type System struct {
 	Failed  bool `json:"failed,omitempty"`
 	// Reason is why an update could not go into the running system.
 	Reason string `json:"reason,omitempty"`
+	// Debian lists the newer parts of Debian that it was made for.
+	Debian []Package `json:"debian,omitempty"`
 	// Waiting are packages of Debian that a live update left as they were, since
 	// a time. They need a restart.
 	Waiting []string  `json:"waiting,omitempty"`
@@ -76,6 +79,8 @@ type Last struct {
 	Time    time.Time `json:"time"`
 	Mirror  bool      `json:"mirror,omitempty"` // the version is the same, but on mirrored drives
 	Live    bool      `json:"live,omitempty"`   // without a restart
+	Debian  bool      `json:"debian,omitempty"` // the version is the same, but parts of Debian are newer
+	Module  string    `json:"module,omitempty"` // the versions are those of this module
 }
 
 // Live is an update of the running system that has to prove itself.
@@ -85,6 +90,7 @@ type Live struct {
 	To     string    `json:"to"`
 	Time   time.Time `json:"time"`
 	Before Before    `json:"before"`
+	Module string    `json:"module,omitempty"` // From and To are versions of this module
 }
 
 // State is what is known about the systems on the disk.

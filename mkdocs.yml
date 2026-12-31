@@ -62,6 +62,7 @@ nav:
       - Intrusion prevention: intrusion-prevention.md
       - Malware scanning: malware-scanning.md
       - SSL inspection: decryption.md
+      - Company accounts only: company-accounts.md
       - Threat blocking: threat-blocking.md
       - Quarantine: quarantine.md
       - Decoy: decoy.md
@@ -80,6 +81,7 @@ nav:
   - Publishing:
       - Published services: published-services.md
       - Web application firewall: web-firewall.md
+      - Sign-in before servers: visitor-sign-in.md
   - Access:
       - Users and sign-in: users.md
       - Devices and the network map: devices.md
@@ -101,6 +103,7 @@ nav:
       - Assistant: assistant.md
   - Modules:
       - Modules: modules.md
+      - AI gateway: ai-gateway.md
       - Containers and apps: containers.md
       - Kubernetes objects: kubernetes.md
   - Reference:

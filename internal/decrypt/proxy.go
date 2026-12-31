@@ -57,6 +57,7 @@ const (
 	reasonExpired    = "the certificate of the server has expired or is not valid yet"
 	reasonName       = "the certificate of the server is for another name"
 	reasonIncomplete = "the server does not send all of its certificates, so nobody can tell whether to trust it"
+	reasonAiOnly     = "only the AI gateway may use AI services here"
 	reasonNoCert     = "this firewall does not have the certificate of the server"
 )
 
@@ -377,8 +378,19 @@ func (p *Proxy) serve(c *net.TCPConn, as Way) {
 		_ = c.SetLinger(0)
 		return
 	}
+	if set.forbidden(chosen, report.App, host) {
+		report.Result, report.Reason = api.DecryptionResultStopped, reasonAiOnly
+		p.report(report)
+		_ = c.SetLinger(0)
+		return
+	}
 	if scan != "" && err != nil {
 		mode = "" // a web connection that is not encrypted, which is no surprise
+	}
+	change := set.rewrites(chosen, host)
+	if change != nil && err == nil {
+		mode = api.PolicyTlsOpen // whatever the policy does with others
+		change.source, change.gateway = from.Addr().String(), set.gateway
 	}
 	closed := mode == "" // stays as it is, and nobody asked for more
 	// look scans what a connection brings, if that can be read.
@@ -404,7 +416,7 @@ func (p *Proxy) serve(c *net.TCPConn, as Way) {
 		pass = reasonHost
 	case mode == api.PolicyTlsCheck, visitor:
 	case !set.DecryptAll && covers(refusing, host):
-		pass = reasonKnown
+		pass, change = reasonKnown, nil
 	default:
 		switch why := p.refused(report.Source, report.Dest, host); {
 		case why == reasonEV:
@@ -429,14 +441,7 @@ func (p *Proxy) serve(c *net.TCPConn, as Way) {
 			report.Via = towards(to)
 			return up
 		}
-		d := net.Dialer{Timeout: connectWithin}
-		if way != 0 {
-			d.Control = func(_, _ string, c syscall.RawConn) error {
-				return control(c, func(fd int) error { return unix.SetsockoptInt(fd, unix.SOL_SOCKET, unix.SO_MARK, int(way)) })
-			}
-		}
-		d.SetMultipathTCP(false)
-		up, err := d.DialContext(ctx, family(to.Addr()), to.String())
+		up, err := dialWay(ctx, to, way)
 		if err != nil {
 			report.Reason = reasonNoAnswer
 			p.report(report)
@@ -494,7 +499,7 @@ func (p *Proxy) serve(c *net.TCPConn, as Way) {
 			if cert = p.ownFor(host, s.leaf); cert == nil {
 				fail = reasonNoCert
 			}
-		} else if !set.DecryptAll && s.trusted && isExtendedValidation(s.leaf, host) {
+		} else if change == nil && !set.DecryptAll && s.trusted && isExtendedValidation(s.leaf, host) {
 			pass = reasonEV
 			p.learn(report.Dest, host, reasonEV)
 		}
@@ -572,7 +577,32 @@ func (p *Proxy) serve(c *net.TCPConn, as Way) {
 	}
 	p.report(report)
 	started := time.Now()
-	sent := p.join(ctx, t, s.Conn, from, to, mark, look(!visitor, true))
+	var server half = s.Conn
+	if change != nil && s.trusted {
+		// It speaks as this connection does, so later ones have to do so too.
+		h.protocols = cfg.NextProtos
+		cctx, cancel := context.WithCancel(ctx)
+		defer cancel()
+		if server, err = change.serve(cctx, s.Conn, func(ctx context.Context) (*tls.Conn, error) {
+			raw, err := dialWay(ctx, to, way)
+			if err != nil {
+				return nil, err
+			}
+			s, why := p.connect(ctx, raw, h)
+			if why == "" && !s.trusted {
+				why = reasonUntrusted
+			}
+			if why != "" {
+				_ = raw.Close()
+				return nil, errors.New(why)
+			}
+			return s.Conn, nil
+		}); err != nil {
+			slog.Error("cannot change the requests of a connection, so it ends", "error", err)
+			return
+		}
+	}
+	sent := p.join(ctx, t, server, from, to, mark, look(!visitor, true))
 	switch {
 	case visitor:
 	case sent > 0:
@@ -580,6 +610,18 @@ func (p *Proxy) serve(c *net.TCPConn, as Way) {
 	case s.trusted && !set.StopOnFailure && time.Since(started) < silentWithin:
 		p.refuses(report.Source, host, false)
 	}
+}
+
+// dialWay connects to a server the way that a policy route chose.
+func dialWay(ctx context.Context, to netip.AddrPort, way uint32) (net.Conn, error) {
+	d := net.Dialer{Timeout: connectWithin}
+	if way != 0 {
+		d.Control = func(_, _ string, c syscall.RawConn) error {
+			return control(c, func(fd int) error { return unix.SetsockoptInt(fd, unix.SOL_SOCKET, unix.SO_MARK, int(way)) })
+		}
+	}
+	d.SetMultipathTCP(false)
+	return d.DialContext(ctx, family(to.Addr()), to.String())
 }
 
 // saysNo reports whether a client refused with a message, and not only by

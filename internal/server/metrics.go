@@ -277,6 +277,11 @@ func (s *Server) extras(ctx context.Context, m *measures, c model.Config) {
 		m.counter("ngfw_antivirus_stopped_total", "Files with malware that did not get through", float64(x.Stopped))
 		m.counter("ngfw_antivirus_failed_total", "Files without a verdict", float64(x.Failed))
 	}
+	if _, on := model.AiGateway(c); on && s.AiGateway != nil {
+		x := s.AiGateway.Status()
+		m.gauge("ngfw_ai_gateway_working", "1 when programs get answers through the AI gateway", truth(x.Working))
+		m.gauge("ngfw_ai_gateway_failed", "1 when something is wrong with the AI gateway", truth(x.Error != nil))
+	}
 	if s.Decryption != nil && model.Decrypts(c) {
 		x := s.Decryption.Status(ctx)
 		m.gauge("ngfw_decryption_running", "1 when decryption works", truth(x.Running))

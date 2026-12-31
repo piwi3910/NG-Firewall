@@ -4,12 +4,12 @@
 
 === "Web interface"
 
-    - Policy routes: **Network › Policy routes**, **Add policy route**.
+    - Another way for some traffic: **Firewall › Policies**, **Add policy** with the part **Way out**.
     - OSPF, BGP, IS-IS and RIP: **Network › Routing protocols**. Each has its settings, and a list of neighbors or interfaces.
     - Tunnels: **Network › Interfaces**, **Add interface** with the type of the tunnel.
     - VRFs: **Network › VRFs**, **Add VRF**.
 
-    ![A policy route](images/gui/routing/policy-routes+backup-line.png)
+    ![A policy that chooses the way out](images/gui/routing/policies+backup-line.png)
 
     ![BGP with one neighbor](images/gui/routing/routing~bgp.png)
 
@@ -22,16 +22,17 @@
 === "Command line"
 
     ```
-    fw# set route-policy backup-line from inside source cameras gateway 198.51.100.1 strict
+    fw# set policy backup-line from inside source cameras action continue way-out gateway 198.51.100.1 strict
     fw# set routing ospf interface eth2 password a-password
     fw# set routing bgp as 65001 network 10.1.0.0/16 neighbor 192.0.2.1 as 65002 accept partners bfd
     fw# set interface site2 type gre mode static address 10.255.0.1/30 tunnel remote 203.0.113.9
     fw# set vrf lab interface eth3
     ```
 
-- **Policy routes** send traffic another way by zone, address objects and
-  service. The first match decides. `strict` drops the traffic while that way is
-  down, `normal` makes an exception. Answers to connections from outside leave
+- **Policies** send traffic another way with `way-out`, by zone, address objects, service, user or time.
+  With `continue` the policy chooses only the way, and those below decide what may pass.
+  The first match with a way out counts. `strict` drops the traffic while that way is
+  down, `normal` makes an exception. A policy with `app` cannot choose the way, because the app shows too late. Answers to connections from outside leave
   where the connection came in.
 - **BGP, OSPF, IS-IS, RIP and BFD** run in FRRouting, which starts only when one
   of them is configured. `show routing` lists the neighbors, `show routes` all

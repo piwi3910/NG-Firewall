@@ -132,7 +132,7 @@ func (p *parser) block(n *schema.Node, at Tree, nested bool) error {
 			}
 			return p.fail("unexpected %q", t.text)
 		}
-		c, err := Child(n, t.text)
+		c, err := older(n, t.text)
 		if err != nil {
 			return p.fail("%s", err)
 		}

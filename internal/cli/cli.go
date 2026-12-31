@@ -582,6 +582,8 @@ func (c *CLI) show(ctx context.Context, ws []string) error {
 		return c.showAntivirus(ctx)
 	case "ips":
 		return c.showIps(ctx)
+	case "ai-gateway":
+		return c.showAiGateway(ctx)
 	case "dns-finds":
 		return c.showDnsFinds(ctx)
 	case "dns-filter":
@@ -662,6 +664,8 @@ func (c *CLI) show(ctx context.Context, ws []string) error {
 		return c.showRadius(ctx)
 	case "recordings":
 		return c.showRecordings(ctx)
+	case "visitors":
+		return c.showVisitors(ctx)
 	case "guests":
 		return c.showGuests(ctx)
 	case "vouchers":

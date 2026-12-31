@@ -79,6 +79,7 @@ var operational = []command{
 		}},
 		leaf("antivirus", "What the malware scanner does and found"),
 		leaf("ips", "Engines and signatures of intrusion prevention"),
+		leaf("ai-gateway", "Whether programs can use the AI gateway, and what is wrong if not"),
 		leaf("dns-finds", "Devices that hide data in DNS or try random names"),
 		leaf("dns-filter", "Whether names are filtered, and what is wrong if not"),
 		leaf("decryption", "What is decrypted for inspection, and what refuses it"),
@@ -124,6 +125,7 @@ var operational = []command{
 		leaf("bastion", "Sessions of the SSH bastion, its key and the server keys it remembers"),
 		leaf("radius", "Who joined the network through the RADIUS server, and whom it refused"),
 		leaf("recordings", "Recorded SSH sessions"),
+		leaf("visitors", "Who signed in to reach published servers"),
 		leaf("guests", "Guest devices that are signed in"),
 		leaf("vouchers", "Codes for guests"),
 		{word: "audit", help: "Who did what", args: func(*CLI, []string) []Option {
@@ -549,7 +551,7 @@ func (c *CLI) pathOptions(ws []string) []Option {
 func (c *CLI) moveOptions(ws []string) []Option {
 	if len(ws) == 0 {
 		var out []Option
-		for _, x := range schema.Root.Children {
+		for _, x := range schema.Root.Shown() {
 			if x.Ordered {
 				out = append(out, Option{x.Name, x.Description})
 			}

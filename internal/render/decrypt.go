@@ -57,19 +57,26 @@ func decryption(r *Rendered, c model.Config, _ objects.Contents) {
 	if len(model.List(c.Tags)) > 0 {
 		s.TagMask = model.TagMask
 	}
-	if model.IdentifiesApps(c) {
+	labels := model.DecryptLabels(c)
+	if model.IdentifiesApps(c) || len(labels) > 0 {
 		s.Apps = model.OwnApps(c)
 	}
-	labels := model.DecryptLabels(c)
 	for _, p := range c.Policies {
 		label, ok := labels[p.Name]
 		if !ok {
 			continue
 		}
 		x := decrypt.Policy{Label: label, Name: p.Name, Apps: model.List(p.Apps), Action: p.Action, Mark: marks[model.PolicyIps(c, p)],
-			Log: model.Bool(p.Log), Scan: model.PolicyScan(c, p)}
+			Log: model.Bool(p.Log), Scan: model.PolicyScan(c, p), Ai: model.PolicyAi(c, p), Company: model.PolicyCompany(c, p)}
 		if t := model.PolicyTls(c, p); t != api.PolicyTlsOwnServers {
 			x.Tls = t
+		}
+		if x.Company {
+			s.Company = model.CompanyHeaders(c)
+		}
+		if x.Ai != "" {
+			g, _ := model.AiGateway(c)
+			s.AiGateway, s.StopAi = AiGatewayTaken, g.OnFailure != nil && *g.OnFailure == api.AiGatewayOnFailureDeny
 		}
 		if t, ok := model.Tag(c, model.Str(p.SetTag)); ok {
 			x.Tag = uint32(t.Number)
@@ -200,7 +207,7 @@ func (n *nft) decrypt(zones map[string]api.Zone) {
 		}
 		n.line("  chain decrypt_%s_to_%s {", k.from, k.to)
 		for _, p := range ps {
-			n.line("    jump d_policy_%s", p.Name)
+			n.line("    %sjump d_policy_%s", during(p.During), p.Name)
 		}
 		for _, r := range byAppBefore {
 			n.line("    %s", r)

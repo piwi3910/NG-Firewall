@@ -75,6 +75,9 @@ type Log struct {
 	OnAdd func(api.Event)
 	// App gives the name for the number of an app on a packet.
 	App func(number uint32) string
+	// Keyword gives the word that a policy puts in its log entries, or what is
+	// blocked between two interfaces when no policy decided.
+	Keyword func(policy, in, out string) string
 	// Threat hears about traffic that threat blocking stopped.
 	Threat func(api.Event)
 	// Malware hears about each file with malware.
@@ -150,8 +153,16 @@ func (l *Log) keep(e api.Event) {
 	}
 }
 
+// word fills in the keyword of the policy that decided.
+func (l *Log) word(e *api.Event) {
+	if e.Kind == api.EventKindPolicy && l.Keyword != nil {
+		e.Keyword = optional(l.Keyword(model.Str(e.Policy), model.Str(e.In), model.Str(e.Out)))
+	}
+}
+
 // Add writes an event. Its number is set here.
 func (l *Log) Add(e api.Event) {
+	l.word(&e)
 	if l.Describe != nil {
 		l.Describe(&e)
 	}

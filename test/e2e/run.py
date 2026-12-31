@@ -8,7 +8,7 @@ internet, an inside network and a guest VLAN around a namespace that runs
 ngfwd, then checks real traffic. Tests of the fast path and of PPPoE are
 skipped on kernels without them, unless --require-all is given.
 """
-import argparse, base64, hashlib, http.client, ipaddress, json, os, re, shlex, shutil, signal, socket, ssl, subprocess, sys, tempfile, threading, time
+import argparse, base64, hashlib, html, http.client, ipaddress, json, os, re, shlex, shutil, signal, socket, ssl, subprocess, sys, tempfile, threading, time
 import http.server
 
 ap = argparse.ArgumentParser()
@@ -155,7 +155,8 @@ def setup():
     sh("ip link add wan0 netns fw type veth peer name eth0 netns wan")
     sh("ip link add lan0 netns fw type veth peer name trunk netns lan")
     # A VLAN-aware view of the trunk: untagged is inside, VLAN 20 is guest.
-    sh("ip link add link trunk name v20 type vlan id 20", "lan")
+    # The guest is a device of its own, so it has its own hardware address.
+    sh("ip link add link trunk name v20 address 02:00:00:00:20:10 type vlan id 20", "lan")
     sh("ip link set v20 netns guest", "lan")
     for ns, dev, addrs in [
         ("fw", "wan0", ["203.0.113.2/24", "2001:db8:1::2/64"]),
@@ -384,17 +385,14 @@ def t_dhcp_dns():
 
 
 def t_port_forward():
-    "port forwarding works only together with a policy"
-    def nat(c):
-        c["destinationNat"] = [{"name": "web", "from": "outside", "protocol": "tcp", "port": "8443", "target": "192.168.1.10"},
-                               {"name": "alt", "from": "outside", "protocol": "tcp", "port": "9000", "target": "192.168.1.10", "targetPort": "80"}]
-    commit(nat)
-    assert not reaches("wan", "203.0.113.2", 8443)
-    def pol(c):
-        c["addresses"].append({"name": "server", "type": "static", "values": ["192.168.1.10"]})
-        c["services"].append({"name": "alt", "protocol": "tcp", "ports": ["8443", "80"]})
-        c["policies"].append({"name": "publish", "from": "outside", "to": "inside", "destinations": ["server"], "services": ["alt"], "action": "allow"})
-    commit(pol)
+    "a policy sends a port to a server inside, and only lets the traffic in when it says allow"
+    def send(c):
+        c["services"] += [{"name": "alt-https", "protocol": "tcp", "ports": ["8443"]}, {"name": "nine", "protocol": "tcp", "ports": ["9000"]}]
+        c["policies"] += [{"name": "web", "from": "outside", "action": "continue", "services": ["alt-https"], "sendTo": {"address": "192.168.1.10"}},
+                          {"name": "alt", "from": "outside", "action": "allow", "services": ["nine"], "sendTo": {"address": "192.168.1.10", "port": "80"}}]
+    commit(send)
+    assert not reaches("wan", "203.0.113.2", 8443), "nothing allows this"
+    commit(lambda c: c["policies"][-2].update(action="allow"))
     assert seen_as("wan", "203.0.113.2", 8443) == "203.0.113.1"
     assert reaches("wan", "203.0.113.2", 9000)
 
@@ -405,10 +403,10 @@ def t_nat_conditions():
     def f(c):
         c["addresses"] += [{"name": "seven", "type": "static", "values": ["198.51.100.7"]}, {"name": "wan-host", "type": "dynamic"}]
         c["services"].append({"name": "two", "protocol": "tcp", "ports": ["8443", "9100-9101"]})
-        c["sourceNat"].insert(0, {"name": "seven", "to": "outside", "destinations": ["seven"], "keep": True})
-        c["destinationNat"].insert(0, {"name": "limited", "from": "outside", "sources": ["wan-host"], "protocol": "tcp", "port": "two", "target": "192.168.1.10"})
-        c["policies"].append({"name": "to-lan", "from": "outside", "to": "inside", "action": "allow"})
-        c["destinationNat"] = c["destinationNat"][:1]
+        c["policies"] = [{"name": "seven", "from": "", "to": "outside", "destinations": ["seven"], "action": "continue", "sender": {"use": "keep"}},
+                         {"name": "limited", "from": "outside", "sources": ["wan-host"], "services": ["two"], "action": "continue", "sendTo": {"address": "192.168.1.10"}},
+                         *(p for p in c["policies"] if p["name"] not in ("web", "alt")),
+                         {"name": "to-lan", "from": "outside", "to": "inside", "action": "allow"}]
     commit(f)
     assert seen_as("lan", "198.51.100.7", 80) == "192.168.1.10", "the exception"
     assert seen_as("lan", "198.51.100.8", 80) == "203.0.113.2", "the rule below"
@@ -419,17 +417,62 @@ def t_nat_conditions():
     commit(back)
 
 
+def t_school_days():
+    "a rule set, a policy that only logs and one with hours: children reach the school always and the rest until their time is over"
+    before = api("GET", "/config/running")
+    # The hours end with a full minute that is far enough away for what comes before.
+    end = (int(time.time()) + 25) // 60 * 60 + 60
+    clock = lambda at: time.strftime("%H:%M", time.gmtime(at))
+    def f(c):
+        c["system"]["timezone"] = "UTC"
+        c["policies"] = [p for p in c["policies"] if p["from"] != "guest"]
+        c["services"].append({"name": "echo", "protocol": "tcp", "ports": ["5001"]})
+        c["addresses"].append({"name": "school", "type": "static", "values": ["198.51.100.7"]})
+        c["timeRanges"] = [{"name": "free-time", "periods": [{"name": "now", "start": clock(end - 3600), "end": clock(end)}]}]
+        c["ruleSets"] = [{"name": "learning", "policies": [{"name": "school", "destinations": ["school"], "action": "allow"}]}]
+        here = {"from": "guest", "to": "outside"}
+        c["policies"] += [{**here, "name": "watch", "action": "continue", "log": True, "logKeyword": "homework"},
+                          {**here, "name": "always", "action": "apply", "ruleSet": "learning"},
+                          {**here, "name": "free", "action": "allow", "services": ["web", "echo"], "during": ["free-time"]}]
+        c["standards"] = (c.get("standards") or []) + [{**here, "name": "refused", "logKeyword": "too-late"}]
+    commit(f)
+    echo()
+    code = "import socket,time\ns=socket.create_connection(('%s',5001),5)\ns.settimeout(4)\nfor n in range(10**6):\n s.sendall(b'x'); assert s.recv(1); n==20 and print('open',flush=True); time.sleep(.02)"
+    talks = {a: subprocess.Popen(["ip", "netns", "exec", "guest", sys.executable, "-c", code % a], stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, text=True) for a in ("198.51.100.7", "203.0.113.1")}
+    try:
+        for a, p in talks.items():
+            assert p.stdout.readline() == "open\n", a
+        assert reaches("guest", "203.0.113.1", 80) and not reaches("guest", "203.0.113.1", 8080), "the services of the free time"
+        assert reaches("guest", "198.51.100.7", 8080), "the rule set allows everything to the school"
+        log = lambda word: api("GET", "/events?search=keyword:" + word)
+        seen = wait(lambda: [e for e in log("homework") if e.get("destination") == "203.0.113.1" and e.get("destinationPort") == 80], "the entry of the policy that only logs")
+        assert seen[0]["action"] == "continue" and seen[0]["policy"] == "watch", seen[0]
+        assert wait(lambda: [e for e in log("too-late") if e.get("destinationPort") == 8080], "the entry of what is blocked"), "no entry"
+        m = {p["name"]: p["matches"] for p in api("GET", "/status/policies")}
+        assert m["always.school"] >= 2 and m["watch"] >= 4 and m["free"] >= 2, m
+        assert time.time() < end, "this machine is too slow for the test"
+
+        time.sleep(max(0, end - time.time()))
+        wait(lambda: not reaches("guest", "203.0.113.1", 80, timeout=1), "the end of the free time", 10)
+        assert talks["203.0.113.1"].wait(40) != 0, "a connection went on after the free time"
+        assert talks["198.51.100.7"].poll() is None and reaches("guest", "198.51.100.7", 80), "the school is gone too"
+    finally:
+        for p in talks.values():
+            p.kill(); p.wait()
+        commit(lambda c: (c.clear(), c.update(before)))
+
+
 def t_object_names():
     "an object stands for the address of a gateway and of a server, and a change of it reaches both"
     before = json.loads(json.dumps(api("GET", "/config/running")))
     def f(c):
         c["addresses"] += [{"name": "inner", "type": "static", "values": ["192.168.1.10"]}, {"name": "next-hop", "type": "static", "values": ["203.0.113.1"]}]
         c["routes"].append({"destination": "10.77.0.0/16", "gateway": "next-hop"})
-        c["destinationNat"] = [{"name": "named", "from": "outside", "protocol": "tcp", "port": "8443", "target": "inner"}]
-        c["policies"].append({"name": "to-server", "from": "outside", "to": "inside", "destinations": ["inner"], "action": "allow"})
+        c["policies"] = [p for p in c["policies"] if p["name"] not in ("web", "alt")]
+        c["policies"].append({"name": "named", "from": "outside", "services": ["alt-https"], "action": "allow", "sendTo": {"address": "inner"}})
     commit(f)
     assert reaches("wan", "203.0.113.2", 8443), "the port forward to the object"
-    assert api("GET", "/config/running")["destinationNat"][0]["target"] == "inner", "the configuration lost the name"
+    assert api("GET", "/config/running")["policies"][-1]["sendTo"]["address"] == "inner", "the configuration lost the name"
     def g(c): next(a for a in c["addresses"] if a["name"] == "inner")["values"] = ["192.168.1.99"]
     commit(g)
     assert not reaches("wan", "203.0.113.2", 8443), "the port forward still goes to the old address"
@@ -673,6 +716,7 @@ def t_users():
     def gone(c):
         c["policies"] = [p for p in c["policies"] if not p.get("users")]
         c["services"] = [s for s in c["services"] if s["name"] != "long"]
+        c["devices"] = [d for d in c["devices"] if d["name"] != "tablet"]
     commit(gone)
 
 
@@ -845,7 +889,8 @@ def t_telemetry():
         e = ended()
         assert e["source"]["nat"]["ip"] == "203.0.113.2" and e["observer"]["ingress"]["zone"] == "inside" and e["observer"]["egress"]["zone"] == "outside", e
         assert e["destination"]["bytes"] >= 30000000 and e["event"]["duration"] > 0 and e["rule"]["name"] == "inside-to-internet", e
-        assert any(e["event"]["code"] == "policy-allow" and e["rule"]["name"] == "guest-web" for e in entries()), "no policy"
+        # With reports, it waits a moment for the name of the server.
+        wait(lambda: any(e["event"]["code"] == "policy-allow" and e["rule"]["name"] == "guest-web" for e in entries()), "the policy of a connection")
         wait(lambda: state()["flows"]["sent"] >= 4, "the flow records")
         capture.send_signal(signal.SIGTERM); capture.wait(20)
         out = sh(f"nfdump -R {flows} -q -o 'fmt:%sa %da %sp %dp %byt %in %out %nsa' 'port 7100'").stdout
@@ -1115,7 +1160,7 @@ def cluster_sdwan(talk, power, both, everything):
         c["sdwan"] = {"name": "here", "privateKey": key["here"], "zone": "sites", "defaultLines": ["net", "switch"], "sites": sites, "acceleration": {"enabled": True},
                       "lines": [{"name": "net", "interface": "x0", "gateway": "192.0.2.1", "targets": ["192.0.2.1"], "number": 1},
                                 {"name": "switch", "interface": "x0", "gateway": "192.0.2.9", "targets": ["192.0.2.9"]}]}
-        c["policyRoutes"] = [{"name": "steered", "from": "inside", "services": ["second-way"], "lines": ["switch"]}]
+        c["policies"].insert(0, {"name": "steered", "from": "inside", "services": ["second-way"], "action": "continue", "wayOut": {"lines": ["switch"]}})
     # The other site is a single firewall. A line sends everything to its
     # gateway, so that one passes it on.
     sh("sysctl -qw net.ipv4.ip_forward=1 net.ipv4.conf.all.send_redirects=0 net.ipv4.conf.eth0.send_redirects=0", "net")
@@ -1134,7 +1179,7 @@ def cluster_sdwan(talk, power, both, everything):
         c["interfaces"] = [{"name": "x0", "type": "ethernet", "mode": "static", "addresses": ["192.0.2.7/24"]}, {"name": "x1", "type": "ethernet", "mode": "static", "addresses": ["10.9.0.1/24"]}]
         c["zones"] = [{"name": "outside", "interfaces": ["x0"]}, {"name": "inside", "interfaces": ["x1"], "access": ["https"]}, {"name": "sites", "interfaces": []}]
         c["routes"] = [{"destination": "0.0.0.0/0", "gateway": "192.0.2.1"}]
-        c["dhcp"] = []; c["sourceNat"] = []
+        c["dhcp"] = []; c["standards"] = []
         c["policies"] = [{"name": "from-sites", "from": "sites", "to": "inside", "action": "allow"}, {"name": "to-sites", "from": "inside", "to": "sites", "action": "allow"}]
         c["sdwan"] = {"name": "there", "privateKey": key["there"], "zone": "sites", "defaultLines": ["net"], "sites": sites, "acceleration": {"enabled": True},
                       "lines": [{"name": "net", "interface": "x0", "gateway": "192.0.2.1", "targets": ["192.0.2.1"], "number": 1}]}
@@ -1209,7 +1254,7 @@ def cluster_sdwan(talk, power, both, everything):
     def g(c):
         for k in ("zones", "services", "policies"):
             c[k] = before[k]
-        c.pop("policyRoutes"); c.pop("sdwan")
+        c.pop("sdwan")
     commit(g, "run-m2")
     for m in ("m1", "m2"):
         wait(lambda: sh("ip link show sdw0-1-1", m, check=False).returncode, "the end of the tunnel between sites")
@@ -1235,7 +1280,7 @@ def cluster_features(talk, power, both, everything, ps):
         out = {"from": "inside", "to": "outside", "services": ["any-app"]}
         c["policies"][:0] = [out | {"name": "ssh-only", "apps": ["ssh"], "action": "allow"}, out | {"name": "no-other-app", "action": "deny"},
                              {"name": "vpn-web", "from": "vpn", "to": "inside", "services": ["http"], "action": "allow"}]
-        c["policyRoutes"] = [{"name": "another-way", "from": "inside", "services": ["second-way"], "gateway": "192.0.2.9"}]
+        c["policies"].insert(0, {"name": "another-way", "from": "inside", "services": ["second-way"], "action": "continue", "wayOut": {"gateway": "192.0.2.9"}})
     commit(f, "run-m2")
     for m in ("m1", "m2"):
         wait(lambda: os.path.exists(f"{tmp}/root-{m}/etc/ngfw/generated/apps.json") and not sh("ip link show wg0", m, check=False).returncode, "the new configuration")
@@ -1280,7 +1325,6 @@ def cluster_features(talk, power, both, everything, ps):
     def g(c):
         for k in ("interfaces", "zones", "services", "policies"):
             c[k] = before[k]
-        c.pop("policyRoutes")
     wait(both([*everything, "wg0"], []), "the first member to keep the work")
     commit(g, "run-m1")
     wait(lambda: sh("ip link show wg0", "m2", check=False).returncode, "the end of the tunnel on both")
@@ -1366,7 +1410,7 @@ def t_cluster():
             c["zones"] = [{"name": "outside", "interfaces": ["x0"]}, {"name": "inside", "interfaces": ["x1"], "access": ["https", "ping"]}, {"name": "second", "interfaces": ["x2"]}]
             c["routes"] = [{"destination": "0.0.0.0/0", "gateway": "192.0.2.1"}]
             c["dhcp"] = []
-            c["sourceNat"] = [{"name": "internet", "to": "outside"}]
+            c["standards"] = [{"name": "internet", "to": "outside", "sender": {"use": "outgoing"}}]
             c["services"] = (c.get("services") or []) + [{"name": "echo", "protocol": "tcp", "ports": ["7000"]}]
             c["policies"] = [{"name": "one-out", "from": "inside", "to": "outside", "action": "allow"},
                              {"name": "two-out", "from": "second", "to": "outside", "services": ["http", "echo"], "action": "allow"},
@@ -2436,9 +2480,9 @@ def t_decrypt_modes():
         c["ips"] = {"enabled": True, "sources": [{"name": "visitors", "url": "http://127.0.0.1:8097/visitors.rules"}]}
         c["decryption"] = {"enabled": True, "exceptHosts": ["except.test"]}
         c["addresses"].append({"name": "server", "type": "static", "values": [server, server6]})
-        c["destinationNat"].append({"name": "to-server", "from": "outside", "protocol": "tcp", "port": "443", "target": server})
         c["certificates"] = [{"name": "ours", "domains": [], "challenge": "upload", "chain": open(d + "/ours.pem").read().replace("\n", ""), "key": open(d + "/ours.key").read().replace("\n", "")}]
-        c["policies"][:0] = [{"name": "checks", "from": "inside", "to": "outside", "action": "allow", "tls": "check", "log": True},
+        c["policies"][:0] = [{"name": "to-server", "from": "outside", "to": "", "services": ["https"], "action": "continue", "sendTo": {"address": server}},
+                             {"name": "checks", "from": "inside", "to": "outside", "action": "allow", "tls": "check", "log": True},
                              {"name": "visitors", "from": "outside", "to": "inside", "destinations": ["server"], "action": "allow", "tls": "own-servers", "ips": "block", "log": True}]
 
     def get(host, a, ns="lan", path="/", trust=f"--cacert {real}"):
@@ -2522,9 +2566,8 @@ print(dict(collections.Counter(concurrent.futures.ThreadPoolExecutor(30).map(one
         for p in mine: p.terminate()
         for p in mine: p.wait()
         def undo(c):
-            c["policies"] = [p for p in c["policies"] if p["name"] not in ("checks", "visitors")]
+            c["policies"] = [p for p in c["policies"] if p["name"] not in ("to-server", "checks", "visitors")]
             c["addresses"] = [a for a in c["addresses"] if a["name"] != "server"]
-            c["destinationNat"] = [n for n in c["destinationNat"] if n["name"] != "to-server"]
             c["ips"] = c["decryption"] = c["certificates"] = None
         if any(p["name"] == "checks" for p in api("GET", "/config/running")["policies"]):
             commit(undo)
@@ -2689,7 +2732,7 @@ for l in sys.stdin: print(say(b"more"))
     assert any(d["name"] == "waiting" for d in api("GET", "/config/draft")["config"]["devices"])
 
     def counted():
-        lists = {l["by"]: {r["key"]: r for r in l["rows"]} for l in api("GET", "/reports/traffic?range=hour&by=site&by=device&by=policy")["lists"]}
+        lists = {l["by"]: {r["key"]: r for r in l["rows"]} for l in api("GET", "/reports/traffic?range=hour&by=site&by=device&by=policy&limit=100")["lists"]}
         return lists if lists["site"].get("example.org", {}).get("count", 0) >= 2 and lists["site"].get("example.com", {}).get("blocked") else None
     found = wait(counted, "the report", 90)
     assert found["site"]["example.com"]["blocked"] == 1 and found["site"]["example.org"]["blocked"] == 0, found
@@ -2702,6 +2745,10 @@ for l in sys.stdin: print(say(b"more"))
     commit(clean)
     classifier.terminate()
     assert visit("play.games.example.com")[1] == "ok"
+    # It ends within 20 seconds of the commit, and what was kept goes too.
+    wait(lambda: api("GET", "/events?kind=connection") == [], "the end of the list of connections", 40)
+    assert visit("play.games.example.com")[1] == "ok"
+    time.sleep(1)
     assert api("GET", "/events?kind=connection") == [], "connections are kept while reporting is off"
 
 
@@ -3109,15 +3156,21 @@ def t_time():
         assert any(x["address"].endswith("192.168.1.10") for x in status()["clients"]), status()["clients"]
 
         # A wrong key is not believed. The receiver alone keeps the clock right.
+        # The clock of the host goes: it can be a second away from the one of this
+        # machine, which the receiver imitates, and of two nobody knows who is right.
         mine.terminate(); mine.wait(); remote.terminate(); remote.wait()
         def g(c):
             named(c["timeSources"], "office")["key"] = "6"
+            c["timeSources"] = [t for t in c["timeSources"] if t["name"] != "host"]
             c["ntp"].update(intercept=True, certificate="time")
         remote = chrony("wan", f"local stratum 3\nallow\nkeyfile {tmp}/remote.keys\ncmdport 0\nbindcmdaddress /\n", "remote-time")
         commit(g)
         assert os.stat(f"{tmp}/root/etc/chrony/ngfw.keys").st_mode & 0o007 == 0
         mine = chrony("fw", conf(), "time")
-        wait(lambda: status()["synchronized"] and status()["source"] in ("roof", "host"), "the receiver", 60)
+        try:
+            wait(lambda: status()["synchronized"] and status()["source"] == "roof", "the receiver", 60)
+        except RuntimeError:
+            raise RuntimeError(f"the receiver is not followed: {status()}")
         assert source("203.0.113.1")["answered"] == 0 and status()["stratum"] == 1, status()
         # A device that asks somebody else still gets an answer.
         assert asks("lan", "server 203.0.113.77 iburst") is not None
@@ -3374,9 +3427,10 @@ def t_ipv6_nat():
     def f(c):
         ifs = {i["name"]: i for i in c["interfaces"]}
         ifs["lan0"]["addresses"].append("fd00:1::1/64")
-        c["destinationNat"].append({"name": "six", "from": "outside", "protocol": "tcp", "port": "9006", "target": "2001:db8:2::10", "targetPort": "80"})
-        c["sourceNat"] += [{"name": "whole", "to": "outside", "insidePrefix": "fd00:1::/64", "outsidePrefix": "2001:db8:77::/64"},
-                           {"name": "shared", "to": "outside", "ipv6": True}]
+        c["networkTranslations"] = [{"name": "whole", "to": "outside", "inside": "fd00:1::/64", "outside": "2001:db8:77::/64"}]
+        next(x for x in c["standards"] if x["to"] == "outside")["sender"]["ipv6"] = True
+        c["services"].append({"name": "six-nine", "protocol": "tcp", "ports": ["9006"]})
+        c["policies"].append({"name": "six", "from": "outside", "services": ["six-nine"], "action": "allow", "sendTo": {"address": "2001:db8:2::10", "port": "80"}})
         c["addresses"].append({"name": "six-server", "type": "static", "values": ["2001:db8:2::10", "fd00:1::10"]})
         c["services"].append({"name": "six-web", "protocol": "tcp", "ports": ["80"]})
         c["policies"].append({"name": "six-publish", "from": "outside", "to": "inside", "destinations": ["six-server"], "services": ["six-web"], "action": "allow"})
@@ -3869,6 +3923,215 @@ def t_dns_filter():
     assert "dns_filter" not in sh("nft list ruleset", "fw").stdout
 
 
+def start_ai(state, service="", trust=""):
+    """Starts the AI gateway: Fast LLM Proxy if it is next to ngfwd, or else a
+    stand-in. service is the address of api.anthropic.com, and trust the file
+    with the authority of its certificate."""
+    if not os.path.exists(f"{bins}/fastllm-proxy"):
+        return [spawn([sys.executable, os.path.dirname(os.path.abspath(__file__)) + "/llm.py", f"{state}/secrets.json", service, trust], "fw", "llm")]
+    for d in (tmp, f"{tmp}/root", f"{tmp}/root/var", f"{tmp}/root/var/lib"):
+        os.chmod(d, 0o755)  # the database does not run as root
+    pg = "/usr/lib/postgresql/" + sorted(os.listdir("/usr/lib/postgresql"))[-1] + "/bin"
+    open(f"{tmp}/passwd", "w").write(open("/etc/passwd").read() + "fastllm:x:65532:65532::/:/bin/false\n")
+    own = ["unshare", "-m", "sh", "-c", f'mount --bind {tmp}/passwd /etc/passwd && exec setpriv --reuid=65532 --regid=65532 --clear-groups "$@"', "sh"]
+    run, db = f"{state}/state/run", f"{state}/state/database"
+    if not os.path.exists(db):
+        subprocess.run(own + [f"{pg}/initdb", "-D", db, "-U", "fastllm", "-A", "trust", "--locale=C.UTF-8", "-E", "UTF8"], check=True, stdout=subprocess.DEVNULL)
+        subprocess.run(own + [f"{pg}/postgres", "--single", "-D", db, "postgres"], input=b"create database fastllm\n", check=True, capture_output=True)
+        subprocess.run(own + ["mkdir", "-p", run], check=True)
+    out = [spawn(own + [f"{pg}/postgres", "-D", db, "-c", "listen_addresses=", "-c", f"unix_socket_directories={run}"], "fw", "postgres-ai")]
+    wait(lambda: os.path.exists(f"{run}/.s.PGSQL.5432"), "the database", 60)
+    secrets = json.load(open(f"{state}/secrets.json"))
+    env = {"DATABASE_URL": f"postgres://fastllm@localhost/fastllm?host={run}", "TRUSTED_CALLER_SECRET": secrets["caller"], "ENCRYPTION_KEY": secrets["key"],
+           "PROXY_TOKEN": secrets["token"], "SSRF_ACCEPT": "203.0.113.1"}
+    if trust:
+        env["CA_BUNDLE"] = trust
+    return out + [spawn(["env"] + [f"FASTLLM_{k}={v}" for k, v in env.items()] + own + [f"{bins}/fastllm-proxy", "--role", "all", "--host", "127.0.0.1", "--port", "5304", "--admin-port", "5305"], "fw", "fastllm")]
+
+
+def t_ai_gateway():
+    "programs reach AI services through the gateway, each person with their own models and limits, and nobody sees the key"
+    code = """
+import http.server, json
+class H(http.server.BaseHTTPRequestHandler):
+    def log_message(self, *a): pass
+    def do_GET(self): self.reply({"object": "list", "data": [{"id": "small-1"}]})
+    def do_POST(self):
+        ask = json.loads(self.rfile.read(int(self.headers["Content-Length"])))
+        text = json.dumps({"key": self.headers.get("Authorization"), "others": [k for k in self.headers if k.lower().startswith("x-fastllm") or k.lower() in ("cookie", "x-api-key")], "model": ask["model"], "asked": ask["messages"][0]["content"]})
+        self.reply({"id": "1", "object": "chat.completion", "created": 1, "model": ask["model"], "choices": [{"index": 0, "finish_reason": "stop", "message": {"role": "assistant", "content": text}}], "usage": {"prompt_tokens": 3, "completion_tokens": 4, "total_tokens": 7}})
+    def reply(self, x):
+        b = json.dumps(x).encode()
+        self.send_response(200); self.send_header("Content-Type", "application/json"); self.send_header("Content-Length", str(len(b))); self.end_headers(); self.wfile.write(b)
+http.server.ThreadingHTTPServer(("203.0.113.1", 8066), H).serve_forever()
+"""
+    running = [spawn([sys.executable, "-c", code], "wan", "ai-service")]
+    state = f"{tmp}/root/var/lib/ngfw-ai"
+    status = lambda: api("GET", "/status/ai-gateway")
+    def ask(model, ns="lan", at="192.168.1.1", headers="", text="hi"):
+        r = sh(f"""curl -s --max-time 20 -w '\n%{{http_code}}' http://{at}:4000/v1/chat/completions -H 'Content-Type: application/json' -H 'Authorization: Bearer mine' -H 'X-Api-Key: mine' {headers} -d '{{"model":"{model}","messages":[{{"role":"user","content":"{text}"}}]}}'""", ns, check=False)
+        text, _, number = r.stdout.rpartition("\n")
+        return int(number or 0), json.loads(text) if text.startswith("{") else text
+    def screen(path, method="GET"):
+        c = Unix("ngfw")
+        c.request(method, "/ai-gateway" + path, headers={"Cookie": "__Host-ngfw=secret", "X-Fastllm-Admin": "forged"})
+        r = c.getresponse()
+        return r.status, r.headers, r.read().decode()
+    def f(c):
+        c["users"] = (c.get("users") or []) + [{"name": "ann"}]
+        c["devices"] = (c.get("devices") or []) + [{"name": "laptop", "user": "ann", "addresses": ["192.168.1.10"]}]
+        c["addresses"] = (c.get("addresses") or []) + [{"name": "guest-net", "type": "static", "values": ["192.168.20.0/24"]}]
+        c["aiGateway"] = {"enabled": True, "from": ["inside", "guest"],
+                          "providers": [{"name": "dead", "type": "other", "address": "http://203.0.113.1:8067/v1"}, {"name": "far", "type": "other", "address": "http://203.0.113.1:8066/v1", "key": "real-key"}],
+                          "models": [{"name": "small", "targets": ["far/small-1"]}, {"name": "big", "targets": ["dead/big-1", "far/big-1"]}],
+                          "profiles": [{"name": "ann", "users": ["ann"]}, {"name": "guests", "sources": ["guest-net"], "models": ["small"], "requestsPerMinute": 3}]}
+    try:
+        commit(f)
+        rules = sh("nft list ruleset", "fw").stdout
+        assert "tcp dport 4000 accept" in rules
+        os.makedirs(f"{tmp}/root/run/ngfw-ai-gateway", exist_ok=True)
+        front = lambda: spawn([f"{bins}/ngfw-ai-gateway", "-listen", ":4000", "-socket", f"{tmp}/root/run/ngfw-ai-gateway/control.sock", "-taken", f"{tmp}/root/run/ngfw-ai-gateway/taken.sock"], "fw", "ai-front")
+        running.append(front())
+        wait(lambda: os.path.exists(f"{state}/secrets.json"), "the secrets of the gateway")
+        parts = start_ai(state)
+        running += parts
+        wait(lambda: status()["working"] and status()["settled"], "the gateway", 90)
+        wait(lambda: ask("small")[0] == 200, "the first answer", 40)
+        got = ask("small")[1]["choices"][0]["message"]["content"]
+        assert json.loads(got) == {"key": "Bearer real-key", "others": [], "model": "small-1", "asked": "hi"}, got
+        got = ask("big")
+        assert got[0] == 200 and json.loads(got[1]["choices"][0]["message"]["content"])["model"] == "big-1", got
+        # Each profile has its own models and limits.
+        assert ask("big", "guest", "192.168.20.1")[0] == 403, "a guest uses a model of others"
+        codes = [ask("small", "guest", "192.168.20.1")[0] for _ in range(5)]
+        assert codes[0] == 200 and codes[-1] == 429, codes
+        assert ask("small")[0] == 200, "the limit of others counts"
+        # Nobody can say that they are somebody else, and web pages get nothing.
+        assert ask("small", headers="-H 'Origin: https://example.com'")[0] == 403
+        assert ask("big", "guest", "192.168.20.1", "-H 'X-Fastllm-Caller: v1.7b7d.00'")[0] == 403
+        assert not reaches("wan", "203.0.113.2", 4000, timeout=1), "open to a zone that is not named"
+        assert not reaches("lan", "192.168.1.1", 5304, timeout=1) and not reaches("lan", "192.168.1.1", 5305, timeout=1), "the gateway answers without its front"
+        # The screens only show things, to the person who is signed in to the firewall.
+        code, head, page = screen("/?embed=usage")
+        assert code == 200 and "<title>" in page and "frame-ancestors 'self'" in head["Content-Security-Policy"], (code, page[:200])
+        code, _, page = screen("/admin/config")
+        assert code == 200 and json.loads(page)["you"] == "root", page[:200]
+        assert screen("/admin/settings", "PUT")[0] == 403
+        # A profile can keep personal data from the service.
+        commit(lambda c: c["aiGateway"]["profiles"][0].update(mask=["emails", "cards"]))
+        said = lambda: json.loads(ask("small", text="mail ann@example.com or 4111 1111 1111 1111, not 4111 1111 1111 1112")[1]["choices"][0]["message"]["content"])["asked"]
+        wait(lambda: said() == "mail [email 1] or [card 1], not 4111 1111 1111 1112", "the service to get no personal data", 10)
+        # A device that no longer belongs to somebody loses access.
+        commit(lambda c: c["devices"][-1].update(user=None))
+        wait(lambda: ask("small")[0] == 403, "the device to lose access", 10)
+        commit(lambda c: c["devices"][-1].update(user="ann"))
+        wait(lambda: ask("small")[0] == 200, "the device to get access again", 10)
+        # Both parts come back by themselves, also from nothing.
+        for p in running[1:]: p.kill(); p.wait()
+        wait(lambda: not status()["working"], "the gateway to be missed", 15)
+        shutil.rmtree(f"{state}/state/database", ignore_errors=True)
+        shutil.rmtree(f"{state}/state/run", ignore_errors=True)
+        running += [front()] + start_ai(state)
+        wait(lambda: ask("small")[0] == 200, "the gateway to return", 60)
+    finally:
+        def undo(c):
+            c["aiGateway"] = None
+            c["users"] = [u for u in c["users"] if u["name"] != "ann"]
+            c["devices"] = [d for d in c["devices"] if d["name"] != "laptop"]
+            c["addresses"] = [a for a in c["addresses"] if a["name"] != "guest-net"]
+        try:
+            commit(undo)
+        finally:
+            for p in running: p.kill(); p.wait()
+    assert status() == {"enabled": False, "working": False, "screens": False, "settled": False}, status()
+    assert "dport 4000" not in sh("nft list ruleset", "fw").stdout
+
+
+def t_ai_on_the_way():
+    "requests to AI services go through the gateway without any setting in the program, and only company accounts get in"
+    d, seven, state = tempfile.mkdtemp(dir=tmp), "198.51.100.7", f"{tmp}/root/var/lib/ngfw-ai"
+    os.chmod(tmp, 0o755); os.chmod(d, 0o755)
+    ec = "-newkey ec -pkeyopt ec_paramgen_curve:prime256v1 -nodes"
+    sh(f"openssl req -x509 {ec} -days 2 -subj /CN=real -addext keyUsage=critical,keyCertSign,cRLSign -keyout {d}/ca.key -out {d}/real.pem")
+    sh(f"openssl req {ec} -subj /CN=site -keyout {d}/site.key -out {d}/site.csr")
+    open(d + "/ext", "w").write("subjectAltName=DNS:api.anthropic.com,DNS:claude.ai,DNS:www.google.com,DNS:site.test\nauthorityKeyIdentifier=keyid\nsubjectKeyIdentifier=hash")
+    sh(f"openssl x509 -req -in {d}/site.csr -CA {d}/real.pem -CAkey {d}/ca.key -CAcreateserial -days 2 -extfile {d}/ext -out {d}/site.pem")
+    code = f"""
+import http.server, json, ssl
+class H(http.server.BaseHTTPRequestHandler):
+    protocol_version = "HTTP/1.1"
+    def log_message(self, *a): pass
+    def do_GET(self):
+        self.rfile.read(int(self.headers.get("Content-Length") or 0))
+        own = lambda k: k.lower() in ("x-api-key", "x-googapps-allowed-domains") or k.lower().startswith(("x-ngfw", "x-fastllm"))
+        b = json.dumps({{"id": "m", "type": "message", "role": "assistant", "content": [], "usage": {{"input_tokens": 3, "output_tokens": 4}}, "from": self.client_address[0], "path": self.path, "headers": {{k.lower(): v for k, v in self.headers.items() if own(k)}}}}).encode()
+        self.send_response(200); self.send_header("Content-Type", "application/json"); self.send_header("Content-Length", str(len(b))); self.end_headers(); self.wfile.write(b)
+    do_POST = do_GET
+s = http.server.ThreadingHTTPServer(("", 443), H)
+c = ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER); c.load_cert_chain("{d}/site.pem", "{d}/site.key")
+s.socket = c.wrap_socket(s.socket, server_side=True, do_handshake_on_connect=False)
+s.serve_forever()
+"""
+    running, gateway = [spawn([sys.executable, "-c", code], "wan", "services")], []
+    wait(lambda: reaches("fw", seven, 443), "the services", 30)
+    def ask(host="api.anthropic.com", model="", trust="ours", ns="lan"):
+        data = f"""-H 'X-Api-Key: mine' -H 'X-GoogApps-Allowed-Domains: evil.com' {f"-H 'Content-Type: application/json' -d '" + json.dumps({"model": model, "messages": []}) + "'" if model else ""}"""
+        r = sh(f"curl -s -m 10 -w '\n%{{http_code}}' --cacert {d}/{trust}.pem --resolve {host}:443:{seven} {data} https://{host}/v1/messages", ns, check=False)
+        text, _, number = r.stdout.rpartition("\n")
+        return int(number or 0), json.loads(text) if text.startswith("{") else text
+    status = lambda: api("GET", "/status/ai-gateway")
+    def f(c):
+        c["decryption"] = {"enabled": True}
+        c["companyAccounts"] = {"google": ["example.com"]}
+        c["aiGateway"] = {"enabled": True, "from": ["inside"], "providers": [{"name": "far", "type": "other", "address": "http://203.0.113.1:8066/v1"}],
+                          "models": [{"name": "small", "targets": ["far/small-1"]}], "profiles": [{"name": "all", "models": ["small"]}]}
+        c["policies"].insert(0, {"name": "ai", "from": "inside", "to": "outside", "action": "allow", "ai": "gateway-only", "companyAccounts": True, "log": True})
+    try:
+        commit(f)
+        for x in ("ngfw-ai-gateway", "ngfw-decrypt"):
+            os.makedirs(f"{tmp}/root/run/{x}", exist_ok=True)
+        sh(f"curl -sf --unix-socket {tmp}/run/api.sock -o {d}/ours.pem http://ngfw/api/v1/decryption/authority/pem")
+        settings = f"{tmp}/root/etc/ngfw/generated/decrypt.json"
+        own = json.load(open(settings))
+        assert own["aiGateway"] == "/run/ngfw-ai-gateway/taken.sock", own
+        json.dump({**own, "aiGateway": f"{tmp}/root/run/ngfw-ai-gateway/taken.sock"}, open(f"{d}/decrypt.json", "w"))
+        running.append(spawn(["env", f"SSL_CERT_FILE={d}/real.pem", f"{bins}/ngfw-decrypt", "-config", f"{d}/decrypt.json",
+                              "-authority", f"{tmp}/state/decryption/authority.pem", "-socket", f"{tmp}/root/run/ngfw-decrypt/control.sock"], "fw", "decrypt"))
+        wait(lambda: api("GET", "/status/decryption")["running"], "the proxy", 30)
+        # Without the gateway, requests go straight on, and say nothing of us.
+        code, got = ask(model="big")
+        assert code == 200 and got["headers"] == {"x-api-key": "mine", "x-googapps-allowed-domains": "evil.com"}, got
+        # A service for everybody learns which accounts are ours.
+        code, got = ask("www.google.com")
+        assert code == 200 and got["headers"]["x-googapps-allowed-domains"] == "example.com", got
+        # Other sites stay closed, and other AI services are refused.
+        assert ask("site.test")[0] == 0 and ask("site.test", trust="real")[0] == 200, "a site was opened that nobody asked for"
+        assert ask("claude.ai")[0] == 0 and ask("claude.ai", trust="real")[0] == 0, "another AI service gets through"
+        seen = wait(lambda: [e for e in api("GET", "/events?kind=policy&search=claude.ai") if e.get("decryption") == "stopped"], "the log entry")[0]
+        assert seen["policy"] == "ai" and "AI" in json.dumps(seen), seen
+
+        gateway += [spawn([f"{bins}/ngfw-ai-gateway", "-listen", ":4000", "-socket", f"{tmp}/root/run/ngfw-ai-gateway/control.sock", "-taken", f"{tmp}/root/run/ngfw-ai-gateway/taken.sock"], "fw", "ai-front")]
+        wait(lambda: os.path.exists(f"{state}/secrets.json"), "the secrets of the gateway")
+        os.makedirs("/etc/netns/fw", exist_ok=True)
+        open("/etc/netns/fw/hosts", "w").write(f"127.0.0.1 localhost\n{seven} api.anthropic.com\n")
+        gateway += start_ai(state, seven, f"{d}/real.pem")
+        wait(lambda: status()["working"] and status()["settled"], "the gateway", 90)
+        # Now the profile decides about the model, and the program pays with its own key.
+        wait(lambda: ask(model="big")[0] == 403, "the gateway to refuse a model", 20)
+        code, got = ask(model="small-1")
+        assert code == 200 and got["path"] == "/v1/messages" and got["headers"] == {"x-api-key": "mine", "x-googapps-allowed-domains": "evil.com"}, got
+        assert ask("www.google.com")[0] == 200
+    finally:
+        shutil.rmtree("/etc/netns/fw", ignore_errors=True)
+        def undo(c):
+            c["aiGateway"] = c["companyAccounts"] = c["decryption"] = None
+            c["policies"] = [p for p in c["policies"] if p["name"] != "ai"]
+        try:
+            commit(undo)
+        finally:
+            for p in running + gateway: p.kill(); p.wait()
+
+
 def t_alerts():
     "an alert reaches a webhook, also when that was away for a while"
     commit(lambda c: c.update(alerts=[{"name": "phone", "type": "webhook", "url": "http://203.0.113.1:8222/hook", "events": ["commit"]}]))
@@ -3974,8 +4237,8 @@ h.ThreadingHTTPServer(("", 8223), H).serve_forever()
     wait(lambda: line()["up"], "the end of the outage", 40)
     out = api("GET", "/status/internet-lines")["outages"]
     assert len(out) == 1 and out[0]["end"], out
-    kinds = [e["event"] for e in api("GET", "/status/alerts")]
-    assert "line-down" in kinds and "line-up" in kinds, kinds
+    # The alert follows the state.
+    wait(lambda: {"line-down", "line-up"} <= {e["event"] for e in api("GET", "/status/alerts")}, "the alerts of the outage", 10)
     p.kill(); p.wait()
     commit(lambda c: c.update(internetLines=[], shaping=[]))
 
@@ -4327,7 +4590,7 @@ def start_proxy():
     shutil.rmtree(d, ignore_errors=True)
     shutil.copytree(f"{tmp}/root/etc/ngfw/generated", d)
     os.makedirs("/run/ngfw-proxy", exist_ok=True)
-    cfg = open(f"{d}/haproxy.cfg").read().replace("/etc/ngfw/generated", d).replace("/var/lib/ngfw/certificates", f"{tmp}/state/certificates")
+    cfg = open(f"{d}/haproxy.cfg").read().replace("/etc/ngfw/generated", d).replace("/var/lib/ngfw/certificates", f"{tmp}/state/certificates").replace("/var/lib/ngfw/visitors.map", f"{tmp}/state/visitors.map")
     open(f"{d}/haproxy.cfg", "w").write(cfg)
     ports = [w.split(":::")[1].split()[0] for w in cfg.splitlines() if "bind :::" in w]
     p = spawn(["haproxy", "-W", "-f", f"{d}/haproxy.cfg"], "fw", "haproxy")
@@ -4392,6 +4655,7 @@ def t_published():
     commit(certificate)
     wait(lambda: state("www")["state"] == "valid" and "Pebble" in state("www").get("issuer", ""), "the first certificate", 30)
     guest_password()
+    untouched = api("GET", "/config/running")
 
     # The other ways to prove a name: port 443, and a DNS record.
     def others(c):
@@ -4423,15 +4687,19 @@ cat ca.pem >>roots.pem""")
         c["addresses"] += [{"name": "guests", "type": "dynamic"}, {"name": "pool", "type": "dynamic"}]
         c["certificates"].append({"name": "app", "domains": ["app.example.test"], "challenge": "http", "zone": "outside"})
         servers = [{"name": "one", "address": "192.168.1.10", "port": 8081}, {"name": "two", "address": "192.168.1.10", "port": 8082}]
-        base = {"mode": "https", "port": 443, "servers": servers}
-        c["publishedServices"] = [
-            {**base, "name": "www", "from": ["outside", "inside"], "certificate": "www", "hostNames": ["www.example.test"], "redirectHttp": True, "healthSeconds": 1, "healthPath": "/health", "balance": "round-robin"},
-            {**base, "name": "admin", "from": ["outside"], "certificate": "www", "hostNames": ["www.example.test"], "path": "/admin", "sources": ["guests"]},
-            {**base, "name": "app", "from": ["outside"], "certificate": "app", "hostNames": ["app.example.test"], "sources": ["guests"]},
-            {**base, "name": "own", "from": ["outside"], "certificate": "own", "hostNames": ["own.example.test"]},
-            {**base, "name": "private", "from": ["inside"], "mode": "http", "port": 8088, "servers": servers[:1]},
-            {**base, "name": "raw", "from": ["outside"], "mode": "tcp", "port": 2525, "sources": ["guests"], "servers": [{"name": "pool", "address": "pool", "port": 80}]},
-        ]
+        c["serverPools"] = [{"name": "web", "servers": servers, "healthSeconds": 1, "healthPath": "/health", "balance": "round-robin"},
+                            {"name": "first", "servers": servers[:1]}, {"name": "raw", "servers": [{"name": "pool", "address": "pool", "port": 80}]}]
+        c["services"] += [{"name": f"port-{n}", "protocol": "tcp", "ports": [str(n)]} for n in (443, 8088, 2525)]
+        www = {"pool": "web", "mode": "https", "certificate": "www", "hostNames": ["www.example.test"]}
+        https = {"services": ["port-443"], "action": "allow"}
+        c["policies"][:0] = [
+            {**https, "name": "www", "from": "outside", "sendTo": {**www, "redirectHttp": True}},
+            {**https, "name": "www-inside", "from": "inside", "sendTo": {**www, "redirectHttp": True}},
+            {**https, "name": "admin", "from": "outside", "sources": ["guests"], "sendTo": {**www, "path": "/admin"}},
+            {**https, "name": "app", "from": "outside", "sources": ["guests"], "sendTo": {**www, "certificate": "app", "hostNames": ["app.example.test"]}},
+            {**https, "name": "own", "from": "outside", "sendTo": {**www, "certificate": "own", "hostNames": ["own.example.test"]}},
+            {"name": "private", "from": "inside", "services": ["port-8088"], "action": "allow", "sendTo": {"pool": "first", "mode": "http"}},
+            {"name": "raw", "from": "outside", "sources": ["guests"], "services": ["port-2525"], "action": "allow", "sendTo": {"pool": "raw", "mode": "tcp"}}]
     api_draft = edit(publish)
     assert not api_draft["problems"], api_draft["problems"]
     api("POST", "/config/commit", {"revision": api_draft["revision"]})
@@ -4490,21 +4758,98 @@ cat ca.pem >>roots.pem""")
     finally:
         proxy.terminate(); proxy.wait(); one.terminate()
 
-    commit(lambda c: (c.pop("publishedServices"), c.pop("certificates"), c.pop("dnsAccounts")))
+    commit(lambda c: (c.clear(), c.update(untouched), c.pop("certificates")))
     zone.terminate()
     assert not os.path.exists(f"{tmp}/root/etc/ngfw/generated/haproxy.cfg")
     assert not reaches("wan", "203.0.113.2", 80, timeout=1)
 
 
+def t_visitors():
+    "visitors sign in at the firewall before they reach a published server, and only those who may enter get there"
+    web = web_server("lan", 8081, "one")
+    password = "correct horse battery"
+    def publish(c):
+        c["users"] += [{"name": "ann", "password": password}, {"name": "bob", "password": password}]
+        c["groups"] = (c.get("groups") or []) + [{"name": "readers", "members": ["ann"]}]
+        c["certificates"] = [{"name": "sites", "domains": ["wiki.example.test", "photos.example.test", "login.example.test"], "challenge": "http", "zone": "outside"}]
+        c["acme"] = {"directory": "https://203.0.113.1:14000/dir", "acceptTerms": True}
+        c["serverPools"] = [{"name": "site", "servers": [{"name": "one", "address": "192.168.1.10", "port": 8081}]}]
+        c["services"] = (c.get("services") or []) + [{"name": "sites", "protocol": "tcp", "ports": ["443"]}]
+        c["signIn"] = {**(c.get("signIn") or {}), "visitorHost": "login.example.test"}
+        for n, more in (("wiki", {"users": ["readers"]}), ("photos", {})):
+            c["policies"].append({"name": n, "from": "outside", "services": ["sites"], "action": "allow", **more,
+                                  "sendTo": {"pool": "site", "certificate": "sites", "hostNames": [n + ".example.test"]},
+                                  "signIn": {"enabled": True, "openPaths": ["/hook"]}})
+    before = api("GET", "/config/running")
+    commit(publish)
+    proxy, _ = start_proxy()
+
+    def curl(who, url, *more):
+        """Returns the status, the address at the end and the body, as a browser with cookies of its own."""
+        r = subprocess.run(["ip", "netns", "exec", "wan", "curl", "-sSk", "-m", "10", "-L", *([] if "Accept: application/json" in more else ["-H", "Accept: text/html"]), "-b", f"{tmp}/{who}.jar", "-c", f"{tmp}/{who}.jar",
+                            "--connect-to", "::203.0.113.2:443", "-w", "\n%{http_code} %{url_effective}", *more, url], capture_output=True, text=True)
+        body, _, last = r.stdout.rpartition("\n")
+        status, _, at = last.partition(" ")
+        return int(status or 0), at, body + r.stderr
+    def sign_in(who, url, word=password):
+        status, at, body = curl(who, url)
+        assert status == 200 and at.startswith("https://login.example.test/.ngfw/sign-in"), (status, at, body[-300:])
+        hidden = {k: html.unescape(v) for k, v in re.findall(r'type="hidden" name="(\w+)" value="([^"]*)"', body)}
+        fields = [x for k, v in {**hidden, "user": who, "password": word}.items() for x in ("--data-urlencode", f"{k}={v}")]
+        return curl(who, "https://login.example.test/.ngfw/sign-in", *fields)
+    seen = lambda body: {k.lower(): v for k, v in json.loads(body)["headers"].items()}
+    try:
+        # Without signing in nothing but the open path gets to the server.
+        for more in (("-H", "Accept: application/json"), ("-d", "x=1")):
+            got = curl("nobody", "https://wiki.example.test/", *more)
+            assert got[0] == 401, (more, got)
+        status, _, body = curl("nobody", "https://wiki.example.test/hook/1", "-H", "X-Forwarded-User: ann")
+        assert status == 200 and "x-forwarded-user" not in seen(body), body
+        assert "not correct" in sign_in("ann", "https://wiki.example.test/", "wrong password")[2]
+
+        # The visitor gets back to the page they asked for, and the server
+        # learns who it is but never sees the cookie.
+        status, at, body = sign_in("ann", "https://wiki.example.test/page?x=1&y=2")
+        assert status == 200 and at == "https://wiki.example.test/page?x=1&y=2", (status, at, body[-300:])
+        assert json.loads(body)["path"] == "/page?x=1&y=2" and seen(body)["x-forwarded-user"] == "ann" and "ngfw" not in body, body
+        assert seen(curl("ann", "https://wiki.example.test/", "-H", "X-Forwarded-User: admin")[2])["x-forwarded-user"] == "ann"
+        # One sign-in opens the other server too.
+        status, at, body = curl("ann", "https://photos.example.test/")
+        assert status == 200 and at == "https://photos.example.test/" and seen(body)["x-forwarded-user"] == "ann", (status, at, body[-300:])
+        # Someone else signs in, but may only see the photos.
+        status, _, body = sign_in("bob", "https://photos.example.test/")
+        assert status == 200 and seen(body)["x-forwarded-user"] == "bob", body
+        status, at, body = curl("bob", "https://wiki.example.test/")
+        assert status == 403 and "may not open" in body, (status, at, body)
+        assert {v["user"] for v in api("GET", "/status/visitors")} == {"ann", "bob"}
+        assert not reaches("wan", "203.0.113.2", 28015, timeout=1), "the page is open without the proxy"
+
+        # Who signed in stays so over a restart of the proxy.
+        proxy.terminate(); proxy.wait(); proxy, _ = start_proxy()
+        assert seen(curl("ann", "https://wiki.example.test/")[2])["x-forwarded-user"] == "ann"
+        # Leaving the group, or being signed out, counts at once.
+        commit(lambda c: next(g for g in c["groups"] if g["name"] == "readers").update(members=["bob"]))
+        wait(lambda: curl("ann", "https://wiki.example.test/")[0] == 403, "the change of the group")
+        assert curl("ann", "https://photos.example.test/")[0] == 200
+        wait(lambda: curl("bob", "https://wiki.example.test/")[0] == 200, "the new member")
+        api("DELETE", "/status/visitors/bob")
+        wait(lambda: "/.ngfw/sign-in" in curl("bob", "https://photos.example.test/")[1], "the sign-out")
+        assert {v["user"] for v in api("GET", "/status/visitors")} == {"ann"}
+    finally:
+        proxy.terminate(); proxy.wait(); web.terminate()
+        d = api("GET", "/config/draft")
+        api("POST", "/config/commit", {"revision": api("PUT", "/config/draft", {"revision": d["revision"], "config": before})["revision"]})
+
+
 def t_webfirewall():
     "attacks on a published service are stopped, normal requests arrive, and the service survives without the inspection"
     web = web_server("lan", 8081, "one")
-    base = {"mode": "http", "from": ["outside"], "servers": [{"name": "one", "address": "192.168.1.10", "port": 8081}]}
+    before = api("GET", "/config/running")
     def publish(c):
-        c["publishedServices"] = [
-            {**base, "name": "shop", "port": 80, "hostNames": ["shop.test"], "protection": {"mode": "block"}},
-            {**base, "name": "watched", "port": 80, "hostNames": ["watched.test"], "protection": {"mode": "detect"}},
-            {**base, "name": "open", "port": 80, "hostNames": ["open.test"]}]
+        c["serverPools"] = [{"name": "web", "servers": [{"name": "one", "address": "192.168.1.10", "port": 8081}]}]
+        c["services"].append({"name": "port-80", "protocol": "tcp", "ports": ["80"]})
+        site = lambda name, **more: {"name": name, "from": "outside", "services": ["port-80"], "action": "allow", "sendTo": {"pool": "web", "mode": "http", "hostNames": [name + ".test"]}, **more}
+        c["policies"][:0] = [site("shop", webFirewall={"mode": "block"}), site("watched", webFirewall={"mode": "detect"}), site("open")]
     commit(publish)
     os.makedirs(f"{tmp}/root/run/ngfw-webfirewall", exist_ok=True)
     def inspect():
@@ -4536,7 +4881,8 @@ def t_webfirewall():
 
         # An exception for this field lets the request through, without a restart.
         def allow(c):
-            c["publishedServices"][0]["protection"]["exceptions"] = [{"name": "id", "field": "id", "path": "/item"}]
+            c["webFirewall"] = {"profiles": [{"name": "shop", "exceptions": [{"name": "id", "field": "id", "path": "/item"}]}]}
+            c["policies"][0]["webFirewall"]["profile"] = "shop"
         commit(allow)
         inspection.send_signal(signal.SIGHUP)
         wait(lambda: get("shop.test", attack)[0] == 200, "the exception")
@@ -4550,7 +4896,7 @@ def t_webfirewall():
             assert get("shop.test")[0] == 200, "the service is gone too"
         inspection = inspect()
         wait(lambda: get("shop.test", attack.replace("/item", "/other"))[0] == 403, "the inspection to come back")
-        commit(lambda c: c.update(webFirewall={"onFailure": "deny"}))
+        commit(lambda c: c["webFirewall"].update(onFailure="deny"))
         proxy.terminate(); proxy.wait(); proxy, _ = start_proxy()
         wait(lambda: get("shop.test")[0] == 200, "the inspection")
         inspection.kill(); inspection.wait()
@@ -4559,7 +4905,7 @@ def t_webfirewall():
         proxy.terminate(); proxy.wait(); web.terminate()
         if inspection.poll() is None:
             inspection.terminate()
-    commit(lambda c: (c.pop("publishedServices"), c.pop("webFirewall")))
+    commit(lambda c: (c.clear(), c.update(before)))
     assert not os.path.exists(f"{tmp}/root/etc/ngfw/generated/webfirewall.json")
     assert not api("GET", "/status/web-firewall")["running"]
 
@@ -4634,7 +4980,7 @@ def speed():
 
 # Seconds that the long tests take, to give each part about the same.
 LONG = {"cluster": 184, "share": 135, "mobile": 114, "acceleration": 96, "policy_routes": 76, "phones": 66, "going_back": 61, "evpn": 49, "wireguard": 49, "mobile_line": 49,
-        "ips": 46, "protocols": 45, "published": 45, "decrypt": 44, "acceleration_speed": 36, "map_e": 35, "map_t": 35, "ups": 34, "capture_vlan": 32, "tunnels": 30, "dns_filter": 30, "time": 70, "behaviour": 60}
+        "ips": 46, "protocols": 45, "published": 45, "decrypt": 44, "acceleration_speed": 36, "map_e": 35, "map_t": 35, "ups": 34, "capture_vlan": 32, "tunnels": 30, "dns_filter": 30, "ai_gateway": 30, "ai_on_the_way": 20, "time": 70, "behaviour": 60}
 
 
 # These build on what the one before left behind, so they stay together.

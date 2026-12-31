@@ -121,7 +121,12 @@ func (s *System) checkProxy(ctx context.Context, r render.Rendered, dir string) 
 	if s.Certificates != "" {
 		places = append(places, render.CertificateDir, s.Certificates)
 	}
-	move := strings.NewReplacer(places...)
+	// Who signed in does not matter here, and nobody may have done so yet.
+	visitors := filepath.Join(dir, filepath.Base(render.VisitorFile))
+	if err := os.WriteFile(visitors, nil, 0o600); err != nil {
+		return err
+	}
+	move := strings.NewReplacer(append(places, render.VisitorFile, visitors)...)
 	for path, f := range r.Files {
 		if path != render.ProxyFile && !strings.HasPrefix(path, render.ProxySources) {
 			continue

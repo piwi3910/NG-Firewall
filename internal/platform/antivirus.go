@@ -5,6 +5,7 @@ import (
 	"os"
 	"path/filepath"
 
+	"github.com/piwi3910/NG-Firewall/internal/model"
 	"github.com/piwi3910/NG-Firewall/internal/render"
 )
 
@@ -64,9 +65,10 @@ func antivirus(image string) object {
 		"tolerations":                   always,
 		"terminationGracePeriodSeconds": 10,
 		"securityContext":               object{"runAsNonRoot": true, "runAsUser": antivirusUser, "runAsGroup": antivirusUser},
-		"dnsPolicy":                     "None",
-		"dnsConfig":                     object{"nameservers": []string{"127.0.0.1"}},
-		"initContainers":                []object{container("first-signatures", "16Mi", append([]string{"/usr/lib/ngfw/first-signatures", render.AntivirusDir}, download...)...)},
+		// The same as in /etc/resolv.conf, see render.OwnDNSUnit.
+		"dnsPolicy":      "None",
+		"dnsConfig":      object{"nameservers": []string{model.OwnDNS, "127.0.0.1"}},
+		"initContainers": []object{container("first-signatures", "16Mi", append([]string{"/usr/lib/ngfw/first-signatures", render.AntivirusDir}, download...)...)},
 		"containers": []object{
 			container("scanner", "256Mi", "/usr/sbin/clamd", "--config-file="+render.ScannerFile),
 			container("signatures", "16Mi", append(download, "--daemon")...),

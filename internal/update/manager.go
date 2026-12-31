@@ -43,6 +43,9 @@ type Manager struct {
 	client *http.Client
 	keys   func() ([]ed25519.PublicKey, error)
 	system string // the running one, a or b, or empty if updates do not work
+	// modules has the version of the package of each module. This program starts
+	// again whenever that changes.
+	modules map[string]string
 
 	mu         sync.Mutex
 	url        string
@@ -56,7 +59,11 @@ type Manager struct {
 	online     *found
 	held       *found // has security fixes, but the channel leaves it out
 	uploaded   *Manifest
-	download   *Job // while downloading, or when that failed
+	moduleFile *Manifest // the last update of a module that was uploaded or downloaded
+	newModules []*found
+	containers []api.UpdatePart
+	checking   chan struct{} // closed when the look that goes on is over
+	download   *Job          // while downloading, or when that failed
 	announced  time.Time
 	drives     driveNotes
 	wake       chan struct{}
@@ -66,6 +73,8 @@ type Manager struct {
 	// Unconfirmed says whether a commit waits to be confirmed. The control
 	// service undoes it when it starts again.
 	Unconfirmed func() bool
+	// Containers looks for newer images of the containers of the user.
+	Containers func(context.Context) []api.UpdatePart
 	// Only Run uses these.
 	auto       automatic
 	unattended bool // a step that act began, whose end nobody knows yet
@@ -73,7 +82,7 @@ type Manager struct {
 
 // NewManager finds out whether this machine can update itself.
 func NewManager(services bool) *Manager {
-	m := &Manager{wake: make(chan struct{}, 1), keys: func() ([]ed25519.PublicKey, error) { return Keys(KeyDir) }, MayRestart: func(string) bool { return true }, Unconfirmed: func() bool { return false }, client: &http.Client{Transport: &http.Transport{
+	m := &Manager{wake: make(chan struct{}, 1), keys: func() ([]ed25519.PublicKey, error) { return Keys(KeyDir) }, MayRestart: func(string) bool { return true }, Unconfirmed: func() bool { return false }, Containers: func(context.Context) []api.UpdatePart { return nil }, client: &http.Client{Transport: &http.Transport{
 		Proxy: http.ProxyFromEnvironment, ResponseHeaderTimeout: 30 * time.Second, TLSHandshakeTimeout: 15 * time.Second,
 	}}}
 	if _, err := os.Stat(filepath.Join(grubDir, "grub.cfg")); err != nil || !services {
@@ -82,6 +91,10 @@ func NewManager(services bool) *Manager {
 	// On a small disk there is only one.
 	if r, err := findRoot(); err == nil && len(r.Systems) == 2 {
 		m.system = r.system
+	}
+	var err error
+	if m.modules, err = installedModules(); err != nil {
+		slog.Error("reading the versions of modules", "error", err)
 	}
 	return m
 }
@@ -106,7 +119,7 @@ func (m *Manager) Running(c model.Config) {
 		channel = *u.Channel
 	}
 	if address != m.url || channel != m.channel {
-		m.url, m.channel, m.online, m.held, m.checked, m.checkError = address, channel, nil, nil, time.Time{}, ""
+		m.url, m.channel, m.online, m.held, m.newModules, m.checked, m.checkError = address, channel, nil, nil, nil, time.Time{}, ""
 	}
 	m.check, m.automatic = !model.Bool(u.Disabled), ""
 	if u.Automatic != nil {
@@ -125,10 +138,12 @@ func (m *Manager) Run(ctx context.Context) {
 	if m.system == "" {
 		return
 	}
-	if x, err := m.readUploaded(); err == nil {
-		m.mu.Lock()
-		m.uploaded = &x
-		m.mu.Unlock()
+	for file, to := range map[string]**Manifest{UpdateFile: &m.uploaded, moduleFile: &m.moduleFile} {
+		if x, err := m.readFile(file); err == nil {
+			m.mu.Lock()
+			*to = &x
+			m.mu.Unlock()
+		}
 	}
 	_ = store.ReadJSON(filepath.Join(Dir, "announced.json"), &m.announced)
 	t := time.NewTicker(10 * time.Second)
@@ -165,6 +180,23 @@ func (m *Manager) announce() {
 		}
 		return
 	}
+	what, on := s.Last.Version, ""
+	switch {
+	case s.Last.Module != "":
+		what, on = "of the module "+s.Last.Module, ", without a restart"
+		if s.Last.Undone {
+			events.Publish("update-undone", s.Last.Module, "The update "+what+" did not work, so the version before is back. "+s.Last.Reason)
+		} else {
+			events.Publish("update-done", s.Last.Module, "The update "+what+" works"+on)
+		}
+		return
+	case s.Last.Debian && s.Last.Undone:
+		events.Publish("update-undone", "base OS", "The firewall did not work with the newer parts of Debian, so those from before are back. "+s.Last.Reason)
+		return
+	case s.Last.Debian:
+		events.Publish("update-done", "base OS", "The base OS was changed by a restart, and works")
+		return
+	}
 	if s.Last.Undone {
 		events.Publish("update-undone", s.Last.Version, fmt.Sprintf("Version %s did not work, so version %s is back. %s", s.Last.Version, s.Last.From, s.Last.Reason))
 	} else if s.Last.Live {
@@ -197,18 +229,67 @@ func (m *Manager) get(ctx context.Context, address string) (*http.Response, erro
 	return a, nil
 }
 
-// Check looks for a newer version. The start of each file tells enough.
+// Check looks for newer versions of everything: the firewall and its modules, the
+// base OS, and containers. When ctx ends, it goes on in the background.
 func (m *Manager) Check(ctx context.Context) {
+	m.mu.Lock()
+	done := m.checking
+	if done == nil {
+		done = make(chan struct{})
+		m.checking = done
+		go func() {
+			ctx, cancel := context.WithTimeout(context.Background(), 5*time.Minute)
+			defer cancel()
+			var all sync.WaitGroup
+			all.Go(func() { m.checkReleases(ctx) })
+			all.Go(func() { m.checkDebian(ctx) })
+			all.Go(func() {
+				found := m.Containers(ctx)
+				m.mu.Lock()
+				m.containers = found
+				m.mu.Unlock()
+			})
+			all.Wait()
+			m.mu.Lock()
+			m.checking = nil
+			m.mu.Unlock()
+			m.tell()
+			close(done)
+		}()
+	}
+	m.mu.Unlock()
+	select {
+	case <-done:
+	case <-ctx.Done():
+	}
+}
+
+// checkDebian looks at the servers of Debian, in a unit of its own that only
+// gets what is left of the processor.
+func (m *Manager) checkDebian(ctx context.Context) {
+	if m.system == "" || m.busyUnit() {
+		return // the work itself looks there too
+	}
+	out, err := exec.CommandContext(ctx, "systemd-run", "--quiet", "--wait", "--collect", "--unit="+checkUnit, "--description=Look for newer parts of Debian",
+		"-p", "Nice=10", "-p", "CPUWeight=20", "-p", "IOSchedulingClass=idle", "-p", "RuntimeMaxSec=280", Command, "check-debian").CombinedOutput()
+	if err != nil {
+		slog.Error("looking for newer parts of Debian", "error", err, "output", string(out))
+	}
+}
+
+// checkReleases reads the list of versions. The start of each file tells enough.
+func (m *Manager) checkReleases(ctx context.Context) {
 	m.mu.Lock()
 	url, channel, before, heldBefore := m.url, m.channel, m.online, m.held
 	m.mu.Unlock()
 	ctx, cancel := context.WithTimeout(ctx, time.Minute)
 	defer cancel()
-	var online, held *found
+	var o online
 	s, err := readState()
 	if err == nil {
-		online, held, err = m.look(ctx, url, channel, s.version(m.system))
+		o, err = m.look(ctx, url, channel, s.version(m.system))
 	}
+	online, held := o.best, o.held
 	m.mu.Lock()
 	defer m.mu.Unlock()
 	if m.url != url || m.channel != channel {
@@ -219,7 +300,7 @@ func (m *Manager) Check(ctx context.Context) {
 		m.checkError = err.Error()
 		return
 	}
-	m.online, m.held = online, held
+	m.online, m.held, m.newModules = online, held, o.modules
 	fresh := func(x, before *found) bool {
 		return x != nil && (before == nil || before.Version != x.Version) && m.newest(x.Manifest)
 	}
@@ -272,6 +353,18 @@ func (m *Manager) receive(r io.Reader) (Manifest, error) {
 	if x, err = Unpack(io.TeeReader(r, f), keys, "", nil); err != nil {
 		return x, err
 	}
+	if x.Module != "" {
+		s, err := readState()
+		if err == nil {
+			err = x.suits(s.version(m.system))
+		}
+		if _, there := m.modules[x.Module]; err == nil && !there {
+			err = fmt.Errorf("the module %s is not on this firewall", x.Module)
+		}
+		if err != nil {
+			return x, err
+		}
+	}
 	if x.Architecture != runtime.GOARCH {
 		return x, fmt.Errorf("the update is for %s, but this firewall is %s", x.Architecture, runtime.GOARCH)
 	}
@@ -281,21 +374,25 @@ func (m *Manager) receive(r io.Reader) (Manifest, error) {
 	if m.busyUnit() {
 		return x, ErrBusy
 	}
-	if err := os.Rename(f.Name(), filepath.Join(Dir, UpdateFile)); err != nil {
+	name, to := UpdateFile, &m.uploaded
+	if x.Module != "" {
+		name, to = moduleFile, &m.moduleFile
+	}
+	if err := os.Rename(f.Name(), filepath.Join(Dir, name)); err != nil {
 		return x, err
 	}
 	m.mu.Lock()
-	m.uploaded = &x
+	*to = &x
 	m.mu.Unlock()
 	return x, nil
 }
 
-func (m *Manager) readUploaded() (Manifest, error) {
+func (m *Manager) readFile(name string) (Manifest, error) {
 	keys, err := Keys(KeyDir)
 	if err != nil {
 		return Manifest{}, err
 	}
-	f, err := os.Open(filepath.Join(Dir, UpdateFile))
+	f, err := os.Open(filepath.Join(Dir, name))
 	if err != nil {
 		return Manifest{}, err
 	}
@@ -320,9 +417,10 @@ func (m *Manager) busy() bool {
 }
 
 // Install installs the uploaded update, or downloads one that is online first.
+// For a module, name says which, and the base OS comes from the servers of Debian.
 // With all, it also brings newer parts of Debian, for which it goes into the other
 // system, even for the version that runs.
-func (m *Manager) Install(source api.InstallUpdateJSONBodySource, restart, all bool) error {
+func (m *Manager) Install(source api.InstallUpdateJSONBodySource, name string, restart, all bool) error {
 	if m.system == "" {
 		return ErrUnsupported
 	}
@@ -341,6 +439,19 @@ func (m *Manager) Install(source api.InstallUpdateJSONBodySource, restart, all b
 		x = m.online
 	case api.InstallUpdateJSONBodySourceHeld:
 		x = m.held
+	case api.InstallUpdateJSONBodySourceBaseOs:
+		m.download = nil
+		return m.work("install-debian", fmt.Sprintf("-start=%v", restart))
+	case api.InstallUpdateJSONBodySourceModule:
+		if x = m.newModule(name); x == nil {
+			return errors.New("there is no newer version of this module")
+		}
+		if args = []string{"install-module"}; m.moduleFile != nil && m.moduleFile.Module == name && m.moduleFile.Version == x.Version {
+			m.download = nil
+			return m.work(args...)
+		}
+		m.fetchAndWork(x, args)
+		return nil
 	default:
 		if m.uploaded == nil {
 			return errors.New("the file of the update is not there any more. Upload it again")
@@ -355,6 +466,33 @@ func (m *Manager) Install(source api.InstallUpdateJSONBodySource, restart, all b
 		m.download = nil
 		return m.work(args...)
 	}
+	m.fetchAndWork(x, args)
+	return nil
+}
+
+// newModule returns the newest update of a module that is not installed, online
+// or in a file.
+func (m *Manager) newModule(name string) *found {
+	have, there := m.modules[name]
+	if !there {
+		return nil
+	}
+	var best *found
+	for _, x := range m.newModules {
+		if x.Module == name && newer(x.Version, have) {
+			best, have = x, x.Version
+		}
+	}
+	if x := m.moduleFile; x != nil && x.Module == name && newer(x.Version, have) {
+		if s, err := readState(); err == nil && x.suits(s.version(m.system)) == nil {
+			best = &found{Manifest: *x}
+		}
+	}
+	return best
+}
+
+// fetchAndWork downloads x and then starts the work. The lock is held.
+func (m *Manager) fetchAndWork(x *found, args []string) {
 	m.download = &Job{Step: StepDownload}
 	_ = os.Remove(jobFile)
 	go func() {
@@ -370,7 +508,6 @@ func (m *Manager) Install(source api.InstallUpdateJSONBodySource, restart, all b
 			m.download = &Job{Step: StepDownload, Error: err.Error()}
 		}
 	}()
-	return nil
 }
 
 type counting struct {
@@ -463,6 +600,9 @@ func optional(s string) *string {
 func (m *Manager) describe(x Manifest) api.UpdateFile {
 	out := api.UpdateFile{Version: x.Version, Built: x.Built, Size: x.Size(), Newer: m.newest(x)}
 	out.Notes, out.Restart = optional(x.Notes), optional(x.Restart())
+	if x.Module != "" {
+		out.Module, out.Newer = &x.Module, newer(x.Version, m.modules[x.Module])
+	}
 	if x.Security() {
 		out.Security = model.Ptr(true)
 	}
@@ -482,7 +622,7 @@ func (m *Manager) describeFound(x *found) *api.UpdateFile {
 
 // Status is what to show.
 func (m *Manager) Status() api.UpdateStatus {
-	out := api.UpdateStatus{Supported: m.system != "", Systems: []api.InstalledSystem{}}
+	out := api.UpdateStatus{Supported: m.system != "", Systems: []api.InstalledSystem{}, Parts: []api.UpdatePart{}}
 	if m.system == "" {
 		return out
 	}
@@ -504,7 +644,8 @@ func (m *Manager) Status() api.UpdateStatus {
 		}
 		out.Systems = append(out.Systems, api.InstalledSystem{Name: x.Name, Version: x.Version, Installed: x.Installed, State: st, Reason: optional(x.Reason)})
 	}
-	if x := s.find(m.system); x != nil && len(x.Waiting) > 0 {
+	debian := m.debian()
+	if x := s.find(m.system); x != nil && len(x.Waiting) > 0 && debian.Checked.IsZero() {
 		out.Waiting = &struct {
 			Packages []string  `json:"packages"`
 			Since    time.Time `json:"since"`
@@ -513,14 +654,19 @@ func (m *Manager) Status() api.UpdateStatus {
 	slices.SortStableFunc(out.Systems, func(a, b api.InstalledSystem) int { return b.Installed.Compare(a.Installed) })
 	if l := s.Last; l != nil && !l.Mirror {
 		out.Last = &struct {
+			BaseOs  *bool     `json:"baseOs,omitempty"`
 			From    string    `json:"from"`
 			Live    *bool     `json:"live,omitempty"`
+			Module  *string   `json:"module,omitempty"`
 			Reason  *string   `json:"reason,omitempty"`
 			Time    time.Time `json:"time"`
 			Undone  bool      `json:"undone"`
 			Version string    `json:"version"`
 		}{From: l.From, Time: l.Time, Undone: l.Undone, Version: l.Version}
-		out.Last.Reason = optional(l.Reason)
+		out.Last.Reason, out.Last.Module = optional(l.Reason), optional(l.Module)
+		if l.Debian {
+			out.Last.BaseOs = &l.Debian
+		}
 		if l.Live {
 			out.Last.Live = &l.Live
 		}
@@ -543,6 +689,10 @@ func (m *Manager) Status() api.UpdateStatus {
 	}
 	if m.uploaded != nil {
 		out.Uploaded = model.Ptr(m.describe(*m.uploaded))
+	}
+	out.Parts = m.parts(s, debian)
+	if m.checking != nil {
+		out.Checking = model.Ptr(true)
 	}
 	out.Online, out.Held = m.describeFound(m.online), m.describeFound(m.held)
 	if m.check {
