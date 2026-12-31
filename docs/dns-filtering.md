@@ -4,15 +4,27 @@ Blocks the names of advertising, malware and other sites for every device that
 asks the firewall, so for all zones with `dns` access. It is off until you turn
 it on, and uses nothing until then.
 
-```
-fw# set dns-filter enabled
-fw# set dns-filter category malware for everyone
-fw# set dns-filter list mine url https://example.com/names.txt
-fw# set dns-filter group kids network 192.168.1.32/28 category adult
-fw# commit
-fw# exit
-fw> show dns-filter
-```
+=== "Web interface"
+
+    1. **Firewall › DNS filtering**: turn on **Filter names**. **Save to draft** and commit.
+    2. When the filter runs, its own screens appear below on the same page, under **Lists, categories and questions**. Choose there what to
+       block for whom, and add lists and groups of devices. A change in them works at once, without a commit.
+
+    ![Settings of DNS filtering](images/gui/dns-filtering/dns-filtering~settings.png)
+
+=== "Command line"
+
+    ```
+    fw# set dns-filter enabled
+    fw# set dns-filter accept-terms
+    fw# set dns-filter category malware for everyone
+    fw# set dns-filter category adult for groups
+    fw# set dns-filter list mine url https://example.com/names.txt
+    fw# set dns-filter group kids network 192.168.1.32/28 category adult
+    fw# commit
+    fw# exit
+    fw> show dns-filter
+    ```
 
 - It is [Nexora](https://github.com/azrtydxb/nexora) in a container. Its screens
   are on the DNS filtering page, with the questions of each device. They need no
@@ -26,6 +38,6 @@ fw> show dns-filter
 - Local names, forwarders and encrypted DNS work the same with and without it.
 - `set dns-filter intercept` also catches devices that ask another DNS server.
   It cannot catch encrypted DNS, such as in some browsers.
-- Some lists are only free for non-commercial use. Categories that use them need
-  `set dns-filter accept-terms`.
+- Some lists are only free for non-commercial use, also one of those against malware. Categories that
+  use them need `accept-terms`.
 - It keeps the last 50,000 questions in memory, not on disk.

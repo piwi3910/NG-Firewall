@@ -1,17 +1,35 @@
 # IPv6 and IPv4 together
 
+<!-- pictures: set interface eth0 mode none; delete interface eth0 request-prefix; set interface dsl type pppoe parent eth0 username name@provider password secret request-prefix 56; delete zone outside interface eth0; set zone outside interface dsl; delete interface eth1 prefix-from; set interface lan type vlan parent eth1 vlan-id 10 mode static address 192.168.10.1/24; set zone inside interface lan; set interface phones type vlan parent eth1 vlan-id 11 mode static address 192.168.11.1/24 prefix-from dsl; set zone inside interface phones -->
+
 A new firewall asks the provider for an IPv6 prefix and gives a part of it to the
 inside. IPv4 and IPv6 then work side by side, under the same policies.
 
-```
-fw# set interface dsl request-prefix 56
-fw# set interface lan prefix-from dsl
-fw# set address nas type interface interface lan host-part ::10
-fw# set policy publish-nas from outside to inside destination nas service web action allow
-fw# set dhcp lan ipv6 both reservation nas mac 00:11:22:33:44:55 address 192.168.1.10 host-part ::10
-fw# set nat64 enabled true zone outside ipv6-only-network phones
-fw# set interface four type dslite mode none tunnel remote aftr.example.net
-```
+=== "Web interface"
+
+    1. **Network › Interfaces**: enter the length of the prefix at the internet connection, and choose that connection as **IPv6 network from**
+       at each inside interface.
+    2. **Firewall › Address objects**: an object of the type **Interface** stands for a device whose network changes.
+    3. **Firewall › Policies**: allow what outsiders may reach.
+    4. **Firewall › NAT**, part **IPv4 internet for devices with only IPv6**: for devices without IPv4.
+
+    ![The inside takes its IPv6 network from the provider](images/gui/ipv6/interfaces=lan.png)
+
+    ![One device, whatever its network is](images/gui/ipv6/addresses+nas.png)
+
+    ![A DHCP server that gives fixed IPv6 addresses](images/gui/ipv6/dhcp+lan.png)
+
+=== "Command line"
+
+    ```
+    fw# set interface dsl request-prefix 56
+    fw# set interface lan prefix-from dsl
+    fw# set address nas type interface interface lan host-part ::10
+    fw# set policy publish-nas from outside to inside destination nas service web action allow
+    fw# set dhcp lan start 192.168.10.100 end 192.168.10.199 ipv6 both reservation nas mac 00:11:22:33:44:55 address 192.168.10.10 host-part ::10
+    fw# set nat64 enabled true zone outside ipv6-only-network phones
+    fw# set interface four type dslite mode none tunnel remote aftr.example.net
+    ```
 
 - **With PPPoE**, move `request-prefix` from the port to the PPPoE interface, and
   let the inside take its part from there. It also works next to a fixed IPv4
@@ -36,19 +54,29 @@ fw# set interface four type dslite mode none tunnel remote aftr.example.net
   `map-t` and `6rd` come from the provider and are typed in. The firewall does
   not read them from the DHCP answers of the provider:
 
-  ```
-  fw# set interface four type map-e mode none tunnel remote 2001:db8:ffff::1
-  fw# set interface four provider-rule ipv6-prefix 2001:db8::/40 ipv4-prefix 192.0.2.0/24 ea-length 16
-  fw# set interface six type 6rd mode none tunnel remote 192.0.2.1
-  fw# set interface six provider-rule ipv6-prefix 2001:db8::/32
-  fw# set interface lan prefix-from six
-  ```
+    === "Web interface"
 
-  With an address that customers share, connections use only your ports, and a
-  port forward works only on one of those. There can be one interface for IPv4
-  and one for 6rd, not in a VRF or a cluster. All traffic of `map-e` goes
-  through the gateway of the provider, also to other customers. For `map-t` the
-  provider must give a prefix, not only an address.
+        **Network › Interfaces**: **Add interface** and choose the type, such as **IPv4 over IPv6 (MAP-E)**.
+
+        ![An interface for MAP-E](images/gui/ipv6/interfaces+four.png)
+
+        ![An interface for 6rd](images/gui/ipv6/interfaces+six.png)
+
+    === "Command line"
+
+        ```
+        fw# set interface four type map-e mode none tunnel remote 2001:db8:ffff::1
+        fw# set interface four provider-rule ipv6-prefix 2001:db8::/40 ipv4-prefix 192.0.2.0/24 ea-length 16
+        fw# set interface six type 6rd mode none tunnel remote 192.0.2.1
+        fw# set interface six provider-rule ipv6-prefix 2001:db8::/32
+        fw# set interface lan prefix-from six
+        ```
+
+    With an address that customers share, connections use only your ports, and a
+    port forward works only on one of those. There can be one interface for IPv4
+    and one for 6rd, not in a VRF or a cluster. All traffic of `map-e` goes
+    through the gateway of the provider, also to other customers. For `map-t` the
+    provider must give a prefix, not only an address.
 - **DHCPv6 in another network**: `dhcp-relay` takes IPv6 addresses of servers too.
   Prefixes for routers behind it are not passed on.
 - **Television over IPv6**: `set igmp-proxy ipv6 true` passes on what receivers
@@ -59,3 +87,5 @@ fw# set interface four type dslite mode none tunnel remote aftr.example.net
   Phone tunnels made before this have IPv4 only.
 - **Cloudflare Tunnel** reaches your services over IPv4. Visitors can use IPv6,
   because Cloudflare takes care of their side.
+
+<!-- pictures: set interface lan prefix-from dsl -->

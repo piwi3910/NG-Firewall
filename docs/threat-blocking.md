@@ -3,14 +3,23 @@
 Drops traffic from and to addresses on lists of attackers and criminals, before
 any policy looks at it. It is off until you choose lists:
 
-```
-fw# set address drop type feed catalog spamhaus-drop
-fw# set address attackers type feed catalog dshield
-fw# set threat-blocking enabled zone outside list drop list attackers
-fw# commit
-fw> show threats
-fw> show log threat
-```
+=== "Web interface"
+
+    1. **Firewall › Threat blocking**: tick the lists to block under **Ready-made lists**. Each becomes an address object.
+    2. Under **Settings**, turn on **Block dangerous addresses** and choose the zone where the internet comes in. **Save to draft**.
+
+    ![The page Threat blocking](images/gui/threat-blocking/threats.png)
+
+=== "Command line"
+
+    ```
+    fw# set address drop type feed catalog spamhaus-drop
+    fw# set address attackers type feed catalog dshield
+    fw# set threat-blocking enabled zone outside list drop list attackers
+    fw# commit
+    fw> show threats
+    fw> show log threat
+    ```
 
 - `show threat-feeds` describes the ready-made lists, who makes them and their
   terms. The firewall downloads them from their makers, not more often than they

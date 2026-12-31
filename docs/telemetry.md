@@ -3,14 +3,23 @@
 The firewall can tell your monitoring tools what it does. Each of these is off
 until you set it:
 
-```
-fw# set telemetry log-server siem host logs.example.com protocol tls
-fw# set telemetry flow-collector ntop host 192.168.1.20 port 2055
-fw# set telemetry open-telemetry enabled url https://collector.example.com:4318
-fw# set telemetry snmp enabled zone inside user librenms password a-long-password
-fw# commit
-fw> show telemetry
-```
+=== "Web interface"
+
+    **Firewall itself › Telemetry**: under **Destinations**, add log servers and flow collectors. OpenTelemetry and SNMP have their own parts on the page.
+    **Save to draft** at each part.
+
+    ![The page Telemetry](images/gui/telemetry/telemetry.png)
+
+=== "Command line"
+
+    ```
+    fw# set telemetry log-server siem host logs.example.com protocol tls
+    fw# set telemetry flow-collector ntop host 192.168.1.20 port 2055
+    fw# set telemetry open-telemetry enabled url https://collector.example.com:4318
+    fw# set telemetry snmp enabled zone inside user librenms password a-long-password
+    fw# commit
+    fw> show telemetry
+    ```
 
 - **Log servers** get syslog (RFC 5424) with fields such as
   `policy=guest-web action=deny source=192.168.20.10`, and `app` when the app is

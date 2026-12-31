@@ -1,8 +1,9 @@
 VERSION ?= 0.1.0~dev
 REDOC = 3.5.0
+PLAYWRIGHT = 1.63.0
 ARCH ?= $(shell dpkg --print-architecture)
 
-.PHONY: all generate web test e2e operator-image operator-test deb modules docs clean
+.PHONY: all generate web test e2e operator-image operator-test deb modules docs screenshots clean
 
 all: web test deb
 
@@ -44,8 +45,14 @@ deb:
 modules:
 	packaging/build-modules.sh $(ARCH) $(VERSION)
 
+# The pictures of the web interface in docs/. Needs Chrome, or another Chromium named in CHROME.
+screenshots: web
+	go build -o build/ ./cmd/ngfwd ./cmd/ngfw
+	npm install --silent --no-save --prefix build/playwright playwright-core@$(PLAYWRIGHT)
+	node cmd/ngfw-docs/screenshots.mjs build/ngfwd build/ngfw web/dist
+
 # The website in build/docs. Needs: pip install -r docs/requirements.txt
-docs:
+docs: screenshots
 	go run ./cmd/ngfw-docs docs/reference
 	cp api/openapi.yaml docs/reference/
 	mkdir -p build/redoc && cd build/redoc && npm pack --silent redoc@$(REDOC) && tar xzf redoc-$(REDOC).tgz

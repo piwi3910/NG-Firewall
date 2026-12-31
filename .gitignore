@@ -3,6 +3,7 @@
 /web/dist/
 __pycache__/
 # Made by make docs.
+/docs/images/gui/
 /docs/reference/commands.md
 /docs/reference/settings.md
 /docs/reference/openapi.yaml
