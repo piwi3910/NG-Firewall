@@ -233,6 +233,43 @@ def t_neighbors():
         sh("ip link set eth0 up", "peer")
 
 
+def t_route_tags():
+    "tags on routes come in and leave with OSPF and BGP, and an object holds the routes with a tag"
+    answers()
+    told = open("/etc/frr/peer/frr.conf").read()
+    more = told.replace("route-map bgp permit 1\n match ip address prefix-list bgp\n", "route-map bgp permit 1\n match ip address prefix-list bgp\n set community 65001:7\n") \
+               .replace("route-map ospf permit 1\n match ip address prefix-list ospf\n", "route-map ospf permit 1\n match ip address prefix-list ospf\n set tag 900\n")
+    assert more.count("set ") == told.count("set ") + 2
+    open("/etc/frr/peer/frr.conf", "w").write(more)
+    reload("peer")
+    before = copy.deepcopy(api("GET", "/config/running"))
+    def f(c):
+        c["tags"] = [{"name": "partner", "number": 7, "community": "65001:7"}, {"name": "branch", "number": 9, "routeNumber": 900}]
+        c["addresses"] += [{"name": "partners", "type": "tag", "tags": ["partner"]}, {"name": "branches", "type": "tag", "tags": ["branch"]}]
+        c["routes"] += [{"destination": "10.51.0.0/16", "gateway": "192.168.1.10", "tag": "partner"}, {"destination": "10.52.0.0/16", "gateway": "192.168.1.10"}]
+        c["routing"]["bgp"].update(redistribute=["static"], redistributeTags=["partner"])
+        c["routing"]["ospf"].update(redistribute=["static"])
+        c["policies"].insert(0, {"name": "no-branches", "from": "inside", "to": "core", "destinations": ["branches"], "action": "reject"})
+    apply(f)
+    has = lambda name: {e for o in api("GET", "/objects") if o["name"] == name for e in o["entries"]}
+    try:
+        wait(lambda: {"10.51.0.0/16", "10.91.0.0/16"} <= has("partners"), "the routes with the community", 40)
+    except RuntimeError as e:
+        show = lambda ns, what: f"--- {ns} {what}\n" + sh(f"vtysh -N {ns} -c 'show {what}'", ns, check=False).stdout[-2500:]
+        raise RuntimeError(f"{e}: {[o for o in api('GET', '/objects') if o['type'] == 'tag']}\n" + "".join(show("fw", w) for w in ("ip route tag 7", "ip bgp 10.0.12.0/24", "ip bgp 10.91.0.0/16", "route-map accept-10.0.12.2", "ip prefix-list")) + "".join(show("peer", w) for w in ("running-config",)))
+    wait(lambda: "10.92.0.0/16" in has("branches"), "the route with the number of OSPF", 40)
+    wait(lambda: not reaches("lan", "10.92.0.1"), "the policy on the object")
+    assert reaches("lan", "10.91.0.1"), "a route with another tag"
+    at_peer = lambda what: sh(f"vtysh -N peer -c 'show {what}'", "peer", check=False).stdout
+    wait(lambda: "65001:7" in at_peer("ip bgp 10.51.0.0/16"), "the community at the neighbor", 40)
+    assert "10.52.0.0/16" not in at_peer("ip bgp"), "a route without the tag was announced"
+    wait(lambda: "Route Tag: 7" in at_peer("ip ospf database external 10.51.0.0") or "Tag: 7" in at_peer("ip ospf database external 10.51.0.0"), "the number in OSPF", 40)
+    open("/etc/frr/peer/frr.conf", "w").write(told)
+    reload("peer")
+    def back(c): c.clear(); c.update(before)
+    apply(back)
+
+
 def t_policy_routes():
     "chosen traffic takes the second line, answers go back where they came from, and strict drops when it is down"
     def f(c):
@@ -311,6 +348,43 @@ def t_policy_routes():
     finally:
         sh("ip link set eth0 up", "line2")
     api("PUT", "/objects/movers/entries", {"entries": []})
+
+
+def t_traffic_tags():
+    "a tag set by a rule or a policy decides the way out, NAT and what the policies allow"
+    before = copy.deepcopy(api("GET", "/config/running"))
+    def f(c):
+        c["tags"] = [{"name": "voice", "number": 7, "dscp": "af41"}, {"name": "bulk", "number": 4095}]
+        c["tagging"] = [{"name": "calls", "from": "inside", "dscp": ["ef"], "tag": "voice"}]
+        c["policyRoutes"] = [{"name": "calls", "from": "inside", "tags": ["voice"], "gateway": "198.18.0.1"}]
+        for p in c["policies"]:
+            if p["from"] == "inside" and p["to"] == "outside":
+                p["setTag"] = "bulk"
+        c["policies"].insert(0, {"name": "calls-only", "from": "inside", "to": "second", "tags": ["bulk"], "action": "reject"})
+        c["sourceNat"].insert(0, {"name": "bulk", "to": "outside", "tags": ["bulk"], "address": "203.0.113.77"})
+    sh("ip addr add 203.0.113.77/32 dev wan0", "fw")
+    apply(f)
+    line = lambda more="", to="198.51.100.7": sh(f"nc {more} -w 2 {to} 80", "lan", check=False).stdout.replace("::ffff:", "").strip()
+    try:
+        wait(lambda: line() == "203.0.113.77", "the address of the tag that the policy sets", 20)
+        dump = spawn(["timeout", "8", "tcpdump", "-vlnni", "eth0", "tcp dst port 80"], "line2", "priority")
+        time.sleep(1)
+        wait(lambda: line("-T 0xb8") == "198.18.0.2", "the way out of the tag that the rule sets", 20)
+        dump.wait()
+        seen = open(f"{tmp}/priority.log").read()
+        assert "tos 0x88" in seen and "tos 0xb8" not in seen, f"the priority of the tag: {seen[-1500:]}"
+        listed = lambda t: [x["source"] for x in api("GET", f"/status/connections?tag={t}")["connections"]]
+        assert "192.168.1.10" in listed("voice") and "192.168.1.10" in listed("bulk"), sh("conntrack -L", "fw").stdout
+        ask = lambda **kw: api("POST", "/tools/policy-test", {"source": "192.168.1.10", "destination": "198.51.100.7", "protocol": "tcp", "port": 80, **kw})
+        a, b = ask(), ask(dscp="ef")
+        assert (a["to"], a["tag"]) == ("outside", "bulk") and any("203.0.113.77" in s for s in a["steps"]), a
+        assert (b["to"], b["tag"]) == ("second", "voice"), b
+        r = api("POST", "/tools/policy-test", {"source": "192.168.1.10", "destination": "10.77.0.10", "protocol": "tcp", "port": 80, "interface": "red0"})
+        assert (r["action"], r["to"]) == ("allow", "redb"), r
+    finally:
+        sh("ip addr del 203.0.113.77/32 dev wan0", "fw")
+    def back(c): c.clear(); c.update(before)
+    apply(back)
 
 
 def t_tunnels():
@@ -498,4 +572,4 @@ def stop():
         subprocess.run(["ip", "netns", "del", n], capture_output=True)
 
 
-tests = (t_vrf, t_protocols, t_neighbors, t_policy_routes, t_tunnels, t_evpn)
+tests = (t_vrf, t_protocols, t_neighbors, t_route_tags, t_policy_routes, t_traffic_tags, t_tunnels, t_evpn)

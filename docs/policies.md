@@ -40,6 +40,11 @@ ones.
 | `feed` | A list that is downloaded, ready-made or from your own address |
 | `dynamic` | What a program, a policy or a monitor puts in, without a commit |
 | `interface` | The networks of an interface, also when the provider changes the prefix |
+| `zone` | The networks on the interfaces of a zone and those behind them, without the default route |
+| `device`, `user` | The addresses that devices, users and groups have now, and the hardware address where the sender is asked for |
+| `tag` | The networks of all routes with a [tag](tags.md) |
+
+An object without contents matches nobody.
 
 ```
 fw# set address servers value 192.168.1.10 value "192.168.1.20 - 192.168.1.30"
@@ -91,6 +96,7 @@ What else a policy can do:
 | `app` | [Apps](apps.md) |
 | `ips` | [Intrusion prevention](intrusion-prevention.md) |
 | `decrypt` | [Decryption](decryption.md) |
+| `tag`, `set-tag` | [Traffic and route tags](tags.md) |
 
 To see what would happen to a connection, ask. Nothing is sent:
 

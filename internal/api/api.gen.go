@@ -72,17 +72,23 @@ func (e AddressCatalog) Valid() bool {
 
 // Defines values for AddressType.
 const (
+	AddressTypeDevice    AddressType = "device"
 	AddressTypeDns       AddressType = "dns"
 	AddressTypeDynamic   AddressType = "dynamic"
 	AddressTypeFeed      AddressType = "feed"
 	AddressTypeGroup     AddressType = "group"
 	AddressTypeInterface AddressType = "interface"
 	AddressTypeStatic    AddressType = "static"
+	AddressTypeTag       AddressType = "tag"
+	AddressTypeUser      AddressType = "user"
+	AddressTypeZone      AddressType = "zone"
 )
 
 // Valid indicates whether the value is a known member of the AddressType enum.
 func (e AddressType) Valid() bool {
 	switch e {
+	case AddressTypeDevice:
+		return true
 	case AddressTypeDns:
 		return true
 	case AddressTypeDynamic:
@@ -94,6 +100,12 @@ func (e AddressType) Valid() bool {
 	case AddressTypeInterface:
 		return true
 	case AddressTypeStatic:
+		return true
+	case AddressTypeTag:
+		return true
+	case AddressTypeUser:
+		return true
+	case AddressTypeZone:
 		return true
 	default:
 		return false
@@ -619,6 +631,81 @@ func (e DnsRewriteType) Valid() bool {
 	case DnsRewriteTypeAAAA:
 		return true
 	case DnsRewriteTypeCNAME:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for Dscp.
+const (
+	DscpAf11 Dscp = "af11"
+	DscpAf12 Dscp = "af12"
+	DscpAf13 Dscp = "af13"
+	DscpAf21 Dscp = "af21"
+	DscpAf22 Dscp = "af22"
+	DscpAf23 Dscp = "af23"
+	DscpAf31 Dscp = "af31"
+	DscpAf32 Dscp = "af32"
+	DscpAf33 Dscp = "af33"
+	DscpAf41 Dscp = "af41"
+	DscpAf42 Dscp = "af42"
+	DscpAf43 Dscp = "af43"
+	DscpCs0  Dscp = "cs0"
+	DscpCs1  Dscp = "cs1"
+	DscpCs2  Dscp = "cs2"
+	DscpCs3  Dscp = "cs3"
+	DscpCs4  Dscp = "cs4"
+	DscpCs5  Dscp = "cs5"
+	DscpCs6  Dscp = "cs6"
+	DscpCs7  Dscp = "cs7"
+	DscpEf   Dscp = "ef"
+)
+
+// Valid indicates whether the value is a known member of the Dscp enum.
+func (e Dscp) Valid() bool {
+	switch e {
+	case DscpAf11:
+		return true
+	case DscpAf12:
+		return true
+	case DscpAf13:
+		return true
+	case DscpAf21:
+		return true
+	case DscpAf22:
+		return true
+	case DscpAf23:
+		return true
+	case DscpAf31:
+		return true
+	case DscpAf32:
+		return true
+	case DscpAf33:
+		return true
+	case DscpAf41:
+		return true
+	case DscpAf42:
+		return true
+	case DscpAf43:
+		return true
+	case DscpCs0:
+		return true
+	case DscpCs1:
+		return true
+	case DscpCs2:
+		return true
+	case DscpCs3:
+		return true
+	case DscpCs4:
+		return true
+	case DscpCs5:
+		return true
+	case DscpCs6:
+		return true
+	case DscpCs7:
+		return true
+	case DscpEf:
 		return true
 	default:
 		return false
@@ -2163,6 +2250,9 @@ type Address struct {
 	// Description Free text
 	Description *string `json:"description,omitempty"`
 
+	// Devices Devices for a device object
+	Devices *[]string `json:"devices,omitempty"`
+
 	// HostPart For an interface object, only the device whose IPv6 address ends like this, such as ::10. It stays right when the prefix changes
 	HostPart *string `json:"hostPart,omitempty"`
 
@@ -2178,16 +2268,27 @@ type Address struct {
 	// RefreshMinutes How often to update a dns or feed object
 	RefreshMinutes *int `json:"refreshMinutes,omitempty"`
 
+	// Tags Tags for a tag object. It holds the networks of all routes with one of them
+	Tags *[]string `json:"tags,omitempty"`
+
 	// Type static lists addresses, group joins other objects, dns follows host names, feed downloads
 	// a list, dynamic is filled through the API while the firewall runs, interface follows the
-	// networks of interfaces, also when the provider changes the IPv6 prefix
+	// networks of interfaces, also when the provider changes the IPv6 prefix, zone follows the
+	// networks behind a zone, device and user follow the addresses that devices, users and groups
+	// have now, tag follows the routes with a tag
 	Type AddressType `json:"type"`
 
 	// Url Address of a feed. One host, network or range per line
 	Url *string `json:"url,omitempty"`
 
+	// Users Users and groups for a user object. It holds the addresses of their devices, sign-ins and VPN connections
+	Users *[]string `json:"users,omitempty"`
+
 	// Values Static - host, network or range, such as 10.0.0.5, 10.0.0.0/22 or 10.0.0.5-10.0.0.9. Dns - host names
 	Values *[]string `json:"values,omitempty"`
+
+	// Zones Zones for a zone object. It holds the networks on their interfaces and those that static routes and tunnels reach through them, without the default route
+	Zones *[]string `json:"zones,omitempty"`
 }
 
 // AddressCatalog Ready-made feed to use instead of a url. The command show threat-feeds describes them
@@ -2195,7 +2296,9 @@ type AddressCatalog string
 
 // AddressType static lists addresses, group joins other objects, dns follows host names, feed downloads
 // a list, dynamic is filled through the API while the firewall runs, interface follows the
-// networks of interfaces, also when the provider changes the IPv6 prefix
+// networks of interfaces, also when the provider changes the IPv6 prefix, zone follows the
+// networks behind a zone, device and user follow the addresses that devices, users and groups
+// have now, tag follows the routes with a tag
 type AddressType string
 
 // AlertEvent defines model for AlertEvent.
@@ -2447,6 +2550,9 @@ type Bgp struct {
 
 	// Redistribute Other routes to announce. A default route is never among them
 	Redistribute *[]BgpRedistribute `json:"redistribute,omitempty"`
+
+	// RedistributeTags Announce only those other routes that have one of these tags. Empty announces all
+	RedistributeTags *[]string `json:"redistributeTags,omitempty"`
 }
 
 // BgpRedistribute defines model for Bgp.Redistribute.
@@ -2457,11 +2563,17 @@ type BgpNeighbor struct {
 	// Accept Address objects. Only networks inside them are accepted. Empty accepts all
 	Accept *[]string `json:"accept,omitempty"`
 
+	// AcceptTags Accept only routes with the community of one of these tags. Empty accepts all
+	AcceptTags *[]string `json:"acceptTags,omitempty"`
+
 	// Address Address of the neighbor
 	Address string `json:"address"`
 
 	// Announce Address objects. Only networks inside them are announced. Empty announces all
 	Announce *[]string `json:"announce,omitempty"`
+
+	// AnnounceTags Announce only routes with one of these tags. Empty announces all
+	AnnounceTags *[]string `json:"announceTags,omitempty"`
 
 	// As Autonomous system number of the neighbor
 	As int `json:"as"`
@@ -2498,6 +2610,9 @@ type BgpNeighbor struct {
 
 	// Source Interface or address of this firewall to connect from
 	Source *string `json:"source,omitempty"`
+
+	// Tag Tag for all routes from this neighbor that have none of their own
+	Tag *string `json:"tag,omitempty"`
 }
 
 // Central Central management. A server gives shared configurations to other firewalls, a client follows a server
@@ -2949,6 +3064,12 @@ type Config struct {
 	// System Settings of the firewall itself
 	System System `json:"system"`
 
+	// Tagging Rules that tag new connections before they are translated and routed. The first match decides
+	Tagging *[]TagRule `json:"tagging,omitempty"`
+
+	// Tags Marks for traffic and routes, such as voice or backup. Tagging rules, policies and routes set them, and most features can match them
+	Tags *[]Tag `json:"tags,omitempty"`
+
 	// Telemetry Send logs, measurements and flow records to monitoring tools, and answer SNMP
 	Telemetry *Telemetry `json:"telemetry,omitempty"`
 
@@ -2999,6 +3120,9 @@ type Connection struct {
 
 	// State State of a TCP connection, such as ESTABLISHED
 	State *string `json:"state,omitempty"`
+
+	// Tag Tag of the connection
+	Tag *string `json:"tag,omitempty"`
 
 	// TranslatedDestination Set when port forwarding replaced the destination
 	TranslatedDestination *string `json:"translatedDestination,omitempty"`
@@ -3278,6 +3402,9 @@ type DestinationNat struct {
 	// Protocol Protocol
 	Protocol DestinationNatProtocol `json:"protocol"`
 
+	// Tags Tags of the traffic, one of them. Empty means any
+	Tags *[]string `json:"tags,omitempty"`
+
 	// Target Inside IPv4 or IPv6 address to forward to
 	Target string `json:"target"`
 
@@ -3331,6 +3458,9 @@ type DeviceLimit struct {
 
 	// Name Letters, digits, dash and underscore, starting with a letter
 	Name Name `json:"name"`
+
+	// Tags Only limit traffic with one of these tags. Empty limits all
+	Tags *[]string `json:"tags,omitempty"`
 
 	// UploadMbit Speed a device can send with, in Mbit/s. Empty is not limited
 	UploadMbit *int `json:"uploadMbit,omitempty"`
@@ -3639,6 +3769,9 @@ type DraftUpdate struct {
 	Config   Config `json:"config"`
 	Revision int    `json:"revision"`
 }
+
+// Dscp Priority in the header of packets (DSCP), such as ef for calls. On a tag, every packet with the tag leaves with it, so shaping and other routers follow. Such connections skip the fast path
+type Dscp string
 
 // DynamicDns defines model for DynamicDns.
 type DynamicDns struct {
@@ -4297,6 +4430,9 @@ type Isis struct {
 	// Redistribute Other routes to announce. A default route is never among them
 	Redistribute *[]IsisRedistribute `json:"redistribute,omitempty"`
 
+	// RedistributeTags Announce only those other routes that have one of these tags. Empty announces all
+	RedistributeTags *[]string `json:"redistributeTags,omitempty"`
+
 	// SystemId Identifies this router, such as 1921.6800.1001. Empty derives it from the router ID
 	SystemId *string `json:"systemId,omitempty"`
 }
@@ -4706,6 +4842,9 @@ type Ospf struct {
 
 	// Redistribute Other routes to announce. A default route is never among them
 	Redistribute *[]OspfRedistribute `json:"redistribute,omitempty"`
+
+	// RedistributeTags Announce only those other routes that have one of these tags. Empty announces all
+	RedistributeTags *[]string `json:"redistributeTags,omitempty"`
 }
 
 // OspfRedistribute defines model for Ospf.Redistribute.
@@ -4843,8 +4982,14 @@ type Policy struct {
 	// Services Service objects. Empty means any
 	Services *[]string `json:"services,omitempty"`
 
+	// SetTag Tag for the connections that match, in place of the one they have. The way out is chosen before, so use a tagging rule for that
+	SetTag *string `json:"setTag,omitempty"`
+
 	// Sources Address objects the traffic comes from. Empty means any
 	Sources *[]string `json:"sources,omitempty"`
+
+	// Tags Tags of the traffic, one of them. Empty means any
+	Tags *[]string `json:"tags,omitempty"`
 
 	// To Zone where the traffic leaves, or firewall for traffic to the firewall itself. Such policies come before the access settings of the zone
 	To string `json:"to"`
@@ -4902,6 +5047,9 @@ type PolicyRoute struct {
 
 	// Strict Drop the traffic while this way out is down. Otherwise it follows the routing table meanwhile
 	Strict *bool `json:"strict,omitempty"`
+
+	// Tags Tags of the traffic, one of them. Empty means any
+	Tags *[]string `json:"tags,omitempty"`
 }
 
 // PolicyRoutePrefer How to choose between the lines that are good enough. Empty means the first in the list. Share divides the connections by the weight of the lines
@@ -4924,6 +5072,9 @@ type PolicyTest struct {
 
 	// Draft Use the draft instead of the running configuration
 	Draft *bool `json:"draft,omitempty"`
+
+	// Dscp Priority in the header of packets (DSCP), such as ef for calls. On a tag, every packet with the tag leaves with it, so shaping and other routers follow. Such connections skip the fast path
+	Dscp *Dscp `json:"dscp,omitempty"`
 
 	// Interface Where the traffic comes in. Empty follows the route to the source
 	Interface *string `json:"interface,omitempty"`
@@ -4955,6 +5106,9 @@ type PolicyTestResult struct {
 
 	// Steps What happens to the traffic, in order
 	Steps []string `json:"steps"`
+
+	// Tag Tag that the connection ends up with
+	Tag *string `json:"tag,omitempty"`
 
 	// To Zone of the destination
 	To *string `json:"to,omitempty"`
@@ -5323,6 +5477,9 @@ type Rip struct {
 
 	// Redistribute Other routes to announce. A default route is never among them
 	Redistribute *[]RipRedistribute `json:"redistribute,omitempty"`
+
+	// RedistributeTags Announce only those other routes that have one of these tags. Empty announces all
+	RedistributeTags *[]string `json:"redistributeTags,omitempty"`
 }
 
 // RipRedistribute defines model for Rip.Redistribute.
@@ -5364,6 +5521,9 @@ type Route struct {
 
 	// Monitor Monitor that tells whether this gateway works
 	Monitor *string `json:"monitor,omitempty"`
+
+	// Tag Tag for this route. Routing protocols announce it along, and an address object can hold all routes with a tag
+	Tag *string `json:"tag,omitempty"`
 }
 
 // RouteHop defines model for RouteHop.
@@ -5867,6 +6027,9 @@ type SourceNat struct {
 	// Sources Address objects to translate. Empty means any
 	Sources *[]string `json:"sources,omitempty"`
 
+	// Tags Tags of the traffic, one of them. Empty means any
+	Tags *[]string `json:"tags,omitempty"`
+
 	// To Zone where the traffic leaves
 	To string `json:"to"`
 }
@@ -5994,6 +6157,57 @@ type System struct {
 
 	// Timezone Time zone for schedules and times on the console, such as Europe/Brussels. Empty means UTC
 	Timezone *string `json:"timezone,omitempty"`
+}
+
+// Tag defines model for Tag.
+type Tag struct {
+	// Community BGP community that stands for the tag, such as 65001:100
+	Community *string `json:"community,omitempty"`
+
+	// Description Free text
+	Description *string `json:"description,omitempty"`
+
+	// Dscp Priority in the header of packets (DSCP), such as ef for calls. On a tag, every packet with the tag leaves with it, so shaping and other routers follow. Such connections skip the fast path
+	Dscp *Dscp `json:"dscp,omitempty"`
+
+	// Name Letters, digits, dash and underscore, starting with a letter
+	Name Name `json:"name"`
+
+	// Number Identifies the tag on connections, and on routes in OSPF and RIP. Every tag has its own
+	Number int `json:"number"`
+
+	// RouteNumber Number on routes, when other routers use another one than the number above
+	RouteNumber *int64 `json:"routeNumber,omitempty"`
+}
+
+// TagRule defines model for TagRule.
+type TagRule struct {
+	// Description Free text
+	Description *string `json:"description,omitempty"`
+
+	// Destinations Address objects the traffic goes to, before a port forward changes it. Empty means any
+	Destinations *[]string `json:"destinations,omitempty"`
+
+	// Disabled Skip this rule
+	Disabled *bool `json:"disabled,omitempty"`
+
+	// Dscp Priorities (DSCP) that the first packet carries, one of them. Empty means any
+	Dscp *[]Dscp `json:"dscp,omitempty"`
+
+	// From Zone where the traffic comes in. Empty means any
+	From *string `json:"from,omitempty"`
+
+	// Name Letters, digits, dash and underscore, starting with a letter
+	Name Name `json:"name"`
+
+	// Services Service objects. Empty means any
+	Services *[]string `json:"services,omitempty"`
+
+	// Sources Address objects the traffic comes from. Empty means any
+	Sources *[]string `json:"sources,omitempty"`
+
+	// Tag Tag for the connection
+	Tag string `json:"tag"`
 }
 
 // TailscaleSettings Settings of the connection to a Tailscale network. That network gives the interface its addresses and routes
@@ -6786,7 +7000,10 @@ type GetConnectionsParams struct {
 
 	// Protocol Such as tcp, udp or icmp
 	Protocol *string `form:"protocol,omitempty" json:"protocol,omitempty"`
-	Limit    *int    `form:"limit,omitempty" json:"limit,omitempty"`
+
+	// Tag Only connections with this tag
+	Tag   *string `form:"tag,omitempty" json:"tag,omitempty"`
+	Limit *int    `form:"limit,omitempty" json:"limit,omitempty"`
 }
 
 // GetRoutesParams defines parameters for GetRoutes.
@@ -13158,6 +13375,18 @@ func NewGetConnectionsRequest(server string, params *GetConnectionsParams) (*htt
 		if params.Protocol != nil {
 
 			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "protocol", *params.Protocol, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.Tag != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "tag", *params.Tag, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
 				return nil, err
 			} else {
 				for _, qp := range strings.Split(queryFrag, "&") {
@@ -29871,6 +30100,19 @@ func (siw *ServerInterfaceWrapper) GetConnections(w http.ResponseWriter, r *http
 			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "protocol"})
 		} else {
 			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "protocol", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "tag" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "tag", r.URL.Query(), &params.Tag, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "tag"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "tag", Err: err})
 		}
 		return
 	}

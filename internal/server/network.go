@@ -97,7 +97,9 @@ func (s *Server) GetConnections(ctx context.Context, r api.GetConnectionsRequest
 	if err != nil {
 		return nil, err
 	}
-	l, err := diag.Connections(ctx, diag.Filter{Network: pre, Port: model.Int(r.Params.Port), Protocol: model.Str(r.Params.Protocol), Limit: limit})
+	c := s.engine.View()
+	l, err := diag.Connections(ctx, diag.Filter{Network: pre, Port: model.Int(r.Params.Port), Protocol: model.Str(r.Params.Protocol), Limit: limit, Tag: model.Str(r.Params.Tag),
+		TagOf: func(mark uint32) string { return model.TagOfMark(c, mark) }})
 	return api.GetConnections200JSONResponse(l), err
 }
 
@@ -179,6 +181,9 @@ func (s *Server) GetTraffic(ctx context.Context, _ api.GetTrafficRequestObject) 
 func (s *Server) TestPolicy(ctx context.Context, r api.TestPolicyRequestObject) (api.TestPolicyResponseObject, error) {
 	b := r.Body
 	q := diag.Question{Protocol: string(b.Protocol), Interface: model.Str(b.Interface), App: model.Str(b.App)}
+	if b.Dscp != nil {
+		q.Dscp = string(*b.Dscp)
+	}
 	for _, x := range []struct {
 		s  string
 		to *netip.Addr
@@ -211,7 +216,11 @@ func (s *Server) TestPolicy(ctx context.Context, r api.TestPolicyRequestObject) 
 		c = s.engine.DraftConfig()
 	}
 	q.Waiting = s.Guests != nil && s.Guests.Waiting(c, q.Hardware, q.Source)
-	res, err := diag.Policy(c, s.engine.Contents(c), func(a netip.Addr) (diag.Hop, error) { return diag.Route(ctx, a) }, q)
+	res, err := diag.Policy(c, s.engine.Contents(c), diag.System{
+		Route:    func(a netip.Addr, vrf string) (diag.Hop, error) { return diag.Route(ctx, a, vrf) },
+		Up:       diag.Up,
+		Steering: s.engine.Steering(c),
+	}, q)
 	if err != nil {
 		return nil, fail(http.StatusUnprocessableEntity, "%s", sentence(err.Error()))
 	}

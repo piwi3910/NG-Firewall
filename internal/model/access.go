@@ -374,3 +374,17 @@ func (v *checker) signIn(groups map[string]api.Group) {
 		}
 	}
 }
+
+// IsAnyOf reports whether a user is named in names, directly or by a group. A
+// disabled user is nobody. groups are those an outside service told.
+func IsAnyOf(c Config, names []string, user string, groups []string) bool {
+	if u, ok := User(c, user); ok {
+		if Off(u) {
+			return false
+		}
+		if slices.Contains(names, user) {
+			return true
+		}
+	}
+	return slices.ContainsFunc(slices.Concat(groups, GroupsOf(c, user)), func(g string) bool { return slices.Contains(names, g) })
+}

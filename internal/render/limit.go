@@ -2,7 +2,6 @@ package render
 
 import (
 	"fmt"
-	"net"
 	"net/netip"
 	"slices"
 	"strings"
@@ -83,16 +82,6 @@ func limitObjects(c model.Config) []string {
 	return out
 }
 
-func macsOf(d api.Device) []string {
-	var out []string
-	for _, m := range model.List(d.Macs) {
-		if mac, err := net.ParseMAC(m); err == nil {
-			out = append(out, mac.String())
-		}
-	}
-	return out
-}
-
 func (n *nft) interfacesOf(zones map[string]api.Zone, names *[]string) []string {
 	var out []string
 	for _, z := range model.List(names) {
@@ -117,7 +106,7 @@ func (n *nft) limits(zones map[string]api.Zone) {
 	var learn []string
 	for _, d := range devices {
 		byName[d.Name] = d
-		macs := macsOf(d)
+		macs := model.MACs(d)
 		if len(macs) == 0 {
 			continue
 		}
@@ -142,7 +131,7 @@ func (n *nft) limits(zones map[string]api.Zone) {
 			}
 			add := func(who, chain string) {
 				for _, w := range with {
-					rules = append(rules, w+who+"goto "+chain)
+					rules = append(rules, w+who+n.tagged(l.Tags)+"goto "+chain)
 				}
 			}
 			mbit := dir.mbit(l)
@@ -157,7 +146,7 @@ func (n *nft) limits(zones map[string]api.Zone) {
 				}
 				n.line("    meta mark set meta mark or %#x", limitedMark)
 				n.line("  }")
-				if macs := macsOf(d); len(macs) > 0 {
+				if macs := model.MACs(d); len(macs) > 0 {
 					if dir.name == "up" {
 						add("ether saddr { "+strings.Join(macs, ", ")+" } ", chain)
 					} else {

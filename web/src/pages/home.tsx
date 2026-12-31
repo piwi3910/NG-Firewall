@@ -3,7 +3,7 @@ import { client, take, useDraft } from "../api";
 import { CollectionPage, Words } from "../collection";
 import type { Item } from "../form";
 import { PageHead, Tag, when } from "../ui";
-import { descriptionField, disabledField, nameColumn, nameField, names } from "./collections";
+import { descriptionField, disabledField, nameColumn, nameField, names, tagsField, tagWords } from "./collections";
 import { type Part, Section } from "./system";
 import { live as onFirewall } from "../scope";
 
@@ -26,6 +26,7 @@ const limits = (
             <Words of={i.devices} />
             <Words of={i.addresses} />
             <Words of={i.zones} />
+            {tagWords(i)}
           </>
         ),
       },
@@ -39,6 +40,7 @@ const limits = (
       { key: "addresses", label: "Address objects", type: "list", only: true, options: names("addresses"), help: "Each address in them has the limit for itself" },
       { key: "zones", label: "Zones", type: "list", only: true, options: names("zones"), help: "Each address in the zone has the limit for itself" },
       { key: "with", label: "Only traffic with these zones", type: "list", only: true, options: names("zones"), help: "Such as the zone of the internet. Empty limits all traffic" },
+      tagsField,
       { key: "downloadMbit", label: "Download speed (Mbit/s)", type: "number", placeholder: "No limit" },
       { key: "uploadMbit", label: "Upload speed (Mbit/s)", type: "number", placeholder: "No limit" },
       disabledField,

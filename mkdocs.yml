@@ -54,6 +54,7 @@ nav:
       - When something is wrong: troubleshooting.md
   - Firewall:
       - Zones, objects and policies: policies.md
+      - Traffic and route tags: tags.md
       - Policies by app: apps.md
       - Intrusion prevention: intrusion-prevention.md
       - Decryption: decryption.md

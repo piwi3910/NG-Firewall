@@ -13,6 +13,12 @@ import { live as onFirewall } from "../scope";
 export const names = (key: "interfaces" | "zones" | "addresses" | "services") => (c: Config, item: Item) =>
   c[key].filter((x) => x.name !== item.name).map((x) => ({ value: x.name }));
 
+export const tagOptions = (c: Config) => (c.tags ?? []).map((t) => ({ value: t.name }));
+export const priorities = choices("ef", "af41", "af42", "af43", "af31", "af32", "af33", "af21", "af22", "af23", "af11", "af12", "af13", "cs7", "cs6", "cs5", "cs4", "cs3", "cs2", "cs1", "cs0");
+/** For entries that look only at traffic with a tag. */
+export const tagsField: Field = { key: "tags", label: "Only with these tags", type: "list", only: true, options: tagOptions, help: "One of them is enough. Tagging rules and policies set tags. Empty means any traffic" };
+/** Shows the tags that an entry asks for, if any. */
+export const tagWords = (i: Item) => ((i.tags as string[] | undefined)?.length ? <span className="mt-1 flex items-center gap-1.5 text-xs text-soft">tag <Words of={i.tags} /></span> : null);
 export const nameField: Field = { key: "name", label: "Name", help: "Letters, digits, dashes and underscores" };
 export const descriptionField: Field = { key: "description", label: "Description" };
 export const disabledField: Field = { key: "disabled", label: "Turn off without deleting", type: "check" };
@@ -269,7 +275,7 @@ export function Policies() {
             </span>
           ),
         },
-        { head: "Source", cell: (i) => <Words of={i.sources} any="any" /> },
+        { head: "Source", cell: (i) => <><Words of={i.sources} any="any" />{tagWords(i)}</> },
         { head: "User", cell: (i) => <Words of={i.users} any="any" /> },
         { head: "Destination", cell: (i) => <Words of={i.destinations} any="any" /> },
         { head: "Service", cell: (i) => <Words of={i.services} any="any" /> },
@@ -281,6 +287,7 @@ export function Policies() {
               <Tag tone={tone[i.action as keyof typeof tone]}>{String(i.action)}</Tag>
               {i.ips ? <Tag tone={c.ips?.enabled ? "good" : "warn"}>{c.ips?.enabled ? `ips ${i.ips}` : "ips off"}</Tag> : null}
               {i.decrypt ? <Tag tone={c.decryption?.enabled && c.ips?.enabled ? "good" : "warn"}>{c.decryption?.enabled && c.ips?.enabled ? "decrypt" : "decryption off"}</Tag> : null}
+              {i.setTag ? <Tag>tag {String(i.setTag)}</Tag> : null}
               {i.log ? <Tag>log</Tag> : null}
             </span>
           ),
@@ -317,6 +324,7 @@ export function Policies() {
           show: (i) => i.to !== "firewall",
           help: "On any port. Empty means any app. The app shows in the first data of a connection, which waits until the policies have decided",
         },
+        tagsField,
         {
           key: "action",
           label: "Action",
@@ -355,12 +363,16 @@ export function Policies() {
           help: "Adds the sender to a dynamic object, for example to block port scanners for a day with another policy",
         },
         { key: "addSourceMinutes", label: "Remember for how many minutes", type: "number", placeholder: "60", show: (i) => Boolean(i.addSourceTo) },
+        { key: "setTag", label: "Set the tag", type: "choice", none: "Leave it unchanged", options: tagOptions, show: (i) => i.action === "allow", help: "For source NAT, speed limits and the priority of packets. The way out is chosen before policies, so policy routes need a tagging rule" },
         { key: "log", label: "Log new connections", type: "check" },
         disabledField,
       ]}
     />
   );
 }
+
+/** Where an address object keeps what defines it, besides values. */
+const definedBy: Record<string, string> = { group: "members", zone: "zones", device: "devices", user: "users", tag: "tags" };
 
 export function Addresses() {
   const feeds = useQuery({ queryKey: ["threat-feeds"], queryFn: () => take(client.GET("/threat-feeds")), staleTime: Number.POSITIVE_INFINITY });
@@ -371,7 +383,7 @@ export function Addresses() {
       name="addresses"
       noun="address object"
       title="Address objects"
-      about="Named addresses for policies, NAT and routes. DNS, feed, interface and dynamic objects change while the firewall runs."
+      about="Named addresses for policies, NAT and routes. All but static ones change while the firewall runs."
       empty="No address objects yet."
       fresh={() => ({ name: "", type: "static" })}
       columns={[
@@ -380,7 +392,7 @@ export function Addresses() {
         {
           head: "Definition",
           cell: (i) =>
-            i.type === "interface" ? <><Words of={i.interfaces} />{i.hostPart ? <p className="text-xs text-soft">device <span className="font-mono">{String(i.hostPart)}</span></p> : null}</> : i.type === "feed" ? <span className="break-all">{String(i.catalog || i.url || "")}</span> : i.type === "dynamic" ? <span className="text-soft">filled through the API</span> : <Words of={i.type === "group" ? i.members : i.values} />,
+            i.type === "interface" ? <><Words of={i.interfaces} />{i.hostPart ? <p className="text-xs text-soft">device <span className="font-mono">{String(i.hostPart)}</span></p> : null}</> : i.type === "feed" ? <span className="break-all">{String(i.catalog || i.url || "")}</span> : i.type === "dynamic" ? <span className="text-soft">filled through the API</span> : <Words of={i[definedBy[String(i.type)] ?? "values"]} />,
         },
         {
           head: "Now", live: true,
@@ -409,6 +421,10 @@ export function Addresses() {
             { value: "dns", label: "DNS: follows host names" },
             { value: "feed", label: "Feed: a list from the web" },
             { value: "interface", label: "Interface: its networks, also when the provider changes them" },
+            { value: "zone", label: "Zone: the networks behind its interfaces" },
+            { value: "device", label: "Device: wherever it is now" },
+            { value: "user", label: "User: the devices, sign-ins and VPN connections of people" },
+            { value: "tag", label: "Tag: the networks of routes with it" },
             { value: "dynamic", label: "Dynamic: filled through the API" },
           ],
         },
@@ -416,6 +432,10 @@ export function Addresses() {
         { key: "values", label: "Host names", type: "list", placeholder: "example.com", show: is("dns") },
         { key: "members", label: "Members", type: "list", only: true, options: names("addresses"), show: is("group") },
         { key: "interfaces", label: "Interfaces", type: "list", only: true, options: names("interfaces"), show: is("interface") },
+        { key: "zones", label: "Zones", type: "list", only: true, options: names("zones"), show: is("zone"), help: "A zone with the way to the internet stands for its own networks, not for the internet" },
+        { key: "devices", label: "Devices", type: "list", only: true, options: (c) => (c.devices ?? []).map((d) => ({ value: d.name })), show: is("device") },
+        { key: "users", label: "Users and groups", type: "list", only: true, options: (c) => [...c.users, ...c.groups].map((x) => ({ value: x.name })), show: is("user") },
+        { key: "tags", label: "Tags", type: "list", only: true, options: tagOptions, show: is("tag"), help: "Static routes and routes from other routers" },
         { key: "hostPart", label: "Only the device with an IPv6 address that ends with", placeholder: "::10", show: is("interface"), help: "Empty means the whole IPv4 and IPv6 networks" },
         {
           key: "catalog",
@@ -493,7 +513,7 @@ export const Nat = () => (
         fresh={() => ({ name: "", from: "", protocol: "tcp", port: "", target: "" })}
         columns={[
           nameColumn,
-          { head: "From", cell: text("from") },
+          { head: "From", cell: (i) => <>{text("from")(i)}{tagWords(i)}</> },
           { head: "Arrives at", cell: (i) => `${i.address ?? "firewall"}, ${i.protocol} ${i.port}` },
           { head: "Goes to", cell: (i) => `${i.target}${i.targetPort ? `, port ${i.targetPort}` : ""}` },
         ]}
@@ -506,6 +526,7 @@ export const Nat = () => (
           { key: "port", label: "Port", placeholder: "443 or 8000-8100" },
           { key: "target", label: "Inside address", placeholder: "192.168.1.10", help: "IPv4 or IPv6. Traffic must arrive with the same kind" },
           { key: "targetPort", label: "Inside port", placeholder: "The same port" },
+          tagsField,
           disabledField,
         ]}
       />
@@ -523,7 +544,7 @@ export const Nat = () => (
           nameColumn,
           { head: "From", cell: text("from", "any") },
           { head: "To", cell: text("to") },
-          { head: "Sources", cell: (i) => <Words of={i.sources} any="any" /> },
+          { head: "Sources", cell: (i) => <><Words of={i.sources} any="any" />{tagWords(i)}</> },
           { head: "New address", cell: (i) => (i.insidePrefix ? <span className="font-mono">{`${i.insidePrefix} becomes ${i.outsidePrefix ?? "?"}`}</span> : <>{text("address", "outgoing interface")(i)}{i.ipv6 ? " (IPv4 and IPv6)" : ""}</>) },
         ]}
         fields={[
@@ -532,6 +553,7 @@ export const Nat = () => (
           { key: "from", label: "From zone", type: "choice", options: names("zones"), none: "Any zone" },
           { key: "to", label: "To zone", type: "choice", options: names("zones") },
           { key: "sources", label: "Sources", type: "list", only: true, options: names("addresses"), help: "Empty means any address", show: (i) => !i.insidePrefix },
+          { ...tagsField, show: (i) => !i.insidePrefix },
           { key: "address", label: "New address", placeholder: "Address of the outgoing interface", show: (i) => !i.insidePrefix },
           { key: "ipv6", label: "Also for IPv6", type: "check", show: (i) => !i.insidePrefix && !i.address, help: "Only for a connection that gives no IPv6 prefix for your networks, such as a backup line" },
           { key: "insidePrefix", label: "Or translate a whole network", placeholder: "fd00:1::/56", help: "Every device keeps an address of its own" },
@@ -560,12 +582,14 @@ export const Routes = () => (
       { head: "Destination", cell: text("destination") },
       { head: "Gateway", cell: (i) => (i.interface ? `through ${i.interface}` : String(i.gateway)) },
       { head: "Metric", cell: text("metric") },
+      { head: "Tag", cell: text("tag") },
     ]}
     fields={[
       { key: "destination", label: "Destination", placeholder: "10.20.0.0/16", options: names("addresses"), help: "A network or an address object. 0.0.0.0/0 is the way to the IPv4 internet, and ::/0 to the IPv6 internet" },
       { key: "gateway", label: "Gateway", placeholder: "192.168.1.2", show: (i) => !i.interface },
       { key: "interface", label: "Or into a tunnel", type: "choice", none: "No tunnel", options: routeTunnels },
       { key: "metric", label: "Metric", type: "number", help: "The lower number wins when routes compete" },
+      { key: "tag", label: "Tag", type: "choice", none: "None", options: tagOptions, help: "Routing protocols and address objects can ask for it" },
       { key: "monitor", label: "Monitor of the gateway", type: "choice", none: "None", options: (c) => (c.monitors ?? []).map((x) => ({ value: x.name })), help: "Traffic uses the backup gateway while this monitor is down" },
       { key: "backupGateway", label: "Backup gateway", show: (i) => Boolean(i.monitor || i.backupGateway) },
     ]}

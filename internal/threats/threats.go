@@ -121,7 +121,7 @@ func (m *Manager) Follow(ctx context.Context, c model.Config) {
 	b, _ := json.Marshal([]any{t, ports, c.Addresses, model.ThreatInterfaces(c)})
 	shape, changes := string(b), m.objects.Changes()
 	if shape != m.shape || changes != m.changes {
-		contents := m.objects.Resolve(c.Addresses)
+		contents := m.objects.Resolve(c)
 		m.count(ctx) // the new program starts at zero
 		m.lists = model.List(t.Lists)
 		// First, because the fast path would carry the packets past the log that

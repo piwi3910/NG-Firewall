@@ -32,6 +32,7 @@ type flow struct {
 	rdst     netip.Addr // who the answer is for
 	sent     int64
 	received int64
+	mark     uint32
 }
 
 func (f flow) key() string {
@@ -92,6 +93,9 @@ func parseFlow(line string) (flow, bool) {
 			} else if !second {
 				f.dport = n
 			}
+		case "mark":
+			n, _ := strconv.ParseUint(v, 10, 32)
+			f.mark = uint32(n)
 		case "bytes":
 			n, _ := strconv.ParseInt(v, 10, 64)
 			if second {
@@ -143,6 +147,9 @@ type Filter struct {
 	Port     int
 	Protocol string
 	Limit    int
+	Tag      string
+	// TagOf names the tag in the mark of a connection.
+	TagOf func(mark uint32) string
 }
 
 func (q Filter) match(f flow) bool {
@@ -150,6 +157,9 @@ func (q Filter) match(f flow) bool {
 		return false
 	}
 	if q.Port != 0 && q.Port != f.dport {
+		return false
+	}
+	if q.Tag != "" && (q.TagOf == nil || q.TagOf(f.mark) != q.Tag) {
 		return false
 	}
 	return !q.Network.IsValid() || slices.ContainsFunc([]netip.Addr{f.src, f.dst, f.rsrc, f.rdst}, q.Network.Contains)
@@ -163,13 +173,13 @@ func Connections(ctx context.Context, q Filter) (api.ConnectionList, error) {
 			fs = append(fs, f)
 		}
 	})
-	return list(fs, q.Limit), err
+	return list(fs, q), err
 }
 
-func list(fs []flow, limit int) api.ConnectionList {
+func list(fs []flow, q Filter) api.ConnectionList {
 	slices.SortStableFunc(fs, func(a, b flow) int { return int(min(max(b.sent+b.received-a.sent-a.received, -1), 1)) })
 	out := api.ConnectionList{Total: len(fs), Connections: []api.Connection{}}
-	for _, f := range fs[:min(len(fs), limit)] {
+	for _, f := range fs[:min(len(fs), q.Limit)] {
 		c := api.Connection{Protocol: f.proto, Source: f.src.String(), Destination: f.dst.String(), SentBytes: f.sent, ReceivedBytes: f.received, FastPath: f.fast}
 		if f.state != "" {
 			c.State = &f.state
@@ -184,6 +194,11 @@ func list(fs []flow, limit int) api.ConnectionList {
 		if f.rsrc != f.dst {
 			s := f.rsrc.String()
 			c.TranslatedDestination = &s
+		}
+		if q.TagOf != nil {
+			if t := q.TagOf(f.mark); t != "" {
+				c.Tag = &t
+			}
 		}
 		if !f.fast {
 			c.ExpiresSeconds = &f.expires

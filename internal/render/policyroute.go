@@ -288,7 +288,7 @@ func (n *nft) policyRoutes(zones map[string]api.Zone) {
 				family = only6
 			}
 		}
-		for _, m := range n.match(r.Sources, r.Destinations, r.Services, verdict) {
+		for _, m := range n.match(r.Sources, r.Destinations, r.Services, n.tagged(r.Tags)+verdict) {
 			// A gateway takes only its own kind of packets.
 			v4, v6 := strings.HasPrefix(m, "ip "), strings.HasPrefix(m, "ip6 ")
 			if v4 && family == only6 || v6 && family == only4 {

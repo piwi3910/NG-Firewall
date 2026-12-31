@@ -68,7 +68,7 @@ func (n *nft) waiting(chain string, end ...string) {
 	n.line("  chain %s {", chain)
 	n.line("    ether saddr @%s return", guestSet)
 	for _, d := range model.GuestExempt(n.c) {
-		if macs := macsOf(d); len(macs) > 0 {
+		if macs := model.MACs(d); len(macs) > 0 {
 			n.line("    ether saddr { %s } return", strings.Join(macs, ", "))
 		}
 		for _, a := range model.List(d.Addresses) {

@@ -180,6 +180,7 @@ func Open(dir string, sys System, first func() model.Config, follow ...Follower)
 	e.state.Draft = nil
 	model.Normalize(&e.draft.Config)
 	e.objects = objects.New(e.path("objects.json"), e.objectsChanged)
+	e.objects.Users = e.identities.Addresses
 	if err := e.followFile(); err != nil {
 		return nil, fmt.Errorf("%s: %w", ConfigFile, err)
 	}
@@ -237,6 +238,17 @@ func (e *Engine) render(c model.Config) render.Rendered {
 // Steerer is a Follower that chooses between the lines of SD-WAN.
 type Steerer interface {
 	Steering(c model.Config) render.Steering
+}
+
+// Steering tells what SD-WAN chooses for a configuration now.
+func (e *Engine) Steering(c model.Config) render.Steering {
+	here := e.place(c)
+	for _, f := range e.follow {
+		if s, ok := f.(Steerer); ok {
+			return s.Steering(here)
+		}
+	}
+	return render.Steering{}
 }
 
 func (e *Engine) place(c model.Config) model.Config {
@@ -366,7 +378,7 @@ func (e *Engine) Start(ctx context.Context) {
 			slog.Error("preparing the running configuration failed", "error", err)
 		}
 	}
-	e.objects.Define(e.running.Config.Addresses)
+	e.objects.Define(e.running.Config)
 	e.setFault(e.sys.Apply(ctx, e.render(e.running.Config)))
 	e.tell()
 	e.mu.Unlock()
@@ -713,12 +725,12 @@ func (e *Engine) commit(ctx context.Context, user, comment string, c model.Confi
 		return none, errors.Join(err, e.writeFile(oldRunning.Config))
 	}
 	e.running = next
-	e.objects.Define(next.Config.Addresses)
+	e.objects.Define(next.Config)
 	if err := e.sys.Apply(ctx, r); err != nil {
 		slog.Error("commit failed, returning to the previous version", "error", err)
 		e.state = state{Current: oldRunning.Version, Last: next.Version}
 		e.running = oldRunning
-		e.objects.Define(oldRunning.Config.Addresses)
+		e.objects.Define(oldRunning.Config)
 		e.setFault(e.sys.Apply(ctx, e.render(oldRunning.Config)))
 		return none, errors.Join(fmt.Errorf("applying failed, the previous version is back: %w", err), e.writeFile(oldRunning.Config), e.saveState())
 	}
@@ -758,7 +770,7 @@ func (e *Engine) goBack(ctx context.Context) error {
 	e.state.Current, e.state.Pending = prev.Version, nil
 	e.running = prev
 	serr := e.saveState()
-	e.objects.Define(prev.Config.Addresses)
+	e.objects.Define(prev.Config)
 	e.setFault(e.sys.Apply(ctx, e.render(prev.Config)))
 	e.tell()
 	return serr
