@@ -15,6 +15,7 @@ ap = argparse.ArgumentParser()
 ap.add_argument("--ngfwd", required=True)
 ap.add_argument("--require-all", action="store_true")
 ap.add_argument("--only", default="", help="names of tests to run, such as objects,feed. The first always runs")
+ap.add_argument("--part", help="run only a part of the tests, such as 2/4, so that machines can share them")
 ap.add_argument("--speed", action="store_true", help="measure speed instead of testing. Everything shares this machine, so only the differences mean something")
 ap.add_argument("--rules", default="/var/lib/suricata/rules/suricata.rules", help="signatures for the inspected path, with --speed")
 ap.add_argument("--pebble", default="build/pebble", help="a test certificate authority, which make e2e builds")
@@ -3662,6 +3663,23 @@ def speed():
     print("\n" + sh("suricata --build-info | grep -E 'Hyperscan|^Features|version'").stdout)
 
 
+# Seconds that the long tests take, to give each part about the same.
+LONG = {"cluster": 184, "share": 135, "mobile": 114, "acceleration": 96, "policy_routes": 76, "phones": 66, "going_back": 61, "evpn": 49, "wireguard": 49, "mobile_line": 49,
+        "ips": 46, "protocols": 45, "published": 45, "decrypt": 44, "acceleration_speed": 36, "map_e": 35, "map_t": 35, "ups": 34, "capture_vlan": 32, "tunnels": 30, "dns_filter": 30}
+
+
+def share(part, parts, names):
+    """The tests of one part. All parts together have every test once."""
+    assert 1 <= part <= parts
+    load, mine = [0] * parts, []
+    for n in sorted(names, key=lambda n: (-LONG.get(n, 15), n)):
+        least = load.index(min(load))
+        load[least] += LONG.get(n, 15)
+        if least == part - 1:
+            mine.append(n)
+    return mine
+
+
 def ready(run="run"):
     try:
         api("GET", "/status", run=run)
@@ -3687,6 +3705,10 @@ try:
         speed()
         sys.exit(1 if failed else 0)
     only = [n for n in args.only.split(",") if n]
+    import routing, sdwan
+    if args.part:
+        only = share(*map(int, args.part.split("/")), [n[2:] for n, f in globals().items() if n.startswith("t_") and f is not t_basic] + [t.__name__[2:] for t in (*routing.tests, *sdwan.tests)])
+        print("this part:", ", ".join(only), flush=True)
     for name, t in [(n, f) for n, f in globals().items() if n.startswith("t_")]:  # in the order above
         if only and t is not t_basic and name[2:] not in only:
             continue
@@ -3701,7 +3723,6 @@ try:
             skip(t.__doc__, why)
         else:
             test(t)
-    import routing
     more = [t for t in routing.tests if not only or t.__name__[2:] in only]
     if subprocess.run(["unshare", "-n", "ip", "link", "add", "x", "type", "vrf", "table", "7"], capture_output=True).returncode:
         for t in more:
@@ -3713,7 +3734,6 @@ try:
                 test(t)
         finally:
             routing.stop()
-    import sdwan
     more = [t for t in sdwan.tests if not only or t.__name__[2:] in only]
     if subprocess.run(["unshare", "-n", "ip", "link", "add", "x", "type", "wireguard"], capture_output=True).returncode:
         for t in more:
