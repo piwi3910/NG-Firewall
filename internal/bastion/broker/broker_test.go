@@ -144,7 +144,15 @@ func start(t *testing.T) *world {
 		t.Fatal(err)
 	}
 	w.address = l.Addr().String()
-	go func() { _ = s.Serve(t.Context(), l) }()
+	served := make(chan struct{})
+	go func() { defer close(served); _ = s.Serve(t.Context(), l) }()
+	// Its last report still writes to the audit log in dir.
+	t.Cleanup(func() {
+		<-served
+		if err := b.server.Shutdown(context.Background()); err != nil {
+			t.Error(err)
+		}
+	})
 	return w
 }
 

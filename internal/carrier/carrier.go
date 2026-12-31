@@ -10,12 +10,14 @@ import (
 	"encoding/json"
 	"fmt"
 	"log/slog"
+	"maps"
 	"net"
 	"net/netip"
 	"os"
 	"os/exec"
 	"slices"
 	"strings"
+	"sync"
 	"time"
 
 	"github.com/piwi3910/NG-Firewall/internal/api"
@@ -45,6 +47,17 @@ type Manager struct {
 	file     string // of the translator
 
 	links map[string]*link
+
+	mu       sync.Mutex
+	problems map[string]string // by interface
+}
+
+// Problems tells why interfaces do not work. It is safe for use by other
+// goroutines.
+func (m *Manager) Problems() map[string]string {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	return maps.Clone(m.problems)
 }
 
 // link is one interface that we made.
@@ -129,6 +142,7 @@ func (m *Manager) step(ctx context.Context) {
 			delete(m.links, name)
 		}
 	}
+	problems := map[string]string{}
 	for _, i := range c.Interfaces {
 		if !model.ByCarrier(i.Type) {
 			continue
@@ -155,7 +169,13 @@ func (m *Manager) step(ctx context.Context) {
 			slog.Warn("a connection over the other internet protocol does not work", "interface", i.Name, "error", text)
 		}
 		l.last = text
+		if text != "" {
+			problems[i.Name] = text
+		}
 	}
+	m.mu.Lock()
+	m.problems = problems
+	m.mu.Unlock()
 }
 
 func (m *Manager) remove(ctx context.Context, name string, l *link) {

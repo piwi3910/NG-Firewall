@@ -673,7 +673,7 @@ def t_central():
 
         def serve(c):
             c["central"] = {"role": "server", "addresses": ["203.0.113.2"], "shared": [{"name": "all", "all": True, "config": {
-                "policies": [{"name": "no-web", "from": "inside", "to": "outside", "services": ["http"], "action": "reject"}]}}]}
+                "policies": [{"name": "no-web", "from": "inside", "to": "outside", "services": ["http"], "action": "reject"}], "dns": {"domain": "global.example"}}}]}
         commit(serve)
         code = api("POST", "/central/invitations", {"name": "branch"})["code"]
         api("POST", "/central/join", {"code": code}, want=(422,), run="run2")  # the zone does not let it in yet
@@ -689,6 +689,11 @@ def t_central():
         assert reaches("lan", "203.0.113.1"), "it is in force on the server too"
         there = api("GET", "/central/firewalls/branch/api/config/running")
         assert there["central"]["name"] == "branch" and there["policies"][0]["name"] == "no-web", there["policies"]
+
+        # The global setting replaced the one the branch had, and says so.
+        assert there["dns"]["domain"] == "global.example", there["dns"]
+        had = api("GET", "/status/central", run="run2")["overridden"]
+        assert [o["path"] for o in had] == [["dns", "domain"]] and had[0]["own"][0].startswith("set dns domain "), had
 
         # Nothing depends on the server.
         fwd.kill()

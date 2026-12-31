@@ -144,6 +144,53 @@ func TestEmptyObjectAcceptsNothing(t *testing.T) {
 	has(t, r.Files[render.FrrFile].Content, "ip prefix-list accept-10.0.12.2 seq 5 deny any")
 }
 
+func TestAddressesAsFRRoutingWritesThem(t *testing.T) {
+	r := result(t, `
+routing bgp as 65001 network 2001:DB8:AA::/48
+routing bgp neighbor 2001:DB8:12:0::2 as 65002 multihop 1 accept partners evpn
+`, "2001:db8:66::/48")
+	f := r.Files[render.FrrFile].Content
+	has(t, f, " neighbor 2001:db8:12::2 remote-as 65002", "route-map accept-2001:db8:12::2 in", "network 2001:db8:aa::/48", "l2vpn evpn\n  neighbor 2001:db8:12::2 activate")
+	lacks(t, f, "DB8", "ebgp-multihop")
+}
+
+func TestIsisWithNetworkFromProvider(t *testing.T) {
+	r := result(t, `
+interface eth0 mode dhcp request-prefix 56
+interface eth2 prefix-from eth0
+routing router-id 10.0.0.1
+routing isis area 49.0001
+routing isis interface eth2
+`)
+	has(t, r.Files[render.FrrFile].Content, "ip router isis ngfw", "ipv6 router isis ngfw")
+}
+
+// The kernel shows a VRF as the source of packets that leave, and knows its
+// addresses only together with an interface.
+func TestPrefixNatInVrf(t *testing.T) {
+	r := result(t, `
+vrf red interface eth3
+source-nat a from second to core inside-prefix fd00:1::/56 outside-prefix 2001:db8:1::/56
+source-nat b to second inside-prefix fd00:2::/56 outside-prefix 2001:db8:2::/56
+`)
+	rules := r.Ruleset(nil)
+	has(t, rules, `iifname { "red" } oifname { "eth2" } ip6 saddr fd00:1::/56`,
+		`iifname { "eth2" } fib daddr type != local ip6 daddr 2001:db8:1::/56`,
+		`iifname { "eth3" } fib daddr . iif type != local ip6 daddr 2001:db8:2::/56`)
+	loads(t, rules)
+}
+
+func TestTunnelOverPPPoE(t *testing.T) {
+	r := result(t, `
+interface v7 type vlan parent eth0 vlan-id 7 mode none
+interface wan type pppoe parent v7 mode none username a password b
+interface x type vxlan mode static address 10.255.0.9/30 tunnel remote 203.0.113.9 id 100
+interface y type vxlan mode static address 10.255.0.13/30 tunnel remote 10.0.12.9 id 101
+`)
+	has(t, network(r, "x.network"), "MTUBytes=1442")
+	has(t, network(r, "y.network"), "MTUBytes=1450")
+}
+
 func TestVrf(t *testing.T) {
 	r := result(t, `
 vrf red interface eth3 route 10.8.0.0/16 gateway 198.18.0.9

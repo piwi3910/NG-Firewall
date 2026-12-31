@@ -3,6 +3,7 @@ package central
 import (
 	"encoding/json"
 	"path/filepath"
+	"reflect"
 	"slices"
 	"strings"
 	"testing"
@@ -12,6 +13,7 @@ import (
 	"github.com/piwi3910/NG-Firewall/internal/engine"
 	"github.com/piwi3910/NG-Firewall/internal/model"
 	"github.com/piwi3910/NG-Firewall/internal/peer"
+	"github.com/piwi3910/NG-Firewall/internal/schema"
 )
 
 // written makes a configuration from text, on top of a new firewall.
@@ -133,6 +135,138 @@ func TestCentralWinsAndLeavesNoTrace(t *testing.T) {
 	c.Dns.Forwarders = []string{"8.8.8.8"}
 	if d, _ := b.broken(c, placed); len(d) > 0 {
 		t.Errorf("own settings are refused: %+v", d)
+	}
+}
+
+// sample gives everything below n a value, another one for each which. A part
+// that can be on is on for 0 and off for 1.
+func sample(n *schema.Node, which int) conf.Tree {
+	out := conf.Tree{}
+	word := []string{"own", "global"}[which]
+	for _, c := range n.Children {
+		v := any(word)
+		switch {
+		case len(c.Enum) > 0:
+			v = c.Enum[which*(len(c.Enum)-1)]
+		case c.Type == "integer":
+			v = float64(which + 1)
+		case c.Type == "boolean":
+			v = which == 0
+		}
+		switch c.Kind {
+		case schema.Object:
+			v = sample(c, which)
+		case schema.Collection:
+			v = []any{conf.Tree{c.Key: "same", "description": word}, conf.Tree{c.Key: word}}
+			if c.ByJSON("description") == nil {
+				v = []any{conf.Tree{c.Key: "same"}, conf.Tree{c.Key: word}}
+			}
+		case schema.List:
+			v = []any{v}
+		}
+		out[c.JSON] = v
+	}
+	return out
+}
+
+func TestGlobalWinsInEverySection(t *testing.T) {
+	for _, section := range shareable.Children {
+		t.Run(section.Name, func(t *testing.T) {
+			one := &schema.Node{Kind: schema.Object, Children: []*schema.Node{section}}
+			own, global := sample(one, 0), sample(one, 1)
+			var placed []Placed
+			got := sample(one, 0)
+			mix(shareable, got, global, true, nil, &placed)
+			var check func(n *schema.Node, path string, own, global, got conf.Tree)
+			check = func(n *schema.Node, path string, own, global, got conf.Tree) {
+				for _, c := range n.Children {
+					here := path + " " + c.Name
+					switch c.Kind {
+					case schema.Object:
+						check(c, here, own[c.JSON].(conf.Tree), global[c.JSON].(conf.Tree), got[c.JSON].(conf.Tree))
+					case schema.Collection:
+						list := got[c.JSON].([]any)
+						if len(list) != 3 {
+							t.Errorf("%s has %v", here, list)
+						}
+						for _, e := range global[c.JSON].([]any) {
+							if i := index(c, list, keyAt(c, []any{e}, 0)); i < 0 || !reflect.DeepEqual(list[i], e) {
+								t.Errorf("%s: %v is not in %v", here, e, list)
+							}
+						}
+					default:
+						if !reflect.DeepEqual(got[c.JSON], global[c.JSON]) {
+							t.Errorf("%s is %v", here, got[c.JSON])
+						}
+					}
+				}
+			}
+			check(one, "", own, global, got)
+			if take(got, placed); !reflect.DeepEqual(got, own) {
+				t.Errorf("without the server it is %v, not %v", got, own)
+			}
+		})
+	}
+}
+
+func TestOffEverywhere(t *testing.T) {
+	b := bundle(t, shared+"ips enabled false", shared+"dns-filter enabled false")
+	for name, local := range map[string]model.Config{"on": written(t, "ips enabled", "dns-filter enabled"), "never set": written(t)} {
+		got, placed := put(t, b, local, nil)
+		if got.Ips != nil && model.Bool(got.Ips.Enabled) || got.DnsFilter != nil && model.Bool(got.DnsFilter.Enabled) {
+			t.Errorf("%s: still on", name)
+		}
+		if d, _ := b.broken(got, placed); len(d) > 0 {
+			t.Errorf("%s: untouched, yet %+v", name, d)
+		}
+		yes := true
+		c := model.Clone(got)
+		c.Ips = &api.Ips{Enabled: &yes}
+		if d, _ := b.broken(c, placed); len(d) == 0 {
+			t.Errorf("%s: it can be turned on", name)
+		}
+		back, _ := put(t, bundle(t), got, placed)
+		same(t, name, local, back)
+	}
+	// It has to survive the configuration file, and show as a change.
+	c := written(t, shared+"ips enabled false")
+	tr, _ := conf.ToTree(c)
+	text, err := conf.Block(tr, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	read, err := conf.Parse(text)
+	if err != nil {
+		t.Fatal(err)
+	}
+	again, _ := conf.FromTree(read)
+	if s := model.SharedConfigs(again); s[0].Config.Ips == nil || s[0].Config.Ips.Enabled == nil {
+		t.Errorf("it is lost in the file:\n%s", text)
+	}
+	if len(model.Diff(written(t, shared+"dns domain a.example"), written(t, shared+"dns domain a.example", shared+"ips enabled false"))) != 1 {
+		t.Error("it is not a change")
+	}
+}
+
+func TestWhatTheFirewallHadItself(t *testing.T) {
+	_, placed := put(t, bundle(t, shared+"address office value 10.9.9.9", shared+"dns domain new.example", shared+"sign-in provider office secret global-one"),
+		written(t, "address office value 10.0.0.1", "dns domain old.example", "sign-in provider office secret private-one"), nil)
+	var out []string
+	for _, p := range placed {
+		cmds, err := commands(p)
+		if err != nil {
+			t.Fatal(err)
+		}
+		out = append(out, cmds...)
+	}
+	all := strings.Join(out, "\n")
+	for _, want := range []string{"set address office value 10.0.0.1", "set dns domain old.example"} {
+		if !strings.Contains(all, want) {
+			t.Errorf("%q is missing in:\n%s", want, all)
+		}
+	}
+	if strings.Contains(all, "private-one") {
+		t.Errorf("shows a secret:\n%s", all)
 	}
 }
 
