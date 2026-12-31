@@ -1,7 +1,7 @@
 import { useQuery } from "@tanstack/react-query";
 import { useState } from "react";
 import type { Config } from "../api";
-import { client, take, useDraft, useInterfaces } from "../api";
+import { client, take, useDraft, useHardware, useInterfaces } from "../api";
 import { CollectionPage, type Column, Words } from "../collection";
 import { choices, type Field, type Item } from "../form";
 import { making } from "../making";
@@ -58,6 +58,7 @@ export function Interfaces() {
   const live = useInterfaces();
   const switches = (useDraft().data?.config.controllers ?? []).filter((x) => !x.disabled && !readOnlyMakers.includes(x.type)).map((x) => x.name);
   const { data: mobile } = useQuery({ queryKey: ["mobile"], queryFn: () => take(client.GET("/status/mobile")), refetchInterval: 5000 });
+  const { can, found } = useHardware();
   const { data: neighbors } = useQuery({ queryKey: ["lldp"], queryFn: () => take(client.GET("/status/lldp")), refetchInterval: 10000 });
   const is = (...t: string[]) => (i: Item) => t.includes(String(i.type));
   const typeNames: Record<string, string> = {
@@ -147,9 +148,9 @@ export function Interfaces() {
           type: "choice",
           // Most providers with PPPoE and IPv6 announce it.
           then: (v) => (v === "pppoe" ? { mode: "none", ipv6Mode: "auto" } : v === "vlan" && switches.length ? { controllers: switches } : {}),
-          options: (_, item) => Object.entries(typeNames).filter(([value]) => value === item.type || !onVpnPage({ type: value })).map(([value, label]) => ({ value, label })),
+          options: (_, item) => Object.entries(typeNames).filter(([value]) => value === item.type || (!onVpnPage({ type: value }) && (value !== "mobile" || can("mobile")))).map(([value, label]) => ({ value, label })),
         },
-        { ...nameField, help: "For a port, the name Debian reports. Otherwise choose one, up to 15 characters" },
+        { ...nameField, options: (_, i) => (i.type === "mobile" ? found("mobile").map((value) => ({ value })) : []), help: "For a port or a modem, the name Debian reports. Otherwise choose one, up to 15 characters" },
         descriptionField,
         { key: "parent", label: "On interface", type: "choice", options: names("interfaces"), show: is("vlan", "pppoe") },
         { key: "vlanId", label: "VLAN number", type: "number", show: is("vlan") },

@@ -1,0 +1,240 @@
+package hardware
+
+import (
+	"fmt"
+	"os"
+	"path/filepath"
+	"slices"
+	"strconv"
+	"strings"
+
+	"github.com/piwi3910/NG-Firewall/internal/api"
+	"github.com/piwi3910/NG-Firewall/internal/model"
+)
+
+// This file says what the machine can do, so that nobody is offered a setting
+// that has no effect here. Everything is looked up again each time: it costs a
+// few files, and a modem or a UPS can be plugged in while the firewall runs.
+// What cannot be found out counts as available, because hiding something that
+// works is worse than offering something that does not.
+
+// modulesNeed is the memory below which Kubernetes and one module do not fit
+// next to the firewall itself, see docs/modules.md. Machines sold with 2 GB have a
+// bit less for Linux.
+const modulesNeed = 1500 << 20
+
+// Capabilities tells what the machine can do.
+func (m *Monitor) Capabilities() []api.Capability {
+	var out []api.Capability
+	add := func(name api.CapabilityName, title string, available bool, found []string, reason string) {
+		c := api.Capability{Name: name, Title: title, Available: available || !m.units, Found: found}
+		if c.Found == nil {
+			c.Found = []string{}
+		}
+		if !c.Available {
+			c.Reason = &reason
+		}
+		out = append(out, c)
+	}
+	modems := m.modems()
+	add(api.CapabilityNameMobile, "Internet over 4G or 5G", len(modems) > 0, modems, "No modem is connected")
+	batteries, known := m.batteries()
+	add(api.CapabilityNameUps, "Battery backup (UPS) on a USB cable", len(batteries) > 0 || !known, batteries, "No UPS that the firewall knows is connected with USB. One that another machine shares over the network works")
+	serial := m.serialPorts()
+	add(api.CapabilityNameGps, "Time from a GPS receiver", len(serial) > 0, serial, "There is no serial port, and no USB device with one")
+	pulses := m.devices("sys/class/pps/pps*")
+	add(api.CapabilityNamePulse, "Time from a pulse each second (PPS)", len(pulses) > 0, pulses, "No device with a pulse was found")
+	clocks := m.devices("sys/class/ptp/ptp*")
+	add(api.CapabilityNameClock, "Time from a hardware clock (PTP)", len(clocks) > 0, clocks, "No network card or virtual machine gives a clock")
+	drives, mirrored := m.wholeDrives()
+	add(api.CapabilityNameMirror, "Everything on two drives", len(drives) > 1 || mirrored, drives, "There is only one drive")
+	cards, known := m.droppers()
+	add(api.CapabilityNameEarlyDrop, "Network cards that drop blocked senders themselves", len(cards) > 0 || !known, cards, "No driver of the network cards here can do it. The firewall rules drop them")
+	memory := m.memory().Total
+	add(api.CapabilityNameModules, "Modules and containers", memory == 0 || memory >= modulesNeed, nil, tooLittle(memory))
+	return out
+}
+
+func tooLittle(memory int64) string {
+	return fmt.Sprintf("They need a firewall with 2 GB of memory or more. This one has %.1f GB", float64(memory)/(1<<30))
+}
+
+// modems lists the network interfaces of modems.
+func (m *Monitor) modems() []string {
+	var out []string
+	for _, dir := range m.glob("sys/class/net/*") {
+		name := filepath.Base(dir)
+		if strings.HasPrefix(name, "ww") && exists(dir+"/device") || strings.Contains(text(dir+"/uevent"), "DEVTYPE=wwan") {
+			out = append(out, name)
+		}
+	}
+	return out
+}
+
+// batteries lists the UPSes on USB. NUT brings a list of those it knows, and
+// does not try others. Without that list, nothing is known.
+func (m *Monitor) batteries() (found []string, known bool) {
+	ours := map[string]bool{}
+	for _, f := range m.glob("usr/lib/udev/rules.d/*nut-usbups.rules") {
+		b, err := os.ReadFile(f)
+		if err != nil {
+			continue
+		}
+		about := ""
+		for l := range strings.Lines(string(b)) {
+			if strings.HasPrefix(l, "#") {
+				about = l
+				continue
+			}
+			vendor, product := quoted(l, "ATTR{idVendor}=="), quoted(l, "ATTR{idProduct}==")
+			// The comment names the program. The firewall offers these two.
+			if vendor != "" && product != "" && (strings.Contains(about, string(api.UpsDriverUsbhidUps)) || strings.Contains(about, string(api.UpsDriverNutdrvQx))) {
+				ours[vendor+":"+product] = true
+			}
+		}
+	}
+	for _, dir := range m.glob("sys/bus/usb/devices/*") {
+		id := text(dir+"/idVendor") + ":" + text(dir+"/idProduct")
+		if ours[id] {
+			name := strings.TrimSpace(text(dir+"/manufacturer") + " " + text(dir+"/product"))
+			if name == "" {
+				name = "USB device " + id
+			}
+			found = append(found, name)
+		}
+	}
+	return found, len(ours) > 0
+}
+
+// quoted returns the text in quotes that follows key.
+func quoted(line, key string) string {
+	_, rest, ok := strings.Cut(line, key+`"`)
+	if !ok {
+		return ""
+	}
+	v, _, _ := strings.Cut(rest, `"`)
+	return v
+}
+
+// serialPorts lists the ports that a receiver can be on. Whether it is, only
+// shows when it is tried.
+func (m *Monitor) serialPorts() []string {
+	var out []string
+	consoles := strings.Fields(text(m.path("sys/class/tty/console/active")))
+	for _, p := range m.glob("sys/class/tty/tty*") {
+		name := filepath.Base(p)
+		if slices.Contains(consoles, name) {
+			continue
+		}
+		// Linux makes some for ports that are not there. Those have no type.
+		if t := text(p + "/type"); strings.HasPrefix(name, "ttyUSB") || strings.HasPrefix(name, "ttyACM") || t != "" && t != "0" {
+			out = append(out, "/dev/"+name)
+		}
+	}
+	return out
+}
+
+func (m *Monitor) devices(pattern string) []string {
+	var out []string
+	for _, p := range m.glob(pattern) {
+		out = append(out, "/dev/"+filepath.Base(p))
+	}
+	return out
+}
+
+// wholeDrives lists the drives, and says whether there is a mirror already. One
+// that lost a drive must stay in sight.
+func (m *Monitor) wholeDrives() (drives []string, mirrored bool) {
+	for _, dir := range m.glob("sys/block/*") {
+		name := filepath.Base(dir)
+		if strings.HasPrefix(name, "md") && integer(dir+"/size") > 0 {
+			mirrored = true
+		}
+		// As small as in the list of drives, which leaves out card readers without a card.
+		if driveName.MatchString(name) && integer(dir+"/size") >= 1<<30/512 && text(dir+"/ro") != "1" {
+			drives = append(drives, name)
+		}
+	}
+	return drives, mirrored
+}
+
+func (m *Monitor) droppers() (cards []string, known bool) {
+	can, err := m.drop()
+	if err != nil {
+		return nil, false // an old kernel does not tell
+	}
+	for _, dir := range m.glob("sys/class/net/*") {
+		if n, _ := strconv.Atoi(text(dir + "/ifindex")); exists(dir+"/device") && can[n] {
+			cards = append(cards, filepath.Base(dir))
+		}
+	}
+	return cards, true
+}
+
+// Lacks lists what c asks of hardware that is not there. Each says what to do.
+func (m *Monitor) Lacks(c model.Config) []api.Problem {
+	if !m.units {
+		return nil
+	}
+	var out []api.Problem
+	add := func(path []string, format string, args ...any) {
+		out = append(out, api.Problem{Path: path, Message: fmt.Sprintf(format, args...)})
+	}
+	most, _ := m.largest()
+	for _, i := range c.Interfaces {
+		there := exists(m.path("sys/class/net/" + i.Name))
+		switch {
+		case i.Type == api.InterfaceTypeMobile && !there:
+			add([]string{"interfaces", i.Name}, "There is no modem %s in this firewall. %s", i.Name, connected(m.modems(), "Connect it first"))
+		case i.Type == api.InterfaceTypeEthernet && !there:
+			add([]string{"interfaces", i.Name}, "There is no network port %s in this firewall", i.Name)
+		case i.Type == api.InterfaceTypeEthernet && i.Mtu != nil:
+			if n := most[i.Name]; n > 0 && *i.Mtu > n {
+				add([]string{"interfaces", i.Name, "mtu"}, "This network card can send packets of up to %d bytes", n)
+			}
+		}
+	}
+	if model.HasUpsCable(c) {
+		if found, known := m.batteries(); known && len(found) == 0 {
+			add([]string{"ups", "connection"}, "No UPS that the firewall knows is connected with USB. Connect it first")
+		}
+	}
+	for _, s := range model.TimeSources(c) {
+		if model.AsksServer(s) {
+			continue
+		}
+		for _, x := range []struct {
+			field string
+			path  *string
+		}{{"device", s.Device}, {"pulseDevice", s.PulseDevice}} {
+			if d := model.Str(x.path); d != "" && !exists(m.path(d)) {
+				add([]string{"timeSources", s.Name, x.field}, "There is no %s in this firewall. Connect the device first", d)
+			}
+		}
+	}
+	if memory := m.memory().Total; memory > 0 && memory < modulesNeed {
+		why := tooLittle(memory)
+		if len(model.IpsModes(c)) > 0 {
+			add([]string{"ips", "enabled"}, "Modules do not fit. %s", why)
+		}
+		if model.DnsFiltering(c) {
+			add([]string{"dnsFilter", "enabled"}, "Modules do not fit. %s", why)
+		}
+		if _, on := model.AiGateway(c); on {
+			add([]string{"aiGateway", "enabled"}, "Modules do not fit. %s", why)
+		}
+		for _, x := range model.Containers(c) {
+			if !model.Bool(x.Disabled) {
+				add([]string{"containers", x.Name}, "Containers do not fit. %s", why)
+			}
+		}
+	}
+	return out
+}
+
+func connected(found []string, otherwise string) string {
+	if len(found) == 0 {
+		return otherwise
+	}
+	return "There is " + strings.Join(found, " and ")
+}

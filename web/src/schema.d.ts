@@ -1614,6 +1614,27 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/status/capabilities": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * What the hardware of this machine can do
+         * @description Looked up at the start and again each time, so a part that is plugged in counts at once. A commit
+         *     refuses new settings for hardware that is not there. What this machine cannot tell counts as available.
+         */
+        get: operations["getCapabilities"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/status/hardware/history": {
         parameters: {
             query?: never;
@@ -3408,6 +3429,11 @@ export interface components {
             changes: components["schemas"]["Change"][];
             /** @description What has to be fixed before this draft can be committed */
             problems: components["schemas"]["Problem"][];
+            /**
+             * @description Settings that this machine lacks the hardware for, and that were there already or came with a loaded
+             *     configuration. They do not stop a commit. They have no effect until the hardware is there
+             */
+            missing?: components["schemas"]["Problem"][];
             /** @description For policies that send traffic to servers without naming a zone, the zone where the servers are. A policy is missing where nothing tells */
             serverZones?: {
                 [key: string]: string;
@@ -3489,6 +3515,8 @@ export interface components {
         RestorePreview: {
             changes: components["schemas"]["Change"][];
             problems: components["schemas"]["Problem"][];
+            /** @description Settings of that version that this machine lacks the hardware for */
+            missing?: components["schemas"]["Problem"][];
         };
         Status: {
             hostname: string;
@@ -4309,6 +4337,22 @@ export interface components {
             ports: components["schemas"]["HardwarePort"][];
             /** @description Programs that use the most, those with the same name together */
             processes: components["schemas"]["HardwareProcess"][];
+        };
+        Capabilities: {
+            capabilities: components["schemas"]["Capability"][];
+            /** @description Settings of the running configuration that have no effect, because the hardware is not there */
+            missing: components["schemas"]["Problem"][];
+        };
+        Capability: {
+            /** @enum {string} */
+            name: "mobile" | "ups" | "gps" | "pulse" | "clock" | "mirror" | "early-drop" | "modules";
+            /** @description What it is */
+            title: string;
+            available: boolean;
+            /** @description The parts that do it, such as the interface of a modem */
+            found: string[];
+            /** @description Why it is not available */
+            reason?: string;
         };
         HardwareProblem: {
             /** @enum {string} */
@@ -11493,6 +11537,27 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Hardware"];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    getCapabilities: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Capabilities */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Capabilities"];
                 };
             };
             default: components["responses"]["Error"];

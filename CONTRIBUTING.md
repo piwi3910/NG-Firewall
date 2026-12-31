@@ -43,6 +43,12 @@ follows from them. The checks, `internal/render` and the followers of the engine
 the result. Code that reads the configuration for a status page calls
 `engine.Effective()`, and code that changes it works on the stored one.
 
+What needs hardware that not every machine has gets a name in `Capability`, a look at the machine in
+`Capabilities` and a check in `Lacks`, both in `internal/hardware/abilities.go`. The engine refuses such a setting
+only when it is new, so one that is in force, restored or shared stays and is shown as missing. What cannot be found out
+counts as available. Leave it out of the web interface with `useHardware().can(...)`, or `needs` of a page in `main.tsx`,
+unless it is set already, and out of the command line in `needed` in `internal/cli/capabilities.go`.
+
 ## 3. Files and services: `internal/render/<feature>.go`
 
 Write a function that only looks at its input, and add it to `features` in

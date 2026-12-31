@@ -1,5 +1,5 @@
 import { useQuery } from "@tanstack/react-query";
-import { client, take, useDraft } from "../api";
+import { client, take, useDraft, useHardware } from "../api";
 import type { Item } from "../form";
 import { Notice, PageHead, Panel, Tag } from "../ui";
 import { type Part, Section } from "./system";
@@ -8,7 +8,7 @@ import { fixedObjects } from "../objects";
 const by = (kind: string) => (i: Item) => i.connection === kind;
 const any = (i: Item) => Boolean(i.connection);
 
-const settings: Part = {
+const settings = (usb: boolean): Part => ({
   key: "ups",
   title: "Settings",
   fields: [
@@ -17,10 +17,11 @@ const settings: Part = {
       label: "Where the UPS is connected",
       type: "choice",
       none: "No UPS",
-      options: () => [
-        { value: "usb", label: "To this firewall, with a USB cable" },
+      options: (_, i) => [
+        ...(usb || i.connection === "usb" ? [{ value: "usb", label: "To this firewall, with a USB cable" }] : []),
         { value: "network", label: "To another machine that shares it, such as a NAS" },
       ],
+      help: usb ? undefined : "For a UPS with a USB cable, connect it to the firewall first. It then shows here",
     },
     {
       key: "driver",
@@ -40,7 +41,7 @@ const settings: Part = {
     { key: "onlyWarn", label: "Never shut down, only send alerts", type: "check", show: any },
     { key: "keepOutlets", label: "Leave the outlets of the UPS on after shutting down", type: "check", show: by("usb"), help: "Otherwise the UPS switches them off, and on again when the power is back, so that the firewall starts by itself. Other equipment on the UPS goes off too" },
   ],
-};
+});
 
 function State() {
   const { data: s, error } = useQuery({ queryKey: ["ups"], queryFn: () => take(client.GET("/status/ups")), refetchInterval: 3000 });
@@ -76,12 +77,13 @@ function State() {
 
 export function Ups() {
   const { data, error } = useDraft();
+  const { can } = useHardware();
   if (!data) return <p className="text-soft">{error?.message ?? "Loading…"}</p>;
   return (
     <>
       <PageHead title="Battery backup" about="Watches a UPS, tells you about power cuts, and shuts the firewall down before the battery is empty." />
       <div className="grid items-start gap-5 xl:grid-cols-2">
-        <Section part={settings} config={data.config} />
+        <Section part={settings(can("ups"))} config={data.config} />
         <Panel title="State">
           <State />
         </Panel>

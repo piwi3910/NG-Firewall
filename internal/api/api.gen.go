@@ -664,6 +664,42 @@ func (e BlockAttackersReasons) Valid() bool {
 	}
 }
 
+// Defines values for CapabilityName.
+const (
+	CapabilityNameClock     CapabilityName = "clock"
+	CapabilityNameEarlyDrop CapabilityName = "early-drop"
+	CapabilityNameGps       CapabilityName = "gps"
+	CapabilityNameMirror    CapabilityName = "mirror"
+	CapabilityNameMobile    CapabilityName = "mobile"
+	CapabilityNameModules   CapabilityName = "modules"
+	CapabilityNamePulse     CapabilityName = "pulse"
+	CapabilityNameUps       CapabilityName = "ups"
+)
+
+// Valid indicates whether the value is a known member of the CapabilityName enum.
+func (e CapabilityName) Valid() bool {
+	switch e {
+	case CapabilityNameClock:
+		return true
+	case CapabilityNameEarlyDrop:
+		return true
+	case CapabilityNameGps:
+		return true
+	case CapabilityNameMirror:
+		return true
+	case CapabilityNameMobile:
+		return true
+	case CapabilityNameModules:
+		return true
+	case CapabilityNamePulse:
+		return true
+	case CapabilityNameUps:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for CentralRole.
 const (
 	CentralRoleClient CentralRole = "client"
@@ -6040,6 +6076,32 @@ type BlockedStatus struct {
 	Senders []BlockedSender `json:"senders"`
 }
 
+// Capabilities defines model for Capabilities.
+type Capabilities struct {
+	Capabilities []Capability `json:"capabilities"`
+
+	// Missing Settings of the running configuration that have no effect, because the hardware is not there
+	Missing []Problem `json:"missing"`
+}
+
+// Capability defines model for Capability.
+type Capability struct {
+	Available bool `json:"available"`
+
+	// Found The parts that do it, such as the interface of a modem
+	Found []string       `json:"found"`
+	Name  CapabilityName `json:"name"`
+
+	// Reason Why it is not available
+	Reason *string `json:"reason,omitempty"`
+
+	// Title What it is
+	Title string `json:"title"`
+}
+
+// CapabilityName defines model for Capability.Name.
+type CapabilityName string
+
 // Central Central management. A server gives shared configurations to other firewalls, a client follows a server
 type Central struct {
 	// Addresses Where the firewalls reach the server, such as central.example.com or 203.0.113.5:8444. Several are tried in turn
@@ -7693,6 +7755,10 @@ type Draft struct {
 	// Changes Differences from the running configuration
 	Changes []Change `json:"changes"`
 	Config  Config   `json:"config"`
+
+	// Missing Settings that this machine lacks the hardware for, and that were there already or came with a loaded
+	// configuration. They do not stop a commit. They have no effect until the hardware is there
+	Missing *[]Problem `json:"missing,omitempty"`
 
 	// Problems What has to be fixed before this draft can be committed
 	Problems []Problem `json:"problems"`
@@ -10589,8 +10655,11 @@ type Reservation struct {
 
 // RestorePreview What going back to this version would change now. Absent for the running version
 type RestorePreview struct {
-	Changes  []Change  `json:"changes"`
-	Problems []Problem `json:"problems"`
+	Changes []Change `json:"changes"`
+
+	// Missing Settings of that version that this machine lacks the hardware for
+	Missing  *[]Problem `json:"missing,omitempty"`
+	Problems []Problem  `json:"problems"`
 }
 
 // Rip RIP version 2, on as soon as it has an interface
@@ -14352,6 +14421,14 @@ type ClientInterface interface {
 	// Corresponds with POST /status/blocked (the `BlockSender` operationId).
 	BlockSender(ctx context.Context, body BlockSenderJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
 
+	// GetCapabilities What the hardware of this machine can do
+	//
+	// Looked up at the start and again each time, so a part that is plugged in counts at once. A commit
+	// refuses new settings for hardware that is not there. What this machine cannot tell counts as available.
+	//
+	// Corresponds with GET /status/capabilities (the `GetCapabilities` operationId).
+	GetCapabilities(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error)
+
 	// GetCentralStatus The firewalls this one manages, or the server it follows
 	//
 	// Corresponds with GET /status/central (the `GetCentralStatus` operationId).
@@ -17176,6 +17253,24 @@ func (c *Client) BlockSenderWithBody(ctx context.Context, contentType string, bo
 // Corresponds with POST /status/blocked (the `BlockSender` operationId).
 func (c *Client) BlockSender(ctx context.Context, body BlockSenderJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	req, err := NewBlockSenderRequest(c.Server, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// GetCapabilities What the hardware of this machine can do
+//
+// Looked up at the start and again each time, so a part that is plugged in counts at once. A commit
+// refuses new settings for hardware that is not there. What this machine cannot tell counts as available.
+//
+// Corresponds with GET /status/capabilities (the `GetCapabilities` operationId).
+func (c *Client) GetCapabilities(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewGetCapabilitiesRequest(c.Server)
 	if err != nil {
 		return nil, err
 	}
@@ -22399,6 +22494,33 @@ func NewBlockSenderRequestWithBody(server string, contentType string, body io.Re
 	return req, nil
 }
 
+// NewGetCapabilitiesRequest constructs an http.Request for the GetCapabilities method
+func NewGetCapabilitiesRequest(server string) (*http.Request, error) {
+	var err error
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/status/capabilities"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
 // NewGetCentralStatusRequest constructs an http.Request for the GetCentralStatus method
 func NewGetCentralStatusRequest(server string) (*http.Request, error) {
 	var err error
@@ -26465,6 +26587,16 @@ type ClientWithResponsesInterface interface {
 	//
 	// Corresponds with POST /status/blocked (the `BlockSender` operationId).
 	BlockSenderWithResponse(ctx context.Context, body BlockSenderJSONRequestBody, reqEditors ...RequestEditorFn) (*BlockSenderResponse, error)
+
+	// GetCapabilitiesWithResponse What the hardware of this machine can do
+	//
+	// Looked up at the start and again each time, so a part that is plugged in counts at once. A commit
+	// refuses new settings for hardware that is not there. What this machine cannot tell counts as available.
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with GET /status/capabilities (the `GetCapabilities` operationId).
+	GetCapabilitiesWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*GetCapabilitiesResponse, error)
 
 	// GetCentralStatusWithResponse The firewalls this one manages, or the server it follows
 	//
@@ -31542,6 +31674,54 @@ func (r BlockSenderResponse) StatusCode() int {
 
 // ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
 func (r BlockSenderResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type GetCapabilitiesResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *Capabilities
+	// JSONDefault the response for an HTTP default `application/json` response
+	JSONDefault *Error
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r GetCapabilitiesResponse) GetJSON200() *Capabilities {
+	return r.JSON200
+}
+
+// GetJSONDefault returns the response for an HTTP default `application/json` response
+func (r GetCapabilitiesResponse) GetJSONDefault() *Error {
+	return r.JSONDefault
+}
+
+// GetBody returns the raw response body bytes
+func (r GetCapabilitiesResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r GetCapabilitiesResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r GetCapabilitiesResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r GetCapabilitiesResponse) ContentType() string {
 	if r.HTTPResponse != nil {
 		return r.HTTPResponse.Header.Get("Content-Type")
 	}
@@ -37273,6 +37453,22 @@ func (c *ClientWithResponses) BlockSenderWithResponse(ctx context.Context, body 
 	return ParseBlockSenderResponse(rsp)
 }
 
+// GetCapabilitiesWithResponse What the hardware of this machine can do
+//
+// Looked up at the start and again each time, so a part that is plugged in counts at once. A commit
+// refuses new settings for hardware that is not there. What this machine cannot tell counts as available.
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with GET /status/capabilities (the `GetCapabilities` operationId).
+func (c *ClientWithResponses) GetCapabilitiesWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*GetCapabilitiesResponse, error) {
+	rsp, err := c.GetCapabilities(ctx, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseGetCapabilitiesResponse(rsp)
+}
+
 // GetCentralStatusWithResponse The firewalls this one manages, or the server it follows
 //
 // Returns a wrapper object for the known response body format(s).
@@ -41676,6 +41872,39 @@ func ParseBlockSenderResponse(rsp *http.Response) (*BlockSenderResponse, error) 
 	return response, nil
 }
 
+// ParseGetCapabilitiesResponse parses an HTTP response from a GetCapabilitiesWithResponse call
+func ParseGetCapabilitiesResponse(rsp *http.Response) (*GetCapabilitiesResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &GetCapabilitiesResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest Capabilities
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSONDefault = &dest
+
+	}
+
+	return response, nil
+}
+
 // ParseGetCentralStatusResponse parses an HTTP response from a GetCentralStatusWithResponse call
 func ParseGetCentralStatusResponse(rsp *http.Response) (*GetCentralStatusResponse, error) {
 	bodyBytes, err := io.ReadAll(rsp.Body)
@@ -44698,6 +44927,9 @@ type ServerInterface interface {
 	// BlockSender Block a sender now
 	// (POST /status/blocked)
 	BlockSender(w http.ResponseWriter, r *http.Request)
+	// GetCapabilities What the hardware of this machine can do
+	// (GET /status/capabilities)
+	GetCapabilities(w http.ResponseWriter, r *http.Request)
 	// GetCentralStatus The firewalls this one manages, or the server it follows
 	// (GET /status/central)
 	GetCentralStatus(w http.ResponseWriter, r *http.Request)
@@ -46966,6 +47198,20 @@ func (siw *ServerInterfaceWrapper) BlockSender(w http.ResponseWriter, r *http.Re
 	handler.ServeHTTP(w, r)
 }
 
+// GetCapabilities operation middleware
+func (siw *ServerInterfaceWrapper) GetCapabilities(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetCapabilities(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // GetCentralStatus operation middleware
 func (siw *ServerInterfaceWrapper) GetCentralStatus(w http.ResponseWriter, r *http.Request) {
 
@@ -48854,6 +49100,7 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/status/traffic", wrapper.GetTraffic)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/status/history", wrapper.GetMeasurements)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/status/hardware", wrapper.GetHardware)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/status/capabilities", wrapper.GetCapabilities)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/status/hardware/history", wrapper.GetHardwareHistory)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/status/usage", wrapper.GetUsage)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/reports/traffic", wrapper.GetTrafficReport)
@@ -52447,6 +52694,44 @@ func (response BlockSenderdefaultJSONResponse) VisitBlockSenderResponse(w http.R
 	return err
 }
 
+type GetCapabilitiesRequestObject struct {
+}
+
+type GetCapabilitiesResponseObject interface {
+	VisitGetCapabilitiesResponse(w http.ResponseWriter) error
+}
+
+type GetCapabilities200JSONResponse Capabilities
+
+func (response GetCapabilities200JSONResponse) VisitGetCapabilitiesResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetCapabilitiesdefaultJSONResponse struct {
+	Body       Error
+	StatusCode int
+}
+
+func (response GetCapabilitiesdefaultJSONResponse) VisitGetCapabilitiesResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
 type GetCentralStatusRequestObject struct {
 }
 
@@ -55935,6 +56220,9 @@ type StrictServerInterface interface {
 	// BlockSender Block a sender now
 	// (POST /status/blocked)
 	BlockSender(ctx context.Context, request BlockSenderRequestObject) (BlockSenderResponseObject, error)
+	// GetCapabilities What the hardware of this machine can do
+	// (GET /status/capabilities)
+	GetCapabilities(ctx context.Context, request GetCapabilitiesRequestObject) (GetCapabilitiesResponseObject, error)
 	// GetCentralStatus The firewalls this one manages, or the server it follows
 	// (GET /status/central)
 	GetCentralStatus(ctx context.Context, request GetCentralStatusRequestObject) (GetCentralStatusResponseObject, error)
@@ -58721,6 +59009,30 @@ func (sh *strictHandler) BlockSender(w http.ResponseWriter, r *http.Request) {
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(BlockSenderResponseObject); ok {
 		if err := validResponse.VisitBlockSenderResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// GetCapabilities operation middleware
+func (sh *strictHandler) GetCapabilities(w http.ResponseWriter, r *http.Request) {
+	var request GetCapabilitiesRequestObject
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.GetCapabilities(ctx, request.(GetCapabilitiesRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "GetCapabilities")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(GetCapabilitiesResponseObject); ok {
+		if err := validResponse.VisitGetCapabilitiesResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {

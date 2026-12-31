@@ -270,6 +270,7 @@ func run(o options, sys *system.System, first func() model.Config) error {
 		return telemetry.Owner(decisions.About(traffic.Conn{Protocol: t.Name(), Source: t.Source.String(), Dest: t.Dest.String(), SrcPort: int(t.SourcePort), DstPort: int(t.DestPort)}))
 	}
 	s.Hardware = hardware.New(sys.Services)
+	e.Lacks = s.Hardware.Lacks
 	s.Past = server.NewPast(history.Open(o.log))
 	defer s.Past.Save()
 	s.Usage = usage

@@ -1,6 +1,6 @@
 import { useQuery } from "@tanstack/react-query";
 import type { components } from "../schema";
-import { type Config, client, take, useDraft, useEdit, useRights } from "../api";
+import { type Config, client, take, useDraft, useEdit, useHardware, useRights } from "../api";
 import { CollectionPage } from "../collection";
 import type { Field, Item } from "../form";
 import { making } from "../making";
@@ -41,12 +41,12 @@ const age = (s?: number) => (s === undefined ? "never" : s < 120 ? `${s} seconds
 const remote = (i: Item) => i.type === "server" || i.type === "pool";
 const local = (i: Item) => !remote(i);
 
-const sourceFields = (devices: Device[]): Field[] => {
+const sourceFields = (devices: Device[], can: ReturnType<typeof useHardware>["can"]): Field[] => {
   const of = (kind: string) => () => devices.filter((d) => d.kind === kind).map((d) => ({ value: d.path, label: `${d.label} (${d.path})` }));
   const found = "The list shows what is connected now. You can also type a device";
   return [
     nameField,
-    { key: "type", label: "Kind", type: "choice", options: () => Object.entries(kinds).map(([value, label]) => ({ value, label })) },
+    { key: "type", label: "Kind", type: "choice", options: (_, i) => Object.entries(kinds).filter(([k]) => k === i.type || k === "server" || k === "pool" || can(k as "gps" | "pulse" | "clock")).map(([value, label]) => ({ value, label })) },
     { key: "address", label: "Name or address", options: fixedObjects, placeholder: "time.example.com", show: remote },
     { key: "nts", label: "Encrypt and check the answers (NTS)", type: "check", show: (i) => remote(i) && !i.key, help: "The server must offer it, such as time.cloudflare.com and nts.netnod.se" },
     { key: "key", label: "Key", type: "choice", none: "No key", options: keys, show: (i) => remote(i) && !i.nts, help: "For a server that signs its answers with a key you both know" },
@@ -190,6 +190,7 @@ export function Time() {
   const { data, error } = useDraft();
   const own = scope.kind !== "shared";
   const devices = useQuery({ queryKey: ["time-devices"], queryFn: () => take(client.GET("/status/time/devices")), refetchInterval: 10000, enabled: own });
+  const { can } = useHardware();
   if (!data) return <p className="text-soft">{error?.message ?? "Loading…"}</p>;
   const { config } = data;
   return (
@@ -209,7 +210,7 @@ export function Time() {
         title="Other time sources"
         about="A GPS receiver or another clock on this machine, and time servers that need encryption or a key. They count next to the servers above."
         empty="No other time sources."
-        fresh={() => ({ name: "", type: own ? "gps" : "server" })}
+        fresh={() => ({ name: "", type: own && can("gps") ? "gps" : "server" })}
         columns={[
           nameColumn,
           { head: "Kind", cell: (i) => kinds[String(i.type)] },
@@ -217,7 +218,7 @@ export function Time() {
           { head: "Checked", cell: (i) => (i.nts ? "NTS" : i.key ? `key ${i.key}` : "—") },
           { head: "", cell: (i) => (i.disabled ? <Tag>off</Tag> : i.prefer ? <Tag>preferred</Tag> : null) },
         ]}
-        fields={sourceFields(devices.data ?? [])}
+        fields={sourceFields(devices.data ?? [], can)}
       />
       <CollectionPage
         name="timeKeys"

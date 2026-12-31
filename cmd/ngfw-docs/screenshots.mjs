@@ -244,7 +244,7 @@ const special = {
   },
 };
 
-for (const part of ["processor", "sensors", "drives", "ports"])
+for (const part of ["processor", "sensors", "drives", "ports", "capabilities"])
   special[`_${part}`] = async (file) => {
     await open(`hardware?part=${part}`);
     await whole(file);
