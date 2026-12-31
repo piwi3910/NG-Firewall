@@ -81,6 +81,7 @@ nav:
   - Operation:
       - Monitoring and alerts: monitoring.md
       - Telemetry: telemetry.md
+      - SIEM products: siem.md
       - Updates: updates.md
       - Mirrored drives: drives.md
       - Cluster: cluster.md

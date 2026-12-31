@@ -199,7 +199,7 @@ func (l *Log) owner(c Conn) (owner, bool) {
 
 func has(e api.Event, s string) bool {
 	for _, v := range []string{model.Str(e.Policy), model.Str(e.Source), model.Str(e.Destination), model.Str(e.Signature), model.Str(e.SignatureId),
-		model.Str(e.Category), model.Str(e.Protocol), model.Str(e.Application), model.Str(e.App), model.Str(e.In), model.Str(e.Out), action(e), model.Str(e.Name), model.Str(e.Text),
+		model.Str(e.Category), model.Str(e.Protocol), model.Str(e.Application), model.Str(e.App), model.Str(e.In), model.Str(e.Out), action(e), model.Str(e.Event), model.Str(e.Name), model.Str(e.Text),
 		model.Str(e.ServerName), model.Str(e.Service), model.Str(e.Request), model.Str(e.Reference), result(e), model.Str(e.List), number(e.DestinationPort), number(e.SourcePort)} {
 		if strings.Contains(strings.ToLower(v), s) {
 			return true
@@ -224,7 +224,7 @@ func result(e api.Event) string {
 
 // System adds something that happened on the firewall itself.
 func (l *Log) System(e events.Event) {
-	l.Add(api.Event{Time: e.Time, Kind: api.EventKindSystem, Name: optional(e.Name), Text: optional(e.Text)})
+	l.Add(api.Event{Time: e.Time, Kind: api.EventKindSystem, Event: optional(e.Kind), Name: optional(e.Name), Text: optional(e.Text)})
 	l.Flush()
 }
 

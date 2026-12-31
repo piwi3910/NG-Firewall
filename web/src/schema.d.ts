@@ -2948,6 +2948,8 @@ export interface components {
              * @enum {string}
              */
             listed?: "source" | "destination";
+            /** @description Kind of a system event, such as firewall-offline */
+            event?: string;
             /** @description What a system event is about */
             name?: string;
             /** @description What happened */
@@ -6321,6 +6323,21 @@ export interface components {
             port?: number;
             /** @description Tls - certificate of your own authority, or of the server if it made its own. Empty trusts the public authorities */
             certificate?: string;
+            /**
+             * @description How entries are written. Cef is for Microsoft Sentinel and ArcSight, leef for IBM QRadar, splunk for Splunk, ecs for Elastic, and ocsf for Amazon Security Lake and others. Empty means text, with fields such as policy=guest-web
+             * @enum {string}
+             */
+            format?: "text" | "cef" | "leef" | "splunk" | "ecs" | "ocsf";
+            /**
+             * @description What stands before each entry: the header of syslog, the older one of BSD syslog, or nothing. Empty means rfc3164 for cef and leef, none for ecs and ocsf, so each entry is only JSON, and rfc5424 for the others
+             * @enum {string}
+             */
+            header?: "rfc5424" | "rfc3164" | "none";
+            /**
+             * @description Tls and tcp - how entries are kept apart: the length before each, as RFC 5425 asks, or a new line after each. Empty means length for text and line for the others
+             * @enum {string}
+             */
+            framing?: "length" | "line";
             /** @description What to send: policy decisions that are logged, ips alerts, blocked threats, system events, the audit record, and every connection when it ends, with its traffic. Empty means all except connection */
             kinds?: components["schemas"]["LogKind"][];
         };

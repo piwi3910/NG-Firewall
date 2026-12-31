@@ -681,6 +681,8 @@ def t_telemetry():
     log, flows = f"{tmp}/syslog.txt", f"{tmp}/flows"
     os.makedirs(flows, exist_ok=True)
     receive = spawn([sys.executable, "-c", f"import socket\ns=socket.socket(socket.AF_INET,socket.SOCK_DGRAM);s.bind(('',5514))\nwhile 1: open({log!r},'ab').write(s.recv(65535)+b'\\n')"], "lan", "syslog")
+    ecs = f"{tmp}/ecs.txt"
+    products = spawn([sys.executable, "-c", f"import socket\ns=socket.create_server(('',5140))\nwhile 1:\n c,_=s.accept()\n while b:=c.recv(65535): open({ecs!r},'ab').write(b)"], "lan", "siem")
     capture = spawn(["nfcapd", "-w", flows, "-p", "4739", "-t", "60"], "lan", "nfcapd")
     blob = spawn([sys.executable, "-c", "import socket\ns=socket.create_server(('',7100))\nwhile 1:\n c,_=s.accept();c.sendall(b'x'*30000000);c.close()"], "wan", "blob")
     wait(lambda: ":5514" in sh("ss -lun", "lan").stdout and ":4739" in sh("ss -lun", "lan").stdout and ":7100" in sh("ss -ltn", "wan").stdout, "the receivers", 30)
@@ -688,7 +690,8 @@ def t_telemetry():
     before = sh("sysctl -n net.netfilter.nf_conntrack_acct", "fw").stdout
     def f(c):
         c["addresses"].append({"name": "watcher", "type": "static", "values": ["192.168.1.10"]})
-        c["telemetry"] = {"logServers": [{"name": "logs", "host": "192.168.1.10", "port": 5514, "protocol": "udp", "kinds": ["policy", "audit", "connection"]}],
+        c["telemetry"] = {"logServers": [{"name": "logs", "host": "192.168.1.10", "port": 5514, "protocol": "udp", "kinds": ["policy", "audit", "connection"]},
+                                           {"name": "elastic", "host": "192.168.1.10", "port": 5140, "protocol": "tcp", "format": "ecs", "kinds": ["policy", "audit", "connection"]}],
                           "flowCollectors": [{"name": "flows", "host": "192.168.1.10"}],
                           "snmp": {"enabled": True, "zones": ["inside"], "sources": ["watcher"], "users": [{"name": "mon", "password": password}]}}
     commit(f)
@@ -706,6 +709,13 @@ def t_telemetry():
         assert got["policy"] == "inside-to-internet" and got["source"] == "192.168.1.10" and got["in"] == "lan0" and got["out"] == "wan0", line
         assert int(got["bytes_received"]) >= 30000000, "the fast path was not counted: " + line
         assert " audit - " in said() and password not in said()
+        entries = lambda: [json.loads(l) for l in open(ecs).read().split("\n")[:-1]] if os.path.exists(ecs) else []
+        ended = lambda: next((e for e in entries() if e["event"]["code"] == "connection-end" and e["destination"].get("port") == 7100), None)
+        wait(ended, "the entry for a SIEM product", 20)
+        e = ended()
+        assert e["source"]["nat"]["ip"] == "203.0.113.2" and e["observer"]["ingress"]["zone"] == "inside" and e["observer"]["egress"]["zone"] == "outside", e
+        assert e["destination"]["bytes"] >= 30000000 and e["event"]["duration"] > 0 and e["rule"]["name"] == "inside-to-internet", e
+        assert any(e["event"]["code"] == "policy-allow" and e["rule"]["name"] == "guest-web" for e in entries()), "no policy"
         wait(lambda: state()["flows"]["sent"] >= 4, "the flow records")
         capture.send_signal(signal.SIGTERM); capture.wait(20)
         out = sh(f"nfdump -R {flows} -q -o 'fmt:%sa %da %sp %dp %byt %in %out %nsa' 'port 7100'").stdout
@@ -737,7 +747,7 @@ def t_telemetry():
             c["telemetry"] = None
             c["addresses"] = [a for a in c["addresses"] if a["name"] != "watcher"]
         commit(undo)
-        for p in (receive, capture, blob):
+        for p in (receive, products, capture, blob):
             p.terminate()
     assert api("GET", "/status/telemetry") == []
     wait(lambda: sh("sysctl -n net.netfilter.nf_conntrack_acct", "fw").stdout == before, "the setting to be put back")

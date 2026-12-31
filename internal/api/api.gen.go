@@ -2200,6 +2200,75 @@ func (e LogKind) Valid() bool {
 	}
 }
 
+// Defines values for LogServerFormat.
+const (
+	LogServerFormatCef    LogServerFormat = "cef"
+	LogServerFormatEcs    LogServerFormat = "ecs"
+	LogServerFormatLeef   LogServerFormat = "leef"
+	LogServerFormatOcsf   LogServerFormat = "ocsf"
+	LogServerFormatSplunk LogServerFormat = "splunk"
+	LogServerFormatText   LogServerFormat = "text"
+)
+
+// Valid indicates whether the value is a known member of the LogServerFormat enum.
+func (e LogServerFormat) Valid() bool {
+	switch e {
+	case LogServerFormatCef:
+		return true
+	case LogServerFormatEcs:
+		return true
+	case LogServerFormatLeef:
+		return true
+	case LogServerFormatOcsf:
+		return true
+	case LogServerFormatSplunk:
+		return true
+	case LogServerFormatText:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for LogServerFraming.
+const (
+	LogServerFramingLength LogServerFraming = "length"
+	LogServerFramingLine   LogServerFraming = "line"
+)
+
+// Valid indicates whether the value is a known member of the LogServerFraming enum.
+func (e LogServerFraming) Valid() bool {
+	switch e {
+	case LogServerFramingLength:
+		return true
+	case LogServerFramingLine:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for LogServerHeader.
+const (
+	LogServerHeaderNone    LogServerHeader = "none"
+	LogServerHeaderRfc3164 LogServerHeader = "rfc3164"
+	LogServerHeaderRfc5424 LogServerHeader = "rfc5424"
+)
+
+// Valid indicates whether the value is a known member of the LogServerHeader enum.
+func (e LogServerHeader) Valid() bool {
+	switch e {
+	case LogServerHeaderNone:
+		return true
+	case LogServerHeaderRfc3164:
+		return true
+	case LogServerHeaderRfc5424:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for LogServerProtocol.
 const (
 	LogServerProtocolTcp LogServerProtocol = "tcp"
@@ -5170,6 +5239,9 @@ type Event struct {
 	Destination      *string `json:"destination,omitempty"`
 	DestinationPort  *int    `json:"destinationPort,omitempty"`
 
+	// Event Kind of a system event, such as firewall-offline
+	Event *string `json:"event,omitempty"`
+
 	// Findings Everything suspicious in the request, the worst first. The first is also the signature
 	Findings *[]WebFinding `json:"findings,omitempty"`
 	Id       int64         `json:"id"`
@@ -5924,6 +5996,15 @@ type LogServer struct {
 	// Disabled Send nothing
 	Disabled *bool `json:"disabled,omitempty"`
 
+	// Format How entries are written. Cef is for Microsoft Sentinel and ArcSight, leef for IBM QRadar, splunk for Splunk, ecs for Elastic, and ocsf for Amazon Security Lake and others. Empty means text, with fields such as policy=guest-web
+	Format *LogServerFormat `json:"format,omitempty"`
+
+	// Framing Tls and tcp - how entries are kept apart: the length before each, as RFC 5425 asks, or a new line after each. Empty means length for text and line for the others
+	Framing *LogServerFraming `json:"framing,omitempty"`
+
+	// Header What stands before each entry: the header of syslog, the older one of BSD syslog, or nothing. Empty means rfc3164 for cef and leef, none for ecs and ocsf, so each entry is only JSON, and rfc5424 for the others
+	Header *LogServerHeader `json:"header,omitempty"`
+
 	// Host Host name or address of the server
 	Host string `json:"host"`
 
@@ -5939,6 +6020,15 @@ type LogServer struct {
 	// Protocol Only tls hides the log from others on the way
 	Protocol LogServerProtocol `json:"protocol"`
 }
+
+// LogServerFormat How entries are written. Cef is for Microsoft Sentinel and ArcSight, leef for IBM QRadar, splunk for Splunk, ecs for Elastic, and ocsf for Amazon Security Lake and others. Empty means text, with fields such as policy=guest-web
+type LogServerFormat string
+
+// LogServerFraming Tls and tcp - how entries are kept apart: the length before each, as RFC 5425 asks, or a new line after each. Empty means length for text and line for the others
+type LogServerFraming string
+
+// LogServerHeader What stands before each entry: the header of syslog, the older one of BSD syslog, or nothing. Empty means rfc3164 for cef and leef, none for ecs and ocsf, so each entry is only JSON, and rfc5424 for the others
+type LogServerHeader string
 
 // LogServerProtocol Only tls hides the log from others on the way
 type LogServerProtocol string

@@ -64,7 +64,7 @@ func TestLine(t *testing.T) {
 	r.add("name", "")
 	r.add("text", "a \"quote\" x=1\nand a line")
 	want := `<133>1 2023-11-14T22:13:20.123456Z fw ngfw - system - text="a \"quote\" x=1\nand a line"`
-	if got := line(r, "fw"); got != want {
+	if got := (style{origin: origin{host: "fw"}, format: api.LogServerFormatText}).entry(r); got != want {
 		t.Errorf("got  %s\nwant %s", got, want)
 	}
 }

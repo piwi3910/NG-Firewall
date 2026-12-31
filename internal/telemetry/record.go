@@ -112,6 +112,8 @@ func (m *Manager) Event(e api.Event) {
 	r.add("listed", text(e.Listed))
 	r.add("name", model.Str(e.Name))
 	r.add("text", model.Str(e.Text))
+	r.add("event", model.Str(e.Event))
+	m.zoned(&r)
 	m.log(r)
 }
 
@@ -146,6 +148,19 @@ func connectionRecord(f Flow) Record {
 	r.add("bytes_received", fmt.Sprint(f.Total[1].Bytes))
 	r.add("packets_sent", fmt.Sprint(f.Total[0].Packets))
 	r.add("packets_received", fmt.Sprint(f.Total[1].Packets))
+	// After the translation of addresses, answers come from another address or
+	// go to another one than the connection began with.
+	if n := f.Reply; n.Source.IsValid() && n.Dest.IsValid() {
+		if n.Dest != t.Source || n.DestPort != t.SourcePort {
+			r.add("source_nat", n.Dest.String())
+			r.number("source_nat_port", int(n.DestPort))
+		}
+		if n.Source != t.Dest || n.SourcePort != t.DestPort {
+			r.add("destination_nat", n.Source.String())
+			r.number("destination_nat_port", int(n.SourcePort))
+		}
+	}
+	r.add("began", milli(f.Began))
 	r.add("seconds", fmt.Sprintf("%.1f", max(f.End.Sub(f.Began), 0).Seconds()))
 	return r
 }

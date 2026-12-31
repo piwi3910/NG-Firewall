@@ -160,6 +160,7 @@ func run(o options, sys *system.System, first func() model.Config) error {
 	signatures.Cache = func(mode string) string { return sys.Root + render.IpsCacheDir(mode) }
 	mods.Ready["ips"] = signatures.Ready
 	tele := telemetry.New()
+	tele.Version = version
 	decryption := decrypt.NewManager(filepath.Join(o.state, "decryption"), sys.Root+render.DecryptSocket)
 	web := webfirewall.NewManager(sys.Root + render.WebFirewallSocket)
 	filter := dnsfilter.New(sys.Root + render.DnsFilterDir)
