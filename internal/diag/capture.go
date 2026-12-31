@@ -187,6 +187,12 @@ func (r *Recorder) resume(ports []string, allowed func() []string) {
 	// configuration waits for a commit in progress, so the second look sees a
 	// commit that came in between.
 	ctx := context.Background()
+	if ports := allowed(); len(r.paused) == 0 && len(ports) > 0 {
+		if err := r.run(ctx, render.FastPathFresh()); err == nil {
+			free = ports // it took off those that a commit put back
+			defer func() { _ = r.run(ctx, render.FastPathOpen()) }()
+		}
+	}
 	for _, p := range free {
 		if !slices.Contains(allowed(), p) {
 			continue

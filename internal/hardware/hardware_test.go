@@ -281,3 +281,41 @@ func TestMemoryModules(t *testing.T) {
 		memoryModules(b[:i]) // a table that is cut off
 	}
 }
+
+// A Minisforum MS-A2: its drive comes before the processor, and no driver reads its fans.
+func TestNoFans(t *testing.T) {
+	x := machine{t, t.TempDir()}
+	x.put(map[string]string{
+		"proc/diskstats":                " 259 0 nvme0n1 1 0 1000 0 1 0 2000 0 0 100 0\n",
+		"sys/block/nvme0n1/size":        "2000000\n",
+		"sys/class/dmi/id/product_name": "MS-A2\n",
+		"sys/devices/nvme/hwmon/name":   "nvme\n", "sys/devices/nvme/hwmon/temp1_input": "38000\n", "sys/devices/nvme/hwmon/temp1_label": "Composite\n",
+		"sys/devices/cpu/hwmon/name": "k10temp\n", "sys/devices/cpu/hwmon/temp1_input": "59000\n",
+		"run/ngfw-sensors/it87": "No such device\n", "run/ngfw-sensors/nct6775": "",
+	})
+	x.link("sys/devices/nvme/hwmon/device", "sys/devices/nvme/nvme0")
+	x.link("sys/devices/nvme/nvme0/nvme0n1", "sys/devices/nvme/n")
+	x.link("sys/class/hwmon/hwmon0", "sys/devices/nvme/hwmon")
+	x.link("sys/class/hwmon/hwmon1", "sys/devices/cpu/hwmon")
+	m := New(false)
+	m.root = x.root + "/"
+	look := func() api.Hardware { m.look(time.Unix(1_800_000_000, 0)); return m.now }
+	h := look()
+	if len(h.Drives) != 1 || h.Drives[0].Celsius == nil || *h.Drives[0].Celsius != 38 {
+		t.Errorf("drives %+v %+v", h.Drives, h.Temperatures)
+	}
+	if h.NoFans == nil || !strings.Contains(*h.NoFans, "IT5571") || strings.Join(h.SensorChips, " ") != "k10temp nvme" {
+		t.Errorf("%v %v", h.NoFans, h.SensorChips)
+	}
+	if d := h.SensorDrivers; len(d) != 2 || d[0].Loaded || *d[0].Error != "No such device" || !d[1].Loaded {
+		t.Errorf("drivers %+v", d)
+	}
+	x.put(map[string]string{"sys/devices/cpu/hwmon/fan1_input": "0\n"})
+	if h := look(); !strings.HasPrefix(*h.NoFans, "None of the 1") {
+		t.Error(*h.NoFans)
+	}
+	x.put(map[string]string{"sys/devices/cpu/hwmon/fan1_input": "900\n"})
+	if h := look(); h.NoFans != nil || len(h.Fans) != 1 {
+		t.Error("there is a fan")
+	}
+}
