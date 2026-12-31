@@ -1,8 +1,8 @@
 import { useState } from "react";
-import { type Config, samePath, useDraft, useEdit, useRights } from "../api";
+import { type Config, client, samePath, take, useAction, useDraft, useEdit, useRights } from "../api";
 import { type Field, Input, type Item } from "../form";
 import { scope } from "../scope";
-import { Button, Notice, PageHead, Panel } from "../ui";
+import { Button, Dialog, Notice, PageHead, Panel } from "../ui";
 
 export type Part = { key: "system" | "dns" | "ntp" | "acme" | "mdns" | "igmpProxy" | "ips" | "assistant" | "decryption" | "dnsFilter" | "webFirewall" | "threatBlocking" | "updates" | "ups" | "nat64"; title: string; about?: string; fields: Field[] };
 
@@ -12,6 +12,13 @@ const sections: Part[] = [
     title: "Firewall",
     fields: [
       { key: "hostname", label: "Host name" },
+      {
+        key: "timezone",
+        label: "Time zone",
+        placeholder: "UTC",
+        options: () => Intl.supportedValuesOf("timeZone").map((value) => ({ value })),
+        help: `Schedules follow it. This browser uses ${Intl.DateTimeFormat().resolvedOptions().timeZone}`,
+      },
       {
         key: "certificate",
         label: "Certificate of the web interface",
@@ -108,6 +115,47 @@ export function Section({ part, config, look = "main" }: { part: Part; config: C
   );
 }
 
+function Power() {
+  const { manage } = useRights();
+  const [asking, setAsking] = useState<"restart" | "shut-down" | null>(null);
+  const power = useAction((action: "restart" | "shut-down") => take(client.POST("/system/power", { body: { action } })));
+  if (!manage) return null;
+  return (
+    <Panel title="Restart or shut down">
+      <div className="space-y-5 p-5">
+        {power.error && <Notice tone="bad">{power.error.message}</Notice>}
+        {power.isSuccess && (
+          <Notice tone="warn">{power.variables === "restart" ? "The firewall restarts. This page works again in a few minutes." : "The firewall shuts down. Turn it on again at the machine."}</Notice>
+        )}
+        <p className="text-sm text-soft">Shut the firewall down before you unplug it. Changes that are not committed stay in the draft.</p>
+        <div className="flex justify-end gap-2">
+          <Button onClick={() => setAsking("shut-down")}>Shut down</Button>
+          <Button onClick={() => setAsking("restart")}>Restart</Button>
+        </div>
+      </div>
+      {asking && (
+        <Dialog title={asking === "restart" ? "Restart the firewall?" : "Shut the firewall down?"} onClose={() => setAsking(null)}>
+          <div className="space-y-5">
+            <p>{asking === "restart" ? "All traffic stops until it is back, which takes a few minutes." : "All traffic stops. Somebody has to turn it on again at the machine."}</p>
+            <div className="flex justify-end gap-2">
+              <Button onClick={() => setAsking(null)}>Cancel</Button>
+              <Button
+                look="danger"
+                onClick={() => {
+                  power.mutate(asking);
+                  setAsking(null);
+                }}
+              >
+                {asking === "restart" ? "Restart" : "Shut down"}
+              </Button>
+            </div>
+          </div>
+        </Dialog>
+      )}
+    </Panel>
+  );
+}
+
 export function System() {
   const { data, error } = useDraft();
   if (!data) return <p className="text-soft">{error?.message ?? "Loading…"}</p>;
@@ -118,6 +166,7 @@ export function System() {
         {sections.filter((s) => scope.kind !== "shared" || s.key !== "system").map((s) => (
           <Section key={s.key} part={s} config={data.config} />
         ))}
+        {scope.kind !== "shared" && <Power />}
       </div>
     </>
   );

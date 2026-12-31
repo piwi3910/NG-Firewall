@@ -62,31 +62,22 @@ has a shell.
 
 ### Make a copy
 
-You need two files. Passwords in the configuration are encrypted with a key that stays on the
-firewall, so without the second file you would type them again:
+Choose "Download a backup" on the page History, or type `backup <file>` with the command line on your
+own computer (see [below](#from-another-program)). Give the file a password, and it also works after a
+new installation or on another firewall. Without one, only this firewall can read the passwords and
+keys in it, because they are encrypted with `/var/lib/ngfw/secret.key`, which stays there.
 
-- `/etc/ngfw/ngfw.conf`
-- `/var/lib/ngfw/secret.key`
-
-Put your SSH key in `/root/.ssh/authorized_keys` at the console once. Then, from your computer:
-
-```
-ssh root@192.168.1.1 cat /etc/ngfw/ngfw.conf > ngfw.conf
-ssh root@192.168.1.1 cat /var/lib/ngfw/secret.key > secret.key
-```
-
-Keep them apart from each other, and the key as safe as a password. Without a key for root, `ssh
-admin@192.168.1.1 "show configuration" > ngfw.txt` gives a copy with the passwords left out.
+Logs, recordings, API tokens, second factors, certificates from Let's Encrypt and the data of
+containers are not in the file.
 
 ### Use a copy or edit it
 
-As root on the firewall, put the file in its place and run `systemctl restart ngfwd`. On a machine that
-was installed again, put `secret.key` back first. A file with a mistake is set aside as
-`ngfw.conf.rejected`, and the last good configuration stays in force. A new password can be typed into
-the file as it is, and is encrypted at the start.
+"Load a file" on the page History and, in configuration mode, `load <file>` put a file into the draft,
+so you see the difference before you commit.
 
-To look at the differences before using a file, type `ngfw` in the shell of root, then `configure`,
-`load <file>` and `show | compare`.
+In an emergency, root can edit `/etc/ngfw/ngfw.conf` itself and run `systemctl restart ngfwd`. A file
+with a mistake is set aside as `ngfw.conf.rejected`, and the last good configuration stays in force. A
+new password can be typed into the file as it is, and is encrypted at the start.
 
 Interfaces have the names of the machine they were made on. On other hardware, change them first.
 

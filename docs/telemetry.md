@@ -6,7 +6,7 @@ until you set it:
 ```
 fw# set telemetry log-server siem host logs.example.com protocol tls
 fw# set telemetry flow-collector ntop host 192.168.1.20 port 2055
-fw# set telemetry openTelemetry enabled url https://collector.example.com:4318
+fw# set telemetry open-telemetry enabled url https://collector.example.com:4318
 fw# set telemetry snmp enabled zone inside user librenms password a-long-password
 fw# commit
 fw> show telemetry

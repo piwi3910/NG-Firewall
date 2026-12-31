@@ -148,6 +148,28 @@ func jsonOf(t *testing.T, v any) string {
 
 func (s *Server) auditPath() string { return s.audit.Path() }
 
+func TestPowerAndBackupNeedAnAdministrator(t *testing.T) {
+	s, _, local := newServer(t)
+	s.Updates = update.NewManager(false)
+	local.do("POST", "/system/power", "", `{"action":"restart"}`, 409)
+	done := make(chan string, 1)
+	s.Power = func(verb string) error { done <- verb; return nil }
+	local.do("POST", "/system/power", "", `{"action":"explode"}`, 422)
+	local.do("POST", "/system/power", "", `{"action":"shut-down"}`, 202)
+	if v := <-done; v != "poweroff" {
+		t.Error(v)
+	}
+	a := local.do("POST", "/config/backup", "", `{"password":"a long password"}`, 200)
+	b, _ := json.Marshal(map[string]any{"text": a["text"], "password": "a long password"})
+	if d := local.do("PUT", "/config/draft/file", "", string(b), 200); len(d["changes"].([]any)) != 0 {
+		t.Error(d["changes"])
+	}
+	local.do("PUT", "/config/draft/file", "", `{"text":"nonsense"}`, 422)
+	if needs["ControlPower"] != model.Manage || needs["BackupConfig"] != model.Manage {
+		t.Error("others than administrators can do this")
+	}
+}
+
 func TestUpdatesNeedAnAdministrator(t *testing.T) {
 	s, net, local := newServer(t)
 	s.Updates = update.NewManager(false)

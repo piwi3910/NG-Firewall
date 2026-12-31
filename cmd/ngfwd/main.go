@@ -216,6 +216,9 @@ func run(o options, sys *system.System, first func() model.Config) error {
 	helper.Attach(e)
 	s.UseAssistant(helper)
 	s.Updates, s.Acceleration = updates, fast
+	if sys.Services {
+		s.Power = server.Systemctl
+	}
 	carriers := carrier.New(func() model.Config { c, _ := e.Running(); return c }, sys.Services, filepath.Join(o.run, "map-t.conf"))
 	s.CarrierProblems = carriers.Problems
 	var own atomic.Pointer[tls.Certificate]

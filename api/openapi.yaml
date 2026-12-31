@@ -362,6 +362,58 @@ paths:
             application/json:
               schema: { $ref: '#/components/schemas/Draft' }
         default: { $ref: '#/components/responses/Error' }
+  /config/backup:
+    post:
+      operationId: backupConfig
+      tags: [configuration]
+      summary: The running configuration as a text file
+      description: |
+        The secrets in the file are encrypted. Without a password only this firewall can read
+        them. With one, any firewall can, given the same password.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/BackupRequest' }
+      responses:
+        '200':
+          description: Configuration file
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ConfigFile' }
+        default: { $ref: '#/components/responses/Error' }
+  /config/draft/file:
+    put:
+      operationId: loadFile
+      tags: [configuration]
+      summary: Replace the draft with a configuration file
+      description: The running configuration does not change until the draft is committed.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/LoadFileRequest' }
+      responses:
+        '200':
+          description: Draft
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Draft' }
+        default: { $ref: '#/components/responses/Error' }
+  /system/power:
+    post:
+      operationId: controlPower
+      tags: [status]
+      summary: Restart the firewall or shut it down
+      description: Traffic stops meanwhile. An update that is being installed has to finish first.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/PowerRequest' }
+      responses:
+        '202': { description: It starts within a second }
+        default: { $ref: '#/components/responses/Error' }
   /config/draft/load:
     post:
       operationId: loadVersion
@@ -1977,6 +2029,27 @@ components:
           description: What changed, such as `[policies, guest-web, action]`
         before: { type: string }
         after: { type: string }
+    BackupRequest:
+      type: object
+      properties:
+        password: { type: string, maxLength: 200, description: Protects the secrets in the file. Needed to use it on another firewall }
+    ConfigFile:
+      type: object
+      required: [name, text]
+      properties:
+        name: { type: string, description: Suggested file name }
+        text: { type: string }
+    LoadFileRequest:
+      type: object
+      required: [text]
+      properties:
+        text: { type: string }
+        password: { type: string, maxLength: 200, description: The one the file was made with }
+    PowerRequest:
+      type: object
+      required: [action]
+      properties:
+        action: { type: string, enum: [restart, shut-down] }
     LoadRequest:
       type: object
       required: [version]
@@ -2045,13 +2118,15 @@ components:
         name: { type: string }
         mac: { type: string }
         up: { type: boolean, description: Link is connected }
-        problem: { type: string, description: 'Why a connection over the other internet protocol, such as DS-Lite, does not work' }
         speedMbps: { type: integer }
         addresses:
           type: array
           items: { type: string }
         rxBytes: { type: integer, format: int64 }
         txBytes: { type: integer, format: int64 }
+        problem:
+          type: string
+          description: Why it does not work, such as a password the provider refuses
     ObjectStatus:
       type: object
       required: [name, type, count, entries]
@@ -3657,6 +3732,7 @@ components:
       required: [hostname]
       properties:
         hostname: { type: string, description: Name of this firewall }
+        timezone: { type: string, x-cli-name: time-zone, description: 'Time zone for schedules and times on the console, such as Europe/Brussels. Empty means UTC' }
         certificate: { type: string, x-ref: [certificates], description: Certificate of the web interface. Empty uses one the firewall made itself }
         identifyApps: { type: boolean, x-cli-name: identify-apps, description: Find out the app of every allowed connection and show it in the log. Policies that name apps work without this }
     Interface:
@@ -5362,6 +5438,7 @@ components:
         protection: { $ref: '#/components/schemas/WebFirewallProtection' }
     WebFirewall:
       type: object
+      x-cli-name: web-firewall
       description: Looks for attacks in requests to published services. Each service chooses its own protection
       properties:
         onFailure:
@@ -5467,6 +5544,7 @@ components:
         port: { type: integer, minimum: 1, maximum: 65535, description: UDP port. Empty means 4739 }
     OpenTelemetry:
       type: object
+      x-cli-name: open-telemetry
       description: Send measurements and logs to an OpenTelemetry collector or a cloud service
       properties:
         enabled: { type: boolean, description: Send }

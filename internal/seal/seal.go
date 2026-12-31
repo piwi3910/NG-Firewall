@@ -13,6 +13,8 @@ import (
 	"os"
 	"strings"
 
+	"golang.org/x/crypto/scrypt"
+
 	"github.com/piwi3910/NG-Firewall/internal/store"
 )
 
@@ -37,12 +39,35 @@ func Load(path string) (*Key, error) {
 	if err != nil {
 		return nil, err
 	}
-	b, err := aes.NewCipher(k)
+	key, err := newKey(k)
 	if err != nil {
 		return nil, fmt.Errorf("%s: %w", path, err)
 	}
+	return key, nil
+}
+
+func newKey(k []byte) (*Key, error) {
+	b, err := aes.NewCipher(k)
+	if err != nil {
+		return nil, err
+	}
 	a, err := cipher.NewGCMWithRandomNonce(b)
 	return &Key{a}, err
+}
+
+// Salt makes the public value that goes with a key from a password.
+func Salt() string {
+	return rand.Text()
+}
+
+// FromPassword makes a key that every firewall can make again from the same
+// password and salt.
+func FromPassword(password, salt string) (*Key, error) {
+	k, err := scrypt.Key([]byte(password), []byte(salt), 1<<16, 8, 1, 32)
+	if err != nil {
+		return nil, err
+	}
+	return newKey(k)
 }
 
 // Seal encrypts s.

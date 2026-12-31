@@ -272,6 +272,9 @@ func (m *Manager) busyUnit() bool {
 	return s == "active" || s == "activating" || s == "deactivating"
 }
 
+// Busy says whether an update is being downloaded or installed.
+func (m *Manager) Busy() bool { return m.system != "" && m.busy() }
+
 func (m *Manager) busy() bool {
 	m.mu.Lock()
 	downloading := m.download != nil && m.download.Error == ""

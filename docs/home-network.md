@@ -32,6 +32,8 @@ fw# set interface eth1 prefix-from dsl
 - `request-prefix` asks for IPv6 for your networks. 56 is usual, some providers give 48 or 64.
   Leave it out, and `prefix-from` too, when the provider has no IPv6.
 - The firewall lowers the size of packets by itself, as PPPoE needs.
+- While it does not connect, the pages Overview and Interfaces and `show interfaces` say why, such as a
+  password the provider refuses.
 - `show interfaces` tells whether the line is up and which address it got.
 
 ## Internet with a fixed address
