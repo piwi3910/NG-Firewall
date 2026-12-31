@@ -78,6 +78,8 @@ os.truncate(W("stick.img"), 64 * 10**9)
 # The question for the password comes after the answers on the stick were read.
 question = r"(?i)root password"
 with VM("uefi", uefi=True) as vm:
+    # An Enter that comes before the other keys starts the first entry, which is silent here.
+    vm.wait("menu", "executed automatically in", 60)
     vm.wait("installer", question, 240, press=("home", "down", "ret"))
     print("starts from a USB stick with UEFI", flush=True)
 with VM("bios") as vm:
