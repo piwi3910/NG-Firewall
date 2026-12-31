@@ -8,7 +8,7 @@ import { Button, Cell, duration, IconButton, Notice, PageHead, Panel, Table, Tag
 import { mono } from "./live";
 import { sdwanHubs, sdwanLines, sdwanQualities } from "./sdwan";
 import { descriptionField, disabledField, nameColumn, nameField, names, routeTunnels, tagOptions, tagsField, tagWords, text } from "./collections";
-import { fixedObjects } from "../objects";
+import { fixedObjects, monitors } from "../objects";
 import { live as onFirewall } from "../scope";
 
 const prefer = {
@@ -97,7 +97,7 @@ export const Vrfs = () => (
           { key: "tag", label: "Tag", type: "choice", none: "None", options: tagOptions },
           { key: "interface", label: "Or into a tunnel", type: "choice", none: "No tunnel", options: routeTunnels },
           { key: "metric", label: "Metric", type: "number" },
-          { key: "monitor", label: "Monitor", type: "choice", none: "None", options: (c) => (c.monitors ?? []).map((m) => ({ value: m.name })) },
+          { key: "monitor", label: "Monitor", type: "choice", none: "None", options: monitors },
           { key: "backupGateway", label: "Gateway while the monitor is down", options: fixedObjects },
         ],
       },
@@ -114,7 +114,7 @@ type Part = {
   lists: { key: string; noun: string; keyField: string; columns: Column[]; fields: Field[]; empty: string }[];
 };
 
-const ports = (c: Config) => c.interfaces.map((i) => ({ value: i.name }));
+const ports = names("interfaces");
 const port: Field = { key: "interface", label: "Interface", type: "choice", options: ports };
 const passive: Field = { key: "passive", label: "Do not look for neighbors here, only announce the network", type: "check" };
 const bfd: Field = { key: "bfd", label: "Detect a dead neighbor within a second (BFD)", type: "check", help: "The neighbor must have it on too" };

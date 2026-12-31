@@ -1,5 +1,16 @@
-import type { Config } from "./api";
+import { making } from "./making";
 
 /** Names that can stand for a typed address: address objects with fixed contents, and the address plan. */
-export const fixedObjects = (c: Config) =>
-  [...c.addresses.filter((a) => (a.type ?? "static") === "static" || a.type === "group"), ...(c.subnets ?? []), ...(c.allocations ?? [])].map((x) => ({ value: x.name }));
+export const fixedObjects = making(
+  (c) => [...c.addresses.filter((a) => (a.type ?? "static") === "static" || a.type === "group"), ...(c.subnets ?? []), ...(c.allocations ?? [])].map((x) => ({ value: x.name })),
+  { kind: "addresses", with: { type: "static" } },
+);
+
+/** People that a policy or a service can name. */
+export const people = making((c) => [...c.users, ...c.groups].map((x) => ({ value: x.name })), "users", "groups");
+export const users = making((c) => c.users.map((x) => ({ value: x.name })), "users");
+export const devices = making((c) => (c.devices ?? []).map((x) => ({ value: x.name })), "devices");
+export const monitors = making((c) => (c.monitors ?? []).map((x) => ({ value: x.name })), "monitors");
+export const certificates = making((c) => (c.certificates ?? []).map((x) => ({ value: x.name })), "certificates");
+/** Objects that programs, policies and monitors fill. */
+export const dynamicObjects = making((c) => c.addresses.filter((a) => a.type === "dynamic").map((x) => ({ value: x.name })), { kind: "addresses", with: { type: "dynamic" } });

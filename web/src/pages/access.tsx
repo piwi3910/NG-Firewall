@@ -4,8 +4,9 @@ import { useState } from "react";
 import { type Config, client, samePath, take, useAction, useDraft, useEdit, useRights } from "../api";
 import { CollectionPage, type Column, Words } from "../collection";
 import { Editor, ended, expiresField, type Field, Input, type Item } from "../form";
+import { making } from "../making";
 import { Button, Cell, IconButton, Notice, PageHead, Panel, Table, Tag, when } from "../ui";
-import { fixedObjects } from "../objects";
+import { fixedObjects, users } from "../objects";
 import { live as onFirewall } from "../scope";
 
 export const roles = [
@@ -29,7 +30,6 @@ const nameColumn: Column = {
   ),
 };
 const roleColumn: Column = { head: "Role", cell: (i) => (i.role ? <Tag>{String(i.role)}</Tag> : <span className="text-soft">none</span>) };
-const users = (c: Config) => c.users.map((u) => ({ value: u.name }));
 
 const useUsers = () => useQuery({ queryKey: ["users"], queryFn: () => take(client.GET("/users")), refetchInterval: 15000, enabled: onFirewall });
 
@@ -230,7 +230,7 @@ const providerFields: Field[] = [
   { key: "userAttribute", label: "Attribute with the user name", help: "Empty means sAMAccountName for Active Directory and uid for others", show: kind("ldap") },
   { key: "certificate", label: "Certificate", help: "For LDAP only needed if your own authority signed the certificate of the server", show: kind("saml", "ldap") },
   { key: "domains", label: "Accept only these mail domains", type: "list", placeholder: "example.com", show: kind("oidc", "saml") },
-  { key: "defaultGroup", label: "Everyone it accepts joins", type: "choice", none: "No group: only users and groups named here can sign in", options: (c) => c.groups.map((g) => ({ value: g.name })) },
+  { key: "defaultGroup", label: "Everyone it accepts joins", type: "choice", none: "No group: only users and groups named here can sign in", options: making((c) => c.groups.map((g) => ({ value: g.name })), "groups") },
   { key: "groupsClaim", label: "Name of the list of groups", placeholder: "groups", show: kind("oidc", "saml") },
   { key: "trustEmail", label: "Accept mail addresses that are not marked as verified", type: "check", help: "Only for a service whose users cannot choose their own address", show: kind("oidc") },
   { key: "disabled", label: "Turn off without deleting", type: "check" },

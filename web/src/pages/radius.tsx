@@ -7,7 +7,7 @@ import { Editor, ended, expiresField, type Field, Input, type Item } from "../fo
 import { Button, Cell, Notice, PageHead, Panel, Table, Tag, when } from "../ui";
 import { deviceFields } from "./access";
 import { descriptionField, nameColumn, nameField, names } from "./collections";
-import { fixedObjects } from "../objects";
+import { fixedObjects, users } from "../objects";
 import { live as onFirewall } from "../scope";
 
 const settings: Field[] = [
@@ -26,7 +26,7 @@ const accountFields: Field[] = [
   { key: "name", label: "Name", help: "To join with. Letters, digits, dots, dashes, underscores and @" },
   descriptionField,
   { key: "password", label: "Password", help: "Only for the network, so not the one for signing in to the firewall. It is not shown again after saving. Type a new one if it is lost" },
-  { key: "user", label: "Belongs to", type: "choice", none: "Nobody", options: (c) => c.users.map((u) => ({ value: u.name })), help: "Policies for this user then apply to the devices that join with this account" },
+  { key: "user", label: "Belongs to", type: "choice", none: "Nobody", options: users, help: "Policies for this user then apply to the devices that join with this account" },
   { key: "vlan", label: "VLAN", type: "number", placeholder: "the one of the access point or switch" },
   expiresField,
   { key: "disabled", label: "Turn off without deleting", type: "check" },

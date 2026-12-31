@@ -1,5 +1,6 @@
 import { useQuery } from "@tanstack/react-query";
 import { client, type ModuleState, take } from "../api";
+import { making } from "../making";
 import { CollectionPage } from "../collection";
 import { bytes, Cell, Notice, PageHead, Panel, Table, Tag } from "../ui";
 import { descriptionField, disabledField, nameColumn, nameField, text } from "./collections";
@@ -83,7 +84,7 @@ export function Containers() {
           key: "interface",
           label: "Bridge",
           type: "choice",
-          options: (c) => c.interfaces.filter((i) => i.type === "bridge" && i.mode === "static").map((i) => ({ value: i.name })),
+          options: making((c) => c.interfaces.filter((i) => i.type === "bridge" && i.mode === "static").map((i) => ({ value: i.name })), { kind: "interfaces", with: { type: "bridge", mode: "static" } }),
           help: "A bridge with a fixed address. One without members keeps containers apart from your other devices",
         },
         { key: "address", label: "Address", options: fixedObjects, placeholder: "192.168.50.10", help: "A free address in the network of the bridge" },

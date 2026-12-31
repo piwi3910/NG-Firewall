@@ -1,15 +1,14 @@
 import { useQuery } from "@tanstack/react-query";
 import { Download } from "lucide-react";
 import { type FormEvent, useState } from "react";
-import { type Config, base, client, samePath, take, useAction, useDraft, useEdit } from "../api";
+import { base, client, samePath, take, useAction, useDraft, useEdit } from "../api";
 import { CollectionPage, Words } from "../collection";
 import { type Field, Input, type Item } from "../form";
 import { bytes, Button, Cell, duration, Notice, PageHead, Panel, Table, Tag, when } from "../ui";
 import { descriptionField, nameColumn, nameField, names } from "./collections";
-import { fixedObjects } from "../objects";
+import { fixedObjects, people } from "../objects";
 import { live as onFirewall } from "../scope";
 
-const people = (c: Config) => [...c.groups, ...c.users].map((x) => ({ value: x.name }));
 
 const settings: Field[] = [
   { key: "enabled", label: "Run the bastion", type: "check" },
