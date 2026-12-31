@@ -36,6 +36,12 @@ Report each mistake with the path of the field and a sentence that says what to
 do. Everything that would make a generated file invalid must be caught here,
 because the values end up in files read by programs that run as root.
 
+Subnets and allocations of the address plan are names that stand for addresses.
+`model.Effective` replaces them, adds them to the address objects and fills in what
+follows from them. The checks, `internal/render` and the followers of the engine get
+the result. Code that reads the configuration for a status page calls
+`engine.Effective()`, and code that changes it works on the stored one.
+
 ## 3. Files and services: `internal/render/<feature>.go`
 
 Write a function that only looks at its input, and add it to `features` in
