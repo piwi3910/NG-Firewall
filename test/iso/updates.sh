@@ -1,7 +1,7 @@
 #!/bin/bash
 # Makes updates for the installation test: one whose control service does not
-# start and a good one, both without a restart, one that hangs early, and a good
-# one with a restart. Runs after iso/build-update.sh:
+# start and a good one, both without a restart, and three with a restart: the same
+# broken one, one that hangs early, and a good one. Runs after iso/build-update.sh:
 #   test/iso/updates.sh VERSION
 # They are signed with a key made here, never with that of real updates. The test
 # makes its firewall trust build/test.pub.
@@ -20,7 +20,9 @@ make() { # name; changes the package in $root first
 }
 root=$(mktemp -d) few=$(mktemp -d)
 key=$(mktemp -u)
-trap 'rm -rf "$root" "$few" "$key"' EXIT
+notes=$(mktemp)
+echo "Restart: for the test" >"$notes"
+trap 'rm -rf "$root" "$few" "$key" "$notes"' EXIT
 build/ngfw-update key "$key"
 build/ngfw-update public "$key" >build/test.pub
 dpkg-deb -R "$all/ngfw_${version}_$arch.deb" "$root"
@@ -34,6 +36,7 @@ exit 1
 BROKEN
 chmod 755 "$root/usr/sbin/ngfwd"
 make a.broken "$few" ngfw
+make b.broken "$few" ngfw "$notes"
 mv "$root/usr/sbin/ngfwd.real" "$root/usr/sbin/ngfwd"
 make b.live "$few" ngfw
 
@@ -45,5 +48,4 @@ chmod 755 "$hang"
 make c.hanging "$few" ngfw
 rm "$hang"
 
-echo "Restart: for the test" >"$few/notes"
-make d.good "$all" "ngfw,ngfw-platform,ngfw-ips,linux-image-$arch" "$few/notes"
+make d.good "$all" "ngfw,ngfw-platform,ngfw-ips,linux-image-$arch" "$notes"

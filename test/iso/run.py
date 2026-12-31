@@ -737,7 +737,7 @@ def drives(con, token, vm):
         wait("the way to the internet", lambda: subprocess.run(["ping", "-c", "1", "-W", "2", "-I", "ngfwlan", "10.0.2.2"], capture_output=True).returncode == 0, 60)
         con.run("echo 240 >/etc/ngfw/trial-seconds")
         trust(con, os.path.join(args.updates, "test.pub"))
-        token, s = install_update("c.hanging", token)
+        token, s = install_update("b.broken", token)
         assert s["last"]["undone"], s
         con.login()
     versions = {x["version"] for x in api("GET", "/status/updates", token=token)["systems"]}
