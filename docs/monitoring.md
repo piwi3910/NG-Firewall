@@ -87,7 +87,7 @@ By mail or as a JSON message to a web address:
     ```
 
 Without `event` you get everything: links that go down, services that stop, commits, failed
-sign-ins, disks that fill up, monitors, power cuts, mobile connections that take over, devices that
+sign-ins, disks that fill up, drives that fail, monitors, power cuts, mobile connections that take over, devices that
 reach for dangerous addresses, new versions, access that ends, modules and containers that stop
 working, certificates, signatures that cannot be downloaded, SD-WAN lines and sites, members of a
 cluster, managed firewalls, shared configurations, problems the assistant finds and SSH servers

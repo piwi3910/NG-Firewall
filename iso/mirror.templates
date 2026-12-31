@@ -1,0 +1,10 @@
+Template: ngfw/mirror
+Type: select
+Choices-C: none, ${drives}
+Choices: No, ${names}
+Default: none
+Description: Mirror the firewall on a second drive?
+ This machine has more than one drive. The firewall can keep everything on two
+ of them, so that it goes on working when one fails. You can also do this later.
+ .
+ Everything on the drive you choose here is erased.
