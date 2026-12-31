@@ -54,6 +54,9 @@ type Manager struct {
 	engine   *engine.Engine
 	// API answers requests that administrators send through the server.
 	API http.Handler
+	// Uses lists the addresses this firewall uses, for the address plan of a
+	// server.
+	Uses func(context.Context) []api.AddressUse
 	// Active says whether this firewall plays its role. In a cluster only one
 	// member does. Nil means yes.
 	Active func() bool

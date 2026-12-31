@@ -1173,6 +1173,37 @@ paths:
       responses:
         '204': { description: Sent }
         default: { $ref: '#/components/responses/Error' }
+  /status/address-plan:
+    get:
+      operationId: getAddressPlan
+      tags: [status]
+      summary: Subnets of the address plan, how full they are and who uses them
+      description: Looks at the draft, the leases and the devices on the network. A central server also asks the firewalls it manages.
+      responses:
+        '200':
+          description: Address plan
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/AddressPlan' }
+        default: { $ref: '#/components/responses/Error' }
+  /tools/free-address:
+    post:
+      operationId: findFreeAddress
+      tags: [status]
+      summary: Lowest free address, range or network in a subnet
+      description: Changes nothing. Add an allocation or a subnet to the draft to keep it.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/FreeAddressRequest' }
+      responses:
+        '200':
+          description: What is free
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/FreeAddress' }
+        default: { $ref: '#/components/responses/Error' }
   /tools/policy-test:
     post:
       operationId: testPolicy
@@ -2951,6 +2982,18 @@ components:
           x-cli-key: name
           description: Actions at set times
           items: { $ref: '#/components/schemas/Schedule' }
+        subnets:
+          type: array
+          x-cli-name: subnet
+          x-cli-key: name
+          description: The address plan, network by network. A subnet inside another one belongs to it. Its name can stand for its addresses wherever an address object can. A central server gives its plan to all firewalls
+          items: { $ref: '#/components/schemas/Subnet' }
+        allocations:
+          type: array
+          x-cli-name: allocation
+          x-cli-key: name
+          description: Who gets which address in the subnets. The name can stand for the address wherever an address object can, and the DNS service of the firewall knows it
+          items: { $ref: '#/components/schemas/Allocation' }
         dhcp:
           type: array
           x-cli-name: dhcp
@@ -3675,7 +3718,7 @@ components:
         addresses:
           type: array
           x-cli-name: address
-          description: Address with prefix length, such as 192.168.1.1/24
+          description: Address with prefix length, such as 192.168.1.1/24, or the name of a subnet or allocation of the address plan
           items: { type: string }
         mobile: { $ref: '#/components/schemas/MobileSettings' }
         lldp: { type: boolean, description: 'Tell the switch or device at the other end of the cable who this is, and listen to what it says (LLDP). For physical ports. Leave it off towards the internet' }
@@ -4505,12 +4548,121 @@ components:
         lastTest: { type: string, format: date-time }
         milliseconds: { type: number, format: double, description: Duration of the last successful test }
         error: { type: string, description: Why the last test failed }
+    Subnet:
+      type: object
+      required: [name, prefix]
+      properties:
+        name: { $ref: '#/components/schemas/Name' }
+        description: { type: string, description: Free text }
+        prefix:
+          type: string
+          default: ''
+          description: The network, such as 10.1.0.0/16 or fd00:1::/48
+        gateway:
+          type: string
+          description: Address of the firewall in it. Empty means the first one
+        firewalls:
+          type: array
+          x-cli-name: firewall
+          x-ref: [central.firewalls]
+          description: Managed firewalls that use this subnet and what is inside it. Only they hand out its addresses. Several share one network that reaches all of them. Empty means what the subnet around it says. The host name stands for the central server itself
+          items: { type: string }
+        vrf:
+          type: string
+          x-ref: [vrfs]
+          description: Routing table with these addresses. Subnets in different ones may overlap
+    Allocation:
+      type: object
+      required: [name, subnet, address]
+      properties:
+        name: { $ref: '#/components/schemas/Name' }
+        description: { type: string, description: Free text }
+        subnet:
+          type: string
+          default: ''
+          x-ref: [subnets]
+          description: Subnet that the address is from
+        address:
+          type: string
+          default: ''
+          description: Address, such as 10.1.2.10, or a range or network, such as 10.1.2.100-10.1.2.199, for dhcp and reserved
+        use:
+          type: string
+          enum: [device, dhcp, reserved]
+          default: device
+          description: Device is one device or server. Dhcp is the range that the DHCP server hands out where the subnet is in use and no range is set. Reserved is never offered as free
+        mac:
+          type: string
+          description: Hardware address of the device. The DHCP server then always gives it this IPv4 address
+    AddressPlan:
+      type: object
+      required: [subnets, warnings]
+      properties:
+        subnets:
+          type: array
+          description: In the order of their addresses, each followed by those inside it
+          items: { $ref: '#/components/schemas/SubnetStatus' }
+        warnings:
+          type: array
+          description: What does not fit together, such as a network that two firewalls use
+          items: { type: string }
+    SubnetStatus:
+      type: object
+      required: [name, prefix, depth, usedPercent, firewalls, available, uses]
+      properties:
+        name: { type: string }
+        description: { type: string }
+        prefix: { type: string }
+        vrf: { type: string }
+        depth: { type: integer, description: Number of subnets around it }
+        firewalls:
+          type: array
+          description: Who uses it, also when a subnet around it says so
+          items: { type: string }
+        available: { type: boolean, description: This firewall may take addresses from it }
+        total: { type: integer, format: int64, description: Number of addresses. Missing when there are too many to count }
+        used: { type: integer, format: int64, description: Addresses in use, planned or in a subnet inside it }
+        usedPercent: { type: number, format: double }
+        nextFree: { type: string, description: Lowest free address }
+        uses:
+          type: array
+          description: What is known about its addresses, in their order. At most 1000
+          items: { $ref: '#/components/schemas/AddressUse' }
+    AddressUse:
+      type: object
+      required: [address, kind, name]
+      properties:
+        address: { type: string, description: 'Address, range or network' }
+        kind:
+          type: string
+          enum: [subnet, allocation, gateway, network, interface, dhcp, reservation, container, vpn, route, device, lease, seen]
+          description: Where this is known from. Seen is a device on the network that no lease or plan explains
+        name: { type: string }
+        mac: { type: string }
+        vrf: { type: string }
+        firewall: { type: string, description: Managed firewall that reports it. Empty means this one }
+    FreeAddressRequest:
+      type: object
+      required: [subnet]
+      properties:
+        subnet: { type: string }
+        prefixLength: { type: integer, minimum: 1, maximum: 128, description: 'Look for a free network of this size, such as 24, instead of an address' }
+        count: { type: integer, minimum: 1, maximum: 65536, description: 'Look for this many addresses in a row, such as for DHCP' }
+    FreeAddress:
+      type: object
+      required: [address, warnings]
+      properties:
+        address: { type: string, description: 'Address, range or network' }
+        warnings:
+          type: array
+          description: What could not be checked, such as a firewall that is not connected
+          items: { type: string }
     DhcpServer:
       type: object
       required: [interface, start, end]
       properties:
         interface: { type: string, x-ref: [interfaces], description: Port to serve }
-        start: { type: string, default: '', description: First IPv4 address to hand out. Empty on an interface without IPv4 }
+        start: { type: string, default: '', description: 'First IPv4 address to hand out. Empty takes the range from the address plan, if there is one for this network, or serves only IPv6' }
         end: { type: string, default: '', description: Last IPv4 address to hand out }
         ipv6:
           type: string

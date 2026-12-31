@@ -43,7 +43,7 @@ type ipVia struct {
 
 // GetRoutes lists the routes the kernel uses, which are the ones that count.
 func (s *Server) GetRoutes(ctx context.Context, r api.GetRoutesRequestObject) (api.GetRoutesResponseObject, error) {
-	c, _ := s.engine.Running()
+	c := s.engine.Effective()
 	names := render.PathTables(c)
 	names[254] = "main"
 	for _, v := range model.List(c.Vrfs) {

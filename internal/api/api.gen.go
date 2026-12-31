@@ -100,6 +100,57 @@ func (e AddressType) Valid() bool {
 	}
 }
 
+// Defines values for AddressUseKind.
+const (
+	AddressUseKindAllocation  AddressUseKind = "allocation"
+	AddressUseKindContainer   AddressUseKind = "container"
+	AddressUseKindDevice      AddressUseKind = "device"
+	AddressUseKindDhcp        AddressUseKind = "dhcp"
+	AddressUseKindGateway     AddressUseKind = "gateway"
+	AddressUseKindInterface   AddressUseKind = "interface"
+	AddressUseKindLease       AddressUseKind = "lease"
+	AddressUseKindNetwork     AddressUseKind = "network"
+	AddressUseKindReservation AddressUseKind = "reservation"
+	AddressUseKindRoute       AddressUseKind = "route"
+	AddressUseKindSeen        AddressUseKind = "seen"
+	AddressUseKindSubnet      AddressUseKind = "subnet"
+	AddressUseKindVpn         AddressUseKind = "vpn"
+)
+
+// Valid indicates whether the value is a known member of the AddressUseKind enum.
+func (e AddressUseKind) Valid() bool {
+	switch e {
+	case AddressUseKindAllocation:
+		return true
+	case AddressUseKindContainer:
+		return true
+	case AddressUseKindDevice:
+		return true
+	case AddressUseKindDhcp:
+		return true
+	case AddressUseKindGateway:
+		return true
+	case AddressUseKindInterface:
+		return true
+	case AddressUseKindLease:
+		return true
+	case AddressUseKindNetwork:
+		return true
+	case AddressUseKindReservation:
+		return true
+	case AddressUseKindRoute:
+		return true
+	case AddressUseKindSeen:
+		return true
+	case AddressUseKindSubnet:
+		return true
+	case AddressUseKindVpn:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for AlertTargetEvents.
 const (
 	AlertTargetEventsAccess   AlertTargetEvents = "access"
@@ -184,6 +235,27 @@ func (e AlertTargetType) Valid() bool {
 	case AlertTargetTypeEmail:
 		return true
 	case AlertTargetTypeWebhook:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for AllocationUse.
+const (
+	AllocationUseDevice   AllocationUse = "device"
+	AllocationUseDhcp     AllocationUse = "dhcp"
+	AllocationUseReserved AllocationUse = "reserved"
+)
+
+// Valid indicates whether the value is a known member of the AllocationUse enum.
+func (e AllocationUse) Valid() bool {
+	switch e {
+	case AllocationUseDevice:
+		return true
+	case AllocationUseDhcp:
+		return true
+	case AllocationUseReserved:
 		return true
 	default:
 		return false
@@ -2150,6 +2222,33 @@ type AddressCatalog string
 // networks of interfaces, also when the provider changes the IPv6 prefix
 type AddressType string
 
+// AddressPlan defines model for AddressPlan.
+type AddressPlan struct {
+	// Subnets In the order of their addresses, each followed by those inside it
+	Subnets []SubnetStatus `json:"subnets"`
+
+	// Warnings What does not fit together, such as a network that two firewalls use
+	Warnings []string `json:"warnings"`
+}
+
+// AddressUse defines model for AddressUse.
+type AddressUse struct {
+	// Address Address, range or network
+	Address string `json:"address"`
+
+	// Firewall Managed firewall that reports it. Empty means this one
+	Firewall *string `json:"firewall,omitempty"`
+
+	// Kind Where this is known from. Seen is a device on the network that no lease or plan explains
+	Kind AddressUseKind `json:"kind"`
+	Mac  *string        `json:"mac,omitempty"`
+	Name string         `json:"name"`
+	Vrf  *string        `json:"vrf,omitempty"`
+}
+
+// AddressUseKind Where this is known from. Seen is a device on the network that no lease or plan explains
+type AddressUseKind string
+
 // AlertEvent defines model for AlertEvent.
 type AlertEvent struct {
 	// Error Why the message could not be sent yet
@@ -2212,6 +2311,30 @@ type AlertTargetSecurity string
 
 // AlertTargetType How to send the message
 type AlertTargetType string
+
+// Allocation defines model for Allocation.
+type Allocation struct {
+	// Address Address, such as 10.1.2.10, or a range or network, such as 10.1.2.100-10.1.2.199, for dhcp and reserved
+	Address string `json:"address"`
+
+	// Description Free text
+	Description *string `json:"description,omitempty"`
+
+	// Mac Hardware address of the device. The DHCP server then always gives it this IPv4 address
+	Mac *string `json:"mac,omitempty"`
+
+	// Name Letters, digits, dash and underscore, starting with a letter
+	Name Name `json:"name"`
+
+	// Subnet Subnet that the address is from
+	Subnet string `json:"subnet"`
+
+	// Use Device is one device or server. Dhcp is the range that the DHCP server hands out where the subnet is in use and no range is set. Reserved is never offered as free
+	Use *AllocationUse `json:"use,omitempty"`
+}
+
+// AllocationUse Device is one device or server. Dhcp is the range that the DHCP server hands out where the subnet is in use and no range is set. Reserved is never offered as free
+type AllocationUse string
 
 // App defines model for App.
 type App struct {
@@ -2753,6 +2876,9 @@ type Config struct {
 	// Alerts Where to send a message when something needs attention
 	Alerts *[]AlertTarget `json:"alerts,omitempty"`
 
+	// Allocations Who gets which address in the subnets. The name can stand for the address wherever an address object can, and the DNS service of the firewall knows it
+	Allocations *[]Allocation `json:"allocations,omitempty"`
+
 	// Apps Your own apps, next to those the firewall knows
 	Apps *[]App `json:"apps,omitempty"`
 
@@ -2882,6 +3008,9 @@ type Config struct {
 
 	// SshServers Servers that users reach through the SSH bastion
 	SshServers *[]SshServer `json:"sshServers,omitempty"`
+
+	// Subnets The address plan, network by network. A subnet inside another one belongs to it. Its name can stand for its addresses wherever an address object can. A central server gives its plan to all firewalls
+	Subnets *[]Subnet `json:"subnets,omitempty"`
 
 	// System Settings of the firewall itself
 	System System `json:"system"`
@@ -3350,7 +3479,7 @@ type DhcpServer struct {
 	// Reservations Devices that always get the same address
 	Reservations *[]Reservation `json:"reservations,omitempty"`
 
-	// Start First IPv4 address to hand out. Empty on an interface without IPv4
+	// Start First IPv4 address to hand out. Empty takes the range from the address plan, if there is one for this network, or serves only IPv6
 	Start string `json:"start"`
 }
 
@@ -3789,6 +3918,25 @@ type ForwardDomain struct {
 	Servers *[]string `json:"servers,omitempty"`
 }
 
+// FreeAddress defines model for FreeAddress.
+type FreeAddress struct {
+	// Address Address, range or network
+	Address string `json:"address"`
+
+	// Warnings What could not be checked, such as a firewall that is not connected
+	Warnings []string `json:"warnings"`
+}
+
+// FreeAddressRequest defines model for FreeAddressRequest.
+type FreeAddressRequest struct {
+	// Count Look for this many addresses in a row, such as for DHCP
+	Count *int `json:"count,omitempty"`
+
+	// PrefixLength Look for a free network of this size, such as 24, instead of an address
+	PrefixLength *int   `json:"prefixLength,omitempty"`
+	Subnet       string `json:"subnet"`
+}
+
 // Group defines model for Group.
 type Group struct {
 	// Description Free text
@@ -3952,7 +4100,7 @@ type InstalledSystemState string
 
 // Interface defines model for Interface.
 type Interface struct {
-	// Addresses Address with prefix length, such as 192.168.1.1/24
+	// Addresses Address with prefix length, such as 192.168.1.1/24, or the name of a subnet or allocation of the address plan
 	Addresses *[]string `json:"addresses,omitempty"`
 
 	// AnySource Accept senders that are reached through another interface. Without this they count as forged and are dropped. Only for networks where answers take another way
@@ -5886,6 +6034,56 @@ type Status struct {
 	Version         Version `json:"version"`
 }
 
+// Subnet defines model for Subnet.
+type Subnet struct {
+	// Description Free text
+	Description *string `json:"description,omitempty"`
+
+	// Firewalls Managed firewalls that use this subnet and what is inside it. Only they hand out its addresses. Several share one network that reaches all of them. Empty means what the subnet around it says. The host name stands for the central server itself
+	Firewalls *[]string `json:"firewalls,omitempty"`
+
+	// Gateway Address of the firewall in it. Empty means the first one
+	Gateway *string `json:"gateway,omitempty"`
+
+	// Name Letters, digits, dash and underscore, starting with a letter
+	Name Name `json:"name"`
+
+	// Prefix The network, such as 10.1.0.0/16 or fd00:1::/48
+	Prefix string `json:"prefix"`
+
+	// Vrf Routing table with these addresses. Subnets in different ones may overlap
+	Vrf *string `json:"vrf,omitempty"`
+}
+
+// SubnetStatus defines model for SubnetStatus.
+type SubnetStatus struct {
+	// Available This firewall may take addresses from it
+	Available bool `json:"available"`
+
+	// Depth Number of subnets around it
+	Depth       int     `json:"depth"`
+	Description *string `json:"description,omitempty"`
+
+	// Firewalls Who uses it, also when a subnet around it says so
+	Firewalls []string `json:"firewalls"`
+	Name      string   `json:"name"`
+
+	// NextFree Lowest free address
+	NextFree *string `json:"nextFree,omitempty"`
+	Prefix   string  `json:"prefix"`
+
+	// Total Number of addresses. Missing when there are too many to count
+	Total *int64 `json:"total,omitempty"`
+
+	// Used Addresses in use
+	Used        *int64  `json:"used,omitempty"`
+	UsedPercent float64 `json:"usedPercent"`
+
+	// Uses What is known about its addresses, in their order. At most 1000
+	Uses []AddressUse `json:"uses"`
+	Vrf  *string      `json:"vrf,omitempty"`
+}
+
 // System Settings of the firewall itself
 type System struct {
 	// Certificate Certificate of the web interface. Empty uses one the firewall made itself
@@ -6807,6 +7005,9 @@ type CreateVouchersJSONRequestBody = VoucherRequest
 // TestAlertJSONRequestBody defines body for TestAlert for application/json ContentType.
 type TestAlertJSONRequestBody TestAlertJSONBody
 
+// FindFreeAddressJSONRequestBody defines body for FindFreeAddress for application/json ContentType.
+type FindFreeAddressJSONRequestBody = FreeAddressRequest
+
 // TestPolicyJSONRequestBody defines body for TestPolicy for application/json ContentType.
 type TestPolicyJSONRequestBody = PolicyTest
 
@@ -7446,6 +7647,13 @@ type ClientInterface interface {
 	// Corresponds with GET /status/acceleration (the `GetAccelerationStatus` operationId).
 	GetAccelerationStatus(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error)
 
+	// GetAddressPlan Subnets of the address plan, how full they are and who uses them
+	//
+	// Looks at the draft, the leases and the devices on the network. A central server also asks the firewalls it manages.
+	//
+	// Corresponds with GET /status/address-plan (the `GetAddressPlan` operationId).
+	GetAddressPlan(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error)
+
 	// GetAlerts Recent events, newest first
 	//
 	// Corresponds with GET /status/alerts (the `GetAlerts` operationId).
@@ -7735,6 +7943,24 @@ type ClientInterface interface {
 	//
 	// Corresponds with GET /tools/capture (the `CapturePackets` operationId).
 	CapturePackets(ctx context.Context, params *CapturePacketsParams, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// FindFreeAddressWithBody Lowest free address, range or network in a subnet
+	//
+	// Changes nothing. Add an allocation or a subnet to the draft to keep it.
+	//
+	// Takes any type of body and a specified content type.
+	//
+	// Corresponds with POST /tools/free-address (the `FindFreeAddress` operationId).
+	FindFreeAddressWithBody(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// FindFreeAddress Lowest free address, range or network in a subnet
+	//
+	// Changes nothing. Add an allocation or a subnet to the draft to keep it.
+	//
+	// Takes a body of the `application/json` content type.
+	//
+	// Corresponds with POST /tools/free-address (the `FindFreeAddress` operationId).
+	FindFreeAddress(ctx context.Context, body FindFreeAddressJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// TestPolicyWithBody Which rule would this traffic hit?
 	//
@@ -9231,6 +9457,23 @@ func (c *Client) GetAccelerationStatus(ctx context.Context, reqEditors ...Reques
 	return c.Client.Do(req)
 }
 
+// GetAddressPlan Subnets of the address plan, how full they are and who uses them
+//
+// Looks at the draft, the leases and the devices on the network. A central server also asks the firewalls it manages.
+//
+// Corresponds with GET /status/address-plan (the `GetAddressPlan` operationId).
+func (c *Client) GetAddressPlan(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewGetAddressPlanRequest(c.Server)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
 // GetAlerts Recent events, newest first
 //
 // Corresponds with GET /status/alerts (the `GetAlerts` operationId).
@@ -10001,6 +10244,44 @@ func (c *Client) TestAlert(ctx context.Context, body TestAlertJSONRequestBody, r
 // Corresponds with GET /tools/capture (the `CapturePackets` operationId).
 func (c *Client) CapturePackets(ctx context.Context, params *CapturePacketsParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	req, err := NewCapturePacketsRequest(c.Server, params)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// FindFreeAddressWithBody Lowest free address, range or network in a subnet
+//
+// Changes nothing. Add an allocation or a subnet to the draft to keep it.
+//
+// Takes any type of body and a specified content type.
+//
+// Corresponds with POST /tools/free-address (the `FindFreeAddress` operationId).
+func (c *Client) FindFreeAddressWithBody(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewFindFreeAddressRequestWithBody(c.Server, contentType, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// FindFreeAddress Lowest free address, range or network in a subnet
+//
+// Changes nothing. Add an allocation or a subnet to the draft to keep it.
+//
+// Takes a body of the `application/json` content type.
+//
+// Corresponds with POST /tools/free-address (the `FindFreeAddress` operationId).
+func (c *Client) FindFreeAddress(ctx context.Context, body FindFreeAddressJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewFindFreeAddressRequest(c.Server, body)
 	if err != nil {
 		return nil, err
 	}
@@ -12480,6 +12761,33 @@ func NewGetAccelerationStatusRequest(server string) (*http.Request, error) {
 	return req, nil
 }
 
+// NewGetAddressPlanRequest constructs an http.Request for the GetAddressPlan method
+func NewGetAddressPlanRequest(server string) (*http.Request, error) {
+	var err error
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/status/address-plan"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
 // NewGetAlertsRequest constructs an http.Request for the GetAlerts method
 func NewGetAlertsRequest(server string) (*http.Request, error) {
 	var err error
@@ -14014,6 +14322,46 @@ func NewCapturePacketsRequest(server string, params *CapturePacketsParams) (*htt
 	return req, nil
 }
 
+// NewFindFreeAddressRequest calls the generic FindFreeAddress builder with application/json body
+func NewFindFreeAddressRequest(server string, body FindFreeAddressJSONRequestBody) (*http.Request, error) {
+	var bodyReader io.Reader
+	buf, err := runtime.JSONMarshal(body)
+	if err != nil {
+		return nil, err
+	}
+	bodyReader = bytes.NewReader(buf)
+	return NewFindFreeAddressRequestWithBody(server, "application/json", bodyReader)
+}
+
+// NewFindFreeAddressRequestWithBody constructs an http.Request for the FindFreeAddress method, with any body, and a specified content type
+func NewFindFreeAddressRequestWithBody(server string, contentType string, body io.Reader) (*http.Request, error) {
+	var err error
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/tools/free-address"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPost, queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
+
+	return req, nil
+}
+
 // NewTestPolicyRequest calls the generic TestPolicy builder with application/json body
 func NewTestPolicyRequest(server string, body TestPolicyJSONRequestBody) (*http.Request, error) {
 	var bodyReader io.Reader
@@ -15292,6 +15640,15 @@ type ClientWithResponsesInterface interface {
 	// Corresponds with GET /status/acceleration (the `GetAccelerationStatus` operationId).
 	GetAccelerationStatusWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*GetAccelerationStatusResponse, error)
 
+	// GetAddressPlanWithResponse Subnets of the address plan, how full they are and who uses them
+	//
+	// Looks at the draft, the leases and the devices on the network. A central server also asks the firewalls it manages.
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with GET /status/address-plan (the `GetAddressPlan` operationId).
+	GetAddressPlanWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*GetAddressPlanResponse, error)
+
 	// GetAlertsWithResponse Recent events, newest first
 	//
 	// Returns a wrapper object for the known response body format(s).
@@ -15671,6 +16028,24 @@ type ClientWithResponsesInterface interface {
 	//
 	// Corresponds with GET /tools/capture (the `CapturePackets` operationId).
 	CapturePacketsWithResponse(ctx context.Context, params *CapturePacketsParams, reqEditors ...RequestEditorFn) (*CapturePacketsResponse, error)
+
+	// FindFreeAddressWithBodyWithResponse Lowest free address, range or network in a subnet
+	//
+	// Changes nothing. Add an allocation or a subnet to the draft to keep it.
+	//
+	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /tools/free-address (the `FindFreeAddress` operationId).
+	FindFreeAddressWithBodyWithResponse(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*FindFreeAddressResponse, error)
+
+	// FindFreeAddressWithResponse Lowest free address, range or network in a subnet
+	//
+	// Changes nothing. Add an allocation or a subnet to the draft to keep it.
+	//
+	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /tools/free-address (the `FindFreeAddress` operationId).
+	FindFreeAddressWithResponse(ctx context.Context, body FindFreeAddressJSONRequestBody, reqEditors ...RequestEditorFn) (*FindFreeAddressResponse, error)
 
 	// TestPolicyWithBodyWithResponse Which rule would this traffic hit?
 	//
@@ -18472,6 +18847,54 @@ func (r GetAccelerationStatusResponse) ContentType() string {
 	return ""
 }
 
+type GetAddressPlanResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *AddressPlan
+	// JSONDefault the response for an HTTP default `application/json` response
+	JSONDefault *Error
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r GetAddressPlanResponse) GetJSON200() *AddressPlan {
+	return r.JSON200
+}
+
+// GetJSONDefault returns the response for an HTTP default `application/json` response
+func (r GetAddressPlanResponse) GetJSONDefault() *Error {
+	return r.JSONDefault
+}
+
+// GetBody returns the raw response body bytes
+func (r GetAddressPlanResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r GetAddressPlanResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r GetAddressPlanResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r GetAddressPlanResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
 type GetAlertsResponse struct {
 	Body         []byte
 	HTTPResponse *http.Response
@@ -20658,6 +21081,54 @@ func (r CapturePacketsResponse) ContentType() string {
 	return ""
 }
 
+type FindFreeAddressResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *FreeAddress
+	// JSONDefault the response for an HTTP default `application/json` response
+	JSONDefault *Error
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r FindFreeAddressResponse) GetJSON200() *FreeAddress {
+	return r.JSON200
+}
+
+// GetJSONDefault returns the response for an HTTP default `application/json` response
+func (r FindFreeAddressResponse) GetJSONDefault() *Error {
+	return r.JSONDefault
+}
+
+// GetBody returns the raw response body bytes
+func (r FindFreeAddressResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r FindFreeAddressResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r FindFreeAddressResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r FindFreeAddressResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
 type TestPolicyResponse struct {
 	Body         []byte
 	HTTPResponse *http.Response
@@ -22483,6 +22954,21 @@ func (c *ClientWithResponses) GetAccelerationStatusWithResponse(ctx context.Cont
 	return ParseGetAccelerationStatusResponse(rsp)
 }
 
+// GetAddressPlanWithResponse Subnets of the address plan, how full they are and who uses them
+//
+// Looks at the draft, the leases and the devices on the network. A central server also asks the firewalls it manages.
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with GET /status/address-plan (the `GetAddressPlan` operationId).
+func (c *ClientWithResponses) GetAddressPlanWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*GetAddressPlanResponse, error) {
+	rsp, err := c.GetAddressPlan(ctx, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseGetAddressPlanResponse(rsp)
+}
+
 // GetAlertsWithResponse Recent events, newest first
 //
 // Returns a wrapper object for the known response body format(s).
@@ -23155,6 +23641,36 @@ func (c *ClientWithResponses) CapturePacketsWithResponse(ctx context.Context, pa
 		return nil, err
 	}
 	return ParseCapturePacketsResponse(rsp)
+}
+
+// FindFreeAddressWithBodyWithResponse Lowest free address, range or network in a subnet
+//
+// Changes nothing. Add an allocation or a subnet to the draft to keep it.
+//
+// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /tools/free-address (the `FindFreeAddress` operationId).
+func (c *ClientWithResponses) FindFreeAddressWithBodyWithResponse(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*FindFreeAddressResponse, error) {
+	rsp, err := c.FindFreeAddressWithBody(ctx, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseFindFreeAddressResponse(rsp)
+}
+
+// FindFreeAddressWithResponse Lowest free address, range or network in a subnet
+//
+// Changes nothing. Add an allocation or a subnet to the draft to keep it.
+//
+// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /tools/free-address (the `FindFreeAddress` operationId).
+func (c *ClientWithResponses) FindFreeAddressWithResponse(ctx context.Context, body FindFreeAddressJSONRequestBody, reqEditors ...RequestEditorFn) (*FindFreeAddressResponse, error) {
+	rsp, err := c.FindFreeAddress(ctx, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseFindFreeAddressResponse(rsp)
 }
 
 // TestPolicyWithBodyWithResponse Which rule would this traffic hit?
@@ -25329,6 +25845,39 @@ func ParseGetAccelerationStatusResponse(rsp *http.Response) (*GetAccelerationSta
 	return response, nil
 }
 
+// ParseGetAddressPlanResponse parses an HTTP response from a GetAddressPlanWithResponse call
+func ParseGetAddressPlanResponse(rsp *http.Response) (*GetAddressPlanResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &GetAddressPlanResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest AddressPlan
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSONDefault = &dest
+
+	}
+
+	return response, nil
+}
+
 // ParseGetAlertsResponse parses an HTTP response from a GetAlertsWithResponse call
 func ParseGetAlertsResponse(rsp *http.Response) (*GetAlertsResponse, error) {
 	bodyBytes, err := io.ReadAll(rsp.Body)
@@ -26834,6 +27383,39 @@ func ParseCapturePacketsResponse(rsp *http.Response) (*CapturePacketsResponse, e
 	return response, nil
 }
 
+// ParseFindFreeAddressResponse parses an HTTP response from a FindFreeAddressWithResponse call
+func ParseFindFreeAddressResponse(rsp *http.Response) (*FindFreeAddressResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &FindFreeAddressResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest FreeAddress
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSONDefault = &dest
+
+	}
+
+	return response, nil
+}
+
 // ParseTestPolicyResponse parses an HTTP response from a TestPolicyWithResponse call
 func ParseTestPolicyResponse(rsp *http.Response) (*TestPolicyResponse, error) {
 	bodyBytes, err := io.ReadAll(rsp.Body)
@@ -27534,6 +28116,9 @@ type ServerInterface interface {
 	// GetAccelerationStatus Accelerated connections to other sites
 	// (GET /status/acceleration)
 	GetAccelerationStatus(w http.ResponseWriter, r *http.Request)
+	// GetAddressPlan Subnets of the address plan, how full they are and who uses them
+	// (GET /status/address-plan)
+	GetAddressPlan(w http.ResponseWriter, r *http.Request)
 	// GetAlerts Recent events, newest first
 	// (GET /status/alerts)
 	GetAlerts(w http.ResponseWriter, r *http.Request)
@@ -27675,6 +28260,9 @@ type ServerInterface interface {
 	// CapturePackets Record packets on an interface
 	// (GET /tools/capture)
 	CapturePackets(w http.ResponseWriter, r *http.Request, params CapturePacketsParams)
+	// FindFreeAddress Lowest free address, range or network in a subnet
+	// (POST /tools/free-address)
+	FindFreeAddress(w http.ResponseWriter, r *http.Request)
 	// TestPolicy Which rule would this traffic hit?
 	// (POST /tools/policy-test)
 	TestPolicy(w http.ResponseWriter, r *http.Request)
@@ -28849,6 +29437,20 @@ func (siw *ServerInterfaceWrapper) GetAccelerationStatus(w http.ResponseWriter, 
 	handler.ServeHTTP(w, r)
 }
 
+// GetAddressPlan operation middleware
+func (siw *ServerInterfaceWrapper) GetAddressPlan(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetAddressPlan(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // GetAlerts operation middleware
 func (siw *ServerInterfaceWrapper) GetAlerts(w http.ResponseWriter, r *http.Request) {
 
@@ -29766,6 +30368,20 @@ func (siw *ServerInterfaceWrapper) CapturePackets(w http.ResponseWriter, r *http
 	handler.ServeHTTP(w, r)
 }
 
+// FindFreeAddress operation middleware
+func (siw *ServerInterfaceWrapper) FindFreeAddress(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.FindFreeAddress(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // TestPolicy operation middleware
 func (siw *ServerInterfaceWrapper) TestPolicy(w http.ResponseWriter, r *http.Request) {
 
@@ -30272,6 +30888,8 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/status/dynamic-dns", wrapper.GetDynamicDns)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/status/alerts", wrapper.GetAlerts)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/tools/alert-test", wrapper.TestAlert)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/status/address-plan", wrapper.GetAddressPlan)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/tools/free-address", wrapper.FindFreeAddress)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/tools/policy-test", wrapper.TestPolicy)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/tools/capture", wrapper.CapturePackets)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/status/updates", wrapper.GetUpdates)
@@ -32476,6 +33094,44 @@ func (response GetAccelerationStatusdefaultJSONResponse) VisitGetAccelerationSta
 	return err
 }
 
+type GetAddressPlanRequestObject struct {
+}
+
+type GetAddressPlanResponseObject interface {
+	VisitGetAddressPlanResponse(w http.ResponseWriter) error
+}
+
+type GetAddressPlan200JSONResponse AddressPlan
+
+func (response GetAddressPlan200JSONResponse) VisitGetAddressPlanResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetAddressPlandefaultJSONResponse struct {
+	Body       Error
+	StatusCode int
+}
+
+func (response GetAddressPlandefaultJSONResponse) VisitGetAddressPlanResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
 type GetAlertsRequestObject struct {
 }
 
@@ -34248,6 +34904,45 @@ func (response CapturePacketsdefaultJSONResponse) VisitCapturePacketsResponse(w 
 	return err
 }
 
+type FindFreeAddressRequestObject struct {
+	Body *FindFreeAddressJSONRequestBody
+}
+
+type FindFreeAddressResponseObject interface {
+	VisitFindFreeAddressResponse(w http.ResponseWriter) error
+}
+
+type FindFreeAddress200JSONResponse FreeAddress
+
+func (response FindFreeAddress200JSONResponse) VisitFindFreeAddressResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type FindFreeAddressdefaultJSONResponse struct {
+	Body       Error
+	StatusCode int
+}
+
+func (response FindFreeAddressdefaultJSONResponse) VisitFindFreeAddressResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
 type TestPolicyRequestObject struct {
 	Body *TestPolicyJSONRequestBody
 }
@@ -35050,6 +35745,9 @@ type StrictServerInterface interface {
 	// GetAccelerationStatus Accelerated connections to other sites
 	// (GET /status/acceleration)
 	GetAccelerationStatus(ctx context.Context, request GetAccelerationStatusRequestObject) (GetAccelerationStatusResponseObject, error)
+	// GetAddressPlan Subnets of the address plan, how full they are and who uses them
+	// (GET /status/address-plan)
+	GetAddressPlan(ctx context.Context, request GetAddressPlanRequestObject) (GetAddressPlanResponseObject, error)
 	// GetAlerts Recent events, newest first
 	// (GET /status/alerts)
 	GetAlerts(ctx context.Context, request GetAlertsRequestObject) (GetAlertsResponseObject, error)
@@ -35191,6 +35889,9 @@ type StrictServerInterface interface {
 	// CapturePackets Record packets on an interface
 	// (GET /tools/capture)
 	CapturePackets(ctx context.Context, request CapturePacketsRequestObject) (CapturePacketsResponseObject, error)
+	// FindFreeAddress Lowest free address, range or network in a subnet
+	// (POST /tools/free-address)
+	FindFreeAddress(ctx context.Context, request FindFreeAddressRequestObject) (FindFreeAddressResponseObject, error)
 	// TestPolicy Which rule would this traffic hit?
 	// (POST /tools/policy-test)
 	TestPolicy(ctx context.Context, request TestPolicyRequestObject) (TestPolicyResponseObject, error)
@@ -36797,6 +37498,30 @@ func (sh *strictHandler) GetAccelerationStatus(w http.ResponseWriter, r *http.Re
 	}
 }
 
+// GetAddressPlan operation middleware
+func (sh *strictHandler) GetAddressPlan(w http.ResponseWriter, r *http.Request) {
+	var request GetAddressPlanRequestObject
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.GetAddressPlan(ctx, request.(GetAddressPlanRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "GetAddressPlan")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(GetAddressPlanResponseObject); ok {
+		if err := validResponse.VisitGetAddressPlanResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
 // GetAlerts operation middleware
 func (sh *strictHandler) GetAlerts(w http.ResponseWriter, r *http.Request) {
 	var request GetAlertsRequestObject
@@ -37950,6 +38675,37 @@ func (sh *strictHandler) CapturePackets(w http.ResponseWriter, r *http.Request, 
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(CapturePacketsResponseObject); ok {
 		if err := validResponse.VisitCapturePacketsResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// FindFreeAddress operation middleware
+func (sh *strictHandler) FindFreeAddress(w http.ResponseWriter, r *http.Request) {
+	var request FindFreeAddressRequestObject
+
+	var body FindFreeAddressJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.FindFreeAddress(ctx, request.(FindFreeAddressRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "FindFreeAddress")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(FindFreeAddressResponseObject); ok {
+		if err := validResponse.VisitFindFreeAddressResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {

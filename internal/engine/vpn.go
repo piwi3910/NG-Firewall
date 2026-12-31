@@ -9,6 +9,7 @@ import (
 	"strings"
 
 	"github.com/piwi3910/NG-Firewall/internal/api"
+	"github.com/piwi3910/NG-Firewall/internal/ipset"
 	"github.com/piwi3910/NG-Firewall/internal/model"
 	"github.com/piwi3910/NG-Firewall/internal/render"
 	"github.com/piwi3910/NG-Firewall/internal/vpn"
@@ -121,12 +122,15 @@ func addWireguardClient(c model.Config, i *api.Interface, req api.VpnClientReque
 		return api.VpnClient{}, vpnError("Clients need to know where to connect. Set the listen port and the public address of %s first", i.Name)
 	}
 	var addrs, own []string
-	for _, a := range model.List(i.Addresses) {
+	filled := model.Effective(c)
+	at, _ := model.FindInterface(filled, i.Name)
+	vrf := model.VrfOf(c)[i.Name]
+	for _, a := range model.List(at.Addresses) {
 		p, err := netip.ParsePrefix(a)
 		if err != nil {
 			continue
 		}
-		free, ok := freeAddress(p, peers)
+		free, ok := freeAddress(p, peers, model.PlanTaken(filled, vrf, p))
 		if !ok {
 			return api.VpnClient{}, vpnError("The network %s has no free address left", p.Masked())
 		}
@@ -172,8 +176,9 @@ func addWireguardClient(c model.Config, i *api.Interface, req api.VpnClientReque
 	return api.VpnClient{Name: req.Name, Address: model.Ptr(strings.Join(addrs, ", ")), Config: model.Ptr(b.String())}, nil
 }
 
-// freeAddress finds the lowest address in the network of own that no peer has.
-func freeAddress(own netip.Prefix, peers []api.WireguardPeer) (netip.Addr, bool) {
+// freeAddress finds the lowest address in the network of own that no peer has
+// and that the address plan does not keep.
+func freeAddress(own netip.Prefix, peers []api.WireguardPeer, planned []ipset.Range) (netip.Addr, bool) {
 	var taken []netip.Prefix
 	for _, p := range peers {
 		for _, n := range model.List(p.Networks) {
@@ -187,6 +192,10 @@ func freeAddress(own netip.Prefix, peers []api.WireguardPeer) (netip.Addr, bool)
 		a = a.Next() // the first one names the network
 	}
 	for tries := 0; own.Contains(a) && tries < 1<<17; a, tries = a.Next(), tries+1 {
+		if i := slices.IndexFunc(planned, func(r ipset.Range) bool { return !a.Less(r.From) && !r.To.Less(a) }); i >= 0 {
+			a = planned[i].To
+			continue
+		}
 		last := a.Is4() && own.Bits() < 31 && !own.Contains(a.Next()) // broadcast
 		if a != own.Addr() && !last && !slices.ContainsFunc(taken, func(p netip.Prefix) bool { return p.Contains(a) }) {
 			return a, true

@@ -42,6 +42,7 @@ var operational = []command{
 		{word: "routes", help: "Routes in force, of all routing tables or one", args: (*CLI).tableArg},
 		leaf("routing", "Routers this firewall exchanges routes with"),
 		leaf("evpn", "Networks shared with other sites, and where devices are"),
+		{word: "address-plan", help: "Subnets, how full they are and what does not fit together, or the addresses in one", args: (*CLI).subnetArg},
 		leaf("leases", "Addresses handed out by the DHCP server"),
 		{word: "assistant", help: "Conversations with the assistant, or one of them", args: func(*CLI, []string) []Option {
 			return []Option{{"<number>", "1 is the newest"}}
@@ -108,6 +109,7 @@ var operational = []command{
 			return c.entryNames(schema.Root.ByJSON("alerts"), c.tree())
 		}},
 	}},
+	{word: "free-address", help: "Find the lowest free address, range or network in a subnet of the address plan", args: freeAddressArgs},
 	{word: "capture", help: "Record packets on an interface", args: func(c *CLI, ws []string) []Option {
 		if len(ws) == 0 {
 			return c.entryNames(schema.Root.ByJSON("interfaces"), c.tree())

@@ -85,6 +85,7 @@ type server struct {
 	seen  map[string]time.Time // last contact
 	last  map[string]state
 	gone  map[string]bool // reported as offline
+	uses  map[string]usesOf
 	since time.Time
 }
 
@@ -93,7 +94,7 @@ func startServer(ctx context.Context, m *Manager, id *peer.Identity, port int) (
 	if err != nil {
 		return nil, err
 	}
-	s := &server{m: m, id: id, links: map[string]*link{}, seen: map[string]time.Time{}, last: map[string]state{}, gone: map[string]bool{}, since: time.Now()}
+	s := &server{m: m, id: id, links: map[string]*link{}, seen: map[string]time.Time{}, last: map[string]state{}, gone: map[string]bool{}, uses: map[string]usesOf{}, since: time.Now()}
 	s.ctx, s.cancel = context.WithCancel(ctx)
 	context.AfterFunc(s.ctx, func() { l.Close() })
 	s.wg.Go(func() { s.accept(l) })
@@ -221,6 +222,8 @@ func (s *server) serve(t *tls.Conn) {
 			delete(s.links, f.Name)
 		}
 	}()
+	// Known from the start, in case it is needed while the firewall is away.
+	s.wg.Go(func() { s.askUses(s.ctx, l) })
 	tick := time.NewTicker(s.m.time.tick)
 	defer tick.Stop()
 	for {
