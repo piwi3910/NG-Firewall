@@ -44,6 +44,7 @@ import (
 	"github.com/piwi3910/NG-Firewall/internal/mobile"
 	"github.com/piwi3910/NG-Firewall/internal/model"
 	"github.com/piwi3910/NG-Firewall/internal/monitor"
+	"github.com/piwi3910/NG-Firewall/internal/offsite"
 	"github.com/piwi3910/NG-Firewall/internal/platform"
 	"github.com/piwi3910/NG-Firewall/internal/radius"
 	"github.com/piwi3910/NG-Firewall/internal/render"
@@ -228,7 +229,11 @@ func run(o options, sys *system.System, first func() model.Config) error {
 	decisions.OnAdd = func(e api.Event) {
 		tele.Event(e)
 		s.Past.Seen(e)
+		s.Alerts().Seen(e)
 	}
+	s.Alerts().Device = s.DeviceName
+	s.Offsite = offsite.New(filepath.Join(o.state, "backups.json"), e)
+	s.Offsite.Leads = clu.Leads
 	decisions.App = names.Name
 	s.Mobile, s.Ups = mobile.New(mon.Down), ups.New(sys.Services)
 	s.Mobile.Active = clu.Active
@@ -321,6 +326,7 @@ func run(o options, sys *system.System, first func() model.Config) error {
 	go web.Run(ctx, decisions.Web)
 	go mods.Run(ctx)
 	go filter.Run(ctx)
+	go s.Offsite.Run(ctx)
 	go guest.Run(ctx)
 	tele.Run(ctx)
 	if sys.Services || sys.Tunnels {

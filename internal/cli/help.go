@@ -57,7 +57,8 @@ var operational = []command{
 			leaf("month", "The last 31 days"),
 		}},
 		leaf("dynamic-dns", "Last update of each dynamic DNS name"),
-		leaf("alerts", "Recent events"),
+		leaf("alerts", "Recent events, and who was told"),
+		leaf("backups", "Copies of the configuration elsewhere"),
 		{word: "log", help: "Decisions of policies and alerts. Add follow to keep watching", next: []command{
 			leaf("follow", "Show new entries as they come"),
 			leaf("ips", "Only alerts of intrusion prevention"),
@@ -124,6 +125,12 @@ var operational = []command{
 		{word: "policy", help: "Which rule would this traffic hit?", args: settingOptions(policyTestSettings)},
 		{word: "alert", help: "Send a test message", args: func(c *CLI, _ []string) []Option {
 			return c.entryNames(schema.Root.ByJSON("alerts"), c.tree())
+		}},
+		{word: "backup", help: "Store a copy of the configuration elsewhere now. Add trust-new-key after the server was installed again", args: func(c *CLI, ws []string) []Option {
+			if len(ws) == 0 {
+				return c.entryNames(schema.Root.ByJSON("backups"), c.tree())
+			}
+			return []Option{{"trust-new-key", "Forget the key of its server first"}}
 		}},
 	}},
 	{word: "free-address", help: "Find the lowest free address, range or network in a subnet of the address plan", args: freeAddressArgs},

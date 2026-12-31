@@ -36,6 +36,7 @@ import (
 	"github.com/piwi3910/NG-Firewall/internal/model"
 	"github.com/piwi3910/NG-Firewall/internal/monitor"
 	"github.com/piwi3910/NG-Firewall/internal/objects"
+	"github.com/piwi3910/NG-Firewall/internal/offsite"
 	"github.com/piwi3910/NG-Firewall/internal/platform"
 	"github.com/piwi3910/NG-Firewall/internal/radius"
 	"github.com/piwi3910/NG-Firewall/internal/sdwan"
@@ -81,6 +82,8 @@ type Server struct {
 	Traffic *traffic.Log
 	// Past remembers measurements for graphs.
 	Past *Past
+	// Offsite stores copies of the configuration elsewhere.
+	Offsite *offsite.Manager
 	// Platform runs the modules and containers.
 	Platform *platform.Manager
 	// Updates brings new versions of the software.

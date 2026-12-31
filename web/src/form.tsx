@@ -50,6 +50,8 @@ export type Field = {
   then?: (value: unknown) => Item;
   /** In an Editor: this list shows only these values of the property. Another field with the same key has the rest. */
   part?: (value: string, config: Config) => boolean;
+  /** In an Editor: what stands below the input. set changes its value. */
+  below?: (item: Item, set: (v: unknown) => void) => ReactNode;
   /** In an Editor: rarely needed, so it is below "More settings". */
   more?: boolean;
   /** In an Editor: where the setting is in the entry, if key does not say so. */
@@ -438,15 +440,17 @@ export function Editor({ title, fields, initial, config, problems = [], path = [
         field={f}
         item={f.part ? { ...item, [f.key]: valuesOf(f) } : item}
         config={config}
-        onChange={(v) => {
+        onChange={(v) => change(f, v)}
+        problems={problemsOf(f)}
+      />
+      {f.below?.(item, (v) => change(f, v))}
+    </div>
+  );
+  const change = (f: Field, v: unknown) => {
           const rest = f.part ? ((latest.current[f.key] as string[] | undefined) ?? []).filter((x) => !f.part!(x, config)) : [];
           latest.current = { ...latest.current, [f.key]: f.part ? [...rest, ...(v as string[])] : v, ...f.then?.(v) };
           setItem(latest.current);
-        }}
-        problems={problemsOf(f)}
-      />
-    </div>
-  );
+  };
   const usual = shown.filter((f) => !f.more);
   const more = shown.filter((f) => f.more);
   const first = usual.findIndex((f) => f.at);

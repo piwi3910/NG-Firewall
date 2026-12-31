@@ -1,5 +1,5 @@
 import { QueryCache, QueryClient, QueryClientProvider, useQueryClient } from "@tanstack/react-query";
-import { type LucideIcon, Activity, AppWindow, ArrowLeftRight, AtSign, BadgeCheck, BatteryCharging, Bell, Boxes, Bug, Building2, Cable, CalendarClock, Cast, ChartNoAxesColumn, Clock, Container, Download, Funnel, Gauge, Globe, HardDrive, HeartPulse, KeyRound, Layers, Layers2, List, LockOpen, LogOut, MapPinned, Network, Plug, Puzzle, Radio, Route as RouteIcon, ScrollText, Settings, Shield, ShieldAlert, ShieldBan, SlidersHorizontal, Smartphone, Sparkles, Split, SquareTerminal, Stethoscope, Store, Tag, Tags, Users as UsersIcon, Waypoints, Wifi, Workflow, Zap } from "lucide-react";
+import { type LucideIcon, Activity, AppWindow, ArrowLeftRight, AtSign, BadgeCheck, BatteryCharging, Bell, Boxes, Bug, Building2, Cable, CalendarClock, Cast, ChartNoAxesColumn, Clock, Container, Download, Funnel, Gauge, Globe, HardDrive, HeartPulse, KeyRound, Layers, Layers2, List, LockOpen, LogOut, MapPinned, Network, Plug, Puzzle, Radio, Route as RouteIcon, Save, ScrollText, Settings, Shield, ShieldAlert, ShieldBan, SlidersHorizontal, Smartphone, Sparkles, Split, SquareTerminal, Stethoscope, Store, Tag, Tags, Users as UsersIcon, Waypoints, Wifi, Workflow, Zap } from "lucide-react";
 import { type ReactNode, StrictMode, useCallback, useState } from "react";
 import { createRoot } from "react-dom/client";
 import { BrowserRouter, Navigate, Route, Routes as Pages } from "react-router";
@@ -16,10 +16,11 @@ import { Apps } from "./pages/apps";
 import { Addresses, Dhcp, Interfaces, Nat, Policies, Routes, Zones } from "./pages/collections";
 import { Central } from "./pages/central";
 import { Cluster } from "./pages/cluster";
+import { Backups } from "./pages/backups";
 import { Bastion } from "./pages/bastion";
 import { RadiusPage } from "./pages/radius";
 import { Guests } from "./pages/guests";
-import { Alerts } from "./pages/alerts";
+import { Notifications } from "./pages/notifications";
 import { Dns } from "./pages/dns";
 import { Decryption, InstallCertificate } from "./pages/decryption";
 import { History } from "./pages/history";
@@ -84,7 +85,7 @@ const menu: { to: string; label: string; icon: LucideIcon; page: ReactNode; grou
   { to: "/discovery", label: "Discovery and TV", icon: Cast, page: <Discovery />, share: true, of: ["mdns", "igmpProxy"], words: "mdns bonjour airplay chromecast iptv igmp multicast" },
   { to: "/live", label: "Live traffic", icon: ChartNoAxesColumn, page: <LiveTraffic />, group: "Diagnosis", words: "connections sessions bandwidth who uses the line top talkers" },
   { to: "/troubleshoot", label: "Troubleshoot", icon: Stethoscope, page: <Troubleshoot />, words: "ping traceroute packet capture policy test dns lookup diagnostics" },
-  { to: "/alerts", label: "Alerts", icon: Bell, page: <Alerts />, share: true, of: ["alerts"], words: "email webhook notifications mail" },
+  { to: "/notifications", label: "Notifications", icon: Bell, page: <Notifications />, share: true, of: ["alerts", "notificationRules"], words: "alerts rules email mail microsoft 365 outlook gmail google slack teams whatsapp sms telegram ntfy pushover discord matrix gotify pagerduty webhook phone push" },
   { to: "/monitors", label: "Monitors", icon: HeartPulse, page: <Monitors />, share: true, of: ["monitors"], words: "ping check health watch" },
   { to: "/actions", label: "Actions", icon: Zap, page: <Actions />, share: true, of: ["actions"], words: "script webhook redial" },
   { to: "/schedules", label: "Schedules", icon: CalendarClock, page: <Schedules />, share: true, of: ["schedules"], words: "cron time every night" },
@@ -94,7 +95,7 @@ const menu: { to: string; label: string; icon: LucideIcon; page: ReactNode; grou
   { to: "/users", label: "Users and groups", icon: UsersIcon, page: <Users />, group: "Access", manage: true, share: true, of: ["groups"], words: "accounts roles administrators passwords groups" },
   { to: "/devices", label: "Devices", icon: Smartphone, page: <Devices />, share: true, of: ["devices"], words: "clients mac addresses owners" },
   { to: "/guests", label: "Guest Wi-Fi", icon: Wifi, page: <Guests />, share: true, of: ["guestAccess"], words: "captive portal vouchers hotspot" },
-  { to: "/sign-in", label: "Sign-in", icon: KeyRound, page: <SignInSettings />, manage: true, share: true, of: ["signIn"], words: "ldap active directory oidc saml google two-factor password policy session" },
+  { to: "/sign-in", label: "Sign-in", icon: KeyRound, page: <SignInSettings />, manage: true, share: true, of: ["signIn"], words: "ldap active directory oidc saml google microsoft 365 entra azure two-factor password policy session" },
   { to: "/radius", label: "Wi-Fi accounts", icon: Wifi, page: <RadiusPage />, share: true, of: ["radius", "radiusClients", "networkAccounts"], words: "802.1x wpa enterprise" },
   { to: "/bastion", label: "SSH bastion", icon: SquareTerminal, page: <Bastion />, manage: true, share: true, of: ["bastion", "sshServers"], words: "jump host ssh proxy recordings" },
   { to: "/audit", label: "Audit record", icon: ScrollText, page: <Audit />, manage: true, words: "who changed what" },
@@ -107,13 +108,14 @@ const menu: { to: string; label: string; icon: LucideIcon; page: ReactNode; grou
   { to: "/central", label: "Central management", icon: Building2, page: <Central />, words: "manage several firewalls" },
   { to: "/cluster", label: "Cluster", icon: Layers2, page: <Cluster />, words: "high availability ha failover vrrp active passive" },
   { to: "/telemetry", label: "Telemetry", icon: Radio, page: <TelemetryPage />, share: true, of: ["telemetry"], words: "syslog netflow ipfix opentelemetry prometheus snmp export" },
+  { to: "/backups", label: "Backups", icon: Save, page: <Backups />, manage: true, share: true, of: ["backups"], words: "backup copy nas sftp ssh webdav nextcloud s3 amazon off-site restore" },
   { to: "/history", label: "History", icon: Clock, page: <History />, words: "versions undo rollback compare configuration backup restore" },
 ];
 
 /** The pages with the dialogs that menus open to add what is not there yet. */
 const makers: Record<Kind, string> = {
   addresses: "/addresses", services: "/services", zones: "/zones", interfaces: "/interfaces", subnets: "/address-plan", vrfs: "/vrfs", users: "/users", groups: "/users",
-  devices: "/devices", tags: "/tags", apps: "/apps", monitors: "/monitors", actions: "/actions", certificates: "/certificates", dnsAccounts: "/certificates", "sdwan.lines": "/sdwan", "sdwan.qualities": "/sdwan",
+  devices: "/devices", tags: "/tags", apps: "/apps", monitors: "/monitors", actions: "/actions", alerts: "/notifications", certificates: "/certificates", dnsAccounts: "/certificates", "sdwan.lines": "/sdwan", "sdwan.qualities": "/sdwan",
 };
 
 /** Pages next to the sections in the menu, and not in one. */
@@ -186,6 +188,7 @@ function Shell({ user }: { user: string }) {
             {scope.kind === "own" && <Route path="/account" element={<Account />} />}
             {scope.kind === "shared" && look && <Route path="/" element={<Navigate to="/policies" replace />} />}
             {!look && <Route path="/" element={<Account />} />}
+            <Route path="/alerts" element={<Navigate to="/notifications" replace />} />
             <Route path="/dns-filtering" element={<Navigate to="/dns" replace />} />
             <Route path="*" element={<PageHead title="Page not found" about="Choose a page from the menu." />} />
           </Pages>

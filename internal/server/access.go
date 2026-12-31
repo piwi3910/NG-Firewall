@@ -78,7 +78,7 @@ var needs = map[string]model.Rights{
 	"InviteFirewall": model.Manage, "JoinCentral": model.Manage, "LeaveCentral": model.Manage,
 	"CreateCluster": model.Manage, "InviteMember": model.Manage, "JoinCluster": model.Manage, "LeaveCluster": model.Manage, "RemoveMember": model.Manage,
 	"UploadUpdate": model.Manage, "InstallUpdate": model.Manage, "StartSystem": model.Manage, "MirrorDrive": model.Manage, "RemoveDrive": model.Manage,
-	"BackupConfig": model.Manage, "ControlPower": model.Manage,
+	"BackupConfig": model.Manage, "CopyBackup": model.Manage, "ForgetBackupKey": model.Manage, "ControlPower": model.Manage,
 	// A recording can hold passwords and other private data. A question about
 	// the policies changes nothing.
 	// Whoever knows a voucher can use it.
@@ -210,7 +210,7 @@ func watch(ctx context.Context) engine.Guard {
 		changes := model.Diff(old, next)
 		c.detail = describe(changes)
 		if c.Rights&model.Manage == 0 && model.AccessChanged(changes) {
-			return fail(http.StatusForbidden, "Only an administrator can change users, groups, sign-in, the SSH bastion and the assistant")
+			return fail(http.StatusForbidden, "Only an administrator can change users, groups, sign-in, the SSH bastion, the assistant and backups elsewhere")
 		}
 		return nil
 	}

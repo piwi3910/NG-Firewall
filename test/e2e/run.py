@@ -3099,7 +3099,57 @@ def t_alerts():
     said = lambda: open(f"{tmp}/webhook.log").read()
     wait(lambda: "/hook" in said() and "new name" in said(), "the message", 45)
     wait(lambda: not any(e.get("error") for e in api("GET", "/status/alerts") if "new name" in e["message"]), "the end of the error")
-    commit(lambda c: c.update(alerts=[]))
+    # A rule about the log.
+    def rule(c):
+        c["alerts"][0].update(rulesOnly=True)
+        c["policies"].insert(0, {"name": "no-gopher", "from": "inside", "to": "outside", "action": "deny", "log": True})
+        c["notificationRules"] = [{"name": "gopher", "log": "policy:no-gopher port:70", "count": 2, "to": ["phone"], "text": "Somebody uses gopher"}]
+    commit(rule, comment="not told")
+    for port in (71, 70, 70):
+        assert not reaches("lan", "198.51.100.8", port, timeout=1)
+    wait(lambda: "Somebody uses gopher: 2 times" in said() or "Somebody uses gopher: 3 times" in said(), "the message of the rule")
+    assert "not told" not in said() and '"rule": "gopher"' in said().replace('":"', '": "'), said()
+    assert any(e.get("rule") == "gopher" and e.get("sentTo") == ["phone"] for e in api("GET", "/status/alerts"))
+    def undo(c):
+        c.update(alerts=[], notificationRules=[])
+        c["policies"] = [p for p in c["policies"] if p["name"] != "no-gopher"]
+    commit(undo)
+
+
+def t_backups():
+    "a copy of the configuration goes to an SSH server after each commit, and only to the right one"
+    d = f"{tmp}/copies"
+    os.makedirs(f"{d}/here"); os.makedirs("/run/sshd", exist_ok=True)
+    os.chmod(d, 0o755)
+    for k in ("one", "two"):
+        sh(f"ssh-keygen -q -t ed25519 -N '' -f {d}/{k}")
+    open(f"{d}/authorized", "w").write(api("GET", "/status/backups")["publicKey"] + "\n")
+    def server(key):
+        p = spawn(["/usr/sbin/sshd", "-D", "-e", "-f", "/dev/null", "-p", "2201", "-h", f"{d}/{key}", "-o", f"AuthorizedKeysFile={d}/authorized", "-o", "StrictModes=no", "-o", "UsePAM=yes",
+                   "-o", "PidFile=none", "-o", "PermitRootLogin=yes", "-o", "PasswordAuthentication=no", "-o", "Subsystem=sftp internal-sftp"], "lan", "sshd-copies")
+        wait(lambda: ":2201" in sh("ss -ltn", "lan").stdout, "sshd")
+        return p
+    p = server("one")
+    commit(lambda c: c.update(backups=[{"name": "nas", "type": "sftp", "server": "192.168.1.10:2201", "folder": f"{d}/here", "username": "root", "filePassword": "a long password", "keep": 2}]))
+    state = lambda: api("GET", "/status/backups")["places"][0]
+    wait(lambda: state()["current"], "the first copy", 30)
+    for n in ("copied", "copied-again"):
+        commit(lambda c: c["system"].update(hostname=n))
+        wait(lambda: state()["current"], "the next copy", 30)
+    files = sorted(os.listdir(f"{d}/here"), key=lambda f: f.split("-v")[-1])  # by version
+    assert len(files) == 2 and files[-1].startswith("copied-again-"), files
+    text = open(f"{d}/here/{files[-1]}").read()
+    assert "a long password" not in text and "copied-again" in text, text[:300]
+    draft = api("PUT", "/config/draft/file", {"text": text, "password": "a long password"})
+    assert not draft["changes"], draft["changes"]
+    p.kill(); p.wait()
+    p = server("two")
+    refused = api("POST", "/tools/backup-copy", {"name": "nas"}, want=(502,))
+    assert "another key" in refused["message"], refused
+    api("DELETE", "/tools/backup-key/nas")
+    api("POST", "/tools/backup-copy", {"name": "nas"})
+    p.kill(); p.wait()
+    commit(lambda c: c.update(backups=[]))
 
 
 def t_tools():
@@ -3853,7 +3903,7 @@ finally:
             p.terminate()
     time.sleep(0.5)
     if failed:
-        for n in ("ngfwd", "ngfwd-branch", "ngfwd-m1", "failover-m1", "ngfwd-m2", "failover-m2", "apps-m1", "apps-m2", "ngfwd-hub", "bastion", "sshd", "pebble", "haproxy", "charon-fw", "charon-road", "tailscaled-fw", "tailscaled-road", "testcontrol", "cloudflared", "pppd", "pppoe-server", "networkd", "pd-server", "unbound", "own-dns", "dot", "tayga", "tayga-fw", "tayga-wan", "dns64", "four-dns", "igmpproxy", "dnsmasq", "filter", "nexora-mgmt", "nexora-engine", "suricata-block", "suricata-detect", "ngfw-apps", "decrypt", "webfirewall", "echo", "ngfwd-west", "ngfwd-hq", "networkd-west", "nfcapd", "snmpd", "syslog", "iperf-client", "iperf-server", "fakemodem", "ups-driver", "upsd", "dbus", "accelerate-west", "accelerate-hq", "ngfwd-far", "accelerate-far", "accelerate-m1", "accelerate-m2", "radius", "dnszone"):
+        for n in ("ngfwd", "ngfwd-branch", "ngfwd-m1", "failover-m1", "ngfwd-m2", "failover-m2", "apps-m1", "apps-m2", "ngfwd-hub", "bastion", "sshd", "sshd-copies", "pebble", "haproxy", "charon-fw", "charon-road", "tailscaled-fw", "tailscaled-road", "testcontrol", "cloudflared", "pppd", "pppoe-server", "networkd", "pd-server", "unbound", "own-dns", "dot", "tayga", "tayga-fw", "tayga-wan", "dns64", "four-dns", "igmpproxy", "dnsmasq", "filter", "nexora-mgmt", "nexora-engine", "suricata-block", "suricata-detect", "ngfw-apps", "decrypt", "webfirewall", "echo", "ngfwd-west", "ngfwd-hq", "networkd-west", "nfcapd", "snmpd", "syslog", "iperf-client", "iperf-server", "fakemodem", "ups-driver", "upsd", "dbus", "accelerate-west", "accelerate-hq", "ngfwd-far", "accelerate-far", "accelerate-m1", "accelerate-m2", "radius", "dnszone"):
             if os.path.exists(f"{tmp}/{n}.log"):
                 print(f"---- {n}\n" + "".join(open(f"{tmp}/{n}.log", errors="replace").readlines()[-25:]))
     for n in NS:

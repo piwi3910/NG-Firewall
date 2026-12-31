@@ -271,3 +271,9 @@ func (l *Log) Summary(q Query, now time.Time) api.EventSummary {
 	}
 	return out
 }
+
+// Matches returns the check whether an event fits a search.
+func Matches(search string) func(api.Event) bool {
+	terms := parseSearch(search)
+	return func(e api.Event) bool { return !slices.ContainsFunc(terms, func(t term) bool { return !t.match(e) }) }
+}

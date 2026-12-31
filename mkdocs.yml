@@ -79,7 +79,8 @@ nav:
       - Wi-Fi accounts: wifi-accounts.md
       - SSH bastion: ssh-bastion.md
   - Operation:
-      - Monitoring and alerts: monitoring.md
+      - Monitoring: monitoring.md
+      - Notifications: notifications.md
       - Telemetry: telemetry.md
       - Updates: updates.md
       - Mirrored drives: drives.md

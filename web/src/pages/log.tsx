@@ -1,8 +1,8 @@
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
-import { ArrowRight, Filter, FilterX, Pause, Play, X } from "lucide-react";
+import { ArrowRight, Bell, Filter, FilterX, Pause, Play, X } from "lucide-react";
 import { type ReactNode, useEffect, useRef, useState } from "react";
 import { Link, useSearchParams } from "react-router";
-import { client, type Event, take } from "../api";
+import { client, type Event, take, useRights } from "../api";
 import { colors, Legend, TimeChart } from "../charts";
 import { toggle, word, words } from "../search";
 import { Button, Choice, IconButton, Notice, PageHead, Tag } from "../ui";
@@ -113,6 +113,7 @@ const facets: Record<string, string> = { action: "Result", source: "Source", des
 
 export function Log() {
   const [params, setParams] = useSearchParams();
+  const { operate } = useRights();
   const [live, setLive] = useState(true);
   const [search, back, from, to] = ["search", "back", "from", "to"].map((k) => params.get(k) ?? "") as [string, string, string, string];
   const kind = kinds.find((k) => k.value === params.get("kind"))?.value ?? "";
@@ -185,6 +186,11 @@ export function Log() {
           )}
           {summary.data && <span className="tabular-nums">· {summary.data.total.toLocaleString()} entries</span>}
         </span>
+        {operate && (
+          <Link className="az-btn az-btn--secondary" to={`/notifications?${new URLSearchParams({ log: [kind && `kind:${kind}`, search].filter(Boolean).join(" ") })}`} title="Make a rule that sends a message about entries like these">
+            <Bell size={16} /> Tell me about these
+          </Link>
+        )}
         <Button disabled={!!to} onClick={() => setLive(!live)}>
           {live ? <Pause size={16} /> : <Play size={16} />} {live ? "Pause" : "Follow"}
         </Button>

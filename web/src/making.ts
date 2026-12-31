@@ -17,6 +17,7 @@ export const nouns = {
   apps: "app",
   monitors: "monitor",
   actions: "action",
+  alerts: "channel",
   certificates: "certificate",
   dnsAccounts: "DNS account",
   "sdwan.lines": "line",
