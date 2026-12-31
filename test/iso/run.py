@@ -691,7 +691,7 @@ def patches(con, token, first):
     code, out = con.run("umount /var/lib/ngfw-ai && sed -i '/ngfw-ai /d' /etc/fstab")
     assert code == 0 and not volumes(con), out
     s = live_update("b.live", token, con)
-    assert volumes(con), "the update did not add the new directory to the data partition"
+    assert volumes(con), "the update did not add the new directory: " + con.run("grep ngfw-ai /etc/fstab; findmnt /var/lib/ngfw-ai; ls -A /var/lib/ngfw-ai; journalctl -b -u ngfw-volumes --no-pager | cat")[1]
     assert not s["last"]["undone"] and state(s)["running"] == first + "+b.live" and "previous" in state(s), s
     code, out = con.run("dpkg-query -W ngfw; findmnt -no OPTIONS /usr | cat; ls /usr/sbin/policy-rc.d; dpkg --audit")
     assert "+b.live" in out and re.search(r"\bro\b", out) and "No such file" in out, out
