@@ -558,6 +558,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/status/bandwidths": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** What went through each bandwidth since the last commit */
+        get: operations["getBandwidthStatus"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/status/policies": {
         parameters: {
             query?: never;
@@ -2485,7 +2502,7 @@ export interface components {
             name: string;
             /**
              * Format: int64
-             * @description New connections that matched
+             * @description New connections that matched. A policy is missing where this is not known, such as when several share a port of the firewall
              */
             matches: number;
         };
@@ -2725,6 +2742,8 @@ export interface components {
             sentBytes: number;
             /** Format: int64 */
             receivedBytes: number;
+            /** @description The bandwidth that a policy gave this connection */
+            bandwidth?: string;
             /** @description Tag of the connection */
             tag?: string;
             /** @description Handled by the kernel flow table */
@@ -2795,6 +2814,8 @@ export interface components {
             from?: string;
             /** @description Zone of the destination */
             to?: string;
+            /** @description The bandwidth that a policy gives it */
+            bandwidth?: string;
             /** @description Tag that the connection ends up with */
             tag?: string;
             /** @description What happens to the traffic, in order */
@@ -2812,12 +2833,14 @@ export interface components {
             time: string;
             kind: components["schemas"]["EventKind"];
             /**
-             * @description What happened to the traffic. An alert lets it pass
+             * @description What happened to the traffic. An alert lets it pass, and continue leaves the decision to the policies below
              * @enum {string}
              */
-            action?: "allow" | "deny" | "reject" | "alert" | "block";
+            action?: "allow" | "deny" | "reject" | "continue" | "alert" | "block";
             /** @description Policy that decided about the connection. Missing when no policy matched */
             policy?: string;
+            /** @description Keyword of the policy that wrote this entry */
+            keyword?: string;
             /** @description Interface where the traffic came in */
             in?: string;
             /** @description Interface where the traffic leaves */
@@ -3460,8 +3483,18 @@ export interface components {
             tags?: components["schemas"]["Tag"][];
             /** @description Rules that tag new connections before they are translated and routed. The first match decides */
             tagging?: components["schemas"]["TagRule"][];
-            /** @description Rules for traffic between zones. The first match decides; no match is denied */
+            /** @description What happens to traffic. The first match decides; no match is denied */
             policies: components["schemas"]["Policy"][];
+            /** @description What holds between two zones where a policy says nothing else. For each setting, the first standard that has it decides */
+            standards?: components["schemas"]["Standard"][];
+            /** @description Policies to use in several places. A policy with the action apply runs them between its own zones */
+            ruleSets?: components["schemas"]["RuleSet"][];
+            /** @description Named times, such as school days, for policies that only hold then. Schedules are something else, they run actions */
+            timeRanges?: components["schemas"]["TimeRange"][];
+            /** @description Inside servers that share work. Policies send traffic to them through the reverse proxy and load balancer */
+            serverPools?: components["schemas"]["ServerPool"][];
+            /** @description Translate whole networks one to one, in both directions */
+            networkTranslations?: components["schemas"]["NetworkTranslation"][];
             /** @description Replace the sender's address, such as to share one internet address */
             sourceNat: components["schemas"]["SourceNat"][];
             /** @description Port forwarding. A policy must also allow the traffic to the inside address */
@@ -3492,6 +3525,8 @@ export interface components {
             dhcpRelay?: components["schemas"]["DhcpRelay"][];
             /** @description Traffic shaping, per internet connection. Keeps calls and games smooth while the line is full */
             shaping?: components["schemas"]["Shaping"][];
+            /** @description How much of the lines traffic gets, and what goes first when a line is full. Policies choose one of these */
+            bandwidths?: components["schemas"]["Bandwidth"][];
             /** @description Most speed that each device may use. The first match decides */
             deviceLimits?: components["schemas"]["DeviceLimit"][];
             ups?: components["schemas"]["Ups"];
@@ -4480,12 +4515,12 @@ export interface components {
             /** @description Skip this policy */
             disabled?: boolean;
             /**
-             * @description Zone where the traffic comes in
+             * @description Zone where the traffic comes in. Only with the action continue it can be empty
              * @default
              */
             from: string;
             /**
-             * @description Zone where the traffic leaves, or firewall for traffic to the firewall itself. Such policies come before the access settings of the zone
+             * @description With send-to, the zone of the servers, which can be empty. Zone where the traffic leaves, or firewall for traffic to the firewall itself. Such policies come before the access settings of the zone
              * @default
              */
             to: string;
@@ -4493,31 +4528,203 @@ export interface components {
             sources?: string[];
             /** @description Users and groups whose devices the traffic comes from. Empty means any. An unknown device never matches */
             users?: string[];
-            /** @description Address objects the traffic goes to. Empty means any */
+            /** @description Address objects the traffic goes to. Empty means any. With send-to, the addresses of the firewall that the sender uses */
             destinations?: string[];
-            /** @description Service objects. Empty means any */
+            /** @description Service objects. Empty means any. With send-to, the ports that the sender uses */
             services?: string[];
             /** @description Apps and categories of apps, on any port. Empty means any. A connection that could match gets through until its first data shows the app */
             apps?: string[];
             /** @description Tags of the traffic, one of them. Empty means any */
             tags?: string[];
+            /** @description Priority marks (DSCP) that the first packet carries, one of them. Programs and phones set these themselves. Empty means any */
+            dscp?: components["schemas"]["Dscp"][];
+            /** @description Time ranges in which this policy holds, one of them. Outside those it is skipped, and what it allowed is judged again. Empty means always */
+            during?: string[];
             /** @description Tag for the connections that match, in place of the one they have. The way out is chosen before, so use a tagging rule for that */
             setTag?: string;
             /**
-             * @description Deny drops silently, reject tells the sender
+             * @description Apply runs the policies of a rule set here and then goes on with the policies below. Deny drops silently, reject tells the sender. Continue leaves the decision to the policies below. It only sets the way out, the sender or the server, or writes to the log
              * @default deny
              * @enum {string}
              */
-            action: "allow" | "deny" | "reject";
+            action: "allow" | "deny" | "reject" | "continue" | "apply";
+            /** @description Rule set to apply here, for the action apply */
+            ruleSet?: string;
+            sendTo?: components["schemas"]["SendTo"];
+            webFirewall?: components["schemas"]["PolicyWebFirewall"];
+            wayOut?: components["schemas"]["PolicyWayOut"];
+            sender?: components["schemas"]["PolicySender"];
             /** @description Dynamic address object that remembers the source of matching traffic, a few seconds later */
             addSourceTo?: string;
             /** @description How long the source is remembered after its last matching connection. Empty means 60 */
             addSourceMinutes?: number;
             /** @description Write a log entry for each new connection */
             log?: boolean;
+            /** @description Word of your own that comes with the log entries, to find them by */
+            logKeyword?: string;
             ips?: components["schemas"]["IpsMode"];
+            /** @description Speed limit and priority for the connections that match. The first matching policy that has one decides. With the action continue it counts for whatever policy below allows them */
+            bandwidth?: string;
             /** @description Open encrypted connections, so intrusion prevention can read what is in them. Needs ips on this policy, decryption switched on, and devices that trust the certificate of this firewall */
             decrypt?: boolean;
+        };
+        /** @description Send the traffic to inside servers instead, to one address or to a pool */
+        SendTo: {
+            /** @description Inside IPv4 or IPv6 address to forward to */
+            address?: string;
+            /** @description Port at the address, such as 8080. Empty keeps the original */
+            port?: string;
+            /** @description Servers that share the work. The firewall answers for them */
+            pool?: string;
+            /**
+             * @description For a pool. https and http look at each request and can share a port by host name. tls
+             *     removes the encryption from any other protocol. tls-passthrough chooses by host name and
+             *     leaves the encryption alone. tcp forwards everything. Empty means https with a
+             *     certificate and tcp without
+             * @enum {string}
+             */
+            mode?: "https" | "http" | "tls" | "tls-passthrough" | "tcp";
+            /** @description Certificate to show */
+            certificate?: string;
+            /** @description Names it answers to, such as www.example.com or *.example.com. Empty means any */
+            hostNames?: string[];
+            /** @description Only requests below this path, such as /shop, for https and http */
+            path?: string;
+            /** @description Also listen on port 80 and send visitors to https */
+            redirectHttp?: boolean;
+        };
+        /** @description Look for attacks in the requests, such as SQL injection. Needs a pool with https or http */
+        PolicyWebFirewall: {
+            mode?: components["schemas"]["WebFirewallMode"];
+            /** @description How to look. Empty means the first level without exceptions */
+            profile?: string;
+        };
+        /** @description Send the traffic another way than the routing table says. Without destinations this is only for what the default route reaches, so other inside networks stay reachable */
+        PolicyWayOut: {
+            /** @description Next router. Leave it empty for an interface that knows its own */
+            gateway?: string;
+            /** @description Interface to leave through, for tunnels, PPPoE and DHCP */
+            interface?: string;
+            /** @description SD-WAN lines to choose from, instead of a gateway or interface. Traffic to other sites uses the tunnels over these lines. Over lines that are an interface, IPv6 traffic to the internet is only steered with strict, because its addresses belong to one provider */
+            lines?: string[];
+            /** @description Hub that all this traffic goes through, such as to use its internet connection. Without lines, all lines can carry it */
+            site?: string;
+            /**
+             * @description How to choose between the lines that are good enough. Empty means the first in the list. Share divides the connections by the weight of the lines
+             * @enum {string}
+             */
+            prefer?: "order" | "latency" | "jitter" | "loss" | "share";
+            /** @description What a line must offer. A line that does not is only used when no other does */
+            quality?: string;
+            /** @description Follow the routing table */
+            normal?: boolean;
+            /** @description Drop the traffic while this way out is down. Otherwise it follows the routing table meanwhile */
+            strict?: boolean;
+        };
+        /** @description The sender that the other side sees */
+        PolicySender: {
+            /**
+             * @description Outgoing is the address of the port where the traffic leaves, address is the one given here, keep leaves the sender as it is
+             * @enum {string}
+             */
+            use?: "outgoing" | "address" | "keep";
+            /** @description IPv4 or IPv6 address to use */
+            address?: string;
+            /** @description Outgoing also for IPv6. Only for connections that give no prefix for the inside networks, such as a backup line */
+            ipv6?: boolean;
+        };
+        RuleSet: {
+            name: components["schemas"]["Name"];
+            /** @description Free text */
+            description?: string;
+            /** @description Like the other policies. An empty zone is that of the place where the set is applied. Otherwise the policy only counts where the zones are the same */
+            policies: components["schemas"]["Policy"][];
+        };
+        TimeRange: {
+            name: components["schemas"]["Name"];
+            /** @description Free text */
+            description?: string;
+            /** @description Times of the week, in the time zone of the firewall. The range holds in each of them */
+            periods: components["schemas"]["TimePeriod"][];
+        };
+        TimePeriod: {
+            name: components["schemas"]["Name"];
+            /** @description Days on which it starts. Empty means every day */
+            days?: ("monday" | "tuesday" | "wednesday" | "thursday" | "friday" | "saturday" | "sunday")[];
+            /** @description Such as 08:00. Empty means midnight */
+            start?: string;
+            /** @description Such as 15:30. A time before the start is on the next day. Empty means midnight at the end of the day */
+            end?: string;
+        };
+        Standard: {
+            name: components["schemas"]["Name"];
+            /** @description Free text */
+            description?: string;
+            /** @description Skip this standard */
+            disabled?: boolean;
+            /** @description Zone where the traffic comes in. Empty means any */
+            from?: string;
+            /**
+             * @description Zone where the traffic leaves, or firewall for traffic to the firewall itself
+             * @default
+             */
+            to: string;
+            sender?: components["schemas"]["PolicySender"];
+            wayOut?: components["schemas"]["PolicyWayOut"];
+            ips?: components["schemas"]["IpsMode"];
+            /** @description Speed limit and priority for policies that allow traffic between these zones and have none themselves */
+            bandwidth?: string;
+            /** @description Do not log what is blocked between these zones because no policy allows it */
+            quiet?: boolean;
+            /** @description Word of your own that comes with the log entries, to find them by */
+            logKeyword?: string;
+        };
+        ServerPool: {
+            name: components["schemas"]["Name"];
+            /** @description Free text */
+            description?: string;
+            /** @description Inside servers that share the work */
+            servers: components["schemas"]["PublishedServer"][];
+            /**
+             * @description Encryption to the servers. Verify needs a certificate that Debian trusts. Empty means none
+             * @enum {string}
+             */
+            serverTls?: "none" | "verify" | "no-verify";
+            /**
+             * @description How to choose a server. Source keeps a visitor on one server by address. Empty means round-robin
+             * @enum {string}
+             */
+            balance?: "round-robin" | "least-connections" | "source";
+            /** @description Keep a visitor on one server with a cookie, for https and http */
+            sticky?: boolean;
+            /** @description Path that must answer with 2xx or 3xx, such as /health, for https and http. Empty only checks if the server accepts connections */
+            healthPath?: string;
+            /** @description Time between health checks. Empty means 5 */
+            healthSeconds?: number;
+        };
+        NetworkTranslation: {
+            name: components["schemas"]["Name"];
+            /** @description Free text */
+            description?: string;
+            /** @description Skip this translation */
+            disabled?: boolean;
+            /** @description Zone of the inside network. Empty means any */
+            from?: string;
+            /**
+             * @description Zone where the traffic leaves
+             * @default
+             */
+            to: string;
+            /**
+             * @description Network to translate one to one, such as fd00:1::/56. Each device keeps an address of its own, and can be reached under it
+             * @default
+             */
+            inside: string;
+            /**
+             * @description Network of the same size that others see instead of the inside prefix
+             * @default
+             */
+            outside: string;
         };
         SourceNat: {
             name: components["schemas"]["Name"];
@@ -4532,6 +4739,12 @@ export interface components {
              * @default
              */
             to: string;
+            /** @description Set by policies */
+            during?: string[];
+            /** @description Set by policies */
+            users?: string[];
+            /** @description Set by policies */
+            dscp?: components["schemas"]["Dscp"][];
             /** @description Address objects to translate. Empty means any */
             sources?: string[];
             /** @description Address objects the traffic goes to, after a port forward. Empty means any */
@@ -4562,6 +4775,12 @@ export interface components {
              * @default
              */
             from: string;
+            /** @description Set by policies */
+            during?: string[];
+            /** @description Set by policies */
+            users?: string[];
+            /** @description Set by policies */
+            dscp?: components["schemas"]["Dscp"][];
             /** @description Address objects of the senders. Empty means any */
             sources?: string[];
             /** @description Tags of the traffic, one of them. Empty means any */
@@ -4617,6 +4836,14 @@ export interface components {
              * @default
              */
             from: string;
+            /** @description Set by policies: zone where the routing table sends it */
+            to?: string;
+            /** @description Set by policies */
+            during?: string[];
+            /** @description Set by policies */
+            users?: string[];
+            /** @description Set by policies */
+            dscp?: components["schemas"]["Dscp"][];
             /** @description Address objects the traffic comes from. Empty means any */
             sources?: string[];
             /** @description Address objects the traffic goes to. Empty means everything that only the default route reaches, so other inside networks stay reachable */
@@ -5331,6 +5558,43 @@ export interface components {
             /** @description Turn off without deleting */
             disabled?: boolean;
         };
+        Bandwidth: {
+            name: components["schemas"]["Name"];
+            /** @description Free text */
+            description?: string;
+            /** @description Highest speed towards the side that opened the connection, in Mbit/s. Empty is not limited */
+            downloadMbit?: number;
+            /** @description Highest speed from the side that opened the connection, in Mbit/s. Empty is not limited */
+            uploadMbit?: number;
+            /**
+             * @description Together: all connections of all policies with this bandwidth share the speed. Each: every address that opens connections has the speed for itself. Empty means together
+             * @enum {string}
+             */
+            share?: "together" | "each";
+            /**
+             * @description What goes first while a shaped internet connection is full, in both directions. Low suits downloads, high suits video, highest suits calls. Empty follows the priority marks (DSCP) in the packets
+             * @enum {string}
+             */
+            priority?: "low" | "normal" | "high" | "highest";
+        };
+        BandwidthStatus: {
+            name: string;
+            /**
+             * Format: int64
+             * @description From the side that opened the connections
+             */
+            uploadBytes: number;
+            /**
+             * Format: int64
+             * @description To the side that opened the connections
+             */
+            downloadBytes: number;
+            /**
+             * Format: int64
+             * @description Dropped to hold the speed. Some are normal
+             */
+            droppedPackets: number;
+        };
         DeviceLimit: {
             name: components["schemas"]["Name"];
             /** @description Free text */
@@ -5591,10 +5855,10 @@ export interface components {
             earlyDrop?: "auto" | "off";
         };
         /**
-         * @description Look for attacks in allowed traffic. Detect only raises alerts, block also stops the connection. Needs ips enabled
+         * @description Look for attacks in allowed traffic. Detect only raises alerts, block also stops the connection. Needs ips enabled. Off is for a policy that differs from the standard between its zones
          * @enum {string}
          */
-        IpsMode: "detect" | "block";
+        IpsMode: "detect" | "block" | "off";
         App: {
             name: components["schemas"]["Name"];
             /** @description Free text */
@@ -5985,6 +6249,10 @@ export interface components {
             disabled?: boolean;
             /** @description Zones that may use this service. No policy is needed */
             from: string[];
+            /** @description Set by policies: those that refuse traffic before */
+            after?: string[];
+            /** @description Set by policies */
+            logKeyword?: string;
             /** @description Address objects that may use it. Empty means any */
             sources?: string[];
             /** @description Address of the firewall it is offered on. Empty means any */
@@ -6032,8 +6300,10 @@ export interface components {
             log?: boolean;
             protection?: components["schemas"]["WebFirewallProtection"];
         };
-        /** @description Looks for attacks in requests to published services. Each service chooses its own protection */
+        /** @description Looks for attacks in requests to web servers. Policies choose which requests, how strict and with which exceptions */
         WebFirewall: {
+            /** @description Ways to look for attacks, for use in policies */
+            profiles?: components["schemas"]["WebFirewallProfile"][];
             /**
              * @description What happens to requests while the inspection starts or is down. With deny, visitors of protected services get an error. Empty means allow
              * @default allow
@@ -6054,6 +6324,17 @@ export interface components {
         /** @description Look for attacks in the requests, such as SQL injection, for https and http */
         WebFirewallProtection: {
             mode?: components["schemas"]["WebFirewallMode"];
+            /** @description How suspicious to be. Each level finds more attacks and also stops more normal requests. Empty means 1 */
+            level?: number;
+            /** @description Applications that run there, for their ready-made exceptions */
+            apps?: components["schemas"]["WebFirewallApp"][];
+            /** @description Normal requests that were taken for an attack */
+            exceptions?: components["schemas"]["WebFirewallRuleException"][];
+        };
+        WebFirewallProfile: {
+            name: components["schemas"]["Name"];
+            /** @description Free text */
+            description?: string;
             /** @description How suspicious to be. Each level finds more attacks and also stops more normal requests. Empty means 1 */
             level?: number;
             /** @description Applications that run there, for their ready-made exceptions */
@@ -7061,6 +7342,27 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["InterfaceStatus"][];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    getBandwidthStatus: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The bandwidths that policies use */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BandwidthStatus"][];
                 };
             };
             default: components["responses"]["Error"];

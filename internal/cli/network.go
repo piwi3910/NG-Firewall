@@ -37,7 +37,7 @@ var policyTestSettings = []setting{
 	{word: "protocol", help: "Protocol", values: []string{"tcp", "udp", "icmp"}},
 	{word: "port", help: "Destination port"},
 	{word: "interface", help: "Where it comes in. Without it, the route to the sender decides", refs: "interfaces"},
-	{word: "priority", help: "Priority in the packets (DSCP), such as ef, for tagging rules that ask for one"},
+	{word: "priority", help: "Priority in the packets (DSCP), such as ef, for policies and tagging rules that ask for one"},
 	{word: "draft", help: "Use the draft instead of the running configuration", alone: true},
 }
 

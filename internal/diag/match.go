@@ -217,13 +217,16 @@ func Policy(c model.Config, contents objects.Contents, sys System, q Question) (
 		return len(model.List(users)) == 0 || isUser(c, contents, api.Policy{Name: model.PolicyOf(name), Users: users}, q)
 	}
 	now := time.Now()
+	prioritized := func(l *[]api.Dscp) bool {
+		return len(model.List(l)) == 0 || slices.Contains(*l, api.Dscp(q.Dscp)) || q.Dscp == "" && slices.Contains(*l, api.DscpCs0)
+	}
 	if !hop.Local {
 		way = chooseWay(c, sys, func(r api.PolicyRoute) bool {
-			return (r.From == from || r.From == "") && (model.Str(r.To) == "" || *r.To == zoneOf(hop.Interface)) && sender(r.Name, r.Users) && model.Holds(c, r.During, now) && tagged(r.Tags) && sends(r.Sources) && within(r.Destinations, dst) && serves(c, model.List(r.Services), q.Protocol, port)
+			return (r.From == from || r.From == "") && (model.Str(r.To) == "" || *r.To == zoneOf(hop.Interface)) && sender(r.Name, r.Users) && model.Holds(c, r.During, now) && tagged(r.Tags) && prioritized(r.Dscp) && sends(r.Sources) && within(r.Destinations, dst) && serves(c, model.List(r.Services), q.Protocol, port)
 		}, dst)
 	}
 	for _, r := range c.DestinationNat {
-		if model.Bool(r.Disabled) || !tagged(r.Tags) || r.From != from || !sender(r.Name, r.Users) || !model.Holds(c, r.During, now) || string(r.Protocol) != q.Protocol || strings.Contains(r.Target, ":") != dst.Is6() {
+		if model.Bool(r.Disabled) || !tagged(r.Tags) || !prioritized(r.Dscp) || r.From != from || !sender(r.Name, r.Users) || !model.Holds(c, r.During, now) || string(r.Protocol) != q.Protocol || strings.Contains(r.Target, ":") != dst.Is6() {
 			continue
 		}
 		if !model.Forwards(c, r, port) || !sends(r.Sources) {
@@ -261,6 +264,9 @@ func Policy(c model.Config, contents objects.Contents, sys System, q Question) (
 	mismatch := func(p api.Policy) (why []string) {
 		if !tagged(p.Tags) {
 			why = append(why, "tag")
+		}
+		if !prioritized(p.Dscp) {
+			why = append(why, "priority mark, because it only looks at "+strings.Join(marksOf(p.Dscp), " or "))
 		}
 		if !sends(p.Sources) {
 			why = append(why, "source")
@@ -346,8 +352,15 @@ func Policy(c model.Config, contents objects.Contents, sys System, q Question) (
 				step("Policy %s does not match: %s", p.Name, strings.Join(why, ", "))
 				continue
 			}
+			if n := model.Str(p.Bandwidth); n != "" && res.Bandwidth == nil && to != model.Firewall {
+				res.Bandwidth = &n
+				step("Policy %s gives it the bandwidth %s", p.Name, n)
+			}
 			if p.Action == api.PolicyActionContinue {
-				step("Policy %s writes it to the log and leaves the decision to the policies below", p.Name)
+				if model.Bool(p.Log) {
+					step("Policy %s writes it to the log", p.Name)
+				}
+				step("Policy %s leaves the decision to the policies below", p.Name)
 				continue
 			}
 			step("Policy %s matches", p.Name)
@@ -362,7 +375,7 @@ func Policy(c model.Config, contents objects.Contents, sys System, q Question) (
 			if p.Action == "allow" {
 				sourceNat(c, func(r api.SourceNat) bool {
 					// The hardware address is gone when the packet leaves.
-					return within(r.Sources, q.Source) && within(r.Destinations, dst) && serves(c, model.List(r.Services), q.Protocol, port) && tagged(r.Tags) && sender(r.Name, r.Users) && model.Holds(c, r.During, now)
+					return within(r.Sources, q.Source) && within(r.Destinations, dst) && serves(c, model.List(r.Services), q.Protocol, port) && tagged(r.Tags) && prioritized(r.Dscp) && sender(r.Name, r.Users) && model.Holds(c, r.During, now)
 				}, step, from, to, q.Source)
 			}
 			_, _ = decide(string(p.Action), "Policy %s decides: %s", p.Name, p.Action)
@@ -414,6 +427,14 @@ func Policy(c model.Config, contents objects.Contents, sys System, q Question) (
 		step("What is blocked between these zones does not go to the log")
 	}
 	return decide("deny", "No policy from %s to %s matches, so it is denied", from, to)
+}
+
+func marksOf(l *[]api.Dscp) []string {
+	var out []string
+	for _, d := range model.List(l) {
+		out = append(out, string(d))
+	}
+	return out
 }
 
 // listener finds the listener of published services that gets a connection, with

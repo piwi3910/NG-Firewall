@@ -157,8 +157,12 @@ func (n *nft) decrypt(zones map[string]api.Zone) {
 			}
 		}
 		n.line("  chain decrypt_%s_to_%s {", k.from, k.to)
-		for _, p := range ps {
-			n.line("    %sjump d_policy_%s", during(p.During), p.Name)
+		for _, p := range n.c.Policies {
+			if slices.ContainsFunc(ps, func(o api.Policy) bool { return o.Name == p.Name }) {
+				n.line("    %sjump d_policy_%s", during(p.During), p.Name)
+			} else if k.about(p) && p.Action == api.PolicyActionContinue && model.PolicyBandwidth(n.c, p) != 0 && len(model.List(p.Apps)) == 0 {
+				n.line("    %sjump b_policy_%s", during(p.During), p.Name)
+			}
 		}
 		for _, r := range byAppBefore {
 			n.line("    %s", r)
@@ -184,7 +188,7 @@ func (n *nft) decrypt(zones map[string]api.Zone) {
 				verdict = n.redirect(p)
 			}
 			n.line("  chain %s {", n.gate(p, "d_"))
-			n.line("%s", "    "+strings.Join(n.match(p.Sources, p.Destinations, p.Services, n.tagged(p.Tags)+verdict), "\n    "))
+			n.line("%s", "    "+strings.Join(marked(p.Dscp, n.match(p.Sources, p.Destinations, p.Services, n.tagged(p.Tags)+verdict)), "\n    "))
 			n.line("  }")
 		}
 	}
@@ -235,12 +239,11 @@ func (n *nft) redirect(p api.Policy) string {
 	v := fmt.Sprintf("counter name policy_%s ", p.Name)
 	v += fmt.Sprintf(`log prefix "%s %s %s" group %d snaplen 128 `, kind, p.Name, p.Action, LogGroup)
 	v += setTag(n.c, p.SetTag) + fmt.Sprintf("ct mark set ct mark and 0x%08x or 0x%08x ", ^uint32(markMask), marks[mode])
-	if model.Str(p.AddSourceTo) == "" {
+	if model.Str(p.AddSourceTo) == "" && model.PolicyBandwidth(n.c, p) == 0 {
 		return v + fmt.Sprintf("meta l4proto tcp redirect to :%d", decryptPorts[mode])
 	}
 	n.line("  chain d_matched_%s {", p.Name)
-	n.line("    update @%s { ip saddr }", LearnSet(true, p.Name))
-	n.line("    update @%s { ip6 saddr }", LearnSet(false, p.Name))
+	n.matched(p)
 	n.line("    %smeta l4proto tcp redirect to :%d", v, decryptPorts[mode])
 	n.line("  }")
 	return "goto d_matched_" + p.Name

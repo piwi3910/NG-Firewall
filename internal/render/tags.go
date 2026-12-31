@@ -103,10 +103,8 @@ func (n *nft) tagging(zones map[string]api.Zone) {
 				in = "iifname " + quoted(z.Interfaces) + " "
 			}
 			verdict := setTag(n.c, &r.Tag) + "return"
-			for _, m := range n.match(r.Sources, r.Destinations, r.Services, verdict) {
-				for _, d := range dscpMatches(r.Dscp, m) {
-					n.line("    %s%s%s", in, d, m)
-				}
+			for _, m := range marked(r.Dscp, n.match(r.Sources, r.Destinations, r.Services, verdict)) {
+				n.line("    %s%s", in, m)
 			}
 		}
 		n.line("  }")
@@ -131,7 +129,8 @@ func (n *nft) tagging(zones map[string]api.Zone) {
 	}
 	if ts := prioritized(n.c); len(ts) > 0 {
 		n.line("  chain tag_priority {")
-		n.line("    type filter hook postrouting priority mangle; policy accept;")
+		// After source NAT, which can depend on the priority that came in.
+		n.line("    type filter hook postrouting priority srcnat + 10; policy accept;")
 		if model.Accelerates(n.c) {
 			n.line("    %saccept", lineSide) // the other firewall knows these by their priority
 		}
@@ -142,6 +141,17 @@ func (n *nft) tagging(zones map[string]api.Zone) {
 		}
 		n.line("  }")
 	}
+}
+
+// marked puts the match for priorities before every rule.
+func marked(l *[]api.Dscp, rules []string) []string {
+	var out []string
+	for _, r := range rules {
+		for _, d := range dscpMatches(l, r) {
+			out = append(out, d+r)
+		}
+	}
+	return out
 }
 
 // dscpMatches writes the matches of priorities for a rule that starts with m.

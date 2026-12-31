@@ -210,6 +210,7 @@ func ruleset(c model.Config, contents objects.Contents, steer Steering, guests [
 	n.accelerate()
 	n.input(zones)
 	n.limits(zones)
+	n.bandwidths(zones)
 	n.forward(zones, len(fastPath) > 0)
 	n.nat(zones)
 	n.dns64Filter()
@@ -476,6 +477,7 @@ func (n *nft) forward(zones map[string]api.Zone, fastPath bool) {
 		n.line("    jump limit_up")
 		n.line("    jump limit_down")
 	}
+	n.useBandwidth()
 	modes := model.IpsModes(n.c)
 	identify := model.IdentifiesApps(n.c)
 	offload := n.notAcross() + "ct state established "
@@ -489,6 +491,7 @@ func (n *nft) forward(zones map[string]api.Zone, fastPath bool) {
 	if limited {
 		offload += unlimited
 	}
+	offload += n.noBandwidth()
 	offload += "meta l4proto { tcp, udp } "
 	if fastPath && len(n.paths) == 0 {
 		n.line("    %sflow add @fast", offload)
@@ -511,25 +514,7 @@ func (n *nft) forward(zones map[string]api.Zone, fastPath bool) {
 	n.line("    icmpv6 type { nd-neighbor-solicit, nd-neighbor-advert, nd-router-solicit, nd-router-advert, nd-redirect } drop")
 	n.fromLink()
 	var decide []string
-	if len(pairs) > 0 {
-		m := map[string][]string{}
-		for _, k := range pairs {
-			for _, a := range zones[k.from].Interfaces {
-				in := "iifname"
-				if n.vrfOf[a] != "" {
-					in = "meta sdifname"
-				}
-				for _, b := range n.waysInto(zones[k.to]) {
-					m[in] = append(m[in], fmt.Sprintf(`"%s" . "%s" : jump from_%s_to_%s`, a, b, k.from, k.to))
-				}
-			}
-		}
-		for _, in := range []string{"iifname", "meta sdifname"} {
-			if len(m[in]) > 0 {
-				decide = append(decide, fmt.Sprintf("%s . oifname vmap { %s }", in, strings.Join(m[in], ", ")))
-			}
-		}
-	}
+	decide = append(decide, n.between(zones, pairs, "")...)
 	decide = append(decide, "limit rate 10/second burst 20 packets "+logTo(true, "", api.EventActionDeny))
 	n.line("    %s", strings.Join(decide, "\n    "))
 	n.line("  }")
@@ -539,6 +524,38 @@ func (n *nft) forward(zones map[string]api.Zone, fastPath bool) {
 	}
 	n.inspect(modes)
 	n.policies(pairs)
+}
+
+// between writes the jumps to the chains of pairs. Their names start with prefix.
+func (n *nft) between(zones map[string]api.Zone, pairs []pair, prefix string) []string {
+	m := map[string][]string{}
+	for _, k := range pairs {
+		for _, a := range zones[k.from].Interfaces {
+			in := "iifname"
+			if n.vrfOf[a] != "" {
+				in = "meta sdifname"
+			}
+			for _, b := range n.waysInto(zones[k.to]) {
+				m[in] = append(m[in], fmt.Sprintf(`"%s" . "%s" : jump %sfrom_%s_to_%s`, a, b, prefix, k.from, k.to))
+			}
+		}
+	}
+	var out []string
+	for _, in := range []string{"iifname", "meta sdifname"} {
+		if len(m[in]) > 0 {
+			out = append(out, fmt.Sprintf("%s . oifname vmap { %s }", in, strings.Join(m[in], ", ")))
+		}
+	}
+	return out
+}
+
+// matched writes what else happens with a connection that p matches.
+func (n *nft) matched(p api.Policy) {
+	if model.Str(p.AddSourceTo) != "" {
+		n.line("    update @%s { ip saddr }", LearnSet(true, p.Name))
+		n.line("    update @%s { ip6 saddr }", LearnSet(false, p.Name))
+	}
+	n.setBandwidth(p)
 }
 
 // policies writes the chains of the policies between the zones of pairs.
@@ -573,12 +590,13 @@ func (n *nft) policies(pairs []pair) {
 			n.dnsPorts = dnsPorts(n.c)
 		}
 		verdict := n.verdict(p)
-		if model.Str(p.AddSourceTo) != "" {
+		if model.Str(p.AddSourceTo) != "" || model.PolicyBandwidth(n.c, p) != 0 {
 			// A separate chain, so a full set does not stop the verdict.
 			n.line("  chain matched_%s {", p.Name)
-			n.line("    update @%s { ip saddr }", LearnSet(true, p.Name))
-			n.line("    update @%s { ip6 saddr }", LearnSet(false, p.Name))
-			n.line("    %s", verdict)
+			n.matched(p)
+			if verdict != "" {
+				n.line("    %s", verdict)
+			}
 			n.line("  }")
 			verdict = "goto matched_" + p.Name
 		}
@@ -590,7 +608,7 @@ func (n *nft) policies(pairs []pair) {
 			verdict = "goto app_" + p.Name
 		}
 		n.line("  chain %s {", n.userGate(p))
-		n.line("%s", "    "+strings.Join(n.match(p.Sources, p.Destinations, p.Services, n.tagged(p.Tags)+verdict), "\n    "))
+		n.line("%s", "    "+strings.Join(marked(p.Dscp, n.match(p.Sources, p.Destinations, p.Services, n.tagged(p.Tags)+verdict)), "\n    "))
 		n.line("  }")
 	}
 }
@@ -605,6 +623,9 @@ var verdicts = map[api.PolicyAction]string{
 // a policy end here.
 func (n *nft) verdict(p api.Policy) string {
 	if p.Action == api.PolicyActionContinue {
+		if !model.Bool(p.Log) {
+			return ""
+		}
 		return fmt.Sprintf(`log prefix "%s %s %s" group %d snaplen 128`, NotePrefix, p.Name, p.Action, LogGroup)
 	}
 	v, end := setTag(n.c, p.SetTag), verdicts[p.Action]
@@ -813,7 +834,7 @@ func (n *nft) nat(zones map[string]api.Zone) {
 			if a := model.Str(r.Address); a != "" {
 				dst = ip + " daddr " + a
 			}
-			for _, m := range each(fromUsers(r.Name, r.Users, true), n.match(r.Sources, nil, nil, "")) {
+			for _, m := range marked(r.Dscp, each(fromUsers(r.Name, r.Users, true), n.match(r.Sources, nil, nil, ""))) {
 				if otherFamily(m, ip == "ip") {
 					continue
 				}
@@ -894,14 +915,14 @@ func (n *nft) nat(zones map[string]api.Zone) {
 				}
 				sources = each(fromUsers(r.Name, r.Users, false)[i:i+1], sources)
 			}
-			services := n.services(model.List(r.Services))
+			services, priority := n.services(model.List(r.Services)), dscpMatches(r.Dscp, ip+" ")[0]
 			for _, f := range from {
 				if !v4 && strings.Contains(f, "ip saddr") {
 					continue
 				}
 				for _, s := range sources {
 					for _, svc := range services {
-						n.line("    %soifname %s meta nfproto %s %s%s%s%s%s", f, quoted(z.Interfaces), family, s, svc, during(r.During), n.tagged(r.Tags), action)
+						n.line("    %soifname %s meta nfproto %s %s%s%s%s%s", f, quoted(z.Interfaces), family, s+priority, svc, during(r.During), n.tagged(r.Tags), action)
 					}
 				}
 			}

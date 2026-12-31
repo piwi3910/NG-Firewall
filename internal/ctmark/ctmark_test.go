@@ -32,7 +32,7 @@ func TestReadsMark(t *testing.T) {
 func TestAsksForConnection(t *testing.T) {
 	for _, a := range []string{"192.0.2.1:1", "[2001:db8::1]:1"} {
 		p := netip.MustParseAddrPort(a)
-		if b := ask(ctReply, p, p); int(binary.NativeEndian.Uint32(b)) != len(b) || len(b)%4 != 0 {
+		if b := ask(ctReply, unix.IPPROTO_TCP, p, p); int(binary.NativeEndian.Uint32(b)) != len(b) || len(b)%4 != 0 {
 			t.Errorf("%s: %d bytes: %x", a, len(b), b)
 		}
 	}

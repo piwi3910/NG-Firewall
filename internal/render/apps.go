@@ -83,7 +83,8 @@ func (n *nft) identify(decide []string) {
 	n.line("    queue flags bypass to %d", classify.Queue+1)
 	n.line("  }")
 	n.line("  chain app_known {")
-	n.line("    ct mark set ct mark and 0x%08x or 0x%08x", ^uint32(appMask), appRefused)
+	// The policies also choose the bandwidth again, now that they know the app.
+	n.line("    ct mark set ct mark and 0x%08x or 0x%08x", ^uint32(appMask|model.BandwidthMask), appRefused)
 	n.line("    %s", strings.Join(append(decide, "drop"), "\n    "))
 	n.line("  }")
 	n.line("  chain refuse {")

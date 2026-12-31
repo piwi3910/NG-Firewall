@@ -35,14 +35,16 @@ func Made(name string) bool { return strings.ContainsAny(name, "/.") }
 
 // HasParts reports whether p does more than to decide.
 func HasParts(p api.Policy) bool {
-	return p.SendTo != nil || p.Sender != nil || p.WayOut != nil || p.WebFirewall != nil || p.Action == api.PolicyActionContinue
+	return p.SendTo != nil || p.Sender != nil || p.WayOut != nil || p.WebFirewall != nil || Str(p.Bandwidth) != "" || p.Action == api.PolicyActionContinue
 }
 
 func unified(c Config) bool {
 	return len(List(c.NetworkTranslations)) > 0 ||
-		slices.ContainsFunc(List(c.Standards), func(s api.Standard) bool { return s.Sender != nil || s.WayOut != nil || s.Ips != nil }) ||
+		slices.ContainsFunc(List(c.Standards), func(s api.Standard) bool {
+			return s.Sender != nil || s.WayOut != nil || s.Ips != nil || s.Bandwidth != nil
+		}) ||
 		slices.ContainsFunc(c.Policies, func(p api.Policy) bool {
-			return p.SendTo != nil || p.Sender != nil || p.WayOut != nil || p.WebFirewall != nil || p.Ips != nil && *p.Ips == api.IpsModeOff || p.Action == api.PolicyActionContinue && !Bool(p.Log)
+			return p.SendTo != nil || p.Sender != nil || p.WayOut != nil || p.WebFirewall != nil || p.Ips != nil && *p.Ips == api.IpsModeOff || p.Action == api.PolicyActionContinue && !onList(p)
 		})
 }
 
@@ -88,7 +90,7 @@ func withPolicies(c Config) Config {
 	c.Services = slices.Concat(c.Services, l.services)
 	var rest []api.Standard
 	for _, s := range List(c.Standards) {
-		if s.Sender, s.WayOut, s.Ips = nil, nil, nil; s.Quiet != nil || s.LogKeyword != nil {
+		if s.Sender, s.WayOut, s.Ips, s.Bandwidth = nil, nil, nil, nil; s.Quiet != nil || s.LogKeyword != nil {
 			rest = append(rest, s)
 		}
 	}
@@ -118,6 +120,13 @@ func (l *lowering) policy(i int, p api.Policy) {
 		plain.Ips = nil
 	} else if p.Ips == nil && std != nil && p.Action == api.PolicyActionAllow && p.To != Firewall {
 		plain.Ips = std
+	}
+	if Str(p.Bandwidth) == "" && p.Action == api.PolicyActionAllow && p.To != Firewall {
+		zones := p
+		zones.To = ServersZone(l.c, p)
+		if s := standardFor(l.c, zones, func(s api.Standard) bool { return Str(s.Bandwidth) != "" }); s != nil {
+			plain.Bandwidth = s.Bandwidth
+		}
 	}
 	switch s := p.SendTo; {
 	case s != nil && Str(s.Pool) != "":
@@ -152,11 +161,14 @@ func (l *lowering) policy(i int, p api.Policy) {
 		}
 		l.senders = append(l.senders, sourceNat(senderFor(plain), sender))
 	}
-	// Policies that go on stay in the list only to write to the log.
-	if p.Action != api.PolicyActionContinue || Bool(p.Log) {
+	if p.Action != api.PolicyActionContinue || onList(p) {
 		l.policies = append(l.policies, plain)
 	}
 }
+
+// onList reports whether a policy that goes on stays in the list, because it
+// writes to the log or sets the bandwidth.
+func onList(p api.Policy) bool { return Bool(p.Log) || Str(p.Bandwidth) != "" }
 
 // active leaves out the policies that are off.
 func active(ps []api.Policy) []api.Policy {
@@ -194,7 +206,7 @@ func (l *lowering) standardIps(p api.Policy) *api.IpsMode {
 }
 
 func routeFor(p api.Policy, to string) api.PolicyRoute {
-	r := api.PolicyRoute{Name: p.Name, Description: p.Description, Disabled: p.Disabled, From: p.From, Sources: p.Sources, Destinations: p.Destinations, Services: p.Services, Tags: p.Tags, Users: p.Users, During: p.During}
+	r := api.PolicyRoute{Name: p.Name, Description: p.Description, Disabled: p.Disabled, From: p.From, Sources: p.Sources, Destinations: p.Destinations, Services: p.Services, Tags: p.Tags, Dscp: p.Dscp, Users: p.Users, During: p.During}
 	if to != "" {
 		r.To = &to
 	}
@@ -202,7 +214,7 @@ func routeFor(p api.Policy, to string) api.PolicyRoute {
 }
 
 func senderFor(p api.Policy) api.SourceNat {
-	s := api.SourceNat{Name: p.Name, Description: p.Description, Disabled: p.Disabled, To: p.To, Sources: p.Sources, Destinations: p.Destinations, Services: p.Services, Tags: p.Tags, Users: p.Users, During: p.During}
+	s := api.SourceNat{Name: p.Name, Description: p.Description, Disabled: p.Disabled, To: p.To, Sources: p.Sources, Destinations: p.Destinations, Services: p.Services, Tags: p.Tags, Dscp: p.Dscp, Users: p.Users, During: p.During}
 	if p.From != "" {
 		s.From = &p.From
 	}
@@ -310,7 +322,7 @@ func (l *lowering) forward(p api.Policy, plain *api.Policy) bool {
 		l.services = append(l.services, api.Service{Name: name, Protocol: api.ServiceProtocol(proto), Ports: &to})
 		inside = append(inside, name)
 		for _, a := range addrs {
-			d := api.DestinationNat{Name: p.Name, Description: p.Description, Disabled: p.Disabled, From: p.From, Sources: p.Sources, Tags: p.Tags, Users: p.Users, During: p.During,
+			d := api.DestinationNat{Name: p.Name, Description: p.Description, Disabled: p.Disabled, From: p.From, Sources: p.Sources, Tags: p.Tags, Dscp: p.Dscp, Users: p.Users, During: p.During,
 				Protocol: api.DestinationNatProtocol(proto), Port: port, Target: target.String(), TargetPort: p.SendTo.Port}
 			if n++; n > 1 {
 				d.Name = p.Name + "/" + strconv.Itoa(n)
