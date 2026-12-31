@@ -15,10 +15,12 @@ import (
 	"time"
 )
 
-// Who asks too often is shut out for a day.
+// A line that is down for a moment must not leave the firewall without a scanner
+// for long. Who asks too often is shut out for a day, but freshclam remembers
+// that and does not ask then.
 const (
-	firstWait = time.Minute
-	maxWait   = time.Hour
+	firstWait = 30 * time.Second
+	maxWait   = 5 * time.Minute
 )
 
 // complete reports whether dir has both large lists.

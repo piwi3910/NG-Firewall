@@ -333,6 +333,11 @@ def scanner(con, token, state):
     kubectl = "/usr/lib/ngfw/platform/kubectl --kubeconfig /var/lib/ngfw-platform/admin.yaml -n ngfw-system "
     said = lambda container: con.run(kubectl + f"logs deploy/antivirus -c {container} --tail=60")[1]
     wait("the module to be off", lambda: state()["antivirus"]["state"] == "off", 60)
+    # Notes when the internet is away, for the firewall and for this machine.
+    line = """while :; do echo "$(date +%T)" "$(ip route show default | head -1)" $(for a in 1.1.1.1 104.17.196.15 140.82.121.4; do timeout 4 bash -c "</dev/tcp/$a/443" 2>/dev/null && echo $a yes || echo $a no; done); sleep 5; done"""
+    con.run(f"systemd-run --collect --expand-environment=no --unit=line-test sh -c '{line} >/run/line-test'")
+    with open(W("line-test"), "w") as f:
+        beside = subprocess.Popen(["sh", "-c", line], stdout=f, start_new_session=True)
     change(token, on)
     start = time.time()
     status = lambda: api("GET", "/status/antivirus", token=token)
@@ -341,7 +346,7 @@ def scanner(con, token, state):
     # Nothing else is an excuse, such as a name that is not found.
     refused = lambda: re.search(r"no signatures yet", out := said("first-signatures")) and re.search(r"\b(403|429)\b|cool-down|rate limit", out)
     try:
-        wait("the malware scanner", lambda: status()["ready"] or time.sleep(9) or refused(), 420)
+        wait("the malware scanner", lambda: status()["ready"] or time.sleep(9) or refused(), 600)
         if not status()["ready"]:
             print("the malware scanner has no signatures, because their server refused:", said("first-signatures"), flush=True)
             assert state()["antivirus"]["state"] == "starting", state()
@@ -355,10 +360,16 @@ def scanner(con, token, state):
         assert con.run("systemctl is-active ngfw-decrypt")[0] == 0, "nothing gives files to the scanner"
     except (RuntimeError, AssertionError):
         print(state(), status(), said("first-signatures"), said("scanner"), flush=True)
-        print(con.run(kubectl + "get pods; " + kubectl + "describe pods | tail -40")[1], flush=True)
+        print(con.run(kubectl + "get pods; " + kubectl + "describe pods | tail -12")[1], flush=True)
+        with open(W("line-test")) as f:
+            print("internet of this machine:", f.read(), sep="\n", flush=True)
+        print("internet of the firewall:", con.run("cat /run/line-test; ip rule; ip route get 1.1.1.1; free -m")[1], sep="\n", flush=True)
         # Whether the firewall finds names at all.
         print(con.run("cat /etc/resolv.conf; getent ahosts database.clamav.net; systemctl status ngfw-own-dns ngfw-unbound ngfw-dnsmasq --no-pager -n 5; timeout 5 openssl s_client -brief -connect 9.9.9.9:853 </dev/null 2>&1 | head -5")[1], flush=True)
         raise
+    finally:
+        os.killpg(beside.pid, signal.SIGTERM)
+        con.run("systemctl stop line-test")
     change(token, off)
     wait("the end of the malware scanner", lambda: con.run("pgrep -af 'k3s|containerd|/pause|[c]lamd|[f]reshclam|[f]irst-signatures|ngfw-decrypt'; systemctl is-active ngfw-containers")[1].split() == ["inactive"], 90)
 
