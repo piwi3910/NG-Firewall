@@ -1,17 +1,18 @@
+import { Link } from "react-router";
 import { useQuery } from "@tanstack/react-query";
 import { Download } from "lucide-react";
-import { type FormEvent, useState } from "react";
-import { base, client, samePath, take, useAction, useDraft, useEdit } from "../api";
+import { base, client, take, useAction, useDraft } from "../api";
+import { Feature, turn } from "../feature";
 import { CollectionPage, Words } from "../collection";
-import { type Field, Input, type Item } from "../form";
+import type { Field } from "../form";
 import { bytes, Button, Cell, duration, Notice, PageHead, Panel, Table, Tag, when } from "../ui";
 import { descriptionField, nameColumn, nameField, names } from "./collections";
 import { fixedObjects, people } from "../objects";
 import { live as onFirewall } from "../scope";
+import { Section } from "./system";
 
 
 const settings: Field[] = [
-  { key: "enabled", label: "Run the bastion", type: "check" },
   { key: "from", label: "Zones that may connect", type: "list", only: true, options: names("zones") },
   { key: "sources", label: "Only these addresses", type: "list", only: true, options: names("addresses"), help: "Address objects. Empty means any address in those zones" },
   { key: "port", label: "Port", type: "number", placeholder: "2222" },
@@ -34,42 +35,6 @@ const serverFields: Field[] = [
 ];
 
 const kinds = { shell: "shell", command: "command", files: "file transfer", tunnel: "passing through" };
-
-function Settings() {
-  const { data } = useDraft();
-  const edit = useEdit();
-  const [item, setItem] = useState<Item | null>(null);
-  if (!data) return null;
-  const now = item ?? ((data.config.bastion ?? {}) as Item);
-  const save = (e: FormEvent) => {
-    e.preventDefault();
-    const kept = Object.fromEntries(Object.entries(now).filter(([, v]) => v !== "" && v !== undefined));
-    void edit.mutateAsync((c) => void (c.bastion = kept)).then(() => setItem(null), () => {});
-  };
-  return (
-    <Panel title="Settings">
-      <form className="max-w-2xl space-y-5 p-5" onSubmit={save}>
-        {edit.error && <Notice tone="bad">{edit.error.message}</Notice>}
-        {settings.map((f) => (
-          <Input
-            key={f.key}
-            field={f}
-            item={now}
-            config={data.config}
-            onChange={(v) => setItem({ ...now, [f.key]: v })}
-            problems={data.problems.filter((p) => samePath(p.path, ["bastion", f.key])).map((p) => p.message)}
-          />
-        ))}
-        <div className="flex justify-end gap-2">
-          {item && <Button onClick={() => setItem(null)}>Undo</Button>}
-          <Button look="main" type="submit" disabled={!item || edit.isPending}>
-            Save to draft
-          </Button>
-        </div>
-      </form>
-    </Panel>
-  );
-}
 
 function Live() {
   const s = useQuery({ queryKey: ["bastion"], queryFn: () => take(client.GET("/status/bastion")), refetchInterval: 5000, enabled: onFirewall });
@@ -172,12 +137,29 @@ function Recordings() {
 }
 
 export function Bastion() {
+  const draft = useDraft();
+  if (!draft.data) return <p className="text-soft">{draft.error?.message ?? "Loading…"}</p>;
+  const { config } = draft.data;
   return (
     <>
-      <PageHead title="SSH bastion" about="One place to sign in with SSH and go on to the servers inside. People use their own account of this firewall, and never see the password or key of a server." />
+      <PageHead title="SSH bastion" about="A jump host: one place to sign in with SSH and go on to the servers inside. People use their own account of this firewall, and never see the password or key of a server." />
       <div className="mb-10 space-y-5">
+        <Feature
+          title="SSH bastion"
+          part="bastion"
+          value={config.bastion?.enabled ? "on" : "off"}
+          modes={[
+            { value: "off", label: "Off", about: "Nobody can connect, and nothing runs." },
+            { value: "on", label: "On", about: `People connect with SSH to port ${config.bastion?.port ?? 2222} of this firewall and go on to the servers below.` },
+          ]}
+          onChange={(c, v) => turn(c, "bastion", v === "on")}
+        >
+          <p className="text-sm text-soft">
+            Then choose the zones that may connect, add servers and say who may use them. People sign in with their <Link to="/users">user</Link> of this firewall.
+          </p>
+        </Feature>
         {onFirewall && <Live />}
-        <Settings />
+        <Section config={config} part={{ key: "bastion", title: "Settings", fields: settings }} />
       </div>
       <CollectionPage
         name="sshServers"

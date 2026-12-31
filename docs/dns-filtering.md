@@ -6,11 +6,11 @@ it on, and uses nothing until then.
 
 === "Web interface"
 
-    1. **Firewall › DNS filtering**: turn on **Filter names**. **Save to draft** and commit.
-    2. When the filter runs, its own screens appear below on the same page, under **Lists, categories and questions**. Choose there what to
+    1. **Firewall › DNS filtering**: choose **On** under **DNS filtering (Nexora)** and commit. The page shows when it runs, usually after one to two minutes.
+    2. When the filter runs, its own screens appear below on the same page, under **Nexora: lists, categories and questions**. Choose there what to
        block for whom, and add lists and groups of devices. A change in them works at once, without a commit.
 
-    ![Settings of DNS filtering](images/gui/dns-filtering/dns-filtering~settings.png)
+    ![The switch of DNS filtering](images/gui/dns-filtering/dns-filtering~dns-filtering-nexora.png)
 
 === "Command line"
 

@@ -1,5 +1,6 @@
 import { useQuery } from "@tanstack/react-query";
 import { client, type Config, take, useDraft, useEdit, useRights } from "../api";
+import { Feature, turn } from "../feature";
 import type { Field } from "../form";
 import { scope, live as onFirewall } from "../scope";
 import { Cell, Check, Notice, PageHead, Panel, Table, Tag, when } from "../ui";
@@ -9,7 +10,6 @@ import { Section } from "./system";
 const useFeeds = () => useQuery({ queryKey: ["threat-feeds"], queryFn: () => take(client.GET("/threat-feeds")), staleTime: Number.POSITIVE_INFINITY });
 
 const settings: Field[] = [
-  { key: "enabled", label: "Block dangerous addresses", type: "check" },
   {
     key: "zones",
     label: "Zones where the internet comes in",
@@ -89,12 +89,26 @@ export function Threats() {
   const s = scope.kind === "shared" ? undefined : live.data;
   return (
     <>
-      <PageHead title="Threat blocking" about="Drops traffic from and to addresses on public lists of attackers and criminals, before any policy looks at it." />
+      <PageHead title="Threat blocking" about="Threat feeds, also called IP reputation: drops traffic from and to addresses on public lists of attackers and criminals, before any policy looks at it." />
       <div className="mb-4 space-y-2 empty:hidden">
         {edit.error && <Notice tone="bad">{edit.error.message}</Notice>}
         {live.error && scope.kind !== "shared" && <Notice tone="bad">{live.error.message}</Notice>}
-        {t?.lists?.length && !t.enabled ? <Notice tone="warn">Lists are chosen, but blocking is switched off below.</Notice> : null}
       </div>
+      <Feature
+        title="Block dangerous addresses"
+        part="threatBlocking"
+        value={t?.enabled ? "on" : "off"}
+        modes={[
+          { value: "off", label: "Off", about: "Only policies decide." },
+          { value: "on", label: "On", about: t?.lists?.length ? "Drops traffic from and to the addresses on the lists you chose." : "Drops traffic from and to the addresses on the recommended lists. You can change them below." },
+        ]}
+        onChange={(c, v) => {
+          if (v === "on" && !c.threatBlocking?.lists?.length) for (const f of feeds.data ?? []) if (f.advised) toggle(c, f.name, true);
+          turn(c, "threatBlocking", v === "on");
+        }}
+      >
+        <p className="text-sm text-soft">Needs no module and hardly any memory. The firewall downloads the lists after the commit and keeps them up to date.</p>
+      </Feature>
       {s?.active && (
         <div className="mb-6 grid items-start gap-5 xl:grid-cols-2">
           <Panel title="Stopped in the last 24 hours">

@@ -1762,6 +1762,39 @@ func (e InterfaceBondMode) Valid() bool {
 	}
 }
 
+// Defines values for InterfaceIpv6Mode.
+const (
+	InterfaceIpv6ModeAuto      InterfaceIpv6Mode = "auto"
+	InterfaceIpv6ModeDhcpv6    InterfaceIpv6Mode = "dhcpv6"
+	InterfaceIpv6ModeLinkLocal InterfaceIpv6Mode = "link-local"
+	InterfaceIpv6ModeOff       InterfaceIpv6Mode = "off"
+	InterfaceIpv6ModePrefix    InterfaceIpv6Mode = "prefix"
+	InterfaceIpv6ModeSlaac     InterfaceIpv6Mode = "slaac"
+	InterfaceIpv6ModeStatic    InterfaceIpv6Mode = "static"
+)
+
+// Valid indicates whether the value is a known member of the InterfaceIpv6Mode enum.
+func (e InterfaceIpv6Mode) Valid() bool {
+	switch e {
+	case InterfaceIpv6ModeAuto:
+		return true
+	case InterfaceIpv6ModeDhcpv6:
+		return true
+	case InterfaceIpv6ModeLinkLocal:
+		return true
+	case InterfaceIpv6ModeOff:
+		return true
+	case InterfaceIpv6ModePrefix:
+		return true
+	case InterfaceIpv6ModeSlaac:
+		return true
+	case InterfaceIpv6ModeStatic:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for InterfaceMode.
 const (
 	InterfaceModeDhcp   InterfaceMode = "dhcp"
@@ -5242,7 +5275,7 @@ type InstalledSystemState string
 
 // Interface defines model for Interface.
 type Interface struct {
-	// Addresses Address with prefix length, such as 192.168.1.1/24, or the name of a subnet or allocation of the address plan
+	// Addresses IPv4 or IPv6 address with prefix length, such as 192.168.1.1/24, or the name of a subnet or allocation of the address plan
 	Addresses *[]string `json:"addresses,omitempty"`
 
 	// AnySource Accept senders that are reached through another interface. Without this they count as forged and are dropped. Only for networks where answers take another way
@@ -5260,6 +5293,9 @@ type Interface struct {
 	// Ipsec Settings of an IPsec tunnel with IKEv2
 	Ipsec *IpsecSettings `json:"ipsec,omitempty"`
 
+	// Ipv6Mode How the interface gets its IPv6 address, apart from IPv4. Auto takes what the provider offers, slaac only follows router advertisements, and dhcpv6 only asks a DHCPv6 server. Static uses the addresses set here, and prefix a part of the prefix that another interface got (prefix-from). Link-local gives only the address that works on the same cable, and off none at all. Empty follows mode: auto with dhcp or request-prefix, prefix with prefix-from, off with none, and else static or link-local
+	Ipv6Mode *InterfaceIpv6Mode `json:"ipv6Mode,omitempty"`
+
 	// Lldp Tell the switch or device at the other end of the cable who this is, and listen to what it says (LLDP). For physical ports. Leave it off towards the internet
 	Lldp *bool `json:"lldp,omitempty"`
 
@@ -5269,7 +5305,7 @@ type Interface struct {
 	// Mobile Settings of a mobile connection (4G or 5G)
 	Mobile *MobileSettings `json:"mobile,omitempty"`
 
-	// Mode How the interface gets its address. Use none for bridge members, PPPoE, mobile and dslite
+	// Mode How the interface gets its IPv4 address. Use none for bridge members, PPPoE, mobile and dslite, and where only IPv6 is used. As long as ipv6-mode is empty, this also decides about IPv6
 	Mode InterfaceMode `json:"mode"`
 
 	// Mtu Largest packet size
@@ -5318,7 +5354,10 @@ type Interface struct {
 // InterfaceBondMode How a bond uses its ports. Lacp uses all of them and needs a switch with LACP (802.3ad). Active-backup uses one and works with any switch
 type InterfaceBondMode string
 
-// InterfaceMode How the interface gets its address. Use none for bridge members, PPPoE, mobile and dslite
+// InterfaceIpv6Mode How the interface gets its IPv6 address, apart from IPv4. Auto takes what the provider offers, slaac only follows router advertisements, and dhcpv6 only asks a DHCPv6 server. Static uses the addresses set here, and prefix a part of the prefix that another interface got (prefix-from). Link-local gives only the address that works on the same cable, and off none at all. Empty follows mode: auto with dhcp or request-prefix, prefix with prefix-from, off with none, and else static or link-local
+type InterfaceIpv6Mode string
+
+// InterfaceMode How the interface gets its IPv4 address. Use none for bridge members, PPPoE, mobile and dslite, and where only IPv6 is used. As long as ipv6-mode is empty, this also decides about IPv6
 type InterfaceMode string
 
 // InterfaceType A physical port, an interface built on top of others, a 4G or 5G modem (mobile), or a tunnel. Of the tunnels, gre and ipip carry IP, sit carries IPv6 over IPv4 (6in4), 6rd carries IPv6 over the IPv4 of a provider, dslite, map-e and map-t carry IPv4 over the IPv6 of a provider, and vxlan, geneve and l2tp carry Ethernet and can join a bridge. None of these encrypts. The others are VPN tunnels

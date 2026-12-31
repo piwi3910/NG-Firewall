@@ -4,7 +4,7 @@ import { createPortal } from "react-dom";
 import type { Config, Problem } from "./api";
 import { samePath } from "./api";
 import { type Make, Makers, Making, nouns, type Option, type Options } from "./making";
-import { many, Picker } from "./picker";
+import { many, Picker, Suggest } from "./picker";
 import { scope } from "./scope";
 import { Button, Check, Dialog, IconButton, Notice } from "./ui";
 
@@ -44,6 +44,12 @@ export type Field = {
   show?: (item: Item) => boolean;
   /** In an Editor: the column it stands in. Columns are next to each other. */
   at?: string;
+  /** In an Editor: what the input starts with when the property has no value yet. */
+  start?: (item: Item) => unknown;
+  /** In an Editor: what else changes with a new value. */
+  then?: (value: unknown) => Item;
+  /** In an Editor: this list shows only these values of the property. Another field with the same key has the rest. */
+  part?: (value: string, config: Config) => boolean;
   /** In an Editor: rarely needed, so it is below "More settings". */
   more?: boolean;
   /** Inputs of each entry, for type items. */
@@ -123,15 +129,19 @@ function List({ field, value, onChange, options, id, invalid, disabled, makes, o
           <Additions makes={makes} />
         </select>
       ) : (
-        <input
+        <Suggest
           id={id}
           aria-invalid={invalid}
           className="field"
-          list={left.length ? `${id}-list` : undefined}
+          options={left}
           value={text}
           disabled={disabled}
           placeholder={field.placeholder ?? "Type and press Enter"}
-          onChange={(e) => setText(e.target.value)}
+          onText={setText}
+          onPick={(v) => {
+            onChange([...value, v]);
+            setText("");
+          }}
           onBlur={() => take(text)}
           onKeyDown={(e) => {
             if (e.key === "Enter" && text) {
@@ -151,7 +161,7 @@ function Items({ field, value, onChange, config }: { field: Field; value: Item[]
     <div className={many ? "space-y-5" : "space-y-2"}>
       {value.map((entry, i) => (
         <div key={i} className={`flex gap-2 ${many ? "items-start" : "items-end"}`}>
-          <div className={many ? "grid min-w-0 flex-1 grid-cols-2 items-end gap-2 sm:grid-cols-3" : "flex min-w-0 flex-1 flex-wrap items-end gap-2"}>
+          <div className={many ? "grid min-w-0 flex-1 grid-cols-[repeat(auto-fit,minmax(7.5rem,1fr))] items-end gap-2" : "flex min-w-0 flex-1 flex-wrap items-end gap-2"}>
             {field.fields?.map((f) => (
               <div key={f.key} className={many ? "min-w-0" : "min-w-24 flex-1"}>
                 <Input field={f} item={flatten(entry, field.fields ?? [])} config={config} onChange={(v) => onChange(value.map((e, j) => (j === i ? unflatten({ ...flatten(e, field.fields ?? []), [f.key]: v }, field.fields ?? []) : e)))} />
@@ -266,12 +276,15 @@ export function Input({ field: given, item, config, onChange, problems = [], dis
       break;
     default: {
       const number = field.type === "number";
+      if (options.length && !field.type) {
+        input = <Suggest {...common} options={options} value={(value as string) ?? ""} placeholder={field.placeholder} onText={(v) => onChange(v || (given.type === "choice" && given.none ? undefined : ""))} />;
+        break;
+      }
       input = (
         <input
           {...common}
           type={field.type ?? "text"}
           autoComplete={field.type === "password" ? "new-password" : "off"}
-          list={options.length ? `${id}-list` : undefined}
           value={(value as string | number) ?? ""}
           placeholder={field.placeholder}
           onChange={(e) => onChange(number ? (e.target.value === "" ? undefined : Number(e.target.value)) : e.target.value || (given.type === "choice" && given.none ? undefined : ""))}
@@ -302,13 +315,6 @@ export function Input({ field: given, item, config, onChange, problems = [], dis
             if (name) onChange(field.type === "list" ? [...((value as string[]) ?? []).filter((v) => v !== name), name] : name);
           }}
         />
-      )}
-      {options.length > 0 && (!field.type || (field.type === "list" && !field.only)) && (
-        <datalist id={`${id}-list`}>
-          {options.map((o) => (
-            <option key={o.value} value={o.value} />
-          ))}
-        </datalist>
       )}
       {help}
     </div>
@@ -359,7 +365,11 @@ export function Editor({ title, fields, initial, config, problems = [], path = [
   onClose: () => void;
   children?: ReactNode;
 }) {
-  const [item, setItem] = useState(() => flatten(initial, fields));
+  const [item, setItem] = useState(() => {
+    const flat = flatten(initial, fields);
+    for (const f of fields) if (f.start && flat[f.key] === undefined) flat[f.key] = f.start(flat);
+    return flat;
+  });
   // What the inputs hold now, also before the next render.
   const latest = useRef(item);
   const [error, setError] = useState("");
@@ -374,6 +384,9 @@ export function Editor({ title, fields, initial, config, problems = [], path = [
     if (taken?.includes(key)) return setError(`${key} already exists`);
     // Leave out what the chosen type does not use.
     const kept = Object.fromEntries(Object.entries(item).filter(([k, v]) => v !== undefined && (shown.some((f) => f.key === k) || !fields.some((f) => f.key === k))));
+    // The same for the values of a list that has several inputs.
+    for (const f of fields.filter((f) => f.part && !shown.includes(f) && kept[f.key])) kept[f.key] = (kept[f.key] as string[]).filter((v) => !f.part!(v, config));
+    for (const f of shown) if (f.part && !given(kept[f.key])) delete kept[f.key];
     if (keyField) kept[keyField] = key;
     for (const f of shown) if (kept[f.key] === "" && (initial[f.key] === undefined || f.key.includes("."))) delete kept[f.key];
     setSaving(true);
@@ -386,15 +399,24 @@ export function Editor({ title, fields, initial, config, problems = [], path = [
     }
   };
   const [expanded, setExpanded] = useState(() => fields.some((f) => f.more && given(item[f.key])));
-  const problemsOf = (f: Field) => (path.length ? problems.filter((p) => samePath(p.path, [...path, ...f.key.split(".")])).map((p) => p.message) : []);
+  const valuesOf = (f: Field) => ((item[f.key] as string[] | undefined) ?? []).filter((v) => !f.part || f.part(v, config));
+  /** Whether a problem is about this input, when several have the same property. */
+  const about = (f: Field, message: string) => {
+    if (!f.part) return true;
+    const others = shown.filter((o) => o !== f && o.key === f.key);
+    const names = (o: Field) => message.includes(o.at ?? o.label) || valuesOf(o).some((v) => message.includes(v));
+    return names(f) || !others.some(names);
+  };
+  const problemsOf = (f: Field) => (path.length ? problems.filter((p) => samePath(p.path, [...path, ...f.key.split(".")]) && about(f, p.message)).map((p) => p.message) : []);
   const input = (f: Field) => (
     <div key={`${f.key} ${f.label}`} data-field={f.key} className={f.type === "items" || f.type === "paragraphs" ? "col-span-full" : "min-w-0"}>
       <Input
         field={f}
-        item={item}
+        item={f.part ? { ...item, [f.key]: valuesOf(f) } : item}
         config={config}
         onChange={(v) => {
-          latest.current = { ...latest.current, [f.key]: v };
+          const rest = f.part ? ((latest.current[f.key] as string[] | undefined) ?? []).filter((x) => !f.part!(x, config)) : [];
+          latest.current = { ...latest.current, [f.key]: f.part ? [...rest, ...(v as string[])] : v, ...f.then?.(v) };
           setItem(latest.current);
         }}
         problems={problemsOf(f)}

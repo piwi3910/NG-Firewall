@@ -7,8 +7,8 @@ inside. IPv4 and IPv6 then work side by side, under the same policies.
 
 === "Web interface"
 
-    1. **Network › Interfaces**: enter the length of the prefix at the internet connection, and choose that connection as **IPv6 network from**
-       at each inside interface.
+    1. **Network › Interfaces**: enter the length of the prefix at the internet connection. At each inside interface, set **IPv6 address**
+       to **Part of the provider's prefix** and choose that connection.
     2. **Firewall › Address objects**: an object of the type **Interface** stands for a device whose network changes.
     3. **Firewall › Policies**: allow what outsiders may reach.
     4. **Firewall › NAT**, part **IPv4 internet for devices with only IPv6**: for devices without IPv4.
@@ -30,6 +30,35 @@ inside. IPv4 and IPv6 then work side by side, under the same policies.
     fw# set nat64 enabled true zone outside ipv6-only-network phones
     fw# set interface four type dslite mode none tunnel remote aftr.example.net
     ```
+
+## A way for IPv4 and a way for IPv6
+
+Each interface has two settings, and every combination works, such as a fixed IPv4 address with
+announced IPv6, or IPv6 alone:
+
+```
+fw# set interface eth0 mode static address 198.51.100.10/24 ipv6-mode slaac request-prefix 56
+fw# set interface eth2 mode dhcp ipv6-mode static address 2001:db8:1::2/64
+fw# set interface eth3 mode none ipv6-mode static address 2001:db8:2::1/64
+```
+
+`mode` is for IPv4: `static`, `dhcp` or `none`. With PPPoE, the provider gives the address and `mode` stays `none`.
+`ipv6-mode` is for IPv6:
+
+| `ipv6-mode` | In the web interface | What it does |
+| --- | --- | --- |
+| `auto` | Automatic, as the network offers | Takes addresses from router announcements and from DHCPv6 |
+| `slaac` | Automatic, router announcements (SLAAC) | Takes no address from DHCPv6. It can still ask for a prefix |
+| `dhcpv6` | Automatic, DHCPv6 | Takes only the address that a DHCPv6 server gives. The router comes from its announcements |
+| `static` | Fixed | Uses the IPv6 addresses you enter. Add a route to `::/0` for the internet |
+| `prefix` | Part of the provider's prefix | Takes a network from the interface in `prefix-from`, for the inside |
+| `link-local` | Link-local only | Has only the address that works on the same cable |
+| `off` | Off | Has no IPv6 at all |
+
+A configuration from before this setting has no `ipv6-mode`. It works as it did: IPv6 then follows `mode`,
+`request-prefix` and `prefix-from`. Editing the interface on the page Interfaces writes down what that was.
+
+## Good to know
 
 - **With PPPoE**, move `request-prefix` from the port to the PPPoE interface, and
   let the inside take its part from there. It also works next to a fixed IPv4

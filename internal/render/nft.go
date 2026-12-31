@@ -319,15 +319,20 @@ func (n *nft) input(zones map[string]api.Zone) {
 	n.line("    ct state vmap { established : accept, related : accept, invalid : drop }")
 	n.line(`    iifname "lo" accept`)
 	n.line("    icmpv6 type { nd-neighbor-solicit, nd-neighbor-advert, nd-router-solicit, nd-router-advert, mld-listener-query } ip6 hoplimit { 1, 255 } accept")
-	var clients []string
+	var clients, clients6 []string
 	for _, i := range n.c.Interfaces {
 		if i.Mode == api.InterfaceModeDhcp {
 			clients = append(clients, i.Name)
+			if model.AsksDHCPv6(i) {
+				clients6 = append(clients6, i.Name)
+			}
 		}
 	}
 	if len(clients) > 0 {
 		n.line("    iifname %s udp dport 68 udp sport 67 accept", quoted(clients))
-		n.line("    iifname %s ip6 saddr fe80::/10 udp dport 546 udp sport 547 accept", quoted(clients))
+	}
+	if len(clients6) > 0 {
+		n.line("    iifname %s ip6 saddr fe80::/10 udp dport 546 udp sport 547 accept", quoted(clients6))
 	}
 	var servers []string
 	for _, d := range n.c.Dhcp {
