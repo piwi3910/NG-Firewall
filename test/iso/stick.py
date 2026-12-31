@@ -33,6 +33,9 @@ class VM:
             shutil.copy("/usr/share/OVMF/OVMF_VARS_4M.fd", W("vars.fd"))
             cmd += ["-drive", "if=pflash,format=raw,readonly=on,file=/usr/share/OVMF/OVMF_CODE_4M.fd", "-drive", f"if=pflash,format=raw,file={W('vars.fd')}"]
         self.p = subprocess.Popen(cmd)
+        while not os.path.exists(W("monitor")) and self.p.poll() is None:
+            time.sleep(0.2)
+        time.sleep(1)
 
     def __enter__(self):
         return self
