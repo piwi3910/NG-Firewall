@@ -3,6 +3,7 @@
 package main
 
 import (
+	"bytes"
 	"context"
 	"crypto/tls"
 	"errors"
@@ -58,6 +59,21 @@ import (
 )
 
 var version = "development"
+
+// logStart writes once after each start of the machine that it started.
+func logStart(seen string, log func(events.Event)) {
+	id, err := os.ReadFile("/proc/sys/kernel/random/boot_id")
+	if err != nil {
+		return
+	}
+	if last, _ := os.ReadFile(seen); bytes.Equal(last, id) {
+		return
+	}
+	if err := os.WriteFile(seen, id, 0o600); err != nil {
+		slog.Error("remembering this start", "error", err)
+	}
+	log(events.Event{Time: time.Now(), Name: "started", Text: "The firewall started with version " + version})
+}
 
 func main() {
 	stateDir := flag.String("state", "/var/lib/ngfw", "directory for configuration and users")
@@ -272,6 +288,7 @@ func run(o options, sys *system.System, first func() model.Config) error {
 		return err
 	}
 	events.Subscribe(decisions.System)
+	logStart(filepath.Join(o.state, "boot-id"), decisions.System)
 	if err := shell.Serve(ctx, s.Auth(), s.Handler(false)); err != nil {
 		slog.Error("users cannot sign in on the console and with SSH", "error", err)
 	}

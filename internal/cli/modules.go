@@ -11,6 +11,7 @@ import (
 
 	"github.com/piwi3910/NG-Firewall/internal/api"
 	"github.com/piwi3910/NG-Firewall/internal/conf"
+	"github.com/piwi3910/NG-Firewall/internal/model"
 )
 
 // followEvery is how often to ask for new log entries.
@@ -57,6 +58,41 @@ func (c *CLI) showApps(ctx context.Context, search string) error {
 		for _, a := range s.Apps {
 			if strings.Contains(strings.ToLower(a.Category+" "+a.Name+" "+a.Title), search) {
 				fmt.Fprintf(w, "%s\t%s\t%s\n", or(&a.Category, "your own"), a.Name, a.Title)
+			}
+		}
+	})
+	return nil
+}
+
+func (c *CLI) showServices(ctx context.Context, search string) error {
+	var s api.ServiceCatalog
+	r, err := c.Client.GetServices(ctx)
+	if err := read(r, err, &s); err != nil {
+		return err
+	}
+	titles := map[string]string{}
+	for _, x := range s.Categories {
+		titles[x.Name] = x.Title
+	}
+	parts := map[string][]string{} // of services with several protocols
+	for _, x := range s.Services {
+		if x.PartOf != nil {
+			parts[*x.PartOf] = append(parts[*x.PartOf], strings.TrimSpace(x.Protocol+" "+strings.Join(model.List(x.Ports), ", ")))
+		}
+	}
+	search = strings.ToLower(search)
+	c.table(func(w io.Writer) {
+		fmt.Fprintln(w, "SERVICE\tPROTOCOLS AND PORTS\tDESCRIPTION")
+		for _, x := range s.Services {
+			if x.PartOf != nil {
+				continue
+			}
+			what := strings.TrimSpace(x.Protocol + " " + strings.Join(append(model.List(x.Ports), model.List(x.Members)...), ", "))
+			if l := parts[x.Name]; l != nil {
+				what = strings.Join(l, "; ")
+			}
+			if strings.Contains(strings.ToLower(strings.Join([]string{x.Name, x.Title, titles[x.Category], what}, " ")), search) {
+				fmt.Fprintf(w, "%s\t%s\t%s\n", x.Name, what, x.Title)
 			}
 		}
 	})

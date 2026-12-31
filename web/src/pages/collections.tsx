@@ -8,10 +8,11 @@ import { Cell, Panel, Table, Tag, when } from "../ui";
 import { appChoices, useApps } from "./apps";
 import { LiveRoutes } from "./live";
 import { type Part, Section } from "./system";
-import { devices, dynamicObjects, fixedObjects, monitors, people } from "../objects";
+import { devices, dynamicObjects, fixedObjects, ipv6Mode, ipv6Modes, learnsIpv6, monitors, people } from "../objects";
 import { live as onFirewall } from "../scope";
+import { portOptions, serviceOptions } from "../services";
 
-export const names = (key: "interfaces" | "zones" | "addresses" | "services" | "subnets") =>
+export const names = (key: "interfaces" | "zones" | "addresses" | "subnets") =>
   making((c, item) => (key === "addresses" ? objects(c) : (c[key] ?? [])).filter((x) => x.name !== item.name).map((x) => ({ value: x.name })), key);
 
 /** What a policy can name: address objects, and the subnets and addresses of the plan. */
@@ -19,6 +20,13 @@ export const objects = (c: Config): { name: string }[] => [...c.addresses, ...(c
 
 /** Names of the plan that an interface can take its address from. */
 export const planned = making((c) => [...(c.subnets ?? []), ...(c.allocations ?? []).filter((a) => (a.use ?? "device") === "device")].map((x) => ({ value: x.name })), "subnets");
+
+/** Whether an address, or what a name of the address plan stands for, is IPv6. */
+const isIpv6 = (v: string, c: Config) => {
+  const planned = c.allocations?.find((a) => a.name === v)?.address ?? c.subnets?.find((s) => s.name === v)?.prefix;
+  return (planned ?? v).includes(":");
+};
+const plannedOf = (six: boolean) => Object.assign((c: Config) => planned(c).filter((o) => isIpv6(o.value, c) === six), { makes: planned.makes });
 
 export const tagOptions = making((c) => (c.tags ?? []).map((t) => ({ value: t.name })), "tags");
 export const priorities = choices("ef", "af41", "af42", "af43", "af31", "af32", "af33", "af21", "af22", "af23", "af11", "af12", "af13", "cs7", "cs6", "cs5", "cs4", "cs3", "cs2", "cs1", "cs0");
@@ -55,6 +63,7 @@ export function Interfaces() {
   // In a table the tunnel is a property, in the editor its settings are.
   const evpn = (i: Item) => i.type === "vxlan" && Boolean(i["tunnel.evpn"] ?? (i.tunnel as Item | undefined)?.evpn);
   const dialsUp = is("pppoe", "mobile", ...carried);
+  const hasIpv6 = (i: Item) => !is("mobile", ...carried, "tailscale", "cloudflared")(i);
   const onVpnPage = is("wireguard", "ipsec", "tailscale", "cloudflared");
   return (
     <CollectionPage
@@ -63,7 +72,7 @@ export function Interfaces() {
       title="Interfaces"
       about="Physical ports, and the VLANs, bridges, PPPoE connections and tunnels built on them."
       empty="No interfaces yet."
-      fresh={() => ({ name: "", type: "vlan", mode: "static" })}
+      fresh={() => ({ name: "", type: "vlan", mode: "static", ipv6Mode: "link-local" })}
       columns={[
         nameColumn,
         {
@@ -105,14 +114,19 @@ export function Interfaces() {
         {
           head: "Addresses",
           cell: (i) => {
-            if (i.mode === "static") return <Words of={i.addresses} />;
             const s = live.data?.find((x) => x.name === i.name);
-            const got = s?.addresses.filter((a) => !a.startsWith("fe80")) ?? [];
-            if (i.mode === "none" && !dialsUp(i)) return <span className="text-soft">none</span>;
+            const fixed = (i.addresses as string[] | undefined) ?? [];
+            const got = s?.addresses.filter((a) => !a.startsWith("fe80") && !fixed.includes(a)) ?? [];
+            const six = hasIpv6(i) ? ipv6Mode(i) : "off";
+            const ways = [
+              dialsUp(i) ? "from the provider" : i.mode === "dhcp" ? "IPv4 automatic (DHCP)" : "",
+              learnsIpv6(i) ? "IPv6 automatic" : six === "prefix" ? `IPv6 network from ${String(i.prefixFrom ?? "?")}` : "",
+            ].filter(Boolean);
+            if (!fixed.length && !ways.length) return <span className="text-soft">{six === "link-local" ? "link-local only" : "none"}</span>;
             return (
               <>
-                <span className="text-soft">{dialsUp(i) ? "from the provider" : "automatic (DHCP)"}</span>
-                <Words of={got} />
+                {ways.length > 0 && <span className="text-soft">{ways.join(", ")}</span>}
+                <Words of={ways.length ? [...fixed, ...got] : fixed} />
               </>
             );
           },
@@ -124,13 +138,15 @@ export function Interfaces() {
           key: "type",
           label: "Type",
           type: "choice",
+          // Most providers with PPPoE and IPv6 announce it.
+          then: (v) => (v === "pppoe" ? { mode: "none", ipv6Mode: "auto" } : {}),
           options: (_, item) => Object.entries(typeNames).filter(([value]) => value === item.type || !onVpnPage({ type: value })).map(([value, label]) => ({ value, label })),
         },
         { ...nameField, help: "For a port, the name Debian reports. Otherwise choose one, up to 15 characters" },
         descriptionField,
         { key: "parent", label: "On interface", type: "choice", options: names("interfaces"), show: is("vlan", "pppoe") },
         { key: "vlanId", label: "VLAN number", type: "number", show: is("vlan") },
-        { key: "members", label: "Members", type: "list", only: true, options: names("interfaces"), show: is("bridge", "bond"), help: "Members need the address setting None" },
+        { key: "members", label: "Members", type: "list", only: true, options: names("interfaces"), show: is("bridge", "bond"), help: "Members need no address: None for IPv4 and Off for IPv6" },
         {
           key: "bondMode",
           label: "How to use the ports",
@@ -179,28 +195,44 @@ export function Interfaces() {
         { key: "tunnel.ttl", label: "Hops allowed on the way", type: "number", show: is("gre", "ipip", "sit", "vxlan", "geneve"), placeholder: "64" },
         {
           key: "mode",
-          label: "Address",
+          label: "IPv4 address",
+          at: "IPv4",
           type: "choice",
-          options: () => [
-            { value: "static", label: "Fixed" },
-            { value: "dhcp", label: "Automatic (DHCP)" },
-            { value: "none", label: "None" },
-          ],
-          show: (i) => !dialsUp(i),
+          options: (...[, i]) =>
+            i.type === "pppoe"
+              ? [{ value: "none", label: "From the provider" }]
+              : [
+                  { value: "static", label: "Fixed" },
+                  { value: "dhcp", label: "Automatic (DHCP)" },
+                  { value: "none", label: "None" },
+                ],
+          show: (i) => i.type === "pppoe" || !dialsUp(i),
           help: "Members of a bridge or of joined ports need None",
         },
-        { key: "addresses", label: "Addresses", type: "list", placeholder: "192.168.1.1/24", options: planned, show: (i) => i.mode === "static", help: "Or the name of a subnet or address of the address plan" },
-        { key: "requestPrefix", label: "Ask the provider for an IPv6 prefix of length", type: "number", placeholder: "Do not ask", show: (i) => i.type === "pppoe" || i.mode === "dhcp" || (i.mode === "static" && !i.prefixFrom), help: "Often 56 or 48. Your provider can tell. Inside interfaces can then take their IPv6 network from it" },
+        { key: "addresses", label: "Fixed IPv4 addresses", at: "IPv4", type: "list", part: (v, c) => !isIpv6(v, c), placeholder: "192.168.1.1/24", options: plannedOf(false), show: (i) => !dialsUp(i) && i.mode === "static", help: "Or the name of a subnet or address of the address plan" },
+        {
+          key: "ipv6Mode",
+          label: "IPv6 address",
+          at: "IPv6",
+          type: "choice",
+          start: (i) => ipv6Mode(i),
+          // Without named parameters, because a shared configuration also has these choices.
+          options: (...[, i]) => Object.entries(ipv6Modes).filter(([m]) => m === i.ipv6Mode || (i.type === "pppoe" ? m !== "prefix" : is("gre", "ipip", "sit")(i) ? ["static", "prefix", "off"].includes(m) : true)).map(([value, label]) => ({ value, label })),
+          show: hasIpv6,
+          help: "Members of a bridge or of joined ports need Off",
+        },
         {
           key: "prefixFrom",
           label: "IPv6 network from",
+          at: "IPv6",
           type: "choice",
-          none: "None",
-          show: (i) => i.type !== "pppoe" && i.mode === "static",
+          show: (i) => hasIpv6(i) && i.ipv6Mode === "prefix",
           options: (c, item) => c.interfaces.filter((x) => (x.requestPrefix || x.type === "6rd") && x.name !== item.name).map((x) => ({ value: x.name })),
-          help: "Internet connection whose IPv6 prefix devices here use",
+          help: "Internet connection that asks for a prefix. Devices here use a part of it",
         },
-        { key: "prefixId", label: "IPv6 network number", type: "number", placeholder: "Automatic", show: (i) => Boolean(i.prefixFrom) && i.mode === "static" },
+        { key: "prefixId", label: "IPv6 network number", at: "IPv6", type: "number", placeholder: "Automatic", show: (i) => hasIpv6(i) && i.ipv6Mode === "prefix" },
+        { key: "addresses", label: "Fixed IPv6 addresses", at: "IPv6", type: "list", part: isIpv6, placeholder: "2001:db8:1::1/64", options: plannedOf(true), show: (i) => hasIpv6(i) && !["off", "link-local"].includes(String(i.ipv6Mode)) && (i.ipv6Mode === "static" || i.ipv6Mode === "prefix" || ((i.addresses as string[] | undefined) ?? []).some((a) => !/^[0-9.]+\//.test(a))), help: "Or the name of a subnet or address of the address plan" },
+        { key: "requestPrefix", label: "Ask the provider for an IPv6 prefix of length", at: "IPv6", type: "number", placeholder: "Do not ask", show: (i) => hasIpv6(i) && !is("gre", "ipip", "sit")(i) && ["auto", "slaac", "dhcpv6", "static"].includes(String(i.ipv6Mode)), help: "For an internet connection. Often 56 or 48. Your provider can tell. Inside interfaces can then take their IPv6 network from it" },
         { key: "mtu", label: "MTU", type: "number", placeholder: "Automatic" },
         { key: "anySource", label: "Accept senders that belong to another interface", type: "check", help: "Otherwise they count as forged. Only for networks where answers take another way" },
         { key: "lldp", label: "Show what is connected here (LLDP)", type: "check", show: is("ethernet"), help: "Switches and access points tell their name and port, and learn the name of this firewall. Better off towards the internet" },
@@ -327,7 +359,7 @@ export function Policies() {
           help: "Traffic from their devices, sign-ins and VPN connections. An unknown device never matches",
         },
         { key: "destinations", label: "Destinations", at: "To", type: "list", only: true, options: names("addresses"), any: "Any address" },
-        { key: "services", label: "Services", at: "What", type: "list", only: true, options: names("services"), any: "Any service" },
+        { key: "services", label: "Services", at: "What", type: "list", only: true, options: serviceOptions, any: "Any service" },
         {
           key: "apps",
           label: "Apps",
@@ -491,29 +523,6 @@ export function Addresses() {
   );
 }
 
-export const Services = () => (
-  <CollectionPage
-    name="services"
-    noun="service"
-    title="Services"
-    about="Named protocols and ports for policies."
-    empty="No services yet."
-    fresh={() => ({ name: "", protocol: "tcp" })}
-    columns={[
-      nameColumn,
-      { head: "Protocol", cell: text("protocol") },
-      { head: "Ports or members", cell: (i) => <Words of={i.protocol === "group" ? i.members : i.ports} any={i.protocol === "icmp" ? "" : "all ports"} /> },
-    ]}
-    fields={[
-      nameField,
-      descriptionField,
-      { key: "protocol", label: "Protocol", type: "choice", options: choices("tcp", "udp", "icmp", "group") },
-      { key: "ports", label: "Ports", type: "list", placeholder: "443 or 8000-8100", help: "Empty means all ports", show: (i) => i.protocol === "tcp" || i.protocol === "udp" },
-      { key: "members", label: "Members", type: "list", only: true, options: names("services"), show: (i) => i.protocol === "group" },
-    ]}
-  />
-);
-
 const nat64: Part = {
   key: "nat64",
   title: "IPv4 internet for devices with only IPv6",
@@ -563,7 +572,7 @@ export const Nat = () => (
           { key: "sources", label: "Only from", type: "list", only: true, options: names("addresses"), help: "Such as the countries that may connect. Empty means any address" },
           { key: "address", label: "Arrives at address", options: fixedObjects, placeholder: "Any address of the firewall" },
           { key: "protocol", label: "Protocol", type: "choice", options: choices("tcp", "udp") },
-          { key: "port", label: "Port", placeholder: "443 or 8000-8100", options: making((c, i) => c.services.filter((s) => s.protocol === i.protocol && s.ports?.length).map((s) => ({ value: s.name })), "services"), help: "Or the name of a service with ports" },
+          { key: "port", label: "Port", placeholder: "443 or 8000-8100", options: portOptions, help: "Or the name of a service with ports" },
           { key: "target", label: "Inside address", options: fixedObjects, placeholder: "192.168.1.10", help: "IPv4 or IPv6. Traffic must arrive with the same kind" },
           { key: "targetPort", label: "Inside port", placeholder: "The same port" },
           tagsField,
@@ -595,7 +604,7 @@ export const Nat = () => (
           { key: "to", label: "To zone", type: "choice", options: names("zones") },
           { key: "sources", label: "Sources", type: "list", only: true, options: names("addresses"), help: "Empty means any address", show: (i) => !i.insidePrefix },
           { key: "destinations", label: "Destinations", type: "list", only: true, options: names("addresses"), help: "Empty means any address", show: (i) => !i.insidePrefix },
-          { key: "services", label: "Services", type: "list", only: true, options: names("services"), help: "Empty means any service", show: (i) => !i.insidePrefix },
+          { key: "services", label: "Services", type: "list", only: true, options: serviceOptions, help: "Empty means any service", show: (i) => !i.insidePrefix },
           { ...tagsField, show: (i) => !i.insidePrefix },
           { key: "keep", label: "Leave the sender as it is, as an exception to the rules below", type: "check", show: (i) => !i.insidePrefix && !i.address && !i.ipv6 },
           { key: "address", label: "New address", options: fixedObjects, placeholder: "Address of the outgoing interface", show: (i) => !i.insidePrefix && !i.keep },

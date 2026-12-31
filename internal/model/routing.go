@@ -529,7 +529,7 @@ func (v *checker) policyRoutes() {
 		default:
 			ref(v, ifaces, "interface", iface, p("interface"))
 			i, ok := ifaces[iface]
-			if ok && CarriesEthernet(i.Type) && i.Mode != api.InterfaceModeDhcp {
+			if ok && CarriesEthernet(i.Type) && !FindsRouter(i) {
 				v.add(p("interface"), "%s does not know its next router. Set the gateway instead", iface)
 			}
 			if ok && (i.Type == api.InterfaceTypeTailscale || i.Type == api.InterfaceTypeCloudflared) {

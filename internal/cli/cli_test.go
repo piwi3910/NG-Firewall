@@ -146,18 +146,20 @@ func TestCompletion(t *testing.T) {
 	c := &CLI{configuring: true, cached: tree(t)}
 	do(t, c.cached, "set subnet home prefix 10.0.0.0/24")
 	for line, want := range map[string]string{
-		"set pol":                          "set policy ",
-		"set policy web fr":                "set policy web from ",
-		"set policy web from ins":          "set policy web from inside ",
-		"set policy web from inside act":   "set policy web from inside action ",
-		"set policy web service https lo":  "set policy web service https log ",
-		"set policy web action al":         "set policy web action allow ",
-		"set policy web source ho":         "set policy web source home ",
-		"delete zone in":                   "delete zone inside ",
-		"delete zone inside acc":           "delete zone inside access ",
-		"move policy inside-to-internet b": "move policy inside-to-internet before ",
-		"comm":                             "commit ",
-		"run sh pol":                       "run sh policies ",
+		"set pol":                            "set policy ",
+		"set policy web fr":                  "set policy web from ",
+		"set policy web from ins":            "set policy web from inside ",
+		"set policy web from inside act":     "set policy web from inside action ",
+		"set policy web service https lo":    "set policy web service https log ",
+		"set policy web action al":           "set policy web action allow ",
+		"set policy web service minecraft-b": "set policy web service minecraft-bedrock ",
+		"set destination-nat a port wireg":   "set destination-nat a port wireguard ",
+		"set policy web source ho":           "set policy web source home ",
+		"delete zone in":                     "delete zone inside ",
+		"delete zone inside acc":             "delete zone inside access ",
+		"move policy inside-to-internet b":   "move policy inside-to-internet before ",
+		"comm":                               "commit ",
+		"run sh pol":                         "run sh policies ",
 	} {
 		if got, _ := c.complete(line); got != want {
 			t.Errorf("%q became %q, want %q", line, got, want)
@@ -261,6 +263,36 @@ func TestNamedEntry(t *testing.T) {
 		coll, name, rest, err := named(strings.Fields(in))
 		if got := coll + "|" + name + "|" + strings.Join(rest, " "); (want == "") != (err != nil) || err == nil && got != want {
 			t.Errorf("%s: %s, %v", in, got, err)
+		}
+	}
+}
+
+// Help must work in both modes, before anything was read, and when the firewall
+// doesn't answer.
+func TestHelpEverywhere(t *testing.T) {
+	srv := httptest.NewServer(http.NotFoundHandler())
+	defer srv.Close()
+	for _, configuring := range []bool{false, true} {
+		for _, x := range []conf.Tree{nil, tree(t)} {
+			client, err := api.NewClient(srv.URL)
+			if err != nil {
+				t.Fatal(err)
+			}
+			c := &CLI{Client: client, Out: io.Discard, configuring: configuring, cached: x}
+			var ask func(before []string, cs []command)
+			ask = func(before []string, cs []command) {
+				for _, cmd := range cs {
+					ws := append(slices.Clone(before), cmd.word)
+					c.options(ws)
+					c.options(append(slices.Clone(ws), "x"))
+					c.options(append(slices.Clone(ws), "x", "y"))
+					if len(ws) < 4 {
+						ask(ws, cmd.next)
+					}
+				}
+			}
+			ask(nil, operational)
+			ask(nil, configuration)
 		}
 	}
 }

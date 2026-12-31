@@ -15,7 +15,7 @@ import (
 
 func TestFirstConfigHasIPv6(t *testing.T) {
 	r := result(t, "")
-	has(t, net(r, "eth0"), "DHCP=yes", "PrefixDelegationHint=::/56")
+	has(t, net(r, "eth0"), "DHCP=yes", "PrefixDelegationHint=::/56", "UseDomains=no\nUseRoutePrefix=no\n")
 	has(t, net(r, "eth1"), "UplinkInterface=eth0")
 	has(t, r.Files[render.DnsmasqFile].Content, "constructor:eth1,ra-stateless,ra-names")
 }
@@ -202,4 +202,47 @@ func TestIPv6Problems(t *testing.T) {
 
 func net(r render.Rendered, name string) string {
 	return r.Files[render.NetworkDir+"/"+render.FilePrefix+name+".network"].Content
+}
+
+func TestIPv4AndIPv6EachTheirOwnWay(t *testing.T) {
+	const fixed = "mode static address 203.0.113.2/24 "
+	for name, x := range map[string]struct {
+		set        string
+		has, lacks []string
+	}{
+		"fixed and announced":        {fixed + "ipv6-mode slaac", []string{"DHCP=no\nIPv6AcceptRA=yes\n", "DHCPv6Client=no\n", "Address=203.0.113.2/24\n"}, []string{"[DHCPv4]", "[DHCPv6]"}},
+		"fixed, announced, a prefix": {fixed + "ipv6-mode slaac request-prefix 56", []string{"DHCP=ipv6\nIPv6AcceptRA=yes\n", "PrefixDelegationHint=::/56\nUseAddress=no\n"}, []string{"DHCPv6Client"}},
+		"only DHCPv6":                {"mode none ipv6-mode dhcpv6", []string{"DHCP=ipv6\nIPv6AcceptRA=yes\n", "WithoutRA=solicit\n", "UseAutonomousPrefix=no\nDHCPv6Client=always\n", "LinkLocalAddressing=ipv6\n"}, []string{"[DHCPv4]", "UseAddress"}},
+		"DHCP without IPv6":          {"mode dhcp ipv6-mode off", []string{"DHCP=ipv4\nIPv6AcceptRA=no\n", "LinkLocalAddressing=no\n", "[DHCPv4]"}, []string{"[DHCPv6]", "[IPv6AcceptRA]"}},
+		"DHCP and a fixed IPv6":      {"mode dhcp ipv6-mode static address 2001:db8:1::2/64", []string{"DHCP=ipv4\nIPv6AcceptRA=no\n", "Address=2001:db8:1::2/64\n"}, []string{"[DHCPv6]"}},
+		"only a fixed IPv6":          {"mode none ipv6-mode static address 2001:db8:1::2/64", []string{"DHCP=no\nIPv6AcceptRA=no\n", "LinkLocalAddressing=ipv6\n"}, nil},
+	} {
+		t.Run(name, func(t *testing.T) {
+			c := config(t, "interface eth9 "+x.set+"\nzone outside interface eth9")
+			r := render.Render(c, objects.Contents{})
+			f := net(r, "eth9")
+			has(t, f, x.has...)
+			lacks(t, f, x.lacks...)
+			loads(t, r.Ruleset(nil))
+		})
+	}
+}
+
+func TestIPv6OfPPPoE(t *testing.T) {
+	dial := func(more string) (peer, network string) {
+		c := config(t, "interface dsl type pppoe mode none parent eth3 username u password p "+more)
+		c.Interfaces[3].Mode, c.Interfaces[3].Addresses = "none", nil
+		r := render.Render(c, objects.Contents{})
+		return r.Files[render.PeerDir+"/ngfw-dsl"].Content, net(r, "dsl")
+	}
+	peer, network := dial("ipv6-mode off")
+	has(t, peer, "noipv6\n")
+	if network != "" {
+		t.Error(network)
+	}
+	peer, network = dial("ipv6-mode static address 2001:db8:1::2/64")
+	has(t, peer, "+ipv6\n", "defaultroute6\n")
+	has(t, network, "Address=2001:db8:1::2/64\n", "KeepConfiguration=yes\n", "IPv6AcceptRA=no\n")
+	_, network = dial("ipv6-mode slaac")
+	has(t, network, "IPv6AcceptRA=yes\n", "UseGateway=no\n")
 }

@@ -77,7 +77,7 @@ func noZone(c model.Config, live map[string]Live, out map[string]string) {
 		default:
 			continue
 		}
-		if used := i.Mode != api.InterfaceModeNone || i.Type == api.InterfaceTypePppoe; used && live[i.Name].Up && !in[i.Name] && out[i.Name] == "" {
+		if used := !model.Unaddressed(i); used && live[i.Name].Up && !in[i.Name] && out[i.Name] == "" {
 			out[i.Name] = "This interface is in no zone, so nothing passes. Add it to one on the page Zones"
 		}
 	}
