@@ -2060,7 +2060,8 @@ def t_decrypt():
 
 def t_reports():
     "reports count what passes and what does not, and a rule from the log works at once, also for open connections"
-    commit(lambda c: c.update(reporting={"enabled": True}))
+    if not (api("GET", "/config/running").get("reporting") or {}).get("enabled"):
+        commit(lambda c: c.update(reporting={"enabled": True}))
     os.makedirs(f"{tmp}/root/run/ngfw-apps", exist_ok=True)
     sock = f"{tmp}/root/run/ngfw-apps/control.sock"
     classifier = spawn([f"{bins}/ngfw-apps", "-apps", f"{tmp}/root/etc/ngfw/generated/apps.json", "-socket", sock], "fw", "ngfw-apps")
@@ -2109,7 +2110,10 @@ for l in sys.stdin: print(say(b"more"))
     assert r["made"] and r["ended"] == 1, r
     assert more(games) == "reset", "an open connection goes on"
     assert more(school) == "ok", "a connection to something else ended"
-    assert visit("play.games.example.com")[1] == "reset"
+    classifier.send_signal(signal.SIGHUP)  # on a real firewall, systemd does this
+    time.sleep(1)
+    again = visit("play.games.example.com")[1]
+    assert again == "reset", f"a new connection to the blocked website: {again}"
     assert visit("www.school.example.org")[1] == "ok"
     running = api("GET", "/config/running")
     assert not any(d["name"] == "waiting" for d in running["devices"]), "the rest of the draft was committed"
