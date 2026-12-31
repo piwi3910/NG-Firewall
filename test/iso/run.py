@@ -4,7 +4,7 @@ the result, and checks it from the inside network.
 
 Needs root, qemu, UEFI firmware, xorriso, and nothing else on 192.168.1.0/24.
 """
-import argparse, base64, http.client, json, os, platform, re, shutil, socket, ssl, subprocess, sys, tarfile, threading, time
+import argparse, base64, datetime, http.client, json, os, platform, re, shutil, socket, ssl, subprocess, sys, tarfile, threading, time, zoneinfo
 
 ap = argparse.ArgumentParser()
 ap.add_argument("iso", nargs="?")
@@ -514,7 +514,9 @@ def scheduled_update(name, token):
         change(token, lambda c: c.update(updates={"url": "http://192.168.1.2:8098/versions.json"}))
         s = api("POST", "/updates/check", token=token)
         assert "online" not in s and "held" not in s and not s.get("checkError"), s
-        change(token, lambda c: c["updates"].update(channel="nightly", automatic="restart", installTime=time.strftime("%H:%M", time.gmtime())))
+        # The time is that of the firewall, which an earlier test moved to another zone.
+        zone = zoneinfo.ZoneInfo(api("GET", "/config/running", token=token)["system"].get("timezone") or "UTC")
+        change(token, lambda c: c["updates"].update(channel="nightly", automatic="restart", installTime=datetime.datetime.now(zone).strftime("%H:%M")))
         token, s = installed(last, token)
     finally:
         server.kill()
