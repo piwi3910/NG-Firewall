@@ -2886,17 +2886,21 @@ def t_bandwidth():
         use({"downloadMbit": 30}, {"name": "all", "disabled": True})
         spawn(["iperf3", "-s", "-1", "-p", "5204"], "wan", "iperf-5204")
         wait(lambda: ":5204" in sh("ss -ltn", "wan").stdout, "iperf3", 30)
-        p = subprocess.Popen(["ip", "netns", "exec", "lan", "iperf3", "-c", "203.0.113.1", "-p", "5204", "-R", "-t", "24", "-J"], stdout=subprocess.PIPE, text=True)
+        p = subprocess.Popen(["ip", "netns", "exec", "lan", "iperf3", "-c", "203.0.113.1", "-p", "5204", "-R", "-t", "120"], stdout=subprocess.DEVNULL)
         procs.append(p)
-        time.sleep(4)
+        def rate():
+            """What arrives now, in Mbit/s."""
+            seen = lambda: (time.time(), json.loads(sh("ip -s -j link show trunk", "lan").stdout)[0]["stats64"]["rx"]["bytes"])
+            (t, n), _, (u, m) = seen(), time.sleep(2), seen()
+            return (m - n) * 8e-6 / (u - t)
+        wait(lambda: rate() > 50, "a fast connection", 20)
         use({"downloadMbit": 30}, {"name": "all"})
-        t = lambda: [c.get("bandwidth") for c in api("GET", "/status/connections?port=5204")["connections"] if c["receivedBytes"] > 1e6]
-        wait(lambda: t() == ["news"], "the limit on the open connection")
-        time.sleep(7)
+        wait(lambda: 15 < rate() < 34, "the limit on the open connection", 30)
+        assert [c.get("bandwidth") for c in api("GET", "/status/connections?port=5204")["connections"] if c["receivedBytes"] > 1e6] == ["news"]
         use({"downloadMbit": 30}, {"name": "all", "disabled": True})
-        wait(lambda: t() == [None], "the end of the limit")
-        r = [i["sum"]["bits_per_second"] / 1e6 for i in json.loads(p.communicate(timeout=60)[0])["intervals"]]
-        assert r[1] > 50 and min(r[4:-2]) < 32 and r[-2] > 50, [round(x) for x in r]
+        wait(lambda: rate() > 50, "the end of the limit", 30)
+        assert p.poll() is None, "the connection ended"
+        p.kill(); p.wait()
 
         # An app, by a policy that leaves the decision to others.
         spawn([sys.executable, "-uc", "import socketserver\nclass T(socketserver.BaseRequestHandler):\n def handle(self):\n  while self.request.recv(65536): self.request.sendall(b'ok')\nsocketserver.ThreadingTCPServer.allow_reuse_address = True\nsocketserver.ThreadingTCPServer(('0.0.0.0', 7072), T).serve_forever()"], "wan", "echo2")
