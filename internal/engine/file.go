@@ -28,6 +28,8 @@ const fileHeader = `# Configuration of NG Firewall.
 # changing it, run: systemctl restart ngfwd
 # A file with a mistake is kept as ngfw.conf.rejected, and the last good
 # configuration stays in force. A new password can be typed as it is.
+# An entry with the same uuid and another name was renamed: what uses it follows by
+# itself. Leave the uuid out of a new entry.
 
 `
 
@@ -64,6 +66,8 @@ func (e *Engine) readFile() (model.Config, error) {
 	if c, err = e.fromTree(t); err != nil {
 		return c, err
 	}
+	// A new name that somebody typed for an entry counts everywhere.
+	model.Link(e.running.Config, &c)
 	model.MakeSecrets(&c)
 	if _, err := hashPasswords(&c); err != nil {
 		return c, err
@@ -120,6 +124,9 @@ func (e *Engine) followFile() error {
 	if err := errors.Join(e.writeVersion(next), e.saveState()); err != nil {
 		return err
 	}
+	given := model.Renames(e.running.Config, c)
+	e.objects.Rename(given)
+	e.undone = append(e.undone, given...)
 	e.running = next
 	// Passwords that were typed into the file must not stay readable there.
 	if err := e.writeFile(c); err != nil {

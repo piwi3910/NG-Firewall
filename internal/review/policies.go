@@ -9,6 +9,7 @@ import (
 
 	"github.com/piwi3910/NG-Firewall/internal/api"
 	"github.com/piwi3910/NG-Firewall/internal/model"
+	"github.com/piwi3910/NG-Firewall/internal/schema"
 )
 
 // Long enough is a month, so that what runs once a month was seen.
@@ -59,6 +60,7 @@ func fields(p api.Policy) map[string]any {
 	var t map[string]any
 	_ = json.Unmarshal(b, &t)
 	delete(t, "name")
+	delete(t, schema.ID)
 	delete(t, "description")
 	for k, v := range t {
 		if l, ok := v.([]any); v == nil || v == "" || v == false || ok && len(l) == 0 {

@@ -856,6 +856,7 @@ const (
 	ChangeKindChanged ChangeKind = "changed"
 	ChangeKindMoved   ChangeKind = "moved"
 	ChangeKindRemoved ChangeKind = "removed"
+	ChangeKindRenamed ChangeKind = "renamed"
 )
 
 // Valid indicates whether the value is a known member of the ChangeKind enum.
@@ -868,6 +869,8 @@ func (e ChangeKind) Valid() bool {
 	case ChangeKindMoved:
 		return true
 	case ChangeKindRemoved:
+		return true
+	case ChangeKindRenamed:
 		return true
 	default:
 		return false
@@ -5442,6 +5445,11 @@ type AcceptedFinding struct {
 
 	// Reason Why it is fine
 	Reason *string `json:"reason,omitempty"`
+
+	// Uuid What an entry is recognised by, whatever its name is. The firewall gives it out. An entry that
+	// comes back with the same uuid and another name was renamed, and everything that names it follows.
+	// Leave it out for a new entry.
+	Uuid *Uuid `json:"uuid,omitempty"`
 }
 
 // Acme Account at the authority that issues certificates
@@ -5487,6 +5495,11 @@ type Action struct {
 
 	// Url Address that a webhook calls with a JSON message. Treated as a secret because it often holds a key
 	Url *string `json:"url,omitempty"`
+
+	// Uuid What an entry is recognised by, whatever its name is. The firewall gives it out. An entry that
+	// comes back with the same uuid and another name was renamed, and everything that names it follows.
+	// Leave it out for a new entry.
+	Uuid *Uuid `json:"uuid,omitempty"`
 }
 
 // ActionType What to do
@@ -5544,6 +5557,11 @@ type Address struct {
 
 	// Users Users and groups for a user object. It holds the addresses of their devices, sign-ins and VPN connections
 	Users *[]string `json:"users,omitempty"`
+
+	// Uuid What an entry is recognised by, whatever its name is. The firewall gives it out. An entry that
+	// comes back with the same uuid and another name was renamed, and everything that names it follows.
+	// Leave it out for a new entry.
+	Uuid *Uuid `json:"uuid,omitempty"`
 
 	// Values Static - host, network or range, such as 10.0.0.5, 10.0.0.0/22 or 10.0.0.5-10.0.0.9. Dns - host names
 	Values *[]string `json:"values,omitempty"`
@@ -5660,6 +5678,11 @@ type AiModel struct {
 
 	// Targets Who answers, as provider/model, such as anthropic/claude-sonnet-5-6. The next one is used when the one before it fails
 	Targets *[]string `json:"targets,omitempty"`
+
+	// Uuid What an entry is recognised by, whatever its name is. The firewall gives it out. An entry that
+	// comes back with the same uuid and another name was renamed, and everything that names it follows.
+	// Leave it out for a new entry.
+	Uuid *Uuid `json:"uuid,omitempty"`
 }
 
 // AiProfile defines model for AiProfile.
@@ -5696,6 +5719,11 @@ type AiProfile struct {
 
 	// Users Users and groups. Empty means anybody
 	Users *[]string `json:"users,omitempty"`
+
+	// Uuid What an entry is recognised by, whatever its name is. The firewall gives it out. An entry that
+	// comes back with the same uuid and another name was renamed, and everything that names it follows.
+	// Leave it out for a new entry.
+	Uuid *Uuid `json:"uuid,omitempty"`
 }
 
 // AiProfileMask defines model for AiProfile.Mask.
@@ -5717,6 +5745,11 @@ type AiProvider struct {
 
 	// Type The service. Choose other for a server of your own or another service that understands the OpenAI format, such as Ollama or vLLM
 	Type AiProviderType `json:"type"`
+
+	// Uuid What an entry is recognised by, whatever its name is. The firewall gives it out. An entry that
+	// comes back with the same uuid and another name was renamed, and everything that names it follows.
+	// Leave it out for a new entry.
+	Uuid *Uuid `json:"uuid,omitempty"`
 }
 
 // AiProviderType The service. Choose other for a server of your own or another service that understands the OpenAI format, such as Ollama or vLLM
@@ -5826,6 +5859,11 @@ type AlertTarget struct {
 
 	// Username User name for the mail server
 	Username *string `json:"username,omitempty"`
+
+	// Uuid What an entry is recognised by, whatever its name is. The firewall gives it out. An entry that
+	// comes back with the same uuid and another name was renamed, and everything that names it follows.
+	// Leave it out for a new entry.
+	Uuid *Uuid `json:"uuid,omitempty"`
 }
 
 // AlertTargetSecurity Encryption towards the mail server. Usual ports are 587 for starttls and 465 for tls
@@ -5856,6 +5894,11 @@ type Allocation struct {
 
 	// Use Device is one device or server. Dhcp is the range that the DHCP server hands out where the subnet is in use and no range is set. Reserved is never offered as free
 	Use *AllocationUse `json:"use,omitempty"`
+
+	// Uuid What an entry is recognised by, whatever its name is. The firewall gives it out. An entry that
+	// comes back with the same uuid and another name was renamed, and everything that names it follows.
+	// Leave it out for a new entry.
+	Uuid *Uuid `json:"uuid,omitempty"`
 }
 
 // AllocationUse Device is one device or server. Dhcp is the range that the DHCP server hands out where the subnet is in use and no range is set. Reserved is never offered as free
@@ -5929,6 +5972,11 @@ type App struct {
 
 	// Name Letters, digits, dash and underscore, starting with a letter
 	Name Name `json:"name"`
+
+	// Uuid What an entry is recognised by, whatever its name is. The firewall gives it out. An entry that
+	// comes back with the same uuid and another name was renamed, and everything that names it follows.
+	// Leave it out for a new entry.
+	Uuid *Uuid `json:"uuid,omitempty"`
 }
 
 // AppCatalog defines model for AppCatalog.
@@ -6087,6 +6135,11 @@ type BackupPlace struct {
 
 	// Username User name
 	Username *string `json:"username,omitempty"`
+
+	// Uuid What an entry is recognised by, whatever its name is. The firewall gives it out. An entry that
+	// comes back with the same uuid and another name was renamed, and everything that names it follows.
+	// Leave it out for a new entry.
+	Uuid *Uuid `json:"uuid,omitempty"`
 }
 
 // BackupPlaceEncrypt With secrets the copies can be read and only passwords and keys in them are encrypted. With everything the place learns nothing about your network
@@ -6156,6 +6209,11 @@ type Bandwidth struct {
 
 	// UploadMbit Highest speed from the side that opened the connection, in Mbit/s. Empty is not limited
 	UploadMbit *int `json:"uploadMbit,omitempty"`
+
+	// Uuid What an entry is recognised by, whatever its name is. The firewall gives it out. An entry that
+	// comes back with the same uuid and another name was renamed, and everything that names it follows.
+	// Leave it out for a new entry.
+	Uuid *Uuid `json:"uuid,omitempty"`
 }
 
 // BandwidthPriority What goes first while a shaped internet connection is full, in both directions. Low suits downloads, high suits video, highest suits calls. Empty follows the priority marks (DSCP) in the packets
@@ -6395,6 +6453,11 @@ type BgpNeighbor struct {
 
 	// Tag Tag for all routes from this neighbor that have none of their own
 	Tag *string `json:"tag,omitempty"`
+
+	// Uuid What an entry is recognised by, whatever its name is. The firewall gives it out. An entry that
+	// comes back with the same uuid and another name was renamed, and everything that names it follows.
+	// Leave it out for a new entry.
+	Uuid *Uuid `json:"uuid,omitempty"`
 }
 
 // BlockAttackers Blocks a sender on the internet for a while when it tries to get in. Nothing gets through from it
@@ -6610,6 +6673,11 @@ type Certificate struct {
 	// Name Letters, digits, dash and underscore, starting with a letter
 	Name Name `json:"name"`
 
+	// Uuid What an entry is recognised by, whatever its name is. The firewall gives it out. An entry that
+	// comes back with the same uuid and another name was renamed, and everything that names it follows.
+	// Leave it out for a new entry.
+	Uuid *Uuid `json:"uuid,omitempty"`
+
 	// Zone Http and tls-alpn - zone where the authority comes in, usually the internet
 	Zone *string `json:"zone,omitempty"`
 }
@@ -6651,15 +6719,17 @@ type CertificateStatusState string
 
 // Change defines model for Change.
 type Change struct {
-	After  *string    `json:"after,omitempty"`
-	Before *string    `json:"before,omitempty"`
-	Kind   ChangeKind `json:"kind"`
+	After  *string `json:"after,omitempty"`
+	Before *string `json:"before,omitempty"`
+
+	// Kind With renamed, before and after are the names, and what follows from the new name is not listed
+	Kind ChangeKind `json:"kind"`
 
 	// Path What changed, such as `[policies, guest-web, action]`
 	Path []string `json:"path"`
 }
 
-// ChangeKind defines model for Change.Kind.
+// ChangeKind With renamed, before and after are the names, and what follows from the new name is not listed
 type ChangeKind string
 
 // CloudflaredSettings Settings of a Cloudflare Tunnel, which publishes services without an open port. Its program lives behind this interface, so policies from the zone decide what it reaches. It gets the address after the one of the interface
@@ -6727,6 +6797,11 @@ type ClusterMember struct {
 
 	// Name Letters, digits, dash and underscore, starting with a letter
 	Name Name `json:"name"`
+
+	// Uuid What an entry is recognised by, whatever its name is. The firewall gives it out. An entry that
+	// comes back with the same uuid and another name was renamed, and everything that names it follows.
+	// Leave it out for a new entry.
+	Uuid *Uuid `json:"uuid,omitempty"`
 }
 
 // ClusterMemberStatus defines model for ClusterMemberStatus.
@@ -7159,6 +7234,11 @@ type Container struct {
 	// User Number of the user inside the container that runs the program. Empty means what the image says. 0 is root there, but nobody special on the firewall
 	User *int `json:"user,omitempty"`
 
+	// Uuid What an entry is recognised by, whatever its name is. The firewall gives it out. An entry that
+	// comes back with the same uuid and another name was renamed, and everything that names it follows.
+	// Leave it out for a new entry.
+	Uuid *Uuid `json:"uuid,omitempty"`
+
 	// Volumes Directory in the container that is kept on the firewall, such as /data
 	Volumes *[]string `json:"volumes,omitempty"`
 
@@ -7214,6 +7294,11 @@ type ContainerData struct {
 type ContainerSetting struct {
 	// Name Such as TZ
 	Name string `json:"name"`
+
+	// Uuid What an entry is recognised by, whatever its name is. The firewall gives it out. An entry that
+	// comes back with the same uuid and another name was renamed, and everything that names it follows.
+	// Leave it out for a new entry.
+	Uuid *Uuid `json:"uuid,omitempty"`
 
 	// Value Can be a password
 	Value string `json:"value"`
@@ -7277,6 +7362,11 @@ type Controller struct {
 
 	// Username Local account on the controller, without a second factor. For all but Omada. With SNMP, a user of version 3 with SHA and AES
 	Username *string `json:"username,omitempty"`
+
+	// Uuid What an entry is recognised by, whatever its name is. The firewall gives it out. An entry that
+	// comes back with the same uuid and another name was renamed, and everything that names it follows.
+	// Leave it out for a new entry.
+	Uuid *Uuid `json:"uuid,omitempty"`
 }
 
 // ControllerType UniFi Network, TP-Link Omada, a MikroTik switch or router with RouterOS 7, a device with OpenWrt, a switch with SONiC, Cisco Meraki, Zyxel Nebula, HPE Aruba Networking Central, RUCKUS One, or any other switch through SNMP. Aruba, RUCKUS and SNMP are only read
@@ -7597,6 +7687,11 @@ type DestinationNat struct {
 
 	// Users Set by policies
 	Users *[]string `json:"users,omitempty"`
+
+	// Uuid What an entry is recognised by, whatever its name is. The firewall gives it out. An entry that
+	// comes back with the same uuid and another name was renamed, and everything that names it follows.
+	// Leave it out for a new entry.
+	Uuid *Uuid `json:"uuid,omitempty"`
 }
 
 // DestinationNatProtocol Protocol
@@ -7627,6 +7722,11 @@ type Device struct {
 
 	// User User the device belongs to
 	User *string `json:"user,omitempty"`
+
+	// Uuid What an entry is recognised by, whatever its name is. The firewall gives it out. An entry that
+	// comes back with the same uuid and another name was renamed, and everything that names it follows.
+	// Leave it out for a new entry.
+	Uuid *Uuid `json:"uuid,omitempty"`
 
 	// Vlan VLAN for this device when it joins that way. Empty means what the access point or switch uses
 	Vlan *int `json:"vlan,omitempty"`
@@ -7704,6 +7804,11 @@ type DeviceLimit struct {
 
 	// UploadMbit Speed a device can send with, in Mbit/s. Empty is not limited
 	UploadMbit *int `json:"uploadMbit,omitempty"`
+
+	// Uuid What an entry is recognised by, whatever its name is. The firewall gives it out. An entry that
+	// comes back with the same uuid and another name was renamed, and everything that names it follows.
+	// Leave it out for a new entry.
+	Uuid *Uuid `json:"uuid,omitempty"`
 
 	// With Only count traffic with these zones, such as the one of the internet. Empty counts all traffic through the firewall
 	With *[]string `json:"with,omitempty"`
@@ -7806,6 +7911,11 @@ type DhcpOption struct {
 	// Code Option number, such as 66 for a TFTP server or 42 for time servers
 	Code string `json:"code"`
 
+	// Uuid What an entry is recognised by, whatever its name is. The firewall gives it out. An entry that
+	// comes back with the same uuid and another name was renamed, and everything that names it follows.
+	// Leave it out for a new entry.
+	Uuid *Uuid `json:"uuid,omitempty"`
+
 	// Value Text, a number, addresses separated by commas, or bytes such as 01:04:00
 	Value string `json:"value"`
 }
@@ -7817,6 +7927,11 @@ type DhcpRelay struct {
 
 	// Servers Addresses of the DHCP servers. An IPv6 address is a DHCPv6 server
 	Servers *[]string `json:"servers,omitempty"`
+
+	// Uuid What an entry is recognised by, whatever its name is. The firewall gives it out. An entry that
+	// comes back with the same uuid and another name was renamed, and everything that names it follows.
+	// Leave it out for a new entry.
+	Uuid *Uuid `json:"uuid,omitempty"`
 }
 
 // DhcpServer defines model for DhcpServer.
@@ -7844,6 +7959,11 @@ type DhcpServer struct {
 
 	// Start First IPv4 address to hand out. Empty takes the range from the address plan, if there is one for this network, or serves only IPv6
 	Start string `json:"start"`
+
+	// Uuid What an entry is recognised by, whatever its name is. The firewall gives it out. An entry that
+	// comes back with the same uuid and another name was renamed, and everything that names it follows.
+	// Leave it out for a new entry.
+	Uuid *Uuid `json:"uuid,omitempty"`
 }
 
 // DhcpServerIpv6 How devices get an address from an IPv6 network of the interface. Automatic lets them choose, assigned gives them one with DHCPv6, and both does both. Android has no DHCPv6
@@ -7895,6 +8015,11 @@ type DnsAccount struct {
 	// Token API token that may change DNS records, for providers that need only one, or the TSIG
 	// secret for rfc2136. Reads return ********
 	Token *string `json:"token,omitempty"`
+
+	// Uuid What an entry is recognised by, whatever its name is. The firewall gives it out. An entry that
+	// comes back with the same uuid and another name was renamed, and everything that names it follows.
+	// Leave it out for a new entry.
+	Uuid *Uuid `json:"uuid,omitempty"`
 }
 
 // DnsAccountKeyAlgorithm Rfc2136 - algorithm of the TSIG key. Empty means hmac-sha256
@@ -7907,6 +8032,11 @@ type DnsAccountSetting struct {
 
 	// Secret Its value, if it is secret. Reads return ********
 	Secret *string `json:"secret,omitempty"`
+
+	// Uuid What an entry is recognised by, whatever its name is. The firewall gives it out. An entry that
+	// comes back with the same uuid and another name was renamed, and everything that names it follows.
+	// Leave it out for a new entry.
+	Uuid *Uuid `json:"uuid,omitempty"`
 
 	// Value Its value, if it is not secret
 	Value *string `json:"value,omitempty"`
@@ -7922,6 +8052,11 @@ type DnsCategory struct {
 
 	// Sources Lists to use, by the names the filter gives them. Empty means its usual choice
 	Sources *[]string `json:"sources,omitempty"`
+
+	// Uuid What an entry is recognised by, whatever its name is. The firewall gives it out. An entry that
+	// comes back with the same uuid and another name was renamed, and everything that names it follows.
+	// Leave it out for a new entry.
+	Uuid *Uuid `json:"uuid,omitempty"`
 }
 
 // DnsCategoryFor Block it for everyone, or only for groups that name it
@@ -8031,6 +8166,11 @@ type DnsForwardZone struct {
 	// Domain Domain, such as corp.example.com. Names below it count too
 	Domain string `json:"domain"`
 
+	// Uuid What an entry is recognised by, whatever its name is. The firewall gives it out. An entry that
+	// comes back with the same uuid and another name was renamed, and everything that names it follows.
+	// Leave it out for a new entry.
+	Uuid *Uuid `json:"uuid,omitempty"`
+
 	// Validate Check the signatures of its answers
 	Validate *bool `json:"validate,omitempty"`
 }
@@ -8057,6 +8197,11 @@ type DnsGroup struct {
 
 	// SafeSearch Make search engines leave out explicit results
 	SafeSearch *SafeSearch `json:"safeSearch,omitempty"`
+
+	// Uuid What an entry is recognised by, whatever its name is. The firewall gives it out. An entry that
+	// comes back with the same uuid and another name was renamed, and everything that names it follows.
+	// Leave it out for a new entry.
+	Uuid *Uuid `json:"uuid,omitempty"`
 }
 
 // DnsHost defines model for DnsHost.
@@ -8069,6 +8214,11 @@ type DnsHost struct {
 
 	// Name Host name, such as nas or nas.example.com, or *.example.com for every name below example.com
 	Name string `json:"name"`
+
+	// Uuid What an entry is recognised by, whatever its name is. The firewall gives it out. An entry that
+	// comes back with the same uuid and another name was renamed, and everything that names it follows.
+	// Leave it out for a new entry.
+	Uuid *Uuid `json:"uuid,omitempty"`
 }
 
 // DnsHosted defines model for DnsHosted.
@@ -8088,6 +8238,11 @@ type DnsHosted struct {
 
 	// Settings Its settings as JSON, with the names that the API of Nexora has for them
 	Settings *string `json:"settings,omitempty"`
+
+	// Uuid What an entry is recognised by, whatever its name is. The firewall gives it out. An entry that
+	// comes back with the same uuid and another name was renamed, and everything that names it follows.
+	// Leave it out for a new entry.
+	Uuid *Uuid `json:"uuid,omitempty"`
 }
 
 // DnsList defines model for DnsList.
@@ -8106,6 +8261,11 @@ type DnsList struct {
 
 	// Url Web address of the list
 	Url string `json:"url"`
+
+	// Uuid What an entry is recognised by, whatever its name is. The firewall gives it out. An entry that
+	// comes back with the same uuid and another name was renamed, and everything that names it follows.
+	// Leave it out for a new entry.
+	Uuid *Uuid `json:"uuid,omitempty"`
 }
 
 // DnsListKind What to do with the names in it
@@ -8115,6 +8275,11 @@ type DnsListKind string
 type DnsOption struct {
 	// Name Name of the setting, such as resolver.cache_min_ttl
 	Name string `json:"name"`
+
+	// Uuid What an entry is recognised by, whatever its name is. The firewall gives it out. An entry that
+	// comes back with the same uuid and another name was renamed, and everything that names it follows.
+	// Leave it out for a new entry.
+	Uuid *Uuid `json:"uuid,omitempty"`
 
 	// Value Its value. Several values have a space between them
 	Value string `json:"value"`
@@ -8161,6 +8326,11 @@ type DnsRewrite struct {
 
 	// Type Kind of answer
 	Type DnsRewriteType `json:"type"`
+
+	// Uuid What an entry is recognised by, whatever its name is. The firewall gives it out. An entry that
+	// comes back with the same uuid and another name was renamed, and everything that names it follows.
+	// Leave it out for a new entry.
+	Uuid *Uuid `json:"uuid,omitempty"`
 
 	// Value Address or other name to answer with
 	Value string `json:"value"`
@@ -8211,6 +8381,11 @@ type DnsUpstream struct {
 
 	// Url Its address for doh, such as https://dns.quad9.net/dns-query
 	Url *string `json:"url,omitempty"`
+
+	// Uuid What an entry is recognised by, whatever its name is. The firewall gives it out. An entry that
+	// comes back with the same uuid and another name was renamed, and everything that names it follows.
+	// Leave it out for a new entry.
+	Uuid *Uuid `json:"uuid,omitempty"`
 }
 
 // DnsUpstreamProtocol How to ask it. dot is DNS over TLS, doh is DNS over HTTPS
@@ -8330,6 +8505,11 @@ type DynamicDns struct {
 
 	// Username User name for the service
 	Username *string `json:"username,omitempty"`
+
+	// Uuid What an entry is recognised by, whatever its name is. The firewall gives it out. An entry that
+	// comes back with the same uuid and another name was renamed, and everything that names it follows.
+	// Leave it out for a new entry.
+	Uuid *Uuid `json:"uuid,omitempty"`
 }
 
 // DynamicDnsProvider Cloudflare, a service with the DynDNS protocol such as No-IP or Dynu, or your own web address
@@ -8353,6 +8533,11 @@ type EncryptedForwarder struct {
 
 	// Name Name in the certificate of the server, such as dns.quad9.net
 	Name string `json:"name"`
+
+	// Uuid What an entry is recognised by, whatever its name is. The firewall gives it out. An entry that
+	// comes back with the same uuid and another name was renamed, and everything that names it follows.
+	// Leave it out for a new entry.
+	Uuid *Uuid `json:"uuid,omitempty"`
 }
 
 // Error defines model for Error.
@@ -8595,6 +8780,11 @@ type FlowCollector struct {
 
 	// Port UDP port. Empty means 4739
 	Port *int `json:"port,omitempty"`
+
+	// Uuid What an entry is recognised by, whatever its name is. The firewall gives it out. An entry that
+	// comes back with the same uuid and another name was renamed, and everything that names it follows.
+	// Leave it out for a new entry.
+	Uuid *Uuid `json:"uuid,omitempty"`
 }
 
 // ForwardDomain defines model for ForwardDomain.
@@ -8604,6 +8794,11 @@ type ForwardDomain struct {
 
 	// Servers IP addresses of the DNS servers that know it
 	Servers *[]string `json:"servers,omitempty"`
+
+	// Uuid What an entry is recognised by, whatever its name is. The firewall gives it out. An entry that
+	// comes back with the same uuid and another name was renamed, and everything that names it follows.
+	// Leave it out for a new entry.
+	Uuid *Uuid `json:"uuid,omitempty"`
 }
 
 // FreeAddress defines model for FreeAddress.
@@ -8643,6 +8838,11 @@ type Group struct {
 	// the SSH bastion, viewer only looks, updater only changes dynamic objects, metrics only reads
 	// the measurements. Without a role a user cannot manage the firewall
 	Role *Role `json:"role,omitempty"`
+
+	// Uuid What an entry is recognised by, whatever its name is. The firewall gives it out. An entry that
+	// comes back with the same uuid and another name was renamed, and everything that names it follows.
+	// Leave it out for a new entry.
+	Uuid *Uuid `json:"uuid,omitempty"`
 }
 
 // GuestAccess A page where devices in some zones sign in before they get further than the firewall, such as
@@ -9252,6 +9452,11 @@ type Interface struct {
 	// Username User name from the provider for PPPoE or mobile
 	Username *string `json:"username,omitempty"`
 
+	// Uuid What an entry is recognised by, whatever its name is. The firewall gives it out. An entry that
+	// comes back with the same uuid and another name was renamed, and everything that names it follows.
+	// Leave it out for a new entry.
+	Uuid *Uuid `json:"uuid,omitempty"`
+
 	// VlanId VLAN number
 	VlanId *int `json:"vlanId,omitempty"`
 
@@ -9329,6 +9534,11 @@ type InternetLine struct {
 
 	// UploadMbit Speed for sending that the provider promises in Mbit/s
 	UploadMbit *int `json:"uploadMbit,omitempty"`
+
+	// Uuid What an entry is recognised by, whatever its name is. The firewall gives it out. An entry that
+	// comes back with the same uuid and another name was renamed, and everything that names it follows.
+	// Leave it out for a new entry.
+	Uuid *Uuid `json:"uuid,omitempty"`
 }
 
 // InternetLineTest How often to test the speed. A test fills the line for about 20 seconds and moves about 1 GB on a line of 1 Gbit/s
@@ -9390,6 +9600,11 @@ type IpsException struct {
 
 	// Signature Number of the signature
 	Signature string `json:"signature"`
+
+	// Uuid What an entry is recognised by, whatever its name is. The firewall gives it out. An entry that
+	// comes back with the same uuid and another name was renamed, and everything that names it follows.
+	// Leave it out for a new entry.
+	Uuid *Uuid `json:"uuid,omitempty"`
 }
 
 // IpsExceptionAction Ignore turns the signature off, detect only raises an alert, block stops traffic where a policy blocks
@@ -9408,6 +9623,11 @@ type IpsSource struct {
 
 	// Url Address of a rules file for Suricata 8, or a .tar.gz with such files
 	Url string `json:"url"`
+
+	// Uuid What an entry is recognised by, whatever its name is. The firewall gives it out. An entry that
+	// comes back with the same uuid and another name was renamed, and everything that names it follows.
+	// Leave it out for a new entry.
+	Uuid *Uuid `json:"uuid,omitempty"`
 }
 
 // IpsSourceStatus defines model for IpsSourceStatus.
@@ -9444,6 +9664,11 @@ type IpsecClient struct {
 
 	// User User this client belongs to. A disabled user loses access
 	User *string `json:"user,omitempty"`
+
+	// Uuid What an entry is recognised by, whatever its name is. The firewall gives it out. An entry that
+	// comes back with the same uuid and another name was renamed, and everything that names it follows.
+	// Leave it out for a new entry.
+	Uuid *Uuid `json:"uuid,omitempty"`
 }
 
 // IpsecSettings Settings of an IPsec tunnel with IKEv2
@@ -9549,6 +9774,11 @@ type IsisInterface struct {
 
 	// PointToPoint Only one neighbor can be on this link
 	PointToPoint *bool `json:"pointToPoint,omitempty"`
+
+	// Uuid What an entry is recognised by, whatever its name is. The firewall gives it out. An entry that
+	// comes back with the same uuid and another name was renamed, and everything that names it follows.
+	// Leave it out for a new entry.
+	Uuid *Uuid `json:"uuid,omitempty"`
 }
 
 // Lease defines model for Lease.
@@ -9682,6 +9912,11 @@ type LogServer struct {
 
 	// Protocol Only tls hides the log from others on the way
 	Protocol LogServerProtocol `json:"protocol"`
+
+	// Uuid What an entry is recognised by, whatever its name is. The firewall gives it out. An entry that
+	// comes back with the same uuid and another name was renamed, and everything that names it follows.
+	// Leave it out for a new entry.
+	Uuid *Uuid `json:"uuid,omitempty"`
 }
 
 // LogServerFormat How entries are written. Cef is for Microsoft Sentinel and ArcSight, leef for IBM QRadar, splunk for Splunk, ecs for Elastic, and ocsf for Amazon Security Lake and others. Empty means text, with fields such as policy=guest-web
@@ -9724,6 +9959,11 @@ type ManagedFirewall struct {
 
 	// Name Letters, digits, dash and underscore, starting with a letter
 	Name Name `json:"name"`
+
+	// Uuid What an entry is recognised by, whatever its name is. The firewall gives it out. An entry that
+	// comes back with the same uuid and another name was renamed, and everything that names it follows.
+	// Leave it out for a new entry.
+	Uuid *Uuid `json:"uuid,omitempty"`
 }
 
 // ManagedFirewallStatus defines model for ManagedFirewallStatus.
@@ -9890,6 +10130,11 @@ type Monitor struct {
 
 	// Type Kind of test. Ups is down while the UPS runs on its battery
 	Type MonitorType `json:"type"`
+
+	// Uuid What an entry is recognised by, whatever its name is. The firewall gives it out. An entry that
+	// comes back with the same uuid and another name was renamed, and everything that names it follows.
+	// Leave it out for a new entry.
+	Uuid *Uuid `json:"uuid,omitempty"`
 }
 
 // MonitorType Kind of test. Ups is down while the UPS runs on its battery
@@ -9954,6 +10199,11 @@ type NetworkAccount struct {
 	// User User this account belongs to. Policies for that user then apply to its devices. A disabled user cannot join
 	User *string `json:"user,omitempty"`
 
+	// Uuid What an entry is recognised by, whatever its name is. The firewall gives it out. An entry that
+	// comes back with the same uuid and another name was renamed, and everything that names it follows.
+	// Leave it out for a new entry.
+	Uuid *Uuid `json:"uuid,omitempty"`
+
 	// Vlan VLAN for the devices of this account. Empty means what the access point or switch uses
 	Vlan *int `json:"vlan,omitempty"`
 }
@@ -9989,6 +10239,11 @@ type NetworkTranslation struct {
 
 	// To Zone where the traffic leaves
 	To string `json:"to"`
+
+	// Uuid What an entry is recognised by, whatever its name is. The firewall gives it out. An entry that
+	// comes back with the same uuid and another name was renamed, and everything that names it follows.
+	// Leave it out for a new entry.
+	Uuid *Uuid `json:"uuid,omitempty"`
 }
 
 // NewPassword defines model for NewPassword.
@@ -10036,6 +10291,11 @@ type NotificationRule struct {
 
 	// To Alerts that get the message
 	To *[]string `json:"to,omitempty"`
+
+	// Uuid What an entry is recognised by, whatever its name is. The firewall gives it out. An entry that
+	// comes back with the same uuid and another name was renamed, and everything that names it follows.
+	// Leave it out for a new entry.
+	Uuid *Uuid `json:"uuid,omitempty"`
 }
 
 // NotificationRuleImportance How much a phone draws attention. Low makes no sound. Empty means what fits the event
@@ -10152,6 +10412,11 @@ type OspfArea struct {
 
 	// Type Stub hides routes from outside OSPF, totally-stub also those of other areas, nssa lets this area bring in its own
 	Type OspfAreaType `json:"type"`
+
+	// Uuid What an entry is recognised by, whatever its name is. The firewall gives it out. An entry that
+	// comes back with the same uuid and another name was renamed, and everything that names it follows.
+	// Leave it out for a new entry.
+	Uuid *Uuid `json:"uuid,omitempty"`
 }
 
 // OspfAreaType Stub hides routes from outside OSPF, totally-stub also those of other areas, nssa lets this area bring in its own
@@ -10185,6 +10450,11 @@ type OspfInterface struct {
 
 	// Priority Highest becomes the designated router. 0 never does
 	Priority *int `json:"priority,omitempty"`
+
+	// Uuid What an entry is recognised by, whatever its name is. The firewall gives it out. An entry that
+	// comes back with the same uuid and another name was renamed, and everything that names it follows.
+	// Leave it out for a new entry.
+	Uuid *Uuid `json:"uuid,omitempty"`
 }
 
 // OverriddenSetting defines model for OverriddenSetting.
@@ -10337,6 +10607,11 @@ type Policy struct {
 	// Users Users and groups whose devices the traffic comes from. Empty means any. An unknown device never matches
 	Users *[]string `json:"users,omitempty"`
 
+	// Uuid What an entry is recognised by, whatever its name is. The firewall gives it out. An entry that
+	// comes back with the same uuid and another name was renamed, and everything that names it follows.
+	// Leave it out for a new entry.
+	Uuid *Uuid `json:"uuid,omitempty"`
+
 	// WayOut Send the traffic another way than the routing table says. Without destinations this is only for what the default route reaches, so other inside networks stay reachable
 	WayOut *PolicyWayOut `json:"wayOut,omitempty"`
 
@@ -10436,6 +10711,11 @@ type PolicyRoute struct {
 
 	// Users Set by policies
 	Users *[]string `json:"users,omitempty"`
+
+	// Uuid What an entry is recognised by, whatever its name is. The firewall gives it out. An entry that
+	// comes back with the same uuid and another name was renamed, and everything that names it follows.
+	// Leave it out for a new entry.
+	Uuid *Uuid `json:"uuid,omitempty"`
 }
 
 // PolicyRoutePrefer How to choose between the lines that are good enough. Empty means the first in the list. Share divides the connections by the weight of the lines
@@ -10670,6 +10950,11 @@ type Provider struct {
 
 	// UserAttribute LDAP - attribute with the user name. Empty means sAMAccountName for Active Directory and uid for others
 	UserAttribute *string `json:"userAttribute,omitempty"`
+
+	// Uuid What an entry is recognised by, whatever its name is. The firewall gives it out. An entry that
+	// comes back with the same uuid and another name was renamed, and everything that names it follows.
+	// Leave it out for a new entry.
+	Uuid *Uuid `json:"uuid,omitempty"`
 }
 
 // ProviderType OpenID Connect, such as Google or Microsoft 365, SAML, LDAP including Active Directory, or RADIUS. LDAP and RADIUS check the passwords people type on the sign-in page of this firewall
@@ -10709,6 +10994,11 @@ type PublishedServer struct {
 
 	// Port Port of the server
 	Port int `json:"port"`
+
+	// Uuid What an entry is recognised by, whatever its name is. The firewall gives it out. An entry that
+	// comes back with the same uuid and another name was renamed, and everything that names it follows.
+	// Leave it out for a new entry.
+	Uuid *Uuid `json:"uuid,omitempty"`
 
 	// Weight Share of the work compared with the others. Empty means 1
 	Weight *int `json:"weight,omitempty"`
@@ -10808,6 +11098,11 @@ type PublishedService struct {
 
 	// Users Set by policies
 	Users *[]string `json:"users,omitempty"`
+
+	// Uuid What an entry is recognised by, whatever its name is. The firewall gives it out. An entry that
+	// comes back with the same uuid and another name was renamed, and everything that names it follows.
+	// Leave it out for a new entry.
+	Uuid *Uuid `json:"uuid,omitempty"`
 }
 
 // PublishedServiceBalance How to choose a server. Source keeps a visitor on one server by address. Empty means round-robin
@@ -10967,6 +11262,11 @@ type RadiusClient struct {
 
 	// Secret Shared secret of 16 to 64 characters. Enter the same one there
 	Secret *string `json:"secret,omitempty"`
+
+	// Uuid What an entry is recognised by, whatever its name is. The firewall gives it out. An entry that
+	// comes back with the same uuid and another name was renamed, and everything that names it follows.
+	// Leave it out for a new entry.
+	Uuid *Uuid `json:"uuid,omitempty"`
 }
 
 // RadiusSession defines model for RadiusSession.
@@ -11024,6 +11324,22 @@ type RenameRequest struct {
 	// Shared Do it in this configuration for several firewalls
 	Shared *string `json:"shared,omitempty"`
 	To     string  `json:"to"`
+}
+
+// ReplaceRequest defines model for ReplaceRequest.
+type ReplaceRequest struct {
+	// Collection Such as addresses or sdwan.sites
+	Collection string `json:"collection"`
+
+	// Name The entry to delete
+	Name     string `json:"name"`
+	Revision int    `json:"revision"`
+
+	// Shared Do it in this configuration for several firewalls
+	Shared *string `json:"shared,omitempty"`
+
+	// With The entry to use instead
+	With string `json:"with"`
 }
 
 // ReportAdvice defines model for ReportAdvice.
@@ -11138,6 +11454,11 @@ type Reservation struct {
 
 	// Name Host name of the device
 	Name string `json:"name"`
+
+	// Uuid What an entry is recognised by, whatever its name is. The firewall gives it out. An entry that
+	// comes back with the same uuid and another name was renamed, and everything that names it follows.
+	// Leave it out for a new entry.
+	Uuid *Uuid `json:"uuid,omitempty"`
 }
 
 // RestorePreview What going back to this version would change now. Absent for the running version
@@ -11180,6 +11501,11 @@ type RipInterface struct {
 
 	// Password Shared password for MD5, up to 16 characters. Not for IPv6
 	Password *string `json:"password,omitempty"`
+
+	// Uuid What an entry is recognised by, whatever its name is. The firewall gives it out. An entry that
+	// comes back with the same uuid and another name was renamed, and everything that names it follows.
+	// Leave it out for a new entry.
+	Uuid *Uuid `json:"uuid,omitempty"`
 }
 
 // Role What a user may do. admin does everything, operator does everything except users, sign-in and
@@ -11209,6 +11535,11 @@ type Route struct {
 
 	// Tag Tag for this route. Routing protocols announce it along, and an address object can hold all routes with a tag
 	Tag *string `json:"tag,omitempty"`
+
+	// Uuid What an entry is recognised by, whatever its name is. The firewall gives it out. An entry that
+	// comes back with the same uuid and another name was renamed, and everything that names it follows.
+	// Leave it out for a new entry.
+	Uuid *Uuid `json:"uuid,omitempty"`
 }
 
 // RouteHop defines model for RouteHop.
@@ -11309,6 +11640,11 @@ type RuleSet struct {
 
 	// Policies Like the other policies. An empty zone is that of the place where the set is applied. Otherwise the policy only counts where the zones are the same
 	Policies []Policy `json:"policies"`
+
+	// Uuid What an entry is recognised by, whatever its name is. The firewall gives it out. An entry that
+	// comes back with the same uuid and another name was renamed, and everything that names it follows.
+	// Leave it out for a new entry.
+	Uuid *Uuid `json:"uuid,omitempty"`
 }
 
 // SafeSearch Make search engines leave out explicit results
@@ -11351,6 +11687,11 @@ type Schedule struct {
 
 	// Time Local time of the firewall, such as 04:30
 	Time *string `json:"time,omitempty"`
+
+	// Uuid What an entry is recognised by, whatever its name is. The firewall gives it out. An entry that
+	// comes back with the same uuid and another name was renamed, and everything that names it follows.
+	// Leave it out for a new entry.
+	Uuid *Uuid `json:"uuid,omitempty"`
 }
 
 // ScheduleDays defines model for Schedule.Days.
@@ -11443,6 +11784,11 @@ type SdwanLine struct {
 	// Targets Addresses on the internet to measure the line with, such as 9.9.9.9. The line works while one of them answers. Empty means the line counts as working, and only its tunnels are measured
 	Targets *[]string `json:"targets,omitempty"`
 
+	// Uuid What an entry is recognised by, whatever its name is. The firewall gives it out. An entry that
+	// comes back with the same uuid and another name was renamed, and everything that names it follows.
+	// Leave it out for a new entry.
+	Uuid *Uuid `json:"uuid,omitempty"`
+
 	// Weight Share of the connections this line gets where they are divided. Empty means 1
 	Weight *int `json:"weight,omitempty"`
 }
@@ -11487,6 +11833,11 @@ type SdwanQuality struct {
 
 	// Name Letters, digits, dash and underscore, starting with a letter
 	Name Name `json:"name"`
+
+	// Uuid What an entry is recognised by, whatever its name is. The firewall gives it out. An entry that
+	// comes back with the same uuid and another name was renamed, and everything that names it follows.
+	// Leave it out for a new entry.
+	Uuid *Uuid `json:"uuid,omitempty"`
 }
 
 // SdwanSite defines model for SdwanSite.
@@ -11511,6 +11862,11 @@ type SdwanSite struct {
 
 	// PublicKey Public key of the site. The command show sdwan there prints it
 	PublicKey *string `json:"publicKey,omitempty"`
+
+	// Uuid What an entry is recognised by, whatever its name is. The firewall gives it out. An entry that
+	// comes back with the same uuid and another name was renamed, and everything that names it follows.
+	// Leave it out for a new entry.
+	Uuid *Uuid `json:"uuid,omitempty"`
 }
 
 // SdwanSiteLine defines model for SdwanSiteLine.
@@ -11520,6 +11876,11 @@ type SdwanSiteLine struct {
 
 	// Number Number of the line, from 1 to 4
 	Number string `json:"number"`
+
+	// Uuid What an entry is recognised by, whatever its name is. The firewall gives it out. An entry that
+	// comes back with the same uuid and another name was renamed, and everything that names it follows.
+	// Leave it out for a new entry.
+	Uuid *Uuid `json:"uuid,omitempty"`
 }
 
 // SdwanStatus defines model for SdwanStatus.
@@ -11680,6 +12041,11 @@ type ServerPool struct {
 
 	// Sticky Keep a visitor on one server with a cookie, for https and http
 	Sticky *bool `json:"sticky,omitempty"`
+
+	// Uuid What an entry is recognised by, whatever its name is. The firewall gives it out. An entry that
+	// comes back with the same uuid and another name was renamed, and everything that names it follows.
+	// Leave it out for a new entry.
+	Uuid *Uuid `json:"uuid,omitempty"`
 }
 
 // ServerPoolBalance How to choose a server. Source keeps a visitor on one server by address. Empty means round-robin
@@ -11704,6 +12070,11 @@ type Service struct {
 
 	// Protocol Protocol, or group to join other services. esp and ah carry IPsec, and gre carries tunnels
 	Protocol ServiceProtocol `json:"protocol"`
+
+	// Uuid What an entry is recognised by, whatever its name is. The firewall gives it out. An entry that
+	// comes back with the same uuid and another name was renamed, and everything that names it follows.
+	// Leave it out for a new entry.
+	Uuid *Uuid `json:"uuid,omitempty"`
 }
 
 // ServiceProtocol Protocol, or group to join other services. esp and ah carry IPsec, and gre carries tunnels
@@ -11786,6 +12157,11 @@ type Shaping struct {
 
 	// UploadMbit Speed to send with, in Mbit/s. Use 90 to 95 percent of what the line reaches
 	UploadMbit int `json:"uploadMbit"`
+
+	// Uuid What an entry is recognised by, whatever its name is. The firewall gives it out. An entry that
+	// comes back with the same uuid and another name was renamed, and everything that names it follows.
+	// Leave it out for a new entry.
+	Uuid *Uuid `json:"uuid,omitempty"`
 }
 
 // SharedConfig defines model for SharedConfig.
@@ -11810,6 +12186,11 @@ type SharedConfig struct {
 	// central. With central these parts cannot be changed on the firewall and shared policies come
 	// before its own. With local they are only defaults, and shared policies come after its own
 	OnConflict *SharedConfigOnConflict `json:"onConflict,omitempty"`
+
+	// Uuid What an entry is recognised by, whatever its name is. The firewall gives it out. An entry that
+	// comes back with the same uuid and another name was renamed, and everything that names it follows.
+	// Leave it out for a new entry.
+	Uuid *Uuid `json:"uuid,omitempty"`
 }
 
 // SharedConfigOnConflict Who wins when a firewall has its own entry with the same name or its own value. Empty means
@@ -11879,6 +12260,11 @@ type SnmpUser struct {
 
 	// Password Password for authentication with SHA-256, at least 8 characters
 	Password *string `json:"password,omitempty"`
+
+	// Uuid What an entry is recognised by, whatever its name is. The firewall gives it out. An entry that
+	// comes back with the same uuid and another name was renamed, and everything that names it follows.
+	// Leave it out for a new entry.
+	Uuid *Uuid `json:"uuid,omitempty"`
 }
 
 // SourceNat defines model for SourceNat.
@@ -11933,6 +12319,11 @@ type SourceNat struct {
 
 	// Users Set by policies
 	Users *[]string `json:"users,omitempty"`
+
+	// Uuid What an entry is recognised by, whatever its name is. The firewall gives it out. An entry that
+	// comes back with the same uuid and another name was renamed, and everything that names it follows.
+	// Leave it out for a new entry.
+	Uuid *Uuid `json:"uuid,omitempty"`
 }
 
 // SpeedTest defines model for SpeedTest.
@@ -12002,6 +12393,11 @@ type SshKey struct {
 
 	// Name Name of the key, such as laptop
 	Name string `json:"name"`
+
+	// Uuid What an entry is recognised by, whatever its name is. The firewall gives it out. An entry that
+	// comes back with the same uuid and another name was renamed, and everything that names it follows.
+	// Leave it out for a new entry.
+	Uuid *Uuid `json:"uuid,omitempty"`
 }
 
 // SshRecording defines model for SshRecording.
@@ -12054,6 +12450,11 @@ type SshServer struct {
 
 	// Users Users and groups that may use this server. Empty means nobody
 	Users *[]string `json:"users,omitempty"`
+
+	// Uuid What an entry is recognised by, whatever its name is. The firewall gives it out. An entry that
+	// comes back with the same uuid and another name was renamed, and everything that names it follows.
+	// Leave it out for a new entry.
+	Uuid *Uuid `json:"uuid,omitempty"`
 }
 
 // SshSession defines model for SshSession.
@@ -12104,6 +12505,11 @@ type Standard struct {
 	// To Zone where the traffic leaves, or firewall for traffic to the firewall itself
 	To string `json:"to"`
 
+	// Uuid What an entry is recognised by, whatever its name is. The firewall gives it out. An entry that
+	// comes back with the same uuid and another name was renamed, and everything that names it follows.
+	// Leave it out for a new entry.
+	Uuid *Uuid `json:"uuid,omitempty"`
+
 	// WayOut Send the traffic another way than the routing table says. Without destinations this is only for what the default route reaches, so other inside networks stay reachable
 	WayOut *PolicyWayOut `json:"wayOut,omitempty"`
 }
@@ -12149,6 +12555,11 @@ type Subnet struct {
 
 	// Prefix The network, such as 10.1.0.0/16 or fd00:1::/48
 	Prefix string `json:"prefix"`
+
+	// Uuid What an entry is recognised by, whatever its name is. The firewall gives it out. An entry that
+	// comes back with the same uuid and another name was renamed, and everything that names it follows.
+	// Leave it out for a new entry.
+	Uuid *Uuid `json:"uuid,omitempty"`
 
 	// Vrf Routing table with these addresses. Subnets in different ones may overlap
 	Vrf *string `json:"vrf,omitempty"`
@@ -12236,6 +12647,11 @@ type Tag struct {
 
 	// RouteNumber Number on routes, when other routers use another one than the number above
 	RouteNumber *int64 `json:"routeNumber,omitempty"`
+
+	// Uuid What an entry is recognised by, whatever its name is. The firewall gives it out. An entry that
+	// comes back with the same uuid and another name was renamed, and everything that names it follows.
+	// Leave it out for a new entry.
+	Uuid *Uuid `json:"uuid,omitempty"`
 }
 
 // TagRule defines model for TagRule.
@@ -12266,6 +12682,11 @@ type TagRule struct {
 
 	// Tag Tag for the connection
 	Tag string `json:"tag"`
+
+	// Uuid What an entry is recognised by, whatever its name is. The firewall gives it out. An entry that
+	// comes back with the same uuid and another name was renamed, and everything that names it follows.
+	// Leave it out for a new entry.
+	Uuid *Uuid `json:"uuid,omitempty"`
 }
 
 // TailscaleSettings Settings of the connection to a Tailscale network. That network gives the interface its addresses and routes
@@ -12469,6 +12890,11 @@ type TimeKey struct {
 
 	// Type How answers are signed. Both sides use the same. Older equipment often knows only sha1 or md5
 	Type TimeKeyType `json:"type"`
+
+	// Uuid What an entry is recognised by, whatever its name is. The firewall gives it out. An entry that
+	// comes back with the same uuid and another name was renamed, and everything that names it follows.
+	// Leave it out for a new entry.
+	Uuid *Uuid `json:"uuid,omitempty"`
 }
 
 // TimeKeyType How answers are signed. Both sides use the same. Older equipment often knows only sha1 or md5
@@ -12487,6 +12913,11 @@ type TimePeriod struct {
 
 	// Start Such as 08:00. Empty means midnight
 	Start *string `json:"start,omitempty"`
+
+	// Uuid What an entry is recognised by, whatever its name is. The firewall gives it out. An entry that
+	// comes back with the same uuid and another name was renamed, and everything that names it follows.
+	// Leave it out for a new entry.
+	Uuid *Uuid `json:"uuid,omitempty"`
 }
 
 // TimePeriodDays defines model for TimePeriod.Days.
@@ -12502,6 +12933,11 @@ type TimeRange struct {
 
 	// Periods Times of the week, in the time zone of the firewall. The range holds in each of them
 	Periods []TimePeriod `json:"periods"`
+
+	// Uuid What an entry is recognised by, whatever its name is. The firewall gives it out. An entry that
+	// comes back with the same uuid and another name was renamed, and everything that names it follows.
+	// Leave it out for a new entry.
+	Uuid *Uuid `json:"uuid,omitempty"`
 }
 
 // TimeReceiver defines model for TimeReceiver.
@@ -12569,6 +13005,11 @@ type TimeSource struct {
 	// another source must tell the time. Clock is a hardware clock that something else keeps right, such as the
 	// clock of the host for a virtual machine
 	Type TimeSourceType `json:"type"`
+
+	// Uuid What an entry is recognised by, whatever its name is. The firewall gives it out. An entry that
+	// comes back with the same uuid and another name was renamed, and everything that names it follows.
+	// Leave it out for a new entry.
+	Uuid *Uuid `json:"uuid,omitempty"`
 }
 
 // TimeSourceType Server is one time server, pool a name with several behind it. Gps is a receiver on a USB or serial
@@ -12670,6 +13111,11 @@ type Token struct {
 	// the SSH bastion, viewer only looks, updater only changes dynamic objects, metrics only reads
 	// the measurements. Without a role a user cannot manage the firewall
 	Role *Role `json:"role,omitempty"`
+
+	// Uuid What an entry is recognised by, whatever its name is. The firewall gives it out. An entry that
+	// comes back with the same uuid and another name was renamed, and everything that names it follows.
+	// Leave it out for a new entry.
+	Uuid *Uuid `json:"uuid,omitempty"`
 }
 
 // TokenRequest defines model for TokenRequest.
@@ -13146,6 +13592,11 @@ type User struct {
 
 	// TwoFactor Secret of the authenticator app. Set it up with the two-factor command or in the web interface
 	TwoFactor *string `json:"twoFactor,omitempty"`
+
+	// Uuid What an entry is recognised by, whatever its name is. The firewall gives it out. An entry that
+	// comes back with the same uuid and another name was renamed, and everything that names it follows.
+	// Leave it out for a new entry.
+	Uuid *Uuid `json:"uuid,omitempty"`
 }
 
 // UserStatus defines model for UserStatus.
@@ -13172,6 +13623,11 @@ type UserStatus struct {
 	// TwoFactor Signs in with a second factor
 	TwoFactor bool `json:"twoFactor"`
 }
+
+// Uuid What an entry is recognised by, whatever its name is. The firewall gives it out. An entry that
+// comes back with the same uuid and another name was renamed, and everything that names it follows.
+// Leave it out for a new entry.
+type Uuid = string
 
 // Values One for each step. It is -1 where nothing was measured
 type Values = []float64
@@ -13350,6 +13806,11 @@ type Vrf struct {
 
 	// Routing Routing protocols
 	Routing *Routing `json:"routing,omitempty"`
+
+	// Uuid What an entry is recognised by, whatever its name is. The firewall gives it out. An entry that
+	// comes back with the same uuid and another name was renamed, and everything that names it follows.
+	// Leave it out for a new entry.
+	Uuid *Uuid `json:"uuid,omitempty"`
 }
 
 // WebCategories defines model for WebCategories.
@@ -13407,6 +13868,11 @@ type WebFilter struct {
 
 	// Unnamed What happens to connections that do not say to which website they go, such as those of games, calls and VPNs. Empty means allow
 	Unnamed *WebFilterUnnamed `json:"unnamed,omitempty"`
+
+	// Uuid What an entry is recognised by, whatever its name is. The firewall gives it out. An entry that
+	// comes back with the same uuid and another name was renamed, and everything that names it follows.
+	// Leave it out for a new entry.
+	Uuid *Uuid `json:"uuid,omitempty"`
 }
 
 // WebFilterUnnamed What happens to connections that do not say to which website they go, such as those of games, calls and VPNs. Empty means allow
@@ -13466,6 +13932,11 @@ type WebFirewallProfile struct {
 
 	// Name Letters, digits, dash and underscore, starting with a letter
 	Name Name `json:"name"`
+
+	// Uuid What an entry is recognised by, whatever its name is. The firewall gives it out. An entry that
+	// comes back with the same uuid and another name was renamed, and everything that names it follows.
+	// Leave it out for a new entry.
+	Uuid *Uuid `json:"uuid,omitempty"`
 }
 
 // WebFirewallProtection Look for attacks in the requests, such as SQL injection, for https and http
@@ -13496,6 +13967,11 @@ type WebFirewallRuleException struct {
 
 	// Rule Number of the rule, from the log. Empty means every rule
 	Rule *int `json:"rule,omitempty"`
+
+	// Uuid What an entry is recognised by, whatever its name is. The firewall gives it out. An entry that
+	// comes back with the same uuid and another name was renamed, and everything that names it follows.
+	// Leave it out for a new entry.
+	Uuid *Uuid `json:"uuid,omitempty"`
 }
 
 // WebFirewallServiceStatus defines model for WebFirewallServiceStatus.
@@ -13773,6 +14249,11 @@ type WireguardPeer struct {
 
 	// User User this device belongs to. A disabled user loses access
 	User *string `json:"user,omitempty"`
+
+	// Uuid What an entry is recognised by, whatever its name is. The firewall gives it out. An entry that
+	// comes back with the same uuid and another name was renamed, and everything that names it follows.
+	// Leave it out for a new entry.
+	Uuid *Uuid `json:"uuid,omitempty"`
 }
 
 // WireguardSettings Settings of a WireGuard tunnel. The interface address is the address of the firewall inside the tunnel
@@ -13809,6 +14290,11 @@ type Zone struct {
 
 	// Name Letters, digits, dash and underscore, starting with a letter
 	Name Name `json:"name"`
+
+	// Uuid What an entry is recognised by, whatever its name is. The firewall gives it out. An entry that
+	// comes back with the same uuid and another name was renamed, and everything that names it follows.
+	// Leave it out for a new entry.
+	Uuid *Uuid `json:"uuid,omitempty"`
 }
 
 // ZoneAccess defines model for Zone.Access.
@@ -14137,6 +14623,9 @@ type LoadVersionJSONRequestBody = LoadRequest
 
 // RenameEntryJSONRequestBody defines body for RenameEntry for application/json ContentType.
 type RenameEntryJSONRequestBody = RenameRequest
+
+// ReplaceEntryJSONRequestBody defines body for ReplaceEntry for application/json ContentType.
+type ReplaceEntryJSONRequestBody = ReplaceRequest
 
 // RestoreVersionJSONRequestBody defines body for RestoreVersion for application/json ContentType.
 type RestoreVersionJSONRequestBody = CommitRequest
@@ -14689,8 +15178,8 @@ type ClientInterface interface {
 
 	// RenameEntryWithBody Give an entry of the draft another name, also everywhere it is used
 	//
-	// Send the revision you read, as for replacing the draft. Entries keep their secrets. What a
-	// dynamic object holds while the firewall runs does not move to the new name.
+	// Send the revision you read, as for replacing the draft. Entries keep their secrets. Replacing
+	// the draft does the same when an entry has its `uuid` and another name.
 	//
 	// Takes any type of body and a specified content type.
 	//
@@ -14699,13 +15188,31 @@ type ClientInterface interface {
 
 	// RenameEntry Give an entry of the draft another name, also everywhere it is used
 	//
-	// Send the revision you read, as for replacing the draft. Entries keep their secrets. What a
-	// dynamic object holds while the firewall runs does not move to the new name.
+	// Send the revision you read, as for replacing the draft. Entries keep their secrets. Replacing
+	// the draft does the same when an entry has its `uuid` and another name.
 	//
 	// Takes a body of the `application/json` content type.
 	//
 	// Corresponds with POST /config/draft/rename (the `RenameEntry` operationId).
 	RenameEntry(ctx context.Context, body RenameEntryJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// ReplaceEntryWithBody Delete an entry of the draft, and use another one wherever it was used
+	//
+	// Send the revision you read, as for replacing the draft. Both entries are in the same list.
+	//
+	// Takes any type of body and a specified content type.
+	//
+	// Corresponds with POST /config/draft/replace (the `ReplaceEntry` operationId).
+	ReplaceEntryWithBody(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// ReplaceEntry Delete an entry of the draft, and use another one wherever it was used
+	//
+	// Send the revision you read, as for replacing the draft. Both entries are in the same list.
+	//
+	// Takes a body of the `application/json` content type.
+	//
+	// Corresponds with POST /config/draft/replace (the `ReplaceEntry` operationId).
+	ReplaceEntry(ctx context.Context, body ReplaceEntryJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// GetHistory Committed versions, newest first
 	//
@@ -16836,8 +17343,8 @@ func (c *Client) GetReferences(ctx context.Context, params *GetReferencesParams,
 
 // RenameEntryWithBody Give an entry of the draft another name, also everywhere it is used
 //
-// Send the revision you read, as for replacing the draft. Entries keep their secrets. What a
-// dynamic object holds while the firewall runs does not move to the new name.
+// Send the revision you read, as for replacing the draft. Entries keep their secrets. Replacing
+// the draft does the same when an entry has its `uuid` and another name.
 //
 // Takes any type of body and a specified content type.
 //
@@ -16856,14 +17363,52 @@ func (c *Client) RenameEntryWithBody(ctx context.Context, contentType string, bo
 
 // RenameEntry Give an entry of the draft another name, also everywhere it is used
 //
-// Send the revision you read, as for replacing the draft. Entries keep their secrets. What a
-// dynamic object holds while the firewall runs does not move to the new name.
+// Send the revision you read, as for replacing the draft. Entries keep their secrets. Replacing
+// the draft does the same when an entry has its `uuid` and another name.
 //
 // Takes a body of the `application/json` content type.
 //
 // Corresponds with POST /config/draft/rename (the `RenameEntry` operationId).
 func (c *Client) RenameEntry(ctx context.Context, body RenameEntryJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	req, err := NewRenameEntryRequest(c.Server, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// ReplaceEntryWithBody Delete an entry of the draft, and use another one wherever it was used
+//
+// Send the revision you read, as for replacing the draft. Both entries are in the same list.
+//
+// Takes any type of body and a specified content type.
+//
+// Corresponds with POST /config/draft/replace (the `ReplaceEntry` operationId).
+func (c *Client) ReplaceEntryWithBody(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewReplaceEntryRequestWithBody(c.Server, contentType, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// ReplaceEntry Delete an entry of the draft, and use another one wherever it was used
+//
+// Send the revision you read, as for replacing the draft. Both entries are in the same list.
+//
+// Takes a body of the `application/json` content type.
+//
+// Corresponds with POST /config/draft/replace (the `ReplaceEntry` operationId).
+func (c *Client) ReplaceEntry(ctx context.Context, body ReplaceEntryJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewReplaceEntryRequest(c.Server, body)
 	if err != nil {
 		return nil, err
 	}
@@ -21228,6 +21773,46 @@ func NewRenameEntryRequestWithBody(server string, contentType string, body io.Re
 	}
 
 	operationPath := "/config/draft/rename"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPost, queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
+
+	return req, nil
+}
+
+// NewReplaceEntryRequest calls the generic ReplaceEntry builder with application/json body
+func NewReplaceEntryRequest(server string, body ReplaceEntryJSONRequestBody) (*http.Request, error) {
+	var bodyReader io.Reader
+	buf, err := runtime.JSONMarshal(body)
+	if err != nil {
+		return nil, err
+	}
+	bodyReader = bytes.NewReader(buf)
+	return NewReplaceEntryRequestWithBody(server, "application/json", bodyReader)
+}
+
+// NewReplaceEntryRequestWithBody constructs an http.Request for the ReplaceEntry method, with any body, and a specified content type
+func NewReplaceEntryRequestWithBody(server string, contentType string, body io.Reader) (*http.Request, error) {
+	var err error
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/config/draft/replace"
 	if operationPath[0] == '/' {
 		operationPath = "." + operationPath
 	}
@@ -27126,8 +27711,8 @@ type ClientWithResponsesInterface interface {
 
 	// RenameEntryWithBodyWithResponse Give an entry of the draft another name, also everywhere it is used
 	//
-	// Send the revision you read, as for replacing the draft. Entries keep their secrets. What a
-	// dynamic object holds while the firewall runs does not move to the new name.
+	// Send the revision you read, as for replacing the draft. Entries keep their secrets. Replacing
+	// the draft does the same when an entry has its `uuid` and another name.
 	//
 	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 	//
@@ -27136,13 +27721,31 @@ type ClientWithResponsesInterface interface {
 
 	// RenameEntryWithResponse Give an entry of the draft another name, also everywhere it is used
 	//
-	// Send the revision you read, as for replacing the draft. Entries keep their secrets. What a
-	// dynamic object holds while the firewall runs does not move to the new name.
+	// Send the revision you read, as for replacing the draft. Entries keep their secrets. Replacing
+	// the draft does the same when an entry has its `uuid` and another name.
 	//
 	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 	//
 	// Corresponds with POST /config/draft/rename (the `RenameEntry` operationId).
 	RenameEntryWithResponse(ctx context.Context, body RenameEntryJSONRequestBody, reqEditors ...RequestEditorFn) (*RenameEntryResponse, error)
+
+	// ReplaceEntryWithBodyWithResponse Delete an entry of the draft, and use another one wherever it was used
+	//
+	// Send the revision you read, as for replacing the draft. Both entries are in the same list.
+	//
+	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /config/draft/replace (the `ReplaceEntry` operationId).
+	ReplaceEntryWithBodyWithResponse(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*ReplaceEntryResponse, error)
+
+	// ReplaceEntryWithResponse Delete an entry of the draft, and use another one wherever it was used
+	//
+	// Send the revision you read, as for replacing the draft. Both entries are in the same list.
+	//
+	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /config/draft/replace (the `ReplaceEntry` operationId).
+	ReplaceEntryWithResponse(ctx context.Context, body ReplaceEntryJSONRequestBody, reqEditors ...RequestEditorFn) (*ReplaceEntryResponse, error)
 
 	// GetHistoryWithResponse Committed versions, newest first
 	//
@@ -30218,6 +30821,54 @@ func (r RenameEntryResponse) StatusCode() int {
 
 // ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
 func (r RenameEntryResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type ReplaceEntryResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *Draft
+	// JSONDefault the response for an HTTP default `application/json` response
+	JSONDefault *Error
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r ReplaceEntryResponse) GetJSON200() *Draft {
+	return r.JSON200
+}
+
+// GetJSONDefault returns the response for an HTTP default `application/json` response
+func (r ReplaceEntryResponse) GetJSONDefault() *Error {
+	return r.JSONDefault
+}
+
+// GetBody returns the raw response body bytes
+func (r ReplaceEntryResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r ReplaceEntryResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r ReplaceEntryResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r ReplaceEntryResponse) ContentType() string {
 	if r.HTTPResponse != nil {
 		return r.HTTPResponse.Header.Get("Content-Type")
 	}
@@ -37890,8 +38541,8 @@ func (c *ClientWithResponses) GetReferencesWithResponse(ctx context.Context, par
 
 // RenameEntryWithBodyWithResponse Give an entry of the draft another name, also everywhere it is used
 //
-// Send the revision you read, as for replacing the draft. Entries keep their secrets. What a
-// dynamic object holds while the firewall runs does not move to the new name.
+// Send the revision you read, as for replacing the draft. Entries keep their secrets. Replacing
+// the draft does the same when an entry has its `uuid` and another name.
 //
 // Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 //
@@ -37906,8 +38557,8 @@ func (c *ClientWithResponses) RenameEntryWithBodyWithResponse(ctx context.Contex
 
 // RenameEntryWithResponse Give an entry of the draft another name, also everywhere it is used
 //
-// Send the revision you read, as for replacing the draft. Entries keep their secrets. What a
-// dynamic object holds while the firewall runs does not move to the new name.
+// Send the revision you read, as for replacing the draft. Entries keep their secrets. Replacing
+// the draft does the same when an entry has its `uuid` and another name.
 //
 // Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 //
@@ -37918,6 +38569,36 @@ func (c *ClientWithResponses) RenameEntryWithResponse(ctx context.Context, body 
 		return nil, err
 	}
 	return ParseRenameEntryResponse(rsp)
+}
+
+// ReplaceEntryWithBodyWithResponse Delete an entry of the draft, and use another one wherever it was used
+//
+// Send the revision you read, as for replacing the draft. Both entries are in the same list.
+//
+// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /config/draft/replace (the `ReplaceEntry` operationId).
+func (c *ClientWithResponses) ReplaceEntryWithBodyWithResponse(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*ReplaceEntryResponse, error) {
+	rsp, err := c.ReplaceEntryWithBody(ctx, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseReplaceEntryResponse(rsp)
+}
+
+// ReplaceEntryWithResponse Delete an entry of the draft, and use another one wherever it was used
+//
+// Send the revision you read, as for replacing the draft. Both entries are in the same list.
+//
+// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /config/draft/replace (the `ReplaceEntry` operationId).
+func (c *ClientWithResponses) ReplaceEntryWithResponse(ctx context.Context, body ReplaceEntryJSONRequestBody, reqEditors ...RequestEditorFn) (*ReplaceEntryResponse, error) {
+	rsp, err := c.ReplaceEntry(ctx, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseReplaceEntryResponse(rsp)
 }
 
 // GetHistoryWithResponse Committed versions, newest first
@@ -41587,6 +42268,39 @@ func ParseRenameEntryResponse(rsp *http.Response) (*RenameEntryResponse, error) 
 	}
 
 	response := &RenameEntryResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest Draft
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSONDefault = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseReplaceEntryResponse parses an HTTP response from a ReplaceEntryWithResponse call
+func ParseReplaceEntryResponse(rsp *http.Response) (*ReplaceEntryResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &ReplaceEntryResponse{
 		Body:         bodyBytes,
 		HTTPResponse: rsp,
 	}
@@ -46531,6 +47245,9 @@ type ServerInterface interface {
 	// RenameEntry Give an entry of the draft another name, also everywhere it is used
 	// (POST /config/draft/rename)
 	RenameEntry(w http.ResponseWriter, r *http.Request)
+	// ReplaceEntry Delete an entry of the draft, and use another one wherever it was used
+	// (POST /config/draft/replace)
+	ReplaceEntry(w http.ResponseWriter, r *http.Request)
 	// GetHistory Committed versions, newest first
 	// (GET /config/history)
 	GetHistory(w http.ResponseWriter, r *http.Request)
@@ -47645,6 +48362,20 @@ func (siw *ServerInterfaceWrapper) RenameEntry(w http.ResponseWriter, r *http.Re
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.RenameEntry(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ReplaceEntry operation middleware
+func (siw *ServerInterfaceWrapper) ReplaceEntry(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ReplaceEntry(w, r)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -50931,6 +51662,7 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 	m.HandleFunc(http.MethodPut+" "+options.BaseURL+"/config/draft/file", wrapper.LoadFile)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/system/power", wrapper.ControlPower)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/config/draft/rename", wrapper.RenameEntry)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/config/draft/replace", wrapper.ReplaceEntry)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/config/draft/references", wrapper.GetReferences)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/config/draft/load", wrapper.LoadVersion)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/config/commit", wrapper.CommitDraft)
@@ -52353,6 +53085,45 @@ type RenameEntrydefaultJSONResponse struct {
 }
 
 func (response RenameEntrydefaultJSONResponse) VisitRenameEntryResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ReplaceEntryRequestObject struct {
+	Body *ReplaceEntryJSONRequestBody
+}
+
+type ReplaceEntryResponseObject interface {
+	VisitReplaceEntryResponse(w http.ResponseWriter) error
+}
+
+type ReplaceEntry200JSONResponse Draft
+
+func (response ReplaceEntry200JSONResponse) VisitReplaceEntryResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ReplaceEntrydefaultJSONResponse struct {
+	Body       Error
+	StatusCode int
+}
+
+func (response ReplaceEntrydefaultJSONResponse) VisitReplaceEntryResponse(w http.ResponseWriter) error {
 
 	var buf bytes.Buffer
 	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
@@ -58181,6 +58952,9 @@ type StrictServerInterface interface {
 	// RenameEntry Give an entry of the draft another name, also everywhere it is used
 	// (POST /config/draft/rename)
 	RenameEntry(ctx context.Context, request RenameEntryRequestObject) (RenameEntryResponseObject, error)
+	// ReplaceEntry Delete an entry of the draft, and use another one wherever it was used
+	// (POST /config/draft/replace)
+	ReplaceEntry(ctx context.Context, request ReplaceEntryRequestObject) (ReplaceEntryResponseObject, error)
 	// GetHistory Committed versions, newest first
 	// (GET /config/history)
 	GetHistory(ctx context.Context, request GetHistoryRequestObject) (GetHistoryResponseObject, error)
@@ -59618,6 +60392,37 @@ func (sh *strictHandler) RenameEntry(w http.ResponseWriter, r *http.Request) {
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(RenameEntryResponseObject); ok {
 		if err := validResponse.VisitRenameEntryResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// ReplaceEntry operation middleware
+func (sh *strictHandler) ReplaceEntry(w http.ResponseWriter, r *http.Request) {
+	var request ReplaceEntryRequestObject
+
+	var body ReplaceEntryJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.ReplaceEntry(ctx, request.(ReplaceEntryRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "ReplaceEntry")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(ReplaceEntryResponseObject); ok {
+		if err := validResponse.VisitReplaceEntryResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {

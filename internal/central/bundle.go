@@ -15,6 +15,7 @@ import (
 	"github.com/piwi3910/NG-Firewall/internal/conf"
 	"github.com/piwi3910/NG-Firewall/internal/model"
 	"github.com/piwi3910/NG-Firewall/internal/peer"
+	"github.com/piwi3910/NG-Firewall/internal/schema"
 )
 
 // format changes when older software would misunderstand a bundle.
@@ -31,6 +32,10 @@ type Bundle struct {
 	Shared   []string  `json:"shared"`  // names, for people
 	Enforced conf.Tree `json:"enforced"`
 	Defaults conf.Tree `json:"defaults"`
+	// The uuids of the entries, by place. They are apart, because software from
+	// before them refuses a part that it does not know.
+	EnforcedIDs map[string]string `json:"enforcedIds,omitempty"`
+	DefaultIDs  map[string]string `json:"defaultIds,omitempty"`
 }
 
 // Signed is a bundle with the signature of the server.
@@ -73,6 +78,7 @@ func build(c model.Config, version int, firewall string) (Bundle, error) {
 		b.Shared = append(b.Shared, "address plan")
 	}
 	b.Enforced, b.Defaults = only(b.Enforced), only(b.Defaults)
+	b.EnforcedIDs, b.DefaultIDs = schema.TakeIDs(shareable, b.Enforced), schema.TakeIDs(shareable, b.Defaults)
 	return b, nil
 }
 
@@ -132,6 +138,13 @@ func (b Bundle) put(c model.Config, placed []Placed) (model.Config, []Placed, er
 	if b.Enforced, b.Defaults, err = modern(b.Enforced, b.Defaults); err != nil {
 		return c, nil, err
 	}
+	// An entry that the server gave another name is still the same one here.
+	if b.Enforced, err = identified(b.Enforced, b.EnforcedIDs); err != nil {
+		return c, nil, err
+	}
+	if b.Defaults, err = identified(b.Defaults, b.DefaultIDs); err != nil {
+		return c, nil, err
+	}
 	var now []Placed
 	mix(shareable, t, b.Enforced, true, nil, &now)
 	mix(shareable, t, b.Defaults, false, nil, &now)
@@ -139,6 +152,21 @@ func (b Bundle) put(c model.Config, placed []Placed) (model.Config, []Placed, er
 	out, err := conf.FromTree(t)
 	model.Modernize(&out)
 	return out, now, err
+}
+
+// identified returns a copy of t with the uuids of its entries.
+func identified(t conf.Tree, ids map[string]string) (conf.Tree, error) {
+	b, err := json.Marshal(t)
+	if err != nil {
+		return nil, err
+	}
+	out := conf.Tree{}
+	if err := json.Unmarshal(b, &out); err != nil {
+		return nil, err
+	}
+	schema.GiveIDs(shareable, out, ids)
+	model.IdentifyTree(shareable, out)
+	return out, nil
 }
 
 // broken lists where c does not have what the server insists on.

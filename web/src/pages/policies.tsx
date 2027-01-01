@@ -3,7 +3,7 @@ import { ChevronDown, CornerDownRight, Pencil, Plus, Stethoscope, Trash2 } from 
 import { Fragment, type ReactNode, useContext, useEffect, useState } from "react";
 import { createPortal } from "react-dom";
 import { Link, useSearchParams } from "react-router";
-import { type Config, client, samePath, take, useDraft, useEdit, useRename, useRights } from "../api";
+import { type Config, client, samePath, take, textOf, useDraft, useEdit, useRename, useRights } from "../api";
 import { Replaced, useGlobal } from "../central";
 import { CollectionPage, Handle, Removal, Words } from "../collection";
 import { Editor, type Field, type Item } from "../form";
@@ -268,7 +268,7 @@ export function Policies() {
   const narrowed = words.length > 0 || kind !== "all";
   const matches = (p: Policy) => {
     const set = p.action === "apply" ? config.ruleSets?.find((s) => s.name === p.ruleSet)?.policies : undefined;
-    const text = JSON.stringify([Object.values(p), set]).toLowerCase();
+    const text = (textOf(p) + (set ? set.map(textOf).join() : "")).toLowerCase();
     return words.every((w) => text.includes(w)) && (kinds[kind](p) || !!set?.some(kinds[kind]));
   };
   const groups = [...pairs]

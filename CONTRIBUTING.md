@@ -27,6 +27,13 @@ The command line and the configuration file follow from the schema:
 Refer to addresses through address objects, so dynamic objects work everywhere.
 Use zones, not interface names, to say who may do something.
 
+Every entry of a list needs `uuid: { $ref: '#/components/schemas/Uuid' }`. Settings hold names, and the uuid says
+which entry is still the same one under a new name: `model.Link` then changes everything that names it, for every
+way a configuration comes in. A test fails when a list lacks it, or a setting lacks its `x-ref`. A reference inside a
+longer text, such as `provider/model`, goes into `eachReference` in `internal/model/link.go`. A feature that keeps
+files or state under a name registers with `engine.OnRename` in `cmd/ngfwd/main.go` and moves them. Leave uuids out
+of generated files and of digests with `schema.TakeIDs`, so a new one does not restart a service.
+
 Run `make generate`. **Never merge `internal/api/api.gen.go` or
 `web/src/schema.d.ts` by hand:** resolve `api/openapi.yaml`, then generate again.
 

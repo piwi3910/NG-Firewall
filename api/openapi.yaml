@@ -426,13 +426,31 @@ paths:
       tags: [configuration]
       summary: Give an entry of the draft another name, also everywhere it is used
       description: |
-        Send the revision you read, as for replacing the draft. Entries keep their secrets. What a
-        dynamic object holds while the firewall runs does not move to the new name.
+        Send the revision you read, as for replacing the draft. Entries keep their secrets. Replacing
+        the draft does the same when an entry has its `uuid` and another name.
       requestBody:
         required: true
         content:
           application/json:
             schema: { $ref: '#/components/schemas/RenameRequest' }
+      responses:
+        '200':
+          description: Stored draft
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Draft' }
+        default: { $ref: '#/components/responses/Error' }
+  /config/draft/replace:
+    post:
+      operationId: replaceEntry
+      tags: [configuration]
+      summary: Delete an entry of the draft, and use another one wherever it was used
+      description: Send the revision you read, as for replacing the draft. Both entries are in the same list.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/ReplaceRequest' }
       responses:
         '200':
           description: Stored draft
@@ -3028,6 +3046,7 @@ components:
       type: object
       required: [name, type, address]
       properties:
+        uuid: { $ref: '#/components/schemas/Uuid' }
         name: { $ref: '#/components/schemas/Name' }
         description: { type: string, description: Free text }
         type:
@@ -3243,6 +3262,15 @@ components:
         from: { type: string }
         to: { type: string }
         shared: { type: string, description: Do it in this configuration for several firewalls }
+    ReplaceRequest:
+      type: object
+      required: [revision, collection, name, with]
+      properties:
+        revision: { type: integer }
+        collection: { type: string, description: 'Such as addresses or sdwan.sites' }
+        name: { type: string, description: The entry to delete }
+        with: { type: string, description: The entry to use instead }
+        shared: { type: string, description: Do it in this configuration for several firewalls }
     Reference:
       type: object
       required: [path]
@@ -3252,7 +3280,7 @@ components:
       type: object
       required: [kind, path]
       properties:
-        kind: { type: string, enum: [added, removed, changed, moved] }
+        kind: { type: string, enum: [added, removed, changed, moved, renamed], description: 'With renamed, before and after are the names, and what follows from the new name is not listed' }
         path:
           type: array
           items: { type: string }
@@ -3904,6 +3932,7 @@ components:
       type: object
       required: [finding]
       properties:
+        uuid: { $ref: '#/components/schemas/Uuid' }
         finding: { type: string, description: 'Finding as show security-check names it, such as unused/old-camera' }
         reason: { type: string, description: Why it is fine }
     SecurityReport:
@@ -4779,6 +4808,13 @@ components:
         password: { type: string }
 
     # ---- Configuration ----
+    Uuid:
+      type: string
+      pattern: '^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$'
+      description: |
+        What an entry is recognised by, whatever its name is. The firewall gives it out. An entry that
+        comes back with the same uuid and another name was renamed, and everything that names it follows.
+        Leave it out for a new entry.
     Name:
       type: string
       description: Letters, digits, dash and underscore, starting with a letter
@@ -5315,6 +5351,7 @@ components:
       type: object
       required: [name]
       properties:
+        uuid: { $ref: '#/components/schemas/Uuid' }
         name: { $ref: '#/components/schemas/Name' }
         key: { type: string, description: Fingerprint that the firewall proves to have. Set when it joins }
         interfaces:
@@ -5424,6 +5461,7 @@ components:
       type: object
       required: [name]
       properties:
+        uuid: { $ref: '#/components/schemas/Uuid' }
         name: { $ref: '#/components/schemas/Name' }
         description: { type: string, description: Free text }
         disabled: { type: boolean, description: Do not talk to this firewall. It keeps working with what it has }
@@ -5432,6 +5470,7 @@ components:
       type: object
       required: [name]
       properties:
+        uuid: { $ref: '#/components/schemas/Uuid' }
         name: { $ref: '#/components/schemas/Name' }
         description: { type: string, description: Free text }
         disabled: { type: boolean, description: Take this away from the firewalls }
@@ -5559,6 +5598,7 @@ components:
       type: object
       required: [name]
       properties:
+        uuid: { $ref: '#/components/schemas/Uuid' }
         name: { type: string, description: 'Name to sign in with. Letters, digits, dot, dash, underscore and @' }
         description: { type: string, description: Free text }
         disabled: { type: boolean, description: Refuse this user everywhere }
@@ -5595,6 +5635,7 @@ components:
       type: object
       required: [name, key]
       properties:
+        uuid: { $ref: '#/components/schemas/Uuid' }
         name: { type: string, description: 'Name of the key, such as laptop' }
         key: { type: string, default: '', description: 'Public key on one line, such as "ssh-ed25519 AAAA..."' }
     Bastion:
@@ -5693,6 +5734,7 @@ components:
       type: object
       required: [name, type]
       properties:
+        uuid: { $ref: '#/components/schemas/Uuid' }
         name: { $ref: '#/components/schemas/Name' }
         description: { type: string, description: Free text }
         type:
@@ -5706,6 +5748,7 @@ components:
       type: object
       required: [name]
       properties:
+        uuid: { $ref: '#/components/schemas/Uuid' }
         name: { type: string, description: 'Name that programs ask for, such as claude-sonnet-5-6 or fast' }
         description: { type: string, description: Free text }
         targets:
@@ -5717,6 +5760,7 @@ components:
       type: object
       required: [name]
       properties:
+        uuid: { $ref: '#/components/schemas/Uuid' }
         name: { $ref: '#/components/schemas/Name' }
         description: { type: string, description: Free text }
         disabled: { type: boolean, description: Skip this profile }
@@ -5773,6 +5817,7 @@ components:
       type: object
       required: [name, address]
       properties:
+        uuid: { $ref: '#/components/schemas/Uuid' }
         name: { $ref: '#/components/schemas/Name' }
         description: { type: string, description: Free text }
         address: { type: string, x-ref: [addresses], x-object: network, default: '', description: 'IP address of the access point or switch, or a network with several, such as 192.168.1.0/28' }
@@ -5781,6 +5826,7 @@ components:
       type: object
       required: [name]
       properties:
+        uuid: { $ref: '#/components/schemas/Uuid' }
         name: { type: string, description: 'Name to join with. Letters, digits, dot, dash, underscore and @' }
         description: { type: string, description: Free text }
         disabled: { type: boolean, description: Refuse this account without deleting it }
@@ -5792,6 +5838,7 @@ components:
       type: object
       required: [name, address]
       properties:
+        uuid: { $ref: '#/components/schemas/Uuid' }
         name: { $ref: '#/components/schemas/Name' }
         description: { type: string, description: Free text. Users see it when they choose a server }
         disabled: { type: boolean, description: Refuse connections to this server }
@@ -5812,6 +5859,7 @@ components:
       type: object
       required: [name]
       properties:
+        uuid: { $ref: '#/components/schemas/Uuid' }
         name: { type: string, description: Name of the token }
         hash: { type: string, format: password, description: Hash of the token }
         role: { $ref: '#/components/schemas/Role' }
@@ -5820,6 +5868,7 @@ components:
       type: object
       required: [name]
       properties:
+        uuid: { $ref: '#/components/schemas/Uuid' }
         name: { type: string, description: 'Letters, digits, dot, dash, underscore and @' }
         description: { type: string, description: Free text }
         members:
@@ -5837,6 +5886,7 @@ components:
       type: object
       required: [name]
       properties:
+        uuid: { $ref: '#/components/schemas/Uuid' }
         name: { $ref: '#/components/schemas/Name' }
         description: { type: string, description: Free text }
         user: { type: string, x-ref: [users], description: User the device belongs to }
@@ -5896,6 +5946,7 @@ components:
       type: object
       required: [name, type]
       properties:
+        uuid: { $ref: '#/components/schemas/Uuid' }
         name: { $ref: '#/components/schemas/Name' }
         label: { type: string, description: Text on the sign-in button. Empty means the name }
         disabled: { type: boolean, description: Do not offer this service }
@@ -6055,6 +6106,7 @@ components:
       type: object
       required: [name, type, mode]
       properties:
+        uuid: { $ref: '#/components/schemas/Uuid' }
         name: { type: string, description: 'Port name as Debian reports it, also for a modem (such as wwan0), or a name you choose for a VLAN, bridge or PPPoE interface' }
         description: { type: string, description: Free text }
         type:
@@ -6215,6 +6267,7 @@ components:
       type: object
       required: [name, publicKey]
       properties:
+        uuid: { $ref: '#/components/schemas/Uuid' }
         name: { $ref: '#/components/schemas/Name' }
         description: { type: string, description: Free text }
         disabled: { type: boolean, description: Refuse this peer without deleting it }
@@ -6276,6 +6329,7 @@ components:
       type: object
       required: [name]
       properties:
+        uuid: { $ref: '#/components/schemas/Uuid' }
         name: { $ref: '#/components/schemas/Name' }
         description: { type: string, description: Free text }
         disabled: { type: boolean, description: Refuse this client without deleting it }
@@ -6286,6 +6340,7 @@ components:
       type: object
       required: [name, interfaces]
       properties:
+        uuid: { $ref: '#/components/schemas/Uuid' }
         name: { $ref: '#/components/schemas/Name' }
         description: { type: string, description: Free text }
         interfaces:
@@ -6306,6 +6361,7 @@ components:
         dynamic objects change while the firewall runs, without a commit.
       required: [name, type]
       properties:
+        uuid: { $ref: '#/components/schemas/Uuid' }
         name: { $ref: '#/components/schemas/Name' }
         description: { type: string, description: Free text }
         type:
@@ -6385,6 +6441,7 @@ components:
       type: object
       required: [name, protocol]
       properties:
+        uuid: { $ref: '#/components/schemas/Uuid' }
         name: { $ref: '#/components/schemas/Name' }
         description: { type: string, description: Free text }
         protocol:
@@ -6442,6 +6499,7 @@ components:
       type: object
       required: [name, number]
       properties:
+        uuid: { $ref: '#/components/schemas/Uuid' }
         name: { $ref: '#/components/schemas/Name' }
         description: { type: string, description: Free text }
         number: { type: integer, minimum: 1, maximum: 4095, default: 0, description: 'Identifies the tag on connections, and on routes in OSPF and RIP. Every tag has its own' }
@@ -6452,6 +6510,7 @@ components:
       type: object
       required: [name, tag]
       properties:
+        uuid: { $ref: '#/components/schemas/Uuid' }
         name: { $ref: '#/components/schemas/Name' }
         description: { type: string, description: Free text }
         disabled: { type: boolean, description: Skip this rule }
@@ -6483,6 +6542,7 @@ components:
       type: object
       required: [name, from, to, action]
       properties:
+        uuid: { $ref: '#/components/schemas/Uuid' }
         name: { $ref: '#/components/schemas/Name' }
         description: { type: string, description: Free text }
         disabled: { type: boolean, description: Skip this policy }
@@ -6654,6 +6714,7 @@ components:
       type: object
       required: [name, policies]
       properties:
+        uuid: { $ref: '#/components/schemas/Uuid' }
         name: { $ref: '#/components/schemas/Name' }
         description: { type: string, description: Free text }
         policies:
@@ -6667,6 +6728,7 @@ components:
       type: object
       required: [name, periods]
       properties:
+        uuid: { $ref: '#/components/schemas/Uuid' }
         name: { $ref: '#/components/schemas/Name' }
         description: { type: string, description: Free text }
         periods:
@@ -6679,6 +6741,7 @@ components:
       type: object
       required: [name]
       properties:
+        uuid: { $ref: '#/components/schemas/Uuid' }
         name: { $ref: '#/components/schemas/Name' }
         days:
           type: array
@@ -6691,6 +6754,7 @@ components:
       type: object
       required: [name, to]
       properties:
+        uuid: { $ref: '#/components/schemas/Uuid' }
         name: { $ref: '#/components/schemas/Name' }
         description: { type: string, description: Free text }
         disabled: { type: boolean, description: Skip this standard }
@@ -6706,6 +6770,7 @@ components:
       type: object
       required: [name, servers]
       properties:
+        uuid: { $ref: '#/components/schemas/Uuid' }
         name: { $ref: '#/components/schemas/Name' }
         description: { type: string, description: Free text }
         servers:
@@ -6730,6 +6795,7 @@ components:
       type: object
       required: [name, to, inside, outside]
       properties:
+        uuid: { $ref: '#/components/schemas/Uuid' }
         name: { $ref: '#/components/schemas/Name' }
         description: { type: string, description: Free text }
         disabled: { type: boolean, description: Skip this translation }
@@ -6741,6 +6807,7 @@ components:
       type: object
       required: [name, to]
       properties:
+        uuid: { $ref: '#/components/schemas/Uuid' }
         name: { $ref: '#/components/schemas/Name' }
         description: { type: string, description: Free text }
         disabled: { type: boolean, description: Skip this rule }
@@ -6782,6 +6849,7 @@ components:
       type: object
       required: [name, from, protocol, port, target]
       properties:
+        uuid: { $ref: '#/components/schemas/Uuid' }
         name: { $ref: '#/components/schemas/Name' }
         description: { type: string, description: Free text }
         disabled: { type: boolean, description: Skip this rule }
@@ -6810,6 +6878,7 @@ components:
       type: object
       required: [destination, gateway]
       properties:
+        uuid: { $ref: '#/components/schemas/Uuid' }
         destination: { type: string, x-ref: [addresses], description: 'Network, such as 10.20.0.0/16 or 0.0.0.0/0, or the name of an address object' }
         interface: { type: string, x-ref: [interfaces], description: 'Send the traffic into this interface instead of to a gateway. For VPN, gre, ipip and sit tunnels' }
         gateway: { type: string, x-ref: [addresses], x-object: address, default: '', description: Next router }
@@ -6821,6 +6890,7 @@ components:
       type: object
       required: [name, from]
       properties:
+        uuid: { $ref: '#/components/schemas/Uuid' }
         name: { $ref: '#/components/schemas/Name' }
         description: { type: string, description: Free text }
         disabled: { type: boolean, description: Skip this policy route }
@@ -6906,6 +6976,7 @@ components:
       type: object
       required: [name, interface]
       properties:
+        uuid: { $ref: '#/components/schemas/Uuid' }
         name: { $ref: '#/components/schemas/Name' }
         description: { type: string, description: Free text }
         interface: { type: string, default: '', x-ref: [interfaces], description: Interface of the line }
@@ -6923,6 +6994,7 @@ components:
       type: object
       required: [name]
       properties:
+        uuid: { $ref: '#/components/schemas/Uuid' }
         name: { $ref: '#/components/schemas/Name' }
         description: { type: string, description: Free text }
         latencyMs: { type: integer, minimum: 1, maximum: 10000, x-cli-name: latency-ms, description: Longest time there and back in milliseconds }
@@ -6932,6 +7004,7 @@ components:
       type: object
       required: [name]
       properties:
+        uuid: { $ref: '#/components/schemas/Uuid' }
         name: { $ref: '#/components/schemas/Name' }
         description: { type: string, description: Free text }
         publicKey: { type: string, x-cli-name: public-key, description: Public key of the site. The command show sdwan there prints it }
@@ -6954,6 +7027,7 @@ components:
       type: object
       required: [number]
       properties:
+        uuid: { $ref: '#/components/schemas/Uuid' }
         number: { type: string, description: 'Number of the line, from 1 to 4' }
         address: { type: string, x-ref: [addresses], x-object: host, description: 'Internet name or address where the site can be reached on this line. Empty if it has none of its own. Of two sites that connect, one needs an address' }
     Acceleration:
@@ -7063,6 +7137,7 @@ components:
       type: object
       required: [name, interfaces]
       properties:
+        uuid: { $ref: '#/components/schemas/Uuid' }
         name: { type: string, description: 'Up to 15 letters, digits, dashes and underscores, starting with a letter' }
         description: { type: string, description: Free text }
         interfaces:
@@ -7127,6 +7202,7 @@ components:
       type: object
       required: [address, as]
       properties:
+        uuid: { $ref: '#/components/schemas/Uuid' }
         address: { type: string, description: Address of the neighbor }
         description: { type: string, description: Free text }
         disabled: { type: boolean, description: Keep the session down }
@@ -7196,7 +7272,8 @@ components:
       type: object
       required: [interface]
       properties:
-        interface: { type: string, description: Interface }
+        uuid: { $ref: '#/components/schemas/Uuid' }
+        interface: { type: string, x-ref: [interfaces], description: Interface }
         area: { type: string, description: 'Area, as a number or an address. 0 unless set' }
         passive: { type: boolean, description: Announce the network of this interface without looking for neighbors }
         cost: { type: integer, minimum: 1, maximum: 65535, description: Lower is preferred. Follows the speed of the link unless set }
@@ -7209,6 +7286,7 @@ components:
       type: object
       required: [area, type]
       properties:
+        uuid: { $ref: '#/components/schemas/Uuid' }
         area: { type: string, description: 'Area, as a number or an address' }
         type: { type: string, enum: [stub, totally-stub, nssa], default: stub, description: 'Stub hides routes from outside OSPF, totally-stub also those of other areas, nssa lets this area bring in its own' }
     Isis:
@@ -7240,7 +7318,8 @@ components:
       type: object
       required: [interface]
       properties:
-        interface: { type: string, description: Interface }
+        uuid: { $ref: '#/components/schemas/Uuid' }
+        interface: { type: string, x-ref: [interfaces], description: Interface }
         passive: { type: boolean, description: Announce the network of this interface without looking for neighbors }
         metric: { type: integer, minimum: 1, maximum: 16777215, description: Lower is preferred. 10 unless set }
         pointToPoint: { type: boolean, x-cli-name: point-to-point, description: Only one neighbor can be on this link }
@@ -7273,13 +7352,15 @@ components:
       type: object
       required: [interface]
       properties:
-        interface: { type: string, description: Interface }
+        uuid: { $ref: '#/components/schemas/Uuid' }
+        interface: { type: string, x-ref: [interfaces], description: Interface }
         passive: { type: boolean, description: Listen without announcing }
         password: { type: string, format: password, description: 'Shared password for MD5, up to 16 characters. Not for IPv6' }
     Monitor:
       type: object
       required: [name, type, target]
       properties:
+        uuid: { $ref: '#/components/schemas/Uuid' }
         name: { $ref: '#/components/schemas/Name' }
         description: { type: string, description: Free text }
         disabled: { type: boolean, description: Do not test. A disabled monitor counts as up }
@@ -7305,6 +7386,7 @@ components:
       type: object
       required: [name, type]
       properties:
+        uuid: { $ref: '#/components/schemas/Uuid' }
         name: { $ref: '#/components/schemas/Name' }
         description: { type: string, description: Free text }
         type:
@@ -7321,6 +7403,7 @@ components:
       type: object
       required: [name, actions]
       properties:
+        uuid: { $ref: '#/components/schemas/Uuid' }
         name: { $ref: '#/components/schemas/Name' }
         description: { type: string, description: Free text }
         disabled: { type: boolean, description: Do not run }
@@ -7352,6 +7435,7 @@ components:
       type: object
       required: [name, prefix]
       properties:
+        uuid: { $ref: '#/components/schemas/Uuid' }
         name: { $ref: '#/components/schemas/Name' }
         description: { type: string, description: Free text }
         prefix:
@@ -7375,6 +7459,7 @@ components:
       type: object
       required: [name, subnet, address]
       properties:
+        uuid: { $ref: '#/components/schemas/Uuid' }
         name: { $ref: '#/components/schemas/Name' }
         description: { type: string, description: Free text }
         subnet:
@@ -7461,6 +7546,7 @@ components:
       type: object
       required: [interface, start, end]
       properties:
+        uuid: { $ref: '#/components/schemas/Uuid' }
         interface: { type: string, x-ref: [interfaces], description: Port to serve }
         start: { type: string, default: '', description: 'First IPv4 address to hand out. Empty takes the range from the address plan, if there is one for this network, or serves only IPv6' }
         end: { type: string, default: '', description: Last IPv4 address to hand out }
@@ -7493,6 +7579,7 @@ components:
       type: object
       required: [code, value]
       properties:
+        uuid: { $ref: '#/components/schemas/Uuid' }
         code: { type: string, description: 'Option number, such as 66 for a TFTP server or 42 for time servers' }
         value: { type: string, default: '', description: 'Text, a number, addresses separated by commas, or bytes such as 01:04:00' }
         always: { type: boolean, description: Send it also to devices that do not ask for it }
@@ -7500,6 +7587,7 @@ components:
       type: object
       required: [interface]
       properties:
+        uuid: { $ref: '#/components/schemas/Uuid' }
         interface: { type: string, x-ref: [interfaces], description: Interface with the devices }
         servers:
           type: array
@@ -7512,6 +7600,7 @@ components:
       type: object
       required: [name, mac, address]
       properties:
+        uuid: { $ref: '#/components/schemas/Uuid' }
         name: { type: string, description: Host name of the device }
         mac: { type: string, default: '', description: Hardware address of the device }
         address: { type: string, x-ref: [addresses], x-object: address, default: '', description: IPv4 address to give it }
@@ -7553,6 +7642,7 @@ components:
       type: object
       required: [name]
       properties:
+        uuid: { $ref: '#/components/schemas/Uuid' }
         name: { type: string, description: 'Name in the certificate of the server, such as dns.quad9.net' }
         addresses:
           type: array
@@ -7565,6 +7655,7 @@ components:
       type: object
       required: [name]
       properties:
+        uuid: { $ref: '#/components/schemas/Uuid' }
         name: { type: string, description: 'Domain with everything below it, such as corp.example' }
         servers:
           type: array
@@ -7577,6 +7668,7 @@ components:
       type: object
       required: [name, address]
       properties:
+        uuid: { $ref: '#/components/schemas/Uuid' }
         name: { type: string, description: 'Host name, such as nas or nas.example.com, or *.example.com for every name below example.com' }
         address: { type: string, x-ref: [addresses], x-object: address, default: '', description: IPv4 or IPv6 address }
         ipv6: { type: string, x-ref: [addresses], x-object: address, description: 'IPv6 address as well, if the address above is IPv4' }
@@ -7599,6 +7691,7 @@ components:
       type: object
       required: [name, type]
       properties:
+        uuid: { $ref: '#/components/schemas/Uuid' }
         name: { $ref: '#/components/schemas/Name' }
         description: { type: string, description: Free text }
         type:
@@ -7622,6 +7715,7 @@ components:
       type: object
       required: [id, type]
       properties:
+        uuid: { $ref: '#/components/schemas/Uuid' }
         id: { type: string, description: 'Number of the key, from 1 to 65535. Both sides use the same' }
         type: { type: string, enum: [sha256, sha1, md5], default: sha256, description: How answers are signed. Both sides use the same. Older equipment often knows only sha1 or md5 }
         secret: { type: string, format: password, description: 'The secret both sides know. Start it with HEX: for bytes in hexadecimal' }
@@ -7695,6 +7789,7 @@ components:
       type: object
       required: [interface, downloadMbit, uploadMbit]
       properties:
+        uuid: { $ref: '#/components/schemas/Uuid' }
         interface: { type: string, x-ref: [interfaces], description: Interface of the internet connection }
         downloadMbit: { type: integer, minimum: 1, maximum: 100000, default: 0, x-cli-name: download-mbit, description: 'Speed to receive with, in Mbit/s. Use 90 to 95 percent of what the line reaches' }
         uploadMbit: { type: integer, minimum: 1, maximum: 100000, default: 0, x-cli-name: upload-mbit, description: 'Speed to send with, in Mbit/s. Use 90 to 95 percent of what the line reaches' }
@@ -7704,6 +7799,7 @@ components:
       type: object
       required: [name]
       properties:
+        uuid: { $ref: '#/components/schemas/Uuid' }
         name: { $ref: '#/components/schemas/Name' }
         description: { type: string, description: Free text }
         downloadMbit: { type: integer, minimum: 1, maximum: 100000, x-cli-name: download-mbit, description: 'Highest speed towards the side that opened the connection, in Mbit/s. Empty is not limited' }
@@ -7728,6 +7824,7 @@ components:
       type: object
       required: [name]
       properties:
+        uuid: { $ref: '#/components/schemas/Uuid' }
         name: { $ref: '#/components/schemas/Name' }
         description: { type: string, description: Free text }
         disabled: { type: boolean, description: Turn off without deleting }
@@ -7961,6 +8058,7 @@ components:
       type: object
       required: [hostname, interface, provider]
       properties:
+        uuid: { $ref: '#/components/schemas/Uuid' }
         hostname: { type: string, description: 'Name to keep up to date, such as home.example.com' }
         interface: { type: string, x-ref: [interfaces], default: '', description: Interface whose address to publish }
         provider:
@@ -8044,6 +8142,7 @@ components:
       type: object
       required: [name, type]
       properties:
+        uuid: { $ref: '#/components/schemas/Uuid' }
         name: { $ref: '#/components/schemas/Name' }
         type:
           type: string
@@ -8105,6 +8204,7 @@ components:
       required: [name]
       description: If this happens, then tell these. It looks at events of the firewall or at entries of the log
       properties:
+        uuid: { $ref: '#/components/schemas/Uuid' }
         name: { $ref: '#/components/schemas/Name' }
         disabled: { type: boolean, description: Turn off without deleting }
         events:
@@ -8141,6 +8241,7 @@ components:
       type: object
       required: [name, type]
       properties:
+        uuid: { $ref: '#/components/schemas/Uuid' }
         name: { $ref: '#/components/schemas/Name' }
         type:
           type: string
@@ -8196,6 +8297,7 @@ components:
       type: object
       required: [interface]
       properties:
+        uuid: { $ref: '#/components/schemas/Uuid' }
         interface: { type: string, x-ref: [interfaces], description: Interface of the internet connection }
         downloadMbit: { type: integer, x-cli-name: download, minimum: 1, maximum: 400000, description: Speed for receiving that the provider promises in Mbit/s }
         uploadMbit: { type: integer, x-cli-name: upload, minimum: 1, maximum: 400000, description: Speed for sending that the provider promises in Mbit/s }
@@ -8544,6 +8646,7 @@ components:
       type: object
       required: [name]
       properties:
+        uuid: { $ref: '#/components/schemas/Uuid' }
         name: { $ref: '#/components/schemas/Name' }
         description: { type: string, description: Free text }
         categories:
@@ -8611,6 +8714,7 @@ components:
       type: object
       required: [name, domains]
       properties:
+        uuid: { $ref: '#/components/schemas/Uuid' }
         name: { $ref: '#/components/schemas/Name' }
         description: { type: string, description: Free text }
         domains:
@@ -8686,12 +8790,14 @@ components:
       type: object
       required: [name, url]
       properties:
+        uuid: { $ref: '#/components/schemas/Uuid' }
         name: { $ref: '#/components/schemas/Name' }
         url: { type: string, default: '', description: 'Address of a rules file for Suricata 8, or a .tar.gz with such files' }
     IpsException:
       type: object
       required: [signature, action]
       properties:
+        uuid: { $ref: '#/components/schemas/Uuid' }
         signature: { type: string, description: Number of the signature, as shown in the log }
         action:
           type: string
@@ -8875,6 +8981,7 @@ components:
       type: object
       required: [name, protocol]
       properties:
+        uuid: { $ref: '#/components/schemas/Uuid' }
         name: { type: string, description: Name of this server }
         protocol:
           type: string
@@ -8891,6 +8998,7 @@ components:
       type: object
       required: [domain, addresses]
       properties:
+        uuid: { $ref: '#/components/schemas/Uuid' }
         domain: { type: string, description: 'Domain, such as corp.example.com. Names below it count too' }
         addresses:
           type: array
@@ -8902,12 +9010,14 @@ components:
       type: object
       required: [name, value]
       properties:
+        uuid: { $ref: '#/components/schemas/Uuid' }
         name: { type: string, description: 'Name of the setting, such as resolver.cache_min_ttl' }
         value: { type: string, default: '', description: 'Its value. Several values have a space between them' }
     DnsHosted:
       type: object
       required: [name]
       properties:
+        uuid: { $ref: '#/components/schemas/Uuid' }
         name:
           type: string
           description: |
@@ -8953,6 +9063,7 @@ components:
       type: object
       required: [name, for]
       properties:
+        uuid: { $ref: '#/components/schemas/Uuid' }
         name: { type: string, x-cli-values: [malware, phishing, ads-tracking, adult, gambling, social, crypto-mining, piracy, drugs, fake-news, dating, games], description: Kind of sites }
         for:
           type: string
@@ -8968,6 +9079,7 @@ components:
       type: object
       required: [name, kind, url]
       properties:
+        uuid: { $ref: '#/components/schemas/Uuid' }
         name: { type: string, description: Name of the list }
         kind:
           type: string
@@ -8981,6 +9093,7 @@ components:
       type: object
       required: [name]
       properties:
+        uuid: { $ref: '#/components/schemas/Uuid' }
         name: { type: string, description: Name of the group }
         description: { type: string, description: Free text }
         networks:
@@ -9010,6 +9123,7 @@ components:
       type: object
       required: [name, domain, type, value]
       properties:
+        uuid: { $ref: '#/components/schemas/Uuid' }
         name: { type: string, description: Name of this entry }
         domain: { type: string, default: '', description: 'Name to answer, such as nas.example.com' }
         type:
@@ -9024,6 +9138,7 @@ components:
       type: object
       required: [name, image, interface, address]
       properties:
+        uuid: { $ref: '#/components/schemas/Uuid' }
         name: { type: string, description: 'Small letters, digits and dashes', pattern: '^[a-z]([a-z0-9-]{0,29}[a-z0-9])?$' }
         description: { type: string, description: Free text }
         disabled: { type: boolean, description: Stop this container. Its data is kept }
@@ -9054,6 +9169,7 @@ components:
       type: object
       required: [name, value]
       properties:
+        uuid: { $ref: '#/components/schemas/Uuid' }
         name: { type: string, description: 'Such as TZ' }
         value: { type: string, format: password, default: '', description: Can be a password, so it is hidden like one }
     Acme:
@@ -9069,6 +9185,7 @@ components:
       type: object
       required: [name, provider]
       properties:
+        uuid: { $ref: '#/components/schemas/Uuid' }
         name: { $ref: '#/components/schemas/Name' }
         description: { type: string, description: Free text }
         provider:
@@ -9102,6 +9219,7 @@ components:
       type: object
       required: [name]
       properties:
+        uuid: { $ref: '#/components/schemas/Uuid' }
         name: { type: string, description: Name of the setting }
         value: { type: string, description: 'Its value, if it is not secret' }
         secret: { type: string, format: password, description: 'Its value, if it is secret. Reads return ********' }
@@ -9109,6 +9227,7 @@ components:
       type: object
       required: [name, domains, challenge]
       properties:
+        uuid: { $ref: '#/components/schemas/Uuid' }
         name: { $ref: '#/components/schemas/Name' }
         description: { type: string, description: Free text }
         domains:
@@ -9132,6 +9251,7 @@ components:
       type: object
       required: [name, from, mode, port, servers]
       properties:
+        uuid: { $ref: '#/components/schemas/Uuid' }
         name: { $ref: '#/components/schemas/Name' }
         description: { type: string, description: Free text }
         disabled: { type: boolean, description: Skip this service }
@@ -9240,6 +9360,7 @@ components:
       type: object
       required: [name]
       properties:
+        uuid: { $ref: '#/components/schemas/Uuid' }
         name: { $ref: '#/components/schemas/Name' }
         description: { type: string, description: Free text }
         level:
@@ -9263,6 +9384,7 @@ components:
       description: What to leave alone. Each setting makes the exception smaller, and at least one is needed
       required: [name]
       properties:
+        uuid: { $ref: '#/components/schemas/Uuid' }
         name: { $ref: '#/components/schemas/Name' }
         rule: { type: integer, description: 'Number of the rule, from the log. Empty means every rule' }
         field: { type: string, description: 'Only this parameter, cookie or header. Empty means the whole request' }
@@ -9271,6 +9393,7 @@ components:
       type: object
       required: [name, address, port]
       properties:
+        uuid: { $ref: '#/components/schemas/Uuid' }
         name: { $ref: '#/components/schemas/Name' }
         address: { type: string, x-ref: [addresses], default: '', description: Address or host name of the server. An address object adds a server for each of its addresses }
         port: { type: integer, minimum: 1, maximum: 65535, default: 80, description: Port of the server }
@@ -9302,6 +9425,7 @@ components:
       type: object
       required: [name, host, protocol]
       properties:
+        uuid: { $ref: '#/components/schemas/Uuid' }
         name: { $ref: '#/components/schemas/Name' }
         description: { type: string, description: Free text }
         disabled: { type: boolean, description: Send nothing }
@@ -9330,6 +9454,7 @@ components:
       type: object
       required: [name, host]
       properties:
+        uuid: { $ref: '#/components/schemas/Uuid' }
         name: { $ref: '#/components/schemas/Name' }
         description: { type: string, description: Free text }
         disabled: { type: boolean, description: Send nothing }
@@ -9381,6 +9506,7 @@ components:
       type: object
       required: [name]
       properties:
+        uuid: { $ref: '#/components/schemas/Uuid' }
         name: { $ref: '#/components/schemas/Name' }
         password: { type: string, format: password, description: 'Password for authentication with SHA-256, at least 8 characters' }
         encryptionPassword: { type: string, format: password, x-cli-name: encryption-password, description: Password for encryption with AES-128. Empty means the same password }

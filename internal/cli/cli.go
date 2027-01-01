@@ -773,6 +773,8 @@ func (c *CLI) compare(changes []api.Change) {
 		switch x.Kind {
 		case api.ChangeKindMoved:
 			fmt.Fprintf(c.Out, "~ %s order: %s\n", p, or(x.After, ""))
+		case api.ChangeKindRenamed:
+			fmt.Fprintf(c.Out, "~ %s renamed from %s\n", p, or(x.Before, ""))
 		default:
 			if x.Before == nil && x.After == nil {
 				sign := "+"
@@ -820,6 +822,8 @@ func (c *CLI) configure(ctx context.Context, ws []string) error {
 		return c.edit(ctx, func(t conf.Tree) error { return conf.Move(t, rest) })
 	case "rename":
 		return c.rename(ctx, rest)
+	case "replace":
+		return c.replace(ctx, rest)
 	case "references":
 		return c.references(ctx, rest)
 	case "security-check":
