@@ -2369,6 +2369,7 @@ paths:
       summary: Decisions of policies and alerts of intrusion prevention, newest first
       parameters:
         - { name: kind, in: query, description: Only events of this kind, schema: { $ref: '#/components/schemas/EventKind' } }
+        - { name: part, in: query, description: Only what this service or feature wrote, schema: { $ref: '#/components/schemas/LogPart' } }
         - { $ref: '#/components/parameters/EventSearch' }
         - { $ref: '#/components/parameters/EventsSince' }
         - { $ref: '#/components/parameters/EventsUntil' }
@@ -2392,6 +2393,7 @@ paths:
       summary: How many events there were over time, and what they have most in common
       parameters:
         - { name: kind, in: query, description: Only events of this kind, schema: { $ref: '#/components/schemas/EventKind' } }
+        - { name: part, in: query, description: Only what this service or feature wrote, schema: { $ref: '#/components/schemas/LogPart' } }
         - { $ref: '#/components/parameters/EventSearch' }
         - { $ref: '#/components/parameters/EventsSince' }
         - { $ref: '#/components/parameters/EventsUntil' }
@@ -4484,12 +4486,20 @@ components:
           items: { type: string }
     EventKind:
       type: string
-      enum: [policy, ips, threat, web, malware, system, connection]
-      description: 'Connection has every new connection while reporting is on, also those that no policy logs. The others are a decision of a policy that logs, an alert of intrusion prevention, traffic stopped because of a list of dangerous addresses, a suspicious request to a published service, malware in a download, or something else that happened on the firewall'
+      enum: [policy, ips, threat, web, malware, system, connection, service]
+      description: 'Service has what the services of the firewall say about their work, such as DHCP and VPN, together with the system events. It is only kept in memory. Connection has every new connection while reporting is on, also those that no policy logs. The others are a decision of a policy that logs, an alert of intrusion prevention, traffic stopped because of a list of dangerous addresses, a suspicious request to a published service, malware in a download, or something else that happened on the firewall'
+    LogPart:
+      type: string
+      enum: [interfaces, internet, sdwan, dhcp, dns, dynamic-dns, routing, ipv6, multicast, wifi, switches, devices, vpn, bastion, reverse-proxy, certificates, wifi-accounts, guests, proxy, ai-gateway, dns-filter, ips, malware, threats, web-firewall, decryption, apps, quarantine, blocks, decoy, behaviour, changes, configuration, modules, containers, monitors, watchdog, schedules, updates, backups, hardware, ups, time, cluster, central, telemetry, assistant, firewall]
+      description: |
+        Service or feature that an entry of the log comes from. Changes are sign-ins and everything that
+        somebody did, which only administrators see. Firewall is the rest
     Event:
       type: object
       required: [id, time, kind]
       properties:
+        part: { $ref: '#/components/schemas/LogPart' }
+        level: { type: string, enum: [info, warning, error], description: How serious a message of a service is }
         id: { type: integer, format: int64 }
         time: { type: string, format: date-time }
         kind: { $ref: '#/components/schemas/EventKind' }

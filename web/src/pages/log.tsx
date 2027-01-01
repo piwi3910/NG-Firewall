@@ -1,10 +1,10 @@
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import { Ban, Bell, Check, Filter, FilterX, Pause, Play, ShieldPlus, X } from "lucide-react";
 import { type ReactNode, useEffect, useRef, useState } from "react";
-import { Link, useSearchParams } from "react-router";
+import { Link, useNavigate, useSearchParams } from "react-router";
 import { client, type Event, take, useDraft, useRights, useStatus } from "../api";
 import { colors, Legend, TimeChart } from "../charts";
-import { hintFor, keepLog, settingsOf } from "../logs";
+import { askFor, groupOf, hintFor, isPart, keepLog, type Part, parts, settingsOf } from "../logs";
 import { Select } from "../picker";
 import { openAt } from "../policy";
 import { RuleDialog, type Seen, seenIn } from "../rule";
@@ -12,19 +12,53 @@ import { live as onFirewall } from "../scope";
 import { ColumnFilter, FilterBar, type FilterField, type Filters } from "../filters";
 import { NearMenu } from "../near";
 import { asks, both, toggle, word } from "../search";
-import { Button, bytes, Choice, IconButton, Notice, PageHead, SortHead, Tag } from "../ui";
+import { Button, bytes, IconButton, Notice, PageHead, SortHead, Tag } from "../ui";
 
 const kinds = [
-  { value: "", label: "Logged" },
+  { value: "", label: "What is logged" },
   { value: "connection", label: "All connections" },
   { value: "policy", label: "Policies" },
   { value: "ips", label: "Attacks" },
   { value: "malware", label: "Malware" },
   { value: "threat", label: "Threats" },
-  { value: "web", label: "Published services" },
-  { value: "system", label: "Firewall" },
+  { value: "web", label: "Web firewall" },
+  { value: "service", label: "All services" },
+  { value: "system", label: "Important events" },
 ] as const;
 type Kind = Exclude<(typeof kinds)[number]["value"], "">;
+
+/** The menu that says what the log shows: traffic, or one of the services. */
+function Show({ kind, part, onChange }: { kind: string; part?: Part; onChange: (q: { kind: string; part: string }) => void }) {
+  const go = useNavigate();
+  const { manage } = useRights();
+  const config = useDraft().data?.config;
+  const counts = useQuery({ queryKey: ["event-parts"], queryFn: () => take(client.GET("/events/summary", { params: { query: { kind: "service", values: 200 } } })), staleTime: 60_000, enabled: onFirewall });
+  const found = counts.data?.top.find((t) => t.field === "part")?.values;
+  const note = (p: Part) => found && (found.find((v) => v.value === p)?.count.toLocaleString() ?? "nothing yet");
+  const elsewhere = [
+    ...(config?.dnsFilter?.enabled ? [{ value: "/dns-activity", label: "DNS questions of devices", group: groupOf("dns") }] : []),
+    ...(config?.aiGateway?.enabled ? [{ value: "/ai-usage", label: "Requests to AI models", group: groupOf("ai-gateway") }] : []),
+  ];
+  const options = [
+    ...kinds.map((k) => ({ value: k.value as string, label: k.label as string, group: k.value === "service" || k.value === "system" ? "Services" : "Traffic" })),
+    ...(Object.keys(parts) as Part[]).filter((p) => p !== "changes" || manage).map((p) => ({ value: `part:${p}`, label: parts[p].label, group: groupOf(p), note: note(p) })),
+    ...elsewhere,
+  ];
+  return (
+    <Select
+      label="Show"
+      className="w-auto! max-md:w-full!"
+      value={part ? `part:${part}` : kind}
+      options={options}
+      onChange={(v) => {
+        const p = v.replace(/^part:/, "");
+        if (v.startsWith("/")) void go(v);
+        else if (v !== p && isPart(p)) onChange({ part: p, kind: askFor(p).kind ?? "" });
+        else onChange({ kind: v, part: "" });
+      }}
+    />
+  );
+}
 
 const times = [
   { value: "", label: "Any time" },
@@ -38,12 +72,13 @@ const times = [
 ];
 
 const tones = { allow: "good", deny: "bad", reject: "bad", alert: "warn", block: "bad", continue: "plain" } as const;
+const levels = { info: "plain", warning: "warn", error: "bad" } as const;
 const results = { decrypted: "decrypted", checked: "certificate checked", passed: "not decrypted", stopped: "stopped" };
 const end = (address?: string, port?: number) => (address ? (port ? (address.includes(":") ? `[${address}]:${port}` : `${address}:${port}`) : address) : "—");
 
-export const Result = ({ e }: { e: Event }) => (e.action ? <Tag tone={tones[e.action]}>{e.action === "continue" ? "log only" : e.action}</Tag> : <Tag>system</Tag>);
+export const Result = ({ e }: { e: Event }) => (e.level ? <Tag tone={levels[e.level]}>{e.level === "info" ? "message" : e.level}</Tag> : e.action ? <Tag tone={tones[e.action]}>{e.action === "continue" ? "log only" : e.action}</Tag> : <Tag>system</Tag>);
 
-type Query = { kind?: Kind; search?: string; since?: string; until?: string; sort?: string };
+type Query = { kind?: Kind; part?: Part; search?: string; since?: string; until?: string; sort?: string };
 const page = 200;
 const most = 2000; // rows in the browser
 
@@ -113,6 +148,15 @@ function moment(iso: string) {
 const says = (e: Event) => e.signature ?? e.text ?? (e.url || e.serverName) ?? (e.list ? `on the list ${e.list}` : e.request);
 
 const shownAction = (v: string) => ({ continue: "log only", blocked: "any that is blocked" })[v] ?? v;
+const partField: FilterField = { field: "part", label: "Service of the firewall", show: (v) => (isPart(v) ? parts[v].label : v) };
+const serviceFields: FilterField[] = [
+  { field: "level", label: "Level", show: (v) => (v === "info" ? "message" : v) },
+  { ...partField, label: "Service" },
+  { field: "name", label: "About" },
+  { field: "user", label: "User" },
+  { field: "source", label: "Source", hint: "Address or network" },
+  { field: "event", label: "Kind of event" },
+];
 const fields: FilterField[] = [
   { field: "action", label: "Result", show: shownAction },
   { field: "source", label: "Source", hint: "Address or network, such as 192.168.1.0/24" },
@@ -140,6 +184,7 @@ const fields: FilterField[] = [
   { field: "list", label: "List" },
   { field: "webfilter", label: "Web filter" },
   { field: "decryption", label: "SSL inspection", show: (v) => results[v as keyof typeof results] ?? v },
+  partField,
   { field: "event", label: "Kind of event" },
   { field: "name", label: "About" },
   { field: "url", label: "File" },
@@ -178,6 +223,9 @@ export function Log() {
   const [back, from] = since ? ["", committed] : [range, chosen];
   useEffect(() => keepLog(params), [params]);
   const kind = kinds.find((k) => k.value === params.get("kind"))?.value ?? "";
+  const part = isPart(params.get("part")) ? (params.get("part") as Part) : undefined;
+  // These say something in words, and not where traffic went.
+  const services = kind === "service" || !!part;
   const set = (change: Record<string, string>) =>
     setParams(
       (old) => {
@@ -190,7 +238,7 @@ export function Log() {
   const sort = params.get("sort") ?? "";
   const filter = (w: string) => set({ search: toggle(search, w), event: "" });
   const ranged = (o: Query) => ({ ...o, since: back ? new Date(Date.now() - Number(back) * 60_000).toISOString() : o.since });
-  const query: Query = { kind: kind || undefined, search: search || undefined, since: from || undefined, until: to || undefined };
+  const query: Query = { kind: kind || undefined, part, search: search || undefined, since: from || undefined, until: to || undefined };
   const ordered = { ...query, sort: sort || undefined };
   const events = useEvents(ordered, back, live && !to);
   const summary = useQuery({
@@ -200,17 +248,17 @@ export function Log() {
     placeholderData: keepPreviousData,
   });
   const bars = summary.data?.bars ?? [];
-  const series = [
+  const series = services ? [{ label: "Messages", color: colors.send, values: bars.map((b) => b.blocked + b.allowed + b.other) }] : [
     { label: "Blocked", color: colors.stopped, values: bars.map((b) => b.blocked) },
     { label: "Allowed", color: colors.receive, values: bars.map((b) => b.allowed) },
     { label: "Other", color: colors.send, values: bars.map((b) => b.other) },
   ];
 
   const filters: Filters = {
-    fields,
+    fields: services ? serviceFields : fields,
     search,
     onChange: (v) => set({ search: v, event: "" }),
-    about: ["log", kind, back, from, to],
+    about: ["log", kind, part, back, from, to],
     load: async (field, rest) => {
       const s = await take(client.GET("/events/summary", { params: { query: { ...ranged(query), search: rest || undefined, values: 200 } } }));
       const of = (k: string) => s.top.find((t) => t.field === k)?.values ?? [];
@@ -235,7 +283,7 @@ export function Log() {
   const keywords = rows.some((e) => e.keyword);
   const picked = params.get("event");
   const event = events.list.find((e) => String(e.id) === picked);
-  const shown = columns.filter((c) => c.field !== "keyword" || keywords);
+  const shown = services ? [] : columns.filter((c) => c.field !== "keyword" || keywords);
   const by = sort || "-time";
   const sortBy = (v: string) => set({ sort: v === "-time" ? "" : v });
   const detail = details[kind] ?? "site";
@@ -260,8 +308,8 @@ export function Log() {
           )}
           {summary.data && <span className="tabular-nums">· {summary.data.total.toLocaleString()} entries</span>}
         </span>
-        {operate && (
-          <Link className="az-btn az-btn--secondary" to={`/notifications?${new URLSearchParams({ log: both(kind && `kind:${kind}`, search) })}`} title="Make a rule that sends a message about entries like these">
+        {operate && part !== "changes" && (
+          <Link className="az-btn az-btn--secondary" to={`/notifications?${new URLSearchParams({ log: both(part ? `part:${part}` : kind && `kind:${kind}`, search) })}`} title="Make a rule that sends a message about entries like these">
             <Bell size={16} /> Tell me about these
           </Link>
         )}
@@ -269,8 +317,8 @@ export function Log() {
           {live ? <Pause size={16} /> : <Play size={16} />} {live ? "Pause" : "Follow"}
         </Button>
       </PageHead>
-      <FilterBar f={filters} first={9} placeholder="Any words, or (device:tablet or site:example.com) not port:53">
-        <Choice label="Show" value={kind} options={[...kinds]} onChange={(v) => set({ kind: v, event: "" })} />
+      <FilterBar f={filters} first={services ? serviceFields.length : 9} placeholder={services ? "Any words, such as an address or the name of a device" : "Any words, or (device:tablet or site:example.com) not port:53"}>
+        <Show kind={kind} part={part} onChange={(q) => set({ ...q, search: services === !!(q.part || q.kind === "service") ? search : "", sort: "", event: "" })} />
         <Select label="Time" className="w-auto! max-md:w-full!" value={chosen || to ? "chosen" : range} onChange={(v) => (v === "chosen" ? set({ back: "", from: new Date(Date.now() - 3_600_000).toISOString(), to: new Date().toISOString() }) : set({ back: v, from: "", to: "" }))} options={[...times, { value: "chosen", label: "From and until" }]} />
         {(chosen || to) && (
           <span className="flex flex-wrap items-center gap-1.5 text-xs text-soft">
@@ -320,14 +368,24 @@ export function Log() {
                 <thead>
                   <tr>
                     <SortHead label="Time" field="time" by={by} down onSort={sortBy} />
+                    {services && (
+                      <>
+                        {serviceFields.slice(0, 3).map((x) => (
+                          <SortHead key={x.field} label={x.label} field={x.field} by={by} onSort={sortBy}>
+                            <ColumnFilter f={filters} field={x.field} />
+                          </SortHead>
+                        ))}
+                        <th scope="col">Message</th>
+                      </>
+                    )}
                     {shown.slice(0, -1).map((c) => (
                       <SortHead key={c.field} label={c.head} field={c.field} by={by} down={c.down} onSort={sortBy}>
                         {c.filter && <ColumnFilter f={filters} field={c.filter} />}
                       </SortHead>
                     ))}
-                    <SortHead label="Details" field={detail === "site" ? "server" : detail} by={by} onSort={sortBy}>
+                    {!services && <SortHead label="Details" field={detail === "site" ? "server" : detail} by={by} onSort={sortBy}>
                       <ColumnFilter f={filters} field={detail} />
-                    </SortHead>
+                    </SortHead>}
                     {shown.slice(-1).map((c) => (
                       <SortHead key={c.field} label={c.head} field={c.field} by={by} onSort={sortBy}>
                         <ColumnFilter f={filters} field={c.filter!} />
@@ -343,7 +401,20 @@ export function Log() {
                           {moment(e.time)}
                         </button>
                       </td>
-                      {e.kind === "system" ? (
+                      {services ? (
+                        <>
+                          <td>
+                            <Result e={e} />
+                          </td>
+                          <td className="whitespace-nowrap">{e.part && parts[e.part].label}</td>
+                          <td className="max-w-48 truncate font-medium text-ink" title={e.name} onContextMenu={(ev) => offer(ev, "About", "name", e.name)}>
+                            {e.name}
+                          </td>
+                          <td className="w-full max-w-0 min-w-72 truncate" title={e.text}>
+                            {e.text}
+                          </td>
+                        </>
+                      ) : e.kind === "system" ? (
                         <>
                           <td>
                             <Result e={e} />
@@ -374,7 +445,7 @@ export function Log() {
                 </tbody>
               </table>
               {rows.length === 0 && (
-                <p className="px-4 py-12 text-center text-sm text-soft">{events.pending ? "Loading…" : search || kind || back || from ? kind === "connection" ? "No connections. They only show here while reporting is on, which is a switch on the page Reports." : (hintFor(params) ? `Nothing matches yet. ${hintFor(params)}` : "Nothing matches.") : "Nothing has been logged yet. Policies only write here when their log setting is on."}</p>
+                <p className="px-4 py-12 text-center text-sm text-soft">{events.pending ? "Loading…" : search || kind || part || back || from ? kind === "connection" ? "No connections. They only show here while reporting is on, which is a switch on the page Reports." : (hintFor(params) ? `Nothing matches yet. ${hintFor(params)}` : "Nothing matches.") : "Nothing has been logged yet. Policies only write here when their log setting is on."}</p>
               )}
             </div>
           </section>
@@ -461,6 +532,7 @@ function Details({ e, search, onFilter, onClose }: { e: Event; search: string; o
         )}
         {rule && <RuleDialog seen={rule} onClose={() => setRule(undefined)} />}
         <dl>
+          {row("Service", e.part, "part", e.part && parts[e.part].label)}
           {row("About", e.name, "name")}
           {row("Policy", e.policy ?? (e.kind === "policy" ? "none" : undefined), "policy", e.policy ?? "No policy matched")}
           {row("Over the limit", e.limit && { new: "new connections a minute", open: "open connections", scan: "different targets a minute" }[e.limit])}

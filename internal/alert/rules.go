@@ -64,6 +64,10 @@ func (m *Manager) follow(l []api.NotificationRule) {
 				r.log = old[i].log
 			} else {
 				r.log = traffic.Matches(s)
+				// What services say is a lot, so only rules that ask for it get it.
+				if fits := r.log; !strings.Contains(s, "part:") && !strings.Contains(s, "kind:service") {
+					r.log = func(e api.Event) bool { return e.Kind != api.EventKindService && fits(e) }
+				}
 			}
 		}
 		if x.QuietMinutes != nil {

@@ -1,6 +1,23 @@
 // What the pictures show of a firewall in use, because the service that they are
 // taken from has no traffic. The addresses are from networks meant for examples.
 const ago = (minutes) => new Date(Date.now() - minutes * 60000).toISOString();
+
+/** What services wrote. */
+const said = [
+  ["dhcp", "info", "dnsmasq-dhcp", "DHCPACK(eth1) 192.168.1.52 02:00:00:00:00:52 tablet"],
+  ["dhcp", "info", "dnsmasq-dhcp", "DHCPREQUEST(eth1) 192.168.1.52 02:00:00:00:00:52"],
+  ["vpn", "info", "ann-phone", "ann-phone is connected to wg0 from 198.51.100.24:51820"],
+  ["wifi", "info", "hostapd", "wlan0: STA 02:00:00:00:00:44 IEEE 802.11: associated"],
+  ["internet", "warning", "pppd", "No response to 5 echo-requests"],
+  ["internet", "info", "pppd", "local  IP address 198.51.100.10"],
+  ["routing", "info", "bgpd", "%ADJCHANGE: neighbor 192.0.2.1(Unknown) in vrf default Up"],
+  ["changes", "info", "ann", "Commit the configuration: version 12"],
+  ["dynamic-dns", "info", "ngfwd", "dynamic DNS updated name=home.example.com addresses=[198.51.100.10]"],
+  ["dns", "error", "unbound", "failed to resolve host dns.example"],
+  ["time", "info", "chronyd", "Selected source 192.0.2.123"],
+  ["certificates", "info", "ngfwd", "certificate received certificate=shop"],
+].map(([part, level, name, text], i) => ({ id: 1000 - i, time: ago(i * 2), kind: "service", part, level, name, text }));
+
 const day = 24 * 60;
 
 /** A line that looks like traffic, between two values. The same every time. */
@@ -174,6 +191,8 @@ export const status = {
       { field: "destination", values: [{ value: "203.0.113.80", count: 512 }, { value: "203.0.113.17", count: 311 }, { value: "198.51.100.10", count: 241 }] },
       { field: "port", values: [{ value: "443", count: 899 }, { value: "53", count: 110 }, { value: "22", count: 64 }] },
       { field: "app", values: [{ value: "youtube", count: 402 }, { value: "web", count: 298 }] },
+      { field: "part", values: [["dhcp", 1840], ["vpn", 212], ["dns", 96], ["reverse-proxy", 2214], ["routing", 41], ["wifi", 388], ["time", 27], ["changes", 64], ["configuration", 12], ["internet", 19], ["certificates", 4], ["dynamic-dns", 6], ["quarantine", 3]].map(([value, count]) => ({ value, count })) },
+      { field: "level", values: [{ value: "info", count: 4790 }, { value: "warning", count: 41 }, { value: "error", count: 3 }] },
       { field: "policy", values: [{ value: "inside-to-internet", count: 921 }, { value: "none", count: 241 }, { value: "guest-web", count: 91 }] },
     ],
   }),
@@ -445,8 +464,10 @@ export const status = {
       { id: 4, time: ago(12), kind: "policy", action: "deny", protocol: "tcp", source: "203.0.113.9", sourcePort: 51515, destination: "198.51.100.10", destinationPort: 23, in: "eth0" },
       { id: 3, time: ago(15), kind: "ips", action: "block", policy: "inside-to-internet", protocol: "tcp", source: "192.168.1.52", sourcePort: 50231, destination: "203.0.113.66", destinationPort: 80, application: "http", signature: "ET MALWARE Known botnet check-in", signatureId: "2019401", severity: "critical", category: "Malware command and control", in: "eth1", out: "eth0" },
       { id: 2, time: ago(31), kind: "ips", action: "alert", policy: "inside-to-internet", protocol: "tcp", source: "192.168.1.20", sourcePort: 49822, destination: "203.0.113.90", destinationPort: 443, application: "tls", signature: "ET POLICY Self-signed certificate of a remote desktop tool", signatureId: "2027865", severity: "minor", category: "Policy", in: "eth1", out: "eth0" },
+      ...said,
     ]
-      .filter((e) => !query.get("kind") || e.kind === query.get("kind"))
+      .filter((e) => (query.get("kind") ? e.kind === query.get("kind") : e.kind !== "service"))
+      .filter((e) => !query.get("part") || e.part === query.get("part"))
       .filter((e) => fits(query.get("search"), (f) => [String({ port: e.destinationPort, device: e.deviceName, action: e.action }[f] ?? e[f] ?? "none"), ...(f === "action" && blocked.includes(e.action) ? ["blocked"] : [])])),
   "/vpn/phones": { address: "home.example.com", ready: false, warnings: [], zone: "inside" },
   "/status/modules": [

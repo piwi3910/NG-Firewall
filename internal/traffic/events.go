@@ -51,6 +51,9 @@ type owner struct {
 type Log struct {
 	path string
 	most int // entries in memory, or a usual number
+	// byTime makes numbers of the time. An entry that is read again after a
+	// restart then has the same one, so an open page goes on where it was.
+	byTime bool
 
 	mu     sync.Mutex
 	list   []api.Event
@@ -91,6 +94,9 @@ type Log struct {
 	Describe func(*api.Event)
 	// All gets every connection, also those that no policy logs. Nil turns it off.
 	All atomic.Pointer[Log]
+	// Services has what the services say about their work, next to what happened
+	// on the firewall. It is apart because there is a lot of it, and only in memory.
+	Services *Log
 	// Refused hears about each new connection that was not allowed.
 	Refused func(api.Event)
 }
@@ -106,7 +112,7 @@ func (l *Log) app(mark uint32) string {
 // Open reads the latest events from dir and continues there. The log also works
 // after an error, but only in memory.
 func Open(dir string) (*Log, error) {
-	l := &Log{path: filepath.Join(dir, fileName), owners: map[Conn]owner{}, undecided: map[Conn]*waiting{}, early: map[Conn]*decrypt.Report{}, hosts: map[Conn]string{}, refused: map[Conn]time.Time{}}
+	l := &Log{Services: &Log{most: keepServices, byTime: true}, path: filepath.Join(dir, fileName), owners: map[Conn]owner{}, undecided: map[Conn]*waiting{}, early: map[Conn]*decrypt.Report{}, hosts: map[Conn]string{}, refused: map[Conn]time.Time{}}
 	if err := os.MkdirAll(dir, 0o750); err != nil {
 		return l, err
 	}
@@ -165,6 +171,31 @@ func (l *Log) word(e *api.Event) {
 	}
 }
 
+func (l *Log) next(e api.Event) int64 {
+	if l.byTime {
+		return max(l.last+1, e.Time.UnixMicro())
+	}
+	return l.last + 1
+}
+
+// Fill puts entries from before in the log of services, in order of time. They
+// take the place of all that was added until now, except what keep says.
+func (l *Log) Fill(before []api.Event, keep func(api.Event) bool) {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	for _, e := range l.list {
+		if keep(e) {
+			before = append(before, e)
+		}
+	}
+	slices.SortStableFunc(before, func(a, b api.Event) int { return a.Time.Compare(b.Time) })
+	l.list, l.last = nil, 0
+	for _, e := range before {
+		e.Id = l.next(e)
+		l.keep(e)
+	}
+}
+
 // Add writes an event. Its number is set here.
 func (l *Log) Add(e api.Event) {
 	l.word(&e)
@@ -176,7 +207,7 @@ func (l *Log) Add(e api.Event) {
 	}
 	l.mu.Lock()
 	defer l.mu.Unlock()
-	e.Id = l.last + 1
+	e.Id = l.next(e)
 	l.keep(e)
 	b, err := json.Marshal(e)
 	if err != nil || l.out == nil {
@@ -284,7 +315,12 @@ func result(e api.Event) string {
 
 // System adds something that happened on the firewall itself.
 func (l *Log) System(e events.Event) {
-	l.Add(api.Event{Time: e.Time, Kind: api.EventKindSystem, Event: optional(e.Kind), Name: optional(e.Name), Text: optional(e.Text)})
+	x := api.Event{Time: e.Time, Kind: api.EventKindSystem, Event: optional(e.Kind), Name: optional(e.Name), Text: optional(e.Text)}
+	x.Part = optional(partOf(x))
+	l.Add(x)
+	if l.Services != nil {
+		l.Services.Add(x)
+	}
 	l.Flush()
 }
 
