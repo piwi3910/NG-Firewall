@@ -62,7 +62,10 @@ everywhere. **Review and apply** shows what a proposed fix changes.
   own network, such as `http://192.168.1.20:11434/v1`. The key and the questions then
   cross that network unencrypted.
 - `check-hours 24` looks for problems every day and reports an event when it finds
-  some. `daily-tokens` limits the cost.
+  some. `daily-tokens` limits the cost. Without it, the limit is 1,000,000
+  tokens a day, and there is none for a service at a private IP address, such as a
+  model on a machine of your own. Set it yourself if that machine passes the questions
+  on to a service that costs money. One check can use 500,000 tokens.
 - **How much fits** is up to the service, not the firewall. It can give a model less
   room than the model can use, such as with `--max-model-len` in vLLM. When the
   service cuts off an answer, the assistant goes on in smaller steps, and leaves out

@@ -5999,16 +5999,16 @@ components:
         model: { type: string, description: Name of the model as the service calls it. It must be able to call functions }
         withoutLogs: { type: boolean, x-cli-name: without-logs, description: Never send log lines or the audit record }
         checkHours: { type: integer, minimum: 1, maximum: 720, x-cli-name: check-hours, description: Look for problems by itself every so many hours. Empty means only when asked }
-        dailyTokens: { type: integer, minimum: 10000, maximum: 100000000, x-cli-name: daily-tokens, description: 'Stop for the day after this many tokens, which limits the cost. Empty means 1000000' }
+        dailyTokens: { type: integer, minimum: 10000, maximum: 100000000, x-cli-name: daily-tokens, description: 'Stop for the day after this many tokens, which limits the cost. Empty means 1000000, or no limit for a service at a private IP address' }
     AssistantStatus:
       type: object
-      required: [enabled, model, withoutLogs, tokensToday, dailyTokens, conversations]
+      required: [enabled, model, withoutLogs, tokensToday, conversations]
       properties:
         enabled: { type: boolean }
         model: { type: string }
         withoutLogs: { type: boolean, description: 'Log lines stay here, and so does the text of pages' }
         tokensToday: { type: integer }
-        dailyTokens: { type: integer }
+        dailyTokens: { type: integer, description: The limit for a day. Missing when there is none }
         lastCheck: { type: string, format: date-time, description: When the last regular check started }
         conversations:
           type: array

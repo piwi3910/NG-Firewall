@@ -115,8 +115,9 @@ export function CollectionPage({ name, title, about, noun, keyField = "name", or
     const item = convert.out(edited);
     await change((l) => {
       const i = l.findIndex((x) => String(x[keyField]) === old);
-      if (i < 0) l.push(item);
-      else l[i] = { ...item, [keyField]: l[i]![keyField] };
+      // A dialog opened from this one can have deleted it. Saving must not bring it back.
+      if (i < 0) throw new Error(`The ${noun} ${old} does not exist any more. Close this and add it again if you still need it.`);
+      l[i] = { ...item, [keyField]: l[i]![keyField] };
     });
     if (item[keyField] !== old) await rename.mutateAsync({ collection: name, from: old, to: String(item[keyField]) });
   };
@@ -417,12 +418,13 @@ function Visit({ place, path, onDone }: { place: Place; path: string[]; onDone: 
 export function Uses({ collection, name }: { collection: string; name: string }) {
   const uses = useReferences(collection, name);
   const [open, setOpen] = useState<string[] | null>(null);
-  if (!uses.data?.length && !open) return null;
-  if (!uses.data?.length) return <UseList paths={[]} open={open} setOpen={setOpen} />;
+  const paths = (uses.data ?? []).map((r) => r.path);
+  if (!paths.length && !open) return null;
+  // Also without a place left, what is open stays where it is, or it would lose what somebody typed there.
   return (
-    <details className="text-sm">
-      <summary className="cursor-pointer text-soft">Used in {uses.data.length === 1 ? "one place" : `${uses.data.length} places`}</summary>
-      <UseList paths={uses.data.map((r) => r.path)} open={open} setOpen={setOpen} />
+    <details className="text-sm" hidden={!paths.length}>
+      <summary className="cursor-pointer text-soft">Used in {paths.length === 1 ? "one place" : `${paths.length} places`}</summary>
+      <UseList paths={paths} open={open} setOpen={setOpen} />
     </details>
   );
 }
