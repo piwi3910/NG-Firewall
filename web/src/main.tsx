@@ -130,7 +130,7 @@ const menu: { to: string; label: string; icon: LucideIcon; page: ReactNode; grou
   { to: "/vrfs", label: "VRFs", icon: Layers, page: <Vrfs />, words: "virtual routing table" },
   { to: "/sdwan", label: "SD-WAN", icon: Workflow, page: <Sdwan />, share: true, of: ["sdwan"], words: "lines sites failover quality latency wan acceleration" },
   { to: "/network-translation", label: "Network translation", icon: ArrowLeftRight, page: <NetworkTranslation />, share: true, of: ["networkTranslations", "nat64"], words: "nat nat64 dns64 nptv6 netmap prefix ipv6" },
-  { to: "/dynamic-dns", label: "Dynamic DNS", icon: AtSign, page: <DynamicDns />, share: true, of: ["dynamicDns"], words: "ddns hostname" },
+  { to: "/dynamic-dns", label: "Dynamic DNS", icon: AtSign, page: <DynamicDns />, share: true, of: ["dynamicDns"], words: "ddns dyndns hostname no-ip duckdns cloudflare dynu" },
   { to: "/discovery", label: "Discovery and TV", icon: Cast, page: <Discovery />, share: true, of: ["mdns", "igmpProxy"], words: "mdns bonjour airplay chromecast iptv igmp multicast" },
   { to: "/vpn", label: "VPN", icon: Globe, page: <Vpn />, group: "Remote access", words: "wireguard ipsec tailscale cloudflare tunnel phone qr code remote access site to site" },
   { to: "/bastion", label: "SSH bastion", icon: SquareTerminal, page: <Bastion />, manage: true, share: true, of: ["bastion", "sshServers"], words: "jump host ssh proxy recordings" },

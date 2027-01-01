@@ -2365,27 +2365,6 @@ func (e Dscp) Valid() bool {
 	}
 }
 
-// Defines values for DynamicDnsProvider.
-const (
-	DynamicDnsProviderCloudflare DynamicDnsProvider = "cloudflare"
-	DynamicDnsProviderDyndns2    DynamicDnsProvider = "dyndns2"
-	DynamicDnsProviderUrl        DynamicDnsProvider = "url"
-)
-
-// Valid indicates whether the value is a known member of the DynamicDnsProvider enum.
-func (e DynamicDnsProvider) Valid() bool {
-	switch e {
-	case DynamicDnsProviderCloudflare:
-		return true
-	case DynamicDnsProviderDyndns2:
-		return true
-	case DynamicDnsProviderUrl:
-		return true
-	default:
-		return false
-	}
-}
-
 // Defines values for ErrorReason.
 const (
 	ErrorReasonCodeNeeded ErrorReason = "code-needed"
@@ -9061,6 +9040,9 @@ type Dscp string
 
 // DynamicDns defines model for DynamicDns.
 type DynamicDns struct {
+	// Account DNS account to sign in with, instead of a user name and password here. For companies that manage whole domains
+	Account *string `json:"account,omitempty"`
+
 	// Disabled Turn off without deleting
 	Disabled *bool `json:"disabled,omitempty"`
 
@@ -9076,16 +9058,21 @@ type DynamicDns struct {
 	// Ipv6 Also publish the IPv6 address
 	Ipv6 *bool `json:"ipv6,omitempty"`
 
-	// Password Password, or the API token for Cloudflare. Reads return ******** and sending that back keeps the stored password
+	// Password Password, key or API token for the service. Reads return ******** and sending that back keeps the stored password
 	Password *string `json:"password,omitempty"`
 
-	// Provider Cloudflare, a service with the DynDNS protocol such as No-IP or Dynu, or your own web address
-	Provider DynamicDnsProvider `json:"provider"`
+	// Provider Service that has the name, such as cloudflare, no-ip or duckdns. dyndns2 is any other one
+	// with the DynDNS protocol, and url calls a web address of your own. GET
+	// /dynamic-dns-services lists them all with what each one needs
+	Provider string `json:"provider"`
 
-	// Server Host name of the DynDNS service, such as dynupdate.no-ip.com
+	// Record Number or label at services that do not go by the name, such as the tunnel ID at hurricane-tunnel
+	Record *string `json:"record,omitempty"`
+
+	// Server Dyndns2 and rfc2136 - host name or address of the server, such as update.example.com
 	Server *string `json:"server,omitempty"`
 
-	// Url Address to call. {hostname}, {ip}, {ip6}, {username} and {password} are filled in
+	// Url Url - address to call. {hostname}, {ip}, {ip6}, {username} and {password} are filled in. Powerdns - address of the API
 	Url *string `json:"url,omitempty"`
 
 	// Username User name for the service
@@ -9097,8 +9084,39 @@ type DynamicDns struct {
 	Uuid *Uuid `json:"uuid,omitempty"`
 }
 
-// DynamicDnsProvider Cloudflare, a service with the DynDNS protocol such as No-IP or Dynu, or your own web address
-type DynamicDnsProvider string
+// DynamicDnsNeed defines model for DynamicDnsNeed.
+type DynamicDnsNeed struct {
+	Help     *string `json:"help,omitempty"`
+	Label    string  `json:"label"`
+	Optional *bool   `json:"optional,omitempty"`
+}
+
+// DynamicDnsService A service that can keep a name pointed at the firewall, and what it needs
+type DynamicDnsService struct {
+	// Account Provider of the DNS accounts that work here
+	Account *string `json:"account,omitempty"`
+
+	// AccountOnly It needs a DNS account
+	AccountOnly *bool           `json:"accountOnly,omitempty"`
+	Address     *DynamicDnsNeed `json:"address,omitempty"`
+
+	// Code For the provider of a dynamic DNS name
+	Code string `json:"code"`
+
+	// Host It manages whole domains
+	Host     *bool  `json:"host,omitempty"`
+	Ipv4Only *bool  `json:"ipv4Only,omitempty"`
+	Name     string `json:"name"`
+
+	// Other Not a service, but a way to reach one that is not in the list
+	Other    *bool           `json:"other,omitempty"`
+	Password *DynamicDnsNeed `json:"password,omitempty"`
+	Popular  *bool           `json:"popular,omitempty"`
+	Record   *DynamicDnsNeed `json:"record,omitempty"`
+	Server   *DynamicDnsNeed `json:"server,omitempty"`
+	Url      *string         `json:"url,omitempty"`
+	Username *DynamicDnsNeed `json:"username,omitempty"`
+}
 
 // DynamicDnsStatus defines model for DynamicDnsStatus.
 type DynamicDnsStatus struct {
@@ -16245,6 +16263,11 @@ type ClientInterface interface {
 	// Corresponds with POST /drives/remove (the `RemoveDrive` operationId).
 	RemoveDrive(ctx context.Context, body RemoveDriveJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
 
+	// GetDynamicDnsServices Dynamic DNS services, and what each one needs
+	//
+	// Corresponds with GET /dynamic-dns-services (the `GetDynamicDnsServices` operationId).
+	GetDynamicDnsServices(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error)
+
 	// GetEvents Decisions of policies and alerts of intrusion prevention, newest first
 	//
 	// Corresponds with GET /events (the `GetEvents` operationId).
@@ -18856,6 +18879,21 @@ func (c *Client) RemoveDriveWithBody(ctx context.Context, contentType string, bo
 // Corresponds with POST /drives/remove (the `RemoveDrive` operationId).
 func (c *Client) RemoveDrive(ctx context.Context, body RemoveDriveJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	req, err := NewRemoveDriveRequest(c.Server, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// GetDynamicDnsServices Dynamic DNS services, and what each one needs
+//
+// Corresponds with GET /dynamic-dns-services (the `GetDynamicDnsServices` operationId).
+func (c *Client) GetDynamicDnsServices(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewGetDynamicDnsServicesRequest(c.Server)
 	if err != nil {
 		return nil, err
 	}
@@ -23841,6 +23879,33 @@ func NewRemoveDriveRequestWithBody(server string, contentType string, body io.Re
 	}
 
 	req.Header.Add("Content-Type", contentType)
+
+	return req, nil
+}
+
+// NewGetDynamicDnsServicesRequest constructs an http.Request for the GetDynamicDnsServices method
+func NewGetDynamicDnsServicesRequest(server string) (*http.Request, error) {
+	var err error
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/dynamic-dns-services"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
 
 	return req, nil
 }
@@ -30043,6 +30108,13 @@ type ClientWithResponsesInterface interface {
 	// Corresponds with POST /drives/remove (the `RemoveDrive` operationId).
 	RemoveDriveWithResponse(ctx context.Context, body RemoveDriveJSONRequestBody, reqEditors ...RequestEditorFn) (*RemoveDriveResponse, error)
 
+	// GetDynamicDnsServicesWithResponse Dynamic DNS services, and what each one needs
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with GET /dynamic-dns-services (the `GetDynamicDnsServices` operationId).
+	GetDynamicDnsServicesWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*GetDynamicDnsServicesResponse, error)
+
 	// GetEventsWithResponse Decisions of policies and alerts of intrusion prevention, newest first
 	//
 	// Returns a wrapper object for the known response body format(s).
@@ -33984,6 +34056,54 @@ func (r RemoveDriveResponse) StatusCode() int {
 
 // ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
 func (r RemoveDriveResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type GetDynamicDnsServicesResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *[]DynamicDnsService
+	// JSONDefault the response for an HTTP default `application/json` response
+	JSONDefault *Error
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r GetDynamicDnsServicesResponse) GetJSON200() *[]DynamicDnsService {
+	return r.JSON200
+}
+
+// GetJSONDefault returns the response for an HTTP default `application/json` response
+func (r GetDynamicDnsServicesResponse) GetJSONDefault() *Error {
+	return r.JSONDefault
+}
+
+// GetBody returns the raw response body bytes
+func (r GetDynamicDnsServicesResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r GetDynamicDnsServicesResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r GetDynamicDnsServicesResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r GetDynamicDnsServicesResponse) ContentType() string {
 	if r.HTTPResponse != nil {
 		return r.HTTPResponse.Header.Get("Content-Type")
 	}
@@ -41923,6 +42043,19 @@ func (c *ClientWithResponses) RemoveDriveWithResponse(ctx context.Context, body 
 	return ParseRemoveDriveResponse(rsp)
 }
 
+// GetDynamicDnsServicesWithResponse Dynamic DNS services, and what each one needs
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with GET /dynamic-dns-services (the `GetDynamicDnsServices` operationId).
+func (c *ClientWithResponses) GetDynamicDnsServicesWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*GetDynamicDnsServicesResponse, error) {
+	rsp, err := c.GetDynamicDnsServices(ctx, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseGetDynamicDnsServicesResponse(rsp)
+}
+
 // GetEventsWithResponse Decisions of policies and alerts of intrusion prevention, newest first
 //
 // Returns a wrapper object for the known response body format(s).
@@ -46141,6 +46274,39 @@ func ParseRemoveDriveResponse(rsp *http.Response) (*RemoveDriveResponse, error) 
 	switch {
 	case rsp.StatusCode == 202:
 		break // No content-type
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSONDefault = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseGetDynamicDnsServicesResponse parses an HTTP response from a GetDynamicDnsServicesWithResponse call
+func ParseGetDynamicDnsServicesResponse(rsp *http.Response) (*GetDynamicDnsServicesResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &GetDynamicDnsServicesResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest []DynamicDnsService
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
 		var dest Error
@@ -51002,6 +51168,9 @@ type ServerInterface interface {
 	// RemoveDrive Take a drive out of the mirror and erase it
 	// (POST /drives/remove)
 	RemoveDrive(w http.ResponseWriter, r *http.Request)
+	// GetDynamicDnsServices Dynamic DNS services, and what each one needs
+	// (GET /dynamic-dns-services)
+	GetDynamicDnsServices(w http.ResponseWriter, r *http.Request)
 	// GetEvents Decisions of policies and alerts of intrusion prevention, newest first
 	// (GET /events)
 	GetEvents(w http.ResponseWriter, r *http.Request, params GetEventsParams)
@@ -52518,6 +52687,20 @@ func (siw *ServerInterfaceWrapper) RemoveDrive(w http.ResponseWriter, r *http.Re
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.RemoveDrive(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// GetDynamicDnsServices operation middleware
+func (siw *ServerInterfaceWrapper) GetDynamicDnsServices(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetDynamicDnsServices(w, r)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -55945,6 +56128,7 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/status/published", wrapper.GetPublishedStatus)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/certificates", wrapper.GetCertificates)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/dns-providers", wrapper.GetDnsProviders)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/dynamic-dns-services", wrapper.GetDynamicDnsServices)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/certificates/{name}/renew", wrapper.RenewCertificate)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/status/devices", wrapper.GetDevices)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/status/controllers", wrapper.GetControllers)
@@ -58183,6 +58367,44 @@ type RemoveDrivedefaultJSONResponse struct {
 }
 
 func (response RemoveDrivedefaultJSONResponse) VisitRemoveDriveResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetDynamicDnsServicesRequestObject struct {
+}
+
+type GetDynamicDnsServicesResponseObject interface {
+	VisitGetDynamicDnsServicesResponse(w http.ResponseWriter) error
+}
+
+type GetDynamicDnsServices200JSONResponse []DynamicDnsService
+
+func (response GetDynamicDnsServices200JSONResponse) VisitGetDynamicDnsServicesResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetDynamicDnsServicesdefaultJSONResponse struct {
+	Body       Error
+	StatusCode int
+}
+
+func (response GetDynamicDnsServicesdefaultJSONResponse) VisitGetDynamicDnsServicesResponse(w http.ResponseWriter) error {
 
 	var buf bytes.Buffer
 	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
@@ -63842,6 +64064,9 @@ type StrictServerInterface interface {
 	// RemoveDrive Take a drive out of the mirror and erase it
 	// (POST /drives/remove)
 	RemoveDrive(ctx context.Context, request RemoveDriveRequestObject) (RemoveDriveResponseObject, error)
+	// GetDynamicDnsServices Dynamic DNS services, and what each one needs
+	// (GET /dynamic-dns-services)
+	GetDynamicDnsServices(ctx context.Context, request GetDynamicDnsServicesRequestObject) (GetDynamicDnsServicesResponseObject, error)
 	// GetEvents Decisions of policies and alerts of intrusion prevention, newest first
 	// (GET /events)
 	GetEvents(ctx context.Context, request GetEventsRequestObject) (GetEventsResponseObject, error)
@@ -65828,6 +66053,30 @@ func (sh *strictHandler) RemoveDrive(w http.ResponseWriter, r *http.Request) {
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(RemoveDriveResponseObject); ok {
 		if err := validResponse.VisitRemoveDriveResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// GetDynamicDnsServices operation middleware
+func (sh *strictHandler) GetDynamicDnsServices(w http.ResponseWriter, r *http.Request) {
+	var request GetDynamicDnsServicesRequestObject
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.GetDynamicDnsServices(ctx, request.(GetDynamicDnsServicesRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "GetDynamicDnsServices")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(GetDynamicDnsServicesResponseObject); ok {
+		if err := validResponse.VisitGetDynamicDnsServicesResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {

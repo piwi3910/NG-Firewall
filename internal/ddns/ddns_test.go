@@ -51,6 +51,20 @@ func TestAddressOfADevice(t *testing.T) {
 	}
 }
 
+// to sends every request to s, whatever its address.
+func to(s *httptest.Server) *http.Client {
+	return &http.Client{Transport: redirect(strings.TrimPrefix(s.URL, "http://"))}
+}
+
+type redirect string
+
+func (h redirect) RoundTrip(r *http.Request) (*http.Response, error) {
+	c := r.Clone(r.Context())
+	c.Host = r.URL.Host
+	c.URL.Scheme, c.URL.Host = "http", string(h)
+	return http.DefaultTransport.RoundTrip(c)
+}
+
 func TestCloudflare(t *testing.T) {
 	content, calls := "203.0.113.1", 0
 	s := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
@@ -60,14 +74,14 @@ func TestCloudflare(t *testing.T) {
 			return
 		}
 		switch {
-		case r.URL.Path == "/zones" && r.URL.Query().Get("name") == "example.com":
+		case r.URL.Path == "/client/v4/zones" && r.URL.Query().Get("name") == "example.com":
 			fmt.Fprint(w, `{"success":true,"result":[{"id":"z1"}]}`)
-		case r.Method == "PATCH" && r.URL.Path == "/zones/z1/dns_records/r1":
+		case r.Method == "PATCH" && r.URL.Path == "/client/v4/zones/z1/dns_records/r1":
 			var b struct{ Content string }
 			_ = json.NewDecoder(r.Body).Decode(&b)
 			content = b.Content
 			fmt.Fprint(w, `{"success":true,"result":{}}`)
-		case r.URL.Path == "/zones/z1/dns_records" && r.URL.Query().Get("type") == "A":
+		case r.URL.Path == "/client/v4/zones/z1/dns_records" && r.URL.Query().Get("type") == "A":
 			fmt.Fprintf(w, `{"success":true,"result":[{"id":"r1","content":%q}]}`, content)
 		default:
 			fmt.Fprint(w, `{"success":true,"result":[]}`)
@@ -75,39 +89,39 @@ func TestCloudflare(t *testing.T) {
 	}))
 	defer s.Close()
 	u := updater(t, "203.0.113.9")
-	u.cloudflare = s.URL
-	d := api.DynamicDns{Hostname: "home.example.com", Interface: "dsl", Provider: api.DynamicDnsProviderCloudflare, Password: model.Ptr("secret")}
+	u.client = to(s)
+	d := api.DynamicDns{Hostname: "home.example.com", Interface: "dsl", Provider: "cloudflare", Password: model.Ptr("secret")}
 	c := model.Config{DynamicDns: &[]api.DynamicDns{d}}
-	if !u.due(d) {
+	if !u.due(d, nil) {
 		t.Fatal("a new name is not due")
 	}
-	u.update(context.Background(), d)
+	u.update(context.Background(), d, nil)
 	if st := u.Status(c)[0]; content != "203.0.113.9" || st.Error != nil || st.Addresses[0] != "203.0.113.9" {
 		t.Fatalf("%s %+v", content, st)
 	}
-	if u.due(d) {
+	if u.due(d, nil) {
 		t.Error("due again without a change")
 	}
 	// The next start knows what was published.
 	v := New(u.path)
 	v.addresses = u.addresses
-	if v.due(d) {
+	if v.due(d, nil) {
 		t.Error("due again after a restart")
 	}
 	v.addresses = updater(t, "203.0.113.10").addresses
-	if !v.due(d) {
+	if !v.due(d, nil) {
 		t.Error("not due after the address changed")
 	}
 	d.Password = model.Ptr("wrong")
-	if !v.due(d) {
+	if !v.due(d, nil) {
 		t.Error("not due after the settings changed")
 	}
-	v.cloudflare = s.URL
-	v.update(context.Background(), d)
+	v.client = to(s)
+	v.update(context.Background(), d, nil)
 	if e := model.Str(v.Status(c)[0].Error); !strings.Contains(e, "Invalid token") {
 		t.Errorf("error: %q", e)
 	}
-	if v.due(d) {
+	if v.due(d, nil) {
 		t.Error("tries again at once after a failure")
 	}
 }
@@ -123,25 +137,25 @@ func TestDyndnsAndURL(t *testing.T) {
 	u := updater(t)
 	u.client = s.Client()
 	ips := []netip.Addr{netip.MustParseAddr("203.0.113.9")}
-	d := api.DynamicDns{Hostname: "h.example.com", Provider: api.DynamicDnsProviderDyndns2, Server: model.Ptr(strings.TrimPrefix(s.URL, "https://")), Username: model.Ptr("me"), Password: model.Ptr("pw")}
-	if err := u.publish(context.Background(), d, ips); err != nil || seen != "/nic/update?hostname=h.example.com&myip=203.0.113.9 me:pw" {
+	d := api.DynamicDns{Hostname: "h.example.com", Provider: "dyndns2", Server: model.Ptr(strings.TrimPrefix(s.URL, "https://")), Username: model.Ptr("me"), Password: model.Ptr("pw")}
+	if err := u.publish(context.Background(), d, nil, ips); err != nil || seen != "/nic/update?hostname=h.example.com&myip=203.0.113.9 me:pw" {
 		t.Errorf("%v, %s", err, seen)
 	}
 	answer = "badauth"
-	if err := u.publish(context.Background(), d, ips); err == nil {
+	if err := u.publish(context.Background(), d, nil, ips); err == nil {
 		t.Error("badauth counts as success")
 	}
-	d = api.DynamicDns{Hostname: "h", Provider: api.DynamicDnsProviderUrl, Url: model.Ptr(s.URL + "/u?token={password}&ip={ip}"), Password: model.Ptr("a&b")}
+	d = api.DynamicDns{Hostname: "h", Provider: "url", Url: model.Ptr(s.URL + "/u?token={password}&ip={ip}"), Password: model.Ptr("a&b")}
 	answer = "OK"
-	if err := u.publish(context.Background(), d, ips); err != nil || !strings.HasPrefix(seen, "/u?token=a%26b&ip=203.0.113.9") {
+	if err := u.publish(context.Background(), d, nil, ips); err != nil || !strings.HasPrefix(seen, "/u?token=a%26b&ip=203.0.113.9") {
 		t.Errorf("%v, %s", err, seen)
 	}
 	answer = "KO"
-	if err := u.publish(context.Background(), d, ips); err == nil {
+	if err := u.publish(context.Background(), d, nil, ips); err == nil {
 		t.Error("KO counts as success")
 	}
 	s.Close()
-	if err := u.publish(context.Background(), d, ips); err == nil || strings.Contains(err.Error(), "a%26b") {
+	if err := u.publish(context.Background(), d, nil, ips); err == nil || strings.Contains(err.Error(), "a%26b") {
 		t.Errorf("the error shows the password: %v", err)
 	}
 }

@@ -8,6 +8,7 @@ import (
 	"github.com/piwi3910/NG-Firewall/internal/api"
 	"github.com/piwi3910/NG-Firewall/internal/apps"
 	"github.com/piwi3910/NG-Firewall/internal/conf"
+	"github.com/piwi3910/NG-Firewall/internal/ddns/services"
 	"github.com/piwi3910/NG-Firewall/internal/dnsproviders"
 	"github.com/piwi3910/NG-Firewall/internal/model"
 	"github.com/piwi3910/NG-Firewall/internal/schema"
@@ -146,6 +147,9 @@ var operational = []command{
 		leaf("certificates", "Certificates, when they expire and what went wrong"),
 		{word: "dns-providers", help: "DNS providers that can prove a domain, or what one of them needs", args: func(c *CLI, _ []string) []Option {
 			return c.refOptions(&schema.Node{Refs: []string{"builtinDnsProviders"}})
+		}},
+		{word: "dynamic-dns-services", help: "Services for dynamic DNS, or what one of them needs", args: func(c *CLI, _ []string) []Option {
+			return c.refOptions(&schema.Node{Refs: []string{"builtinDynamicDnsServices"}})
 		}},
 		leaf("users", "Users with their role, tokens and last sign-in"),
 		{word: "devices", help: "Devices on the inside networks, what they are and whose", next: []command{leaf("all", "Also those that are away now")}},
@@ -475,6 +479,11 @@ func (c *CLI) refOptions(n *schema.Node) []Option {
 		switch r {
 		case "builtinApps":
 			out = append(out, appOptions()...)
+			continue
+		case "builtinDynamicDnsServices":
+			for _, s := range services.All {
+				out = append(out, Option{s.Code, s.Name})
+			}
 			continue
 		case "builtinDnsProviders":
 			for _, p := range dnsproviders.All() {

@@ -2,7 +2,6 @@
 package ddns
 
 import (
-	"bytes"
 	"context"
 	"crypto/sha256"
 	"encoding/hex"
@@ -21,6 +20,7 @@ import (
 	"time"
 
 	"github.com/piwi3910/NG-Firewall/internal/api"
+	"github.com/piwi3910/NG-Firewall/internal/ddns/services"
 	"github.com/piwi3910/NG-Firewall/internal/model"
 	"github.com/piwi3910/NG-Firewall/internal/store"
 )
@@ -48,10 +48,9 @@ type record struct {
 
 // Updater publishes addresses.
 type Updater struct {
-	path       string
-	cloudflare string
-	client     *http.Client
-	addresses  func(name string) ([]netip.Addr, error)
+	path      string
+	client    *http.Client
+	addresses func(name string) ([]netip.Addr, error)
 
 	mu      sync.Mutex
 	records map[string]*record
@@ -61,7 +60,7 @@ type Updater struct {
 // New creates an updater that remembers in path what it published.
 func New(path string) *Updater {
 	u := &Updater{
-		path: path, cloudflare: "https://api.cloudflare.com/client/v4", addresses: Addresses,
+		path: path, addresses: Addresses,
 		client:  &http.Client{Timeout: 30 * time.Second},
 		records: map[string]*record{},
 	}
@@ -129,12 +128,13 @@ func (u *Updater) Follow(ctx context.Context, c model.Config) {
 	}
 	known := map[string]bool{}
 	var due []api.DynamicDns
+	accounts := model.List(c.DnsAccounts)
 	for _, d := range model.List(c.DynamicDns) {
 		if model.Bool(d.Disabled) {
 			continue
 		}
 		known[d.Hostname] = true
-		if u.due(d) {
+		if u.due(d, accounts) {
 			due = append(due, d)
 		}
 	}
@@ -150,7 +150,7 @@ func (u *Updater) Follow(ctx context.Context, c model.Config) {
 	u.busy = true
 	go func() {
 		for _, d := range due {
-			u.update(ctx, d)
+			u.update(ctx, d, accounts)
 		}
 		u.mu.Lock()
 		u.busy = false
@@ -158,16 +158,23 @@ func (u *Updater) Follow(ctx context.Context, c model.Config) {
 	}()
 }
 
-func settings(d api.DynamicDns) string {
+// settings returns a hash of all that an update depends on.
+func settings(d api.DynamicDns, accounts []api.DnsAccount) string {
 	d.Password = model.Ptr(hash(model.Str(d.Password)))
+	d.Uuid = nil
 	b, _ := json.Marshal(d)
+	if a, ok := model.DNSAccountNamed(accounts, model.Str(d.Account)); ok {
+		a.Uuid, a.Description = nil, nil
+		x, _ := json.Marshal(a)
+		b = append(b, x...)
+	}
 	return hash(string(b))
 }
 
-func (u *Updater) due(d api.DynamicDns) bool {
+func (u *Updater) due(d api.DynamicDns, accounts []api.DnsAccount) bool {
 	r := u.records[d.Hostname]
-	if r == nil || r.Settings != settings(d) {
-		u.records[d.Hostname] = &record{Settings: settings(d)}
+	if r == nil || r.Settings != settings(d, accounts) {
+		u.records[d.Hostname] = &record{Settings: settings(d, accounts)}
 		return true
 	}
 	if r.failure != "" {
@@ -181,7 +188,7 @@ func (u *Updater) due(d api.DynamicDns) bool {
 	return err != nil || !slices.Equal(now, r.Addresses) || time.Since(r.Updated) > refresh
 }
 
-func (u *Updater) update(ctx context.Context, d api.DynamicDns) {
+func (u *Updater) update(ctx context.Context, d api.DynamicDns, accounts []api.DnsAccount) {
 	all, err := u.addresses(d.Interface)
 	var ips []netip.Addr
 	if err == nil {
@@ -189,12 +196,12 @@ func (u *Updater) update(ctx context.Context, d api.DynamicDns) {
 	}
 	local := err != nil
 	if err == nil {
-		err = u.publish(ctx, d, ips)
+		err = u.publish(ctx, d, accounts, ips)
 	}
 	u.mu.Lock()
 	defer u.mu.Unlock()
 	r := u.records[d.Hostname]
-	if r == nil || r.Settings != settings(d) {
+	if r == nil || r.Settings != settings(d, accounts) {
 		return // changed meanwhile
 	}
 	if err != nil {
@@ -243,19 +250,22 @@ func (u *Updater) Status(c model.Config) []api.DynamicDnsStatus {
 	return out
 }
 
-func (u *Updater) publish(ctx context.Context, d api.DynamicDns, ips []netip.Addr) error {
-	switch d.Provider {
-	case api.DynamicDnsProviderCloudflare:
-		for _, ip := range ips {
-			if err := u.viaCloudflare(ctx, d, ip); err != nil {
-				return err
-			}
-		}
-		return nil
-	case api.DynamicDnsProviderDyndns2:
-		return u.viaDyndns(ctx, d, ips)
+func (u *Updater) publish(ctx context.Context, d api.DynamicDns, accounts []api.DnsAccount, ips []netip.Addr) error {
+	s, ok := services.Find(d.Provider)
+	if !ok {
+		return fmt.Errorf("this version does not know the service %s", d.Provider)
 	}
-	return u.viaURL(ctx, d, ips)
+	l, err := signIn(s, d, accounts)
+	if err != nil {
+		return err
+	}
+	if s.Code == services.URL {
+		return u.viaURL(ctx, d, ips)
+	}
+	if s.Update != "" {
+		return u.viaAddress(ctx, s, d, l, ips)
+	}
+	return u.viaHost(ctx, s, d, l, ips)
 }
 
 // send makes a request. Errors never show its address, which can hold a
@@ -281,35 +291,6 @@ func short(b []byte) string {
 		s = s[:200]
 	}
 	return s
-}
-
-func (u *Updater) viaDyndns(ctx context.Context, d api.DynamicDns, ips []netip.Addr) error {
-	var words []string
-	for _, ip := range ips {
-		words = append(words, ip.String())
-	}
-	q := url.Values{"hostname": {d.Hostname}, "myip": {strings.Join(words, ",")}}
-	r, err := http.NewRequestWithContext(ctx, http.MethodGet, "https://"+model.Str(d.Server)+"/nic/update?"+q.Encode(), nil)
-	if err != nil {
-		return errors.New("the server name is not valid")
-	}
-	r.SetBasicAuth(model.Str(d.Username), model.Str(d.Password))
-	code, b, err := u.send(r)
-	if err != nil {
-		return err
-	}
-	answer, _, _ := strings.Cut(short(b), " ")
-	switch answer {
-	case "good", "nochg":
-		return nil
-	case "badauth":
-		return errors.New("the service refused the user name or password")
-	case "nohost", "notfqdn":
-		return errors.New("the service does not know this name")
-	case "abuse":
-		return errors.New("the service blocked this name after too many updates")
-	}
-	return fmt.Errorf("the service answered %d %s", code, short(b))
 }
 
 func (u *Updater) viaURL(ctx context.Context, d api.DynamicDns, ips []netip.Addr) error {
@@ -338,80 +319,6 @@ func (u *Updater) viaURL(ctx context.Context, d api.DynamicDns, ips []netip.Addr
 		return fmt.Errorf("the service answered %d %s", code, short(b))
 	}
 	return nil
-}
-
-func (u *Updater) cloudflareCall(ctx context.Context, d api.DynamicDns, method, path string, body, out any) error {
-	var rd io.Reader
-	if body != nil {
-		b, err := json.Marshal(body)
-		if err != nil {
-			return err
-		}
-		rd = bytes.NewReader(b)
-	}
-	r, err := http.NewRequestWithContext(ctx, method, u.cloudflare+path, rd)
-	if err != nil {
-		return err
-	}
-	r.Header.Set("Authorization", "Bearer "+model.Str(d.Password))
-	r.Header.Set("Content-Type", "application/json")
-	code, b, err := u.send(r)
-	if err != nil {
-		return err
-	}
-	var a struct {
-		Success bool
-		Errors  []struct{ Message string }
-		Result  json.RawMessage
-	}
-	if json.Unmarshal(b, &a) != nil {
-		return fmt.Errorf("Cloudflare answered %d", code)
-	}
-	if !a.Success {
-		if len(a.Errors) > 0 {
-			return fmt.Errorf("Cloudflare: %s", a.Errors[0].Message)
-		}
-		return fmt.Errorf("Cloudflare answered %d", code)
-	}
-	if out == nil {
-		return nil
-	}
-	return json.Unmarshal(a.Result, out)
-}
-
-func (u *Updater) viaCloudflare(ctx context.Context, d api.DynamicDns, ip netip.Addr) error {
-	name := strings.ToLower(strings.TrimSuffix(d.Hostname, "."))
-	type item struct{ ID, Content string }
-	var zone string
-	// The zone is the name itself or a domain above it.
-	for rest := name; strings.Contains(rest, ".") && zone == ""; _, rest, _ = strings.Cut(rest, ".") {
-		var zs []item
-		if err := u.cloudflareCall(ctx, d, http.MethodGet, "/zones?name="+url.QueryEscape(rest), nil, &zs); err != nil {
-			return err
-		}
-		if len(zs) > 0 {
-			zone = zs[0].ID
-		}
-	}
-	if zone == "" {
-		return errors.New("the API token cannot see the zone of this name")
-	}
-	typ := "A"
-	if ip.Is6() {
-		typ = "AAAA"
-	}
-	base := "/zones/" + url.PathEscape(zone) + "/dns_records"
-	var rs []item
-	if err := u.cloudflareCall(ctx, d, http.MethodGet, base+"?type="+typ+"&name="+url.QueryEscape(name), nil, &rs); err != nil {
-		return err
-	}
-	if len(rs) == 0 {
-		return u.cloudflareCall(ctx, d, http.MethodPost, base, map[string]any{"type": typ, "name": name, "content": ip.String(), "ttl": 60, "proxied": false}, nil)
-	}
-	if rs[0].Content == ip.String() {
-		return nil
-	}
-	return u.cloudflareCall(ctx, d, http.MethodPatch, base+"/"+url.PathEscape(rs[0].ID), map[string]any{"content": ip.String()}, nil)
 }
 
 func hash(s string) string {

@@ -373,7 +373,7 @@ func TestFeaturesFollowTheWork(t *testing.T) {
 				Peers: &[]api.WireguardPeer{{Name: "site", PublicKey: "xTIBA5rboUvnH4htodjb6e697QjLERt1NAB4mZqp8Dg=", Networks: &[]string{"10.9.0.0/16"}}}}},
 			api.Interface{Name: "office", Type: api.InterfaceTypeIpsec, Mode: api.InterfaceModeNone, Ipsec: &api.IpsecSettings{
 				RemoteAddress: model.Ptr("192.0.2.9"), PresharedKey: model.Ptr("not a real key, only a test"), RemoteNetworks: &[]string{"10.10.0.0/16"}}})
-		c.DynamicDns = &[]api.DynamicDns{{Hostname: "home.example.com", Interface: "a0", Provider: api.DynamicDnsProviderUrl, Url: model.Ptr("https://names.example.com/?ip=%i")}}
+		c.DynamicDns = &[]api.DynamicDns{{Hostname: "home.example.com", Interface: "a0", Provider: "url", Url: model.Ptr("https://names.example.com/?ip=%i")}}
 		c.Routing = &api.Routing{RouterId: model.Ptr("192.0.2.1"), Ospf: &api.Ospf{Interfaces: &[]api.OspfInterface{{Interface: "b0"}}}}
 		return nil
 	})

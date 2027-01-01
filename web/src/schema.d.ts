@@ -868,6 +868,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/dynamic-dns-services": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Dynamic DNS services, and what each one needs */
+        get: operations["getDynamicDnsServices"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/certificates/{name}/renew": {
         parameters: {
             query?: never;
@@ -4316,6 +4333,33 @@ export interface components {
              * @description From the device
              */
             sendBitsPerSecond: number;
+        };
+        /** @description A service that can keep a name pointed at the firewall, and what it needs */
+        DynamicDnsService: {
+            /** @description For the provider of a dynamic DNS name */
+            code: string;
+            name: string;
+            url?: string;
+            popular?: boolean;
+            /** @description It manages whole domains */
+            host?: boolean;
+            /** @description Not a service, but a way to reach one that is not in the list */
+            other?: boolean;
+            ipv4Only?: boolean;
+            /** @description Provider of the DNS accounts that work here */
+            account?: string;
+            /** @description It needs a DNS account */
+            accountOnly?: boolean;
+            username?: components["schemas"]["DynamicDnsNeed"];
+            password?: components["schemas"]["DynamicDnsNeed"];
+            record?: components["schemas"]["DynamicDnsNeed"];
+            server?: components["schemas"]["DynamicDnsNeed"];
+            address?: components["schemas"]["DynamicDnsNeed"];
+        };
+        DynamicDnsNeed: {
+            label: string;
+            help?: string;
+            optional?: boolean;
         };
         DynamicDnsStatus: {
             hostname: string;
@@ -9133,22 +9177,27 @@ export interface components {
              */
             interface: string;
             /**
-             * @description Cloudflare, a service with the DynDNS protocol such as No-IP or Dynu, or your own web address
+             * @description Service that has the name, such as cloudflare, no-ip or duckdns. dyndns2 is any other one
+             *     with the DynDNS protocol, and url calls a web address of your own. GET
+             *     /dynamic-dns-services lists them all with what each one needs
              * @default cloudflare
-             * @enum {string}
              */
-            provider: "cloudflare" | "dyndns2" | "url";
-            /** @description Host name of the DynDNS service, such as dynupdate.no-ip.com */
+            provider: string;
+            /** @description DNS account to sign in with, instead of a user name and password here. For companies that manage whole domains */
+            account?: string;
+            /** @description Dyndns2 and rfc2136 - host name or address of the server, such as update.example.com */
             server?: string;
-            /** @description Address to call. {hostname}, {ip}, {ip6}, {username} and {password} are filled in */
+            /** @description Url - address to call. {hostname}, {ip}, {ip6}, {username} and {password} are filled in. Powerdns - address of the API */
             url?: string;
             /** @description User name for the service */
             username?: string;
             /**
              * Format: password
-             * @description Password, or the API token for Cloudflare. Reads return ******** and sending that back keeps the stored password
+             * @description Password, key or API token for the service. Reads return ******** and sending that back keeps the stored password
              */
             password?: string;
+            /** @description Number or label at services that do not go by the name, such as the tunnel ID at hurricane-tunnel */
+            record?: string;
             /** @description Also publish the IPv6 address */
             ipv6?: boolean;
             /** @description Publish the IPv6 address of a device behind this interface that ends like this, such as ::10, and no IPv4 address */
@@ -11934,6 +11983,27 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["DnsProvider"][];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    getDynamicDnsServices: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Services */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DynamicDnsService"][];
                 };
             };
             default: components["responses"]["Error"];

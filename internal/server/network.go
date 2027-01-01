@@ -19,6 +19,7 @@ import (
 	"github.com/piwi3910/NG-Firewall/internal/alert"
 	"github.com/piwi3910/NG-Firewall/internal/api"
 	"github.com/piwi3910/NG-Firewall/internal/ddns"
+	"github.com/piwi3910/NG-Firewall/internal/ddns/services"
 	"github.com/piwi3910/NG-Firewall/internal/diag"
 	"github.com/piwi3910/NG-Firewall/internal/model"
 	"github.com/piwi3910/NG-Firewall/internal/render"
@@ -36,6 +37,40 @@ type network struct {
 // DynamicDNS and Alerts give access to the services behind the API.
 func (s *Server) DynamicDNS() *ddns.Updater { return s.network.ddns }
 func (s *Server) Alerts() *alert.Manager    { return s.network.alerts }
+
+// GetDynamicDnsServices lists the services and what each one needs.
+func (s *Server) GetDynamicDnsServices(context.Context, api.GetDynamicDnsServicesRequestObject) (api.GetDynamicDnsServicesResponseObject, error) {
+	need := func(a *services.Ask) *api.DynamicDnsNeed {
+		if a == nil {
+			return nil
+		}
+		return &api.DynamicDnsNeed{Label: a.Label, Help: text(a.Help), Optional: yes(a.Optional)}
+	}
+	out := api.GetDynamicDnsServices200JSONResponse{}
+	for _, x := range services.All {
+		out = append(out, api.DynamicDnsService{
+			Code: x.Code, Name: x.Name, Url: text(x.URL), Popular: yes(x.Popular), Host: yes(x.Host), Other: yes(x.Generic()), Ipv4Only: yes(x.NoIPv6),
+			Account: text(x.Account), AccountOnly: yes(x.AccountOnly),
+			Username: need(x.Username), Password: need(x.Password), Record: need(x.Record), Server: need(x.Server), Address: need(x.Address),
+		})
+	}
+	return out, nil
+}
+
+// text and yes leave out what is empty.
+func text(s string) *string {
+	if s == "" {
+		return nil
+	}
+	return &s
+}
+
+func yes(b bool) *bool {
+	if !b {
+		return nil
+	}
+	return &b
+}
 
 func (s *Server) GetDynamicDns(context.Context, api.GetDynamicDnsRequestObject) (api.GetDynamicDnsResponseObject, error) {
 	c := s.engine.Effective()

@@ -310,8 +310,50 @@ downloads or let calls go first, see [Bandwidth and priority](bandwidth.md).
     fw# set dynamic-dns home.example.com interface dsl provider cloudflare password "the API token"
     ```
 
-`provider dyndns2` works with No-IP, Dynu and many others, and `url` calls an address of your own.
-`show dynamic-dns` tells how the last update went.
+The firewall knows about 90 services by name, and the dialog asks only for what the chosen one needs:
+
+- **Services that give out names**, such as No-IP, Dynu, Duck DNS, Dyn, FreeDNS, dynv6, deSEC, ClouDNS, IPv64 and
+  Hurricane Electric.
+- **Companies that manage your domain**, such as Cloudflare, Amazon Route 53, Azure, Google Cloud, GoDaddy, Hetzner,
+  IONOS, OVHcloud, Namecheap, Porkbun, Gandi, DigitalOcean, STRATO and TransIP. The firewall finds the domain by
+  itself and adds the record if there is none.
+- **Everything else**: `dyndns2` for another service with the DynDNS protocol, `rfc2136` for a DNS server of your
+  own, and `url` for any web address.
+
+```
+fw> show dynamic-dns-services
+fw> show dynamic-dns-services no-ip
+fw> show dynamic-dns
+```
+
+The first two list the services and what one of them needs. The last tells how the last update went.
+
+### With a DNS account
+
+A [DNS account](published-services.md#dns-providers) that proves domains for certificates can also keep a name up to
+date, so the token is stored once. Azure, Google Cloud, TransIP and the interface of netcup always need one.
+
+=== "Web interface"
+
+    In **Add name**, choose the service and then the **DNS account**. Its menu can also add one.
+
+    ![A name that uses a DNS account](images/gui/home-network/dynamic-dns+office.example.com.png)
+
+=== "Command line"
+
+    ```
+    fw# set dns-account hetzner provider hetzner token "the API token"
+    fw# set dynamic-dns office.example.com interface dsl provider hetzner account hetzner
+    ```
+
+### Good to know
+
+- The firewall sends its own public address. Behind another router, where the interface has a private address, nothing
+  is published.
+- Services that only know IPv4 do not offer the IPv6 choice.
+- An update is repeated after 25 days without a change, because some services delete names that are never updated.
+- Services that always take the address that a request comes from, such as dy.fi, are not in the list, because the
+  request can leave through another line.
 
 ## Printers, Chromecast and AirPlay in another network
 
