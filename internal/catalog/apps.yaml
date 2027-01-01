@@ -216,7 +216,7 @@
   about: The newer controller of Ubiquiti for access points, switches and gateways, with the features of a UniFi console. It runs in a virtual machine with Ubuntu.
   website: https://ui.com/download
   license: Proprietary, free of charge
-  source: The firewall makes a virtual machine with Ubuntu, and that downloads the newest installer from Ubiquiti.
+  source: Ubuntu, which downloads the installer from Ubiquiti.
   terms:
     - { title: License agreement of Ubiquiti, url: 'https://www.ui.com/legal/eula/' }
     - { title: Terms of service of Ubiquiti, url: 'https://www.ui.com/legal/termsofservice/' }

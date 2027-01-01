@@ -32,7 +32,7 @@ const joins = (i?: Interface) => i?.type === "bridge" && i.mode === "static";
 const memory = (mb: number) => (mb < 1024 ? `${mb} MB` : `${(mb / 1024).toFixed(1)} GB`);
 
 /** A machine takes all its memory, a container only what it needs. */
-const about = (a: App) => (a.machine ? `Virtual machine, version ${a.version}, with ${memory(a.memoryMb)} of memory.` : `Version ${a.version}, up to ${memory(a.memoryMb)} of memory.`);
+const about = (a: App) => (a.machine ? `Virtual machine, ${a.version === "newest" ? "newest version" : `version ${a.version}`}, with ${memory(a.memoryMb)} of memory.` : `Version ${a.version}, up to ${memory(a.memoryMb)} of memory.`);
 
 function Install({ app, onClose }: { app: App; onClose: () => void }) {
   const draft = useDraft();
@@ -154,7 +154,7 @@ function Install({ app, onClose }: { app: App; onClose: () => void }) {
         {app.terms.length > 0 && (
           <div className="space-y-3 border-t border-line pt-5 text-sm">
             <p>This app is not open source. Its makers ask you to agree to:</p>
-            <ul className="list-disc space-y-1 pl-5">
+            <ul className={`list-disc pl-5 ${app.machine ? "flex flex-wrap gap-x-10 gap-y-1" : "space-y-1"}`}>
               {app.terms.map((t) => (
                 <li key={t.url}>
                   <Away to={t.url}>{t.title}</Away>

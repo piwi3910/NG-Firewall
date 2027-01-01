@@ -53,7 +53,7 @@ func (a App) settings() []Setting {
 	if s.Login != "none" {
 		why := "It may use sudo"
 		if s.Login == "optional" {
-			why = "Only to sign in to the system under the app. Leave the password and the key empty if you do not need that"
+			why = "Optional, to sign in to the system under the app"
 		}
 		out = append(out, Setting{Name: settingUser, Title: "User", Help: why, Placeholder: usualUser},
 			Setting{Name: settingPassword, Title: "Password of the user", Help: "For the screen and for SSH", Secret: true},
