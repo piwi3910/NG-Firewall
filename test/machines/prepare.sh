@@ -12,7 +12,7 @@ for f in k3s runc containerd-shim-runc-v2; do docker cp -q "$id:/bin/$f" "$bin/$
 docker rm "$id" >/dev/null
 for f in containerd ctr kubectl; do ln -sf k3s "$bin/$f"; done
 ln -sf "$(command -v apparmor_parser)" "$bin/apparmor_parser"
-install -m755 packaging/modules/platform/stop-containers packaging/modules/platform/stop-containerd "$bin/"
+install -m755 packaging/modules/platform/stop-containers packaging/modules/platform/stop-containerd packaging/modules/platform/former-paths "$bin/"
 install -m644 packaging/modules/platform/kubelet.yaml "$bin/"
 install -m644 packaging/modules/platform/*.service /etc/systemd/system/
 install -m644 packaging/modules/platform/10-ngfw.conflist /etc/cni/net.d/
