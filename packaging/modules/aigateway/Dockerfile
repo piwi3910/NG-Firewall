@@ -18,10 +18,10 @@ RUN cargo build --locked --release --features control,classifier \
 # The model that tells kinds of questions apart, for prompt classes: a table of
 # word vectors, which needs no graphics card.
 FROM debian:trixie AS model
-ADD https://huggingface.co/minishlab/potion-code-16M/resolve/main/model.safetensors /out/
-ADD https://huggingface.co/minishlab/potion-code-16M/resolve/main/tokenizer.json /out/
-ADD https://huggingface.co/minishlab/potion-code-16M/resolve/main/config.json /out/
-RUN sha256sum /out/* && printf 'potion-code-16M by Minishlab, https://huggingface.co/minishlab/potion-code-16M\nLicense: MIT\n' >/out/copyright && chmod -R a+rX /out
+ADD --checksum=sha256:ca6159081a6e96cebe4ad878e5e8437bfccc761e8db16223370149cd2faa6c0b https://huggingface.co/minishlab/potion-code-16M/resolve/main/model.safetensors /out/
+ADD --checksum=sha256:8e84217af15e70e8127c855435fc3d8a4cd91d7bbe686f72e75f188118ec78ae https://huggingface.co/minishlab/potion-code-16M/resolve/main/tokenizer.json /out/
+ADD --checksum=sha256:edf07552b5d768d556ded176d19f3a34f25360548de3a246d226ce8e28647914 https://huggingface.co/minishlab/potion-code-16M/resolve/main/config.json /out/
+RUN printf 'potion-code-16M by Minishlab, https://huggingface.co/minishlab/potion-code-16M\nLicense: MIT\n' >/out/copyright && chmod -R a+rX /out
 
 # Building this takes long, so build-modules.sh keeps the result.
 FROM scratch AS fastllm
