@@ -69,7 +69,7 @@ pools, policies and DNS names, which you see in the draft and can change like al
 
 === "Command line"
 
-    On your own computer, with `ngfw -connect`:
+    On your own computer, with `kvguard -connect`:
 
     ```
     fw# app apply wiki.yaml from inside certificate home

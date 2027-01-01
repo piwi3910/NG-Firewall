@@ -1,4 +1,5 @@
-// Command ngfw is the command line of Kuvryn Guard.
+// Command kvguard is the command line of Kuvryn Guard. Its earlier name, ngfw,
+// goes on working.
 package main
 
 import (
@@ -37,13 +38,13 @@ func main() {
 		return
 	}
 	remote := flag.String("connect", "", "address of a firewall to manage over the network")
-	user := flag.String("user", "admin", "user name, with -connect. Set NGFW_TOKEN to use an API token instead")
+	user := flag.String("user", "admin", "user name, with -connect. Set KVGUARD_TOKEN to use an API token instead")
 	firewall := flag.String("firewall", "", "name of a firewall that this one manages, to work on that one")
 	insecure := flag.Bool("insecure", false, "accept any certificate, with -connect")
 	socket := flag.String("socket", "/run/ngfw/api.sock", "local socket of the firewall service")
 	showVersion := flag.Bool("version", false, "print the version and exit")
 	flag.Usage = func() {
-		fmt.Fprintf(flag.CommandLine.Output(), "Usage: ngfw [options] [command]\n\nWithout a command, ngfw reads commands from the terminal or from its input.\n\n")
+		fmt.Fprintf(flag.CommandLine.Output(), "Usage: kvguard [options] [command]\n\nWithout a command, kvguard reads commands from the terminal or from its input.\n\n")
 		flag.PrintDefaults()
 	}
 	flag.Parse()
@@ -55,6 +56,15 @@ func main() {
 		fmt.Fprintln(os.Stderr, err)
 		os.Exit(1)
 	}
+}
+
+// env reads a variable such as KVGUARD_TOKEN. Scripts from before the product had
+// its name have NGFW_TOKEN.
+func env(name string) (string, bool) {
+	if v, ok := os.LookupEnv("KVGUARD_" + name); ok {
+		return v, true
+	}
+	return os.LookupEnv("NGFW_" + name)
 }
 
 func askPassword(prompt string) (string, error) {
@@ -90,10 +100,10 @@ func connect(ctx context.Context, remote, user, socket, firewall string, insecur
 			return nil
 		}))
 	}
-	if token := os.Getenv("NGFW_TOKEN"); token != "" {
+	if token, _ := env("TOKEN"); token != "" {
 		return with(token)
 	}
-	password, ok := os.LookupEnv("NGFW_PASSWORD")
+	password, ok := env("PASSWORD")
 	if !ok {
 		var err error
 		if password, err = askPassword("Password for " + user + ": "); err != nil {
