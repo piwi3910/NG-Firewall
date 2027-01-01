@@ -193,7 +193,7 @@ export function Discovery() {
   if (!data) return <p className="text-soft">{error?.message ?? "Loading…"}</p>;
   return (
     <>
-      <PageHead title="Discovery and TV" about="mDNS and IGMP proxy: lets phones find printers and speakers in other networks, and brings the television of your provider to them." />
+      <PageHead title="mDNS and IGMP" about="Device discovery and television: lets phones find printers and speakers in other networks, and brings the television of your provider to them." />
       <div className="grid items-start gap-5 xl:grid-cols-2">
         {parts.map((p) => (
           <Section key={p.key} part={p} config={data.config} />

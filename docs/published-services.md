@@ -51,7 +51,7 @@ website inside as well, add a policy from that zone with the same pool.
 
 === "Web interface"
 
-    **Protection › Server pools**: edit the pool. Add the servers, and choose how to **Share the work** and the **Health check**.
+    **Protection › Load balancer**: edit the pool. Add the servers, and choose how to **Share the work** and the **Health check**.
 
     ![A pool with three servers](images/gui/published-services/server-pools=shop.png)
 

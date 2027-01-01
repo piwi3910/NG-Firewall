@@ -12,7 +12,7 @@ name zones and not ports, so they stay right when you move a network.
 === "Web interface"
 
     1. **Network › Interfaces**: edit the port and give it an address.
-    2. **Network › Zones**: **Add zone** with this interface.
+    2. **Policies and objects › Zones**: **Add zone** with this interface.
 
     ![A zone for guests](images/gui/policies/zones+guest.png)
 
@@ -135,7 +135,7 @@ anything first.
 
 ### Objects in place of typed addresses
 
-Static objects, groups of them and names from the [address plan](address-plan.md) also stand for typed
+Static objects, groups of them and names from [IPAM](address-plan.md) also stand for typed
 addresses: gateways, DNS and DHCP servers, the target of a port forward, networks behind a VPN, SD-WAN
 sites, BGP networks, RADIUS clients, SSH servers and log servers.
 

@@ -1,16 +1,16 @@
-# Address plan
+# IPAM
 
-Plan your networks and addresses once and use their names everywhere:
+IPAM means IP address management. Plan your networks and addresses once and use their names everywhere:
 
 === "Web interface"
 
-    1. **Network › Address plan**: **Add subnet** for the whole network and for each part of it.
+    1. **Network › IPAM**: **Add subnet** for the whole network and for each part of it.
     2. **Get addresses** finds free ones in a subnet: for a device, a DHCP range or a new subnet. **Add address** takes one you type.
     3. Use the names elsewhere, such as in the address of an interface.
 
     Networks that your interfaces have already are listed there too. **Add** puts one in the plan under the name of its zone, and changes nothing else.
 
-    ![The address plan](images/gui/address-plan/address-plan.png)
+    ![IPAM](images/gui/address-plan/address-plan.png)
 
     ![Get addresses or a network that nobody uses](images/gui/address-plan/address-plan!get-addresses.png)
 

@@ -267,7 +267,7 @@ chooses light. Pages get it from the shared parts and never import `src/azrty`:
   that everybody starts with are in `desk.ts`. Never rename a kind: people have saved it.
 - `search.ts`: `logPage(word("policy", name))` links to the log with a filter.
 
-The menu shows one section at a time, so keep a section below 14 pages (Protection has more, on purpose). `groups` in `main.tsx` has the
+The menu shows one section at a time, so keep a section at 14 pages or fewer. `groups` in `main.tsx` has the
 sections, and the first page of each says `group`. Documentation writes a page as **Section › Page**.
 
 A new page in `main.tsx` gets `words`: what people may call it, also in other firewalls, and the settings on it. The search

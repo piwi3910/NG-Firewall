@@ -2290,7 +2290,7 @@ export interface paths {
             cookie?: never;
         };
         /**
-         * Subnets of the address plan, how full they are and who uses them
+         * Subnets in IPAM, how full they are and who uses them
          * @description Looks at the draft, the leases and the devices on the network. A central server also asks the firewalls it manages.
          */
         get: operations["getAddressPlan"];
@@ -2311,7 +2311,7 @@ export interface paths {
         };
         /**
          * Networks that the firewall knows, who has which address there and what is free
-         * @description The networks of interfaces, in the draft or learned from a DHCP server, and those of the address plan. To fill in addresses without typing them in full.
+         * @description The networks of interfaces, in the draft or learned from a DHCP server, and those in IPAM. To fill in addresses without typing them in full.
          */
         get: operations["getNetworks"];
         put?: never;
@@ -6779,7 +6779,7 @@ export interface components {
             /** @description Actions at set times */
             schedules?: components["schemas"]["Schedule"][];
             watchdog?: components["schemas"]["Watchdog"];
-            /** @description The address plan, network by network. A subnet inside another one belongs to it. Its name can stand for its addresses wherever an address object can. A central server gives its plan to all firewalls */
+            /** @description IPAM, network by network. A subnet inside another one belongs to it. Its name can stand for its addresses wherever an address object can. A central server gives its plan to all firewalls */
             subnets?: components["schemas"]["Subnet"][];
             /** @description Who gets which address in the subnets. The name can stand for the address wherever an address object can, and the DNS service of the firewall knows it */
             allocations?: components["schemas"]["Allocation"][];
@@ -7802,7 +7802,7 @@ export interface components {
              * @enum {string}
              */
             ipv6Mode?: "auto" | "slaac" | "dhcpv6" | "static" | "prefix" | "link-local" | "off";
-            /** @description IPv4 or IPv6 address with prefix length, such as 192.168.1.1/24, or the name of a subnet or allocation of the address plan. With the mode dhcp, more IPv4 addresses can stand next to the one of the server, with /32 */
+            /** @description IPv4 or IPv6 address with prefix length, such as 192.168.1.1/24, or the name of a subnet or allocation in IPAM. With the mode dhcp, more IPv4 addresses can stand next to the one of the server, with /32 */
             addresses?: string[];
             mobile?: components["schemas"]["MobileSettings"];
             wifi?: components["schemas"]["WifiSettings"];
@@ -9239,7 +9239,7 @@ export interface components {
             warnings: string[];
         };
         KnownNetworks: {
-            /** @description First those of interfaces, in the order of the interfaces, then those that only the address plan has */
+            /** @description First those of interfaces, in the order of the interfaces, then those that only IPAM has */
             networks: components["schemas"]["KnownNetwork"][];
             /** @description IPv4 network that nothing here uses, with the address the firewall could have in it, such as 10.48.86.1/24 */
             unused?: string;
@@ -9253,12 +9253,12 @@ export interface components {
         KnownNetwork: {
             /** @description Such as 192.168.1.0/24 */
             prefix: string;
-            /** @description Interface in this network. Missing if only the address plan has it */
+            /** @description Interface in this network. Missing if only IPAM has it */
             interface?: string;
             /** @description Address of this firewall there */
             address?: string;
             vrf?: string;
-            /** @description Its name in the address plan */
+            /** @description Its name in IPAM */
             subnet?: string;
             /** @description A DHCP server gave the address of the firewall */
             learned: boolean;
@@ -9272,7 +9272,7 @@ export interface components {
         KnownRange: {
             start: string;
             end: string;
-            /** @description Name in the address plan. The DHCP server takes this range by itself when it has none. Missing means the range is a proposal */
+            /** @description Name in IPAM. The DHCP server takes this range by itself when it has none. Missing means the range is a proposal */
             planned?: string;
         };
         SubnetStatus: {
@@ -9335,7 +9335,7 @@ export interface components {
             /** @description Port to serve */
             interface: string;
             /**
-             * @description First IPv4 address to hand out. Empty takes the range from the address plan, if there is one for this network, or serves only IPv6
+             * @description First IPv4 address to hand out. Empty takes the range from IPAM, if there is one for this network, or serves only IPv6
              * @default
              */
             start: string;
@@ -11065,7 +11065,7 @@ export interface components {
              */
             interface: string;
             /**
-             * @description IPv4 address in the network of the bridge, or the name of one in the address plan. With auto, the firewall puts a free one in its place at once, and notes it in the address plan
+             * @description IPv4 address in the network of the bridge, or the name of one in IPAM. With auto, the firewall puts a free one in its place at once, and notes it in IPAM
              * @default
              */
             address: string;
@@ -11131,7 +11131,7 @@ export interface components {
              */
             interface: string;
             /**
-             * @description IPv4 address in the network of the interface, or the name of one in the address plan. The machine gets it with DHCP. With auto, the firewall puts a free one in its place at once, and notes it in the address plan. Where a router gives the firewall its address, only you know which are free, so auto does not work
+             * @description IPv4 address in the network of the interface, or the name of one in IPAM. The machine gets it with DHCP. With auto, the firewall puts a free one in its place at once, and notes it in IPAM. Where a router gives the firewall its address, only you know which are free, so auto does not work
              * @default
              */
             address: string;
@@ -14675,7 +14675,7 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description Address plan */
+            /** @description IPAM */
             200: {
                 headers: {
                     [name: string]: unknown;

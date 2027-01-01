@@ -21,7 +21,7 @@ See [Changing the configuration](configuration.md).
     2. **Add interface** with the type **PPPoE** and the login of your provider. It is on `eth0`,
        or on the VLAN of the provider, as in the picture.
     3. Edit `eth1` and choose `dsl` as **IPv6 network from**, below **Part of the provider's prefix**.
-    4. **Network › Zones**: edit `outside` and replace `eth0` with `dsl`.
+    4. **Policies and objects › Zones**: edit `outside` and replace `eth0` with `dsl`.
 
     ![The new PPPoE interface](images/gui/home-network/interfaces+dsl.png)
 
@@ -107,7 +107,7 @@ same numbers. This makes one for guests that reaches only the internet:
 === "Web interface"
 
     1. **Network › Interfaces**: **Add interface** with the type **VLAN**.
-    2. **Network › Zones**: **Add zone** with this interface. It may use `dns` and `ping` of the firewall.
+    2. **Policies and objects › Zones**: **Add zone** with this interface. It may use `dns` and `ping` of the firewall.
     3. **Network › DHCP**: **Add server** for the interface.
     4. **Policies and objects › Policies**: **Add policy** from the new zone to `outside`.
 
@@ -161,7 +161,7 @@ between its ports.
 
     1. **Network › Interfaces**: edit `eth2` and `eth3` and set **Address** to **None**.
     2. **Add interface** with the type **Bridge** and both ports as **Members**.
-    3. **Network › Zones**: **Add zone** with the bridge.
+    3. **Policies and objects › Zones**: **Add zone** with the bridge.
 
     ![A bridge of two ports](images/gui/home-network/interfaces+lab.png)
 
@@ -282,7 +282,7 @@ The firewall can hold the line just below its real speed. That keeps delays shor
 
 === "Web interface"
 
-    **Traffic and logs › Internet lines**, part **Short delays on a full line**: **Add connection**, choose the internet connection and enter both speeds.
+    **Traffic and logs › Speedtest**, part **Short delays on a full line**: **Add connection**, choose the internet connection and enter both speeds.
 
     ![The speed of the internet connection](images/gui/home-network/internet-lines+dsl.png)
 
@@ -300,7 +300,7 @@ downloads or let calls go first, see [Bandwidth and priority](bandwidth.md).
 
 === "Web interface"
 
-    **Network › Dynamic DNS**: **Add name**.
+    **DNS and web filtering › Dynamic DNS**: **Add name**.
 
     ![A name at Cloudflare](images/gui/home-network/dynamic-dns+home.example.com.png)
 
@@ -359,7 +359,7 @@ date, so the token is stored once. Azure, Google Cloud, TransIP and the interfac
 
 === "Web interface"
 
-    **Network › Discovery and TV**, part **Device discovery**: choose the interfaces, then **Save to draft**.
+    **Network › mDNS and IGMP**, part **Device discovery**: choose the interfaces, then **Save to draft**.
 
     ![Device discovery between two networks](images/gui/home-network/discovery~device-discovery.png)
 
@@ -377,7 +377,7 @@ For IPTV that uses multicast, name where it comes in and where the receivers are
 
 === "Web interface"
 
-    1. **Network › Discovery and TV**, part **Television from the provider**: choose where it comes in and where the
+    1. **Network › mDNS and IGMP**, part **Television from the provider**: choose where it comes in and where the
        receivers are. **Save to draft**.
     2. **Policies and objects › Address objects**: add `multicast` with `224.0.0.0/4`.
     3. **Policies and objects › Policies**: add a policy from `outside` to `inside` with this destination.

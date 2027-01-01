@@ -28,7 +28,7 @@ func (s *Server) UseAssistant(m *assistant.Manager) {
 		"monitors":         {About: "Results of the monitors", Read: source(s.GetMonitorStatus, api.GetMonitorStatusRequestObject{})},
 		"watchdog":         {About: "Watchdog: what its rules see, what they restarted, and whether a hang is noticed", Read: source(s.GetWatchdogStatus, api.GetWatchdogStatusRequestObject{})},
 		"objects":          {About: "Current contents of the address objects", Read: source(s.GetObjects, api.GetObjectsRequestObject{})},
-		"address-plan":     {About: "Subnets of the address plan, how full they are, who uses them and what does not fit together", Read: source(s.GetAddressPlan, api.GetAddressPlanRequestObject{})},
+		"address-plan":     {About: "Subnets in IPAM, how full they are, who uses them and what does not fit together", Read: source(s.GetAddressPlan, api.GetAddressPlanRequestObject{})},
 		"leases":           {About: "Addresses handed out by the DHCP server", Read: source(s.GetLeases, api.GetLeasesRequestObject{})},
 		"radius":           {About: "Who joined the network through the RADIUS server, and whom it refused and why", Read: source(s.GetRadiusStatus, api.GetRadiusStatusRequestObject{})},
 		"devices":          {About: "Devices on the connected networks and whose they are", Read: source(s.GetDevices, api.GetDevicesRequestObject{})},

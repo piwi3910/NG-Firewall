@@ -111,7 +111,7 @@ function Word({ wants, networks, bound, net, value, unchanged, config, name, mac
     if (planned)
       return (
         <>
-          {note(`${planned} in the address plan`)}
+          {note(`${planned} in IPAM`)}
           {wants.free && !unchanged && <InUse address={planned} mac={allocation?.mac ?? mac} />}
         </>
       );
