@@ -73,7 +73,7 @@ function Finds() {
   return (
     <Panel title="Suspicious devices in the last month">
       {error && <Notice tone="bad">{error.message}</Notice>}
-      <Table head={["Device", "What it did", "Last", ""]} empty="No device did anything suspicious.">
+      <Table sorts head={["Device", "What it did", "Last", ""]} empty="No device did anything suspicious.">
         {(found.data ?? []).map((f) => (
           <tr key={`${f.device} ${f.domain}`}>
             <Cell className="font-mono">{f.device}</Cell>
@@ -82,7 +82,7 @@ function Finds() {
               <p className="font-mono text-xs break-all text-soft">{f.samples[0]}</p>
               {f.stoppedUntil && <Tag tone="warn">{`Stopped until ${when(f.stoppedUntil)}`}</Tag>}
             </Cell>
-            <Cell>{when(f.last)}</Cell>
+            <Cell sort={f.last}>{when(f.last)}</Cell>
             <Cell>
               {operate && (
                 <div className="flex justify-end gap-2">

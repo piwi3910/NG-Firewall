@@ -15,6 +15,7 @@ import (
 	"time"
 
 	"github.com/piwi3910/NG-Firewall/internal/api"
+	"github.com/piwi3910/NG-Firewall/internal/audit"
 	"github.com/piwi3910/NG-Firewall/internal/auth"
 	"github.com/piwi3910/NG-Firewall/internal/console"
 	"github.com/piwi3910/NG-Firewall/internal/engine"
@@ -526,13 +527,15 @@ func (s *Server) DisableTwoFactor(ctx context.Context, r api.DisableTwoFactorReq
 }
 
 func (s *Server) GetAudit(_ context.Context, r api.GetAuditRequestObject) (api.GetAuditResponseObject, error) {
-	limit := 200
+	q := audit.Query{Limit: 200, User: model.Str(r.Params.User), Search: model.Str(r.Params.Search)}
 	if r.Params.Limit != nil {
-		limit = min(max(*r.Params.Limit, 1), 1000)
+		q.Limit = min(max(*r.Params.Limit, 1), 1000)
 	}
-	var before time.Time
 	if r.Params.Before != nil {
-		before = *r.Params.Before
+		q.Before = *r.Params.Before
 	}
-	return api.GetAudit200JSONResponse(s.audit.Read(limit, before, model.Str(r.Params.User))), nil
+	if r.Params.Since != nil {
+		q.Since = *r.Params.Since
+	}
+	return api.GetAudit200JSONResponse(s.audit.Read(q)), nil
 }
