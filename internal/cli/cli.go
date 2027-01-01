@@ -141,8 +141,8 @@ func (c *CLI) Run(ctx context.Context, line string) (bool, error) {
 	if err != nil || len(ws) == 0 {
 		return true, err
 	}
-	if _, ok := c.Out.(plain); !ok {
-		c.Out = plain{c.Out}
+	if _, ok := c.Out.(*plain); !ok {
+		c.Out = &plain{Writer: c.Out}
 	}
 	run := c.operational
 	if c.configuring {

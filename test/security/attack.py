@@ -135,7 +135,7 @@ with concurrent.futures.ThreadPoolExecutor(64) as pool:
 
     # Last, because it blocks this address.
     got = collections.Counter(pool.map(lambda n: ask("POST", "/api/v1/session", {"username": "admin", "password": f"guess {n}"}, source=a.source)[0], range(60)))
-    expect("60 guesses at once give at most 5 answers", got[401] <= 5 and got[200] == 0 and sum(got.values()) == 60, got)
+    expect("60 guesses at once give at most 5 answers", got[401] <= 5 and got[401] + got[429] == 60, got)
 s = ask("GET", "/api/v1/status", headers=me)[0]
 expect("who is signed in goes on working", s == 200, s)
 sys.exit(f"{len(failed)} attacks worked" if failed else 0)

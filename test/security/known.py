@@ -6,7 +6,10 @@ update and the container images inside them.
 
 DIRECTORY has the .deb files that iso/build-update.sh collects. It fails when a
 fix exists that the packages lack. Weaknesses that Debian has not fixed yet are
-only counted, because nobody can install a fix for them."""
+only counted, because nobody can install a fix for them. What Go programs are made
+of is only listed: most of them come from others, who have to build them again, and
+the list has parts that the program never uses. The workflow Security fails for
+weaknesses that our own programs reach."""
 import argparse, collections, glob, json, os, shutil, subprocess, sys, tarfile, tempfile, urllib.request
 
 RELEASE = "trixie"
