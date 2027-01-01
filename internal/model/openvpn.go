@@ -325,11 +325,11 @@ func (v *checker) openvpnClient(i api.Interface, s api.OpenvpnSettings, at func(
 		v.add(at("serverName"), "Enter the name as it stands in the certificate, up to 64 characters and without quotes")
 	}
 	kind := OpenvpnProtection(s)
+	// Without it, a shared key does nothing. One is there when this was a server before.
 	if kind == api.OpenvpnSettingsKeyProtectionOff {
-		if Str(s.SharedKey) != "" {
-			v.add(at("keyProtection"), "Say how the shared key is used: tls-auth, tls-crypt or tls-crypt-v2")
-		}
-	} else if _, err := OpenvpnSharedKey(Str(s.SharedKey), kind == api.OpenvpnSettingsKeyProtectionTlsCryptV2); err != nil {
+		return
+	}
+	if _, err := OpenvpnSharedKey(Str(s.SharedKey), kind == api.OpenvpnSettingsKeyProtectionTlsCryptV2); err != nil {
 		v.add(at("sharedKey"), "%v", err)
 	}
 	if s.KeyDirection != nil && kind != api.OpenvpnSettingsKeyProtectionTlsAuth {

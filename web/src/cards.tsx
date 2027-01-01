@@ -735,7 +735,7 @@ function Sites() {
     right.push({ key: `site ${s.name}`, icon: Waypoints, label: s.name, about: `site, ${up} of ${tunnels.length} ways up`, up: tunnels.length ? up > 0 : undefined, to: openAt("/sdwan", "sdwan.sites", s.name) });
   }
   for (const t of vpn) {
-    const kind = { wireguard: "WireGuard", ipsec: "IPsec", tailscale: "Tailscale", cloudflared: "Cloudflare" }[t.type] ?? t.type;
+    const kind = { wireguard: "WireGuard", ipsec: "IPsec", openvpn: "OpenVPN", tailscale: "Tailscale", cloudflared: "Cloudflare" }[t.type] ?? t.type;
     const on = t.peers.filter((p) => p.connected).length;
     right.push({ key: `vpn ${t.interface}`, icon: t.type === "cloudflared" ? Cloud : t.peers.some((p) => p.user) ? Smartphone : Cable, label: t.interface, about: `${kind}, ${on} of ${t.peers.length} connected`, up: t.error ? false : t.peers.length ? on > 0 : undefined, to: pageOfTunnel(c, t.interface) });
   }

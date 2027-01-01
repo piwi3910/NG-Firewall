@@ -144,8 +144,8 @@ const menu: { to: string; label: string; icon: LucideIcon; page: ReactNode; grou
   { to: "/vrfs", label: "VRFs", icon: Layers, page: <Vrfs />, words: "virtual routing table" },
   { to: "/sdwan", label: "SD-WAN", icon: Workflow, page: <Sdwan />, share: true, of: ["sdwan"], words: "lines sites failover quality latency wan acceleration" },
   { to: "/discovery", label: "mDNS and IGMP", icon: Cast, page: <Discovery />, share: true, of: ["mdns", "igmpProxy"], words: "device discovery and tv television mdns bonjour airplay chromecast iptv igmp multicast" },
-  { to: "/vpn", label: "VPN servers", icon: Globe, page: <Vpn side="servers" />, group: "Remote access", words: "vpn wireguard ipsec ikev2 tunnel phone laptop qr code road warrior dial-in remote access site to site" },
-  { to: "/vpn-clients", label: "VPN clients", icon: Cable, page: <Vpn side="clients" />, words: "vpn wireguard ipsec ikev2 tunnel provider import file conf mullvad proton nordvpn surfshark dial-out connect to site to site" },
+  { to: "/vpn", label: "VPN servers", icon: Globe, page: <Vpn side="servers" />, group: "Remote access", words: "vpn wireguard openvpn ovpn ipsec ikev2 tunnel phone laptop qr code road warrior dial-in remote access site to site" },
+  { to: "/vpn-clients", label: "VPN clients", icon: Cable, page: <Vpn side="clients" />, words: "vpn wireguard openvpn ipsec ikev2 tunnel provider import file conf ovpn mullvad proton nordvpn surfshark dial-out connect to site to site" },
   { to: "/bastion", label: "SSH bastion", icon: SquareTerminal, page: <Bastion />, manage: true, share: true, of: ["bastion", "sshServers"], words: "jump host ssh proxy recordings" },
   { to: "/users", label: "Users and groups", icon: UsersIcon, page: <Users />, manage: true, share: true, of: ["groups"], group: "Users and devices", words: "accounts roles administrators passwords groups" },
   { to: "/sign-in", label: "Sign-in", icon: KeyRound, page: <SignInSettings />, manage: true, share: true, of: ["signIn"], words: "ldap active directory oidc saml google microsoft 365 entra azure two-factor password policy session visitors published zero trust forward authentication portal sso" },
@@ -192,7 +192,7 @@ const dialogs: Record<string, string> = {
 /** The pages of settings that the menu does not name, or that are on several pages. */
 const settingsOn: Record<string, string> = { system: "/dns", cluster: "/cluster", central: "/central", ups: "/ups" };
 const adminOnly = ["users", "groups", "signIn", "bastion", "sshServers", "assistant", "backups", "workloadBackup", "central", "cluster"];
-const tunnels = ["wireguard", "ipsec"];
+const tunnels = ["wireguard", "ipsec", "openvpn"];
 
 /** The page with a setting, and what its dialog needs to know. */
 function pageOf(path: string[]): { to?: string; kind?: string; at?: string[]; from?: number } {

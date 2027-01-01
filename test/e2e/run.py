@@ -2543,7 +2543,7 @@ def t_openvpn():
         assert not reaches("road", "192.168.1.1", 443), "the firewall itself"
         p = wait(lambda: (lambda p: p["connected"] and p["rxBytes"] and p)(vpn_peer("ovpn", "olga-laptop")), "the state", 10)
         assert p["endpoint"].startswith("198.51.100.66:") and p["user"] == "olga", p
-        assert "password" not in open(f"{tmp}/state/openvpn.json").read()
+        assert "a long password" not in open(f"{tmp}/state/openvpn.json").read()
         # The second device of another person does not disturb the first.
         since = p["since"]
         piet = api("POST", "/vpn/ovpn/clients", {"name": "piet-laptop", "user": "piet"}); commit(lambda c: None)

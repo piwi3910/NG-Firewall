@@ -215,7 +215,7 @@ var topics = []struct {
 	{regexp.MustCompile(`\b(backups? of (containers|virtual machines)|virtual machine (is backed up|goes on)|old backup|for a backup|of backups|(of|before) a restore)\b`), api.LogPartWorkloadBackup},
 	{regexp.MustCompile(`(?i)dynamic dns`), api.LogPartDynamicDns},
 	{regexp.MustCompile(`(?i)\bAI (gateway|models)\b`), api.LogPartAiGateway},
-	{regexp.MustCompile(`(?i)\b(wireguard|ipsec|tailscale|vpn)\b`), api.LogPartVpn},
+	{regexp.MustCompile(`(?i)\b(wireguard|openvpn|ipsec|tailscale|vpn)\b`), api.LogPartVpn},
 	{regexp.MustCompile(`\bSSH\b`), api.LogPartBastion},
 	{regexp.MustCompile(`(?i)\b(radius|joined the network)\b`), api.LogPartWifiAccounts},
 	{regexp.MustCompile(`(?i)\bguests?\b`), api.LogPartGuests},

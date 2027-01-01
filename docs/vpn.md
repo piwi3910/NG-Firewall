@@ -8,7 +8,7 @@ Who starts the connection decides where a VPN is in the web interface, under **R
 | **VPN clients** | This firewall connects to others: another firewall, or a VPN provider |
 
 A WireGuard tunnel with a port of its own is a server, and one without is a client. An IPsec tunnel to another firewall
-is a client when it has the address of that firewall. Tailscale and Cloudflare Tunnel are in the list of
+is a client when it has the address of that firewall. OpenVPN is a server or a client by its role. Tailscale and Cloudflare Tunnel are in the list of
 **Network › Interfaces**, next to GRE and IPIP. On the command line all of them are interfaces.
 
 ## Phones and laptops
@@ -49,10 +49,11 @@ somebody works on stays as it is.
 
 A tunnel is an interface. Put it in a zone, and policies decide what may pass.
 
-| | WireGuard | IPsec (IKEv2) |
-| --- | --- | --- |
-| Another firewall | a peer with its public key and networks | role `site`, with a shared secret |
-| People | a peer per device, with a file for the WireGuard app | role `users`, with the VPN client built into their system |
+| | WireGuard | OpenVPN | IPsec (IKEv2) |
+| --- | --- | --- | --- |
+| Another firewall | a peer with its public key and networks | a client with the networks behind it | role `site`, with a shared secret |
+| People | a peer per device, with a file for the WireGuard app | a file for the OpenVPN app, and their own password and second factor | role `users`, with the VPN client built into their system |
+| Speed | the fastest | the slowest | fast |
 
 === "Web interface"
 
@@ -144,7 +145,88 @@ A provider gives you a WireGuard file for a router. Traffic that you choose then
 - Without a policy that chooses the tunnel, nothing uses it. With `strict` the traffic stops while the tunnel is down,
   instead of leaving over your own line.
 - DNS servers in the file are not used. Devices keep asking the firewall.
-- Providers that only offer OpenVPN, or IPsec with a user name, do not work yet.
+- For a provider with OpenVPN, see [below](#connect-to-an-openvpn-server). IPsec with a user name does not work yet.
+
+## OpenVPN for people and devices
+
+People use the OpenVPN app with a file that you give them, and sign in with their own password on this firewall. If they
+have a second factor, the app asks for the code too:
+
+=== "Web interface"
+
+    1. **Remote access › VPN servers**: **Add tunnel** of the type **OpenVPN**, with its zone, its address in the tunnel
+       and the internet name of this firewall.
+    2. **Add device** at the tunnel for each device, and choose its user. Give the person the `.ovpn` file, and commit.
+    3. **Policies and objects › Policies**: allow what the zone may reach.
+
+    ![An OpenVPN server](images/gui/vpn/vpn+ovpn0.png)
+
+=== "Command line"
+
+    ```
+    fw# set interface ovpn0 type openvpn mode static address 10.10.0.1/24
+    fw# set interface ovpn0 openvpn public-address vpn.example.com client-network 192.168.1.0/24
+    fw# set zone vpn interface ovpn0
+    fw# set policy ovpn-inside from vpn to inside action allow
+    fw# vpn-client ovpn0 anna-laptop user anna
+    fw# commit
+    ```
+
+- The file and the password must belong to the same user. A stolen file is worth nothing without the password, and a
+  password nothing without the file.
+- A device without a user only needs its file. That suits a router or another firewall. Set `networks` of the client for
+  what is behind it.
+- `sign-in certificate` asks nobody for a password. Use it for people who only sign in with Google or another outside
+  service, as they have no password here.
+- Who is turned off, deleted or past the end is out within seconds. A sign-in counts as long as one in the web interface,
+  12 hours unless you changed it. Then the app asks again.
+- The file holds a private key that the firewall does not keep. When it is lost, delete the device and add it again. The
+  old file then no longer works.
+- Without client networks, all traffic of the device goes through the tunnel. If the tunnel has no IPv6 address, IPv6 of
+  the device is blocked meanwhile, so that nothing goes around it.
+- Use `protocol tcp` with a port such as 8443 where a network blocks UDP. It is slower. The ports 22, 53, 80 and 443
+  are taken by the firewall itself.
+- Each device keeps the same address. A change of the server's settings connects everybody again, and with a password
+  they sign in again.
+- The app for the command line and OpenVPN Connect ask for the code of the second factor. NetworkManager on Linux cannot.
+- Passwords with letters outside of ASCII, such as é, can fail, because OpenVPN itself changes them.
+- OpenVPN runs as a program outside the kernel, so it costs more processor time than WireGuard. When the kernel of the
+  firewall can carry its traffic (data channel offload), OpenVPN uses that by itself. The kernel of this version cannot.
+
+## Connect to an OpenVPN server
+
+The firewall reads the `.ovpn` file of a VPN provider, a company or another firewall:
+
+=== "Web interface"
+
+    1. **Remote access › VPN clients**: **Import file**. Choose the file, a zone of its own, and the user name and password
+       if the server asks for them.
+    2. Read what the firewall left out, and commit.
+    3. Edit the tunnel to enter the **Networks on the other side**, or send internet traffic through it with a policy, as
+       [above](#connect-to-a-vpn-provider).
+
+    <!-- pictures: set interface office0 type openvpn mode none; set interface office0 openvpn role client server vpn.example.net:1194 username branch remote-network 10.70.0.0/16; set interface office0 openvpn authority "-----BEGIN CERTIFICATE-----\nMIIBeTCCAR+gAwIBAgIUKP/ykE+5xSjoIMIhO7okkHTYgX8wCgYIKoZIzj0EAwIw\nEjEQMA4GA1UEAwwHZXhhbXBsZTAeFw0yNzAxMDEyMTMzMjBaFw00NjAzMDIyMTMz\nMjBaMBIxEDAOBgNVBAMMB2V4YW1wbGUwWTATBgcqhkjOPQIBBggqhkjOPQMBBwNC\nAASUtPrVdOhFcRg1dPHvFbp3/eGRaG4iuJq6RK3sfMPkeynQuxSOyAoDV6cFQAI9\njPyAxEmBytaLQdKu1SjAk13vo1MwUTAdBgNVHQ4EFgQUQpnj6VSKPrnkhpxv39kG\nfU/8bscwHwYDVR0jBBgwFoAUQpnj6VSKPrnkhpxv39kGfU/8bscwDwYDVR0TAQH/\nBAUwAwEB/zAKBggqhkjOPQQDAgNIADBFAiAyoSowwT0veKwdXoFRR6ZvkUH2X7i8\nPk4zewsiWomKhgIhAMkh2T3NxEe2O3pl3hsEw0JScKIPh5314dpk5xXQ7a9b\n-----END CERTIFICATE-----"; set zone office interface office0 -->
+
+    ![An OpenVPN client](images/gui/vpn/vpn-clients=office0.png)
+
+=== "Command line"
+
+    ```
+    fw# vpn-import office0 office.ovpn zone office
+    fw# set interface office0 openvpn username branch password "the password"
+    fw# set interface office0 openvpn remote-network 10.70.0.0/16
+    fw# set policy to-office from inside to office action allow sender use outgoing
+    fw# commit
+    fw# run show vpn
+    ```
+
+- The firewall only takes what it knows out of the file: servers, keys and encryption. It never runs a program or
+  script that the file names, and says so when there was one.
+- The server decides the address of the firewall in the tunnel, but not what goes through it. The networks that it offers
+  are shown, and only used when you enter them. DNS servers that it sends are not used.
+- Most servers only know the address they gave out, so let the policy use the address of the tunnel as the sender.
+- Compression is never used, as it can leak what is inside. Servers that force it do not work. Neither do `dev tap`,
+  fixed keys without certificates, and old encryption such as Blowfish.
 
 ## People with the VPN of their system
 

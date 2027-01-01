@@ -435,6 +435,10 @@ export const status = {
       interface: "provider0", type: "wireguard", publicKey: "ExampleKeyOfThisFirewallDoNotUseBBBBBBBBBBB=",
       peers: [{ name: "nl1", connected: true, endpoint: "203.0.113.20:51820", addresses: ["0.0.0.0/0"], since: ago(1), rxBytes: 8.4e9, txBytes: 310e6 }],
     },
+    {
+      interface: "office0", type: "openvpn", addresses: ["10.71.0.6"], offered: ["10.70.0.0/16"],
+      peers: [{ name: "vpn.example.net:1194", connected: true, endpoint: "198.51.100.40:1194", addresses: ["10.70.0.0/16"], since: ago(95), rxBytes: 1.2e9, txBytes: 88e6 }],
+    },
   ],
   "/web-filter/categories": () => {
     const list = (name, title, description, domains) => ({ name, title, description, used: !!domains, ...(domains ? { domains, updated: ago(180) } : {}) });
