@@ -221,7 +221,7 @@
     - { title: License agreement of Ubiquiti, url: 'https://www.ui.com/legal/eula/' }
     - { title: Terms of service of Ubiquiti, url: 'https://www.ui.com/legal/termsofservice/' }
   after: >-
-    The first start takes about ten minutes, because the machine installs the server itself. Devices in
+    The first start takes a few minutes, because the machine installs the server itself. Devices in
     another network do not find it by themselves. Set the inform host in it to the address where devices
     open this app, and give it to each device, or hand it out with DHCP option 43. To move from UniFi Network,
     make a backup there and restore it here. Ubiquiti's server updates itself, also Ubuntu does.

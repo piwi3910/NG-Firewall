@@ -273,6 +273,9 @@ func (c *client) usage(ctx context.Context) (map[string]usage, error) {
 	}
 	out := map[string]usage{}
 	for _, p := range s.Pods {
+		if p.Memory.Set == 0 {
+			continue // it only started, and was not measured yet
+		}
 		out[p.Ref.Namespace+"/"+p.Ref.Name] = usage{p.Memory.Set, p.CPU.Nano / 1e7}
 	}
 	return out, nil

@@ -71,7 +71,12 @@ func TestRealMachine(t *testing.T) {
 		t.Errorf("the screen says %q, %v", b, err)
 	}
 	_ = conn.CloseNow()
-	time.Sleep(40 * time.Second)
+	wait("its use is known", 3*time.Minute, func() bool {
+		for _, s := range m.LookMachines() {
+			return s.MemoryBytes != nil && *s.CpuPercent > 0 && s.DiskBytes != nil
+		}
+		return false
+	})
 	for _, s := range m.Modules() {
 		if s.MemoryBytes != nil {
 			t.Logf("%s: %d MB, %.1f %%", s.Name, *s.MemoryBytes>>20, *s.CpuPercent)
@@ -113,7 +118,13 @@ func TestRealMachine(t *testing.T) {
 	from := time.Now()
 	run(t, "systemctl", "stop", "ngfw-platform")
 	run(t, "systemctl", "stop", "ngfw-containers")
-	t.Logf("everything stops in %.0f s", time.Since(from).Seconds())
+	took := time.Since(from)
+	t.Logf("everything stops in %.0f s", took.Seconds())
+	if took > 80*time.Second {
+		t.Error("that is too long")
+		out, _ := exec.Command("journalctl", "-u", "ngfw-containers", "-u", "kubepods.slice", "-n", "40", "--no-pager").CombinedOutput()
+		t.Log(string(out))
+	}
 	run(t, "systemctl", "start", "ngfw-platform", "ngfw-containers")
 	wait("it is back after everything stopped", 8*time.Minute, another)
 	clean()

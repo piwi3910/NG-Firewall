@@ -56,7 +56,7 @@ runs on a whole system.
   another.
 - The systems come from their makers, with the newest updates of that version. Afterwards they update themselves, or you
   do it in them. The firewall does not.
-- **UniFi OS Server** installs itself at the first start, which takes about ten minutes, and then opens at port 11443. Its
+- **UniFi OS Server** installs itself at the first start, which takes a few minutes, and then opens at port 11443. Its
   virtual machine has Ubuntu in it. It takes 4 GB of memory, which Ubiquiti advises for up to 100 UniFi devices. By
   installing it you agree to Ubiquiti's terms. **UniFi Network**, also in the catalogue, is the older one and needs less
   memory. To move, make a backup there and restore it in the new one.
