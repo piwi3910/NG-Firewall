@@ -842,7 +842,7 @@ def real_modules(con, token):
         c["aiGateway"] = AI_GATEWAY
     service = ai_service()
     change(token, on)
-    before = config(token)
+    before = api("GET", "/config/running", token=token)
     states = lambda: {m["name"]: m["state"] for m in api("GET", "/status/modules", token=token)}
     running = lambda: all(states().get(n) == "running" for n in ("platform", "ips", "dns-filter", "ai-gateway"))
     answer = lambda: "small Bearer real-key [email 1]" in ask_ai()
