@@ -1,10 +1,10 @@
 import { ArrowUpRight, Plus, X } from "lucide-react";
-import { type ReactNode, useRef, useState } from "react";
+import { type ReactNode, useContext, useRef, useState } from "react";
 import { useNavigate } from "react-router";
 import { type Config, type Problem, samePath } from "./api";
 import { Uses } from "./collection";
 import { type Field, flatten, Input, type Item, unflatten } from "./form";
-import { making } from "./making";
+import { Making, making } from "./making";
 import { certificates, dynamicObjects, fixedObjects, people } from "./objects";
 import { descriptionField, disabledField, nameField, names, priorities, tagOptions } from "./pages/collections";
 import { appChoices, useApps } from "./pages/apps";
@@ -362,7 +362,7 @@ const meaning: Record<string, string> = {
  * The dialog of one policy, also of one in a rule set. initial can hold what is
  * known already, such as from an entry of the log.
  */
-export function PolicyDialog({ title, initial, config, problems = [], path = [], taken, inSet = false, isNew, onSave, onClose, back, children }: {
+export function PolicyDialog({ title, initial, config, problems = [], path = [], taken, inSet = false, isNew, onSave, onDelete, onClose, back, children }: {
   title: string;
   initial: Item;
   config: Config;
@@ -373,6 +373,8 @@ export function PolicyDialog({ title, initial, config, problems = [], path = [],
   inSet?: boolean;
   isNew: boolean;
   onSave: (item: Item) => Promise<unknown>;
+  /** Shows a button that deletes the policy. */
+  onDelete?: () => void;
   onClose: () => void;
   /** Where the page is that shows this policy, for the way back. */
   back: (name: string) => string;
@@ -380,6 +382,8 @@ export function PolicyDialog({ title, initial, config, problems = [], path = [],
 }) {
   const apps = useApps();
   const go = useNavigate();
+  // On top of another dialog, leaving the page would lose what that one holds.
+  const visited = !!useContext(Making);
   const [item, setItem] = useState(() => flatten(initial, every));
   const latest = useRef(item);
   const changed = useRef(isNew);
@@ -494,7 +498,7 @@ export function PolicyDialog({ title, initial, config, problems = [], path = [],
                 <input className="field max-w-44" value={String(item.logKeyword ?? "")} placeholder="None" onChange={(e) => set({ ...latest.current, logKeyword: e.target.value || undefined })} />
               </label>
             )}
-            {apply && !!item.ruleSet && (
+            {apply && !!item.ruleSet && !visited && (
               <OpenLink label={`Open ${String(item.ruleSet)}`} onClick={() => void save(openAt("/rule-sets", "ruleSets", item.ruleSet))} />
             )}
             <div className="ml-auto">
@@ -508,7 +512,7 @@ export function PolicyDialog({ title, initial, config, problems = [], path = [],
             <section key={p.key} aria-label={p.title} data-part={p.key} className="rounded-md border border-line px-4 py-3">
               <div className="mb-2.5 flex flex-wrap items-center gap-x-4 gap-y-1">
                 <h3 className="mr-auto font-medium">{p.title}</h3>
-                {p.links?.(item).map((l) => <OpenLink key={l.to} label={l.label} onClick={() => void save(l.to)} />)}
+                {!visited && p.links?.(item).map((l) => <OpenLink key={l.to} label={l.label} onClick={() => void save(l.to)} />)}
                 <IconButton
                   label={`Remove: ${p.title}`}
                   onClick={() => {
@@ -546,6 +550,11 @@ export function PolicyDialog({ title, initial, config, problems = [], path = [],
           {!isNew && !inSet && <Uses collection="policies" name={String(initial.name)} />}
         </div>
         <div className="sticky bottom-0 z-10 -mx-6 mt-5 -mb-6 flex justify-end gap-2 border-t border-line bg-raised px-6 py-3">
+          {onDelete && (
+            <Button look="danger" className="mr-auto" disabled={saving} onClick={onDelete}>
+              Delete
+            </Button>
+          )}
           <Button onClick={onClose}>Cancel</Button>
           <Button look="main" type="submit" disabled={saving} onMouseDown={(e) => e.preventDefault()}>
             Save to draft

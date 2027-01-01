@@ -214,10 +214,15 @@ export function Ai() {
   const edit = useEdit();
   const rename = useRename();
   const { operate } = useRights();
-  const [open, setOpen] = useState<Open | null>(null);
+  const asked = useContext(Making);
+  // Another dialog asks for the one of an entry.
+  const [open, setOpen] = useState<Open | null>(() => {
+    const list = asked?.at && lists.find((l) => l.key === asked.at![0]);
+    const item = list && ((draft.data?.config.aiGateway?.[list.key] ?? []) as unknown as Item[]).find((x) => x.name === asked.at![1]);
+    return item ? { list, item, old: asked.at![1] } : null;
+  });
   const [leaving, setLeaving] = useState<{ list: List; name: string } | null>(null);
   const [said, setSaid] = useState("");
-  const asked = useContext(Making);
   if (!draft.data) return <p className="text-soft">{draft.error?.message ?? "Loading…"}</p>;
   const { config, problems } = draft.data;
   const itemsOf = (list: List) => (config.aiGateway?.[list.key] ?? []) as unknown as Item[];
@@ -235,8 +240,8 @@ export function Ai() {
   const fresh = (list: List): Item => (list.key === "providers" ? { name: "", type: "anthropic" } : list.key === "models" ? { name: "", targets: ["/"] } : { name: "" });
 
   // A menu of another page asks for a new entry.
-  const wanted = asked && lists.find((l) => `aiGateway.${l.key}` === asked.kind);
-  if (asked)
+  const wanted = asked && !asked.at && lists.find((l) => `aiGateway.${l.key}` === asked.kind);
+  if (asked && !asked.at)
     return wanted
       ? createPortal(
           <Editor
@@ -280,6 +285,37 @@ export function Ai() {
         </p>
       ));
   const on = Boolean(config.aiGateway?.enabled);
+  const dialogs = (
+    <>
+      {open && (
+        <Editor
+          title={open.old === undefined ? `Add ${open.list.noun}` : `Edit ${open.list.noun} ${open.old}`}
+          fields={open.list.fields}
+          initial={form(open.list, open.item)}
+          config={config}
+          problems={problems}
+          path={open.old === undefined ? [] : ["aiGateway", open.list.key, open.old]}
+          keyField="name"
+          taken={itemsOf(open.list).map((x) => String(x.name)).filter((k) => k !== open.old)}
+          onClose={() => (asked ? asked.onDone() : setOpen(null))}
+          onDelete={asked ? () => setLeaving({ list: open.list, name: open.old! }) : undefined}
+          onSave={save}
+        >
+          {open.old !== undefined && <Uses collection={`aiGateway.${open.list.key}`} name={open.old} />}
+        </Editor>
+      )}
+      {leaving && (
+        <Removal
+          collection={`aiGateway.${leaving.list.key}`}
+          name={leaving.name}
+          noun={leaving.list.noun}
+          onClose={() => setLeaving(null)}
+          onRemove={() => change(leaving.list, (l) => l.filter((x) => x.name !== leaving.name)).then(() => asked?.onDone())}
+        />
+      )}
+    </>
+  );
+  if (asked) return createPortal(dialogs, document.body);
   return (
     <>
       <PageHead title="AI gateway" about="One address on your network for AI services. You decide who may use which models and how much, and the keys stay on the firewall. It is for programs that use an API, not for chat websites." />
@@ -387,31 +423,7 @@ export function Ai() {
         </p>
         {onFirewall && scope.kind === "own" && <Live config={config} />}
       </div>
-      {open && (
-        <Editor
-          title={open.old === undefined ? `Add ${open.list.noun}` : `Edit ${open.list.noun} ${open.old}`}
-          fields={open.list.fields}
-          initial={form(open.list, open.item)}
-          config={config}
-          problems={problems}
-          path={open.old === undefined ? [] : ["aiGateway", open.list.key, open.old]}
-          keyField="name"
-          taken={itemsOf(open.list).map((x) => String(x.name)).filter((k) => k !== open.old)}
-          onClose={() => setOpen(null)}
-          onSave={save}
-        >
-          {open.old !== undefined && <Uses collection={`aiGateway.${open.list.key}`} name={open.old} />}
-        </Editor>
-      )}
-      {leaving && (
-        <Removal
-          collection={`aiGateway.${leaving.list.key}`}
-          name={leaving.name}
-          noun={leaving.list.noun}
-          onClose={() => setLeaving(null)}
-          onRemove={() => change(leaving.list, (l) => l.filter((x) => x.name !== leaving.name))}
-        />
-      )}
+      {dialogs}
     </>
   );
 }

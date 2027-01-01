@@ -80,9 +80,9 @@ export function PageHead({ title, about, children }: { title: string; about?: st
   );
 }
 
-export function Panel({ title, children, className = "" }: { title?: string; children: ReactNode; className?: string }) {
+export function Panel({ title, children, className = "", part }: { title?: string; children: ReactNode; className?: string; /** The part of the configuration it edits, so that links find it. */ part?: string }) {
   return (
-    <section className={`az-card overflow-hidden ${className}`}>
+    <section data-part={part} className={`az-card overflow-hidden ${className}`}>
       {title && <h2 className="border-b border-line px-4 py-2.5 font-semibold">{title}</h2>}
       {children}
     </section>

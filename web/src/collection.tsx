@@ -5,7 +5,7 @@ import { useSearchParams } from "react-router";
 import { type Config, samePath, useDraft, useEdit, useReferences, useRename, useRights } from "./api";
 import { Replaced, useGlobal } from "./central";
 import { Editor, type Field, type Item } from "./form";
-import { Making } from "./making";
+import { Making, type Place, Places } from "./making";
 import { Button, Cell, Dialog, IconButton, Notice, PageHead, Panel, Table, Tag } from "./ui";
 import { live } from "./scope";
 
@@ -89,6 +89,12 @@ export function CollectionPage({ name, title, about, noun, keyField = "name", or
     if (operate) setOpen({ item: { ...fresh(), ...prefill }, at: -1 });
     onPrefilled?.();
   }, [Boolean(prefill), !draft.data]);
+  // Another dialog asks for the one of this entry. Once the entry is gone, there is nothing to show.
+  const visited = making?.kind === name ? making.at?.[0] : undefined;
+  const gone = visited !== undefined && !!list && !list.some((x) => String(x[keyField]) === visited);
+  useEffect(() => {
+    if (gone) making?.onDone();
+  }, [gone]);
   if (making && making.kind !== name) return children;
   if (!draft.data) return <p className="text-soft">{draft.error?.message ?? "Loading…"}</p>;
   const { config, problems, changes } = draft.data;
@@ -99,12 +105,56 @@ export function CollectionPage({ name, title, about, noun, keyField = "name", or
     setSaid(`${String(items[from]?.[keyField])} is now ${same.indexOf(to) + 1} of ${same.length}`);
     void change((l) => void l.splice(to, 0, ...l.splice(from, 1))).catch(() => {}); // the page shows why
   };
-  const remove = (key: string) => change((l) => void l.splice(l.findIndex((x) => x[keyField] === key), 1));
+  const remove = (key: string) => change((l) => void l.splice(l.findIndex((x) => String(x[keyField]) === key), 1));
   const add = operate && (
     <Button look={part || minor ? "plain" : "main"} onClick={() => setOpen({ item: fresh(), at: -1 })}>
       <Plus size={16} /> Add {noun}
     </Button>
   );
+  const store = async (old: string, edited: Item) => {
+    const item = convert.out(edited);
+    await change((l) => {
+      const i = l.findIndex((x) => String(x[keyField]) === old);
+      if (i < 0) l.push(item);
+      else l[i] = { ...item, [keyField]: l[i]![keyField] };
+    });
+    if (item[keyField] !== old) await rename.mutateAsync({ collection: name, from: old, to: String(item[keyField]) });
+  };
+  const renaming = fields.map((f) => (f.key === keyField ? { ...f, help: "A new name also goes into everything that uses it" } : f));
+  const entry = (item: Item, onClose: () => void, onDelete?: () => void) => {
+    const key = String(item[keyField]);
+    const now = items.find((x) => String(x[keyField]) === key);
+    return (
+      <Editor
+        title={`Edit ${noun} ${key}`}
+        fields={renaming}
+        initial={convert.in(item)}
+        stored={now && convert.in(now)}
+        config={config}
+        problems={problems}
+        path={[...path, key]}
+        keyField={keyField}
+        taken={items.map((x) => String(x[keyField])).filter((k) => k !== key)}
+        onClose={onClose}
+        onSave={(edited) => store(key, edited)}
+        onDelete={onDelete}
+      >
+        {note?.(item)}
+        <Uses collection={name} name={key} />
+      </Editor>
+    );
+  };
+  if (making && visited !== undefined) {
+    const item = items.find((x) => String(x[keyField]) === visited);
+    if (!item) return null;
+    return createPortal(
+      <>
+        {entry(item, () => making.onDone(), () => setLeaving(visited))}
+        {leaving && <Removal collection={name} name={leaving} noun={noun} onClose={() => setLeaving("")} onRemove={() => remove(leaving)} />}
+      </>,
+      document.body,
+    );
+  }
   // A menu of another page asks for a new entry.
   if (making && adder) return createPortal(adder({ config, onClose: () => making.onDone(), onDone: making.onDone }), document.body);
   if (making)
@@ -243,32 +293,12 @@ export function CollectionPage({ name, title, about, noun, keyField = "name", or
       {children}
       {leaving && <Removal collection={name} name={leaving} noun={noun} onClose={() => setLeaving("")} onRemove={() => remove(leaving)} />}
       {open && open.at < 0 && adder && adder({ config, onClose: () => setOpen(null), onDone: () => setOpen(null) })}
-      {open && !(open.at < 0 && adder) && (
-        <Editor
-          title={open.at < 0 ? `Add ${noun}` : `Edit ${noun} ${String(open.item[keyField])}`}
-          fields={open.at < 0 ? fields : fields.map((f) => (f.key === keyField ? { ...f, help: "A new name also goes into everything that uses it" } : f))}
-          initial={convert.in(open.item)}
-          config={config}
-          problems={problems}
-          path={open.at < 0 ? [] : [...path, String(open.item[keyField])]}
-          keyField={keyField}
-          taken={items.filter((x) => x !== open.item).map((x) => String(x[keyField]))}
-          onClose={() => setOpen(null)}
-          onSave={async (edited) => {
-            const item = convert.out(edited);
-            const old = open.item[keyField];
-            await change((l) => {
-              const i = open.at < 0 ? -1 : l.findIndex((x) => x[keyField] === old);
-              if (i < 0) l.push(item);
-              else l[i] = { ...item, [keyField]: old };
-            });
-            if (open.at >= 0 && item[keyField] !== old) await rename.mutateAsync({ collection: name, from: String(old), to: String(item[keyField]) });
-          }}
-        >
+      {open && open.at < 0 && !adder && (
+        <Editor title={`Add ${noun}`} fields={fields} initial={convert.in(open.item)} config={config} problems={problems} keyField={keyField} taken={items.map((x) => String(x[keyField]))} onClose={() => setOpen(null)} onSave={(edited) => change((l) => void l.push(convert.out(edited)))}>
           {note?.(open.item)}
-          {open.at >= 0 && <Uses collection={name} name={String(open.item[keyField])} />}
         </Editor>
       )}
+      {open && open.at >= 0 && entry(open.item, () => setOpen(null))}
     </>
   );
 }
@@ -333,30 +363,107 @@ export function Handle({ name, at, of, busy, onMove }: { name: string; at: numbe
   );
 }
 
+/**
+ * The dialog of another entry on top of this one, or the page with the setting when it
+ * has no dialog. The dialogs below keep what was typed.
+ */
+function Visit({ place, path, onDone }: { place: Place; path: string[]; onDone: () => void }) {
+  const box = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    // Leads to the setting itself.
+    const at = (box.current ?? [...document.querySelectorAll("dialog[open]")].at(-1)) as HTMLElement | undefined;
+    const part = place.kind ? "" : `[data-part="${CSS.escape(path[0]!)}"] `;
+    const spans = path.flatMap((_, n) => path.slice(n + 1).map((_, m) => path.slice(n + 1, path.length - m).join(".")));
+    const field = spans.map((f) => at?.querySelector(`${part}[data-field="${CSS.escape(f)}"]`)).find(Boolean);
+    if (!field) return;
+    field.closest("details")?.setAttribute("open", "");
+    field.scrollIntoView({ block: "nearest" });
+    field.querySelector<HTMLElement>("select, input, textarea, [aria-haspopup]")?.focus();
+  }, []);
+  return createPortal(
+    // Events pass from here to the form around it, which must not take them for its own.
+    <div onSubmit={(e) => e.stopPropagation()}>
+      {place.kind ? (
+        <div hidden>
+          <Making value={{ kind: place.kind, at: place.at, onDone }}>{place.page}</Making>
+        </div>
+      ) : (
+        <Dialog wide title={place.label} onClose={onDone}>
+          <div
+            ref={box}
+            onClickCapture={(e) => {
+              // Leaving this page would lose what the dialogs below hold.
+              const link = (e.target as HTMLElement).closest<HTMLAnchorElement>("a[href]");
+              if (!link || link.target || link.download || link.origin !== window.location.origin) return;
+              e.preventDefault();
+              e.stopPropagation();
+              window.open(link.href, "_blank", "noopener");
+            }}
+          >
+            <Making value={null}>{place.page}</Making>
+          </div>
+          <div className="sticky bottom-0 z-10 -mx-6 mt-5 -mb-6 flex items-center justify-between gap-3 border-t border-line bg-raised px-6 py-3">
+            <p className="text-sm text-soft">Save each part that you change, then go back.</p>
+            <Button onClick={onDone}>Go back</Button>
+          </div>
+        </Dialog>
+      )}
+    </div>,
+    document.body,
+  );
+}
+
 /** Lists the settings that name an entry. */
 export function Uses({ collection, name }: { collection: string; name: string }) {
   const uses = useReferences(collection, name);
-  if (!uses.data?.length) return null;
+  const [open, setOpen] = useState<string[] | null>(null);
+  if (!uses.data?.length && !open) return null;
+  if (!uses.data?.length) return <UseList paths={[]} open={open} setOpen={setOpen} />;
   return (
     <details className="text-sm">
       <summary className="cursor-pointer text-soft">Used in {uses.data.length === 1 ? "one place" : `${uses.data.length} places`}</summary>
-      <UseList paths={uses.data.map((r) => r.path)} />
+      <UseList paths={uses.data.map((r) => r.path)} open={open} setOpen={setOpen} />
     </details>
   );
 }
 
-const UseList = ({ paths }: { paths: string[][] }) => (
-  <ul className="mt-2 max-h-60 space-y-1 overflow-y-auto font-mono text-sm break-words">
-    {paths.map((p, i) => (
-      <li key={i}>{p.join(" › ")}</li>
-    ))}
-  </ul>
-);
+/** Each place opens what stands there. Its parent holds what is open, because the list can become empty meanwhile. */
+function UseList({ paths, open, setOpen }: { paths: string[][]; open: string[] | null; setOpen: (path: string[] | null) => void }) {
+  const find = useContext(Places);
+  const global = useGlobal();
+  const place = open && find(open);
+  return (
+    <>
+      <ul className="mt-2 max-h-60 space-y-1 overflow-y-auto font-mono text-sm break-words empty:hidden">
+        {paths.map((p, i) => {
+          const central = global.paths.some((g) => samePath(p, g));
+          return (
+            <li key={i}>
+              {!central && find(p) ? (
+                <button type="button" className="text-left text-link hover:underline" onClick={() => setOpen(p)}>
+                  {p.join(" › ")}
+                </button>
+              ) : (
+                p.join(" › ")
+              )}
+              {central && <span className="ml-2 font-sans text-xs text-soft">from the central server</span>}
+            </li>
+          );
+        })}
+      </ul>
+      {place && <Visit key={open.join("/")} place={place} path={open} onDone={() => setOpen(null)} />}
+    </>
+  );
+}
 
 /** Deletes an entry at once when nothing uses it, and asks otherwise. */
 export function Removal({ collection, name, noun, onRemove, onClose }: { collection: string; name: string; noun: string; onRemove: () => Promise<unknown>; onClose: () => void }) {
   const uses = useReferences(collection, name);
   const started = useRef(false);
+  const [open, setOpen] = useState<string[] | null>(null);
+  // Somebody who was asked decides, also when nothing uses it any more.
+  const asked = useRef(false);
+  if (uses.data?.length) asked.current = true;
   const remove = () => {
     if (started.current) return;
     started.current = true;
@@ -364,19 +471,20 @@ export function Removal({ collection, name, noun, onRemove, onClose }: { collect
     void onRemove().catch(() => {});
     onClose();
   };
-  const free = uses.isError || uses.data?.length === 0;
+  const free = !asked.current && (uses.isError || uses.data?.length === 0);
   useEffect(() => {
     if (free) remove();
   });
-  if (!uses.data?.length) return null;
+  if (!asked.current) return null;
+  const left = uses.data ?? [];
   return (
     <Dialog title={`Delete ${noun} ${name}?`} onClose={onClose}>
-      <p className="text-sm">These settings still use it. You cannot commit until they name something else:</p>
-      <UseList paths={uses.data.map((r) => r.path)} />
+      <p className="text-sm">{left.length ? "These settings still use it. You cannot commit until they name something else. Click one to change it:" : "Nothing uses it any more."}</p>
+      <UseList paths={left.map((r) => r.path)} open={open} setOpen={setOpen} />
       <div className="mt-5 flex justify-end gap-2 border-t border-line pt-5">
         <Button onClick={onClose}>Cancel</Button>
         <Button look="main" onClick={remove}>
-          Delete anyway
+          {left.length ? "Delete anyway" : "Delete"}
         </Button>
       </div>
     </Dialog>

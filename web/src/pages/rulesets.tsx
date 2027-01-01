@@ -1,5 +1,6 @@
 import { Pencil, Plus, Trash2 } from "lucide-react";
 import { Fragment, useContext, useEffect, useState } from "react";
+import { createPortal } from "react-dom";
 import { Link, useSearchParams } from "react-router";
 import { type Config, samePath, useDraft, useEdit, useRights } from "../api";
 import { CollectionPage, Handle, Words } from "../collection";
@@ -74,7 +75,7 @@ export function RuleSets() {
   const edit = useEdit();
   const { operate } = useRights();
   const making = useContext(Making);
-  const [open, setOpen] = useState<{ set: string; item: Item; isNew: boolean } | null>(null);
+  const [chosen, setOpen] = useState<{ set: string; item: Item; isNew: boolean } | null>(null);
   const [said, setSaid] = useState("");
   const [query, setQuery] = useSearchParams();
   const wanted = query.get("open");
@@ -93,7 +94,51 @@ export function RuleSets() {
       if (s) f(s);
     });
   const quietly = (set: string, f: (s: RuleSet) => void) => void change(set, f).catch(() => {}); // the page shows why
+  // Another dialog asks for the one of a policy in a set.
+  const [set, part, name] = making?.kind === "ruleSets" && making.at?.[1] === "policies" ? making.at : [];
+  const visited = config?.ruleSets?.find((s) => s.name === set)?.policies.find((p) => p.name === name);
+  const gone = !!part && loaded && !visited;
+  useEffect(() => {
+    if (gone) making?.onDone();
+  }, [gone]);
+  const open = visited ? { set: set!, item: visited as unknown as Item, isNew: false } : chosen;
+  const close = () => (part ? making?.onDone() : setOpen(null));
   const current = open && config?.ruleSets?.find((s) => s.name === open.set);
+  const dialog = open && current && config && (
+    <PolicyDialog
+      title={open.isNew ? `Add policy to ${open.set}` : `Policy ${String(open.item.name)} in ${open.set}`}
+      inSet
+      initial={open.item}
+      isNew={open.isNew}
+      config={config}
+      problems={problems}
+      path={open.isNew ? [] : ["ruleSets", open.set, "policies", String(open.item.name)]}
+      taken={current.policies.filter((p) => (p as unknown as Item) !== open.item).map((p) => p.name)}
+      onClose={close}
+      onDelete={visited ? () => quietly(open.set, (s) => void s.policies.splice(s.policies.findIndex((p) => p.name === open.item.name), 1)) : undefined}
+      onSave={(item) =>
+        change(open.set, (s) => {
+          const i = open.isNew ? -1 : s.policies.findIndex((p) => p.name === open.item.name);
+          if (i < 0) s.policies.push(item as unknown as Policy);
+          else s.policies[i] = item as unknown as Policy;
+        })
+      }
+      back={() => openAt("/rule-sets", "ruleSets", open.set)}
+    >
+      {places(config, open.set).length > 0 && (
+        <p className="text-sm text-soft">
+          This change counts wherever the set is applied:{" "}
+          {places(config, open.set).map((p, i) => (
+            <Fragment key={p.name}>
+              {i > 0 && ", "}
+              {zone(p.from)} → {zone(p.to)}
+            </Fragment>
+          ))}
+        </p>
+      )}
+    </PolicyDialog>
+  );
+  if (part) return dialog && createPortal(dialog, document.body);
   return (
     <CollectionPage
       name="ruleSets"
@@ -191,39 +236,7 @@ export function RuleSets() {
           </p>
         </div>
       )}
-      {open && current && config && (
-        <PolicyDialog
-          title={open.isNew ? `Add policy to ${open.set}` : `Policy ${String(open.item.name)} in ${open.set}`}
-          inSet
-          initial={open.item}
-          isNew={open.isNew}
-          config={config}
-          problems={problems}
-          path={open.isNew ? [] : ["ruleSets", open.set, "policies", String(open.item.name)]}
-          taken={current.policies.filter((p) => (p as unknown as Item) !== open.item).map((p) => p.name)}
-          onClose={() => setOpen(null)}
-          onSave={(item) =>
-            change(open.set, (s) => {
-              const i = open.isNew ? -1 : s.policies.findIndex((p) => p.name === open.item.name);
-              if (i < 0) s.policies.push(item as unknown as Policy);
-              else s.policies[i] = item as unknown as Policy;
-            })
-          }
-          back={() => openAt("/rule-sets", "ruleSets", open.set)}
-        >
-          {places(config, open.set).length > 0 && (
-            <p className="text-sm text-soft">
-              This change counts wherever the set is applied:{" "}
-              {places(config, open.set).map((p, i) => (
-                <Fragment key={p.name}>
-                  {i > 0 && ", "}
-                  {zone(p.from)} → {zone(p.to)}
-                </Fragment>
-              ))}
-            </p>
-          )}
-        </PolicyDialog>
-      )}
+      {dialog}
     </CollectionPage>
   );
 }

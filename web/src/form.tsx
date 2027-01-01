@@ -1,5 +1,5 @@
 import { Plus, Upload, X } from "lucide-react";
-import { createContext, type ReactNode, useContext, useId, useRef, useState } from "react";
+import { createContext, type ReactNode, useContext, useEffect, useId, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import type { Config, Problem } from "./api";
 import { samePath } from "./api";
@@ -381,17 +381,23 @@ export function unflatten(item: Item, fields: Field[]): Item {
 /** Whether an input has a value. */
 const given = (v: unknown) => (Array.isArray(v) ? v.length > 0 : v !== undefined && v !== "" && v !== false);
 
+const same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b);
+
 /** Edits one entry in a dialog. onSave returns a promise that rejects when the draft was not stored. */
-export function Editor({ title, fields, initial, config, problems = [], path = [], keyField, taken, onSave, onClose, children }: {
+export function Editor({ title, fields, initial, stored, config, problems = [], path = [], keyField, taken, onSave, onDelete, onClose, children }: {
   title: string;
   fields: Field[];
   initial: Item;
+  /** The entry as it is in the draft now. What changes there while the dialog is open also changes here, except in inputs that were used. */
+  stored?: Item;
   config: Config;
   problems?: Problem[];
   path?: string[];
   keyField?: string;
   taken?: string[];
   onSave: (item: Item) => Promise<unknown>;
+  /** Shows a button that deletes the entry. */
+  onDelete?: () => void;
   onClose: () => void;
   children?: ReactNode;
 }) {
@@ -402,6 +408,16 @@ export function Editor({ title, fields, initial, config, problems = [], path = [
   });
   // What the inputs hold now, also before the next render.
   const latest = useRef(item);
+  const before = useRef(flatten(stored ?? initial, fields));
+  useEffect(() => {
+    if (!stored) return;
+    const [was, now] = [before.current, flatten(stored, fields)];
+    before.current = now;
+    const changed = [...new Set([...Object.keys(was), ...Object.keys(now)])].filter((k) => !same(was[k], now[k]) && same(latest.current[k], was[k]));
+    if (!changed.length) return;
+    latest.current = { ...latest.current, ...Object.fromEntries(changed.map((k) => [k, now[k]])) };
+    setItem(latest.current);
+  }, [JSON.stringify(stored)]);
   const [error, setError] = useState("");
   const [saving, setSaving] = useState(false);
   const shown = fields.filter((f) => f.show?.(item) ?? true);
@@ -498,6 +514,11 @@ export function Editor({ title, fields, initial, config, problems = [], path = [
         </InEntry>
         {children && <div className="mt-5">{children}</div>}
         <div className="sticky bottom-0 z-10 -mx-6 mt-5 -mb-6 flex justify-end gap-2 border-t border-line bg-raised px-6 py-3">
+          {onDelete && (
+            <Button look="danger" className="mr-auto" disabled={saving} onClick={onDelete}>
+              Delete
+            </Button>
+          )}
           <Button onClick={onClose}>Cancel</Button>
           {/* Keeps the focus where it is, or the button could move away under the pointer before the click. */}
           <Button look="main" type="submit" disabled={saving} onMouseDown={(e) => e.preventDefault()}>

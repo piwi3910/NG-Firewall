@@ -1,9 +1,11 @@
 import { useQuery } from "@tanstack/react-query";
 import { Pencil, Plus, Trash2 } from "lucide-react";
-import { useState } from "react";
+import { useContext, useState } from "react";
+import { createPortal } from "react-dom";
 import { type Config, client, samePath, take, useDraft, useEdit } from "../api";
 import { CollectionPage, type Column, Words } from "../collection";
 import { choices, Editor, type Field, type Item } from "../form";
+import { Making } from "../making";
 import { Button, Cell, duration, IconButton, Notice, PageHead, Panel, Table, Tag } from "../ui";
 import { mono } from "./live";
 import { descriptionField, nameColumn, nameField, names, routeTunnels, tagOptions, tagWords, text } from "./collections";
@@ -239,11 +241,25 @@ function at(config: Config, vrf: string): Item {
   return ((holder?.routing as unknown) ?? {}) as Item;
 }
 
+/** The dialog that has the setting with this path in the routing settings. */
+function dialogOf(routing: Item, [key, inside, old]: string[]): Open | null {
+  const part = parts.find((p) => p.key === key);
+  if (!part) return { title: "General settings", fields: general, item: routing };
+  const now = (routing[part.key] as Item | undefined) ?? {};
+  const list = part.lists.find((l) => l.key === inside);
+  if (!list) return { title: `${part.title} settings`, part: part.key, fields: part.settings, item: now };
+  const item = (now[list.key] as Item[] | undefined)?.find((x) => String(x[list.keyField]) === old);
+  return item ? { title: `Edit ${list.noun} ${old}`, part: part.key, list, fields: list.fields, item, old } : null;
+}
+
 export function Protocols() {
   const draft = useDraft();
   const edit = useEdit();
-  const [vrf, setVrf] = useState("");
-  const [open, setOpen] = useState<Open | null>(null);
+  // Another dialog asks for the one of a setting, such as vrfs, guests, routing, bgp, neighbors, 10.0.0.1, accept.
+  const asked = useContext(Making);
+  const wanted = asked?.at?.slice(asked.at[0] === "vrfs" ? 3 : 1);
+  const [vrf, setVrf] = useState(asked?.at?.[0] === "vrfs" ? asked.at[1]! : "");
+  const [open, setOpen] = useState<Open | null>(() => (wanted && draft.data ? dialogOf(at(draft.data.config, vrf), wanted) : null));
   if (!draft.data) return <p className="text-soft">{draft.error?.message ?? "Loading…"}</p>;
   const { config, problems } = draft.data;
   const routing = at(config, vrf);
@@ -288,6 +304,22 @@ export function Protocols() {
       return l;
     });
   };
+  const dialog = open && (
+    <Editor
+      title={open.title}
+      fields={open.fields}
+      initial={open.item}
+      config={config}
+      problems={problems}
+      path={open.list ? (open.old === undefined ? [] : [...root, open.part ?? "", open.list.key, open.old]) : [...root, ...(open.part ? [open.part] : [])]}
+      keyField={open.list?.keyField}
+      taken={open.list && ((routing[open.part ?? ""] as Item | undefined)?.[open.list.key] as Item[] | undefined)?.map((x) => String(x[open.list?.keyField ?? ""])).filter((k) => k !== open.old)}
+      onClose={() => (asked ? asked.onDone() : setOpen(null))}
+      onDelete={asked && open.list ? () => void changeList(open.part!, open.list!.key, (l) => l.filter((x) => String(x[open.list!.keyField]) !== open.old)).then(() => asked.onDone(), () => {}) : undefined}
+      onSave={save}
+    />
+  );
+  if (asked) return dialog && createPortal(dialog, document.body);
   return (
     <>
       <PageHead title="Routing protocols" about="BGP, OSPF and others: exchange routes with other routers. Each routing table has its own settings.">
@@ -367,20 +399,7 @@ export function Protocols() {
           );
         })}
       </div>
-      {open && (
-        <Editor
-          title={open.title}
-          fields={open.fields}
-          initial={open.item}
-          config={config}
-          problems={problems}
-          path={open.list ? (open.old === undefined ? [] : [...root, open.part ?? "", open.list.key, open.old]) : [...root, ...(open.part ? [open.part] : [])]}
-          keyField={open.list?.keyField}
-          taken={open.list && ((routing[open.part ?? ""] as Item | undefined)?.[open.list.key] as Item[] | undefined)?.map((x) => String(x[open.list?.keyField ?? ""])).filter((k) => k !== open.old)}
-          onClose={() => setOpen(null)}
-          onSave={save}
-        />
-      )}
+      {dialog}
     </>
   );
 }
