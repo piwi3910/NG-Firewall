@@ -49,14 +49,14 @@ export const senderFields: Field[] = [
       { value: "keep", label: "The sender itself, unchanged" },
     ],
   },
-  { key: "sender.address", label: "Address", options: fixedObjects, placeholder: "203.0.113.20", show: (i) => i["sender.use"] === "address" },
+  { key: "sender.address", label: "Address", net: { take: "own" }, options: fixedObjects, placeholder: "203.0.113.20", show: (i) => i["sender.use"] === "address" },
   { key: "sender.ipv6", label: "Also for IPv6", type: "check", show: (i) => i["sender.use"] === "outgoing", help: "Only for a connection that gives no IPv6 prefix for your networks, such as a backup line" },
 ];
 export const wayOutFields: Field[] = [
-  { key: "wayOut.normal", label: "Follow the routing table, as an exception", type: "check", show: (i) => !steered(i) && !i["wayOut.gateway"] && !i["wayOut.interface"] },
-  { key: "wayOut.lines", label: "SD-WAN lines", type: "list", only: true, options: sdwanLines, show: (i) => !i["wayOut.normal"] && !i["wayOut.gateway"] && !i["wayOut.interface"] },
-  { key: "wayOut.interface", label: "Or through interface", type: "choice", none: "None", options: names("interfaces"), show: (i) => !i["wayOut.normal"] && !i["wayOut.gateway"] && !steered(i) },
-  { key: "wayOut.gateway", label: "Or to the next router", options: fixedObjects, placeholder: "198.51.100.1", show: (i) => !i["wayOut.normal"] && !i["wayOut.interface"] && !steered(i) },
+  { key: "wayOut.normal", label: "Follow the routing table, as an exception", net: {}, type: "check", show: (i) => !steered(i) && !i["wayOut.gateway"] && !i["wayOut.interface"] },
+  { key: "wayOut.lines", label: "SD-WAN lines", net: {}, type: "list", only: true, options: sdwanLines, show: (i) => !i["wayOut.normal"] && !i["wayOut.gateway"] && !i["wayOut.interface"] },
+  { key: "wayOut.interface", label: "Or through interface", net: {}, type: "choice", none: "None", options: names("interfaces"), show: (i) => !i["wayOut.normal"] && !i["wayOut.gateway"] && !steered(i) },
+  { key: "wayOut.gateway", label: "Or to the next router", net: {}, options: fixedObjects, placeholder: "198.51.100.1", show: (i) => !i["wayOut.normal"] && !i["wayOut.interface"] && !steered(i) },
   { key: "wayOut.site", label: "Through an SD-WAN hub", type: "choice", none: "No, directly", options: sdwanHubs, show: (i) => steered(i) },
   { key: "wayOut.prefer", label: "Prefer", type: "choice", none: prefer.order, options: () => Object.entries(prefer).filter(([value]) => value !== "order").map(([value, label]) => ({ value, label })), show: steered },
   { key: "wayOut.quality", label: "Needed quality", type: "choice", none: "Any line that works", options: sdwanQualities, show: steered },
@@ -102,8 +102,8 @@ const parts: Part[] = [
     title: "Send to servers",
     fits: (i) => (i.action === "allow" || i.action === "continue") && i.to !== "firewall" && !has(i, "apps") && !has(i, "webFilter") && !has(i, "wayOut"),
     fields: [
-      { key: "sendTo.pool", label: "Server pool", type: "choice", none: "One address", options: pools, show: (i) => !i["sendTo.address"] && i.action !== "continue" },
-      { key: "sendTo.address", label: "Address of the server", options: fixedObjects, placeholder: "192.168.1.10", show: (i) => !pooled(i) },
+      { key: "sendTo.pool", label: "Server pool", net: {}, type: "choice", none: "One address", options: pools, show: (i) => !i["sendTo.address"] && i.action !== "continue" },
+      { key: "sendTo.address", label: "Address of the server", net: {}, options: fixedObjects, placeholder: "192.168.1.10", show: (i) => !pooled(i) },
       { key: "sendTo.port", label: "Port of the server", placeholder: "The same port", show: (i) => !pooled(i) },
       {
         key: "sendTo.mode",

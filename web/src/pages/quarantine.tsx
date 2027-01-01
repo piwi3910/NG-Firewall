@@ -44,7 +44,7 @@ function inside(c: Config) {
 }
 
 const fields: Field[] = [
-  { key: "address", label: "Address of the device", placeholder: "192.168.1.20", help: "Its IP address or hardware address" },
+  { key: "address", label: "Address of the device", net: {}, placeholder: "192.168.1.20", help: "Its IP address or hardware address" },
   { key: "minutes", label: "Minutes", type: "number", help: "Empty means the time in the settings" },
   { key: "text", label: "Why" },
 ];

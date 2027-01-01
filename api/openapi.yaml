@@ -1872,6 +1872,19 @@ paths:
             application/json:
               schema: { $ref: '#/components/schemas/AddressPlan' }
         default: { $ref: '#/components/responses/Error' }
+  /status/networks:
+    get:
+      operationId: getNetworks
+      tags: [status]
+      summary: Networks that the firewall knows, who has which address there and what is free
+      description: 'The networks of interfaces, in the draft or learned from a DHCP server, and those of the address plan. To fill in addresses without typing them in full.'
+      responses:
+        '200':
+          description: Networks
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/KnownNetworks' }
+        default: { $ref: '#/components/responses/Error' }
   /tools/free-address:
     post:
       operationId: findFreeAddress
@@ -7572,6 +7585,39 @@ components:
           type: array
           description: What does not fit together, such as a network that two firewalls use
           items: { type: string }
+    KnownNetworks:
+      type: object
+      required: [networks]
+      properties:
+        networks:
+          type: array
+          description: First those of interfaces, in the order of the interfaces, then those that only the address plan has
+          items: { $ref: '#/components/schemas/KnownNetwork' }
+        unused: { type: string, description: 'IPv4 network that nothing here uses, with the address the firewall could have in it, such as 10.48.86.1/24' }
+    KnownNetwork:
+      type: object
+      required: [prefix, learned, uses]
+      properties:
+        prefix: { type: string, description: 'Such as 192.168.1.0/24' }
+        interface: { type: string, description: Interface in this network. Missing if only the address plan has it }
+        address: { type: string, description: Address of this firewall there }
+        vrf: { type: string }
+        subnet: { type: string, description: Its name in the address plan }
+        learned: { type: boolean, description: A DHCP server gave the address of the firewall, so the network can change }
+        free: { type: string, description: 'Lowest free address. Missing if there is none, or if somebody else hands out the addresses' }
+        dhcp: { $ref: '#/components/schemas/KnownRange' }
+        uses:
+          type: array
+          description: What is known about its addresses, in their order. At most 1000
+          items: { $ref: '#/components/schemas/AddressUse' }
+    KnownRange:
+      type: object
+      required: [start, end]
+      description: Addresses that the DHCP server could hand out
+      properties:
+        start: { type: string }
+        end: { type: string }
+        planned: { type: string, description: 'Name in the address plan. The DHCP server takes this range by itself when it has none. Missing means the range is a proposal' }
     SubnetStatus:
       type: object
       required: [name, prefix, depth, usedPercent, firewalls, available, uses]
