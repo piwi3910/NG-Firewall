@@ -1,5 +1,5 @@
 import { QueryCache, QueryClient, QueryClientProvider, useQueryClient } from "@tanstack/react-query";
-import { type LucideIcon, AppWindow, ArrowLeft, ArrowLeftRight, AtSign, BadgeCheck, Ban, BatteryCharging, Bell, BookA, Box, Boxes, BrainCircuit, Bug, Building2, Cable, CalendarClock, CalendarRange, Cast, ChartNoAxesColumn, ChartPie, Clock, Clock4, Cloud, Container, Cpu, Download, FileSearch, Funnel, Gauge, ListFilter, Globe, HardDrive, HeartPulse, KeyRound, LayoutDashboard, Layers, Layers2, LifeBuoy, Link2, List, ListChecks, LockOpen, LogOut, Map as MapIcon, MapPinned, MonitorCog, Network, OctagonX, Plug, Puzzle, Radar, Radio, Route as RouteIcon, Save, ScanEye, ScrollText, Server, Settings, Shield, ShieldAlert, ShieldCheck, ShieldBan, Shapes, Smartphone, Split, Sparkles, SquareTerminal, Star, Stethoscope, Store, Tag, Tags, UserCheck, Users as UsersIcon, UsersRound, Waypoints, Wifi, Workflow, Wrench, Zap, Share2 } from "lucide-react";
+import { type LucideIcon, AppWindow, ArchiveRestore, ArrowLeft, ArrowLeftRight, AtSign, BadgeCheck, Ban, BatteryCharging, Bell, BookA, Box, Boxes, BrainCircuit, Bug, Building2, Cable, CalendarClock, CalendarRange, Cast, ChartNoAxesColumn, ChartPie, Clock, Clock4, Cloud, Container, Cpu, Download, FileSearch, Funnel, Gauge, ListFilter, Globe, HardDrive, HeartPulse, KeyRound, LayoutDashboard, Layers, Layers2, LifeBuoy, Link2, List, ListChecks, LockOpen, LogOut, Map as MapIcon, MapPinned, MonitorCog, Network, OctagonX, Plug, Puzzle, Radar, Radio, Route as RouteIcon, Save, ScanEye, ScrollText, Server, Settings, Shield, ShieldAlert, ShieldCheck, ShieldBan, Shapes, Smartphone, Split, Sparkles, SquareTerminal, Star, Stethoscope, Store, Tag, Tags, UserCheck, Users as UsersIcon, UsersRound, Waypoints, Wifi, Workflow, Wrench, Zap, Share2 } from "lucide-react";
 import { type ReactNode, StrictMode, useCallback, useEffect, useState } from "react";
 import { createRoot } from "react-dom/client";
 import { BrowserRouter, Link, Navigate, Route, Routes as Pages, useLocation, useNavigate } from "react-router";
@@ -22,6 +22,7 @@ import { Addresses, Dhcp, Interfaces, NetworkTranslation, Routes, Zones } from "
 import { Central } from "./pages/central";
 import { Cluster } from "./pages/cluster";
 import { Backups } from "./pages/backups";
+import { WorkloadBackup } from "./pages/workloadbackup";
 import { Bastion } from "./pages/bastion";
 import { RadiusPage } from "./pages/radius";
 import { Guests } from "./pages/guests";
@@ -154,6 +155,7 @@ const menu: { to: string; label: string; icon: LucideIcon; page: ReactNode; grou
   { to: "/catalog", label: "App catalogue", icon: Store, page: <Catalog />, needs: "modules", group: "Apps and modules", words: "docker containers install unifi os server home assistant virtual machines ubuntu debian fedora almalinux rocky linux" },
   { to: "/containers", label: "Containers", icon: Container, page: <Containers />, share: true, of: ["containers"], needs: "modules", words: "docker kubernetes pods images" },
   { to: "/virtual-machines", label: "Virtual machines", icon: MonitorCog, page: <VirtualMachines />, share: true, of: ["virtualMachines"], needs: "virtual-machines", words: "vm kubevirt kvm qemu hypervisor ubuntu debian windows cloud image iso guest screen vnc console" },
+  { to: "/workload-backup", label: "VM and pod backup", icon: ArchiveRestore, page: <WorkloadBackup />, manage: true, of: ["workloadBackup"], needs: "modules", words: "velero kopia kubernetes pods docker virtual machines data disks snapshot schedule destination restore nas smb nfs sftp s3 google drive" },
   { to: "/modules", label: "Modules", icon: Puzzle, page: <Modules />, needs: "modules", words: "k3s memory optional features" },
   { to: "/notifications", label: "Notifications", icon: Bell, page: <Notifications />, share: true, of: ["alerts", "notificationRules"], group: "Alerts and automation", words: "alerts rules email mail microsoft 365 outlook gmail google slack teams whatsapp sms telegram ntfy pushover discord matrix gotify pagerduty webhook phone push" },
   { to: "/monitors", label: "Monitors", icon: HeartPulse, page: <Monitors />, share: true, of: ["monitors"], words: "ping check health watch" },
@@ -178,18 +180,18 @@ const menu: { to: string; label: string; icon: LucideIcon; page: ReactNode; grou
 /** The pages with the dialogs that menus open to add what is not there yet. */
 const makers: Record<Kind, string> = {
   addresses: "/addresses", services: "/services", zones: "/zones", interfaces: "/interfaces", subnets: "/address-plan", vrfs: "/vrfs", users: "/users", groups: "/users",
-  devices: "/devices", tags: "/tags", apps: "/apps", monitors: "/monitors", actions: "/actions", alerts: "/notifications", certificates: "/certificates", authorities: "/certificates", timeKeys: "/time", dnsAccounts: "/certificates", serverPools: "/server-pools", timeRanges: "/time-ranges", webFilters: "/web-filters", ruleSets: "/rule-sets", bandwidths: "/shaping", "webFirewall.profiles": "/web-firewall", "sdwan.lines": "/sdwan", "sdwan.qualities": "/sdwan", "aiGateway.providers": "/ai-providers", "aiGateway.models": "/ai-models", "aiGateway.profiles": "/ai-profiles", "aiGateway.promptClasses": "/ai-classes", "aiGateway.toolServers": "/ai-tools", "dnsFilter.lists": "/dns-filtering", "dnsFilter.groups": "/dns-groups",
+  devices: "/devices", tags: "/tags", apps: "/apps", monitors: "/monitors", actions: "/actions", alerts: "/notifications", certificates: "/certificates", authorities: "/certificates", timeKeys: "/time", dnsAccounts: "/certificates", serverPools: "/server-pools", timeRanges: "/time-ranges", webFilters: "/web-filters", ruleSets: "/rule-sets", bandwidths: "/shaping", "webFirewall.profiles": "/web-firewall", "sdwan.lines": "/sdwan", "sdwan.qualities": "/sdwan", "aiGateway.providers": "/ai-providers", "aiGateway.models": "/ai-models", "aiGateway.profiles": "/ai-profiles", "aiGateway.promptClasses": "/ai-classes", "aiGateway.toolServers": "/ai-tools", "dnsFilter.lists": "/dns-filtering", "dnsFilter.groups": "/dns-groups", "workloadBackup.destinations": "/workload-backup",
 };
 
 /** The lists whose entries have a dialog of their own that other dialogs can open, by page. */
 const dialogs: Record<string, string> = {
   ...makers,
   policies: "/policies", standards: "/policies", "securityCheck.accepted": "/security-check", tagging: "/tags", networkTranslations: "/policies", routes: "/routes", allocations: "/address-plan", dhcp: "/dhcp", dhcpRelay: "/dhcp", timeSources: "/time", ptpServers: "/time", "sdwan.sites": "/sdwan", "aiGateway.rules": "/ai-rules", "dnsFilter.rewrites": "/dns", "dnsFilter.upstreams": "/dns", "dnsFilter.forwardZones": "/dns",
-  shaping: "/internet-lines", dynamicDns: "/dynamic-dns", notificationRules: "/notifications", internetLines: "/internet-lines", schedules: "/schedules", "watchdog.rules": "/watchdog", containers: "/containers", virtualMachines: "/virtual-machines", radiusClients: "/radius", networkAccounts: "/radius", sshServers: "/bastion", controllers: "/switches", backups: "/backups",
+  shaping: "/internet-lines", dynamicDns: "/dynamic-dns", notificationRules: "/notifications", internetLines: "/internet-lines", schedules: "/schedules", "watchdog.rules": "/watchdog", containers: "/containers", virtualMachines: "/virtual-machines", radiusClients: "/radius", networkAccounts: "/radius", sshServers: "/bastion", controllers: "/switches", backups: "/backups", "workloadBackup.schedules": "/workload-backup",
 };
 /** The pages of settings that the menu does not name, or that are on several pages. */
 const settingsOn: Record<string, string> = { system: "/dns", cluster: "/cluster", central: "/central", ups: "/ups" };
-const adminOnly = ["users", "groups", "signIn", "bastion", "sshServers", "assistant", "backups", "central", "cluster"];
+const adminOnly = ["users", "groups", "signIn", "bastion", "sshServers", "assistant", "backups", "workloadBackup", "central", "cluster"];
 const tunnels = ["wireguard", "ipsec"];
 
 /** The page with a setting, and what its dialog needs to know. */

@@ -2265,6 +2265,82 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/status/workload-backups": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Backups of containers and virtual machines */
+        get: operations["getWorkloadBackups"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/workload-backups": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Run a schedule for backups of containers and virtual machines now */
+        post: operations["startWorkloadBackup"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/workload-backups/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * Delete a backup of containers and virtual machines
+         * @description Data that other backups need stays. The space is free some hours later.
+         */
+        delete: operations["deleteWorkloadBackup"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/workload-backups/{id}/restore": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Restore a container or virtual machine
+         * @description Replaces the data of one that exists, which stops while its data is exchanged. Its settings stay as they are.
+         *     One that does not exist any more, or gets another name, is added to the draft with the settings from the
+         *     backup. It starts after a commit.
+         */
+        post: operations["restoreWorkload"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/status/internet-lines": {
         parameters: {
             query?: never;
@@ -4895,7 +4971,7 @@ export interface components {
          *     somebody did, which only administrators see. Firewall is the rest
          * @enum {string}
          */
-        LogPart: "interfaces" | "internet" | "sdwan" | "dhcp" | "dns" | "dynamic-dns" | "routing" | "ipv6" | "multicast" | "wifi" | "switches" | "devices" | "vpn" | "bastion" | "reverse-proxy" | "certificates" | "wifi-accounts" | "guests" | "proxy" | "ai-gateway" | "dns-filter" | "ips" | "malware" | "threats" | "web-firewall" | "decryption" | "apps" | "quarantine" | "blocks" | "decoy" | "behaviour" | "changes" | "configuration" | "modules" | "containers" | "monitors" | "watchdog" | "schedules" | "updates" | "backups" | "hardware" | "ups" | "time" | "cluster" | "central" | "telemetry" | "assistant" | "firewall";
+        LogPart: "interfaces" | "internet" | "sdwan" | "dhcp" | "dns" | "dynamic-dns" | "routing" | "ipv6" | "multicast" | "wifi" | "switches" | "devices" | "vpn" | "bastion" | "reverse-proxy" | "certificates" | "wifi-accounts" | "guests" | "proxy" | "ai-gateway" | "dns-filter" | "ips" | "malware" | "threats" | "web-firewall" | "decryption" | "apps" | "quarantine" | "blocks" | "decoy" | "behaviour" | "changes" | "configuration" | "modules" | "containers" | "monitors" | "watchdog" | "schedules" | "updates" | "backups" | "workload-backup" | "hardware" | "ups" | "time" | "cluster" | "central" | "telemetry" | "assistant" | "firewall";
         Event: {
             part?: components["schemas"]["LogPart"];
             /**
@@ -6866,6 +6942,7 @@ export interface components {
             /** @description Actions at set times */
             schedules?: components["schemas"]["Schedule"][];
             watchdog?: components["schemas"]["Watchdog"];
+            workloadBackup?: components["schemas"]["WorkloadBackup"];
             /** @description IPAM, network by network. A subnet inside another one belongs to it. Its name can stand for its addresses wherever an address object can. A central server gives its plan to all firewalls */
             subnets?: components["schemas"]["Subnet"][];
             /** @description Who gets which address in the subnets. The name can stand for the address wherever an address object can, and the DNS service of the firewall knows it */
@@ -9213,7 +9290,7 @@ export interface components {
              * @description Feature to look at. Platform is Kubernetes, which the others and all containers run on
              * @enum {string}
              */
-            module?: "platform" | "ips" | "antivirus" | "dns-filter" | "ai-gateway";
+            module?: "platform" | "ips" | "antivirus" | "dns-filter" | "ai-gateway" | "backup";
             /** @description Time between tests in seconds. Empty means 10 */
             intervalSeconds?: number;
             /** @description Tests in a row that must fail before something is done. Empty means 3 */
@@ -9232,7 +9309,7 @@ export interface components {
              * @description Feature to restart. Empty means the one that the rule looks at
              * @enum {string}
              */
-            restartModule?: "platform" | "ips" | "antivirus" | "dns-filter" | "ai-gateway";
+            restartModule?: "platform" | "ips" | "antivirus" | "dns-filter" | "ai-gateway" | "backup";
             /** @description Actions to run */
             run?: string[];
             /** @description Actions to run once it works again after a repair, such as turning something off that the repair turned on */
@@ -10293,11 +10370,12 @@ export interface components {
          *     the members, firewall is a managed firewall that comes or goes, shared-configuration is one from the
          *     central server that was refused, assistant is what the AI assistant noticed, ssh-host-key is
          *     a server behind the SSH bastion with another key, backup is a copy of the configuration that
-         *     could not be stored elsewhere, device is one that was never seen before, if device
+         *     could not be stored elsewhere, workload-backup is a backup of containers and virtual machines
+         *     that failed or works again, or a restore that ended, device is one that was never seen before, if device
          *     detection reports them, line is an internet line that does not work or is slower than promised
          * @enum {string}
          */
-        AlertKind: "link" | "fault" | "service" | "commit" | "sign-in" | "storage" | "hardware" | "monitor" | "watchdog" | "schedule" | "power" | "time" | "mobile" | "threat" | "malware" | "attack" | "behaviour" | "quarantine" | "update" | "access" | "module" | "container" | "certificate" | "signatures" | "sdwan" | "cluster" | "firewall" | "shared-configuration" | "assistant" | "ssh-host-key" | "backup" | "device" | "line";
+        AlertKind: "link" | "fault" | "service" | "commit" | "sign-in" | "storage" | "hardware" | "monitor" | "watchdog" | "schedule" | "power" | "time" | "mobile" | "threat" | "malware" | "attack" | "behaviour" | "quarantine" | "update" | "access" | "module" | "container" | "certificate" | "signatures" | "sdwan" | "cluster" | "firewall" | "shared-configuration" | "assistant" | "ssh-host-key" | "backup" | "workload-backup" | "device" | "line";
         AlertTarget: {
             uuid?: components["schemas"]["Uuid"];
             name: components["schemas"]["Name"];
@@ -10461,6 +10539,135 @@ export interface components {
             keep: number;
             /** @description Turn off without deleting */
             disabled?: boolean;
+        };
+        /** @description Backups of your containers and virtual machines, made with Velero */
+        WorkloadBackup: {
+            /** @description Make no backups and stop Velero. What is stored stays there */
+            disabled?: boolean;
+            /**
+             * Format: password
+             * @description Encrypts the backups, with at least 10 characters. You need it to use them on another firewall, so keep it
+             *     somewhere else too. Backups that exist cannot be read with another one
+             */
+            password?: string;
+            /** @description Places outside the firewall that take the backups. Give each firewall a folder of its own */
+            destinations?: components["schemas"]["BackupPlace"][];
+            /** @description What to back up, where to, and when */
+            schedules?: components["schemas"]["WorkloadBackupSchedule"][];
+        };
+        WorkloadBackupSchedule: {
+            uuid?: components["schemas"]["Uuid"];
+            name: components["schemas"]["Name"];
+            /** @description Free text */
+            description?: string;
+            /** @description Where the backups go */
+            destination: string;
+            /** @description Containers to back up, with their companions. When no container and no virtual machine is named, all are, also those that you add later */
+            containers?: string[];
+            /** @description Virtual machines to back up, with all their disks */
+            virtualMachines?: string[];
+            /** @description Days to run on. Empty means every day */
+            days?: ("monday" | "tuesday" | "wednesday" | "thursday" | "friday" | "saturday" | "sunday")[];
+            /** @description Local time of the firewall, such as 02:30 */
+            time?: string;
+            /** @description Time ranges in which to run. Without a time, it runs once when one of them begins */
+            during?: string[];
+            /** @description How many backups of this schedule stay. Older ones are deleted. Empty means 14 */
+            keep?: number;
+            /** @description Do not run by itself */
+            disabled?: boolean;
+        };
+        WorkloadBackupStatus: {
+            running?: components["schemas"]["WorkloadBackupRun"];
+            /** @description How many backups and restores wait for the one that runs */
+            waiting?: number;
+            destinations: components["schemas"]["WorkloadDestinationStatus"][];
+            schedules: components["schemas"]["WorkloadScheduleStatus"][];
+            /** @description Those that are stored, the newest first */
+            backups: components["schemas"]["StoredWorkloadBackup"][];
+            /** @description Key with which the firewall signs in to sftp servers without a password */
+            publicKey?: string;
+        };
+        WorkloadBackupRun: {
+            /** @description It is a restore, and not a backup */
+            restore: boolean;
+            /** @description The schedule, or what is restored */
+            name: string;
+            /** @description What happens now */
+            step: string;
+            /** Format: date-time */
+            started: string;
+            /**
+             * Format: int64
+             * @description What was read of the disks and files so far
+             */
+            bytes?: number;
+            /** Format: int64 */
+            totalBytes?: number;
+        };
+        WorkloadDestinationStatus: {
+            name: string;
+            /**
+             * @description Starting also means that it was not tried yet
+             * @enum {string}
+             */
+            state: "available" | "unavailable" | "starting" | "off";
+            /** @description Why it does not work. It is tried again */
+            message?: string;
+            /** Format: date-time */
+            checked?: string;
+            /** @description Key that the sftp server showed */
+            hostKey?: string;
+        };
+        WorkloadScheduleStatus: {
+            name: string;
+            /**
+             * Format: date-time
+             * @description When it ran last
+             */
+            last?: string;
+            /**
+             * Format: date-time
+             * @description When it runs next
+             */
+            next?: string;
+            /** @description Why the last one failed */
+            error?: string;
+        };
+        StoredWorkloadBackup: {
+            id: string;
+            /** @description Name of the schedule that made it, as it is now or was then */
+            schedule: string;
+            destination: string;
+            /** @description Name of the firewall that made it */
+            firewall?: string;
+            /** Format: date-time */
+            started: string;
+            /** Format: date-time */
+            finished?: string;
+            /**
+             * @description Partial means that some of its containers and virtual machines are missing
+             * @enum {string}
+             */
+            state: "running" | "complete" | "partial" | "failed" | "deleting";
+            message?: string;
+            workloads: components["schemas"]["StoredWorkload"][];
+        };
+        StoredWorkload: {
+            name: string;
+            /** @enum {string} */
+            type: "container" | "virtual-machine";
+            /** @description It can be restored from this backup */
+            stored: boolean;
+            /** @description The running configuration has it */
+            exists?: boolean;
+            /**
+             * Format: int64
+             * @description Size of its files, or of the whole disks of a virtual machine
+             */
+            bytes?: number;
+            /** @description Why it is missing */
+            message?: string;
         };
         BackupSignIn: {
             /** @description To finish this sign-in with */
@@ -14848,6 +15055,8 @@ export interface operations {
                 "application/json": {
                     /** @description Name of the place */
                     name: string;
+                    /** @description It is a destination for backups of containers and virtual machines */
+                    workloads?: boolean;
                 };
             };
         };
@@ -14876,6 +15085,8 @@ export interface operations {
                 "application/json": {
                     /** @description Name of the place */
                     name: string;
+                    /** @description It is a destination for backups of containers and virtual machines */
+                    workloads?: boolean;
                     /** @description What the begin of the sign-in gave */
                     id: string;
                     /** @description The code that the page showed at the end */
@@ -14900,7 +15111,10 @@ export interface operations {
     };
     forgetBackupKey: {
         parameters: {
-            query?: never;
+            query?: {
+                /** @description It is a destination for backups of containers and virtual machines */
+                workloads?: boolean;
+            };
             header?: never;
             path: {
                 name: string;
@@ -14915,6 +15129,110 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    getWorkloadBackups: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description State */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WorkloadBackupStatus"];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    startWorkloadBackup: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** @description Name of the schedule, in the running configuration */
+                    schedule: string;
+                };
+            };
+        };
+        responses: {
+            /** @description It runs now or as soon as the one before it has ended */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    deleteWorkloadBackup: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description It is being deleted */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    restoreWorkload: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** @description Name of the container or virtual machine, as it was in the backup */
+                    name: string;
+                    /** @description Name for a copy next to it, which gets an address of its own. Empty means the same name */
+                    as?: string;
+                };
+            };
+        };
+        responses: {
+            /** @description The restore begins */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @description The settings are in the draft, and have to be committed */
+                        commit: boolean;
+                        draft?: components["schemas"]["Draft"];
+                    };
+                };
             };
             default: components["responses"]["Error"];
         };

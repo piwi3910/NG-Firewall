@@ -221,3 +221,24 @@ func TestMachineNoLongerNeedsForwards(t *testing.T) {
 		t.Errorf("%+v", model.Diff(before, next))
 	}
 }
+
+func TestDeletingLeavesTheSchedulesForBackups(t *testing.T) {
+	c := engine.FirstConfig([]string{"eth0", "eth1"})
+	for _, n := range []string{"one", "two"} {
+		c.Containers = model.Ptr(append(model.Containers(c), api.Container{Name: n, Image: "x", Interface: "eth1", Address: "auto"}))
+	}
+	c.WorkloadBackup = &api.WorkloadBackup{Schedules: &[]api.WorkloadBackupSchedule{
+		{Name: "all", Destination: "nas"}, {Name: "both", Destination: "nas", Containers: &[]string{"one", "two"}}, {Name: "single", Destination: "nas", Containers: &[]string{"one"}},
+	}}
+	before := model.Clone(c)
+	next := without(c, "one")
+	Follow(&next, before, Surroundings{})
+	l := model.WorkloadSchedules(next)
+	// One without a name left would back up everything.
+	if len(l) != 2 || l[0].Name != "all" || l[1].Name != "both" || !slices.Equal(*l[1].Containers, []string{"two"}) {
+		t.Errorf("%+v", l)
+	}
+	if got := model.List(model.WorkloadSchedules(before)[2].Containers); !slices.Equal(got, []string{"one"}) {
+		t.Errorf("the earlier configuration changed: %v", got)
+	}
+}

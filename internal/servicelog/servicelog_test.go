@@ -27,6 +27,7 @@ func TestMessages(t *testing.T) {
 		{line("ngfw-dnsmasq.service", "dnsmasq", "4", `"no servers found"`), "dns warning dnsmasq no servers found"},
 		{line("ngfw-pppoe@dsl.service", "pppd", "3", `"password hunter22 refused"`), "internet error pppd password *** refused"},
 		{line("ngfwd.service", "ngfwd", "6", `"2027/01/01 18:00:00 INFO dynamic DNS updated name=a.example"`), "dynamic-dns info ngfwd dynamic DNS updated name=a.example"},
+		{line("ngfwd.service", "ngfwd", "6", `"2027/01/01 18:00:00 INFO backup of containers and virtual machines is complete schedule=vpn"`), "workload-backup info ngfwd backup of containers and virtual machines is complete schedule=vpn"},
 		{line("ngfwd.service", "ngfwd", "6", `"2027/01/01 18:00:00 ERROR request failed"`), "firewall error ngfwd request failed"},
 		{line("ngfwd.service", "ngfwd", "6", `"2027/01/01 18:00:00 INFO audit user=ann action=\"Sign in\""`), ""},
 		{line("ngfwd.service", "ngfwd", "6", `"2027/01/01 18:00:00 INFO event kind=link-down"`), ""},

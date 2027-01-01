@@ -49,6 +49,7 @@ export const parts: Record<Part, { label: string; group: keyof typeof groups; to
   apps: { label: "App recognition", group: "protection" },
   "ai-gateway": { label: "AI gateway", group: "apps", to: "/ai" },
   containers: { label: "Containers and virtual machines", group: "apps", to: "/containers" },
+  "workload-backup": { label: "VM and pod backup", group: "apps", to: "/workload-backup" },
   modules: { label: "Modules", group: "apps", to: "/modules" },
   changes: { label: "Sign-ins and changes", group: "firewall" },
   configuration: { label: "Configuration", group: "firewall", to: "/history" },

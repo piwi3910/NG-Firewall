@@ -37,6 +37,7 @@ export const nouns = {
   "aiGateway.toolServers": "tool server",
   "dnsFilter.lists": "list",
   "dnsFilter.groups": "device group",
+  "workloadBackup.destinations": "destination",
 };
 export type Kind = keyof typeof nouns;
 
