@@ -50,8 +50,9 @@ func dial(ctx context.Context, u api.Ups) (*client, error) {
 	}
 	c := &client{conn: conn, r: bufio.NewReader(conn), name: name, card: u.Connection != nil && *u.Connection == api.UpsConnectionSnmp}
 	// Signed in, the other machine waits for the firewall before it lets the
-	// UPS switch off.
-	if user := model.Str(u.Username); user != "" {
+	// UPS switch off. A user for SNMP is the driver's business, not that of the
+	// server on this firewall.
+	if user := model.Str(u.Username); user != "" && u.Connection != nil && *u.Connection == api.UpsConnectionNetwork {
 		for _, l := range []string{"USERNAME " + quote(user), "PASSWORD " + quote(model.Str(u.Password)), "LOGIN " + quote(name)} {
 			if _, err := c.ask(l); err != nil {
 				c.conn.Close()
