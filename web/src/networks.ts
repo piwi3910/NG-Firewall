@@ -1,4 +1,5 @@
 import { useQuery } from "@tanstack/react-query";
+import { useEffect, useState } from "react";
 import { client, type Config, take, useWholeDraft } from "./api";
 import { inNetwork, type Network, parseIp, parseNetwork } from "./addr";
 import type { Item } from "./form";
@@ -33,14 +34,37 @@ export const ofInterface = (n: Net, item: Item, around: Item) => n.interface !==
 /** The networks of the interfaces and of the address plan, with who uses them. */
 export function useNetworks(enabled = true) {
   const revision = useWholeDraft().data?.revision;
-  const { data } = useQuery({ queryKey: ["networks", revision], queryFn: () => take(client.GET("/status/networks")), enabled, staleTime: 10000, placeholderData: (old) => old });
-  const all = (data?.networks ?? []).flatMap((n): Net[] => {
+  const query = (ask: boolean) => ({ queryKey: ["networks", revision, ask], queryFn: () => take(client.GET("/status/networks", { params: { query: { ask } } })), staleTime: 10000, placeholderData: <T,>(old: T) => old });
+  const quick = useQuery({ ...query(false), enabled });
+  // Asking the devices takes a second. What is free is only offered after that.
+  const asked = useQuery({ ...query(true), enabled: enabled && scope.kind !== "shared" });
+  const data = asked.data ?? quick.data;
+  const all = (data?.networks ?? []).flatMap((given): Net[] => {
+    const n = asked.data || asked.isError || scope.kind === "shared" ? given : { ...given, free: undefined };
     const range = parseNetwork(n.prefix);
     // A shared configuration is for other firewalls. They have the address plan in common, but not the interfaces.
     if (!range || (scope.kind === "shared" && !n.subnet)) return [];
     return [scope.kind === "shared" ? { ...n, range, interface: undefined, address: undefined, uses: [] } : { ...n, range }];
   });
   return { networks: all, unused: scope.kind === "shared" ? undefined : data?.unused };
+}
+
+/** The device that has an IPv4 address now. The network itself is asked, once the typing stops. */
+export function useDevice(address?: string, iface?: string) {
+  const [settled, setSettled] = useState<string>();
+  useEffect(() => {
+    const t = setTimeout(() => setSettled(address), 400);
+    return () => clearTimeout(t);
+  }, [address]);
+  const ip = parseIp(settled ?? "");
+  const { data } = useQuery({
+    queryKey: ["address-user", settled, iface],
+    queryFn: () => take(client.GET("/status/address-user", { params: { query: { address: settled!, interface: iface } } })),
+    enabled: settled === address && ip !== undefined && ip !== null && !ip.six && scope.kind !== "shared",
+    staleTime: 10000,
+    retry: false,
+  });
+  return settled === address && data?.mac ? { mac: data.mac, name: data.name } : undefined;
 }
 
 const kinds: Partial<Record<Use["kind"], string>> = {

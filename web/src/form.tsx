@@ -4,7 +4,7 @@ import { createContext, type ReactNode, useContext, useEffect, useId, useRef, us
 import { createPortal } from "react-dom";
 import type { Config, Problem } from "./api";
 import { samePath } from "./api";
-import { AddressInput } from "./address";
+import { AddressInput, InUse } from "./address";
 import { type Make, Makers, Making, nouns, type Option, type Options } from "./making";
 import { offers, useNetworks, type Wants } from "./networks";
 import { Picker, PortState, Suggest } from "./picker";
@@ -146,6 +146,12 @@ function List({ field, value, onChange, options, id, invalid, disabled, makes, o
   );
 }
 
+/** Warns about addresses that were added to a list and that a device has already. */
+function NewOnes({ value, iface }: { value: string[]; iface?: string }) {
+  const first = useRef(value);
+  return value.filter((v) => !first.current.includes(v)).map((v) => <InUse key={v} address={v.split("/")[0]} iface={iface} />);
+}
+
 const next = (base: string, of: Item[]) => {
   let n = 1;
   while (of.some((x) => x.name === `${base}${n}`)) n++;
@@ -259,6 +265,8 @@ export function Input({ field: given, item, config, onChange, problems = [], dis
     }
     case "list":
       input = <List field={field} id={id} invalid={invalid} disabled={disabled} makes={makes} onMake={setMaking} value={(value as string[]) ?? []} onChange={onChange} options={options} />;
+      // Of an interface, its own network is asked, which the firewall may not know yet.
+      if (net && (net.free || net.take === "new")) input = <>{input}<NewOnes value={(value as string[]) ?? []} iface={net.take === "new" ? (item.name as string) : undefined} /></>;
       break;
     case "items":
       input = (
@@ -315,7 +323,7 @@ export function Input({ field: given, item, config, onChange, problems = [], dis
         const bound = net.from !== undefined;
         // Without a network it must be in, there is little point in one that only the plan has.
         const near = bound ? networks : networks.filter((n) => n.interface);
-        input = <AddressInput {...common} wants={net} networks={near} bound={bound} options={options} value={(value as string) ?? ""} onChange={change} config={config} placeholder={field.placeholder} name={(item.name as string | undefined) || undefined} />;
+        input = <AddressInput {...common} wants={net} networks={near} bound={bound} options={options} value={(value as string) ?? ""} onChange={change} config={config} placeholder={field.placeholder} name={(item.name as string | undefined) || undefined} mac={item.mac as string | undefined} />;
         break;
       }
       if (options.length && !field.type) {
