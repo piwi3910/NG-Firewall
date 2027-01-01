@@ -6921,6 +6921,8 @@ export interface components {
             timeRanges?: components["schemas"]["TimeRange"][];
             /** @description Inside servers that share work. Policies send traffic to them through the reverse proxy and load balancer */
             serverPools?: components["schemas"]["ServerPool"][];
+            /** @description How the firewall answers for websites inside, such as the host names and the certificate. Several policies can send visitors through the same one */
+            reverseProxies?: components["schemas"]["ReverseProxy"][];
             /** @description Translate whole networks one to one, in both directions */
             networkTranslations?: components["schemas"]["NetworkTranslation"][];
             /** @description Replace the sender's address, such as to share one internet address */
@@ -8419,6 +8421,8 @@ export interface components {
             port?: string;
             /** @description Servers that share the work. The firewall answers for them */
             pool?: string;
+            /** @description Reverse proxy that has all of this: the pool, the mode, the certificate and the names. Nothing else is set here then */
+            reverseProxy?: string;
             /**
              * @description For a pool. https and http look at each request and can share a port by host name. tls
              *     removes the encryption from any other protocol. tls-passthrough chooses by host name and
@@ -8583,6 +8587,30 @@ export interface components {
             healthPath?: string;
             /** @description Time between health checks. Empty means 5 */
             healthSeconds?: number;
+        };
+        ReverseProxy: {
+            uuid?: components["schemas"]["Uuid"];
+            name: components["schemas"]["Name"];
+            /** @description Free text */
+            description?: string;
+            /**
+             * @description Servers that share the work
+             * @default
+             */
+            pool: string;
+            /**
+             * @description What visitors use. Empty means https
+             * @enum {string}
+             */
+            mode?: "https" | "http";
+            /** @description Certificate to show */
+            certificate?: string;
+            /** @description Names it answers to, such as www.example.com or *.example.com. Empty means any */
+            hostNames?: string[];
+            /** @description Only requests below this path, such as /shop */
+            path?: string;
+            /** @description Also listen on port 80 and send visitors to https */
+            redirectHttp?: boolean;
         };
         NetworkTranslation: {
             uuid?: components["schemas"]["Uuid"];

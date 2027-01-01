@@ -6,8 +6,8 @@ work, and can [look for attacks](web-firewall.md). It runs only while a policy s
 
 In the web interface, a policy has a part for each: **Load balancer** shares any connections among servers, **Reverse proxy**
 does it for websites, and **Web firewall (WAF)** looks for attacks in their requests. What several policies can share is
-defined under **Policies and objects**: **Load balancer** has the groups of servers, **WAF profiles** how strict to look. The page
-**Reverse proxy** there lists the policies with a website, so a change in one place is a change in both.
+defined under **Policies and objects**: **Load balancer** has the groups of servers, **WAF profiles** how strict to look. **Reverse proxy**
+has the settings of websites. It also lists all policies with a website, so a change in one place is a change in both.
 
 ## A website
 
@@ -47,6 +47,31 @@ website inside as well, add a policy from that zone with the same load balancer.
 | `tls` | Removes the encryption from any other protocol |
 | `tls-passthrough` | Chooses by host name and leaves the encryption to the server |
 | `tcp` | Forwards everything |
+
+## One website, several policies
+
+Put the settings of a website into a reverse proxy when several policies use them, such as one for visitors from
+the internet and one for devices inside. A policy then only says who may come in:
+
+=== "Web interface"
+
+    1. **Policies and objects › Reverse proxy**: **Add reverse proxy**, with the load balancer, the certificate and the host names.
+    2. In each policy, add **Reverse proxy** and choose it there. That menu can also add a new one.
+
+    ![A reverse proxy for several policies](images/gui/published-services/reverse-proxy=wiki.png)
+
+=== "Command line"
+
+    ```
+    fw# set certificate wiki domain wiki.example.com challenge http zone outside
+    fw# set server-pool wiki server web1 address 192.168.1.20 port 8080
+    fw# set reverse-proxy wiki pool wiki certificate wiki host-name wiki.example.com redirect-http
+    fw# set policy wiki-outside from outside service https action allow send-to reverse-proxy wiki
+    fw# set policy wiki-inside from inside service https action allow send-to reverse-proxy wiki
+    ```
+
+The web firewall and the sign-in belong to each policy, so they can differ. A policy that names a reverse proxy has no
+settings of its own below `send-to`.
 
 ## Several servers
 

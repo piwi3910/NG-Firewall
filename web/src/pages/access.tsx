@@ -11,6 +11,7 @@ import { Select } from "../picker";
 import { offRow, setOff, Turn } from "../turn";
 import { Button, Cell, IconButton, Notice, PageHead, Panel, Table, Tag, when } from "../ui";
 import { fixedObjects, users } from "../objects";
+import { sentTo } from "../policy";
 import { live as onFirewall } from "../scope";
 import { DetectionSettings, type DeviceKind, Found, kindFields, kinds, systems } from "./found";
 
@@ -244,7 +245,7 @@ export function SignInSettings() {
   // Where outside services send visitors of published servers back to.
   const visited = config.signIn.visitorHost
     ? [config.signIn.visitorHost]
-    : [...new Set([...config.policies, ...(config.ruleSets ?? []).flatMap((s) => s.policies)].filter((p) => p.signIn?.enabled && !p.disabled).flatMap((p) => p.sendTo?.hostNames ?? []))];
+    : [...new Set([...config.policies, ...(config.ruleSets ?? []).flatMap((s) => s.policies)].filter((p) => p.signIn?.enabled && !p.disabled).flatMap((p) => sentTo(config, p)?.hostNames ?? []))];
   const end = (type: string) => (type === "saml" ? "metadata" : "callback");
   const base = (config.signIn.url ?? "").replace(/\/+$/, "") || "https://…";
   return (

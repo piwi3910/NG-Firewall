@@ -8,7 +8,7 @@ import { Replaced, useGlobal } from "../central";
 import { CollectionPage, Handle, Removal, Words } from "../collection";
 import { Editor, type Field, type Item } from "../form";
 import { Select } from "../picker";
-import { bandwidths, ipsField, keywordField, openAt, place, PolicyDialog, prefer, QuickEdit, senderFields, type Spot, wayOutFields } from "../policy";
+import { bandwidths, ipsField, keywordField, openAt, place, PolicyDialog, prefer, QuickEdit, senderFields, sentTo, type Spot, wayOutFields } from "../policy";
 import { live as onFirewall, scope } from "../scope";
 import { Making, making } from "../making";
 import { Hover, NearMenu } from "../near";
@@ -166,6 +166,11 @@ function Then({ p, config, servers }: { p: Policy; config: Config; servers?: { u
   const on = config.ips?.enabled;
   return (
     <span className="flex max-w-md flex-wrap gap-1.5">
+      {p.sendTo?.reverseProxy && (
+        <Chip to={openAt("/reverse-proxy", "reverseProxies", p.sendTo.reverseProxy)} state={state}>
+          reverse proxy {p.sendTo.reverseProxy}
+        </Chip>
+      )}
       {p.sendTo?.pool && (
         <Chip to={openAt("/server-pools", "serverPools", p.sendTo.pool)} state={state} tone={servers && servers.up === 0 ? "bad" : servers && servers.up < servers.all ? "warn" : "plain"}>
           → {p.sendTo.pool}
@@ -249,6 +254,7 @@ const Decision = ({ p }: { p: Policy }) => {
 /** The columns that rows of policies share, after the name. */
 export function PolicyCells({ p, config, servers, onChange }: { p: Policy; config: Config; servers?: { up: number; all: number }; /** Missing when the list cannot change it. */ onChange?: (spot: Spot, near: DOMRect) => void }) {
   const i = p as unknown as Item;
+  const to = sentTo(config, p);
   const at = (spot: Spot) => onChange && ((near: DOMRect) => onChange(spot, near));
   return (
     <>
@@ -261,9 +267,9 @@ export function PolicyCells({ p, config, servers, onChange }: { p: Policy; confi
         </Changeable>
       </Cell>
       <Cell>
-        <Changeable what={`the destination of ${p.name}`} onChange={p.sendTo?.hostNames?.length ? undefined : at("destinations")}>
-          {p.sendTo?.hostNames?.length ? <Words of={p.sendTo.hostNames} /> : p.sendTo && !p.destinations?.length ? <span className="text-soft">this firewall</span> : <Objects of={p.destinations} config={config} policy={i} />}
-          {p.sendTo?.path && <p className="mt-1 text-xs text-soft">below {p.sendTo.path}</p>}
+        <Changeable what={`the destination of ${p.name}`} onChange={to?.hostNames?.length ? undefined : at("destinations")}>
+          {to?.hostNames?.length ? <Words of={to.hostNames} /> : p.sendTo && !p.destinations?.length ? <span className="text-soft">this firewall</span> : <Objects of={p.destinations} config={config} policy={i} />}
+          {to?.path && <p className="mt-1 text-xs text-soft">below {to.path}</p>}
         </Changeable>
       </Cell>
       <Cell>

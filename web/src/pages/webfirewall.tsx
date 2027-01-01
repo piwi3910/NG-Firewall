@@ -8,6 +8,7 @@ import { Button, Cell, Choice, Notice, PageHead, Panel, Table, Tag, when } from 
 import { Making } from "../making";
 import { descriptionField, nameColumn, nameField, offField } from "./collections";
 import { Section } from "./system";
+import { sentTo } from "../policy";
 import { live as onFirewall } from "../scope";
 
 type Finding = NonNullable<Event["findings"]>[number];
@@ -64,7 +65,10 @@ function policyOf(c: Config, service = ""): Policy | undefined {
 const profileOf = (c: Config, service?: string) => c.webFirewall?.profiles?.find((x) => x.name === policyOf(c, service)?.webFirewall?.profile);
 
 /** Whether the firewall reads the requests of a policy, so that it can look for attacks in them. */
-export const reads = (p: Policy) => p.action === "allow" && !!p.sendTo?.pool && ["https", "http"].includes(p.sendTo.mode || (p.sendTo.certificate ? "https" : "tcp"));
+export const reads = (c: Config, p: Policy) => {
+  const to = sentTo(c, p);
+  return p.action === "allow" && !!to?.pool && ["https", "http"].includes(to.mode || (to.certificate ? "https" : "tcp"));
+};
 
 const Profiles = () => (
   <CollectionPage
@@ -103,7 +107,7 @@ export function WebFirewall() {
   if (making) return <Profiles />;
   if (!draft.data) return <p className="text-soft">{draft.error?.message ?? "Loading…"}</p>;
   const { config } = draft.data;
-  const services = config.policies.filter(reads);
+  const services = config.policies.filter((p) => reads(config, p));
   const names = (service?: string) => (profileOf(config, service)?.exceptions ?? []).map((x) => x.name);
   return (
     <>
@@ -127,7 +131,7 @@ export function WebFirewall() {
             {services.map((s) => (
               <tr key={s.name} className={s.disabled ? "opacity-55" : ""}>
                 <Cell className="font-medium">{s.name}</Cell>
-                <Cell>{s.sendTo?.hostNames?.join(", ") || "any"}</Cell>
+                <Cell>{sentTo(config, s)?.hostNames?.join(", ") || "any"}</Cell>
                 <Cell className="w-0">
                   <Choice
                     label={`Look for attacks in ${s.name}`}

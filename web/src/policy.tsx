@@ -30,6 +30,7 @@ export const prefer = {
 const steered = (i: Item) => !i["wayOut.normal"] && !i["wayOut.gateway"] && !i["wayOut.interface"] && (list(i["wayOut.lines"]).length > 0 || !!i["wayOut.site"]);
 
 export const pools = making((c) => (c.serverPools ?? []).map((p) => ({ value: p.name })), "serverPools");
+export const reverseProxies = making((c) => (c.reverseProxies ?? []).map((p) => ({ value: p.name })), "reverseProxies");
 export const profiles = making((c) => (c.webFirewall?.profiles ?? []).map((p) => ({ value: p.name })), "webFirewall.profiles");
 export const timeRanges = making((c) => (c.timeRanges ?? []).map((t) => ({ value: t.name })), "timeRanges");
 export const webFilters = making((c) => (c.webFilters ?? []).map((f) => ({ value: f.name })), "webFilters");
@@ -76,8 +77,9 @@ export const ipsField: Field = {
 export const keywordField: Field = { key: "logKeyword", label: "Keyword in the log", placeholder: "None", help: "Find the entries with keyword:yours in the log" };
 
 const refuses = (i: Item) => i.action === "deny" || i.action === "reject";
-const poolMode = (i: Item) => (i["sendTo.mode"] ? String(i["sendTo.mode"]) : i["sendTo.certificate"] ? "https" : "tcp");
-const pooled = (i: Item) => !!i["sendTo.pool"];
+// A reverse proxy of its own can also be for HTTP. What does not fit that, the check of the firewall says.
+const poolMode = (i: Item) => (i["sendTo.reverseProxy"] ? "https" : i["sendTo.mode"] ? String(i["sendTo.mode"]) : i["sendTo.certificate"] ? "https" : "tcp");
+const pooled = (i: Item) => !!i["sendTo.pool"] || !!i["sendTo.reverseProxy"];
 const asked = (i: Item, ...modes: string[]) => pooled(i) && modes.includes(poolMode(i));
 const signsIn = (i: Item) => asked(i, "https") && !!i["signIn.enabled"];
 const forwards = (i: Item) => (i.action === "allow" || i.action === "continue") && i.to !== "firewall" && !has(i, "apps") && !has(i, "webFilter") && !has(i, "wayOut");
@@ -95,10 +97,20 @@ const poolKeys = ["sendTo.mode", "sendTo.certificate", "sendTo.hostNames", "send
 const poolField: Field = { key: "sendTo.pool", label: "Load balancer", type: "choice", options: pools };
 const certificateField: Field = { key: "sendTo.certificate", label: "Certificate", type: "choice", none: "None", options: certificates };
 const hostNamesField: Field = { key: "sendTo.hostNames", label: "Host names, or any", type: "list", placeholder: "www.example.com" };
+/** Without a reverse proxy of its own, the policy has the settings of the website. */
+const alone = (i: Item) => !i["sendTo.reverseProxy"];
 const poolLinks = (i: Item): Link[] => [
-  ...(pooled(i) ? [{ label: `Open ${String(i["sendTo.pool"])}`, to: openAt("/server-pools", "serverPools", i["sendTo.pool"]) }] : []),
+  ...(i["sendTo.reverseProxy"] ? [{ label: `Open ${String(i["sendTo.reverseProxy"])}`, to: openAt("/reverse-proxy", "reverseProxies", i["sendTo.reverseProxy"]) }] : []),
+  ...(i["sendTo.pool"] ? [{ label: `Open ${String(i["sendTo.pool"])}`, to: openAt("/server-pools", "serverPools", i["sendTo.pool"]) }] : []),
   ...(i["sendTo.certificate"] ? [{ label: "Certificate", to: openAt("/certificates", "certificates", i["sendTo.certificate"]) }] : []),
 ];
+
+/** Where a policy sends its traffic, with the settings of the reverse proxy that it names. */
+export function sentTo(c: Config, p: Config["policies"][number]): NonNullable<typeof p.sendTo> | undefined {
+  if (!p.sendTo?.reverseProxy) return p.sendTo;
+  const r = c.reverseProxies?.find((x) => x.name === p.sendTo?.reverseProxy);
+  return { reverseProxy: p.sendTo.reverseProxy, pool: r?.pool, mode: r?.mode || "https", certificate: r?.certificate, hostNames: r?.hostNames, path: r?.path, redirectHttp: r?.redirectHttp };
+}
 
 type Part = {
   key: string;
@@ -107,8 +119,8 @@ type Part = {
   also?: string[];
   /** One of the parts of Way, which share their settings. */
   way?: true;
-  /** A field it does nothing without, and what to say when that is empty. */
-  needs?: [field: string, say: string];
+  /** Fields of which it needs one, and what to say when all are empty. */
+  needs?: [fields: string[], say: string];
   fields: Field[];
   /** Whether it can be added. What has a value shows anyway. */
   fits: (i: Item) => boolean;
@@ -125,7 +137,7 @@ const parts: Part[] = [
     way: true,
     title: "Port forward",
     about: "Destination NAT (DNAT): passes the traffic on to one server inside, at the same or another port. To share it among several servers, or for websites, use a load balancer or the reverse proxy.",
-    needs: ["sendTo.address", "Enter the address of the server, or remove the port forward"],
+    needs: [["sendTo.address"], "Enter the address of the server, or remove the port forward"],
     fits: (i) => forwards(i) && !pooled(i),
     fields: [
       { key: "sendTo.address", label: "Address of the server", net: {}, options: fixedObjects, placeholder: "192.168.1.10" },
@@ -138,7 +150,7 @@ const parts: Part[] = [
     way: true,
     title: "Load balancer",
     about: "Shares connections among the servers of a load balancer and leaves out those that do not work. For websites, the reverse proxy does this too.",
-    needs: ["sendTo.pool", "Choose the load balancer, or remove that part"],
+    needs: [["sendTo.pool"], "Choose the load balancer, or remove that part"],
     fits: (i) => forwards(i) && i.action === "allow" && !i["sendTo.address"],
     start: { "sendTo.mode": "tcp" },
     fields: [
@@ -160,15 +172,16 @@ const parts: Part[] = [
   },
   {
     key: "reverseProxy",
-    also: ["sendTo.pool", ...poolKeys],
+    also: ["sendTo.reverseProxy", "sendTo.pool", ...poolKeys],
     way: true,
     title: "Reverse proxy",
     about: "Answers for websites inside: chooses by host name and path, shows the certificate, and shares the work among the servers of a load balancer.",
-    needs: ["sendTo.pool", "Choose the load balancer with the servers of the website"],
+    needs: [["sendTo.pool", "sendTo.reverseProxy"], "Choose a reverse proxy, or the load balancer with the servers of the website"],
     fits: (i) => forwards(i) && i.action === "allow" && !i["sendTo.address"],
     start: { "sendTo.mode": "https", "sendTo.redirectHttp": true },
     fields: [
-      { ...poolField, label: "Servers (load balancer)" },
+      { key: "sendTo.reverseProxy", label: "Reverse proxy", type: "choice", none: "Only for this policy", options: reverseProxies },
+      { ...poolField, label: "Servers (load balancer)", show: alone },
       {
         key: "sendTo.mode",
         label: "Visitors use",
@@ -177,11 +190,12 @@ const parts: Part[] = [
           { value: "https", label: "HTTPS" },
           { value: "http", label: "HTTP, without encryption" },
         ],
+        show: alone,
       },
-      { ...certificateField, show: (i) => i["sendTo.mode"] === "https" },
-      hostNamesField,
-      { key: "sendTo.path", label: "Only below this path", placeholder: "Every path" },
-      { key: "sendTo.redirectHttp", label: "Send visitors of port 80 to HTTPS", type: "check", show: (i) => i["sendTo.mode"] === "https" },
+      { ...certificateField, show: (i) => alone(i) && i["sendTo.mode"] === "https" },
+      { ...hostNamesField, show: alone },
+      { key: "sendTo.path", label: "Only below this path", placeholder: "Every path", show: alone },
+      { key: "sendTo.redirectHttp", label: "Send visitors of port 80 to HTTPS", type: "check", show: (i) => alone(i) && i["sendTo.mode"] === "https" },
     ],
     links: poolLinks,
   },
@@ -412,7 +426,7 @@ function fitting(i: Item): Item {
   const unfit = parts.filter((p) => no.includes(p.key) || (p.key === "webFirewall" && !asked(i, "https", "http")) || (p.key === "signIn" && !asked(i, "https")));
   // Only for a pool does the firewall answer itself.
   const forwarded = !pooled(i) && !!i["sendTo.address"];
-  return without(i, (k) => k === "ruleSet" || (forwarded && ["mode", "certificate", "hostNames", "path", "redirectHttp"].some((x) => k === `sendTo.${x}`)) || unfit.some((p) => inPart(p, k)) || (k === "logKeyword" && !i.log));
+  return without(i, (k) => k === "ruleSet" || (!alone(i) && (k === "sendTo.pool" || poolKeys.includes(k))) || (forwarded && ["mode", "certificate", "hostNames", "path", "redirectHttp"].some((x) => k === `sendTo.${x}`)) || unfit.some((p) => inPart(p, k)) || (k === "logKeyword" && !i.log));
 }
 
 /** Puts a changed or new policy in its place. old is its name until now, next says where a new one goes. */
@@ -513,7 +527,7 @@ export function PolicyDialog({ title, initial, config, problems = [], path = [],
     const name = naming.name(fitting(now));
     if (!name) return setError("Enter a name");
     if (taken.includes(name)) return setError(`${name} already exists`);
-    const bare = mine.find((p) => p.needs && p.fits(now) && !filled(now[p.needs[0]]));
+    const bare = mine.find((p) => p.needs && p.fits(now) && !p.needs[0].some((k) => filled(now[k])));
     if (bare) return setError(bare.needs![1]);
     setSaving(true);
     try {
@@ -659,7 +673,7 @@ export function PolicyDialog({ title, initial, config, problems = [], path = [],
                   <X size={16} />
                 </IconButton>}
               </div>
-              <div className={grid}>{fields(p.fields)}</div>
+              <div className={p.key === "reverseProxy" ? "grid gap-x-5 gap-y-3 md:grid-cols-2 lg:grid-cols-4" : grid}>{fields(p.fields)}</div>
               {p.about && !website && <p className="mt-2 text-xs text-soft">{p.about}</p>}
               {!p.fits(seen) && <p className="mt-2 text-xs text-warn">This does not go together with the rest of the policy. Remove it, or change what stands above.</p>}
             </section>

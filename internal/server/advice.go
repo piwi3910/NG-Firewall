@@ -106,7 +106,7 @@ func (s *Server) advice(c model.Config, span string, now time.Time) []api.Report
 	whole := lists[1].Total <= len(lists[1].Rows)
 	for _, p := range c.Policies {
 		// The reports know a policy by what it decided, and published services by their own log.
-		if model.Bool(p.Disabled) || p.To == model.Firewall || p.Action == api.PolicyActionContinue || p.Action == api.PolicyActionApply || p.SendTo != nil && model.Str(p.SendTo.Pool) != "" {
+		if model.Bool(p.Disabled) || p.To == model.Firewall || p.Action == api.PolicyActionContinue || p.Action == api.PolicyActionApply || p.SendTo != nil && model.Str(p.SendTo.Pool)+model.Str(p.SendTo.ReverseProxy) != "" {
 			continue
 		}
 		w, seen := used[p.Name]

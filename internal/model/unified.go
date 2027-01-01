@@ -15,6 +15,7 @@ func (v *checker) unified(c Config) {
 	c = withServices(withAddresses(c))
 	zones := byName(c.Zones, func(z api.Zone) string { return z.Name })
 	pools := keys(v, "serverPools", List(c.ServerPools), func(p api.ServerPool) string { return p.Name }, nameRE, nameRule)
+	proxies := v.reverseProxies(c, pools)
 	keys(v, "standards", List(c.Standards), func(s api.Standard) string { return s.Name }, nameRE, nameRule)
 	keys(v, "networkTranslations", List(c.NetworkTranslations), func(s api.NetworkTranslation) string { return s.Name }, nameRE, nameRule)
 	sets := keys(v, "ruleSets", List(c.RuleSets), func(s api.RuleSet) string { return s.Name }, nameRE, nameRule)
@@ -79,7 +80,7 @@ func (v *checker) unified(c Config) {
 		if Str(p.RuleSet) != "" {
 			v.add(where("ruleSet"), "Only the action apply uses a rule set")
 		}
-		v.parts(c, p, pools, profiles, where)
+		v.parts(c, p, pools, proxies, profiles, where)
 		v.appsBefore(c.Policies[:i], p, where)
 	}
 	for _, s := range List(c.RuleSets) {
@@ -100,7 +101,7 @@ func (v *checker) unified(c Config) {
 			}
 			if !slices.ContainsFunc(c.Policies, func(a api.Policy) bool { return a.Action == api.PolicyActionApply && Str(a.RuleSet) == s.Name }) {
 				p.From, p.To = "any", "any" // the rest shows once it is applied
-				v.parts(c, p, pools, profiles, func(f ...string) []string { return inside(append(at(p.Name), f...)...) })
+				v.parts(c, p, pools, proxies, profiles, func(f ...string) []string { return inside(append(at(p.Name), f...)...) })
 			}
 		}
 	}
@@ -112,7 +113,11 @@ func (v *checker) keyword(k *string, path []string) {
 	}
 }
 
-func (v *checker) parts(c Config, p api.Policy, pools map[string]api.ServerPool, profiles map[string]api.WebFirewallProfile, where func(...string) []string) {
+func (v *checker) parts(c Config, p api.Policy, pools map[string]api.ServerPool, proxies map[string]api.ReverseProxy, profiles map[string]api.WebFirewallProfile, where func(...string) []string) {
+	p, where, ok := v.proxied(c, p, proxies, where)
+	if !ok {
+		return
+	}
 	goesOn := p.Action == api.PolicyActionContinue
 	v.keyword(p.LogKeyword, where("logKeyword"))
 	v.guard(p, where)
@@ -390,14 +395,17 @@ func entered(c Config, path []string) []string {
 		case "port":
 			return append(place(name), "services")
 		case "servers", "serverTls", "balance", "sticky", "healthPath", "healthSeconds":
-			if p.SendTo != nil {
-				return append(at("serverPools", Str(p.SendTo.Pool)), rest...)
+			if s := SentTo(c, p); s != nil {
+				return append(at("serverPools", Str(s.Pool)), rest...)
 			}
 		case "protection":
 			if p.WebFirewall != nil && Str(p.WebFirewall.Profile) != "" && len(rest) > 1 && rest[1] != "mode" {
 				return append(at("webFirewall", "profiles", *p.WebFirewall.Profile), rest[1:]...)
 			}
 			return append(append(place(name), "webFirewall"), rest[1:]...)
+		}
+		if p.SendTo != nil && Str(p.SendTo.ReverseProxy) != "" && slices.Contains([]string{"mode", "certificate", "hostNames", "path", "redirectHttp"}, field) {
+			return append(at("reverseProxies", *p.SendTo.ReverseProxy), rest...)
 		}
 		return under(place(name), "sendTo", "mode", "certificate", "hostNames", "path", "redirectHttp")
 	}
