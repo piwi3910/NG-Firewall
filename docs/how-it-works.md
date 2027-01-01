@@ -13,9 +13,9 @@
 | SD-WAN: measuring lines and choosing between them | `internal/sdwan` |
 | Acceleration of connections between sites | `internal/accelerate`, `cmd/ngfw-accelerate` |
 | Signatures of intrusion prevention | `internal/ips` |
-| DNS filter: its settings, screens and health | `internal/dnsfilter` |
+| DNS filter: its settings, zones, what it did, and the screens of Nexora | `internal/dnsfilter` |
 | Malware scanning | `internal/malware`, in the proxy of SSL inspection |
-| AI gateway: its settings, screens, and who asks | `internal/aigateway`, `cmd/ngfw-ai-gateway` |
+| AI gateway: its settings, usage, and who asks | `internal/aigateway`, `cmd/ngfw-ai-gateway` |
 | Clock: receivers, pulses and how chrony is doing | `internal/clock` |
 | SSL inspection (decryption) | `internal/decrypt`, `cmd/ngfw-decrypt` |
 | Ready-made threat lists, early drop and what was blocked | `internal/feeds`, `internal/threats` |

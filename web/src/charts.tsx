@@ -338,6 +338,16 @@ export function Ring({ shares, total, unit, empty }: { shares: Share[]; /** What
   );
 }
 
+/** How full something is, as a flat bar. share goes from 0 to 1. */
+export function Bar({ share, label, color = colors.plain }: { share: number; label: string; color?: string }) {
+  const percent = Math.round(Math.min(1, Math.max(0, share)) * 100);
+  return (
+    <div role="meter" aria-label={label} aria-valuemin={0} aria-valuemax={100} aria-valuenow={percent} className="h-1.5 overflow-hidden rounded-full bg-hover">
+      <div className="h-full rounded-full" style={{ width: `${percent}%`, background: color }} />
+    </div>
+  );
+}
+
 /** A number from 0 to 100 on half a circle. */
 export function Meter({ value, label, color }: { value: number; label: string; color: string }) {
   const long = Math.PI * 40;

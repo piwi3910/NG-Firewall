@@ -14,15 +14,16 @@ You need an account with an API key at a service, or a server of your own.
 
 === "Web interface"
 
-    1. **Apps and modules › AI gateway**: choose **On**, and under **Where it is** the zones that may use it.
-    2. Under **Providers**, press **Add provider** and enter the API key of your account.
-    3. Under **Models**, press **Add model**. Enter the name that programs ask for, and who answers.
-    4. Under **Who may use it**, press **Add profile**. Without further choices it lets everybody in those zones
+    1. **AI gateway › Gateway**: choose **On**, and under **Where it is** the zones that may use it. The page then
+       shows which of the next steps are missing.
+    2. **AI gateway › Providers**: press **Add provider** and enter the API key of your account.
+    3. **AI gateway › Models**: press **Add model**. Enter the name that programs ask for, and who answers.
+    4. **AI gateway › Who may use it**: press **Add profile**. Without further choices it lets everybody in those zones
        use all models.
-    5. Commit. The page then shows the addresses to enter in your programs, usually after one to two minutes.
+    5. Commit. The page **Gateway** then shows the addresses to enter in your programs, usually after one to two minutes.
 
-    ![The page AI gateway](images/gui/ai-gateway/ai.png)
-    ![Adding a provider](images/gui/ai-gateway/ai+anthropic.png)
+    ![The page of the gateway](images/gui/ai-gateway/ai.png)
+    ![Adding a provider](images/gui/ai-gateway/ai-providers+anthropic.png)
 
 === "Command line"
 
@@ -50,6 +51,23 @@ If a program insists on a key, enter any text. The gateway ignores it, because i
 [device](users.md) and the person it belongs to, or who signed in there. Each program can use each model,
 also when the service behind it speaks the other format.
 
+## See who uses it, and what it costs
+
+=== "Web interface"
+
+    **AI gateway › AI usage** shows the cost, tokens and requests over time, by person or device, model and profile, and how much
+    of each budget is left. The card **AI usage** shows the cost on a [dashboard](dashboards.md).
+
+    ![The page AI usage](images/gui/ai-gateway/ai-usage.png)
+
+=== "Command line"
+
+    ```
+    fw> show ai-usage
+    ```
+
+Requests for a model without a known price count as requests and tokens, but not in the cost.
+
 ## Programs that you don't set up
 
 A policy can send requests through the gateway that programs make straight to a service. The program notices
@@ -63,7 +81,7 @@ The firewall has to open these connections. So each device needs its
 
     1. **Protection › SSL inspection**: click **Make the certificate** and install it on the devices. Then choose
        **Check certificates only**, or open more if you like.
-    2. **Apps and modules › AI gateway**: under **Programs that are not set up**, choose **Through the gateway** for the
+    2. **AI gateway › Gateway**: under **Programs that are not set up**, choose **Through the gateway** for the
        policy of these devices. In the policy itself it is the part **AI gateway**.
     3. Commit.
 
@@ -99,10 +117,10 @@ The first profile that fits decides, from top to bottom. If none fits, the gatew
 
 === "Web interface"
 
-    1. **Apps and modules › AI gateway**: under **Who may use it**, press **Add profile**.
+    1. **AI gateway › Who may use it**: press **Add profile**.
     2. Choose users, groups or devices, the models and the budget. Drag the profile above those it should come before.
 
-    ![A profile with a budget](images/gui/ai-gateway/ai+children.png)
+    ![A profile with a budget](images/gui/ai-gateway/ai-profiles+children.png)
 
 === "Command line"
 
@@ -126,10 +144,10 @@ service then gets `[email 1]` instead of the address.
 
 === "Web interface"
 
-    1. **Apps and modules › AI gateway**: under **Who may use it**, edit the profile.
+    1. **AI gateway › Who may use it**: edit the profile.
     2. Under **Remove from requests**, choose what the services must not get.
 
-    ![A profile that removes personal data](images/gui/ai-gateway/ai+careful.png)
+    ![A profile that removes personal data](images/gui/ai-gateway/ai-profiles+careful.png)
 
 === "Command line"
 
@@ -151,11 +169,12 @@ A model can have several targets. The next one is used when the one before it fa
 
 === "Web interface"
 
-    1. **Apps and modules › AI gateway**: under **Providers**, add one of the type **Another one, or a server of your own**
+    1. **AI gateway › Providers**: add one of the type **Another one, or a server of your own**
        with its address.
-    2. Under **Models**, add both to **Answered by**, in the order you want.
+    2. **AI gateway › Models**: add both to **Answered by**, in the order you want. The names of the models at a server of
+       your own are suggested, if it needs no key and the provider is committed.
 
-    ![A model with a second choice](images/gui/ai-gateway/ai+chat.png)
+    ![A model with a second choice](images/gui/ai-gateway/ai-models+chat.png)
 
 === "Command line"
 
@@ -169,7 +188,7 @@ A model can have several targets. The next one is used when the one before it fa
 ## Good to know
 
 - It is [Fast LLM Proxy](https://github.com/azrtydxb/Fastllm-proxy) in a container, a
-  [module](modules.md). The page shows its screens with the usage of each person and device.
+  [module](modules.md). The firewall sets it up and shows what it counts, so you never need its own screens.
 - Questions and answers are never stored, only how much was used, when, by whom and with which model.
 - Programs speak to the gateway without encryption, so choose only zones you trust. The firewall speaks
   to the services with encryption.

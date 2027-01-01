@@ -2068,6 +2068,51 @@ func (e DnsListKind) Valid() bool {
 	}
 }
 
+// Defines values for DnsRange.
+const (
+	DnsRangeDay  DnsRange = "day"
+	DnsRangeHour DnsRange = "hour"
+	DnsRangeWeek DnsRange = "week"
+)
+
+// Valid indicates whether the value is a known member of the DnsRange enum.
+func (e DnsRange) Valid() bool {
+	switch e {
+	case DnsRangeDay:
+		return true
+	case DnsRangeHour:
+		return true
+	case DnsRangeWeek:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for DnsResult.
+const (
+	DnsResultAnswered DnsResult = "answered"
+	DnsResultBlocked  DnsResult = "blocked"
+	DnsResultChanged  DnsResult = "changed"
+	DnsResultFailed   DnsResult = "failed"
+)
+
+// Valid indicates whether the value is a known member of the DnsResult enum.
+func (e DnsResult) Valid() bool {
+	switch e {
+	case DnsResultAnswered:
+		return true
+	case DnsResultBlocked:
+		return true
+	case DnsResultChanged:
+		return true
+	case DnsResultFailed:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for DnsRewriteType.
 const (
 	DnsRewriteTypeA     DnsRewriteType = "A"
@@ -2128,6 +2173,30 @@ func (e DnsUpstreamProtocol) Valid() bool {
 	case DnsUpstreamProtocolTcp:
 		return true
 	case DnsUpstreamProtocolUdp:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for DnsZoneStatusKind.
+const (
+	DnsZoneStatusKindBlockList DnsZoneStatusKind = "block-list"
+	DnsZoneStatusKindCatalog   DnsZoneStatusKind = "catalog"
+	DnsZoneStatusKindPrimary   DnsZoneStatusKind = "primary"
+	DnsZoneStatusKindSecondary DnsZoneStatusKind = "secondary"
+)
+
+// Valid indicates whether the value is a known member of the DnsZoneStatusKind enum.
+func (e DnsZoneStatusKind) Valid() bool {
+	switch e {
+	case DnsZoneStatusKindBlockList:
+		return true
+	case DnsZoneStatusKindCatalog:
+		return true
+	case DnsZoneStatusKindPrimary:
+		return true
+	case DnsZoneStatusKindSecondary:
 		return true
 	default:
 		return false
@@ -5353,6 +5422,30 @@ func (e DownloadDecryptionAuthorityParamsFormat) Valid() bool {
 	}
 }
 
+// Defines values for RunDnsZoneActionParamsAction.
+const (
+	RunDnsZoneActionParamsActionMainKeyKnown RunDnsZoneActionParamsAction = "main-key-known"
+	RunDnsZoneActionParamsActionRefresh      RunDnsZoneActionParamsAction = "refresh"
+	RunDnsZoneActionParamsActionRenewKey     RunDnsZoneActionParamsAction = "renew-key"
+	RunDnsZoneActionParamsActionRenewMainKey RunDnsZoneActionParamsAction = "renew-main-key"
+)
+
+// Valid indicates whether the value is a known member of the RunDnsZoneActionParamsAction enum.
+func (e RunDnsZoneActionParamsAction) Valid() bool {
+	switch e {
+	case RunDnsZoneActionParamsActionMainKeyKnown:
+		return true
+	case RunDnsZoneActionParamsActionRefresh:
+		return true
+	case RunDnsZoneActionParamsActionRenewKey:
+		return true
+	case RunDnsZoneActionParamsActionRenewMainKey:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for CapturePacketsParamsFormat.
 const (
 	CapturePacketsParamsFormatPcap CapturePacketsParamsFormat = "pcap"
@@ -5661,6 +5754,21 @@ type AiBudget struct {
 // AiBudgetPeriod How often it starts again. Empty means each month
 type AiBudgetPeriod string
 
+// AiBudgetStatus defines model for AiBudgetStatus.
+type AiBudgetStatus struct {
+	// Dollars Most US dollars
+	Dollars     *float64 `json:"dollars,omitempty"`
+	DollarsUsed float64  `json:"dollarsUsed"`
+	Profile     string   `json:"profile"`
+
+	// Since Start of this period
+	Since time.Time `json:"since"`
+
+	// Tokens Most tokens
+	Tokens     *int64 `json:"tokens,omitempty"`
+	TokensUsed int64  `json:"tokensUsed"`
+}
+
 // AiGateway One address on this firewall for programs that use AI services, such as Claude Code or your
 // own scripts. The firewall keeps the keys, and profiles say who may use which model and how much
 type AiGateway struct {
@@ -5793,6 +5901,50 @@ type AiProvider struct {
 
 // AiProviderType The service. Choose other for a server of your own or another service that understands the OpenAI format, such as Ollama or vLLM
 type AiProviderType string
+
+// AiUsage defines model for AiUsage.
+type AiUsage struct {
+	Budgets []AiBudgetStatus `json:"budgets"`
+	Dollars []float64        `json:"dollars"`
+
+	// Failed Requests that a service could not answer
+	Failed []float64 `json:"failed"`
+
+	// From Time of the first value
+	From time.Time `json:"from"`
+
+	// Milliseconds Time until half of the answers were complete. -1 where there were none
+	Milliseconds []float64 `json:"milliseconds"`
+	Models       []AiUsed  `json:"models"`
+
+	// People People and devices
+	People   []AiUsed `json:"people"`
+	Profiles []AiUsed `json:"profiles"`
+
+	// Refused Requests over a limit, or that no profile allows
+	Refused []float64 `json:"refused"`
+
+	// Requests Requests that got an answer in each step
+	Requests     []float64 `json:"requests"`
+	StepSeconds  int       `json:"stepSeconds"`
+	Tokens       []float64 `json:"tokens"`
+	Total        AiUsed    `json:"total"`
+	TotalFailed  int64     `json:"totalFailed"`
+	TotalRefused int64     `json:"totalRefused"`
+
+	// Unpriced Requests whose price is not known
+	Unpriced int64 `json:"unpriced"`
+}
+
+// AiUsed defines model for AiUsed.
+type AiUsed struct {
+	// Dollars Without requests whose price is not known
+	Dollars      float64 `json:"dollars"`
+	InputTokens  int64   `json:"inputTokens"`
+	Key          string  `json:"key"`
+	OutputTokens int64   `json:"outputTokens"`
+	Requests     int64   `json:"requests"`
+}
 
 // AlertEvent defines model for AlertEvent.
 type AlertEvent struct {
@@ -7068,7 +7220,7 @@ type Config struct {
 	// DnsAccounts Access to the DNS provider of your domains
 	DnsAccounts *[]DnsAccount `json:"dnsAccounts,omitempty"`
 
-	// DnsFilter DNS filtering for the zones with dns access. The screens of the filter change the same settings
+	// DnsFilter DNS filtering for the zones with dns access. The own screens of Nexora change the same settings
 	DnsFilter *DnsFilter `json:"dnsFilter,omitempty"`
 
 	// DynamicDns Names on the internet that follow the address of this firewall
@@ -7631,6 +7783,15 @@ type ConversationInfo struct {
 	User      string    `json:"user"`
 }
 
+// Counted defines model for Counted.
+type Counted struct {
+	Count int64  `json:"count"`
+	Key   string `json:"key"`
+
+	// Name Name for people, if it has one
+	Name *string `json:"name,omitempty"`
+}
+
 // Country Two letters of a country (ISO 3166)
 type Country string
 
@@ -8163,6 +8324,39 @@ type DnsAccountSetting struct {
 	Value *string `json:"value,omitempty"`
 }
 
+// DnsActivity defines model for DnsActivity.
+type DnsActivity struct {
+	// Blocked Blocked ones among them
+	Blocked      []float64 `json:"blocked"`
+	BlockedNames []Counted `json:"blockedNames"`
+
+	// Cached Share that was answered from memory, from 0 to 1. -1 where nobody asked
+	Cached []float64 `json:"cached"`
+
+	// Categories Categories that blocked most
+	Categories []Counted `json:"categories"`
+
+	// Devices Devices that asked most
+	Devices []Counted `json:"devices"`
+
+	// From Time of the first value
+	From time.Time `json:"from"`
+
+	// Milliseconds Time until half of the answers were there. -1 where nobody asked
+	Milliseconds []float64 `json:"milliseconds"`
+
+	// Names Names that were asked for most
+	Names []Counted `json:"names"`
+
+	// Questions Questions in each step
+	Questions []float64 `json:"questions"`
+
+	// StepSeconds Time between two values
+	StepSeconds    int   `json:"stepSeconds"`
+	TotalBlocked   int64 `json:"totalBlocked"`
+	TotalQuestions int64 `json:"totalQuestions"`
+}
+
 // DnsCategory defines model for DnsCategory.
 type DnsCategory struct {
 	// For Block it for everyone, or only for groups that name it
@@ -8183,7 +8377,15 @@ type DnsCategory struct {
 // DnsCategoryFor Block it for everyone, or only for groups that name it
 type DnsCategoryFor string
 
-// DnsFilter DNS filtering for the zones with dns access. The screens of the filter change the same settings
+// DnsCategoryStatus defines model for DnsCategoryStatus.
+type DnsCategoryStatus struct {
+	Description string          `json:"description"`
+	Lists       []DnsListStatus `json:"lists"`
+	Name        string          `json:"name"`
+	Title       string          `json:"title"`
+}
+
+// DnsFilter DNS filtering for the zones with dns access. The own screens of Nexora change the same settings
 type DnsFilter struct {
 	// AcceptTerms Accept the terms of lists that are only free for non-commercial use. Some categories need it
 	AcceptTerms *bool `json:"acceptTerms,omitempty"`
@@ -8246,7 +8448,7 @@ type DnsFilterStatus struct {
 	// Filtering Whether names are filtered now. Otherwise the firewall answers without a filter
 	Filtering bool `json:"filtering"`
 
-	// Screens Whether the screens of the filter answer
+	// Screens Whether the own screens of Nexora answer
 	Screens bool `json:"screens"`
 
 	// Settled Whether the filter uses the settings of the running configuration
@@ -8392,6 +8594,40 @@ type DnsList struct {
 // DnsListKind What to do with the names in it
 type DnsListKind string
 
+// DnsListStatus defines model for DnsListStatus.
+type DnsListStatus struct {
+	Credit *string `json:"credit,omitempty"`
+
+	// Entries Names on it
+	Entries int `json:"entries"`
+
+	// Error What went wrong with the last download
+	Error      *string `json:"error,omitempty"`
+	License    *string `json:"license,omitempty"`
+	LicenseUrl *string `json:"licenseUrl,omitempty"`
+
+	// Name Its name, which the sources of a category take too
+	Name string `json:"name"`
+
+	// NotCommercial Only free for non-commercial use
+	NotCommercial *bool   `json:"notCommercial,omitempty"`
+	Notice        *string `json:"notice,omitempty"`
+	Title         string  `json:"title"`
+
+	// Updated Last download that worked
+	Updated *time.Time `json:"updated,omitempty"`
+	Url     *string    `json:"url,omitempty"`
+	Used    bool       `json:"used"`
+}
+
+// DnsListsStatus defines model for DnsListsStatus.
+type DnsListsStatus struct {
+	Categories []DnsCategoryStatus `json:"categories"`
+
+	// Lists Lists of your own
+	Lists []DnsListStatus `json:"lists"`
+}
+
 // DnsOption defines model for DnsOption.
 type DnsOption struct {
 	// Name Name of the setting, such as resolver.cache_min_ttl
@@ -8430,6 +8666,56 @@ type DnsProviderSetting struct {
 	Required *bool  `json:"required,omitempty"`
 	Secret   *bool  `json:"secret,omitempty"`
 }
+
+// DnsQuestion defines model for DnsQuestion.
+type DnsQuestion struct {
+	// By What decided, such as the name of a list or of a zone
+	By *string `json:"by,omitempty"`
+
+	// Cached Whether the answer was in memory
+	Cached   bool    `json:"cached"`
+	Category *string `json:"category,omitempty"`
+
+	// Code Code of the answer, such as NOERROR
+	Code string `json:"code"`
+
+	// Device Its address
+	Device     string  `json:"device"`
+	DeviceName *string `json:"deviceName,omitempty"`
+
+	// Group The group of the device
+	Group        *string `json:"group,omitempty"`
+	Milliseconds float64 `json:"milliseconds"`
+
+	// Name Name it asked for
+	Name string `json:"name"`
+
+	// Result changed means that the filter gave another answer than the real one. failed means that there was no answer
+	Result DnsResult `json:"result"`
+
+	// Rule The name on the list
+	Rule *string `json:"rule,omitempty"`
+
+	// Server Server that answered
+	Server *string   `json:"server,omitempty"`
+	Time   time.Time `json:"time"`
+
+	// Type Kind of record, such as A or AAAA
+	Type string `json:"type"`
+}
+
+// DnsQuestions defines model for DnsQuestions.
+type DnsQuestions struct {
+	// Next For the next page. Missing at the end
+	Next      *string       `json:"next,omitempty"`
+	Questions []DnsQuestion `json:"questions"`
+}
+
+// DnsRange defines model for DnsRange.
+type DnsRange string
+
+// DnsResult changed means that the filter gave another answer than the real one. failed means that there was no answer
+type DnsResult string
 
 // DnsRewrite defines model for DnsRewrite.
 type DnsRewrite struct {
@@ -8511,6 +8797,62 @@ type DnsUpstream struct {
 
 // DnsUpstreamProtocol How to ask it. dot is DNS over TLS, doh is DNS over HTTPS
 type DnsUpstreamProtocol string
+
+// DnsZoneKey defines model for DnsZoneKey.
+type DnsZoneKey struct {
+	// Main Whether the domain above has to know it
+	Main bool `json:"main"`
+
+	// State published, active, retired or removed
+	State string `json:"state"`
+
+	// Tag Number of the key
+	Tag int `json:"tag"`
+
+	// Waiting Whether it waits until the domain above knows it
+	Waiting bool `json:"waiting"`
+}
+
+// DnsZoneStatus defines model for DnsZoneStatus.
+type DnsZoneStatus struct {
+	// Ds Records that the domain above needs for the signatures
+	Ds    *[]string `json:"ds,omitempty"`
+	Error *string   `json:"error,omitempty"`
+
+	// Expired Whether it is too old, so that nobody gets an answer from it
+	Expired *bool `json:"expired,omitempty"`
+
+	// Hits Questions that a block list answered
+	Hits *int64            `json:"hits,omitempty"`
+	Keys *[]DnsZoneKey     `json:"keys,omitempty"`
+	Kind DnsZoneStatusKind `json:"kind"`
+
+	// Members Zones in a catalog
+	Members *[]string `json:"members,omitempty"`
+	Name    string    `json:"name"`
+
+	// Records Names in a block list
+	Records *int64 `json:"records,omitempty"`
+	Serial  *int64 `json:"serial,omitempty"`
+	Signed  *bool  `json:"signed,omitempty"`
+
+	// Updated Last time it came from its other server
+	Updated *time.Time `json:"updated,omitempty"`
+
+	// View Name of the view, if it is one
+	View *string `json:"view,omitempty"`
+
+	// Waiting A view that is not served yet
+	Waiting *bool `json:"waiting,omitempty"`
+}
+
+// DnsZoneStatusKind defines model for DnsZoneStatus.Kind.
+type DnsZoneStatusKind string
+
+// DnsZonesStatus defines model for DnsZonesStatus.
+type DnsZonesStatus struct {
+	Zones []DnsZoneStatus `json:"zones"`
+}
 
 // Draft defines model for Draft.
 type Draft struct {
@@ -14622,6 +14964,12 @@ type GetTrafficReportParams struct {
 	Limit *int `form:"limit,omitempty" json:"limit,omitempty"`
 }
 
+// GetAiUsageParams defines parameters for GetAiUsage.
+type GetAiUsageParams struct {
+	// Range How far back, a day unless you say otherwise
+	Range *HistoryRange `form:"range,omitempty" json:"range,omitempty"`
+}
+
 // UnblockSenderParams defines parameters for UnblockSender.
 type UnblockSenderParams struct {
 	// Address Its address, or the network in the list
@@ -14660,6 +15008,37 @@ type GetDeviceFlowsParams struct {
 	// Device Hardware address or IP address of the device
 	Device string `form:"device" json:"device"`
 }
+
+// GetDnsActivityParams defines parameters for GetDnsActivity.
+type GetDnsActivityParams struct {
+	// Range How far back, an hour unless you say otherwise
+	Range *DnsRange `form:"range,omitempty" json:"range,omitempty"`
+}
+
+// GetDnsQuestionsParams defines parameters for GetDnsQuestions.
+type GetDnsQuestionsParams struct {
+	// Device Only questions of this address
+	Device *string `form:"device,omitempty" json:"device,omitempty"`
+
+	// Name Only names with this in them
+	Name *string `form:"name,omitempty" json:"name,omitempty"`
+
+	// Result Only questions that ended like this
+	Result *DnsResult `form:"result,omitempty" json:"result,omitempty"`
+
+	// Category Only what this category blocked
+	Category *string `form:"category,omitempty" json:"category,omitempty"`
+
+	// Range How far back, a day unless you say otherwise
+	Range *DnsRange `form:"range,omitempty" json:"range,omitempty"`
+	Limit *int      `form:"limit,omitempty" json:"limit,omitempty"`
+
+	// After For the next page, what the answer before gave as next
+	After *string `form:"after,omitempty" json:"after,omitempty"`
+}
+
+// RunDnsZoneActionParamsAction defines parameters for RunDnsZoneAction.
+type RunDnsZoneActionParamsAction string
 
 // DeleteDnsFindParams defines parameters for DeleteDnsFind.
 type DeleteDnsFindParams struct {
@@ -15888,6 +16267,18 @@ type ClientInterface interface {
 	// Corresponds with GET /status/ai-gateway (the `GetAiGatewayStatus` operationId).
 	GetAiGatewayStatus(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error)
 
+	// GetAiProviderModels Models that a server of your own offers
+	//
+	// The running configuration must have the provider. Services on the internet only tell this to who has a key, so it works for servers that need none.
+	//
+	// Corresponds with GET /status/ai-gateway/providers/{name}/models (the `GetAiProviderModels` operationId).
+	GetAiProviderModels(ctx context.Context, name string, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// GetAiUsage What the AI gateway was used for, by whom and what it cost
+	//
+	// Corresponds with GET /status/ai-gateway/usage (the `GetAiUsage` operationId).
+	GetAiUsage(ctx context.Context, params *GetAiUsageParams, reqEditors ...RequestEditorFn) (*http.Response, error)
+
 	// GetAlerts Recent events, newest first
 	//
 	// Corresponds with GET /status/alerts (the `GetAlerts` operationId).
@@ -16077,6 +16468,36 @@ type ClientInterface interface {
 	//
 	// Corresponds with GET /status/dns-filter (the `GetDnsFilterStatus` operationId).
 	GetDnsFilterStatus(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// GetDnsActivity How many names devices asked for, what was blocked, and who asked most
+	//
+	// Corresponds with GET /status/dns-filter/activity (the `GetDnsActivity` operationId).
+	GetDnsActivity(ctx context.Context, params *GetDnsActivityParams, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// GetDnsLists Categories of the DNS filter with their lists, and how the download of each list went
+	//
+	// Corresponds with GET /status/dns-filter/lists (the `GetDnsLists` operationId).
+	GetDnsLists(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// RefreshDnsList Download a list of the DNS filter now
+	//
+	// Corresponds with POST /status/dns-filter/lists/{name}/refresh (the `RefreshDnsList` operationId).
+	RefreshDnsList(ctx context.Context, name string, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// GetDnsQuestions Names that devices asked for, the newest first
+	//
+	// Corresponds with GET /status/dns-filter/questions (the `GetDnsQuestions` operationId).
+	GetDnsQuestions(ctx context.Context, params *GetDnsQuestionsParams, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// GetDnsZones How the zones are that the DNS filter answers for
+	//
+	// Corresponds with GET /status/dns-filter/zones (the `GetDnsZones` operationId).
+	GetDnsZones(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// RunDnsZoneAction Do something with a zone now
+	//
+	// Corresponds with POST /status/dns-filter/zones/{name}/{action} (the `RunDnsZoneAction` operationId).
+	RunDnsZoneAction(ctx context.Context, name string, action RunDnsZoneActionParamsAction, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// DeleteDnsFind Forget something suspicious
 	//
@@ -18781,6 +19202,38 @@ func (c *Client) GetAiGatewayStatus(ctx context.Context, reqEditors ...RequestEd
 	return c.Client.Do(req)
 }
 
+// GetAiProviderModels Models that a server of your own offers
+//
+// The running configuration must have the provider. Services on the internet only tell this to who has a key, so it works for servers that need none.
+//
+// Corresponds with GET /status/ai-gateway/providers/{name}/models (the `GetAiProviderModels` operationId).
+func (c *Client) GetAiProviderModels(ctx context.Context, name string, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewGetAiProviderModelsRequest(c.Server, name)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// GetAiUsage What the AI gateway was used for, by whom and what it cost
+//
+// Corresponds with GET /status/ai-gateway/usage (the `GetAiUsage` operationId).
+func (c *Client) GetAiUsage(ctx context.Context, params *GetAiUsageParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewGetAiUsageRequest(c.Server, params)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
 // GetAlerts Recent events, newest first
 //
 // Corresponds with GET /status/alerts (the `GetAlerts` operationId).
@@ -19271,6 +19724,96 @@ func (c *Client) GetDeviceFlows(ctx context.Context, params *GetDeviceFlowsParam
 // Corresponds with GET /status/dns-filter (the `GetDnsFilterStatus` operationId).
 func (c *Client) GetDnsFilterStatus(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	req, err := NewGetDnsFilterStatusRequest(c.Server)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// GetDnsActivity How many names devices asked for, what was blocked, and who asked most
+//
+// Corresponds with GET /status/dns-filter/activity (the `GetDnsActivity` operationId).
+func (c *Client) GetDnsActivity(ctx context.Context, params *GetDnsActivityParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewGetDnsActivityRequest(c.Server, params)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// GetDnsLists Categories of the DNS filter with their lists, and how the download of each list went
+//
+// Corresponds with GET /status/dns-filter/lists (the `GetDnsLists` operationId).
+func (c *Client) GetDnsLists(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewGetDnsListsRequest(c.Server)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// RefreshDnsList Download a list of the DNS filter now
+//
+// Corresponds with POST /status/dns-filter/lists/{name}/refresh (the `RefreshDnsList` operationId).
+func (c *Client) RefreshDnsList(ctx context.Context, name string, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewRefreshDnsListRequest(c.Server, name)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// GetDnsQuestions Names that devices asked for, the newest first
+//
+// Corresponds with GET /status/dns-filter/questions (the `GetDnsQuestions` operationId).
+func (c *Client) GetDnsQuestions(ctx context.Context, params *GetDnsQuestionsParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewGetDnsQuestionsRequest(c.Server, params)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// GetDnsZones How the zones are that the DNS filter answers for
+//
+// Corresponds with GET /status/dns-filter/zones (the `GetDnsZones` operationId).
+func (c *Client) GetDnsZones(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewGetDnsZonesRequest(c.Server)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// RunDnsZoneAction Do something with a zone now
+//
+// Corresponds with POST /status/dns-filter/zones/{name}/{action} (the `RunDnsZoneAction` operationId).
+func (c *Client) RunDnsZoneAction(ctx context.Context, name string, action RunDnsZoneActionParamsAction, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewRunDnsZoneActionRequest(c.Server, name, action)
 	if err != nil {
 		return nil, err
 	}
@@ -24214,6 +24757,94 @@ func NewGetAiGatewayStatusRequest(server string) (*http.Request, error) {
 	return req, nil
 }
 
+// NewGetAiProviderModelsRequest constructs an http.Request for the GetAiProviderModels method
+func NewGetAiProviderModelsRequest(server string, name string) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "name", name, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/status/ai-gateway/providers/" + pathParam0 + "/models"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewGetAiUsageRequest constructs an http.Request for the GetAiUsage method
+func NewGetAiUsageRequest(server string, params *GetAiUsageParams) (*http.Request, error) {
+	var err error
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/status/ai-gateway/usage"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	if params != nil {
+		// queryValues collects non-styled parameters (passthrough, JSON)
+		// that are safe to round-trip through url.Values.Encode().
+		queryValues := queryURL.Query()
+		// rawQueryFragments collects pre-encoded query fragments from
+		// styled parameters, preserving literal commas as delimiters
+		// per the OpenAPI spec (e.g. "color=blue,black,brown").
+		var rawQueryFragments []string
+
+		if params.Range != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "range", *params.Range, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if encoded := queryValues.Encode(); encoded != "" {
+			rawQueryFragments = append(rawQueryFragments, encoded)
+		}
+		queryURL.RawQuery = strings.Join(rawQueryFragments, "&")
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
 // NewGetAlertsRequest constructs an http.Request for the GetAlerts method
 func NewGetAlertsRequest(server string) (*http.Request, error) {
 	var err error
@@ -25229,6 +25860,315 @@ func NewGetDnsFilterStatusRequest(server string) (*http.Request, error) {
 	}
 
 	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewGetDnsActivityRequest constructs an http.Request for the GetDnsActivity method
+func NewGetDnsActivityRequest(server string, params *GetDnsActivityParams) (*http.Request, error) {
+	var err error
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/status/dns-filter/activity"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	if params != nil {
+		// queryValues collects non-styled parameters (passthrough, JSON)
+		// that are safe to round-trip through url.Values.Encode().
+		queryValues := queryURL.Query()
+		// rawQueryFragments collects pre-encoded query fragments from
+		// styled parameters, preserving literal commas as delimiters
+		// per the OpenAPI spec (e.g. "color=blue,black,brown").
+		var rawQueryFragments []string
+
+		if params.Range != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "range", *params.Range, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if encoded := queryValues.Encode(); encoded != "" {
+			rawQueryFragments = append(rawQueryFragments, encoded)
+		}
+		queryURL.RawQuery = strings.Join(rawQueryFragments, "&")
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewGetDnsListsRequest constructs an http.Request for the GetDnsLists method
+func NewGetDnsListsRequest(server string) (*http.Request, error) {
+	var err error
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/status/dns-filter/lists"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewRefreshDnsListRequest constructs an http.Request for the RefreshDnsList method
+func NewRefreshDnsListRequest(server string, name string) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "name", name, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/status/dns-filter/lists/" + pathParam0 + "/refresh"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPost, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewGetDnsQuestionsRequest constructs an http.Request for the GetDnsQuestions method
+func NewGetDnsQuestionsRequest(server string, params *GetDnsQuestionsParams) (*http.Request, error) {
+	var err error
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/status/dns-filter/questions"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	if params != nil {
+		// queryValues collects non-styled parameters (passthrough, JSON)
+		// that are safe to round-trip through url.Values.Encode().
+		queryValues := queryURL.Query()
+		// rawQueryFragments collects pre-encoded query fragments from
+		// styled parameters, preserving literal commas as delimiters
+		// per the OpenAPI spec (e.g. "color=blue,black,brown").
+		var rawQueryFragments []string
+
+		if params.Device != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "device", *params.Device, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.Name != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "name", *params.Name, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.Result != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "result", *params.Result, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.Category != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "category", *params.Category, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.Range != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "range", *params.Range, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.Limit != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "limit", *params.Limit, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "integer", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.After != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "after", *params.After, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if encoded := queryValues.Encode(); encoded != "" {
+			rawQueryFragments = append(rawQueryFragments, encoded)
+		}
+		queryURL.RawQuery = strings.Join(rawQueryFragments, "&")
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewGetDnsZonesRequest constructs an http.Request for the GetDnsZones method
+func NewGetDnsZonesRequest(server string) (*http.Request, error) {
+	var err error
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/status/dns-filter/zones"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewRunDnsZoneActionRequest constructs an http.Request for the RunDnsZoneAction method
+func NewRunDnsZoneActionRequest(server string, name string, action RunDnsZoneActionParamsAction) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "name", name, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	var pathParam1 string
+
+	pathParam1, err = runtime.StyleParamWithOptions("simple", false, "action", action, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/status/dns-filter/zones/" + pathParam0 + "/" + pathParam1
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPost, queryURL.String(), nil)
 	if err != nil {
 		return nil, err
 	}
@@ -29057,6 +29997,22 @@ type ClientWithResponsesInterface interface {
 	// Corresponds with GET /status/ai-gateway (the `GetAiGatewayStatus` operationId).
 	GetAiGatewayStatusWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*GetAiGatewayStatusResponse, error)
 
+	// GetAiProviderModelsWithResponse Models that a server of your own offers
+	//
+	// The running configuration must have the provider. Services on the internet only tell this to who has a key, so it works for servers that need none.
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with GET /status/ai-gateway/providers/{name}/models (the `GetAiProviderModels` operationId).
+	GetAiProviderModelsWithResponse(ctx context.Context, name string, reqEditors ...RequestEditorFn) (*GetAiProviderModelsResponse, error)
+
+	// GetAiUsageWithResponse What the AI gateway was used for, by whom and what it cost
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with GET /status/ai-gateway/usage (the `GetAiUsage` operationId).
+	GetAiUsageWithResponse(ctx context.Context, params *GetAiUsageParams, reqEditors ...RequestEditorFn) (*GetAiUsageResponse, error)
+
 	// GetAlertsWithResponse Recent events, newest first
 	//
 	// Returns a wrapper object for the known response body format(s).
@@ -29304,6 +30260,48 @@ type ClientWithResponsesInterface interface {
 	//
 	// Corresponds with GET /status/dns-filter (the `GetDnsFilterStatus` operationId).
 	GetDnsFilterStatusWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*GetDnsFilterStatusResponse, error)
+
+	// GetDnsActivityWithResponse How many names devices asked for, what was blocked, and who asked most
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with GET /status/dns-filter/activity (the `GetDnsActivity` operationId).
+	GetDnsActivityWithResponse(ctx context.Context, params *GetDnsActivityParams, reqEditors ...RequestEditorFn) (*GetDnsActivityResponse, error)
+
+	// GetDnsListsWithResponse Categories of the DNS filter with their lists, and how the download of each list went
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with GET /status/dns-filter/lists (the `GetDnsLists` operationId).
+	GetDnsListsWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*GetDnsListsResponse, error)
+
+	// RefreshDnsListWithResponse Download a list of the DNS filter now
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /status/dns-filter/lists/{name}/refresh (the `RefreshDnsList` operationId).
+	RefreshDnsListWithResponse(ctx context.Context, name string, reqEditors ...RequestEditorFn) (*RefreshDnsListResponse, error)
+
+	// GetDnsQuestionsWithResponse Names that devices asked for, the newest first
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with GET /status/dns-filter/questions (the `GetDnsQuestions` operationId).
+	GetDnsQuestionsWithResponse(ctx context.Context, params *GetDnsQuestionsParams, reqEditors ...RequestEditorFn) (*GetDnsQuestionsResponse, error)
+
+	// GetDnsZonesWithResponse How the zones are that the DNS filter answers for
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with GET /status/dns-filter/zones (the `GetDnsZones` operationId).
+	GetDnsZonesWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*GetDnsZonesResponse, error)
+
+	// RunDnsZoneActionWithResponse Do something with a zone now
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /status/dns-filter/zones/{name}/{action} (the `RunDnsZoneAction` operationId).
+	RunDnsZoneActionWithResponse(ctx context.Context, name string, action RunDnsZoneActionParamsAction, reqEditors ...RequestEditorFn) (*RunDnsZoneActionResponse, error)
 
 	// DeleteDnsFindWithResponse Forget something suspicious
 	//
@@ -33929,6 +34927,102 @@ func (r GetAiGatewayStatusResponse) ContentType() string {
 	return ""
 }
 
+type GetAiProviderModelsResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *[]string
+	// JSONDefault the response for an HTTP default `application/json` response
+	JSONDefault *Error
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r GetAiProviderModelsResponse) GetJSON200() *[]string {
+	return r.JSON200
+}
+
+// GetJSONDefault returns the response for an HTTP default `application/json` response
+func (r GetAiProviderModelsResponse) GetJSONDefault() *Error {
+	return r.JSONDefault
+}
+
+// GetBody returns the raw response body bytes
+func (r GetAiProviderModelsResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r GetAiProviderModelsResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r GetAiProviderModelsResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r GetAiProviderModelsResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type GetAiUsageResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *AiUsage
+	// JSONDefault the response for an HTTP default `application/json` response
+	JSONDefault *Error
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r GetAiUsageResponse) GetJSON200() *AiUsage {
+	return r.JSON200
+}
+
+// GetJSONDefault returns the response for an HTTP default `application/json` response
+func (r GetAiUsageResponse) GetJSONDefault() *Error {
+	return r.JSONDefault
+}
+
+// GetBody returns the raw response body bytes
+func (r GetAiUsageResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r GetAiUsageResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r GetAiUsageResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r GetAiUsageResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
 type GetAlertsResponse struct {
 	Body         []byte
 	HTTPResponse *http.Response
@@ -35293,6 +36387,280 @@ func (r GetDnsFilterStatusResponse) StatusCode() int {
 
 // ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
 func (r GetDnsFilterStatusResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type GetDnsActivityResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *DnsActivity
+	// JSONDefault the response for an HTTP default `application/json` response
+	JSONDefault *Error
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r GetDnsActivityResponse) GetJSON200() *DnsActivity {
+	return r.JSON200
+}
+
+// GetJSONDefault returns the response for an HTTP default `application/json` response
+func (r GetDnsActivityResponse) GetJSONDefault() *Error {
+	return r.JSONDefault
+}
+
+// GetBody returns the raw response body bytes
+func (r GetDnsActivityResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r GetDnsActivityResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r GetDnsActivityResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r GetDnsActivityResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type GetDnsListsResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *DnsListsStatus
+	// JSONDefault the response for an HTTP default `application/json` response
+	JSONDefault *Error
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r GetDnsListsResponse) GetJSON200() *DnsListsStatus {
+	return r.JSON200
+}
+
+// GetJSONDefault returns the response for an HTTP default `application/json` response
+func (r GetDnsListsResponse) GetJSONDefault() *Error {
+	return r.JSONDefault
+}
+
+// GetBody returns the raw response body bytes
+func (r GetDnsListsResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r GetDnsListsResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r GetDnsListsResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r GetDnsListsResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type RefreshDnsListResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSONDefault the response for an HTTP default `application/json` response
+	JSONDefault *Error
+}
+
+// GetJSONDefault returns the response for an HTTP default `application/json` response
+func (r RefreshDnsListResponse) GetJSONDefault() *Error {
+	return r.JSONDefault
+}
+
+// GetBody returns the raw response body bytes
+func (r RefreshDnsListResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r RefreshDnsListResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r RefreshDnsListResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r RefreshDnsListResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type GetDnsQuestionsResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *DnsQuestions
+	// JSONDefault the response for an HTTP default `application/json` response
+	JSONDefault *Error
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r GetDnsQuestionsResponse) GetJSON200() *DnsQuestions {
+	return r.JSON200
+}
+
+// GetJSONDefault returns the response for an HTTP default `application/json` response
+func (r GetDnsQuestionsResponse) GetJSONDefault() *Error {
+	return r.JSONDefault
+}
+
+// GetBody returns the raw response body bytes
+func (r GetDnsQuestionsResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r GetDnsQuestionsResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r GetDnsQuestionsResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r GetDnsQuestionsResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type GetDnsZonesResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *DnsZonesStatus
+	// JSONDefault the response for an HTTP default `application/json` response
+	JSONDefault *Error
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r GetDnsZonesResponse) GetJSON200() *DnsZonesStatus {
+	return r.JSON200
+}
+
+// GetJSONDefault returns the response for an HTTP default `application/json` response
+func (r GetDnsZonesResponse) GetJSONDefault() *Error {
+	return r.JSONDefault
+}
+
+// GetBody returns the raw response body bytes
+func (r GetDnsZonesResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r GetDnsZonesResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r GetDnsZonesResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r GetDnsZonesResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type RunDnsZoneActionResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSONDefault the response for an HTTP default `application/json` response
+	JSONDefault *Error
+}
+
+// GetJSONDefault returns the response for an HTTP default `application/json` response
+func (r RunDnsZoneActionResponse) GetJSONDefault() *Error {
+	return r.JSONDefault
+}
+
+// GetBody returns the raw response body bytes
+func (r RunDnsZoneActionResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r RunDnsZoneActionResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r RunDnsZoneActionResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r RunDnsZoneActionResponse) ContentType() string {
 	if r.HTTPResponse != nil {
 		return r.HTTPResponse.Header.Get("Content-Type")
 	}
@@ -40639,6 +42007,34 @@ func (c *ClientWithResponses) GetAiGatewayStatusWithResponse(ctx context.Context
 	return ParseGetAiGatewayStatusResponse(rsp)
 }
 
+// GetAiProviderModelsWithResponse Models that a server of your own offers
+//
+// The running configuration must have the provider. Services on the internet only tell this to who has a key, so it works for servers that need none.
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with GET /status/ai-gateway/providers/{name}/models (the `GetAiProviderModels` operationId).
+func (c *ClientWithResponses) GetAiProviderModelsWithResponse(ctx context.Context, name string, reqEditors ...RequestEditorFn) (*GetAiProviderModelsResponse, error) {
+	rsp, err := c.GetAiProviderModels(ctx, name, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseGetAiProviderModelsResponse(rsp)
+}
+
+// GetAiUsageWithResponse What the AI gateway was used for, by whom and what it cost
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with GET /status/ai-gateway/usage (the `GetAiUsage` operationId).
+func (c *ClientWithResponses) GetAiUsageWithResponse(ctx context.Context, params *GetAiUsageParams, reqEditors ...RequestEditorFn) (*GetAiUsageResponse, error) {
+	rsp, err := c.GetAiUsage(ctx, params, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseGetAiUsageResponse(rsp)
+}
+
 // GetAlertsWithResponse Recent events, newest first
 //
 // Returns a wrapper object for the known response body format(s).
@@ -41071,6 +42467,84 @@ func (c *ClientWithResponses) GetDnsFilterStatusWithResponse(ctx context.Context
 		return nil, err
 	}
 	return ParseGetDnsFilterStatusResponse(rsp)
+}
+
+// GetDnsActivityWithResponse How many names devices asked for, what was blocked, and who asked most
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with GET /status/dns-filter/activity (the `GetDnsActivity` operationId).
+func (c *ClientWithResponses) GetDnsActivityWithResponse(ctx context.Context, params *GetDnsActivityParams, reqEditors ...RequestEditorFn) (*GetDnsActivityResponse, error) {
+	rsp, err := c.GetDnsActivity(ctx, params, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseGetDnsActivityResponse(rsp)
+}
+
+// GetDnsListsWithResponse Categories of the DNS filter with their lists, and how the download of each list went
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with GET /status/dns-filter/lists (the `GetDnsLists` operationId).
+func (c *ClientWithResponses) GetDnsListsWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*GetDnsListsResponse, error) {
+	rsp, err := c.GetDnsLists(ctx, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseGetDnsListsResponse(rsp)
+}
+
+// RefreshDnsListWithResponse Download a list of the DNS filter now
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /status/dns-filter/lists/{name}/refresh (the `RefreshDnsList` operationId).
+func (c *ClientWithResponses) RefreshDnsListWithResponse(ctx context.Context, name string, reqEditors ...RequestEditorFn) (*RefreshDnsListResponse, error) {
+	rsp, err := c.RefreshDnsList(ctx, name, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseRefreshDnsListResponse(rsp)
+}
+
+// GetDnsQuestionsWithResponse Names that devices asked for, the newest first
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with GET /status/dns-filter/questions (the `GetDnsQuestions` operationId).
+func (c *ClientWithResponses) GetDnsQuestionsWithResponse(ctx context.Context, params *GetDnsQuestionsParams, reqEditors ...RequestEditorFn) (*GetDnsQuestionsResponse, error) {
+	rsp, err := c.GetDnsQuestions(ctx, params, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseGetDnsQuestionsResponse(rsp)
+}
+
+// GetDnsZonesWithResponse How the zones are that the DNS filter answers for
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with GET /status/dns-filter/zones (the `GetDnsZones` operationId).
+func (c *ClientWithResponses) GetDnsZonesWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*GetDnsZonesResponse, error) {
+	rsp, err := c.GetDnsZones(ctx, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseGetDnsZonesResponse(rsp)
+}
+
+// RunDnsZoneActionWithResponse Do something with a zone now
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /status/dns-filter/zones/{name}/{action} (the `RunDnsZoneAction` operationId).
+func (c *ClientWithResponses) RunDnsZoneActionWithResponse(ctx context.Context, name string, action RunDnsZoneActionParamsAction, reqEditors ...RequestEditorFn) (*RunDnsZoneActionResponse, error) {
+	rsp, err := c.RunDnsZoneAction(ctx, name, action, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseRunDnsZoneActionResponse(rsp)
 }
 
 // DeleteDnsFindWithResponse Forget something suspicious
@@ -45138,6 +46612,72 @@ func ParseGetAiGatewayStatusResponse(rsp *http.Response) (*GetAiGatewayStatusRes
 	return response, nil
 }
 
+// ParseGetAiProviderModelsResponse parses an HTTP response from a GetAiProviderModelsWithResponse call
+func ParseGetAiProviderModelsResponse(rsp *http.Response) (*GetAiProviderModelsResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &GetAiProviderModelsResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest []string
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSONDefault = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseGetAiUsageResponse parses an HTTP response from a GetAiUsageWithResponse call
+func ParseGetAiUsageResponse(rsp *http.Response) (*GetAiUsageResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &GetAiUsageResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest AiUsage
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSONDefault = &dest
+
+	}
+
+	return response, nil
+}
+
 // ParseGetAlertsResponse parses an HTTP response from a GetAlertsWithResponse call
 func ParseGetAlertsResponse(rsp *http.Response) (*GetAlertsResponse, error) {
 	bodyBytes, err := io.ReadAll(rsp.Body)
@@ -46072,6 +47612,196 @@ func ParseGetDnsFilterStatusResponse(rsp *http.Response) (*GetDnsFilterStatusRes
 			return nil, err
 		}
 		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSONDefault = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseGetDnsActivityResponse parses an HTTP response from a GetDnsActivityWithResponse call
+func ParseGetDnsActivityResponse(rsp *http.Response) (*GetDnsActivityResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &GetDnsActivityResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest DnsActivity
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSONDefault = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseGetDnsListsResponse parses an HTTP response from a GetDnsListsWithResponse call
+func ParseGetDnsListsResponse(rsp *http.Response) (*GetDnsListsResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &GetDnsListsResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest DnsListsStatus
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSONDefault = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseRefreshDnsListResponse parses an HTTP response from a RefreshDnsListWithResponse call
+func ParseRefreshDnsListResponse(rsp *http.Response) (*RefreshDnsListResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &RefreshDnsListResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case rsp.StatusCode == 204:
+		break // No content-type
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSONDefault = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseGetDnsQuestionsResponse parses an HTTP response from a GetDnsQuestionsWithResponse call
+func ParseGetDnsQuestionsResponse(rsp *http.Response) (*GetDnsQuestionsResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &GetDnsQuestionsResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest DnsQuestions
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSONDefault = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseGetDnsZonesResponse parses an HTTP response from a GetDnsZonesWithResponse call
+func ParseGetDnsZonesResponse(rsp *http.Response) (*GetDnsZonesResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &GetDnsZonesResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest DnsZonesStatus
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSONDefault = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseRunDnsZoneActionResponse parses an HTTP response from a RunDnsZoneActionWithResponse call
+func ParseRunDnsZoneActionResponse(rsp *http.Response) (*RunDnsZoneActionResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &RunDnsZoneActionResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case rsp.StatusCode == 204:
+		break // No content-type
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
 		var dest Error
@@ -48893,6 +50623,12 @@ type ServerInterface interface {
 	// GetAiGatewayStatus What the AI gateway does now
 	// (GET /status/ai-gateway)
 	GetAiGatewayStatus(w http.ResponseWriter, r *http.Request)
+	// GetAiProviderModels Models that a server of your own offers
+	// (GET /status/ai-gateway/providers/{name}/models)
+	GetAiProviderModels(w http.ResponseWriter, r *http.Request, name string)
+	// GetAiUsage What the AI gateway was used for, by whom and what it cost
+	// (GET /status/ai-gateway/usage)
+	GetAiUsage(w http.ResponseWriter, r *http.Request, params GetAiUsageParams)
 	// GetAlerts Recent events, newest first
 	// (GET /status/alerts)
 	GetAlerts(w http.ResponseWriter, r *http.Request)
@@ -48983,6 +50719,24 @@ type ServerInterface interface {
 	// GetDnsFilterStatus What DNS filtering does now
 	// (GET /status/dns-filter)
 	GetDnsFilterStatus(w http.ResponseWriter, r *http.Request)
+	// GetDnsActivity How many names devices asked for, what was blocked, and who asked most
+	// (GET /status/dns-filter/activity)
+	GetDnsActivity(w http.ResponseWriter, r *http.Request, params GetDnsActivityParams)
+	// GetDnsLists Categories of the DNS filter with their lists, and how the download of each list went
+	// (GET /status/dns-filter/lists)
+	GetDnsLists(w http.ResponseWriter, r *http.Request)
+	// RefreshDnsList Download a list of the DNS filter now
+	// (POST /status/dns-filter/lists/{name}/refresh)
+	RefreshDnsList(w http.ResponseWriter, r *http.Request, name string)
+	// GetDnsQuestions Names that devices asked for, the newest first
+	// (GET /status/dns-filter/questions)
+	GetDnsQuestions(w http.ResponseWriter, r *http.Request, params GetDnsQuestionsParams)
+	// GetDnsZones How the zones are that the DNS filter answers for
+	// (GET /status/dns-filter/zones)
+	GetDnsZones(w http.ResponseWriter, r *http.Request)
+	// RunDnsZoneAction Do something with a zone now
+	// (POST /status/dns-filter/zones/{name}/{action})
+	RunDnsZoneAction(w http.ResponseWriter, r *http.Request, name string, action RunDnsZoneActionParamsAction)
 	// DeleteDnsFind Forget something suspicious
 	// (DELETE /status/dns-finds)
 	DeleteDnsFind(w http.ResponseWriter, r *http.Request, params DeleteDnsFindParams)
@@ -51079,6 +52833,65 @@ func (siw *ServerInterfaceWrapper) GetAiGatewayStatus(w http.ResponseWriter, r *
 	handler.ServeHTTP(w, r)
 }
 
+// GetAiProviderModels operation middleware
+func (siw *ServerInterfaceWrapper) GetAiProviderModels(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "name" -------------
+	var name string
+
+	err = runtime.BindStyledParameterWithOptions("simple", "name", r.PathValue("name"), &name, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "name", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetAiProviderModels(w, r, name)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// GetAiUsage operation middleware
+func (siw *ServerInterfaceWrapper) GetAiUsage(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params GetAiUsageParams
+
+	// ------------- Optional query parameter "range" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "range", r.URL.Query(), &params.Range, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "range"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "range", Err: err})
+		}
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetAiUsage(w, r, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // GetAlerts operation middleware
 func (siw *ServerInterfaceWrapper) GetAlerts(w http.ResponseWriter, r *http.Request) {
 
@@ -51710,6 +53523,239 @@ func (siw *ServerInterfaceWrapper) GetDnsFilterStatus(w http.ResponseWriter, r *
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.GetDnsFilterStatus(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// GetDnsActivity operation middleware
+func (siw *ServerInterfaceWrapper) GetDnsActivity(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params GetDnsActivityParams
+
+	// ------------- Optional query parameter "range" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "range", r.URL.Query(), &params.Range, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "range"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "range", Err: err})
+		}
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetDnsActivity(w, r, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// GetDnsLists operation middleware
+func (siw *ServerInterfaceWrapper) GetDnsLists(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetDnsLists(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// RefreshDnsList operation middleware
+func (siw *ServerInterfaceWrapper) RefreshDnsList(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "name" -------------
+	var name string
+
+	err = runtime.BindStyledParameterWithOptions("simple", "name", r.PathValue("name"), &name, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "name", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.RefreshDnsList(w, r, name)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// GetDnsQuestions operation middleware
+func (siw *ServerInterfaceWrapper) GetDnsQuestions(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params GetDnsQuestionsParams
+
+	// ------------- Optional query parameter "device" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "device", r.URL.Query(), &params.Device, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "device"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "device", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "name" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "name", r.URL.Query(), &params.Name, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "name"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "name", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "result" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "result", r.URL.Query(), &params.Result, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "result"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "result", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "category" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "category", r.URL.Query(), &params.Category, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "category"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "category", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "range" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "range", r.URL.Query(), &params.Range, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "range"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "range", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "limit" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "limit", r.URL.Query(), &params.Limit, runtime.BindQueryParameterOptions{Type: "integer", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "limit"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "limit", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "after" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "after", r.URL.Query(), &params.After, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "after"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "after", Err: err})
+		}
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetDnsQuestions(w, r, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// GetDnsZones operation middleware
+func (siw *ServerInterfaceWrapper) GetDnsZones(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetDnsZones(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// RunDnsZoneAction operation middleware
+func (siw *ServerInterfaceWrapper) RunDnsZoneAction(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "name" -------------
+	var name string
+
+	err = runtime.BindStyledParameterWithOptions("simple", "name", r.PathValue("name"), &name, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "name", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "action" -------------
+	var action RunDnsZoneActionParamsAction
+
+	err = runtime.BindStyledParameterWithOptions("simple", "action", r.PathValue("action"), &action, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "action", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.RunDnsZoneAction(w, r, name, action)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -53520,6 +55566,14 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/status/threats", wrapper.GetThreatStatus)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/status/ips", wrapper.GetIpsStatus)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/status/dns-filter", wrapper.GetDnsFilterStatus)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/status/dns-filter/activity", wrapper.GetDnsActivity)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/status/dns-filter/questions", wrapper.GetDnsQuestions)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/status/dns-filter/lists", wrapper.GetDnsLists)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/status/dns-filter/lists/{name}/refresh", wrapper.RefreshDnsList)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/status/dns-filter/zones", wrapper.GetDnsZones)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/status/dns-filter/zones/{name}/{action}", wrapper.RunDnsZoneAction)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/status/ai-gateway/usage", wrapper.GetAiUsage)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/status/ai-gateway/providers/{name}/models", wrapper.GetAiProviderModels)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/status/visitors", wrapper.GetVisitors)
 	m.HandleFunc(http.MethodDelete+" "+options.BaseURL+"/status/visitors/{user}", wrapper.EndVisitor)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/status/ai-gateway", wrapper.GetAiGatewayStatus)
@@ -56699,6 +58753,84 @@ func (response GetAiGatewayStatusdefaultJSONResponse) VisitGetAiGatewayStatusRes
 	return err
 }
 
+type GetAiProviderModelsRequestObject struct {
+	Name string `json:"name"`
+}
+
+type GetAiProviderModelsResponseObject interface {
+	VisitGetAiProviderModelsResponse(w http.ResponseWriter) error
+}
+
+type GetAiProviderModels200JSONResponse []string
+
+func (response GetAiProviderModels200JSONResponse) VisitGetAiProviderModelsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetAiProviderModelsdefaultJSONResponse struct {
+	Body       Error
+	StatusCode int
+}
+
+func (response GetAiProviderModelsdefaultJSONResponse) VisitGetAiProviderModelsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetAiUsageRequestObject struct {
+	Params GetAiUsageParams
+}
+
+type GetAiUsageResponseObject interface {
+	VisitGetAiUsageResponse(w http.ResponseWriter) error
+}
+
+type GetAiUsage200JSONResponse AiUsage
+
+func (response GetAiUsage200JSONResponse) VisitGetAiUsageResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetAiUsagedefaultJSONResponse struct {
+	Body       Error
+	StatusCode int
+}
+
+func (response GetAiUsagedefaultJSONResponse) VisitGetAiUsageResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
 type GetAlertsRequestObject struct {
 }
 
@@ -57790,6 +59922,227 @@ type GetDnsFilterStatusdefaultJSONResponse struct {
 }
 
 func (response GetDnsFilterStatusdefaultJSONResponse) VisitGetDnsFilterStatusResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetDnsActivityRequestObject struct {
+	Params GetDnsActivityParams
+}
+
+type GetDnsActivityResponseObject interface {
+	VisitGetDnsActivityResponse(w http.ResponseWriter) error
+}
+
+type GetDnsActivity200JSONResponse DnsActivity
+
+func (response GetDnsActivity200JSONResponse) VisitGetDnsActivityResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetDnsActivitydefaultJSONResponse struct {
+	Body       Error
+	StatusCode int
+}
+
+func (response GetDnsActivitydefaultJSONResponse) VisitGetDnsActivityResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetDnsListsRequestObject struct {
+}
+
+type GetDnsListsResponseObject interface {
+	VisitGetDnsListsResponse(w http.ResponseWriter) error
+}
+
+type GetDnsLists200JSONResponse DnsListsStatus
+
+func (response GetDnsLists200JSONResponse) VisitGetDnsListsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetDnsListsdefaultJSONResponse struct {
+	Body       Error
+	StatusCode int
+}
+
+func (response GetDnsListsdefaultJSONResponse) VisitGetDnsListsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type RefreshDnsListRequestObject struct {
+	Name string `json:"name"`
+}
+
+type RefreshDnsListResponseObject interface {
+	VisitRefreshDnsListResponse(w http.ResponseWriter) error
+}
+
+type RefreshDnsList204Response struct {
+}
+
+func (response RefreshDnsList204Response) VisitRefreshDnsListResponse(w http.ResponseWriter) error {
+	w.WriteHeader(204)
+	return nil
+}
+
+type RefreshDnsListdefaultJSONResponse struct {
+	Body       Error
+	StatusCode int
+}
+
+func (response RefreshDnsListdefaultJSONResponse) VisitRefreshDnsListResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetDnsQuestionsRequestObject struct {
+	Params GetDnsQuestionsParams
+}
+
+type GetDnsQuestionsResponseObject interface {
+	VisitGetDnsQuestionsResponse(w http.ResponseWriter) error
+}
+
+type GetDnsQuestions200JSONResponse DnsQuestions
+
+func (response GetDnsQuestions200JSONResponse) VisitGetDnsQuestionsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetDnsQuestionsdefaultJSONResponse struct {
+	Body       Error
+	StatusCode int
+}
+
+func (response GetDnsQuestionsdefaultJSONResponse) VisitGetDnsQuestionsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetDnsZonesRequestObject struct {
+}
+
+type GetDnsZonesResponseObject interface {
+	VisitGetDnsZonesResponse(w http.ResponseWriter) error
+}
+
+type GetDnsZones200JSONResponse DnsZonesStatus
+
+func (response GetDnsZones200JSONResponse) VisitGetDnsZonesResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetDnsZonesdefaultJSONResponse struct {
+	Body       Error
+	StatusCode int
+}
+
+func (response GetDnsZonesdefaultJSONResponse) VisitGetDnsZonesResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type RunDnsZoneActionRequestObject struct {
+	Name   string                       `json:"name"`
+	Action RunDnsZoneActionParamsAction `json:"action"`
+}
+
+type RunDnsZoneActionResponseObject interface {
+	VisitRunDnsZoneActionResponse(w http.ResponseWriter) error
+}
+
+type RunDnsZoneAction204Response struct {
+}
+
+func (response RunDnsZoneAction204Response) VisitRunDnsZoneActionResponse(w http.ResponseWriter) error {
+	w.WriteHeader(204)
+	return nil
+}
+
+type RunDnsZoneActiondefaultJSONResponse struct {
+	Body       Error
+	StatusCode int
+}
+
+func (response RunDnsZoneActiondefaultJSONResponse) VisitRunDnsZoneActionResponse(w http.ResponseWriter) error {
 
 	var buf bytes.Buffer
 	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
@@ -61053,6 +63406,12 @@ type StrictServerInterface interface {
 	// GetAiGatewayStatus What the AI gateway does now
 	// (GET /status/ai-gateway)
 	GetAiGatewayStatus(ctx context.Context, request GetAiGatewayStatusRequestObject) (GetAiGatewayStatusResponseObject, error)
+	// GetAiProviderModels Models that a server of your own offers
+	// (GET /status/ai-gateway/providers/{name}/models)
+	GetAiProviderModels(ctx context.Context, request GetAiProviderModelsRequestObject) (GetAiProviderModelsResponseObject, error)
+	// GetAiUsage What the AI gateway was used for, by whom and what it cost
+	// (GET /status/ai-gateway/usage)
+	GetAiUsage(ctx context.Context, request GetAiUsageRequestObject) (GetAiUsageResponseObject, error)
 	// GetAlerts Recent events, newest first
 	// (GET /status/alerts)
 	GetAlerts(ctx context.Context, request GetAlertsRequestObject) (GetAlertsResponseObject, error)
@@ -61143,6 +63502,24 @@ type StrictServerInterface interface {
 	// GetDnsFilterStatus What DNS filtering does now
 	// (GET /status/dns-filter)
 	GetDnsFilterStatus(ctx context.Context, request GetDnsFilterStatusRequestObject) (GetDnsFilterStatusResponseObject, error)
+	// GetDnsActivity How many names devices asked for, what was blocked, and who asked most
+	// (GET /status/dns-filter/activity)
+	GetDnsActivity(ctx context.Context, request GetDnsActivityRequestObject) (GetDnsActivityResponseObject, error)
+	// GetDnsLists Categories of the DNS filter with their lists, and how the download of each list went
+	// (GET /status/dns-filter/lists)
+	GetDnsLists(ctx context.Context, request GetDnsListsRequestObject) (GetDnsListsResponseObject, error)
+	// RefreshDnsList Download a list of the DNS filter now
+	// (POST /status/dns-filter/lists/{name}/refresh)
+	RefreshDnsList(ctx context.Context, request RefreshDnsListRequestObject) (RefreshDnsListResponseObject, error)
+	// GetDnsQuestions Names that devices asked for, the newest first
+	// (GET /status/dns-filter/questions)
+	GetDnsQuestions(ctx context.Context, request GetDnsQuestionsRequestObject) (GetDnsQuestionsResponseObject, error)
+	// GetDnsZones How the zones are that the DNS filter answers for
+	// (GET /status/dns-filter/zones)
+	GetDnsZones(ctx context.Context, request GetDnsZonesRequestObject) (GetDnsZonesResponseObject, error)
+	// RunDnsZoneAction Do something with a zone now
+	// (POST /status/dns-filter/zones/{name}/{action})
+	RunDnsZoneAction(ctx context.Context, request RunDnsZoneActionRequestObject) (RunDnsZoneActionResponseObject, error)
 	// DeleteDnsFind Forget something suspicious
 	// (DELETE /status/dns-finds)
 	DeleteDnsFind(ctx context.Context, request DeleteDnsFindRequestObject) (DeleteDnsFindResponseObject, error)
@@ -63673,6 +66050,58 @@ func (sh *strictHandler) GetAiGatewayStatus(w http.ResponseWriter, r *http.Reque
 	}
 }
 
+// GetAiProviderModels operation middleware
+func (sh *strictHandler) GetAiProviderModels(w http.ResponseWriter, r *http.Request, name string) {
+	var request GetAiProviderModelsRequestObject
+
+	request.Name = name
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.GetAiProviderModels(ctx, request.(GetAiProviderModelsRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "GetAiProviderModels")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(GetAiProviderModelsResponseObject); ok {
+		if err := validResponse.VisitGetAiProviderModelsResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// GetAiUsage operation middleware
+func (sh *strictHandler) GetAiUsage(w http.ResponseWriter, r *http.Request, params GetAiUsageParams) {
+	var request GetAiUsageRequestObject
+
+	request.Params = params
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.GetAiUsage(ctx, request.(GetAiUsageRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "GetAiUsage")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(GetAiUsageResponseObject); ok {
+		if err := validResponse.VisitGetAiUsageResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
 // GetAlerts operation middleware
 func (sh *strictHandler) GetAlerts(w http.ResponseWriter, r *http.Request) {
 	var request GetAlertsRequestObject
@@ -64411,6 +66840,159 @@ func (sh *strictHandler) GetDnsFilterStatus(w http.ResponseWriter, r *http.Reque
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(GetDnsFilterStatusResponseObject); ok {
 		if err := validResponse.VisitGetDnsFilterStatusResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// GetDnsActivity operation middleware
+func (sh *strictHandler) GetDnsActivity(w http.ResponseWriter, r *http.Request, params GetDnsActivityParams) {
+	var request GetDnsActivityRequestObject
+
+	request.Params = params
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.GetDnsActivity(ctx, request.(GetDnsActivityRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "GetDnsActivity")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(GetDnsActivityResponseObject); ok {
+		if err := validResponse.VisitGetDnsActivityResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// GetDnsLists operation middleware
+func (sh *strictHandler) GetDnsLists(w http.ResponseWriter, r *http.Request) {
+	var request GetDnsListsRequestObject
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.GetDnsLists(ctx, request.(GetDnsListsRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "GetDnsLists")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(GetDnsListsResponseObject); ok {
+		if err := validResponse.VisitGetDnsListsResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// RefreshDnsList operation middleware
+func (sh *strictHandler) RefreshDnsList(w http.ResponseWriter, r *http.Request, name string) {
+	var request RefreshDnsListRequestObject
+
+	request.Name = name
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.RefreshDnsList(ctx, request.(RefreshDnsListRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "RefreshDnsList")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(RefreshDnsListResponseObject); ok {
+		if err := validResponse.VisitRefreshDnsListResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// GetDnsQuestions operation middleware
+func (sh *strictHandler) GetDnsQuestions(w http.ResponseWriter, r *http.Request, params GetDnsQuestionsParams) {
+	var request GetDnsQuestionsRequestObject
+
+	request.Params = params
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.GetDnsQuestions(ctx, request.(GetDnsQuestionsRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "GetDnsQuestions")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(GetDnsQuestionsResponseObject); ok {
+		if err := validResponse.VisitGetDnsQuestionsResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// GetDnsZones operation middleware
+func (sh *strictHandler) GetDnsZones(w http.ResponseWriter, r *http.Request) {
+	var request GetDnsZonesRequestObject
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.GetDnsZones(ctx, request.(GetDnsZonesRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "GetDnsZones")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(GetDnsZonesResponseObject); ok {
+		if err := validResponse.VisitGetDnsZonesResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// RunDnsZoneAction operation middleware
+func (sh *strictHandler) RunDnsZoneAction(w http.ResponseWriter, r *http.Request, name string, action RunDnsZoneActionParamsAction) {
+	var request RunDnsZoneActionRequestObject
+
+	request.Name = name
+	request.Action = action
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.RunDnsZoneAction(ctx, request.(RunDnsZoneActionRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "RunDnsZoneAction")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(RunDnsZoneActionResponseObject); ok {
+		if err := validResponse.VisitRunDnsZoneActionResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {

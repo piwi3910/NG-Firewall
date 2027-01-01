@@ -83,3 +83,77 @@ func (s *Server) DeleteDnsFind(ctx context.Context, r api.DeleteDnsFindRequestOb
 func (s *Server) GetDnsFilterStatus(context.Context, api.GetDnsFilterStatusRequestObject) (api.GetDnsFilterStatusResponseObject, error) {
 	return api.GetDnsFilterStatus200JSONResponse(s.DnsFilter.Status()), nil
 }
+
+// filterError says what the page can do about err.
+func filterError(err error) error {
+	switch {
+	case err == nil:
+		return nil
+	case errors.Is(err, dnsfilter.ErrOff), errors.Is(err, dnsfilter.ErrUnknown):
+		return fail(http.StatusNotFound, "%s", sentence(err.Error()))
+	case errors.Is(err, dnsfilter.ErrStarting):
+		return fail(http.StatusBadGateway, "%s", sentence(err.Error()))
+	}
+	return fail(http.StatusConflict, "%s", sentence(err.Error()))
+}
+
+func (s *Server) nameOf(ctx context.Context) func(string) string {
+	names := s.deviceNames(ctx, s.engine.Effective())
+	return func(address string) string {
+		name, _ := names(address)
+		return name
+	}
+}
+
+func (s *Server) GetDnsActivity(ctx context.Context, r api.GetDnsActivityRequestObject) (api.GetDnsActivityResponseObject, error) {
+	back := api.DnsRangeHour
+	if r.Params.Range != nil {
+		back = *r.Params.Range
+	}
+	a, err := s.DnsFilter.Activity(ctx, back, s.nameOf(ctx))
+	if err != nil {
+		return nil, filterError(err)
+	}
+	return api.GetDnsActivity200JSONResponse(a), nil
+}
+
+func (s *Server) GetDnsQuestions(ctx context.Context, r api.GetDnsQuestionsRequestObject) (api.GetDnsQuestionsResponseObject, error) {
+	q, err := s.DnsFilter.Questions(ctx, r.Params, s.nameOf(ctx))
+	if err != nil {
+		return nil, filterError(err)
+	}
+	return api.GetDnsQuestions200JSONResponse(q), nil
+}
+
+func (s *Server) GetDnsLists(ctx context.Context, _ api.GetDnsListsRequestObject) (api.GetDnsListsResponseObject, error) {
+	l, err := s.DnsFilter.Lists(ctx)
+	if err != nil {
+		return nil, filterError(err)
+	}
+	return api.GetDnsLists200JSONResponse(l), nil
+}
+
+func (s *Server) RefreshDnsList(ctx context.Context, r api.RefreshDnsListRequestObject) (api.RefreshDnsListResponseObject, error) {
+	if err := s.DnsFilter.Refresh(ctx, r.Name); err != nil {
+		return nil, filterError(err)
+	}
+	return api.RefreshDnsList204Response{}, nil
+}
+
+func (s *Server) GetDnsZones(ctx context.Context, _ api.GetDnsZonesRequestObject) (api.GetDnsZonesResponseObject, error) {
+	z, err := s.DnsFilter.Zones(ctx)
+	if err != nil {
+		return nil, filterError(err)
+	}
+	return api.GetDnsZones200JSONResponse(z), nil
+}
+
+func (s *Server) RunDnsZoneAction(ctx context.Context, r api.RunDnsZoneActionRequestObject) (api.RunDnsZoneActionResponseObject, error) {
+	if !r.Action.Valid() {
+		return nil, fail(http.StatusUnprocessableEntity, "Choose refresh, renew-key, renew-main-key or main-key-known")
+	}
+	if err := s.DnsFilter.RunZone(ctx, r.Name, r.Action); err != nil {
+		return nil, filterError(err)
+	}
+	return api.RunDnsZoneAction204Response{}, nil
+}
