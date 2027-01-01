@@ -21,7 +21,8 @@ KillMode=process
 TimeoutStopSec=20
 Delegate=yes
 LimitNOFILE=1048576
-LimitCORE=0
+# None are written, but what starts virtual machines insists that it may raise this.
+LimitCORE=0:infinity
 TasksMax=infinity
 # Routing, rules and the control service come first when memory or time is short.
 OOMScoreAdjust=300

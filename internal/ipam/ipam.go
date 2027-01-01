@@ -92,6 +92,9 @@ func Own(c model.Config, live Live) []api.AddressUse {
 	for _, x := range model.Containers(c) {
 		add(x.Address, api.AddressUseKindContainer, x.Name, "", vrfOf[x.Interface])
 	}
+	for _, x := range model.Machines(c) {
+		add(x.Address, api.AddressUseKindVirtualMachine, x.Name, model.MachineAddress(x), vrfOf[x.Interface])
+	}
 	for _, d := range c.Devices {
 		for _, a := range model.List(d.Addresses) {
 			add(a, api.AddressUseKindDevice, d.Name, "", "")

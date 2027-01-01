@@ -115,6 +115,7 @@ nav:
       - Modules: modules.md
       - AI gateway: ai-gateway.md
       - Containers and apps: containers.md
+      - Virtual machines: virtual-machines.md
       - Kubernetes objects: kubernetes.md
   - Reference:
       - Settings: reference/settings.md

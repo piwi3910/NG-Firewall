@@ -128,3 +128,26 @@ func TestAskKernel(t *testing.T) {
 		t.Logf("drivers: %v", l)
 	}
 }
+
+func TestVirtualMachinesNeedTheProcessor(t *testing.T) {
+	x, m := bare(t)
+	x.put(map[string]string{"proc/meminfo": "MemTotal: 8000000 kB\n"})
+	c := model.Config{VirtualMachines: &[]api.VirtualMachine{{Name: "a", MemoryMb: model.Ptr(4096), Cpus: model.Ptr(1)}, {Name: "off", MemoryMb: model.Ptr(1 << 20), Disabled: model.Ptr(true)}}}
+	if s := able(m); strings.Contains(s, "virtual-machines") {
+		t.Errorf("without virtualization it can do %q", s)
+	}
+	if s := lacking(m, c); !strings.Contains(s, "virtualMachines.a") {
+		t.Errorf("lacks %q", s)
+	}
+	x.put(map[string]string{"dev/kvm": ""})
+	if s := able(m); !strings.Contains(s, "virtual-machines") {
+		t.Errorf("can do %q", s)
+	}
+	if s := lacking(m, c); s != "" {
+		t.Errorf("lacks %q", s)
+	}
+	(*c.VirtualMachines)[0].MemoryMb = model.Ptr(7000)
+	if s := lacking(m, c); s != "virtualMachines.a.memoryMb" {
+		t.Errorf("nothing is left for the firewall, and it lacks %q", s)
+	}
+}

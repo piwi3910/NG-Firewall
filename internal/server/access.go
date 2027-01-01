@@ -91,7 +91,9 @@ var needs = map[string]model.Rights{
 	// the policies changes nothing.
 	// Whoever knows a voucher can use it.
 	"GetVouchers": model.Operate,
-	"GetVisitors": 0, "EndVisitor": model.Manage,
+	// Somebody can be signed in on it.
+	"OpenVirtualMachineScreen": model.Operate,
+	"GetVisitors":              0, "EndVisitor": model.Manage,
 	"CapturePackets": model.Manage, "TestPolicy": model.Read, "FindFreeAddress": model.Read,
 	"GetObjects": model.Read | model.Objects, "UpdateObject": model.Objects, "ReplaceObject": model.Objects,
 	"ForgetSshHostKey": model.Manage, "GetSshRecordings": model.Manage, "GetSshRecording": model.Manage,
@@ -167,7 +169,7 @@ func (s *Server) guard(f api.StrictHandlerFunc, op string) api.StrictHandlerFunc
 		if err == nil {
 			out, err = f(ctx, w, r, request)
 		}
-		if (r.Method != http.MethodGet || op == "FinishSignIn" || op == "CapturePackets" || op == "GetSshRecording" || op == "OpenTerminal") && op != "TestPolicy" && op != "FindFreeAddress" && op != "SetDesk" && c.Name != "" {
+		if (r.Method != http.MethodGet || op == "FinishSignIn" || op == "CapturePackets" || op == "GetSshRecording" || op == "OpenTerminal" || op == "OpenVirtualMachineScreen") && op != "TestPolicy" && op != "FindFreeAddress" && op != "SetDesk" && c.Name != "" {
 			action := schema.Summary(op)
 			if op == "FinishSignIn" || op == "FinishSamlSignIn" {
 				action = "Sign in" // as in refusal

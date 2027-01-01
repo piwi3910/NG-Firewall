@@ -2439,6 +2439,45 @@ paths:
                 type: array
                 items: { $ref: '#/components/schemas/ContainerStatus' }
         default: { $ref: '#/components/responses/Error' }
+  /status/virtual-machines:
+    get:
+      operationId: getVirtualMachines
+      tags: [status]
+      summary: Your virtual machines
+      responses:
+        '200':
+          description: Answer
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: '#/components/schemas/VirtualMachineStatus' }
+        default: { $ref: '#/components/responses/Error' }
+  /virtual-machines/{name}/restart:
+    post:
+      operationId: restartVirtualMachine
+      tags: [status]
+      summary: Restart a virtual machine
+      description: The system in it is asked to shut down first. With force, its power is cut, which can lose what it did not write yet.
+      parameters:
+        - { name: name, in: path, required: true, schema: { type: string } }
+        - { name: force, in: query, schema: { type: boolean }, description: Cut the power instead of asking }
+      responses:
+        '202': { description: It restarts }
+        default: { $ref: '#/components/responses/Error' }
+  /virtual-machines/{name}/screen:
+    get:
+      operationId: openVirtualMachineScreen
+      tags: [status]
+      summary: Open the screen of a virtual machine
+      description: |
+        Screen, keyboard and mouse over a WebSocket, as the web interface shows them. The binary messages are the
+        protocol RFB, which VNC programs use.
+      parameters:
+        - { name: name, in: path, required: true, schema: { type: string } }
+      responses:
+        '101': { description: The screen is open }
+        default: { $ref: '#/components/responses/Error' }
   /status/container-data:
     get:
       operationId: getContainerData
@@ -4588,7 +4627,7 @@ components:
       type: object
       required: [name, title, available, found]
       properties:
-        name: { type: string, enum: [mobile, ups, gps, pulse, clock, mirror, early-drop, modules, wifi] }
+        name: { type: string, enum: [mobile, ups, gps, pulse, clock, mirror, early-drop, modules, virtual-machines, wifi] }
         title: { type: string, description: What it is, in words }
         available: { type: boolean }
         found: { type: array, items: { type: string }, description: 'The parts that do it, such as the interface of a modem' }
@@ -5003,6 +5042,21 @@ components:
           type: array
           description: The containers that run together with it
           items: { $ref: '#/components/schemas/CompanionStatus' }
+    VirtualMachineStatus:
+      type: object
+      required: [name, state, hardwareAddress]
+      properties:
+        name: { type: string }
+        address: { type: string }
+        hardwareAddress: { type: string, description: 'Hardware address of its network card, which stays the same' }
+        state: { $ref: '#/components/schemas/ModuleState' }
+        message: { type: string, description: 'What it waits for, or what is wrong' }
+        screen: { type: boolean, description: Whether its screen can be opened now }
+        memoryBytes: { type: integer, format: int64 }
+        cpuPercent: { type: number, format: double, description: 100 is one processor }
+        diskBytes: { type: integer, format: int64, description: What its disks take on this firewall. A disk grows with what is written to it }
+        app: { type: string, description: App of the catalogue that it belongs to }
+        web: { type: string, description: 'Address of its web page, for an app that has one' }
     CompanionStatus:
       type: object
       required: [name, state, image]
@@ -5021,7 +5075,7 @@ components:
         inUse: { type: boolean, description: The container is in the running configuration or in the draft }
     ContainerApp:
       type: object
-      required: [name, title, category, about, website, license, source, terms, after, version, memoryMb, ports, settings]
+      required: [name, title, category, about, website, license, source, terms, after, version, memoryMb, ports, settings, machine, hasWeb]
       properties:
         name: { type: string }
         title: { type: string }
@@ -5041,6 +5095,8 @@ components:
         settings:
           type: array
           items: { $ref: '#/components/schemas/AppSetting' }
+        machine: { type: boolean, description: It is a virtual machine and not a container }
+        hasWeb: { type: boolean, description: It has a web page that can be published }
         problem: { type: string, description: Why it cannot run on this firewall }
         warning: { type: string, description: What could go wrong on this firewall }
     AppTerms:
@@ -5988,6 +6044,12 @@ components:
           x-cli-key: name
           description: Your own containers. Each is a device on a bridge, so the zone of the bridge decides what it may do
           items: { $ref: '#/components/schemas/Container' }
+        virtualMachines:
+          type: array
+          x-cli-name: virtual-machine
+          x-cli-key: name
+          description: Your own virtual machines. Each is a device on a bridge, so the zone of the bridge decides what it may do
+          items: { $ref: '#/components/schemas/VirtualMachine' }
         acme: { $ref: '#/components/schemas/Acme' }
         dnsAccounts:
           type: array
@@ -8496,7 +8558,7 @@ components:
         address: { type: string, description: 'Address, range or network' }
         kind:
           type: string
-          enum: [subnet, allocation, gateway, network, interface, dhcp, reservation, container, vpn, route, device, lease, seen]
+          enum: [subnet, allocation, gateway, network, interface, dhcp, reservation, container, virtual-machine, vpn, route, device, lease, seen]
           description: Where this is known from. Seen is a device on the network that no lease or plan explains
         name: { type: string }
         mac: { type: string }
@@ -10206,6 +10268,48 @@ components:
         uuid: { $ref: '#/components/schemas/Uuid' }
         name: { type: string, description: 'Such as TZ' }
         value: { type: string, format: password, default: '', description: Can be a password, so it is hidden like one }
+    VirtualMachine:
+      type: object
+      required: [name, interface, address]
+      properties:
+        uuid: { $ref: '#/components/schemas/Uuid' }
+        name: { type: string, description: 'Small letters, digits and dashes. It is also the name of the system in it', pattern: '^[a-z]([a-z0-9-]{0,29}[a-z0-9])?$' }
+        description: { type: string, description: Free text }
+        disabled: { type: boolean, description: Shut this machine down and leave it off. Its disks are kept }
+        app: { type: string, description: App of the catalogue that this machine was made for. Set by installing the app }
+        interface: { type: string, x-ref: [interfaces], default: '', description: Bridge that connects the machine. A bridge without members keeps it apart from other devices }
+        address: { type: string, x-ref: [addresses], x-object: address, x-cli-values: [auto], default: '', description: 'IPv4 address in the network of the bridge, or the name of one in the address plan. The machine gets it with DHCP. With auto, the firewall puts a free one in its place at once, and notes it in the address plan' }
+        cpus: { type: integer, minimum: 1, maximum: 64, default: 2, description: Processors }
+        memoryMb: { type: integer, minimum: 256, maximum: 1048576, default: 2048, x-cli-name: memory-mb, description: 'Memory. It is taken from the firewall while the machine runs, and about 250 MB more' }
+        diskGb: { type: integer, minimum: 1, maximum: 65536, default: 20, x-cli-name: disk-gb, description: 'Size of its disk. It can become larger later, but not smaller' }
+        image: { type: string, description: 'Address of a disk image with a ready system, such as https://cloud-images.ubuntu.com/releases/noble/release/ubuntu-24.04-server-cloudimg-amd64.img. Formats: qcow2 and raw, also packed with xz or gz. It is only used when the disk is made. Empty means an empty disk' }
+        imageSha256: { type: string, x-cli-name: image-sha256, pattern: '^[0-9a-f]{64}$', description: 'SHA-256 of the file at image. The firewall refuses another file' }
+        installer: { type: string, description: 'Address of an ISO file to install a system from. It is in the drive while this is set, and starts as long as the disk is empty' }
+        installerSha256: { type: string, x-cli-name: installer-sha256, pattern: '^[0-9a-f]{64}$', description: 'SHA-256 of the file at installer' }
+        disks:
+          type: array
+          x-cli-name: disk
+          x-cli-key: name
+          description: More disks, which are empty at first
+          items: { $ref: '#/components/schemas/VirtualDisk' }
+        firmware: { type: string, enum: [bios, uefi, secure-boot], description: 'How the machine starts. Empty means bios, and uefi on arm64. Windows 11 needs secure-boot' }
+        tpm: { type: boolean, description: 'Give it a security chip (TPM 2.0), which Windows 11 asks for. It forgets its keys when the machine restarts, so do not encrypt a disk with it' }
+        devices: { type: string, enum: [fast, common], default: fast, description: 'Disk and network card that the system in it sees. fast needs virtio drivers, which Linux has. common also works with Windows as it comes' }
+        login: { type: string, pattern: '^[a-z_][a-z0-9_-]{0,30}$', description: 'User to make at the first start, who may use sudo. This and the next settings work with images that have cloud-init, as those for clouds do' }
+        password: { type: string, format: password, description: Password of this user }
+        sshKeys:
+          type: array
+          x-cli-name: ssh-key
+          description: 'Public SSH key that lets this user in, such as "ssh-ed25519 AAAA... me"'
+          items: { type: string }
+        setup: { type: string, format: password, description: 'What else to do at the first start: a script that starts with #!, or settings for cloud-init that start with #cloud-config. It can hold passwords, so it is hidden like one' }
+    VirtualDisk:
+      type: object
+      required: [name, sizeGb]
+      properties:
+        uuid: { $ref: '#/components/schemas/Uuid' }
+        name: { type: string, description: 'Small letters, digits and dashes, such as data', pattern: '^[a-z]([a-z0-9-]{0,14}[a-z0-9])?$' }
+        sizeGb: { type: integer, minimum: 1, maximum: 65536, x-cli-name: size-gb, default: 20, description: 'It can become larger later, but not smaller' }
     Acme:
       type: object
       description: Account at the authority that issues certificates which name no other

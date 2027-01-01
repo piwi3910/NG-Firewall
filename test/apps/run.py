@@ -109,7 +109,8 @@ def run(app, number):
 
 def main():
     with open(os.path.join(ROOT, "internal/catalog/apps.yaml")) as f:
-        apps = yaml.safe_load(f)
+        # Virtual machines are for test/machines/.
+        apps = [a for a in yaml.safe_load(f) if "parts" in a]
     if sys.argv[1:]:
         apps = [a for a in apps if a["name"] in sys.argv[1:]]
     shutil.rmtree(WORK + "/volumes", ignore_errors=True)

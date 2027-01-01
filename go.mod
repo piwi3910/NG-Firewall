@@ -22,6 +22,7 @@ require (
 	github.com/oapi-codegen/runtime v1.11.0
 	github.com/pkg/sftp v1.13.13
 	github.com/strongswan/govici v0.8.2
+	github.com/ulikunitz/xz v0.5.18
 	github.com/willscott/go-nfs-client v0.0.1
 	golang.org/x/crypto v0.62.0
 	golang.org/x/net v0.65.0

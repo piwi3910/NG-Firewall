@@ -51,11 +51,22 @@ func leased(iface string) netip.Addr {
 	return netip.Addr{}
 }
 
+// thisMachine is what the catalogue needs to know about the computer.
+func (s *Server) thisMachine() catalog.Machine {
+	m := catalog.ThisMachine()
+	for _, c := range s.Hardware.Capabilities() {
+		if c.Name == api.CapabilityNameVirtualMachines && !c.Available {
+			m.NoMachines = model.Str(c.Reason)
+		}
+	}
+	return m
+}
+
 // around is what the catalogue needs to know besides the configuration.
 func (s *Server) around(ctx context.Context) catalog.Surroundings {
 	// Addresses that devices use without telling the DHCP server.
 	seen := hardware(ctx)
-	return catalog.Surroundings{Machine: catalog.ThisMachine(), HasData: platform.HasData, Own: leased,
+	return catalog.Surroundings{Machine: s.thisMachine(), HasData: platform.HasData, Own: leased,
 		Seen: func(a netip.Addr) bool { return seen[a.String()] != "" },
 		Plan: func(c model.Config) *ipam.Plan {
 			p, _ := s.plan(ctx, c, ipam.Join(ipam.Own(c, s.live(ctx)), ipam.Own(s.engine.Effective(), ipam.Live{})), true)
@@ -63,9 +74,10 @@ func (s *Server) around(ctx context.Context) catalog.Surroundings {
 		}}
 }
 
-// assign gives containers that ask for it an address, before a draft is stored.
+// assign gives containers and machines that ask for it an address, before a draft is stored.
 func (s *Server) assign(ctx context.Context, c *model.Config) error {
-	if !slices.ContainsFunc(model.Containers(*c), func(x api.Container) bool { return x.Address == catalog.Auto }) {
+	if !slices.ContainsFunc(model.Containers(*c), func(x api.Container) bool { return x.Address == catalog.Auto }) &&
+		!slices.ContainsFunc(model.Machines(*c), func(x api.VirtualMachine) bool { return x.Address == catalog.Auto }) {
 		return nil
 	}
 	if err := catalog.Assign(c, s.around(ctx)); err != nil {
@@ -82,7 +94,7 @@ func catalogError(err error) error {
 }
 
 func (s *Server) GetContainerApps(context.Context, api.GetContainerAppsRequestObject) (api.GetContainerAppsResponseObject, error) {
-	m := catalog.ThisMachine()
+	m := s.thisMachine()
 	out := api.GetContainerApps200JSONResponse{}
 	for _, a := range catalog.All {
 		out = append(out, a.Info(m))
@@ -135,10 +147,12 @@ func (s *Server) RemoveInstalledApp(ctx context.Context, r api.RemoveInstalledAp
 }
 
 // hasContainer reports whether the running configuration or the draft has a
-// container called name.
+// container or virtual machine called name.
 func (s *Server) hasContainer(name string) bool {
-	return slices.ContainsFunc(append(slices.Clone(model.Containers(s.engine.View())), model.Containers(s.engine.DraftConfig())...),
-		func(x api.Container) bool { return x.Name == name })
+	return slices.ContainsFunc(append(slices.Clone(model.Machines(s.engine.View())), model.Machines(s.engine.DraftConfig())...),
+		func(x api.VirtualMachine) bool { return x.Name == name }) ||
+		slices.ContainsFunc(append(slices.Clone(model.Containers(s.engine.View())), model.Containers(s.engine.DraftConfig())...),
+			func(x api.Container) bool { return x.Name == name })
 }
 
 func (s *Server) GetContainerData(context.Context, api.GetContainerDataRequestObject) (api.GetContainerDataResponseObject, error) {
@@ -157,7 +171,7 @@ func (s *Server) GetContainerData(context.Context, api.GetContainerDataRequestOb
 func (s *Server) DeleteContainerData(ctx context.Context, r api.DeleteContainerDataRequestObject) (api.DeleteContainerDataResponseObject, error) {
 	from(ctx).detail = r.Name
 	if s.hasContainer(r.Name) {
-		return nil, fail(http.StatusConflict, "The container %s still exists. Delete it and commit first", r.Name)
+		return nil, fail(http.StatusConflict, "%s still exists. Delete it and commit first", r.Name)
 	}
 	err := platform.DeleteData(render.VolumesDir, r.Name)
 	if errors.Is(err, fs.ErrNotExist) {

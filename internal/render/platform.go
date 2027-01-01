@@ -3,7 +3,10 @@ package render
 import (
 	"encoding/json"
 	"net/netip"
+	"slices"
+	"strings"
 
+	"github.com/piwi3910/NG-Firewall/internal/api"
 	"github.com/piwi3910/NG-Firewall/internal/model"
 	"github.com/piwi3910/NG-Firewall/internal/objects"
 )
@@ -23,7 +26,7 @@ const (
 	// PauseImage holds the network of a container. It comes with the package.
 	PauseImage = "ngfw.local/pause:2"
 
-	platformAddress = "198.18.0.1"
+	PlatformAddress = "198.18.0.1"
 )
 
 // Attachment is the place of a container in the network.
@@ -38,26 +41,40 @@ type Attachment struct {
 // PodName is the name that Kubernetes gives the only copy of a container.
 func PodName(container string) string { return container + "-0" }
 
+// The pod of a virtual machine has this name, with something random after it.
+const machinePod = "virt-launcher-"
+
+// PlaceName is the name under which Attachments has the place of a pod.
+func PlaceName(pod string) string {
+	if rest, ok := strings.CutPrefix(pod, machinePod); ok {
+		if n := strings.LastIndex(rest, "-"); n > 0 {
+			return machinePod + rest[:n]
+		}
+	}
+	return pod
+}
+
 // NeedsPlatform reports whether c has anything that runs on Kubernetes.
 func NeedsPlatform(c model.Config) bool {
 	if _, ai := model.AiGateway(c); ai || len(model.IpsModes(c)) > 0 || model.DnsFiltering(c) || model.Scans(c) {
 		return true
 	}
-	for _, x := range model.Containers(c) {
-		if !model.Bool(x.Disabled) {
-			return true
-		}
-	}
-	return false
+	return model.RunsMachines(c) || slices.ContainsFunc(model.Containers(c), func(x api.Container) bool { return !model.Bool(x.Disabled) })
 }
 
-// Attachments returns the place of each container by the name of its pod.
+// Attachments returns the place of each container and virtual machine by PlaceName.
 func Attachments(c model.Config) map[string]Attachment {
 	out := map[string]Attachment{}
 	for _, x := range model.Containers(c) {
 		if n, ok := model.ContainerNetwork(c, x); ok {
 			a, _ := netip.ParseAddr(x.Address)
 			out[PodName(x.Name)] = Attachment{x.Interface, netip.PrefixFrom(a, n.Bits()).String(), n.Addr().String(), model.Str(x.HostPart)}
+		}
+	}
+	for _, x := range model.Machines(c) {
+		if n, ok := model.MachineNetwork(c, x); ok {
+			a, _ := netip.ParseAddr(x.Address)
+			out[machinePod+x.Name] = Attachment{Bridge: x.Interface, Address: netip.PrefixFrom(a, n.Bits()).String(), Gateway: n.Addr().String()}
 		}
 	}
 	return out
@@ -79,7 +96,7 @@ func platform(r *Rendered, c model.Config, _ objects.Contents) {
 	r.Files[PlatformFile] = File{Content: header + k3s, Mode: 0o600}
 	base := NetworkDir + "/" + FilePrefix + model.PlatformInterface
 	r.Files[base+".netdev"] = File{Content: header + "[NetDev]\nName=" + model.PlatformInterface + "\nKind=dummy\n", Mode: 0o644}
-	r.Files[base+".network"] = File{Content: header + "[Match]\nName=" + model.PlatformInterface + "\n\n[Link]\nRequiredForOnline=no\n\n[Network]\nLinkLocalAddressing=no\nIPv6AcceptRA=no\nAddress=" + platformAddress + "/32\n", Mode: 0o644}
+	r.Files[base+".network"] = File{Content: header + "[Match]\nName=" + model.PlatformInterface + "\n\n[Link]\nRequiredForOnline=no\n\n[Network]\nLinkLocalAddressing=no\nIPv6AcceptRA=no\nAddress=" + PlatformAddress + "/32\n", Mode: 0o644}
 	// The second unit removes the containers when it stops, so the order
 	// matters: Kubernetes would start them again.
 	r.Units = append(r.Units, Unit{Name: "ngfw-platform.service", Files: []string{PlatformFile}, Optional: true}, Unit{Name: "ngfw-containers.service", Optional: true})
@@ -90,8 +107,8 @@ func platform(r *Rendered, c model.Config, _ objects.Contents) {
 const k3s = `data-dir: ` + PlatformDir + `
 write-kubeconfig: ` + PlatformDir + `/admin.yaml
 write-kubeconfig-mode: "0600"
-bind-address: ` + platformAddress + `
-node-ip: ` + platformAddress + `
+bind-address: ` + PlatformAddress + `
+node-ip: ` + PlatformAddress + `
 node-name: ngfw
 cluster-cidr: 198.18.2.0/24
 service-cidr: 198.18.1.0/24
@@ -120,13 +137,23 @@ kube-apiserver-arg:
   - enable-priority-and-fairness=false
   - profiling=false
   - default-watch-cache-size=10
+  # Without the proxy, it has to find the programs behind a service itself. Only
+  # those of KubeVirt have one, and run in the network of the firewall.
+  - enable-aggregator-routing=true
 kube-scheduler-arg:
   - leader-elect=false
   - profiling=false
 kube-controller-manager-arg:
   - leader-elect=false
   - profiling=false
-  - controllers=statefulset-controller,deployment-controller,replicaset-controller,namespace-controller,serviceaccount-controller,garbage-collector-controller,pod-garbage-collector-controller,node-lifecycle-controller,taint-eviction-controller,root-ca-certificate-publisher-controller,clusterrole-aggregation-controller
+  - controllers=statefulset-controller,deployment-controller,replicaset-controller,daemonset-controller,job-controller,endpointslice-controller,namespace-controller,serviceaccount-controller,garbage-collector-controller,pod-garbage-collector-controller,node-lifecycle-controller,taint-eviction-controller,root-ca-certificate-publisher-controller,clusterrole-aggregation-controller
   - node-monitor-period=1m
   - node-monitor-grace-period=10m
 `
+
+// Platform renders only what Kubernetes needs, for tests with the real one.
+func Platform(c model.Config) Rendered {
+	r := Rendered{Files: map[string]File{}}
+	platform(&r, c, nil)
+	return r
+}

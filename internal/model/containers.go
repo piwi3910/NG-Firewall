@@ -81,29 +81,7 @@ func (v *checker) containers() {
 			seen[y.Name] = true
 			v.program(y, p)
 		}
-		i, ok := ifaces[x.Interface]
-		if ref(v, ifaces, "bridge", x.Interface, p("interface")); ok && i.Type != api.InterfaceTypeBridge {
-			v.add(p("interface"), "%s is not a bridge", x.Interface)
-		}
-		net, inNet := ContainerNetwork(v.c, x)
-		a, err := netip.ParseAddr(x.Address)
-		switch {
-		case x.Address == "auto":
-			v.add(p("address"), "Choose a bridge with a fixed IPv4 address, so that the firewall can find a free address there")
-		case err != nil || !a.Is4():
-			v.add(p("address"), "%q is not an IPv4 address", x.Address)
-		case !ok:
-		case !inNet:
-			v.add(p("address"), "%s is not in the network of %s", a, x.Interface)
-		case a == net.Addr():
-			v.add(p("address"), "%s is the address of the firewall", a)
-		case net.Bits() < 31 && (a == net.Masked().Addr() || !net.Contains(a.Next())):
-			v.add(p("address"), "%s is the network or broadcast address of its network", a)
-		}
-		if other, dup := used[x.Address]; dup {
-			v.add(p("address"), "%s is already used by %s", x.Address, other)
-		}
-		used[x.Address] = x.Name
+		v.place(ifaces, used, x.Name, x.Interface, x.Address, p)
 		if h, ok := HostPart(Str(x.HostPart)); ok {
 			if h == netip.MustParseAddr("::1") {
 				v.add(p("hostPart"), "The firewall has the address that ends with ::1")
@@ -119,13 +97,6 @@ func (v *checker) containers() {
 		} else {
 			v.hostPart(x.HostPart, p("hostPart"))
 		}
-		for _, d := range v.c.Dhcp {
-			from, err1 := netip.ParseAddr(d.Start)
-			to, err2 := netip.ParseAddr(d.End)
-			if d.Interface == x.Interface && err == nil && err1 == nil && err2 == nil && !a.Less(from) && !to.Less(a) {
-				v.add(p("address"), "The DHCP server hands out %s. Choose an address outside %s to %s", a, from, to)
-			}
-		}
 		if x.App != nil && (len(*x.App) > 63 || !appRE.MatchString(*x.App)) {
 			v.add(p("app"), "%q is not the name of an app", *x.App)
 		}
@@ -135,6 +106,41 @@ func (v *checker) containers() {
 			}
 		}
 	}
+}
+
+// place checks where a container or machine is in the network. used has the addresses
+// of those before it.
+func (v *checker) place(ifaces map[string]api.Interface, used map[string]string, name, iface, address string, p func(f ...string) []string) {
+	i, ok := ifaces[iface]
+	if ref(v, ifaces, "bridge", iface, p("interface")); ok && i.Type != api.InterfaceTypeBridge {
+		v.add(p("interface"), "%s is not a bridge", iface)
+	}
+	net, inNet := ContainerNetwork(v.c, api.Container{Interface: iface, Address: address})
+	a, err := netip.ParseAddr(address)
+	switch {
+	case address == "auto":
+		v.add(p("address"), "Choose a bridge with a fixed IPv4 address, so that the firewall can find a free address there")
+	case err != nil || !a.Is4():
+		v.add(p("address"), "%q is not an IPv4 address", address)
+	case !ok:
+	case !inNet:
+		v.add(p("address"), "%s is not in the network of %s", a, iface)
+	case a == net.Addr():
+		v.add(p("address"), "%s is the address of the firewall", a)
+	case net.Bits() < 31 && (a == net.Masked().Addr() || !net.Contains(a.Next())):
+		v.add(p("address"), "%s is the network or broadcast address of its network", a)
+	}
+	for _, d := range v.c.Dhcp {
+		from, err1 := netip.ParseAddr(d.Start)
+		to, err2 := netip.ParseAddr(d.End)
+		if d.Interface == iface && err == nil && err1 == nil && err2 == nil && !a.Less(from) && !to.Less(a) {
+			v.add(p("address"), "The DHCP server hands out %s. Choose an address outside %s to %s", a, from, to)
+		}
+	}
+	if other, dup := used[address]; dup {
+		v.add(p("address"), "%s is already used by %s", address, other)
+	}
+	used[address] = name
 }
 
 // program checks what a container and its companions have in common.

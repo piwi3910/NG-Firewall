@@ -173,6 +173,7 @@ var features = []func(v *checker){
 	(*checker).apps,
 	(*checker).webFilters,
 	(*checker).containers,
+	(*checker).machines,
 	(*checker).published,
 	(*checker).assistant,
 	(*checker).webFirewall,
@@ -276,7 +277,8 @@ func (v *checker) names(c Config) {
 }
 
 // withoutFiles is c as a map, without the values that are whole files with line
-// breaks: certificates, the keys that some DNS providers give out, and zone files.
+// breaks: certificates, the keys that some DNS providers give out, zone files, and what a
+// virtual machine does at its first start.
 func withoutFiles(c Config) map[string]any {
 	c.Certificates = Ptr(slices.Clone(List(c.Certificates)))
 	for i := range *c.Certificates {
@@ -289,6 +291,10 @@ func withoutFiles(c Config) map[string]any {
 	c.DnsAccounts = Ptr(slices.Clone(List(c.DnsAccounts)))
 	for i := range *c.DnsAccounts {
 		(*c.DnsAccounts)[i].Settings = nil // reach the provider's program as they are, checked in dnsAccount
+	}
+	c.VirtualMachines = Ptr(slices.Clone(List(c.VirtualMachines)))
+	for i := range *c.VirtualMachines {
+		(*c.VirtualMachines)[i].Setup = nil // checked in firstStart
 	}
 	if c.DnsFilter != nil && c.DnsFilter.Hosted != nil {
 		f := *c.DnsFilter

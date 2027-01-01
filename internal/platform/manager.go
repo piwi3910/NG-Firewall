@@ -20,6 +20,7 @@ import (
 	"github.com/piwi3910/NG-Firewall/internal/api"
 	"github.com/piwi3910/NG-Firewall/internal/engine"
 	"github.com/piwi3910/NG-Firewall/internal/events"
+	"github.com/piwi3910/NG-Firewall/internal/machines"
 	"github.com/piwi3910/NG-Firewall/internal/model"
 	"github.com/piwi3910/NG-Firewall/internal/render"
 )
@@ -53,6 +54,7 @@ var packages = []struct{ module, name, purpose string }{
 	{"antivirus", "ngfw-antivirus", "Scans downloads for malware, for policies that ask for it"},
 	{"dns-filter", "ngfw-dns-filter", "Blocks unwanted names for the zones with dns access"},
 	{"ai-gateway", "ngfw-ai-gateway", "Gives programs in your network one address for AI services, with limits"},
+	{virtualModule, "", "Runs your virtual machines. It is downloaded when you add the first one"},
 }
 
 // Manager makes Kubernetes run what the configuration says. It never changes
@@ -71,6 +73,8 @@ type Manager struct {
 	containers map[string]api.ContainerStatus
 	digests    map[string]string // of the images that containers run
 	refused    []model.Renamed   // what would take back new names that failed
+	machines   map[string]api.VirtualMachineStatus
+	reach      *client // the same as client, for those who do not wait for Run
 
 	// Only Run uses these.
 	client  *client
@@ -83,14 +87,17 @@ type Manager struct {
 	waiting map[string]time.Time // since when something is starting
 	told    map[string]bool      // the faults that were told about
 	publish func(kind, subject, text string)
+	virtual virtual
 }
 
 // New creates a manager. When enabled is false, it only remembers what it was
 // told, for tests without systemd.
 func New(enabled bool) *Manager {
-	return &Manager{enabled: enabled, wake: make(chan struct{}, 1), Ready: map[string]func(context.Context) (bool, error){},
+	m := &Manager{enabled: enabled, wake: make(chan struct{}, 1), Ready: map[string]func(context.Context) (bool, error){},
 		modules: map[string]api.ModuleStatus{}, containers: map[string]api.ContainerStatus{}, images: map[string]bool{},
-		waiting: map[string]time.Time{}, told: map[string]bool{}, publish: events.Publish}
+		waiting: map[string]time.Time{}, told: map[string]bool{}, publish: events.Publish, machines: map[string]api.VirtualMachineStatus{}, virtual: virtual{disks: machines.New(render.VolumesDir), installed: true}}
+	m.virtual.disks.Done = m.poke
+	return m
 }
 
 func readModule(name string) (module, error) {
@@ -202,11 +209,20 @@ func (m *Manager) Run(ctx context.Context) {
 func (m *Manager) step(ctx context.Context, c model.Config) {
 	if !render.NeedsPlatform(c) {
 		m.client, m.applied, m.used, m.images = nil, "", nil, map[string]bool{}
+		m.virtual.disks.Keep(nil)
+		m.virtual.installed, m.virtual.applied = true, ""
+		m.mu.Lock()
+		m.machines, m.reach = map[string]api.VirtualMachineStatus{}, nil
+		m.mu.Unlock()
 		m.report(map[string]api.ModuleStatus{}, map[string]api.ContainerStatus{})
 		return
 	}
 	m.reconnect(c)
 	pods, err := m.reconcile(ctx, c)
+	m.mu.Lock()
+	m.reach = m.client
+	m.mu.Unlock()
+	m.runMachines(ctx, c, err)
 	if ctx.Err() != nil {
 		return
 	}
@@ -654,6 +670,7 @@ func (m *Manager) judge(ctx context.Context, c model.Config, pods map[string][]p
 		}
 		containers[x.Name] = s
 	}
+	m.judgeMachines(c, modules, pods, late)
 	m.report(modules, containers)
 }
 
@@ -680,6 +697,9 @@ func (m *Manager) report(modules map[string]api.ModuleStatus, containers map[str
 	}
 	for n, s := range containers {
 		tell("container", n, s.State, s.Message)
+	}
+	for _, s := range m.Machines() {
+		tell("container", s.Name, s.State, s.Message)
 	}
 	m.told = still
 }
@@ -708,7 +728,9 @@ func (m *Manager) Modules() []api.ModuleStatus {
 			}
 		}
 		s.Name, s.Description = p.module, p.purpose
-		if mod, err := readModule(p.module); err == nil {
+		if p.module == virtualModule {
+			s.Version = model.Ptr(strings.TrimPrefix(kubevirtVersion, "v"))
+		} else if mod, err := readModule(p.module); err == nil {
 			s.Version = &mod.Version
 		} else if s.State == api.ModuleStateOff {
 			s.Message = model.Ptr("Not installed")

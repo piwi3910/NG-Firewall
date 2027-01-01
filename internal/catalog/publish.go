@@ -30,6 +30,9 @@ func outside(c model.Config) map[string]bool {
 // web tells where the web page of a is in its container.
 func (a App) web() (port int, secure bool, err error) {
 	w := a.Web
+	if w == "" {
+		return 0, false, errNoWeb
+	}
 	if !strings.Contains(w, "{address}") {
 		// The user says where it will be published, so it is the only port.
 		n, err := strconv.Atoi(onlyPort(a))
@@ -114,15 +117,6 @@ func publish(c *model.Config, a App, name, iface string, r api.PublishRequest, s
 		notes = append(notes, fmt.Sprintf("For the internet, let %s lead to the internet address of this firewall at your DNS provider.", host))
 	}
 	return notes, nil
-}
-
-func addressOf(c model.Config, container string) string {
-	for _, x := range model.Containers(c) {
-		if x.Name == container {
-			return x.Address
-		}
-	}
-	return ""
 }
 
 // webAddress gives the firewall one more address on iface, where the proxy answers,
