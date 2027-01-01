@@ -10,6 +10,7 @@ import (
 
 	"github.com/piwi3910/NG-Firewall/internal/api"
 	"github.com/piwi3910/NG-Firewall/internal/model"
+	"github.com/piwi3910/NG-Firewall/internal/ptp"
 )
 
 const upsRules = `# This file is generated
@@ -91,7 +92,8 @@ func TestCapabilities(t *testing.T) {
 	x.link("sys/class/net/wwan0/device", "sys/devices/usb/modem")
 	m.drop = func() (map[int]bool, error) { return map[int]bool{3: true}, nil }
 	m.largest = func() (map[string]int, error) { return nil, errors.New("no answer") }
-	if s := able(m); s != "mobile ups gps pulse clock mirror early-drop modules wifi" {
+	m.stamps = func(port string) (ptp.Stamps, error) { return ptp.Stamps{Hardware: port == "wwan0"}, nil }
+	if s := able(m); s != "mobile ups gps pulse clock ptp-hardware mirror early-drop modules wifi" {
 		t.Errorf("a full machine can do %q", s)
 	}
 	i := slices.IndexFunc(m.Capabilities(), func(c api.Capability) bool { return c.Name == api.CapabilityNameUps })
@@ -100,6 +102,11 @@ func TestCapabilities(t *testing.T) {
 	}
 	if s := lacking(m, full()); s != "" {
 		t.Errorf("still lacks %q", s)
+	}
+	// PTP works without the card, but not without the driver.
+	c := model.Config{PtpServers: &[]api.PtpServer{{Interface: "wwan0"}, {Interface: "eth7"}}}
+	if s := lacking(m, c); s != "ptpServers.eth7.interface" {
+		t.Errorf("lacks %q for PTP", s)
 	}
 }
 

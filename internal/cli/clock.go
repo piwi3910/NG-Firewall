@@ -16,6 +16,8 @@ func span(s *float64) string {
 	}
 	x := max(*s, -*s)
 	switch {
+	case x < 1e-6:
+		return fmt.Sprintf("%.0f ns", *s*1e9)
 	case x < 1e-3:
 		return fmt.Sprintf("%.1f us", *s*1e6)
 	case x < 1:
@@ -92,6 +94,26 @@ func (c *CLI) showTime(ctx context.Context) error {
 			}
 		})
 	}
+	if s.Ptp != nil {
+		fmt.Fprintln(c.Out)
+		c.table(func(w io.Writer) {
+			fmt.Fprintln(w, "PTP\tROLE\tSTATE\tTIME STAMPS\tSERVER\tCLOCK IS AHEAD\tDELAY\tREQUESTS\tREMARK")
+			for _, x := range *s.Ptp {
+				role, asked := string(x.Role), "-"
+				if x.Source != nil {
+					role += " (" + *x.Source + ")"
+				}
+				if x.Requests != nil {
+					asked = fmt.Sprint(*x.Requests)
+				}
+				server := or(x.Server, "-")
+				if x.Server != nil && x.ServerClass != nil {
+					server += fmt.Sprintf(", class %d", *x.ServerClass)
+				}
+				fmt.Fprintf(w, "%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\n", x.Interface, role, x.State, x.Stamps, server, span(x.OffsetSeconds), span(x.DelaySeconds), asked, or(x.Error, or(x.Note, "")))
+			}
+		})
+	}
 	if len(s.Clients) > 0 {
 		fmt.Fprintln(c.Out)
 		c.table(func(w io.Writer) {
@@ -118,6 +140,32 @@ func (c *CLI) showTimeDevices(ctx context.Context) error {
 		fmt.Fprintln(w, "DEVICE\tTYPE\tWHAT IT IS")
 		for _, x := range s {
 			fmt.Fprintf(w, "%s\t%s\t%s\n", x.Path, x.Kind, x.Label)
+		}
+	})
+	return nil
+}
+
+func (c *CLI) showTimePorts(ctx context.Context) error {
+	var s []api.PtpAbility
+	r, err := c.Client.GetPtpAbilities(ctx)
+	if err := read(r, err, &s); err != nil {
+		return err
+	}
+	if len(s) == 0 {
+		fmt.Fprintln(c.Out, "No port of the configuration is there.")
+		return nil
+	}
+	c.table(func(w io.Writer) {
+		fmt.Fprintln(w, "INTERFACE\tTIME STAMPS FOR PTP\tCLOCK")
+		for _, x := range s {
+			can := "none, so PTP does not work here"
+			switch {
+			case x.Hardware:
+				can = "hardware"
+			case x.Software:
+				can = "software, less exact"
+			}
+			fmt.Fprintf(w, "%s\t%s\t%s\n", x.Interface, can, or(x.Clock, "-"))
 		}
 	})
 	return nil
