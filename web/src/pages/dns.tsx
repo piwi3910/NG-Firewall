@@ -30,7 +30,7 @@ const servers: Field[] = [
     help: "Such as the domain of an office behind a VPN",
     fields: [
       { key: "name", label: "Domain", placeholder: "corp.example" },
-      { key: "servers", label: "Servers", type: "list", options: fixedObjects, placeholder: "10.0.0.53" },
+      { key: "servers", label: "Servers", net: {}, type: "list", options: fixedObjects, placeholder: "10.0.0.53" },
     ],
   },
 ];
@@ -44,8 +44,8 @@ const ownNames: Field[] = [
     help: "*.example.com stands for every name below example.com. Devices that got their address from this firewall are known by their name already",
     fields: [
       { key: "name", label: "Name", placeholder: "nas" },
-      { key: "address", label: "Address", options: fixedObjects },
-      { key: "ipv6", label: "IPv6 address as well", options: fixedObjects },
+      { key: "address", label: "Address", net: {}, options: fixedObjects },
+      { key: "ipv6", label: "IPv6 address as well", net: { only: "ipv6" }, options: fixedObjects },
     ],
   },
 ];
@@ -231,8 +231,8 @@ const options: Option[] = [
   { key: "dnssec.rfc5011", usual: "false", label: "Take over new trust anchors by itself", type: "check", show: validates },
   { key: "resolver.rebind_protection", usual: "false", label: "Refuse outside names with inside addresses", type: "check", help: "The firewall does this already for its own servers. Turn it on for servers that only the filter asks" },
   { key: "resolver.rebind_allow_domains", usual: "", label: "Domains that may have inside addresses", type: "list", placeholder: "corp.example", show: (i) => Boolean(i["resolver.rebind_protection"]) },
-  { key: "access_control.allow_cidrs", usual: "0.0.0.0/0 ::/0", label: "Networks that may ask about anything", type: "list", placeholder: "192.168.0.0/16", help: "Besides the zones with dns access. Limit this before the zone to the internet gets that access" },
-  { key: "access_control.authoritative_allow_cidrs", usual: "0.0.0.0/0 ::/0", label: "Networks that may ask about your DNS zones", type: "list", placeholder: "0.0.0.0/0" },
+  { key: "access_control.allow_cidrs", usual: "0.0.0.0/0 ::/0", label: "Networks that may ask about anything", net: { take: "network" }, type: "list", placeholder: "192.168.0.0/16", help: "Besides the zones with dns access. Limit this before the zone to the internet gets that access" },
+  { key: "access_control.authoritative_allow_cidrs", usual: "0.0.0.0/0 ::/0", label: "Networks that may ask about your DNS zones", net: { take: "network" }, type: "list", placeholder: "0.0.0.0/0" },
   { key: "resolver.cache_max_bytes", usual: String(32 << 20), unit: 1 << 20, label: "Memory for answers, in MB", type: "number", more: true },
   { key: "resolver.cache_min_ttl", usual: "0", label: "Remember an answer at least, in seconds", type: "number", more: true },
   { key: "resolver.cache_max_ttl", usual: "86400", label: "Remember an answer at most, in seconds", type: "number", more: true },

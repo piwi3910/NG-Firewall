@@ -169,7 +169,9 @@ that only serve a person at the keyboard are not welcome: see `packaging/files/h
 ## 4. State: `api/openapi.yaml` and `internal/server/<feature>.go`
 
 What is happening now, such as connected peers, is a `GET` below `/status`. It is
-never part of the configuration. Add a `show` command in `internal/cli`.
+never part of the configuration. Add a `show` command in `internal/cli`. The terminal of the web
+interface runs these commands inside `ngfwd`, so they reach the firewall only through the API and open
+files only with `openFile`.
 
 The assistant gets the text of the page that is open. Put `data-private` on an
 element that shows a key, code or password, and it is left out.
@@ -213,6 +215,9 @@ chooses light. Pages get it from the shared parts and never import `src/azrty`:
 - `making.ts`: options that are names of other entries come from `names()`, `objects.ts` or
   `making()`, so the menu can also add a new one. A new kind goes into `nouns` there and
   into `makers` in `main.tsx`. Options can have a `group`, and long menus get a search.
+- `net` on a field that takes an address or a network (`networks.ts` lists what it can say). The input then shows the
+  part of the address that the network decides, takes only the rest, and offers free and planned addresses and known
+  devices. `from` says which networks are possible, such as `ofInterface`. Give it to every new field for an address.
 - "Used in" lists open the dialog of each place, through `dialogs` and `pageOf` in `main.tsx`.
   Add a new list with `CollectionPage` to `dialogs`. A page with editors of its own reads `at`
   from `Making`, as `vpn.tsx` does. Settings without a dialog open their page, if the menu

@@ -408,7 +408,7 @@ const is = (key: string, value: string) => (i: Item) => i[key] === value;
 const verify = { type: "choice" as const, none: "Do not look", options: () => [{ value: "if_present", label: "If it has one" }, { value: "required", label: "It must have one" }] };
 
 const transfers: Field[] = [
-  { key: "transfer_allow_cidrs", label: "Servers that may copy it", type: "list", placeholder: "192.0.2.53/32", more: true },
+  { key: "transfer_allow_cidrs", label: "Servers that may copy it", net: { take: "network" }, type: "list", placeholder: "192.0.2.53/32", more: true },
   { key: "transfer_tsig_key", label: "They need this key", type: "choice", none: "No key", options: keyNames, more: true },
 ];
 const zoneFields = (_: Config, adding: boolean): Field[] => [
@@ -430,7 +430,7 @@ const zoneFields = (_: Config, adding: boolean): Field[] => [
     : []),
   { key: "primaries", label: "Servers that have it", type: "items", fields: others, fresh: { address: "" }, show: is("kind", "secondary") },
   { key: "signed", label: "Sign it (DNSSEC)", type: "check", help: "Others can then check that an answer is not forged. Your registrar needs a record for it", show: is("kind", "primary") },
-  { key: "allow_query_cidrs", label: "Only answer these networks", type: "list", placeholder: "Everybody who may ask" },
+  { key: "allow_query_cidrs", label: "Only answer these networks", net: { take: "network" }, type: "list", placeholder: "Everybody who may ask" },
   { key: "soa.rname", label: "Mail address for questions", placeholder: "hostmaster@house.example", more: true, show: is("kind", "primary") },
   ...(adding ? [] : [{ key: "soa.mname", label: "First DNS server", more: true, show: is("kind", "primary") }]),
   { key: "default_ttl", label: "Seconds for records without their own", type: "number", placeholder: "3600", more: true, show: is("kind", "primary") },
@@ -440,7 +440,7 @@ const zoneFields = (_: Config, adding: boolean): Field[] => [
   ...transfers,
   { key: "notify", label: "Tell these servers about changes", type: "items", fields: others, fresh: { address: "" }, more: true },
   { key: "catalog_zone", label: "List it in the catalog", type: "choice", none: "None", options: (c) => named(c, "catalog").filter((h) => settingsOf(h).role === "producer").map((h) => ({ value: nameIn(h) })), more: true },
-  { key: "update_allow_cidrs", label: "Programs at these addresses may change records", type: "list", placeholder: "192.168.1.20/32", help: "Their changes stay in the filter only", more: true, show: is("kind", "primary") },
+  { key: "update_allow_cidrs", label: "Programs at these addresses may change records", net: { take: "network" }, type: "list", placeholder: "192.168.1.20/32", help: "Their changes stay in the filter only", more: true, show: is("kind", "primary") },
   { key: "update_tsig_keys", label: "They need one of these keys", type: "list", only: true, any: "No key", options: keyNames, more: true, show: is("kind", "primary") },
   { key: "zonemd_generate", label: "Add a checksum of the whole zone", type: "check", more: true, show: is("kind", "primary") },
   { key: "zonemd_verify", label: "Checksum of the whole zone", ...verify, more: true, show: is("kind", "secondary") },
@@ -569,7 +569,7 @@ export function DnsZones() {
             fields={(_, adding) => [
               ...(adding ? [{ key: "zone", label: "Zone", type: "choice" as const, options: () => names }] : []),
               { key: "view", label: "Name", placeholder: "inside", help: "Small letters, digits and dashes" },
-              { key: "cidrs", label: "Networks that get these answers", type: "list", placeholder: "192.168.0.0/16" },
+              { key: "cidrs", label: "Networks that get these answers", net: { take: "network" }, type: "list", placeholder: "192.168.0.0/16" },
               { key: "active", label: "In use", type: "check" },
               { key: "bound_tsig_keys", label: "Also for servers with these keys", type: "list", only: true, any: "None", options: keyNames, more: true },
             ]}

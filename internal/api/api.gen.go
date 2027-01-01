@@ -3646,6 +3646,24 @@ func (e PowerRequestAction) Valid() bool {
 	}
 }
 
+// Defines values for ProposalTouches.
+const (
+	ProposalTouchesAccess ProposalTouches = "access"
+	ProposalTouchesData   ProposalTouches = "data"
+)
+
+// Valid indicates whether the value is a known member of the ProposalTouches enum.
+func (e ProposalTouches) Valid() bool {
+	switch e {
+	case ProposalTouchesAccess:
+		return true
+	case ProposalTouchesData:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for ProviderType.
 const (
 	ProviderTypeLdap   ProviderType = "ldap"
@@ -9937,6 +9955,52 @@ type IsisInterface struct {
 	PointToPoint *bool `json:"pointToPoint,omitempty"`
 }
 
+// KnownNetwork defines model for KnownNetwork.
+type KnownNetwork struct {
+	// Address Address of this firewall there
+	Address *string `json:"address,omitempty"`
+
+	// Dhcp Addresses that the DHCP server could hand out
+	Dhcp *KnownRange `json:"dhcp,omitempty"`
+
+	// Free Lowest free address. Missing if there is none, or if somebody else hands out the addresses
+	Free *string `json:"free,omitempty"`
+
+	// Interface Interface in this network. Missing if only the address plan has it
+	Interface *string `json:"interface,omitempty"`
+
+	// Learned A DHCP server gave the address of the firewall
+	Learned bool `json:"learned"`
+
+	// Prefix Such as 192.168.1.0/24
+	Prefix string `json:"prefix"`
+
+	// Subnet Its name in the address plan
+	Subnet *string `json:"subnet,omitempty"`
+
+	// Uses What is known about its addresses, in their order. At most 1000
+	Uses []AddressUse `json:"uses"`
+	Vrf  *string      `json:"vrf,omitempty"`
+}
+
+// KnownNetworks defines model for KnownNetworks.
+type KnownNetworks struct {
+	// Networks First those of interfaces, in the order of the interfaces, then those that only the address plan has
+	Networks []KnownNetwork `json:"networks"`
+
+	// Unused IPv4 network that nothing here uses, with the address the firewall could have in it, such as 10.48.86.1/24
+	Unused *string `json:"unused,omitempty"`
+}
+
+// KnownRange Addresses that the DHCP server could hand out
+type KnownRange struct {
+	End string `json:"end"`
+
+	// Planned Name in the address plan. The DHCP server takes this range by itself when it has none. Missing means the range is a proposal
+	Planned *string `json:"planned,omitempty"`
+	Start   string  `json:"start"`
+}
+
 // Lease defines model for Lease.
 type Lease struct {
 	Address  string    `json:"address"`
@@ -10988,9 +11052,15 @@ type Proposal struct {
 	// Reason Why
 	Reason string `json:"reason"`
 
+	// Touches What makes this proposal need a second look. Access means that it changes who gets in, and data that it changes where data of this firewall goes. The firewall worked this out itself
+	Touches *[]ProposalTouches `json:"touches,omitempty"`
+
 	// Warnings What to look at before applying it. The firewall worked this out itself
 	Warnings []string `json:"warnings"`
 }
+
+// ProposalTouches defines model for Proposal.Touches.
+type ProposalTouches string
 
 // Provider defines model for Provider.
 type Provider struct {
@@ -14431,6 +14501,12 @@ type GetUsageParams struct {
 	Range *HistoryRange `form:"range,omitempty" json:"range,omitempty"`
 }
 
+// OpenTerminalParams defines parameters for OpenTerminal.
+type OpenTerminalParams struct {
+	// Firewall A firewall that this one manages
+	Firewall *string `form:"firewall,omitempty" json:"firewall,omitempty"`
+}
+
 // TestAlertJSONBody defines body for TestAlert for application/json ContentType.
 type TestAlertJSONBody struct {
 	// Name Name of the alert
@@ -15936,6 +16012,13 @@ type ClientInterface interface {
 	// Corresponds with GET /status/network-map (the `GetNetworkMap` operationId).
 	GetNetworkMap(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error)
 
+	// GetNetworks Networks that the firewall knows, who has which address there and what is free
+	//
+	// The networks of interfaces, in the draft or learned from a DHCP server, and those of the address plan. To fill in addresses without typing them in full.
+	//
+	// Corresponds with GET /status/networks (the `GetNetworks` operationId).
+	GetNetworks(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error)
+
 	// GetPolicyStatus Matches per policy since the last commit
 	//
 	// Corresponds with GET /status/policies (the `GetPolicyStatus` operationId).
@@ -16102,6 +16185,16 @@ type ClientInterface interface {
 	//
 	// Corresponds with POST /system/power (the `ControlPower` operationId).
 	ControlPower(ctx context.Context, body ControlPowerJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// OpenTerminal Open a terminal
+	//
+	// The command line of the firewall over a WebSocket, as the web interface shows it. Every command has the
+	// rights of the session or token that opened the terminal, and the terminal closes when that ends. Binary
+	// messages are what is typed and shown. The client sends the size of its window as a text message, such as
+	// `{"cols":120,"rows":30}`, and gets `{"changed":true}` after a command that changed something.
+	//
+	// Corresponds with GET /terminal (the `OpenTerminal` operationId).
+	OpenTerminal(ctx context.Context, params *OpenTerminalParams, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// GetThreatFeeds Ready-made lists of dangerous addresses that feed objects can name
 	//
@@ -19400,6 +19493,23 @@ func (c *Client) GetNetworkMap(ctx context.Context, reqEditors ...RequestEditorF
 	return c.Client.Do(req)
 }
 
+// GetNetworks Networks that the firewall knows, who has which address there and what is free
+//
+// The networks of interfaces, in the draft or learned from a DHCP server, and those of the address plan. To fill in addresses without typing them in full.
+//
+// Corresponds with GET /status/networks (the `GetNetworks` operationId).
+func (c *Client) GetNetworks(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewGetNetworksRequest(c.Server)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
 // GetPolicyStatus Matches per policy since the last commit
 //
 // Corresponds with GET /status/policies (the `GetPolicyStatus` operationId).
@@ -19827,6 +19937,26 @@ func (c *Client) ControlPowerWithBody(ctx context.Context, contentType string, b
 // Corresponds with POST /system/power (the `ControlPower` operationId).
 func (c *Client) ControlPower(ctx context.Context, body ControlPowerJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	req, err := NewControlPowerRequest(c.Server, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// OpenTerminal Open a terminal
+//
+// The command line of the firewall over a WebSocket, as the web interface shows it. Every command has the
+// rights of the session or token that opened the terminal, and the terminal closes when that ends. Binary
+// messages are what is typed and shown. The client sends the size of its window as a text message, such as
+// `{"cols":120,"rows":30}`, and gets `{"changed":true}` after a command that changed something.
+//
+// Corresponds with GET /terminal (the `OpenTerminal` operationId).
+func (c *Client) OpenTerminal(ctx context.Context, params *OpenTerminalParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewOpenTerminalRequest(c.Server, params)
 	if err != nil {
 		return nil, err
 	}
@@ -25844,6 +25974,33 @@ func NewGetNetworkMapRequest(server string) (*http.Request, error) {
 	return req, nil
 }
 
+// NewGetNetworksRequest constructs an http.Request for the GetNetworks method
+func NewGetNetworksRequest(server string) (*http.Request, error) {
+	var err error
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/status/networks"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
 // NewGetPolicyStatusRequest constructs an http.Request for the GetPolicyStatus method
 func NewGetPolicyStatusRequest(server string) (*http.Request, error) {
 	var err error
@@ -26648,6 +26805,60 @@ func NewControlPowerRequestWithBody(server string, contentType string, body io.R
 	}
 
 	req.Header.Add("Content-Type", contentType)
+
+	return req, nil
+}
+
+// NewOpenTerminalRequest constructs an http.Request for the OpenTerminal method
+func NewOpenTerminalRequest(server string, params *OpenTerminalParams) (*http.Request, error) {
+	var err error
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/terminal"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	if params != nil {
+		// queryValues collects non-styled parameters (passthrough, JSON)
+		// that are safe to round-trip through url.Values.Encode().
+		queryValues := queryURL.Query()
+		// rawQueryFragments collects pre-encoded query fragments from
+		// styled parameters, preserving literal commas as delimiters
+		// per the OpenAPI spec (e.g. "color=blue,black,brown").
+		var rawQueryFragments []string
+
+		if params.Firewall != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "firewall", *params.Firewall, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if encoded := queryValues.Encode(); encoded != "" {
+			rawQueryFragments = append(rawQueryFragments, encoded)
+		}
+		queryURL.RawQuery = strings.Join(rawQueryFragments, "&")
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
 
 	return req, nil
 }
@@ -29263,6 +29474,15 @@ type ClientWithResponsesInterface interface {
 	// Corresponds with GET /status/network-map (the `GetNetworkMap` operationId).
 	GetNetworkMapWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*GetNetworkMapResponse, error)
 
+	// GetNetworksWithResponse Networks that the firewall knows, who has which address there and what is free
+	//
+	// The networks of interfaces, in the draft or learned from a DHCP server, and those of the address plan. To fill in addresses without typing them in full.
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with GET /status/networks (the `GetNetworks` operationId).
+	GetNetworksWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*GetNetworksResponse, error)
+
 	// GetPolicyStatusWithResponse Matches per policy since the last commit
 	//
 	// Returns a wrapper object for the known response body format(s).
@@ -29475,6 +29695,18 @@ type ClientWithResponsesInterface interface {
 	//
 	// Corresponds with POST /system/power (the `ControlPower` operationId).
 	ControlPowerWithResponse(ctx context.Context, body ControlPowerJSONRequestBody, reqEditors ...RequestEditorFn) (*ControlPowerResponse, error)
+
+	// OpenTerminalWithResponse Open a terminal
+	//
+	// The command line of the firewall over a WebSocket, as the web interface shows it. Every command has the
+	// rights of the session or token that opened the terminal, and the terminal closes when that ends. Binary
+	// messages are what is typed and shown. The client sends the size of its window as a text message, such as
+	// `{"cols":120,"rows":30}`, and gets `{"changed":true}` after a command that changed something.
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with GET /terminal (the `OpenTerminal` operationId).
+	OpenTerminalWithResponse(ctx context.Context, params *OpenTerminalParams, reqEditors ...RequestEditorFn) (*OpenTerminalResponse, error)
 
 	// GetThreatFeedsWithResponse Ready-made lists of dangerous addresses that feed objects can name
 	//
@@ -36376,6 +36608,54 @@ func (r GetNetworkMapResponse) ContentType() string {
 	return ""
 }
 
+type GetNetworksResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *KnownNetworks
+	// JSONDefault the response for an HTTP default `application/json` response
+	JSONDefault *Error
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r GetNetworksResponse) GetJSON200() *KnownNetworks {
+	return r.JSON200
+}
+
+// GetJSONDefault returns the response for an HTTP default `application/json` response
+func (r GetNetworksResponse) GetJSONDefault() *Error {
+	return r.JSONDefault
+}
+
+// GetBody returns the raw response body bytes
+func (r GetNetworksResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r GetNetworksResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r GetNetworksResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r GetNetworksResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
 type GetPolicyStatusResponse struct {
 	Body         []byte
 	HTTPResponse *http.Response
@@ -37549,6 +37829,47 @@ func (r ControlPowerResponse) StatusCode() int {
 
 // ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
 func (r ControlPowerResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type OpenTerminalResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSONDefault the response for an HTTP default `application/json` response
+	JSONDefault *Error
+}
+
+// GetJSONDefault returns the response for an HTTP default `application/json` response
+func (r OpenTerminalResponse) GetJSONDefault() *Error {
+	return r.JSONDefault
+}
+
+// GetBody returns the raw response body bytes
+func (r OpenTerminalResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r OpenTerminalResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r OpenTerminalResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r OpenTerminalResponse) ContentType() string {
 	if r.HTTPResponse != nil {
 		return r.HTTPResponse.Header.Get("Content-Type")
 	}
@@ -41321,6 +41642,21 @@ func (c *ClientWithResponses) GetNetworkMapWithResponse(ctx context.Context, req
 	return ParseGetNetworkMapResponse(rsp)
 }
 
+// GetNetworksWithResponse Networks that the firewall knows, who has which address there and what is free
+//
+// The networks of interfaces, in the draft or learned from a DHCP server, and those of the address plan. To fill in addresses without typing them in full.
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with GET /status/networks (the `GetNetworks` operationId).
+func (c *ClientWithResponses) GetNetworksWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*GetNetworksResponse, error) {
+	rsp, err := c.GetNetworks(ctx, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseGetNetworksResponse(rsp)
+}
+
 // GetPolicyStatusWithResponse Matches per policy since the last commit
 //
 // Returns a wrapper object for the known response body format(s).
@@ -41694,6 +42030,24 @@ func (c *ClientWithResponses) ControlPowerWithResponse(ctx context.Context, body
 		return nil, err
 	}
 	return ParseControlPowerResponse(rsp)
+}
+
+// OpenTerminalWithResponse Open a terminal
+//
+// The command line of the firewall over a WebSocket, as the web interface shows it. Every command has the
+// rights of the session or token that opened the terminal, and the terminal closes when that ends. Binary
+// messages are what is typed and shown. The client sends the size of its window as a text message, such as
+// `{"cols":120,"rows":30}`, and gets `{"changed":true}` after a command that changed something.
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with GET /terminal (the `OpenTerminal` operationId).
+func (c *ClientWithResponses) OpenTerminalWithResponse(ctx context.Context, params *OpenTerminalParams, reqEditors ...RequestEditorFn) (*OpenTerminalResponse, error) {
+	rsp, err := c.OpenTerminal(ctx, params, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseOpenTerminalResponse(rsp)
 }
 
 // GetThreatFeedsWithResponse Ready-made lists of dangerous addresses that feed objects can name
@@ -46858,6 +47212,39 @@ func ParseGetNetworkMapResponse(rsp *http.Response) (*GetNetworkMapResponse, err
 	return response, nil
 }
 
+// ParseGetNetworksResponse parses an HTTP response from a GetNetworksWithResponse call
+func ParseGetNetworksResponse(rsp *http.Response) (*GetNetworksResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &GetNetworksResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest KnownNetworks
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSONDefault = &dest
+
+	}
+
+	return response, nil
+}
+
 // ParseGetPolicyStatusResponse parses an HTTP response from a GetPolicyStatusWithResponse call
 func ParseGetPolicyStatusResponse(rsp *http.Response) (*GetPolicyStatusResponse, error) {
 	bodyBytes, err := io.ReadAll(rsp.Body)
@@ -47657,6 +48044,35 @@ func ParseControlPowerResponse(rsp *http.Response) (*ControlPowerResponse, error
 
 	switch {
 	case rsp.StatusCode == 202:
+		break // No content-type
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSONDefault = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseOpenTerminalResponse parses an HTTP response from a OpenTerminalWithResponse call
+func ParseOpenTerminalResponse(rsp *http.Response) (*OpenTerminalResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &OpenTerminalResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case rsp.StatusCode == 101:
 		break // No content-type
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
@@ -48999,6 +49415,9 @@ type ServerInterface interface {
 	// GetNetworkMap The internet lines and the networks with devices around this firewall
 	// (GET /status/network-map)
 	GetNetworkMap(w http.ResponseWriter, r *http.Request)
+	// GetNetworks Networks that the firewall knows, who has which address there and what is free
+	// (GET /status/networks)
+	GetNetworks(w http.ResponseWriter, r *http.Request)
 	// GetPolicyStatus Matches per policy since the last commit
 	// (GET /status/policies)
 	GetPolicyStatus(w http.ResponseWriter, r *http.Request)
@@ -49074,6 +49493,9 @@ type ServerInterface interface {
 	// ControlPower Restart the firewall or shut it down
 	// (POST /system/power)
 	ControlPower(w http.ResponseWriter, r *http.Request)
+	// OpenTerminal Open a terminal
+	// (GET /terminal)
+	OpenTerminal(w http.ResponseWriter, r *http.Request, params OpenTerminalParams)
 	// GetThreatFeeds Ready-made lists of dangerous addresses that feed objects can name
 	// (GET /threat-feeds)
 	GetThreatFeeds(w http.ResponseWriter, r *http.Request)
@@ -52233,6 +52655,20 @@ func (siw *ServerInterfaceWrapper) GetNetworkMap(w http.ResponseWriter, r *http.
 	handler.ServeHTTP(w, r)
 }
 
+// GetNetworks operation middleware
+func (siw *ServerInterfaceWrapper) GetNetworks(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetNetworks(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // GetPolicyStatus operation middleware
 func (siw *ServerInterfaceWrapper) GetPolicyStatus(w http.ResponseWriter, r *http.Request) {
 
@@ -52668,6 +53104,39 @@ func (siw *ServerInterfaceWrapper) ControlPower(w http.ResponseWriter, r *http.R
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.ControlPower(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// OpenTerminal operation middleware
+func (siw *ServerInterfaceWrapper) OpenTerminal(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params OpenTerminalParams
+
+	// ------------- Optional query parameter "firewall" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "firewall", r.URL.Query(), &params.Firewall, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "firewall"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "firewall", Err: err})
+		}
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.OpenTerminal(w, r, params)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -53520,9 +53989,11 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/status/speed-test", wrapper.GetSpeedTest)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/tools/speed-test", wrapper.StartSpeedTest)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/status/address-plan", wrapper.GetAddressPlan)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/status/networks", wrapper.GetNetworks)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/tools/free-address", wrapper.FindFreeAddress)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/tools/policy-test", wrapper.TestPolicy)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/tools/capture", wrapper.CapturePackets)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/terminal", wrapper.OpenTerminal)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/status/updates", wrapper.GetUpdates)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/status/drives", wrapper.GetDrives)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/drives/mirror", wrapper.MirrorDrive)
@@ -58925,6 +59396,44 @@ func (response GetNetworkMapdefaultJSONResponse) VisitGetNetworkMapResponse(w ht
 	return err
 }
 
+type GetNetworksRequestObject struct {
+}
+
+type GetNetworksResponseObject interface {
+	VisitGetNetworksResponse(w http.ResponseWriter) error
+}
+
+type GetNetworks200JSONResponse KnownNetworks
+
+func (response GetNetworks200JSONResponse) VisitGetNetworksResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetNetworksdefaultJSONResponse struct {
+	Body       Error
+	StatusCode int
+}
+
+func (response GetNetworksdefaultJSONResponse) VisitGetNetworksResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
 type GetPolicyStatusRequestObject struct {
 }
 
@@ -59853,6 +60362,39 @@ type ControlPowerdefaultJSONResponse struct {
 }
 
 func (response ControlPowerdefaultJSONResponse) VisitControlPowerResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type OpenTerminalRequestObject struct {
+	Params OpenTerminalParams
+}
+
+type OpenTerminalResponseObject interface {
+	VisitOpenTerminalResponse(w http.ResponseWriter) error
+}
+
+type OpenTerminal101Response struct {
+}
+
+func (response OpenTerminal101Response) VisitOpenTerminalResponse(w http.ResponseWriter) error {
+	w.WriteHeader(101)
+	return nil
+}
+
+type OpenTerminaldefaultJSONResponse struct {
+	Body       Error
+	StatusCode int
+}
+
+func (response OpenTerminaldefaultJSONResponse) VisitOpenTerminalResponse(w http.ResponseWriter) error {
 
 	var buf bytes.Buffer
 	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
@@ -61379,6 +61921,9 @@ type StrictServerInterface interface {
 	// GetNetworkMap The internet lines and the networks with devices around this firewall
 	// (GET /status/network-map)
 	GetNetworkMap(ctx context.Context, request GetNetworkMapRequestObject) (GetNetworkMapResponseObject, error)
+	// GetNetworks Networks that the firewall knows, who has which address there and what is free
+	// (GET /status/networks)
+	GetNetworks(ctx context.Context, request GetNetworksRequestObject) (GetNetworksResponseObject, error)
 	// GetPolicyStatus Matches per policy since the last commit
 	// (GET /status/policies)
 	GetPolicyStatus(ctx context.Context, request GetPolicyStatusRequestObject) (GetPolicyStatusResponseObject, error)
@@ -61454,6 +61999,9 @@ type StrictServerInterface interface {
 	// ControlPower Restart the firewall or shut it down
 	// (POST /system/power)
 	ControlPower(ctx context.Context, request ControlPowerRequestObject) (ControlPowerResponseObject, error)
+	// OpenTerminal Open a terminal
+	// (GET /terminal)
+	OpenTerminal(ctx context.Context, request OpenTerminalRequestObject) (OpenTerminalResponseObject, error)
 	// GetThreatFeeds Ready-made lists of dangerous addresses that feed objects can name
 	// (GET /threat-feeds)
 	GetThreatFeeds(ctx context.Context, request GetThreatFeedsRequestObject) (GetThreatFeedsResponseObject, error)
@@ -65295,6 +65843,30 @@ func (sh *strictHandler) GetNetworkMap(w http.ResponseWriter, r *http.Request) {
 	}
 }
 
+// GetNetworks operation middleware
+func (sh *strictHandler) GetNetworks(w http.ResponseWriter, r *http.Request) {
+	var request GetNetworksRequestObject
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.GetNetworks(ctx, request.(GetNetworksRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "GetNetworks")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(GetNetworksResponseObject); ok {
+		if err := validResponse.VisitGetNetworksResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
 // GetPolicyStatus operation middleware
 func (sh *strictHandler) GetPolicyStatus(w http.ResponseWriter, r *http.Request) {
 	var request GetPolicyStatusRequestObject
@@ -65912,6 +66484,32 @@ func (sh *strictHandler) ControlPower(w http.ResponseWriter, r *http.Request) {
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(ControlPowerResponseObject); ok {
 		if err := validResponse.VisitControlPowerResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// OpenTerminal operation middleware
+func (sh *strictHandler) OpenTerminal(w http.ResponseWriter, r *http.Request, params OpenTerminalParams) {
+	var request OpenTerminalRequestObject
+
+	request.Params = params
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.OpenTerminal(ctx, request.(OpenTerminalRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "OpenTerminal")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(OpenTerminalResponseObject); ok {
+		if err := validResponse.VisitOpenTerminalResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {

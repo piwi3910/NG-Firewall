@@ -22,7 +22,7 @@ const is = (...types: string[]) => (i: Item) => types.includes(String(i.type));
 const fields: Field[] = [
   { key: "type", label: "Maker", type: "choice", options: () => Object.entries(makers).map(([value, label]) => ({ value, label })), help: "For MikroTik, OpenWrt, SONiC and SNMP, add each device by itself. Aruba, RUCKUS and SNMP are only read" },
   nameField,
-  { key: "address", label: "Address", placeholder: "192.168.1.5", show: is("unifi", "omada", "mikrotik", "openwrt", "sonic", "snmp"), help: "Of its web interface. Add a port if it is not the usual one, such as 192.168.1.5:8443" },
+  { key: "address", label: "Address", net: {}, placeholder: "192.168.1.5", show: is("unifi", "omada", "mikrotik", "openwrt", "sonic", "snmp"), help: "Of its web interface. Add a port if it is not the usual one, such as 192.168.1.5:8443" },
   { key: "address", label: "Address", placeholder: "The usual one", show: is("meraki", "nebula"), more: true, help: "Of the API, for regions with their own, such as api.meraki.cn" },
   { key: "address", label: "Address", placeholder: "de1.api.central.arubanetworks.com", show: is("aruba"), help: "Of the API in your region" },
   { key: "address", label: "Address", placeholder: "api.eu.ruckus.cloud", show: is("ruckus"), help: "Of the API in your region. api.ruckus.cloud is North America" },

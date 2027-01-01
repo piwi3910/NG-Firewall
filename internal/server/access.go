@@ -166,7 +166,7 @@ func (s *Server) guard(f api.StrictHandlerFunc, op string) api.StrictHandlerFunc
 		if err == nil {
 			out, err = f(ctx, w, r, request)
 		}
-		if (r.Method != http.MethodGet || op == "FinishSignIn" || op == "CapturePackets" || op == "GetSshRecording") && op != "TestPolicy" && op != "FindFreeAddress" && op != "SetDesk" && c.Name != "" {
+		if (r.Method != http.MethodGet || op == "FinishSignIn" || op == "CapturePackets" || op == "GetSshRecording" || op == "OpenTerminal") && op != "TestPolicy" && op != "FindFreeAddress" && op != "SetDesk" && c.Name != "" {
 			action := schema.Summary(op)
 			if op == "FinishSignIn" || op == "FinishSamlSignIn" {
 				action = "Sign in" // as in refusal

@@ -555,7 +555,7 @@ export function DnsGroups() {
       fields={[
         { key: "name", label: "Name", placeholder: "Children" },
         descriptionField,
-        { key: "networks", label: "Devices and networks", type: "list", options: fixedObjects, placeholder: "192.168.1.32/28", help: "A device can only be in one group. The most exact address counts" },
+        { key: "networks", label: "Devices and networks", net: { take: "network" }, type: "list", options: fixedObjects, placeholder: "192.168.1.32/28", help: "A device can only be in one group. The most exact address counts" },
         {
           key: "categories",
           label: "Block these categories",

@@ -19,7 +19,7 @@ const settings: Field[] = [
 const clientFields: Field[] = [
   nameField,
   descriptionField,
-  { key: "address", label: "Address", options: fixedObjects, placeholder: "192.168.1.10", help: "Its IP address, or a network with several, such as 192.168.1.0/28. With a controller this is often still the address of each access point" },
+  { key: "address", label: "Address", net: {}, options: fixedObjects, placeholder: "192.168.1.10", help: "Its IP address, or a network with several, such as 192.168.1.0/28. With a controller this is often still the address of each access point" },
   { key: "secret", label: "Secret", help: "Enter the same one there. It is not shown again after saving" },
 ];
 
