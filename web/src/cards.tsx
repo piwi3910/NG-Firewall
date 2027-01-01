@@ -13,6 +13,9 @@ import { useFilter } from "./pages/dnsfilter";
 import { kinds as deviceKinds, KindIcon, mapPage, systems, titleOf, useFound } from "./pages/found";
 import { Result } from "./pages/log";
 import { useSecurityCheck } from "./pages/securitycheck";
+import { Select } from "./picker";
+import type { Option } from "./making";
+import { ports } from "./objects";
 import { openAt } from "./policy";
 import { PortIcon, portKinds } from "./ports";
 import type { components } from "./schema";
@@ -23,7 +26,7 @@ import { Cell, Choice, Table, Tag, bits, bytes, duration, rate, when } from "./u
 type Schemas = components["schemas"];
 
 export type CardProps = { card: Card; range: Range };
-type Choices = { key: string; label: string; of: (c: Config) => { value: string; label: string }[]; /** What an empty choice means. */ none?: string };
+type Choices = { key: string; label: string; of: (c: Config) => Option[]; /** What an empty choice means. */ none?: string };
 
 export type Kind = {
   title: string | ((c: Card) => string);
@@ -238,12 +241,6 @@ function News() {
 }
 
 // ---- traffic ----
-
-const ports = (c: Config) =>
-  c.interfaces.map((i) => {
-    const zone = c.zones.find((z) => z.interfaces.includes(i.name))?.name;
-    return { value: i.name, label: zone ? `${i.name} (${zone})` : i.name };
-  });
 
 function Traffic({ card, range }: CardProps) {
   const past = useMeasured(range);
@@ -680,15 +677,7 @@ function Interfaces() {
             { value: "all", label: "All", count: found.length },
           ]}
         />
-        <select aria-label="Zone" className="field w-auto! max-md:w-full!" value={zone} onChange={(e) => setZone(e.target.value)}>
-          <option value="">All zones</option>
-          {zones.map((z) => (
-            <option key={z.name} value={z.name}>
-              {z.name}
-            </option>
-          ))}
-          <option value={none}>In no zone</option>
-        </select>
+        <Select label="Zone" className="w-auto! max-md:w-full!" value={zone} onChange={setZone} options={[{ value: "", label: "All zones" }, ...zones.map((z) => ({ value: z.name })), { value: none, label: "In no zone" }]} />
         <input aria-label="Search interfaces" type="search" className="field w-auto! min-w-48 flex-1" placeholder="Name or address" value={search} onChange={(e) => setSearch(e.target.value)} />
       </div>
       <Table filtered head={["Interface", "Zone", "Link", "Addresses", "Receiving", "Sending", "Received", "Sent"]} empty={zone || words ? "Nothing matches." : link === "up" ? "No interface is connected." : link === "down" ? "All interfaces are connected." : "No interfaces."}>

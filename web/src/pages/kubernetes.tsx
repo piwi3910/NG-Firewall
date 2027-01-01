@@ -2,7 +2,7 @@ import { useState } from "react";
 import { client, take, useAction, useDraft, useRights } from "../api";
 import { type Field, Input, type Item } from "../form";
 import { making } from "../making";
-import { certificates } from "../objects";
+import { certificates, ports } from "../objects";
 import type { components } from "../schema";
 import { Button, Dialog, Notice, Panel } from "../ui";
 import { names } from "./collections";
@@ -18,7 +18,7 @@ const fields: Field[] = [
     label: "Bridge",
     type: "choice",
     none: "The network for apps",
-    options: making((c) => c.interfaces.filter((i) => i.type === "bridge" && i.mode === "static").map((i) => ({ value: i.name })), { kind: "interfaces", with: { type: "bridge", mode: "static" } }),
+    options: making((c) => ports(c, c.interfaces.filter((i) => i.type === "bridge" && i.mode === "static")), { kind: "interfaces", with: { type: "bridge", mode: "static" } }),
   },
 ];
 

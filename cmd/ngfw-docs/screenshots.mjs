@@ -232,8 +232,10 @@ const special = {
       const now = await name.inputValue();
       if (now !== wanted) throw new Error(`the suggested name is ${now}, not ${wanted}`);
     };
-    await dialog().getByLabel("From zone").selectOption("inside");
-    await dialog().getByLabel("To zone").selectOption("outside");
+    for (const [key, zone] of [["from", "inside"], ["to", "outside"]]) {
+      await dialog().locator(`[data-field="${key}"] button`).last().click();
+      await page.getByRole("option", { name: zone }).first().click();
+    }
     await is("inside-to-outside");
     await name.fill("mine");
     await dialog().getByText("Deny", { exact: true }).click();
@@ -368,8 +370,8 @@ async function picture(name, file) {
   await page.evaluate(() => {
     for (const f of document.querySelectorAll("dialog[open] [data-field]")) {
       if (f.querySelector("li")) continue;
-      const inputs = [...f.querySelectorAll("input, select, textarea")];
-      if (inputs.length && inputs.every((x) => (x.type === "checkbox" ? !x.checked : !x.value))) f.style.display = "none";
+      const inputs = [...f.querySelectorAll("input, textarea, [data-value]")];
+      if (inputs.length && inputs.every((x) => (x.type === "checkbox" ? !x.checked : !(x.dataset.value ?? x.value)))) f.style.display = "none";
     }
     for (const f of document.querySelectorAll("dialog[open] details:has([data-field])")) {
       const used = [...f.querySelectorAll("[data-field]")].some((x) => x.style.display !== "none");

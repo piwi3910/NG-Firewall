@@ -75,7 +75,7 @@
 @layer components {
   /* Browser text size settings keep working; Azrty sizes are in pixels. */
   html { font-size: 100%; }
-  button:not(:disabled), select:not(:disabled) { cursor: pointer; }
+  button:not(:disabled) { cursor: pointer; }
   dialog { color: inherit; }
   dialog::backdrop { background: var(--az-backdrop); backdrop-filter: blur(5px); }
   .az-table td { white-space: normal; padding: 7px 14px; }
@@ -94,7 +94,7 @@
   }
 }
 
-/* Every text input and select. */
+/* Every text input and menu. */
 /* A field that holds several values, with the input for the next one behind them. */
 @utility field-several {
   display: flex;
@@ -132,14 +132,6 @@
   }
   &:disabled { opacity: 0.55; cursor: not-allowed; }
   &[aria-invalid="true"] { border-color: var(--az-bad-strong); }
-  select& {
-    appearance: none;
-    padding-right: 34px;
-    background-image: linear-gradient(45deg, transparent 50%, var(--az-muted) 50%), linear-gradient(135deg, var(--az-muted) 50%, transparent 50%);
-    background-position: right 17px center, right 12px center;
-    background-size: 5px 5px;
-    background-repeat: no-repeat;
-  }
 }
 
 /* Cards on a dashboard: in twelfths of a wide page, halves of a small one. */

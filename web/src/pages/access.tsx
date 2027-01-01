@@ -7,6 +7,7 @@ import { CollectionPage, type Column, Words } from "../collection";
 import { Editor, ended, expiresField, type Field, Input, type Item, same } from "../form";
 import { FilterBar, type FilterField, type Filters } from "../filters";
 import { making, Making } from "../making";
+import { Select } from "../picker";
 import { Button, Cell, IconButton, Notice, PageHead, Panel, Table, Tag, when } from "../ui";
 import { fixedObjects, users } from "../objects";
 import { live as onFirewall } from "../scope";
@@ -416,13 +417,7 @@ export function Audit() {
     <>
       <PageHead title="Audit record" about="Who signed in and who changed what. Newest first." />
       <FilterBar f={filters} first={5} placeholder="Any words, or (user:ann or from:192.168.1.0/24) result:refused">
-        <select aria-label="Time" className="field w-auto! max-md:w-full!" value={days} onChange={(e) => set({ days: e.target.value })}>
-          {spans.map((x) => (
-            <option key={x.value} value={x.value}>
-              {x.label}
-            </option>
-          ))}
-        </select>
+        <Select label="Time" className="w-auto! max-md:w-full!" value={days} onChange={(v) => set({ days: v })} options={spans} />
       </FilterBar>
       {log.error && <Notice tone="bad">{log.error.message}</Notice>}
       <Panel>

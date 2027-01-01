@@ -4,6 +4,7 @@ import { type ReactNode, useEffect, useRef, useState } from "react";
 import { Link, useSearchParams } from "react-router";
 import { client, type Event, take, useDraft, useRights } from "../api";
 import { colors, Legend, TimeChart } from "../charts";
+import { Select } from "../picker";
 import { openAt } from "../policy";
 import { RuleDialog, type Seen, seenIn } from "../rule";
 import { live as onFirewall } from "../scope";
@@ -263,14 +264,7 @@ export function Log() {
       </PageHead>
       <FilterBar f={filters} first={9} placeholder="Any words, or (device:tablet or site:example.com) not port:53">
         <Choice label="Show" value={kind} options={[...kinds]} onChange={(v) => set({ kind: v, event: "" })} />
-        <select aria-label="Time" className="field w-auto! max-md:w-full!" value={from || to ? "chosen" : back} onChange={(e) => (e.target.value === "chosen" ? set({ back: "", from: new Date(Date.now() - 3_600_000).toISOString(), to: new Date().toISOString() }) : set({ back: e.target.value, from: "", to: "" }))}>
-          {times.map((t) => (
-            <option key={t.value} value={t.value}>
-              {t.label}
-            </option>
-          ))}
-          <option value="chosen">From and until</option>
-        </select>
+        <Select label="Time" className="w-auto! max-md:w-full!" value={from || to ? "chosen" : back} onChange={(v) => (v === "chosen" ? set({ back: "", from: new Date(Date.now() - 3_600_000).toISOString(), to: new Date().toISOString() }) : set({ back: v, from: "", to: "" }))} options={[...times, { value: "chosen", label: "From and until" }]} />
         {(from || to) && (
           <span className="flex flex-wrap items-center gap-1.5 text-xs text-soft">
             <Moment label="From" value={from} onChange={(v) => set({ from: v })} /> to <Moment label="Until" value={to} onChange={(v) => set({ to: v })} />

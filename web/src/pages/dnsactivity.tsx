@@ -5,6 +5,7 @@ import { Link, useSearchParams } from "react-router";
 import { client, type Config, take, useDraft, useEdit, useRights } from "../api";
 import { Part, type Range, ranges, storedRange, storeRange, Tile } from "../card";
 import { colors, Legend, Ranking, Spark, TimeChart } from "../charts";
+import { Select } from "../picker";
 import type { components } from "../schema";
 import { scope } from "../scope";
 import { Button, Cell, Choice, IconButton, Notice, PageHead, Panel, Table, Tag } from "../ui";
@@ -104,14 +105,7 @@ function Questions({ on }: { on: boolean }) {
       <div className="flex flex-wrap items-center gap-2 border-b border-line px-4 py-2.5">
         <input aria-label="Part of a name" type="search" className="field max-w-60 py-1.5!" placeholder="Part of a name" value={get("name")} onChange={(e) => set("name", e.target.value.trim())} />
         <input aria-label="Address of a device" type="search" className="field max-w-52 py-1.5! font-mono" placeholder="Address of a device" value={get("device")} onChange={(e) => set("device", e.target.value.trim())} />
-        <select aria-label="Category" className="field max-w-52 py-1.5!" value={get("category")} onChange={(e) => set("category", e.target.value)}>
-          <option value="">Any category</option>
-          {Object.entries(categories).map(([k, c]) => (
-            <option key={k} value={k}>
-              {c.label}
-            </option>
-          ))}
-        </select>
+        <Select label="Category" className="w-auto! max-w-52 py-1.5!" value={get("category")} onChange={(v) => set("category", v)} options={[{ value: "", label: "Any category" }, ...Object.entries(categories).map(([k, c]) => ({ value: k, label: c.label }))]} />
         <Choice label="Result" value={get("result")} options={[{ value: "", label: "All" }, ...results.map((r) => ({ value: r.value as string, label: r.label }))]} onChange={(v) => set("result", v)} />
         <span className="ml-auto flex gap-1">
           {filtered && (

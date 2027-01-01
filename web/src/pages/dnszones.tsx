@@ -4,6 +4,7 @@ import { type ReactNode, useState } from "react";
 import { client, type Config, samePath, take, useAction, useDraft, useEdit, useRights } from "../api";
 import { Words } from "../collection";
 import { Editor, type Field, type Item } from "../form";
+import { Select } from "../picker";
 import { bare, type Entry, readRecord, same, wholeName, writeRecord } from "../records";
 import type { components } from "../schema";
 import { Button, Cell, CopyButton, Dialog, IconButton, Notice, PageHead, Panel, Table, Tag, when } from "../ui";
@@ -212,11 +213,7 @@ function Records({ of, onClose }: { of: Hosted; onClose: () => void }) {
             </label>
             <label className="min-w-0 text-sm">
               <span className="mb-1.5 block text-ink-2">Type</span>
-              <select className="field py-2!" value={now.type} onChange={(e) => setNow({ ...now, type: e.target.value })}>
-                {[...new Set([...recordTypes, now.type])].map((t) => (
-                  <option key={t}>{t}</option>
-                ))}
-              </select>
+              <Select className="py-2!" value={now.type} onChange={(type) => setNow({ ...now, type })} options={[...new Set([...recordTypes, now.type])].map((t) => ({ value: t }))} />
             </label>
             <label className="min-w-0 text-sm">
               <span className="mb-1.5 block text-ink-2">Answer</span>
