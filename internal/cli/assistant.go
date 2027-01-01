@@ -138,7 +138,11 @@ func (c *CLI) showAssistant(ctx context.Context, which string) error {
 		fmt.Fprintln(c.Out, "The assistant is off. To use it: set assistant enabled url <address> api-key <key> model <name>")
 		return nil
 	}
-	fmt.Fprintf(c.Out, "Model %s, %d of %d tokens used today\n", s.Model, s.TokensToday, s.DailyTokens)
+	limit := ""
+	if s.DailyTokens != nil {
+		limit = fmt.Sprintf(" of %d", *s.DailyTokens)
+	}
+	fmt.Fprintf(c.Out, "Model %s, %d%s tokens used today\n", s.Model, s.TokensToday, limit)
 	if s.LastCheck != nil {
 		fmt.Fprintf(c.Out, "Last regular check at %s\n", stamp(*s.LastCheck))
 	}

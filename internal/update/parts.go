@@ -39,6 +39,16 @@ func programOf(module string) string {
 	return x.Version
 }
 
+// moduleVersion names a version of a module by its program and its package. Nexora's
+// own version is a commit, which does not say what is newer, and a module that only
+// gets newer parts of Debian keeps the version of its program.
+func moduleVersion(program, pkg string) string {
+	if program == "" || program == pkg {
+		return pkg
+	}
+	return program + " (" + pkg + ")"
+}
+
 // debian returns what is known about newer parts of Debian for the running system.
 func (m *Manager) debian() Debian {
 	if d := readDebian(); d.System == m.system {
@@ -84,9 +94,9 @@ func (m *Manager) parts(s State, d Debian) []api.UpdatePart {
 	}
 	out := []api.UpdatePart{firewall, base}
 	for _, name := range slices.Sorted(maps.Keys(m.modules)) {
-		p := api.UpdatePart{Kind: api.UpdatePartKindModule, Name: name, Title: cmp.Or(moduleTitles[name], name), Version: cmp.Or(programOf(name), m.modules[name]), Checked: firewall.Checked}
+		p := api.UpdatePart{Kind: api.UpdatePartKindModule, Name: name, Title: cmp.Or(moduleTitles[name], name), Version: moduleVersion(programOf(name), m.modules[name]), Checked: firewall.Checked}
 		if x := m.newModule(name); x != nil {
-			p.Newer, p.Notes, p.Size = model.Ptr(cmp.Or(x.Program, x.Version)), optional(x.Notes), model.Ptr(x.Size())
+			p.Newer, p.Notes, p.Size = model.Ptr(moduleVersion(x.Program, x.Version)), optional(x.Notes), model.Ptr(x.Size())
 			if x.Security() {
 				p.Security = model.Ptr(true)
 			}
@@ -164,7 +174,7 @@ func (m *Manager) tellNew(s State, d Debian, told map[string]string) (changed bo
 	}
 	for name := range m.modules {
 		if x := m.newModule(name); x != nil {
-			say("module/"+name, x.Version, name, "There is an update of the module "+name+": "+cmp.Or(x.Program, x.Version))
+			say("module/"+name, x.Version, name, "There is an update of the module "+name+": "+moduleVersion(x.Program, x.Version))
 		}
 	}
 	for _, c := range m.containers {

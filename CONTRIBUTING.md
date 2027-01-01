@@ -198,6 +198,7 @@ chooses light. Pages get it from the shared parts and never import `src/azrty`:
 - `ui.tsx`: `PageHead`, `Panel`, `Table` with `Cell`, `Dialog`, `Choice`, `Notice`, `Tag`,
   `Button`, `IconButton`, `Check`. A page has one `look="main"` button. `danger`
   is for what cannot be undone.
+- `lines.tsx`: lays out a grid of `Field`s, with checkboxes on lines of their own.
 - `form.tsx`: describe inputs as `Field`s for `Editor` or `Input`. An input or
   select of your own gets `className="field"`.
   Long forms get columns by themselves. Give a rarely needed field `more: true`. A dialog
@@ -208,6 +209,10 @@ chooses light. Pages get it from the shared parts and never import `src/azrty`:
 - `making.ts`: options that are names of other entries come from `names()`, `objects.ts` or
   `making()`, so the menu can also add a new one. A new kind goes into `nouns` there and
   into `makers` in `main.tsx`. Options can have a `group`, and long menus get a search.
+- "Used in" lists open the dialog of each place, through `dialogs` and `pageOf` in `main.tsx`.
+  Add a new list with `CollectionPage` to `dialogs`. A page with editors of its own reads `at`
+  from `Making`, as `vpn.tsx` does. Settings without a dialog open their page, if the menu
+  says `of` which part of the configuration it is.
 - `index.css`: the only colours. Text: `text-ink`, `text-ink-2`, `text-soft`,
   `text-link`. Surfaces: `bg-panel`, `bg-raised`, `bg-hover`, `border-line`.
   Status: `text-good`, `text-warn`, `text-bad`, always together with a word.

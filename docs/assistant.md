@@ -11,7 +11,7 @@ your own network, so that nothing leaves the house.
 
 === "Web interface"
 
-    1. **Firewall itself › Assistant**: enter the address of the service, such as `https://api.openai.com/v1`, and its key. **Save to draft**.
+    1. **Firewall itself › Assistant**: enter the address of the service, such as `https://api.openai.com/v1`, and its API key. **Save to draft**.
     2. **Show its models** tests the address and the key. Choose a model.
     3. Choose **On** and commit.
 
@@ -62,7 +62,15 @@ everywhere. **Review and apply** shows what a proposed fix changes.
   own network, such as `http://192.168.1.20:11434/v1`. The key and the questions then
   cross that network unencrypted.
 - `check-hours 24` looks for problems every day and reports an event when it finds
-  some. `daily-tokens` limits the cost.
+  some. `daily-tokens` limits the cost. Without it, the limit is 1,000,000
+  tokens a day, and there is none for a service at a private IP address, such as a
+  model on a machine of your own. Set it yourself if that machine passes the questions
+  on to a service that costs money. One check can use 500,000 tokens.
+- **How much fits** is up to the service, not the firewall. It can give a model less
+  room than the model can use, such as with `--max-model-len` in vLLM. When the
+  service cuts off an answer, the assistant goes on in smaller steps, and leaves out
+  what it read earlier if the conversation is full. If that does not help, it tells
+  you which limit was reached.
 
 Only administrators can use it. Conversations are kept in memory and are gone
 after a restart.
