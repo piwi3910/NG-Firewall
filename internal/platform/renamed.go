@@ -6,15 +6,20 @@ import (
 	"io/fs"
 	"os"
 	"path/filepath"
+	"reflect"
+	"slices"
 	"strings"
 
 	"github.com/piwi3910/NG-Firewall/internal/model"
 	"github.com/piwi3910/NG-Firewall/internal/render"
 )
 
+type move struct{ from, to string }
+
 // moveVolumes gives the data of containers to their new names. Data that an earlier
 // container of that name left behind is not lost: it gets a name that is free now.
-// A container that still runs keeps its directories, whatever they are called.
+// A container that still runs keeps its directories, whatever they are called. After
+// an error, everything is where it was.
 func moveVolumes(dir string, entries []model.Renamed) error {
 	var containers, before, after []move
 	for _, r := range entries {
@@ -35,52 +40,81 @@ func moveVolumes(dir string, entries []model.Renamed) error {
 			}
 		}
 	}
-	return errors.Join(moveAll(before), moveAll(containers), moveAll(after))
+	var done []move
+	for _, l := range [][]move{before, containers, after} {
+		if err := moveAll(l, &done); err != nil {
+			errs := []error{err}
+			for _, m := range slices.Backward(done) {
+				errs = append(errs, os.Rename(m.to, m.from))
+			}
+			return errors.Join(errs...)
+		}
+	}
+	return nil
 }
 
-type move struct{ from, to string }
-
 // moveAll makes all moves as if at the same time, because names can be swapped and
-// passed on.
-func moveAll(moves []move) error {
-	var errs []error
-	source := map[string]string{} // by the new path
-	for _, m := range moves {
-		source[m.to] = m.from
-	}
-	wait := func(path string) string { return filepath.Join(filepath.Dir(path), ".renamed-"+filepath.Base(path)) }
-	staged := map[string]bool{}
-	for _, m := range moves {
-		if err := os.Rename(m.from, wait(m.from)); err == nil {
-			staged[m.from] = true
-		} else if !errors.Is(err, fs.ErrNotExist) {
-			errs = append(errs, err)
+// passed on. It adds each step to done.
+func moveAll(moves []move, done *[]move) error {
+	step := func(from, to string) error {
+		err := os.Rename(from, to)
+		if err == nil {
+			*done = append(*done, move{from, to})
 		}
+		return err
 	}
+	source := map[string]string{} // by the new path
+	leaves := map[string]bool{}
 	for _, m := range moves {
-		if !staged[m.from] {
+		source[m.to], leaves[m.from] = m.from, true
+	}
+	all := slices.Clone(moves)
+	for _, m := range moves {
+		if leaves[m.to] {
 			continue
 		}
-		// What stands in the way goes to the one name that nobody takes, which is
+		// What somebody left there goes to the one name that nobody takes, which is
 		// where the chain of new names begins.
-		free, seen := m.from, map[string]bool{}
-		for source[free] != "" && !seen[free] {
-			seen[free] = true
+		free := m.to
+		for source[free] != "" {
 			free = source[free]
 		}
-		if err := os.Rename(m.to, free); err != nil && !errors.Is(err, fs.ErrNotExist) {
-			errs = append(errs, err)
-			continue
-		}
-		errs = append(errs, os.Rename(wait(m.from), m.to))
+		all = append(all, move{m.to, free})
 	}
-	return errors.Join(errs...)
+	var waiting []move
+	for _, m := range all {
+		wait := filepath.Join(filepath.Dir(m.from), ".renamed-"+filepath.Base(m.from))
+		if err := step(m.from, wait); err == nil {
+			waiting = append(waiting, move{wait, m.to})
+		} else if !errors.Is(err, fs.ErrNotExist) {
+			return err
+		}
+	}
+	for _, m := range waiting {
+		if err := step(m.from, m.to); err != nil {
+			return err
+		}
+	}
+	return nil
 }
 
 // Renamed keeps the data of a container that gets another name. Without its data the
-// container must not start, so an error refuses the new name.
-func (m *Manager) Renamed(entries []model.Renamed) error {
-	if err := moveVolumes(render.VolumesDir, entries); err != nil {
+// container must not start, so an error refuses the new name. The engine then calls
+// it once more with model.Back, when there is nothing left to take back.
+func (m *Manager) Renamed(entries []model.Renamed) error { return m.follow(render.VolumesDir, entries) }
+
+func (m *Manager) follow(dir string, entries []model.Renamed) error {
+	m.mu.Lock()
+	refused := m.refused
+	m.refused = nil
+	m.mu.Unlock()
+	if refused != nil && reflect.DeepEqual(refused, entries) {
+		return nil
+	}
+	if err := moveVolumes(dir, entries); err != nil {
+		m.mu.Lock()
+		m.refused = model.Back(entries)
+		m.mu.Unlock()
 		return fmt.Errorf("the data of a container did not move to its new name: %w", err)
 	}
 	return nil

@@ -141,3 +141,43 @@ func TestDataOfCompanionsFollows(t *testing.T) {
 	is("wiki", "db", "db")
 	is("wiki", "cache", "cache")
 }
+
+// When one directory cannot move, none does, and taking the names back changes nothing.
+func TestDataStaysAfterAnError(t *testing.T) {
+	dir := t.TempDir()
+	for _, n := range []string{"a", "b", ".renamed-b"} {
+		if err := os.Mkdir(filepath.Join(dir, n), 0o700); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(filepath.Join(dir, n, "x"), []byte(n), 0o600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	is := func(name, want string) {
+		t.Helper()
+		if b, _ := os.ReadFile(filepath.Join(dir, name, "x")); string(b) != want {
+			t.Errorf("%s has the data of %q, want %q", name, b, want)
+		}
+	}
+	m := &Manager{}
+	rs := []model.Renamed{{Collection: "containers", From: "a", To: "b"}, {Collection: "containers", From: "b", To: "a"}}
+	if err := m.follow(dir, rs); err == nil {
+		t.Fatal("no error")
+	}
+	is("a", "a")
+	is("b", "b")
+	if err := os.RemoveAll(filepath.Join(dir, ".renamed-b")); err != nil {
+		t.Fatal(err)
+	}
+	if err := m.follow(dir, model.Back(rs)); err != nil {
+		t.Fatal(err)
+	}
+	is("a", "a")
+	is("b", "b")
+	// The next ones count again.
+	if err := m.follow(dir, rs); err != nil {
+		t.Fatal(err)
+	}
+	is("a", "b")
+	is("b", "a")
+}

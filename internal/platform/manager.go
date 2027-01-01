@@ -70,6 +70,7 @@ type Manager struct {
 	modules    map[string]api.ModuleStatus
 	containers map[string]api.ContainerStatus
 	digests    map[string]string // of the images that containers run
+	refused    []model.Renamed   // what would take back new names that failed
 
 	// Only Run uses these.
 	client  *client
