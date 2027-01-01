@@ -1,4 +1,6 @@
-# NG Firewall
+<img src="docs/images/logo.png" alt="" width="300">
+
+# Kuvryn Guard
 
 [![Build](https://github.com/piwi3910/NG-Firewall/actions/workflows/build.yml/badge.svg?branch=main)](https://github.com/piwi3910/NG-Firewall/actions/workflows/build.yml?query=branch%3Amain)
 [![Docs](https://github.com/piwi3910/NG-Firewall/actions/workflows/docs.yml/badge.svg?branch=main)](https://piwi3910.github.io/NG-Firewall/)

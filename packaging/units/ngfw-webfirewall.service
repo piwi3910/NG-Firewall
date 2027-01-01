@@ -1,5 +1,5 @@
 [Unit]
-Description=Web application firewall for services published by NG Firewall
+Description=Web application firewall for services published by Kuvryn Guard
 After=network.target
 ConditionPathExists=/etc/ngfw/generated/webfirewall.json
 StartLimitIntervalSec=0

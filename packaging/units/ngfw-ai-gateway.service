@@ -1,5 +1,5 @@
 [Unit]
-Description=AI gateway of NG Firewall
+Description=AI gateway of Kuvryn Guard
 After=systemd-networkd.service ngfwd.service
 ConditionPathExists=/etc/ngfw/generated/ai-gateway.env
 StartLimitIntervalSec=0

@@ -97,7 +97,7 @@ A tunnel is an interface. Put it in a zone, and policies decide what may pass.
 Somebody can record encrypted traffic today and read it once a large quantum computer
 exists. IPsec tunnels prevent that with a second key exchange, ML-KEM, next to the usual
 one. An attacker has to break both. It is on by default and used when the other side can
-do it too, such as another NG Firewall. Otherwise the tunnel works as before.
+do it too, such as another Kuvryn Guard. Otherwise the tunnel works as before.
 
 === "Web interface"
 

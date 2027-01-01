@@ -1,5 +1,5 @@
 [Unit]
-Description=NG Firewall control service
+Description=Kuvryn Guard control service
 Documentation=https://github.com/piwi3910/NG-Firewall
 After=systemd-networkd.service ngfw-rules.service dbus.service
 Wants=systemd-networkd.service

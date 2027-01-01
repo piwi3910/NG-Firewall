@@ -15,8 +15,8 @@ import (
 // maker and product name this firewall in every format. Saved searches and the
 // rules of a SIEM look for them, so they never change.
 const (
-	maker   = "NG Firewall"
-	product = "NG Firewall"
+	maker   = "Kuvryn Guard"
+	product = "Kuvryn Guard"
 )
 
 // origin is the firewall that an entry comes from.

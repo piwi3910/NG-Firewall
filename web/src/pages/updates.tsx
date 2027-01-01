@@ -170,7 +170,7 @@ export function Updates() {
         key: "updates",
         title: "Channel and times",
         fields: [
-          { key: "channel", label: "Channel", type: "choice", none: "Every release", options: () => channels, help: "Which versions of NG Firewall this firewall gets. The base OS and modules do not depend on it" },
+          { key: "channel", label: "Channel", type: "choice", none: "Every release", options: () => channels, help: "Which versions of Kuvryn Guard this firewall gets. The base OS and modules do not depend on it" },
           { key: "checkTime", label: "Look at", placeholder: "02:00", show: (i) => looks(i) && !some(i.checkDuring), help: "Local time of the firewall. Empty means once a day at no fixed time" },
           { key: "checkDays", label: "Look on", type: "list", only: true, any: "Every day", options: days, show: (i) => looks(i) && Boolean(i.checkTime) && !some(i.checkDuring) },
           { key: "checkDuring", label: "Or look in a time range", type: "list", only: true, options: timeRanges, any: "None", show: (i) => looks(i) && !i.checkTime },
@@ -178,7 +178,7 @@ export function Updates() {
           { key: "installTime", label: "Install at", placeholder: "03:30", show: (i) => looks(i) && Boolean(i.automatic) && !some(i.installDuring), help: "Local time of the firewall. Most versions need no restart. One takes one or two minutes without any connection" },
           { key: "installDays", label: "Install on", type: "list", only: true, any: "Every day", options: days, show: (i) => looks(i) && Boolean(i.automatic) && Boolean(i.installTime) && !some(i.installDuring) },
           { key: "installDuring", label: "Or install in a time range", type: "list", only: true, options: timeRanges, any: "None", show: (i) => looks(i) && Boolean(i.automatic) && !i.installTime, help: "Such as every third Friday night. Work only begins while it holds" },
-          { key: "url", label: "Web address of the versions", placeholder: "Releases of NG Firewall", help: "Only for a server of your own" },
+          { key: "url", label: "Web address of the versions", placeholder: "Releases of Kuvryn Guard", help: "Only for a server of your own" },
           { key: "disabled", label: "Never look for new versions", type: "check" },
         ],
       }}
@@ -188,7 +188,7 @@ export function Updates() {
   if (scope.kind === "shared") {
     return (
       <>
-        <PageHead title="Updates" about="Where firewalls look for new versions of NG Firewall." />
+        <PageHead title="Updates" about="Where firewalls look for new versions of Kuvryn Guard." />
         {settings}
       </>
     );
@@ -233,7 +233,7 @@ export function Updates() {
       <div className="space-y-5">
         {live.error && !(job && !job.error) && <Notice tone="bad">{live.error.message}</Notice>}
         {failed && <Notice tone="bad">{failed.message}</Notice>}
-        {s && !s.supported && <Notice tone="warn">This firewall was not installed from the NG Firewall image, so it cannot update itself. Update its Debian packages instead.</Notice>}
+        {s && !s.supported && <Notice tone="warn">This firewall was not installed from the Kuvryn Guard image, so it cannot update itself. Update its Debian packages instead.</Notice>}
         {upload.isPending && <Notice tone="warn">{percent < 100 ? `Uploading, ${percent} %` : "Checking the update"}</Notice>}
         {job && !job.error && (
           <Notice tone="warn">

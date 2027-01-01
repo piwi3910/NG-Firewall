@@ -11,14 +11,16 @@ import (
 
 const (
 	keyboardFile = "/etc/default/keyboard"
-	keyboardMark = "# From the setting system keyboard of NG Firewall"
+	keyboardMark = "# From the setting system keyboard of Kuvryn Guard"
+	// From before the product had its name.
+	oldKeyboardMark = "# From the setting system keyboard of NG Firewall"
 )
 
 // keyboard returns the new content of Debian's file for the layout, given the
 // present one. Without a layout, the choice of the installer stays.
 func keyboard(now, layout string) string {
 	if layout == "" {
-		if !strings.HasPrefix(now, keyboardMark) {
+		if !strings.HasPrefix(now, keyboardMark) && !strings.HasPrefix(now, oldKeyboardMark) {
 			return now
 		}
 		layout = "us"

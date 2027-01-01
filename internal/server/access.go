@@ -514,7 +514,7 @@ func (s *Server) BeginTwoFactor(ctx context.Context, _ api.BeginTwoFactorRequest
 		return nil, err
 	}
 	host := s.engine.View().System.Hostname
-	u := url.URL{Scheme: "otpauth", Host: "totp", Path: "/" + host + ":" + c.Name, RawQuery: "secret=" + secret + "&issuer=" + url.PathEscape("NG Firewall "+host)}
+	u := url.URL{Scheme: "otpauth", Host: "totp", Path: "/" + host + ":" + c.Name, RawQuery: "secret=" + secret + "&issuer=" + url.PathEscape("Kuvryn Guard "+host)}
 	return api.BeginTwoFactor200JSONResponse{Secret: secret, Url: u.String()}, nil
 }
 

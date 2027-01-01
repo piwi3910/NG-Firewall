@@ -1,4 +1,6 @@
-# NG Firewall
+# Kuvryn Guard
+
+![](images/logo.png){ width="260" }
 
 A next generation firewall on standard Debian 13, for amd64 and arm64. A web interface and a command
 line in the style of Cisco and Juniper both use one API.
@@ -78,5 +80,5 @@ Each page names the limits of its feature.
 ## Help
 
 [When something is wrong](troubleshooting.md) has the usual problems. For anything else, open an
-[issue](https://github.com/piwi3910/NG-Firewall/issues). NG Firewall is free software under the
+[issue](https://github.com/piwi3910/NG-Firewall/issues). Kuvryn Guard is free software under the
 [Apache License 2.0](https://github.com/piwi3910/NG-Firewall/blob/main/LICENSE).

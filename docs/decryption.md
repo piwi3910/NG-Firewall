@@ -80,7 +80,7 @@ it. It needs no sign-in, but the [zone](policies.md) of the device must have the
 | Mac | Open the `.crt` file, then double-click it in Keychain Access and choose **Always Trust** under **Trust** |
 | iPhone, iPad | Install the profile under **Settings › Profile Downloaded**, then switch it on under **General › About › Certificate Trust Settings** |
 | Android | Search the settings for **CA certificate** and pick the `.crt` file. Browsers use it, most other apps do not |
-| Linux | Save the `.pem` file as `/usr/local/share/ca-certificates/ng-firewall.crt` and run `update-ca-certificates` |
+| Linux | Save the `.pem` file as `/usr/local/share/ca-certificates/kuvryn-guard.crt` and run `update-ca-certificates` |
 | Firefox | It can use the certificates of the system. Otherwise import the `.pem` file under **View Certificates › Authorities** |
 
 The private key never leaves the firewall and is not part of the configuration, so a new

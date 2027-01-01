@@ -230,7 +230,7 @@ func TestOpenwrt(t *testing.T) {
 		t.Error("a change was not applied and confirmed")
 	}
 	if o.denies = true; os.Getenv("OPENWRT_TEST") == "" {
-		if _, err := Open(t.Context(), x); err == nil || !strings.Contains(err.Error(), "ng-firewall.json") {
+		if _, err := Open(t.Context(), x); err == nil || !strings.Contains(err.Error(), "kuvryn-guard.json") {
 			t.Errorf("without the rights: %v", err)
 		}
 	}

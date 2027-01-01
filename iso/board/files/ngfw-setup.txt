@@ -1,4 +1,4 @@
-# NG Firewall reads this file at every start and then clears the passwords.
+# Kuvryn Guard reads this file at every start and then clears the passwords.
 # Write a password behind the = sign when the board has no screen, or when you
 # forgot one. Whoever has this card can do the same, so keep it safe.
 

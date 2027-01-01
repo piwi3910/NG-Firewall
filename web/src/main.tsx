@@ -265,7 +265,7 @@ function Shell({ user }: { user: string }) {
   const [typing, setTyping] = useState(false);
   const [finding, setFinding] = useState(false);
   const openFind = useCallback(() => setFinding(true), []);
-  const name = scope.kind === "own" ? (status.data?.hostname ?? "NG Firewall") : scope.name;
+  const name = scope.kind === "own" ? (status.data?.hostname ?? "Kuvryn Guard") : scope.name;
   const desk = useDesk();
   const go = useNavigate();
   const trail = useTrail();

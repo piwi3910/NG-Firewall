@@ -10150,7 +10150,7 @@ export interface components {
             bucket?: string;
             /** @description Region of the s3 service. Empty means us-east-1 */
             region?: string;
-            /** @description Folder that exists already, for sftp and ftp seen from where the user starts, for smb and nfs in the share. For s3, google-drive, onedrive and dropbox it is made. Empty means the first one, and NG Firewall for google-drive */
+            /** @description Folder that exists already, for sftp and ftp seen from where the user starts, for smb and nfs in the share. For s3, google-drive, onedrive and dropbox it is made. Empty means the first one, and Kuvryn Guard for google-drive */
             folder?: string;
             /** @description User name, or the access key of s3. For smb in a Windows domain write DOMAIN\user */
             username?: string;

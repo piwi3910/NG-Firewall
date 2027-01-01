@@ -3,7 +3,7 @@
 This takes about ten minutes on an ordinary PC. The installer needs no internet.
 
 !!! warning "Early version"
-    So far NG Firewall was installed and tested on virtual machines only, not on real
+    So far Kuvryn Guard was installed and tested on virtual machines only, not on real
     hardware. Keep the router you have now at hand, so you can put it back.
 
 ## What you need
@@ -42,7 +42,7 @@ The page shows the SHA-256 of the file under Digest. Compare it with `sha256sum 
 Use balenaEtcher, Raspberry Pi Imager or Rufus (in Rufus choose "DD image"), or on Linux:
 
 ```
-sudo dd if=ng-firewall-0.1.0-amd64.iso of=/dev/sdX bs=4M conv=fsync status=progress
+sudo dd if=kuvryn-guard-0.1.0-amd64.iso of=/dev/sdX bs=4M conv=fsync status=progress
 ```
 
 `/dev/sdX` is the stick, which `lsblk` shows. `dd` overwrites whatever you name there. On a Mac
@@ -50,7 +50,7 @@ sudo dd if=ng-firewall-0.1.0-amd64.iso of=/dev/sdX bs=4M conv=fsync status=progr
 
 ```
 diskutil unmountDisk /dev/diskN
-sudo dd if=ng-firewall-0.1.0-amd64.iso of=/dev/rdiskN bs=4m
+sudo dd if=kuvryn-guard-0.1.0-amd64.iso of=/dev/rdiskN bs=4m
 ```
 
 A Mac then says that it can't read the disk. Choose **Eject**.
@@ -58,7 +58,7 @@ A Mac then says that it can't read the disk. Choose **Eject**.
 ## 3. Install
 
 1. Start the machine from the stick. Most show a menu of devices with F12, F11 or F8.
-2. Choose **Install NG Firewall**. For a serial console, choose the entry for that.
+2. Choose **Install Kuvryn Guard**. For a serial console, choose the entry for that.
 3. Choose the layout of your keyboard. The installed firewall uses it too, and
    `set system keyboard be` or the page System changes it later.
 4. Type a password for `root`. It is for emergencies at the machine itself.
@@ -72,7 +72,7 @@ The network is not used during the installation, so the cables can wait.
 Secure Boot can stay on.
 
 If you leave the stick in, or start from it again later, its menu finds the installed firewall and
-starts it after 10 seconds. To install again, choose **Install NG Firewall** before that. On a
+starts it after 10 seconds. To install again, choose **Install Kuvryn Guard** before that. On a
 machine that starts with BIOS instead of UEFI, the menu always offers the installation.
 
 ## 4. Connect

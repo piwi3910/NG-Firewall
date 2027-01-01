@@ -311,7 +311,7 @@ func (p *Proxy) ftp(x net.Conn, c client) {
 	defer x.Close()
 	f := &ftpClient{p: p, c: c, conn: x, b: bufio.NewReaderSize(x, ftpLine)}
 	defer f.noData()
-	if f.say("220 Proxy of NG Firewall. Sign in as user@server") != nil {
+	if f.say("220 Proxy of Kuvryn Guard. Sign in as user@server") != nil {
 		return
 	}
 	var s *ftpServer

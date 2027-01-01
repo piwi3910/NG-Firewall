@@ -132,7 +132,7 @@ func (p *Proxy) serveWeb(w http.ResponseWriter, r *http.Request) {
 			if errors.Is(err, errNoAnswer) {
 				code = http.StatusServiceUnavailable
 			} else {
-				w.Header().Set("Proxy-Authenticate", `Basic realm="NG Firewall", charset="UTF-8"`)
+				w.Header().Set("Proxy-Authenticate", `Basic realm="Kuvryn Guard", charset="UTF-8"`)
 			}
 			page(w, code, "Sign in to the proxy", err)
 			return
@@ -290,7 +290,7 @@ func page(w http.ResponseWriter, code int, title string, err error) {
 	w.WriteHeader(code)
 	_, _ = fmt.Fprintf(w, `<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>%[1]s</title>
 <style>body{font:16px/1.5 system-ui,sans-serif;max-width:34rem;margin:15vh auto;padding:0 1.5rem;color:#1b2430;background:#f6f7f9}@media(prefers-color-scheme:dark){body{color:#e7ebf0;background:#11161d}}</style>
-<h1>%[1]s</h1><p>%[2]s</p><p><small>Proxy of NG Firewall</small></p></html>
+<h1>%[1]s</h1><p>%[2]s</p><p><small>Proxy of Kuvryn Guard</small></p></html>
 `, html.EscapeString(title), html.EscapeString(why))
 }
 

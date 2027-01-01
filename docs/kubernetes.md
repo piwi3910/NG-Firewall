@@ -66,7 +66,7 @@ A changed secret is used within a minute or two, without a restart.
 ## Use
 
 ```yaml
-apiVersion: ng-firewall.io/v1alpha1
+apiVersion: guard.kuvryn.io/v1alpha1
 kind: FirewallObject
 metadata:
   name: web-shop
@@ -106,7 +106,7 @@ addresses, and if not, why.
   a rule that allows, and the wrong choice in a rule that blocks.
 - **Deleting** a FirewallObject empties the object on the firewall first. Delete
   them before the operator. If the firewall is gone for good, remove the
-  finalizer `ng-firewall.io/empty-object`.
+  finalizer `guard.kuvryn.io/empty-object`.
 - **Several clusters** need an object each. Join them on the firewall in a group.
   Two operators that fill the same object overwrite each other.
 - **Who can change rules this way:** FirewallObjects are not in a namespace, so

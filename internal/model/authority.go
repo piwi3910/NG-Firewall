@@ -110,7 +110,7 @@ func NewAuthority(name string, t *api.KeyType) (chain, key string, err error) {
 	x := &x509.Certificate{
 		SerialNumber: n,
 		// The number tells authorities with the same name apart.
-		Subject:               pkix.Name{Organization: []string{"NG Firewall"}, CommonName: name + " " + hex.EncodeToString(n.Bytes()[:3])},
+		Subject:               pkix.Name{Organization: []string{"Kuvryn Guard"}, CommonName: name + " " + hex.EncodeToString(n.Bytes()[:3])},
 		NotBefore:             time.Now().Add(-24 * time.Hour),
 		NotAfter:              time.Now().AddDate(authorityYears, 0, 0),
 		KeyUsage:              x509.KeyUsageCertSign | x509.KeyUsageCRLSign,

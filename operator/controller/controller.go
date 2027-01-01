@@ -28,7 +28,7 @@ import (
 )
 
 const (
-	finalizer = "ng-firewall.io/empty-object"
+	finalizer = "guard.kuvryn.io/empty-object"
 	// A rollout changes many pods. Changes within this time go out together.
 	gather = 2 * time.Second
 	// How often to look whether the firewall still has what it should.

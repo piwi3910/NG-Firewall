@@ -1,5 +1,5 @@
 [Unit]
-Description=NG Firewall restart when the machine hangs
+Description=Kuvryn Guard restart when the machine hangs
 Documentation=https://github.com/piwi3910/NG-Firewall
 ConditionPathExists=/etc/ngfw/generated/watchdog.json
 

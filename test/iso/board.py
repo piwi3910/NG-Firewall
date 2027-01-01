@@ -5,7 +5,7 @@ passwords from a file on it, and keys of its own. What the firewall does is
 tested with the ISO.
 
   test/iso/board.py build/boards/system.img --uboot /usr/lib/u-boot/qemu_arm64/u-boot.bin
-  test/iso/board.py build/ng-firewall-VERSION-raspberry-pi.img --raspberry-pi
+  test/iso/board.py build/kuvryn-guard-VERSION-raspberry-pi.img --raspberry-pi
 
 The second starts a real image on an emulated Raspberry Pi 3, up to the login
 screen. The first stages of the real board are not emulated.

@@ -6949,7 +6949,7 @@ type BackupPlace struct {
 	// FilePassword Protects the copies, with at least 10 characters. You need it to use one. Keep it somewhere else than on this firewall
 	FilePassword *string `json:"filePassword,omitempty"`
 
-	// Folder Folder that exists already, for sftp and ftp seen from where the user starts, for smb and nfs in the share. For s3, google-drive, onedrive and dropbox it is made. Empty means the first one, and NG Firewall for google-drive
+	// Folder Folder that exists already, for sftp and ftp seen from where the user starts, for smb and nfs in the share. For s3, google-drive, onedrive and dropbox it is made. Empty means the first one, and Kuvryn Guard for google-drive
 	Folder *string `json:"folder,omitempty"`
 
 	// HostKey Public key of the sftp server. Empty means the one it shows first, which is then remembered

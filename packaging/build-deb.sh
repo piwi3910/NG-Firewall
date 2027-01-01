@@ -96,7 +96,7 @@ cat >"$root/DEBIAN/control" <<CONTROL
 Package: ngfw
 Version: $version
 Architecture: $arch
-Maintainer: NG Firewall <noreply@github.com>
+Maintainer: Kuvryn Guard <noreply@github.com>
 Section: net
 Priority: optional
 Installed-Size: $(du -sk "$root" | cut -f1)

@@ -202,7 +202,7 @@ func TestInstallerFstab(t *testing.T) {
 
 func TestMenu(t *testing.T) {
 	got := menu(testLayout, "a", "", []System{{Name: "b", Version: "2", Failed: true}, {Name: "a", Version: "1"}})
-	a, b := strings.Index(got, "menuentry 'NG Firewall 1' --unrestricted --id 'a' {\n\tstart_system 'a' 'ab-cd'\n"), strings.Index(got, "menuentry 'NG Firewall 2 (did not work)' --unrestricted --id 'b' {\n\tstart_system 'b' 'ef-01'\n")
+	a, b := strings.Index(got, "menuentry 'Kuvryn Guard 1' --unrestricted --id 'a' {\n\tstart_system 'a' 'ab-cd'\n"), strings.Index(got, "menuentry 'Kuvryn Guard 2 (did not work)' --unrestricted --id 'b' {\n\tstart_system 'b' 'ef-01'\n")
 	if a < 0 || b < a || !strings.Contains(got, "\ngood=a\n") || !strings.Contains(got, "set superusers=\"\"\nexport superusers\n") {
 		t.Error(got)
 	}
@@ -271,7 +271,7 @@ func TestCompare(t *testing.T) {
 }
 
 func TestBrokenUnits(t *testing.T) {
-	got := brokenUnits(`ngfwd.service loaded active running NG Firewall control service
+	got := brokenUnits(`ngfwd.service loaded active running Kuvryn Guard control service
 ngfw-proxy.service loaded activating auto-restart Proxy
 frr.service loaded failed failed FRRouting
 ngfw-platform.service loaded failed failed Kubernetes

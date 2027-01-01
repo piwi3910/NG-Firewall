@@ -1,5 +1,5 @@
 [Unit]
-Description=Tailscale connection of NG Firewall
+Description=Tailscale connection of Kuvryn Guard
 After=systemd-networkd.service network.target
 Conflicts=tailscaled.service
 

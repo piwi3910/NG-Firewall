@@ -1,5 +1,5 @@
 [Unit]
-Description=NG Firewall look at the health of the drives
+Description=Kuvryn Guard look at the health of the drives
 
 [Service]
 Type=oneshot

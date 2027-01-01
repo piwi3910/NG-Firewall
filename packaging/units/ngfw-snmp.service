@@ -1,5 +1,5 @@
 [Unit]
-Description=SNMP monitoring of NG Firewall
+Description=SNMP monitoring of Kuvryn Guard
 After=systemd-networkd.service
 ConditionPathExists=/etc/ngfw/generated/snmpd.conf
 
