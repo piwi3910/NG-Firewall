@@ -203,7 +203,8 @@ jobs:
         with: { path: "build/nexora-${{ matrix.arch }}", key: "nexora-${{ matrix.arch }}-${{ hashFiles('packaging/modules/dnsfilter/Dockerfile') }}" }
       - uses: actions/cache@v5
         with: { path: "build/fastllm-${{ matrix.arch }}", key: "fastllm-${{ matrix.arch }}-${{ hashFiles('packaging/modules/aigateway/Dockerfile') }}" }
-      - run: packaging/build-modules.sh ${{ matrix.arch }} "$VERSION"
+      - env: { GH_TOKEN: "${{ github.token }}" }
+        run: packaging/build-modules.sh ${{ matrix.arch }} "$VERSION"
       - name: Build the ISO
         if: needs.plan.outputs.install == 'true'
         run: |

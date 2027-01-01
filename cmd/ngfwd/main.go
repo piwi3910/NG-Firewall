@@ -266,7 +266,7 @@ func run(o options, sys *system.System, first func() model.Config) error {
 	if err != nil {
 		return err
 	}
-	s.Dir, s.Changelog = o.state, o.news
+	s.Dir, s.Changelog, s.Modules = o.state, o.news, filepath.Join(filepath.Dir(o.news), "modules")
 	s.Auth().Keep(filepath.Join(o.run, "sessions.json"))
 	visit.Keep(filepath.Join(o.run, "visitors.json"))
 	s.Central, s.Cluster = cen, clu

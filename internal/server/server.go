@@ -173,6 +173,8 @@ type Server struct {
 	desks     *desks
 	// Changelog is the file that says what is new, if there is one.
 	Changelog string
+	// Modules is the directory with the lists of changes of our own modules.
+	Modules string
 }
 
 // New creates a server that serves web. The audit record goes next to

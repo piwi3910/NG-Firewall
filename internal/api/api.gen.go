@@ -7685,7 +7685,9 @@ type ChangeKind string
 
 // Changelog defines model for Changelog.
 type Changelog struct {
-	Releases []Release `json:"releases"`
+	// Modules Our own programs that modules run, such as Nexora
+	Modules  []ModuleChanges `json:"modules"`
+	Releases []Release       `json:"releases"`
 
 	// Seen The newest version whose changes you have seen. Missing before the first time
 	Seen *string `json:"seen,omitempty"`
@@ -11513,6 +11515,39 @@ type MobileStatus struct {
 
 	// Technology Such as 4G or 5G
 	Technology *string `json:"technology,omitempty"`
+}
+
+// ModuleChange defines model for ModuleChange.
+type ModuleChange struct {
+	// New An update brought it since you last looked
+	New  bool      `json:"new"`
+	Text string    `json:"text"`
+	Time time.Time `json:"time"`
+
+	// Url The pull request on GitHub
+	Url string `json:"url"`
+}
+
+// ModuleChanges defines model for ModuleChanges.
+type ModuleChanges struct {
+	// Changes Newest first
+	Changes []ModuleChange `json:"changes"`
+
+	// Name The module, such as dns-filter
+	Name string `json:"name"`
+
+	// Seen You know this version
+	Seen bool `json:"seen"`
+
+	// Time When this version was made
+	Time  time.Time `json:"time"`
+	Title string    `json:"title"`
+
+	// Url Its history on GitHub
+	Url string `json:"url"`
+
+	// Version The commit of the program
+	Version string `json:"version"`
 }
 
 // ModuleState defines model for ModuleState.
@@ -16997,7 +17032,7 @@ type ClientInterface interface {
 
 	// GetChangelog What is new in each version
 	//
-	// Up to the version that runs. It comes with the version, so this works without internet.
+	// Up to the version that runs, and the same for our own programs in modules. It comes with the version, so this works without internet.
 	//
 	// Corresponds with GET /changelog (the `GetChangelog` operationId).
 	GetChangelog(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error)
@@ -19212,7 +19247,7 @@ func (c *Client) RevokeCertificate(ctx context.Context, name string, reqEditors 
 
 // GetChangelog What is new in each version
 //
-// Up to the version that runs. It comes with the version, so this works without internet.
+// Up to the version that runs, and the same for our own programs in modules. It comes with the version, so this works without internet.
 //
 // Corresponds with GET /changelog (the `GetChangelog` operationId).
 func (c *Client) GetChangelog(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error) {
@@ -31624,7 +31659,7 @@ type ClientWithResponsesInterface interface {
 
 	// GetChangelogWithResponse What is new in each version
 	//
-	// Up to the version that runs. It comes with the version, so this works without internet.
+	// Up to the version that runs, and the same for our own programs in modules. It comes with the version, so this works without internet.
 	//
 	// Returns a wrapper object for the known response body format(s).
 	//
@@ -44029,7 +44064,7 @@ func (c *ClientWithResponses) RevokeCertificateWithResponse(ctx context.Context,
 
 // GetChangelogWithResponse What is new in each version
 //
-// Up to the version that runs. It comes with the version, so this works without internet.
+// Up to the version that runs, and the same for our own programs in modules. It comes with the version, so this works without internet.
 //
 // Returns a wrapper object for the known response body format(s).
 //

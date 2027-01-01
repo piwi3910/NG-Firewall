@@ -61,6 +61,49 @@ func TestChangelog(t *testing.T) {
 	expect("there and back", "0.2.9 0.2.8 0.2.7 0.2.6, new: ")
 }
 
+func TestModuleChangelog(t *testing.T) {
+	s, _, local := newServer(t)
+	s.Modules = t.TempDir()
+	write := func(version, changes string) {
+		t.Helper()
+		text := `{"version":"` + version + `","time":"2027-01-0` + version + `T00:00:00Z","url":"https://example.com","changes":[` + changes + `]}`
+		if err := os.WriteFile(filepath.Join(s.Modules, "dns-filter.changes"), []byte(text), 0o600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	check := func(when string, seen bool, want ...bool) {
+		t.Helper()
+		m := local.do("GET", "/changelog", "", "", 200)["modules"].([]any)[0].(map[string]any)
+		if m["title"] != "DNS filter (Nexora)" || m["seen"] != seen {
+			t.Errorf("%s: %v", when, m)
+		}
+		for i, c := range m["changes"].([]any) {
+			if c.(map[string]any)["new"] != want[i] {
+				t.Errorf("%s: %v, want %v", when, m, want)
+			}
+		}
+	}
+	one := `{"text":"One","url":"https://example.com/1","time":"2027-01-01T00:00:00Z"}`
+	two := `{"text":"Two","url":"https://example.com/2","time":"2027-01-02T00:00:00Z"}`
+	// A damaged list and a module that is not ours are left out.
+	for name, text := range map[string]string{"ips.json": "{}", "ai-gateway.changes": "{"} {
+		if err := os.WriteFile(filepath.Join(s.Modules, name), []byte(text), 0o600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	write("1", one)
+	check("first time", false, false)
+	local.do("PUT", "/changelog/seen", "", "", 204)
+	write("2", two+","+one)
+	check("updated", false, true, false)
+	local.do("PUT", "/changelog/seen", "", "", 204)
+	check("seen", true, false, false)
+	write("1", one)
+	local.do("PUT", "/changelog/seen", "", "", 204)
+	write("2", two+","+one)
+	check("there and back", true, false, false)
+}
+
 // Somebody who never saw a changelog gets what the last update brought.
 func TestUpdatedFrom(t *testing.T) {
 	for last, want := range map[string]string{
@@ -88,7 +131,7 @@ func TestSeenOnTrial(t *testing.T) {
 		trial bool
 		want  string
 	}{{true, ""}, {false, "0.2.9"}} {
-		if err := d.saw("ann", "0.2.9", x.trial); err != nil {
+		if err := d.saw("ann", "0.2.9", nil, x.trial); err != nil {
 			t.Fatal(err)
 		}
 		if all, err := d.read(); err != nil || all["ann"].Seen != x.want {

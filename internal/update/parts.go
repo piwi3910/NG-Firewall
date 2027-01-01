@@ -27,6 +27,9 @@ var moduleTitles = map[string]string{
 	"ai-gateway": "AI gateway (Fast LLM Proxy)",
 }
 
+// ModuleTitle returns what people call a module.
+func ModuleTitle(name string) string { return cmp.Or(moduleTitles[name], name) }
+
 // programOf returns the version of what runs in an installed module.
 func programOf(module string) string {
 	var x struct {
@@ -94,7 +97,7 @@ func (m *Manager) parts(s State, d Debian) []api.UpdatePart {
 	}
 	out := []api.UpdatePart{firewall, base}
 	for _, name := range slices.Sorted(maps.Keys(m.modules)) {
-		p := api.UpdatePart{Kind: api.UpdatePartKindModule, Name: name, Title: cmp.Or(moduleTitles[name], name), Version: moduleVersion(programOf(name), m.modules[name]), Checked: firewall.Checked}
+		p := api.UpdatePart{Kind: api.UpdatePartKindModule, Name: name, Title: ModuleTitle(name), Version: moduleVersion(programOf(name), m.modules[name]), Checked: firewall.Checked}
 		if x := m.newModule(name); x != nil {
 			p.Newer, p.Notes, p.Size = model.Ptr(moduleVersion(x.Program, x.Version)), optional(x.Notes), model.Ptr(x.Size())
 			if x.Security() {

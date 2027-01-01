@@ -134,7 +134,7 @@ var operational = []command{
 		leaf("drives", "Drives of the firewall, and whether they are mirrored"),
 		leaf("updates", "Installed versions and newer ones"),
 		{word: "changelog", help: "What is new in the version that runs, in another one or in all", args: func(*CLI, []string) []Option {
-			return []Option{{"all", "All versions up to this one"}, {"<version>", "Only this version, such as 0.2.7"}}
+			return []Option{{"all", "All versions up to this one"}, {"modules", "Our own programs in modules, such as Nexora"}, {"<version>", "Only this version, such as 0.2.7"}}
 		}},
 		leaf("web-firewall", "What the web application firewall inspected and stopped"),
 		leaf("modules", "Optional features and what they use"),

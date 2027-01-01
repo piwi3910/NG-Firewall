@@ -40,7 +40,8 @@ back to the earlier configuration yourself.
 
 The first time you open the web interface after an update, it shows what each version since your last visit
 brought, with links to the changes on GitHub. Each person sees it once. The list comes with the version, so
-only the links need internet. To read it again:
+only the links need internet. Nexora and Fast LLM Proxy, which run in the modules for the DNS filter and the AI
+gateway, have such a list too. It is shown after an update of the module as well. To read it again:
 
 === "Web interface"
 
@@ -53,11 +54,13 @@ only the links need internet. To read it again:
     ```
     fw> show changelog          # the newest version
     fw> show changelog all
+    fw> show changelog modules  # Nexora and Fast LLM Proxy
     ```
 
 GitHub has the same list in
-[CHANGELOG.md](https://github.com/piwi3910/NG-Firewall/blob/main/CHANGELOG.md). Updates of the base OS, modules
-and containers are not in it. Somebody who signs in for the first time sees what the last update brought.
+[CHANGELOG.md](https://github.com/piwi3910/NG-Firewall/blob/main/CHANGELOG.md). Updates of the base OS, of
+modules with the programs of others, and of your containers are not in it. Somebody who signs in for the first time
+sees what the last update of the firewall brought.
 
 ### Without internet
 

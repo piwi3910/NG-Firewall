@@ -38,6 +38,9 @@ type savedDesk struct {
 	Desk  api.Desk  `json:"desk"`
 	// Seen is the newest version whose changes were shown.
 	Seen string `json:"seen,omitempty"`
+	// SeenModules says the same for our programs in modules, by the time of their
+	// version. Their versions are commits, which have no order.
+	SeenModules map[string]time.Time `json:"seenModules,omitempty"`
 }
 
 func (d *desks) read() (map[string]savedDesk, error) {
@@ -59,8 +62,16 @@ func (d *desks) set(name string, desk api.Desk, now time.Time) error {
 
 // saw remembers which changes somebody knows. It does not count as saving, so
 // people who only sign in make room before those with dashboards.
-func (d *desks) saw(name, version string, trial bool) error {
+func (d *desks) saw(name, version string, modules []changelog.Module, trial bool) error {
 	return d.change(name, func(s *savedDesk) {
+		for _, m := range modules {
+			if m.Time.After(s.SeenModules[m.Name]) {
+				if s.SeenModules == nil {
+					s.SeenModules = map[string]time.Time{}
+				}
+				s.SeenModules[m.Name] = m.Time
+			}
+		}
 		switch {
 		case s.Seen == "" && trial:
 			// Only once an update stays is it known which version was before, so

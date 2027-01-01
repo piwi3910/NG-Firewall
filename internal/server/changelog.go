@@ -9,6 +9,7 @@ import (
 	"github.com/piwi3910/NG-Firewall/internal/api"
 	"github.com/piwi3910/NG-Firewall/internal/changelog"
 	"github.com/piwi3910/NG-Firewall/internal/model"
+	"github.com/piwi3910/NG-Firewall/internal/update"
 )
 
 // GetChangelog says what is new, and what of it the person who asks has not seen.
@@ -23,8 +24,9 @@ func (s *Server) GetChangelog(ctx context.Context, _ api.GetChangelogRequestObje
 	if err != nil {
 		return nil, err
 	}
-	out := api.Changelog{Version: s.version, Releases: []api.Release{}}
-	known := all[from(ctx).Name].Seen
+	out := api.Changelog{Version: s.version, Releases: []api.Release{}, Modules: []api.ModuleChanges{}}
+	mine := all[from(ctx).Name]
+	known := mine.Seen
 	if known != "" {
 		out.Seen = &known
 	} else if s.Updates != nil {
@@ -45,6 +47,16 @@ func (s *Server) GetChangelog(ctx context.Context, _ api.GetChangelogRequestObje
 		}
 		out.Releases = append(out.Releases, x)
 	}
+	for _, m := range changelog.Modules(s.Modules) {
+		seen, before := mine.SeenModules[m.Name]
+		x := api.ModuleChanges{Name: m.Name, Title: update.ModuleTitle(m.Name), Version: m.Version, Url: m.URL, Time: m.Time, Seen: !m.Time.After(seen)}
+		x.Changes = make([]api.ModuleChange, len(m.Changes))
+		for i, c := range m.Changes {
+			// Nobody knows which version somebody had who never looked.
+			x.Changes[i] = api.ModuleChange{Text: c.Text, Url: c.URL, Time: c.Time, New: before && c.Time.After(seen)}
+		}
+		out.Modules = append(out.Modules, x)
+	}
 	return api.GetChangelog200JSONResponse(out), nil
 }
 
@@ -60,7 +72,7 @@ func updatedFrom(u api.UpdateStatus, running string) string {
 // SetChangelogSeen remembers that the person who asks knows what is new.
 func (s *Server) SetChangelogSeen(ctx context.Context, _ api.SetChangelogSeenRequestObject) (api.SetChangelogSeenResponseObject, error) {
 	trial := s.Updates != nil && slices.ContainsFunc(s.Updates.Status().Systems, func(x api.InstalledSystem) bool { return x.State == api.InstalledSystemStateTrial })
-	if err := s.desks.saw(from(ctx).Name, s.version, trial); err != nil {
+	if err := s.desks.saw(from(ctx).Name, s.version, changelog.Modules(s.Modules), trial); err != nil {
 		return nil, err
 	}
 	return api.SetChangelogSeen204Response{}, nil

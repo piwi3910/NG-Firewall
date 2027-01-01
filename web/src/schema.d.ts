@@ -263,7 +263,7 @@ export interface paths {
         };
         /**
          * What is new in each version
-         * @description Up to the version that runs. It comes with the version, so this works without internet.
+         * @description Up to the version that runs, and the same for our own programs in modules. It comes with the version, so this works without internet.
          */
         get: operations["getChangelog"];
         put?: never;
@@ -3763,6 +3763,35 @@ export interface components {
             /** @description The newest version whose changes you have seen. Missing before the first time */
             seen?: string;
             releases: components["schemas"]["Release"][];
+            /** @description Our own programs that modules run, such as Nexora */
+            modules: components["schemas"]["ModuleChanges"][];
+        };
+        ModuleChanges: {
+            /** @description The module, such as dns-filter */
+            name: string;
+            title: string;
+            /** @description The commit of the program */
+            version: string;
+            /** @description Its history on GitHub */
+            url: string;
+            /**
+             * Format: date-time
+             * @description When this version was made
+             */
+            time: string;
+            /** @description You know this version */
+            seen: boolean;
+            /** @description Newest first */
+            changes: components["schemas"]["ModuleChange"][];
+        };
+        ModuleChange: {
+            text: string;
+            /** @description The pull request on GitHub */
+            url: string;
+            /** Format: date-time */
+            time: string;
+            /** @description An update brought it since you last looked */
+            new: boolean;
         };
         Release: {
             version: string;

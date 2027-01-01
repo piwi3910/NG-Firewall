@@ -331,6 +331,12 @@ export const status = {
       },
       { version: "0.0.9", url: "https://github.com/piwi3910/NG-Firewall/releases", date: "2025-11-01", new: false, text: "Graphs and a live log.", changes: [] },
     ],
+    modules: [
+      {
+        name: "dns-filter", title: "DNS filter (Nexora)", version: "e1e2b3e217a5", url: "https://github.com/azrtydxb/nexora/commits", time: "2025-11-28T15:01:00Z", seen: true,
+        changes: [{ text: "Add DNS rebinding protection", url: "https://github.com/azrtydxb/nexora/pull/123", time: "2025-11-28T12:00:00Z", new: false }],
+      },
+    ],
   },
   "/status/updates": () => ({
     supported: true,
