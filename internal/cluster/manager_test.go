@@ -218,7 +218,7 @@ func TestUnconfirmedStaysHere(t *testing.T) {
 		t.Fatal(err)
 	}
 	a.talk(ctx)
-	b.want("ngfw")
+	b.want("kvguard")
 	if _, err := a.engine.Confirm(); err != nil {
 		t.Fatal(err)
 	}
@@ -344,7 +344,7 @@ func TestRemove(t *testing.T) {
 	if err := b.ask(ctx, 0, "PUT", "/standby", true, nil); err == nil {
 		t.Error("a removed member still gives orders")
 	}
-	a.want("ngfw")
+	a.want("kvguard")
 	for _, x := range []*box{a, b} {
 		if err := x.Leave(ctx, "admin"); err != nil {
 			t.Error(err)
