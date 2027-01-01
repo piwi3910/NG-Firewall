@@ -102,7 +102,7 @@ export const status = {
   "/status/capabilities": () => ({
     missing: [],
     capabilities: [
-      ["mobile", "Internet over 4G or 5G", ["wwan0"]], ["ups", "Battery backup (UPS) on a USB cable", ["Example UPS 750"]], ["gps", "Time from a GPS receiver", ["/dev/ttyACM0"]],
+      ["mobile", "Internet over 4G or 5G", ["wwan0"]], ["ups", "UPS (battery backup) on a USB cable", ["Example UPS 750"]], ["gps", "Time from a GPS receiver", ["/dev/ttyACM0"]],
       ["pulse", "Time from a pulse each second (PPS)", [], "No device with a pulse was found"], ["clock", "Time from a hardware clock (PTP)", ["/dev/ptp0"]],
       ["mirror", "Everything on two drives", ["nvme0n1", "sda"]], ["early-drop", "Network cards that drop blocked senders themselves", ["eth0", "eth1"]], ["modules", "Modules and containers", []], ["virtual-machines", "Virtual machines", []], ["wifi", "Wi-Fi", ["wlan0"]],
     ].map(([name, title, found, reason]) => ({ name, title, found, available: !reason, reason })),
@@ -407,6 +407,9 @@ export const status = {
       ],
     };
   },
+  "/status/published": [
+    { name: "shop", up: true, connections: 3, totalConnections: 18230, bytesIn: 41e6, bytesOut: 2.6e9, servers: [{ name: "web1", address: "192.168.1.10:8080", state: "up", connections: 3, totalConnections: 18230 }] },
+  ],
   "/status/web-firewall": { running: true, services: [{ name: "shop", mode: "detect", inspected: 18230, suspicious: 6, blocked: 0 }] },
   "/status/antivirus": () => ({ active: true, ready: true, version: "1.4.3", signatures: "27860", signaturesFrom: ago(400), scanned: 48210, found: 2, stopped: 2, skipped: 14, failed: 0 }),
   "/status/proxy": () => ({

@@ -115,7 +115,7 @@ export function ProxyServer() {
   const on = !!config.proxy?.enabled;
   return (
     <>
-      <PageHead title="Proxy for devices" about="Also called explicit or forward proxy. Devices and programs that are set to use it reach websites, FTP servers and anything else through this firewall." />
+      <PageHead title="Proxy" about="For devices inside that go out, also called explicit or forward proxy. To offer servers of your own to others (reverse proxy), use the load balancer. Devices and programs that are set to use it reach websites, FTP servers and anything else through this firewall." />
       <Feature
         title="Proxy"
         part="proxy"

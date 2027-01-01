@@ -32,7 +32,7 @@ const pages: Record<string, Page> = {
   "/decoy": { label: "Decoy", ask: () => ({ search: 'event:attack "to the decoy"' }), hint: "Who connects to a decoy shows here, at most once an hour for each device." },
   "/behaviour": { label: "Unusual behaviour", ask: () => ({ search: "event:behaviour" }), hint: "What a device does for the first time shows here, once it is known." },
   "/web-filters": { label: "Web filters", ask: () => ({ search: "-webfilter:none" }), hint: "Each blocked website shows here, also when the policy does not log." },
-  "/proxy": { label: "Proxy for devices", ask: () => ({ search: "event:proxy-blocked" }), hint: "What the settings of the proxy refuse shows here." },
+  "/proxy": { label: "Proxy", ask: () => ({ search: "event:proxy-blocked" }), hint: "What the settings of the proxy refuse shows here." },
 };
 /** DNS has a log of its own. */
 const dns: Record<string, string> = { "/dns-filtering": "DNS filtering", "/dns-groups": "Device groups" };

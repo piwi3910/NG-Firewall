@@ -347,7 +347,23 @@ function fitting(i: Item): Item {
   if (i.action === "apply") return without(i, (k) => !["name", "description", "disabled", "from", "to", "action", "ruleSet"].includes(k));
   const no = refuses(i) ? ["sendTo", "webFirewall", "signIn", "ips", "antivirus", "webFilter", "tls", "ai", "companyAccounts", "bandwidth", "wayOut", "sender", "guard", "setTag"] : i.action === "continue" ? ["webFirewall", "signIn", "ips", "antivirus", "webFilter", "tls", "ai", "companyAccounts", "setTag", "addSourceTo"] : [];
   const unfit = parts.filter((p) => no.includes(p.key) || (p.key === "webFirewall" && !asked(i, "https", "http")) || (p.key === "signIn" && !asked(i, "https")));
-  return without(i, (k) => k === "ruleSet" || unfit.some((p) => inPart(p, k)) || (k === "logKeyword" && !i.log));
+  // Only for a pool does the firewall answer itself.
+  const forwarded = !pooled(i) && !!i["sendTo.address"];
+  return without(i, (k) => k === "ruleSet" || (forwarded && ["mode", "certificate", "hostNames", "path", "redirectHttp"].some((x) => k === `sendTo.${x}`)) || unfit.some((p) => inPart(p, k)) || (k === "logKeyword" && !i.log));
+}
+
+/** Puts a changed or new policy in its place. old is its name until now, next says where a new one goes. */
+export function place(c: Config, item: Item, old?: string, next?: { to: string; below: boolean }) {
+  const i = old === undefined ? -1 : c.policies.findIndex((p) => p.name === old);
+  if (old !== undefined && i < 0) throw new Error("This policy does not exist any more. Close this and add it again if you still need it.");
+  const p = { ...item, name: old ?? item.name } as unknown as Config["policies"][number];
+  if (i >= 0) c.policies[i] = p;
+  else if (next && c.policies.some((x) => x.name === next.to)) c.policies.splice(c.policies.findIndex((x) => x.name === next.to) + (next.below ? 1 : 0), 0, p);
+  // One for any zone stands above the groups on the page of policies, so it also has to come first.
+  else if (!p.from || (!p.to && !p.sendTo)) c.policies.splice(c.policies.findIndex((x) => x.from && (x.to || x.sendTo)) >>> 0, 0, p);
+  // One that decides nothing would never be asked below one that allows everything.
+  else if (p.action === "continue") c.policies.splice(c.policies.findIndex((x) => x.action !== "continue" && x.from === p.from && x.to === p.to) >>> 0, 0, p);
+  else c.policies.push(p);
 }
 
 /** A policy as the configuration keeps it. */
@@ -381,7 +397,7 @@ const meaning: Record<string, string> = {
  * The dialog of one policy, also of one in a rule set. initial can hold what is
  * known already, such as from an entry of the log.
  */
-export function PolicyDialog({ title, initial, config, problems = [], path = [], taken, inSet = false, isNew, onSave, onDelete, onClose, back, children }: {
+export function PolicyDialog({ title, initial, config, problems = [], path = [], taken, inSet = false, website = false, isNew, onSave, onDelete, onClose, back, children }: {
   title: string;
   initial: Item;
   config: Config;
@@ -390,6 +406,8 @@ export function PolicyDialog({ title, initial, config, problems = [], path = [],
   taken: string[];
   /** Zones can be left empty there, and it cannot apply another set. */
   inSet?: boolean;
+  /** For a policy that sends visitors to a pool, and leaves out what does not fit one. */
+  website?: boolean;
   isNew: boolean;
   onSave: (item: Item) => Promise<unknown>;
   /** Shows a button that deletes the policy. */
@@ -452,10 +470,12 @@ export function PolicyDialog({ title, initial, config, problems = [], path = [],
       />
     </div>
   );
-  const fields = (of: Field[]) => of.filter((f) => f.show?.(item) ?? true).map((f) => input(f));
+  // A website shows all that belongs to it before the pool is chosen.
+  const seen = website && !pooled(item) ? { ...item, "sendTo.pool": "?" } : item;
+  const fields = (of: Field[]) => of.filter((f) => f.show?.(seen) ?? true).map((f) => input(website && f.key === "sendTo.pool" ? { ...f, none: undefined } : f));
   const apply = item.action === "apply";
-  const mine = parts.filter((p) => !apply && (added.includes(p.key) || Object.keys(item).some((k) => inPart(p, k) && filled(item[k]))) && !(refuses(item) && !p.fits(item)));
-  const more = apply ? [] : parts.filter((p) => !mine.includes(p) && p.fits(item));
+  const mine = parts.filter((p) => !apply && (added.includes(p.key) || Object.keys(item).some((k) => inPart(p, k) && filled(item[k]))) && !(refuses(item) && !p.fits(seen)));
+  const more = apply ? [] : parts.filter((p) => !mine.includes(p) && p.fits(seen));
   const anyZone = inSet || item.action === "continue";
   const none = inSet ? "Where the set is applied" : "Any zone";
   const served = has(item, "sendTo") || added.includes("sendTo");
@@ -464,6 +484,28 @@ export function PolicyDialog({ title, initial, config, problems = [], path = [],
   const grid = "grid gap-x-5 gap-y-3 md:grid-cols-3";
   const shown = path.length ? problems.filter((p) => samePath(p.path, path) && !every.some((f) => mine.some((m) => m.fields.includes(f)) && samePath(p.path, [...path, ...f.key.split(".")])) && ![nameField, descriptionField].some((f) => p.path[path.length] === f.key)) : [];
   const general = shown.filter((p) => !["from", "to", "sources", "destinations", "users", "services", "apps", "ruleSet"].includes(p.path[path.length] ?? ""));
+  const log = (
+    <>
+            {!apply && (
+              <Check checked={item.log === true} onChange={(e) => set({ ...latest.current, log: e.target.checked || undefined })}>
+                Log new connections
+              </Check>
+            )}
+            {!apply && !!item.log && (
+              <label className="flex min-w-0 items-center gap-2 text-sm">
+                <span className="shrink-0">with the keyword</span>
+                <input className="field max-w-44" value={String(item.logKeyword ?? "")} placeholder="None" onChange={(e) => set({ ...latest.current, logKeyword: e.target.value || undefined })} />
+              </label>
+            )}
+    </>
+  );
+  const off = (
+            <div className="ml-auto">
+              <Check checked={item.disabled === true} onChange={(e) => set({ ...latest.current, disabled: e.target.checked || undefined })}>
+                {disabledField.label}
+              </Check>
+            </div>
+  );
   return (
     <Dialog title={title} onClose={onClose} wide>
       <form
@@ -473,7 +515,7 @@ export function PolicyDialog({ title, initial, config, problems = [], path = [],
           void save();
         }}
       >
-        <div className="space-y-4 [&_.field]:py-2">
+        <div className={`${website ? "space-y-3" : "space-y-4"} [&_.field]:py-2`}>
           {error && <Notice tone="bad">{error}</Notice>}
           {general.map((p) => (
             <Notice key={p.message} tone="bad">
@@ -484,12 +526,23 @@ export function PolicyDialog({ title, initial, config, problems = [], path = [],
             {naming.wrap(isNew ? nameField : { ...nameField, help: undefined }, fitting(item), input)}
             <div className="md:col-span-2">{input(descriptionField)}</div>
           </div>
-          <fieldset className={`${grid} border-t border-line pt-3.5`}>
+          {website && (
+            <fieldset className="grid gap-x-5 gap-y-3 border-t border-line pt-3.5 md:grid-cols-4">
+              <legend className="sr-only">Who may visit it</legend>
+              {input({ key: "from", label: "From zone", type: "choice", options: zones })}
+              {input(sourcesField)}
+              {input(destinationsField(true))}
+              {input(servicesField(true))}
+              {has(item, "to") && input({ key: "to", label: "Zone of the servers", type: "choice", none: "Found by their address", options: zones })}
+              {takesUsers(seen) && input(usersField(seen))}
+            </fieldset>
+          )}
+          {!website && <fieldset className={`${grid} border-t border-line pt-3.5`}>
             <legend className="sr-only">Which traffic</legend>
             <div className="min-w-0 space-y-3">
               {input({ key: "from", label: "From zone", type: "choice", options: zones, none: anyZone ? none : undefined })}
               {!apply && input(sourcesField)}
-              {!apply && takesUsers(item) && input(usersField(item))}
+              {!apply && takesUsers(seen) && input(usersField(seen))}
             </div>
             <div className="min-w-0 space-y-3">
               {input({
@@ -511,36 +564,22 @@ export function PolicyDialog({ title, initial, config, problems = [], path = [],
                 </>
               )}
             </div>
-          </fieldset>
-          <div className="flex flex-wrap items-center gap-x-6 gap-y-3 border-t border-line pt-3.5">
+          </fieldset>}
+          {!website && <div className="flex flex-wrap items-center gap-x-6 gap-y-3 border-t border-line pt-3.5">
             <Choice label="Action" value={String(item.action)} options={actions.filter((a) => !inSet || a.value !== "apply")} onChange={(action) => set(withAction(latest.current, action))} />
-            {!apply && (
-              <Check checked={item.log === true} onChange={(e) => set({ ...latest.current, log: e.target.checked || undefined })}>
-                Log new connections
-              </Check>
-            )}
-            {!apply && !!item.log && (
-              <label className="flex min-w-0 items-center gap-2 text-sm">
-                <span className="shrink-0">with the keyword</span>
-                <input className="field max-w-44" value={String(item.logKeyword ?? "")} placeholder="None" onChange={(e) => set({ ...latest.current, logKeyword: e.target.value || undefined })} />
-              </label>
-            )}
+            {log}
             {apply && !!item.ruleSet && !visited && (
               <OpenLink label={`Open ${String(item.ruleSet)}`} onClick={() => void save(openAt("/rule-sets", "ruleSets", item.ruleSet))} />
             )}
-            <div className="ml-auto">
-              <Check checked={item.disabled === true} onChange={(e) => set({ ...latest.current, disabled: e.target.checked || undefined })}>
-                {disabledField.label}
-              </Check>
-            </div>
+            {off}
             {meaning[String(item.action)] && <p className="w-full text-xs text-soft">{meaning[String(item.action)]}</p>}
-          </div>
+          </div>}
           {mine.map((p) => (
             <section key={p.key} aria-label={p.title} data-part={p.key} className="rounded-md border border-line px-4 py-3">
               <div className="mb-2.5 flex flex-wrap items-center gap-x-4 gap-y-1">
                 <h3 className="mr-auto font-medium">{p.title}</h3>
                 {!visited && p.links?.(item).map((l) => <OpenLink key={l.to} label={l.label} onClick={() => void save(l.to)} />)}
-                <IconButton
+                {!(website && p.key === "sendTo") && <IconButton
                   label={`Remove: ${p.title}`}
                   onClick={() => {
                     setAdded(added.filter((k) => k !== p.key));
@@ -548,16 +587,16 @@ export function PolicyDialog({ title, initial, config, problems = [], path = [],
                   }}
                 >
                   <X size={16} />
-                </IconButton>
+                </IconButton>}
               </div>
               <div className={grid}>{fields(p.fields)}</div>
-              {p.about && <p className="mt-2 text-xs text-soft">{p.about}</p>}
-              {!p.fits(item) && <p className="mt-2 text-xs text-warn">This does not go together with the rest of the policy. Remove it, or change what stands above.</p>}
+              {p.about && !website && <p className="mt-2 text-xs text-soft">{p.about}</p>}
+              {!p.fits(seen) && <p className="mt-2 text-xs text-warn">This does not go together with the rest of the policy. Remove it, or change what stands above.</p>}
             </section>
           ))}
-          {more.length > 0 && (
+          {(more.length > 0 || website) && (
             <div className="flex flex-wrap items-center gap-2">
-              <span className="text-sm text-soft">Add</span>
+              {more.length > 0 && <span className="text-sm text-soft">Add</span>}
               {more.map((p) => (
                 <button
                   key={p.key}
@@ -571,6 +610,8 @@ export function PolicyDialog({ title, initial, config, problems = [], path = [],
                   <Plus size={14} aria-hidden /> {p.title}
                 </button>
               ))}
+              {website && log}
+              {website && off}
             </div>
           )}
           {children}

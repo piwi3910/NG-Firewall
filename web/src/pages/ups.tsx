@@ -81,7 +81,7 @@ export function Ups() {
   if (!data) return <p className="text-soft">{error?.message ?? "Loading…"}</p>;
   return (
     <>
-      <PageHead title="Battery backup" about="Watches a UPS, tells you about power cuts, and shuts the firewall down before the battery is empty." />
+      <PageHead title="UPS" about="Watches a battery backup, tells you about power cuts, and shuts the firewall down before the battery is empty." />
       <div className="grid items-start gap-5 xl:grid-cols-2">
         <Section part={settings(can("ups"))} config={data.config} />
         <Panel title="State">

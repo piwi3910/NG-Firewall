@@ -277,7 +277,7 @@ func (v *checker) plan() {
 	allocs := keys(v, "allocations", List(v.c.Allocations), func(a api.Allocation) string { return a.Name }, nameRE, nameRule)
 	for _, s := range SharedConfigs(v.c) {
 		if s.Config != nil && len(List(s.Config.Subnets))+len(List(s.Config.Allocations)) > 0 {
-			v.add(at("central", "shared", s.Name, "config", "subnets"), "Put this into the address plan of this server itself. All firewalls get that")
+			v.add(at("central", "shared", s.Name, "config", "subnets"), "Put this into the IPAM of this server itself. All firewalls get that")
 		}
 	}
 	if len(subnets) == 0 && len(allocs) == 0 {
@@ -450,7 +450,7 @@ func (v *checker) allocations(plan []Planned) {
 			for _, a := range all {
 				other, _ := net.ParseMAC(Str(a.Mac))
 				if a.vrf == VrfOf(v.c)[d.Interface] && a.r.From == a.r.To && r.Address == a.r.From.String() && other.String() != mac.String() {
-					v.add(at("dhcp", d.Interface, "reservations", r.Name, "address"), "The address plan has %s for %s, with another hardware address or none", r.Address, a.Name)
+					v.add(at("dhcp", d.Interface, "reservations", r.Name, "address"), "IPAM has %s for %s, with another hardware address or none", r.Address, a.Name)
 				}
 			}
 		}
@@ -476,7 +476,7 @@ func (v *checker) handedOut(plan []Planned) {
 			if in := Innermost(plan, vrfOf[iface], netip.PrefixFrom(r.From, r.From.BitLen())); in >= 0 && in != i && plan[in].Net.Bits() > s.Net.Bits() && slices.Contains(plan[in].Users, me) {
 				continue
 			}
-			v.add(path, "%s belongs to %s in the address plan. This firewall is %s there and cannot hand out its addresses", s.Name, strings.Join(s.Users, " and "), me)
+			v.add(path, "%s belongs to %s in IPAM. This firewall is %s there and cannot hand out its addresses", s.Name, strings.Join(s.Users, " and "), me)
 			return
 		}
 	}

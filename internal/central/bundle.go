@@ -78,7 +78,7 @@ func build(c model.Config, version int, firewall string) (Bundle, error) {
 			return b, err
 		}
 		mix(shareable, b.Enforced, conf.Tree{"subnets": t["subnets"], "allocations": t["allocations"]}, true, nil, new([]Placed))
-		b.Shared = append(b.Shared, "address plan")
+		b.Shared = append(b.Shared, "IPAM")
 	}
 	b.Enforced, b.Defaults = only(b.Enforced), only(b.Defaults)
 	b.EnforcedIDs, b.DefaultIDs = schema.TakeIDs(shareable, b.Enforced), schema.TakeIDs(shareable, b.Defaults)
