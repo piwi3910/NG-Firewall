@@ -3180,6 +3180,17 @@ def t_proxy():
         s = api("GET", "/status/proxy")
         assert s["running"] and s["refused"] == 0 and any(x.get("user") == "ann" and x["address"] == "192.168.1.10" for x in s["clients"]), s
 
+        # Who loses the account loses open connections as well.
+        echo()
+        long = spawn([sys.executable, "-c", "import socket,time\ns=socket.create_connection(('192.168.1.1',1080),5); s.settimeout(5)\n"
+                      "s.sendall(b'\\5\\1\\2'); s.recv(2); s.sendall(b'\\1\\3ann\\x15correct horse battery'); s.recv(2)\n"
+                      "s.sendall(b'\\5\\1\\0\\1'+socket.inet_aton('198.51.100.7')+(5001).to_bytes(2,'big')); assert s.recv(10)[1]==0\n"
+                      "while 1: s.sendall(b'x'); assert s.recv(9); time.sleep(0.3)"], "lan", "proxied-long")
+        time.sleep(6)
+        assert long.poll() is None, "a long connection ended"
+        commit(lambda c: next(u for u in c["users"] if u["name"] == "ann").update(disabled=True))
+        wait(lambda: long.poll() is not None, "the connection of a disabled user to end", 30)
+
         # Off, nothing is left.
         commit(lambda c: c["proxy"].update(enabled=False))
         p.terminate(); p.wait(10)

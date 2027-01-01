@@ -18,6 +18,7 @@ const (
 	ctLabels    = 22
 	tupleIP     = 1
 	tupleProto  = 2
+	tupleZone   = 3
 	protoNumber = 1
 	protoSource = 2
 	protoDest   = 3
@@ -35,7 +36,7 @@ func attribute(typ uint16, data ...[]byte) []byte {
 	return append(b, make([]byte, -len(b)&3)...)
 }
 
-func ask(tuple uint16, protocol uint8, from, to netip.AddrPort) []byte {
+func ask(tuple uint16, protocol uint8, from, to netip.AddrPort, zone uint16) []byte {
 	family, source, dest := byte(unix.AF_INET), uint16(1), uint16(2)
 	if to.Addr().Is6() {
 		family, source, dest = unix.AF_INET6, 3, 4
@@ -45,9 +46,13 @@ func ask(tuple uint16, protocol uint8, from, to netip.AddrPort) []byte {
 	binary.NativeEndian.PutUint16(b[4:], ctGet)
 	binary.NativeEndian.PutUint16(b[6:], unix.NLM_F_REQUEST)
 	b[16] = family
+	var in []byte
+	if zone != 0 {
+		in = attribute(tupleZone, port(zone))
+	}
 	b = append(b, attribute(tuple|nested,
 		attribute(tupleIP|nested, attribute(source, from.Addr().AsSlice()), attribute(dest, to.Addr().AsSlice())),
-		attribute(tupleProto|nested, attribute(protoNumber, []byte{protocol}), attribute(protoSource, port(from.Port())), attribute(protoDest, port(to.Port()))))...)
+		attribute(tupleProto|nested, attribute(protoNumber, []byte{protocol}), attribute(protoSource, port(from.Port())), attribute(protoDest, port(to.Port()))), in)...)
 	binary.NativeEndian.PutUint32(b, uint32(len(b)))
 	return b
 }
@@ -92,15 +97,10 @@ func readMarks(b []byte) (m Marks, err error) {
 	return m, nil // the kernel leaves out what is zero
 }
 
-// Of returns the marks of the TCP connection that a client at from made to to.
-func Of(from, to netip.AddrPort) (Marks, error) {
-	return get(ask(ctOriginal, unix.IPPROTO_TCP, from, to))
-}
-
-// OfAnswers does the same for the connection whose answers go from from to to.
+// OfAnswers returns the marks of the TCP connection whose answers go from from to to.
 // That finds it also when its addresses were translated.
 func OfAnswers(from, to netip.AddrPort) (Marks, error) {
-	return get(ask(ctReply, unix.IPPROTO_TCP, from, to))
+	return get(ask(ctReply, unix.IPPROTO_TCP, from, to, 0))
 }
 
 func get(request []byte) (m Marks, err error) {

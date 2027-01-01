@@ -100,7 +100,6 @@ type Proxy struct {
 
 	// These differ in tests, which have no firewall rules.
 	original func(*net.TCPConn) (netip.AddrPort, error)
-	marks    func(from, to netip.AddrPort) (ctmark.Marks, error)
 	answers  func(from, to netip.AddrPort) (ctmark.Marks, error)
 	dialAs   func(ctx context.Context, from netip.Addr, to netip.AddrPort, mark uint32) (*net.TCPConn, error)
 	through  func(ctx context.Context, from, to netip.AddrPort, mark uint32) (client, server *net.TCPConn, err error)
@@ -115,7 +114,7 @@ func New(s Settings, authority []byte) (*Proxy, error) {
 	p := &Proxy{
 		judges: websites.NewJudges(websites.Dir),
 		slots:  make(chan struct{}, maxOpen), learned: map[refusal]learned{}, waiting: map[rendezvous]chan *net.TCPConn{},
-		reports: make(chan Report, maxReports), original: originalDest, marks: ctmark.Of,
+		reports: make(chan Report, maxReports), original: originalDest,
 		answers: ctmark.OfAnswers, dialAs: dialAs, seen: map[examined]verdict{}, scanner: malware.New(malware.Settings{}),
 	}
 	p.buffers.New = func() any { b := make([]byte, bufferSize); return &b }
@@ -333,11 +332,9 @@ func (p *Proxy) serve(c *net.TCPConn, as Way) {
 	ctx := context.Background()
 	var m ctmark.Marks
 	if set.WayMask|set.TagMask != 0 || len(set.Policies) > 0 || !marked {
-		if visitor {
-			m, err = p.answers(to, from)
-		} else {
-			m, err = p.marks(from, to)
-		}
+		// By the answers, because the proxy for devices can have a connection
+		// with the same addresses and ports as one of the device itself.
+		m, err = p.answers(unmap(c.LocalAddr()), from)
 		if err != nil {
 			// Without them the connection could leave the wrong way, or go
 			// where no policy allows.
