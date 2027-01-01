@@ -5,7 +5,7 @@ port or Wi-Fi network each device is, creates new VLANs there, and checks that b
 
 | | Address | Sign in with |
 | --- | --- | --- |
-| **UniFi Network** | The console, or your own server with port 8443 | A local account, or an API key |
+| **UniFi Network** | The console, or your own server with port 8443 | An API key. A server without UniFi OS has none, so use a local account there |
 | **TP-Link Omada** 6 | The controller, usually port 8043 | An API key, or the client ID and secret of an application with client mode |
 | **MikroTik** with RouterOS 7 | Each switch by itself | A user of the switch that may use the REST API. It needs the service `www-ssl` |
 | **OpenWrt** 21.02 or newer | Each device by itself | The user root, with the file below |
@@ -15,6 +15,10 @@ port or Wi-Fi network each device is, creates new VLANs there, and checks that b
 | **HPE Aruba Networking Central** | The API of your region, such as `de1.api.central.arubanetworks.com` | Client ID and client secret |
 | **RUCKUS One** | The API of your region, such as `api.eu.ruckus.cloud` | Client ID and client secret of an application token, and the tenant ID as the site |
 | **Any other switch** with SNMP | Each switch by itself | A user of SNMP version 3 with SHA and AES, with one password for both. Or the community of version 2c |
+
+The API key of UniFi has the rights of the person who made it, so an administrator of the site has to make it.
+Current versions of UniFi OS take it for all settings, which Ubiquiti does not document. Older ones take it only
+for devices and VLANs. The firewall finds out by itself, and the check tells you if it also needs a local account.
 
 The firewall must reach that address, and the account needs the right to change settings.
 
@@ -33,7 +37,7 @@ SONiC forgets changes at a restart until you save them there with `write memory`
 
 !!! note
     The link was tried with the program of UniFi Network 10.6 and with the settings service of OpenWrt, without
-    switches. For the others it was tried only against an imitation of their interfaces, and for SNMP
+    switches, and with an API key only against an imitation. For the others it was tried only against an imitation of their interfaces, and for SNMP
     against the usual Linux program with the tables of an invented switch. Watch the
     first changes on your own equipment.
 
@@ -53,7 +57,7 @@ SONiC forgets changes at a restart until you save them there with `write memory`
 === "Command line"
 
     ```
-    fw# set controller home type unifi address 192.168.1.2:8443 username firewall password "a long one"
+    fw# set controller home type unifi address 192.168.1.2 key "the API key"
     fw# exit
     fw> controller scan home
     ```
@@ -85,8 +89,7 @@ stays in the list but is not chosen next time. **Check settings** repeats the ch
 | VLANs separate ports | always | always | tells you what to do | tells you what to do | always | no | always | always |
 
 DNS and time are offered only if the controller is in a network of the firewall, whose zone may use
-these services. With an API key alone, UniFi lets the firewall read and create VLANs, but not change
-other settings, ports or Wi-Fi networks. The check says so.
+these services.
 
 VLANs that only the switches know are listed too, because their traffic does not pass the firewall.
 
