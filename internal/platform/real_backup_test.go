@@ -63,8 +63,16 @@ func TestRealBackup(t *testing.T) {
 	l.wait("the destination is there", 4*time.Minute, func() bool {
 		return status().Destinations[0].State == api.WorkloadDestinationStatusStateAvailable
 	})
+	said := ""
+	t.Cleanup(func() {
+		if t.Failed() {
+			t.Log("the last answer about the guest agent:", said)
+		}
+	})
 	l.wait("the guest agent is there", 5*time.Minute, func() bool {
-		return inside("sudo apt-get update -q && sudo apt-get install -y -q qemu-guest-agent >/dev/null 2>&1; systemctl is-active qemu-guest-agent") != "" && inside("systemctl is-active qemu-guest-agent") == "active"
+		// Debian starts it only when the computer starts.
+		said, err = l.inside("192.168.50.10", "(sudo apt-get update -q && sudo apt-get install -y -q qemu-guest-agent && sudo systemctl start qemu-guest-agent) 2>&1 | tail -20; ls /dev/virtio-ports; systemctl is-active qemu-guest-agent")
+		return err == nil
 	})
 	page := filepath.Join(render.VolumesDir, "page/data/page")
 	must(os.WriteFile(page, []byte("first"), 0o600))

@@ -90,6 +90,7 @@ knows object storage such as S3. For the others, the firewall stands in between 
 - The firewall takes a snapshot of all disks and files at one moment, and backs that up. Nothing stops meanwhile.
 - A virtual machine with the QEMU guest agent writes its files out just before the snapshot. Without the agent, a restored machine starts as
   after a power cut, which systems and databases are made for.
+  On Debian and Ubuntu, `sudo apt install qemu-guest-agent` adds it. Restart the machine once afterwards.
 - Files keep their owners, permissions and times, but not extended attributes and access lists (ACLs).
 - Virtual machines need the disk layout of an installed firewall, with btrfs. All installations from the ISO have it.
 - The modules of the firewall itself, such as the DNS filter, are not in these backups.
