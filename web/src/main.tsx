@@ -1,5 +1,5 @@
 import { QueryCache, QueryClient, QueryClientProvider, useQueryClient } from "@tanstack/react-query";
-import { type LucideIcon, AppWindow, ArchiveRestore, ArrowLeft, ArrowLeftRight, AtSign, BadgeCheck, Ban, BatteryCharging, Bell, BookA, Box, Boxes, BrainCircuit, Bug, Building2, Cable, CalendarClock, CalendarRange, Cast, ChartNoAxesColumn, ChartPie, Clock, Clock4, Cloud, Container, Cpu, Download, FileSearch, Funnel, Gauge, ListFilter, Globe, HardDrive, HeartPulse, KeyRound, LayoutDashboard, Layers, Layers2, LifeBuoy, Link2, List, ListChecks, LockOpen, LogOut, Map as MapIcon, MapPinned, MonitorCog, Network, OctagonX, Plug, Puzzle, Radar, Radio, Route as RouteIcon, Save, ScanEye, ScrollText, Server, Settings, Shield, ShieldAlert, ShieldCheck, ShieldBan, Shapes, Smartphone, Split, Sparkles, SquareTerminal, Star, Stethoscope, Store, Tag, Tags, UserCheck, Users as UsersIcon, UsersRound, Waypoints, Wifi, Workflow, Wrench, Zap, Share2 } from "lucide-react";
+import { type LucideIcon, AppWindow, ArchiveRestore, ArrowLeft, ArrowLeftRight, AtSign, BadgeCheck, Ban, BatteryCharging, Bell, BookA, Box, Boxes, BrainCircuit, Bug, Building2, Cable, CalendarClock, CalendarRange, Cast, ChartNoAxesColumn, ChartPie, Clock, Clock4, Cloud, Container, Cpu, Download, FileSearch, Funnel, Gauge, ListFilter, Globe, HardDrive, HeartPulse, KeyRound, LayoutDashboard, Layers, Layers2, LifeBuoy, Link2, List, ListChecks, LockOpen, LogOut, Map as MapIcon, MapPinned, MonitorCog, Network, OctagonX, PanelsTopLeft, Plug, Puzzle, Radar, Radio, Route as RouteIcon, Save, ScanEye, ScrollText, Server, Settings, Shield, ShieldAlert, ShieldCheck, ShieldBan, Shapes, Smartphone, Split, Sparkles, SquareTerminal, Star, Stethoscope, Store, Tag, Tags, UserCheck, Users as UsersIcon, UsersRound, Waypoints, Wifi, Workflow, Wrench, Zap, Share2 } from "lucide-react";
 import { type ReactNode, StrictMode, useCallback, useEffect, useState } from "react";
 import { createRoot } from "react-dom/client";
 import { BrowserRouter, Link, Navigate, Route, Routes as Pages, useLocation, useNavigate } from "react-router";
@@ -25,6 +25,7 @@ import { Backups } from "./pages/backups";
 import { WorkloadBackup } from "./pages/workloadbackup";
 import { Bastion } from "./pages/bastion";
 import { RadiusPage } from "./pages/radius";
+import { SslVpn } from "./pages/portal";
 import { Guests } from "./pages/guests";
 import { Notifications } from "./pages/notifications";
 import { DashboardPage, NameDashboard } from "./pages/dashboard";
@@ -149,6 +150,7 @@ const menu: { to: string; label: string; icon: LucideIcon; page: ReactNode; grou
   { to: "/discovery", label: "mDNS and IGMP", icon: Cast, page: <Discovery />, share: true, of: ["mdns", "igmpProxy"], words: "device discovery and tv television mdns bonjour airplay chromecast iptv igmp multicast" },
   { to: "/vpn", label: "VPN", icon: Globe, page: <Vpn />, group: "Remote access", words: "wireguard ipsec tailscale cloudflare tunnel phone qr code remote access site to site" },
   { to: "/bastion", label: "SSH bastion", icon: SquareTerminal, page: <Bastion />, manage: true, share: true, of: ["bastion", "sshServers"], words: "jump host ssh proxy recordings" },
+  { to: "/ssl-vpn", label: "SSL VPN", icon: PanelsTopLeft, page: <SslVpn />, manage: true, share: true, of: ["portal", "portalApps"], words: "portal clientless web vpn dashboard users remote desktop vnc terminal browser publish internal sites services apps zero trust" },
   { to: "/users", label: "Users and groups", icon: UsersIcon, page: <Users />, manage: true, share: true, of: ["groups"], group: "Users and devices", words: "accounts roles administrators passwords groups" },
   { to: "/sign-in", label: "Sign-in", icon: KeyRound, page: <SignInSettings />, manage: true, share: true, of: ["signIn"], words: "ldap active directory oidc saml google microsoft 365 entra azure two-factor password policy session visitors published zero trust forward authentication portal sso" },
   { to: "/devices", label: "Devices", icon: Smartphone, page: <Devices />, share: true, of: ["devices", "deviceDetection"], words: "clients mac addresses owners found detected discover inventory unknown new phone printer tv camera" },
@@ -189,11 +191,11 @@ const makers: Record<Kind, string> = {
 const dialogs: Record<string, string> = {
   ...makers,
   policies: "/policies", standards: "/policies", "securityCheck.accepted": "/security-check", tagging: "/tags", networkTranslations: "/policies", routes: "/routes", allocations: "/address-plan", dhcp: "/dhcp", dhcpRelay: "/dhcp", timeSources: "/time", ptpServers: "/time", "sdwan.sites": "/sdwan", "aiGateway.rules": "/ai-rules", "dnsFilter.rewrites": "/dns", "dnsFilter.upstreams": "/dns", "dnsFilter.forwardZones": "/dns",
-  shaping: "/internet-lines", dynamicDns: "/dynamic-dns", notificationRules: "/notifications", internetLines: "/internet-lines", schedules: "/schedules", "watchdog.rules": "/watchdog", containers: "/containers", virtualMachines: "/virtual-machines", radiusClients: "/radius", networkAccounts: "/radius", sshServers: "/bastion", controllers: "/switches", backups: "/backups", "workloadBackup.schedules": "/workload-backup",
+  shaping: "/internet-lines", dynamicDns: "/dynamic-dns", notificationRules: "/notifications", internetLines: "/internet-lines", schedules: "/schedules", "watchdog.rules": "/watchdog", containers: "/containers", virtualMachines: "/virtual-machines", radiusClients: "/radius", networkAccounts: "/radius", sshServers: "/bastion", portalApps: "/ssl-vpn", controllers: "/switches", backups: "/backups", "workloadBackup.schedules": "/workload-backup",
 };
 /** The pages of settings that the menu does not name, or that are on several pages. */
 const settingsOn: Record<string, string> = { system: "/dns", cluster: "/cluster", central: "/central", ups: "/ups" };
-const adminOnly = ["users", "groups", "signIn", "bastion", "sshServers", "assistant", "backups", "workloadBackup", "central", "cluster"];
+const adminOnly = ["users", "groups", "signIn", "bastion", "sshServers", "portal", "portalApps", "assistant", "backups", "workloadBackup", "central", "cluster"];
 const tunnels = ["wireguard", "ipsec", "tailscale", "cloudflared"];
 
 /** The page with a setting, and what its dialog needs to know. */

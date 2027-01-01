@@ -69,6 +69,7 @@ func (s *Server) UseAssistant(m *assistant.Manager) {
 		"wifi":             {About: "Wi-Fi cards: what they can do, whether they work and which devices are connected", Read: source(s.GetWifiStatus, api.GetWifiStatusRequestObject{})},
 		"ups":              {About: "UPS (battery backup): whether the power is out, and what is left", Read: source(s.GetUpsStatus, api.GetUpsStatusRequestObject{})},
 		"time":             {About: "The clock: whether it is right, the time servers and receivers it follows, and who asks this firewall for the time", Read: source(s.GetTimeStatus, api.GetTimeStatusRequestObject{})},
+		"portal":           {About: "SSL VPN portal: who is signed in and what is open", Read: source(s.GetPortalStatus, api.GetPortalStatusRequestObject{})},
 		"bastion":          {About: "SSH bastion: open sessions and known servers", Read: source(s.GetBastionStatus, api.GetBastionStatusRequestObject{})},
 		"guests":           {About: "Guest devices that are signed in", Read: s.guestsWithoutVouchers},
 		"blocked":          {About: "Senders on the internet that are blocked for a while, and why", Log: true, Read: source(s.GetBlocked, api.GetBlockedRequestObject{})},

@@ -1,5 +1,8 @@
 # VPN
 
+Users who only need a few websites, terminals or screens can do without a VPN program: see the
+[SSL VPN portal](ssl-vpn.md).
+
 ## Phones and laptops
 
 **Add phone** on the VPN page shows a QR code for the WireGuard app, and so does

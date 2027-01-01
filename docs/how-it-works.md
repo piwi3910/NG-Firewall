@@ -7,6 +7,7 @@
 | nftables rules and service configuration | `internal/render`, `internal/system` |
 | RADIUS server for Wi-Fi accounts: settings, and who joined | `internal/render/radius.go`, `internal/radius` |
 | SSH bastion, and its side in the control service | `cmd/ngfw-bastion`, `internal/bastion` |
+| SSL VPN portal: its page, and its side in the control service | `web/portal`, `cmd/ngfw-portal`, `internal/portal`. Sign-in and websites: `internal/visitors` and the proxy |
 | Guest Wi-Fi: the page, vouchers and who is signed in | `internal/guests` |
 | Modules and containers | `internal/platform`, `cmd/ngfw-cni`, `packaging/modules` |
 | App catalogue | `internal/catalog`, `test/apps` |

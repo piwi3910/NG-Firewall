@@ -31,6 +31,7 @@ export const parts: Record<Part, { label: string; group: keyof typeof groups; to
   switches: { label: "Network integrations", group: "network", to: "/switches" },
   devices: { label: "New devices", group: "network", to: "/devices" },
   vpn: { label: "VPN", group: "access", to: "/vpn" },
+  portal: { label: "SSL VPN", group: "access", to: "/ssl-vpn" },
   bastion: { label: "SSH bastion", group: "access", to: "/bastion" },
   "reverse-proxy": { label: "Reverse proxy", group: "access", to: "/reverse-proxy" },
   certificates: { label: "Certificates", group: "access", to: "/certificates" },

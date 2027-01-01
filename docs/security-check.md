@@ -38,7 +38,7 @@ firewall, not the devices behind it.
 
 | About | What it looks at |
 | --- | --- |
-| Who gets in | The web interface and SSH open to the internet, other services of the firewall open to the internet, a second factor for administrators, tokens without an end, sign-ins that last too long, Google accounts of anybody, the certificate of the web interface |
+| Who gets in | The web interface and SSH open to the internet, other services of the firewall open to the internet, a second factor for administrators and on the SSL VPN portal, tokens without an end, sign-ins that last too long, Google accounts of anybody, the certificate of the web interface |
 | What passes | Policies that let the whole internet in, remote desktop, file shares and databases open to the internet, published websites without encryption, programs that send passwords without encryption, zones that reach each other without limits |
 | Protection | Intrusion prevention, the web application firewall, threat blocking, blocks after failed sign-ins, DNS filtering, encrypted DNS, SNMP without encryption, BGP without passwords |
 | Upkeep | Updates, notifications, copies of the configuration, what is logged |
