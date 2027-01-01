@@ -40,8 +40,10 @@ Plan your networks and addresses once and use their names everywhere:
 - **Free addresses.** `free-address lan` finds the lowest free address, `count 50`
   a range and `length 24` a whole network. It also looks at the draft, DHCP leases and
   devices on the network. It changes nothing: the web interface puts the
-  result in the draft, on the command line you do that. Phone VPN and containers
-  choose networks and addresses that are not planned.
+  result in the draft, on the command line you do that. Phone VPN chooses a network that is
+  not planned.
+- **[Containers and apps](containers.md)** with the address `auto` take a free one of their subnet, and it is
+  noted here under their name. Apps from the catalogue do that by themselves.
 
 **With several firewalls**, the plan of the central server goes to all of them by
 itself and overrides theirs. Say who uses each part:

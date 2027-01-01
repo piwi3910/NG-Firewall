@@ -243,7 +243,8 @@ func has(l []map[string]any, e map[string]any) bool {
 // Renamed is an entry with another name than before.
 type Renamed struct {
 	// Collection is such as zones or sdwan.sites. Lists in entries of others
-	// are not in there, except those of shared configurations.
+	// are not in there, except those of shared configurations, and
+	// CompanionList with names such as unifi/db.
 	Collection string
 	// Shared is the name of the shared configuration it is in, or nothing.
 	Shared   string
@@ -257,17 +258,29 @@ type Renamed struct {
 
 type renaming []Renamed
 
-// Renames lists the entries of old that have another name in next.
+// CompanionList is the Collection of companions, which have data under their
+// name. From and To start with the new name of the container.
+const CompanionList = "containers.companions"
+
+// Renames lists the entries of old that have another name in next. That of a
+// container comes before those of its companions.
 func Renames(old, next Config) []Renamed {
 	a, b := toMap(old), toMap(next)
 	identify(schema.Root, a, nil, "", uuidFor)
 	identify(schema.Root, b, a, "", uuidFor)
-	return slices.DeleteFunc(renames(a, b), func(r Renamed) bool { return r.Collection == "" })
+	rs := renames(a, b)
+	for i, r := range rs {
+		if r.Collection == "" && r.Shared == "" && len(r.path) == 4 && r.path[0] == "containers" && r.path[2] == "companions" {
+			rs[i].Collection, rs[i].From, rs[i].To = CompanionList, r.path[1]+"/"+r.From, r.path[1]+"/"+r.To
+		}
+	}
+	return slices.DeleteFunc(rs, func(r Renamed) bool { return r.Collection == "" })
 }
 
-// Back returns what undoes entries.
+// Back returns what undoes entries, in the order to do it.
 func Back(entries []Renamed) []Renamed {
 	out := slices.Clone(entries)
+	slices.Reverse(out)
 	for i, r := range out {
 		out[i].From, out[i].To = r.To, r.From
 		out[i].Shared, out[i].before = r.before, r.Shared

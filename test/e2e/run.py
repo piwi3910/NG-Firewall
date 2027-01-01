@@ -404,18 +404,19 @@ def t_app_addresses():
     assert [x.get("web") for x in (a, b, c)] == ["http://192.168.1.1", "http://192.168.1.50", "http://192.168.1.1:8080"], [x.get("web") for x in (a, b, c)]
     config = c["draft"]["config"]
     # Nothing starts containers here, so an address and a listener stand for each.
-    bridge = next(i for i in config["interfaces"] if i["name"] == "apps")
+    planned = {x["name"]: x["address"] for x in config["allocations"]}
+    bridge = next(x for x in config["subnets"] if x["name"] == "apps")["prefix"].replace(".0/", ".1/")
     sh("ip netns del app", check=False)
     sh("ip netns add app")
     listener = None
     try:
         for x in ("ip link add apps type bridge", "ip link set apps up", "ip link add a0 type veth peer name eth0 netns app", "ip link set a0 master apps up"):
             sh(x, "fw")
-        sh(f"ip addr add {bridge['addresses'][0]} dev apps", "fw")
+        sh(f"ip addr add {bridge} dev apps", "fw")
         for x in config["containers"]:
-            sh(f"ip addr add {x['address']}/24 dev eth0", "app")
+            sh(f"ip addr add {planned[x['address']]}/24 dev eth0", "app")
         sh("ip link set eth0 up", "app")
-        sh(f"ip route add default via {bridge['addresses'][0].split('/')[0]}", "app")
+        sh(f"ip route add default via {bridge.split('/')[0]}", "app")
         sh("ip addr add 192.168.1.50/32 dev lan0", "fw")
         listener = listen("app", 80, "listen-app")
         api("POST", "/config/commit", {"revision": c["draft"]["revision"], "confirmMinutes": 0})
@@ -433,6 +434,50 @@ def t_app_addresses():
         sh("ip addr del 192.168.1.50/32 dev lan0; ip netns exec fw ip link del apps", "fw", check=False)
         if listener:
             listener.terminate()
+        sh("ip netns del app", check=False)
+        commit(lambda c: (c.clear(), c.update(before)))
+
+
+def t_published_app():
+    "an app takes its addresses from the plan, and the reverse proxy offers it under a name"
+    before = api("GET", "/config/running")
+    edit(lambda c: c.update(subnets=[{"name": "home", "prefix": "10.60.0.0/16"}]))
+    a = api("POST", "/container-apps/ntfy/install", {"publish": {"hostName": "push.example.test", "from": ["inside", "outside"]}})
+    assert not a["draft"]["problems"], a["draft"]["problems"]
+    assert a["web"] == "http://push.example.test", a["web"]
+    config = a["draft"]["config"]
+    planned = {x["name"]: x["address"] for x in config["allocations"]}
+    assert planned["ntfy"].startswith("10.60.0.") and planned["ntfy-web"].startswith("10.60.0."), planned
+    # Nothing starts containers here, so an address and a web server stand for it.
+    sh("ip netns del app", check=False)
+    sh("ip netns add app")
+    mine = []
+    try:
+        for x in ("ip link add apps type bridge", "ip link set apps up", "ip link add a0 type veth peer name eth0 netns app", "ip link set a0 master apps up", "ip addr add 10.60.0.1/24 dev apps", f"ip addr add {planned['ntfy-web']}/32 dev apps"):
+            sh(x, "fw")
+        for x in (f"ip addr add {planned['ntfy']}/24 dev eth0", "ip link set eth0 up", "ip route add default via 10.60.0.1"):
+            sh(x, "app")
+        mine.append(web_server("app", 80, "push"))
+        api("POST", "/config/commit", {"revision": a["draft"]["revision"], "confirmMinutes": 0})
+        mine.append(start_proxy()[0])
+        mine.append(dnsmasq("fw", generated("dnsmasq.conf"), "dnsmasq"))
+        name = lambda: sh("dig +short +time=1 +tries=1 @192.168.1.1 push.example.test", "lan", check=False).stdout.strip()
+        wait(lambda: name() == planned["ntfy-web"], "the name of the app")
+        get = lambda ns, at, host="push.example.test": sh(f"curl -s -m 4 --resolve {host}:80:{at} http://{host}/", ns, check=False).stdout
+        wait(lambda: '"push"' in get("lan", planned["ntfy-web"]), "the app inside", 20)
+        assert '"push"' in get("wan", "203.0.113.2"), "the app from the internet"
+        assert '"push"' not in get("lan", planned["ntfy-web"], "other.example.test"), "another name"
+        for ns, at in (("guest", planned["ntfy-web"]), ("lan", planned["ntfy"]), ("guest", planned["ntfy"])):
+            assert '"push"' not in get(ns, at), f"{ns} reaches {at}"
+        d = api("DELETE", "/installed-apps/ntfy")
+        left = json.dumps(d["config"])
+        assert "ntfy" not in left and "push.example" not in left and planned["ntfy-web"] not in left, "the app left something behind"
+        api("POST", "/config/commit", {"revision": d["revision"], "confirmMinutes": 0})
+        assert not get("wan", "203.0.113.2")
+    finally:
+        for p in mine:
+            p.terminate()
+        sh("ip link del apps", "fw", check=False)
         sh("ip netns del app", check=False)
         commit(lambda c: (c.clear(), c.update(before)))
 

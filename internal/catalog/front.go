@@ -205,16 +205,12 @@ func (f *front) place(c *model.Config, a App, name string) (*api.SendTo, *[]stri
 	if !f.extra.IsValid() {
 		return to, nil
 	}
-	c.Interfaces = slices.Clone(c.Interfaces)
-	for i, x := range c.Interfaces {
-		if x.Name == f.iface {
-			// Last, so that the firewall keeps using its own as the sender. With
-			// /32 it also brings no second way to the network.
-			c.Interfaces[i].Addresses = model.Ptr(append(slices.Clone(model.List(x.Addresses)), f.extra.String()+"/32"))
-		}
-	}
+	answer(c, f.iface, f.extra)
 	object := name + frontSuffix
-	c.Addresses = append(c.Addresses, api.Address{Name: object, Type: api.AddressTypeStatic, Description: model.Ptr("Where devices open " + a.Title), Values: &[]string{f.extra.String()}})
+	about := "Where devices open " + a.Title
+	if note(c, object, about, f.iface, f.extra) != object {
+		c.Addresses = append(c.Addresses, api.Address{Name: object, Type: api.AddressTypeStatic, Description: &about, Values: &[]string{f.extra.String()}})
+	}
 	return to, &[]string{object}
 }
 
@@ -222,14 +218,25 @@ func (f *front) place(c *model.Config, a App, name string) (*api.SendTo, *[]stri
 // app that is in another network.
 const frontSuffix = "-front"
 
-// takeFront removes what place added.
-func takeFront(c *model.Config, name string) {
-	i := slices.IndexFunc(c.Addresses, func(x api.Address) bool { return x.Name == name+frontSuffix })
-	if i < 0 {
+// takeAddress removes an address object and the address of the firewall that it
+// stands for.
+func takeAddress(c *model.Config, name string) {
+	var values []string
+	for _, x := range c.Addresses {
+		if x.Name == name {
+			values = model.List(x.Values)
+		}
+	}
+	for _, x := range model.List(c.Allocations) {
+		if x.Name == name {
+			values = append(values, x.Address)
+		}
+	}
+	if values == nil {
 		return
 	}
-	values := model.List(c.Addresses[i].Values)
-	c.Addresses = slices.Delete(slices.Clone(c.Addresses), i, i+1)
+	c.Addresses = slices.DeleteFunc(slices.Clone(c.Addresses), func(x api.Address) bool { return x.Name == name })
+	forget(c, name)
 	c.Interfaces = slices.Clone(c.Interfaces)
 	for n, x := range c.Interfaces {
 		left := slices.DeleteFunc(slices.Clone(model.List(x.Addresses)), func(s string) bool {

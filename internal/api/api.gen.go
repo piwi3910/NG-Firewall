@@ -6866,6 +6866,15 @@ type CommitRequest struct {
 	Revision int `json:"revision"`
 }
 
+// CompanionStatus defines model for CompanionStatus.
+type CompanionStatus struct {
+	Image    string      `json:"image"`
+	Message  *string     `json:"message,omitempty"`
+	Name     string      `json:"name"`
+	Restarts *int        `json:"restarts,omitempty"`
+	State    ModuleState `json:"state"`
+}
+
 // CompanyAccounts Accounts that count as those of your company. Policies with company-accounts only let people
 // sign in with these. A service without an entry here stays as it is
 type CompanyAccounts struct {
@@ -7200,7 +7209,7 @@ type ConnectionList struct {
 
 // Container defines model for Container.
 type Container struct {
-	// Address Free IPv4 address in the network of the bridge
+	// Address IPv4 address in the network of the bridge, or the name of one in the address plan. With auto, the firewall puts a free one in its place at once, and notes it in the address plan
 	Address string `json:"address"`
 
 	// App App of the catalogue that this container was made for. A part of it follows after a slash, such as unifi/db. Set by installing the app
@@ -7208,6 +7217,9 @@ type Container struct {
 
 	// Arguments Arguments for the program in the image
 	Arguments *[]string `json:"arguments,omitempty"`
+
+	// Companions More containers that run together with this one, such as its database. All of them make one pod: they share the address and reach each other at 127.0.0.1. They start first and stop last
+	Companions *[]ContainerCompanion `json:"companions,omitempty"`
 
 	// Description Free text
 	Description *string `json:"description,omitempty"`
@@ -7244,7 +7256,7 @@ type Container struct {
 	// Volumes Directory in the container that is kept on the firewall, such as /data
 	Volumes *[]string `json:"volumes,omitempty"`
 
-	// WaitFor Start only once this address and port answers, such as 192.168.50.11:5432. For a program that needs a database
+	// WaitFor Start only once this address and port answers, such as 192.168.50.11:5432, or 127.0.0.1:5432 for a companion. For a program that needs a database
 	WaitFor *string `json:"waitFor,omitempty"`
 }
 
@@ -7281,6 +7293,35 @@ type ContainerApp struct {
 	Website string  `json:"website"`
 }
 
+// ContainerCompanion defines model for ContainerCompanion.
+type ContainerCompanion struct {
+	// Arguments Arguments for the program in the image
+	Arguments *[]string `json:"arguments,omitempty"`
+
+	// Environment Settings for the program
+	Environment *[]ContainerSetting `json:"environment,omitempty"`
+
+	// Image Image to run, such as docker.io/library/mongo:8.0.40
+	Image string `json:"image"`
+
+	// MemoryMb Most memory it may use. Empty means no limit
+	MemoryMb *int `json:"memoryMb,omitempty"`
+
+	// Name Small letters, digits and dashes, such as db
+	Name string `json:"name"`
+
+	// User Number of the user inside the container that runs the program. Empty means what the image says
+	User *int `json:"user,omitempty"`
+
+	// Uuid What an entry is recognised by, whatever its name is. The firewall gives it out. An entry that
+	// comes back with the same uuid and another name was renamed, and everything that names it follows.
+	// Leave it out for a new entry.
+	Uuid *Uuid `json:"uuid,omitempty"`
+
+	// Volumes Directory in the container that is kept on the firewall, such as /data/db
+	Volumes *[]string `json:"volumes,omitempty"`
+}
+
 // ContainerData defines model for ContainerData.
 type ContainerData struct {
 	Bytes int64 `json:"bytes"`
@@ -7311,12 +7352,15 @@ type ContainerStatus struct {
 	Address *string `json:"address,omitempty"`
 
 	// App App of the catalogue that it belongs to
-	App         *string  `json:"app,omitempty"`
-	CpuPercent  *float64 `json:"cpuPercent,omitempty"`
-	Image       string   `json:"image"`
-	MemoryBytes *int64   `json:"memoryBytes,omitempty"`
-	Message     *string  `json:"message,omitempty"`
-	Name        string   `json:"name"`
+	App *string `json:"app,omitempty"`
+
+	// Companions The containers that run together with it
+	Companions  *[]CompanionStatus `json:"companions,omitempty"`
+	CpuPercent  *float64           `json:"cpuPercent,omitempty"`
+	Image       string             `json:"image"`
+	MemoryBytes *int64             `json:"memoryBytes,omitempty"`
+	Message     *string            `json:"message,omitempty"`
+	Name        string             `json:"name"`
 
 	// Newer Newer version in the catalogue
 	Newer    *string     `json:"newer,omitempty"`
@@ -9350,7 +9394,10 @@ type InstallRequest struct {
 	Interface *string `json:"interface,omitempty"`
 
 	// Name Name of the container. Empty means the name of the app
-	Name     *string             `json:"name,omitempty"`
+	Name *string `json:"name,omitempty"`
+
+	// Publish Offer the web page of the app through the reverse proxy of the firewall. That adds a server pool, a policy for each zone and, for zones inside, an address and a name in DNS
+	Publish  *PublishRequest     `json:"publish,omitempty"`
 	Settings *[]ContainerSetting `json:"settings,omitempty"`
 }
 
@@ -10983,6 +11030,18 @@ type ProviderRule struct {
 
 	// PsidOffset Offset of the port numbers. 6 unless the provider says otherwise
 	PsidOffset *int `json:"psidOffset,omitempty"`
+}
+
+// PublishRequest Offer the web page of the app through the reverse proxy of the firewall. That adds a server pool, a policy for each zone and, for zones inside, an address and a name in DNS
+type PublishRequest struct {
+	// Certificate Certificate to show. Empty means http, without encryption
+	Certificate *string `json:"certificate,omitempty"`
+
+	// From Zones whose devices may open it
+	From []string `json:"from"`
+
+	// HostName Name to open it with, such as wifi.example.com
+	HostName string `json:"hostName"`
 }
 
 // PublishedServer defines model for PublishedServer.

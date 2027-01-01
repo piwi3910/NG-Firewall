@@ -323,6 +323,12 @@ func (p *Plan) find(subnet string) (int, error) {
 	return n, p.allowed(n)
 }
 
+// Allowed says why this firewall cannot give away addresses of a subnet, or nothing.
+func (p *Plan) Allowed(subnet string) error {
+	_, err := p.find(subnet)
+	return err
+}
+
 // Users names the firewalls that use a subnet.
 func (p *Plan) Users(subnet string) []string {
 	if n, _ := p.find(subnet); n >= 0 {

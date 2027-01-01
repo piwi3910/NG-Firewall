@@ -12,7 +12,7 @@ import (
 	"github.com/piwi3910/NG-Firewall/internal/conf"
 )
 
-const appUsage = "use: app install <app> [name <name>] [firewall-address | interface <interface>] [address <address>] [from <zone>]... [set <setting>=<value>]... [accept-terms], app update <name>, or app remove <name>"
+const appUsage = "use: app install <app> [name <name>] [firewall-address | interface <interface>] [address <address>] [from <zone>]... [publish <host name> [certificate <name>] publish-to <zone>...] [set <setting>=<value>]... [accept-terms], app update <name>, or app remove <name>"
 
 var appCommands = []command{
 	{word: "install", help: "Add an app to the draft. See: show app-catalog", args: installArgs},
@@ -55,8 +55,12 @@ func installArgs(c *CLI, ws []string) []Option {
 	switch ws[len(ws)-1] {
 	case "interface":
 		return names("interfaces")
-	case "from":
+	case "from", "publish-to":
 		return names("zones")
+	case "certificate":
+		return names("certificates")
+	case "publish":
+		return []Option{{"<host name>", "Name to open it with, such as wifi.example.com"}}
 	case "name":
 		return []Option{{"<name>", "Name of the container"}}
 	case "address":
@@ -79,6 +83,9 @@ func installArgs(c *CLI, ws []string) []Option {
 		{"interface", "Give it an address in the network of this interface. Without it, a network of its own for apps"},
 		{"address", "Address of the app. Without it, a free one"},
 		{"from", "Zone whose devices may open it. Can be repeated"},
+		{"publish", "Offer its web page under this host name, through the reverse proxy of the firewall"},
+		{"certificate", "Certificate to show there. Without it, http without encryption"},
+		{"publish-to", "Zone whose devices may open that host name. Can be repeated"},
 		{"set", "Setting that the app asks for. Can be repeated"},
 		{"accept-terms", "You accept the terms that show app-catalog lists"},
 	}
@@ -215,8 +222,9 @@ func (c *CLI) app(ctx context.Context, ws []string) error {
 	var q api.InstallRequest
 	var from []string
 	var settings []api.ContainerSetting
+	var publish api.PublishRequest
 	for i := 2; i < len(ws); i++ {
-		k, err := conf.Pick(ws[i], []string{"name", "firewall-address", "interface", "address", "from", "set", "accept-terms"})
+		k, err := conf.Pick(ws[i], []string{"name", "firewall-address", "interface", "address", "from", "publish", "certificate", "publish-to", "set", "accept-terms"})
 		if err != nil {
 			return errors.New(appUsage)
 		}
@@ -244,6 +252,12 @@ func (c *CLI) app(ctx context.Context, ws []string) error {
 			q.Address = &v
 		case "from":
 			from = append(from, v)
+		case "publish":
+			publish.HostName = v
+		case "certificate":
+			publish.Certificate = &v
+		case "publish-to":
+			publish.From = append(publish.From, v)
 		case "set":
 			name, value, ok := strings.Cut(v, "=")
 			if !ok {
@@ -253,6 +267,14 @@ func (c *CLI) app(ctx context.Context, ws []string) error {
 		}
 	}
 	q.From, q.Settings = &from, &settings
+	if publish.HostName != "" {
+		if publish.From == nil {
+			publish.From = from
+		}
+		q.Publish = &publish
+	} else if publish.Certificate != nil || publish.From != nil {
+		return errors.New(appUsage)
+	}
 	var a api.InstalledApp
 	r, err := c.Client.InstallContainerApp(ctx, ws[1], q)
 	if err := read(r, err, &a); err != nil {

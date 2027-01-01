@@ -5099,6 +5099,15 @@ export interface components {
             web?: string;
             /** @description Newer version in the catalogue */
             newer?: string;
+            /** @description The containers that run together with it */
+            companions?: components["schemas"]["CompanionStatus"][];
+        };
+        CompanionStatus: {
+            name: string;
+            image: string;
+            state: components["schemas"]["ModuleState"];
+            message?: string;
+            restarts?: number;
         };
         ContainerData: {
             /** @description Name of the container */
@@ -5160,8 +5169,18 @@ export interface components {
             /** @description Zones whose devices may open it. A policy is added for each. Empty means the zone of the interface where the firewall forwards */
             from?: string[];
             settings?: components["schemas"]["ContainerSetting"][];
+            publish?: components["schemas"]["PublishRequest"];
             /** @description The person accepts the terms that the app lists */
             acceptTerms?: boolean;
+        };
+        /** @description Offer the web page of the app through the reverse proxy of the firewall. That adds a server pool, a policy for each zone and, for zones inside, an address and a name in DNS */
+        PublishRequest: {
+            /** @description Name to open it with, such as wifi.example.com */
+            hostName: string;
+            /** @description Certificate to show. Empty means http, without encryption */
+            certificate?: string;
+            /** @description Zones whose devices may open it */
+            from: string[];
         };
         InstalledApp: {
             draft: components["schemas"]["Draft"];
@@ -9588,7 +9607,7 @@ export interface components {
              */
             interface: string;
             /**
-             * @description Free IPv4 address in the network of the bridge
+             * @description IPv4 address in the network of the bridge, or the name of one in the address plan. With auto, the firewall puts a free one in its place at once, and notes it in the address plan
              * @default
              */
             address: string;
@@ -9600,8 +9619,30 @@ export interface components {
             volumes?: string[];
             /** @description Arguments for the program in the image */
             arguments?: string[];
-            /** @description Start only once this address and port answers, such as 192.168.50.11:5432. For a program that needs a database */
+            /** @description Start only once this address and port answers, such as 192.168.50.11:5432, or 127.0.0.1:5432 for a companion. For a program that needs a database */
             waitFor?: string;
+            /** @description More containers that run together with this one, such as its database. All of them make one pod: they share the address and reach each other at 127.0.0.1. They start first and stop last */
+            companions?: components["schemas"]["ContainerCompanion"][];
+            /** @description Most memory it may use. Empty means no limit */
+            memoryMb?: number;
+        };
+        ContainerCompanion: {
+            uuid?: components["schemas"]["Uuid"];
+            /** @description Small letters, digits and dashes, such as db */
+            name: string;
+            /**
+             * @description Image to run, such as docker.io/library/mongo:8.0.40
+             * @default
+             */
+            image: string;
+            /** @description Number of the user inside the container that runs the program. Empty means what the image says */
+            user?: number;
+            /** @description Settings for the program */
+            environment?: components["schemas"]["ContainerSetting"][];
+            /** @description Directory in the container that is kept on the firewall, such as /data/db */
+            volumes?: string[];
+            /** @description Arguments for the program in the image */
+            arguments?: string[];
             /** @description Most memory it may use. Empty means no limit */
             memoryMb?: number;
         };

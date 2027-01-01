@@ -13,6 +13,7 @@ import (
 	"github.com/piwi3910/NG-Firewall/internal/api"
 	"github.com/piwi3910/NG-Firewall/internal/catalog"
 	"github.com/piwi3910/NG-Firewall/internal/engine"
+	"github.com/piwi3910/NG-Firewall/internal/ipam"
 	"github.com/piwi3910/NG-Firewall/internal/model"
 	"github.com/piwi3910/NG-Firewall/internal/platform"
 	"github.com/piwi3910/NG-Firewall/internal/render"
@@ -49,6 +50,29 @@ func leased(iface string) netip.Addr {
 	return netip.Addr{}
 }
 
+// around is what the catalogue needs to know besides the configuration.
+func (s *Server) around(ctx context.Context) catalog.Surroundings {
+	// Addresses that devices use without telling the DHCP server.
+	seen := hardware(ctx)
+	return catalog.Surroundings{Machine: catalog.ThisMachine(), HasData: platform.HasData, Own: leased,
+		Seen: func(a netip.Addr) bool { return seen[a.String()] != "" },
+		Plan: func(c model.Config) *ipam.Plan {
+			p, _ := s.plan(ctx, c, ipam.Join(ipam.Own(c, s.live(ctx)), ipam.Own(s.engine.Effective(), ipam.Live{})), true)
+			return p
+		}}
+}
+
+// assign gives containers that ask for it an address, before a draft is stored.
+func (s *Server) assign(ctx context.Context, c *model.Config) error {
+	if !slices.ContainsFunc(model.Containers(*c), func(x api.Container) bool { return x.Address == catalog.Auto }) {
+		return nil
+	}
+	if err := catalog.Assign(c, s.around(ctx)); err != nil {
+		return fail(http.StatusUnprocessableEntity, "%s", sentence(err.Error()))
+	}
+	return nil
+}
+
 func catalogError(err error) error {
 	if errors.Is(err, catalog.ErrNotInstalled) {
 		return fail(http.StatusNotFound, "%s", err)
@@ -70,9 +94,7 @@ func (s *Server) InstallContainerApp(ctx context.Context, r api.InstallContainer
 	if !ok {
 		return nil, fail(http.StatusNotFound, "There is no app %q in the catalogue", r.App)
 	}
-	// Addresses that devices use without telling the DHCP server.
-	seen := hardware(ctx)
-	around := catalog.Surroundings{Machine: catalog.ThisMachine(), Seen: func(a netip.Addr) bool { return seen[a.String()] != "" }, HasData: platform.HasData, Own: leased}
+	around := s.around(ctx)
 	var done catalog.Installed
 	d, err := s.editDraft(ctx, func(c *model.Config) error {
 		var err error

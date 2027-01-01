@@ -4517,6 +4517,19 @@ components:
         app: { type: string, description: App of the catalogue that it belongs to }
         web: { type: string, description: Where to open the app }
         newer: { type: string, description: Newer version in the catalogue }
+        companions:
+          type: array
+          description: The containers that run together with it
+          items: { $ref: '#/components/schemas/CompanionStatus' }
+    CompanionStatus:
+      type: object
+      required: [name, state, image]
+      properties:
+        name: { type: string }
+        image: { type: string }
+        state: { $ref: '#/components/schemas/ModuleState' }
+        message: { type: string }
+        restarts: { type: integer }
     ContainerData:
       type: object
       required: [name, bytes, inUse]
@@ -4583,7 +4596,19 @@ components:
         settings:
           type: array
           items: { $ref: '#/components/schemas/ContainerSetting' }
+        publish: { $ref: '#/components/schemas/PublishRequest' }
         acceptTerms: { type: boolean, description: The person accepts the terms that the app lists }
+    PublishRequest:
+      type: object
+      required: [hostName, from]
+      description: 'Offer the web page of the app through the reverse proxy of the firewall. That adds a server pool, a policy for each zone and, for zones inside, an address and a name in DNS'
+      properties:
+        hostName: { type: string, description: 'Name to open it with, such as wifi.example.com' }
+        certificate: { type: string, description: 'Certificate to show. Empty means http, without encryption' }
+        from:
+          type: array
+          description: Zones whose devices may open it
+          items: { type: string }
     InstalledApp:
       type: object
       required: [draft, name, address, notes]
@@ -9152,7 +9177,7 @@ components:
         image: { type: string, default: '', description: 'Image to run, such as docker.io/library/nginx:1.29' }
         user: { type: integer, minimum: 0, maximum: 65535, description: 'Number of the user inside the container that runs the program. Empty means what the image says. 0 is root there, but nobody special on the firewall' }
         interface: { type: string, x-ref: [interfaces], default: '', description: Bridge that connects the container. A bridge without members keeps containers apart from other devices }
-        address: { type: string, x-ref: [addresses], x-object: address, default: '', description: Free IPv4 address in the network of the bridge }
+        address: { type: string, x-ref: [addresses], x-object: address, x-cli-values: [auto], default: '', description: 'IPv4 address in the network of the bridge, or the name of one in the address plan. With auto, the firewall puts a free one in its place at once, and notes it in the address plan' }
         hostPart: { type: string, x-cli-name: host-part, description: 'End of its IPv6 address, such as ::10. The beginning is the IPv6 network of the bridge, also when the provider changes it. Empty means an address of its own choice' }
         environment:
           type: array
@@ -9169,7 +9194,37 @@ components:
           x-cli-name: argument
           description: Arguments for the program in the image
           items: { type: string }
-        waitFor: { type: string, x-cli-name: wait-for, description: 'Start only once this address and port answers, such as 192.168.50.11:5432. For a program that needs a database' }
+        waitFor: { type: string, x-cli-name: wait-for, description: 'Start only once this address and port answers, such as 192.168.50.11:5432, or 127.0.0.1:5432 for a companion. For a program that needs a database' }
+        companions:
+          type: array
+          x-cli-name: companion
+          x-cli-key: name
+          description: 'More containers that run together with this one, such as its database. All of them make one pod: they share the address and reach each other at 127.0.0.1. They start first and stop last'
+          items: { $ref: '#/components/schemas/ContainerCompanion' }
+        memoryMb: { type: integer, minimum: 16, maximum: 1048576, x-cli-name: memory-mb, description: Most memory it may use. Empty means no limit }
+    ContainerCompanion:
+      type: object
+      required: [name, image]
+      properties:
+        uuid: { $ref: '#/components/schemas/Uuid' }
+        name: { type: string, description: 'Small letters, digits and dashes, such as db', pattern: '^[a-z]([a-z0-9-]{0,29}[a-z0-9])?$' }
+        image: { type: string, default: '', description: 'Image to run, such as docker.io/library/mongo:8.0.40' }
+        user: { type: integer, minimum: 0, maximum: 65535, description: 'Number of the user inside the container that runs the program. Empty means what the image says' }
+        environment:
+          type: array
+          x-cli-key: name
+          description: Settings for the program
+          items: { $ref: '#/components/schemas/ContainerSetting' }
+        volumes:
+          type: array
+          x-cli-name: volume
+          description: 'Directory in the container that is kept on the firewall, such as /data/db'
+          items: { type: string }
+        arguments:
+          type: array
+          x-cli-name: argument
+          description: Arguments for the program in the image
+          items: { type: string }
         memoryMb: { type: integer, minimum: 16, maximum: 1048576, x-cli-name: memory-mb, description: Most memory it may use. Empty means no limit }
     ContainerSetting:
       type: object

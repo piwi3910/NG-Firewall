@@ -41,7 +41,7 @@ func (b *bench) see(t *testing.T, err error, pods ...pod) (container api.Contain
 
 func TestWaitingContainerSaysSo(t *testing.T) {
 	b := newBench()
-	s, _ := b.see(t, nil, aPod(t, `{"initContainerStatuses":[{"state":{"running":{}}}],"containerStatuses":[{"state":{"waiting":{"reason":"PodInitializing"}}}]}`))
+	s, _ := b.see(t, nil, aPod(t, `{"initContainerStatuses":[{"name":"wait","state":{"running":{}}}],"containerStatuses":[{"state":{"waiting":{"reason":"PodInitializing"}}}]}`))
 	if s.State != api.ModuleStateStarting || !strings.Contains(model.Str(s.Message), "192.168.50.12:5432") {
 		t.Errorf("%+v %s", s, model.Str(s.Message))
 	}

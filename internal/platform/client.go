@@ -193,6 +193,7 @@ type pod struct {
 }
 
 type containerState struct {
+	Name     string `json:"name"`
 	Ready    bool   `json:"ready"`
 	ImageID  string `json:"imageID"`
 	Restarts int    `json:"restartCount"`

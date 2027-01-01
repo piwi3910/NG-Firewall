@@ -21,6 +21,7 @@ import (
 	"gopkg.in/yaml.v3"
 
 	"github.com/piwi3910/NG-Firewall/internal/api"
+	"github.com/piwi3910/NG-Firewall/internal/ipam"
 	"github.com/piwi3910/NG-Firewall/internal/ipset"
 	"github.com/piwi3910/NG-Firewall/internal/model"
 )
@@ -57,6 +58,13 @@ type Part struct {
 	Environment map[string]string
 	MemoryMb    int    `yaml:"memoryMb"`
 	WaitFor     string `yaml:"waitFor"`
+	// Companion runs in the pod of the main one.
+	Companion bool
+}
+
+// containers are the parts that are containers of their own, with the main one first.
+func (a App) containers() []Part {
+	return slices.DeleteFunc(slices.Clone(a.Parts), func(p Part) bool { return p.Companion })
 }
 
 // All lists the apps.
@@ -192,6 +200,8 @@ type Surroundings struct {
 	Seen func(netip.Addr) bool
 	// Own is the IPv4 address that an interface of the firewall got from a server.
 	Own func(iface string) netip.Addr
+	// Plan is the address plan of an effective configuration.
+	Plan func(model.Config) *ipam.Plan
 	// HasData reports whether a container of that name left data behind.
 	HasData func(name string) bool
 }
@@ -229,7 +239,7 @@ func Install(c *model.Config, a App, r api.InstallRequest, s Surroundings) (Inst
 	if err != nil {
 		return out, err
 	}
-	for _, p := range a.Parts {
+	for _, p := range a.containers() {
 		if n := partName(name, p); s.HasData(n) {
 			if uses(a, "secret") {
 				return out, fmt.Errorf("data of an earlier container %s is still on this firewall, and has another password. Delete it first, or use another name", n)
@@ -246,14 +256,22 @@ func Install(c *model.Config, a App, r api.InstallRequest, s Surroundings) (Inst
 		iface, want = "", ""
 	}
 	if iface == "" {
-		iface = network(c)
+		iface = network(c, s)
 	}
+	planNetwork(c, iface)
 	zone := zoneOf(*c, iface)
-	free, err := addresses(model.Effective(*c), iface, want, len(a.Parts), s.Seen)
+	e := model.Effective(*c)
+	if i, ok := model.FindInterface(e, iface); ok {
+		if err := mayGive(e, i, s); err != nil {
+			return out, err
+		}
+	}
+	own := a.containers()
+	free, err := addresses(e, iface, want, len(own), s.Seen)
 	if err != nil {
 		return out, err
 	}
-	for i, p := range a.Parts {
+	for i, p := range own {
 		k := "address"
 		if p.Name != "" {
 			k += "/" + p.Name
@@ -261,21 +279,12 @@ func Install(c *model.Config, a App, r api.InstallRequest, s Surroundings) (Inst
 		values[k] = free[i].String()
 	}
 	list := slices.Clone(model.Containers(*c))
-	for i, p := range a.Parts {
-		x := api.Container{Name: partName(name, p), App: model.Ptr(a.ref(p)), Image: p.Image, Interface: iface, Address: free[i].String(), User: p.User, MemoryMb: &p.MemoryMb}
-		if p.Name == "" {
-			x.Description = &a.Title
-		} else {
-			x.Description = model.Ptr("Part of " + name)
-		}
-		if p.WaitFor != "" {
-			x.WaitFor = model.Ptr(fill(p.WaitFor, values))
-		}
+	configure := func(p Part) (volumes, arguments *[]string, environment *[]api.ContainerSetting) {
 		if len(p.Volumes) > 0 {
-			x.Volumes = &p.Volumes
+			volumes = &p.Volumes
 		}
 		if len(p.Arguments) > 0 {
-			x.Arguments = &p.Arguments
+			arguments = &p.Arguments
 		}
 		var env []api.ContainerSetting
 		for _, k := range slices.Sorted(maps.Keys(p.Environment)) {
@@ -284,13 +293,45 @@ func Install(c *model.Config, a App, r api.InstallRequest, s Surroundings) (Inst
 			}
 		}
 		if env != nil {
-			x.Environment = &env
+			environment = &env
+		}
+		return volumes, arguments, environment
+	}
+	for i, p := range own {
+		x := api.Container{Name: partName(name, p), App: model.Ptr(a.ref(p)), Image: p.Image, Interface: iface, User: p.User, MemoryMb: &p.MemoryMb}
+		x.Address = note(c, x.Name, a.Title, iface, free[i])
+		x.Volumes, x.Arguments, x.Environment = configure(p)
+		if p.Name == "" {
+			var with []api.ContainerCompanion
+			for _, p := range a.Parts {
+				if p.Companion {
+					y := api.ContainerCompanion{Name: p.Name, Image: p.Image, User: p.User, MemoryMb: &p.MemoryMb}
+					y.Volumes, y.Arguments, y.Environment = configure(p)
+					with = append(with, y)
+				}
+			}
+			if with != nil {
+				x.Companions = &with
+			}
+			x.Description = &a.Title
+		} else {
+			x.Description = model.Ptr("Part of " + name)
+		}
+		if p.WaitFor != "" {
+			x.WaitFor = model.Ptr(fill(p.WaitFor, values))
 		}
 		list = append(list, x)
 	}
 	c.Containers = &list
 	if err := open(c, a, name, free[0], zone, model.List(r.From), front); err != nil {
 		return out, err
+	}
+	if r.Publish != nil {
+		notes, err := publish(c, a, name, iface, *r.Publish, s)
+		if err != nil {
+			return out, err
+		}
+		out.Notes = append(out.Notes, notes...)
 	}
 	switch i := slices.IndexFunc(c.Zones, func(z api.Zone) bool { return z.Name == zone }); {
 	case i < 0:
@@ -309,6 +350,9 @@ func Install(c *model.Config, a App, r api.InstallRequest, s Surroundings) (Inst
 		} else {
 			out.Web = ""
 		}
+	}
+	if w := publishedAt(*c, name); w != "" {
+		out.Web = w
 	}
 	if a.After != "" {
 		out.Notes = append(out.Notes, a.After)
@@ -352,7 +396,7 @@ func settings(a App, r api.InstallRequest, values map[string]string) error {
 // freeName finds a name for which neither a container nor an object exists.
 func freeName(c model.Config, a App, want string) (string, error) {
 	taken := func(name string) string {
-		for _, p := range a.Parts {
+		for _, p := range a.containers() {
 			n := partName(name, p)
 			if !model.ContainerName(n) {
 				return fmt.Sprintf("%q cannot be the name of a container. Use small letters, digits and dashes, starting with a letter", n)
@@ -361,8 +405,13 @@ func freeName(c model.Config, a App, want string) (string, error) {
 				return fmt.Sprintf("there is already a container %s", n)
 			}
 		}
-		if slices.ContainsFunc(c.Addresses, func(x api.Address) bool { return x.Name == name }) {
-			return fmt.Sprintf("there is already an address object %s", name)
+		for _, n := range []string{name, name + frontSuffix, name + webSuffix} {
+			if named(c, n) {
+				return fmt.Sprintf("there is already an address object %s", n)
+			}
+		}
+		if slices.ContainsFunc(model.List(c.ServerPools), func(x api.ServerPool) bool { return x.Name == name }) {
+			return fmt.Sprintf("there is already a server pool %s", name)
 		}
 		for _, x := range c.Services {
 			if x.Name == name+"-tcp" || x.Name == name+"-udp" {
@@ -486,20 +535,31 @@ func free(c model.Config, i api.Interface, want string, n int, seen func(netip.A
 
 // network returns the bridge for apps. It makes one in a zone of its own,
 // which may use DNS and the internet, unless that exists already.
-func network(c *model.Config) string {
-	name := "apps"
+func network(c *model.Config, s Surroundings) string {
+	name, e := "apps", model.Effective(*c)
 	for n := 2; ; n++ {
-		i, ok := model.FindInterface(*c, name)
+		i, ok := model.FindInterface(e, name)
 		if ok && i.Type == api.InterfaceTypeBridge && i.Mode == api.InterfaceModeStatic && len(networks(i)) > 0 {
 			return name
 		}
-		if !ok && !slices.ContainsFunc(c.Zones, func(z api.Zone) bool { return z.Name == name }) {
+		if !ok && !named(*c, name) && !slices.ContainsFunc(c.Zones, func(z api.Zone) bool { return z.Name == name }) {
 			break
 		}
 		name = fmt.Sprintf("apps-%d", n)
 	}
-	c.Interfaces = append(c.Interfaces, api.Interface{Name: name, Description: model.Ptr("Network for apps on this firewall"), Type: api.InterfaceTypeBridge, Mode: api.InterfaceModeStatic,
-		Members: &[]string{}, Addresses: &[]string{freeNetwork(*c).String()}})
+	address, ok := block(*c, s)
+	if ok {
+		address = netip.PrefixFrom(address.Addr().Next(), address.Bits())
+	} else {
+		address = freeNetwork(*c)
+	}
+	entered := address.String()
+	if planning(*c) {
+		entered = name
+		c.Subnets = model.Ptr(append(slices.Clone(model.List(c.Subnets)), api.Subnet{Name: name, Prefix: address.Masked().String(), Description: model.Ptr(appsDescription)}))
+	}
+	c.Interfaces = append(c.Interfaces, api.Interface{Name: name, Description: model.Ptr(appsDescription), Type: api.InterfaceTypeBridge, Mode: api.InterfaceModeStatic,
+		Members: &[]string{}, Addresses: &[]string{entered}})
 	c.Zones = append(c.Zones, api.Zone{Name: name, Interfaces: []string{name}, Access: &[]api.ZoneAccess{api.ZoneAccessDns}})
 	// The internet is where addresses are translated.
 	var to []string
@@ -524,6 +584,9 @@ func network(c *model.Config) string {
 	return name
 }
 
+// appsDescription also tells the networks that the firewall made itself.
+const appsDescription = "Network for apps on this firewall"
+
 // freeNetwork finds a network that nothing in the configuration touches.
 func freeNetwork(c model.Config) netip.Prefix {
 	var used []netip.Prefix
@@ -547,6 +610,9 @@ func freeNetwork(c model.Config) netip.Prefix {
 			add(s)
 		}
 	}
+	for _, x := range model.Plan(c) {
+		add(x.Prefix)
+	}
 	for n := 50; n < 250; n++ {
 		p := netip.PrefixFrom(netip.AddrFrom4([4]byte{192, 168, byte(n), 1}), 24)
 		if !slices.ContainsFunc(used, p.Overlaps) {
@@ -569,7 +635,10 @@ func open(c *model.Config, a App, name string, to netip.Addr, zone string, from 
 	if zone == "" {
 		return errors.New("the bridge is in no zone, so no policy can let anybody reach the app")
 	}
-	c.Addresses = append(c.Addresses, api.Address{Name: name, Type: api.AddressTypeStatic, Description: &a.Title, Values: &[]string{to.String()}})
+	// In the address plan it has this name already.
+	if !named(*c, name) {
+		c.Addresses = append(c.Addresses, api.Address{Name: name, Type: api.AddressTypeStatic, Description: &a.Title, Values: &[]string{to.String()}})
+	}
 	var services []string
 	for _, protocol := range []api.ServiceProtocol{api.ServiceProtocolTcp, api.ServiceProtocolUdp} {
 		var ports []string
@@ -603,25 +672,30 @@ func open(c *model.Config, a App, name string, to netip.Addr, zone string, from 
 		if slices.ContainsFunc(c.Policies, func(x api.Policy) bool { return x.Name == p.Name }) {
 			return fmt.Errorf("there is already a policy %s", p.Name)
 		}
-		// Exceptions that somebody made before stay in force. Only a policy that
-		// stops everything else would hide the new one.
-		at := slices.IndexFunc(c.Policies, func(x api.Policy) bool {
-			return x.From == z && x.To == zone && x.Action != api.PolicyActionAllow && len(model.List(x.Sources))+len(model.List(x.Users))+len(model.List(x.Destinations))+len(model.List(x.Services))+len(model.List(x.Apps))+len(model.List(x.Tags)) == 0
-		})
-		if at < 0 {
-			at = len(c.Policies)
-		}
-		if front != nil && front.extra.IsValid() {
-			// Before what is forwarded from all addresses, which takes this one too.
-			if all := slices.IndexFunc(c.Policies, func(x api.Policy) bool {
-				return x.From == z && x.SendTo != nil && len(model.List(x.Destinations)) == 0
-			}); all >= 0 {
-				at = min(at, all)
-			}
-		}
-		c.Policies = slices.Insert(c.Policies, at, p)
+		c.Policies = insert(*c, p)
 	}
 	return nil
+}
+
+// insert returns the policies of c with p where it takes effect.
+func insert(c model.Config, p api.Policy) []api.Policy {
+	// Exceptions that somebody made before stay in force. Only a policy that
+	// stops everything else would hide the new one.
+	at := slices.IndexFunc(c.Policies, func(x api.Policy) bool {
+		return x.From == p.From && x.To == p.To && x.Action != api.PolicyActionAllow && len(model.List(x.Sources))+len(model.List(x.Users))+len(model.List(x.Destinations))+len(model.List(x.Services))+len(model.List(x.Apps))+len(model.List(x.Tags)) == 0
+	})
+	if at < 0 {
+		at = len(c.Policies)
+	}
+	if p.SendTo != nil && p.Destinations != nil {
+		// Before what is sent on from all addresses, which takes this one too.
+		if all := slices.IndexFunc(c.Policies, func(x api.Policy) bool {
+			return x.From == p.From && x.SendTo != nil && len(model.List(x.Destinations)) == 0
+		}); all >= 0 {
+			at = min(at, all)
+		}
+	}
+	return slices.Insert(slices.Clone(c.Policies), at, p)
 }
 
 // ErrNotInstalled is the answer for a container that is not the main one of an
@@ -653,6 +727,15 @@ func parts(c model.Config, name string) (App, map[string]Part, error) {
 		out[x.Name] = p
 	}
 	return a, out, nil
+}
+
+// companion finds what the catalogue says about one in the main container of a.
+func companion(a App, name string) (Part, bool) {
+	i := slices.IndexFunc(a.Parts, func(p Part) bool { return p.Companion && p.Name == name })
+	if i < 0 {
+		return Part{}, false
+	}
+	return a.Parts[i], true
 }
 
 var numbers = regexp.MustCompile(`\d+`)
@@ -689,6 +772,16 @@ func Update(c *model.Config, name string) error {
 		if p, ok := ps[x.Name]; ok && newer(p.Image, x.Image) {
 			list[i].Image, found = p.Image, true
 		}
+		if x.Name != name {
+			continue
+		}
+		with := slices.Clone(model.Companions(x))
+		for k, y := range with {
+			if p, ok := companion(a, y.Name); ok && newer(p.Image, y.Image) {
+				with[k].Image, found = p.Image, true
+				list[i].Companions = &with
+			}
+		}
 	}
 	if !found {
 		if a.Name == "" {
@@ -707,9 +800,10 @@ func Remove(c *model.Config, name string) error {
 	if err != nil {
 		return err
 	}
-	list := model.Containers(*c)
+	list := model.Containers(model.Effective(*c))
 	address := list[slices.IndexFunc(list, func(x api.Container) bool { return x.Name == name })].Address
-	c.Containers = model.Ptr(slices.DeleteFunc(slices.Clone(list), func(x api.Container) bool { _, ok := ps[x.Name]; return ok }))
+	c.Containers = model.Ptr(slices.DeleteFunc(slices.Clone(model.Containers(*c)), func(x api.Container) bool { _, ok := ps[x.Name]; return ok }))
+	unpublish(c, name)
 	c.Policies = slices.DeleteFunc(slices.Clone(c.Policies), func(p api.Policy) bool {
 		return p.Name == p.From+"-to-"+name && (slices.Equal(model.List(p.Destinations), []string{name}) || p.SendTo != nil && model.Str(p.SendTo.Address) == name)
 	})
@@ -721,7 +815,11 @@ func Remove(c *model.Config, name string) error {
 			*c = next
 		}
 	}
-	try(func(n *model.Config) { takeFront(n, name) })
+	try(func(n *model.Config) { takeAddress(n, name+frontSuffix) })
+	try(func(n *model.Config) { takeAddress(n, name+webSuffix) })
+	for p := range ps {
+		try(func(n *model.Config) { forget(n, p) })
+	}
 	try(func(n *model.Config) {
 		n.Addresses = slices.DeleteFunc(slices.Clone(n.Addresses), func(x api.Address) bool {
 			return x.Name == name && slices.Equal(model.List(x.Values), []string{address})
@@ -764,7 +862,9 @@ func Describe(s *api.ContainerStatus, x api.Container, c model.Config, live func
 			web = strings.ReplaceAll(web, "{address}:"+onlyPort(a), "{address}")
 		}
 	}
-	if w := fill(web, values); strings.HasPrefix(w, "http://") || strings.HasPrefix(w, "https://") {
+	if w := publishedAt(c, x.Name); w != "" {
+		s.Web = &w
+	} else if w := fill(web, values); strings.HasPrefix(w, "http://") || strings.HasPrefix(w, "https://") {
 		s.Web = &w
 	}
 	for _, y := range model.Containers(c) {
@@ -772,15 +872,23 @@ func Describe(s *api.ContainerStatus, x api.Container, c model.Config, live func
 			s.Newer = model.Ptr(a.Version())
 		}
 	}
+	for _, y := range model.Companions(x) {
+		if p, ok := companion(a, y.Name); ok && newer(p.Image, y.Image) {
+			s.Newer = model.Ptr(a.Version())
+		}
+	}
 }
 
-// Allows returns which tags of an image a container of an app may have, or nil
-// for a container that is not from the catalogue.
-func Allows(x api.Container) func(tag string) bool {
+// Allows returns which tags of an image a container of an app, or its companion, may
+// have, or nil for one that is not from the catalogue.
+func Allows(x api.Container, companion string) func(tag string) bool {
 	app, part, _ := strings.Cut(model.Str(x.App), "/")
 	a, ok := Find(app)
 	if !ok {
 		return nil
+	}
+	if companion != "" {
+		part = companion
 	}
 	for _, p := range a.Parts {
 		if p.Name != part || p.Tags == "" {

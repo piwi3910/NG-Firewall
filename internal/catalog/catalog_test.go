@@ -9,6 +9,7 @@ import (
 
 	"github.com/piwi3910/NG-Firewall/internal/api"
 	"github.com/piwi3910/NG-Firewall/internal/engine"
+	"github.com/piwi3910/NG-Firewall/internal/ipam"
 	"github.com/piwi3910/NG-Firewall/internal/model"
 )
 
@@ -90,33 +91,135 @@ func TestEveryAppIsComplete(t *testing.T) {
 	}
 }
 
+func setting(l *[]api.ContainerSetting, name string) string {
+	for _, e := range model.List(l) {
+		if e.Name == name {
+			return e.Value
+		}
+	}
+	return ""
+}
+
 func TestPartsFindEachOther(t *testing.T) {
 	c := engine.FirstConfig([]string{"eth0", "eth1"})
 	out := mustInstall(t, &c, "unifi", api.InstallRequest{Name: model.Ptr("wifi"), From: &[]string{"inside"}, AcceptTerms: model.Ptr(true)})
 	l := model.Containers(c)
-	if len(l) != 2 || l[0].Name != "wifi" || l[1].Name != "wifi-db" || *l[1].App != "unifi/db" {
+	if len(l) != 1 || l[0].Name != "wifi" || len(model.Companions(l[0])) != 1 || model.Companions(l[0])[0].Name != "db" {
 		t.Fatalf("containers: %+v", l)
 	}
-	get := func(x api.Container, name string) string {
-		for _, e := range *x.Environment {
-			if e.Name == name {
-				return e.Value
-			}
-		}
-		return ""
-	}
-	if get(l[0], "MONGO_HOST") != l[1].Address || *l[0].WaitFor != l[1].Address+":27017" {
+	db := model.Companions(l[0])[0]
+	if setting(l[0].Environment, "MONGO_HOST") != "127.0.0.1" || *l[0].WaitFor != "127.0.0.1:27017" {
 		t.Error("the app does not know its database")
 	}
-	if p := get(l[0], "MONGO_PASS"); len(p) != 32 || p != get(l[1], "MONGO_INITDB_ROOT_PASSWORD") {
+	if p := setting(l[0].Environment, "MONGO_PASS"); len(p) != 32 || p != setting(db.Environment, "MONGO_INITDB_ROOT_PASSWORD") {
 		t.Errorf("password %q", p)
 	}
-	if out.Web != "https://"+l[0].Address+":8443" {
+	if out.Web != "https://"+out.Address+":8443" {
 		t.Error(out.Web)
 	}
-	// Only the main part is open to others.
-	if v := *c.Addresses[0].Values; !slices.Equal(v, []string{l[0].Address}) {
-		t.Errorf("open: %v", v)
+	before := model.Clone(c)
+	(*(*c.Containers)[0].Companions)[0].Image = "docker.io/library/mongo:8.0.1"
+	var s api.ContainerStatus
+	if Describe(&s, model.Containers(c)[0], model.Effective(c), nil); s.Newer == nil {
+		t.Error("an old database is not noticed")
+	}
+	if err := Update(&c, "wifi"); err != nil || len(model.Diff(before, c)) > 0 {
+		t.Errorf("update: %v %+v", err, model.Diff(before, c))
+	}
+	if f := Allows(l[0], "db"); f == nil || f("9.0.0") || !f("8.0.99") {
+		t.Error("the database could get another major version")
+	}
+}
+
+// Apps from before pods have a container for each part.
+func TestEarlierPartsStay(t *testing.T) {
+	c := engine.FirstConfig([]string{"eth0", "eth1"})
+	mustInstall(t, &c, "unifi", api.InstallRequest{AcceptTerms: model.Ptr(true)})
+	main := model.Containers(c)[0]
+	db := model.Companions(main)[0]
+	main.Companions, main.WaitFor = nil, model.Ptr("192.168.50.20:27017")
+	c.Containers = &[]api.Container{main, {Name: "unifi-db", App: model.Ptr("unifi/db"), Image: "docker.io/library/mongo:8.0.1", Interface: main.Interface, Address: "192.168.50.20"}}
+	if err := Update(&c, "unifi"); err != nil || model.Containers(c)[1].Image != db.Image {
+		t.Errorf("update: %v %s", err, model.Containers(c)[1].Image)
+	}
+	if err := Remove(&c, "unifi"); err != nil || len(model.Containers(c)) != 0 {
+		t.Errorf("remove: %v %+v", err, c.Containers)
+	}
+}
+
+func TestAddressesComeFromThePlan(t *testing.T) {
+	c := engine.FirstConfig([]string{"eth0", "eth1"})
+	c.Subnets = &[]api.Subnet{{Name: "home", Prefix: "10.20.0.0/16"}, {Name: "servers", Prefix: "10.20.0.0/24"}}
+	s := around()
+	s.Plan = func(e model.Config) *ipam.Plan {
+		return ipam.New(e, ipam.Own(e, ipam.Live{}), func(string) bool { return false })
+	}
+	a, _ := Find("ntfy")
+	out, err := Install(&c, a, api.InstallRequest{From: &[]string{"inside"}}, s)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if n := model.List(c.Subnets); len(n) != 3 || n[2].Name != "apps" || n[2].Prefix != "10.20.1.0/24" {
+		t.Errorf("subnets: %+v", n)
+	}
+	if l := model.List(c.Allocations); len(l) != 1 || l[0].Name != "ntfy" || l[0].Address != out.Address || model.Containers(c)[0].Address != "ntfy" {
+		t.Errorf("allocations: %+v, address %s", l, model.Containers(c)[0].Address)
+	}
+	// A container of one's own gets the next one.
+	c.Containers = model.Ptr(append(model.Containers(c), api.Container{Name: "web", Image: "docker.io/library/nginx:1.29", Interface: "apps", Address: Auto}))
+	if err := Assign(&c, s); err != nil || model.Containers(c)[1].Address != "web" {
+		t.Fatalf("%v %+v", err, model.Containers(c)[1])
+	}
+	if p := model.Validate(c); len(p) > 0 {
+		t.Error(p)
+	}
+	if x, _ := netip.ParseAddr(out.Address); model.List(c.Allocations)[1].Address != x.Next().String() {
+		t.Errorf("%+v", model.List(c.Allocations))
+	}
+	// What the central server keeps for others is not given away.
+	c.Containers = model.Ptr(append(model.Containers(c), api.Container{Name: "more", Image: "x:1", Interface: "apps", Address: Auto}))
+	c.Central = &api.Central{Role: model.Ptr(api.CentralRoleClient), Name: model.Ptr("dubai")}
+	s.Plan = func(e model.Config) *ipam.Plan { return ipam.New(e, nil, func(string) bool { return true }) }
+	if err := Assign(&c, s); err == nil || !strings.Contains(err.Error(), "central server") {
+		t.Error(err)
+	}
+}
+
+func TestPublish(t *testing.T) {
+	c := engine.FirstConfig([]string{"eth0", "eth1"})
+	c.Acme = &api.Acme{Email: model.Ptr("me@example.com"), AcceptTerms: model.Ptr(true)}
+	c.Certificates = &[]api.Certificate{{Name: "home", Domains: []string{"wifi.example.com"}, Challenge: api.CertificateChallengeHttp, Zone: model.Ptr("outside")}}
+	before := model.Clone(c)
+	out := mustInstall(t, &c, "unifi", api.InstallRequest{AcceptTerms: model.Ptr(true),
+		Publish: &api.PublishRequest{HostName: "wifi.example.com", Certificate: model.Ptr("home"), From: []string{"inside", "outside"}}})
+	if out.Web != "https://wifi.example.com" {
+		t.Error(out.Web)
+	}
+	e := model.Effective(c)
+	l := model.List(e.PublishedServices)
+	if len(l) != 2 || l[0].Servers[0].Address != "unifi" || l[0].Servers[0].Port != 8443 || model.Str((*string)(l[0].ServerTls)) != "no-verify" {
+		t.Fatalf("%+v", l)
+	}
+	// Inside it has an address of its own, and the name leads there.
+	if a := model.Str(l[0].Address); a == "" || a == out.Address || model.Str(l[1].Address) != "" || !slices.ContainsFunc(model.List(e.Dns.Hosts), func(h api.DnsHost) bool { return h.Name == "wifi.example.com" && h.Address == a }) {
+		t.Errorf("inside at %q, hosts %+v", a, model.List(e.Dns.Hosts))
+	}
+	// Nothing else is open.
+	if slices.ContainsFunc(c.Policies, func(p api.Policy) bool { return p.Name == "outside-to-unifi" }) {
+		t.Error("the internet reaches the app itself")
+	}
+	if err := Remove(&c, "unifi"); err != nil {
+		t.Fatal(err)
+	}
+	if d := model.Diff(before, c); slices.ContainsFunc(d, func(x api.Change) bool {
+		return strings.Contains(strings.Join(x.Path, "."), "unifi") || strings.Contains(strings.Join(x.Path, "."), "wifi")
+	}) {
+		t.Errorf("left: %+v", d)
+	}
+	for _, a := range All {
+		if _, _, err := a.web(); err != nil {
+			t.Errorf("%s cannot be published: %v", a.Name, err)
+		}
 	}
 }
 
@@ -173,7 +276,7 @@ func TestInstallRefuses(t *testing.T) {
 		"accept the terms": func(_ *model.Config, r *api.InstallRequest, _ *Surroundings) { r.AcceptTerms = nil },
 		"with AVX":         func(_ *model.Config, _ *api.InstallRequest, s *Surroundings) { s.Features = nil },
 		"another password": func(_ *model.Config, _ *api.InstallRequest, s *Surroundings) {
-			s.HasData = func(n string) bool { return n == "unifi-db" }
+			s.HasData = func(n string) bool { return n == "unifi" }
 		},
 		"no interface \"eth9\"":  func(_ *model.Config, r *api.InstallRequest, _ *Surroundings) { r.Interface = model.Ptr("eth9") },
 		"from a router":          func(_ *model.Config, r *api.InstallRequest, _ *Surroundings) { r.Interface = model.Ptr("eth0") },
@@ -270,7 +373,7 @@ func TestAtTheAddressOfTheFirewall(t *testing.T) {
 	before := model.Clone(c)
 	here := api.InstallRequest{FirewallAddress: model.Ptr(true), From: &[]string{"inside"}, AcceptTerms: model.Ptr(true)}
 	out := mustInstall(t, &c, "unifi", here)
-	app := model.Containers(c)[1].Address
+	app := model.Containers(model.Effective(c))[1].Address
 	if out.Web != "https://192.168.1.1:8443" || out.Address != "192.168.1.1" || webOf(c, "unifi", nil) != out.Web {
 		t.Errorf("%+v, %s", out, webOf(c, "unifi", nil))
 	}

@@ -164,13 +164,19 @@ function List({ field, value, onChange, options, id, invalid, disabled, makes, o
 
 function Items({ field, value, onChange, config }: { field: Field; value: Item[]; onChange: (v: Item[]) => void; config: Config }) {
   const many = (field.fields?.length ?? 0) > 3; // needs two lines for each entry
+  const nested = field.fields?.some((f) => f.type === "items"); // a small form for each entry
+  const grid = nested
+    ? "grid min-w-0 flex-1 items-start gap-x-5 gap-y-3.5 md:grid-cols-2 lg:grid-cols-3"
+    : many
+      ? "grid min-w-0 flex-1 grid-cols-[repeat(auto-fit,minmax(7.5rem,1fr))] items-end gap-2"
+      : "flex min-w-0 flex-1 flex-wrap items-end gap-2";
   return (
     <div className={many ? "space-y-5" : "space-y-2"}>
       {value.map((entry, i) => (
-        <div key={i} className={`flex gap-2 ${many ? "items-start" : "items-end"}`}>
-          <div className={many ? "grid min-w-0 flex-1 grid-cols-[repeat(auto-fit,minmax(7.5rem,1fr))] items-end gap-2" : "flex min-w-0 flex-1 flex-wrap items-end gap-2"}>
+        <div key={i} className={`flex gap-2 ${many ? "items-start" : "items-end"} ${nested ? "rounded-md border border-line p-3" : ""}`}>
+          <div className={grid}>
             {field.fields?.map((f) => (
-              <div key={f.key} className={many ? "min-w-0" : "min-w-24 flex-1"}>
+              <div key={f.key} className={nested && f.type === "items" ? "col-span-full min-w-0" : many ? "min-w-0" : "min-w-24 flex-1"}>
                 <Input field={f} item={flatten(entry, field.fields ?? [])} config={config} onChange={(v) => onChange(value.map((e, j) => (j === i ? unflatten({ ...flatten(e, field.fields ?? []), [f.key]: v }, field.fields ?? []) : e)))} />
               </div>
             ))}
