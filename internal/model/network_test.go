@@ -63,8 +63,24 @@ func TestNetworkMistakes(t *testing.T) {
 		"a server with a comment": {"dns encryptedForwarders q.net addresses", func(c *Config) {
 			c.Dns.EncryptedForwarders = &[]api.EncryptedForwarder{{Name: "q.net", Addresses: &[]string{"9.9.9.9 #x"}}}
 		}},
+		"a dynamic name at an unknown service": {"dynamicDns a.b provider", func(c *Config) {
+			c.DynamicDns = &[]api.DynamicDns{{Hostname: "a.b", Interface: "dsl", Provider: "nobody"}}
+		}},
+		"a dynamic name without the user name": {"dynamicDns a.b username", func(c *Config) {
+			c.DynamicDns = &[]api.DynamicDns{{Hostname: "a.b", Interface: "dsl", Provider: "no-ip", Password: Ptr("x")}}
+		}},
+		"an IPv6 address for a service without IPv6": {"dynamicDns a.b ipv6", func(c *Config) {
+			c.DynamicDns = &[]api.DynamicDns{{Hostname: "a.b", Interface: "dsl", Provider: "namecheap", Password: Ptr("x"), Ipv6: Ptr(true)}}
+		}},
+		"a dynamic name that needs a DNS account": {"dynamicDns a.b account", func(c *Config) {
+			c.DynamicDns = &[]api.DynamicDns{{Hostname: "a.b", Interface: "dsl", Provider: "azure"}}
+		}},
+		"a DNS account of another provider": {"dynamicDns a.b account", func(c *Config) {
+			c.DnsAccounts = &[]api.DnsAccount{{Name: "x", Provider: "hetzner", Token: Ptr("t")}}
+			c.DynamicDns = &[]api.DynamicDns{{Hostname: "a.b", Interface: "dsl", Provider: "gandi", Account: Ptr("x")}}
+		}},
 		"a dynamic name without token": {"dynamicDns a.b password", func(c *Config) {
-			c.DynamicDns = &[]api.DynamicDns{{Hostname: "a.b", Interface: "dsl", Provider: api.DynamicDnsProviderCloudflare}}
+			c.DynamicDns = &[]api.DynamicDns{{Hostname: "a.b", Interface: "dsl", Provider: "cloudflare"}}
 		}},
 		"discovery on the internet":  {"mdns interfaces", func(c *Config) { c.Mdns = &api.Mdns{Interfaces: &[]string{"lan", "dsl"}} }},
 		"discovery in one network":   {"mdns interfaces", func(c *Config) { c.Mdns = &api.Mdns{Interfaces: &[]string{"lan"}} }},

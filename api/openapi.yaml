@@ -885,6 +885,20 @@ paths:
                 type: array
                 items: { $ref: '#/components/schemas/DnsProvider' }
         default: { $ref: '#/components/responses/Error' }
+  /dynamic-dns-services:
+    get:
+      operationId: getDynamicDnsServices
+      tags: [status]
+      summary: Dynamic DNS services, and what each one needs
+      responses:
+        '200':
+          description: Services
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: '#/components/schemas/DynamicDnsService' }
+        default: { $ref: '#/components/responses/Error' }
   /certificates/{name}/renew:
     post:
       operationId: renewCertificate
@@ -4134,6 +4148,32 @@ components:
         connections: { type: integer }
         receiveBitsPerSecond: { type: integer, format: int64, description: Towards the device }
         sendBitsPerSecond: { type: integer, format: int64, description: From the device }
+    DynamicDnsService:
+      type: object
+      description: A service that can keep a name pointed at the firewall, and what it needs
+      required: [code, name]
+      properties:
+        code: { type: string, description: For the provider of a dynamic DNS name }
+        name: { type: string }
+        url: { type: string }
+        popular: { type: boolean }
+        host: { type: boolean, description: It manages whole domains }
+        other: { type: boolean, description: 'Not a service, but a way to reach one that is not in the list' }
+        ipv4Only: { type: boolean }
+        account: { type: string, description: Provider of the DNS accounts that work here }
+        accountOnly: { type: boolean, description: It needs a DNS account }
+        username: { $ref: '#/components/schemas/DynamicDnsNeed' }
+        password: { $ref: '#/components/schemas/DynamicDnsNeed' }
+        record: { $ref: '#/components/schemas/DynamicDnsNeed' }
+        server: { $ref: '#/components/schemas/DynamicDnsNeed' }
+        address: { $ref: '#/components/schemas/DynamicDnsNeed' }
+    DynamicDnsNeed:
+      type: object
+      required: [label]
+      properties:
+        label: { type: string }
+        help: { type: string }
+        optional: { type: boolean }
     DynamicDnsStatus:
       type: object
       required: [hostname, addresses]
@@ -8999,16 +9039,21 @@ components:
         interface: { type: string, x-ref: [interfaces], default: '', description: Interface whose address to publish }
         provider:
           type: string
-          enum: [cloudflare, dyndns2, url]
+          x-ref: [builtinDynamicDnsServices]
           default: cloudflare
-          description: Cloudflare, a service with the DynDNS protocol such as No-IP or Dynu, or your own web address
-        server: { type: string, description: 'Host name of the DynDNS service, such as dynupdate.no-ip.com' }
-        url: { type: string, description: 'Address to call. {hostname}, {ip}, {ip6}, {username} and {password} are filled in' }
+          description: |
+            Service that has the name, such as cloudflare, no-ip or duckdns. dyndns2 is any other one
+            with the DynDNS protocol, and url calls a web address of your own. GET
+            /dynamic-dns-services lists them all with what each one needs
+        account: { type: string, x-ref: [dnsAccounts], description: 'DNS account to sign in with, instead of a user name and password here. For companies that manage whole domains' }
+        server: { type: string, description: 'Dyndns2 and rfc2136 - host name or address of the server, such as update.example.com' }
+        url: { type: string, description: 'Url - address to call. {hostname}, {ip}, {ip6}, {username} and {password} are filled in. Powerdns - address of the API' }
         username: { type: string, description: User name for the service }
         password:
           type: string
           format: password
-          description: Password, or the API token for Cloudflare. Reads return ******** and sending that back keeps the stored password
+          description: Password, key or API token for the service. Reads return ******** and sending that back keeps the stored password
+        record: { type: string, description: 'Number or label at services that do not go by the name, such as the tunnel ID at hurricane-tunnel' }
         ipv6: { type: boolean, description: Also publish the IPv6 address }
         hostPart: { type: string, x-cli-name: host-part, description: 'Publish the IPv6 address of a device behind this interface that ends like this, such as ::10, and no IPv4 address' }
         disabled: { type: boolean, description: Turn off without deleting }

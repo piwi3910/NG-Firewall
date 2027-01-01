@@ -702,6 +702,8 @@ func (c *CLI) show(ctx context.Context, ws []string) error {
 		return c.text(r, err)
 	case "dns-providers":
 		return c.dnsProviders(ctx, arg(ws, 1))
+	case "dynamic-dns-services":
+		return c.dynamicDNSServices(ctx, arg(ws, 1))
 	case "published-services":
 		return c.published(ctx)
 	case "users":

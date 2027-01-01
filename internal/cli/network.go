@@ -232,6 +232,59 @@ func (c *CLI) showUsage(ctx context.Context, back string) error {
 	return nil
 }
 
+func (c *CLI) dynamicDNSServices(ctx context.Context, code string) error {
+	var all []api.DynamicDnsService
+	r, err := c.Client.GetDynamicDnsServices(ctx)
+	if err := read(r, err, &all); err != nil {
+		return err
+	}
+	if code == "" {
+		c.table(func(w io.Writer) {
+			fmt.Fprintln(w, "SERVICE\tNAME\tADDRESSES")
+			for _, s := range all {
+				takes := "IPv4, IPv6"
+				if s.Ipv4Only != nil {
+					takes = "IPv4"
+				}
+				fmt.Fprintf(w, "%s\t%s\t%s\n", s.Code, s.Name, takes)
+			}
+		})
+		return nil
+	}
+	i := slices.IndexFunc(all, func(s api.DynamicDnsService) bool { return s.Code == code })
+	if i < 0 {
+		return fmt.Errorf("there is no service %q. show dynamic-dns-services lists them", code)
+	}
+	s := all[i]
+	c.table(func(w io.Writer) {
+		fmt.Fprintln(w, "SETTING\tNEEDED\tWHAT")
+		if s.Account != nil {
+			needed, what := "-", "instead of the settings below"
+			if s.AccountOnly != nil {
+				needed, what = "yes", "the only way for this service"
+			}
+			fmt.Fprintf(w, "account\t%s\tDNS account with the provider %s, %s\n", needed, *s.Account, what)
+		}
+		for _, x := range []struct {
+			word string
+			need *api.DynamicDnsNeed
+		}{{"server", s.Server}, {"url", s.Address}, {"username", s.Username}, {"password", s.Password}, {"record", s.Record}} {
+			if x.need == nil {
+				continue
+			}
+			needed, what := "yes", x.need.Label
+			if x.need.Optional != nil {
+				needed = "-"
+			}
+			if x.need.Help != nil {
+				what += ". " + *x.need.Help
+			}
+			fmt.Fprintf(w, "%s\t%s\t%s\n", x.word, needed, what)
+		}
+	})
+	return nil
+}
+
 func (c *CLI) showDynamicDNS(ctx context.Context) error {
 	var l []api.DynamicDnsStatus
 	r, err := c.Client.GetDynamicDns(ctx)
