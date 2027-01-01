@@ -137,9 +137,13 @@ export function News() {
   return (
     <Dialog wide title={title} onClose={close}>
       <div className="divide-y divide-line">
-        {news.releases.length > 0 && <Releases releases={news.releases} />}
+        {news.releases.length > 0 && (
+          <div className={news.modules.length ? "pb-4" : ""}>
+            <Releases releases={news.releases} />
+          </div>
+        )}
         {news.modules.length > 0 && (
-          <div className={news.releases.length ? "mt-4 pt-4" : ""}>
+          <div className={news.releases.length ? "pt-4" : ""}>
             <Modules modules={news.modules} open />
           </div>
         )}
