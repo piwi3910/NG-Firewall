@@ -256,6 +256,9 @@ type Renamed struct {
 	// Shared is the name of the shared configuration it is in, or nothing.
 	Shared   string
 	From, To string
+	// Undo is set in what Back returns. Then CompanionList goes by the names that
+	// containers have before the entries, and not after them.
+	Undo bool
 
 	before string // the earlier name of the shared configuration
 	path   []string
@@ -289,7 +292,7 @@ func Back(entries []Renamed) []Renamed {
 	out := slices.Clone(entries)
 	slices.Reverse(out)
 	for i, r := range out {
-		out[i].From, out[i].To = r.To, r.From
+		out[i].From, out[i].To, out[i].Undo = r.To, r.From, !r.Undo
 		out[i].Shared, out[i].before = r.before, r.Shared
 	}
 	return out

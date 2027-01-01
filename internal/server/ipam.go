@@ -86,7 +86,7 @@ func (s *Server) GetNetworks(ctx context.Context, _ api.GetNetworksRequestObject
 		}
 		return as, nil
 	}
-	if n, ok := engine.FreeNetwork(c, live); ok {
+	if n, ok := engine.FreeNetwork(own, live); ok {
 		out.Unused = model.Ptr(n.String())
 	}
 	return out, nil

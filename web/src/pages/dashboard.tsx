@@ -343,7 +343,6 @@ export function DashboardPage() {
 
   /** Follows the pointer until it is let go. */
   const follow = (e: PointerEvent<HTMLElement>, moved: (e: globalThis.PointerEvent) => void, done: (ok: boolean) => void) => {
-    if (e.button !== 0) return;
     e.preventDefault();
     const end = (ok: boolean) => () => {
       document.removeEventListener("pointermove", moved);
@@ -361,6 +360,7 @@ export function DashboardPage() {
     document.addEventListener("keydown", key);
   };
   const startMove = (card: string) => (e: PointerEvent<HTMLElement>) => {
+    if (e.button !== 0) return;
     let order = d.cards.map((c) => c.id);
     let over = card;
     setHold({ id: card, order });
@@ -386,6 +386,7 @@ export function DashboardPage() {
     );
   };
   const startSize = (card: Card) => (e: PointerEvent<HTMLElement>) => {
+    if (e.button !== 0) return;
     const box = e.currentTarget.closest("section")!.getBoundingClientRect();
     const column = (grid.current!.clientWidth + gap) / 12;
     let next = { width: card.width, height: card.height };

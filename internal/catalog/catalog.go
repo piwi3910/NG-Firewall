@@ -796,6 +796,16 @@ func Update(c *model.Config, name string) error {
 	return nil
 }
 
+// attempt changes c, unless something still uses what change takes away, which shows
+// as a new problem.
+func attempt(c *model.Config, change func(*model.Config)) {
+	next := *c
+	change(&next)
+	if len(model.Validate(next)) <= len(model.Validate(*c)) {
+		*c = next
+	}
+}
+
 // Remove takes the app called name out of c, with what Install added for it
 // alone.
 func Remove(c *model.Config, name string) error {
@@ -814,16 +824,9 @@ func Remove(c *model.Config, name string) error {
 	})
 	unpublish(c, name)
 	c.Policies = slices.DeleteFunc(slices.Clone(c.Policies), func(p api.Policy) bool {
-		return p.Name == p.From+"-to-"+name && (slices.Equal(model.List(p.Destinations), []string{name}) || p.SendTo != nil && model.Str(p.SendTo.Address) == name)
+		return strings.HasSuffix(p.Name, "-to-"+name) && (slices.Equal(model.List(p.Destinations), []string{name}) || p.SendTo != nil && model.Str(p.SendTo.Address) == name)
 	})
-	// Something that is still used shows as a new problem when it is gone.
-	try := func(change func(*model.Config)) {
-		next := *c
-		change(&next)
-		if len(model.Validate(next)) <= len(model.Validate(*c)) {
-			*c = next
-		}
-	}
+	try := func(change func(*model.Config)) { attempt(c, change) }
 	if fronted {
 		try(func(n *model.Config) { takeAddress(n, name+frontSuffix) })
 	}

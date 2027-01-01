@@ -85,14 +85,19 @@ pools, policies and DNS names, which you see in the draft and can change like al
 
 - **From the internet**, both answer at the internet address of the firewall, if you choose that zone.
 - **The same file again** changes what it made before: a newer image, another port. What you added to its
-  policies stays, such as a sign-in. `app apply wiki.yaml remove` takes all of it away, but not the data.
+  policies stays, such as a sign-in. Services and ingresses that the file no longer has go, if they lead to its
+  containers. A container that it no longer has stays until you delete it. A file for another namespace can't
+  change them. `app apply wiki.yaml remove` takes all of it away, but not the data.
 - **An Ingress with `tls`** needs a certificate on the firewall first. The one with the name of its host or its
   `secretName` is used, or the one you choose.
 - **Ports.** A service with another port than its program has that port only at the load balancer and the reverse proxy.
   Other containers use the port of the program, and the firewall says so.
+- **Checks.** A `readinessProbe` that asks for a page decides which servers the reverse proxy uses. Other probes have
+  no effect, and the firewall says so.
 - UDP goes to one program directly, without the load balancer.
 - Nothing is changed when the file asks for something that is not possible here, and the firewall lists all of it: jobs, `command`,
-  setup containers that run once, files from a ConfigMap or Secret, directories and the network of the
+  setup containers that run once, files from a ConfigMap or Secret, something from a Secret in `args`,
+  `readOnlyRootFilesystem`, volumes that are `readOnly`, the `pathType` `Exact`, directories and the network of the
   firewall itself, more rights, data that two containers share, and everything that talks to Kubernetes itself, such as
   operators. Helm charts work after `helm template`, if what comes out is in the table.
 

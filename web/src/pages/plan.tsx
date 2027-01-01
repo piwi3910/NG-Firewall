@@ -6,7 +6,7 @@ import { CollectionPage, Words } from "../collection";
 import { type Field, Input, type Item } from "../form";
 import { making } from "../making";
 import { type Net, useNetworks } from "../networks";
-import { formatIp } from "../addr";
+import { formatIp, inNetwork, parseIp, parseNetwork } from "../addr";
 import { Button, Cell, Dialog, Notice, PageHead, Panel, Table, Tag } from "../ui";
 import { descriptionField, nameColumn, nameField, names, text } from "./collections";
 
@@ -180,6 +180,17 @@ function Unplanned() {
         let name = base;
         for (let i = 2; taken.has(name); i++) name = `${base}-${i}`;
         const first = formatIp({ six: n.range.six, n: n.range.first + 1n });
+        // What is planned in the larger network around it now belongs to this one.
+        for (const a of c.allocations ?? []) {
+          const around = c.subnets?.find((s) => s.name === a.subnet);
+          const larger = around && parseNetwork(around.prefix);
+          if (!larger || (around.vrf ?? "") !== (n.vrf ?? "") || larger.six !== n.range.six || larger.bits >= n.range.bits) continue;
+          const whole = a.address.includes("/") ? parseNetwork(a.address) : null;
+          const [from, to = from] = whole ? [whole.first, whole.last].map((x) => ({ six: whole.six, n: x })) : a.address.split("-").map((x) => parseIp(x.trim()));
+          const ends = [inNetwork(n.range, from ?? null), inNetwork(n.range, to ?? null)];
+          if (ends[0] && ends[1]) a.subnet = name;
+          else if (ends[0] || ends[1] || (from && to && from.n < n.range.first && to.n > n.range.last)) throw new Error(`${a.name} (${a.address}) is only partly in ${n.prefix}. Change it in the plan first`);
+        }
         (c.subnets ??= []).push({ name, prefix: n.prefix, ...(n.address !== first && { gateway: n.address }), ...(n.vrf && { vrf: n.vrf }) });
       }
     });

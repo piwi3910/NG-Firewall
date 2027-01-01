@@ -210,7 +210,6 @@ func (m *Manager) configuration(path string) ([]string, error) {
 
 func commands(c model.Config, path string) ([]string, error) {
 	c = model.MaskSecrets(c)
-	c.Assistant = nil
 	t, err := conf.ToTree(c)
 	if err != nil {
 		return nil, err
@@ -255,7 +254,7 @@ func describe(path string) (string, error) {
 			b.WriteString(", required")
 		}
 		if x.Secret {
-			b.WriteString(", secret, not for you")
+			b.WriteString(", secret, which only the administrator can enter")
 		}
 		if x.Description != "" {
 			fmt.Fprintf(&b, ": %s", x.Description)
@@ -271,7 +270,7 @@ func (m *Manager) propose(c *conversation, title, reason string, commands []stri
 		return "", errors.New("give a title of at most 200 characters")
 	}
 	now, _ := m.engine.Running()
-	changes, warn, err := plan(now, commands)
+	changes, warn, touches, err := plan(now, commands)
 	if err != nil {
 		return "", err
 	}
@@ -283,6 +282,9 @@ func (m *Manager) propose(c *conversation, title, reason string, commands []stri
 	p := &proposal{title: title, Proposal: api.Proposal{
 		Number: len(c.proposals) + 1, Reason: plain(reason), Commands: commands, Changes: changes, Warnings: warn,
 	}}
+	if len(touches) > 0 {
+		p.Touches = &touches
+	}
 	if p.Warnings == nil {
 		p.Warnings = []string{}
 	}

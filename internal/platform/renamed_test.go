@@ -54,6 +54,54 @@ func TestDataFollowsTheName(t *testing.T) {
 	is("wiki", "wiki")
 	is("docs", "docs")
 	is("old", "old")
+
+	// Also when it comes first in the list.
+	rs[0], rs[1] = rs[1], rs[0]
+	if err := moveVolumes(dir, rs); err != nil {
+		t.Fatal(err)
+	}
+	is("docs", "wiki")
+	is("old", "docs")
+	is("wiki", "old")
+}
+
+// Two pods swap their names while their companions get others, and back.
+func TestDataOfTwoPodsFollows(t *testing.T) {
+	dir := t.TempDir()
+	uuid := func(n string) *string { return model.Ptr("0000000" + n + "-0000-4000-8000-000000000000") }
+	pod := func(name, id, with, withID string) api.Container {
+		return api.Container{Name: name, Uuid: uuid(id), Companions: &[]api.ContainerCompanion{{Name: with, Uuid: uuid(withID)}}}
+	}
+	file := func(container, companion string) string {
+		return filepath.Join(dir, container, companionDir(companion), "x")
+	}
+	for _, n := range []string{"a", "b"} {
+		if err := os.MkdirAll(filepath.Dir(file(n, "db")), 0o700); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(file(n, "db"), []byte(n), 0o600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	is := func(container, companion, want string) {
+		t.Helper()
+		if b, _ := os.ReadFile(file(container, companion)); string(b) != want {
+			t.Errorf("%s/%s has the data of %q, want %q", container, companion, b, want)
+		}
+	}
+	old := model.Config{Containers: &[]api.Container{pod("a", "1", "db", "2"), pod("b", "3", "db", "4")}}
+	next := model.Config{Containers: &[]api.Container{pod("b", "1", "first", "2"), pod("a", "3", "second", "4")}}
+	rs := model.Renames(old, next)
+	if err := moveVolumes(dir, rs); err != nil {
+		t.Fatal(err)
+	}
+	is("b", "first", "a")
+	is("a", "second", "b")
+	if err := moveVolumes(dir, model.Back(rs)); err != nil {
+		t.Fatal(err)
+	}
+	is("a", "db", "a")
+	is("b", "db", "b")
 }
 
 func TestDataOfCompanionsFollows(t *testing.T) {

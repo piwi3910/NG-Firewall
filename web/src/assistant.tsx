@@ -21,10 +21,14 @@ const Away = createContext<() => void>(() => {});
 /** Text from the outside service is only ever shown as text, never as links or pictures, which could carry data out. */
 const tones = { high: "bad", medium: "warn", low: "plain" } as const;
 
+const sensitive = { access: "who gets in", data: "where data of this firewall goes" } as const;
+
 const Plain = ({ children }: { children: string }) => <p className="break-words whitespace-pre-wrap">{children}</p>;
 
 function Apply({ conversation, title, proposal, onClose }: { conversation: string; title: string; proposal: Proposal; onClose: () => void }) {
   const [timed, setTimed] = useState(true);
+  const touches = proposal.touches ?? [];
+  const [looked, setLooked] = useState(touches.length === 0);
   const away = useContext(Away);
   const apply = useAction(() =>
     take(
@@ -53,6 +57,15 @@ function Apply({ conversation, title, proposal, onClose }: { conversation: strin
         <p>This changes the running configuration right away. Other changes in the draft stay there.</p>
         <Warnings list={proposal.warnings} />
         <Changes list={proposal.changes} none="Nothing changes." />
+        {touches.length > 0 && (
+          <Notice tone="bad">
+            <p className="font-semibold">This changes {touches.map((t) => sensitive[t]).join(" and ")}</p>
+            <p className="mt-1 mb-2">Somebody who misleads the assistant, such as with text in a log, would try exactly this. Apply it only if you want this change yourself.</p>
+            <Check checked={looked} onChange={(e) => setLooked(e.target.checked)}>
+              I read the changes above and want them
+            </Check>
+          </Notice>
+        )}
         <div>
           <Check checked={timed} onChange={(e) => setTimed(e.target.checked)}>
             Go back by itself unless I confirm within 5 minutes
@@ -61,7 +74,7 @@ function Apply({ conversation, title, proposal, onClose }: { conversation: strin
         </div>
         <div className="flex justify-end gap-2 border-t border-line pt-4">
           <Button onClick={onClose}>Cancel</Button>
-          <Button look="main" type="submit" disabled={apply.isPending}>
+          <Button look="main" type="submit" disabled={apply.isPending || !looked}>
             {apply.isPending ? "Applying…" : "Apply these changes"}
           </Button>
         </div>
@@ -88,6 +101,11 @@ function Fix({ conversation, entry, proposal }: { conversation: string; entry: E
     <div className="space-y-4 rounded-md border border-line-strong p-3">
       <div className="flex flex-wrap items-center gap-2">
         <Tag>Proposed fix</Tag>
+        {proposal.touches?.map((t) => (
+          <Tag key={t} tone="bad">
+            changes {sensitive[t]}
+          </Tag>
+        ))}
         <h3 className="min-w-0 flex-1 basis-40 font-semibold break-words">{entry.text}</h3>
         {proposal.applied !== undefined ? (
           <Tag tone="good">applied as version {proposal.applied}</Tag>

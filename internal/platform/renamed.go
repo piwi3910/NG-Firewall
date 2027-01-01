@@ -6,7 +6,6 @@ import (
 	"log/slog"
 	"os"
 	"path/filepath"
-	"slices"
 	"strings"
 
 	"github.com/piwi3910/NG-Firewall/internal/model"
@@ -14,70 +13,66 @@ import (
 )
 
 // moveVolumes gives the data of containers to their new names. Data that an earlier
-// container of that name left behind is not lost: it gets the name that is free now.
+// container of that name left behind is not lost: it gets a name that is free now.
 // A container that still runs keeps its directories, whatever they are called.
 func moveVolumes(dir string, entries []model.Renamed) error {
-	// Companions have their data in that of the container, and go by its name after
-	// all of entries.
-	first := slices.IndexFunc(entries, func(r model.Renamed) bool { return r.Collection == "containers" })
-	if first < 0 {
-		first = 0
+	var containers, before, after []move
+	for _, r := range entries {
+		switch {
+		case r.Shared != "":
+		case r.Collection == "containers":
+			containers = append(containers, move{filepath.Join(dir, r.From), filepath.Join(dir, r.To)})
+		case r.Collection == model.CompanionList:
+			// Companions have their data in that of the container.
+			place := func(s string) string {
+				container, companion, _ := strings.Cut(s, "/")
+				return filepath.Join(dir, container, companionDir(companion))
+			}
+			if x := (move{place(r.From), place(r.To)}); r.Undo {
+				before = append(before, x)
+			} else {
+				after = append(after, x)
+			}
+		}
 	}
-	before := moveCompanions(dir, entries[:first])
-	return errors.Join(before, moveContainers(dir, entries), moveCompanions(dir, entries[first:]))
+	return errors.Join(moveAll(before), moveAll(containers), moveAll(after))
 }
 
-func moveCompanions(dir string, entries []model.Renamed) error {
-	// Two can swap their names.
+type move struct{ from, to string }
+
+// moveAll makes all moves as if at the same time, because names can be swapped and
+// passed on.
+func moveAll(moves []move) error {
 	var errs []error
-	aside := map[string]string{}
-	place := func(s string) string {
-		container, companion, _ := strings.Cut(s, "/")
-		return filepath.Join(dir, container, companionDir(companion))
+	source := map[string]string{} // by the new path
+	for _, m := range moves {
+		source[m.to] = m.from
 	}
-	for _, r := range entries {
-		if r.Collection != model.CompanionList || r.Shared != "" {
-			continue
-		}
-		wait := place(r.From) + ".renamed"
-		if err := os.Rename(place(r.From), wait); err == nil {
-			aside[place(r.To)] = wait
+	wait := func(path string) string { return filepath.Join(filepath.Dir(path), ".renamed-"+filepath.Base(path)) }
+	staged := map[string]bool{}
+	for _, m := range moves {
+		if err := os.Rename(m.from, wait(m.from)); err == nil {
+			staged[m.from] = true
 		} else if !errors.Is(err, fs.ErrNotExist) {
 			errs = append(errs, err)
 		}
 	}
-	for to, wait := range aside {
-		// What an earlier companion of that name left gives way, but is not lost.
-		if _, err := os.Lstat(to); err == nil {
-			errs = append(errs, os.Rename(to, strings.TrimSuffix(wait, ".renamed")))
-		}
-		errs = append(errs, os.Rename(wait, to))
-	}
-	return errors.Join(errs...)
-}
-
-func moveContainers(dir string, entries []model.Renamed) error {
-	var errs []error
-	aside := map[string]string{} // new name to where its data waits
-	wait := func(name, to string) {
-		at := filepath.Join(dir, ".renamed-"+name)
-		if err := os.Rename(filepath.Join(dir, name), at); err == nil {
-			aside[to] = at
-		} else if !errors.Is(err, fs.ErrNotExist) {
-			errs = append(errs, err)
-		}
-	}
-	for _, r := range entries {
-		if r.Collection != "containers" || r.Shared != "" {
+	for _, m := range moves {
+		if !staged[m.from] {
 			continue
 		}
-		wait(r.From, r.To)
-		if free, ok := model.Freed(r.Collection, entries, r.To); ok {
-			wait(r.To, free)
+		// What stands in the way goes to the one name that nobody takes, which is
+		// where the chain of new names begins.
+		free, seen := m.from, map[string]bool{}
+		for source[free] != "" && !seen[free] {
+			seen[free] = true
+			free = source[free]
 		}
-	}
-	for name, at := range aside {
-		errs = append(errs, os.Rename(at, filepath.Join(dir, name)))
+		if err := os.Rename(m.to, free); err != nil && !errors.Is(err, fs.ErrNotExist) {
+			errs = append(errs, err)
+			continue
+		}
+		errs = append(errs, os.Rename(wait(m.from), m.to))
 	}
 	return errors.Join(errs...)
 }

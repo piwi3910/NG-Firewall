@@ -1,6 +1,7 @@
 package catalog
 
 import (
+	"crypto/sha256"
 	"encoding/base64"
 	"errors"
 	"fmt"
@@ -23,8 +24,39 @@ import (
 // has no counterpart is refused, because a program that silently lacks a part of its
 // description fails in ways that nobody can explain.
 
-// fromFile marks what a Kubernetes file made, which the same file may change again.
-const fromFile = "From a Kubernetes file"
+// fromFile starts the description of what a Kubernetes file made. What it was made
+// for follows, such as Service default/wiki, and only that may change it again.
+const fromFile = "From a Kubernetes file, "
+
+// mark is the description of what was made for an object in a file.
+func mark(kind, space, name string, more ...string) *string {
+	s := fromFile + kind + " " + space + "/" + name
+	for _, x := range more {
+		s += ", " + x
+	}
+	return &s
+}
+
+// ownerOf returns mark without more, or nothing for what no file made.
+func ownerOf(description *string) string {
+	rest, ok := strings.CutPrefix(model.Str(description), fromFile)
+	if !ok {
+		return ""
+	}
+	owner, _, _ := strings.Cut(rest, ", ")
+	return fromFile + owner
+}
+
+func (s kubeService) owner() string { return *mark("Service", s.space, s.name) }
+func (x kubeIngress) owner() string { return *mark("Ingress", x.space, x.name) }
+
+// brief returns s, or something like it if that is too long for a name.
+func brief(s string) string {
+	if len(s) <= 31 {
+		return s
+	}
+	return fmt.Sprintf("%s-%x", strings.TrimRight(s[:22], "-"), sha256.Sum256([]byte(s)))[:31]
+}
 
 type object = map[string]any
 
@@ -37,6 +69,7 @@ type kube struct {
 	services []kubeService
 	ingress  []kubeIngress
 	claims   map[string]string // who uses a PersistentVolumeClaim
+	at       map[string]bool   // addresses that the containers of the file have or had
 }
 
 type kubePod struct {
@@ -44,6 +77,15 @@ type kubePod struct {
 	labels    map[string]string
 	ports     map[string]int
 	container api.Container
+	ready     *kubeProbe
+}
+
+// kubeProbe is a page that answers once the program can work.
+type kubeProbe struct {
+	path      string
+	port      kubePort
+	encrypted bool
+	used      bool
 }
 
 type kubePort struct {
@@ -249,6 +291,7 @@ func (k *kube) pod(o, meta, spec object, claims []object) {
 	}
 	used := map[string]string{} // volume and path in it to the container
 	var all []api.ContainerCompanion
+	var ready []*kubeProbe
 	main := 0
 	inits := list(spec, "initContainers")
 	for n, x := range append(slices.Clone(inits), list(spec, "containers")...) {
@@ -260,14 +303,26 @@ func (k *kube) pod(o, meta, spec object, claims []object) {
 			main = len(all)
 		}
 		all = append(all, k.program(o, x, secure, volumes, used, p.ports))
+		for _, n := range []string{"livenessProbe", "startupProbe"} {
+			if x[n] != nil {
+				k.tell("The %s of %s has no effect. The firewall starts a program again when it ends, not when it stops answering.", n, word(x, "name"))
+			}
+		}
+		ready = append(ready, probe(part(x, "readinessProbe")))
 	}
 	if main >= len(all) {
 		k.problem("%s has no containers", at)
 		return
 	}
+	p.ready = ready[main]
+	for n, r := range ready {
+		if n != main && r != nil {
+			k.tell("The readinessProbe of %s has no effect.", all[n].Name)
+		}
+	}
 	m := all[main]
 	all = slices.Delete(all, main, main+1)
-	p.container = api.Container{Name: name(o), Description: model.Ptr(fromFile), Image: m.Image, User: m.User, Environment: m.Environment, Volumes: m.Volumes, Arguments: m.Arguments, MemoryMb: m.MemoryMb, Address: Auto}
+	p.container = api.Container{Name: name(o), Description: mark("pod", space(o), name(o)), Image: m.Image, User: m.User, Environment: m.Environment, Volumes: m.Volumes, Arguments: m.Arguments, MemoryMb: m.MemoryMb, Address: Auto}
 	if len(all) > 0 {
 		p.container.Companions = &all
 	}
@@ -275,6 +330,24 @@ func (k *kube) pod(o, meta, spec object, claims []object) {
 		k.problem("%s: two programs in this file have this name", at)
 	}
 	k.pods = append(k.pods, p)
+}
+
+// probe reads a readinessProbe. Only one that asks for a page has a path.
+func probe(o object) *kubeProbe {
+	if o == nil {
+		return nil
+	}
+	h := part(o, "httpGet")
+	out := &kubeProbe{encrypted: strings.EqualFold(word(h, "scheme"), "HTTPS")}
+	if out.port.target, _ = number(h, "port"); out.port.target == 0 {
+		out.port.named = word(h, "port")
+	}
+	if h != nil && h["httpHeaders"] == nil && h["host"] == nil {
+		if out.path = word(h, "path"); out.path == "" {
+			out.path = "/"
+		}
+	}
+	return out
 }
 
 var variableRE = regexp.MustCompile(`\$\$|\$\(([A-Za-z_][A-Za-z0-9_.-]*)\)`)
@@ -300,6 +373,17 @@ func (k *kube) program(o, x, pod object, volumes, used map[string]string, ports 
 			out.User = &n
 		}
 	}
+	// Kubernetes would not start it as root, so neither do we.
+	strict, ok := secure["runAsNonRoot"]
+	if !ok {
+		strict = pod["runAsNonRoot"]
+	}
+	if strict == true && (out.User == nil || *out.User == 0) {
+		k.problem("%s: runAsNonRoot is only possible with the number of a user in runAsUser", at)
+	}
+	if secure["readOnlyRootFilesystem"] == true {
+		k.problem("%s: readOnlyRootFilesystem is not possible on this firewall", at)
+	}
 	for _, p := range list(x, "ports") {
 		if n, ok := number(p, "containerPort"); ok && word(p, "name") != "" {
 			ports[word(p, "name")] = n
@@ -317,21 +401,25 @@ func (k *kube) program(o, x, pod object, volumes, used map[string]string, ports 
 	}
 
 	var env []api.ContainerSetting
-	set := func(n, v string) {
+	hidden := map[string]bool{} // variables with something from a Secret
+	set := func(n, v string, secret bool) {
+		hidden[n] = secret
 		env = append(slices.DeleteFunc(env, func(e api.ContainerSetting) bool { return e.Name == n }), api.ContainerSetting{Name: n, Value: v})
 	}
-	fill := func(s string) string {
-		return variableRE.ReplaceAllStringFunc(s, func(m string) string {
+	fill := func(s string) (out string, secret bool) {
+		out = variableRE.ReplaceAllStringFunc(s, func(m string) string {
 			if m == "$$" {
 				return "$"
 			}
 			for _, e := range env {
 				if e.Name == m[2:len(m)-1] {
+					secret = secret || hidden[e.Name]
 					return e.Value
 				}
 			}
 			return m
 		})
+		return out, secret
 	}
 	from := func(kind string, ref object, key string) map[string]string {
 		v, ok := k.values[kind+" "+space(o)+"/"+word(ref, "name")]
@@ -345,7 +433,7 @@ func (k *kube) program(o, x, pod object, volumes, used map[string]string, ports 
 			if e[ref] != nil {
 				v := from(kind, part(e, ref), "")
 				for _, n := range sorted(v) {
-					set(word(e, "prefix")+n, v[n])
+					set(word(e, "prefix")+n, v[n], kind == "Secret")
 				}
 			}
 		}
@@ -354,19 +442,20 @@ func (k *kube) program(o, x, pod object, volumes, used map[string]string, ports 
 		n, ref := word(e, "name"), part(e, "valueFrom")
 		switch {
 		case ref == nil:
-			set(n, fill(word(e, "value")))
+			v, secret := fill(word(e, "value"))
+			set(n, v, secret)
 		case ref["configMapKeyRef"] != nil || ref["secretKeyRef"] != nil:
 			kind, r := "ConfigMap", part(ref, "configMapKeyRef")
 			if r == nil {
 				kind, r = "Secret", part(ref, "secretKeyRef")
 			}
 			if v, ok := from(kind, r, word(r, "key"))[word(r, "key")]; ok {
-				set(n, v)
+				set(n, v, kind == "Secret")
 			}
 		case word(part(ref, "fieldRef"), "fieldPath") == "metadata.name":
-			set(n, name(o))
+			set(n, name(o), false)
 		case word(part(ref, "fieldRef"), "fieldPath") == "metadata.namespace":
-			set(n, space(o))
+			set(n, space(o), false)
 		default:
 			k.problem("%s: the value of %s comes from something that does not exist here", at, n)
 		}
@@ -377,7 +466,12 @@ func (k *kube) program(o, x, pod object, volumes, used map[string]string, ports 
 	var args []string
 	l, _ := x["args"].([]any)
 	for _, a := range l {
-		args = append(args, fill(fmt.Sprint(a)))
+		v, secret := fill(fmt.Sprint(a))
+		if secret {
+			// Everybody who may see the configuration can read arguments.
+			k.problem("%s: the argument %s contains something from a Secret. That is only possible in environment variables", at, a)
+		}
+		args = append(args, v)
 	}
 	if args != nil {
 		out.Arguments = &args
@@ -386,6 +480,10 @@ func (k *kube) program(o, x, pod object, volumes, used map[string]string, ports 
 	var dirs []string
 	for _, v := range list(x, "volumeMounts") {
 		n := word(v, "name")
+		k.only(at+": volumeMounts", v, "name mountPath subPath readOnly")
+		if v["readOnly"] == true {
+			k.problem("%s: the volume %s is readOnly, which is not possible on this firewall", at, n)
+		}
 		what, ok := volumes[n]
 		if !ok {
 			k.problem("%s: there is no volume %s", at, n)
@@ -484,6 +582,9 @@ func (k *kube) route(o object) {
 	for n, v := range words(part(o, "metadata"), "annotations") {
 		if strings.HasSuffix(n, "/backend-protocol") {
 			x.encrypted = strings.EqualFold(v, "HTTPS")
+			if !x.encrypted && !strings.EqualFold(v, "HTTP") {
+				k.problem("%s: the backend protocol %s is not possible on this firewall", at, v)
+			}
 		} else if strings.Contains(n, "ingress") {
 			k.tell("The annotation %s of %s has no effect here. The policy that was made has settings such as a sign-in.", n, name(o))
 		}
@@ -507,8 +608,18 @@ func (k *kube) route(o object) {
 			}
 			q := kubeRule{host: host, path: word(p, "path"), service: word(s, "name"), portName: word(part(s, "port"), "name")}
 			q.port, _ = number(part(s, "port"), "number")
-			if q.path == "/" {
-				q.path = ""
+			switch kind := word(p, "pathType"); kind {
+			case "Prefix":
+			case "", "ImplementationSpecific":
+				if q.path != "" && q.path != "/" {
+					k.tell("The path %s of %s counts for everything below it as well.", q.path, x.name)
+				}
+			default:
+				k.problem("%s: the pathType %s of %s is not possible on this firewall, only Prefix", at, kind, q.path)
+			}
+			if q.path = strings.TrimRight(q.path, "/"); slices.ContainsFunc(x.rules, func(y kubeRule) bool { return y.host == q.host && y.path == q.path }) {
+				k.problem("%s: %s%s is there twice", at, host, q.path)
+				continue
 			}
 			x.rules = append(x.rules, q)
 		}
@@ -528,7 +639,7 @@ type Offered struct {
 
 // Apply puts what the Kubernetes file in r describes into c, or takes it out.
 func Apply(c *model.Config, r api.KubernetesFile, s Surroundings) (Offered, error) {
-	k := &kube{text: r.Text, values: map[string]map[string]string{}, claims: map[string]string{}}
+	k := &kube{text: r.Text, values: map[string]map[string]string{}, claims: map[string]string{}, at: map[string]bool{}}
 	k.read()
 	out := Offered{}
 	for _, p := range k.pods {
@@ -581,7 +692,9 @@ func Apply(c *model.Config, r api.KubernetesFile, s Surroundings) (Offered, erro
 	for _, x := range k.ingress {
 		m.publish(x, model.Str(r.Certificate))
 	}
-	m.sweep()
+	// What an earlier version of the file made and this one does not.
+	m.drop(c, m.made)
+	m.leftover()
 	out.Offered, out.Notes = m.offered, k.notes
 	return out, k.err()
 }
@@ -590,14 +703,8 @@ func (k *kube) err() error {
 	if len(k.problems) == 0 {
 		return nil
 	}
-	l := k.problems
-	if len(l) > 12 {
-		l = append(slices.Clone(l[:12]), fmt.Sprintf("And %d more", len(l)-12))
-	}
-	return errors.New(strings.Join(l, ".\n"))
+	return errors.New(strings.Join(k.problems, ".\n"))
 }
-
-func ours(description *string) bool { return model.Str(description) == fromFile }
 
 // containers adds those of the file, or changes the ones it made before.
 func (k *kube) containers(c *model.Config, iface string) {
@@ -610,13 +717,16 @@ func (k *kube) containers(c *model.Config, iface string) {
 			l = append(l, x)
 			continue
 		}
-		if !ours(l[i].Description) {
-			k.problem("There is already a container %s, which no Kubernetes file made", x.Name)
+		if ownerOf(l[i].Description) != *x.Description {
+			k.problem("There is already a container %s, which was not made for the %s", x.Name, strings.TrimPrefix(*x.Description, fromFile))
 			continue
 		}
+		k.at[l[i].Address] = true
 		x.Uuid, x.HostPart, x.WaitFor = l[i].Uuid, l[i].HostPart, l[i].WaitFor
 		if l[i].Interface == iface {
 			x.Address = l[i].Address
+		} else if l[i].Address == x.Name {
+			forget(c, x.Name)
 		}
 		for n, y := range model.Companions(x) {
 			for _, was := range model.Companions(l[i]) {
@@ -636,7 +746,8 @@ func (k *kube) behind(s kubeService) []kubePod {
 	for _, p := range k.pods {
 		fits := p.space == s.space
 		for n, v := range s.selector {
-			fits = fits && p.labels[n] == v
+			is, ok := p.labels[n]
+			fits = fits && ok && is == v
 		}
 		if fits {
 			out = append(out, p)
@@ -667,6 +778,9 @@ func (s kubeService) long() []string {
 // names lets the programs find each other by the names of the services.
 func (k *kube) names(c *model.Config) {
 	hosts := slices.Clone(model.List(c.Dns.Hosts))
+	for _, p := range k.pods {
+		k.at[addressOf(*c, p.container.Name)] = true
+	}
 	for _, s := range k.services {
 		pods := k.behind(s)
 		if len(pods) == 0 {
@@ -685,6 +799,8 @@ func (k *kube) names(c *model.Config) {
 		// What the address plan notes is a name already.
 		if to != s.name {
 			names = append(names, s.name)
+		} else {
+			hosts = slices.DeleteFunc(hosts, func(h api.DnsHost) bool { return strings.EqualFold(h.Name, s.name) && k.at[h.Address] })
 		}
 		for _, n := range s.long() {
 			if strings.Contains(k.text, n) {
@@ -695,7 +811,9 @@ func (k *kube) names(c *model.Config) {
 			i := slices.IndexFunc(hosts, func(h api.DnsHost) bool { return strings.EqualFold(h.Name, n) })
 			if i < 0 {
 				hosts = append(hosts, api.DnsHost{Name: n, Address: to})
-			} else if hosts[i].Address != to {
+			} else if k.at[hosts[i].Address] {
+				hosts[i].Address = to
+			} else {
 				k.problem("The name %s leads to %s already", n, hosts[i].Address)
 			}
 		}
@@ -714,25 +832,32 @@ type maker struct {
 	zone     string
 	from     []string
 	internet map[string]bool
-	made     map[string]bool // names of policies and server pools
+	made     map[string]bool // what the file needs, as the list and the name
 	offered  []string
 }
 
 const balancedSuffix = "-lb"
 
 // address gives the firewall one more address, called object. The one from before stays.
-func (m *maker) address(object, want, about string) string {
+func (m *maker) address(object, want, owner string) string {
+	about := owner + ", where it answers"
+	m.made["addresses "+object] = true
 	e := model.Effective(*m.c)
-	for _, x := range e.Addresses {
-		if v := model.List(x.Values); x.Name == object && len(v) == 1 && (want == "" || v[0] == want) {
-			return v[0]
-		}
-	}
 	if named(*m.c, object) {
-		if want == "" {
+		if addressOwner(*m.c, object) != owner {
 			m.problem("There is already an address object %s", object)
 			return ""
 		}
+		for _, x := range e.Addresses {
+			v := model.List(x.Values)
+			if x.Name != object || len(v) != 1 || want != "" && v[0] != want {
+				continue
+			}
+			if slices.ContainsFunc(e.Interfaces, func(i api.Interface) bool { return slices.Contains(model.List(i.Addresses), v[0]+"/32") }) {
+				return v[0]
+			}
+		}
+		// Another one is wanted, or somebody took it from the firewall.
 		takeAddress(m.c, object)
 		e = model.Effective(*m.c)
 	}
@@ -768,13 +893,20 @@ func (m *maker) address(object, want, about string) string {
 // policy adds p, or brings the one from before up to date. What somebody added to
 // that one stays.
 func (m *maker) policy(p api.Policy) {
-	p.Description, p.Action, p.To = model.Ptr(fromFile), api.PolicyActionAllow, m.zone
-	m.made[p.Name] = true
-	i := slices.IndexFunc(m.c.Policies, func(x api.Policy) bool { return x.Name == p.Name })
+	p.Action, p.To = api.PolicyActionAllow, m.zone
+	// Its name can be another one by now, or that of something else.
+	same := func(x api.Policy) bool { return x.From == p.From && model.Str(x.Description) == *p.Description }
+	i := slices.IndexFunc(m.c.Policies, same)
+	if i >= 0 {
+		p.Name = m.c.Policies[i].Name
+	} else {
+		i = slices.IndexFunc(m.c.Policies, func(x api.Policy) bool { return x.Name == p.Name })
+	}
+	m.made["policies "+p.Name] = true
 	switch {
 	case i < 0:
 		m.c.Policies = insert(*m.c, p)
-	case !ours(m.c.Policies[i].Description):
+	case !same(m.c.Policies[i]):
 		m.problem("There is already a policy %s", p.Name)
 	default:
 		m.c.Policies = slices.Clone(m.c.Policies)
@@ -783,11 +915,25 @@ func (m *maker) policy(p api.Policy) {
 	}
 }
 
-// pool makes the server pool for a port of a service.
-func (m *maker) pool(s kubeService, p kubePort, encrypted bool) string {
+// pool makes the server pool for a port of a service. The load balancer and the proxy
+// each have their own, because they talk to the servers in different ways.
+func (m *maker) pool(s kubeService, p kubePort, web, encrypted bool) string {
 	name := fmt.Sprintf("%s-%d", s.name, p.port)
-	x := api.ServerPool{Name: name, Description: model.Ptr(fromFile), Servers: []api.PublishedServer{}}
-	for _, pod := range m.behind(s) {
+	if encrypted {
+		name += "-tls"
+	} else if web {
+		name += webSuffix
+	}
+	name = brief(name)
+	owner := s.owner()
+	x := api.ServerPool{Name: name, Description: &owner, Servers: []api.PublishedServer{}}
+	pods := m.behind(s)
+	if web {
+		if x.HealthPath = m.check(s, p, pods, encrypted); x.HealthPath != nil {
+			x.Description = model.Ptr(owner + checkedAt + *x.HealthPath)
+		}
+	}
+	for _, pod := range pods {
 		x.Servers = append(x.Servers, api.PublishedServer{Name: pod.container.Name, Address: addressOf(*m.c, pod.container.Name), Port: m.port(s, p, pod)})
 	}
 	if encrypted {
@@ -798,33 +944,65 @@ func (m *maker) pool(s kubeService, p kubePort, encrypted bool) string {
 	switch {
 	case i < 0:
 		l = append(l, x)
-	case !ours(l[i].Description):
+	case ownerOf(l[i].Description) != owner:
 		m.problem("There is already a server pool %s", name)
 	default:
 		l[i].Servers, l[i].ServerTls = x.Servers, x.ServerTls
+		// A page that somebody chose by hand stays.
+		if h := model.Str(l[i].HealthPath); h == "" || model.Str(l[i].Description) == owner+checkedAt+h {
+			l[i].HealthPath, l[i].Description = x.HealthPath, x.Description
+		}
 	}
-	m.c.ServerPools, m.made[name] = &l, true
+	m.c.ServerPools, m.made["serverPools "+name] = &l, true
 	return name
+}
+
+const checkedAt = ", checked at "
+
+var pageRE = regexp.MustCompile(`^/[A-Za-z0-9._~/-]*$`)
+
+// check finds the page that tells whether a server works, if all pods have the same.
+func (m *maker) check(s kubeService, p kubePort, pods []kubePod, encrypted bool) *string {
+	for _, pod := range pods {
+		r := pod.ready
+		if r == nil || r.encrypted != encrypted || !pageRE.MatchString(r.path) || r.path != pods[0].ready.path {
+			return nil
+		}
+		at := r.port.target
+		if at == 0 {
+			at = pod.ports[r.port.named]
+		}
+		if at != m.port(s, p, pod) {
+			return nil
+		}
+	}
+	if len(pods) == 0 {
+		return nil
+	}
+	for _, pod := range pods {
+		pod.ready.used = true
+	}
+	return &pods[0].ready.path
 }
 
 // balance lets the load balancer answer for a service.
 func (m *maker) balance(s kubeService) {
-	object, at := s.name+balancedSuffix, ""
+	object, at := brief(s.name+balancedSuffix), ""
 	own := func(z string) bool { return s.address != "" || !m.internet[z] }
 	if slices.ContainsFunc(m.from, own) {
-		if at = m.address(object, s.address, "Where the load balancer answers for "+s.name); at == "" {
+		if at = m.address(object, s.address, s.owner()); at == "" {
 			return
 		}
 	}
 	for _, p := range s.ports {
-		service := fmt.Sprintf("%s-%s-%d", s.name, p.protocol, p.port)
+		service, owner := brief(fmt.Sprintf("%s-%s-%d", s.name, p.protocol, p.port)), s.owner()
 		i := slices.IndexFunc(m.c.Services, func(x api.Service) bool { return x.Name == service })
 		if i < 0 {
-			m.c.Services = append(slices.Clone(m.c.Services), api.Service{Name: service, Description: model.Ptr(fromFile), Protocol: api.ServiceProtocol(p.protocol), Ports: &[]string{strconv.Itoa(p.port)}})
-		} else if !ours(m.c.Services[i].Description) {
+			m.c.Services = append(slices.Clone(m.c.Services), api.Service{Name: service, Description: &owner, Protocol: api.ServiceProtocol(p.protocol), Ports: &[]string{strconv.Itoa(p.port)}})
+		} else if ownerOf(m.c.Services[i].Description) != owner {
 			m.problem("There is already a service %s", service)
 		}
-		m.made[service] = true
+		m.made["services "+service] = true
 		to := api.SendTo{}
 		if p.protocol == "udp" {
 			// The proxy knows only TCP, so the rules forward this.
@@ -835,13 +1013,13 @@ func (m *maker) balance(s kubeService) {
 			}
 			to.Address, to.Port = model.Ptr(addressOf(*m.c, pods[0].container.Name)), model.Ptr(strconv.Itoa(m.port(s, p, pods[0])))
 		} else {
-			to.Pool, to.Mode = model.Ptr(m.pool(s, p, false)), model.Ptr(api.SendToModeTcp)
+			to.Pool, to.Mode = model.Ptr(m.pool(s, p, false, false)), model.Ptr(api.SendToModeTcp)
 		}
 		for _, z := range m.from {
-			x := api.Policy{Name: fmt.Sprintf("%s-to-%s", z, service), From: z, Services: &[]string{service}, SendTo: model.Ptr(to)}
+			x := api.Policy{Name: brief(fmt.Sprintf("%s-to-%s", z, service)), Description: mark("Service", s.space, s.name, fmt.Sprintf("%s %d", p.protocol, p.port)), From: z, Services: &[]string{service}, SendTo: model.Ptr(to)}
 			if own(z) {
 				x.Destinations = &[]string{object}
-			} else if !slices.ContainsFunc(m.c.Policies, func(y api.Policy) bool { return y.Name == x.Name }) {
+			} else if !slices.ContainsFunc(m.c.Policies, func(y api.Policy) bool { return y.From == z && model.Str(y.Description) == *x.Description }) {
 				if by := model.Occupied(model.Effective(*m.c), z, netip.Addr{}, p.protocol, p.port); by != "" {
 					m.problem("Service %s: port %d is already used by %s in the zone %s", s.name, p.port, by, z)
 				}
@@ -878,16 +1056,16 @@ func (m *maker) certificate(host, want, secret string) string {
 
 // publish lets the reverse proxy answer for an Ingress.
 func (m *maker) publish(x kubeIngress, want string) {
-	object := x.name + webSuffix
+	object := brief(x.name + webSuffix)
 	inside := slices.ContainsFunc(m.from, func(z string) bool { return !m.internet[z] })
-	if inside && m.address(object, "", "Where the proxy answers for "+x.name) == "" {
+	if inside && m.address(object, "", x.owner()) == "" {
 		return
 	}
 	if want != "" && m.certificate("", want, "") != want {
 		m.problem("There is no certificate %q", want)
 		return
 	}
-	for n, q := range x.rules {
+	for _, q := range x.rules {
 		i := slices.IndexFunc(m.services, func(s kubeService) bool { return s.space == x.space && s.name == q.service })
 		if i < 0 {
 			m.problem("Ingress %s: the file has no service %s", x.name, q.service)
@@ -902,7 +1080,7 @@ func (m *maker) publish(x kubeIngress, want string) {
 			continue
 		}
 		secret, secure := x.tls[q.host]
-		to := api.SendTo{Pool: model.Ptr(m.pool(s, s.ports[j], x.encrypted)), HostNames: &[]string{q.host}, Mode: model.Ptr(api.SendToModeHttp)}
+		to := api.SendTo{Pool: model.Ptr(m.pool(s, s.ports[j], true, x.encrypted)), HostNames: &[]string{q.host}, Mode: model.Ptr(api.SendToModeHttp)}
 		service := "http"
 		if secure || want != "" {
 			cert := m.certificate(q.host, want, secret)
@@ -916,7 +1094,7 @@ func (m *maker) publish(x kubeIngress, want string) {
 			to.Path = &q.path
 		}
 		for _, z := range m.from {
-			p := api.Policy{Name: fmt.Sprintf("%s-to-%s%s-%d", z, x.name, webSuffix, n+1), From: z, Services: &[]string{service}, SendTo: model.Ptr(to)}
+			p := api.Policy{Name: m.spare(z, x), Description: mark("Ingress", x.space, x.name, q.host+q.path), From: z, Services: &[]string{service}, SendTo: model.Ptr(to)}
 			if !m.internet[z] {
 				p.Destinations = &[]string{object}
 			}
@@ -925,79 +1103,172 @@ func (m *maker) publish(x kubeIngress, want string) {
 		if at := service + "://" + q.host + q.path; !slices.Contains(m.offered, at) {
 			m.offered = append(m.offered, at)
 		}
+		if !inside || strings.Contains(q.host, "*") {
+			continue
+		}
 		hosts := model.List(m.c.Dns.Hosts)
-		if inside && !slices.ContainsFunc(hosts, func(h api.DnsHost) bool { return strings.EqualFold(h.Name, q.host) }) && !strings.Contains(q.host, "*") {
+		if i := slices.IndexFunc(hosts, func(h api.DnsHost) bool { return strings.EqualFold(h.Name, q.host) }); i < 0 {
 			m.c.Dns.Hosts = model.Ptr(append(slices.Clone(hosts), api.DnsHost{Name: q.host, Address: object}))
+		} else if hosts[i].Address != object {
+			m.problem("Ingress %s: the name %s leads to %s already. Remove it from the DNS names first", x.name, q.host, hosts[i].Address)
 		}
 	}
+	m.order(x)
 	if slices.ContainsFunc(m.from, func(z string) bool { return m.internet[z] }) {
 		m.tell("For the internet, let the names of %s lead to the internet address of this firewall at your DNS provider.", x.name)
 	}
 }
 
-// belongs reports whether the policy, server pool or service called s came from the
-// services and ingresses of the file.
-func (k *kube) belongs(s string) bool {
-	_, to, isPolicy := strings.Cut(s, "-to-")
+// spare returns a name for one more policy of x.
+func (m *maker) spare(zone string, x kubeIngress) string {
+	for n := 1; ; n++ {
+		name := brief(fmt.Sprintf("%s-to-%s%s-%d", zone, x.name, webSuffix, n))
+		if !slices.ContainsFunc(m.c.Policies, func(p api.Policy) bool { return p.Name == name }) {
+			return name
+		}
+	}
+}
+
+// order puts the policies of x in the order of its rules, in the places that they have.
+func (m *maker) order(x kubeIngress) {
+	rank := map[string]int{}
+	for n, q := range x.rules {
+		rank[*mark("Ingress", x.space, x.name, q.host+q.path)] = n
+	}
+	for _, z := range m.from {
+		var at []int
+		var l []api.Policy
+		for i, p := range m.c.Policies {
+			if _, ok := rank[model.Str(p.Description)]; ok && p.From == z {
+				at, l = append(at, i), append(l, p)
+			}
+		}
+		slices.SortStableFunc(l, func(a, b api.Policy) int { return rank[*a.Description] - rank[*b.Description] })
+		for n, i := range at {
+			m.c.Policies[i] = l[n]
+		}
+	}
+}
+
+// leftover tells what is not in the file, but can have been in an earlier version.
+func (m *maker) leftover() {
+	for _, p := range m.pods {
+		if p.ready != nil && !p.ready.used {
+			m.tell("The readinessProbe of %s has no effect. The load balancer and the proxy look whether its port answers.", p.container.Name)
+		}
+	}
+	for _, x := range model.Containers(*m.c) {
+		owner := ownerOf(x.Description)
+		if slices.ContainsFunc(m.pods, func(p kubePod) bool { return *p.container.Description == owner }) {
+			continue
+		}
+		if slices.ContainsFunc(m.pods, func(p kubePod) bool { return strings.HasPrefix(owner, fromFile+"pod "+p.space+"/") }) {
+			m.tell("The container %s came from a Kubernetes file too, but is not in this one. Delete it if you no longer need it.", x.Name)
+		}
+	}
+}
+
+// drop removes what was made for the services and ingresses of the file, and for
+// those that are no longer in it but lead to its containers. What is in keep stays.
+func (k *kube) drop(c *model.Config, keep map[string]bool) {
+	owners := map[string]bool{"": false}
 	for _, x := range k.services {
-		for _, n := range []string{s, to} {
-			if rest, ok := strings.CutPrefix(n, x.name+"-"); ok && (n == s || isPolicy) {
-				rest = strings.TrimPrefix(strings.TrimPrefix(rest, "tcp-"), "udp-")
-				if _, err := strconv.Atoi(rest); err == nil {
-					return true
+		owners[x.owner()] = true
+	}
+	for _, x := range k.ingress {
+		owners[x.owner()] = true
+	}
+	pools := map[string]bool{} // that lead to the containers
+	for _, x := range model.List(c.ServerPools) {
+		if slices.ContainsFunc(x.Servers, func(s api.PublishedServer) bool { return k.at[s.Address] }) {
+			pools[x.Name] = true
+			if o := ownerOf(x.Description); o != "" {
+				owners[o] = true
+			}
+		}
+	}
+	for _, x := range c.Policies {
+		if o := ownerOf(x.Description); o != "" && x.SendTo != nil && (pools[model.Str(x.SendTo.Pool)] || k.at[model.Str(x.SendTo.Address)]) {
+			owners[o] = true
+		}
+	}
+	gone := func(list, name string, description *string) bool {
+		return owners[ownerOf(description)] && !keep[list+" "+name]
+	}
+	published := map[string]bool{} // host and address object of what goes and what stays
+	c.Policies = slices.DeleteFunc(slices.Clone(c.Policies), func(x api.Policy) bool {
+		out := gone("policies", x.Name, x.Description)
+		if x.SendTo != nil && len(model.List(x.Destinations)) == 1 {
+			for _, h := range model.List(x.SendTo.HostNames) {
+				key := strings.ToLower(h) + " " + (*x.Destinations)[0]
+				if was, ok := published[key]; !ok || was {
+					published[key] = out
 				}
 			}
 		}
+		return out
+	})
+	hosts := slices.DeleteFunc(slices.Clone(model.List(c.Dns.Hosts)), func(h api.DnsHost) bool { return published[strings.ToLower(h.Name)+" "+h.Address] })
+	if c.Dns.Hosts = &hosts; len(hosts) == 0 {
+		c.Dns.Hosts = nil
 	}
-	for _, x := range k.ingress {
-		if rest, ok := strings.CutPrefix(to, x.name+webSuffix+"-"); ok && isPolicy {
-			if _, err := strconv.Atoi(rest); err == nil {
-				return true
-			}
+	l := slices.Clone(model.List(c.ServerPools))
+	for _, x := range l {
+		if gone("serverPools", x.Name, x.Description) {
+			attempt(c, func(n *model.Config) {
+				left := slices.DeleteFunc(slices.Clone(model.List(n.ServerPools)), func(y api.ServerPool) bool { return y.Name == x.Name })
+				if n.ServerPools = &left; len(left) == 0 {
+					n.ServerPools = nil
+				}
+			})
 		}
 	}
-	return false
+	for _, x := range slices.Clone(c.Services) {
+		if gone("services", x.Name, x.Description) {
+			attempt(c, func(n *model.Config) {
+				n.Services = slices.DeleteFunc(slices.Clone(n.Services), func(y api.Service) bool { return y.Name == x.Name })
+			})
+		}
+	}
+	var objects []string
+	for _, x := range c.Addresses {
+		objects = append(objects, x.Name)
+	}
+	for _, x := range model.List(c.Allocations) {
+		objects = append(objects, x.Name)
+	}
+	for _, o := range objects {
+		if owners[addressOwner(*c, o)] && !keep["addresses "+o] {
+			attempt(c, func(n *model.Config) { takeAddress(n, o) })
+		}
+	}
 }
 
-// sweep removes what an earlier version of the file made and this one does not.
-func (m *maker) sweep() { m.drop(m.c, m.made) }
-
-func (k *kube) drop(c *model.Config, keep map[string]bool) {
-	gone := func(name string, description *string) bool {
-		return ours(description) && !keep[name] && k.belongs(name)
+// addressOwner returns what the address object called name was made for.
+func addressOwner(c model.Config, name string) string {
+	for _, x := range c.Addresses {
+		if x.Name == name {
+			return ownerOf(x.Description)
+		}
 	}
-	c.Policies = slices.DeleteFunc(slices.Clone(c.Policies), func(x api.Policy) bool { return gone(x.Name, x.Description) })
-	pools := slices.DeleteFunc(slices.Clone(model.List(c.ServerPools)), func(x api.ServerPool) bool { return gone(x.Name, x.Description) })
-	if c.ServerPools = &pools; len(pools) == 0 {
-		c.ServerPools = nil
+	for _, x := range model.List(c.Allocations) {
+		if x.Name == name {
+			return ownerOf(x.Description)
+		}
 	}
-	c.Services = slices.DeleteFunc(slices.Clone(c.Services), func(x api.Service) bool { return gone(x.Name, x.Description) })
+	return ""
 }
 
 // takeAway removes all that the file made.
 func (k *kube) takeAway(c *model.Config) {
-	gone := map[string]bool{} // what names in DNS can lead to
-	var notes []string
 	l := slices.Clone(model.Containers(*c))
 	for _, p := range k.pods {
-		if i := slices.IndexFunc(l, func(x api.Container) bool { return x.Name == p.container.Name }); i >= 0 && ours(l[i].Description) {
-			gone[l[i].Address] = true
-			notes = append(notes, l[i].Address)
+		if i := slices.IndexFunc(l, func(x api.Container) bool { return ownerOf(x.Description) == *p.container.Description }); i >= 0 {
+			k.at[l[i].Address] = true
 			l = slices.Delete(l, i, i+1)
 		}
 	}
 	c.Containers = &l
-	k.drop(c, nil)
-	var objects []string
-	for _, x := range k.services {
-		objects = append(objects, x.name+balancedSuffix)
-	}
-	for _, x := range k.ingress {
-		objects = append(objects, x.name+webSuffix)
-	}
-	for _, o := range objects {
-		gone[o] = true
-	}
 	known := map[string]bool{}
 	for _, s := range k.services {
 		known[s.name] = true
@@ -1005,36 +1276,12 @@ func (k *kube) takeAway(c *model.Config) {
 			known[n] = true
 		}
 	}
-	for _, x := range k.ingress {
-		for _, r := range x.rules {
-			known[r.host] = true
-		}
-	}
-	hosts := slices.DeleteFunc(slices.Clone(model.List(c.Dns.Hosts)), func(h api.DnsHost) bool { return gone[h.Address] && known[strings.ToLower(h.Name)] })
+	hosts := slices.DeleteFunc(slices.Clone(model.List(c.Dns.Hosts)), func(h api.DnsHost) bool { return k.at[h.Address] && known[strings.ToLower(h.Name)] })
 	if c.Dns.Hosts = &hosts; len(hosts) == 0 {
 		c.Dns.Hosts = nil
 	}
-	// What something else still uses stays.
-	try := func(change func(*model.Config)) {
-		next := *c
-		change(&next)
-		if len(model.Validate(next)) <= len(model.Validate(*c)) {
-			*c = next
-		}
+	k.drop(c, nil)
+	for n := range k.at {
+		attempt(c, func(x *model.Config) { forget(x, n) })
 	}
-	for _, o := range objects {
-		if k.isOurs(*c, o) {
-			try(func(n *model.Config) { takeAddress(n, o) })
-		}
-	}
-	for _, n := range notes {
-		try(func(x *model.Config) { forget(x, n) })
-	}
-}
-
-// isOurs reports whether the address object called name has the text that address gives it.
-func (k *kube) isOurs(c model.Config, name string) bool {
-	about := func(d *string) bool { return strings.HasPrefix(model.Str(d), "Where the ") }
-	return slices.ContainsFunc(c.Addresses, func(x api.Address) bool { return x.Name == name && about(x.Description) }) ||
-		slices.ContainsFunc(model.List(c.Allocations), func(x api.Allocation) bool { return x.Name == name && about(x.Description) })
 }

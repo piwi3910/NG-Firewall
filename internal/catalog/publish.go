@@ -134,14 +134,15 @@ func webAddress(c *model.Config, a App, name, iface, host string, s Surroundings
 	if err != nil {
 		return "", err
 	}
+	if i := slices.IndexFunc(model.List(c.Dns.Hosts), func(h api.DnsHost) bool { return strings.EqualFold(h.Name, host) }); i >= 0 {
+		return "", fmt.Errorf("the name %s leads to %s already. Remove it from the DNS names first, or choose another", host, model.List(c.Dns.Hosts)[i].Address)
+	}
 	object, about := name+webSuffix, "Where the proxy answers for "+a.Title
 	if note(c, object, about, iface, f[0]) != object {
 		c.Addresses = append(slices.Clone(c.Addresses), api.Address{Name: object, Type: api.AddressTypeStatic, Description: &about, Values: &[]string{f[0].String()}})
 	}
 	answer(c, iface, f[0])
-	if !slices.ContainsFunc(model.List(c.Dns.Hosts), func(h api.DnsHost) bool { return strings.EqualFold(h.Name, host) }) {
-		c.Dns.Hosts = model.Ptr(append(slices.Clone(model.List(c.Dns.Hosts)), api.DnsHost{Name: host, Address: object}))
-	}
+	c.Dns.Hosts = model.Ptr(append(slices.Clone(model.List(c.Dns.Hosts)), api.DnsHost{Name: host, Address: object}))
 	return object, nil
 }
 
@@ -160,7 +161,8 @@ func answer(c *model.Config, iface string, a netip.Addr) {
 // unpublish takes what publish added for the app called name out of c.
 func unpublish(c *model.Config, name string) {
 	c.Policies = slices.DeleteFunc(slices.Clone(c.Policies), func(p api.Policy) bool {
-		return p.Name == p.From+"-to-"+name+webSuffix && p.SendTo != nil && model.Str(p.SendTo.Pool) == name
+		// The zone in its name can have another name by now.
+		return strings.HasSuffix(p.Name, "-to-"+name+webSuffix) && p.SendTo != nil && model.Str(p.SendTo.Pool) == name
 	})
 	object := name + webSuffix
 	hosts := slices.DeleteFunc(slices.Clone(model.List(c.Dns.Hosts)), func(h api.DnsHost) bool { return h.Address == object })

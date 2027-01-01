@@ -72,6 +72,7 @@ func TestContainersMadeByHand(t *testing.T) {
 		t.Errorf("%v", a)
 	}
 	net.do("POST", "/kubernetes-files", admin, `{"text":"kind: CronJob"}`, 422)
+	net.do("POST", "/kubernetes-files", admin, `{"text":"`+strings.Repeat("a", 1000001)+`"}`, 413)
 
 	if a := net.do("POST", "/containers/wiki%2Fdb/update", admin, "", 409); !strings.Contains(jsonOf(t, a), "container wiki/db") {
 		t.Errorf("%v", a)

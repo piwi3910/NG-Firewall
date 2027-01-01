@@ -9,6 +9,7 @@ import (
 	"net/http"
 	"net/netip"
 	"slices"
+	"unicode/utf8"
 
 	"github.com/piwi3910/NG-Firewall/internal/api"
 	"github.com/piwi3910/NG-Firewall/internal/catalog"
@@ -166,6 +167,9 @@ func (s *Server) DeleteContainerData(ctx context.Context, r api.DeleteContainerD
 }
 
 func (s *Server) ApplyKubernetesFile(ctx context.Context, r api.ApplyKubernetesFileRequestObject) (api.ApplyKubernetesFileResponseObject, error) {
+	if utf8.RuneCountInString(r.Body.Text) > 1000000 {
+		return nil, fail(http.StatusRequestEntityTooLarge, "The file has more than 1,000,000 characters")
+	}
 	around := s.around(ctx)
 	var done catalog.Offered
 	d, err := s.editDraft(ctx, func(c *model.Config) error {

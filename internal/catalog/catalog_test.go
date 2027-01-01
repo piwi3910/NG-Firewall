@@ -208,6 +208,21 @@ func TestPublish(t *testing.T) {
 	if slices.ContainsFunc(c.Policies, func(p api.Policy) bool { return p.Name == "outside-to-unifi" }) {
 		t.Error("the internet reaches the app itself")
 	}
+	// A zone that got another name by now changes nothing about that.
+	next := model.Clone(c)
+	next, _ = model.Rename(next, []model.Renamed{{Collection: "zones", From: "inside", To: "lan"}})
+	if err := Remove(&next, "unifi"); err != nil {
+		t.Fatal(err)
+	}
+	if slices.ContainsFunc(next.Policies, func(p api.Policy) bool { return strings.Contains(p.Name, "unifi") }) {
+		t.Errorf("left: %+v", next.Policies)
+	}
+	unifi, _ := Find("unifi")
+	taken := model.Clone(before)
+	taken.Dns.Hosts = &[]api.DnsHost{{Name: "wifi.example.com", Address: "192.168.1.9"}}
+	if _, err := Install(&taken, unifi, api.InstallRequest{AcceptTerms: model.Ptr(true), Publish: &api.PublishRequest{HostName: "wifi.example.com", From: []string{"inside"}}}, around()); err == nil || !strings.Contains(err.Error(), "leads to 192.168.1.9 already") {
+		t.Error(err)
+	}
 	if err := Remove(&c, "unifi"); err != nil {
 		t.Fatal(err)
 	}
