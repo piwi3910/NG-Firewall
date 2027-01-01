@@ -207,7 +207,7 @@ METHOD(plugin_t, plugin_destroy, void, plugin_t *this)
 }
 
 /* strongSwan finds the plugin by this name. */
-plugin_t *ngfw_mlkem_plugin_create()
+plugin_t *kvguard_mlkem_plugin_create()
 {
 	plugin_t *this;
 
