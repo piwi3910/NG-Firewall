@@ -10,7 +10,7 @@ import { CommitBar } from "./commit";
 import { dashboardPage, fresh, useDesk } from "./desk";
 import { Find, type Place } from "./find";
 import "./index.css";
-import { MainMenu, SearchButton, type Section } from "./menu";
+import { MainMenu, PageTabs, SearchButton, type Section } from "./menu";
 import { Account, TwoFactor } from "./pages/account";
 import { Audit, Devices, SignInSettings, Users } from "./pages/access";
 import { Asking } from "./asking";
@@ -88,7 +88,10 @@ import { applyTheme } from "./theme";
 import { Trail, useTrail } from "./trail";
 import { Button, PageHead } from "./ui";
 
-const menu: { to: string; label: string; icon: LucideIcon; page: ReactNode; group?: string; manage?: boolean; /** Can be shared with several firewalls. */ share?: boolean; /** Hidden while the hardware cannot do it, unless it is set up. */ needs?: Capability["name"]; /** Parts of the configuration that this page edits. */ of?: string[]; /** Other words for it and settings on it, for the search. */ words: string }[] = [
+/** Items of the menu with several pages, which show as tabs. */
+const items = { "DNS filtering": Funnel, "AI gateway": BrainCircuit, DNS: BookA } satisfies Record<string, LucideIcon>;
+
+const menu: { to: string; label: string; icon: LucideIcon; page: ReactNode; group?: string; /** The item of the menu that has this page as one of its tabs. The first one that is offered opens. */ item?: keyof typeof items; /** Its name on the tab, when that is shorter. */ tab?: string; manage?: boolean; /** Can be shared with several firewalls. */ share?: boolean; /** Hidden while the hardware cannot do it, unless it is set up. */ needs?: Capability["name"]; /** Parts of the configuration that this page edits. */ of?: string[]; /** Other words for it and settings on it, for the search. */ words: string }[] = [
   { to: "/live", label: "Live traffic", icon: ChartNoAxesColumn, page: <LiveTraffic />, group: "Traffic and logs", words: "connections sessions bandwidth who uses the line top talkers" },
   { to: "/map", label: "Network map", icon: MapIcon, page: <NetworkMap />, words: "topology devices clients graphical traffic follow flow" },
   { to: "/log", label: "Log", icon: List, page: <Log />, words: "events traffic logs blocked denied search live" },
@@ -108,35 +111,35 @@ const menu: { to: string; label: string; icon: LucideIcon; page: ReactNode; grou
   { to: "/security-check", label: "Security check", icon: ShieldCheck, page: <SecurityCheck />, share: true, of: ["securityCheck"], group: "Protection", words: "score rating audit best practice assessment advice unused policies shadowed hygiene optimizer hardening compliance" },
   { to: "/ips", label: "Intrusion prevention", icon: Bug, page: <Ips />, share: true, of: ["ips"], needs: "modules", words: "ids suricata signatures attacks threat prevention inspection" },
   { to: "/antivirus", label: "Malware scanning", icon: FileSearch, page: <Antivirus />, share: true, of: ["antivirus"], needs: "modules", words: "antivirus gateway virus clamav downloads files" },
+  { to: "/dns-filtering", label: "DNS filtering", item: "DNS filtering", tab: "Filtering", icon: Funnel, page: <DnsFiltering />, share: true, of: ["dnsFilter"], needs: "modules", words: "nexora pi-hole adguard ads adblock blocklist allowlist whitelist blacklist categories malware phishing adult gambling social safe search suspicious tunnel new domains nrd parental" },
+  { to: "/dns-activity", label: "DNS activity", item: "DNS filtering", tab: "Activity", icon: ChartNoAxesColumn, page: <DnsActivity />, needs: "modules", words: "query log questions blocked names top domains nexora statistics dns history who asked pi-hole" },
+  { to: "/dns-groups", label: "Device groups", item: "DNS filtering", icon: UsersRound, page: <DnsGroups />, share: true, of: ["dnsFilter"], needs: "modules", words: "dns filtering children kids guests groups of devices nexora policy parental" },
+  { to: "/web-filters", label: "Web filters", icon: ListFilter, page: <WebFilters />, share: true, of: ["webFilters"], words: "url filtering websites categories content filter parental adult gambling social block sites school" },
   { to: "/decryption", label: "SSL inspection", icon: LockOpen, page: <Decryption />, share: true, of: ["decryption"], words: "ssl tls decryption interception https certificate authority" },
   { to: "/reverse-proxy", label: "Reverse proxy", icon: Globe, page: <ReverseProxy />, share: true, words: "published websites services publish host names virtual host web server haproxy nginx traefik inbound https ssl offloading waf web application firewall load balancer certificate" },
   { to: "/web-firewall", label: "Web firewall", icon: ShieldAlert, page: <WebFirewall />, share: true, of: ["webFirewall"], words: "waf web application firewall reverse proxy owasp coraza sql injection" },
   { to: "/server-pools", label: "Load balancer", icon: Server, page: <ServerPools />, share: true, of: ["serverPools"], words: "server pools published services reverse proxy loadbalancer balancing health check website" },
   { to: "/proxy", label: "Proxy", icon: Share2, page: <ProxyServer />, share: true, of: ["proxy"], words: "proxy for devices forward explicit squid http https connect socks socks5 ftp wpad pac web gateway browser filter" },
   { to: "/company-accounts", label: "Company accounts", icon: Building2, page: <Company />, share: true, of: ["companyAccounts"], words: "tenant restrictions google workspace microsoft 365 chatgpt claude slack personal private accounts" },
+  { to: "/ai", label: "AI gateway", item: "AI gateway", tab: "Gateway", icon: BrainCircuit, page: <Ai />, share: true, of: ["aiGateway"], needs: "modules", words: "ai llm claude code anthropic openai chatgpt gemini base url fast llm proxy programs" },
+  { to: "/ai-usage", label: "AI usage", item: "AI gateway", icon: ChartPie, page: <AiUsage />, needs: "modules", words: "llm cost tokens dollars budget spend requests statistics fast llm proxy" },
+  { to: "/ai-providers", label: "Providers", item: "AI gateway", icon: Cloud, page: <AiProviders />, share: true, of: ["aiGateway"], needs: "modules", words: "ai llm api keys anthropic openai gemini openrouter mistral groq deepseek xai ollama vllm accounts" },
+  { to: "/ai-models", label: "Models", item: "AI gateway", icon: Box, page: <AiModels />, share: true, of: ["aiGateway"], needs: "modules", words: "ai llm claude gpt gemini llama targets fallback second choice" },
+  { to: "/ai-profiles", label: "Who may use it", item: "AI gateway", icon: UserCheck, page: <AiProfiles />, share: true, of: ["aiGateway"], needs: "modules", words: "ai llm profiles budget limits users tokens mask personal data privacy" },
+  { to: "/ai-rules", label: "Routing rules", item: "AI gateway", icon: Split, page: <AiRules />, share: true, of: ["aiGateway"], needs: "modules", words: "ai llm route models by user time length topic cheap local cloud fallback refuse" },
+  { to: "/ai-classes", label: "Prompt classes", item: "AI gateway", icon: Shapes, page: <AiClasses />, share: true, of: ["aiGateway"], needs: "modules", words: "ai llm classifier semantic routing topics kinds of questions code examples" },
+  { to: "/ai-tools", label: "Tool servers", item: "AI gateway", icon: Wrench, page: <AiTools />, share: true, of: ["aiGateway"], needs: "modules", words: "ai llm mcp model context protocol tools agents claude code" },
   { to: "/threats", label: "Threat blocking", icon: ShieldBan, page: <Threats />, share: true, of: ["threatBlocking"], words: "blocklist reputation feeds botnet malicious addresses" },
   { to: "/quarantine", label: "Quarantine", icon: OctagonX, page: <Quarantine />, share: true, of: ["quarantine"], words: "isolate infected device cut off attack compromised" },
   { to: "/blocked", label: "Automatic blocks", icon: Ban, page: <Blocked />, share: true, of: ["blockAttackers"], words: "fail2ban brute force ban black hole block sender failed sign-ins flood port scan limit" },
   { to: "/decoy", label: "Decoy", icon: Radar, page: <Decoy />, share: true, of: ["decoy"], words: "honeypot trap scan port scanner canary" },
   { to: "/behaviour", label: "Unusual behaviour", icon: ScanEye, page: <Behaviour />, share: true, of: ["behaviour"], words: "anomaly detection ueba baseline abnormal new country exfiltration scan compromised camera iot" },
-  { to: "/dns-activity", label: "DNS activity", icon: ChartNoAxesColumn, page: <DnsActivity />, group: "DNS and web filtering", needs: "modules", words: "query log questions blocked names top domains nexora statistics dns history who asked pi-hole" },
-  { to: "/dns-filtering", label: "DNS filtering", icon: Funnel, page: <DnsFiltering />, share: true, of: ["dnsFilter"], needs: "modules", words: "nexora pi-hole adguard ads adblock blocklist allowlist whitelist blacklist categories malware phishing adult gambling social safe search suspicious tunnel new domains nrd parental" },
-  { to: "/dns-groups", label: "Device groups", icon: UsersRound, page: <DnsGroups />, share: true, of: ["dnsFilter"], needs: "modules", words: "dns filtering children kids guests groups of devices nexora policy parental" },
-  { to: "/web-filters", label: "Web filters", icon: ListFilter, page: <WebFilters />, share: true, of: ["webFilters"], words: "url filtering websites categories content filter parental adult gambling social block sites school" },
-  { to: "/dns", label: "DNS servers", icon: BookA, page: <Dns />, share: true, of: ["dns", "dnsFilter"], words: "dns resolver forwarders upstream servers names hosts encrypted dot doh dnssec cache recursive rewrites local domain" },
-  { to: "/dns-zones", label: "DNS zones", icon: Globe, page: <DnsZones />, share: true, of: ["dnsFilter"], needs: "modules", words: "authoritative hosted records primary secondary transfer axfr tsig dnssec ds rpz response policy catalog split views trust anchors odoh nexora" },
-  { to: "/dynamic-dns", label: "Dynamic DNS", icon: AtSign, page: <DynamicDns />, share: true, of: ["dynamicDns"], words: "ddns dyndns hostname no-ip duckdns cloudflare dynu" },
-  { to: "/ai-usage", label: "AI usage", icon: ChartPie, page: <AiUsage />, group: "AI gateway", needs: "modules", words: "llm cost tokens dollars budget spend requests statistics fast llm proxy" },
-  { to: "/ai", label: "Gateway", icon: BrainCircuit, page: <Ai />, share: true, of: ["aiGateway"], needs: "modules", words: "ai llm claude code anthropic openai chatgpt gemini base url fast llm proxy programs" },
-  { to: "/ai-providers", label: "Providers", icon: Cloud, page: <AiProviders />, share: true, of: ["aiGateway"], needs: "modules", words: "ai llm api keys anthropic openai gemini openrouter mistral groq deepseek xai ollama vllm accounts" },
-  { to: "/ai-models", label: "Models", icon: Box, page: <AiModels />, share: true, of: ["aiGateway"], needs: "modules", words: "ai llm claude gpt gemini llama targets fallback second choice" },
-  { to: "/ai-profiles", label: "Who may use it", icon: UserCheck, page: <AiProfiles />, share: true, of: ["aiGateway"], needs: "modules", words: "ai llm profiles budget limits users tokens mask personal data privacy" },
-  { to: "/ai-rules", label: "Routing rules", icon: Split, page: <AiRules />, share: true, of: ["aiGateway"], needs: "modules", words: "ai llm route models by user time length topic cheap local cloud fallback refuse" },
-  { to: "/ai-classes", label: "Prompt classes", icon: Shapes, page: <AiClasses />, share: true, of: ["aiGateway"], needs: "modules", words: "ai llm classifier semantic routing topics kinds of questions code examples" },
-  { to: "/ai-tools", label: "Tool servers", icon: Wrench, page: <AiTools />, share: true, of: ["aiGateway"], needs: "modules", words: "ai llm mcp model context protocol tools agents claude code" },
   { to: "/interfaces", label: "Interfaces", icon: Cable, page: <Interfaces />, group: "Network", words: "ports vlan bridge bond lag pppoe wan lan mtu mac address ipv6 prefix wireguard tunnel link speed wifi wi-fi wlan wireless ssid access point client hotspot" },
   { to: "/switches", label: "Network integrations", icon: Link2, page: <Switches />, of: ["controllers"], words: "switches and wi-fi wifi switch integration unifi ubiquiti omada tp-link mikrotik routeros openwrt sonic dell snmp meraki cisco zyxel nebula aruba hpe ruckus controller access points ap vlan ports ssid sdn" },
   { to: "/dhcp", label: "DHCP", icon: Network, page: <Dhcp />, share: true, of: ["dhcp", "dhcpRelay"], words: "leases reservations relay address pool" },
+  { to: "/dns", label: "DNS servers", item: "DNS", icon: BookA, page: <Dns />, share: true, of: ["dns", "dnsFilter"], words: "dns resolver forwarders upstream servers names hosts encrypted dot doh dnssec cache recursive rewrites local domain" },
+  { to: "/dns-zones", label: "DNS zones", item: "DNS", icon: Globe, page: <DnsZones />, share: true, of: ["dnsFilter"], needs: "modules", words: "authoritative hosted records primary secondary transfer axfr tsig dnssec ds rpz response policy catalog split views trust anchors odoh nexora" },
+  { to: "/dynamic-dns", label: "Dynamic DNS", item: "DNS", icon: AtSign, page: <DynamicDns />, share: true, of: ["dynamicDns"], words: "ddns dyndns hostname no-ip duckdns cloudflare dynu" },
   { to: "/address-plan", label: "IPAM", icon: MapPinned, page: <AddressPlan />, words: "IPAM ip address management subnets allocations" },
   { to: "/routes", label: "Static routes", icon: RouteIcon, page: <Routes />, share: true, of: ["routes"], words: "gateway default route" },
   { to: "/routing", label: "Routing protocols", icon: Waypoints, page: <Protocols />, share: true, of: ["routing"], words: "bgp ospf rip isis bfd router id" },
@@ -209,7 +212,7 @@ function pageOf(path: string[]): { to?: string; kind?: string; at?: string[]; fr
 }
 
 const groups: Record<string, LucideIcon> = {
-  "Traffic and logs": ChartNoAxesColumn, "Policies and objects": Shield, Protection: ShieldCheck, "DNS and web filtering": Funnel, "AI gateway": BrainCircuit, Network, "Remote access": Globe, "Users and devices": UsersIcon,
+  "Traffic and logs": ChartNoAxesColumn, "Policies and objects": Shield, Protection: ShieldCheck, Network, "Remote access": Globe, "Users and devices": UsersIcon,
   "Apps and modules": Container, "Alerts and automation": Bell, "Several firewalls": Building2, System: Settings,
 };
 
@@ -282,16 +285,22 @@ function Shell({ user }: { user: string }) {
   // A configuration for several firewalls has no state to show.
   const boards: Place[] = look && scope.kind !== "shared" ? desk.dashboards.map((d) => ({ to: dashboardPage(desk.dashboards, d.id), label: d.name, icon: LayoutDashboard, group: "Dashboards", words: `dashboard overview ${d.cards.map((c) => c.title ?? "").join(" ")}` })) : [];
   const places: Place[] = [...boards];
+  const sections: Section[] = [];
+  const list = (title: string, page: Section["pages"][number]) => {
+    const s = sections.find((x) => x.title === title);
+    if (s) s.pages.push(page);
+    else sections.push({ title, icon: groups[title] ?? LayoutDashboard, pages: [page] });
+  };
+  for (const b of boards) list(b.group, b);
+  const tabsOf = (item?: string) => (item ? offered.filter((m) => m.item === item) : []);
   let group = "";
   for (const m of menu) {
     group = m.group ?? group;
-    if (offered.includes(m)) places.push({ ...m, group });
-  }
-  const sections: Section[] = [];
-  for (const p of places) {
-    const s = sections.find((x) => x.title === p.group);
-    if (s) s.pages.push(p);
-    else sections.push({ title: p.group, icon: groups[p.group] ?? LayoutDashboard, pages: [p] });
+    if (!offered.includes(m)) continue;
+    places.push({ ...m, group: m.item ? `${group} › ${m.item}` : group });
+    const tabs = tabsOf(m.item);
+    if (!m.item) list(group, m);
+    else if (tabs[0] === m) list(group, { to: m.to, label: m.item, icon: items[m.item], tabs: tabs.map((t) => t.to) });
   }
   if (boards.length && sections[0]) sections[0].add = { label: "New dashboard", run: () => setAdding(true) };
   // The first dashboard has a short address, which another one gets when they change places.
@@ -362,6 +371,7 @@ function Shell({ user }: { user: string }) {
                 path={m.to}
                 element={
                   <>
+                    <PageTabs item={m.item} tabs={tabsOf(m.item)} favourites={kept} onFavourite={desk.loaded ? favour : undefined} />
                     {m.of && <Global of={m.of} />}
                     {m.page}
                   </>
