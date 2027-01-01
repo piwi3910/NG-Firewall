@@ -4,7 +4,7 @@ What is new in each version, newest first. A firewall shows this after an update
 Before a release, `packaging/changelog.py VERSION` adds its part; make the text better by hand. The build adds
 what is missing.
 
-## [0.2.17](https://github.com/piwi3910/NG-Firewall/releases/tag/0.2.17), 2027-01-01
+## [0.2.17](https://github.com/piwi3910/NG-Firewall/releases/tag/0.2.17), 2027-01-02
 
 Users can have a portal of their own, over SSL, with the websites and services that are open to them. It asks for a second factor and never shows the firewall itself. DNS keeps answering while changes are applied. The pages for static routes, routing protocols and VRFs show the routes that are in use now, and so does show routes on the command line. The DNS filter answers from the address that was asked, also on a port with more than one.
 
