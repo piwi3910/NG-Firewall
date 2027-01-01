@@ -102,7 +102,7 @@ export const status = {
   "/status/capabilities": () => ({
     missing: [],
     capabilities: [
-      ["mobile", "Internet over 4G or 5G", ["wwan0"]], ["ups", "Battery backup (UPS) on a USB cable", ["Example UPS 750"]], ["gps", "Time from a GPS receiver", ["/dev/ttyACM0"]],
+      ["mobile", "Internet over 4G or 5G", ["wwan0"]], ["ups", "UPS (battery backup) on a USB cable", ["Example UPS 750"]], ["gps", "Time from a GPS receiver", ["/dev/ttyACM0"]],
       ["pulse", "Time from a pulse each second (PPS)", [], "No device with a pulse was found"], ["clock", "Time from a hardware clock (PTP)", ["/dev/ptp0"]],
       ["mirror", "Everything on two drives", ["nvme0n1", "sda"]], ["early-drop", "Network cards that drop blocked senders themselves", ["eth0", "eth1"]], ["modules", "Modules and containers", []], ["virtual-machines", "Virtual machines", []], ["wifi", "Wi-Fi", ["wlan0"]],
     ].map(([name, title, found, reason]) => ({ name, title, found, available: !reason, reason })),
