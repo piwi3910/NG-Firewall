@@ -67,8 +67,8 @@ short ones are missing. An app that is not known shows as its protocol and port,
 
 ### From settings to their log and back
 
-The pages under **Protection**, **Web filters** and **Proxy for devices** have a switch **Settings | Log**
-at the top right. **Log** shows only what that page did, such as the attacks that intrusion prevention
+The pages under **Protection**, and the pages **Apps** and **Web filters**, have a switch
+**Settings | Log** at the top right. **Log** shows only what that page did, such as the attacks that intrusion prevention
 found. The first half of the switch then leads back to the settings. Filters that you add in the log are
 still there when you come back to it. For **DNS filtering**, the log is the page **DNS activity**.
 
@@ -84,7 +84,7 @@ On the command line, `show log ips` or a search such as `show log event:quaranti
 | SSL inspection, Apps, Web filters | `-decryption:none`, `-app:none`, `-webfilter:none` |
 | Quarantine, Automatic blocks | `event:quarantine,quarantine-over`, `event:sign-in,sender-blocked,sender-over` |
 | Unusual behaviour, Decoy | `event:behaviour`, `event:attack "to the decoy"` |
-| Proxy for devices | `event:proxy-blocked` |
+| Proxy | `event:proxy-blocked` |
 
 The search looks at the latest 20,000 entries or more. To keep all of them,
 [send them to a log server](telemetry.md).

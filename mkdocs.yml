@@ -67,7 +67,7 @@ nav:
       - Web filter: web-filter.md
       - Intrusion prevention: intrusion-prevention.md
       - Malware scanning: malware-scanning.md
-      - Proxy for devices: proxy.md
+      - Proxy: proxy.md
       - SSL inspection: decryption.md
       - Company accounts only: company-accounts.md
       - Threat blocking: threat-blocking.md
@@ -78,8 +78,8 @@ nav:
       - Floods and port scans: limits.md
       - DNS filtering: dns-filtering.md
   - Network:
-      - Address plan: address-plan.md
-      - Switches and Wi-Fi: switches.md
+      - IPAM: address-plan.md
+      - Network integrations: switches.md
       - IPv6 and IPv4 together: ipv6.md
       - Wi-Fi card: wifi.md
       - Mobile backup, power and devices: mobile-power.md
@@ -102,7 +102,7 @@ nav:
       - Reports: reports.md
       - Monitoring: monitoring.md
       - Watchdog: watchdog.md
-      - Internet lines: internet-lines.md
+      - Speedtest: internet-lines.md
       - Hardware: hardware.md
       - Notifications: notifications.md
       - Telemetry: telemetry.md

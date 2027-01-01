@@ -64,7 +64,7 @@ function policyOf(c: Config, service = ""): Policy | undefined {
 const profileOf = (c: Config, service?: string) => c.webFirewall?.profiles?.find((x) => x.name === policyOf(c, service)?.webFirewall?.profile);
 
 /** Whether the firewall reads the requests of a policy, so that it can look for attacks in them. */
-const reads = (p: Policy) => p.action === "allow" && !!p.sendTo?.pool && ["https", "http"].includes(p.sendTo.mode || (p.sendTo.certificate ? "https" : "tcp"));
+export const reads = (p: Policy) => p.action === "allow" && !!p.sendTo?.pool && ["https", "http"].includes(p.sendTo.mode || (p.sendTo.certificate ? "https" : "tcp"));
 
 const Profiles = () => (
   <CollectionPage
