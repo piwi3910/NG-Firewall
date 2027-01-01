@@ -5202,7 +5202,7 @@ http.server.ThreadingHTTPServer(("203.0.113.1", 8066), H).serve_forever()
         shutil.rmtree(f"{state}/state/database", ignore_errors=True)
         shutil.rmtree(f"{state}/state/run", ignore_errors=True)
         running += [front()] + start_ai(state)
-        wait(lambda: ask("small")[0] == 200, "the gateway to return", 60)
+        wait(lambda: ask("small")[0] == 200, "the gateway to return", 180)  # it makes its database again, which takes 90 seconds on a slow machine
     finally:
         def undo(c):
             c["aiGateway"] = None
