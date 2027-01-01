@@ -38,16 +38,41 @@ func TestAiGateway(t *testing.T) {
 		"aiGateway.port: The published service web uses": func(c *Config, _ *api.AiGateway) {
 			c.PublishedServices = &[]api.PublishedService{{Name: "web", Port: 4000, From: []string{"lan"}}}
 		},
-		"aiGateway.port: The SSH bastion":                       func(c *Config, _ *api.AiGateway) { c.Bastion = &api.Bastion{Enabled: Ptr(true), Port: Ptr(4000)} },
-		"aiGateway.providers.claude.key: Enter the API key":     func(_ *Config, g *api.AiGateway) { (*g.Providers)[0].Key = nil },
-		"aiGateway.providers.home.address: Enter an address":    func(_ *Config, g *api.AiGateway) { (*g.Providers)[1].Address = Ptr("http://127.0.0.1:5305") },
-		"aiGateway.providers.claude.address: The firewall know": func(_ *Config, g *api.AiGateway) { (*g.Providers)[0].Address = Ptr("https://example.com") },
-		"aiGateway.models.fast.targets: There is no provider":   func(_ *Config, g *api.AiGateway) { (*g.Models)[0].Targets = &[]string{"other/x"} },
-		"aiGateway.models.fast.targets: \"x\" is not a target":  func(_ *Config, g *api.AiGateway) { (*g.Models)[0].Targets = &[]string{"x"} },
-		"aiGateway.profiles.family.models: There is no model":   func(_ *Config, g *api.AiGateway) { (*g.Profiles)[0].Models = &[]string{"big"} },
-		"aiGateway.profiles.family.users":                       func(_ *Config, g *api.AiGateway) { (*g.Profiles)[0].Users = &[]string{"nobody"} },
-		"aiGateway.profiles.family.budget.dollars":              func(_ *Config, g *api.AiGateway) { (*g.Profiles)[0].Budget.Dollars = Ptr(0) },
-		"aiGateway.profiles: Add a profile":                     func(_ *Config, g *api.AiGateway) { (*g.Profiles)[0].Disabled = Ptr(true) },
+		"aiGateway.port: The SSH bastion":                          func(c *Config, _ *api.AiGateway) { c.Bastion = &api.Bastion{Enabled: Ptr(true), Port: Ptr(4000)} },
+		"aiGateway.providers.claude.key: Enter the API key":        func(_ *Config, g *api.AiGateway) { (*g.Providers)[0].Key = nil },
+		"aiGateway.providers.home.address: Enter an address":       func(_ *Config, g *api.AiGateway) { (*g.Providers)[1].Address = Ptr("http://127.0.0.1:5305") },
+		"aiGateway.providers.claude.address: The firewall know":    func(_ *Config, g *api.AiGateway) { (*g.Providers)[0].Address = Ptr("https://example.com") },
+		"aiGateway.models.fast.targets: There is no provider":      func(_ *Config, g *api.AiGateway) { (*g.Models)[0].Targets = &[]string{"other/x"} },
+		"aiGateway.models.fast.targets: \"x\" is not a target":     func(_ *Config, g *api.AiGateway) { (*g.Models)[0].Targets = &[]string{"x"} },
+		"aiGateway.profiles.family.models: There is no model":      func(_ *Config, g *api.AiGateway) { (*g.Profiles)[0].Models = &[]string{"big"} },
+		"aiGateway.profiles.family.users":                          func(_ *Config, g *api.AiGateway) { (*g.Profiles)[0].Users = &[]string{"nobody"} },
+		"aiGateway.profiles.family.budget.dollars":                 func(_ *Config, g *api.AiGateway) { (*g.Profiles)[0].Budget.Dollars = Ptr(0) },
+		"aiGateway.profiles.family.tools: There is no tool server": func(_ *Config, g *api.AiGateway) { (*g.Profiles)[0].Tools = &[]string{"x"} },
+		"aiGateway.models.fast.balance: Choose":                    func(_ *Config, g *api.AiGateway) { (*g.Models)[0].Balance = Ptr(api.AiBalance("x")) },
+		"aiGateway.rules.r.targets: Add who answers":               func(_ *Config, g *api.AiGateway) { g.Rules = &[]api.AiRule{{Name: "r"}} },
+		"aiGateway.rules.r.targets: This rule refuses": func(_ *Config, g *api.AiGateway) {
+			g.Rules = &[]api.AiRule{{Name: "r", Refuse: Ptr(true), Targets: &[]string{"home/x"}}}
+		},
+		"aiGateway.rules.r.targets: There is no provider": func(_ *Config, g *api.AiGateway) { g.Rules = &[]api.AiRule{{Name: "r", Targets: &[]string{"x/y"}}} },
+		"aiGateway.rules.r.during: ": func(_ *Config, g *api.AiGateway) {
+			g.Rules = &[]api.AiRule{{Name: "r", Refuse: Ptr(true), During: &[]string{"night"}}}
+		},
+		"aiGateway.rules.r.promptClasses: There is no prompt class": func(_ *Config, g *api.AiGateway) {
+			g.Rules = &[]api.AiRule{{Name: "r", Refuse: Ptr(true), PromptClasses: &[]string{"code"}}}
+		},
+		"aiGateway.rules.r.maxTokens: This is less": func(_ *Config, g *api.AiGateway) {
+			g.Rules = &[]api.AiRule{{Name: "r", Refuse: Ptr(true), MinTokens: Ptr(5), MaxTokens: Ptr(4)}}
+		},
+		"aiGateway.promptClasses.code.examples: Add": func(_ *Config, g *api.AiGateway) {
+			g.PromptClasses = &[]api.AiPromptClass{{Name: "code", Examples: &[]string{" "}}}
+		},
+		"aiGateway.toolServers.a__b: Use no two": func(_ *Config, g *api.AiGateway) {
+			g.ToolServers = &[]api.AiToolServer{{Name: "a__b", Address: "http://a/mcp"}}
+		},
+		"aiGateway.toolServers.a.address: Enter an address": func(_ *Config, g *api.AiGateway) {
+			g.ToolServers = &[]api.AiToolServer{{Name: "a", Address: "http://127.0.0.1/mcp"}}
+		},
+		"aiGateway.profiles: Add a profile": func(_ *Config, g *api.AiGateway) { (*g.Profiles)[0].Disabled = Ptr(true) },
 	} {
 		c := good()
 		change(&c, c.AiGateway)

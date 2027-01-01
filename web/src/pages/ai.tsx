@@ -33,10 +33,12 @@ const services: Record<string, string> = {
 const masks: Record<string, string> = { emails: "Email addresses", cards: "Card numbers", accounts: "Bank accounts (IBAN)", keys: "API keys and private keys" };
 const periods: Record<string, string> = { day: "day", week: "week", month: "month" };
 
-const providers = making((c) => (c.aiGateway?.providers ?? []).map((x) => ({ value: x.name })), "aiGateway.providers");
-const models = making((c) => (c.aiGateway?.models ?? []).map((x) => ({ value: x.name })), "aiGateway.models");
+export const providers = making((c) => (c.aiGateway?.providers ?? []).map((x) => ({ value: x.name })), "aiGateway.providers");
+export const models = making((c) => (c.aiGateway?.models ?? []).map((x) => ({ value: x.name })), "aiGateway.models");
 
-const described = (i: Item) => (
+export const toolServers = making((c) => (c.aiGateway?.toolServers ?? []).map((x) => ({ value: x.name })), "aiGateway.toolServers");
+
+export const described = (i: Item) => (
   <>
     <span className="font-medium break-words">{String(i.name)}</span> {i.disabled ? <Tag>off</Tag> : null}
     {i.description ? <p className="text-xs text-soft">{String(i.description)}</p> : null}
@@ -85,7 +87,7 @@ export function GatewayState() {
 }
 
 /** What a page about the gateway says while it is off or has a problem. */
-function GatewayNotice({ off }: { off?: string }) {
+export function GatewayNotice({ off }: { off?: string }) {
   const g = useGateway();
   if (g.error) return <Notice tone="bad">{g.error.message}</Notice>;
   if (g.data?.error) return <Notice tone={g.data.working ? "warn" : "bad"}>{g.data.error}</Notice>;
@@ -261,8 +263,8 @@ export const AiProviders = () => (
   />
 );
 
-type Target = { provider?: string; model?: string };
-const targetsIn = (i: Item): Item => ({
+export type Target = { provider?: string; model?: string };
+export const targetsIn = (i: Item): Item => ({
   ...i,
   targets: ((i.targets as string[] | undefined) ?? []).map((t) => {
     const at = t.indexOf("/");
@@ -274,17 +276,74 @@ const targetsOut = (i: Item): Item => ({
   targets: ((i.targets as Target[] | undefined) ?? []).filter((t) => t.provider || t.model).map((t) => `${t.provider ?? ""}/${(t.model || String(i.name ?? "")).trim()}`),
 });
 
-export function AiModels() {
+/** What servers of your own have, by provider. */
+function useOffered(): Record<string, string[]> | undefined {
   const config = useDraft().data?.config;
   const working = useGateway().data?.working;
   // Only servers that need no key say what they have.
   const open = (config?.aiGateway?.providers ?? []).filter((p) => p.type === "other" && !p.key).map((p) => p.name);
-  const offered = useQuery({
+  return useQuery({
     queryKey: ["ai-offered", open],
     queryFn: async () => Object.fromEntries(await Promise.all(open.map(async (name) => [name, await take(client.GET("/status/ai-gateway/providers/{name}/models", { params: { path: { name } } })).catch(() => [])] as const))),
     enabled: Boolean(working && open.length),
     staleTime: 60_000,
   }).data;
+}
+
+const shares: Record<string, { label: string; short: string }> = {
+  spread: { label: "All take turns, one for each conversation", short: "in turns" },
+  "least-busy": { label: "The one with the least to do", short: "the least busy" },
+  fastest: { label: "The one that answers soonest", short: "the fastest" },
+};
+
+/** Who answers, for a model or a rule. same says that an empty model is the name of the entry. */
+export function useTargetFields(same: boolean, show?: (i: Item) => boolean): Field[] {
+  const offered = useOffered();
+  return [
+    {
+      key: "targets",
+      label: "Answered by",
+      type: "items",
+      show,
+      fields: [
+        { key: "provider", label: "Provider", type: "choice", options: providers },
+        { key: "model", label: "Its name there", placeholder: same ? "The same name" : "claude-opus-5-6", options: (_, i) => (offered?.[String(i.provider)] ?? []).map((value) => ({ value })) },
+      ],
+      help: "If one fails, another one answers",
+    },
+    {
+      key: "balance",
+      label: "With several, first ask",
+      type: "choice",
+      none: "The first in the list",
+      options: () => Object.entries(shares).map(([value, x]) => ({ value, label: x.label })),
+      show: (i) => (!show || show(i)) && ((i.targets as unknown[] | undefined) ?? []).length > 1,
+    },
+  ];
+}
+
+/** The targets of a model or a rule, as they are asked. */
+export function Targets({ of, balance }: { of?: string[]; balance?: unknown }) {
+  if (!of?.length) return <span className="text-soft">nobody</span>;
+  const share = shares[String(balance)];
+  return (
+    <>
+      <ol className="space-y-1">
+        {of.map((t, n) => (
+          <li key={t} className="flex items-baseline gap-2">
+            {of.length > 1 && !share && <span className="text-xs text-soft">{n === 0 ? "first" : "then"}</span>}
+            <span className="font-mono text-sm whitespace-nowrap">{t.slice(t.indexOf("/") + 1)}</span>
+            <span className="text-xs whitespace-nowrap text-soft">at {t.slice(0, t.indexOf("/"))}</span>
+          </li>
+        ))}
+      </ol>
+      {of.length > 1 && share && <p className="mt-1 text-xs text-soft">{share.short}</p>}
+    </>
+  );
+}
+
+export function AiModels() {
+  const answer = useTargetFields(true);
   return (
     <CollectionPage
       name="aiGateway.models"
@@ -298,21 +357,7 @@ export function AiModels() {
         { head: "Name", cell: described },
         {
           head: "Answered by",
-          cell: (i) => {
-            const all = (i.targets as string[] | undefined) ?? [];
-            if (!all.length) return <span className="text-soft">nobody</span>;
-            return (
-              <ol className="space-y-1">
-                {all.map((t, n) => (
-                  <li key={t} className="flex items-baseline gap-2">
-                    {all.length > 1 && <span className="text-xs text-soft">{n === 0 ? "first" : "then"}</span>}
-                    <span className="font-mono text-sm whitespace-nowrap">{t.slice(t.indexOf("/") + 1)}</span>
-                    <span className="text-xs whitespace-nowrap text-soft">at {t.slice(0, t.indexOf("/"))}</span>
-                  </li>
-                ))}
-              </ol>
-            );
-          },
+          cell: (i) => <Targets of={i.targets as string[] | undefined} balance={i.balance} />,
         },
         {
           head: "Who may use it",
@@ -322,16 +367,7 @@ export function AiModels() {
       fields={[
         { key: "name", label: "Name", placeholder: "claude-sonnet-5-6", help: "What programs ask for. This can be the real name of a model, or your own, such as fast" },
         descriptionField,
-        {
-          key: "targets",
-          label: "Answered by",
-          type: "items",
-          fields: [
-            { key: "provider", label: "Provider", type: "choice", options: providers },
-            { key: "model", label: "Its name there", placeholder: "The same name", options: (_, i) => (offered?.[String(i.provider)] ?? []).map((value) => ({ value })) },
-          ],
-          help: "The next one is used when the one before it fails",
-        },
+        ...answer,
       ]}
     />
   );
@@ -359,6 +395,7 @@ export const AiProfiles = () => (
       { head: "Who", cell: (i) => <Words of={i.users} any="anybody" /> },
       { head: "Devices", cell: (i) => <Words of={i.sources} any="any" /> },
       { head: "Models", cell: (i) => <Words of={i.models} any="all" /> },
+      { head: "Tools", cell: (i) => <Words of={i.tools} any="none" /> },
       { head: "Together at most", cell: (i) => <Words of={limits(i)} any="no limit" /> },
       { head: "Used", live: true, cell: (i) => <Spent name={String(i.name)} /> },
       { head: "Removes", cell: (i) => <Words of={((i.mask as string[] | undefined) ?? []).map((m) => masks[m] ?? m)} any="nothing" /> },
@@ -369,6 +406,7 @@ export const AiProfiles = () => (
       { key: "users", label: "Users and groups", type: "list", only: true, any: "Anybody", options: people, help: "The firewall knows people by their devices or their sign-in" },
       { key: "sources", label: "Devices", type: "list", only: true, any: "Any device", options: names("addresses") },
       { key: "models", label: "Models", type: "list", only: true, any: "All models", options: models },
+      { key: "tools", label: "Tool servers", type: "list", only: true, any: "None", options: toolServers, help: "For AI programs that use tools (MCP)" },
       { key: "budget.period", label: "The budget starts again each", type: "choice", none: "month", options: () => ["day", "week"].map((value) => ({ value })) },
       { key: "budget.dollars", label: "Most US dollars", type: "number", placeholder: "No limit", help: "For everybody in this profile together. Only models with a known price count" },
       { key: "budget.tokens", label: "Most tokens", type: "number", placeholder: "No limit", help: "Questions and answers together" },

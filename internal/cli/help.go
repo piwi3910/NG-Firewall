@@ -95,6 +95,7 @@ var operational = []command{
 		leaf("antivirus", "What the malware scanner does and found"),
 		leaf("ips", "Engines and signatures of intrusion prevention"),
 		leaf("ai-gateway", "Whether programs can use the AI gateway, and what is wrong if not"),
+		{word: "ai-prompt-classes", help: "How well the AI gateway tells the kinds of questions apart"},
 		{word: "ai-usage", help: "What the AI gateway was used for, by whom and what it cost", next: []command{
 			leaf("hour", "The last hour"), leaf("day", "The last day, also without a word"), leaf("week", "The last week"), leaf("month", "The last month"),
 		}},

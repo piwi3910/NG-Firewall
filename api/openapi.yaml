@@ -2774,6 +2774,19 @@ paths:
             application/json:
               schema: { type: array, items: { type: string } }
         default: { $ref: '#/components/responses/Error' }
+  /status/ai-gateway/prompt-classes:
+    get:
+      operationId: getAiPromptClasses
+      tags: [status]
+      summary: How well the gateway tells the kinds of questions apart
+      description: It sorts each example as if it did not know it. The running configuration must have the kinds.
+      responses:
+        '200':
+          description: One entry for each kind with examples
+          content:
+            application/json:
+              schema: { type: array, items: { $ref: '#/components/schemas/AiClassReport' } }
+        default: { $ref: '#/components/responses/Error' }
   /status/visitors:
     get:
       operationId: getVisitors
@@ -6490,6 +6503,25 @@ components:
           x-cli-ordered: true
           description: Who may use which models, and how much. The first match decides; no match is refused
           items: { $ref: '#/components/schemas/AiProfile' }
+        rules:
+          type: array
+          x-cli-name: rule
+          x-cli-key: name
+          x-cli-ordered: true
+          description: 'Choose who answers by who asks, when, and what about. The first match decides; without one, the targets of the model answer'
+          items: { $ref: '#/components/schemas/AiRule' }
+        promptClasses:
+          type: array
+          x-cli-name: prompt-class
+          x-cli-key: name
+          description: Kinds of questions that rules can tell apart, each with examples. This needs about 100 MB of memory more
+          items: { $ref: '#/components/schemas/AiPromptClass' }
+        toolServers:
+          type: array
+          x-cli-name: tool-server
+          x-cli-key: name
+          description: 'Servers with tools for AI programs (MCP). Programs reach them through the gateway, and the firewall keeps the keys'
+          items: { $ref: '#/components/schemas/AiToolServer' }
         onFailure:
           type: string
           enum: [allow, deny]
@@ -6630,6 +6662,86 @@ components:
           x-cli-name: target
           description: 'Who answers, as provider/model, such as anthropic/claude-sonnet-5-6. The next one is used when the one before it fails'
           items: { type: string }
+        balance: { $ref: '#/components/schemas/AiBalance' }
+    AiBalance:
+      type: string
+      enum: [in-order, spread, least-busy, fastest]
+      description: |
+        Which target answers. In-order takes the first that works. Spread gives each target the same
+        share of the conversations, least-busy takes the one with the fewest requests, and fastest the one that
+        answers soonest. The others stand in for one that fails. Empty means in-order
+    AiRule:
+      type: object
+      required: [name]
+      properties:
+        uuid: { $ref: '#/components/schemas/Uuid' }
+        name: { $ref: '#/components/schemas/Name' }
+        description: { type: string, description: Free text }
+        disabled: { type: boolean, description: Skip this rule }
+        models:
+          type: array
+          x-cli-name: model
+          x-ref: [aiGateway.models]
+          description: Models that programs ask for. Empty means all
+          items: { type: string }
+        profiles:
+          type: array
+          x-cli-name: profile
+          x-ref: [aiGateway.profiles]
+          description: Profiles of who asks. Empty means everybody
+          items: { type: string }
+        promptClasses:
+          type: array
+          x-cli-name: prompt-class
+          x-ref: [aiGateway.promptClasses]
+          description: What the question is about, one of these. Empty means anything
+          items: { type: string }
+        during: { type: array, x-ref: [timeRanges], description: 'Time ranges in which this rule holds, one of them. Empty means always', items: { type: string } }
+        minTokens: { type: integer, minimum: 1, maximum: 100000000, x-cli-name: min-tokens, description: 'Only for questions of at least this many tokens, with everything that was said before' }
+        maxTokens: { type: integer, minimum: 1, maximum: 100000000, x-cli-name: max-tokens, description: 'Only for questions of at most this many tokens, with everything that was said before' }
+        budgetUsed: { type: integer, minimum: 1, maximum: 100, x-cli-name: budget-used, description: 'Only after the profile used this much of its budget, in percent' }
+        busyAt: { type: integer, minimum: 1, maximum: 10000, x-cli-name: busy-at, description: 'Only while one of the targets has fewer requests than this at the same time. Later rules, or the model, take the rest' }
+        refuse: { type: boolean, description: Refuse these questions instead of answering them }
+        message: { type: string, description: What programs show when it refuses. Empty means a standard text }
+        targets:
+          type: array
+          x-cli-name: target
+          description: 'Who answers, as provider/model, such as ollama/llama3.3'
+          items: { type: string }
+        balance: { $ref: '#/components/schemas/AiBalance' }
+    AiPromptClass:
+      type: object
+      required: [name]
+      properties:
+        uuid: { $ref: '#/components/schemas/Uuid' }
+        name: { $ref: '#/components/schemas/Name' }
+        description: { type: string, description: Free text }
+        examples:
+          type: array
+          x-cli-name: example
+          description: 'Questions of this kind, as people write them. About ten work well'
+          items: { type: string }
+        certainty: { type: integer, minimum: 0, maximum: 100, description: 'How clearly a question must be nearer to this kind than to others, in percent. Empty means 10' }
+    AiToolServer:
+      type: object
+      required: [name, address]
+      properties:
+        uuid: { $ref: '#/components/schemas/Uuid' }
+        name: { $ref: '#/components/schemas/Name' }
+        description: { type: string, description: Free text. Programs see it }
+        disabled: { type: boolean, description: Offer none of its tools }
+        address: { type: string, default: '', description: 'Address of the server, such as http://192.168.1.20:8000/mcp' }
+        key: { type: string, format: password, description: Key that the server wants. Programs never see it }
+        header: { type: string, description: 'Header for the key, if the server wants another one than Authorization with Bearer' }
+    AiClassReport:
+      type: object
+      required: [name, examples, recognized, trust]
+      properties:
+        name: { type: string }
+        examples: { type: integer, description: How many examples it has }
+        recognized: { type: number, description: 'Part of them that the gateway recognizes from the others, from 0 to 1' }
+        trust: { type: number, description: 'Part of what it takes for this kind that is of this kind, from 0 to 1' }
+        like: { type: string, description: Another kind that is almost the same }
     AiProfile:
       type: object
       required: [name]
@@ -6655,6 +6767,12 @@ components:
           x-cli-name: model
           x-ref: [aiGateway.models]
           description: Models they may use. Empty means all
+          items: { type: string }
+        tools:
+          type: array
+          x-cli-name: tool-server
+          x-ref: [aiGateway.toolServers]
+          description: Tool servers they may use. Empty means none
           items: { type: string }
         requestsPerMinute: { type: integer, minimum: 1, maximum: 100000, x-cli-name: requests-per-minute, description: 'Most requests in a minute, for all of them together' }
         tokensPerMinute: { type: integer, minimum: 1, maximum: 100000000, x-cli-name: tokens-per-minute, description: 'Most tokens in a minute, for all of them together' }

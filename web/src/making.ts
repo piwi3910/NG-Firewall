@@ -32,6 +32,9 @@ export const nouns = {
   "sdwan.qualities": "quality",
   "aiGateway.providers": "provider",
   "aiGateway.models": "model",
+  "aiGateway.profiles": "profile",
+  "aiGateway.promptClasses": "prompt class",
+  "aiGateway.toolServers": "tool server",
   "dnsFilter.lists": "list",
   "dnsFilter.groups": "device group",
 };

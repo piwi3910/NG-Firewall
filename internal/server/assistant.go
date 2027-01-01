@@ -56,6 +56,7 @@ func (s *Server) UseAssistant(m *assistant.Manager) {
 		"decryption":       {About: "What is decrypted, and which sites refused it", Log: true, Read: source(s.GetDecryptionStatus, api.GetDecryptionStatusRequestObject{})},
 		"threats":          {About: "Threat blocking: lists, what they stopped, and devices inside that tried to reach a listed address", Log: true, Read: source(s.GetThreatStatus, api.GetThreatStatusRequestObject{})},
 		"ai-gateway":       {About: "AI gateway: whether it works and has its settings", Read: source(s.GetAiGatewayStatus, api.GetAiGatewayStatusRequestObject{})},
+		"ai-classes":       {About: "How well the AI gateway tells kinds of questions apart", Read: source(s.GetAiPromptClasses, api.GetAiPromptClassesRequestObject{})},
 		"ai-usage":         {About: "What the AI gateway was used for in the last day: cost, tokens, people, models and budgets", Log: true, Read: source(s.GetAiUsage, api.GetAiUsageRequestObject{})},
 		"dns-activity":     {About: "How many names devices asked for in the last hour, what was blocked and who asked most", Log: true, Read: source(s.GetDnsActivity, api.GetDnsActivityRequestObject{})},
 		"dns-lists":        {About: "Lists of the DNS filter and how their download went", Read: source(s.GetDnsLists, api.GetDnsListsRequestObject{})},

@@ -39,6 +39,10 @@ func aiGateway(c model.Config, image, secrets string) []object {
 	gateway := container("gateway", []string{"/usr/bin/fastllm-proxy"}, []string{
 		"--role", "all", "--host", "127.0.0.1", "--port", fmt.Sprint(render.AiGatewayProxy), "--admin-port", fmt.Sprint(render.AiGatewayAdmin),
 	})
+	classifier := ""
+	if len(model.Items(g.PromptClasses)) > 0 {
+		classifier = "/usr/share/ngfw/classifier" // takes memory, so only when somebody uses it
+	}
 	var env []object
 	for _, e := range [][2]string{
 		{"FASTLLM_DATABASE_URL", "postgres://fastllm@localhost/fastllm?host=/state/run"},
@@ -47,6 +51,7 @@ func aiGateway(c model.Config, image, secrets string) []object {
 		{"FASTLLM_ENCRYPTION_KEY", s.Key},
 		{"FASTLLM_PROXY_TOKEN", s.Token},
 		{"FASTLLM_SSRF_ACCEPT", strings.Join(aigateway.Private(g), ",")},
+		{"FASTLLM_CLASSIFIER_MODEL", classifier},
 		{"FASTLLM_LOG", "warn"},
 	} {
 		if e[1] != "" {

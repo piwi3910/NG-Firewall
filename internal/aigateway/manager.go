@@ -186,8 +186,7 @@ func (m *Manager) step(ctx context.Context, c model.Config) {
 	}
 	who := m.People(c)
 	who.Secret = s.Caller
-	g, _ := model.AiGateway(c)
-	settled, screens, err := m.sync(ctx, s, g)
+	settled, screens, err := m.sync(ctx, s, c)
 	who.Settled = settled
 	told := m.tell(ctx, who)
 	if ctx.Err() != nil {
@@ -367,10 +366,10 @@ func reason(b []byte) string {
 	return deep.Message
 }
 
-// sync gives the gateway the settings of g if it has others. The configuration
+// sync gives the gateway the settings of c if it has others. The configuration
 // of the firewall always counts, also after the gateway lost its database.
-func (m *Manager) sync(ctx context.Context, s Secrets, g api.AiGateway) (settled, screens bool, err error) {
-	b, err := json.Marshal(settings(g))
+func (m *Manager) sync(ctx context.Context, s Secrets, c model.Config) (settled, screens bool, err error) {
+	b, err := json.Marshal(settings(c, time.Now()))
 	if err != nil {
 		return false, false, err
 	}

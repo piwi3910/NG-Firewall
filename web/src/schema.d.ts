@@ -3117,6 +3117,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/status/ai-gateway/prompt-classes": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * How well the gateway tells the kinds of questions apart
+         * @description It sorts each example as if it did not know it. The running configuration must have the kinds.
+         */
+        get: operations["getAiPromptClasses"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/status/visitors": {
         parameters: {
             query?: never;
@@ -7000,6 +7020,12 @@ export interface components {
             models?: components["schemas"]["AiModel"][];
             /** @description Who may use which models, and how much. The first match decides; no match is refused */
             profiles?: components["schemas"]["AiProfile"][];
+            /** @description Choose who answers by who asks, when, and what about. The first match decides; without one, the targets of the model answer */
+            rules?: components["schemas"]["AiRule"][];
+            /** @description Kinds of questions that rules can tell apart, each with examples. This needs about 100 MB of memory more */
+            promptClasses?: components["schemas"]["AiPromptClass"][];
+            /** @description Servers with tools for AI programs (MCP). Programs reach them through the gateway, and the firewall keeps the keys */
+            toolServers?: components["schemas"]["AiToolServer"][];
             /**
              * @description What happens to requests that a policy sends here while the gateway does not run. Allow lets them go straight to the service. Empty means allow
              * @default allow
@@ -7129,6 +7155,86 @@ export interface components {
             description?: string;
             /** @description Who answers, as provider/model, such as anthropic/claude-sonnet-5-6. The next one is used when the one before it fails */
             targets?: string[];
+            balance?: components["schemas"]["AiBalance"];
+        };
+        /**
+         * @description Which target answers. In-order takes the first that works. Spread gives each target the same
+         *     share of the conversations, least-busy takes the one with the fewest requests, and fastest the one that
+         *     answers soonest. The others stand in for one that fails. Empty means in-order
+         * @enum {string}
+         */
+        AiBalance: "in-order" | "spread" | "least-busy" | "fastest";
+        AiRule: {
+            uuid?: components["schemas"]["Uuid"];
+            name: components["schemas"]["Name"];
+            /** @description Free text */
+            description?: string;
+            /** @description Skip this rule */
+            disabled?: boolean;
+            /** @description Models that programs ask for. Empty means all */
+            models?: string[];
+            /** @description Profiles of who asks. Empty means everybody */
+            profiles?: string[];
+            /** @description What the question is about, one of these. Empty means anything */
+            promptClasses?: string[];
+            /** @description Time ranges in which this rule holds, one of them. Empty means always */
+            during?: string[];
+            /** @description Only for questions of at least this many tokens, with everything that was said before */
+            minTokens?: number;
+            /** @description Only for questions of at most this many tokens, with everything that was said before */
+            maxTokens?: number;
+            /** @description Only after the profile used this much of its budget, in percent */
+            budgetUsed?: number;
+            /** @description Only while one of the targets has fewer requests than this at the same time. Later rules, or the model, take the rest */
+            busyAt?: number;
+            /** @description Refuse these questions instead of answering them */
+            refuse?: boolean;
+            /** @description What programs show when it refuses. Empty means a standard text */
+            message?: string;
+            /** @description Who answers, as provider/model, such as ollama/llama3.3 */
+            targets?: string[];
+            balance?: components["schemas"]["AiBalance"];
+        };
+        AiPromptClass: {
+            uuid?: components["schemas"]["Uuid"];
+            name: components["schemas"]["Name"];
+            /** @description Free text */
+            description?: string;
+            /** @description Questions of this kind, as people write them. About ten work well */
+            examples?: string[];
+            /** @description How clearly a question must be nearer to this kind than to others, in percent. Empty means 10 */
+            certainty?: number;
+        };
+        AiToolServer: {
+            uuid?: components["schemas"]["Uuid"];
+            name: components["schemas"]["Name"];
+            /** @description Free text. Programs see it */
+            description?: string;
+            /** @description Offer none of its tools */
+            disabled?: boolean;
+            /**
+             * @description Address of the server, such as http://192.168.1.20:8000/mcp
+             * @default
+             */
+            address: string;
+            /**
+             * Format: password
+             * @description Key that the server wants. Programs never see it
+             */
+            key?: string;
+            /** @description Header for the key, if the server wants another one than Authorization with Bearer */
+            header?: string;
+        };
+        AiClassReport: {
+            name: string;
+            /** @description How many examples it has */
+            examples: number;
+            /** @description Part of them that the gateway recognizes from the others, from 0 to 1 */
+            recognized: number;
+            /** @description Part of what it takes for this kind that is of this kind, from 0 to 1 */
+            trust: number;
+            /** @description Another kind that is almost the same */
+            like?: string;
         };
         AiProfile: {
             uuid?: components["schemas"]["Uuid"];
@@ -7143,6 +7249,8 @@ export interface components {
             sources?: string[];
             /** @description Models they may use. Empty means all */
             models?: string[];
+            /** @description Tool servers they may use. Empty means none */
+            tools?: string[];
             /** @description Most requests in a minute, for all of them together */
             requestsPerMinute?: number;
             /** @description Most tokens in a minute, for all of them together */
@@ -15488,6 +15596,27 @@ export interface operations {
                 };
                 content: {
                     "application/json": string[];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    getAiPromptClasses: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description One entry for each kind with examples */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AiClassReport"][];
                 };
             };
             default: components["responses"]["Error"];

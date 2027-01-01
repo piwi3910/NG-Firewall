@@ -185,6 +185,112 @@ A model can have several targets. The next one is used when the one before it fa
     fw# set ai-gateway model chat target anthropic/claude-haiku-5-5
     ```
 
+With several targets, **With several, first ask** can also let them take turns, or ask the one with the least to do or the
+one that answers soonest (`set ai-gateway model chat balance spread`, `least-busy` or `fastest`). A conversation that takes turns
+stays with its target.
+
+## Choose the model by who asks, when and what about
+
+Routing rules send questions to another model than the one a program asks for, or refuse them. The first rule that fits
+decides, from top to bottom. Without one, the model answers as usual. Rules can look at:
+
+- the model that the program asks for, and the profile of who asks
+- [time ranges](policies.md#policies-with-hours)
+- what the question is about: its [prompt class](#tell-kinds-of-questions-apart)
+- how long it is, with everything that was said before
+- how much of the budget is used
+- how busy the targets of the rule are
+
+=== "Web interface"
+
+    1. **AI gateway › Routing rules**: press **Add rule**.
+    2. Choose when it counts, and under **Then** who answers, or that the gateway refuses. **More settings** has the length,
+       the budget and how busy it is.
+    3. Drag the rule above those it should come before, and commit.
+
+    ![A rule for the end of the budget](images/gui/ai-gateway/ai-rules+cheap-at-the-end.png)
+
+=== "Command line"
+
+    ```
+    fw# set ai-gateway provider anthropic type anthropic key YOUR-KEY
+    fw# set ai-gateway provider ollama type other address http://192.168.1.20:11434/v1
+    fw# set ai-gateway model chat target anthropic/claude-sonnet-5-6
+    fw# set ai-gateway rule cheap-at-the-end model chat budget-used 80 target ollama/llama3.3
+    ```
+
+- To use a server of your own first and a service only for the rest, let the model be answered by the service. Then add a rule
+  with the target `ollama/llama3.3` and `busy-at 2`.
+- A rule with a time range starts and ends within a few seconds of its time.
+- Rules don't count for requests that [programs send straight to a service](#programs-that-you-dont-set-up), unless the
+  profile uses your keys for these.
+
+## Tell kinds of questions apart
+
+A prompt class is a kind of question, such as programming. You give examples, and the gateway compares the newest question
+with those of each class. This happens on the firewall. Nothing is sent anywhere or stored.
+
+=== "Web interface"
+
+    1. **AI gateway › Prompt classes**: press **Add both** for two classes with examples, or **Add prompt class** for your own.
+    2. Commit. After a minute or two, **How well it works** shows whether the gateway can tell the examples apart.
+    3. **AI gateway › Routing rules**: choose the class under **What it is about**.
+
+    ![A prompt class with its examples](images/gui/ai-gateway/ai-classes+code.png)
+    ![How well each class works](images/gui/ai-gateway/ai-classes.png)
+
+=== "Command line"
+
+    ```
+    fw# set ai-gateway provider anthropic type anthropic key YOUR-KEY
+    fw# set ai-gateway model chat target anthropic/claude-haiku-5-5
+    fw# set ai-gateway prompt-class code example "Fix the bug in this function"
+    fw# set ai-gateway prompt-class code example "Why does this test fail?"
+    fw# set ai-gateway prompt-class everyday example "What can I cook with chicken and rice?"
+    fw# set ai-gateway prompt-class everyday example "Write a friendly email to my landlord"
+    fw# set ai-gateway rule code-to-opus prompt-class code target anthropic/claude-opus-5-6
+    fw# commit
+    fw# exit
+    fw> show ai-prompt-classes
+    ```
+
+- Make at least two classes, also one for everything else, so that there is something to compare with.
+- It is a guess. Use it to choose a model, not to keep something secret or forbidden.
+- It works best in English, and needs about 100 MB of memory more.
+
+## Give AI programs tools
+
+Tool servers (MCP) let AI programs look things up or do something, such as read tickets or switch a light. Programs reach all of
+them at one address of the firewall. Your keys stay there, and profiles say who may use which server.
+
+=== "Web interface"
+
+    1. **AI gateway › Tool servers**: press **Add tool server**, and enter its address and key.
+    2. **AI gateway › Who may use it**: choose it under **Tool servers** in a profile. Nobody may use it before that.
+    3. Commit. **Connect your programs** shows what to enter in them.
+
+    ![Adding a tool server](images/gui/ai-gateway/ai-tools+tickets.png)
+
+=== "Command line"
+
+    ```
+    fw# set ai-gateway tool-server tickets address http://192.168.1.20:8000/mcp key YOUR-KEY
+    fw# set ai-gateway profile everybody tool-server tickets
+    ```
+
+For Claude Code, with the address of the firewall in its network:
+
+```
+claude mcp add --transport http firewall http://192.168.1.1:4000/v1/mcp
+```
+
+- Tools have the name of their server in front, such as `tickets__search`.
+- It offers tools only, not the prompts and files that some servers have too. Servers that run as a program on your computer
+  (stdio) can't be used.
+- Each call starts a new session at servers that want one. So a server can't remember something from one call to the next, such
+  as an open web page.
+- The limits of requests in a minute count for tools too.
+
 ## Good to know
 
 - It is [Fast LLM Proxy](https://github.com/azrtydxb/Fastllm-proxy) in a container, a
