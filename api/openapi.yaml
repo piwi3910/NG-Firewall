@@ -315,7 +315,9 @@ paths:
       parameters:
         - { name: limit, in: query, schema: { type: integer, minimum: 1, maximum: 1000, default: 200 } }
         - { name: before, in: query, description: Only entries older than this, schema: { type: string, format: date-time } }
+        - { name: since, in: query, description: Only entries from this time on, schema: { type: string, format: date-time } }
         - { name: user, in: query, description: Only entries of this user, schema: { type: string } }
+        - { name: search, in: query, description: 'Only entries that fit these words, in the language of the search in the log. The fields are user, from, action, detail, token and result, which is done or refused', schema: { type: string, maxLength: 1000 } }
       responses:
         '200':
           description: Entries
@@ -1459,6 +1461,15 @@ paths:
         - { name: port, in: query, schema: { type: integer }, description: Only connections to this port }
         - { name: protocol, in: query, schema: { type: string }, description: 'Such as tcp, udp or icmp' }
         - { name: tag, in: query, schema: { type: string }, description: Only connections with this tag }
+        - name: search
+          in: query
+          description: |
+            Only connections that fit these words, in the language of the search in the log. The fields are source,
+            destination, address, device, port, protocol, state, sent, received, traffic, tag and bandwidth. Amounts
+            can be compared, such as `received:>10MB`.
+          schema: { type: string, maxLength: 1000 }
+        - { name: sort, in: query, description: 'Field to sort by, with - in front for the largest first. The most traffic comes first unless you say otherwise', schema: { type: string, maxLength: 30 } }
+        - { name: values, in: query, description: 'Count this many values of each field, for choosing a filter', schema: { type: integer, minimum: 0, maximum: 200, default: 0 } }
         - { name: limit, in: query, schema: { type: integer, minimum: 1, maximum: 5000, default: 200 } }
       responses:
         '200':
@@ -1591,10 +1602,12 @@ paths:
         - name: search
           in: query
           description: |
-            Only what has all these words, such as `device:tablet category:video -app:netflix`. A word asks for one of
-            the fields of `by`. `-` in front leaves out, `*` at the end finds what begins like this, and `none` is
-            for what is not known.
+            Only what fits these words, such as `device:tablet category:video -app:netflix`. A word asks for one of
+            the fields of `by`. `-` or `not` in front leaves out, `or` between words asks for one side, commas give
+            several values of a field, brackets group, `*` at the end finds what begins like this, and `none` is for
+            what is not known.
           schema: { type: string, maxLength: 1000 }
+        - { name: sort, in: query, description: 'How to sort the first list: name, traffic, sent, received, count, blocked, devices, first or last, with - in front for the largest first. The most traffic comes first unless you say otherwise', schema: { type: string, maxLength: 30 } }
         - { name: limit, in: query, description: Length of each list, schema: { type: integer, minimum: 1, maximum: 1000, default: 10 } }
       responses:
         '200':
@@ -1787,6 +1800,56 @@ paths:
           content:
             application/json:
               schema: { $ref: '#/components/schemas/BackupPlaceStatus' }
+        default: { $ref: '#/components/responses/Error' }
+  /tools/backup-sign-in:
+    post:
+      operationId: startBackupSignIn
+      tags: [configuration]
+      summary: Begin the sign-in with a cloud service that stores copies
+      description: Uses the settings in the draft. The sign-in happens in a browser, so the firewall needs no public address.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [name]
+              properties:
+                name: { type: string, description: Name of the place }
+      responses:
+        '200':
+          description: What to do in the browser
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/BackupSignIn' }
+        default: { $ref: '#/components/responses/Error' }
+  /tools/backup-sign-in/finish:
+    post:
+      operationId: finishBackupSignIn
+      tags: [configuration]
+      summary: Look whether the sign-in is complete, and put it in the draft
+      description: Call it every few seconds until done is true, or once with the code that the page showed.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [name, id]
+              properties:
+                name: { type: string, description: Name of the place }
+                id: { type: string, description: What the begin of the sign-in gave }
+                code: { type: string, description: The code that the page showed at the end }
+      responses:
+        '200':
+          description: Whether it is complete
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [done]
+                properties:
+                  done: { type: boolean }
         default: { $ref: '#/components/responses/Error' }
   /tools/backup-key/{name}:
     delete:
@@ -2087,6 +2150,7 @@ paths:
         - { $ref: '#/components/parameters/EventsUntil' }
         - { name: before, in: query, description: Only events with a lower id. Send the lowest id you have to get older ones, schema: { type: integer, format: int64 } }
         - { name: after, in: query, description: Only events with a higher id. Send the highest id you have to follow the log, schema: { type: integer, format: int64 } }
+        - { name: sort, in: query, description: 'Field to sort by, such as source, or -port for the largest first. What is not known comes last. The newest come first unless you say otherwise', schema: { type: string, maxLength: 30 } }
         - { name: limit, in: query, description: At most this many, schema: { type: integer, minimum: 1, maximum: 1000, default: 100 } }
       responses:
         '200':
@@ -2107,6 +2171,7 @@ paths:
         - { $ref: '#/components/parameters/EventSearch' }
         - { $ref: '#/components/parameters/EventsSince' }
         - { $ref: '#/components/parameters/EventsUntil' }
+        - { name: values, in: query, description: How many values of each field to count, schema: { type: integer, minimum: 1, maximum: 200, default: 8 } }
       responses:
         '200':
           description: Answer
@@ -2861,9 +2926,11 @@ components:
       name: search
       in: query
       description: |
-        Only events that have all these words, in any place. `field:value` asks for one field, such as
-        `policy:guest`, `source:192.168.1.0/24`, `action:blocked`, `app:youtube*` or `policy:none`, and `-` in
-        front of a word leaves events out. Quotation marks keep words together. The fields are kind,
+        Only events that fit these words, each in any place. `field:value` asks for one field, such as
+        `policy:guest`, `source:192.168.1.0/24`, `action:blocked`, `app:youtube*`, `port:>1023` or `policy:none`.
+        Several values with commas, such as `port:80,443`, mean any of them. Words next to each other must all
+        fit, `or` between them asks for one side, `not` or `-` in front leaves events out, and brackets group:
+        `(app:youtube or site:example.com) -device:tv`. Quotation marks keep words together. The fields are kind,
         action, policy, source, destination, address, port, protocol, app, in, out, interface, signature,
         severity, category, server, service, list, name, decryption, device, user, country, site, from and to.
       schema: { type: string, maxLength: 1000 }
@@ -3743,6 +3810,10 @@ components:
         connections:
           type: array
           items: { $ref: '#/components/schemas/Connection' }
+        top:
+          type: array
+          description: What the connections have most in common. Only when asked for with values
+          items: { $ref: '#/components/schemas/EventTop' }
     Connection:
       type: object
       required: [protocol, source, destination, sentBytes, receivedBytes, fastPath]
@@ -3750,6 +3821,7 @@ components:
         protocol: { type: string }
         state: { type: string, description: 'State of a TCP connection, such as ESTABLISHED' }
         source: { type: string }
+        deviceName: { type: string, description: Device inside that takes part }
         sourcePort: { type: integer }
         destination: { type: string, description: Address the sender asked for }
         destinationPort: { type: integer }
@@ -8364,21 +8436,30 @@ components:
         name: { $ref: '#/components/schemas/Name' }
         type:
           type: string
-          enum: [sftp, webdav, s3]
+          enum: [sftp, ftps, ftp, smb, nfs, webdav, s3, google-drive, onedrive, dropbox]
           default: sftp
-          description: How to reach it. Sftp is a NAS or server with SSH, webdav is a NAS or a service such as Nextcloud, s3 is storage of Amazon and many others
-        server: { type: string, description: 'Name or address of the sftp server, with an optional port, such as nas.example.com:22' }
+          description: |
+            How to reach it. Sftp is a NAS or server with SSH. Ftps is an FTP server with encryption, and ftp one
+            without, where everybody on the way can read the password. Smb is a shared folder of Windows or a NAS, nfs
+            one of Linux or a NAS. Webdav is a NAS or a service such as Nextcloud, s3 is storage of Amazon and many
+            others. Google-drive, onedrive and dropbox need a sign-in with a browser
+        server: { type: string, description: 'Name or address of the sftp, ftps, ftp, smb or nfs server. All but nfs can have a port, such as nas.example.com:22. Ftps with port 990 is encrypted from the start' }
+        share: { type: string, description: 'Name of the shared folder for smb, such as backups. For nfs the exported path, such as /volume1/backups' }
         url: { type: string, description: 'Address of the webdav folder, or of the s3 service, such as https://s3.eu-central-1.amazonaws.com' }
         bucket: { type: string, description: Bucket of the s3 service }
         region: { type: string, description: Region of the s3 service. Empty means us-east-1 }
-        folder: { type: string, description: 'Folder that exists already, for sftp seen from where the user starts. For s3 it is made. Empty means the first one' }
-        username: { type: string, description: User name, or the access key of s3 }
+        folder: { type: string, description: 'Folder that exists already, for sftp and ftp seen from where the user starts, for smb and nfs in the share. For s3, google-drive, onedrive and dropbox it is made. Empty means the first one, and NG Firewall for google-drive' }
+        username: { type: string, description: 'User name, or the access key of s3. For smb in a Windows domain write DOMAIN\user' }
         password:
           type: string
           format: password
           description: Password, or the secret key of s3. Without one, sftp signs in with the key of the firewall, which show backups prints
         hostKey: { type: string, x-cli-name: host-key, description: 'Public key of the sftp server. Empty means the one it shows first, which is then remembered' }
-        certificate: { type: string, description: 'SHA-256 fingerprint of the certificate of a webdav or s3 server that made its own. Empty means that a known authority must have signed it' }
+        certificate: { type: string, description: 'SHA-256 fingerprint of the certificate of a webdav, s3 or ftps server that made its own. Empty means that a known authority must have signed it' }
+        clientId: { type: string, x-cli-name: client-id, description: 'For google-drive, onedrive and dropbox: the client ID or app key of the app that you registered there' }
+        clientSecret: { type: string, format: password, x-cli-name: client-secret, description: The client secret of that app. Only google-drive needs it }
+        tenant: { type: string, description: 'For onedrive: the directory (tenant) ID of your organization. Empty means any Microsoft account, if the app allows that' }
+        token: { type: string, format: password, description: 'What the sign-in with google-drive, onedrive or dropbox gave. The web interface and the command sign-in backup fill it in' }
         filePassword:
           type: string
           format: password
@@ -8391,6 +8472,15 @@ components:
           description: With secrets the copies can be read and only passwords and keys in them are encrypted. With everything the place learns nothing about your network
         keep: { type: integer, minimum: 1, maximum: 1000, default: 30, description: How many copies stay. Older ones of this firewall are removed }
         disabled: { type: boolean, description: Turn off without deleting }
+    BackupSignIn:
+      type: object
+      required: [id, address, expires]
+      properties:
+        id: { type: string, description: To finish this sign-in with }
+        address: { type: string, description: Page to open in a browser. Any device will do }
+        code: { type: string, description: To enter on that page }
+        returnsCode: { type: boolean, description: The page shows a code at the end, which has to be given to finish }
+        expires: { type: string, format: date-time }
     BackupPlaceStatus:
       type: object
       required: [name, current]

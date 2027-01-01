@@ -12,6 +12,7 @@ import (
 	"github.com/coder/websocket"
 
 	"github.com/piwi3910/NG-Firewall/internal/api"
+	"github.com/piwi3910/NG-Firewall/internal/audit"
 	"github.com/piwi3910/NG-Firewall/internal/model"
 )
 
@@ -193,7 +194,7 @@ func TestTerminal(t *testing.T) {
 	k.closed(websocket.StatusPolicyViolation)
 	w.closed(websocket.StatusPolicyViolation)
 	found := false
-	for _, e := range s.audit.Read(100, time.Time{}, "ann") {
+	for _, e := range s.audit.Read(audit.Query{Limit: 100, User: "ann"}) {
 		found = found || e.Action == "Open a terminal" && e.Ok
 	}
 	if !found {

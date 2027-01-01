@@ -29,7 +29,7 @@ import (
 
 const mostAnswer = 16 << 20
 
-func open(ctx context.Context, p api.BackupPlace, r *record, key ssh.Signer) (place, error) {
+func (m *Manager) open(ctx context.Context, p api.BackupPlace, r *record, key ssh.Signer) (place, error) {
 	switch p.Type {
 	case api.BackupPlaceTypeSftp:
 		return openSFTP(ctx, p, r, key)
@@ -37,6 +37,14 @@ func open(ctx context.Context, p api.BackupPlace, r *record, key ssh.Signer) (pl
 		return newWebDAV(p)
 	case api.BackupPlaceTypeS3:
 		return newS3(p)
+	case api.BackupPlaceTypeFtps, api.BackupPlaceTypeFtp:
+		return openFTP(ctx, p)
+	case api.BackupPlaceTypeSmb:
+		return openSMB(ctx, p)
+	case api.BackupPlaceTypeNfs:
+		return openNFS(ctx, p)
+	case api.BackupPlaceTypeGoogleDrive, api.BackupPlaceTypeOnedrive, api.BackupPlaceTypeDropbox:
+		return m.openCloud(ctx, p)
 	}
 	return nil, fmt.Errorf("unknown kind of place %q", p.Type)
 }
@@ -129,8 +137,16 @@ func (s *sftpPlace) put(_ context.Context, name string, data []byte) error {
 	if s.c.PosixRename(part, to) == nil {
 		return nil
 	}
-	_ = s.c.Remove(to)
-	return s.c.Rename(part, to)
+	// A server without that does not replace a file. The old one goes only after
+	// the new one is there.
+	err = s.c.Rename(part, to)
+	if err == nil || s.c.Rename(to, to+".old") != nil {
+		return err
+	}
+	if err := s.c.Rename(part, to); err != nil {
+		return errors.Join(err, s.c.Rename(to+".old", to))
+	}
+	return s.c.Remove(to + ".old")
 }
 
 func (s *sftpPlace) list(ctx context.Context) ([]string, error) {
@@ -157,8 +173,8 @@ func (s *sftpPlace) close() {
 
 // ---- web ----
 
-// client accepts the certificate with the fingerprint, or else one of a known authority.
-func client(fingerprint string) *http.Client {
+// trust accepts the certificate with the fingerprint, or else one of a known authority.
+func trust(fingerprint string) *tls.Config {
 	want := model.CertificateFingerprint(fingerprint)
 	t := &tls.Config{MinVersion: tls.VersionTLS12, RootCAs: roots}
 	if want != "" {
@@ -170,8 +186,13 @@ func client(fingerprint string) *http.Client {
 			return nil
 		}
 	}
+	return t
+}
+
+// client trusts servers as trust does.
+func client(fingerprint string) *http.Client {
 	return &http.Client{
-		Transport: &http.Transport{TLSClientConfig: t, DialContext: (&net.Dialer{Timeout: 20 * time.Second}).DialContext, ForceAttemptHTTP2: true},
+		Transport: &http.Transport{TLSClientConfig: trust(fingerprint), DialContext: (&net.Dialer{Timeout: 20 * time.Second}).DialContext, ForceAttemptHTTP2: true},
 		// Passwords and signatures are for this server only.
 		CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse },
 	}
@@ -179,6 +200,27 @@ func client(fingerprint string) *http.Client {
 
 // roots replaces the certificate authorities of the system in tests.
 var roots *x509.CertPool
+
+// distrust says what to do about a certificate that nobody knows.
+func distrust(err error) error {
+	var unknown x509.UnknownAuthorityError
+	var other x509.HostnameError
+	var invalid x509.CertificateInvalidError
+	var c *x509.Certificate
+	why := "is not from a known authority"
+	switch {
+	case errors.As(err, &unknown):
+		c = unknown.Cert
+	case errors.As(err, &other):
+		c, why = other.Certificate, "is for another name"
+	case errors.As(err, &invalid):
+		c, why = invalid.Cert, "is not valid: "+invalid.Error()
+	}
+	if c != nil {
+		return fmt.Errorf("the certificate of the server %s. If it is your server and its SHA-256 fingerprint is %x, set that as its certificate", why, sha256.Sum256(c.Raw))
+	}
+	return err
+}
 
 func do(c *http.Client, r *http.Request) (int, []byte, error) {
 	r.Header.Set("User-Agent", "NG-Firewall")
@@ -188,12 +230,7 @@ func do(c *http.Client, r *http.Request) (int, []byte, error) {
 		if errors.As(err, &ue) {
 			err = ue.Err
 		}
-		var unknown x509.UnknownAuthorityError
-		if errors.As(err, &unknown) && unknown.Cert != nil {
-			h := sha256.Sum256(unknown.Cert.Raw)
-			return 0, nil, fmt.Errorf("the certificate of the server is not from a known authority. If it is your server and its SHA-256 fingerprint is %x, set that as its certificate", h)
-		}
-		return 0, nil, err
+		return 0, nil, distrust(err)
 	}
 	defer resp.Body.Close()
 	b, err := io.ReadAll(io.LimitReader(resp.Body, mostAnswer))

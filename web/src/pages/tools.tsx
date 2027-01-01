@@ -1,12 +1,14 @@
 import { keepPreviousData, useMutation, useQuery } from "@tanstack/react-query";
+import { Pause, Play } from "lucide-react";
 import { useRef, useState } from "react";
 import { Link, useSearchParams } from "react-router";
 import { base, client, take, useAction, useDraft, useRights } from "../api";
 import { choices, type Field, Input, type Item } from "../form";
-import { logPage, word } from "../search";
-import { Button, bytes, Cell, Dialog, Notice, PageHead, Panel, rate, Table, Tag } from "../ui";
+import { ColumnFilter, FilterBar, type FilterField, type Filters } from "../filters";
+import { asks, logPage, toggle, word } from "../search";
+import { Button, bytes, Cell, Dialog, Notice, PageHead, Panel, rate, SortHead, Table, Tag } from "../ui";
 import { appChoices, useApps } from "./apps";
-import { names, priorities, tagOptions } from "./collections";
+import { names, priorities } from "./collections";
 
 const where = (address: string, port?: number) => (port === undefined ? address : address.includes(":") ? `[${address}]:${port}` : `${address}:${port}`);
 const numbers = "whitespace-nowrap tabular-nums";
@@ -35,87 +37,110 @@ function EndAll() {
   );
 }
 
+const filterFields: FilterField[] = [
+  { field: "device", label: "Device" },
+  { field: "source", label: "From", hint: "Address or network, such as 192.168.1.0/24" },
+  { field: "destination", label: "To", hint: "Address or network, such as 203.0.113.0/24" },
+  { field: "port", label: "To port", hint: "Such as 443 or >1023" },
+  { field: "protocol", label: "Protocol" },
+  { field: "state", label: "State", show: (v) => v.toLowerCase() },
+  { field: "address", label: "From or to", hint: "Address or network" },
+  { field: "tag", label: "Traffic tag" },
+  { field: "bandwidth", label: "Bandwidth" },
+  { field: "received", label: "Received", hint: "Such as >10MB or <1k" },
+  { field: "sent", label: "Sent", hint: "Such as >10MB or <1k" },
+];
+
 export function LiveTraffic() {
   const [params, setParams] = useSearchParams();
-  const filter: Item = { address: params.get("address") ?? "", protocol: params.get("protocol") ?? "", tag: params.get("tag") ?? "", port: params.get("port") ? Number(params.get("port")) : undefined };
-  const set = (key: string, v: unknown) =>
-    setParams(
-      (old) => {
-        const q = new URLSearchParams(old);
-        if (v === undefined || v === "") q.delete(key);
-        else q.set(key, String(v));
-        return q;
-      },
-      { replace: true },
-    );
+  // Links name an address, a port and so on by themselves.
+  const search = [params.get("search"), ...["address", "port", "protocol", "tag"].map((k) => params.get(k) && word(k, params.get(k)!))].filter(Boolean).join(" ");
+  const sort = params.get("sort") ?? "-traffic";
+  const set = (change: Record<string, string>) => setParams({ ...(search && { search }), ...(params.get("sort") && { sort }), ...change }, { replace: true });
+  const filter = (v: string) => set({ search: v });
   const { operate } = useRights();
-  const address = String(filter.address).trim();
-  const query = { address: address || undefined, port: filter.port as number | undefined, protocol: String(filter.protocol) || undefined, tag: String(filter.tag) || undefined };
-  const devices = useQuery({ queryKey: ["traffic"], queryFn: () => take(client.GET("/status/traffic")), refetchInterval: 2000 });
+  const [live, setLive] = useState(true);
+  const [limit, setLimit] = useState(200);
+  const query = { search: search || undefined, sort, limit };
+  const devices = useQuery({ queryKey: ["traffic"], queryFn: () => take(client.GET("/status/traffic")), refetchInterval: live ? 2000 : false });
   const list = useQuery({
     queryKey: ["connections", query],
     queryFn: () => take(client.GET("/status/connections", { params: { query } })),
-    refetchInterval: 5000,
+    refetchInterval: live ? 5000 : false,
     placeholderData: keepPreviousData,
     retry: false,
   });
-  const draft = useDraft();
-  const [search, setSearch] = useState("");
-  const words = search.trim().toLowerCase();
+  const [text, setText] = useState("");
+  const words = text.trim().toLowerCase();
   const found = (devices.data ?? []).filter((d) => [d.name, d.address, d.mac, d.interface].some((x) => x?.toLowerCase().includes(words)));
-  const fields: Field[] = [
-    { key: "address", label: "Address or network", net: {}, placeholder: "192.168.1.10" },
-    { key: "port", label: "To port", type: "number" },
-    { key: "protocol", label: "Protocol", type: "choice", none: "Any", options: choices("tcp", "udp", "icmp") },
-    { key: "tag", label: "Traffic tag", type: "choice", none: "Any", options: tagOptions },
-  ];
+  const filters: Filters = {
+    fields: filterFields,
+    search,
+    onChange: filter,
+    about: "connections",
+    load: async (field, rest) => {
+      const l = await take(client.GET("/status/connections", { params: { query: { search: rest || undefined, limit: 1, values: 200 } } }));
+      const of = (k: string) => l.top?.find((t) => t.field === k)?.values ?? [];
+      if (field !== "address") return of(field);
+      const sums = new Map<string, number>();
+      for (const v of [...of("source"), ...of("destination")]) sums.set(v.value, (sums.get(v.value) ?? 0) + v.count);
+      return [...sums].map(([value, count]) => ({ value, count })).sort((a, b) => b.count - a.count);
+    },
+  };
+  const head = (label: string, field: string, down = false, filtered = true) => (
+    <SortHead label={label} field={field} by={sort} down={down} onSort={(v) => set({ sort: v })}>
+      {filtered && <ColumnFilter f={filters} field={field} />}
+    </SortHead>
+  );
   return (
     <>
       <PageHead title="Live traffic" about="Who uses the line now, and what is connected. Choose a device to see its connections.">
+        <Button onClick={() => setLive(!live)}>
+          {live ? <Pause size={16} /> : <Play size={16} />} {live ? "Pause" : "Follow"}
+        </Button>
         {operate && <EndAll />}
       </PageHead>
+      <FilterBar f={filters} first={6} placeholder="Any words, or (device:tablet or port:443) not protocol:udp received:>10MB" />
       <div className="grid gap-3 xl:grid-cols-[minmax(320px,5fr)_minmax(0,9fr)]">
         <Panel title="Devices" className="self-start [--rest:210px]">
           <div className="border-b border-line px-4 py-2">
-            <input aria-label="Search devices" type="search" className="field py-1.5!" placeholder="Name or address" value={search} onChange={(e) => setSearch(e.target.value)} />
+            <input aria-label="Search devices" type="search" className="field py-1.5!" placeholder="Name or address" value={text} onChange={(e) => setText(e.target.value)} />
           </div>
-          <Table filtered head={["Device", "Receiving", "Sending", "Open"]} empty={devices.error?.message ?? (devices.isPending ? "Measuring…" : words ? "Nothing matches." : "No device has a connection now.")}>
+          <Table filtered sorts head={["Device", "Receiving", "Sending", "Open"]} empty={devices.error?.message ?? (devices.isPending ? "Measuring…" : words ? "Nothing matches." : "No device has a connection now.")}>
             {found.map((d) => (
-              <tr key={d.address} className={d.address === address ? "bg-hover" : ""}>
+              <tr key={d.address} className={asks(search, word("address", d.address)) ? "bg-hover" : ""}>
                 <Cell>
-                  <button type="button" aria-pressed={d.address === address} className="block text-left hover:underline" title={[d.mac, d.interface].filter(Boolean).join(", ")} onClick={() => set("address", d.address === address ? "" : d.address)}>
+                  <button type="button" aria-pressed={asks(search, word("address", d.address))} className="block text-left hover:underline" title={[d.mac, d.interface].filter(Boolean).join(", ")} onClick={() => filter(toggle(search, word("address", d.address)))}>
                     {d.name && <span className="block font-medium">{d.name}</span>}
                     <span className={`block font-mono text-xs ${d.name ? "text-soft" : ""}`}>{d.address}</span>
                   </button>
                 </Cell>
-                <Cell className={numbers}>{rate(d.receiveBitsPerSecond)}</Cell>
-                <Cell className={numbers}>{rate(d.sendBitsPerSecond)}</Cell>
-                <Cell className={numbers}>{d.connections.toLocaleString()}</Cell>
+                <Cell sort={d.receiveBitsPerSecond} className={numbers}>{rate(d.receiveBitsPerSecond)}</Cell>
+                <Cell sort={d.sendBitsPerSecond} className={numbers}>{rate(d.sendBitsPerSecond)}</Cell>
+                <Cell sort={d.connections} className={numbers}>{d.connections.toLocaleString()}</Cell>
               </tr>
             ))}
           </Table>
         </Panel>
         <Panel title="Connections" className="self-start [--rest:290px]">
-          <div className="grid gap-3 border-b border-line px-4 py-3 sm:grid-cols-2 lg:grid-cols-4">
-            {draft.data && fields.map((f) => <Input key={f.key} field={f} item={filter} config={draft.data.config} onChange={(v) => set(f.key, v)} />)}
-          </div>
           {list.error && (
             <div className="p-4">
               <Notice tone="bad">{list.error.message}</Notice>
             </div>
           )}
-          <Table filtered head={["Protocol", "From", "To", "Sent", "Received", "State", "Tag", "Bandwidth", ""]} empty={list.isPending ? "Loading…" : "No connections match."}>
+          <Table filtered head={[head("Device", "device"), head("From", "source"), head("To", "destination"), head("Port", "port"), head("Sent", "sent", true, false), head("Received", "received", true, false), head("State", "state"), head("Tag", "tag"), head("Bandwidth", "bandwidth"), ""]} empty={list.isPending ? "Loading…" : "No connections match."}>
             {(list.data?.connections ?? []).map((c, i) => (
               <tr key={i}>
-                <Cell>{c.protocol}</Cell>
+                <Cell className="max-w-40 truncate">{c.deviceName}</Cell>
                 <Cell className="font-mono text-xs">
                   {where(c.source, c.sourcePort)}
                   {c.translatedSource && <p className="text-soft">as {c.translatedSource}</p>}
                 </Cell>
                 <Cell className="font-mono text-xs">
-                  {where(c.destination, c.destinationPort)}
+                  {c.destination}
                   {c.translatedDestination && <p className="text-soft">to {c.translatedDestination}</p>}
                 </Cell>
+                <Cell className={numbers}>{[c.protocol, c.destinationPort].filter(Boolean).join(" ")}</Cell>
                 <Cell className={numbers}>{bytes(c.sentBytes)}</Cell>
                 <Cell className={numbers}>{bytes(c.receivedBytes)}</Cell>
                 <Cell>{c.fastPath ? <Tag tone="good">fast path</Tag> : c.state ? <Tag>{c.state.toLowerCase()}</Tag> : null}</Cell>
@@ -131,7 +156,12 @@ export function LiveTraffic() {
           </Table>
           {list.data && list.data.total > list.data.connections.length && (
             <p className="border-t border-line px-4 py-2 text-xs text-soft">
-              The {list.data.connections.length} largest of {list.data.total.toLocaleString()} connections.
+              The first {list.data.connections.length} of {list.data.total.toLocaleString()} connections.{" "}
+              {limit < 2000 && (
+                <button type="button" className="text-link hover:underline" onClick={() => setLimit(limit * 3)}>
+                  Show more
+                </button>
+              )}
             </p>
           )}
         </Panel>

@@ -125,16 +125,16 @@ export function Threats() {
             )}
           </Panel>
           <Panel title="Lists in use">
-            <Table head={["List", "Entries", "Packets in 7 days", "Updated"]} empty="">
+            <Table sorts head={["List", "Entries", "Packets in 7 days", "Updated"]} empty="">
               {s.lists.map((l) => (
                 <tr key={l.name}>
                   <Cell className="font-medium">{l.name}</Cell>
-                  <Cell className="tabular-nums">{l.entries.toLocaleString()}</Cell>
-                  <Cell className="tabular-nums">
+                  <Cell sort={l.entries} className="tabular-nums">{l.entries.toLocaleString()}</Cell>
+                  <Cell sort={l.packetsIn + l.packetsOut} className="tabular-nums">
                     {l.packetsIn.toLocaleString()} in
                     <p className="text-xs text-soft">{l.packetsOut.toLocaleString()} out</p>
                   </Cell>
-                  <Cell>
+                  <Cell sort={l.updated}>
                     {l.updated ? when(l.updated) : "—"}
                     {l.error && <p className="max-w-xs text-xs text-bad">{l.error}</p>}
                   </Cell>
@@ -143,14 +143,14 @@ export function Threats() {
             </Table>
           </Panel>
           <Panel title="Devices to check" className="xl:col-span-2">
-            <Table head={["Device", "Tried to reach", "List", "Attempts", "Last"]} empty="No device inside tried to reach an address on a list in the last seven days.">
+            <Table sorts head={["Device", "Tried to reach", "List", "Attempts", "Last"]} empty="No device inside tried to reach an address on a list in the last seven days.">
               {s.devices.map((d) => (
                 <tr key={d.address}>
                   <Cell className="font-mono text-xs">{d.address}</Cell>
                   <Cell className="font-mono text-xs">{d.destination}</Cell>
                   <Cell>{d.list}</Cell>
-                  <Cell className="tabular-nums">{d.attempts.toLocaleString()}</Cell>
-                  <Cell>{when(d.last)}</Cell>
+                  <Cell sort={d.attempts} className="tabular-nums">{d.attempts.toLocaleString()}</Cell>
+                  <Cell sort={d.last}>{when(d.last)}</Cell>
                 </tr>
               ))}
             </Table>

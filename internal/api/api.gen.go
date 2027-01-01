@@ -555,17 +555,38 @@ func (e BackupPlaceEncrypt) Valid() bool {
 
 // Defines values for BackupPlaceType.
 const (
-	BackupPlaceTypeS3     BackupPlaceType = "s3"
-	BackupPlaceTypeSftp   BackupPlaceType = "sftp"
-	BackupPlaceTypeWebdav BackupPlaceType = "webdav"
+	BackupPlaceTypeDropbox     BackupPlaceType = "dropbox"
+	BackupPlaceTypeFtp         BackupPlaceType = "ftp"
+	BackupPlaceTypeFtps        BackupPlaceType = "ftps"
+	BackupPlaceTypeGoogleDrive BackupPlaceType = "google-drive"
+	BackupPlaceTypeNfs         BackupPlaceType = "nfs"
+	BackupPlaceTypeOnedrive    BackupPlaceType = "onedrive"
+	BackupPlaceTypeS3          BackupPlaceType = "s3"
+	BackupPlaceTypeSftp        BackupPlaceType = "sftp"
+	BackupPlaceTypeSmb         BackupPlaceType = "smb"
+	BackupPlaceTypeWebdav      BackupPlaceType = "webdav"
 )
 
 // Valid indicates whether the value is a known member of the BackupPlaceType enum.
 func (e BackupPlaceType) Valid() bool {
 	switch e {
+	case BackupPlaceTypeDropbox:
+		return true
+	case BackupPlaceTypeFtp:
+		return true
+	case BackupPlaceTypeFtps:
+		return true
+	case BackupPlaceTypeGoogleDrive:
+		return true
+	case BackupPlaceTypeNfs:
+		return true
+	case BackupPlaceTypeOnedrive:
+		return true
 	case BackupPlaceTypeS3:
 		return true
 	case BackupPlaceTypeSftp:
+		return true
+	case BackupPlaceTypeSmb:
 		return true
 	case BackupPlaceTypeWebdav:
 		return true
@@ -6087,8 +6108,14 @@ type BackupPlace struct {
 	// Bucket Bucket of the s3 service
 	Bucket *string `json:"bucket,omitempty"`
 
-	// Certificate SHA-256 fingerprint of the certificate of a webdav or s3 server that made its own. Empty means that a known authority must have signed it
+	// Certificate SHA-256 fingerprint of the certificate of a webdav, s3 or ftps server that made its own. Empty means that a known authority must have signed it
 	Certificate *string `json:"certificate,omitempty"`
+
+	// ClientId For google-drive, onedrive and dropbox: the client ID or app key of the app that you registered there
+	ClientId *string `json:"clientId,omitempty"`
+
+	// ClientSecret The client secret of that app. Only google-drive needs it
+	ClientSecret *string `json:"clientSecret,omitempty"`
 
 	// Disabled Turn off without deleting
 	Disabled *bool `json:"disabled,omitempty"`
@@ -6099,7 +6126,7 @@ type BackupPlace struct {
 	// FilePassword Protects the copies, with at least 10 characters. You need it to use one. Keep it somewhere else than on this firewall
 	FilePassword *string `json:"filePassword,omitempty"`
 
-	// Folder Folder that exists already, for sftp seen from where the user starts. For s3 it is made. Empty means the first one
+	// Folder Folder that exists already, for sftp and ftp seen from where the user starts, for smb and nfs in the share. For s3, google-drive, onedrive and dropbox it is made. Empty means the first one, and NG Firewall for google-drive
 	Folder *string `json:"folder,omitempty"`
 
 	// HostKey Public key of the sftp server. Empty means the one it shows first, which is then remembered
@@ -6117,23 +6144,38 @@ type BackupPlace struct {
 	// Region Region of the s3 service. Empty means us-east-1
 	Region *string `json:"region,omitempty"`
 
-	// Server Name or address of the sftp server, with an optional port, such as nas.example.com:22
+	// Server Name or address of the sftp, ftps, ftp, smb or nfs server. All but nfs can have a port, such as nas.example.com:22. Ftps with port 990 is encrypted from the start
 	Server *string `json:"server,omitempty"`
 
-	// Type How to reach it. Sftp is a NAS or server with SSH, webdav is a NAS or a service such as Nextcloud, s3 is storage of Amazon and many others
+	// Share Name of the shared folder for smb, such as backups. For nfs the exported path, such as /volume1/backups
+	Share *string `json:"share,omitempty"`
+
+	// Tenant For onedrive: the directory (tenant) ID of your organization. Empty means any Microsoft account, if the app allows that
+	Tenant *string `json:"tenant,omitempty"`
+
+	// Token What the sign-in with google-drive, onedrive or dropbox gave. The web interface and the command sign-in backup fill it in
+	Token *string `json:"token,omitempty"`
+
+	// Type How to reach it. Sftp is a NAS or server with SSH. Ftps is an FTP server with encryption, and ftp one
+	// without, where everybody on the way can read the password. Smb is a shared folder of Windows or a NAS, nfs
+	// one of Linux or a NAS. Webdav is a NAS or a service such as Nextcloud, s3 is storage of Amazon and many
+	// others. Google-drive, onedrive and dropbox need a sign-in with a browser
 	Type BackupPlaceType `json:"type"`
 
 	// Url Address of the webdav folder, or of the s3 service, such as https://s3.eu-central-1.amazonaws.com
 	Url *string `json:"url,omitempty"`
 
-	// Username User name
+	// Username User name, or the access key of s3. For smb in a Windows domain write DOMAIN\user
 	Username *string `json:"username,omitempty"`
 }
 
 // BackupPlaceEncrypt With secrets the copies can be read and only passwords and keys in them are encrypted. With everything the place learns nothing about your network
 type BackupPlaceEncrypt string
 
-// BackupPlaceType How to reach it. Sftp is a NAS or server with SSH, webdav is a NAS or a service such as Nextcloud, s3 is storage of Amazon and many others
+// BackupPlaceType How to reach it. Sftp is a NAS or server with SSH. Ftps is an FTP server with encryption, and ftp one
+// without, where everybody on the way can read the password. Smb is a shared folder of Windows or a NAS, nfs
+// one of Linux or a NAS. Webdav is a NAS or a service such as Nextcloud, s3 is storage of Amazon and many
+// others. Google-drive, onedrive and dropbox need a sign-in with a browser
 type BackupPlaceType string
 
 // BackupPlaceStatus defines model for BackupPlaceStatus.
@@ -6168,6 +6210,22 @@ type BackupPlaceStatus struct {
 type BackupRequest struct {
 	// Password Protects the secrets in the file. Needed to use it on another firewall
 	Password *string `json:"password,omitempty"`
+}
+
+// BackupSignIn defines model for BackupSignIn.
+type BackupSignIn struct {
+	// Address Page to open in a browser. Any device will do
+	Address string `json:"address"`
+
+	// Code To enter on that page
+	Code    *string   `json:"code,omitempty"`
+	Expires time.Time `json:"expires"`
+
+	// Id To finish this sign-in with
+	Id string `json:"id"`
+
+	// ReturnsCode The page shows a code at the end
+	ReturnsCode *bool `json:"returnsCode,omitempty"`
 }
 
 // BackupsStatus defines model for BackupsStatus.
@@ -7136,7 +7194,10 @@ type Connection struct {
 	// Destination Address the sender asked for
 	Destination     string `json:"destination"`
 	DestinationPort *int   `json:"destinationPort,omitempty"`
-	ExpiresSeconds  *int   `json:"expiresSeconds,omitempty"`
+
+	// DeviceName Device inside that takes part
+	DeviceName     *string `json:"deviceName,omitempty"`
+	ExpiresSeconds *int    `json:"expiresSeconds,omitempty"`
 
 	// FastPath Handled by the kernel flow table
 	FastPath      bool   `json:"fastPath"`
@@ -7162,6 +7223,9 @@ type Connection struct {
 // ConnectionList defines model for ConnectionList.
 type ConnectionList struct {
 	Connections []Connection `json:"connections"`
+
+	// Top What the connections have most in common. Only when asked for with values
+	Top *[]EventTop `json:"top,omitempty"`
 
 	// Total Connections that match, also beyond the limit
 	Total int `json:"total"`
@@ -14058,8 +14122,14 @@ type GetAuditParams struct {
 	// Before Only entries older than this
 	Before *time.Time `form:"before,omitempty" json:"before,omitempty"`
 
+	// Since Only entries from this time on
+	Since *time.Time `form:"since,omitempty" json:"since,omitempty"`
+
 	// User Only entries of this user
 	User *string `form:"user,omitempty" json:"user,omitempty"`
+
+	// Search Only entries that fit these words, in the language of the search in the log. The fields are user, from, action, detail, token and result, which is done or refused
+	Search *string `form:"search,omitempty" json:"search,omitempty"`
 }
 
 // ApplyAdviceJSONBody defines body for ApplyAdvice for application/json ContentType.
@@ -14098,9 +14168,11 @@ type GetEventsParams struct {
 	// Kind Only events of this kind
 	Kind *EventKind `form:"kind,omitempty" json:"kind,omitempty"`
 
-	// Search Only events that have all these words, in any place. `field:value` asks for one field, such as
-	// `policy:guest`, `source:192.168.1.0/24`, `action:blocked`, `app:youtube*` or `policy:none`, and `-` in
-	// front of a word leaves events out. Quotation marks keep words together. The fields are kind,
+	// Search Only events that fit these words, each in any place. `field:value` asks for one field, such as
+	// `policy:guest`, `source:192.168.1.0/24`, `action:blocked`, `app:youtube*`, `port:>1023` or `policy:none`.
+	// Several values with commas, such as `port:80,443`, mean any of them. Words next to each other must all
+	// fit, `or` between them asks for one side, `not` or `-` in front leaves events out, and brackets group:
+	// `(app:youtube or site:example.com) -device:tv`. Quotation marks keep words together. The fields are kind,
 	// action, policy, source, destination, address, port, protocol, app, in, out, interface, signature,
 	// severity, category, server, service, list, name, decryption, device, user, country, site, from and to.
 	Search *EventSearch `form:"search,omitempty" json:"search,omitempty"`
@@ -14117,6 +14189,9 @@ type GetEventsParams struct {
 	// After Only events with a higher id. Send the highest id you have to follow the log
 	After *int64 `form:"after,omitempty" json:"after,omitempty"`
 
+	// Sort Field to sort by, such as source, or -port for the largest first. What is not known comes last. The newest come first unless you say otherwise
+	Sort *string `form:"sort,omitempty" json:"sort,omitempty"`
+
 	// Limit At most this many
 	Limit *int `form:"limit,omitempty" json:"limit,omitempty"`
 }
@@ -14126,9 +14201,11 @@ type GetEventSummaryParams struct {
 	// Kind Only events of this kind
 	Kind *EventKind `form:"kind,omitempty" json:"kind,omitempty"`
 
-	// Search Only events that have all these words, in any place. `field:value` asks for one field, such as
-	// `policy:guest`, `source:192.168.1.0/24`, `action:blocked`, `app:youtube*` or `policy:none`, and `-` in
-	// front of a word leaves events out. Quotation marks keep words together. The fields are kind,
+	// Search Only events that fit these words, each in any place. `field:value` asks for one field, such as
+	// `policy:guest`, `source:192.168.1.0/24`, `action:blocked`, `app:youtube*`, `port:>1023` or `policy:none`.
+	// Several values with commas, such as `port:80,443`, mean any of them. Words next to each other must all
+	// fit, `or` between them asks for one side, `not` or `-` in front leaves events out, and brackets group:
+	// `(app:youtube or site:example.com) -device:tv`. Quotation marks keep words together. The fields are kind,
 	// action, policy, source, destination, address, port, protocol, app, in, out, interface, signature,
 	// severity, category, server, service, list, name, decryption, device, user, country, site, from and to.
 	Search *EventSearch `form:"search,omitempty" json:"search,omitempty"`
@@ -14138,6 +14215,9 @@ type GetEventSummaryParams struct {
 
 	// Until Only events before this time
 	Until *EventsUntil `form:"until,omitempty" json:"until,omitempty"`
+
+	// Values How many values of each field to count
+	Values *int `form:"values,omitempty" json:"values,omitempty"`
 }
 
 // GetReportAdviceParams defines parameters for GetReportAdvice.
@@ -14157,10 +14237,14 @@ type GetTrafficReportParams struct {
 	// By What to count by. Each gives a list, so ask for all you need at once
 	By *[]ReportField `form:"by,omitempty" json:"by,omitempty"`
 
-	// Search Only what has all these words, such as `device:tablet category:video -app:netflix`. A word asks for one of
-	// the fields of `by`. `-` in front leaves out, `*` at the end finds what begins like this, and `none` is
-	// for what is not known.
+	// Search Only what fits these words, such as `device:tablet category:video -app:netflix`. A word asks for one of
+	// the fields of `by`. `-` or `not` in front leaves out, `or` between words asks for one side, commas give
+	// several values of a field, brackets group, `*` at the end finds what begins like this, and `none` is for
+	// what is not known.
 	Search *string `form:"search,omitempty" json:"search,omitempty"`
+
+	// Sort How to sort the first list: name, traffic, sent, received, count, blocked, devices, first or last, with - in front for the largest first. The most traffic comes first unless you say otherwise
+	Sort *string `form:"sort,omitempty" json:"sort,omitempty"`
 
 	// Limit Length of each list
 	Limit *int `form:"limit,omitempty" json:"limit,omitempty"`
@@ -14184,8 +14268,19 @@ type GetConnectionsParams struct {
 	Protocol *string `form:"protocol,omitempty" json:"protocol,omitempty"`
 
 	// Tag Only connections with this tag
-	Tag   *string `form:"tag,omitempty" json:"tag,omitempty"`
-	Limit *int    `form:"limit,omitempty" json:"limit,omitempty"`
+	Tag *string `form:"tag,omitempty" json:"tag,omitempty"`
+
+	// Search Only connections that fit these words, in the language of the search in the log. The fields are source,
+	// destination, address, device, port, protocol, state, sent, received, traffic, tag and bandwidth. Amounts
+	// can be compared, such as `received:>10MB`.
+	Search *string `form:"search,omitempty" json:"search,omitempty"`
+
+	// Sort Field to sort by, with - in front for the largest first. The most traffic comes first unless you say otherwise
+	Sort *string `form:"sort,omitempty" json:"sort,omitempty"`
+
+	// Values Count this many values of each field, for choosing a filter
+	Values *int `form:"values,omitempty" json:"values,omitempty"`
+	Limit  *int `form:"limit,omitempty" json:"limit,omitempty"`
 }
 
 // GetDeviceFlowsParams defines parameters for GetDeviceFlows.
@@ -14250,6 +14345,24 @@ type TestAlertJSONBody struct {
 
 // CopyBackupJSONBody defines body for CopyBackup for application/json ContentType.
 type CopyBackupJSONBody struct {
+	// Name Name of the place
+	Name string `json:"name"`
+}
+
+// StartBackupSignInJSONBody defines body for StartBackupSignIn for application/json ContentType.
+type StartBackupSignInJSONBody struct {
+	// Name Name of the place
+	Name string `json:"name"`
+}
+
+// FinishBackupSignInJSONBody defines body for FinishBackupSignIn for application/json ContentType.
+type FinishBackupSignInJSONBody struct {
+	// Code The code that the page showed at the end
+	Code *string `json:"code,omitempty"`
+
+	// Id What the begin of the sign-in gave
+	Id string `json:"id"`
+
 	// Name Name of the place
 	Name string `json:"name"`
 }
@@ -14431,6 +14544,12 @@ type TestAlertJSONRequestBody TestAlertJSONBody
 
 // CopyBackupJSONRequestBody defines body for CopyBackup for application/json ContentType.
 type CopyBackupJSONRequestBody CopyBackupJSONBody
+
+// StartBackupSignInJSONRequestBody defines body for StartBackupSignIn for application/json ContentType.
+type StartBackupSignInJSONRequestBody StartBackupSignInJSONBody
+
+// FinishBackupSignInJSONRequestBody defines body for FinishBackupSignIn for application/json ContentType.
+type FinishBackupSignInJSONRequestBody FinishBackupSignInJSONBody
 
 // FindFreeAddressJSONRequestBody defines body for FindFreeAddress for application/json ContentType.
 type FindFreeAddressJSONRequestBody = FreeAddressRequest
@@ -15941,6 +16060,42 @@ type ClientInterface interface {
 	//
 	// Corresponds with DELETE /tools/backup-key/{name} (the `ForgetBackupKey` operationId).
 	ForgetBackupKey(ctx context.Context, name string, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// StartBackupSignInWithBody Begin the sign-in with a cloud service that stores copies
+	//
+	// Uses the settings in the draft. The sign-in happens in a browser, so the firewall needs no public address.
+	//
+	// Takes any type of body and a specified content type.
+	//
+	// Corresponds with POST /tools/backup-sign-in (the `StartBackupSignIn` operationId).
+	StartBackupSignInWithBody(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// StartBackupSignIn Begin the sign-in with a cloud service that stores copies
+	//
+	// Uses the settings in the draft. The sign-in happens in a browser, so the firewall needs no public address.
+	//
+	// Takes a body of the `application/json` content type.
+	//
+	// Corresponds with POST /tools/backup-sign-in (the `StartBackupSignIn` operationId).
+	StartBackupSignIn(ctx context.Context, body StartBackupSignInJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// FinishBackupSignInWithBody Look whether the sign-in is complete, and put it in the draft
+	//
+	// Call it every few seconds until done is true, or once with the code that the page showed.
+	//
+	// Takes any type of body and a specified content type.
+	//
+	// Corresponds with POST /tools/backup-sign-in/finish (the `FinishBackupSignIn` operationId).
+	FinishBackupSignInWithBody(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// FinishBackupSignIn Look whether the sign-in is complete, and put it in the draft
+	//
+	// Call it every few seconds until done is true, or once with the code that the page showed.
+	//
+	// Takes a body of the `application/json` content type.
+	//
+	// Corresponds with POST /tools/backup-sign-in/finish (the `FinishBackupSignIn` operationId).
+	FinishBackupSignIn(ctx context.Context, body FinishBackupSignInJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// CapturePackets Record packets on an interface
 	//
@@ -19666,6 +19821,82 @@ func (c *Client) ForgetBackupKey(ctx context.Context, name string, reqEditors ..
 	return c.Client.Do(req)
 }
 
+// StartBackupSignInWithBody Begin the sign-in with a cloud service that stores copies
+//
+// Uses the settings in the draft. The sign-in happens in a browser, so the firewall needs no public address.
+//
+// Takes any type of body and a specified content type.
+//
+// Corresponds with POST /tools/backup-sign-in (the `StartBackupSignIn` operationId).
+func (c *Client) StartBackupSignInWithBody(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewStartBackupSignInRequestWithBody(c.Server, contentType, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// StartBackupSignIn Begin the sign-in with a cloud service that stores copies
+//
+// Uses the settings in the draft. The sign-in happens in a browser, so the firewall needs no public address.
+//
+// Takes a body of the `application/json` content type.
+//
+// Corresponds with POST /tools/backup-sign-in (the `StartBackupSignIn` operationId).
+func (c *Client) StartBackupSignIn(ctx context.Context, body StartBackupSignInJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewStartBackupSignInRequest(c.Server, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// FinishBackupSignInWithBody Look whether the sign-in is complete, and put it in the draft
+//
+// Call it every few seconds until done is true, or once with the code that the page showed.
+//
+// Takes any type of body and a specified content type.
+//
+// Corresponds with POST /tools/backup-sign-in/finish (the `FinishBackupSignIn` operationId).
+func (c *Client) FinishBackupSignInWithBody(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewFinishBackupSignInRequestWithBody(c.Server, contentType, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// FinishBackupSignIn Look whether the sign-in is complete, and put it in the draft
+//
+// Call it every few seconds until done is true, or once with the code that the page showed.
+//
+// Takes a body of the `application/json` content type.
+//
+// Corresponds with POST /tools/backup-sign-in/finish (the `FinishBackupSignIn` operationId).
+func (c *Client) FinishBackupSignIn(ctx context.Context, body FinishBackupSignInJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewFinishBackupSignInRequest(c.Server, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
 // CapturePackets Record packets on an interface
 //
 // The answer streams while packets arrive. It ends after the given time or number of packets, or
@@ -20731,9 +20962,33 @@ func NewGetAuditRequest(server string, params *GetAuditParams) (*http.Request, e
 
 		}
 
+		if params.Since != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "since", *params.Since, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: "date-time"}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
 		if params.User != nil {
 
 			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "user", *params.User, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.Search != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "search", *params.Search, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
 				return nil, err
 			} else {
 				for _, qp := range strings.Split(queryFrag, "&") {
@@ -22418,6 +22673,18 @@ func NewGetEventsRequest(server string, params *GetEventsParams) (*http.Request,
 
 		}
 
+		if params.Sort != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "sort", *params.Sort, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
 		if params.Limit != nil {
 
 			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "limit", *params.Limit, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "integer", Format: ""}); err != nil {
@@ -22511,6 +22778,18 @@ func NewGetEventSummaryRequest(server string, params *GetEventSummaryParams) (*h
 		if params.Until != nil {
 
 			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "until", *params.Until, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: "date-time"}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.Values != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "values", *params.Values, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "integer", Format: ""}); err != nil {
 				return nil, err
 			} else {
 				for _, qp := range strings.Split(queryFrag, "&") {
@@ -22978,6 +23257,18 @@ func NewGetTrafficReportRequest(server string, params *GetTrafficReportParams) (
 		if params.Search != nil {
 
 			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "search", *params.Search, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.Sort != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "sort", *params.Sort, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
 				return nil, err
 			} else {
 				for _, qp := range strings.Split(queryFrag, "&") {
@@ -24123,6 +24414,42 @@ func NewGetConnectionsRequest(server string, params *GetConnectionsParams) (*htt
 		if params.Tag != nil {
 
 			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "tag", *params.Tag, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.Search != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "search", *params.Search, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.Sort != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "sort", *params.Sort, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.Values != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "values", *params.Values, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "integer", Format: ""}); err != nil {
 				return nil, err
 			} else {
 				for _, qp := range strings.Split(queryFrag, "&") {
@@ -26221,6 +26548,86 @@ func NewForgetBackupKeyRequest(server string, name string) (*http.Request, error
 	if err != nil {
 		return nil, err
 	}
+
+	return req, nil
+}
+
+// NewStartBackupSignInRequest calls the generic StartBackupSignIn builder with application/json body
+func NewStartBackupSignInRequest(server string, body StartBackupSignInJSONRequestBody) (*http.Request, error) {
+	var bodyReader io.Reader
+	buf, err := runtime.JSONMarshal(body)
+	if err != nil {
+		return nil, err
+	}
+	bodyReader = bytes.NewReader(buf)
+	return NewStartBackupSignInRequestWithBody(server, "application/json", bodyReader)
+}
+
+// NewStartBackupSignInRequestWithBody constructs an http.Request for the StartBackupSignIn method, with any body, and a specified content type
+func NewStartBackupSignInRequestWithBody(server string, contentType string, body io.Reader) (*http.Request, error) {
+	var err error
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/tools/backup-sign-in"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPost, queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
+
+	return req, nil
+}
+
+// NewFinishBackupSignInRequest calls the generic FinishBackupSignIn builder with application/json body
+func NewFinishBackupSignInRequest(server string, body FinishBackupSignInJSONRequestBody) (*http.Request, error) {
+	var bodyReader io.Reader
+	buf, err := runtime.JSONMarshal(body)
+	if err != nil {
+		return nil, err
+	}
+	bodyReader = bytes.NewReader(buf)
+	return NewFinishBackupSignInRequestWithBody(server, "application/json", bodyReader)
+}
+
+// NewFinishBackupSignInRequestWithBody constructs an http.Request for the FinishBackupSignIn method, with any body, and a specified content type
+func NewFinishBackupSignInRequestWithBody(server string, contentType string, body io.Reader) (*http.Request, error) {
+	var err error
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/tools/backup-sign-in/finish"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPost, queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
 
 	return req, nil
 }
@@ -28929,6 +29336,42 @@ type ClientWithResponsesInterface interface {
 	//
 	// Corresponds with DELETE /tools/backup-key/{name} (the `ForgetBackupKey` operationId).
 	ForgetBackupKeyWithResponse(ctx context.Context, name string, reqEditors ...RequestEditorFn) (*ForgetBackupKeyResponse, error)
+
+	// StartBackupSignInWithBodyWithResponse Begin the sign-in with a cloud service that stores copies
+	//
+	// Uses the settings in the draft. The sign-in happens in a browser, so the firewall needs no public address.
+	//
+	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /tools/backup-sign-in (the `StartBackupSignIn` operationId).
+	StartBackupSignInWithBodyWithResponse(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*StartBackupSignInResponse, error)
+
+	// StartBackupSignInWithResponse Begin the sign-in with a cloud service that stores copies
+	//
+	// Uses the settings in the draft. The sign-in happens in a browser, so the firewall needs no public address.
+	//
+	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /tools/backup-sign-in (the `StartBackupSignIn` operationId).
+	StartBackupSignInWithResponse(ctx context.Context, body StartBackupSignInJSONRequestBody, reqEditors ...RequestEditorFn) (*StartBackupSignInResponse, error)
+
+	// FinishBackupSignInWithBodyWithResponse Look whether the sign-in is complete, and put it in the draft
+	//
+	// Call it every few seconds until done is true, or once with the code that the page showed.
+	//
+	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /tools/backup-sign-in/finish (the `FinishBackupSignIn` operationId).
+	FinishBackupSignInWithBodyWithResponse(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*FinishBackupSignInResponse, error)
+
+	// FinishBackupSignInWithResponse Look whether the sign-in is complete, and put it in the draft
+	//
+	// Call it every few seconds until done is true, or once with the code that the page showed.
+	//
+	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /tools/backup-sign-in/finish (the `FinishBackupSignIn` operationId).
+	FinishBackupSignInWithResponse(ctx context.Context, body FinishBackupSignInJSONRequestBody, reqEditors ...RequestEditorFn) (*FinishBackupSignInResponse, error)
 
 	// CapturePacketsWithResponse Record packets on an interface
 	//
@@ -36902,6 +37345,106 @@ func (r ForgetBackupKeyResponse) ContentType() string {
 	return ""
 }
 
+type StartBackupSignInResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *BackupSignIn
+	// JSONDefault the response for an HTTP default `application/json` response
+	JSONDefault *Error
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r StartBackupSignInResponse) GetJSON200() *BackupSignIn {
+	return r.JSON200
+}
+
+// GetJSONDefault returns the response for an HTTP default `application/json` response
+func (r StartBackupSignInResponse) GetJSONDefault() *Error {
+	return r.JSONDefault
+}
+
+// GetBody returns the raw response body bytes
+func (r StartBackupSignInResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r StartBackupSignInResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r StartBackupSignInResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r StartBackupSignInResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type FinishBackupSignInResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *struct {
+		Done bool `json:"done"`
+	}
+	// JSONDefault the response for an HTTP default `application/json` response
+	JSONDefault *Error
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r FinishBackupSignInResponse) GetJSON200() *struct {
+	Done bool `json:"done"`
+} {
+	return r.JSON200
+}
+
+// GetJSONDefault returns the response for an HTTP default `application/json` response
+func (r FinishBackupSignInResponse) GetJSONDefault() *Error {
+	return r.JSONDefault
+}
+
+// GetBody returns the raw response body bytes
+func (r FinishBackupSignInResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r FinishBackupSignInResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r FinishBackupSignInResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r FinishBackupSignInResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
 type CapturePacketsResponse struct {
 	Body         []byte
 	HTTPResponse *http.Response
@@ -40891,6 +41434,66 @@ func (c *ClientWithResponses) ForgetBackupKeyWithResponse(ctx context.Context, n
 		return nil, err
 	}
 	return ParseForgetBackupKeyResponse(rsp)
+}
+
+// StartBackupSignInWithBodyWithResponse Begin the sign-in with a cloud service that stores copies
+//
+// Uses the settings in the draft. The sign-in happens in a browser, so the firewall needs no public address.
+//
+// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /tools/backup-sign-in (the `StartBackupSignIn` operationId).
+func (c *ClientWithResponses) StartBackupSignInWithBodyWithResponse(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*StartBackupSignInResponse, error) {
+	rsp, err := c.StartBackupSignInWithBody(ctx, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseStartBackupSignInResponse(rsp)
+}
+
+// StartBackupSignInWithResponse Begin the sign-in with a cloud service that stores copies
+//
+// Uses the settings in the draft. The sign-in happens in a browser, so the firewall needs no public address.
+//
+// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /tools/backup-sign-in (the `StartBackupSignIn` operationId).
+func (c *ClientWithResponses) StartBackupSignInWithResponse(ctx context.Context, body StartBackupSignInJSONRequestBody, reqEditors ...RequestEditorFn) (*StartBackupSignInResponse, error) {
+	rsp, err := c.StartBackupSignIn(ctx, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseStartBackupSignInResponse(rsp)
+}
+
+// FinishBackupSignInWithBodyWithResponse Look whether the sign-in is complete, and put it in the draft
+//
+// Call it every few seconds until done is true, or once with the code that the page showed.
+//
+// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /tools/backup-sign-in/finish (the `FinishBackupSignIn` operationId).
+func (c *ClientWithResponses) FinishBackupSignInWithBodyWithResponse(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*FinishBackupSignInResponse, error) {
+	rsp, err := c.FinishBackupSignInWithBody(ctx, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseFinishBackupSignInResponse(rsp)
+}
+
+// FinishBackupSignInWithResponse Look whether the sign-in is complete, and put it in the draft
+//
+// Call it every few seconds until done is true, or once with the code that the page showed.
+//
+// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /tools/backup-sign-in/finish (the `FinishBackupSignIn` operationId).
+func (c *ClientWithResponses) FinishBackupSignInWithResponse(ctx context.Context, body FinishBackupSignInJSONRequestBody, reqEditors ...RequestEditorFn) (*FinishBackupSignInResponse, error) {
+	rsp, err := c.FinishBackupSignIn(ctx, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseFinishBackupSignInResponse(rsp)
 }
 
 // CapturePacketsWithResponse Record packets on an interface
@@ -46743,6 +47346,74 @@ func ParseForgetBackupKeyResponse(rsp *http.Response) (*ForgetBackupKeyResponse,
 	return response, nil
 }
 
+// ParseStartBackupSignInResponse parses an HTTP response from a StartBackupSignInWithResponse call
+func ParseStartBackupSignInResponse(rsp *http.Response) (*StartBackupSignInResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &StartBackupSignInResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest BackupSignIn
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSONDefault = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseFinishBackupSignInResponse parses an HTTP response from a FinishBackupSignInWithResponse call
+func ParseFinishBackupSignInResponse(rsp *http.Response) (*FinishBackupSignInResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &FinishBackupSignInResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest struct {
+			Done bool `json:"done"`
+		}
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSONDefault = &dest
+
+	}
+
+	return response, nil
+}
+
 // ParseCapturePacketsResponse parses an HTTP response from a CapturePacketsWithResponse call
 func ParseCapturePacketsResponse(rsp *http.Response) (*CapturePacketsResponse, error) {
 	bodyBytes, err := io.ReadAll(rsp.Body)
@@ -48019,6 +48690,12 @@ type ServerInterface interface {
 	// ForgetBackupKey Forget the remembered key of an sftp server
 	// (DELETE /tools/backup-key/{name})
 	ForgetBackupKey(w http.ResponseWriter, r *http.Request, name string)
+	// StartBackupSignIn Begin the sign-in with a cloud service that stores copies
+	// (POST /tools/backup-sign-in)
+	StartBackupSignIn(w http.ResponseWriter, r *http.Request)
+	// FinishBackupSignIn Look whether the sign-in is complete, and put it in the draft
+	// (POST /tools/backup-sign-in/finish)
+	FinishBackupSignIn(w http.ResponseWriter, r *http.Request)
 	// CapturePackets Record packets on an interface
 	// (GET /tools/capture)
 	CapturePackets(w http.ResponseWriter, r *http.Request, params CapturePacketsParams)
@@ -48323,6 +49000,19 @@ func (siw *ServerInterfaceWrapper) GetAudit(w http.ResponseWriter, r *http.Reque
 		return
 	}
 
+	// ------------- Optional query parameter "since" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "since", r.URL.Query(), &params.Since, runtime.BindQueryParameterOptions{Type: "string", Format: "date-time"})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "since"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "since", Err: err})
+		}
+		return
+	}
+
 	// ------------- Optional query parameter "user" -------------
 
 	err = runtime.BindQueryParameterWithOptions("form", true, false, "user", r.URL.Query(), &params.User, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
@@ -48332,6 +49022,19 @@ func (siw *ServerInterfaceWrapper) GetAudit(w http.ResponseWriter, r *http.Reque
 			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "user"})
 		} else {
 			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "user", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "search" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "search", r.URL.Query(), &params.Search, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "search"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "search", Err: err})
 		}
 		return
 	}
@@ -49225,6 +49928,19 @@ func (siw *ServerInterfaceWrapper) GetEvents(w http.ResponseWriter, r *http.Requ
 		return
 	}
 
+	// ------------- Optional query parameter "sort" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "sort", r.URL.Query(), &params.Sort, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "sort"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "sort", Err: err})
+		}
+		return
+	}
+
 	// ------------- Optional query parameter "limit" -------------
 
 	err = runtime.BindQueryParameterWithOptions("form", true, false, "limit", r.URL.Query(), &params.Limit, runtime.BindQueryParameterOptions{Type: "integer", Format: ""})
@@ -49306,6 +50022,19 @@ func (siw *ServerInterfaceWrapper) GetEventSummary(w http.ResponseWriter, r *htt
 			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "until"})
 		} else {
 			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "until", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "values" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "values", r.URL.Query(), &params.Values, runtime.BindQueryParameterOptions{Type: "integer", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "values"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "values", Err: err})
 		}
 		return
 	}
@@ -49585,6 +50314,19 @@ func (siw *ServerInterfaceWrapper) GetTrafficReport(w http.ResponseWriter, r *ht
 			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "search"})
 		} else {
 			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "search", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "sort" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "sort", r.URL.Query(), &params.Sort, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "sort"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "sort", Err: err})
 		}
 		return
 	}
@@ -50273,6 +51015,45 @@ func (siw *ServerInterfaceWrapper) GetConnections(w http.ResponseWriter, r *http
 			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "tag"})
 		} else {
 			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "tag", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "search" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "search", r.URL.Query(), &params.Search, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "search"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "search", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "sort" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "sort", r.URL.Query(), &params.Sort, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "sort"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "sort", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "values" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "values", r.URL.Query(), &params.Values, runtime.BindQueryParameterOptions{Type: "integer", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "values"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "values", Err: err})
 		}
 		return
 	}
@@ -51447,6 +52228,34 @@ func (siw *ServerInterfaceWrapper) ForgetBackupKey(w http.ResponseWriter, r *htt
 	handler.ServeHTTP(w, r)
 }
 
+// StartBackupSignIn operation middleware
+func (siw *ServerInterfaceWrapper) StartBackupSignIn(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.StartBackupSignIn(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// FinishBackupSignIn operation middleware
+func (siw *ServerInterfaceWrapper) FinishBackupSignIn(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.FinishBackupSignIn(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // CapturePackets operation middleware
 func (siw *ServerInterfaceWrapper) CapturePackets(w http.ResponseWriter, r *http.Request) {
 
@@ -52217,6 +53026,8 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/tools/telegram-chats", wrapper.FindTelegramChats)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/status/backups", wrapper.GetBackups)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/tools/backup-copy", wrapper.CopyBackup)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/tools/backup-sign-in", wrapper.StartBackupSignIn)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/tools/backup-sign-in/finish", wrapper.FinishBackupSignIn)
 	m.HandleFunc(http.MethodDelete+" "+options.BaseURL+"/tools/backup-key/{name}", wrapper.ForgetBackupKey)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/status/internet-lines", wrapper.GetInternetLines)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/status/speed-test", wrapper.GetSpeedTest)
@@ -58514,6 +59325,86 @@ func (response ForgetBackupKeydefaultJSONResponse) VisitForgetBackupKeyResponse(
 	return err
 }
 
+type StartBackupSignInRequestObject struct {
+	Body *StartBackupSignInJSONRequestBody
+}
+
+type StartBackupSignInResponseObject interface {
+	VisitStartBackupSignInResponse(w http.ResponseWriter) error
+}
+
+type StartBackupSignIn200JSONResponse BackupSignIn
+
+func (response StartBackupSignIn200JSONResponse) VisitStartBackupSignInResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type StartBackupSignIndefaultJSONResponse struct {
+	Body       Error
+	StatusCode int
+}
+
+func (response StartBackupSignIndefaultJSONResponse) VisitStartBackupSignInResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type FinishBackupSignInRequestObject struct {
+	Body *FinishBackupSignInJSONRequestBody
+}
+
+type FinishBackupSignInResponseObject interface {
+	VisitFinishBackupSignInResponse(w http.ResponseWriter) error
+}
+
+type FinishBackupSignIn200JSONResponse struct {
+	Done bool `json:"done"`
+}
+
+func (response FinishBackupSignIn200JSONResponse) VisitFinishBackupSignInResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type FinishBackupSignIndefaultJSONResponse struct {
+	Body       Error
+	StatusCode int
+}
+
+func (response FinishBackupSignIndefaultJSONResponse) VisitFinishBackupSignInResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
 type CapturePacketsRequestObject struct {
 	Params CapturePacketsParams
 }
@@ -59958,6 +60849,12 @@ type StrictServerInterface interface {
 	// ForgetBackupKey Forget the remembered key of an sftp server
 	// (DELETE /tools/backup-key/{name})
 	ForgetBackupKey(ctx context.Context, request ForgetBackupKeyRequestObject) (ForgetBackupKeyResponseObject, error)
+	// StartBackupSignIn Begin the sign-in with a cloud service that stores copies
+	// (POST /tools/backup-sign-in)
+	StartBackupSignIn(ctx context.Context, request StartBackupSignInRequestObject) (StartBackupSignInResponseObject, error)
+	// FinishBackupSignIn Look whether the sign-in is complete, and put it in the draft
+	// (POST /tools/backup-sign-in/finish)
+	FinishBackupSignIn(ctx context.Context, request FinishBackupSignInRequestObject) (FinishBackupSignInResponseObject, error)
 	// CapturePackets Record packets on an interface
 	// (GET /tools/capture)
 	CapturePackets(ctx context.Context, request CapturePacketsRequestObject) (CapturePacketsResponseObject, error)
@@ -64385,6 +65282,68 @@ func (sh *strictHandler) ForgetBackupKey(w http.ResponseWriter, r *http.Request,
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(ForgetBackupKeyResponseObject); ok {
 		if err := validResponse.VisitForgetBackupKeyResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// StartBackupSignIn operation middleware
+func (sh *strictHandler) StartBackupSignIn(w http.ResponseWriter, r *http.Request) {
+	var request StartBackupSignInRequestObject
+
+	var body StartBackupSignInJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.StartBackupSignIn(ctx, request.(StartBackupSignInRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "StartBackupSignIn")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(StartBackupSignInResponseObject); ok {
+		if err := validResponse.VisitStartBackupSignInResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// FinishBackupSignIn operation middleware
+func (sh *strictHandler) FinishBackupSignIn(w http.ResponseWriter, r *http.Request) {
+	var request FinishBackupSignInRequestObject
+
+	var body FinishBackupSignInJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.FinishBackupSignIn(ctx, request.(FinishBackupSignInRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "FinishBackupSignIn")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(FinishBackupSignInResponseObject); ok {
+		if err := validResponse.VisitFinishBackupSignInResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {

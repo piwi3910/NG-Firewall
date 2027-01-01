@@ -9,7 +9,6 @@ import (
 	"os"
 	"path/filepath"
 	"slices"
-	"strings"
 	"sync"
 	"sync/atomic"
 	"time"
@@ -19,6 +18,7 @@ import (
 	"github.com/piwi3910/NG-Firewall/internal/decrypt"
 	"github.com/piwi3910/NG-Firewall/internal/events"
 	"github.com/piwi3910/NG-Firewall/internal/model"
+	"github.com/piwi3910/NG-Firewall/internal/search"
 )
 
 const (
@@ -257,11 +257,11 @@ func (l *Log) owner(c Conn) (owner, bool) {
 	return owner{}, false
 }
 
-func has(e api.Event, s string) bool {
+func has(e api.Event, t search.Term) bool {
 	for _, v := range []string{model.Str(e.Policy), model.Str(e.Source), model.Str(e.Destination), model.Str(e.Signature), model.Str(e.SignatureId),
 		model.Str(e.Category), model.Str(e.Protocol), model.Str(e.Application), model.Str(e.App), model.Str(e.In), model.Str(e.Out), action(e), model.Str(e.Event), model.Str(e.Name), model.Str(e.Text),
 		model.Str(e.ServerName), model.Str(e.Url), model.Str(e.Service), model.Str(e.Request), model.Str(e.Reference), result(e), model.Str(e.List), model.Str(e.Keyword), model.Str(e.Site), model.Str(e.Device), model.Str(e.DeviceName), model.Str(e.User), number(e.DestinationPort), number(e.SourcePort)} {
-		if strings.Contains(strings.ToLower(v), s) {
+		if t.In(v) {
 			return true
 		}
 	}
