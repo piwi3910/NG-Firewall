@@ -94,6 +94,25 @@ func TestWorkingOnAManagedFirewall(t *testing.T) {
 	}
 	there.do("DELETE", "/config/draft", local, "", 200)
 
+	// Only the firewall where somebody signed in opens one, also for a viewer there.
+	hub.do("GET", api+"/terminal", admin, "", 403)
+	q, _ := http.NewRequestWithContext(t.Context(), "GET", hs.URL+"/api/v1"+api+"/terminal", nil)
+	q.Header = http.Header{"Authorization": {"Bearer " + admin}, "Connection": {"Upgrade"}, "Upgrade": {"websocket"}, "Sec-Websocket-Version": {"13"}, "Sec-Websocket-Key": {"AAAAAAAAAAAAAAAAAAAAAA=="}}
+	if a, err := http.DefaultClient.Do(q); err != nil {
+		t.Error(err)
+	} else if a.Body.Close(); a.StatusCode != 403 {
+		t.Errorf("a managed firewall opened a terminal by itself: %d", a.StatusCode)
+	}
+	z, _, err := dialTerminal(t, hs.URL, "?firewall=b", eye, hs.URL)
+	if err != nil {
+		t.Fatal(err)
+	}
+	z.until("b> ")
+	z.kind("configure\r")
+	z.until("b# ")
+	z.kind("set address from-eye type static value 192.0.2.10\r")
+	z.until("Your role does not allow this")
+
 	if s := hub.do("GET", api+"/session", admin, "", 200); s["username"] != "admin (central)" || s["role"] != "admin" {
 		t.Errorf("session: %v", s)
 	}

@@ -160,6 +160,38 @@ func TestTerminal(t *testing.T) {
 	v.kind("show address\r")
 	v.until("Sign in first")
 	v.closed(websocket.StatusPolicyViolation)
+	// A token has no more rights than it was given, and its terminal ends with it.
+	made := net.do("POST", "/users/ann/tokens", ann, `{"name":"look","role":"viewer"}`, 200)["token"].(string)
+	conn, _, err := websocket.Dial(t.Context(), h.URL+"/api/v1/terminal", &websocket.DialOptions{HTTPHeader: http.Header{"Authorization": {"Bearer " + made}}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = conn.CloseNow() }()
+	k := &typist{t: t, conn: conn}
+	k.until("> ")
+	k.kind("configure\r")
+	k.until("# ")
+	k.kind("set address x type static value 192.0.2.8\r")
+	k.until("Your role does not allow this")
+	// Nor does one outlive the role of its user.
+	w, _, err := dial(sign("vic"), h.URL)
+	if err != nil {
+		t.Fatal(err)
+	}
+	w.until("> ")
+	net.do("DELETE", "/users/ann/tokens/look", ann, "", 204)
+	if err := s.engine.EditUsers(func(u *[]api.User) error {
+		for i := range *u {
+			if (*u)[i].Name == "vic" {
+				(*u)[i].Role = model.Ptr(api.RoleUpdater)
+			}
+		}
+		return nil
+	}); err != nil {
+		t.Fatal(err)
+	}
+	k.closed(websocket.StatusPolicyViolation)
+	w.closed(websocket.StatusPolicyViolation)
 	found := false
 	for _, e := range s.audit.Read(100, time.Time{}, "ann") {
 		found = found || e.Action == "Open a terminal" && e.Ok
