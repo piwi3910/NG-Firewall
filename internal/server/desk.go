@@ -11,7 +11,7 @@ import (
 	"time"
 
 	"github.com/piwi3910/NG-Firewall/internal/api"
-	"github.com/piwi3910/NG-Firewall/internal/cluster"
+	"github.com/piwi3910/NG-Firewall/internal/model"
 	"github.com/piwi3910/NG-Firewall/internal/store"
 )
 
@@ -24,7 +24,8 @@ const (
 )
 
 // desks remembers how each person arranged the web interface, next to the
-// configuration. The first member of a cluster can replace the file at any time, so it is read for each request.
+// configuration. Each member of a cluster has its own file, because a copy from
+// the first one would undo what people arranged on the other.
 type desks struct {
 	mu   sync.Mutex
 	path string
@@ -68,7 +69,7 @@ func (d *desks) set(name string, desk api.Desk, now time.Time) error {
 	return store.WriteJSON(d.path, all)
 }
 
-func newDesks(dir string) *desks { return &desks{path: filepath.Join(dir, cluster.DesksFile)} }
+func newDesks(dir string) *desks { return &desks{path: filepath.Join(dir, "desks.json")} }
 
 // GetDesk returns the dashboards of the person who asks.
 func (s *Server) GetDesk(ctx context.Context, _ api.GetDeskRequestObject) (api.GetDeskResponseObject, error) {
@@ -83,6 +84,12 @@ func (s *Server) GetDesk(ctx context.Context, _ api.GetDeskRequestObject) (api.G
 
 // SetDesk saves the dashboards of the person who asks.
 func (s *Server) SetDesk(ctx context.Context, r api.SetDeskRequestObject) (api.SetDeskResponseObject, error) {
+	for _, d := range model.List(r.Body.Dashboards) {
+		// The decoder does not ask for it, and the web interface can't draw a dashboard without.
+		if d.Cards == nil || d.Id == "" {
+			return nil, fail(http.StatusBadRequest, "A dashboard needs an id and a list of cards, which can be empty")
+		}
+	}
 	if err := s.desks.set(from(ctx).Name, *r.Body, time.Now()); err != nil {
 		return nil, err
 	}

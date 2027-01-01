@@ -82,8 +82,12 @@ func FirstIPv6(i api.Interface) netip.Addr {
 	return netip.Addr{}
 }
 
-// FirstIPv4 returns the first fixed IPv4 address of i.
+// FirstIPv4 returns the first fixed IPv4 address of i. With DHCP there is none:
+// those that are set there only come on top of the one from the server.
 func FirstIPv4(i api.Interface) netip.Addr {
+	if i.Mode == api.InterfaceModeDhcp {
+		return netip.Addr{}
+	}
 	for _, a := range List(i.Addresses) {
 		if p, err := netip.ParsePrefix(a); err == nil && p.Addr().Is4() {
 			return p.Addr()
