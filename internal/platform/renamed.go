@@ -17,28 +17,25 @@ import (
 func moveVolumes(dir string, entries []model.Renamed) error {
 	var errs []error
 	aside := map[string]string{} // new name to where its data waits
-	for _, r := range entries {
-		if r.Collection != "containers" || r.Shared != "" {
-			continue
-		}
-		wait := filepath.Join(dir, ".renamed-"+r.From)
-		if err := os.Rename(filepath.Join(dir, r.From), wait); err == nil {
-			aside[r.To] = wait
+	wait := func(name, to string) {
+		at := filepath.Join(dir, ".renamed-"+name)
+		if err := os.Rename(filepath.Join(dir, name), at); err == nil {
+			aside[to] = at
 		} else if !errors.Is(err, fs.ErrNotExist) {
 			errs = append(errs, err)
 		}
 	}
 	for _, r := range entries {
-		wait, ok := aside[r.To]
-		if !ok || r.Collection != "containers" {
+		if r.Collection != "containers" || r.Shared != "" {
 			continue
 		}
-		to := filepath.Join(dir, r.To)
-		if err := os.Rename(to, filepath.Join(dir, r.From)); err != nil && !errors.Is(err, fs.ErrNotExist) {
-			errs = append(errs, err)
-			continue
+		wait(r.From, r.To)
+		if free, ok := model.Freed(r.Collection, entries, r.To); ok {
+			wait(r.To, free)
 		}
-		errs = append(errs, os.Rename(wait, to))
+	}
+	for name, at := range aside {
+		errs = append(errs, os.Rename(at, filepath.Join(dir, name)))
 	}
 	return errors.Join(errs...)
 }

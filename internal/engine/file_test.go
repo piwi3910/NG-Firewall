@@ -175,8 +175,21 @@ func TestFromBeforeEntriesHadAUuid(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	// The header of the file explains them too.
 	e = open(t, dir, &fakeSystem{})
+	// Whoever edits the file next finds them there, and it is not written again without a reason.
+	p := filepath.Join(dir, ConfigFile)
+	b := must(os.ReadFile(p))
+	if !strings.Contains(string(b), "uuid "+*e.View().Zones[0].Uuid) {
+		t.Error("the file got no uuids")
+	}
+	b = append([]byte("# mine\n"), b...)
+	if err := os.WriteFile(p, b, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	e = open(t, dir, &fakeSystem{})
+	if got := must(os.ReadFile(p)); string(got) != string(b) {
+		t.Error("the file was written again")
+	}
 	d := e.Draft()
 	if h := must(e.History()); len(h) != 1 || len(d.Changes) != 1 || *d.Config.Zones[0].Uuid != *e.View().Zones[0].Uuid {
 		t.Errorf("%d versions, changes %+v", len(h), d.Changes)

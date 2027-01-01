@@ -163,6 +163,14 @@ func (m *Manager) Renamed(entries []model.Renamed) {
 	m.mu.Lock()
 	defer m.mu.Unlock()
 	if model.Move(m.state.Lines, "interfaces", entries) {
+		for name, r := range m.state.Lines {
+			for i := range r.Tests {
+				r.Tests[i].Interface = name
+			}
+			for i := range r.Outages {
+				r.Outages[i].Interface = name
+			}
+		}
 		m.save()
 	}
 }

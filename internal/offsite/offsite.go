@@ -137,7 +137,14 @@ func (m *Manager) identity() (ssh.Signer, error) {
 	return ssh.ParsePrivateKey([]byte(m.state.Key))
 }
 
+// hash tells whether the settings of a place are others. Its name does not matter.
 func hash(p api.BackupPlace) string {
+	p.Name = ""
+	return hashNamed(p)
+}
+
+// hashNamed is what versions before uuids remembered.
+func hashNamed(p api.BackupPlace) string {
 	p.Keep, p.Uuid = nil, nil
 	b, err := json.Marshal(p)
 	if err != nil {
@@ -173,6 +180,11 @@ func (m *Manager) look(ctx context.Context, now time.Time) {
 		if !slices.ContainsFunc(model.List(c.Backups), func(p api.BackupPlace) bool { return p.Name == n }) {
 			delete(m.state.Records, n)
 			forgot = true
+		}
+	}
+	for _, p := range active(model.Effective(c)) {
+		if r := m.state.Records[p.Name]; r != nil && r.Settings == hashNamed(p) {
+			r.Settings, forgot = hash(p), true
 		}
 	}
 	if forgot {

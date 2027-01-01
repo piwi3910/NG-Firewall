@@ -345,3 +345,15 @@ func TestUuidsTravelApart(t *testing.T) {
 		t.Error("the firewall got another uuid")
 	}
 }
+
+// A firewall that had an entry from before uuids, and the server it came from, both
+// come to the same one. So a new name right after the update is understood.
+func TestUuidsFromBeforeAgree(t *testing.T) {
+	c := written(t, shared+"address nas value 10.0.0.1")
+	model.Identify(&c)
+	edge := written(t, "address nas value 10.0.0.1")
+	model.Identify(&edge)
+	if a, b := *(*c.Central.Shared)[0].Config.Addresses[0].Uuid, *edge.Addresses[0].Uuid; a != b {
+		t.Errorf("%s at the server and %s at the firewall", a, b)
+	}
+}

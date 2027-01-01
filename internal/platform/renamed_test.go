@@ -37,4 +37,20 @@ func TestDataFollowsTheName(t *testing.T) {
 	}
 	is("wiki", "wiki")
 	is("docs", "docs")
+
+	// One takes the name of the other, and something is left where that goes.
+	put("old")
+	rs = []model.Renamed{{Collection: "containers", From: "wiki", To: "docs"}, {Collection: "containers", From: "docs", To: "old"}}
+	if err := moveVolumes(dir, rs); err != nil {
+		t.Fatal(err)
+	}
+	is("docs", "wiki")
+	is("old", "docs")
+	is("wiki", "old")
+	if err := moveVolumes(dir, model.Back(rs)); err != nil {
+		t.Fatal(err)
+	}
+	is("wiki", "wiki")
+	is("docs", "docs")
+	is("old", "old")
 }

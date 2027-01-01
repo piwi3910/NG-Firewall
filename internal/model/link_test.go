@@ -177,3 +177,77 @@ func TestSettingsSayWhatTheyName(t *testing.T) {
 
 // namesNothing are settings that are called like a list but do not name its entries.
 var namesNothing = map[string]bool{"addresses": true, "address": true, "certificate": true, "device": true, "app": true}
+
+func TestFindingsFollow(t *testing.T) {
+	to := func(n *schema.Node, name string) string {
+		if name == "web" && n.Refs[0] == "policies" || name == "out-side" && n.Refs[0] == "zones" {
+			return "new"
+		}
+		return name
+	}
+	for v, want := range map[string]string{
+		"unused/web":                          "unused/new",
+		"unused/web.inner":                    "unused/new.inner",
+		"unused/other":                        "unused/other",
+		"management-from-internet/out-side":   "management-from-internet/new",
+		"service-from-internet/dns-out-side":  "service-from-internet/dns-new",
+		"service-from-internet/snmp-out-side": "service-from-internet/snmp-new",
+		"unused-objects/web":                  "unused-objects/web",
+		"endless-token/web-x":                 "endless-token/web-x",
+		"two-factor":                          "two-factor",
+	} {
+		if got := findingOf(v, to); got != want {
+			t.Errorf("%s is %s, want %s", v, got, want)
+		}
+	}
+	if x, _ := listOf(schema.Root, map[string]any{}, "signIn.providers"); x == nil {
+		t.Error("there is no list signIn.providers")
+	}
+	// A service of the same name does not make it unclear.
+	old := linked(t)
+	old.Services = []api.Service{{Name: "web"}}
+	old.SecurityCheck = &api.SecurityCheck{Accepted: &[]api.AcceptedFinding{{Finding: "unused/web"}}}
+	c := Clone(old)
+	c.Policies[0].Name = "surf"
+	Link(old, &c)
+	if f := (*c.SecurityCheck.Accepted)[0].Finding; f != "unused/surf" {
+		t.Error(f)
+	}
+}
+
+func TestBeginningsOfNamesStay(t *testing.T) {
+	old := linked(t)
+	(*old.NotificationRules)[0].Log = Ptr(`from:inside* from:inside -from:"inside*" to:inside`)
+	c := Clone(old)
+	c.Zones[0].Name = "lan"
+	Link(old, &c)
+	if s := Str((*c.NotificationRules)[0].Log); s != `from:inside* from:lan -from:"inside*" to:lan` {
+		t.Error(s)
+	}
+}
+
+func TestMove(t *testing.T) {
+	r := func(from, to string) Renamed { return Renamed{Collection: "addresses", From: from, To: to} }
+	for _, x := range []struct {
+		rs         []Renamed
+		have, want map[string]string
+	}{
+		{[]Renamed{r("a", "b")}, map[string]string{"a": "A", "b": "B", "x": "X"}, map[string]string{"b": "A", "a": "B", "x": "X"}},
+		{[]Renamed{r("a", "b")}, map[string]string{"b": "B"}, map[string]string{"a": "B"}},
+		{[]Renamed{r("a", "b"), r("b", "a")}, map[string]string{"a": "A", "b": "B"}, map[string]string{"a": "B", "b": "A"}},
+		{[]Renamed{r("a", "b"), r("b", "c")}, map[string]string{"a": "A", "b": "B", "c": "C"}, map[string]string{"a": "C", "b": "A", "c": "B"}},
+	} {
+		m := map[string]string{}
+		for k, v := range x.have {
+			m[k] = v
+		}
+		Move(m, "addresses", x.rs)
+		if !reflect.DeepEqual(m, x.want) {
+			t.Errorf("%v: %v, want %v", x.have, m, x.want)
+		}
+		Move(m, "addresses", Back(x.rs))
+		if !reflect.DeepEqual(m, x.have) {
+			t.Errorf("back: %v, want %v", m, x.have)
+		}
+	}
+}

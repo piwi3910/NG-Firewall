@@ -155,3 +155,31 @@ func TestReplace(t *testing.T) {
 		}
 	}
 }
+
+func TestReplaceWhereAHostStands(t *testing.T) {
+	c := namedConfig()
+	c.Addresses = append(c.Addresses, api.Address{Name: "new", Type: api.AddressTypeStatic, Values: &[]string{"10.9.9.9"}})
+	c.SshServers = &[]api.SshServer{{Name: "s", Address: "gw"}, {Name: "t", Address: "branch"}}
+	got, err := ReplaceEntry(c, "", "addresses", "gw", "new")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if s := *got.SshServers; s[0].Address != "new" || s[1].Address != "branch" {
+		t.Errorf("%+v", s)
+	}
+}
+
+func TestReplaceInSharedConfigurations(t *testing.T) {
+	c := linked(t)
+	*c.Subnets = append(*c.Subnets, api.Subnet{Name: "desk", Prefix: "10.2.0.0/16"})
+	if s := used(t, c, "", "subnets", "lab"); s != "central shared sites config policies p sources" {
+		t.Errorf("used in %s", s)
+	}
+	got, err := ReplaceEntry(c, "", "subnets", "lab", "desk")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if s := List((*got.Central.Shared)[0].Config.Policies[0].Sources); strings.Join(s, " ") != "nas desk" {
+		t.Errorf("sources %v", s)
+	}
+}
