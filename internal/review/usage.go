@@ -87,7 +87,7 @@ func (u *Usage) Entered(c model.Config) {
 	now := u.now()
 	here := map[string]string{}
 	for _, p := range model.WithSets(c).Policies {
-		p.Description, p.Log, p.LogKeyword = nil, nil, nil
+		p.Description, p.Log, p.LogKeyword, p.Uuid = nil, nil, nil, nil
 		name := p.Name
 		p.Name = ""
 		b, _ := json.Marshal(p)

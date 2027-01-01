@@ -245,6 +245,7 @@ export function Sdwan() {
           name={leaving.name}
           noun={leaving.list.noun}
           onClose={() => setLeaving(null)}
+          onReplaced={() => asked?.onDone()}
           onRemove={() => changeList(leaving.list, (l) => l.filter((x) => x.name !== leaving.name)).then(() => asked?.onDone())}
         />
       )}

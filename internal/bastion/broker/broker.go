@@ -103,6 +103,20 @@ func (b *Broker) Use(config func() model.Config, a *auth.Auth, l *audit.Log) {
 // Prepare is part of engine.Follower.
 func (b *Broker) Prepare(model.Config) error { return nil }
 
+// Renamed keeps the key of a server that gets another name.
+func (b *Broker) Renamed(entries []model.Renamed) {
+	b.mu.Lock()
+	defer b.mu.Unlock()
+	if b.state.Known == nil {
+		_ = store.ReadJSON(b.path, &b.state) // the bastion is off
+	}
+	if model.Move(b.state.Known, "sshServers", entries) {
+		if err := store.WriteJSON(b.path, b.state); err != nil {
+			slog.Error("remembering the keys of SSH servers", "error", err)
+		}
+	}
+}
+
 // Running starts or stops listening. It is part of engine.Follower.
 func (b *Broker) Running(c model.Config) {
 	_, on := model.Bastion(c)

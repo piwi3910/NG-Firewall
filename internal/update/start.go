@@ -169,16 +169,22 @@ func Boot() error {
 // readable makes sure that this version understands the configuration. If a
 // newer version wrote it, the last one of this system comes back.
 func readable(system string) error {
-	out, err := exec.Command("/usr/sbin/ngfwd", "-check", "-state", configDir).CombinedOutput()
-	if err == nil {
-		return nil
+	back, err := readableAt("/", configDir, savedDir(system))
+	if !back || err != nil {
+		return err
 	}
-	slog.Warn("this version cannot read the configuration", "error", err, "output", string(out))
-	back, err := restoreConfig(system)
-	if back {
-		slog.Warn("the configuration from before the update is back")
+	return settle(configDir)
+}
+
+func readableAt(root, dir, saved string) (back bool, err error) {
+	if err = understands(root, dir); err == nil {
+		return false, nil
 	}
-	return err
+	slog.Warn("this version cannot read the configuration", "error", err)
+	if back, err = restoreFrom(saved, dir); back {
+		slog.Warn("the newest configuration that it can read is back")
+	}
+	return back, err
 }
 
 // undo cleans up after a trial that did not end well.

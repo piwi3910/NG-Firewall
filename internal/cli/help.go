@@ -302,6 +302,7 @@ var configuration = []command{
 	{word: "delete", help: "Remove a setting", args: (*CLI).pathOptions},
 	{word: "move", help: "Change the order of policies or NAT rules", args: (*CLI).moveOptions},
 	{word: "rename", help: "Give an entry another name, also everywhere it is used", args: (*CLI).renameOptions},
+	{word: "replace", help: "Delete an entry, and use another one wherever it was used", args: (*CLI).renameOptions},
 	{word: "references", help: "Show where an entry is used", args: (*CLI).renameOptions},
 	{word: "show", help: "Show the draft, all or a part of it. Add | compare or | set", args: (*CLI).pathOptions},
 	{word: "commit", help: "Use the draft, and go back after 5 minutes unless confirmed", next: commitWords},

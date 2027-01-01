@@ -2,7 +2,7 @@ import { useQuery } from "@tanstack/react-query";
 import { List, type LucideIcon, Search, Smartphone } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { useNavigate } from "react-router";
-import { client, take, useDraft } from "./api";
+import { client, take, textOf, useDraft } from "./api";
 import { live } from "./scope";
 import { mapPage } from "./pages/found";
 import { logPage, word } from "./search";
@@ -57,7 +57,7 @@ export function Find({ places, recent, onClose }: { places: Place[]; /** Where o
         if (!listed(list)) continue;
         for (const x of list) {
           const name = nameOf(x);
-          const n = name && rank(words, name, JSON.stringify(Object.values(x)));
+          const n = name && rank(words, name, textOf(x));
           if (n) found.push({ n, key: `${section}:${name}`, icon: p.icon, label: name, about: [p.label, x.description].filter(Boolean).join(" · "), to: `${p.to}?${new URLSearchParams({ open: `${section}:${name}` })}` });
         }
       }

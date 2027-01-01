@@ -495,3 +495,70 @@ func TestSharedPolicyWithASharedApp(t *testing.T) {
 		return len(c.Policies) == 1 && slices.ContainsFunc(model.List(c.Apps), func(x api.App) bool { return x.Name == "erp" && x.Domains[0] == "old.example" })
 	})
 }
+
+// An entry that the server gives another name is still the same one on the firewalls,
+// also for what they have themselves.
+func TestNewNameOnTheServer(t *testing.T) {
+	hub, _ := newHub(t)
+	a := start(t, t.TempDir(), &machine{})
+	a.join(hub, "a")
+	hub.set("central shared all all config address nas value 10.0.0.1", "central shared soft all on-conflict local config address tv value 10.0.0.2")
+	eventually(t, "the addresses", func() bool { return len(a.config().Addresses) == 2 })
+	a.kept()
+	a.set("address both type group member nas member tv")
+	d := hub.engine.Draft()
+	for i := range *d.Config.Central.Shared {
+		(*(*d.Config.Central.Shared)[i].Config).Addresses[0].Name += "-box"
+	}
+	d, err := hub.engine.SetDraft(d.Revision, d.Config)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := hub.engine.Commit(t.Context(), "ann", d.Revision, "", 0); err != nil {
+		t.Fatal(err)
+	}
+	members := func() string {
+		for _, x := range a.config().Addresses {
+			if x.Name == "both" {
+				return strings.Join(model.List(x.Members), " ")
+			}
+		}
+		return ""
+	}
+	eventually(t, "the new names", func() bool { return members() == "nas-box tv-box" })
+	a.kept()
+	if n := len(a.config().Addresses); n != 3 {
+		t.Errorf("%d addresses", n)
+	}
+	eventually(t, "in sync", func() bool { return hub.Status().Firewalls[0].InSync })
+}
+
+// A firewall can have got an entry while its software did not know uuids, and then
+// made one of its own. It takes the one of the server before a new name comes.
+func TestFirewallTakesTheUuidsOfTheServer(t *testing.T) {
+	hub, _ := newHub(t)
+	a := start(t, t.TempDir(), &machine{})
+	a.join(hub, "a")
+	hub.set("central shared all all config address nas value 10.0.0.1")
+	eventually(t, "the address", func() bool { return len(a.config().Addresses) == 1 })
+	a.kept()
+	want := *a.config().Addresses[0].Uuid
+	// As if an update had just given it another one.
+	m := a.Manager
+	_, err := a.engine.Change(t.Context(), "test", "", 0, func(c *model.Config) error {
+		c.Addresses[0].Uuid, c.System.Hostname = model.Ptr("11111111-1111-4111-8111-111111111111"), "other"
+		return nil
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	cl := m.client
+	cl.mu.Lock()
+	cl.heldB.EnforcedIDs = nil
+	for i := range cl.saved.Records {
+		cl.saved.Records[i].Digest = cl.heldB.digest() // as earlier software wrote it
+	}
+	cl.mu.Unlock()
+	hub.set("system hostname hub2") // it asks again
+	eventually(t, "the uuid", func() bool { return *a.config().Addresses[0].Uuid == want })
+}

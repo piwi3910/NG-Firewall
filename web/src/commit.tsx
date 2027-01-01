@@ -4,8 +4,8 @@ import { type Change, type Problem, client, take, useAction, useRights, useStatu
 import { useSecurityCheck } from "./pages/securitycheck";
 import { Button, Check, Dialog, Notice, when } from "./ui";
 
-const signs = { added: "+", removed: "−", changed: "~", moved: "↕" };
-const colors = { added: "text-good", removed: "text-bad", changed: "text-warn", moved: "text-warn" };
+const signs = { added: "+", removed: "−", changed: "~", renamed: "~", moved: "↕" };
+const colors = { added: "text-good", removed: "text-bad", changed: "text-warn", renamed: "text-warn", moved: "text-warn" };
 
 export function Changes({ list, none }: { list: Change[]; none: string }) {
   if (list.length === 0) return <p className="text-soft">{none}</p>;
@@ -23,6 +23,7 @@ export function Changes({ list, none }: { list: Change[]; none: string }) {
                 {c.before !== undefined && <del className="text-soft">{c.before}</del>}
                 {c.before !== undefined && c.after !== undefined && " → "}
                 {c.after}
+                {c.kind === "renamed" && <span className="text-soft"> (new name, also everywhere it is used)</span>}
               </p>
             )}
           </div>

@@ -197,3 +197,12 @@ func TestNext(t *testing.T) {
 		t.Errorf("the usual time is %s, want one in the night", got)
 	}
 }
+
+func TestResultsFollowTheName(t *testing.T) {
+	m := New(filepath.Join(t.TempDir(), "lines.json"), func() model.Config { return model.Config{} })
+	m.state.Lines["ppp0"] = &record{Tests: []api.SpeedTest{{Interface: "ppp0"}}, Outages: []api.LineOutage{{Interface: "ppp0"}}}
+	m.Renamed([]model.Renamed{{Collection: "interfaces", From: "ppp0", To: "fibre"}})
+	if r := m.state.Lines["fibre"]; r == nil || r.Tests[0].Interface != "fibre" || r.Outages[0].Interface != "fibre" {
+		t.Errorf("%+v", r)
+	}
+}

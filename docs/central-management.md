@@ -43,6 +43,9 @@ interface. Both sides remember the key of the other.
   local ones in every part. What the firewall had itself is kept, and comes back
   when the server no longer sets it. Only if you choose `on-conflict local` for a
   shared configuration does it fill gaps and nothing more.
+- **New names follow.** When the server renames something that it shares, what the
+  firewalls themselves have for it, such as a policy of their own, uses the new
+  name too. On a firewall with older software, change those names yourself.
 - **What is global** shows on the firewall itself: in the web interface at each
   entry and on top of each page, and on the command line as a comment in `show`
   and in `show central`. Both also say what a global setting replaced.
