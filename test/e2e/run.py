@@ -5133,6 +5133,13 @@ def t_dns_filter():
         wait(lambda: ask("ads.example") == "0.0.0.0", "the list", 60)
         assert ask("shop.example") == "9.9.9.2" and ask("nas.home.arpa") == "192.168.1.10"
         assert ask("ads.example", "guest", "192.168.20.1") == "0.0.0.0"
+        # Two addresses at one port, and the first is not the one that answers go out from.
+        for x in ("del 192.168.20.1/24", "add 192.168.20.9/32", "add 192.168.20.1/24"):
+            sh(f"ip addr {x} dev guest20", "fw")
+        try:
+            assert (ask("ads.example", "guest", "192.168.20.1"), ask("ads.example", "guest", "192.168.20.9")) == ("0.0.0.0", "0.0.0.0")
+        finally:
+            sh("ip addr del 192.168.20.9/32 dev guest20", "fw")
         assert sh("dig +time=1 +tries=1 -p 5300 @192.168.1.1 shop.example", "lan", check=False).returncode, "the filter answers on its own port"
         # Policies to the firewall still count, and a group sees its own devices.
         def g(c):

@@ -11,7 +11,7 @@ through it goes on.
 
     1. **Network › SD-WAN**: **Add line** for each internet connection, and **Add quality** for traffic with special needs.
     2. **Settings** on the same page: choose the **Lines for all other traffic**.
-    3. **Policies and objects › Policies**: **Add policy** with the part **Way out**, the lines in their order, and the quality.
+    3. **Policies and objects › Policies**: **Add policy** with the part **Policy routing**, the lines in their order, and the quality.
 
     ![Lines and quality](images/gui/sd-wan/sdwan.png)
 

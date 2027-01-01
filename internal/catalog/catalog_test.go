@@ -48,7 +48,7 @@ func mustInstall(t *testing.T, c *model.Config, app string, r api.InstallRequest
 func TestEveryAppIsComplete(t *testing.T) {
 	pinned := regexp.MustCompile(`^(docker\.io|ghcr\.io|quay\.io)/[^:]+:[^:@]+@sha256:[0-9a-f]{64}$`)
 	c := engine.FirstConfig([]string{"eth0", "eth1"})
-	for _, a := range All {
+	for _, a := range All() {
 		if a.Title == "" || a.About == "" || a.License == "" || a.Source == "" || a.Website == "" || len(a.Ports) == 0 || a.System == nil && a.Parts[0].Name != "" {
 			t.Errorf("%s misses something", a.Name)
 		}
@@ -63,9 +63,6 @@ func TestEveryAppIsComplete(t *testing.T) {
 		for _, p := range a.Parts {
 			if !pinned.MatchString(p.Image) {
 				t.Errorf("%s: the image %s can change by itself", a.Name, p.Image)
-			}
-			if _, tag := split(p.Image); !regexp.MustCompile("^(?:"+p.Tags+")$").MatchString(tag) || p.Tags == "" {
-				t.Errorf("%s: the tag %s does not match %s", a.Name, tag, p.Tags)
 			}
 			if p.MemoryMb == 0 {
 				t.Errorf("%s has no limit for its memory", a.Name)
@@ -142,9 +139,16 @@ func TestPartsFindEachOther(t *testing.T) {
 	if err := Update(&c, "wifi"); err != nil || len(model.Diff(before, c)) > 0 {
 		t.Errorf("update: %v %+v", err, model.Diff(before, c))
 	}
-	if f := Allows(l[0], "db"); f == nil || f("9.0.0") || !f("8.0.99") {
-		t.Error("the database could get another major version")
+	unifi, _ := Find("unifi")
+	mongo := unifi.Parts[1].Image
+	name, _, _ := strings.Cut(mongo, ":")
+	for image, want := range map[string][2]any{mongo: {"", true}, name + ":8.0.1": {mongo, true}, strings.Split(mongo, "@")[0] + "@sha256:" + strings.Repeat("0", 64): {mongo, true},
+		name + ":99.0.0": {"", true}, name + ":latest": {"", false}, "docker.io/me/mongo:8.0.1": {"", false}} {
+		if next, known := Newest(l[0], "db", image); next != want[0] || known != want[1] {
+			t.Errorf("%s: %q %v", image, next, known)
+		}
 	}
+
 }
 
 // Apps from before pods have a container for each part.
@@ -247,7 +251,7 @@ func TestPublish(t *testing.T) {
 	}) {
 		t.Errorf("left: %+v", d)
 	}
-	for _, a := range All {
+	for _, a := range All() {
 		if _, _, err := a.web(); err != nil && a.Web != "" {
 			t.Errorf("%s cannot be published: %v", a.Name, err)
 		}
@@ -289,6 +293,16 @@ func TestUpdate(t *testing.T) {
 	x.Image = "docker.io/binwiederhier/ntfy:v2.9.0"
 	var s api.ContainerStatus
 	if Describe(&s, *x, c, nil); s.Newer == nil || *s.Web != "http://"+x.Address {
+		t.Errorf("%+v", s)
+	}
+	if err := Update(&c, "ntfy"); err != nil || (*c.Containers)[0].Image != now {
+		t.Errorf("%v %s", err, (*c.Containers)[0].Image)
+	}
+	// The same version, built again.
+	x = &(*c.Containers)[0]
+	x.Image = strings.Split(now, "@")[0] + "@sha256:" + strings.Repeat("0", 64)
+	s = api.ContainerStatus{}
+	if Describe(&s, *x, c, nil); s.Newer == nil || !strings.HasPrefix(*s.Newer, "newer build of ") {
 		t.Errorf("%+v", s)
 	}
 	if err := Update(&c, "ntfy"); err != nil || (*c.Containers)[0].Image != now {

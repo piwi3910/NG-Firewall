@@ -68,7 +68,8 @@ func (m *Manager) runMachines(ctx context.Context, c model.Config, before error)
 	if before != nil {
 		return
 	}
-	if len(on) == 0 {
+	// A restore only takes a moment, and KubeVirt needs minutes to go and come back.
+	if len(on) == 0 && !m.restoresMachine() {
 		if v.installed {
 			v.err = m.removeKubevirt(ctx)
 		}
@@ -80,6 +81,15 @@ func (m *Manager) runMachines(ctx context.Context, c model.Config, before error)
 func (m *Manager) keepMachines(ctx context.Context, c model.Config, can []api.VirtualMachine, names map[string]bool) error {
 	v := &m.virtual
 	v.installed = true
+	if there, leaving, _, err := m.client.kubevirt(ctx); err != nil {
+		return err
+	} else if leaving {
+		// What is applied now would go too. So the last one has to be away first.
+		v.setUp, v.applied, v.ready = time.Time{}, "", false
+		return nil
+	} else if !there {
+		v.setUp = time.Time{}
+	}
 	if time.Since(v.setUp) > repeat {
 		all, err := kubevirt(v.emulate)
 		if err != nil {
@@ -99,7 +109,7 @@ func (m *Manager) keepMachines(ctx context.Context, c model.Config, can []api.Vi
 	if v.pods, err = m.client.pods(ctx, kubevirtNamespace); err != nil {
 		return err
 	}
-	if v.ready, err = m.client.deployed(ctx); err != nil || !v.ready {
+	if _, _, v.ready, err = m.client.kubevirt(ctx); err != nil || !v.ready {
 		v.applied = ""
 		return err
 	}

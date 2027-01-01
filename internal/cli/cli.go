@@ -362,7 +362,7 @@ func (c *CLI) show(ctx context.Context, ws []string) error {
 			return err
 		}
 		c.table(func(w io.Writer) {
-			fmt.Fprintln(w, "INTERFACE\tLINK\tRECEIVED\tSENT\tADDRESSES")
+			fmt.Fprintln(w, "INTERFACE\tCARD\tLINK\tRECEIVED\tSENT\tADDRESSES")
 			for _, i := range s {
 				link := "down"
 				if i.Up {
@@ -371,7 +371,7 @@ func (c *CLI) show(ctx context.Context, ws []string) error {
 						link = fmt.Sprintf("%d Mbit/s", *i.SpeedMbps)
 					}
 				}
-				fmt.Fprintf(w, "%s\t%s\t%s\t%s\t%s\n", i.Name, link, size(i.RxBytes), size(i.TxBytes), strings.Join(i.Addresses, ", "))
+				fmt.Fprintf(w, "%s\t%s\t%s\t%s\t%s\t%s\n", i.Name, or(i.Card, "-"), link, size(i.RxBytes), size(i.TxBytes), strings.Join(i.Addresses, ", "))
 			}
 		})
 		for _, i := range s {

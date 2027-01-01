@@ -49,7 +49,7 @@ func (s *Server) UseAssistant(m *assistant.Manager) {
 		"modules":          {About: "Optional features, whether they run and what they use", Read: source(s.GetModules, api.GetModulesRequestObject{})},
 		"containers":       {About: "Containers of the administrator", Read: source(s.GetContainers, api.GetContainersRequestObject{})},
 		"virtual-machines": {About: "Virtual machines on the firewall, whether they run and what they use", Read: source(s.GetVirtualMachines, api.GetVirtualMachinesRequestObject{})},
-		"app-catalog":      {About: "Ready-made apps that can run as containers on the firewall", Read: source(s.GetContainerApps, api.GetContainerAppsRequestObject{})},
+		"app-catalog":      {About: "Ready-made apps that can run as containers on the firewall", Read: source(s.describeApps, api.GetContainerAppsRequestObject{})},
 		"ips":              {About: "Engines and signatures of intrusion prevention", Read: source(s.GetIpsStatus, api.GetIpsStatusRequestObject{})},
 		"acceleration":     {About: "Accelerated connections to other sites, and which sites take part", Read: source(s.GetAccelerationStatus, api.GetAccelerationStatusRequestObject{})},
 		"antivirus":        {About: "The malware scanner for downloads, and how much it found", Log: true, Read: source(s.GetAntivirusStatus, api.GetAntivirusStatusRequestObject{})},

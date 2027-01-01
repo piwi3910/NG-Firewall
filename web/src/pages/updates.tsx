@@ -111,7 +111,7 @@ function Parts({ parts, busy, may, onInstall }: { parts: Part[]; busy: boolean; 
                   </p>
                   <div className="flex flex-wrap gap-1.5">
                     {p.security && <Tag tone="warn">Security fixes</Tag>}
-                    <Tag>{p.restart ? "needs a restart" : { firewall: "usually no restart", "base-os": "needs a restart", module: "no restart", container: "restarts this container" }[p.kind]}</Tag>
+                    <Tag>{p.restart ? "needs a restart" : { firewall: "usually no restart", "base-os": "needs a restart", module: "no restart", catalog: "no restart", container: "restarts this container" }[p.kind]}</Tag>
                   </div>
                   {p.notes && <p className="text-xs whitespace-pre-line text-soft">{p.notes}</p>}
                   {p.packages && (
@@ -203,7 +203,7 @@ export function Updates() {
   const uploaded = s?.uploaded?.newer && s.uploaded.version !== online?.version ? s.uploaded : undefined;
   return (
     <>
-      <PageHead title="Updates" about="The firewall, its base OS, its modules and your containers each have updates of their own. If the firewall does not work with an update, what was there before returns by itself.">
+      <PageHead title="Updates" about="The firewall, its base OS, its modules, the app catalogue and your containers each have updates of their own. If the firewall does not work with an update, what was there before returns by itself.">
         <Button onClick={() => setReading(true)}>
           <Megaphone size={16} /> What is new
         </Button>
@@ -270,7 +270,7 @@ export function Updates() {
             may={(p) => (p.kind === "container" ? operate : manage)}
             onInstall={(p) => {
               if (p.kind === "container") container.mutate(p.name);
-              else install.mutate({ source: p.kind === "firewall" ? "online" : p.kind, name: p.kind === "module" ? p.name : undefined });
+              else install.mutate({ source: p.kind === "module" || p.kind === "base-os" ? p.kind : "online", name: p.kind === "module" ? p.name : undefined });
             }}
           />
         )}

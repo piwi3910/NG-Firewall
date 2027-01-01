@@ -14,13 +14,13 @@ You need an account with an API key at a service, or a server of your own.
 
 === "Web interface"
 
-    1. **AI gateway › Gateway**: choose **On**, and under **Where it is** the zones that may use it. The page then
+    1. **Protection › AI gateway**: choose **On**, and under **Where it is** the zones that may use it. The page then
        shows which of the next steps are missing.
-    2. **AI gateway › Providers**: press **Add provider** and enter the API key of your account.
-    3. **AI gateway › Models**: press **Add model**. Enter the name that programs ask for, and who answers.
-    4. **AI gateway › Who may use it**: press **Add profile**. Without further choices it lets everybody in those zones
+    2. **Protection › AI gateway › Providers**: press **Add provider** and enter the API key of your account.
+    3. **Protection › AI gateway › Models**: press **Add model**. Enter the name that programs ask for, and who answers.
+    4. **Protection › AI gateway › Who may use it**: press **Add profile**. Without further choices it lets everybody in those zones
        use all models.
-    5. Commit. The page **Gateway** then shows the addresses to enter in your programs, usually after one to two minutes.
+    5. Commit. The page then shows the addresses to enter in your programs, usually after one to two minutes.
 
     ![The page of the gateway](images/gui/ai-gateway/ai.png)
     ![Adding a provider](images/gui/ai-gateway/ai-providers+anthropic.png)
@@ -55,7 +55,7 @@ also when the service behind it speaks the other format.
 
 === "Web interface"
 
-    **AI gateway › AI usage** shows the cost, tokens and requests over time, by person or device, model and profile, and how much
+    **Protection › AI gateway › AI usage** shows the cost, tokens and requests over time, by person or device, model and profile, and how much
     of each budget is left. The card **AI usage** shows the cost on a [dashboard](dashboards.md).
 
     ![The page AI usage](images/gui/ai-gateway/ai-usage.png)
@@ -81,7 +81,7 @@ The firewall has to open these connections. So each device needs its
 
     1. **Protection › SSL inspection**: click **Make the certificate** and install it on the devices. Then choose
        **Check certificates only**, or open more if you like.
-    2. **AI gateway › Gateway**: under **Programs that are not set up**, choose **Through the gateway** for the
+    2. **Protection › AI gateway**: under **Programs that are not set up**, choose **Through the gateway** for the
        policy of these devices. In the policy itself it is the part **AI gateway**.
     3. Commit.
 
@@ -117,7 +117,7 @@ The first profile that fits decides, from top to bottom. If none fits, the gatew
 
 === "Web interface"
 
-    1. **AI gateway › Who may use it**: press **Add profile**.
+    1. **Protection › AI gateway › Who may use it**: press **Add profile**.
     2. Choose users, groups or devices, the models and the budget. Drag the profile above those it should come before.
 
     ![A profile with a budget](images/gui/ai-gateway/ai-profiles+children.png)
@@ -144,7 +144,7 @@ service then gets `[email 1]` instead of the address.
 
 === "Web interface"
 
-    1. **AI gateway › Who may use it**: edit the profile.
+    1. **Protection › AI gateway › Who may use it**: edit the profile.
     2. Under **Remove from requests**, choose what the services must not get.
 
     ![A profile that removes personal data](images/gui/ai-gateway/ai-profiles+careful.png)
@@ -169,9 +169,9 @@ A model can have several targets. The next one is used when the one before it fa
 
 === "Web interface"
 
-    1. **AI gateway › Providers**: add one of the type **Another one, or a server of your own**
+    1. **Protection › AI gateway › Providers**: add one of the type **Another one, or a server of your own**
        with its address.
-    2. **AI gateway › Models**: add both to **Answered by**, in the order you want. The names of the models at a server of
+    2. **Protection › AI gateway › Models**: add both to **Answered by**, in the order you want. The names of the models at a server of
        your own are suggested, if it needs no key and the provider is committed.
 
     ![A model with a second choice](images/gui/ai-gateway/ai-models+chat.png)
@@ -203,7 +203,7 @@ decides, from top to bottom. Without one, the model answers as usual. Rules can 
 
 === "Web interface"
 
-    1. **AI gateway › Routing rules**: press **Add rule**.
+    1. **Protection › AI gateway › Routing rules**: press **Add rule**.
     2. Choose when it counts, and under **Then** who answers, or that the gateway refuses. **More settings** has the length,
        the budget and how busy it is.
     3. Drag the rule above those it should come before, and commit.
@@ -232,9 +232,9 @@ with those of each class. This happens on the firewall. Nothing is sent anywhere
 
 === "Web interface"
 
-    1. **AI gateway › Prompt classes**: press **Add both** for two classes with examples, or **Add prompt class** for your own.
+    1. **Protection › AI gateway › Prompt classes**: press **Add both** for two classes with examples, or **Add prompt class** for your own.
     2. Commit. After a minute or two, **How well it works** shows whether the gateway can tell the examples apart.
-    3. **AI gateway › Routing rules**: choose the class under **What it is about**.
+    3. **Protection › AI gateway › Routing rules**: choose the class under **What it is about**.
 
     ![A prompt class with its examples](images/gui/ai-gateway/ai-classes+code.png)
     ![How well each class works](images/gui/ai-gateway/ai-classes.png)
@@ -265,8 +265,8 @@ them at one address of the firewall. Your keys stay there, and profiles say who 
 
 === "Web interface"
 
-    1. **AI gateway › Tool servers**: press **Add tool server**, and enter its address and key.
-    2. **AI gateway › Who may use it**: choose it under **Tool servers** in a profile. Nobody may use it before that.
+    1. **Protection › AI gateway › Tool servers**: press **Add tool server**, and enter its address and key.
+    2. **Protection › AI gateway › Who may use it**: choose it under **Tool servers** in a profile. Nobody may use it before that.
     3. Commit. **Connect your programs** shows what to enter in them.
 
     ![Adding a tool server](images/gui/ai-gateway/ai-tools+tickets.png)

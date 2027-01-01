@@ -13,14 +13,15 @@ import (
 
 // System is a virtual machine with a ready system in it.
 type System struct {
-	// Version is that of the system when it is installed. It updates itself.
-	Version string
+	// Version is that of the system when it is installed. It updates itself. This and the
+	// images come from the version of the app, not from what says how to run it.
+	Version string `json:"-"`
 	// Images are disk images by processor. Those without a SHA-256 are the newest of
 	// their version, so that a new machine does not begin with old bugs.
-	Images   map[string]Image
+	Images   map[string]Image `json:"-"`
 	Cpus     int
-	MemoryMb int `yaml:"memoryMb"`
-	DiskGb   int `yaml:"diskGb"`
+	MemoryMb int
+	DiskGb   int
 	Firmware api.VirtualMachineFirmware
 	// Login is who signs in to the system: needed, optional, or none for one that has
 	// no cloud-init.

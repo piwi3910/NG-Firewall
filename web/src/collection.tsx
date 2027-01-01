@@ -57,16 +57,20 @@ export type CollectionProps = {
   minor?: boolean;
   /** More about an entry, in its dialog. */
   note?: (item: Item) => ReactNode;
+  /** What the search finds an entry by, besides its settings. */
+  known?: (item: Item) => string | undefined;
   /** Another dialog for adding, instead of the form with all fields. It saves by itself. */
   adder?: (x: { config: Config; onClose: () => void; onDone: (name: string) => void }) => ReactNode;
   /** For fields that are not settings of the entry as they are. */
   convert?: { in: (item: Item, config: Config) => Item; out: (item: Item) => Item };
+  /** Changes in other places that saving an entry makes, by what its form said. */
+  also?: (config: Config, item: Item) => void;
 };
 
 const asIs = { in: (i: Item) => i, out: (i: Item) => i };
 
 /** A page that lists and edits one collection of the draft. */
-export function CollectionPage({ name, title, about, noun, keyField = "name", ordered, group, groups: kinds, ready, columns: all, fields, fresh, empty, part, children, minor, note, prefill, onPrefilled, adder, convert = asIs }: CollectionProps) {
+export function CollectionPage({ name, title, about, noun, keyField = "name", ordered, group, groups: kinds, ready, columns: all, fields, fresh, empty, part, children, minor, note, known, prefill, onPrefilled, adder, convert = asIs, also }: CollectionProps) {
   const draft = useDraft();
   const edit = useEdit();
   const { operate } = useRights();
@@ -108,6 +112,11 @@ export function CollectionPage({ name, title, about, noun, keyField = "name", or
   const { config, problems, changes } = draft.data;
   const items = listOf(config, name);
   const change = (f: (list: Item[]) => void) => edit.mutateAsync((c) => f(listOf(c, name, true)));
+  const insert = (item: Item) =>
+    edit.mutateAsync((c) => {
+      listOf(c, name, true).push(convert.out(item));
+      also?.(c, item);
+    });
   const move = (from: number, to: number) => {
     const same = items.flatMap((x, i) => (group?.(x) === group?.(items[from]!) ? i : []));
     setSaid(`${String(items[from]?.[keyField])} is now ${same.indexOf(to) + 1} of ${same.length}`);
@@ -123,11 +132,13 @@ export function CollectionPage({ name, title, about, noun, keyField = "name", or
   );
   const store = async (old: string, edited: Item) => {
     const item = convert.out(edited);
-    await change((l) => {
+    await edit.mutateAsync((c) => {
+      const l = listOf(c, name, true);
       const i = l.findIndex((x) => String(x[keyField]) === old);
       // A dialog opened from this one can have deleted it. Saving must not bring it back.
       if (i < 0) throw new Error(`The ${noun} ${old} does not exist any more. Close this and add it again if you still need it.`);
       l[i] = { ...item, [keyField]: l[i]![keyField] };
+      also?.(c, { ...edited, [keyField]: old });
     });
     if (item[keyField] !== old) await rename.mutateAsync({ collection: name, from: old, to: String(item[keyField]) });
   };
@@ -184,7 +195,7 @@ export function CollectionPage({ name, title, about, noun, keyField = "name", or
         taken={items.map((x) => String(x[keyField]))}
         onClose={() => making.onDone()}
         onSave={async (item) => {
-          await change((l) => void l.push(convert.out(item)));
+          await insert(item);
           // It may have become something else that the menu does not take.
           if (Object.entries(making.with ?? {}).every(([k, v]) => item[k] === v)) making.onDone(String(item[keyField]));
         }}
@@ -192,7 +203,7 @@ export function CollectionPage({ name, title, about, noun, keyField = "name", or
       document.body,
     );
   const words = search.trim().toLowerCase();
-  const found = items.flatMap((x, i) => (!words || textOf(x).toLowerCase().includes(words) ? i : []));
+  const found = items.flatMap((x, i) => (!words || `${textOf(x)} ${known?.(x) ?? ""}`.toLowerCase().includes(words) ? i : []));
   const titles = [...new Set([...Object.keys((!words && kinds) || {}), ...found.map((i) => group?.(items[i]!) ?? "")])];
   const groups = titles.map((title) => ({ title, of: found.filter((i) => (group?.(items[i]!) ?? "") === title) }));
   const standing = (ready?.of(config) ?? []).filter((x) => !words || textOf(x).toLowerCase().includes(words));
@@ -343,7 +354,7 @@ export function CollectionPage({ name, title, about, noun, keyField = "name", or
       {leaving && <Gone collection={name} name={leaving} noun={noun} onClose={() => setLeaving("")} onRemove={() => remove(leaving)} />}
       {open && open.at < 0 && adder && adder({ config, onClose: () => setOpen(null), onDone: () => setOpen(null) })}
       {open && open.at < 0 && !adder && (
-        <Editor title={`Add ${noun}`} fields={fields} initial={convert.in(open.item, config)} config={config} problems={problems} keyField={keyField} of={name} taken={items.map((x) => String(x[keyField]))} onClose={() => setOpen(null)} onSave={(edited) => change((l) => void l.push(convert.out(edited)))}>
+        <Editor title={`Add ${noun}`} fields={fields} initial={convert.in(open.item, config)} config={config} problems={problems} keyField={keyField} of={name} taken={items.map((x) => String(x[keyField]))} onClose={() => setOpen(null)} onSave={insert}>
           {note?.(open.item)}
         </Editor>
       )}

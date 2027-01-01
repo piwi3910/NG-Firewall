@@ -239,7 +239,7 @@ func Occupied(c Config, zone string, addr netip.Addr, protocol string, port int)
 	if tcp {
 		for _, l := range Listeners(c) {
 			if l.Zone == zone && l.Port == port && !l.Address.Is6() && (!l.Address.IsValid() || !addr.IsValid() || l.Address == addr) {
-				return "a policy with a server pool"
+				return "a policy with a load balancer"
 			}
 		}
 		if slices.Contains(authorityZones(c, port), zone) && (port == 80 || port == 443) {

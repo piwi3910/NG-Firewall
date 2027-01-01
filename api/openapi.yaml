@@ -2389,7 +2389,7 @@ paths:
       operationId: checkUpdates
       tags: [updates]
       summary: Look for newer versions now
-      description: Asks for releases of the firewall and its modules, packages of Debian, and images of containers. If that takes long, the answer says that it goes on
+      description: Asks for releases of the firewall and its modules, packages of Debian, the app catalogue, and images of containers. If that takes long, the answer says that it goes on
       responses:
         '200':
           description: Answer
@@ -2678,6 +2678,31 @@ paths:
               schema:
                 type: array
                 items: { $ref: '#/components/schemas/ContainerApp' }
+        default: { $ref: '#/components/responses/Error' }
+  /container-apps/refresh:
+    post:
+      operationId: refreshAppCatalog
+      tags: [status]
+      summary: Fetch the newest app catalogue now
+      description: The firewall also does this by itself when it looks for updates. What is installed stays as it is
+      responses:
+        '200':
+          description: Answer
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/AppCatalogStatus' }
+        default: { $ref: '#/components/responses/Error' }
+  /status/app-catalog:
+    get:
+      operationId: getAppCatalogStatus
+      tags: [status]
+      summary: How new the app catalogue is
+      responses:
+        '200':
+          description: Answer
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/AppCatalogStatus' }
         default: { $ref: '#/components/responses/Error' }
   /container-apps/{app}/install:
     post:
@@ -4164,6 +4189,7 @@ components:
         mac: { type: string }
         up: { type: boolean, description: Link is connected }
         kind: { $ref: '#/components/schemas/PortKind' }
+        card: { type: string, description: 'Maker and model of the network card in a few words, such as Intel I226-V. Its PCI or USB number when nobody knows the model. Left out for interfaces that are not a card' }
         speedMbps: { type: integer }
         addresses:
           type: array
@@ -5084,6 +5110,7 @@ components:
         mac: { type: string }
         up: { type: boolean }
         kind: { $ref: '#/components/schemas/PortKind' }
+        card: { type: string, description: 'Maker and model of the network card in a few words, such as Intel I226-V. Its PCI or USB number when nobody knows the model. Left out for interfaces that are not a card' }
         megabits: { type: integer, description: Speed of the link in Mbit/s }
         halfDuplex: { type: boolean, description: 'It cannot send and receive at the same time, which is nearly always a fault' }
         vendor: { type: string }
@@ -5373,7 +5400,7 @@ components:
         inUse: { type: boolean, description: The container is in the running configuration or in the draft }
     ContainerApp:
       type: object
-      required: [name, title, category, about, website, license, source, terms, after, version, memoryMb, ports, settings, machine, hasWeb]
+      required: [name, title, category, about, website, license, source, terms, after, version, memoryMb, ports, settings, versions, machine, hasWeb]
       properties:
         name: { type: string }
         title: { type: string }
@@ -5393,10 +5420,33 @@ components:
         settings:
           type: array
           items: { $ref: '#/components/schemas/AppSetting' }
+        docs: { type: string, description: Web address of its documentation }
+        code: { type: string, description: Web address of its source code }
+        logo: { type: string, description: 'Logo as a data address. Missing if its makers do not allow that we use it' }
+        versions:
+          type: array
+          description: Versions to choose from, newest first
+          items: { $ref: '#/components/schemas/AppVersion' }
         machine: { type: boolean, description: It is a virtual machine and not a container }
         hasWeb: { type: boolean, description: It has a web page that can be published }
         problem: { type: string, description: Why it cannot run on this firewall }
         warning: { type: string, description: What could go wrong on this firewall }
+    AppVersion:
+      type: object
+      required: [version]
+      properties:
+        version: { type: string }
+        notes: { type: string, description: Web address of what is new in it }
+        added: { type: string, description: 'Day the catalogue got it, such as 2027-01-01' }
+        tested: { type: string, description: 'For an app that installs its newest version itself, the one that was tried' }
+    AppCatalogStatus:
+      type: object
+      required: [built, leftOut]
+      properties:
+        built: { type: string, format: date-time, description: When this catalogue was made }
+        checked: { type: string, format: date-time, description: When the firewall last asked for a newer one }
+        error: { type: string, description: Why that did not work. The catalogue from before stays in use }
+        leftOut: { type: array, items: { type: string }, description: Apps that need a newer version of the firewall }
     AppTerms:
       type: object
       required: [title, url]
@@ -5417,6 +5467,7 @@ components:
       type: object
       properties:
         name: { type: string, description: Name of the container. Empty means the name of the app }
+        version: { type: string, description: One of the versions in the catalogue. Empty means the newest }
         firewallAddress: { type: boolean, description: 'Open it at the addresses that the firewall has already. The app stays in its own network, and the firewall forwards its ports from the zones in from. Not for virtual machines' }
         interface:
           type: string
@@ -5925,8 +5976,8 @@ components:
       properties:
         kind:
           type: string
-          enum: [firewall, base-os, module, container]
-          description: 'The firewall itself, Debian with the kernel, a module such as the DNS filter, or a container of the user'
+          enum: [firewall, base-os, module, catalog, container]
+          description: 'The firewall itself, Debian with the kernel, a module such as the DNS filter, the app catalogue, which is renewed by itself, or a container of the user'
         name: { type: string, description: 'Such as dns-filter, or the name of a container' }
         title: { type: string }
         version: { type: string, description: What runs now }
@@ -6144,6 +6195,12 @@ components:
           x-cli-key: name
           description: Inside servers that share work. Policies send traffic to them through the reverse proxy and load balancer
           items: { $ref: '#/components/schemas/ServerPool' }
+        reverseProxies:
+          type: array
+          x-cli-name: reverse-proxy
+          x-cli-key: name
+          description: How the firewall answers for websites inside, such as the host names and the certificate. Several policies can send visitors through the same one
+          items: { $ref: '#/components/schemas/ReverseProxy' }
         networkTranslations:
           type: array
           x-cli-name: network-translation
@@ -7936,6 +7993,7 @@ components:
         address: { type: string, x-ref: [addresses], x-object: address, description: Inside IPv4 or IPv6 address to forward to }
         port: { type: string, description: 'Port at the address, such as 8080. Empty keeps the original' }
         pool: { type: string, x-ref: [serverPools], description: Servers that share the work. The firewall answers for them }
+        reverseProxy: { type: string, x-cli-name: reverse-proxy, x-ref: [reverseProxies], description: 'Reverse proxy that has all of this: the pool, the mode, the certificate and the names. Nothing else is set here then' }
         mode:
           type: string
           enum: [https, http, tls, tls-passthrough, tcp]
@@ -8114,6 +8172,26 @@ components:
         sticky: { type: boolean, description: 'Keep a visitor on one server with a cookie, for https and http' }
         healthPath: { type: string, x-cli-name: health-path, description: 'Path that must answer with 2xx or 3xx, such as /health, for https and http. Empty only checks if the server accepts connections' }
         healthSeconds: { type: integer, minimum: 1, maximum: 3600, x-cli-name: health-seconds, description: Time between health checks. Empty means 5 }
+    ReverseProxy:
+      type: object
+      required: [name, pool]
+      properties:
+        uuid: { $ref: '#/components/schemas/Uuid' }
+        name: { $ref: '#/components/schemas/Name' }
+        description: { type: string, description: Free text }
+        pool: { type: string, x-ref: [serverPools], default: '', description: Servers that share the work }
+        mode:
+          type: string
+          enum: [https, http]
+          description: What visitors use. Empty means https
+        certificate: { type: string, x-ref: [certificates], description: Certificate to show, for https }
+        hostNames:
+          type: array
+          x-cli-name: host-name
+          description: Names it answers to, such as www.example.com or *.example.com. Empty means any
+          items: { type: string }
+        path: { type: string, description: 'Only requests below this path, such as /shop' }
+        redirectHttp: { type: boolean, x-cli-name: redirect-http, description: Also listen on port 80 and send visitors to https }
     NetworkTranslation:
       type: object
       required: [name, to, inside, outside]
