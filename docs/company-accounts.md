@@ -1,8 +1,7 @@
-# Company accounts only
+# Tenant restrictions
 
 People may use Google, Microsoft 365, ChatGPT, Claude and Slack with the accounts of your company, but not with
-private ones. So documents don't leave through a private mailbox or chat. Other firewalls call this tenant
-restrictions.
+private ones. So documents don't leave through a private mailbox or chat.
 
 The firewall adds a note to each request that says which accounts are yours. The service reads it and refuses
 the others. For that the firewall has to open the connections to these services, so each device needs its
@@ -12,13 +11,13 @@ the others. For that the firewall has to open the connections to these services,
 
     1. **Protection › SSL inspection**: click **Make the certificate** and install it on the devices. Then choose
        **Check certificates only**, or open more if you like.
-    2. **Protection › Company accounts**: enter the accounts of your company.
+    2. **Protection › Tenant restrictions**: enter the accounts of your company.
     3. Under **Where it counts**, choose **Company accounts only** for the policy of these devices, and commit. In the
-       policy itself it is the part **Only company accounts**.
+       policy itself it is the part **Tenant restrictions**.
 
-    ![Company accounts](images/gui/company-accounts/company-accounts.png)
+    ![Tenant restrictions](images/gui/company-accounts/company-accounts.png)
 
-    ![Company accounts in a policy](images/gui/company-accounts/policies=inside-to-internet.png)
+    ![Tenant restrictions in a policy](images/gui/company-accounts/policies=inside-to-internet.png)
 
 === "Command line"
 

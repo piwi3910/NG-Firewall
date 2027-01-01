@@ -5,7 +5,7 @@ import { client, type Config, type ModuleState, take, useDraft, useEdit, useRigh
 import { live as onFirewall } from "./scope";
 import { Cell, Choice, Notice, Panel, Table, Tag } from "./ui";
 
-export const moduleNames: Record<string, string> = { platform: "Kubernetes, which modules share", ips: "Intrusion prevention", antivirus: "Malware scanning", "dns-filter": "Nexora, which filters DNS", "ai-gateway": "Fast LLM Proxy, which answers for AI services" };
+export const moduleNames: Record<string, string> = { platform: "Kubernetes, which modules share", ips: "Intrusion prevention", antivirus: "Malware scanning", "dns-filter": "Nexora, which filters DNS", "ai-gateway": "Fast LLM Proxy, which answers for AI services", backup: "Velero, which makes backups" };
 const tones = { off: "plain", starting: "warn", running: "good", fault: "bad" } as const;
 
 export function State({ state, message }: { state: ModuleState; message?: string }) {
@@ -91,7 +91,7 @@ export const turn = (c: Config, part: "ips" | "antivirus" | "dnsFilter" | "threa
 type Policy = Config["policies"][number];
 
 /** Policies whose traffic goes through the firewall, so that a feature can look at it. */
-export const passing = (c: Config) => c.policies.filter((p) => p.action === "allow" && p.to !== "firewall" && !p.sendTo?.pool);
+export const passing = (c: Config) => c.policies.filter((p) => p.action === "allow" && p.to !== "firewall" && !p.sendTo?.pool && !p.sendTo?.reverseProxy);
 
 /** The policies that a feature can apply to, each with its own choice. */
 export function PolicyModes<T extends string>({ title, about, value, modes, onChange }: {

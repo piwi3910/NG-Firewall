@@ -8,7 +8,7 @@ import { Button, Cell, CopyButton, Dialog, Notice, Panel, Table, Tag, when } fro
 import { disabledField, nameColumn, nameField } from "./collections";
 
 const is = (...t: string[]) => (i: Item) => t.includes(String(i.type));
-const types: Record<string, string> = {
+export const types: Record<string, string> = {
   sftp: "SFTP, such as a NAS or server with SSH",
   ftps: "FTPS, an FTP server with encryption",
   ftp: "FTP without encryption, not recommended",
@@ -21,9 +21,10 @@ const types: Record<string, string> = {
   dropbox: "Dropbox",
 };
 const clouds = ["google-drive", "onedrive", "dropbox"];
-const isCloud = is(...clouds);
+export const isCloud = is(...clouds);
 
-const fields: Field[] = [
+/** The settings of any place outside that takes copies. */
+export const placeFields: Field[] = [
   nameField,
   { key: "type", label: "Kind of place", type: "choice", options: () => Object.entries(types).map(([value, label]) => ({ value, label })) },
   { key: "server", label: "Server", placeholder: "nas.example.com", help: "With a port if it is not 22", show: is("sftp") },
@@ -69,10 +70,10 @@ const fields: Field[] = [
 const codeField: Field = { key: "code", label: "Code that the page shows at the end" };
 
 /** Signs in with a browser that can be anywhere, since the firewall may have no public address. */
-function SignIn({ name, onClose }: { name: string; onClose: () => void }) {
+export function SignIn({ name, workloads, onClose }: { name: string; /** The place is for containers and virtual machines. */ workloads?: boolean; onClose: () => void }) {
   const [code, setCode] = useState("");
-  const begin = useAction(() => take(client.POST("/tools/backup-sign-in", { body: { name } })));
-  const finish = useAction((given?: string) => take(client.POST("/tools/backup-sign-in/finish", { body: { name, id: begin.data?.id ?? "", code: given } })));
+  const begin = useAction(() => take(client.POST("/tools/backup-sign-in", { body: { name, workloads } })));
+  const finish = useAction((given?: string) => take(client.POST("/tools/backup-sign-in/finish", { body: { name, id: begin.data?.id ?? "", code: given, workloads } })));
   const { mutate: start } = begin;
   useEffect(() => start(undefined), [start]);
   const to = begin.data;
@@ -133,7 +134,7 @@ function SignIn({ name, onClose }: { name: string; onClose: () => void }) {
   );
 }
 
-const where = (i: Item) => (isCloud(i) ? types[String(i.type)] : [i.server ?? i.url, i.share].filter(Boolean).join(i.type === "nfs" ? ":" : "/"));
+export const where = (i: Item) => (isCloud(i) ? types[String(i.type)] : [i.server ?? i.url, i.share].filter(Boolean).join(i.type === "nfs" ? ":" : "/"));
 
 export function Backups() {
   const [signing, setSigning] = useState("");
@@ -147,7 +148,7 @@ export function Backups() {
       name="backups"
       noun="place"
       title="Backups"
-      about="Stores a copy of the configuration somewhere else after every commit. Loading a copy on the History page brings it back, also on another machine."
+      about="Stores a copy of the configuration of this firewall somewhere else after every commit. The data of containers and virtual machines has a backup of its own, on the page VM and pod backup. Loading a copy on the History page brings it back, also on another machine."
       empty="No places yet. The configuration is only on this firewall."
       fresh={() => ({ name: "", type: "sftp", encrypt: "secrets" })}
       columns={[
@@ -172,7 +173,7 @@ export function Backups() {
           ),
         },
       ]}
-      fields={fields}
+      fields={placeFields}
     >
       {signing && <SignIn name={signing} onClose={() => setSigning("")} />}
       <div className="mt-4 empty:hidden">

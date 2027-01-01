@@ -206,6 +206,13 @@ func dataArg(c *CLI, ws []string) []Option {
 	return out
 }
 
+func appKind(a api.ContainerApp) string {
+	if a.Machine {
+		return "virtual machine"
+	}
+	return "container"
+}
+
 func (c *CLI) showCatalog(ctx context.Context, name string) error {
 	l, err := c.catalog(ctx)
 	if err != nil {
@@ -213,13 +220,13 @@ func (c *CLI) showCatalog(ctx context.Context, name string) error {
 	}
 	if name == "" {
 		c.table(func(w io.Writer) {
-			fmt.Fprintln(w, "APP\tVERSION\tMEMORY UP TO\tDESCRIPTION")
+			fmt.Fprintln(w, "APP\tTYPE\tVERSION\tMEMORY UP TO\tDESCRIPTION")
 			for _, a := range l {
 				about := a.About
 				if a.Problem != nil {
 					about = "Not on this firewall: " + *a.Problem
 				}
-				fmt.Fprintf(w, "%s\t%s\t%d MB\t%s\n", a.Name, a.Version, a.MemoryMb, about)
+				fmt.Fprintf(w, "%s\t%s\t%s\t%d MB\t%s\n", a.Name, appKind(a), a.Version, a.MemoryMb, about)
 			}
 		})
 		return nil
@@ -232,6 +239,7 @@ func (c *CLI) showCatalog(ctx context.Context, name string) error {
 	c.table(func(w io.Writer) {
 		line := func(k, v string) { fmt.Fprintf(w, "%s\t%s\n", k, v) }
 		line("App", a.Title+" "+a.Version)
+		line("Type", appKind(a))
 		line("About", a.About)
 		line("Website", a.Website)
 		line("License", a.License)

@@ -64,7 +64,7 @@ const lists: List[] = [
   {
     key: "qualities",
     title: "Quality",
-    about: "What a kind of traffic needs. The way out of a policy uses these to choose a line",
+    about: "What a kind of traffic needs. Policy routing in a policy uses these to choose a line",
     noun: "quality",
     empty: "No quality is asked for. Lines are used while they work at all.",
     columns: [
@@ -260,7 +260,7 @@ export function Sdwan() {
   if (asked) return createPortal(dialogs, document.body);
   return (
     <>
-      <PageHead title="SD-WAN" about="Use several internet lines as one, and connect your sites over whichever line works best. The way out of a policy says which traffic needs which quality.">
+      <PageHead title="SD-WAN" about="Use several internet lines as one, and connect your sites over whichever line works best. Policy routing in a policy says which traffic needs which quality.">
         <Button onClick={() => setOpen({ title: "SD-WAN settings", item: now })}>
           <Pencil size={16} /> Settings
         </Button>

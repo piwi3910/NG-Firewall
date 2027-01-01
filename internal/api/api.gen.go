@@ -441,6 +441,7 @@ const (
 	AlertKindTime                AlertKind = "time"
 	AlertKindUpdate              AlertKind = "update"
 	AlertKindWatchdog            AlertKind = "watchdog"
+	AlertKindWorkloadBackup      AlertKind = "workload-backup"
 )
 
 // Valid indicates whether the value is a known member of the AlertKind enum.
@@ -511,6 +512,8 @@ func (e AlertKind) Valid() bool {
 	case AlertKindUpdate:
 		return true
 	case AlertKindWatchdog:
+		return true
+	case AlertKindWorkloadBackup:
 		return true
 	default:
 		return false
@@ -3453,54 +3456,55 @@ func (e LogKind) Valid() bool {
 
 // Defines values for LogPart.
 const (
-	LogPartAiGateway     LogPart = "ai-gateway"
-	LogPartApps          LogPart = "apps"
-	LogPartAssistant     LogPart = "assistant"
-	LogPartBackups       LogPart = "backups"
-	LogPartBastion       LogPart = "bastion"
-	LogPartBehaviour     LogPart = "behaviour"
-	LogPartBlocks        LogPart = "blocks"
-	LogPartCentral       LogPart = "central"
-	LogPartCertificates  LogPart = "certificates"
-	LogPartChanges       LogPart = "changes"
-	LogPartCluster       LogPart = "cluster"
-	LogPartConfiguration LogPart = "configuration"
-	LogPartContainers    LogPart = "containers"
-	LogPartDecoy         LogPart = "decoy"
-	LogPartDecryption    LogPart = "decryption"
-	LogPartDevices       LogPart = "devices"
-	LogPartDhcp          LogPart = "dhcp"
-	LogPartDns           LogPart = "dns"
-	LogPartDnsFilter     LogPart = "dns-filter"
-	LogPartDynamicDns    LogPart = "dynamic-dns"
-	LogPartFirewall      LogPart = "firewall"
-	LogPartGuests        LogPart = "guests"
-	LogPartHardware      LogPart = "hardware"
-	LogPartInterfaces    LogPart = "interfaces"
-	LogPartInternet      LogPart = "internet"
-	LogPartIps           LogPart = "ips"
-	LogPartIpv6          LogPart = "ipv6"
-	LogPartMalware       LogPart = "malware"
-	LogPartModules       LogPart = "modules"
-	LogPartMonitors      LogPart = "monitors"
-	LogPartMulticast     LogPart = "multicast"
-	LogPartProxy         LogPart = "proxy"
-	LogPartQuarantine    LogPart = "quarantine"
-	LogPartReverseProxy  LogPart = "reverse-proxy"
-	LogPartRouting       LogPart = "routing"
-	LogPartSchedules     LogPart = "schedules"
-	LogPartSdwan         LogPart = "sdwan"
-	LogPartSwitches      LogPart = "switches"
-	LogPartTelemetry     LogPart = "telemetry"
-	LogPartThreats       LogPart = "threats"
-	LogPartTime          LogPart = "time"
-	LogPartUpdates       LogPart = "updates"
-	LogPartUps           LogPart = "ups"
-	LogPartVpn           LogPart = "vpn"
-	LogPartWatchdog      LogPart = "watchdog"
-	LogPartWebFirewall   LogPart = "web-firewall"
-	LogPartWifi          LogPart = "wifi"
-	LogPartWifiAccounts  LogPart = "wifi-accounts"
+	LogPartAiGateway      LogPart = "ai-gateway"
+	LogPartApps           LogPart = "apps"
+	LogPartAssistant      LogPart = "assistant"
+	LogPartBackups        LogPart = "backups"
+	LogPartBastion        LogPart = "bastion"
+	LogPartBehaviour      LogPart = "behaviour"
+	LogPartBlocks         LogPart = "blocks"
+	LogPartCentral        LogPart = "central"
+	LogPartCertificates   LogPart = "certificates"
+	LogPartChanges        LogPart = "changes"
+	LogPartCluster        LogPart = "cluster"
+	LogPartConfiguration  LogPart = "configuration"
+	LogPartContainers     LogPart = "containers"
+	LogPartDecoy          LogPart = "decoy"
+	LogPartDecryption     LogPart = "decryption"
+	LogPartDevices        LogPart = "devices"
+	LogPartDhcp           LogPart = "dhcp"
+	LogPartDns            LogPart = "dns"
+	LogPartDnsFilter      LogPart = "dns-filter"
+	LogPartDynamicDns     LogPart = "dynamic-dns"
+	LogPartFirewall       LogPart = "firewall"
+	LogPartGuests         LogPart = "guests"
+	LogPartHardware       LogPart = "hardware"
+	LogPartInterfaces     LogPart = "interfaces"
+	LogPartInternet       LogPart = "internet"
+	LogPartIps            LogPart = "ips"
+	LogPartIpv6           LogPart = "ipv6"
+	LogPartMalware        LogPart = "malware"
+	LogPartModules        LogPart = "modules"
+	LogPartMonitors       LogPart = "monitors"
+	LogPartMulticast      LogPart = "multicast"
+	LogPartProxy          LogPart = "proxy"
+	LogPartQuarantine     LogPart = "quarantine"
+	LogPartReverseProxy   LogPart = "reverse-proxy"
+	LogPartRouting        LogPart = "routing"
+	LogPartSchedules      LogPart = "schedules"
+	LogPartSdwan          LogPart = "sdwan"
+	LogPartSwitches       LogPart = "switches"
+	LogPartTelemetry      LogPart = "telemetry"
+	LogPartThreats        LogPart = "threats"
+	LogPartTime           LogPart = "time"
+	LogPartUpdates        LogPart = "updates"
+	LogPartUps            LogPart = "ups"
+	LogPartVpn            LogPart = "vpn"
+	LogPartWatchdog       LogPart = "watchdog"
+	LogPartWebFirewall    LogPart = "web-firewall"
+	LogPartWifi           LogPart = "wifi"
+	LogPartWifiAccounts   LogPart = "wifi-accounts"
+	LogPartWorkloadBackup LogPart = "workload-backup"
 )
 
 // Valid indicates whether the value is a known member of the LogPart enum.
@@ -3601,6 +3605,8 @@ func (e LogPart) Valid() bool {
 	case LogPartWifi:
 		return true
 	case LogPartWifiAccounts:
+		return true
+	case LogPartWorkloadBackup:
 		return true
 	default:
 		return false
@@ -4642,6 +4648,24 @@ func (e ReportingEvery) Valid() bool {
 	}
 }
 
+// Defines values for ReverseProxyMode.
+const (
+	ReverseProxyModeHttp  ReverseProxyMode = "http"
+	ReverseProxyModeHttps ReverseProxyMode = "https"
+)
+
+// Valid indicates whether the value is a known member of the ReverseProxyMode enum.
+func (e ReverseProxyMode) Valid() bool {
+	switch e {
+	case ReverseProxyModeHttp:
+		return true
+	case ReverseProxyModeHttps:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for RipRedistribute.
 const (
 	RipRedistributeBgp       RipRedistribute = "bgp"
@@ -5026,6 +5050,51 @@ func (e SshSessionKind) Valid() bool {
 	case SshSessionKindShell:
 		return true
 	case SshSessionKindTunnel:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for StoredWorkloadType.
+const (
+	StoredWorkloadTypeContainer      StoredWorkloadType = "container"
+	StoredWorkloadTypeVirtualMachine StoredWorkloadType = "virtual-machine"
+)
+
+// Valid indicates whether the value is a known member of the StoredWorkloadType enum.
+func (e StoredWorkloadType) Valid() bool {
+	switch e {
+	case StoredWorkloadTypeContainer:
+		return true
+	case StoredWorkloadTypeVirtualMachine:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for StoredWorkloadBackupState.
+const (
+	StoredWorkloadBackupStateComplete StoredWorkloadBackupState = "complete"
+	StoredWorkloadBackupStateDeleting StoredWorkloadBackupState = "deleting"
+	StoredWorkloadBackupStateFailed   StoredWorkloadBackupState = "failed"
+	StoredWorkloadBackupStatePartial  StoredWorkloadBackupState = "partial"
+	StoredWorkloadBackupStateRunning  StoredWorkloadBackupState = "running"
+)
+
+// Valid indicates whether the value is a known member of the StoredWorkloadBackupState enum.
+func (e StoredWorkloadBackupState) Valid() bool {
+	switch e {
+	case StoredWorkloadBackupStateComplete:
+		return true
+	case StoredWorkloadBackupStateDeleting:
+		return true
+	case StoredWorkloadBackupStateFailed:
+		return true
+	case StoredWorkloadBackupStatePartial:
+		return true
+	case StoredWorkloadBackupStateRunning:
 		return true
 	default:
 		return false
@@ -5909,6 +5978,7 @@ func (e WatchdogRuleCheck) Valid() bool {
 const (
 	WatchdogRuleModuleAiGateway WatchdogRuleModule = "ai-gateway"
 	WatchdogRuleModuleAntivirus WatchdogRuleModule = "antivirus"
+	WatchdogRuleModuleBackup    WatchdogRuleModule = "backup"
 	WatchdogRuleModuleDnsFilter WatchdogRuleModule = "dns-filter"
 	WatchdogRuleModuleIps       WatchdogRuleModule = "ips"
 	WatchdogRuleModulePlatform  WatchdogRuleModule = "platform"
@@ -5920,6 +5990,8 @@ func (e WatchdogRuleModule) Valid() bool {
 	case WatchdogRuleModuleAiGateway:
 		return true
 	case WatchdogRuleModuleAntivirus:
+		return true
+	case WatchdogRuleModuleBackup:
 		return true
 	case WatchdogRuleModuleDnsFilter:
 		return true
@@ -5936,6 +6008,7 @@ func (e WatchdogRuleModule) Valid() bool {
 const (
 	WatchdogRuleRestartModuleAiGateway WatchdogRuleRestartModule = "ai-gateway"
 	WatchdogRuleRestartModuleAntivirus WatchdogRuleRestartModule = "antivirus"
+	WatchdogRuleRestartModuleBackup    WatchdogRuleRestartModule = "backup"
 	WatchdogRuleRestartModuleDnsFilter WatchdogRuleRestartModule = "dns-filter"
 	WatchdogRuleRestartModuleIps       WatchdogRuleRestartModule = "ips"
 	WatchdogRuleRestartModulePlatform  WatchdogRuleRestartModule = "platform"
@@ -5947,6 +6020,8 @@ func (e WatchdogRuleRestartModule) Valid() bool {
 	case WatchdogRuleRestartModuleAiGateway:
 		return true
 	case WatchdogRuleRestartModuleAntivirus:
+		return true
+	case WatchdogRuleRestartModuleBackup:
 		return true
 	case WatchdogRuleRestartModuleDnsFilter:
 		return true
@@ -6298,6 +6373,63 @@ func (e WifiSettingsWidth) Valid() bool {
 	case WifiSettingsWidthN40:
 		return true
 	case WifiSettingsWidthN80:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for WorkloadBackupScheduleDays.
+const (
+	WorkloadBackupScheduleDaysFriday    WorkloadBackupScheduleDays = "friday"
+	WorkloadBackupScheduleDaysMonday    WorkloadBackupScheduleDays = "monday"
+	WorkloadBackupScheduleDaysSaturday  WorkloadBackupScheduleDays = "saturday"
+	WorkloadBackupScheduleDaysSunday    WorkloadBackupScheduleDays = "sunday"
+	WorkloadBackupScheduleDaysThursday  WorkloadBackupScheduleDays = "thursday"
+	WorkloadBackupScheduleDaysTuesday   WorkloadBackupScheduleDays = "tuesday"
+	WorkloadBackupScheduleDaysWednesday WorkloadBackupScheduleDays = "wednesday"
+)
+
+// Valid indicates whether the value is a known member of the WorkloadBackupScheduleDays enum.
+func (e WorkloadBackupScheduleDays) Valid() bool {
+	switch e {
+	case WorkloadBackupScheduleDaysFriday:
+		return true
+	case WorkloadBackupScheduleDaysMonday:
+		return true
+	case WorkloadBackupScheduleDaysSaturday:
+		return true
+	case WorkloadBackupScheduleDaysSunday:
+		return true
+	case WorkloadBackupScheduleDaysThursday:
+		return true
+	case WorkloadBackupScheduleDaysTuesday:
+		return true
+	case WorkloadBackupScheduleDaysWednesday:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for WorkloadDestinationStatusState.
+const (
+	WorkloadDestinationStatusStateAvailable   WorkloadDestinationStatusState = "available"
+	WorkloadDestinationStatusStateOff         WorkloadDestinationStatusState = "off"
+	WorkloadDestinationStatusStateStarting    WorkloadDestinationStatusState = "starting"
+	WorkloadDestinationStatusStateUnavailable WorkloadDestinationStatusState = "unavailable"
+)
+
+// Valid indicates whether the value is a known member of the WorkloadDestinationStatusState enum.
+func (e WorkloadDestinationStatusState) Valid() bool {
+	switch e {
+	case WorkloadDestinationStatusStateAvailable:
+		return true
+	case WorkloadDestinationStatusStateOff:
+		return true
+	case WorkloadDestinationStatusStateStarting:
+		return true
+	case WorkloadDestinationStatusStateUnavailable:
 		return true
 	default:
 		return false
@@ -7107,7 +7239,8 @@ type AlertEventImportance string
 // the members, firewall is a managed firewall that comes or goes, shared-configuration is one from the
 // central server that was refused, assistant is what the AI assistant noticed, ssh-host-key is
 // a server behind the SSH bastion with another key, backup is a copy of the configuration that
-// could not be stored elsewhere, device is one that was never seen before, if device
+// could not be stored elsewhere, workload-backup is a backup of containers and virtual machines
+// that failed or works again, or a restore that ended, device is one that was never seen before, if device
 // detection reports them, line is an internet line that does not work or is slower than promised
 type AlertKind string
 
@@ -8548,6 +8681,9 @@ type Config struct {
 	// makes the firewall look at the first data of every connection. It stays on this firewall
 	Reporting *Reporting `json:"reporting,omitempty"`
 
+	// ReverseProxies How the firewall answers for websites inside, such as the host names and the certificate. Several policies can send visitors through the same one
+	ReverseProxies *[]ReverseProxy `json:"reverseProxies,omitempty"`
+
 	// Routes Static routes
 	Routes []Route `json:"routes"`
 
@@ -8638,6 +8774,9 @@ type Config struct {
 
 	// WebFirewall Looks for attacks in requests to web servers. Policies choose which requests, how strict and with which exceptions
 	WebFirewall *WebFirewall `json:"webFirewall,omitempty"`
+
+	// WorkloadBackup Backups of your containers and virtual machines, made with Velero
+	WorkloadBackup *WorkloadBackup `json:"workloadBackup,omitempty"`
 
 	// Zones Groups of interfaces with the same level of trust
 	Zones []Zone `json:"zones"`
@@ -13826,6 +13965,41 @@ type RestorePreview struct {
 	Problems []Problem  `json:"problems"`
 }
 
+// ReverseProxy defines model for ReverseProxy.
+type ReverseProxy struct {
+	// Certificate Certificate to show
+	Certificate *string `json:"certificate,omitempty"`
+
+	// Description Free text
+	Description *string `json:"description,omitempty"`
+
+	// HostNames Names it answers to, such as www.example.com or *.example.com. Empty means any
+	HostNames *[]string `json:"hostNames,omitempty"`
+
+	// Mode What visitors use. Empty means https
+	Mode *ReverseProxyMode `json:"mode,omitempty"`
+
+	// Name Letters, digits, dash and underscore, starting with a letter
+	Name Name `json:"name"`
+
+	// Path Only requests below this path, such as /shop
+	Path *string `json:"path,omitempty"`
+
+	// Pool Servers that share the work
+	Pool string `json:"pool"`
+
+	// RedirectHttp Also listen on port 80 and send visitors to https
+	RedirectHttp *bool `json:"redirectHttp,omitempty"`
+
+	// Uuid What an entry is recognised by, whatever its name is. The firewall gives it out. An entry that
+	// comes back with the same uuid and another name was renamed, and everything that names it follows.
+	// Leave it out for a new entry.
+	Uuid *Uuid `json:"uuid,omitempty"`
+}
+
+// ReverseProxyMode What visitors use. Empty means https
+type ReverseProxyMode string
+
 // Rip RIP version 2, on as soon as it has an interface
 type Rip struct {
 	// DefaultRoute Announce a default route
@@ -14379,6 +14553,9 @@ type SendTo struct {
 
 	// RedirectHttp Also listen on port 80 and send visitors to https
 	RedirectHttp *bool `json:"redirectHttp,omitempty"`
+
+	// ReverseProxy Reverse proxy that has all of this: the pool, the mode, the certificate and the names. Nothing else is set here then
+	ReverseProxy *string `json:"reverseProxy,omitempty"`
 }
 
 // SendToMode For a pool. https and http look at each request and can share a port by host name. tls
@@ -14915,6 +15092,48 @@ type Status struct {
 	UptimeSeconds   int64   `json:"uptimeSeconds"`
 	Version         Version `json:"version"`
 }
+
+// StoredWorkload defines model for StoredWorkload.
+type StoredWorkload struct {
+	// Bytes Size of its files, or of the whole disks of a virtual machine
+	Bytes *int64 `json:"bytes,omitempty"`
+
+	// Exists The running configuration has it
+	Exists *bool `json:"exists,omitempty"`
+
+	// Message Why it is missing
+	Message *string `json:"message,omitempty"`
+	Name    string  `json:"name"`
+
+	// Stored It can be restored from this backup
+	Stored bool               `json:"stored"`
+	Type   StoredWorkloadType `json:"type"`
+}
+
+// StoredWorkloadType defines model for StoredWorkload.Type.
+type StoredWorkloadType string
+
+// StoredWorkloadBackup defines model for StoredWorkloadBackup.
+type StoredWorkloadBackup struct {
+	Destination string     `json:"destination"`
+	Finished    *time.Time `json:"finished,omitempty"`
+
+	// Firewall Name of the firewall that made it
+	Firewall *string `json:"firewall,omitempty"`
+	Id       string  `json:"id"`
+	Message  *string `json:"message,omitempty"`
+
+	// Schedule Name of the schedule that made it, as it is now or was then
+	Schedule string    `json:"schedule"`
+	Started  time.Time `json:"started"`
+
+	// State Partial means that some of its containers and virtual machines are missing
+	State     StoredWorkloadBackupState `json:"state"`
+	Workloads []StoredWorkload          `json:"workloads"`
+}
+
+// StoredWorkloadBackupState Partial means that some of its containers and virtual machines are missing
+type StoredWorkloadBackupState string
 
 // Subnet defines model for Subnet.
 type Subnet struct {
@@ -17005,6 +17224,126 @@ type WireguardSettings struct {
 	PublicAddress *string `json:"publicAddress,omitempty"`
 }
 
+// WorkloadBackup Backups of your containers and virtual machines, made with Velero
+type WorkloadBackup struct {
+	// Destinations Places outside the firewall that take the backups. Give each firewall a folder of its own
+	Destinations *[]BackupPlace `json:"destinations,omitempty"`
+
+	// Disabled Make no backups and stop Velero. What is stored stays there
+	Disabled *bool `json:"disabled,omitempty"`
+
+	// Password Encrypts the backups, with at least 10 characters. You need it to use them on another firewall, so keep it
+	// somewhere else too. Backups that exist cannot be read with another one
+	Password *string `json:"password,omitempty"`
+
+	// Schedules What to back up, where to, and when
+	Schedules *[]WorkloadBackupSchedule `json:"schedules,omitempty"`
+}
+
+// WorkloadBackupRun defines model for WorkloadBackupRun.
+type WorkloadBackupRun struct {
+	// Bytes What was read of the disks and files so far
+	Bytes *int64 `json:"bytes,omitempty"`
+
+	// Name The schedule, or what is restored
+	Name string `json:"name"`
+
+	// Restore It is a restore, and not a backup
+	Restore bool      `json:"restore"`
+	Started time.Time `json:"started"`
+
+	// Step What happens now
+	Step       string `json:"step"`
+	TotalBytes *int64 `json:"totalBytes,omitempty"`
+}
+
+// WorkloadBackupSchedule defines model for WorkloadBackupSchedule.
+type WorkloadBackupSchedule struct {
+	// Containers Containers to back up, with their companions. When no container and no virtual machine is named, all are, also those that you add later
+	Containers *[]string `json:"containers,omitempty"`
+
+	// Days Days to run on. Empty means every day
+	Days *[]WorkloadBackupScheduleDays `json:"days,omitempty"`
+
+	// Description Free text
+	Description *string `json:"description,omitempty"`
+
+	// Destination Where the backups go
+	Destination string `json:"destination"`
+
+	// Disabled Do not run by itself
+	Disabled *bool `json:"disabled,omitempty"`
+
+	// During Time ranges in which to run. Without a time, it runs once when one of them begins
+	During *[]string `json:"during,omitempty"`
+
+	// Keep How many backups of this schedule stay. Older ones are deleted. Empty means 14
+	Keep *int `json:"keep,omitempty"`
+
+	// Name Letters, digits, dash and underscore, starting with a letter
+	Name Name `json:"name"`
+
+	// Time Local time of the firewall, such as 02:30
+	Time *string `json:"time,omitempty"`
+
+	// Uuid What an entry is recognised by, whatever its name is. The firewall gives it out. An entry that
+	// comes back with the same uuid and another name was renamed, and everything that names it follows.
+	// Leave it out for a new entry.
+	Uuid *Uuid `json:"uuid,omitempty"`
+
+	// VirtualMachines Virtual machines to back up, with all their disks
+	VirtualMachines *[]string `json:"virtualMachines,omitempty"`
+}
+
+// WorkloadBackupScheduleDays defines model for WorkloadBackupSchedule.Days.
+type WorkloadBackupScheduleDays string
+
+// WorkloadBackupStatus defines model for WorkloadBackupStatus.
+type WorkloadBackupStatus struct {
+	// Backups Those that are stored, the newest first
+	Backups      []StoredWorkloadBackup      `json:"backups"`
+	Destinations []WorkloadDestinationStatus `json:"destinations"`
+
+	// PublicKey Key with which the firewall signs in to sftp servers without a password
+	PublicKey *string                  `json:"publicKey,omitempty"`
+	Running   *WorkloadBackupRun       `json:"running,omitempty"`
+	Schedules []WorkloadScheduleStatus `json:"schedules"`
+
+	// Waiting How many backups and restores wait for the one that runs
+	Waiting *int `json:"waiting,omitempty"`
+}
+
+// WorkloadDestinationStatus defines model for WorkloadDestinationStatus.
+type WorkloadDestinationStatus struct {
+	Checked *time.Time `json:"checked,omitempty"`
+
+	// HostKey Key that the sftp server showed
+	HostKey *string `json:"hostKey,omitempty"`
+
+	// Message Why it does not work. It is tried again
+	Message *string `json:"message,omitempty"`
+	Name    string  `json:"name"`
+
+	// State Starting also means that it was not tried yet
+	State WorkloadDestinationStatusState `json:"state"`
+}
+
+// WorkloadDestinationStatusState Starting also means that it was not tried yet
+type WorkloadDestinationStatusState string
+
+// WorkloadScheduleStatus defines model for WorkloadScheduleStatus.
+type WorkloadScheduleStatus struct {
+	// Error Why the last one failed
+	Error *string `json:"error,omitempty"`
+
+	// Last When it ran last
+	Last *time.Time `json:"last,omitempty"`
+	Name string     `json:"name"`
+
+	// Next When it runs next
+	Next *time.Time `json:"next,omitempty"`
+}
+
 // Zone defines model for Zone.
 type Zone struct {
 	// Access Services of the firewall itself that this zone may use
@@ -17332,10 +17671,19 @@ type CopyBackupJSONBody struct {
 	Name string `json:"name"`
 }
 
+// ForgetBackupKeyParams defines parameters for ForgetBackupKey.
+type ForgetBackupKeyParams struct {
+	// Workloads It is a destination for backups of containers and virtual machines
+	Workloads *bool `form:"workloads,omitempty" json:"workloads,omitempty"`
+}
+
 // StartBackupSignInJSONBody defines body for StartBackupSignIn for application/json ContentType.
 type StartBackupSignInJSONBody struct {
 	// Name Name of the place
 	Name string `json:"name"`
+
+	// Workloads It is a destination for backups of containers and virtual machines
+	Workloads *bool `json:"workloads,omitempty"`
 }
 
 // FinishBackupSignInJSONBody defines body for FinishBackupSignIn for application/json ContentType.
@@ -17348,6 +17696,9 @@ type FinishBackupSignInJSONBody struct {
 
 	// Name Name of the place
 	Name string `json:"name"`
+
+	// Workloads It is a destination for backups of containers and virtual machines
+	Workloads *bool `json:"workloads,omitempty"`
 }
 
 // CapturePacketsParams defines parameters for CapturePackets.
@@ -17424,6 +17775,21 @@ type RestartVirtualMachineParams struct {
 // CheckWebsiteParams defines parameters for CheckWebsite.
 type CheckWebsiteParams struct {
 	Site string `form:"site" json:"site"`
+}
+
+// StartWorkloadBackupJSONBody defines body for StartWorkloadBackup for application/json ContentType.
+type StartWorkloadBackupJSONBody struct {
+	// Schedule Name of the schedule, in the running configuration
+	Schedule string `json:"schedule"`
+}
+
+// RestoreWorkloadJSONBody defines body for RestoreWorkload for application/json ContentType.
+type RestoreWorkloadJSONBody struct {
+	// As Name for a copy next to it, which gets an address of its own. Empty means the same name
+	As *string `json:"as,omitempty"`
+
+	// Name Name of the container or virtual machine, as it was in the backup
+	Name string `json:"name"`
 }
 
 // AskAssistantJSONRequestBody defines body for AskAssistant for application/json ContentType.
@@ -17587,6 +17953,12 @@ type AddPhoneJSONRequestBody = PhoneRequest
 
 // AddVpnClientJSONRequestBody defines body for AddVpnClient for application/json ContentType.
 type AddVpnClientJSONRequestBody = VpnClientRequest
+
+// StartWorkloadBackupJSONRequestBody defines body for StartWorkloadBackup for application/json ContentType.
+type StartWorkloadBackupJSONRequestBody StartWorkloadBackupJSONBody
+
+// RestoreWorkloadJSONRequestBody defines body for RestoreWorkload for application/json ContentType.
+type RestoreWorkloadJSONRequestBody RestoreWorkloadJSONBody
 
 // RequestEditorFn is the function signature for the RequestEditor callback function
 type RequestEditorFn func(ctx context.Context, req *http.Request) error
@@ -19185,6 +19557,11 @@ type ClientInterface interface {
 	// Corresponds with GET /status/wifi (the `GetWifiStatus` operationId).
 	GetWifiStatus(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error)
 
+	// GetWorkloadBackups Backups of containers and virtual machines
+	//
+	// Corresponds with GET /status/workload-backups (the `GetWorkloadBackups` operationId).
+	GetWorkloadBackups(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error)
+
 	// ControlPowerWithBody Restart the firewall or shut it down
 	//
 	// Traffic stops meanwhile. An update that is being installed has to finish first.
@@ -19259,7 +19636,7 @@ type ClientInterface interface {
 	// The next connection remembers the key that the server shows then.
 	//
 	// Corresponds with DELETE /tools/backup-key/{name} (the `ForgetBackupKey` operationId).
-	ForgetBackupKey(ctx context.Context, name string, reqEditors ...RequestEditorFn) (*http.Response, error)
+	ForgetBackupKey(ctx context.Context, name string, params *ForgetBackupKeyParams, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// StartBackupSignInWithBody Begin the sign-in with a cloud service that stores copies
 	//
@@ -19627,6 +20004,49 @@ type ClientInterface interface {
 	//
 	// Corresponds with GET /web-filter/check (the `CheckWebsite` operationId).
 	CheckWebsite(ctx context.Context, params *CheckWebsiteParams, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// StartWorkloadBackupWithBody Run a schedule for backups of containers and virtual machines now
+	//
+	// Takes any type of body and a specified content type.
+	//
+	// Corresponds with POST /workload-backups (the `StartWorkloadBackup` operationId).
+	StartWorkloadBackupWithBody(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// StartWorkloadBackup Run a schedule for backups of containers and virtual machines now
+	//
+	// Takes a body of the `application/json` content type.
+	//
+	// Corresponds with POST /workload-backups (the `StartWorkloadBackup` operationId).
+	StartWorkloadBackup(ctx context.Context, body StartWorkloadBackupJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// DeleteWorkloadBackup Delete a backup of containers and virtual machines
+	//
+	// Data that other backups need stays. The space is free some hours later.
+	//
+	// Corresponds with DELETE /workload-backups/{id} (the `DeleteWorkloadBackup` operationId).
+	DeleteWorkloadBackup(ctx context.Context, id string, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// RestoreWorkloadWithBody Restore a container or virtual machine
+	//
+	// Replaces the data of one that exists, which stops while its data is exchanged. Its settings stay as they are.
+	// One that does not exist any more, or gets another name, is added to the draft with the settings from the
+	// backup. It starts after a commit.
+	//
+	// Takes any type of body and a specified content type.
+	//
+	// Corresponds with POST /workload-backups/{id}/restore (the `RestoreWorkload` operationId).
+	RestoreWorkloadWithBody(ctx context.Context, id string, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// RestoreWorkload Restore a container or virtual machine
+	//
+	// Replaces the data of one that exists, which stops while its data is exchanged. Its settings stay as they are.
+	// One that does not exist any more, or gets another name, is added to the draft with the settings from the
+	// backup. It starts after a commit.
+	//
+	// Takes a body of the `application/json` content type.
+	//
+	// Corresponds with POST /workload-backups/{id}/restore (the `RestoreWorkload` operationId).
+	RestoreWorkload(ctx context.Context, id string, body RestoreWorkloadJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
 }
 
 // GetApps Apps and categories that policies can name
@@ -23372,6 +23792,21 @@ func (c *Client) GetWifiStatus(ctx context.Context, reqEditors ...RequestEditorF
 	return c.Client.Do(req)
 }
 
+// GetWorkloadBackups Backups of containers and virtual machines
+//
+// Corresponds with GET /status/workload-backups (the `GetWorkloadBackups` operationId).
+func (c *Client) GetWorkloadBackups(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewGetWorkloadBackupsRequest(c.Server)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
 // ControlPowerWithBody Restart the firewall or shut it down
 //
 // Traffic stops meanwhile. An update that is being installed has to finish first.
@@ -23526,8 +23961,8 @@ func (c *Client) CopyBackup(ctx context.Context, body CopyBackupJSONRequestBody,
 // The next connection remembers the key that the server shows then.
 //
 // Corresponds with DELETE /tools/backup-key/{name} (the `ForgetBackupKey` operationId).
-func (c *Client) ForgetBackupKey(ctx context.Context, name string, reqEditors ...RequestEditorFn) (*http.Response, error) {
-	req, err := NewForgetBackupKeyRequest(c.Server, name)
+func (c *Client) ForgetBackupKey(ctx context.Context, name string, params *ForgetBackupKeyParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewForgetBackupKeyRequest(c.Server, name, params)
 	if err != nil {
 		return nil, err
 	}
@@ -24335,6 +24770,99 @@ func (c *Client) GetWebCategories(ctx context.Context, reqEditors ...RequestEdit
 // Corresponds with GET /web-filter/check (the `CheckWebsite` operationId).
 func (c *Client) CheckWebsite(ctx context.Context, params *CheckWebsiteParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	req, err := NewCheckWebsiteRequest(c.Server, params)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// StartWorkloadBackupWithBody Run a schedule for backups of containers and virtual machines now
+//
+// Takes any type of body and a specified content type.
+//
+// Corresponds with POST /workload-backups (the `StartWorkloadBackup` operationId).
+func (c *Client) StartWorkloadBackupWithBody(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewStartWorkloadBackupRequestWithBody(c.Server, contentType, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// StartWorkloadBackup Run a schedule for backups of containers and virtual machines now
+//
+// Takes a body of the `application/json` content type.
+//
+// Corresponds with POST /workload-backups (the `StartWorkloadBackup` operationId).
+func (c *Client) StartWorkloadBackup(ctx context.Context, body StartWorkloadBackupJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewStartWorkloadBackupRequest(c.Server, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// DeleteWorkloadBackup Delete a backup of containers and virtual machines
+//
+// Data that other backups need stays. The space is free some hours later.
+//
+// Corresponds with DELETE /workload-backups/{id} (the `DeleteWorkloadBackup` operationId).
+func (c *Client) DeleteWorkloadBackup(ctx context.Context, id string, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewDeleteWorkloadBackupRequest(c.Server, id)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// RestoreWorkloadWithBody Restore a container or virtual machine
+//
+// Replaces the data of one that exists, which stops while its data is exchanged. Its settings stay as they are.
+// One that does not exist any more, or gets another name, is added to the draft with the settings from the
+// backup. It starts after a commit.
+//
+// Takes any type of body and a specified content type.
+//
+// Corresponds with POST /workload-backups/{id}/restore (the `RestoreWorkload` operationId).
+func (c *Client) RestoreWorkloadWithBody(ctx context.Context, id string, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewRestoreWorkloadRequestWithBody(c.Server, id, contentType, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// RestoreWorkload Restore a container or virtual machine
+//
+// Replaces the data of one that exists, which stops while its data is exchanged. Its settings stay as they are.
+// One that does not exist any more, or gets another name, is added to the draft with the settings from the
+// backup. It starts after a commit.
+//
+// Takes a body of the `application/json` content type.
+//
+// Corresponds with POST /workload-backups/{id}/restore (the `RestoreWorkload` operationId).
+func (c *Client) RestoreWorkload(ctx context.Context, id string, body RestoreWorkloadJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewRestoreWorkloadRequest(c.Server, id, body)
 	if err != nil {
 		return nil, err
 	}
@@ -31139,6 +31667,33 @@ func NewGetWifiStatusRequest(server string) (*http.Request, error) {
 	return req, nil
 }
 
+// NewGetWorkloadBackupsRequest constructs an http.Request for the GetWorkloadBackups method
+func NewGetWorkloadBackupsRequest(server string) (*http.Request, error) {
+	var err error
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/status/workload-backups"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
 // NewControlPowerRequest calls the generic ControlPower builder with application/json body
 func NewControlPowerRequest(server string, body ControlPowerJSONRequestBody) (*http.Request, error) {
 	var bodyReader io.Reader
@@ -31341,7 +31896,7 @@ func NewCopyBackupRequestWithBody(server string, contentType string, body io.Rea
 }
 
 // NewForgetBackupKeyRequest constructs an http.Request for the ForgetBackupKey method
-func NewForgetBackupKeyRequest(server string, name string) (*http.Request, error) {
+func NewForgetBackupKeyRequest(server string, name string, params *ForgetBackupKeyParams) (*http.Request, error) {
 	var err error
 
 	var pathParam0 string
@@ -31364,6 +31919,33 @@ func NewForgetBackupKeyRequest(server string, name string) (*http.Request, error
 	queryURL, err := serverURL.Parse(operationPath)
 	if err != nil {
 		return nil, err
+	}
+
+	if params != nil {
+		// queryValues collects non-styled parameters (passthrough, JSON)
+		// that are safe to round-trip through url.Values.Encode().
+		queryValues := queryURL.Query()
+		// rawQueryFragments collects pre-encoded query fragments from
+		// styled parameters, preserving literal commas as delimiters
+		// per the OpenAPI spec (e.g. "color=blue,black,brown").
+		var rawQueryFragments []string
+
+		if params.Workloads != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "workloads", *params.Workloads, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "boolean", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if encoded := queryValues.Encode(); encoded != "" {
+			rawQueryFragments = append(rawQueryFragments, encoded)
+		}
+		queryURL.RawQuery = strings.Join(rawQueryFragments, "&")
 	}
 
 	req, err := http.NewRequest(http.MethodDelete, queryURL.String(), nil)
@@ -32551,6 +33133,127 @@ func NewCheckWebsiteRequest(server string, params *CheckWebsiteParams) (*http.Re
 	if err != nil {
 		return nil, err
 	}
+
+	return req, nil
+}
+
+// NewStartWorkloadBackupRequest calls the generic StartWorkloadBackup builder with application/json body
+func NewStartWorkloadBackupRequest(server string, body StartWorkloadBackupJSONRequestBody) (*http.Request, error) {
+	var bodyReader io.Reader
+	buf, err := runtime.JSONMarshal(body)
+	if err != nil {
+		return nil, err
+	}
+	bodyReader = bytes.NewReader(buf)
+	return NewStartWorkloadBackupRequestWithBody(server, "application/json", bodyReader)
+}
+
+// NewStartWorkloadBackupRequestWithBody constructs an http.Request for the StartWorkloadBackup method, with any body, and a specified content type
+func NewStartWorkloadBackupRequestWithBody(server string, contentType string, body io.Reader) (*http.Request, error) {
+	var err error
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/workload-backups"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPost, queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
+
+	return req, nil
+}
+
+// NewDeleteWorkloadBackupRequest constructs an http.Request for the DeleteWorkloadBackup method
+func NewDeleteWorkloadBackupRequest(server string, id string) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "id", id, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/workload-backups/" + pathParam0
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodDelete, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewRestoreWorkloadRequest calls the generic RestoreWorkload builder with application/json body
+func NewRestoreWorkloadRequest(server string, id string, body RestoreWorkloadJSONRequestBody) (*http.Request, error) {
+	var bodyReader io.Reader
+	buf, err := runtime.JSONMarshal(body)
+	if err != nil {
+		return nil, err
+	}
+	bodyReader = bytes.NewReader(buf)
+	return NewRestoreWorkloadRequestWithBody(server, id, "application/json", bodyReader)
+}
+
+// NewRestoreWorkloadRequestWithBody constructs an http.Request for the RestoreWorkload method, with any body, and a specified content type
+func NewRestoreWorkloadRequestWithBody(server string, id string, contentType string, body io.Reader) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "id", id, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/workload-backups/" + pathParam0 + "/restore"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPost, queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
 
 	return req, nil
 }
@@ -34422,6 +35125,13 @@ type ClientWithResponsesInterface interface {
 	// Corresponds with GET /status/wifi (the `GetWifiStatus` operationId).
 	GetWifiStatusWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*GetWifiStatusResponse, error)
 
+	// GetWorkloadBackupsWithResponse Backups of containers and virtual machines
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with GET /status/workload-backups (the `GetWorkloadBackups` operationId).
+	GetWorkloadBackupsWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*GetWorkloadBackupsResponse, error)
+
 	// ControlPowerWithBodyWithResponse Restart the firewall or shut it down
 	//
 	// Traffic stops meanwhile. An update that is being installed has to finish first.
@@ -34502,7 +35212,7 @@ type ClientWithResponsesInterface interface {
 	// Returns a wrapper object for the known response body format(s).
 	//
 	// Corresponds with DELETE /tools/backup-key/{name} (the `ForgetBackupKey` operationId).
-	ForgetBackupKeyWithResponse(ctx context.Context, name string, reqEditors ...RequestEditorFn) (*ForgetBackupKeyResponse, error)
+	ForgetBackupKeyWithResponse(ctx context.Context, name string, params *ForgetBackupKeyParams, reqEditors ...RequestEditorFn) (*ForgetBackupKeyResponse, error)
 
 	// StartBackupSignInWithBodyWithResponse Begin the sign-in with a cloud service that stores copies
 	//
@@ -34896,6 +35606,51 @@ type ClientWithResponsesInterface interface {
 	//
 	// Corresponds with GET /web-filter/check (the `CheckWebsite` operationId).
 	CheckWebsiteWithResponse(ctx context.Context, params *CheckWebsiteParams, reqEditors ...RequestEditorFn) (*CheckWebsiteResponse, error)
+
+	// StartWorkloadBackupWithBodyWithResponse Run a schedule for backups of containers and virtual machines now
+	//
+	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /workload-backups (the `StartWorkloadBackup` operationId).
+	StartWorkloadBackupWithBodyWithResponse(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*StartWorkloadBackupResponse, error)
+
+	// StartWorkloadBackupWithResponse Run a schedule for backups of containers and virtual machines now
+	//
+	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /workload-backups (the `StartWorkloadBackup` operationId).
+	StartWorkloadBackupWithResponse(ctx context.Context, body StartWorkloadBackupJSONRequestBody, reqEditors ...RequestEditorFn) (*StartWorkloadBackupResponse, error)
+
+	// DeleteWorkloadBackupWithResponse Delete a backup of containers and virtual machines
+	//
+	// Data that other backups need stays. The space is free some hours later.
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with DELETE /workload-backups/{id} (the `DeleteWorkloadBackup` operationId).
+	DeleteWorkloadBackupWithResponse(ctx context.Context, id string, reqEditors ...RequestEditorFn) (*DeleteWorkloadBackupResponse, error)
+
+	// RestoreWorkloadWithBodyWithResponse Restore a container or virtual machine
+	//
+	// Replaces the data of one that exists, which stops while its data is exchanged. Its settings stay as they are.
+	// One that does not exist any more, or gets another name, is added to the draft with the settings from the
+	// backup. It starts after a commit.
+	//
+	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /workload-backups/{id}/restore (the `RestoreWorkload` operationId).
+	RestoreWorkloadWithBodyWithResponse(ctx context.Context, id string, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*RestoreWorkloadResponse, error)
+
+	// RestoreWorkloadWithResponse Restore a container or virtual machine
+	//
+	// Replaces the data of one that exists, which stops while its data is exchanged. Its settings stay as they are.
+	// One that does not exist any more, or gets another name, is added to the draft with the settings from the
+	// backup. It starts after a commit.
+	//
+	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /workload-backups/{id}/restore (the `RestoreWorkload` operationId).
+	RestoreWorkloadWithResponse(ctx context.Context, id string, body RestoreWorkloadJSONRequestBody, reqEditors ...RequestEditorFn) (*RestoreWorkloadResponse, error)
 }
 
 type GetAppsResponse struct {
@@ -43546,6 +44301,54 @@ func (r GetWifiStatusResponse) ContentType() string {
 	return ""
 }
 
+type GetWorkloadBackupsResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *WorkloadBackupStatus
+	// JSONDefault the response for an HTTP default `application/json` response
+	JSONDefault *Error
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r GetWorkloadBackupsResponse) GetJSON200() *WorkloadBackupStatus {
+	return r.JSON200
+}
+
+// GetJSONDefault returns the response for an HTTP default `application/json` response
+func (r GetWorkloadBackupsResponse) GetJSONDefault() *Error {
+	return r.JSONDefault
+}
+
+// GetBody returns the raw response body bytes
+func (r GetWorkloadBackupsResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r GetWorkloadBackupsResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r GetWorkloadBackupsResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r GetWorkloadBackupsResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
 type ControlPowerResponse struct {
 	Body         []byte
 	HTTPResponse *http.Response
@@ -45112,6 +45915,144 @@ func (r CheckWebsiteResponse) StatusCode() int {
 
 // ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
 func (r CheckWebsiteResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type StartWorkloadBackupResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSONDefault the response for an HTTP default `application/json` response
+	JSONDefault *Error
+}
+
+// GetJSONDefault returns the response for an HTTP default `application/json` response
+func (r StartWorkloadBackupResponse) GetJSONDefault() *Error {
+	return r.JSONDefault
+}
+
+// GetBody returns the raw response body bytes
+func (r StartWorkloadBackupResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r StartWorkloadBackupResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r StartWorkloadBackupResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r StartWorkloadBackupResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type DeleteWorkloadBackupResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSONDefault the response for an HTTP default `application/json` response
+	JSONDefault *Error
+}
+
+// GetJSONDefault returns the response for an HTTP default `application/json` response
+func (r DeleteWorkloadBackupResponse) GetJSONDefault() *Error {
+	return r.JSONDefault
+}
+
+// GetBody returns the raw response body bytes
+func (r DeleteWorkloadBackupResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r DeleteWorkloadBackupResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r DeleteWorkloadBackupResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r DeleteWorkloadBackupResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type RestoreWorkloadResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON202 the response for an HTTP 202 `application/json` response
+	JSON202 *struct {
+		// Commit The settings are in the draft, and have to be committed
+		Commit bool   `json:"commit"`
+		Draft  *Draft `json:"draft,omitempty"`
+	}
+	// JSONDefault the response for an HTTP default `application/json` response
+	JSONDefault *Error
+}
+
+// GetJSON202 returns the response for an HTTP 202 `application/json` response
+func (r RestoreWorkloadResponse) GetJSON202() *struct {
+	// Commit The settings are in the draft, and have to be committed
+	Commit bool   `json:"commit"`
+	Draft  *Draft `json:"draft,omitempty"`
+} {
+	return r.JSON202
+}
+
+// GetJSONDefault returns the response for an HTTP default `application/json` response
+func (r RestoreWorkloadResponse) GetJSONDefault() *Error {
+	return r.JSONDefault
+}
+
+// GetBody returns the raw response body bytes
+func (r RestoreWorkloadResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r RestoreWorkloadResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r RestoreWorkloadResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r RestoreWorkloadResponse) ContentType() string {
 	if r.HTTPResponse != nil {
 		return r.HTTPResponse.Header.Get("Content-Type")
 	}
@@ -48273,6 +49214,19 @@ func (c *ClientWithResponses) GetWifiStatusWithResponse(ctx context.Context, req
 	return ParseGetWifiStatusResponse(rsp)
 }
 
+// GetWorkloadBackupsWithResponse Backups of containers and virtual machines
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with GET /status/workload-backups (the `GetWorkloadBackups` operationId).
+func (c *ClientWithResponses) GetWorkloadBackupsWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*GetWorkloadBackupsResponse, error) {
+	rsp, err := c.GetWorkloadBackups(ctx, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseGetWorkloadBackupsResponse(rsp)
+}
+
 // ControlPowerWithBodyWithResponse Restart the firewall or shut it down
 //
 // Traffic stops meanwhile. An update that is being installed has to finish first.
@@ -48401,8 +49355,8 @@ func (c *ClientWithResponses) CopyBackupWithResponse(ctx context.Context, body C
 // Returns a wrapper object for the known response body format(s).
 //
 // Corresponds with DELETE /tools/backup-key/{name} (the `ForgetBackupKey` operationId).
-func (c *ClientWithResponses) ForgetBackupKeyWithResponse(ctx context.Context, name string, reqEditors ...RequestEditorFn) (*ForgetBackupKeyResponse, error) {
-	rsp, err := c.ForgetBackupKey(ctx, name, reqEditors...)
+func (c *ClientWithResponses) ForgetBackupKeyWithResponse(ctx context.Context, name string, params *ForgetBackupKeyParams, reqEditors ...RequestEditorFn) (*ForgetBackupKeyResponse, error) {
+	rsp, err := c.ForgetBackupKey(ctx, name, params, reqEditors...)
 	if err != nil {
 		return nil, err
 	}
@@ -49064,6 +50018,81 @@ func (c *ClientWithResponses) CheckWebsiteWithResponse(ctx context.Context, para
 		return nil, err
 	}
 	return ParseCheckWebsiteResponse(rsp)
+}
+
+// StartWorkloadBackupWithBodyWithResponse Run a schedule for backups of containers and virtual machines now
+//
+// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /workload-backups (the `StartWorkloadBackup` operationId).
+func (c *ClientWithResponses) StartWorkloadBackupWithBodyWithResponse(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*StartWorkloadBackupResponse, error) {
+	rsp, err := c.StartWorkloadBackupWithBody(ctx, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseStartWorkloadBackupResponse(rsp)
+}
+
+// StartWorkloadBackupWithResponse Run a schedule for backups of containers and virtual machines now
+//
+// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /workload-backups (the `StartWorkloadBackup` operationId).
+func (c *ClientWithResponses) StartWorkloadBackupWithResponse(ctx context.Context, body StartWorkloadBackupJSONRequestBody, reqEditors ...RequestEditorFn) (*StartWorkloadBackupResponse, error) {
+	rsp, err := c.StartWorkloadBackup(ctx, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseStartWorkloadBackupResponse(rsp)
+}
+
+// DeleteWorkloadBackupWithResponse Delete a backup of containers and virtual machines
+//
+// Data that other backups need stays. The space is free some hours later.
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with DELETE /workload-backups/{id} (the `DeleteWorkloadBackup` operationId).
+func (c *ClientWithResponses) DeleteWorkloadBackupWithResponse(ctx context.Context, id string, reqEditors ...RequestEditorFn) (*DeleteWorkloadBackupResponse, error) {
+	rsp, err := c.DeleteWorkloadBackup(ctx, id, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseDeleteWorkloadBackupResponse(rsp)
+}
+
+// RestoreWorkloadWithBodyWithResponse Restore a container or virtual machine
+//
+// Replaces the data of one that exists, which stops while its data is exchanged. Its settings stay as they are.
+// One that does not exist any more, or gets another name, is added to the draft with the settings from the
+// backup. It starts after a commit.
+//
+// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /workload-backups/{id}/restore (the `RestoreWorkload` operationId).
+func (c *ClientWithResponses) RestoreWorkloadWithBodyWithResponse(ctx context.Context, id string, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*RestoreWorkloadResponse, error) {
+	rsp, err := c.RestoreWorkloadWithBody(ctx, id, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseRestoreWorkloadResponse(rsp)
+}
+
+// RestoreWorkloadWithResponse Restore a container or virtual machine
+//
+// Replaces the data of one that exists, which stops while its data is exchanged. Its settings stay as they are.
+// One that does not exist any more, or gets another name, is added to the draft with the settings from the
+// backup. It starts after a commit.
+//
+// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /workload-backups/{id}/restore (the `RestoreWorkload` operationId).
+func (c *ClientWithResponses) RestoreWorkloadWithResponse(ctx context.Context, id string, body RestoreWorkloadJSONRequestBody, reqEditors ...RequestEditorFn) (*RestoreWorkloadResponse, error) {
+	rsp, err := c.RestoreWorkload(ctx, id, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseRestoreWorkloadResponse(rsp)
 }
 
 // ParseGetAppsResponse parses an HTTP response from a GetAppsWithResponse call
@@ -55059,6 +56088,39 @@ func ParseGetWifiStatusResponse(rsp *http.Response) (*GetWifiStatusResponse, err
 	return response, nil
 }
 
+// ParseGetWorkloadBackupsResponse parses an HTTP response from a GetWorkloadBackupsWithResponse call
+func ParseGetWorkloadBackupsResponse(rsp *http.Response) (*GetWorkloadBackupsResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &GetWorkloadBackupsResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest WorkloadBackupStatus
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSONDefault = &dest
+
+	}
+
+	return response, nil
+}
+
 // ParseControlPowerResponse parses an HTTP response from a ControlPowerWithResponse call
 func ParseControlPowerResponse(rsp *http.Response) (*ControlPowerResponse, error) {
 	bodyBytes, err := io.ReadAll(rsp.Body)
@@ -56146,6 +57208,101 @@ func ParseCheckWebsiteResponse(rsp *http.Response) (*CheckWebsiteResponse, error
 	return response, nil
 }
 
+// ParseStartWorkloadBackupResponse parses an HTTP response from a StartWorkloadBackupWithResponse call
+func ParseStartWorkloadBackupResponse(rsp *http.Response) (*StartWorkloadBackupResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &StartWorkloadBackupResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case rsp.StatusCode == 202:
+		break // No content-type
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSONDefault = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseDeleteWorkloadBackupResponse parses an HTTP response from a DeleteWorkloadBackupWithResponse call
+func ParseDeleteWorkloadBackupResponse(rsp *http.Response) (*DeleteWorkloadBackupResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &DeleteWorkloadBackupResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case rsp.StatusCode == 202:
+		break // No content-type
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSONDefault = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseRestoreWorkloadResponse parses an HTTP response from a RestoreWorkloadWithResponse call
+func ParseRestoreWorkloadResponse(rsp *http.Response) (*RestoreWorkloadResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &RestoreWorkloadResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 202:
+		var dest struct {
+			// Commit The settings are in the draft, and have to be committed
+			Commit bool   `json:"commit"`
+			Draft  *Draft `json:"draft,omitempty"`
+		}
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON202 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSONDefault = &dest
+
+	}
+
+	return response, nil
+}
+
 // ServerInterface represents all server handlers.
 type ServerInterface interface {
 	// GetApps Apps and categories that policies can name
@@ -56706,6 +57863,9 @@ type ServerInterface interface {
 	// GetWifiStatus Wi-Fi cards, what they can do and who is connected
 	// (GET /status/wifi)
 	GetWifiStatus(w http.ResponseWriter, r *http.Request)
+	// GetWorkloadBackups Backups of containers and virtual machines
+	// (GET /status/workload-backups)
+	GetWorkloadBackups(w http.ResponseWriter, r *http.Request)
 	// ControlPower Restart the firewall or shut it down
 	// (POST /system/power)
 	ControlPower(w http.ResponseWriter, r *http.Request)
@@ -56723,7 +57883,7 @@ type ServerInterface interface {
 	CopyBackup(w http.ResponseWriter, r *http.Request)
 	// ForgetBackupKey Forget the remembered key of an sftp server
 	// (DELETE /tools/backup-key/{name})
-	ForgetBackupKey(w http.ResponseWriter, r *http.Request, name string)
+	ForgetBackupKey(w http.ResponseWriter, r *http.Request, name string, params ForgetBackupKeyParams)
 	// StartBackupSignIn Begin the sign-in with a cloud service that stores copies
 	// (POST /tools/backup-sign-in)
 	StartBackupSignIn(w http.ResponseWriter, r *http.Request)
@@ -56811,6 +57971,15 @@ type ServerInterface interface {
 	// CheckWebsite What the running web filters do with a website
 	// (GET /web-filter/check)
 	CheckWebsite(w http.ResponseWriter, r *http.Request, params CheckWebsiteParams)
+	// StartWorkloadBackup Run a schedule for backups of containers and virtual machines now
+	// (POST /workload-backups)
+	StartWorkloadBackup(w http.ResponseWriter, r *http.Request)
+	// DeleteWorkloadBackup Delete a backup of containers and virtual machines
+	// (DELETE /workload-backups/{id})
+	DeleteWorkloadBackup(w http.ResponseWriter, r *http.Request, id string)
+	// RestoreWorkload Restore a container or virtual machine
+	// (POST /workload-backups/{id}/restore)
+	RestoreWorkload(w http.ResponseWriter, r *http.Request, id string)
 }
 
 // ServerInterfaceWrapper converts contexts to parameters.
@@ -60845,6 +62014,20 @@ func (siw *ServerInterfaceWrapper) GetWifiStatus(w http.ResponseWriter, r *http.
 	handler.ServeHTTP(w, r)
 }
 
+// GetWorkloadBackups operation middleware
+func (siw *ServerInterfaceWrapper) GetWorkloadBackups(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetWorkloadBackups(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // ControlPower operation middleware
 func (siw *ServerInterfaceWrapper) ControlPower(w http.ResponseWriter, r *http.Request) {
 
@@ -60949,8 +62132,24 @@ func (siw *ServerInterfaceWrapper) ForgetBackupKey(w http.ResponseWriter, r *htt
 		return
 	}
 
+	// Parameter object where we will unmarshal all parameters from the context
+	var params ForgetBackupKeyParams
+
+	// ------------- Optional query parameter "workloads" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "workloads", r.URL.Query(), &params.Workloads, runtime.BindQueryParameterOptions{Type: "boolean", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "workloads"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "workloads", Err: err})
+		}
+		return
+	}
+
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		siw.Handler.ForgetBackupKey(w, r, name)
+		siw.Handler.ForgetBackupKey(w, r, name, params)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -61591,6 +62790,72 @@ func (siw *ServerInterfaceWrapper) CheckWebsite(w http.ResponseWriter, r *http.R
 	handler.ServeHTTP(w, r)
 }
 
+// StartWorkloadBackup operation middleware
+func (siw *ServerInterfaceWrapper) StartWorkloadBackup(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.StartWorkloadBackup(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// DeleteWorkloadBackup operation middleware
+func (siw *ServerInterfaceWrapper) DeleteWorkloadBackup(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "id" -------------
+	var id string
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", r.PathValue("id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "id", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.DeleteWorkloadBackup(w, r, id)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// RestoreWorkload operation middleware
+func (siw *ServerInterfaceWrapper) RestoreWorkload(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "id" -------------
+	var id string
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", r.PathValue("id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "id", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.RestoreWorkload(w, r, id)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 type UnescapedCookieParamError struct {
 	ParamName string
 	Err       error
@@ -61842,6 +63107,10 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/tools/backup-sign-in", wrapper.StartBackupSignIn)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/tools/backup-sign-in/finish", wrapper.FinishBackupSignIn)
 	m.HandleFunc(http.MethodDelete+" "+options.BaseURL+"/tools/backup-key/{name}", wrapper.ForgetBackupKey)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/status/workload-backups", wrapper.GetWorkloadBackups)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/workload-backups", wrapper.StartWorkloadBackup)
+	m.HandleFunc(http.MethodDelete+" "+options.BaseURL+"/workload-backups/{id}", wrapper.DeleteWorkloadBackup)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/workload-backups/{id}/restore", wrapper.RestoreWorkload)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/status/internet-lines", wrapper.GetInternetLines)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/status/speed-test", wrapper.GetSpeedTest)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/tools/speed-test", wrapper.StartSpeedTest)
@@ -69070,6 +70339,44 @@ func (response GetWifiStatusdefaultJSONResponse) VisitGetWifiStatusResponse(w ht
 	return err
 }
 
+type GetWorkloadBackupsRequestObject struct {
+}
+
+type GetWorkloadBackupsResponseObject interface {
+	VisitGetWorkloadBackupsResponse(w http.ResponseWriter) error
+}
+
+type GetWorkloadBackups200JSONResponse WorkloadBackupStatus
+
+func (response GetWorkloadBackups200JSONResponse) VisitGetWorkloadBackupsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetWorkloadBackupsdefaultJSONResponse struct {
+	Body       Error
+	StatusCode int
+}
+
+func (response GetWorkloadBackupsdefaultJSONResponse) VisitGetWorkloadBackupsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
 type ControlPowerRequestObject struct {
 	Body *ControlPowerJSONRequestBody
 }
@@ -69247,7 +70554,8 @@ func (response CopyBackupdefaultJSONResponse) VisitCopyBackupResponse(w http.Res
 }
 
 type ForgetBackupKeyRequestObject struct {
-	Name string `json:"name"`
+	Name   string `json:"name"`
+	Params ForgetBackupKeyParams
 }
 
 type ForgetBackupKeyResponseObject interface {
@@ -70373,6 +71681,116 @@ func (response CheckWebsitedefaultJSONResponse) VisitCheckWebsiteResponse(w http
 	return err
 }
 
+type StartWorkloadBackupRequestObject struct {
+	Body *StartWorkloadBackupJSONRequestBody
+}
+
+type StartWorkloadBackupResponseObject interface {
+	VisitStartWorkloadBackupResponse(w http.ResponseWriter) error
+}
+
+type StartWorkloadBackup202Response struct {
+}
+
+func (response StartWorkloadBackup202Response) VisitStartWorkloadBackupResponse(w http.ResponseWriter) error {
+	w.WriteHeader(202)
+	return nil
+}
+
+type StartWorkloadBackupdefaultJSONResponse struct {
+	Body       Error
+	StatusCode int
+}
+
+func (response StartWorkloadBackupdefaultJSONResponse) VisitStartWorkloadBackupResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type DeleteWorkloadBackupRequestObject struct {
+	Id string `json:"id"`
+}
+
+type DeleteWorkloadBackupResponseObject interface {
+	VisitDeleteWorkloadBackupResponse(w http.ResponseWriter) error
+}
+
+type DeleteWorkloadBackup202Response struct {
+}
+
+func (response DeleteWorkloadBackup202Response) VisitDeleteWorkloadBackupResponse(w http.ResponseWriter) error {
+	w.WriteHeader(202)
+	return nil
+}
+
+type DeleteWorkloadBackupdefaultJSONResponse struct {
+	Body       Error
+	StatusCode int
+}
+
+func (response DeleteWorkloadBackupdefaultJSONResponse) VisitDeleteWorkloadBackupResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type RestoreWorkloadRequestObject struct {
+	Id   string `json:"id"`
+	Body *RestoreWorkloadJSONRequestBody
+}
+
+type RestoreWorkloadResponseObject interface {
+	VisitRestoreWorkloadResponse(w http.ResponseWriter) error
+}
+
+type RestoreWorkload202JSONResponse struct {
+	// Commit The settings are in the draft, and have to be committed
+	Commit bool   `json:"commit"`
+	Draft  *Draft `json:"draft,omitempty"`
+}
+
+func (response RestoreWorkload202JSONResponse) VisitRestoreWorkloadResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(202)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type RestoreWorkloaddefaultJSONResponse struct {
+	Body       Error
+	StatusCode int
+}
+
+func (response RestoreWorkloaddefaultJSONResponse) VisitRestoreWorkloadResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
 // StrictServerInterface represents all server handlers.
 type StrictServerInterface interface {
 	// GetApps Apps and categories that policies can name
@@ -70933,6 +72351,9 @@ type StrictServerInterface interface {
 	// GetWifiStatus Wi-Fi cards, what they can do and who is connected
 	// (GET /status/wifi)
 	GetWifiStatus(ctx context.Context, request GetWifiStatusRequestObject) (GetWifiStatusResponseObject, error)
+	// GetWorkloadBackups Backups of containers and virtual machines
+	// (GET /status/workload-backups)
+	GetWorkloadBackups(ctx context.Context, request GetWorkloadBackupsRequestObject) (GetWorkloadBackupsResponseObject, error)
 	// ControlPower Restart the firewall or shut it down
 	// (POST /system/power)
 	ControlPower(ctx context.Context, request ControlPowerRequestObject) (ControlPowerResponseObject, error)
@@ -71038,6 +72459,15 @@ type StrictServerInterface interface {
 	// CheckWebsite What the running web filters do with a website
 	// (GET /web-filter/check)
 	CheckWebsite(ctx context.Context, request CheckWebsiteRequestObject) (CheckWebsiteResponseObject, error)
+	// StartWorkloadBackup Run a schedule for backups of containers and virtual machines now
+	// (POST /workload-backups)
+	StartWorkloadBackup(ctx context.Context, request StartWorkloadBackupRequestObject) (StartWorkloadBackupResponseObject, error)
+	// DeleteWorkloadBackup Delete a backup of containers and virtual machines
+	// (DELETE /workload-backups/{id})
+	DeleteWorkloadBackup(ctx context.Context, request DeleteWorkloadBackupRequestObject) (DeleteWorkloadBackupResponseObject, error)
+	// RestoreWorkload Restore a container or virtual machine
+	// (POST /workload-backups/{id}/restore)
+	RestoreWorkload(ctx context.Context, request RestoreWorkloadRequestObject) (RestoreWorkloadResponseObject, error)
 }
 
 // StrictHandlerFunc and StrictMiddlewareFunc are type aliases rather than
@@ -75923,6 +77353,30 @@ func (sh *strictHandler) GetWifiStatus(w http.ResponseWriter, r *http.Request) {
 	}
 }
 
+// GetWorkloadBackups operation middleware
+func (sh *strictHandler) GetWorkloadBackups(w http.ResponseWriter, r *http.Request) {
+	var request GetWorkloadBackupsRequestObject
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.GetWorkloadBackups(ctx, request.(GetWorkloadBackupsRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "GetWorkloadBackups")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(GetWorkloadBackupsResponseObject); ok {
+		if err := validResponse.VisitGetWorkloadBackupsResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
 // ControlPower operation middleware
 func (sh *strictHandler) ControlPower(w http.ResponseWriter, r *http.Request) {
 	var request ControlPowerRequestObject
@@ -76067,10 +77521,11 @@ func (sh *strictHandler) CopyBackup(w http.ResponseWriter, r *http.Request) {
 }
 
 // ForgetBackupKey operation middleware
-func (sh *strictHandler) ForgetBackupKey(w http.ResponseWriter, r *http.Request, name string) {
+func (sh *strictHandler) ForgetBackupKey(w http.ResponseWriter, r *http.Request, name string, params ForgetBackupKeyParams) {
 	var request ForgetBackupKeyRequestObject
 
 	request.Name = name
+	request.Params = params
 
 	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
 		return sh.ssi.ForgetBackupKey(ctx, request.(ForgetBackupKeyRequestObject))
@@ -76908,6 +78363,96 @@ func (sh *strictHandler) CheckWebsite(w http.ResponseWriter, r *http.Request, pa
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(CheckWebsiteResponseObject); ok {
 		if err := validResponse.VisitCheckWebsiteResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// StartWorkloadBackup operation middleware
+func (sh *strictHandler) StartWorkloadBackup(w http.ResponseWriter, r *http.Request) {
+	var request StartWorkloadBackupRequestObject
+
+	var body StartWorkloadBackupJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.StartWorkloadBackup(ctx, request.(StartWorkloadBackupRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "StartWorkloadBackup")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(StartWorkloadBackupResponseObject); ok {
+		if err := validResponse.VisitStartWorkloadBackupResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// DeleteWorkloadBackup operation middleware
+func (sh *strictHandler) DeleteWorkloadBackup(w http.ResponseWriter, r *http.Request, id string) {
+	var request DeleteWorkloadBackupRequestObject
+
+	request.Id = id
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.DeleteWorkloadBackup(ctx, request.(DeleteWorkloadBackupRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "DeleteWorkloadBackup")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(DeleteWorkloadBackupResponseObject); ok {
+		if err := validResponse.VisitDeleteWorkloadBackupResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// RestoreWorkload operation middleware
+func (sh *strictHandler) RestoreWorkload(w http.ResponseWriter, r *http.Request, id string) {
+	var request RestoreWorkloadRequestObject
+
+	request.Id = id
+
+	var body RestoreWorkloadJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.RestoreWorkload(ctx, request.(RestoreWorkloadRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "RestoreWorkload")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(RestoreWorkloadResponseObject); ok {
+		if err := validResponse.VisitRestoreWorkloadResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {

@@ -21,7 +21,7 @@ import (
 // model would aim at them.
 var (
 	gives = append([]string{"devices", "guestAccess", "radius", "radiusClients", "networkAccounts"}, model.AccessParts...)
-	sends = []string{"assistant", "alerts", "actions", "backups", "telemetry", "central", "decryption", "aiGateway", "controllers"}
+	sends = []string{"assistant", "alerts", "actions", "backups", "workloadBackup", "telemetry", "central", "decryption", "aiGateway", "controllers"}
 )
 
 // ErrOutdated is returned when a proposal would now do something else than what
@@ -225,7 +225,9 @@ func warnings(old, next model.Config, changes []api.Change) []string {
 		case "standards":
 			add("Standard %s changes the sender address, the way out, the inspection or the logging of all traffic between its zones.", name)
 		case "serverPools":
-			add("Server pool %s changes for every policy that sends traffic to it.", name)
+			add("Load balancer %s changes for every policy that sends traffic to it.", name)
+		case "reverseProxies":
+			add("Reverse proxy %s changes for every policy that sends visitors through it.", name)
 		case "networkTranslations":
 			add("Networks are translated in another way, so their devices can be reached at other addresses.")
 		case "webFilters":
@@ -278,7 +280,7 @@ func warnings(old, next model.Config, changes []api.Change) []string {
 			add("%s changes, which decides who gets in.", conf.PathWords(x.Path[:1]))
 		case "assistant":
 			add("The assistant itself changes: where your questions and parts of the configuration go, or what it may send.")
-		case "alerts", "backups", "telemetry", "controllers", "aiGateway", "actions":
+		case "alerts", "backups", "workloadBackup", "telemetry", "controllers", "aiGateway", "actions":
 			add("%s changes, which can send data of this firewall to another place. Check the address.", conf.PathWords(x.Path[:1]))
 		case "central", "cluster":
 			add("Other firewalls can get a say over this one, or lose it.")

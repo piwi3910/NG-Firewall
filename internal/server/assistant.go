@@ -26,6 +26,7 @@ func (s *Server) UseAssistant(m *assistant.Manager) {
 		"policies":         {About: "How many connections each policy decided since the last commit and in total, and when it last did", Read: source(s.GetPolicyStatus, api.GetPolicyStatusRequestObject{})},
 		"security":         {About: "Security check of the running configuration: score, what is not safe, and advice on policies", Read: source(s.GetSecurityCheck, api.GetSecurityCheckRequestObject{})},
 		"monitors":         {About: "Results of the monitors", Read: source(s.GetMonitorStatus, api.GetMonitorStatusRequestObject{})},
+		"workload-backups": {About: "Backups of containers and virtual machines: what is stored where, when they run next and why one failed", Read: source(s.GetWorkloadBackups, api.GetWorkloadBackupsRequestObject{})},
 		"watchdog":         {About: "Watchdog: what its rules see, what they restarted, and whether a hang is noticed", Read: source(s.GetWatchdogStatus, api.GetWatchdogStatusRequestObject{})},
 		"objects":          {About: "Current contents of the address objects", Read: source(s.GetObjects, api.GetObjectsRequestObject{})},
 		"address-plan":     {About: "Subnets in IPAM, how full they are, who uses them and what does not fit together", Read: source(s.GetAddressPlan, api.GetAddressPlanRequestObject{})},

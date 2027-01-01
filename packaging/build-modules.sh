@@ -202,3 +202,15 @@ package ngfw-ai-gateway "ngfw-platform" "AI gateway for Kuvryn Guard" <<'TEXT'
  Fast LLM Proxy in a container: one address for AI services, with limits and
  budgets for each person and device. It only runs while the AI gateway is on.
 TEXT
+
+# ---- backups of containers and virtual machines ----
+image backup ngfw-backup
+velero=$(docker run --rm --platform "linux/$arch" ngfw-backup version --client-only | sed -n 's/.*Version: v\([0-9.]*\).*/\1/p')
+[ -n "$velero" ]
+tag=ngfw.local/backup:$velero-$(content ngfw-backup)
+docker tag ngfw-backup "$tag"
+module ngfw-backup backup "$velero" "$tag"
+package ngfw-backup "ngfw-platform" "backups of containers and virtual machines for Kuvryn Guard" <<'TEXT'
+ Velero in a container, which stores the data of containers and virtual
+ machines elsewhere. It only runs while such backups are set up.
+TEXT

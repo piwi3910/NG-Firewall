@@ -1,3 +1,6 @@
 /* Pictures of the web interface: images/gui/PAGE/MENU+NAME.png and so on. Dialogs are narrower than pages. */
 .md-typeset img[src*="/gui/"] { display: block; border: 1px solid var(--md-default-fg-color--lightest); border-radius: 6px; }
 .md-typeset img[src*="+"], .md-typeset img[src*="%2B"], .md-typeset img[src*="="], .md-typeset img[src*="%3D"], .md-typeset img[src*="!"], .md-typeset img[src*="%21"] { max-width: min(100%, 25rem); }
+/* The logo has the name in it, so the header shows it as large as it can. */
+.md-header__button.md-logo { margin: 0.1rem 0.2rem; padding: 0.1rem; }
+.md-header__button.md-logo img { height: 2rem; }

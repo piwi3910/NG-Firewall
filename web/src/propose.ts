@@ -112,7 +112,7 @@ function policy(i: Item): string {
   const from = at(i, "from");
   const to = at(i, "to");
   const who = few(i.sources) || few(i.users) || word(from);
-  const pool = word(at(i, "sendTo.pool")) || (at(i, "sendTo.address") ? few([at(i, "sendTo.address")], (s) => (isAddress(s) ? `host-${word(s)}` : word(s))) : "");
+  const pool = word(at(i, "sendTo.pool") || at(i, "sendTo.reverseProxy")) || (at(i, "sendTo.address") ? few([at(i, "sendTo.address")], (s) => (isAddress(s) ? `host-${word(s)}` : word(s))) : "");
   const where = pool || few(i.destinations) || word(to);
   const what = i.action === "apply" ? word(i.ruleSet) : [few(i.services), few(i.apps)].filter(Boolean).join("-");
   const filled = (key: string) => Object.entries(i).some(([k, v]) => (k === key || k.startsWith(`${key}.`)) && v !== undefined && v !== "" && v !== false);
@@ -201,6 +201,7 @@ const makers: Record<string, (i: Item, c: Config) => string> = {
     if (!s.length) return "";
     return join([server(s[0]!.address, c), ![80, 443].includes(Number(s[0]!.port)) && s[0]!.port, s.length > 1 && "pool"]);
   },
+  reverseProxies: (i) => (list(i.hostNames).length ? host(`https://${list(i.hostNames)[0]!.replace("*.", "")}`) : i.pool ? join(["site", i.pool]) : ""),
   networkTranslations: (i, c) => (i.inside || i.to ? join(["nat", i.inside ? place(some(i.inside), c) : i.from, i.to && "to", i.to]) : ""),
   vrfs: (i) => (list(i.interfaces).length ? join(["vrf", list(i.interfaces)[0]], limits.vrfs) : ""),
   "sdwan.lines": (i) => word(i.interface),
@@ -232,6 +233,9 @@ const makers: Record<string, (i: Item, c: Config) => string> = {
   // The address of a channel can be a secret, so it stays out of the name.
   alerts: (i) => word(i.type),
   notificationRules: (i) => (i.look === "log" || (i.log && !i.look) ? i.log ? join(["log", i.log]) : "" : list(i.events).length ? join([few(i.events), "to", few(i.to)]) : ""),
+  "workloadBackup.destinations": (i, c) => makers.backups!(i, c),
+  // Two schedules with the same choice differ in when they run.
+  "workloadBackup.schedules": (i) => join([few([...list(i.containers), ...list(i.virtualMachines)]) || "all", few(i.during) || daysIn(i.days) || "daily", clock(i.time)]),
   backups: (i, c) => join([i.type, i.bucket || (i.server || i.url ? server(i.server || i.url, c) : "")]),
   "ips.sources": (i) => (i.url ? word(host(some(i.url))) : ""),
   "dnsFilter.lists": (i) => (i.url ? join([i.kind, host(some(i.url))]) : ""),

@@ -347,7 +347,7 @@ func (r *reviewer) turnedOff() {
 }
 
 func (r *reviewer) unusedObjects() {
-	unused := model.Unused(r.c, "addresses", "services", "ruleSets", "timeRanges", "serverPools")
+	unused := model.Unused(r.c, "addresses", "services", "ruleSets", "timeRanges", "serverPools", "reverseProxies")
 	for _, x := range []struct {
 		list, title string
 		drop        func(c *model.Config, unused func(string) bool)
@@ -364,8 +364,11 @@ func (r *reviewer) unusedObjects() {
 		{"timeRanges", "Time ranges that nothing uses", func(c *model.Config, unused func(string) bool) {
 			dropFrom(&c.TimeRanges, func(a api.TimeRange) bool { return unused(a.Name) })
 		}},
-		{"serverPools", "Server pools that nothing uses", func(c *model.Config, unused func(string) bool) {
+		{"serverPools", "Load balancers that nothing uses", func(c *model.Config, unused func(string) bool) {
 			dropFrom(&c.ServerPools, func(a api.ServerPool) bool { return unused(a.Name) })
+		}},
+		{"reverseProxies", "Reverse proxies that no policy uses", func(c *model.Config, unused func(string) bool) {
+			dropFrom(&c.ReverseProxies, func(a api.ReverseProxy) bool { return unused(a.Name) })
 		}},
 	} {
 		names := unused[x.list]

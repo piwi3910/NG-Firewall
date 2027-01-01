@@ -27,7 +27,7 @@ import (
 	"github.com/piwi3910/NG-Firewall/internal/model"
 )
 
-const mostAnswer = 16 << 20
+const mostAnswer = 128 << 20
 
 func (m *Manager) open(ctx context.Context, p api.BackupPlace, r *record, key ssh.Signer) (place, error) {
 	switch p.Type {
@@ -108,7 +108,7 @@ func openSFTP(ctx context.Context, p api.BackupPlace, r *record, key ssh.Signer)
 		return nil, err
 	}
 	client := ssh.NewClient(c, chans, reqs)
-	f, err := sftp.NewClient(client)
+	f, err := sftp.NewClient(client, sftp.UseConcurrentWrites(true))
 	if err != nil {
 		stop()
 		client.Close()
@@ -359,6 +359,11 @@ func escape(s string, slash bool) string {
 }
 
 func (s *s3) request(ctx context.Context, method, object string, query [][2]string, body []byte) ([]byte, error) {
+	_, b, err := s.ask(ctx, method, object, query, body, nil)
+	return b, err
+}
+
+func (s *s3) ask(ctx context.Context, method, object string, query [][2]string, body []byte, header map[string]string) (int, []byte, error) {
 	where := s.base.Path
 	if object != "" {
 		where += "/" + object
@@ -372,7 +377,7 @@ func (s *s3) request(ctx context.Context, method, object string, query [][2]stri
 	u.RawQuery = strings.Join(q, "&")
 	r, err := http.NewRequestWithContext(ctx, method, u.String(), bytes.NewReader(body))
 	if err != nil {
-		return nil, err
+		return 0, nil, err
 	}
 	sum := func(b []byte) string { h := sha256.Sum256(b); return hex.EncodeToString(h[:]) }
 	mac := func(k []byte, v string) []byte { h := hmac.New(sha256.New, k); h.Write([]byte(v)); return h.Sum(nil) }
@@ -386,6 +391,9 @@ func (s *s3) request(ctx context.Context, method, object string, query [][2]stri
 	k := mac(mac(mac(mac([]byte("AWS4"+s.secret), day), s.region), "s3"), "aws4_request")
 	signature := hex.EncodeToString(mac(k, "AWS4-HMAC-SHA256\n"+at+"\n"+scope+"\n"+sum([]byte(canonical))))
 	r.Header.Set("Authorization", "AWS4-HMAC-SHA256 Credential="+s.key+"/"+scope+", SignedHeaders="+signed+", Signature="+signature)
+	for k, v := range header {
+		r.Header.Set(k, v)
+	}
 	status, b, err := do(s.c, r)
 	if err != nil && status != 0 {
 		var why struct {
@@ -393,10 +401,10 @@ func (s *s3) request(ctx context.Context, method, object string, query [][2]stri
 			Message string `xml:"Message"`
 		}
 		if xml.Unmarshal(b, &why) == nil && why.Code != "" {
-			return nil, fmt.Errorf("the service answered %s: %s", why.Code, why.Message)
+			return status, nil, fmt.Errorf("the service answered %s: %s", why.Code, why.Message)
 		}
 	}
-	return b, err
+	return status, b, err
 }
 
 func (s *s3) put(ctx context.Context, name string, data []byte) error {

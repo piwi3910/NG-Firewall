@@ -88,7 +88,7 @@ Give the connections of the proxy a [tag](tags.md), allow that tag, and refuse t
 
     1. **Policies and objects › Traffic tags**: **Add tag**, such as `proxied`.
     2. **Protection › Proxy**, part **Settings**: choose it under **More settings** as **Tag for its connections**.
-    3. **Policies and objects › Policies**: add a policy that allows with **Only with a tag**, and one after it that rejects the rest.
+    3. **Policies and objects › Policies**: add a policy that allows with **Match tag**, and one after it that rejects the rest.
 
     ![The policy for the connections of the proxy](images/gui/proxy/policies+only-proxy.png)
 

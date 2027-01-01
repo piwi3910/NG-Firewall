@@ -353,7 +353,7 @@ func (c *CLI) testBackup(ctx context.Context, ws []string) error {
 		return errors.New("use: test backup <name> [trust-new-key]")
 	}
 	if len(ws) == 2 {
-		r, err := c.Client.ForgetBackupKey(ctx, ws[0])
+		r, err := c.Client.ForgetBackupKey(ctx, ws[0], nil)
 		if err := read(r, err, nil); err != nil {
 			return err
 		}
@@ -369,16 +369,22 @@ func (c *CLI) testBackup(ctx context.Context, ws []string) error {
 
 // signIn lets somebody sign in with a cloud service, in a browser anywhere.
 func (c *CLI) signIn(ctx context.Context, ws []string) error {
-	if _, err := conf.Pick(arg(ws, 0), []string{"backup"}); err != nil || len(ws) != 2 {
-		return errors.New("use: sign-in backup <name>")
+	what, err := conf.Pick(arg(ws, 0), []string{"backup", "workload-backup"})
+	if err != nil || len(ws) != 2 {
+		return errors.New("use: sign-in backup|workload-backup <name>")
+	}
+	var workloads *bool
+	then := "Try it with: test backup " + ws[1] + ". Then commit in configuration mode"
+	if what == "workload-backup" {
+		workloads, then = model.Ptr(true), "Commit in configuration mode, and then look at: show workload-backups"
 	}
 	name := ws[1]
 	var s api.BackupSignIn
-	r, err := c.Client.StartBackupSignIn(ctx, api.StartBackupSignInJSONRequestBody{Name: name})
+	r, err := c.Client.StartBackupSignIn(ctx, api.StartBackupSignInJSONRequestBody{Name: name, Workloads: workloads})
 	if err := read(r, err, &s); err != nil {
 		return err
 	}
-	body := api.FinishBackupSignInJSONRequestBody{Name: name, Id: s.Id}
+	body := api.FinishBackupSignInJSONRequestBody{Name: name, Id: s.Id, Workloads: workloads}
 	if model.Bool(s.ReturnsCode) {
 		fmt.Fprintf(c.Out, "Open this page in a browser on any device and allow the access:\n\n  %s\n\n", s.Address)
 		code, err := c.ReadPassword("Code the page shows at the end: ")
@@ -398,7 +404,7 @@ func (c *CLI) signIn(ctx context.Context, ws []string) error {
 			return err
 		}
 		if done.Done {
-			fmt.Fprintf(c.Out, "Signed in. Try it with: test backup %s. Then commit in configuration mode\n", name)
+			fmt.Fprintf(c.Out, "Signed in. %s\n", then)
 			return nil
 		}
 		select {

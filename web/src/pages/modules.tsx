@@ -14,7 +14,7 @@ import { fixedObjects, ports } from "../objects";
 import { live as onFirewall } from "../scope";
 
 // Where each is turned on.
-const pages: Record<string, string> = { platform: "/catalog", ips: "/ips", antivirus: "/antivirus", "dns-filter": "/dns-filtering", "ai-gateway": "/ai" };
+const pages: Record<string, string> = { platform: "/catalog", ips: "/ips", antivirus: "/antivirus", "dns-filter": "/dns-filtering", "ai-gateway": "/ai", backup: "/workload-backup" };
 const memory = (n?: number) => (n === undefined ? "—" : bytes(n));
 const cpu = (n?: number) => (n === undefined ? "—" : `${n.toFixed(1)} %`);
 

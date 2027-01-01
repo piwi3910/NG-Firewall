@@ -20,7 +20,6 @@ import (
 	"reflect"
 	"slices"
 	"strconv"
-	"strings"
 	"sync"
 	"syscall"
 	"time"
@@ -188,26 +187,7 @@ func (m *Manager) Run(ctx context.Context, objs *objects.Manager, routes func())
 
 // due tells whether s runs in the minute that starts at t.
 func due(c model.Config, s api.Schedule, t time.Time) bool {
-	if model.Bool(s.Disabled) {
-		return false
-	}
-	day := api.ScheduleDays(strings.ToLower(t.Weekday().String()))
-	if d := model.List(s.Days); len(d) > 0 && !slices.Contains(d, day) {
-		return false
-	}
-	if l := model.List(s.During); len(l) > 0 {
-		w, _ := model.Around(c, l, t)
-		if !w.Within(t) {
-			return false
-		}
-		if s.EveryMinutes == nil && model.Str(s.Time) == "" {
-			return w.From.Equal(t)
-		}
-	}
-	if n := model.Int(s.EveryMinutes); n > 0 {
-		return (t.Hour()*60+t.Minute())%n == 0
-	}
-	return model.Str(s.Time) == t.Format("15:04")
+	return !model.Bool(s.Disabled) && model.Due(c, s.Days, s.Time, s.During, model.Int(s.EveryMinutes), t)
 }
 
 // Down tells whether a monitor found its target unreachable. Unknown and

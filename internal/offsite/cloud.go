@@ -15,6 +15,7 @@ import (
 	"net/http"
 	"net/textproto"
 	"net/url"
+	"path"
 	"strings"
 	"time"
 
@@ -370,6 +371,8 @@ type googleDrive struct {
 	*cloud
 	folder string
 	ids    map[string][]string
+	// folders are the numbers of those below ours.
+	folders map[string]string
 }
 
 const driveFolder = "application/vnd.google-apps.folder"
@@ -377,13 +380,16 @@ const driveFolder = "application/vnd.google-apps.folder"
 type driveFile struct {
 	ID   string `json:"id"`
 	Name string `json:"name"`
+	Kind string `json:"mimeType"`
+	Size string `json:"size"`
+	Time string `json:"modifiedTime"`
 }
 
 func (g *googleDrive) find(ctx context.Context, query string) ([]driveFile, error) {
 	var out []driveFile
 	next := ""
 	for {
-		q := url.Values{"q": {query}, "fields": {"nextPageToken,files(id,name)"}, "pageSize": {"1000"}, "orderBy": {"createdTime"}}
+		q := url.Values{"q": {query}, "fields": {"nextPageToken,files(id,name,mimeType,size,modifiedTime)"}, "pageSize": {"1000"}, "orderBy": {"createdTime"}}
 		if next != "" {
 			q.Set("pageToken", next)
 		}
@@ -404,7 +410,7 @@ func (g *googleDrive) find(ctx context.Context, query string) ([]driveFile, erro
 // enter goes into a folder, and makes it when it is not there.
 func (g *googleDrive) enter(ctx context.Context, name string) error {
 	look := func(name string) ([]driveFile, error) {
-		q := "trashed = false and mimeType = '" + driveFolder + "' and name = '" + strings.NewReplacer(`\`, `\\`, `'`, `\'`).Replace(name) + "'"
+		q := "trashed = false and mimeType = '" + driveFolder + "' and name = " + quoted(name)
 		if g.folder != "" {
 			q += " and '" + g.folder + "' in parents"
 		} // Else anywhere, so somebody can move the first one.
@@ -438,11 +444,25 @@ func (g *googleDrive) enter(ctx context.Context, name string) error {
 }
 
 func (g *googleDrive) put(ctx context.Context, name string, data []byte) error {
-	if ids := g.ids[name]; len(ids) > 0 {
+	parent, ids := g.folder, g.ids[name]
+	if strings.Contains(name, "/") {
+		p, l, err := g.numbers(ctx, name)
+		if err != nil {
+			return err
+		}
+		if p == "" {
+			return errors.New("the folder is no longer there")
+		}
+		parent, ids = p, nil
+		for _, f := range l {
+			ids = append(ids, f.ID)
+		}
+	}
+	if len(ids) > 0 {
 		_, err := g.call(ctx, http.MethodPatch, googleAPI+"/upload/drive/v3/files/"+url.PathEscape(ids[0])+"?uploadType=media&fields=id", "text/plain; charset=UTF-8", data, nil, nil)
 		return err
 	}
-	meta, err := json.Marshal(map[string]any{"name": name, "parents": []string{g.folder}})
+	meta, err := json.Marshal(map[string]any{"name": path.Base(name), "parents": []string{parent}})
 	if err != nil {
 		return err
 	}
@@ -484,7 +504,17 @@ func (g *googleDrive) list(ctx context.Context) ([]string, error) {
 }
 
 func (g *googleDrive) remove(ctx context.Context, name string) error {
-	for _, id := range g.ids[name] {
+	ids := g.ids[name]
+	if strings.Contains(name, "/") {
+		_, l, err := g.numbers(ctx, name)
+		if err != nil {
+			return err
+		}
+		for _, f := range l {
+			ids = append(ids, f.ID)
+		}
+	}
+	for _, id := range ids {
 		if _, err := g.call(ctx, http.MethodDelete, googleAPI+"/drive/v3/files/"+url.PathEscape(id), "", nil, nil, nil); err != nil {
 			return err
 		}
