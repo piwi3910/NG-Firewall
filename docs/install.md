@@ -93,7 +93,7 @@ numbers often do not follow the names. The login screen shows the address of the
 !!! warning "When your present network is 192.168.1.x too"
     Behind an existing router that uses 192.168.1.x on its inside, both sides would have the
     same network. Leave the first port unplugged, [change the inside network](home-network.md#change-the-inside-network)
-    and connect the first port after that. The overview warns when both sides have the same network.
+    and connect the first port after that. The dashboards warn when both sides have the same network.
 
 ## 5. First sign-in
 
@@ -103,12 +103,12 @@ numbers often do not follow the names. The login screen shows the address of the
    least 10 characters for `admin`.
    ![The first sign-in](images/gui/install/_setup.png)
 
-3. The overview appears. Devices on the inside can use the internet now, if the first port gets
+3. The dashboard **Status** appears. Devices on the inside can use the internet now, if the first port gets
    an address from the provider or your present router.
 
-   ![The overview](images/gui/install/overview.png)
+   ![The dashboard after the first sign-in](images/gui/install/overview.png)
 
-Settings are on the pages of the menu, on the left. Ctrl K, or ⌘ K on a Mac, finds pages, objects and devices by name. A change goes into a draft first, and applies when you choose
+Settings are on the pages of the menu, on the left. [Dashboards and finding your way](dashboards.md) says how to arrange the first page. Ctrl K, or ⌘ K on a Mac, finds pages, objects and devices by name. A change goes into a draft first, and applies when you choose
 [**Review and commit**](configuration.md) at the top.
 
 The command line is there too: `ssh admin@192.168.1.1`, or sign in as `admin` at the machine. SSH takes `root` only with a key.
@@ -121,7 +121,7 @@ The command line is there too: `ssh admin@192.168.1.1`, or sign in as `admin` at
     ![Second factor](images/gui/install/account~second-factor.png)
 
 2. Set up [your internet line, VLANs and the rest](home-network.md).
-3. Set the time zone under **Firewall itself › System**, which schedules use.
+3. Set the time zone under **System › System**, which schedules use.
 
     ![The settings of the firewall](images/gui/install/system~firewall.png)
 

@@ -213,6 +213,10 @@ chooses light. Pages get it from the shared parts and never import `src/azrty`:
 - `feature.tsx`: what can be off has a `Feature` at the top of its page. Each choice says what
   it does, and below them stands what to do next. `PolicyModes` lists the policies it applies
   to. `about` of a page says what it is, also in the words other firewalls use for it.
+- `near.tsx`: `NearMenu` for what one can do with a row, and `Hover` for a card with more about an object.
+  `Switch` in `ui.tsx` is for what changes at once. In a form, use `Check`.
+- `policy.tsx`: `PolicyDialog` has every part of a policy, `QuickEdit` changes one cell of the list. Both use the
+  same fields and `tidy`, so a new part that the list should change only needs an entry in `quick`.
 - `making.ts`: options that are names of other entries come from `names()`, `objects.ts` or
   `making()`, so the menu can also add a new one. A new kind goes into `nouns` there and
   into `makers` in `main.tsx`. Options can have a `group`, and long menus get a search.
@@ -228,7 +232,15 @@ chooses light. Pages get it from the shared parts and never import `src/azrty`:
   when the page has a search of its own.
 - `charts.tsx`: `TimeChart`, `Spark` and `Ranking`, with `colors` that mean the same everywhere. What a graph
   needs over time goes into `internal/server/history.go`, which keeps it for a month.
+- `charts.tsx` also has `Ring` for parts of a whole and `Meter` for a score.
+- `cards.tsx`: the cards of the dashboards. An entry of `kinds` has a title, one sentence, a size and a
+  component that fills whatever size it gets. It scrolls inside, says why it is empty, and its parts
+  lead to the page about them. The same query keys as on the pages share their answers. Dashboards
+  that everybody starts with are in `desk.ts`. Never rename a kind: people have saved it.
 - `search.ts`: `logPage(word("policy", name))` links to the log with a filter.
+
+The menu shows one section at a time, so keep a section below 14 pages. `groups` in `main.tsx` has the
+sections, and the first page of each says `group`. Documentation writes a page as **Section › Page**.
 
 A new page in `main.tsx` gets `words`: what people may call it, also in other firewalls, and the settings on it. The search
 (`find.tsx`) finds it by them, and the entries of the lists in `of` by their names. A page of 1440 by 780 pixels

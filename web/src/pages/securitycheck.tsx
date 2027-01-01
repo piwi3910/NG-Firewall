@@ -8,7 +8,7 @@ import { openAt } from "../policy";
 import type { components } from "../schema";
 import { live as onFirewall, scope } from "../scope";
 import { Button, Cell, Choice, Notice, PageHead, Panel, Table, Tag, when } from "../ui";
-import { Tile } from "./overview";
+import { Tile } from "../card";
 
 type Schemas = components["schemas"];
 export type Finding = Schemas["SecurityFinding"];

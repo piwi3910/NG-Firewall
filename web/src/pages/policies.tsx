@@ -1,17 +1,20 @@
 import { useQuery } from "@tanstack/react-query";
-import { ChevronDown, CornerDownRight, Pencil, Plus, Stethoscope, Trash2 } from "lucide-react";
+import { ArrowDownToLine, ArrowUpToLine, ChevronDown, Copy, CornerDownRight, EllipsisVertical, List, Pencil, Plus, Power, SquareCheck, Stethoscope, Trash2, X } from "lucide-react";
 import { Fragment, type ReactNode, useContext, useEffect, useState } from "react";
 import { createPortal } from "react-dom";
-import { Link, useSearchParams } from "react-router";
+import { Link, useNavigate, useSearchParams } from "react-router";
 import { type Config, client, drop, samePath, take, textOf, useDraft, useEdit, useRename, useRights } from "../api";
 import { Replaced, useGlobal } from "../central";
 import { CollectionPage, Handle, Removal, Words } from "../collection";
 import { Editor, type Field, type Item } from "../form";
-import { bandwidths, ipsField, keywordField, openAt, PolicyDialog, prefer, senderFields, wayOutFields } from "../policy";
+import { bandwidths, ipsField, keywordField, openAt, PolicyDialog, prefer, QuickEdit, senderFields, type Spot, wayOutFields } from "../policy";
 import { live as onFirewall, scope } from "../scope";
 import { Making, making } from "../making";
+import { Hover, NearMenu } from "../near";
 import { logPage, word } from "../search";
-import { Button, Cell, Check, Choice, IconButton, Notice, PageHead, Panel, Table, Tag, when } from "../ui";
+import { aboutService } from "../services";
+import { Button, Cell, Check, Choice, Dialog, IconButton, Notice, PageHead, Panel, Switch, Table, Tag, when } from "../ui";
+import { Act } from "./dashboard";
 import { useSecurityCheck } from "./securitycheck";
 import { descriptionField, disabledField, nameColumn, nameField, names } from "./collections";
 
@@ -39,6 +42,86 @@ const filledBy: Record<string, string> = {
   device: "follows devices", user: "follows people", country: "follows a list of countries", tag: "follows routes",
 };
 
+/** What is in an address object, without leaving the list. */
+function ObjectCard({ o, by }: { o: Config["addresses"][number]; by?: string }) {
+  const now = useQuery({ queryKey: ["objects"], queryFn: () => take(client.GET("/objects")), enabled: onFirewall, staleTime: 10_000 }).data?.find((x) => x.name === o.name);
+  const holds = [o.values, o.members, o.interfaces, o.zones, o.devices, o.kinds, o.systems, o.users, o.tags, o.countries, o.url ? [o.url] : undefined].flatMap((x) => (x as string[] | undefined) ?? []);
+  return (
+    <>
+      <p className="font-medium text-ink">{o.name}</p>
+      <p className="text-xs text-soft">{[o.description, by && `fills itself: ${by}`].filter(Boolean).join(" · ") || (o.type === "group" ? "Group of objects" : "Address object")}</p>
+      {holds.length > 0 && (
+        <ul className="mt-2 space-y-0.5 font-mono text-xs text-ink-2">
+          {holds.slice(0, 8).map((v) => (
+            <li key={v} className="truncate">{v}</li>
+          ))}
+          {holds.length > 8 && <li className="text-soft">and {holds.length - 8} more</li>}
+        </ul>
+      )}
+      {now && <p className="mt-2 text-xs text-soft">{now.count.toLocaleString()} {now.count === 1 ? "entry" : "entries"} now</p>}
+      <p className="mt-2 text-[11px] text-soft">Click to open</p>
+    </>
+  );
+}
+
+/** Services and apps. The ports show without leaving the list. */
+function Traffic({ p, config }: { p: Policy; config: Config }) {
+  const services = p.services ?? [];
+  const apps = p.apps ?? [];
+  if (!services.length && !apps.length) return <span className="text-soft">any</span>;
+  return (
+    <span className="flex max-w-xs flex-wrap gap-1.5">
+      {services.slice(0, 6).map((name) => {
+        const s = aboutService(config, name);
+        const label = <Tag mono>{name}</Tag>;
+        if (!s) return <Fragment key={name}>{label}</Fragment>;
+        return (
+          <Hover
+            key={name}
+            card={() => (
+              <>
+                <p className="font-medium text-ink">{name}</p>
+                {s.title && <p className="text-xs text-soft">{s.title}</p>}
+                <p className="mt-2 font-mono text-xs text-ink-2">{s.traffic}</p>
+              </>
+            )}
+          >
+            {s.own ? (
+              <Link to={openAt("/services", "services", name)} state={from(p as unknown as Item)} className="no-underline! hover:opacity-80">
+                {label}
+              </Link>
+            ) : (
+              // The keyboard reaches what it says, too.
+              <span tabIndex={0} className="rounded-sm">{label}</span>
+            )}
+          </Hover>
+        );
+      })}
+      {services.length > 6 && <span className="text-soft">and {services.length - 6} more</span>}
+      {apps.length > 0 && <Words of={apps} />}
+    </span>
+  );
+}
+
+/** A cell with a button that changes what is in it. */
+const Changeable = ({ what, onChange, children }: { what: string; onChange?: (near: DOMRect) => void; children: ReactNode }) =>
+  onChange ? (
+    <div className="group/cell flex items-start gap-1">
+      <div className="min-w-0">{children}</div>
+      <button
+        type="button"
+        aria-label={`Change ${what}`}
+        title={`Change ${what}`}
+        className="-my-0.5 shrink-0 rounded-sm p-1 text-soft opacity-0 group-hover/cell:opacity-100 hover:bg-hover hover:text-ink focus-visible:opacity-100 pointer-coarse:opacity-70"
+        onClick={(e) => onChange(e.currentTarget.parentElement!.getBoundingClientRect())}
+      >
+        <Pencil size={12} aria-hidden />
+      </button>
+    </div>
+  ) : (
+    children
+  );
+
 /** Address objects by name, each a link to where it is defined. */
 function Objects({ of, config, policy }: { of: unknown; config: Config; policy: Item }) {
   if (list(of).length === 0) return <span className="text-soft">any</span>;
@@ -50,9 +133,11 @@ function Objects({ of, config, policy }: { of: unknown; config: Config; policy: 
         const label = <Tag mono>{by ? `${name} ↻` : name}</Tag>;
         if (!o) return <Fragment key={name}>{label}</Fragment>;
         return (
-          <Link key={name} to={openAt("/addresses", "addresses", name)} state={from(policy)} title={by ? `Fills itself: ${by}` : "Open this address object"} className="no-underline! hover:opacity-80">
-            {label}
-          </Link>
+          <Hover key={name} card={() => <ObjectCard o={o} by={by} />}>
+            <Link to={openAt("/addresses", "addresses", name)} state={from(policy)} className="no-underline! hover:opacity-80">
+              {label}
+            </Link>
+          </Hover>
         );
       })}
     </span>
@@ -153,34 +238,45 @@ function Then({ p, config, servers }: { p: Policy; config: Config; servers?: { u
 }
 
 const acts = { allow: { tone: "good", label: "allow" }, deny: { tone: "bad", label: "deny" }, reject: { tone: "bad", label: "reject" }, continue: { tone: "plain", label: "log only" }, apply: { tone: "plain", label: "rule set" } } as const;
-const Act = ({ p }: { p: Policy }) => {
+const Decision = ({ p }: { p: Policy }) => {
   const { tone, label } = acts[p.action];
   return <Tag tone={tone}>{p.action === "continue" && (p.sendTo || p.sender || p.wayOut || p.bandwidth || p.guard) ? "goes on" : label}</Tag>;
 };
 
 /** The columns that rows of policies share, after the name. */
-export function PolicyCells({ p, config, servers }: { p: Policy; config: Config; servers?: { up: number; all: number } }) {
+export function PolicyCells({ p, config, servers, onChange }: { p: Policy; config: Config; servers?: { up: number; all: number }; /** Missing when the list cannot change it. */ onChange?: (spot: Spot, near: DOMRect) => void }) {
   const i = p as unknown as Item;
+  const at = (spot: Spot) => onChange && ((near: DOMRect) => onChange(spot, near));
   return (
     <>
       <Cell>
-        <Objects of={p.sources} config={config} policy={i} />
-        {!!p.users?.length && <span className="mt-1 flex items-center gap-1.5 text-xs text-soft">by <Words of={p.users} /></span>}
-        {!!p.tags?.length && <span className="mt-1 flex items-center gap-1.5 text-xs text-soft">tag <Words of={p.tags} /></span>}
-        {!!p.dscp?.length && <span className="mt-1 flex items-center gap-1.5 text-xs text-soft">priority mark <Words of={p.dscp} /></span>}
+        <Changeable what={`the source of ${p.name}`} onChange={at("sources")}>
+          <Objects of={p.sources} config={config} policy={i} />
+          {!!p.users?.length && <span className="mt-1 flex items-center gap-1.5 text-xs text-soft">by <Words of={p.users} /></span>}
+          {!!p.tags?.length && <span className="mt-1 flex items-center gap-1.5 text-xs text-soft">tag <Words of={p.tags} /></span>}
+          {!!p.dscp?.length && <span className="mt-1 flex items-center gap-1.5 text-xs text-soft">priority mark <Words of={p.dscp} /></span>}
+        </Changeable>
       </Cell>
       <Cell>
-        {p.sendTo?.hostNames?.length ? <Words of={p.sendTo.hostNames} /> : p.sendTo && !p.destinations?.length ? <span className="text-soft">this firewall</span> : <Objects of={p.destinations} config={config} policy={i} />}
-        {p.sendTo?.path && <p className="mt-1 text-xs text-soft">below {p.sendTo.path}</p>}
+        <Changeable what={`the destination of ${p.name}`} onChange={p.sendTo?.hostNames?.length ? undefined : at("destinations")}>
+          {p.sendTo?.hostNames?.length ? <Words of={p.sendTo.hostNames} /> : p.sendTo && !p.destinations?.length ? <span className="text-soft">this firewall</span> : <Objects of={p.destinations} config={config} policy={i} />}
+          {p.sendTo?.path && <p className="mt-1 text-xs text-soft">below {p.sendTo.path}</p>}
+        </Changeable>
       </Cell>
       <Cell>
-        <Words of={[...(p.services ?? []), ...(p.apps ?? [])]} any="any" />
+        <Changeable what={`the service of ${p.name}`} onChange={at("services")}>
+          <Traffic p={p} config={config} />
+        </Changeable>
       </Cell>
       <Cell>
-        <Act p={p} />
+        <Changeable what={`the action of ${p.name}`} onChange={at("action")}>
+          <Decision p={p} />
+        </Changeable>
       </Cell>
       <Cell>
-        <Then p={p} config={config} servers={servers} />
+        <Changeable what={`the checks and log of ${p.name}`} onChange={at("checks")}>
+          <Then p={p} config={config} servers={servers} />
+        </Changeable>
       </Cell>
     </>
   );
@@ -208,6 +304,15 @@ export const standardFields: Field[] = [
   disabledField,
 ];
 
+const orderKey = "ngfw-policies-in-order";
+const storedOrder = () => {
+  try {
+    return localStorage.getItem(orderKey) === "1";
+  } catch {
+    return false; // the browser refuses storage
+  }
+};
+
 const title = (zone: string, any: string) => (zone === "firewall" ? "this firewall" : zone || any);
 
 export function Policies() {
@@ -219,7 +324,13 @@ export function Policies() {
   const hits = useQuery({ queryKey: ["policies"], queryFn: () => take(client.GET("/status/policies")), refetchInterval: 5000, enabled: onFirewall });
   const advice = useSecurityCheck(true);
   const published = useQuery({ queryKey: ["published"], queryFn: () => take(client.GET("/status/published")), refetchInterval: 5000, enabled: onFirewall, retry: false });
-  const [open, setOpen] = useState<{ item: Item; isNew: boolean } | null>(null);
+  const [open, setOpen] = useState<{ item: Item; isNew: boolean; /** Where a new one goes, when one chose that. */ next?: { to: string; below: boolean } } | null>(null);
+  const [cell, setCell] = useState<{ spot: Spot; near: DOMRect; item: Item } | null>(null);
+  const [menu, setMenu] = useState<{ name: string; at: { left: number; top: number; bottom: number } } | null>(null);
+  const [picked, setPicked] = useState<string[]>([]);
+  const [dropping, setDropping] = useState(false); // asks before it deletes several
+  const [flat, setFlat] = useState(storedOrder);
+  const go = useNavigate();
   const [standard, setStandard] = useState<Item | null>(null);
   const [leaving, setLeaving] = useState("");
   const [search, setSearch] = useState("");
@@ -281,11 +392,13 @@ export function Policies() {
     setSaid(`${policies[at]?.name} is now ${g.indexOf(to) + 1} of ${g.length}`);
     quietly((c) => void c.policies.splice(to, 0, ...c.policies.splice(at, 1)));
   };
-  const save = async (item: Item, old?: string) => {
+  const save = async (item: Item, old?: string, next?: { to: string; below: boolean }) => {
     await change((c) => {
       const i = old === undefined ? -1 : c.policies.findIndex((p) => p.name === old);
+      if (old !== undefined && i < 0) throw new Error("This policy does not exist any more. Close this and add it again if you still need it.");
       const p = { ...item, name: old ?? item.name } as unknown as Policy;
       if (i >= 0) c.policies[i] = p;
+      else if (next && c.policies.some((x) => x.name === next.to)) c.policies.splice(c.policies.findIndex((x) => x.name === next.to) + (next.below ? 1 : 0), 0, p);
       // One for any zone stands above the groups on this page, so it also has to come first.
       else if (!p.from || (!p.to && !p.sendTo)) c.policies.splice(c.policies.findIndex((x) => x.from && (x.to || x.sendTo)) >>> 0, 0, p);
       // One that decides nothing would never be asked below one that allows everything.
@@ -294,6 +407,23 @@ export function Policies() {
     });
     if (old !== undefined && item.name !== old) await rename.mutateAsync({ collection: "policies", from: old, to: String(item.name) });
   };
+  const turn = (names: string[], on: boolean) =>
+    quietly((c) => {
+      for (const p of c.policies)
+        if (names.includes(p.name)) {
+          if (on) delete p.disabled;
+          else p.disabled = true;
+        }
+    });
+  /** The copy is turned off, because it would do the same as the first one. */
+  const copy = (name: string) =>
+    quietly((c) => {
+      const i = c.policies.findIndex((p) => p.name === name);
+      if (i < 0) throw new Error(`The policy ${name} does not exist any more.`);
+      let as = `${name}-copy`;
+      for (let n = 2; c.policies.some((p) => p.name === as); n++) as = `${name}-copy-${n}`;
+      c.policies.splice(i + 1, 0, { ...structuredClone(c.policies[i]!), uuid: undefined, name: as, disabled: true });
+    });
   /** Turns the log of what is blocked by default on or off, for one pair of zones. */
   const setQuiet = (a: string, b: string, quiet: boolean) =>
     quietly((c) => {
@@ -401,10 +531,131 @@ export function Policies() {
       taken={policies.map((p) => p.name).filter((n) => isNew || n !== item.name)}
       onClose={onClose}
       onDelete={onDelete}
-      onSave={(edited) => save(edited, isNew ? undefined : String(item.name))}
+      onSave={(edited) => save(edited, isNew ? undefined : String(item.name), isNew ? open?.next : undefined)}
       back={(name) => openAt("/policies", "policies", name)}
     />
   );
+  /** One policy, with those of its rule set below it. all are those it can change places with. */
+  const row = (i: number, all: number[]) => {
+    const p = policies[i]!;
+    const central = managed(p.name);
+    const mine = operate && !central;
+    const touched = changes.some((c) => samePath(c.path, ["policies", p.name]));
+    const set = p.action === "apply" ? config.ruleSets?.find((s) => s.name === p.ruleSet) : undefined;
+    const inside = set?.policies.filter((r) => (!r.from || r.from === p.from) && (!r.to || r.to === p.to)) ?? [];
+    const shut = closed.includes(p.name);
+    return (
+      <Fragment key={p.name}>
+        <tr
+      data-order={i}
+      data-policy={p.name}
+      aria-selected={picked.includes(p.name)}
+      className={`${p.disabled ? "[&>td:not(:first-child):not(:last-child)]:opacity-50" : ""} ${picked.includes(p.name) ? "[&>td]:bg-[var(--az-selected-bg)]!" : ""}`}
+      onClick={(e) => {
+        // A click on the row itself picks it, with Ctrl, ⌘ or Shift next to others.
+        if (!mine || (e.target as Element).closest("a, button, input, dialog") || !e.currentTarget.contains(e.target as Node) || getSelection()?.toString()) return;
+        const more = e.ctrlKey || e.metaKey || e.shiftKey;
+        setPicked(picked.includes(p.name) ? (more ? picked.filter((x) => x !== p.name) : []) : more ? [...picked, p.name] : [p.name]);
+      }}
+      onDoubleClick={(e) => {
+        if (mine && !(e.target as Element).closest("a, button, input")) setOpen({ item: p as unknown as Item, isNew: false });
+      }}
+      onContextMenu={(e) => {
+        if (!mine || (e.target as Element).closest("a")) return;
+        e.preventDefault();
+        setMenu({ name: p.name, at: { left: e.clientX, top: e.clientY, bottom: e.clientY } });
+      }}
+    >
+          <Cell>
+            <div className="flex items-start gap-1.5">
+              {operate && !central && !narrowed && all.length > 1 && <Handle name={p.name} at={all.indexOf(i)} of={all} busy={edit.isPending} onMove={(to) => move(all, i, to)} />}
+              <span className="flex h-6 shrink-0 items-center gap-1.5">
+              <Switch on={!p.disabled} label={`${p.name} is used`} title={p.disabled ? "Turned off. Click to use it" : "In use. Click to turn it off"} disabled={!mine || edit.isPending} onClick={() => turn([p.name], !!p.disabled)} />
+              {flat && <span className="w-5 text-right text-xs text-soft tabular-nums">{i + 1}</span>}
+            </span>
+            <div className="min-w-0 pt-0.5">
+                <span className="font-medium">{p.name}</span>
+                {touched && (
+                  <span className="ml-2">
+                    <Tag tone="warn">edited</Tag>
+                  </span>
+                )}
+                {p.disabled && <span className="ml-2 text-xs">turned off</span>}
+                {flat && <p className="text-xs text-ink-2">{title(p.from, "any zone")} → {title(goal(p), p.sendTo ? "its servers" : "any zone")}</p>}
+              {p.description && <p className="text-xs text-soft">{p.description}</p>}
+                {central && (
+                  <div className="mt-1.5">
+                    <Tag>from the central server</Tag>
+                    <Replaced own={global.own(["policies", p.name])} />
+                  </div>
+                )}
+                {problems
+                  .filter((x) => samePath(x.path, ["policies", p.name]))
+                  .map((x) => (
+                    <p key={x.message} className="mt-1 max-w-sm text-xs text-bad">
+                      {x.message}
+                    </p>
+                  ))}
+              </div>
+            </div>
+          </Cell>
+          {p.action === "apply" ? (
+            <td colSpan={5}>
+              <span className="flex flex-wrap items-center gap-2">
+                <Tag>rule set</Tag>
+                <Link className="text-link" to={openAt("/rule-sets", "ruleSets", p.ruleSet)} state={from(p as unknown as Item)}>
+                  {p.ruleSet || "?"}
+                </Link>
+                <button type="button" aria-expanded={!shut} className="text-xs text-soft hover:text-ink" onClick={() => setClosed(shut ? closed.filter((x) => x !== p.name) : [...closed, p.name])}>
+                  {shut ? `Show its ${inside.length === 1 ? "policy" : `${inside.length} policies`}` : "Hide its policies"}
+                </button>
+              </span>
+            </td>
+          ) : (
+            <PolicyCells p={p} config={config} servers={serversOf(p.name)} onChange={mine ? (spot, near) => setCell({ spot, near, item: p as unknown as Item }) : undefined} />
+          )}
+          {onFirewall && <Cell className="tabular-nums">{p.action === "apply" ? "" : uses(p.name)}</Cell>}
+          <Cell className="w-0 py-1">
+            <div className={operate && !central ? "flex justify-end" : "hidden"}>
+              <IconButton label={`Edit ${p.name}`} onClick={() => setOpen({ item: p as unknown as Item, isNew: false })}>
+                <Pencil size={16} />
+              </IconButton>
+              <IconButton
+                label={`More for ${p.name}`}
+                aria-haspopup
+                onClick={(e) => {
+                  const { left, top, bottom } = e.currentTarget.getBoundingClientRect();
+                  setMenu({ name: p.name, at: { left, top, bottom } });
+                }}
+              >
+                <EllipsisVertical size={16} />
+              </IconButton>
+            </div>
+          </Cell>
+        </tr>
+        {!shut &&
+          inside.map((r) => (
+            <tr key={r.name} data-inside={p.name} className={p.disabled || r.disabled ? "opacity-55" : ""}>
+              <Cell>
+                <span className="flex items-center gap-1.5 pl-6">
+                  <CornerDownRight size={14} aria-hidden className="shrink-0 text-soft" /> {r.name}
+                </span>
+              </Cell>
+              <PolicyCells p={{ ...r, from: p.from, to: p.to }} config={config} servers={serversOf(`${p.name}.${r.name}`)} />
+              {onFirewall && <Cell className="tabular-nums">{uses(`${p.name}.${r.name}`)}</Cell>}
+              <Cell />
+            </tr>
+          ))}
+      </Fragment>
+    );
+  };
+
+  const filtered = narrowed || !!zones.from || !!zones.to;
+  const inOrder = policies.flatMap((p, i) => (matches(p) && (!zones.from || !p.from || p.from === zones.from) && (!zones.to || !goal(p) || goal(p) === zones.to) ? i : []));
+  const chosen = policies.filter((p) => picked.includes(p.name));
+  const target = menu && policies.find((p) => p.name === menu.name);
+  const insert = (p: Policy, below: boolean) => setOpen({ item: { name: "", from: p.from, to: p.to, action: "allow" }, isNew: true, next: { to: p.name, below } });
+
   if (asked?.kind === "standards") return standards;
   if (asked)
     return (
@@ -457,6 +708,22 @@ export function Policies() {
             { value: "checks", label: "Checks" },
           ]}
         />
+        <Choice
+          label="Arrange"
+          value={flat ? "order" : "zones"}
+          onChange={(v) => {
+            setFlat(v === "order");
+            try {
+              localStorage.setItem(orderKey, v === "order" ? "1" : "");
+            } catch {
+              // It lasts until the page is loaded again.
+            }
+          }}
+          options={[
+            { value: "zones", label: "By zones" },
+            { value: "order", label: "In order" },
+          ]}
+        />
         <select aria-label="From zone" className="field w-auto!" value={zones.from} onChange={(e) => setZones({ ...zones, from: e.target.value })}>
           <option value="">From any zone</option>
           {config.zones.map((z) => (
@@ -478,7 +745,18 @@ export function Policies() {
       </div>
       <Panel>
         <Table filtered head={["Name", "Source", "Destination", "Service or app", "Action", "Then", ...(onFirewall ? ["Matches"] : []), ""]} empty={narrowed ? "Nothing matches." : "No zones yet. Add them on the page Zones, and each pair shows here."}>
-          {groups.map((g) => {
+          {flat
+            ? [
+                ...inOrder.map((i) => row(i, filtered ? [] : inOrder)),
+                <tr key="block" data-block="all">
+                  <td colSpan={span} className="py-2! text-sm text-soft shadow-[inset_3px_0_0_var(--az-bad-strong)]">
+                    <span className="flex items-center gap-3 pl-6">
+                      <Tag tone="bad">block</Tag> everything else between zones
+                    </span>
+                  </td>
+                </tr>,
+              ]
+            : groups.map((g) => {
             const pair = `${title(g.from, "any zone")} → ${title(g.to, g.from ? "its servers" : "any zone")}`;
             const real = !!g.from && !!g.to;
             const fold = folded.includes(g.key);
@@ -538,87 +816,7 @@ export function Policies() {
                   </td>
                 </tr>
                 {!fold &&
-                  g.of.map((i) => {
-                    const p = policies[i]!;
-                    const central = managed(p.name);
-                    const touched = changes.some((c) => samePath(c.path, ["policies", p.name]));
-                    const set = p.action === "apply" ? config.ruleSets?.find((s) => s.name === p.ruleSet) : undefined;
-                    const inside = set?.policies.filter((r) => (!r.from || r.from === p.from) && (!r.to || r.to === p.to)) ?? [];
-                    const shut = closed.includes(p.name);
-                    return (
-                      <Fragment key={p.name}>
-                        <tr data-order={i} data-policy={p.name} className={p.disabled ? "opacity-55" : ""}>
-                          <Cell>
-                            <div className="flex items-start gap-1.5">
-                              {operate && !central && !narrowed && g.all.length > 1 && <Handle name={p.name} at={g.all.indexOf(i)} of={g.all} busy={edit.isPending} onMove={(to) => move(g.all, i, to)} />}
-                              <div className="min-w-0">
-                                <span className="font-medium">{p.name}</span>
-                                {touched && (
-                                  <span className="ml-2">
-                                    <Tag tone="warn">edited</Tag>
-                                  </span>
-                                )}
-                                {p.disabled && <span className="ml-2 text-xs">turned off</span>}
-                                {p.description && <p className="text-xs text-soft">{p.description}</p>}
-                                {central && (
-                                  <div className="mt-1.5">
-                                    <Tag>from the central server</Tag>
-                                    <Replaced own={global.own(["policies", p.name])} />
-                                  </div>
-                                )}
-                                {problems
-                                  .filter((x) => samePath(x.path, ["policies", p.name]))
-                                  .map((x) => (
-                                    <p key={x.message} className="mt-1 max-w-sm text-xs text-bad">
-                                      {x.message}
-                                    </p>
-                                  ))}
-                              </div>
-                            </div>
-                          </Cell>
-                          {p.action === "apply" ? (
-                            <td colSpan={5}>
-                              <span className="flex flex-wrap items-center gap-2">
-                                <Tag>rule set</Tag>
-                                <Link className="text-link" to={openAt("/rule-sets", "ruleSets", p.ruleSet)} state={from(p as unknown as Item)}>
-                                  {p.ruleSet || "?"}
-                                </Link>
-                                <button type="button" aria-expanded={!shut} className="text-xs text-soft hover:text-ink" onClick={() => setClosed(shut ? closed.filter((x) => x !== p.name) : [...closed, p.name])}>
-                                  {shut ? `Show its ${inside.length === 1 ? "policy" : `${inside.length} policies`}` : "Hide its policies"}
-                                </button>
-                              </span>
-                            </td>
-                          ) : (
-                            <PolicyCells p={p} config={config} servers={serversOf(p.name)} />
-                          )}
-                          {onFirewall && <Cell className="tabular-nums">{p.action === "apply" ? "" : uses(p.name)}</Cell>}
-                          <Cell className="w-0 py-1">
-                            <div className={operate && !central ? "flex justify-end" : "hidden"}>
-                              <IconButton label={`Edit ${p.name}`} onClick={() => setOpen({ item: p as unknown as Item, isNew: false })}>
-                                <Pencil size={16} />
-                              </IconButton>
-                              <IconButton label={`Delete ${p.name}`} disabled={edit.isPending} onClick={() => setLeaving(p.name)}>
-                                <Trash2 size={16} />
-                              </IconButton>
-                            </div>
-                          </Cell>
-                        </tr>
-                        {!shut &&
-                          inside.map((r) => (
-                            <tr key={r.name} data-inside={p.name} className={p.disabled || r.disabled ? "opacity-55" : ""}>
-                              <Cell>
-                                <span className="flex items-center gap-1.5 pl-6">
-                                  <CornerDownRight size={14} aria-hidden className="shrink-0 text-soft" /> {r.name}
-                                </span>
-                              </Cell>
-                              <PolicyCells p={{ ...r, from: p.from, to: p.to }} config={config} servers={serversOf(`${p.name}.${r.name}`)} />
-                              {onFirewall && <Cell className="tabular-nums">{uses(`${p.name}.${r.name}`)}</Cell>}
-                              <Cell />
-                            </tr>
-                          ))}
-                      </Fragment>
-                    );
-                  })}
+                  g.of.map((i) => row(i, g.all))}
                 {!fold && real && (
                   <tr data-block={g.key}>
                     <td colSpan={span} className="py-1.5! shadow-[inset_3px_0_0_var(--az-bad-strong)]">
@@ -633,10 +831,77 @@ export function Policies() {
             );
           })}
         </Table>
+        {chosen.length > 0 && (
+          <div role="toolbar" aria-label="Chosen policies" className="sticky bottom-0 z-10 flex flex-wrap items-center gap-2 border-t border-line-strong bg-raised px-4 py-2 text-sm">
+            <span className="mr-2 font-medium text-ink">{chosen.length === 1 ? chosen[0]!.name : `${chosen.length} policies`}</span>
+            {chosen.length === 1 && (
+              <>
+                <Button look="quiet" className="py-1!" onClick={() => setOpen({ item: chosen[0] as unknown as Item, isNew: false })}><Pencil size={14} /> Edit</Button>
+                <Button look="quiet" className="py-1!" onClick={() => insert(chosen[0]!, false)}><ArrowUpToLine size={14} /> Add above</Button>
+                <Button look="quiet" className="py-1!" onClick={() => insert(chosen[0]!, true)}><ArrowDownToLine size={14} /> Add below</Button>
+                <Button look="quiet" className="py-1!" onClick={() => copy(chosen[0]!.name)}><Copy size={14} /> Duplicate</Button>
+                {onFirewall && <Button look="quiet" className="py-1!" onClick={() => void go(logPage(word("policy", chosen[0]!.name)))}><List size={14} /> Show in the log</Button>}
+              </>
+            )}
+            {chosen.some((p) => p.disabled) && <Button look="quiet" className="py-1!" onClick={() => turn(picked, true)}><Power size={14} /> Turn on</Button>}
+            {chosen.some((p) => !p.disabled) && <Button look="quiet" className="py-1!" onClick={() => turn(picked, false)}><Power size={14} /> Turn off</Button>}
+            <Button look="quiet" className="py-1!" onClick={() => (chosen.length === 1 ? setLeaving(chosen[0]!.name) : setDropping(true))}><Trash2 size={14} /> Delete</Button>
+            <span className="ml-auto text-xs text-soft max-lg:hidden">Click with Ctrl, ⌘ or Shift to choose more</span>
+            <IconButton label="Choose none" onClick={() => setPicked([])}><X size={16} /></IconButton>
+          </div>
+        )}
         <p role="status" className="sr-only">
           {said}
         </p>
       </Panel>
+      {menu && target && (
+        <NearMenu label={`More for ${target.name}`} at={menu.at} onClose={() => setMenu(null)}>
+          <Act icon={Pencil} onClick={() => setOpen({ item: target as unknown as Item, isNew: false })}>Edit</Act>
+          <Act icon={Power} onClick={() => turn([target.name], !!target.disabled)}>{target.disabled ? "Turn on" : "Turn off"}</Act>
+          <Act icon={Copy} onClick={() => copy(target.name)}>Duplicate</Act>
+          <hr className="my-1 border-line" />
+          <Act icon={ArrowUpToLine} onClick={() => insert(target, false)}>Add a policy above</Act>
+          <Act icon={ArrowDownToLine} onClick={() => insert(target, true)}>Add a policy below</Act>
+          <Act icon={SquareCheck} onClick={() => setPicked(picked.includes(target.name) ? picked.filter((x) => x !== target.name) : [...picked, target.name])}>{picked.includes(target.name) ? "Do not choose" : "Choose, to change several"}</Act>
+          {onFirewall && <Act icon={List} onClick={() => void go(logPage(word("policy", target.name)))}>Show in the log</Act>}
+          <hr className="my-1 border-line" />
+          <Act icon={Trash2} onClick={() => setLeaving(target.name)}>Delete</Act>
+        </NearMenu>
+      )}
+      {cell && (
+        <QuickEdit
+          key={cell.spot + String(cell.item.name)}
+          spot={cell.spot}
+          near={cell.near}
+          policy={cell.item}
+          config={config}
+          onClose={() => setCell(null)}
+          onMore={(item) => {
+            setCell(null);
+            setOpen({ item, isNew: false });
+          }}
+          onSave={(edited) => save(edited, String(cell.item.name))}
+        />
+      )}
+      {dropping && (
+        <Dialog title={`Delete ${chosen.length} policies`} onClose={() => setDropping(false)}>
+          <p>They go out of the draft. Nothing changes on the firewall before you commit.</p>
+          <ul className="my-4 flex flex-wrap gap-1.5">{chosen.map((p) => <li key={p.name}><Tag mono>{p.name}</Tag></li>)}</ul>
+          <div className="flex justify-end gap-2">
+            <Button onClick={() => setDropping(false)}>Cancel</Button>
+            <Button
+              look="danger"
+              onClick={() => {
+                setDropping(false);
+                setPicked([]);
+                quietly((c) => void (c.policies = c.policies.filter((p) => !picked.includes(p.name))));
+              }}
+            >
+              Delete
+            </Button>
+          </div>
+        </Dialog>
+      )}
       <p className="mt-3 text-xs text-soft">The block at the end of each pair cannot be changed or removed. Only its log can be turned off. Services that you turn on elsewhere, such as DHCP or a VPN, open what they need on this firewall by themselves.</p>
       {standards}
       {removal}

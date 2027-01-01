@@ -453,7 +453,10 @@ func TestNewNames(t *testing.T) {
 	}
 	// The draft still has the new names. A change of the running configuration, by the
 	// names there, finds the same entries in it.
-	if err := e.EditUser("eye", func(u *api.User) error { u.Tokens = &[]api.Token{{Name: "x", Hash: model.Ptr(strings.Repeat("ab", 32))}}; return nil }); err != nil {
+	if err := e.EditUser("eye", func(u *api.User) error {
+		u.Tokens = &[]api.Token{{Name: "x", Hash: model.Ptr(strings.Repeat("ab", 32))}}
+		return nil
+	}); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := e.Change(t.Context(), "admin", "", 0, func(c *model.Config) error {

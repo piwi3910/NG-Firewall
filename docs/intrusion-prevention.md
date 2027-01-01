@@ -7,7 +7,7 @@ an alert, `block` also stops the connection:
 
 === "Web interface"
 
-    1. **Firewall › Intrusion prevention**: choose **Detect only**, which stops nothing. The first time, all policies that let traffic through are inspected.
+    1. **Protection › Intrusion prevention**: choose **Detect only**, which stops nothing. The first time, all policies that let traffic through are inspected.
     2. Under **Traffic to inspect**, change the choice of a single policy. It is the same setting as **Attacks in this traffic** in the policy itself.
     3. Commit. If the log shows only real attacks after some days, choose **Detect and block**, for all inspected policies at the top or for one of them below.
 

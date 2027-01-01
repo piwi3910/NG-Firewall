@@ -15,7 +15,7 @@ The firewall looks once a day, and installs nothing by itself unless you
 
 === "Web interface"
 
-    1. **Firewall itself › Updates**: **Look for updates**.
+    1. **System › Updates**: **Look for updates**.
     2. **Update** or **Install** next to the part. **Show the packages** lists what is newer in Debian.
     3. If a part needs a restart, choose **Switch to B**, or A, when it suits you.
 
@@ -91,7 +91,7 @@ The channel decides which versions of NG Firewall your firewall gets. The base O
 
 === "Web interface"
 
-    1. **Firewall itself › Updates**, below **Channel and times**: choose the channel.
+    1. **System › Updates**, below **Channel and times**: choose the channel.
     2. **Save to draft**, and then commit.
 
 === "Command line"
@@ -113,7 +113,7 @@ installs and restarts in the night to Sunday:
 
 === "Web interface"
 
-    1. **Firewall itself › Updates**, below **Channel and times**: enter when to look.
+    1. **System › Updates**, below **Channel and times**: enter when to look.
     2. Choose what happens **When there is a new version**, and enter when to install it.
     3. **Save to draft**, and then commit.
 
