@@ -229,6 +229,8 @@ chooses light. Pages get it from the shared parts and never import `src/azrty`:
   browser, which looks different on each system. `Suggest` is for text with suggestions.
 - `ports()` in `objects.ts`: options that are interfaces. Their menus show the zone and whether it is connected. Give
   an option that uses an interface, such as an SD-WAN line, its `port` and `zone`.
+- `known.ts`: the ready-made address objects of `internal/model/addresses.txt`. Look up an object by name with
+  `addressNamed`, which also finds those.
 - `making.ts`: options that are names of other entries come from `names()`, `objects.ts` or
   `making()`, so the menu can also add a new one. A new kind goes into `nouns` there and
   into `makers` in `main.tsx`. Options can have a `group`. Menus get a search, except for a few fixed choices.

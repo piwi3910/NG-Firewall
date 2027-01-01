@@ -7,6 +7,10 @@ import (
 	"github.com/piwi3910/NG-Firewall/internal/model"
 )
 
+func (s *Server) GetKnownAddresses(context.Context, api.GetKnownAddressesRequestObject) (api.GetKnownAddressesResponseObject, error) {
+	return api.GetKnownAddresses200JSONResponse(model.KnownAddresses()), nil
+}
+
 func (s *Server) GetServices(context.Context, api.GetServicesRequestObject) (api.GetServicesResponseObject, error) {
 	out := api.ServiceCatalog{Services: []api.ServiceInfo{}, Categories: []api.ServiceCategory{}}
 	for _, c := range model.ServiceCategories {

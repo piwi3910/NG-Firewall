@@ -94,6 +94,45 @@ out who tries a forbidden port.
 Lists of countries come from DB-IP every month, see [IP Geolocation by DB-IP](https://db-ip.com)
 (CC BY 4.0). A VPN or a mobile network can hide where somebody is.
 
+### Ready-made objects
+
+Every firewall has objects for well-known networks. Use them wherever an address object can be chosen, without adding
+anything first.
+
+| Object | What it holds |
+| --- | --- |
+| `private-networks` | All private networks. Also apart: `private-ipv4`, with its parts `private-10`, `private-172` and `private-192`, and `private-ipv6` |
+| `public-networks` | The internet: every address that is not private or for a special purpose |
+| `bogons` | Senders that cannot come from the internet: private networks and all special ones below |
+| `carrier-nat`, `link-local`, `loopback`, `multicast`, `broadcast`, `documentation`, `benchmarking`, `reserved` | Networks for one purpose. `link-local` and `multicast` also apart for `-ipv4` and `-ipv6` |
+| `multicast-mdns`, `multicast-ssdp` | Where devices look for each other, such as televisions and printers |
+| `public-dns` | Well-known DNS servers: `google-dns`, `cloudflare-dns`, `quad9-dns`, `opendns` and `adguard-dns` |
+| `all-ipv4`, `all-ipv6`, `nat64`, `ipv6-tunnels`, `cloud-metadata` | Every address of one kind, IPv6 transition, and where cloud servers read their keys |
+
+=== "Web interface"
+
+    Menus for address objects show them under **Ready-made**. **Policies and objects › Address objects** has them
+    in the first group, **Ready-made**, with what each one holds.
+
+    ![A policy that keeps guests out of private networks](images/gui/policies/policies+guests-stay-out.png)
+
+=== "Command line"
+
+    ```
+    fw# set policy guests-stay-out from guest to inside destination private-networks action deny
+    fw# commit
+    fw# exit
+    fw> show objects private-networks
+    ```
+
+- An object, subnet or planned address of your own takes the place of a ready-made one with the same name, also in groups.
+- They are not in the configuration file. New ones come with updates of the firewall. Update the firewalls that a
+  central server manages before you share policies that name them.
+- Some providers give out addresses from `carrier-nat` or a private network. Behind such a line, or behind another
+  router, a policy that denies `bogons` from the internet also stops the provider's own equipment.
+- `public-dns` only holds the servers named here. To stop devices from using any other DNS server, deny the services
+  `dns` and `dns-over-tls` to the internet.
+
 ### Objects in place of typed addresses
 
 Static objects, groups of them and names from the [address plan](address-plan.md) also stand for typed
