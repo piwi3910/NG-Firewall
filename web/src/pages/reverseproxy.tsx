@@ -15,9 +15,10 @@ type Policy = Config["policies"][number];
 /** One policy that sends visitors to a pool. set is the rule set it is in, if any. */
 type Site = { p: Policy; set?: string };
 
+const isSite = (p: Policy) => !!p.sendTo?.pool && ["https", "http"].includes(modeOf(p));
 const sitesOf = (c: Config): Site[] => [
-  ...c.policies.filter((p) => p.sendTo?.pool).map((p) => ({ p })),
-  ...(c.ruleSets ?? []).flatMap((s) => s.policies.filter((p) => p.sendTo?.pool).map((p) => ({ p, set: s.name }))),
+  ...c.policies.filter(isSite).map((p) => ({ p })),
+  ...(c.ruleSets ?? []).flatMap((s) => s.policies.filter(isSite).map((p) => ({ p, set: s.name }))),
 ];
 const find = (c: Config, { p, set }: Site) => (set ? c.ruleSets?.find((s) => s.name === set)?.policies : c.policies)?.find((x) => x.name === p.name);
 
@@ -27,13 +28,13 @@ const runs = (c: Config, { p, set }: Site) => {
   return (x: { name: string }) => names.includes(x.name.split("/")[0]!);
 };
 
-const modes: Record<string, string> = { https: "HTTPS", http: "HTTP, not encrypted", tls: "TLS", "tls-passthrough": "TLS, opened by the servers", tcp: "TCP" };
+const modes: Record<string, string> = { https: "HTTPS", http: "HTTP, not encrypted" };
 const modeOf = (p: Policy) => p.sendTo?.mode || (p.sendTo?.certificate ? "https" : "tcp");
 
 /** What a new website starts with. Who may come in and which servers answer is for the person to say. */
 const fresh: Item = { name: "", from: "", to: "", action: "allow", services: ["https"], sendTo: { mode: "https", redirectHttp: true }, webFirewall: { mode: "detect" } };
 
-/** Everything that visitors can reach through the firewall. It shows and changes policies, and keeps nothing of its own. */
+/** The websites that visitors can reach through the firewall. It shows and changes policies, and keeps nothing of its own. */
 export function ReverseProxy() {
   const draft = useDraft();
   const edit = useEdit();
@@ -77,7 +78,7 @@ export function ReverseProxy() {
           <ul>
             {(names.length ? names : ["Any name"]).map((n) => (
               <li key={n} className="font-medium">
-                {names.length && !n.includes("*") && (mode === "https" || mode === "http") ? (
+                {names.length && !n.includes("*") ? (
                   <a href={`${mode}://${n}${to.path ?? ""}`} target="_blank" rel="noopener noreferrer">{n}{to.path}</a>
                 ) : (
                   <>{n}{to.path}</>
@@ -120,7 +121,7 @@ export function ReverseProxy() {
               )}
             </>
           ) : (
-            <span className="text-soft">{mode === "tls-passthrough" ? "on the servers" : "none"}</span>
+            <span className="text-soft">none</span>
           )}
         </Cell>
         <Cell>
@@ -151,7 +152,7 @@ export function ReverseProxy() {
               )}
             </>
           ) : (
-            <span className="text-soft">only for HTTPS and HTTP</span>
+            <span className="text-soft">only for allowed traffic</span>
           )}
         </Cell>
         {onFirewall && (
@@ -201,7 +202,7 @@ export function ReverseProxy() {
       )}
       <Panel>
         {sites.length ? (
-          <Table head={["Website or service", "Open to", "Servers", "Certificate", "Web firewall", ...(onFirewall ? ["Requests"] : []), ""]} empty="">
+          <Table head={["Website", "Open to", "Servers", "Certificate", "Web firewall", ...(onFirewall ? ["Requests"] : []), ""]} empty="">
             {sites.map(row)}
           </Table>
         ) : (

@@ -8,7 +8,9 @@ Log4Shell. It is a part of that policy, needs no module, and works for `https` a
 
 === "Web interface"
 
-    **Protection › Web firewall**: choose **Detect only** for the website. The page **Reverse proxy** next to it has the same choice for each website, and so has its policy.
+    **Policies and objects › Policies**: open the policy of the website, and add **Web firewall (WAF)**. It starts with **Detect only**. In a policy without a reverse proxy, this adds the reverse proxy too.
+
+    The page **Policies and objects › WAF profiles** has the same choice for all websites together:
 
     ![Each website has its own choice](images/gui/web-firewall/web-firewall~look-for-attacks.png)
 
@@ -26,9 +28,9 @@ for each normal request that shows up, then change to `block`:
 
 === "Web interface"
 
-    **Protection › Web firewall** lists suspicious requests. **Allow** makes an exception from one. Then choose **Detect and block** for the website.
+    **Policies and objects › WAF profiles** lists suspicious requests. **Allow** makes an exception from one. Then choose **Detect and block** for the website.
 
-    ![The page Web firewall](images/gui/web-firewall/web-firewall.png)
+    ![The page WAF profiles](images/gui/web-firewall/web-firewall.png)
 
     How suspicious to be, the exceptions and which applications run there are in a profile, which several policies can share.
 
@@ -41,7 +43,7 @@ for each normal request that shows up, then change to `block`:
     fw# set policy shop web-firewall mode block profile shop
     ```
 
-- The page Web firewall lists what was found, with a button that fills in the exception.
+- The page WAF profiles lists what was found, with a button that fills in the exception.
   An exception can name a `rule`, a `field` and a `path`. The more it names, the smaller it is.
 - `app nextcloud` and `app wordpress` in a profile leave alone what is normal for them.
 - `level 2` to `4` finds more, and also stops more normal requests.

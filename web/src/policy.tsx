@@ -83,15 +83,32 @@ const signsIn = (i: Item) => asked(i, "https") && !!i["signIn.enabled"];
 const forwards = (i: Item) => (i.action === "allow" || i.action === "continue") && i.to !== "firewall" && !has(i, "apps") && !has(i, "webFilter") && !has(i, "wayOut");
 const serves = (i: Item) => pooled(i) && i.action === "allow";
 
+/** The parts that send traffic to servers. All are the setting sendTo, so a policy has one of them. */
+type Way = "sendTo.address" | "sendTo.pool" | "reverseProxy";
+const sending = (i: Item): Way | undefined => (i["sendTo.address"] ? "sendTo.address" : !pooled(i) && !i["sendTo.mode"] ? undefined : ["https", "http"].includes(poolMode(i)) ? "reverseProxy" : "sendTo.pool");
+/** A policy for the dialog, which always says how the firewall answers for a pool. */
+const opened = (p: Item): Item => {
+  const i = flatten(p, every);
+  return pooled(i) ? { ...i, "sendTo.mode": poolMode(i) } : i;
+};
+const poolKeys = ["sendTo.mode", "sendTo.certificate", "sendTo.hostNames", "sendTo.path", "sendTo.redirectHttp"];
+const poolField: Field = { key: "sendTo.pool", label: "Load balancer", type: "choice", options: pools };
+const certificateField: Field = { key: "sendTo.certificate", label: "Certificate", type: "choice", none: "None", options: certificates };
+const hostNamesField: Field = { key: "sendTo.hostNames", label: "Host names, or any", type: "list", placeholder: "www.example.com" };
+const poolLinks = (i: Item): Link[] => [
+  ...(pooled(i) ? [{ label: `Open ${String(i["sendTo.pool"])}`, to: openAt("/server-pools", "serverPools", i["sendTo.pool"]) }] : []),
+  ...(i["sendTo.certificate"] ? [{ label: "Certificate", to: openAt("/certificates", "certificates", i["sendTo.certificate"]) }] : []),
+];
+
 type Part = {
   key: string;
   title: string;
   /** Properties besides those below key. */
   also?: string[];
-  /** The part that does the same in another way. A policy has one of them. */
-  instead?: string;
-  /** What to say when it was added and its own field is empty. Without that the part does nothing. */
-  needs?: string;
+  /** One of the parts of Way, which share their settings. */
+  way?: true;
+  /** A field it does nothing without, and what to say when that is empty. */
+  needs?: [field: string, say: string];
   fields: Field[];
   /** Whether it can be added. What has a value shows anyway. */
   fits: (i: Item) => boolean;
@@ -105,10 +122,10 @@ const parts: Part[] = [
   {
     key: "sendTo.address",
     also: ["sendTo.port"],
+    way: true,
     title: "Port forward",
-    about: "Destination NAT (DNAT): passes the traffic on to one server inside, at the same or another port. To share it among several servers, or for websites with a certificate, use a load balancer.",
-    instead: "sendTo.pool",
-    needs: "Enter the address of the server, or remove the port forward",
+    about: "Destination NAT (DNAT): passes the traffic on to one server inside, at the same or another port. To share it among several servers, or for websites, use a load balancer or the reverse proxy.",
+    needs: ["sendTo.address", "Enter the address of the server, or remove the port forward"],
     fits: (i) => forwards(i) && !pooled(i),
     fields: [
       { key: "sendTo.address", label: "Address of the server", net: {}, options: fixedObjects, placeholder: "192.168.1.10" },
@@ -117,43 +134,63 @@ const parts: Part[] = [
   },
   {
     key: "sendTo.pool",
-    also: ["sendTo.mode", "sendTo.certificate", "sendTo.hostNames", "sendTo.path", "sendTo.redirectHttp"],
+    also: poolKeys,
+    way: true,
     title: "Load balancer",
-    about: "Shares the traffic among the servers of a load balancer, also as a reverse proxy for websites. The firewall answers for them and checks which work.",
-    instead: "sendTo.address",
-    needs: "Choose the load balancer, or remove that part",
+    about: "Shares connections among the servers of a load balancer and leaves out those that do not work. For websites, the reverse proxy does this too.",
+    needs: ["sendTo.pool", "Choose the load balancer, or remove that part"],
     fits: (i) => forwards(i) && i.action === "allow" && !i["sendTo.address"],
+    start: { "sendTo.mode": "tcp" },
     fields: [
-      { key: "sendTo.pool", label: "Load balancer", type: "choice", options: pools },
+      poolField,
       {
         key: "sendTo.mode",
         label: "Type",
         type: "choice",
-        none: "HTTPS with a certificate, or else TCP",
         options: () => [
-          { value: "https", label: "HTTPS: the firewall handles encryption" },
-          { value: "http", label: "HTTP: without encryption" },
-          { value: "tls", label: "TLS: another protocol, the firewall handles encryption" },
-          { value: "tls-passthrough", label: "TLS passthrough: the servers handle encryption" },
           { value: "tcp", label: "TCP: everything as it is" },
+          { value: "tls", label: "TLS: the firewall handles encryption" },
+          { value: "tls-passthrough", label: "TLS passthrough: the servers handle encryption" },
         ],
-        show: pooled,
       },
-      { key: "sendTo.certificate", label: "Certificate", type: "choice", none: "None", options: certificates, show: (i) => pooled(i) && (!i["sendTo.mode"] || asked(i, "https", "tls")) },
-      { key: "sendTo.hostNames", label: "Host names, or any", type: "list", placeholder: "www.example.com", show: (i) => asked(i, "https", "http", "tls-passthrough") },
-      { key: "sendTo.path", label: "Only below this path", placeholder: "Every path", show: (i) => asked(i, "https", "http") },
-      { key: "sendTo.redirectHttp", label: "Send visitors of port 80 to HTTPS", type: "check", show: (i) => asked(i, "https") },
+      { ...certificateField, show: (i) => i["sendTo.mode"] === "tls" },
+      { ...hostNamesField, show: (i) => i["sendTo.mode"] === "tls-passthrough" },
     ],
-    links: (i) => [
-      ...(pooled(i) ? [{ label: `Open ${String(i["sendTo.pool"])}`, to: openAt("/server-pools", "serverPools", i["sendTo.pool"]) }] : []),
-      ...(i["sendTo.certificate"] ? [{ label: "Certificate", to: openAt("/certificates", "certificates", i["sendTo.certificate"]) }] : []),
+    links: poolLinks,
+  },
+  {
+    key: "reverseProxy",
+    also: ["sendTo.pool", ...poolKeys],
+    way: true,
+    title: "Reverse proxy",
+    about: "Answers for websites inside: chooses by host name and path, shows the certificate, and shares the work among the servers of a load balancer.",
+    needs: ["sendTo.pool", "Choose the load balancer with the servers of the website"],
+    fits: (i) => forwards(i) && i.action === "allow" && !i["sendTo.address"],
+    start: { "sendTo.mode": "https", "sendTo.redirectHttp": true },
+    fields: [
+      { ...poolField, label: "Servers (load balancer)" },
+      {
+        key: "sendTo.mode",
+        label: "Visitors use",
+        type: "choice",
+        options: () => [
+          { value: "https", label: "HTTPS" },
+          { value: "http", label: "HTTP, without encryption" },
+        ],
+      },
+      { ...certificateField, show: (i) => i["sendTo.mode"] === "https" },
+      hostNamesField,
+      { key: "sendTo.path", label: "Only below this path", placeholder: "Every path" },
+      { key: "sendTo.redirectHttp", label: "Send visitors of port 80 to HTTPS", type: "check", show: (i) => i["sendTo.mode"] === "https" },
     ],
+    links: poolLinks,
   },
   {
     key: "webFirewall",
-    title: "Web firewall",
-    about: "Looks for attacks in the requests, such as SQL injection.",
-    fits: (i) => i.action === "allow" && asked(i, "https", "http"),
+    title: "Web firewall (WAF)",
+    about: "Looks for attacks in the requests to a website, such as SQL injection. It works together with the reverse proxy.",
+    // Without a place for the traffic, it brings the reverse proxy along.
+    fits: (i) => i.action === "allow" && (sending(i) ? asked(i, "https", "http") : forwards(i)),
     start: { "webFirewall.mode": "detect" },
     fields: [
       {
@@ -362,14 +399,16 @@ const parts: Part[] = [
   },
 ];
 
-const every = parts.flatMap((p) => p.fields);
+// Parts can share a field, and each counts once.
+const every = [...new Map(parts.flatMap((p) => p.fields).map((f) => [f.key, f])).values()];
 const inPart = (p: Part, key: string) => key === p.key || key.startsWith(`${p.key}.`) || !!p.also?.includes(key);
+const uses = (p: Part, i: Item) => (p.way ? sending(i) === p.key : Object.keys(i).some((k) => inPart(p, k) && filled(i[k])));
 const without = (i: Item, drop: (key: string) => boolean) => Object.fromEntries(Object.entries(i).filter(([k]) => !drop(k)));
 
 /** What an action has no use for. A refused connection goes nowhere, and a rule set has its own policies. */
 function fitting(i: Item): Item {
   if (i.action === "apply") return without(i, (k) => !["name", "description", "disabled", "from", "to", "action", "ruleSet"].includes(k));
-  const no = refuses(i) ? ["sendTo.address", "sendTo.pool", "webFirewall", "signIn", "ips", "antivirus", "webFilter", "tls", "ai", "companyAccounts", "bandwidth", "wayOut", "sender", "guard", "setTag"] : i.action === "continue" ? ["webFirewall", "signIn", "ips", "antivirus", "webFilter", "tls", "ai", "companyAccounts", "setTag", "addSourceTo"] : [];
+  const no = refuses(i) ? ["sendTo.address", "sendTo.pool", "reverseProxy", "webFirewall", "signIn", "ips", "antivirus", "webFilter", "tls", "ai", "companyAccounts", "bandwidth", "wayOut", "sender", "guard", "setTag"] : i.action === "continue" ? ["webFirewall", "signIn", "ips", "antivirus", "webFilter", "tls", "ai", "companyAccounts", "setTag", "addSourceTo"] : [];
   const unfit = parts.filter((p) => no.includes(p.key) || (p.key === "webFirewall" && !asked(i, "https", "http")) || (p.key === "signIn" && !asked(i, "https")));
   // Only for a pool does the firewall answer itself.
   const forwarded = !pooled(i) && !!i["sendTo.address"];
@@ -445,10 +484,12 @@ export function PolicyDialog({ title, initial, config, problems = [], path = [],
   const go = useNavigate();
   // On top of another dialog, leaving the page would lose what that one holds.
   const visited = !!useContext(Making);
-  const [item, setItem] = useState(() => flatten(initial, every));
+  const [item, setItem] = useState(() => opened(initial));
   const latest = useRef(item);
   const changed = useRef(isNew);
   const [added, setAdded] = useState<string[]>([]);
+  // It stays while somebody empties its fields.
+  const [way, setWay] = useState(() => sending(item));
   const [error, setError] = useState("");
   const [saving, setSaving] = useState(false);
   const set = (next: Item) => {
@@ -472,8 +513,8 @@ export function PolicyDialog({ title, initial, config, problems = [], path = [],
     const name = naming.name(fitting(now));
     if (!name) return setError("Enter a name");
     if (taken.includes(name)) return setError(`${name} already exists`);
-    const bare = mine.find((p) => p.needs && p.fits(now) && !filled(now[p.key]));
-    if (bare) return setError(bare.needs!);
+    const bare = mine.find((p) => p.needs && p.fits(now) && !filled(now[p.needs[0]]));
+    if (bare) return setError(bare.needs![1]);
     setSaving(true);
     try {
       if (changed.current || !then) await onSave(tidy({ ...now, name }));
@@ -484,7 +525,7 @@ export function PolicyDialog({ title, initial, config, problems = [], path = [],
       setSaving(false);
     }
   };
-  const before = flatten(initial, every);
+  const before = opened(initial);
   const input = (f: Field, shown = item) => (
     <div key={`${f.key} ${f.label}`} data-field={f.key} className="min-w-0">
       <Input
@@ -496,15 +537,15 @@ export function PolicyDialog({ title, initial, config, problems = [], path = [],
       />
     </div>
   );
-  // A website shows all that belongs to it before the pool is chosen.
-  const seen = website && !pooled(item) ? { ...item, "sendTo.pool": "?" } : item;
+  // All that belongs to a pool shows before one is chosen.
+  const seen = way && way !== "sendTo.address" && !pooled(item) ? { ...item, "sendTo.pool": "?" } : item;
   const fields = (of: Field[]) => of.filter((f) => f.show?.(seen) ?? true).map((f) => input(f));
   const apply = item.action === "apply";
-  const mine = parts.filter((p) => !apply && (added.includes(p.key) || Object.keys(item).some((k) => inPart(p, k) && filled(item[k]))) && !(refuses(item) && !p.fits(seen)));
-  const more = apply ? [] : parts.filter((p) => !mine.includes(p) && p.fits(seen) && !mine.some((m) => m.key === p.instead));
+  const mine = parts.filter((p) => !apply && (p.way ? way === p.key : added.includes(p.key) || uses(p, item)) && !(refuses(item) && !p.fits(seen)));
+  const more = apply ? [] : parts.filter((p) => !mine.includes(p) && p.fits(seen) && !(p.way && way));
   const anyZone = inSet || item.action === "continue";
   const none = inSet ? "Where the set is applied" : "Any zone";
-  const served = has(item, "sendTo") || added.some((k) => k.startsWith("sendTo."));
+  const served = !!way;
   const limited = has(item, "bandwidth") || added.includes("bandwidth");
   const zones = names("zones");
   const grid = "grid gap-x-5 gap-y-3 md:grid-cols-3";
@@ -605,11 +646,14 @@ export function PolicyDialog({ title, initial, config, problems = [], path = [],
               <div className="mb-2.5 flex flex-wrap items-center gap-x-4 gap-y-1">
                 <h3 className="mr-auto font-medium">{p.title}</h3>
                 {!visited && p.links?.(item).map((l) => <OpenLink key={l.to} label={l.label} onClick={() => void save(l.to)} />)}
-                {!(website && p.key === "sendTo.pool") && <IconButton
+                {!(website && p.way) && <IconButton
                   label={`Remove: ${p.title}`}
                   onClick={() => {
                     setAdded(added.filter((k) => k !== p.key));
-                    set(without(latest.current, (k) => inPart(p, k)));
+                    if (p.way) setWay(undefined);
+                    // What only works for a website goes with its reverse proxy.
+                    const gone = [p, ...parts.filter((x) => p.key === "reverseProxy" && ["webFirewall", "signIn"].includes(x.key))];
+                    set(without(latest.current, (k) => gone.some((x) => inPart(x, k))));
                   }}
                 >
                   <X size={16} />
@@ -630,7 +674,12 @@ export function PolicyDialog({ title, initial, config, problems = [], path = [],
                   className="inline-flex items-center gap-1.5 rounded-md border border-dashed border-line px-3 py-1.5 text-sm hover:bg-hover"
                   onClick={() => {
                     setAdded([...added, p.key]);
-                    set({ ...latest.current, ...p.start });
+                    // The web firewall brings the reverse proxy along, which both need.
+                    const proxy = p.key === "webFirewall" && !way ? parts.find((x) => x.key === "reverseProxy") : undefined;
+                    const to = proxy ?? p;
+                    if (to.way) setWay(to.key as Way);
+                    const services = to.key === "reverseProxy" && !has(item, "services") ? { services: ["https"] } : {};
+                    set({ ...latest.current, ...services, ...proxy?.start, ...p.start });
                   }}
                 >
                   <Plus size={14} aria-hidden /> {p.title}
@@ -724,7 +773,7 @@ export function QuickEdit({ spot, near, policy, config, onSave, onMore, onClose 
       })
     : [];
   const kept = fitting(item);
-  const lost = spot === "action" ? parts.filter((p) => has(item, p.key) && !has(kept, p.key)).map((p) => p.title) : [];
+  const lost = spot === "action" ? parts.filter((p) => uses(p, item) && !uses(p, kept)).map((p) => p.title) : [];
   return (
     <dialog
       ref={ref}

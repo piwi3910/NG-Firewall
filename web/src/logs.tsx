@@ -80,7 +80,7 @@ const pages: Record<string, Page> = {
   "/antivirus": { label: "Malware scanning", ask: () => ({ kind: "malware" }), hint: "Files with malware show here, from policies whose downloads are scanned." },
   "/apps": { label: "Apps", ask: (c) => connections(c, "-app:none"), hint: logs },
   "/decryption": { label: "SSL inspection", ask: (c) => connections(c, "-decryption:none"), hint: logs },
-  "/web-firewall": { label: "Web firewall", ask: () => ({ kind: "web" }), hint: "Suspicious requests to your websites show here." },
+  "/web-firewall": { label: "WAF profiles", ask: () => ({ kind: "web" }), hint: "Suspicious requests to your websites show here." },
   "/company-accounts": {
     label: "Tenant restrictions",
     // The service refuses private accounts, so the log only has the connections to it.

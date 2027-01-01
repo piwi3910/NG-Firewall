@@ -4,9 +4,10 @@ The firewall can offer servers inside to the internet or to other zones, through
 load balancer. It shows a [certificate](certificates.md), chooses a server by host name, checks whether the servers
 work, and can [look for attacks](web-firewall.md). It runs only while a policy sends traffic to a load balancer.
 
-In the web interface, the page **Protection › Reverse proxy** lists each website with its servers, its certificate and its
-web firewall. The pages for the web firewall and the servers are next to it. Every line there is a policy, so the page
-**Policies** shows it too, and a change in one place is a change in both.
+In the web interface, a policy has a part for each: **Load balancer** shares any connections among servers, **Reverse proxy**
+does it for websites, and **Web firewall (WAF)** looks for attacks in their requests. What several policies can share is
+defined under **Policies and objects**: **Load balancer** has the groups of servers, **WAF profiles** how strict to look. The page
+**Reverse proxy** there lists the policies with a website, so a change in one place is a change in both.
 
 ## A website
 
@@ -14,7 +15,7 @@ You need a [certificate](certificates.md) for its name. Then one policy says who
 
 === "Web interface"
 
-    1. **Protection › Reverse proxy**: **Add website**.
+    1. **Policies and objects › Reverse proxy**: **Add website**. Or add the part **Reverse proxy** to any policy that allows traffic.
     2. Choose the zone of the visitors, such as `outside`, the load balancer with the servers, the certificate and the host name. The menus of the load balancer and the certificate can also add a new one.
     3. The web firewall starts with only writing attacks to the log.
 
@@ -51,7 +52,7 @@ website inside as well, add a policy from that zone with the same load balancer.
 
 === "Web interface"
 
-    **Protection › Load balancer**: edit the load balancer. Add the servers, and choose how to **Share the work** and the **Health check**.
+    **Policies and objects › Load balancer**: edit the load balancer. Add the servers, and choose how to **Share the work** and the **Health check**.
 
     ![A load balancer with three servers](images/gui/published-services/server-pools=shop.png)
 
