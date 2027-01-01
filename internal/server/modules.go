@@ -23,6 +23,9 @@ func (s *Server) GetEvents(_ context.Context, r api.GetEventsRequestObject) (api
 	if r.Params.Limit != nil {
 		q.Limit = min(max(*r.Params.Limit, 1), 1000)
 	}
+	if q.Sort = model.Str(r.Params.Sort); !traffic.Sorts(q.Sort) {
+		return nil, fail(http.StatusBadRequest, "The log cannot be sorted by %q", q.Sort)
+	}
 	return api.GetEvents200JSONResponse(s.events(q.Kind).Find(q)), nil
 }
 
@@ -60,7 +63,11 @@ func query(kind *api.EventKind, search *string, since, until *time.Time) traffic
 }
 
 func (s *Server) GetEventSummary(_ context.Context, r api.GetEventSummaryRequestObject) (api.GetEventSummaryResponseObject, error) {
-	return api.GetEventSummary200JSONResponse(s.events(kindOf(r.Params.Kind)).Summary(query(r.Params.Kind, r.Params.Search, r.Params.Since, r.Params.Until), time.Now())), nil
+	values, err := between("values", r.Params.Values, 1, 200, 8)
+	if err != nil {
+		return nil, err
+	}
+	return api.GetEventSummary200JSONResponse(s.events(kindOf(r.Params.Kind)).Summary(query(r.Params.Kind, r.Params.Search, r.Params.Since, r.Params.Until), values, time.Now())), nil
 }
 
 func (s *Server) GetModules(context.Context, api.GetModulesRequestObject) (api.GetModulesResponseObject, error) {

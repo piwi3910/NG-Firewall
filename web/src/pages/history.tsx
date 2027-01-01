@@ -137,14 +137,14 @@ export function History() {
       </PageHead>
       {h.error && <Notice tone="bad">{h.error.message}</Notice>}
       <Panel>
-        <Table head={["Version", "Time", "User", "Comment", ""]} empty="Nothing committed yet.">
+        <Table sorts head={["Version", "Time", "User", "Comment", ""]} empty="Nothing committed yet.">
           {(h.data ?? []).map((v) => (
             <tr key={v.version}>
               <Cell>
                 <span className="mr-2 font-medium tabular-nums">{v.version}</span>
                 {v.current && <Tag tone={v.confirmBy ? "warn" : "good"}>{v.confirmBy ? "waiting for confirmation" : "running"}</Tag>}
               </Cell>
-              <Cell className="whitespace-nowrap">{when(v.time)}</Cell>
+              <Cell sort={v.time} className="whitespace-nowrap">{when(v.time)}</Cell>
               <Cell>{v.user}</Cell>
               <Cell>{v.comment}</Cell>
               <Cell className="w-0 py-1">

@@ -246,6 +246,15 @@ const special = {
     await page.getByRole("button", { name: "Block", exact: true }).click();
     await shoot(dialog(), file);
   },
+  /** Two groups of filters in the log, and the values of one. */
+  async _filters(file) {
+    await open("log?search=user%3Aben+app%3Ayoutube+or+action%3Adeny%2Creject");
+    await page.getByRole("button", { name: "Filter by device", exact: true }).first().click();
+    await page.getByText("television").last().waitFor();
+    await page.setViewportSize({ width: 1440, height: 620 });
+    await page.waitForTimeout(150);
+    await page.screenshot({ path: file });
+  },
   /** The map while it follows a device. */
   async _follow(file) {
     await open("map");

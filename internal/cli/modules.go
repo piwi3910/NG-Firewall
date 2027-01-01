@@ -2,10 +2,10 @@ package cli
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"io"
 	"slices"
-	"strconv"
 	"strings"
 	"time"
 
@@ -392,23 +392,22 @@ func (c *CLI) log(ctx context.Context, ws []string) error {
 	limit := 40
 	q := api.GetEventsParams{Limit: &limit}
 	follow := false
+	var words []string
 	for _, w := range ws {
 		k, err := conf.Pick(w, []string{"follow", "connection", "ips", "policy", "malware", "threat", "web", "system"})
 		switch {
 		case err != nil:
-			if strings.Contains(w, " ") {
-				w = strconv.Quote(w)
-			}
-			if q.Search != nil {
-				w = *q.Search + " " + w
-			}
-			q.Search = &w
+			words = append(words, w)
 		case k == "follow":
 			follow = true
 		default:
 			kind := api.EventKind(k)
 			q.Kind = &kind
 		}
+	}
+	q.Search, q.Sort = searchText(words)
+	if follow && q.Sort != nil {
+		return errors.New("new entries come in the order of time: leave out follow or sort")
 	}
 	if !follow {
 		_, err := c.events(ctx, &q)
