@@ -5,7 +5,7 @@ You name it in a [policy](policies.md), so it holds for the zones, devices, peop
 
 === "Web interface"
 
-    1. **DNS and web filtering › Web filters**: **Add web filter**, and choose the kinds of websites to block.
+    1. **Protection › Web filters**: **Add web filter**, and choose the kinds of websites to block.
     2. **Policies and objects › Policies**: open the policy that lets these devices to the internet, and add the part
        **Web filter**. **Open** beside it leads to the settings of the filter, and from there a link leads back.
 
@@ -38,7 +38,7 @@ reach only the websites for school until the lessons are over, and more after th
 
 === "Web interface"
 
-    1. **DNS and web filtering › Web filters**: add `school`, turn on **Block every website that is not allowed below**, and
+    1. **Protection › Web filters**: add `school`, turn on **Block every website that is not allowed below**, and
        enter the websites. Add a second filter, `leisure`, for the free time.
     2. **Policies and objects › Time ranges**: add the free time.
     3. **Policies and objects › Policies**: add a policy with the filter `leisure` and the part **Schedule**.

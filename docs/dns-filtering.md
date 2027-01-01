@@ -6,7 +6,7 @@ it on, and uses nothing until then.
 
 === "Web interface"
 
-    1. **DNS and web filtering › DNS filtering**: choose **On**.
+    1. **Protection › DNS filtering**: choose **On**.
     2. Under **What to block**, choose **Everyone** for each kind of sites that nobody should reach. **Groups** means
        only the device groups that name it.
     3. Commit. The page shows when the filter runs, usually after one to two minutes.
@@ -35,7 +35,7 @@ The page asks before it uses them. On the command line, this is `accept-terms`.
 
 === "Web interface"
 
-    **DNS and web filtering › DNS activity** shows how many names devices asked for, what was blocked and why, and each
+    **Protection › DNS filtering › Activity** shows how many names devices asked for, what was blocked and why, and each
     question. Click a name, a category or a device to see only its questions. **Never block** next to a blocked name adds it to the
     exceptions in the draft.
 
@@ -59,8 +59,8 @@ For a device in a group, only the categories and lists of the group count, and n
 
 === "Web interface"
 
-    1. **DNS and web filtering › DNS filtering**: choose **Groups** for the kinds of sites that only some devices must not reach.
-    2. **DNS and web filtering › Device groups**: press **Add device group**. Enter its addresses, and what to block for it.
+    1. **Protection › DNS filtering**: choose **Groups** for the kinds of sites that only some devices must not reach.
+    2. **Protection › DNS filtering › Device groups**: press **Add device group**. Enter its addresses, and what to block for it.
 
     ![A device group](images/gui/dns-filtering/dns-groups+kids.png)
 
@@ -91,7 +91,7 @@ device off as well, add the reason `dns` to [quarantine](quarantine.md):
 
 === "Web interface"
 
-    **DNS and web filtering › DNS filtering**, part **Suspicious questions**: choose what happens, then **Save to draft** and commit. The devices that were
+    **Protection › DNS filtering**, part **Suspicious questions**: choose what happens, then **Save to draft** and commit. The devices that were
     found are listed below it. **Never suspicious** is for a program that you know.
 
     ![Suspicious questions](images/gui/dns-filtering/dns-filtering~suspicious-questions.png)
@@ -134,7 +134,7 @@ own names on the page **DNS servers** are easier, and they also work while the f
 
 === "Web interface"
 
-    1. **DNS and web filtering › DNS zones**: press **Add zone**. Enter the domain and the address of this firewall.
+    1. **Network › DNS › DNS zones**: press **Add zone**. Enter the domain and the address of this firewall.
     2. **Records** next to the zone opens its records.
     3. To sign the zone, turn on **Sign it (DNSSEC)**. After the commit, **DS record** shows what your registrar needs.
 
@@ -194,7 +194,7 @@ The settings are those of [Nexora's API](https://github.com/azrtydxb/nexora/blob
 - The firewall's own DNS server always runs, and Nexora stands in front of it for your devices. Names of your
   own belong to that server (`dns host`), so they also work while Nexora is off. Only an answer for one group of
   devices, or another name as the answer, needs `dns-filter rewrite`.
-- **DNS and web filtering › DNS servers** has a part **For the DNS filter**: servers that only the filter asks, with DNS over TLS
+- **Network › DNS › DNS servers** has a part **For the DNS filter**: servers that only the filter asks, with DNS over TLS
   or HTTPS, looking names up without a provider, DNSSEC, who may ask, and its memory. With servers of its own, the filter asks the
   firewall only for your own names,
   devices and domains with other servers. Then the DNS servers of your network, their encryption and the protection against

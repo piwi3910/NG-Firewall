@@ -1,11 +1,11 @@
 import { ChevronRight, type LucideIcon, LogOut, Menu, Moon, PanelLeftClose, PanelLeftOpen, Plus, Search, Star, Sun, X } from "lucide-react";
 import { type ReactNode, useEffect, useRef, useState } from "react";
-import { NavLink, useLocation } from "react-router";
+import { Link, NavLink, useLocation } from "react-router";
 import { scope } from "./scope";
 import { useTheme } from "./theme";
 import { IconButton } from "./ui";
 
-export type Page = { to: string; label: string; icon: LucideIcon };
+export type Page = { to: string; label: string; icon: LucideIcon; /** All pages it stands for, when they show as tabs. */ tabs?: string[] };
 export type Section = { title: string; icon: LucideIcon; pages: Page[]; /** Adds a page to this section. */ add?: { label: string; run: () => void } };
 
 const slimKey = "ngfw-menu-slim";
@@ -38,7 +38,8 @@ export function MainMenu({ sections, name, user, leave, favourites, onFavourite,
   const [peek, setPeek] = useState<string | null>(null); // the section one looks into. Empty: none
   const [open, setOpen] = useState(false); // on a small screen
   const ref = useRef<HTMLDivElement>(null);
-  const has = (s?: Section) => !!s?.pages.some((p) => p.to === pathname);
+  const at = (p: Page) => p.to === pathname || !!p.tabs?.includes(pathname);
+  const has = (s?: Section) => !!s?.pages.some(at);
   const chosen = sections.find((s) => s.title === peek);
   // A favourite is in two sections. The one it was opened from stays open.
   const here = !slim && has(chosen) ? chosen : sections.findLast(has);
@@ -74,9 +75,9 @@ export function MainMenu({ sections, name, user, leave, favourites, onFavourite,
         const kept = favourites.includes(p.to);
         return (
           <li key={p.to} className="group/item relative">
-            <NavLink to={p.to} end className={({ isActive }) => `az-nav__item gap-2.5! py-[4px]! pr-6! pl-3! text-sm! hover:no-underline ${isActive ? "az-nav__item--active" : ""}`}>
+            <Link to={p.to} aria-current={at(p) ? "page" : undefined} className={`az-nav__item gap-2.5! py-[4px]! pr-6! pl-3! text-sm! hover:no-underline ${at(p) ? "az-nav__item--active" : ""}`}>
               <p.icon size={14} aria-hidden className="shrink-0" /> <span className="truncate">{p.label}</span>
-            </NavLink>
+            </Link>
             {onFavourite && (
               <button
                 type="button"
@@ -192,6 +193,40 @@ export function MainMenu({ sections, name, user, leave, favourites, onFavourite,
           <p className="az-eyebrow px-3 pb-2">{peeked.title}</p>
           {pages(peeked)}
         </nav>
+      )}
+    </div>
+  );
+}
+
+/** The pages of one item of the menu, above each of them. The star keeps the page that is open. */
+export function PageTabs({ item, tabs, favourites, onFavourite }: { item?: string; tabs: { to: string; label: string; tab?: string }[]; favourites: string[]; onFavourite?: (to: string) => void }) {
+  const { pathname } = useLocation();
+  const ref = useRef<HTMLElement>(null);
+  // On a small screen they do not all fit.
+  useEffect(() => {
+    const tab = ref.current?.querySelector('[aria-current="page"]');
+    if (!tab) return;
+    // Also once the fonts and the star are there, which change how much room there is.
+    const sized = new ResizeObserver(() => void tab.scrollIntoView({ block: "nearest", inline: "center" }));
+    for (const t of [ref.current!, ...ref.current!.children]) sized.observe(t);
+    return () => sized.disconnect();
+  }, [pathname]);
+  const here = tabs.find((t) => t.to === pathname);
+  if (tabs.length < 2) return null;
+  const kept = favourites.includes(pathname);
+  return (
+    <div className="mb-4 flex items-center gap-3 border-b border-line">
+      <nav ref={ref} aria-label={`Pages of ${item}`} className="az-tabs min-w-0 flex-1 border-b-0! [scrollbar-width:none]">
+        {tabs.map((t) => (
+          <Link key={t.to} to={t.to} aria-current={t === here ? "page" : undefined} className={`az-tab pt-1! pb-2.5! text-sm! hover:no-underline ${t === here ? "az-tab--active" : ""}`}>
+            {t.tab ?? t.label}
+          </Link>
+        ))}
+      </nav>
+      {here && onFavourite && (
+        <IconButton label={kept ? `Take ${here.label} out of the favourites` : `Add ${here.label} to the favourites`} className={`-translate-y-1 ${kept ? "text-warn!" : ""}`} onClick={() => onFavourite(pathname)}>
+          <Star size={14} aria-hidden fill={kept ? "currentColor" : "none"} />
+        </IconButton>
       )}
     </div>
   );
