@@ -2389,7 +2389,7 @@ paths:
       operationId: checkUpdates
       tags: [updates]
       summary: Look for newer versions now
-      description: Asks for releases of the firewall and its modules, packages of Debian, and images of containers. If that takes long, the answer says that it goes on
+      description: Asks for releases of the firewall and its modules, packages of Debian, the app catalogue, and images of containers. If that takes long, the answer says that it goes on
       responses:
         '200':
           description: Answer
@@ -2678,6 +2678,31 @@ paths:
               schema:
                 type: array
                 items: { $ref: '#/components/schemas/ContainerApp' }
+        default: { $ref: '#/components/responses/Error' }
+  /container-apps/refresh:
+    post:
+      operationId: refreshAppCatalog
+      tags: [status]
+      summary: Fetch the newest app catalogue now
+      description: The firewall also does this by itself when it looks for updates. What is installed stays as it is
+      responses:
+        '200':
+          description: Answer
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/AppCatalogStatus' }
+        default: { $ref: '#/components/responses/Error' }
+  /status/app-catalog:
+    get:
+      operationId: getAppCatalogStatus
+      tags: [status]
+      summary: How new the app catalogue is
+      responses:
+        '200':
+          description: Answer
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/AppCatalogStatus' }
         default: { $ref: '#/components/responses/Error' }
   /container-apps/{app}/install:
     post:
@@ -5373,7 +5398,7 @@ components:
         inUse: { type: boolean, description: The container is in the running configuration or in the draft }
     ContainerApp:
       type: object
-      required: [name, title, category, about, website, license, source, terms, after, version, memoryMb, ports, settings, machine, hasWeb]
+      required: [name, title, category, about, website, license, source, terms, after, version, memoryMb, ports, settings, versions, machine, hasWeb]
       properties:
         name: { type: string }
         title: { type: string }
@@ -5393,10 +5418,33 @@ components:
         settings:
           type: array
           items: { $ref: '#/components/schemas/AppSetting' }
+        docs: { type: string, description: Web address of its documentation }
+        code: { type: string, description: Web address of its source code }
+        logo: { type: string, description: 'Logo as a data address. Missing if its makers do not allow that we use it' }
+        versions:
+          type: array
+          description: Versions to choose from, newest first
+          items: { $ref: '#/components/schemas/AppVersion' }
         machine: { type: boolean, description: It is a virtual machine and not a container }
         hasWeb: { type: boolean, description: It has a web page that can be published }
         problem: { type: string, description: Why it cannot run on this firewall }
         warning: { type: string, description: What could go wrong on this firewall }
+    AppVersion:
+      type: object
+      required: [version]
+      properties:
+        version: { type: string }
+        notes: { type: string, description: Web address of what is new in it }
+        added: { type: string, description: 'Day the catalogue got it, such as 2027-01-01' }
+        tested: { type: string, description: 'For an app that installs its newest version itself, the one that was tried' }
+    AppCatalogStatus:
+      type: object
+      required: [built, leftOut]
+      properties:
+        built: { type: string, format: date-time, description: When this catalogue was made }
+        checked: { type: string, format: date-time, description: When the firewall last asked for a newer one }
+        error: { type: string, description: Why that did not work. The catalogue from before stays in use }
+        leftOut: { type: array, items: { type: string }, description: Apps that need a newer version of the firewall }
     AppTerms:
       type: object
       required: [title, url]
@@ -5417,6 +5465,7 @@ components:
       type: object
       properties:
         name: { type: string, description: Name of the container. Empty means the name of the app }
+        version: { type: string, description: One of the versions in the catalogue. Empty means the newest }
         firewallAddress: { type: boolean, description: 'Open it at the addresses that the firewall has already. The app stays in its own network, and the firewall forwards its ports from the zones in from. Not for virtual machines' }
         interface:
           type: string
@@ -5925,8 +5974,8 @@ components:
       properties:
         kind:
           type: string
-          enum: [firewall, base-os, module, container]
-          description: 'The firewall itself, Debian with the kernel, a module such as the DNS filter, or a container of the user'
+          enum: [firewall, base-os, module, catalog, container]
+          description: 'The firewall itself, Debian with the kernel, a module such as the DNS filter, the app catalogue, which is renewed by itself, or a container of the user'
         name: { type: string, description: 'Such as dns-filter, or the name of a container' }
         title: { type: string }
         version: { type: string, description: What runs now }

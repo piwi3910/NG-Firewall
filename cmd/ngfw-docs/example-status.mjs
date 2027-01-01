@@ -400,6 +400,7 @@ export const status = {
       { kind: "module", name: "dns-filter", title: "DNS filter (Nexora)", version: "e1e2b3e217a5", newer: "4f0c91d2ab37", size: 118e6, checked: ago(90) },
       { kind: "module", name: "ips", title: "Intrusion prevention (Suricata)", version: "8.0.9", checked: ago(90) },
       { kind: "module", name: "platform", title: "Kubernetes for modules (K3s)", version: "1.36.8+k3s1", checked: ago(90) },
+      { kind: "catalog", name: "app-catalog", title: "App catalogue", version: ago(700).slice(0, 10), checked: ago(90) },
       { kind: "container", name: "web", title: "Container web", version: "docker.io/library/nginx:1.29", newer: "docker.io/library/nginx:1.30", checked: ago(90) },
     ],
     checked: ago(90),

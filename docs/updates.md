@@ -95,13 +95,14 @@ and if the module was updated since, the time when that was built follows, here 
 
 ## Containers
 
-The firewall asks the registry of each image whether the same version was built again, for example with security
+For an app of the [app catalogue](containers.md#newer-apps-and-versions), the newest version in the catalogue counts, which was tried. For
+other containers, the firewall asks the registry of each image whether the same version was built again, for example with security
 fixes, and whether there is a later version with the same first number: 1.30 for 1.29, but not 2.0. **Add to draft**
 names the exact image, so nothing changes until the commit, and going back to an earlier configuration brings the
 earlier image back. The data of the container does not go back, so make a backup first.
 
 - Containers are never updated by themselves.
-- We have not tried these versions, not even those of the [app catalogue](containers.md#app-catalogue).
+- We have not tried the versions of containers that are not from the app catalogue.
 - An image that is named only by its digest, or that needs a password, cannot be checked.
 
 ## Channels

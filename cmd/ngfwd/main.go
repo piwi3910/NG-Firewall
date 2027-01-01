@@ -29,6 +29,7 @@ import (
 	"github.com/piwi3910/NG-Firewall/internal/bastion/broker"
 	"github.com/piwi3910/NG-Firewall/internal/behaviour"
 	"github.com/piwi3910/NG-Firewall/internal/carrier"
+	"github.com/piwi3910/NG-Firewall/internal/catalog"
 	"github.com/piwi3910/NG-Firewall/internal/central"
 	"github.com/piwi3910/NG-Firewall/internal/certs"
 	"github.com/piwi3910/NG-Firewall/internal/changelog"
@@ -359,6 +360,7 @@ func run(o options, sys *system.System, first func() model.Config) error {
 	helper.Attach(e)
 	s.UseAssistant(helper)
 	s.Updates, s.Acceleration = updates, fast
+	s.Catalog = catalog.Open(filepath.Join(o.state, "catalogue.json"))
 	updates.Containers = s.ContainerUpdates
 	clu.Trial = updates.Trial
 	updates.Unconfirmed = func() bool {

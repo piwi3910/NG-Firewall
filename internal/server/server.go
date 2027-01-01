@@ -25,6 +25,7 @@ import (
 	"github.com/piwi3910/NG-Firewall/internal/audit"
 	"github.com/piwi3910/NG-Firewall/internal/auth"
 	"github.com/piwi3910/NG-Firewall/internal/bastion/broker"
+	"github.com/piwi3910/NG-Firewall/internal/catalog"
 	"github.com/piwi3910/NG-Firewall/internal/central"
 	"github.com/piwi3910/NG-Firewall/internal/certs"
 	clocks "github.com/piwi3910/NG-Firewall/internal/clock"
@@ -127,6 +128,8 @@ type Server struct {
 	Offsite *offsite.Manager
 	// Lines measures the internet connections.
 	Lines *linetest.Manager
+	// Catalog keeps the app catalogue up to date.
+	Catalog *catalog.Source
 	// Platform runs the modules and containers.
 	Platform *platform.Manager
 	// Workloads backs up containers and virtual machines.
