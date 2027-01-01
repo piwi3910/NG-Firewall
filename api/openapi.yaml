@@ -4961,7 +4961,7 @@ components:
       properties:
         enabled: { type: boolean, description: Whether the running configuration filters }
         filtering: { type: boolean, description: 'Whether names are filtered now. Otherwise the firewall answers without a filter' }
-        screens: { type: boolean, description: Whether the screens of the filter answer }
+        screens: { type: boolean, description: Whether the own screens of Nexora answer, at /dns-filter/ }
         settled: { type: boolean, description: Whether the filter uses the settings of the running configuration }
         error: { type: string, description: What is wrong }
     AiGatewayStatus:
@@ -9139,7 +9139,7 @@ components:
     DnsFilter:
       type: object
       x-cli-name: dns-filter
-      description: DNS filtering for the zones with dns access. The screens of the filter change the same settings
+      description: DNS filtering for the zones with dns access. The own screens of Nexora change the same settings
       properties:
         enabled: { type: boolean, description: 'Filter names. While the filter is down, the firewall answers without it' }
         intercept: { type: boolean, description: Also answer devices of these zones that ask another DNS server. This does not catch encrypted DNS }

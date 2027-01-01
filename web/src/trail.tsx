@@ -1,6 +1,6 @@
 import { ArrowLeft, ArrowRight } from "lucide-react";
 import { useLayoutEffect, useState } from "react";
-import { useLocation, useNavigate } from "react-router";
+import { NavigationType, useLocation, useNavigate, useNavigationType } from "react-router";
 import { IconButton } from "./ui";
 
 // Only for this tab, like the history of the browser that it follows.
@@ -20,13 +20,15 @@ function load(): Trail {
 /** The pages before and after this one, each once even if its filters changed in between, and those of late. */
 export function useTrail() {
   const { pathname, key: entry } = useLocation();
+  const kind = useNavigationType();
   const [trail, setTrail] = useState(load);
   // Before the page is drawn, so it never shows the way back from another one.
   useLayoutEffect(() => {
     // The router numbers the entries of the history.
     const at = (window.history.state as { idx?: number } | null)?.idx ?? 0;
     setTrail((t) => {
-      const paths = at > t.at || t.paths[at] !== pathname ? t.paths.slice(0, at) : t.paths.slice();
+      // Only a new page takes away those one could go forward to.
+      const paths = kind === NavigationType.Push ? t.paths.slice(0, at) : t.paths.slice();
       paths[at] = pathname;
       const next = { at, paths };
       sessionStorage.setItem(key, JSON.stringify(next));

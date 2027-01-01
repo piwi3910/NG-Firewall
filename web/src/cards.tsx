@@ -596,7 +596,7 @@ function RouteRing() {
   const r = useQuery({ queryKey: ["routes-by"], queryFn: () => take(client.GET("/status/routes", { params: { query: {} } })), refetchInterval: 30_000 });
   const n = new Map<string, number>();
   for (const x of r.data?.routes ?? []) n.set(x.protocol, (n.get(x.protocol) ?? 0) + 1);
-  return <Ring empty={why(r, "No routes.")} total={(r.data?.total ?? 0).toLocaleString()} unit="routes" shares={[...n].sort((a, b) => b[1] - a[1]).map(([k, value]) => ({ key: k, label: protocols[k] ?? k, value }))} />;
+  return <Ring empty={why(r, "No routes.")} total={(r.data?.routes.length ?? 0).toLocaleString()} unit={r.data && r.data.total > r.data.routes.length ? `of ${r.data.total.toLocaleString()} routes` : "routes"} shares={[...n].sort((a, b) => b[1] - a[1]).map(([k, value]) => ({ key: k, label: protocols[k] ?? k, value }))} />;
 }
 
 function Subnets({ card }: CardProps) {

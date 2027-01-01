@@ -5642,7 +5642,7 @@ export interface components {
             enabled: boolean;
             /** @description Whether names are filtered now. Otherwise the firewall answers without a filter */
             filtering: boolean;
-            /** @description Whether the screens of the filter answer */
+            /** @description Whether the own screens of Nexora answer */
             screens: boolean;
             /** @description Whether the filter uses the settings of the running configuration */
             settled?: boolean;
@@ -9664,7 +9664,7 @@ export interface components {
             /** @description What they are for, such as a room or an event */
             description?: string;
         };
-        /** @description DNS filtering for the zones with dns access. The screens of the filter change the same settings */
+        /** @description DNS filtering for the zones with dns access. The own screens of Nexora change the same settings */
         DnsFilter: {
             /** @description Filter names. While the filter is down, the firewall answers without it */
             enabled?: boolean;

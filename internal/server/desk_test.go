@@ -39,6 +39,9 @@ func TestDesk(t *testing.T) {
 func TestDeskIsPersonal(t *testing.T) {
 	_, remote, local := newServer(t)
 	remote.do("GET", "/desk", "", "", 401)
+	for _, bad := range []string{`{"id":"a","name":"Mine"}`, `{"id":"a","name":"Mine","cards":null}`, `{"name":"Mine","cards":[]}`} {
+		local.do("PUT", "/desk", "", `{"dashboards":[`+bad+`]}`, 400)
+	}
 	local.do("PUT", "/desk", "", `{"dashboards":[{"id":"a","name":"Mine","cards":[{"id":"1","kind":"traffic","width":6,"height":3,"options":{"interface":"b0"}}]}]}`, 204)
 	if got := local.do("GET", "/desk", "", "", 200); len(got["dashboards"].([]any)) != 1 {
 		t.Errorf("the dashboards are not there: %v", got)

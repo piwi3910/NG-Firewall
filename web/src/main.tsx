@@ -43,7 +43,7 @@ import { Company } from "./pages/company";
 import { Actions, Monitors, Schedules } from "./pages/monitoring";
 import { NetworkMap } from "./pages/map";
 import { Discovery, DynamicDns, Shaping } from "./pages/home";
-import { Reports, ReportSettings } from "./pages/reports";
+import { ReportSettings, Reports } from "./pages/reports";
 import { AddressPlan } from "./pages/plan";
 import { Policies } from "./pages/policies";
 import { RuleSets, TimeRanges } from "./pages/rulesets";

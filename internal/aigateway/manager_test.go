@@ -97,7 +97,7 @@ func (p *proxy) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		b, _ := io.ReadAll(r.Body)
 		d := fmt.Sprintf("%x", sha256.Sum256(b))
 		p.digest = &d
-	case "GET /healthz", "POST /admin/prices/sync":
+	case "GET /livez", "POST /admin/prices/sync":
 	case "GET /admin/timeseries":
 		_, _ = io.WriteString(w, `[{"at":"2027-01-01T08:00:00Z","requests":6,"upstream_errors":1,"refused_budget":2,"unpriced_requests":6,"prompt_tokens":10,"completion_tokens":5,"cost_micros":1000000,"p50_ms":120},
 			{"at":"2027-01-01T08:15:00Z","requests":4,"cost_micros":500000,"p50_ms":null}]`)

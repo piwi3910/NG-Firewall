@@ -7069,7 +7069,7 @@ type Config struct {
 	// DnsAccounts Access to the DNS provider of your domains
 	DnsAccounts *[]DnsAccount `json:"dnsAccounts,omitempty"`
 
-	// DnsFilter DNS filtering for the zones with dns access. The screens of the filter change the same settings
+	// DnsFilter DNS filtering for the zones with dns access. The own screens of Nexora change the same settings
 	DnsFilter *DnsFilter `json:"dnsFilter,omitempty"`
 
 	// DynamicDns Names on the internet that follow the address of this firewall
@@ -8168,7 +8168,7 @@ type DnsCategoryStatus struct {
 	Title       string          `json:"title"`
 }
 
-// DnsFilter DNS filtering for the zones with dns access. The screens of the filter change the same settings
+// DnsFilter DNS filtering for the zones with dns access. The own screens of Nexora change the same settings
 type DnsFilter struct {
 	// AcceptTerms Accept the terms of lists that are only free for non-commercial use. Some categories need it
 	AcceptTerms *bool `json:"acceptTerms,omitempty"`
@@ -8231,7 +8231,7 @@ type DnsFilterStatus struct {
 	// Filtering Whether names are filtered now. Otherwise the firewall answers without a filter
 	Filtering bool `json:"filtering"`
 
-	// Screens Whether the screens of the filter answer
+	// Screens Whether the own screens of Nexora answer
 	Screens bool `json:"screens"`
 
 	// Settled Whether the filter uses the settings of the running configuration

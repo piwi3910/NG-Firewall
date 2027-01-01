@@ -91,7 +91,8 @@ function Traffic({ p, config }: { p: Policy; config: Config }) {
                 {label}
               </Link>
             ) : (
-              label
+              // The keyboard reaches what it says, too.
+              <span tabIndex={0} className="rounded-sm">{label}</span>
             )}
           </Hover>
         );
@@ -394,6 +395,7 @@ export function Policies() {
   const save = async (item: Item, old?: string, next?: { to: string; below: boolean }) => {
     await change((c) => {
       const i = old === undefined ? -1 : c.policies.findIndex((p) => p.name === old);
+      if (old !== undefined && i < 0) throw new Error("This policy does not exist any more. Close this and add it again if you still need it.");
       const p = { ...item, name: old ?? item.name } as unknown as Policy;
       if (i >= 0) c.policies[i] = p;
       else if (next && c.policies.some((x) => x.name === next.to)) c.policies.splice(c.policies.findIndex((x) => x.name === next.to) + (next.below ? 1 : 0), 0, p);
@@ -417,6 +419,7 @@ export function Policies() {
   const copy = (name: string) =>
     quietly((c) => {
       const i = c.policies.findIndex((p) => p.name === name);
+      if (i < 0) throw new Error(`The policy ${name} does not exist any more.`);
       let as = `${name}-copy`;
       for (let n = 2; c.policies.some((p) => p.name === as); n++) as = `${name}-copy-${n}`;
       c.policies.splice(i + 1, 0, { ...structuredClone(c.policies[i]!), name: as, disabled: true });
@@ -744,7 +747,7 @@ export function Policies() {
         <Table filtered head={["Name", "Source", "Destination", "Service or app", "Action", "Then", ...(onFirewall ? ["Matches"] : []), ""]} empty={narrowed ? "Nothing matches." : "No zones yet. Add them on the page Zones, and each pair shows here."}>
           {flat
             ? [
-                ...inOrder.map((i) => row(i, filtered ? [] : policies.map((_, n) => n))),
+                ...inOrder.map((i) => row(i, filtered ? [] : inOrder)),
                 <tr key="block" data-block="all">
                   <td colSpan={span} className="py-2! text-sm text-soft shadow-[inset_3px_0_0_var(--az-bad-strong)]">
                     <span className="flex items-center gap-3 pl-6">
@@ -873,9 +876,9 @@ export function Policies() {
           policy={cell.item}
           config={config}
           onClose={() => setCell(null)}
-          onMore={() => {
+          onMore={(item) => {
             setCell(null);
-            setOpen({ item: cell.item, isNew: false });
+            setOpen({ item, isNew: false });
           }}
           onSave={(edited) => save(edited, String(cell.item.name))}
         />

@@ -596,8 +596,8 @@ export function QuickEdit({ spot, near, policy, config, onSave, onMore, onClose 
   policy: Item;
   config: Config;
   onSave: (item: Item) => Promise<unknown>;
-  /** Opens the dialog with everything. */
-  onMore: () => void;
+  /** Opens the dialog with everything, and with what changed here. */
+  onMore: (item: Item) => void;
   onClose: () => void;
 }) {
   const ref = useRef<HTMLDialogElement>(null);
@@ -696,7 +696,7 @@ export function QuickEdit({ spot, near, policy, config, onSave, onMore, onClose 
           </Check>
         )}
         <div className="flex items-center gap-2 border-t border-line pt-3">
-          <button type="button" className="mr-auto text-sm text-link hover:underline" onClick={onMore}>
+          <button type="button" className="mr-auto text-sm text-link hover:underline" onClick={() => onMore(latest.current === before.current ? policy : tidy(latest.current))}>
             Everything…
           </button>
           <Button className="py-1.5!" onClick={onClose}>Cancel</Button>

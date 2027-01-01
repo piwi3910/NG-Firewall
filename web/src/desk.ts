@@ -1,5 +1,4 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { useRef } from "react";
 import { home, take } from "./api";
 import type { components } from "./schema";
 
@@ -57,15 +56,10 @@ const key = ["desk"];
 export function useDesk() {
   const cache = useQueryClient();
   const desk = useQuery({ queryKey: key, queryFn: () => take(home.GET("/desk")), staleTime: Infinity });
-  const waiting = useRef<Desk>(undefined);
   // One after the other, so an older arrangement never arrives last.
   const save = useMutation({
     scope: { id: "desk" },
-    mutationFn: async () => {
-      const d = waiting.current;
-      waiting.current = undefined;
-      if (d) await take(home.PUT("/desk", { body: d }));
-    },
+    mutationFn: async (body: Desk) => void (await take(home.PUT("/desk", { body }))),
     onError: () => cache.invalidateQueries({ queryKey: key }),
   });
   const change = (f: (d: { dashboards: Dashboard[]; favourites: string[] }) => void) => {
@@ -78,14 +72,12 @@ export function useDesk() {
     // Who only chose a favourite still gets the dashboards of newer versions.
     const next: Desk = { favourites: d.favourites, ...((now.dashboards || JSON.stringify(d.dashboards) !== before) && { dashboards: d.dashboards }) };
     cache.setQueryData(key, next);
-    waiting.current = next;
-    save.mutate();
+    save.mutate(next);
   };
   const reset = () => {
     const next: Desk = { favourites: cache.getQueryData<Desk>(key)?.favourites ?? [] };
     cache.setQueryData(key, next);
-    waiting.current = next;
-    save.mutate();
+    save.mutate(next);
   };
   return {
     loaded: desk.data !== undefined || desk.isError,
