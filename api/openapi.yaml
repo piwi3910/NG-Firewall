@@ -2349,6 +2349,121 @@ paths:
             application/json:
               schema: { $ref: '#/components/schemas/DnsFilterStatus' }
         default: { $ref: '#/components/responses/Error' }
+  /status/dns-filter/activity:
+    get:
+      operationId: getDnsActivity
+      tags: [status]
+      summary: How many names devices asked for, what was blocked, and who asked most
+      parameters:
+        - { name: range, in: query, description: 'How far back, an hour unless you say otherwise', schema: { $ref: '#/components/schemas/DnsRange' } }
+      responses:
+        '200':
+          description: Answer
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/DnsActivity' }
+        default: { $ref: '#/components/responses/Error' }
+  /status/dns-filter/questions:
+    get:
+      operationId: getDnsQuestions
+      tags: [status]
+      summary: Names that devices asked for, the newest first
+      parameters:
+        - { name: device, in: query, schema: { type: string }, description: Only questions of this address }
+        - { name: name, in: query, schema: { type: string, maxLength: 255 }, description: Only names with this in them }
+        - { name: result, in: query, schema: { $ref: '#/components/schemas/DnsResult' }, description: Only questions that ended like this }
+        - { name: category, in: query, schema: { type: string }, description: Only what this category blocked }
+        - { name: range, in: query, description: 'How far back, a day unless you say otherwise', schema: { $ref: '#/components/schemas/DnsRange' } }
+        - { name: limit, in: query, schema: { type: integer, minimum: 1, maximum: 500, default: 100 } }
+        - { name: after, in: query, schema: { type: string, maxLength: 4096 }, description: 'For the next page, what the answer before gave as next' }
+      responses:
+        '200':
+          description: Answer
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/DnsQuestions' }
+        default: { $ref: '#/components/responses/Error' }
+  /status/dns-filter/lists:
+    get:
+      operationId: getDnsLists
+      tags: [status]
+      summary: Categories of the DNS filter with their lists, and how the download of each list went
+      responses:
+        '200':
+          description: Answer
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/DnsListsStatus' }
+        default: { $ref: '#/components/responses/Error' }
+  /status/dns-filter/lists/{name}/refresh:
+    post:
+      operationId: refreshDnsList
+      tags: [status]
+      summary: Download a list of the DNS filter now
+      parameters:
+        - { name: name, in: path, required: true, schema: { type: string }, description: 'Name of a list of your own, or of a list in a category' }
+      responses:
+        '204': { description: Downloaded }
+        default: { $ref: '#/components/responses/Error' }
+  /status/dns-filter/zones:
+    get:
+      operationId: getDnsZones
+      tags: [status]
+      summary: How the zones are that the DNS filter answers for
+      responses:
+        '200':
+          description: Answer
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/DnsZonesStatus' }
+        default: { $ref: '#/components/responses/Error' }
+  /status/dns-filter/zones/{name}/{action}:
+    post:
+      operationId: runDnsZoneAction
+      tags: [status]
+      summary: Do something with a zone now
+      parameters:
+        - { name: name, in: path, required: true, schema: { type: string }, description: 'Such as example.com, or a list of blocked names that comes as a zone' }
+        - name: action
+          in: path
+          required: true
+          description: |
+            refresh gets a zone from its other server. renew-key starts with a new key for the records, and
+            renew-main-key with a new one that the domain above has to know. main-key-known says that the
+            domain above has the DS record of the new main key
+          schema: { type: string, enum: [refresh, renew-key, renew-main-key, main-key-known] }
+      responses:
+        '204': { description: Started }
+        default: { $ref: '#/components/responses/Error' }
+  /status/ai-gateway/usage:
+    get:
+      operationId: getAiUsage
+      tags: [status]
+      summary: What the AI gateway was used for, by whom and what it cost
+      parameters:
+        - { name: range, in: query, description: 'How far back, a day unless you say otherwise', schema: { $ref: '#/components/schemas/HistoryRange' } }
+      responses:
+        '200':
+          description: Answer
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/AiUsage' }
+        default: { $ref: '#/components/responses/Error' }
+  /status/ai-gateway/providers/{name}/models:
+    get:
+      operationId: getAiProviderModels
+      tags: [status]
+      summary: Models that a server of your own offers
+      description: The running configuration must have the provider. Services on the internet only tell this to who has a key, so it works for servers that need none.
+      parameters:
+        - { name: name, in: path, required: true, schema: { type: string }, description: Name of the provider }
+      responses:
+        '200':
+          description: Names of the models
+          content:
+            application/json:
+              schema: { type: array, items: { type: string } }
+        default: { $ref: '#/components/responses/Error' }
   /status/visitors:
     get:
       operationId: getVisitors
@@ -4684,6 +4799,162 @@ components:
           type: array
           items: { type: string }
         stoppedUntil: { type: string, format: date-time, description: Nobody gets an answer about the domain until then }
+    DnsRange:
+      type: string
+      enum: [hour, day, week]
+    DnsResult:
+      type: string
+      enum: [answered, blocked, changed, failed]
+      description: changed means that the filter gave another answer than the real one. failed means that there was no answer
+    Counted:
+      type: object
+      required: [key, count]
+      properties:
+        key: { type: string }
+        name: { type: string, description: 'Name for people, if it has one' }
+        count: { type: integer, format: int64 }
+    DnsActivity:
+      type: object
+      required: [from, stepSeconds, questions, blocked, cached, milliseconds, totalQuestions, totalBlocked, names, blockedNames, devices, categories]
+      properties:
+        from: { type: string, format: date-time, description: Time of the first value }
+        stepSeconds: { type: integer, description: Time between two values }
+        questions: { type: array, items: { type: number, format: double }, description: Questions in each step }
+        blocked: { type: array, items: { type: number, format: double }, description: Blocked ones among them }
+        cached: { type: array, items: { type: number, format: double }, description: 'Share that was answered from memory, from 0 to 1. -1 where nobody asked' }
+        milliseconds: { type: array, items: { type: number, format: double }, description: 'Time until half of the answers were there. -1 where nobody asked' }
+        totalQuestions: { type: integer, format: int64 }
+        totalBlocked: { type: integer, format: int64 }
+        names: { type: array, items: { $ref: '#/components/schemas/Counted' }, description: Names that were asked for most }
+        blockedNames: { type: array, items: { $ref: '#/components/schemas/Counted' } }
+        devices: { type: array, items: { $ref: '#/components/schemas/Counted' }, description: Devices that asked most }
+        categories: { type: array, items: { $ref: '#/components/schemas/Counted' }, description: Categories that blocked most }
+    DnsQuestion:
+      type: object
+      required: [time, device, name, type, result, code, cached, milliseconds]
+      properties:
+        time: { type: string, format: date-time }
+        device: { type: string, description: Its address }
+        deviceName: { type: string }
+        name: { type: string, description: Name it asked for }
+        type: { type: string, description: 'Kind of record, such as A or AAAA' }
+        result: { $ref: '#/components/schemas/DnsResult' }
+        code: { type: string, description: 'Code of the answer, such as NOERROR' }
+        cached: { type: boolean, description: Whether the answer was in memory }
+        milliseconds: { type: number, format: double }
+        by: { type: string, description: 'What decided, such as the name of a list or of a zone' }
+        category: { type: string }
+        group: { type: string, description: The group of the device }
+        rule: { type: string, description: The name on the list }
+        server: { type: string, description: Server that answered }
+    DnsQuestions:
+      type: object
+      required: [questions]
+      properties:
+        questions: { type: array, items: { $ref: '#/components/schemas/DnsQuestion' } }
+        next: { type: string, description: 'For the next page. Missing at the end' }
+    DnsListStatus:
+      type: object
+      required: [name, title, used, entries]
+      properties:
+        name: { type: string, description: 'Its name, which the sources of a category take too' }
+        title: { type: string }
+        used: { type: boolean }
+        entries: { type: integer, description: Names on it }
+        updated: { type: string, format: date-time, description: Last download that worked }
+        error: { type: string, description: What went wrong with the last download }
+        url: { type: string }
+        license: { type: string }
+        licenseUrl: { type: string }
+        credit: { type: string }
+        notCommercial: { type: boolean, description: Only free for non-commercial use }
+        notice: { type: string }
+    DnsCategoryStatus:
+      type: object
+      required: [name, title, description, lists]
+      properties:
+        name: { type: string }
+        title: { type: string }
+        description: { type: string }
+        lists: { type: array, items: { $ref: '#/components/schemas/DnsListStatus' } }
+    DnsListsStatus:
+      type: object
+      required: [categories, lists]
+      properties:
+        categories: { type: array, items: { $ref: '#/components/schemas/DnsCategoryStatus' } }
+        lists: { type: array, items: { $ref: '#/components/schemas/DnsListStatus' }, description: Lists of your own }
+    DnsZoneKey:
+      type: object
+      required: [tag, main, state, waiting]
+      properties:
+        tag: { type: integer, description: Number of the key }
+        main: { type: boolean, description: Whether the domain above has to know it }
+        state: { type: string, description: 'published, active, retired or removed' }
+        waiting: { type: boolean, description: Whether it waits until the domain above knows it }
+    DnsZoneStatus:
+      type: object
+      required: [name, kind]
+      properties:
+        name: { type: string }
+        view: { type: string, description: 'Name of the view, if it is one' }
+        kind:
+          type: string
+          enum: [primary, secondary, block-list, catalog]
+        serial: { type: integer, format: int64 }
+        signed: { type: boolean }
+        ds: { type: array, items: { type: string }, description: Records that the domain above needs for the signatures }
+        keys: { type: array, items: { $ref: '#/components/schemas/DnsZoneKey' } }
+        records: { type: integer, format: int64, description: Names in a block list }
+        hits: { type: integer, format: int64, description: Questions that a block list answered }
+        members: { type: array, items: { type: string }, description: Zones in a catalog }
+        updated: { type: string, format: date-time, description: Last time it came from its other server }
+        expired: { type: boolean, description: 'Whether it is too old, so that nobody gets an answer from it' }
+        waiting: { type: boolean, description: A view that is not served yet }
+        error: { type: string }
+    DnsZonesStatus:
+      type: object
+      required: [zones]
+      properties:
+        zones: { type: array, items: { $ref: '#/components/schemas/DnsZoneStatus' } }
+    AiUsed:
+      type: object
+      required: [key, requests, inputTokens, outputTokens, dollars]
+      properties:
+        key: { type: string }
+        requests: { type: integer, format: int64 }
+        inputTokens: { type: integer, format: int64 }
+        outputTokens: { type: integer, format: int64 }
+        dollars: { type: number, format: double, description: Without requests whose price is not known }
+    AiBudgetStatus:
+      type: object
+      required: [profile, since, tokensUsed, dollarsUsed]
+      properties:
+        profile: { type: string }
+        since: { type: string, format: date-time, description: Start of this period }
+        tokens: { type: integer, format: int64, description: Most tokens }
+        tokensUsed: { type: integer, format: int64 }
+        dollars: { type: number, format: double, description: Most US dollars }
+        dollarsUsed: { type: number, format: double }
+    AiUsage:
+      type: object
+      required: [from, stepSeconds, requests, failed, refused, tokens, dollars, milliseconds, total, totalFailed, totalRefused, unpriced, models, profiles, people, budgets]
+      properties:
+        from: { type: string, format: date-time, description: Time of the first value }
+        stepSeconds: { type: integer }
+        requests: { type: array, items: { type: number, format: double }, description: Requests that got an answer in each step }
+        failed: { type: array, items: { type: number, format: double }, description: Requests that a service could not answer }
+        refused: { type: array, items: { type: number, format: double }, description: 'Requests over a limit, or that no profile allows' }
+        tokens: { type: array, items: { type: number, format: double } }
+        dollars: { type: array, items: { type: number, format: double } }
+        milliseconds: { type: array, items: { type: number, format: double }, description: 'Time until half of the answers were complete. -1 where there were none' }
+        total: { $ref: '#/components/schemas/AiUsed' }
+        totalFailed: { type: integer, format: int64 }
+        totalRefused: { type: integer, format: int64 }
+        unpriced: { type: integer, format: int64, description: Requests whose price is not known }
+        models: { type: array, items: { $ref: '#/components/schemas/AiUsed' } }
+        profiles: { type: array, items: { $ref: '#/components/schemas/AiUsed' } }
+        people: { type: array, items: { $ref: '#/components/schemas/AiUsed' }, description: People and devices }
+        budgets: { type: array, items: { $ref: '#/components/schemas/AiBudgetStatus' } }
     DnsFilterStatus:
       type: object
       required: [enabled, filtering, screens]
