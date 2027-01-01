@@ -82,7 +82,7 @@ func usesOf(root *schema.Node, t map[string]any, collection string) []use {
 // value can come from.
 func (u use) references(collection, name string, f func(path, others []string) string) {
 	eachReference(u.root, u.t, func(path []string, n *schema.Node, v string) string {
-		if v != name || n.Name == findings.Name || !slices.Contains(n.Refs, collection) {
+		if v != name && (n.Name != logWord || !strings.EqualFold(v, name)) || n.Name == findings.Name || !slices.Contains(n.Refs, collection) {
 			return v // an accepted finding is about the entry and does not need it
 		}
 		if n.Object == "host" {

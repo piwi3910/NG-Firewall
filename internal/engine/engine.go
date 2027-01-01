@@ -130,7 +130,7 @@ type Engine struct {
 	fault   string
 	// onKeep changes the draft once a timed Change is confirmed.
 	onKeep   func() *draft
-	onRename []func([]model.Renamed)
+	onRename []func(entries []model.Renamed) error
 	// linked says that the file lacked uuids when it was read.
 	linked bool
 	// undone are the names that came back because of a restart.
@@ -326,15 +326,27 @@ func (e *Engine) Units() []string {
 // OnRename calls f when entries get other names, before those come into force, and
 // with the names exchanged if that is undone. It is for what keeps something about
 // an entry under its name. Call it before Start.
-func (e *Engine) OnRename(f func(entries []model.Renamed)) { e.onRename = append(e.onRename, f) }
+func (e *Engine) OnRename(f func(entries []model.Renamed)) {
+	e.OnMove(func(entries []model.Renamed) error { f(entries); return nil })
+}
 
-func (e *Engine) renamed(entries []model.Renamed) {
+// OnMove is OnRename for what must not be missing under the new name. If f fails, the
+// commit does too, and f is called again with the names exchanged.
+func (e *Engine) OnMove(f func(entries []model.Renamed) error) { e.onRename = append(e.onRename, f) }
+
+func (e *Engine) renamed(entries []model.Renamed) error {
 	if len(entries) == 0 {
-		return
+		return nil
 	}
+	var errs []error
 	for _, f := range e.onRename {
-		f(entries)
+		errs = append(errs, f(entries))
 	}
+	err := errors.Join(errs...)
+	if err != nil {
+		slog.Error("something did not move to its new name", "error", err)
+	}
+	return err
 }
 
 // Local is a Follower that gets the configuration as Here returns it, also when
@@ -441,7 +453,7 @@ func (e *Engine) Rules(ctx context.Context) error {
 // status, so the firewall stays manageable.
 func (e *Engine) Start(ctx context.Context) {
 	e.mu.Lock()
-	e.renamed(e.undone)
+	_ = e.renamed(e.undone)
 	for _, f := range e.follow {
 		if err := f.Prepare(model.Effective(e.running.Config)); err != nil {
 			slog.Error("preparing the running configuration failed", "error", err)
@@ -790,7 +802,9 @@ func (e *Engine) change(ctx context.Context, user, comment string, confirm time.
 	if len(p) > 0 {
 		return none, Problems(p)
 	}
-	if len(model.Diff(e.running.Config, next)) == 0 {
+	// The central server can say that an entry here is one of its own. Without that, a
+	// new name there would be another entry here.
+	if len(model.Diff(e.running.Config, next)) == 0 && (judged || model.SameIDs(e.running.Config, next)) {
 		return none, ErrNoChanges
 	}
 	before := e.running.Config
@@ -821,9 +835,10 @@ func (e *Engine) change(ctx context.Context, user, comment string, confirm time.
 // is the same entry as in next, which is running after the change.
 func inDraft(running, next, d model.Config, change func(c *model.Config) error) (model.Config, error) {
 	given := model.Renames(running, d)
-	known, ok := model.Rename(d, model.Back(given))
+	to, back := model.Meanwhile(d, given)
+	known, ok := model.Rename(d, to)
 	if !ok {
-		known, given = model.Clone(d), nil // two entries would have the same name
+		known, back = model.Clone(d), nil
 	}
 	if err := change(&known); err != nil {
 		return d, err
@@ -831,7 +846,7 @@ func inDraft(running, next, d model.Config, change func(c *model.Config) error) 
 	model.Modernize(&known)
 	model.Adopt(&known, d, next)
 	model.Link(d, &known)
-	if out, ok := model.Rename(known, given); ok {
+	if out, ok := model.Rename(known, back); ok {
 		return out, nil
 	}
 	return known, nil
@@ -861,11 +876,12 @@ func (e *Engine) commit(ctx context.Context, user, comment string, c model.Confi
 	// What was learned about an entry goes with it to its new name. The rules
 	// below are made from it.
 	given := model.Renames(e.running.Config, next.Config)
+	restore := e.objects.Keep()
 	e.objects.Rename(given)
 	done := false
 	defer func() {
 		if !done {
-			e.objects.Rename(model.Back(given))
+			restore()
 		}
 	}()
 	r := e.render(next.Config)
@@ -895,12 +911,15 @@ func (e *Engine) commit(ctx context.Context, user, comment string, c model.Confi
 		return none, errors.Join(err, e.writeFile(oldRunning.Config))
 	}
 	e.running, done = next, true
-	e.renamed(given)
+	err := e.renamed(given)
 	e.objects.Define(model.Effective(next.Config))
-	if err := e.sys.Apply(ctx, r); err != nil {
+	if err == nil {
+		err = e.sys.Apply(ctx, r)
+	}
+	if err != nil {
 		slog.Error("commit failed, returning to the previous version", "error", err)
-		e.renamed(model.Back(given))
-		e.objects.Rename(model.Back(given))
+		_ = e.renamed(model.Back(given))
+		restore()
 		e.state = state{Current: oldRunning.Version, Last: next.Version}
 		e.running = oldRunning
 		e.objects.Define(model.Effective(oldRunning.Config))
@@ -943,7 +962,7 @@ func (e *Engine) goBack(ctx context.Context) error {
 	e.state.Current, e.state.Pending = prev.Version, nil
 	given := model.Renames(e.running.Config, prev.Config)
 	e.objects.Rename(given)
-	e.renamed(given)
+	_ = e.renamed(given) // logged, and there is nothing else to return to
 	e.running = prev
 	serr := e.saveState()
 	e.objects.Define(model.Effective(prev.Config))

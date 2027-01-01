@@ -5,6 +5,7 @@ import (
 	"crypto/sha256"
 	"encoding/json"
 	"fmt"
+	"maps"
 	"regexp"
 	"slices"
 	"strings"
@@ -282,6 +283,33 @@ func Back(entries []Renamed) []Renamed {
 	return out
 }
 
+// Meanwhile returns what gives the entries of d the names they had before entries, for
+// a while, and what undoes that. Others that have those names now get another one.
+func Meanwhile(d Config, entries []Renamed) (to, back []Renamed) {
+	to = Back(entries)
+	t := toMap(d)
+	for _, r := range entries {
+		root, at, err := scope(t, r.Shared)
+		if err != nil {
+			continue
+		}
+		n, l := listOf(root, at, r.Collection)
+		if n == nil || entryOf(n, l, r.From) == nil || slices.ContainsFunc(entries, func(o Renamed) bool {
+			return o.Collection == r.Collection && o.Shared == r.Shared && o.To == r.From
+		}) {
+			continue
+		}
+		to = append(to, Renamed{Collection: r.Collection, From: r.From, To: "~" + r.From, Shared: r.before, before: r.Shared})
+	}
+	return to, Back(to)
+}
+
+// SameIDs reports whether the entries of a and b, which are the same otherwise, also
+// have the same uuids.
+func SameIDs(a, b Config) bool {
+	return maps.Equal(schema.TakeIDs(schema.Root, toMap(a)), schema.TakeIDs(schema.Root, toMap(b)))
+}
+
 // Rename returns c with new names for entries, also in all settings that name them.
 // It reports false, and leaves c as it is, if two entries would have the same name.
 func Rename(c Config, entries []Renamed) (Config, bool) {
@@ -420,7 +448,11 @@ func (rs renaming) follow(old, t map[string]any, all bool) {
 				if plan {
 					x, l = listOf(schema.Root, old, coll)
 				}
-				if x == nil || entryOf(x, l, v) == nil {
+				if x == nil {
+					continue
+				}
+				v := called(n, x, l, v)
+				if entryOf(x, l, v) == nil {
 					continue
 				}
 				found++
@@ -462,6 +494,12 @@ func (rs renaming) follow(old, t map[string]any, all bool) {
 	}
 }
 
+// Follow puts the new names of entries in all settings of t that name them. It is for
+// a part of old that nobody changed, so its names mean what they meant there.
+func Follow(old Config, t map[string]any, entries []Renamed) {
+	renaming(entries).follow(toMap(old), t, true)
+}
+
 // configOf is t as a configuration, or as much of it as can be read.
 func configOf(t map[string]any) Config {
 	var c Config
@@ -481,14 +519,52 @@ func partOf(t map[string]any, words ...string) any {
 }
 
 // logWords are the words of a search in the log that take the name of an entry.
-var logWords = map[string]*schema.Node{
-	"policy": {Refs: []string{"policies"}}, "from": {Refs: []string{"zones"}}, "to": {Refs: []string{"zones"}},
-	"in": {Refs: []string{"interfaces"}}, "out": {Refs: []string{"interfaces"}}, "interface": {Refs: []string{"interfaces"}},
-	"user": {Refs: []string{"users"}}, "device": {Refs: []string{"devices"}}, "app": {Refs: []string{"apps"}},
-	"list": {Refs: []string{"addresses"}}, "webfilter": {Refs: []string{"webFilters"}}, "site": {Refs: []string{"sdwan.sites"}},
+var logWords = map[string]*schema.Node{}
+
+func init() {
+	for word, list := range map[string]string{
+		"policy": "policies", "from": "zones", "to": "zones", "in": "interfaces", "out": "interfaces", "interface": "interfaces",
+		"user": "users", "device": "devices", "app": "apps", "list": "addresses", "webfilter": "webFilters", "site": "sdwan.sites",
+	} {
+		logWords[word] = &schema.Node{Name: logWord, Refs: []string{list}}
+	}
 }
 
-var logWordRE = regexp.MustCompile(`(^|[\s-])([a-z]+):("?)([A-Za-z0-9_.@-]+)("?\*?)`)
+// logWord is the name of their nodes. A search takes capital and small letters as the same.
+const logWord = "word of a search"
+
+// logWordRE finds the words of a search as internal/traffic does: at spaces outside
+// of quotation marks.
+var logWordRE = regexp.MustCompile(`(?:[^ "]|"[^"]*"?)+`)
+
+// searchWord lets f change the name of an entry in a word of a search.
+func searchWord(s string, f func(n *schema.Node, name string) string) string {
+	field, name, ok := strings.Cut(strings.ReplaceAll(s, `"`, ""), ":")
+	n := logWords[strings.ToLower(strings.TrimPrefix(field, "-"))]
+	if !ok || n == nil || strings.HasSuffix(name, "*") {
+		return s // with a star it is the beginning of several names
+	}
+	to := f(n, name)
+	if to == name {
+		return s
+	}
+	if strings.ContainsAny(s, `"`) || strings.Contains(to, " ") {
+		to = `"` + to + `"`
+	}
+	return field + ":" + to
+}
+
+// called returns the name of the entry that v names where n is.
+func called(n, list *schema.Node, l []any, v string) string {
+	if n.Name == logWord && entryOf(list, l, v) == nil {
+		for _, e := range objectsIn(l) {
+			if name := text(e, list.Key); strings.EqualFold(name, v) {
+				return name
+			}
+		}
+	}
+	return v
+}
 
 // findings is the node of settings that name what a finding of the security check is about.
 var findings = &schema.Node{Name: "finding"}
@@ -550,12 +626,7 @@ func eachReference(root *schema.Node, t map[string]any, f func(path []string, n 
 			}
 		case here[0] == "notificationRules" && x.JSON == "log":
 			return logWordRE.ReplaceAllStringFunc(v, func(s string) string {
-				m := logWordRE.FindStringSubmatch(s)
-				n := logWords[m[2]]
-				if n == nil || strings.HasSuffix(m[5], "*") {
-					return s // with a star it is the beginning of several names
-				}
-				return m[1] + m[2] + ":" + m[3] + f(here, n, m[4]) + m[5]
+				return searchWord(s, func(n *schema.Node, name string) string { return f(here, n, name) })
 			})
 		case here[0] == "securityCheck" && x.JSON == "finding":
 			return findingOf(v, func(n *schema.Node, name string) string { return f(here, n, name) })

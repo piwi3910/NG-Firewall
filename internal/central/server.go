@@ -54,8 +54,9 @@ type state struct {
 	Version   int       `json:"version"`
 	Zones     []string  `json:"zones"`
 	Fault     string    `json:"fault,omitempty"`
-	Digest    string    `json:"digest"` // of the bundle it keeps
-	Issued    time.Time `json:"issued"` // the newest it saw
+	Digest    string    `json:"digest"`        // of the bundle it keeps
+	IDs       string    `json:"ids,omitempty"` // of the uuids in it, missing with software from before them
+	Issued    time.Time `json:"issued"`        // the newest it saw
 	Candidate string    `json:"candidate,omitempty"`
 	Refused   string    `json:"refused,omitempty"`
 }
@@ -291,7 +292,7 @@ func (s *server) sync(l *link) error {
 	}
 	want := b.digest()
 	s.mu.Lock()
-	l.state, l.want, l.inSync = st, want, st.Digest == want && st.Candidate == ""
+	l.state, l.want, l.inSync = st, want, st.Digest == want && (st.IDs == "" || st.IDs == b.ids()) && st.Candidate == ""
 	s.seen[l.name], s.last[l.name] = time.Now(), st
 	s.mu.Unlock()
 	// An unconfirmed commit can still go back, so nobody else gets it yet.
