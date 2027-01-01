@@ -573,7 +573,7 @@ export const Routes = () => (
 export function Dhcp() {
   const leases = useQuery({ queryKey: ["leases"], queryFn: () => take(client.GET("/status/leases")), refetchInterval: 10000, enabled: onFirewall });
   const { networks } = useNetworksHere();
-  const seen = networks.filter((n) => n.interface && !n.learned).flatMap((n) => n.uses.filter((u) => u.mac && !u.address.includes(":") && (u.kind === "lease" || u.kind === "seen")));
+  const seenOn = (server: Item) => networks.filter((n) => n.interface && !n.learned && n.interface === server.interface).flatMap((n) => n.uses.filter((u) => u.mac && !u.address.includes(":") && (u.kind === "lease" || u.kind === "seen")));
   return (
     <CollectionPage
       name="dhcp"
@@ -636,10 +636,10 @@ export function Dhcp() {
             {
               key: "mac",
               label: "Hardware address",
-              options: () => seen.map((u) => ({ value: u.mac!, label: [u.name === u.mac ? "" : u.name, u.address, u.mac].filter(Boolean).join("  "), group: "Devices on your networks" })),
+              options: (_c, _i, server) => seenOn(server).map((u) => ({ value: u.mac!, label: [u.name === u.mac ? "" : u.name, u.address, u.mac].filter(Boolean).join("  "), group: "Devices on your networks" })),
               // The device keeps the address it has, until somebody types another one.
-              then: (v, i) => {
-                const u = seen.find((x) => x.mac === v);
+              then: (v, i, server) => {
+                const u = seenOn(server).find((x) => x.mac === v);
                 return u ? { ...(!i.name && u.name !== u.mac && { name: u.name }), ...(!i.address && { address: u.address }) } : {};
               },
             },

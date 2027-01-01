@@ -188,6 +188,15 @@ func (c *CLI) entries(es []api.ConversationEntry) {
 			p := *e.Proposal
 			fmt.Fprintf(c.Out, "\nPROPOSAL %d\n%s\nIt changes:\n", p.Number, quote(e.Text+"\n"+p.Reason))
 			c.compare(p.Changes)
+			if p.Touches == nil {
+				p.Touches = &[]api.ProposalTouches{}
+			}
+			for _, t := range *p.Touches {
+				fmt.Fprintln(c.Out, map[api.ProposalTouches]string{
+					api.ProposalTouchesAccess: "! LOOK TWICE: this changes who gets in",
+					api.ProposalTouchesData:   "! LOOK TWICE: this changes where data of this firewall goes",
+				}[t])
+			}
 			for _, w := range p.Warnings {
 				fmt.Fprintf(c.Out, "! %s\n", w)
 			}

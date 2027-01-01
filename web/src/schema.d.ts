@@ -6670,6 +6670,8 @@ export interface components {
             changes: components["schemas"]["Change"][];
             /** @description What to look at before applying it. The firewall worked this out itself */
             warnings: string[];
+            /** @description What makes this proposal need a second look. Access means that it changes who gets in, and data that it changes where data of this firewall goes. The firewall worked this out itself */
+            touches?: ("access" | "data")[];
             /** @description Version that has this change */
             applied?: number;
         };

@@ -20,6 +20,9 @@ type Facts struct {
 	PortsSince time.Time
 	// Empty lists objects that should hold something and do not.
 	Empty map[string]bool
+	// Behind lists zones whose addresses are all private now, so that the
+	// internet gets there only if another router passes it on.
+	Behind map[string]bool
 	// SecurityUpdate is a newer version that fixes security problems.
 	SecurityUpdate string
 }
@@ -65,7 +68,8 @@ type reviewer struct {
 	c        model.Config // as people entered it
 	facts    Facts
 	internet []string
-	policies []api.Policy // those that are on, with rule sets in their place
+	behind   map[string]bool // zones of internet that are behind another router
+	policies []api.Policy    // those that are on, with rule sets in their place
 	check    check
 	kind     api.SecurityFindingKind
 	findings []Finding
@@ -77,6 +81,15 @@ func newReviewer(c model.Config, f Facts) *reviewer {
 		f.Now = time.Now()
 	}
 	r := &reviewer{c: c, facts: f, internet: model.InternetZones(c), accepted: map[string]*string{}}
+	inUse := slices.DeleteFunc(slices.Clone(c.Zones), func(z api.Zone) bool {
+		return !slices.ContainsFunc(z.Interfaces, func(i string) bool { return model.Usable(c, i) })
+	})
+	r.behind = map[string]bool{}
+	r.internet = slices.DeleteFunc(r.internet, func(z string) bool {
+		r.behind[z] = f.Behind[z]
+		// With one zone, the firewall is a device in the network of that router.
+		return f.Behind[z] && len(inUse) == 1
+	})
 	for _, p := range model.WithSets(c).Policies {
 		if !model.Bool(p.Disabled) {
 			r.policies = append(r.policies, p)

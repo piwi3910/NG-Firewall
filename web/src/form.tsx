@@ -57,7 +57,7 @@ export type Field = {
   /** In an Editor: what the input starts with when the property has no value yet. */
   start?: (item: Item) => unknown;
   /** In an Editor, or in an entry of type items: what else changes with a new value. */
-  then?: (value: unknown, item: Item) => Item;
+  then?: (value: unknown, item: Item, around: Item) => Item;
   /** In an Editor: this list shows only these values of the property. Another field with the same key has the rest. */
   part?: (value: string, config: Config) => boolean;
   /** In an Editor: what stands below the input. set changes its value. */
@@ -171,6 +171,7 @@ function List({ field, value, onChange, options, id, invalid, disabled, makes, o
 }
 
 function Items({ field, value, onChange, config }: { field: Field; value: Item[]; onChange: (v: Item[]) => void; config: Config }) {
+  const around = useContext(Around);
   const many = (field.fields?.length ?? 0) > 3; // needs two lines for each entry
   return (
     <div className={many ? "space-y-5" : "space-y-2"}>
@@ -180,7 +181,7 @@ function Items({ field, value, onChange, config }: { field: Field; value: Item[]
             {field.fields?.map((f) => (
               // The inputs of a line stand next to each other, however long the labels above and the words below are.
               <div key={f.key} className={!many ? "min-w-24 flex-1" : f.type === "check" ? "row-span-2 min-w-0 self-center" : "row-span-2 grid min-w-0 grid-rows-subgrid pb-2 last:pb-0 [&>div]:contents"}>
-                <Input field={f} item={flatten(entry, field.fields ?? [])} config={config} onChange={(v) => onChange(value.map((e, j) => (j === i ? unflatten({ ...flatten(e, field.fields ?? []), [f.key]: v, ...f.then?.(v, e) }, field.fields ?? []) : e)))} />
+                <Input field={f} item={flatten(entry, field.fields ?? [])} config={config} onChange={(v) => onChange(value.map((e, j) => (j === i ? unflatten({ ...flatten(e, field.fields ?? []), [f.key]: v, ...f.then?.(v, e, around) }, field.fields ?? []) : e)))} />
               </div>
             ))}
           </div>
@@ -213,7 +214,7 @@ export function Input({ field: given, item, config, onChange, problems = [], dis
   const around = useContext(Around);
   const known = useNetworks(net !== undefined);
   const networks = net ? known.networks.filter((n) => (!net.only || n.range.six === (net.only === "ipv6")) && (net.from?.(n, item, around) ?? true)) : [];
-  const named = field.options?.(config, item) ?? [];
+  const named = field.options?.(config, item, around) ?? [];
   const options = net ? offers(net, networks, known.unused, named, config) : named;
   const invalid = problems.length > 0;
   const common = { id, disabled, "aria-invalid": invalid, "aria-describedby": `${id}-help`, className: "field" };
@@ -508,7 +509,7 @@ export function Editor({ title, fields, initial, stored, config, problems = [], 
   );
   const change = (f: Field, v: unknown) => {
           const rest = f.part ? ((latest.current[f.key] as string[] | undefined) ?? []).filter((x) => !f.part!(x, config)) : [];
-          const more = f.then?.(v, latest.current) ?? {};
+          const more = f.then?.(v, latest.current, {}) ?? {};
           for (const k of [f.key, ...Object.keys(more)]) touched.current.add(k);
           latest.current = { ...latest.current, [f.key]: f.part ? [...rest, ...(v as string[])] : v, ...more };
           setItem(latest.current);
