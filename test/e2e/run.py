@@ -778,9 +778,17 @@ def t_address_plan():
         wait(lambda: sh("dig +short +time=1 +tries=1 @192.168.20.1 shop", "guest", check=False).stdout.strip() == "198.51.100.9", "the name of the planned address")
         got = lease("guest", "v20")
         assert "bound to 192.168.20.15" in got, got[-300:]
+        # The guest at .10 and the one at .13 are not in the plan. The second never talked to
+        # the firewall, so only asking the network finds it.
+        sh("ip addr add 192.168.20.13/32 dev v20", "guest")
+        assert "192.168.20.13 " not in sh("ip neigh", "fw").stdout
+        user = api("GET", "/status/address-user?address=192.168.20.13")
+        assert user.get("mac") and user["interface"] == "guest20", user
+        assert not api("GET", "/status/address-user?address=192.168.20.14"), "nobody has this address"
         free = api("POST", "/tools/free-address", {"subnet": "guests", "count": 80})["address"]
-        assert free == "192.168.20.11-192.168.20.90", free  # behind the guest at .10, which nobody planned
+        assert free == "192.168.20.14-192.168.20.93", free
     finally:
+        sh("ip addr del 192.168.20.13/32 dev v20", "guest", check=False)
         if p:
             p.terminate()
         edit(lambda c: (c.clear(), c.update(before)))

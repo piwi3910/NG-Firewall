@@ -178,7 +178,7 @@ func assign(c *model.Config, s Surroundings, machine bool, name, iface, address 
 	if err := mayGive(e, f, s); err != nil {
 		return "", fmt.Errorf("%s %s: %w", kind, name, err)
 	}
-	a, err := free(e, f, "", 1, s.Seen)
+	a, err := free(e, f, "", 1, s)
 	if err != nil {
 		return "", fmt.Errorf("%s %s: %w", kind, name, err)
 	}

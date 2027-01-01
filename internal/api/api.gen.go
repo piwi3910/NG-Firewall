@@ -6216,6 +6216,15 @@ type AddressUse struct {
 // AddressUseKind Where this is known from. Seen is a device on the network that no lease or plan explains
 type AddressUseKind string
 
+// AddressUser defines model for AddressUser.
+type AddressUser struct {
+	Interface *string `json:"interface,omitempty"`
+
+	// Mac Hardware address
+	Mac  *string `json:"mac,omitempty"`
+	Name *string `json:"name,omitempty"`
+}
+
 // AiBalance Which target answers. In-order takes the first that works. Spread gives each target the same
 // share of the conversations, least-busy takes the one with the fewest requests, and fastest the one that
 // answers soonest. The others stand in for one that fails. Empty means in-order
@@ -16370,6 +16379,15 @@ type GetTrafficReportParams struct {
 	Limit *int `form:"limit,omitempty" json:"limit,omitempty"`
 }
 
+// GetAddressUserParams defines parameters for GetAddressUser.
+type GetAddressUserParams struct {
+	// Address IPv4 address
+	Address string `form:"address" json:"address"`
+
+	// Interface Where to ask. Without it
+	Interface *string `form:"interface,omitempty" json:"interface,omitempty"`
+}
+
 // GetAiUsageParams defines parameters for GetAiUsage.
 type GetAiUsageParams struct {
 	// Range How far back, a day unless you say otherwise
@@ -16465,6 +16483,12 @@ type GetHardwareHistoryParams struct {
 type GetMeasurementsParams struct {
 	// Range How far back, an hour unless you say otherwise
 	Range *HistoryRange `form:"range,omitempty" json:"range,omitempty"`
+}
+
+// GetNetworksParams defines parameters for GetNetworks.
+type GetNetworksParams struct {
+	// Ask Ask the devices on the IPv4 networks of interfaces first which addresses they have. Takes about a second. Of a large network it asks the first 256 addresses
+	Ask *bool `form:"ask,omitempty" json:"ask,omitempty"`
 }
 
 // GetRoutesParams defines parameters for GetRoutes.
@@ -17781,6 +17805,13 @@ type ClientInterface interface {
 	// Corresponds with GET /status/address-plan (the `GetAddressPlan` operationId).
 	GetAddressPlan(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error)
 
+	// GetAddressUser Device that uses an address
+	//
+	// Asks the network, as the firewall does not know a device that never talked to it. Takes about a second.
+	//
+	// Corresponds with GET /status/address-user (the `GetAddressUser` operationId).
+	GetAddressUser(ctx context.Context, params *GetAddressUserParams, reqEditors ...RequestEditorFn) (*http.Response, error)
+
 	// GetAiGatewayStatus What the AI gateway does now
 	//
 	// Corresponds with GET /status/ai-gateway (the `GetAiGatewayStatus` operationId).
@@ -18169,7 +18200,7 @@ type ClientInterface interface {
 	// The networks of interfaces, in the draft or learned from a DHCP server, and those of the address plan. To fill in addresses without typing them in full.
 	//
 	// Corresponds with GET /status/networks (the `GetNetworks` operationId).
-	GetNetworks(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error)
+	GetNetworks(ctx context.Context, params *GetNetworksParams, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// GetPolicyStatus Matches per policy since the last commit
 	//
@@ -20974,6 +21005,23 @@ func (c *Client) GetAddressPlan(ctx context.Context, reqEditors ...RequestEditor
 	return c.Client.Do(req)
 }
 
+// GetAddressUser Device that uses an address
+//
+// Asks the network, as the firewall does not know a device that never talked to it. Takes about a second.
+//
+// Corresponds with GET /status/address-user (the `GetAddressUser` operationId).
+func (c *Client) GetAddressUser(ctx context.Context, params *GetAddressUserParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewGetAddressUserRequest(c.Server, params)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
 // GetAiGatewayStatus What the AI gateway does now
 //
 // Corresponds with GET /status/ai-gateway (the `GetAiGatewayStatus` operationId).
@@ -22002,8 +22050,8 @@ func (c *Client) GetNetworkMap(ctx context.Context, reqEditors ...RequestEditorF
 // The networks of interfaces, in the draft or learned from a DHCP server, and those of the address plan. To fill in addresses without typing them in full.
 //
 // Corresponds with GET /status/networks (the `GetNetworks` operationId).
-func (c *Client) GetNetworks(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error) {
-	req, err := NewGetNetworksRequest(c.Server)
+func (c *Client) GetNetworks(ctx context.Context, params *GetNetworksParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewGetNetworksRequest(c.Server, params)
 	if err != nil {
 		return nil, err
 	}
@@ -26972,6 +27020,68 @@ func NewGetAddressPlanRequest(server string) (*http.Request, error) {
 	return req, nil
 }
 
+// NewGetAddressUserRequest constructs an http.Request for the GetAddressUser method
+func NewGetAddressUserRequest(server string, params *GetAddressUserParams) (*http.Request, error) {
+	var err error
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/status/address-user"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	if params != nil {
+		// queryValues collects non-styled parameters (passthrough, JSON)
+		// that are safe to round-trip through url.Values.Encode().
+		queryValues := queryURL.Query()
+		// rawQueryFragments collects pre-encoded query fragments from
+		// styled parameters, preserving literal commas as delimiters
+		// per the OpenAPI spec (e.g. "color=blue,black,brown").
+		var rawQueryFragments []string
+
+		if queryFrag, err := runtime.StyleParamWithOptions("form", true, "address", params.Address, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
+			return nil, err
+		} else {
+			for _, qp := range strings.Split(queryFrag, "&") {
+				rawQueryFragments = append(rawQueryFragments, qp)
+			}
+		}
+
+		if params.Interface != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "interface", *params.Interface, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if encoded := queryValues.Encode(); encoded != "" {
+			rawQueryFragments = append(rawQueryFragments, encoded)
+		}
+		queryURL.RawQuery = strings.Join(rawQueryFragments, "&")
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
 // NewGetAiGatewayStatusRequest constructs an http.Request for the GetAiGatewayStatus method
 func NewGetAiGatewayStatusRequest(server string) (*http.Request, error) {
 	var err error
@@ -29156,7 +29266,7 @@ func NewGetNetworkMapRequest(server string) (*http.Request, error) {
 }
 
 // NewGetNetworksRequest constructs an http.Request for the GetNetworks method
-func NewGetNetworksRequest(server string) (*http.Request, error) {
+func NewGetNetworksRequest(server string, params *GetNetworksParams) (*http.Request, error) {
 	var err error
 
 	serverURL, err := url.Parse(server)
@@ -29172,6 +29282,33 @@ func NewGetNetworksRequest(server string) (*http.Request, error) {
 	queryURL, err := serverURL.Parse(operationPath)
 	if err != nil {
 		return nil, err
+	}
+
+	if params != nil {
+		// queryValues collects non-styled parameters (passthrough, JSON)
+		// that are safe to round-trip through url.Values.Encode().
+		queryValues := queryURL.Query()
+		// rawQueryFragments collects pre-encoded query fragments from
+		// styled parameters, preserving literal commas as delimiters
+		// per the OpenAPI spec (e.g. "color=blue,black,brown").
+		var rawQueryFragments []string
+
+		if params.Ask != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "ask", *params.Ask, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "boolean", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if encoded := queryValues.Encode(); encoded != "" {
+			rawQueryFragments = append(rawQueryFragments, encoded)
+		}
+		queryURL.RawQuery = strings.Join(rawQueryFragments, "&")
 	}
 
 	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
@@ -32554,6 +32691,15 @@ type ClientWithResponsesInterface interface {
 	// Corresponds with GET /status/address-plan (the `GetAddressPlan` operationId).
 	GetAddressPlanWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*GetAddressPlanResponse, error)
 
+	// GetAddressUserWithResponse Device that uses an address
+	//
+	// Asks the network, as the firewall does not know a device that never talked to it. Takes about a second.
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with GET /status/address-user (the `GetAddressUser` operationId).
+	GetAddressUserWithResponse(ctx context.Context, params *GetAddressUserParams, reqEditors ...RequestEditorFn) (*GetAddressUserResponse, error)
+
 	// GetAiGatewayStatusWithResponse What the AI gateway does now
 	//
 	// Returns a wrapper object for the known response body format(s).
@@ -33064,7 +33210,7 @@ type ClientWithResponsesInterface interface {
 	// Returns a wrapper object for the known response body format(s).
 	//
 	// Corresponds with GET /status/networks (the `GetNetworks` operationId).
-	GetNetworksWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*GetNetworksResponse, error)
+	GetNetworksWithResponse(ctx context.Context, params *GetNetworksParams, reqEditors ...RequestEditorFn) (*GetNetworksResponse, error)
 
 	// GetPolicyStatusWithResponse Matches per policy since the last commit
 	//
@@ -38007,6 +38153,54 @@ func (r GetAddressPlanResponse) StatusCode() int {
 
 // ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
 func (r GetAddressPlanResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type GetAddressUserResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *AddressUser
+	// JSONDefault the response for an HTTP default `application/json` response
+	JSONDefault *Error
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r GetAddressUserResponse) GetJSON200() *AddressUser {
+	return r.JSON200
+}
+
+// GetJSONDefault returns the response for an HTTP default `application/json` response
+func (r GetAddressUserResponse) GetJSONDefault() *Error {
+	return r.JSONDefault
+}
+
+// GetBody returns the raw response body bytes
+func (r GetAddressUserResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r GetAddressUserResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r GetAddressUserResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r GetAddressUserResponse) ContentType() string {
 	if r.HTTPResponse != nil {
 		return r.HTTPResponse.Header.Get("Content-Type")
 	}
@@ -45599,6 +45793,21 @@ func (c *ClientWithResponses) GetAddressPlanWithResponse(ctx context.Context, re
 	return ParseGetAddressPlanResponse(rsp)
 }
 
+// GetAddressUserWithResponse Device that uses an address
+//
+// Asks the network, as the firewall does not know a device that never talked to it. Takes about a second.
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with GET /status/address-user (the `GetAddressUser` operationId).
+func (c *ClientWithResponses) GetAddressUserWithResponse(ctx context.Context, params *GetAddressUserParams, reqEditors ...RequestEditorFn) (*GetAddressUserResponse, error) {
+	rsp, err := c.GetAddressUser(ctx, params, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseGetAddressUserResponse(rsp)
+}
+
 // GetAiGatewayStatusWithResponse What the AI gateway does now
 //
 // Returns a wrapper object for the known response body format(s).
@@ -46493,8 +46702,8 @@ func (c *ClientWithResponses) GetNetworkMapWithResponse(ctx context.Context, req
 // Returns a wrapper object for the known response body format(s).
 //
 // Corresponds with GET /status/networks (the `GetNetworks` operationId).
-func (c *ClientWithResponses) GetNetworksWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*GetNetworksResponse, error) {
-	rsp, err := c.GetNetworks(ctx, reqEditors...)
+func (c *ClientWithResponses) GetNetworksWithResponse(ctx context.Context, params *GetNetworksParams, reqEditors ...RequestEditorFn) (*GetNetworksResponse, error) {
+	rsp, err := c.GetNetworks(ctx, params, reqEditors...)
 	if err != nil {
 		return nil, err
 	}
@@ -50623,6 +50832,39 @@ func ParseGetAddressPlanResponse(rsp *http.Response) (*GetAddressPlanResponse, e
 	switch {
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
 		var dest AddressPlan
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSONDefault = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseGetAddressUserResponse parses an HTTP response from a GetAddressUserWithResponse call
+func ParseGetAddressUserResponse(rsp *http.Response) (*GetAddressUserResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &GetAddressUserResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest AddressUser
 		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}
@@ -54904,6 +55146,9 @@ type ServerInterface interface {
 	// GetAddressPlan Subnets of the address plan, how full they are and who uses them
 	// (GET /status/address-plan)
 	GetAddressPlan(w http.ResponseWriter, r *http.Request)
+	// GetAddressUser Device that uses an address
+	// (GET /status/address-user)
+	GetAddressUser(w http.ResponseWriter, r *http.Request, params GetAddressUserParams)
 	// GetAiGatewayStatus What the AI gateway does now
 	// (GET /status/ai-gateway)
 	GetAiGatewayStatus(w http.ResponseWriter, r *http.Request)
@@ -55092,7 +55337,7 @@ type ServerInterface interface {
 	GetNetworkMap(w http.ResponseWriter, r *http.Request)
 	// GetNetworks Networks that the firewall knows, who has which address there and what is free
 	// (GET /status/networks)
-	GetNetworks(w http.ResponseWriter, r *http.Request)
+	GetNetworks(w http.ResponseWriter, r *http.Request, params GetNetworksParams)
 	// GetPolicyStatus Matches per policy since the last commit
 	// (GET /status/policies)
 	GetPolicyStatus(w http.ResponseWriter, r *http.Request)
@@ -57332,6 +57577,52 @@ func (siw *ServerInterfaceWrapper) GetAddressPlan(w http.ResponseWriter, r *http
 	handler.ServeHTTP(w, r)
 }
 
+// GetAddressUser operation middleware
+func (siw *ServerInterfaceWrapper) GetAddressUser(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params GetAddressUserParams
+
+	// ------------- Required query parameter "address" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, true, "address", r.URL.Query(), &params.Address, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "address"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "address", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "interface" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "interface", r.URL.Query(), &params.Interface, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "interface"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "interface", Err: err})
+		}
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetAddressUser(w, r, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // GetAiGatewayStatus operation middleware
 func (siw *ServerInterfaceWrapper) GetAiGatewayStatus(w http.ResponseWriter, r *http.Request) {
 
@@ -58697,8 +58988,27 @@ func (siw *ServerInterfaceWrapper) GetNetworkMap(w http.ResponseWriter, r *http.
 // GetNetworks operation middleware
 func (siw *ServerInterfaceWrapper) GetNetworks(w http.ResponseWriter, r *http.Request) {
 
+	var err error
+	_ = err
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params GetNetworksParams
+
+	// ------------- Optional query parameter "ask" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "ask", r.URL.Query(), &params.Ask, runtime.BindQueryParameterOptions{Type: "boolean", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "ask"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "ask", Err: err})
+		}
+		return
+	}
+
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		siw.Handler.GetNetworks(w, r)
+		siw.Handler.GetNetworks(w, r, params)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -60180,6 +60490,7 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/tools/speed-test", wrapper.StartSpeedTest)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/status/address-plan", wrapper.GetAddressPlan)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/status/networks", wrapper.GetNetworks)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/status/address-user", wrapper.GetAddressUser)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/tools/free-address", wrapper.FindFreeAddress)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/tools/policy-test", wrapper.TestPolicy)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/tools/capture", wrapper.CapturePackets)
@@ -63888,6 +64199,45 @@ func (response GetAddressPlandefaultJSONResponse) VisitGetAddressPlanResponse(w 
 	return err
 }
 
+type GetAddressUserRequestObject struct {
+	Params GetAddressUserParams
+}
+
+type GetAddressUserResponseObject interface {
+	VisitGetAddressUserResponse(w http.ResponseWriter) error
+}
+
+type GetAddressUser200JSONResponse AddressUser
+
+func (response GetAddressUser200JSONResponse) VisitGetAddressUserResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetAddressUserdefaultJSONResponse struct {
+	Body       Error
+	StatusCode int
+}
+
+func (response GetAddressUserdefaultJSONResponse) VisitGetAddressUserResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
 type GetAiGatewayStatusRequestObject struct {
 }
 
@@ -66190,6 +66540,7 @@ func (response GetNetworkMapdefaultJSONResponse) VisitGetNetworkMapResponse(w ht
 }
 
 type GetNetworksRequestObject struct {
+	Params GetNetworksParams
 }
 
 type GetNetworksResponseObject interface {
@@ -68828,6 +69179,9 @@ type StrictServerInterface interface {
 	// GetAddressPlan Subnets of the address plan, how full they are and who uses them
 	// (GET /status/address-plan)
 	GetAddressPlan(ctx context.Context, request GetAddressPlanRequestObject) (GetAddressPlanResponseObject, error)
+	// GetAddressUser Device that uses an address
+	// (GET /status/address-user)
+	GetAddressUser(ctx context.Context, request GetAddressUserRequestObject) (GetAddressUserResponseObject, error)
 	// GetAiGatewayStatus What the AI gateway does now
 	// (GET /status/ai-gateway)
 	GetAiGatewayStatus(ctx context.Context, request GetAiGatewayStatusRequestObject) (GetAiGatewayStatusResponseObject, error)
@@ -71756,6 +72110,32 @@ func (sh *strictHandler) GetAddressPlan(w http.ResponseWriter, r *http.Request) 
 	}
 }
 
+// GetAddressUser operation middleware
+func (sh *strictHandler) GetAddressUser(w http.ResponseWriter, r *http.Request, params GetAddressUserParams) {
+	var request GetAddressUserRequestObject
+
+	request.Params = params
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.GetAddressUser(ctx, request.(GetAddressUserRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "GetAddressUser")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(GetAddressUserResponseObject); ok {
+		if err := validResponse.VisitGetAddressUserResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
 // GetAiGatewayStatus operation middleware
 func (sh *strictHandler) GetAiGatewayStatus(w http.ResponseWriter, r *http.Request) {
 	var request GetAiGatewayStatusRequestObject
@@ -73300,8 +73680,10 @@ func (sh *strictHandler) GetNetworkMap(w http.ResponseWriter, r *http.Request) {
 }
 
 // GetNetworks operation middleware
-func (sh *strictHandler) GetNetworks(w http.ResponseWriter, r *http.Request) {
+func (sh *strictHandler) GetNetworks(w http.ResponseWriter, r *http.Request, params GetNetworksParams) {
 	var request GetNetworksRequestObject
+
+	request.Params = params
 
 	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
 		return sh.ssi.GetNetworks(ctx, request.(GetNetworksRequestObject))

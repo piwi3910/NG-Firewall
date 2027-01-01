@@ -144,7 +144,7 @@ func own(i api.Interface, live func(string) netip.Addr) netip.Addr {
 // firewall its own, only people know which are free.
 func spare(c model.Config, i api.Interface, want string, s Surroundings) (netip.Addr, error) {
 	if i.Mode != api.InterfaceModeDhcp {
-		a, err := free(c, i, want, 1, s.Seen)
+		a, err := free(c, i, want, 1, s)
 		if err != nil {
 			return netip.Addr{}, err
 		}
@@ -167,6 +167,9 @@ func spare(c model.Config, i api.Interface, want string, s Surroundings) (netip.
 	}
 	if s.Seen(a) || own(i, s.Own) == a || slices.Contains(model.List(i.Addresses), a.String()+"/32") {
 		return netip.Addr{}, fmt.Errorf("%s is already in use", a)
+	}
+	if err := s.unused(i.Name, a); err != nil {
+		return netip.Addr{}, err
 	}
 	return a, nil
 }

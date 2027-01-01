@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"net/http"
 	"net/http/httptest"
+	"net/netip"
 	"path/filepath"
 	"strings"
 	"testing"
@@ -61,6 +62,7 @@ func newServer(t *testing.T) (*Server, client, client) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	s.inUse.Ask = func(context.Context, string, []netip.Addr) (map[netip.Addr]string, error) { return nil, nil }
 	s.Reports = NewReports(filepath.Join(dir, "reports"), filepath.Join(dir, "sent"))
 	s.Traffic, _ = traffic.Open(dir)
 	return s, client{t, s.Handler(false)}, client{t, s.Handler(true)}

@@ -68,8 +68,23 @@ func (s *Server) thisMachine() catalog.Machine {
 func (s *Server) around(ctx context.Context) catalog.Surroundings {
 	// Addresses that devices use without telling the DHCP server.
 	seen := hardware(ctx)
+	// An app that is to be replaced still answers, until the draft is committed.
+	ours := map[string]bool{}
+	c := s.engine.Effective()
+	for _, x := range model.Containers(c) {
+		ours[x.Address] = true
+	}
+	for _, x := range model.Machines(c) {
+		ours[x.Address] = true
+	}
 	return catalog.Surroundings{Machine: s.thisMachine(), HasData: platform.HasData, Own: leased,
 		Seen: func(a netip.Addr) bool { return seen[a.String()] != "" },
+		Device: func(iface string, a netip.Addr) string {
+			if ours[a.String()] {
+				return ""
+			}
+			return s.deviceAt(ctx, iface, a)
+		},
 		Plan: func(c model.Config) *ipam.Plan {
 			p, _ := s.plan(ctx, c, ipam.Join(ipam.Own(c, s.live(ctx)), ipam.Own(s.engine.Effective(), ipam.Live{})), true)
 			return p

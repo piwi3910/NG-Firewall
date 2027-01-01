@@ -302,6 +302,15 @@ func TestUpdate(t *testing.T) {
 	}
 }
 
+func device(iface, address string) func(string, netip.Addr) string {
+	return func(i string, a netip.Addr) string {
+		if i == iface && a.String() == address {
+			return "cc:7b:00:00:00:09"
+		}
+		return ""
+	}
+}
+
 func TestInstallRefuses(t *testing.T) {
 	for want, f := range map[string]func(*model.Config, *api.InstallRequest, *Surroundings){
 		"accept the terms": func(_ *model.Config, r *api.InstallRequest, _ *Surroundings) { r.AcceptTerms = nil },
@@ -318,6 +327,10 @@ func TestInstallRefuses(t *testing.T) {
 		"192.168.1.60 is already in use": func(_ *model.Config, r *api.InstallRequest, s *Surroundings) {
 			r.Interface, r.Address = model.Ptr("eth1"), model.Ptr("192.168.1.60")
 			s.Seen = func(a netip.Addr) bool { return a.String() == "192.168.1.60" }
+		},
+		"by the device with the hardware address cc:7b:00:00:00:09": func(_ *model.Config, r *api.InstallRequest, s *Surroundings) {
+			r.Interface, r.Address = model.Ptr("eth1"), model.Ptr("192.168.1.60")
+			s.Device = device("eth1", "192.168.1.60")
 		},
 		"zones that may open it": func(_ *model.Config, r *api.InstallRequest, _ *Surroundings) { r.FirewallAddress = model.Ptr(true) },
 		"not both": func(_ *model.Config, r *api.InstallRequest, _ *Surroundings) {
@@ -356,9 +369,10 @@ func TestAddressesInUseAreLeftAlone(t *testing.T) {
 	c.Dhcp = []api.DhcpServer{{Interface: "lan", Start: "192.168.1.11", End: "192.168.1.249"}}
 	s := around()
 	s.Seen = func(a netip.Addr) bool { return a.String() == "192.168.1.10" }
+	s.Device = device("lan", "192.168.1.250")
 	a, _ := Find("ntfy")
 	out, err := Install(&c, a, api.InstallRequest{Interface: model.Ptr("lan"), From: &[]string{"inside"}}, s)
-	if err != nil || out.Address != "192.168.1.250" {
+	if err != nil || out.Address != "192.168.1.251" {
 		t.Errorf("%+v %v", out, err)
 	}
 	// Its zone is that of the devices, so nothing has to be allowed.

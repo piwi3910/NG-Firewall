@@ -216,7 +216,7 @@ func move(c *model.Config, before model.Config, old, now place, s Surroundings) 
 	if address == Auto {
 		if !joins(i, now.machine) || len(networks(i)) == 0 || own == "" || mayGive(e, i, s) != nil {
 			setAddress(c, now, Auto)
-		} else if l, err := free(e, i, "", 1, s.Seen); err == nil {
+		} else if l, err := free(e, i, "", 1, s); err == nil {
 			ip = l[0]
 		}
 	} else if a, err := netip.ParseAddr(address); err == nil {
