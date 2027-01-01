@@ -6182,6 +6182,9 @@ type BackupSignIn struct {
 	Code    *string   `json:"code,omitempty"`
 	Expires time.Time `json:"expires"`
 
+	// Id To finish this sign-in with
+	Id string `json:"id"`
+
 	// ReturnsCode The page shows a code at the end
 	ReturnsCode *bool `json:"returnsCode,omitempty"`
 }
@@ -14181,6 +14184,9 @@ type StartBackupSignInJSONBody struct {
 type FinishBackupSignInJSONBody struct {
 	// Code The code that the page showed at the end
 	Code *string `json:"code,omitempty"`
+
+	// Id What the begin of the sign-in gave
+	Id string `json:"id"`
 
 	// Name Name of the place
 	Name string `json:"name"`

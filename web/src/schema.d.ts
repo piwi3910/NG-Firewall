@@ -8816,6 +8816,8 @@ export interface components {
             disabled?: boolean;
         };
         BackupSignIn: {
+            /** @description To finish this sign-in with */
+            id: string;
             /** @description Page to open in a browser. Any device will do */
             address: string;
             /** @description To enter on that page */
@@ -12718,6 +12720,8 @@ export interface operations {
                 "application/json": {
                     /** @description Name of the place */
                     name: string;
+                    /** @description What the begin of the sign-in gave */
+                    id: string;
                     /** @description The code that the page showed at the end */
                     code?: string;
                 };

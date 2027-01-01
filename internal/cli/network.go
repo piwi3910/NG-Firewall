@@ -319,7 +319,7 @@ func (c *CLI) signIn(ctx context.Context, ws []string) error {
 	if err := read(r, err, &s); err != nil {
 		return err
 	}
-	body := api.FinishBackupSignInJSONRequestBody{Name: name}
+	body := api.FinishBackupSignInJSONRequestBody{Name: name, Id: s.Id}
 	if model.Bool(s.ReturnsCode) {
 		fmt.Fprintf(c.Out, "Open this page in a browser on any device and allow the access:\n\n  %s\n\n", s.Address)
 		code, err := c.ReadPassword("Code the page shows at the end: ")

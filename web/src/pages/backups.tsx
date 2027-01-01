@@ -72,7 +72,7 @@ const codeField: Field = { key: "code", label: "Code that the page shows at the 
 function SignIn({ name, onClose }: { name: string; onClose: () => void }) {
   const [code, setCode] = useState("");
   const begin = useAction(() => take(client.POST("/tools/backup-sign-in", { body: { name } })));
-  const finish = useAction((given?: string) => take(client.POST("/tools/backup-sign-in/finish", { body: { name, code: given } })));
+  const finish = useAction((given?: string) => take(client.POST("/tools/backup-sign-in/finish", { body: { name, id: begin.data?.id ?? "", code: given } })));
   const { mutate: start } = begin;
   useEffect(() => start(undefined), [start]);
   const to = begin.data;
@@ -80,11 +80,12 @@ function SignIn({ name, onClose }: { name: string; onClose: () => void }) {
   const error = begin.error ?? finish.error;
   const { mutate: look } = finish;
   const waiting = Boolean(to && !to.returnsCode && !done && !error);
+  const asking = finish.isPending;
   useEffect(() => {
-    if (!waiting) return;
-    const t = setInterval(() => look(undefined), 5000);
-    return () => clearInterval(t);
-  }, [waiting, look]);
+    if (!waiting || asking) return;
+    const t = setTimeout(() => look(undefined), 5000);
+    return () => clearTimeout(t);
+  }, [waiting, asking, look]);
   return (
     <Dialog title={`Sign in for ${name}`} onClose={onClose}>
       <form
@@ -112,8 +113,8 @@ function SignIn({ name, onClose }: { name: string; onClose: () => void }) {
           </>
         )}
         <div className="flex justify-end gap-2">
-          {error && !to?.returnsCode && (
-            <Button type="button" onClick={() => (finish.reset(), begin.mutate(undefined))}>
+          {error && (
+            <Button type="button" onClick={() => (setCode(""), finish.reset(), begin.mutate(undefined))}>
               Begin again
             </Button>
           )}

@@ -1822,9 +1822,10 @@ paths:
           application/json:
             schema:
               type: object
-              required: [name]
+              required: [name, id]
               properties:
                 name: { type: string, description: Name of the place }
+                id: { type: string, description: What the begin of the sign-in gave }
                 code: { type: string, description: The code that the page showed at the end }
       responses:
         '200':
@@ -8358,8 +8359,9 @@ components:
         disabled: { type: boolean, description: Turn off without deleting }
     BackupSignIn:
       type: object
-      required: [address, expires]
+      required: [id, address, expires]
       properties:
+        id: { type: string, description: To finish this sign-in with }
         address: { type: string, description: Page to open in a browser. Any device will do }
         code: { type: string, description: To enter on that page }
         returnsCode: { type: boolean, description: The page shows a code at the end, which has to be given to finish }

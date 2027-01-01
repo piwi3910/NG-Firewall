@@ -11,13 +11,16 @@ import (
 	"net/textproto"
 	"os"
 	"path"
+	"strconv"
 	"strings"
+	"sync"
 	"time"
 
 	"github.com/cloudsoda/go-smb2"
 	"github.com/jlaffaye/ftp"
 	"github.com/willscott/go-nfs-client/nfs"
 	"github.com/willscott/go-nfs-client/nfs/rpc"
+	"github.com/willscott/go-nfs-client/nfs/xdr"
 
 	"github.com/piwi3910/NG-Firewall/internal/api"
 	"github.com/piwi3910/NG-Firewall/internal/model"
@@ -135,11 +138,18 @@ func (f *ftpPlace) put(_ context.Context, name string, data []byte) error {
 	if err := f.c.Stor(name+".part", bytes.NewReader(data)); err != nil {
 		return err
 	}
-	if f.c.Rename(name+".part", name) == nil {
+	err := f.c.Rename(name+".part", name)
+	if err == nil {
 		return nil
 	}
-	_ = f.c.Delete(name)
-	return f.c.Rename(name+".part", name)
+	// Some servers do not replace a file. The old one goes only after the new one is there.
+	if f.c.Rename(name, name+".old") != nil {
+		return err
+	}
+	if err := f.c.Rename(name+".part", name); err != nil {
+		return errors.Join(err, f.c.Rename(name+".old", name))
+	}
+	return f.c.Delete(name + ".old")
 }
 
 func (f *ftpPlace) list(context.Context) ([]string, error) {
@@ -234,11 +244,7 @@ func (s *smbPlace) put(_ context.Context, name string, data []byte) error {
 	if err := s.share.WriteFile(part, data, 0o600); err != nil {
 		return smbError(err)
 	}
-	if s.share.Rename(part, to) == nil {
-		return nil
-	}
-	_ = s.share.Remove(to)
-	return smbError(s.share.Rename(part, to))
+	return smbError(s.share.Rename(part, to)) // replaces an older one
 }
 
 func (s *smbPlace) list(context.Context) ([]string, error) {
@@ -264,76 +270,122 @@ func (s *smbPlace) close() {
 
 // nfsPlace speaks version 3 by itself, so the firewall needs no file system of the kernel.
 type nfsPlace struct {
-	mount  *nfs.Mount
 	target *nfs.Target
 	folder string
-	stop   func() bool
+	stop   []func() bool
+}
+
+// The library starts something for each target that never ends, so we make one for
+// each share, and only change its connection.
+var (
+	targetsMu sync.Mutex
+	targets   = map[string]*nfs.Target{}
+)
+
+// connect reaches a service of the host. The connection ends with ctx at the
+// latest, because the library itself tries again for minutes.
+func (n *nfsPlace) connect(ctx context.Context, host string, port int) (*rpc.Client, error) {
+	address := net.JoinHostPort(host, strconv.Itoa(port))
+	// The library waits as long as the system does when nothing answers.
+	c, err := (&net.Dialer{Timeout: connecting}).DialContext(ctx, "tcp", address)
+	if err != nil {
+		return nil, err
+	}
+	c.Close()
+	// Servers want a port below 1024, as only root can have it.
+	r, err := rpc.DialTCP("tcp", address, port != rpc.PmapPort && os.Geteuid() == 0)
+	if err != nil {
+		return nil, err
+	}
+	n.stop = append(n.stop, context.AfterFunc(ctx, r.Close))
+	return r, nil
+}
+
+// service finds out where a service listens.
+func (n *nfsPlace) service(ctx context.Context, ports *rpc.Portmapper, host string, program, version uint32) (*rpc.Client, error) {
+	port, err := ports.Getport(rpc.Mapping{Prog: program, Vers: version, Prot: rpc.IPProtoTCP})
+	if err != nil {
+		return nil, err
+	}
+	if port <= 0 || port > 65535 {
+		return nil, errors.New("the server does not offer it")
+	}
+	return n.connect(ctx, host, port)
+}
+
+// mount asks for the handle of the share.
+func mount(c *rpc.Client, share string, auth rpc.Auth) ([]byte, error) {
+	r, err := c.Call(&struct {
+		rpc.Header
+		Path string
+	}{rpc.Header{Rpcvers: 2, Prog: nfs.MountProg, Vers: nfs.MountVers, Proc: nfs.MountProc3MNT, Cred: auth, Verf: rpc.AuthNull}, share})
+	if err != nil {
+		return nil, err
+	}
+	state, err := xdr.ReadUint32(r)
+	if err != nil {
+		return nil, err
+	}
+	switch state {
+	case nfs.MNT3Ok:
+		return xdr.ReadOpaque(r)
+	case nfs.MNT3ErrPerm, nfs.MNT3ErrAcces:
+		return nil, errors.New("the server does not let this firewall use the share. Add the address of the firewall there")
+	case nfs.MNT3ErrNoEnt, nfs.MNT3ErrNotDir:
+		return nil, fmt.Errorf("the server does not export %s", share)
+	}
+	return nil, fmt.Errorf("the server refuses the share with error %d", state)
 }
 
 func openNFS(ctx context.Context, p api.BackupPlace) (place, error) {
-	host := strings.Trim(model.Str(p.Server), "[]")
-	// The library waits for the system when nothing answers, which takes minutes.
-	c, err := (&net.Dialer{Timeout: connecting}).DialContext(ctx, "tcp", net.JoinHostPort(host, "111"))
+	n := &nfsPlace{folder: strings.Trim(model.Str(p.Folder), "/")}
+	if err := n.open(ctx, strings.Trim(model.Str(p.Server), "[]"), model.Str(p.Share)); err != nil {
+		n.close()
+		return nil, err
+	}
+	return n, nil
+}
+
+func (n *nfsPlace) open(ctx context.Context, host, share string) error {
+	c, err := n.connect(ctx, host, rpc.PmapPort)
 	if err != nil {
-		return nil, fmt.Errorf("no NFS of version 3 there: %w", err)
+		return fmt.Errorf("no NFS of version 3 there: %w", err)
 	}
-	c.Close()
-	if strings.Contains(host, ":") {
-		host = "[" + host + "]"
+	defer c.Close()
+	ports := &rpc.Portmapper{Client: c}
+	mounts, err := n.service(ctx, ports, host, nfs.MountProg, nfs.MountVers)
+	if err != nil {
+		return fmt.Errorf("no NFS of version 3 there: %w", err)
 	}
+	defer mounts.Close()
 	name, err := os.Hostname()
 	if err != nil {
 		name = "firewall"
 	}
-	share := model.Str(p.Share)
-	type mounted struct {
-		m   *nfs.Mount
-		t   *nfs.Target
-		err error
+	auth := rpc.NewAuthUnix(name, 0, 0).Auth()
+	handle, err := mount(mounts, share, auth)
+	if err != nil {
+		return err
 	}
-	// The library knows no end either, so it may go on alone.
-	done := make(chan mounted, 1)
-	go func() {
-		m, err := nfs.DialMount(host, 0)
-		if err != nil {
-			done <- mounted{err: fmt.Errorf("no NFS of version 3 there: %w", err)}
-			return
-		}
-		t, err := m.Mount(share, rpc.NewAuthUnix(name, 0, 0).Auth())
-		if err != nil {
-			m.Close()
-		}
-		done <- mounted{m, t, err}
-	}()
-	var x mounted
-	select {
-	case x = <-done:
-	case <-ctx.Done():
-		go func() {
-			if x := <-done; x.err == nil {
-				x.t.Close()
-				x.m.Close()
-			}
-		}()
-		return nil, ctx.Err()
+	files, err := n.service(ctx, ports, host, nfs.Nfs3Prog, nfs.Nfs3Vers)
+	if err != nil {
+		return fmt.Errorf("no NFS of version 3 there: %w", err)
 	}
-	if err := x.err; err != nil {
-		switch err.Error() {
-		case "MNT3ERR_ACCES", "MNT3ERR_PERM":
-			err = errors.New("the server does not let this firewall use the share. Add the address of the firewall there")
-		case "MNT3ERR_NOENT", "MNT3ERR_NOTDIR":
-			err = fmt.Errorf("the server does not export %s", share)
-		}
-		return nil, err
+	key := host + "\x00" + share + "\x00" + string(handle)
+	targetsMu.Lock()
+	defer targetsMu.Unlock()
+	if t := targets[key]; t != nil {
+		t.Client = files
+		n.target = t
+		return nil
 	}
-	n := &nfsPlace{x.m, x.t, strings.Trim(model.Str(p.Folder), "/"), nil}
-	n.stop = context.AfterFunc(ctx, n.hangUp)
-	return n, nil
-}
-
-func (n *nfsPlace) hangUp() {
-	n.target.Close()
-	n.mount.Close()
+	t, err := nfs.NewTargetWithClient(files, auth, handle, share, 0)
+	if err != nil {
+		files.Close()
+		return err
+	}
+	targets[key], n.target = t, t
+	return nil
 }
 
 func (n *nfsPlace) at(name string) string { return "/" + under(n.folder, name) }
@@ -376,7 +428,10 @@ func (n *nfsPlace) remove(_ context.Context, name string) error {
 }
 
 func (n *nfsPlace) close() {
-	_ = n.mount.Unmount() // ends with ctx at the latest
-	n.stop()
-	n.hangUp()
+	for _, stop := range n.stop {
+		stop()
+	}
+	if n.target != nil {
+		n.target.Close()
+	}
 }

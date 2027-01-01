@@ -13,6 +13,7 @@ import (
 	"net/url"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -51,8 +52,12 @@ func fakeClouds(t *testing.T, dir string) (pending *int) {
 	mux.HandleFunc("POST /device/code", device)
 	mux.HandleFunc("POST /common/oauth2/v2.0/devicecode", device)
 	token := func(w http.ResponseWriter, r *http.Request) {
+		_ = r.ParseForm()
 		bad := false
-		switch r.FormValue("grant_type") {
+		if r.Form.Has("client_secret") != (r.URL.Path == "/token") {
+			t.Errorf("the client secret at %s", r.URL.Path)
+		}
+		switch r.PostForm.Get("grant_type") {
 		case "refresh_token":
 			want := valid[r.URL.Path]
 			if want == "" {
@@ -131,8 +136,15 @@ func fakeClouds(t *testing.T, dir string) (pending *int) {
 		}
 		_ = json.NewDecoder(one).Decode(&f)
 		two, _ := parts.NextPart()
+		if slices.Contains(list(), f.Name) {
+			t.Errorf("Google gets a second %s", f.Name)
+		}
 		write(f.Name, two)
 		say(w, 200, m{"id": "id-" + f.Name})
+	})
+	mux.HandleFunc("PATCH /upload/drive/v3/files/{id}", func(w http.ResponseWriter, r *http.Request) {
+		write(strings.TrimPrefix(r.PathValue("id"), "id-"), r.Body)
+		say(w, 200, m{"id": r.PathValue("id")})
 	})
 	mux.HandleFunc("DELETE /drive/v3/files/{id}", func(w http.ResponseWriter, r *http.Request) {
 		_ = os.Remove(filepath.Join(dir, strings.TrimPrefix(r.PathValue("id"), "id-")))
@@ -220,9 +232,9 @@ func TestSignIn(t *testing.T) {
 	_ = os.WriteFile(filepath.Join(files, "b"), nil, 0o600)
 	pending := fakeClouds(t, files)
 	for _, kind := range []api.BackupPlaceType{api.BackupPlaceTypeGoogleDrive, api.BackupPlaceTypeOnedrive} {
-		p := api.BackupPlace{Name: "c", Type: kind, ClientId: model.Ptr("app-id"), Folder: model.Ptr("x/y")}
+		p := api.BackupPlace{Name: "c", Type: kind, ClientId: model.Ptr("app-id"), ClientSecret: model.Ptr("x"), Folder: model.Ptr("x/y")}
 		m, _ := manager(t, p)
-		if _, err := m.FinishSignIn(t.Context(), p, ""); err == nil {
+		if _, err := m.FinishSignIn(t.Context(), p, "", ""); err == nil {
 			t.Error("a sign-in ended that never began")
 		}
 		*pending = 1
@@ -232,17 +244,25 @@ func TestSignIn(t *testing.T) {
 		}
 		// The second question comes too early to be passed on.
 		for range 2 {
-			if got, err := m.FinishSignIn(t.Context(), p, ""); got != "" || err != nil {
+			if got, err := m.FinishSignIn(t.Context(), p, b.Id, ""); got != "" || err != nil {
 				t.Errorf("%s: %q %v", kind, got, err)
 			}
 		}
-		m.signIns["c"].next = time.Time{}
-		got, err := m.FinishSignIn(t.Context(), p, "")
+		m.signIns[b.Id].next = time.Time{}
+		other := p
+		other.ClientId = model.Ptr("other")
+		// Somebody else signs in for the same place at the same time.
+		if _, err := m.StartSignIn(t.Context(), p); err != nil {
+			t.Error(err)
+		}
+		got, err := m.FinishSignIn(t.Context(), p, b.Id, "")
 		if err != nil || got == "" {
 			t.Fatalf("%s: %v", kind, err)
 		}
-		other := p
-		other.ClientId = model.Ptr("other")
+		p.Token, other.Token = &got, &got
+		if model.SignInOf(p) == "" || model.SignInOf(other) != "" {
+			t.Error("a sign-in is good for another app")
+		}
 		if _, err := m.StartSignIn(t.Context(), other); err == nil || !strings.Contains(err.Error(), "no such app") || strings.Contains(err.Error(), "Trace") {
 			t.Errorf("%s: %v", kind, err)
 		}
@@ -263,19 +283,22 @@ func TestSignIn(t *testing.T) {
 		t.Fatal(err)
 	}
 	r.Body.Close()
-	if _, err := m.FinishSignIn(t.Context(), p, "wrong"); err == nil || !strings.Contains(err.Error(), "the code is not valid") {
+	if _, err := m.FinishSignIn(t.Context(), p, b.Id, "wrong"); err == nil || !strings.Contains(err.Error(), "the code is not valid") {
 		t.Errorf("%v", err)
 	}
-	got, err := m.FinishSignIn(t.Context(), p, " from-page\n")
+	got, err := m.FinishSignIn(t.Context(), p, b.Id, " from-page\n")
 	if err != nil {
 		t.Fatal(err)
 	}
 	// A draft can be tried, a token that was used elsewhere not.
 	p.Token = &got
-	if _, err := m.Copy(t.Context(), p); err != nil {
-		t.Error(err)
+	for range 2 { // the second one with a new token, which a draft must not lose
+		if _, err := m.Copy(t.Context(), p); err != nil {
+			t.Error(err)
+		}
+		m = New(m.path, m.engine)
 	}
-	p.Token = model.Ptr("old")
+	p.Token = model.Ptr(model.SignInToken(p, "old"))
 	if _, err := m.Copy(t.Context(), p); err == nil || !strings.Contains(err.Error(), "Sign in again") {
 		t.Errorf("%v", err)
 	}

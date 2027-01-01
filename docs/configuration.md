@@ -222,7 +222,7 @@ Then sign in:
     fw# commit
     ```
 
-<!-- pictures: set backup drive token example -->
+<!-- pictures: set backup drive token a5a898a58aca:example -->
 
 When you take the access away in the account, or the service ends it, the copies fail and say that you
 have to sign in again.

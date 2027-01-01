@@ -1,6 +1,8 @@
 package model
 
 import (
+	"crypto/sha256"
+	"encoding/hex"
 	"net"
 	"net/netip"
 	"net/url"
@@ -50,6 +52,25 @@ func CertificateFingerprint(s string) string {
 		return ""
 	}
 	return s
+}
+
+// SignInApp tells apart the apps that somebody signs in to for a place.
+func SignInApp(b api.BackupPlace) string {
+	h := sha256.Sum256([]byte(strings.Join([]string{string(b.Type), Str(b.ClientId), Str(b.Tenant)}, "\x00")))
+	return hex.EncodeToString(h[:6])
+}
+
+// SignInToken is what the configuration keeps of a sign-in. It names the app, so the
+// token never goes to another service after somebody changed the place.
+func SignInToken(b api.BackupPlace, token string) string { return SignInApp(b) + ":" + token }
+
+// SignInOf returns the token of the service, or nothing if it is not of this app.
+func SignInOf(b api.BackupPlace) string {
+	t, ok := strings.CutPrefix(Str(b.Token), SignInApp(b)+":")
+	if !ok {
+		return ""
+	}
+	return t
 }
 
 func (v *checker) backups() {
@@ -129,6 +150,8 @@ func (v *checker) backups() {
 			}
 			if Str(b.Token) == "" {
 				v.add(p("token"), "Sign in with the service first: on the page Backups, or with sign-in backup %s", b.Name)
+			} else if SignInOf(b) == "" {
+				v.add(p("token"), "The sign-in was for another app. Sign in again: on the page Backups, or with sign-in backup %s", b.Name)
 			}
 		default:
 			v.add(p("type"), "%q is not a kind of place", b.Type)

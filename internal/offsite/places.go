@@ -29,7 +29,7 @@ import (
 
 const mostAnswer = 16 << 20
 
-func open(ctx context.Context, p api.BackupPlace, r *record, key ssh.Signer) (place, error) {
+func (m *Manager) open(ctx context.Context, p api.BackupPlace, r *record, key ssh.Signer) (place, error) {
 	switch p.Type {
 	case api.BackupPlaceTypeSftp:
 		return openSFTP(ctx, p, r, key)
@@ -44,7 +44,7 @@ func open(ctx context.Context, p api.BackupPlace, r *record, key ssh.Signer) (pl
 	case api.BackupPlaceTypeNfs:
 		return openNFS(ctx, p)
 	case api.BackupPlaceTypeGoogleDrive, api.BackupPlaceTypeOnedrive, api.BackupPlaceTypeDropbox:
-		return openCloud(ctx, p, r)
+		return m.openCloud(ctx, p)
 	}
 	return nil, fmt.Errorf("unknown kind of place %q", p.Type)
 }
@@ -137,8 +137,16 @@ func (s *sftpPlace) put(_ context.Context, name string, data []byte) error {
 	if s.c.PosixRename(part, to) == nil {
 		return nil
 	}
-	_ = s.c.Remove(to)
-	return s.c.Rename(part, to)
+	// A server without that does not replace a file. The old one goes only after
+	// the new one is there.
+	err = s.c.Rename(part, to)
+	if err == nil || s.c.Rename(to, to+".old") != nil {
+		return err
+	}
+	if err := s.c.Rename(part, to); err != nil {
+		return errors.Join(err, s.c.Rename(to+".old", to))
+	}
+	return s.c.Remove(to + ".old")
 }
 
 func (s *sftpPlace) list(ctx context.Context) ([]string, error) {

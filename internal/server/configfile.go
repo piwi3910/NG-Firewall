@@ -98,7 +98,7 @@ func (s *Server) FinishBackupSignIn(ctx context.Context, r api.FinishBackupSignI
 	if err != nil {
 		return nil, err
 	}
-	token, err := s.Offsite.FinishSignIn(ctx, p, model.Str(r.Body.Code))
+	token, err := s.Offsite.FinishSignIn(ctx, p, r.Body.Id, model.Str(r.Body.Code))
 	if err != nil {
 		return nil, fail(http.StatusBadGateway, "No sign-in: %v", err)
 	}
@@ -107,9 +107,9 @@ func (s *Server) FinishBackupSignIn(ctx context.Context, r api.FinishBackupSignI
 	}
 	_, err = s.editDraft(ctx, func(c *model.Config) error {
 		l := model.List(c.Backups)
-		i := slices.IndexFunc(l, func(q api.BackupPlace) bool { return q.Name == p.Name && q.Type == p.Type })
+		i := slices.IndexFunc(l, func(q api.BackupPlace) bool { return q.Name == p.Name && model.SignInApp(q) == model.SignInApp(p) })
 		if i < 0 {
-			return fail(http.StatusConflict, "%s is no longer in the draft", p.Name)
+			return fail(http.StatusConflict, "%s changed meanwhile. Sign in again", p.Name)
 		}
 		l[i].Token = &token
 		return nil

@@ -57,7 +57,7 @@ type signIn struct {
 }
 
 func (s *signIn) fits(p api.BackupPlace) bool {
-	return s != nil && s.place.Type == p.Type && model.Str(s.place.ClientId) == model.Str(p.ClientId) && model.Str(s.place.Tenant) == model.Str(p.Tenant)
+	return s != nil && s.place.Name == p.Name && model.SignInApp(s.place) == model.SignInApp(p)
 }
 
 type oauthAnswer struct {
@@ -95,6 +95,8 @@ func (e *oauthError) Error() string {
 
 func oauth(ctx context.Context, address string, form url.Values) (oauthAnswer, error) {
 	var a oauthAnswer
+	ctx, cancel := context.WithTimeout(ctx, 30*time.Second)
+	defer cancel()
 	r, err := http.NewRequestWithContext(ctx, http.MethodPost, address, strings.NewReader(form.Encode()))
 	if err != nil {
 		return a, err
@@ -133,7 +135,7 @@ func microsoft(p api.BackupPlace) string {
 // credentials starts a form with what names the app.
 func credentials(p api.BackupPlace) url.Values {
 	f := url.Values{"client_id": {model.Str(p.ClientId)}}
-	if s := model.Str(p.ClientSecret); s != "" {
+	if s := model.Str(p.ClientSecret); s != "" && p.Type == api.BackupPlaceTypeGoogleDrive {
 		f.Set("client_secret", s)
 	}
 	return f
@@ -182,18 +184,25 @@ func (m *Manager) StartSignIn(ctx context.Context, p api.BackupPlace) (api.Backu
 	if m.signIns == nil {
 		m.signIns = map[string]*signIn{}
 	}
-	m.signIns[p.Name] = s
+	for id, old := range m.signIns {
+		if now.After(old.expires) {
+			delete(m.signIns, id)
+		}
+	}
+	// Two people can sign in for one place at a time, so each has an own number.
+	out.Id = rand.Text()
+	m.signIns[out.Id] = s
 	return out, nil
 }
 
-// FinishSignIn asks once whether the sign-in is complete. It returns the token to
+// FinishSignIn asks once whether the sign-in with this ID is complete. It returns the token to
 // keep in the configuration, or nothing while somebody is still busy.
-func (m *Manager) FinishSignIn(ctx context.Context, p api.BackupPlace, code string) (string, error) {
+func (m *Manager) FinishSignIn(ctx context.Context, p api.BackupPlace, id, code string) (string, error) {
 	now := time.Now()
 	m.mu.Lock()
-	s := m.signIns[p.Name]
+	s := m.signIns[id]
 	if !s.fits(p) || now.After(s.expires) {
-		delete(m.signIns, p.Name)
+		delete(m.signIns, id)
 		m.mu.Unlock()
 		return "", errors.New("the sign-in took too long, or the settings changed. Begin it again")
 	}
@@ -239,9 +248,9 @@ func (m *Manager) FinishSignIn(ctx context.Context, p api.BackupPlace, code stri
 		return "", errors.New("the service allows only a short sign-in, which is no use for backups")
 	}
 	m.mu.Lock()
-	delete(m.signIns, p.Name)
+	delete(m.signIns, id)
 	m.mu.Unlock()
-	return a.Refresh, nil
+	return model.SignInToken(p, a.Refresh), nil
 }
 
 // ---- Places ----
@@ -252,16 +261,21 @@ type cloud struct {
 	access string
 }
 
-func openCloud(ctx context.Context, p api.BackupPlace, r *record) (place, error) {
-	token := model.Str(p.Token)
+// forget is how long the newest token stays when nobody uses it. Microsoft ends it then.
+const forget = 90 * 24 * time.Hour
+
+func (m *Manager) openCloud(ctx context.Context, p api.BackupPlace) (place, error) {
+	token := model.SignInOf(p)
 	if token == "" {
 		return nil, errors.New("sign in with the service first")
 	}
-	h := sha256.Sum256([]byte(token))
+	h := sha256.Sum256([]byte(model.Str(p.Token)))
 	of := hex.EncodeToString(h[:])
-	if r.TokenOf == of && r.Token != "" {
-		token = r.Token
+	m.mu.Lock()
+	if n := m.state.Tokens[of]; n.Token != "" {
+		token = n.Token
 	}
+	m.mu.Unlock()
 	f := credentials(p)
 	f.Set("grant_type", "refresh_token")
 	f.Set("refresh_token", token)
@@ -273,7 +287,18 @@ func openCloud(ctx context.Context, p api.BackupPlace, r *record) (place, error)
 		return nil, errors.New("the service gave an answer that is not understood")
 	}
 	if a.Refresh != "" && a.Refresh != token {
-		r.Token, r.TokenOf = a.Refresh, of
+		m.mu.Lock()
+		if m.state.Tokens == nil {
+			m.state.Tokens = map[string]newest{}
+		}
+		for k, n := range m.state.Tokens {
+			if time.Since(n.Used) > forget {
+				delete(m.state.Tokens, k)
+			}
+		}
+		m.state.Tokens[of] = newest{a.Refresh, time.Now()}
+		m.save()
+		m.mu.Unlock()
 	}
 	c := &cloud{client(""), a.Access}
 	folder := strings.Trim(model.Str(p.Folder), "/")
@@ -405,6 +430,10 @@ func (g *googleDrive) enter(ctx context.Context, name string) error {
 }
 
 func (g *googleDrive) put(ctx context.Context, name string, data []byte) error {
+	if ids := g.ids[name]; len(ids) > 0 {
+		_, err := g.call(ctx, http.MethodPatch, googleAPI+"/upload/drive/v3/files/"+url.PathEscape(ids[0])+"?uploadType=media&fields=id", "text/plain; charset=UTF-8", data, nil, nil)
+		return err
+	}
 	meta, err := json.Marshal(map[string]any{"name": name, "parents": []string{g.folder}})
 	if err != nil {
 		return err
