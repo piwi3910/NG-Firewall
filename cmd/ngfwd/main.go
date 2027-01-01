@@ -177,6 +177,7 @@ func run(o options, sys *system.System, first func() model.Config) error {
 	})
 	decryption.Own = certificates.All
 	mon := monitor.New(sys.Services)
+	mon.Load(filepath.Join(o.state, "switched.json"))
 	dog := watchdog.New(o.state, sys.Root+render.WatchdogRun)
 	wan := sdwan.New(sys.Services || sys.Tunnels)
 	fast := accelerate.NewManager(sys.Root + render.AccelerateSocket)
@@ -333,7 +334,7 @@ func run(o options, sys *system.System, first func() model.Config) error {
 	decisions.Keyword, s.Keywords = words.Of, words
 	s.Mobile, s.Ups, s.Clock = mobile.New(mon.Down), ups.New(sys.Services), clock.New(sys.Services)
 	s.Mobile.Active = clu.Active
-	mon.Power, mon.Redial = s.Ups.Power, s.Mobile.Redial
+	mon.Power, mon.Redial, mon.Change = s.Ups.Power, s.Mobile.Redial, s.Turned
 	s.Monitors, s.Sdwan, s.Platform, s.Ips, s.Traffic, s.Bastion, s.Decryption, s.WebFirewall = mon, wan, mods, signatures, decisions, ssh, decryption, web
 	s.Radius = radius.New(filepath.Join(o.state, "radius.json"), sys.Root+render.RadiusEvents)
 	s.UseFilter(filter)
@@ -478,11 +479,13 @@ func run(o options, sys *system.System, first func() model.Config) error {
 	go proxy.Run(ctx)
 	go mon.Run(ctx, e.Objects(), e.RoutesChanged)
 	dog.Run(ctx, watchdog.Do{
-		Test: monitor.Test, Monitor: mon.Result, Actions: mon.Act,
+		Test: monitor.Test, Monitor: mon.Result, Actions: mon.Act, Switched: func(rule string) bool { return mon.SwitchedBy("watchdog", rule) },
 		Container: mods.State, Module: mods.ModuleState, RestartPod: mods.Restart, RestartModule: mods.RestartModule,
 		Interface: func(ctx context.Context, name string) error {
 			for _, i := range e.Here().Interfaces {
-				if i.Name == name {
+				if i.Name == name && model.InterfaceOff(e.Here(), name) {
+					return fmt.Errorf("%s is turned off", name)
+				} else if i.Name == name {
 					return sys.RestartInterface(ctx, i, mon.Reconnect)
 				}
 			}

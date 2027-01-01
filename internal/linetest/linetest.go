@@ -180,7 +180,7 @@ func (m *Manager) follow(ctx context.Context, c model.Config, now time.Time) {
 	m.mu.Lock()
 	want := map[string]api.InternetLine{}
 	for _, l := range model.List(c.InternetLines) {
-		if !model.Bool(l.Disabled) {
+		if !model.Bool(l.Disabled) && !model.InterfaceOff(c, l.Interface) {
 			want[l.Interface] = l
 		}
 	}

@@ -422,7 +422,7 @@ function OwnLists() {
           cell: (i) => (
             <>
               <p className="flex items-center gap-2 font-medium">
-                {String(i.name)} {i.disabled ? <Tag>off</Tag> : null}
+                {String(i.name)}
               </p>
               <p className="max-w-lg text-xs break-all text-soft">{String(i.url)}</p>
             </>

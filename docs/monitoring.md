@@ -148,7 +148,8 @@ A monitor tests something again and again. It can switch routes and run actions:
     ```
 
 Types are `ping`, `tcp`, `http`, `dns` and `ups`. An action sends an alert, calls a web address,
-reconnects a line, or adds an address to or removes it from a dynamic object, which policies can use.
+reconnects a line, adds an address to or removes it from a dynamic object, which policies can use, or
+[turns something on or off](turning-off.md#by-time-or-when-something-fails), such as a backup policy.
 To repair something when it stops working, with limits, use the [watchdog](watchdog.md). Several
 internet lines are better served by [SD-WAN](sd-wan.md).
 

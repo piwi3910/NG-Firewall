@@ -41,7 +41,7 @@ It also restarts the firewall when that hangs.
 | `restart-container` | Ends the container. Kubernetes starts it again with its data |
 | `restart-module` | The same for a module. Kubernetes itself restarts while the containers go on |
 | `restart-firewall` | Restarts the whole firewall |
-| `run-actions` | Runs [actions](monitoring.md#monitors), such as calling a web address that switches a power socket |
+| `run-actions` | Runs [actions](monitoring.md#monitors), such as calling a web address that switches a power socket, or [turning on a backup](#turn-on-a-backup) |
 
 VLANs on an interface are interrupted with it. If you restart the interface you are connected
 through, you lose the connection for some seconds too.
@@ -62,6 +62,29 @@ is good, also one that asks to sign in.
     fw# set watchdog rule home-assistant check container container home-assistant port 8123 path /
     fw# set watchdog rule home-assistant action restart-container wait 120
     ```
+
+## Turn on a backup
+
+Instead of a repair, a rule can turn something on, and off again once all is well. `run` has the actions for
+when it fails, and `afterwards` those for when it works again. This turns on a policy for a
+second line while the first one is down:
+
+=== "Web interface"
+
+    ![A rule that turns on a backup](images/gui/watchdog/watchdog+first-line.png)
+
+=== "Command line"
+
+    ```
+    fw# set policy over-second-line from inside to outside action allow disabled true
+    fw# set action backup-on type turn-on kind policy item over-second-line
+    fw# set action backup-off type turn-off kind policy item over-second-line
+    fw# set watchdog rule first-line check ping target 9.9.9.9 interface dsl
+    fw# set watchdog rule first-line action run-actions run backup-on afterwards backup-off
+    ```
+
+[Turning things off](turning-off.md) explains what such an action changes. `afterwards` works for the other
+repairs too, and only runs when the rule had something to repair.
 
 ## It does not go on forever
 

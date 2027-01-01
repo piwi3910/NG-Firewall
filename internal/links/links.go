@@ -46,7 +46,7 @@ func Problems(ctx context.Context, c model.Config, live map[string]Live) map[str
 func problems(c model.Config, live map[string]Live, log func(name string) string) map[string]string {
 	out := map[string]string{}
 	for _, i := range c.Interfaces {
-		if i.Type != api.InterfaceTypePppoe || live[i.Name].Up {
+		if i.Type != api.InterfaceTypePppoe || live[i.Name].Up || model.InterfaceOff(c, i.Name) {
 			continue
 		}
 		parent := model.Str(i.Parent)

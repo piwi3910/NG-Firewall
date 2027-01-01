@@ -9,6 +9,7 @@ import { Making, type Place, Places } from "./making";
 import { Select } from "./picker";
 import { Button, Cell, Dialog, IconButton, Notice, PageHead, Panel, Table, Tag } from "./ui";
 import { live } from "./scope";
+import { offRow, setOff, Turn } from "./turn";
 
 type Name = { [K in keyof Config]-?: NonNullable<Config[K]> extends unknown[] ? K : never }[keyof Config] | "webFirewall.profiles" | "securityCheck.accepted" | "aiGateway.providers" | "aiGateway.models" | "aiGateway.profiles" | "aiGateway.rules" | "aiGateway.promptClasses" | "aiGateway.toolServers" | "dnsFilter.lists" | "dnsFilter.groups" | "dnsFilter.rewrites" | "dnsFilter.upstreams" | "dnsFilter.forwardZones" | "watchdog.rules";
 
@@ -78,6 +79,7 @@ export function CollectionPage({ name, title, about, noun, keyField = "name", or
   const wanted = query.get("open");
   const list = draft.data && listOf(draft.data.config, name);
   const path = name.split(".");
+  const switches = fields.some((f) => f.key === "disabled");
   useEffect(() => {
     if (making || !list || !wanted?.startsWith(`${name}:`)) return;
     const at = list.findIndex((x) => `${name}:${String(x[keyField])}` === wanted);
@@ -244,7 +246,7 @@ export function CollectionPage({ name, title, about, noun, keyField = "name", or
             const own = problems.filter((p) => samePath(p.path, [...path, key]));
             const touched = changes.some((c) => samePath(c.path, [...path, key]));
             return (
-              <tr key={key} data-order={i} className={item.disabled ? "opacity-55" : ""}>
+              <tr key={key} data-order={i} className={offRow(item.disabled)}>
                 {ordered && (
                   <Cell className="w-0 pr-0!">
                     <span className="flex items-center gap-1">
@@ -253,15 +255,23 @@ export function CollectionPage({ name, title, about, noun, keyField = "name", or
                     </span>
                   </Cell>
                 )}
-                {columns.map((c, j) => (
+                {columns.map((c, j) => {
+                  const shown = j === 0 && touched ? (
+                    <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1">
+                      <div>{c.cell(item, config)}</div>
+                      <Tag tone="warn">edited</Tag>
+                    </div>
+                  ) : (
+                    c.cell(item, config)
+                  );
+                  return (
                   <Cell key={c.head}>
-                    {j === 0 && touched ? (
-                      <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1">
-                        <div>{c.cell(item, config)}</div>
-                        <Tag tone="warn">edited</Tag>
-                      </div>
+                    {j === 0 && switches ? (
+                      <Turn name={key} off={!!item.disabled} path={[...path, key]} disabled={!operate || central || edit.isPending} onTurn={(off) => void change((l) => l.filter((x) => String(x[keyField]) === key).forEach((x) => setOff(x, off))).catch(() => {})}>
+                        {shown}
+                      </Turn>
                     ) : (
-                      c.cell(item, config)
+                      shown
                     )}
                     {j === 0 && central && (
                       <div className="mt-1.5">
@@ -276,7 +286,8 @@ export function CollectionPage({ name, title, about, noun, keyField = "name", or
                         </p>
                       ))}
                   </Cell>
-                ))}
+                  );
+                })}
                 <Cell className="w-0 py-1">
                   <div className={operate && !central ? "flex justify-end" : "hidden"}>
                     <IconButton label={`Edit ${key}`} onClick={() => setOpen({ item, at: i })}>

@@ -9,6 +9,7 @@ import { CollectionPage, Handle, Words } from "../collection";
 import type { Item } from "../form";
 import { Making } from "../making";
 import { openAt, PolicyDialog } from "../policy";
+import { offRow, setOff, Turn } from "../turn";
 import { Button, Cell, IconButton, Notice, Panel, Table } from "../ui";
 import { descriptionField, nameColumn, nameField } from "./collections";
 import { PolicyCells } from "./policies";
@@ -195,7 +196,7 @@ export function RuleSets() {
               <Panel>
                 <Table filtered head={["Name", "Source", "Destination", "Service or app", "Action", "Then", ""]} empty="No policies in this set yet.">
                   {s.policies.map((p, i) => (
-                    <tr key={p.name} data-order={i} className={p.disabled ? "opacity-55" : ""}>
+                    <tr key={p.name} data-order={i} className={offRow(p.disabled)}>
                       <Cell>
                         <div className="flex items-start gap-1.5">
                           {operate && s.policies.length > 1 && (
@@ -210,7 +211,7 @@ export function RuleSets() {
                               }}
                             />
                           )}
-                          <div>
+                          <Turn name={p.name} off={!!p.disabled} path={["ruleSets", s.name, "policies", p.name]} disabled={!operate || edit.isPending} onTurn={(off) => quietly(s.name, (x) => x.policies.filter((y) => y.name === p.name).forEach((y) => setOff(y, off)))}>
                             <span className="font-medium">{p.name}</span>
                             {p.description && <p className="text-xs text-soft">{p.description}</p>}
                             {(p.from || p.to) && <p className="text-xs text-soft">only {zone(p.from)} → {zone(p.to)}</p>}
@@ -221,7 +222,7 @@ export function RuleSets() {
                                   {x.message}
                                 </p>
                               ))}
-                          </div>
+                          </Turn>
                         </div>
                       </Cell>
                       <PolicyCells p={p} config={config} />

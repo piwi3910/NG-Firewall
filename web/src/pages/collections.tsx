@@ -49,6 +49,8 @@ export const tagWords = (i: Item) => ((i.tags as string[] | undefined)?.length ?
 export const nameField: Field = { key: "name", label: "Name", placeholder: "Letters, digits, - and _" };
 export const descriptionField: Field = { key: "description", label: "Description" };
 export const disabledField: Field = { key: "disabled", label: "Turn off without deleting", type: "check" };
+/** The same in the small forms of a list in an entry. */
+export const offField: Field = { key: "disabled", label: "Off", type: "check" };
 export const nameColumn: Column = {
   head: "Name",
   cell: (i) => (
@@ -59,6 +61,16 @@ export const nameColumn: Column = {
   ),
 };
 export const text = (key: string, any = "") => (i: Item) => (i[key] ? String(i[key]) : <span className="text-soft">{any}</span>);
+
+/** The interface that is turned off and takes this one along: itself, or what it is built on. */
+export function offWith(c: Config, item: Item): string | undefined {
+  const seen = new Set<string>();
+  for (let i: Item | undefined = item; i && !seen.has(String(i.name)); i = c.interfaces.find((x) => x.name === i?.parent) as Item | undefined) {
+    if (i.disabled) return String(i.name);
+    seen.add(String(i.name));
+  }
+  return undefined;
+}
 
 export function Interfaces() {
   const live = useInterfaces();
@@ -98,7 +110,9 @@ export function Interfaces() {
         nameColumn,
         {
           head: "Link",
-          cell: (i) => {
+          cell: (i, c) => {
+            const by = offWith(c, i);
+            if (by) return <Tag>{by === i.name ? "off" : `off with ${by}`}</Tag>;
             const m = mobile?.find((x) => x.name === i.name);
             if (m) {
               const bad = Boolean(m.error);
@@ -263,6 +277,7 @@ export function Interfaces() {
         { key: "mtu", label: "MTU", type: "number", placeholder: "Automatic", more: true },
         { key: "anySource", label: "Accept senders that belong to another interface", type: "check", more: true, help: "Otherwise they count as forged. Only for networks where answers take another way" },
         { key: "lldp", label: "Show what is connected here (LLDP)", type: "check", show: is("ethernet"), help: "Switches and access points tell their name and port, and learn the name of this firewall. Better off towards the internet" },
+        disabledField,
       ]}
     >
       <WifiPanels />
@@ -573,6 +588,7 @@ export const Routes = () => (
       { key: "tag", label: "Tag", type: "choice", none: "None", options: tagOptions, help: "Routing protocols and address objects can ask for it" },
       { key: "monitor", label: "Monitor of the gateway", type: "choice", none: "None", options: monitors, help: "Traffic uses the backup gateway while this monitor is down" },
       { key: "backupGateway", label: "Backup gateway", net: {}, options: fixedObjects, show: (i) => Boolean(i.monitor || i.backupGateway) },
+      disabledField,
     ]}
   >
     <LiveRoutes />
@@ -654,6 +670,7 @@ export function Dhcp() {
             },
             { key: "address", label: "Address", options: fixedObjects, net: { from: ofInterface, free: true, only: "ipv4" } },
             { key: "hostPart", label: "End of IPv6 address" },
+            offField,
           ],
         },
         {
@@ -665,8 +682,10 @@ export function Dhcp() {
             { key: "code", label: "Number" },
             { key: "value", label: "Value" },
             { key: "always", label: "Send unasked", type: "check" },
+            offField,
           ],
         },
+        disabledField,
       ]}
     >
       {onFirewall && <Panel title="Leases" className="mt-6">
@@ -697,6 +716,7 @@ export function Dhcp() {
         fields={[
           { key: "interface", label: "Interface with the devices", type: "choice", options: names("interfaces") },
           { key: "servers", label: "DHCP servers", net: {}, type: "list", options: fixedObjects, placeholder: "192.168.1.10", help: "IPv4 or IPv6 addresses. An IPv6 address is a DHCPv6 server" },
+          disabledField,
         ]}
       />
     </CollectionPage>
