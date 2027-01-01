@@ -25,6 +25,7 @@ import (
 	"github.com/piwi3910/NG-Firewall/internal/engine"
 	"github.com/piwi3910/NG-Firewall/internal/events"
 	"github.com/piwi3910/NG-Firewall/internal/model"
+	"github.com/piwi3910/NG-Firewall/internal/review"
 	"github.com/piwi3910/NG-Firewall/internal/store"
 )
 
@@ -490,6 +491,10 @@ func (m *Manager) Apply(ctx context.Context, id string, number int, user string,
 		if first {
 			if !same(changes, shown) {
 				return ErrOutdated
+			}
+			// Something else can have closed the other ways in since.
+			if review.LocksOut(*now, next) {
+				return fmt.Errorf("%w (%v)", ErrOutdated, errLocksOut)
 			}
 			if err := guard(*now, next); err != nil {
 				return err

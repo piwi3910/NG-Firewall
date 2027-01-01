@@ -3,7 +3,10 @@ import { making } from "./making";
 
 /** Names that can stand for a typed address: address objects with fixed contents, and the address plan. */
 export const fixedObjects = making(
-  (c) => [...c.addresses.filter((a) => (a.type ?? "static") === "static" || a.type === "group"), ...(c.subnets ?? []), ...(c.allocations ?? [])].map((x) => ({ value: x.name })),
+  (c) => [
+    ...[...(c.subnets ?? []).map((s) => ({ name: s.name, is: s.prefix })), ...(c.allocations ?? []).map((a) => ({ name: a.name, is: a.address }))].map((x) => ({ value: x.name, label: `${x.is}  ${x.name}`, group: "Address plan" })),
+    ...c.addresses.filter((a) => (a.type ?? "static") === "static" || a.type === "group").map((a) => ({ value: a.name, label: a.values?.length === 1 ? `${a.values[0]}  ${a.name}` : a.name, group: "Address objects" })),
+  ],
   { kind: "addresses", with: { type: "static" } },
 );
 

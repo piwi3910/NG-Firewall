@@ -228,7 +228,7 @@ func makeTunnel(c *model.Config, name, host string, live func(string) ([]netip.A
 	if home == "" || len(net) == 0 {
 		return plan, vpnError("Set up a zone for your own devices and one for the internet first")
 	}
-	own, ok := freeNetwork(model.Effective(*c), live)
+	own, ok := FreeNetwork(model.Effective(*c), live)
 	if !ok {
 		return plan, vpnError("There is no free network for the tunnel")
 	}
@@ -316,8 +316,8 @@ func privateNetwork() netip.Prefix {
 	return netip.PrefixFrom(netip.AddrFrom16(b), 64)
 }
 
-// freeNetwork picks a network for a tunnel that nothing known here uses.
-func freeNetwork(c model.Config, live func(string) ([]netip.Addr, error)) (netip.Prefix, bool) {
+// FreeNetwork picks a network for a tunnel that nothing known here uses.
+func FreeNetwork(c model.Config, live func(string) ([]netip.Addr, error)) (netip.Prefix, bool) {
 	var used []netip.Prefix
 	note := func(words ...string) {
 		for _, w := range words {

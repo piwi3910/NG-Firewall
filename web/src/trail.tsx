@@ -31,7 +31,11 @@ export function useTrail() {
       const paths = kind === NavigationType.Push ? t.paths.slice(0, at) : t.paths.slice();
       paths[at] = pathname;
       const next = { at, paths };
-      sessionStorage.setItem(key, JSON.stringify(next));
+      try {
+        sessionStorage.setItem(key, JSON.stringify(next));
+      } catch {
+        // Then it lasts until the page loads again.
+      }
       return next;
     });
   }, [pathname, entry]);
