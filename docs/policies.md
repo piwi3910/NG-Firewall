@@ -402,9 +402,12 @@ the intrusion prevention. A policy that says something else comes first.
 
 === "Web interface"
 
-    **Policies and objects › Policies**, part **Standards between zones**. For one exception, add the part **Change the sender** to a policy.
+    **Policies and objects › Policies**, part **Standards between zones**. The view **Address translation** shows
+    everything that changes addresses, without the other policies. For one exception, add the part **Change the sender** to a policy.
 
     ![The standards](images/gui/policies/policies~standards-between-zones.png)
+
+    ![All address translation in one view](images/gui/policies/policies.addresses.png)
 
 === "Command line"
 
@@ -420,7 +423,7 @@ the intrusion prevention. A policy that says something else comes first.
 - Another line in the zone `outside` needs nothing more.
 - An action of `continue` with a part, as here, chooses only that part. The policies below still decide.
 - IPv6 needs none of this. For lines without a prefix, see [IPv6](ipv6.md). To swap whole networks, use
-  **Network › Network translation**.
+  the view **Address translation** of the same page, part **Network translation**.
 
 ## Coming from an earlier version
 

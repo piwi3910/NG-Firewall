@@ -538,13 +538,15 @@ function Nat64() {
   return data && onFirewall ? <Section part={nat64} config={data.config} look="plain" /> : null;
 }
 
+/** The part of the page Policies about networks as a whole. */
 export const NetworkTranslation = () => (
-  <div className="space-y-10">
+  <>
     <CollectionPage
+      part
       name="networkTranslations"
       noun="translation"
       title="Network translation"
-      about="Translates whole networks, so that every device keeps an address of its own (NPTv6 and NETMAP). To hide devices behind the address of the firewall, or to forward a port, use the page Policies."
+      about="Swaps whole networks one to one, so that every device keeps an address of its own (NPTv6 and NETMAP)."
       empty="No translations. Networks keep their addresses."
       fresh={() => ({ name: "", to: "", inside: "", outside: "" })}
       columns={[
@@ -564,8 +566,10 @@ export const NetworkTranslation = () => (
         disabledField,
       ]}
     />
-    <Nat64 />
-  </div>
+    <div className="mt-6">
+      <Nat64 />
+    </div>
+  </>
 );
 
 /** Interfaces that a static route can lead into without a gateway. */
