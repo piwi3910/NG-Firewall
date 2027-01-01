@@ -104,6 +104,8 @@ Some things are as they are for a reason. Accept them, and they no longer lower 
 
     Choose **Accept…** next to it and say why. The list **Accepted** below shows all of them, and there you can take it back.
 
+    ![Accepting a finding](images/gui/security-check/security-check!accept-a-password-is-enough-to-manage-this-firewall.png)
+
 === "Command line"
 
     ```

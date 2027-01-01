@@ -112,6 +112,10 @@ certificates, passes a `Follower` to `engine.Open`.
 A change that has to work at once, without a commit by a person, goes through
 `engine.Change`. It leaves other edits in the draft alone.
 
+What a service writes to the system journal is in the log by itself, once `ofUnit` in `internal/traffic/parts.go` says
+which part of the log its unit belongs to. A new kind of event goes in `ofEvent` there, and a new part in `LogPart` in
+`api/openapi.yaml`. Never write passwords, keys or contents.
+
 Something an administrator may want to know goes through `events.Publish`, which
 feeds alerts and the event list. A feature that watches something should offer it
 as a kind of monitor, and what it can do as a kind of action, if that fits.
@@ -222,7 +226,8 @@ chooses light. Pages get it from the shared parts and never import `src/azrty`:
 - `ports.tsx`: `PortIcon` for a port of the machine, drawn as copper, SFP, Wi-Fi or mobile. Its `kind` comes with the
   status of interfaces and of the hardware.
 - `logs.tsx`: the switch between settings and their log, which `PageHead` shows. Add a page that writes to the log to
-  `pages` there, with the search for its entries.
+  `pages` there, with the search for its entries. Every service has a line in `parts` there, which puts it in the menu
+  of the log and gives its page the switch.
 - `near.tsx`: `NearMenu` for what one can do with a row, and `Hover` for a card with more about an object.
   `Switch` in `ui.tsx` is for what changes at once. In a form, use `Check`.
 - `policy.tsx`: `PolicyDialog` has every part of a policy, `QuickEdit` changes one cell of the list. Both use the
@@ -325,6 +330,8 @@ feature. A new page goes into `nav` in `mkdocs.yml`, and a new feature into the 
   section into a real `ngfwd` and takes it, so pictures are never out of date and not in
   the repository. `cmd/ngfw-docs/screenshots.mjs` explains the names, and
   `example-status.mjs` has what a firewall in use would show.
+- Write where a page is as in the menu, such as `**Network › DHCP**`. `make test` checks that it is there, so
+  whoever moves or renames a page finds the texts to change.
 - Use documentation addresses, such as 192.0.2.1, 198.51.100.1, 203.0.113.1,
   2001:db8:: and example.com.
 

@@ -4962,11 +4962,23 @@ export interface components {
             steps: string[];
         };
         /**
-         * @description Connection has every new connection while reporting is on, also those that no policy logs. The others are a decision of a policy that logs, an alert of intrusion prevention, traffic stopped because of a list of dangerous addresses, a suspicious request to a published service, malware in a download, or something else that happened on the firewall
+         * @description Service has what the services of the firewall say about their work, such as DHCP and VPN, together with the system events. It is only kept in memory. Connection has every new connection while reporting is on, also those that no policy logs. The others are a decision of a policy that logs, an alert of intrusion prevention, traffic stopped because of a list of dangerous addresses, a suspicious request to a published service, malware in a download, or something else that happened on the firewall
          * @enum {string}
          */
-        EventKind: "policy" | "ips" | "threat" | "web" | "malware" | "system" | "connection";
+        EventKind: "policy" | "ips" | "threat" | "web" | "malware" | "system" | "connection" | "service";
+        /**
+         * @description Service or feature that an entry of the log comes from. Changes are sign-ins and everything that
+         *     somebody did, which only administrators see. Firewall is the rest
+         * @enum {string}
+         */
+        LogPart: "interfaces" | "internet" | "sdwan" | "dhcp" | "dns" | "dynamic-dns" | "routing" | "ipv6" | "multicast" | "wifi" | "switches" | "devices" | "vpn" | "bastion" | "reverse-proxy" | "certificates" | "wifi-accounts" | "guests" | "proxy" | "ai-gateway" | "dns-filter" | "ips" | "malware" | "threats" | "web-firewall" | "decryption" | "apps" | "quarantine" | "blocks" | "decoy" | "behaviour" | "changes" | "configuration" | "modules" | "containers" | "monitors" | "watchdog" | "schedules" | "updates" | "backups" | "workload-backup" | "hardware" | "ups" | "time" | "cluster" | "central" | "telemetry" | "assistant" | "firewall";
         Event: {
+            part?: components["schemas"]["LogPart"];
+            /**
+             * @description How serious a message of a service is
+             * @enum {string}
+             */
+            level?: "info" | "warning" | "error";
             /** Format: int64 */
             id: number;
             /** Format: date-time */
@@ -15674,6 +15686,8 @@ export interface operations {
             query?: {
                 /** @description Only events of this kind */
                 kind?: components["schemas"]["EventKind"];
+                /** @description Only what this service or feature wrote */
+                part?: components["schemas"]["LogPart"];
                 /**
                  * @description Only events that fit these words, each in any place. `field:value` asks for one field, such as
                  *     `policy:guest`, `source:192.168.1.0/24`, `action:blocked`, `app:youtube*`, `port:>1023` or `policy:none`.
@@ -15720,6 +15734,8 @@ export interface operations {
             query?: {
                 /** @description Only events of this kind */
                 kind?: components["schemas"]["EventKind"];
+                /** @description Only what this service or feature wrote */
+                part?: components["schemas"]["LogPart"];
                 /**
                  * @description Only events that fit these words, each in any place. `field:value` asks for one field, such as
                  *     `policy:guest`, `source:192.168.1.0/24`, `action:blocked`, `app:youtube*`, `port:>1023` or `policy:none`.

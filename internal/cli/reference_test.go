@@ -81,6 +81,55 @@ func TestExamplesInTheDocumentation(t *testing.T) {
 	}
 }
 
+var (
+	menuEntry = regexp.MustCompile(`(?m)^  \{ to: "/[^"]*", label: "([^"]+)"(.*)$`)
+	menuGroup = regexp.MustCompile(`\bgroup: "([^"]+)"`)
+	menuPath  = regexp.MustCompile(`\*\*([^*›]+) › ([^*›]+)(?: › [^*]+)?\*\*`)
+)
+
+// The documentation says where a page is, such as **Network › DHCP**. That is
+// where the menu of the web interface has it.
+func TestMenuPathsInTheDocumentation(t *testing.T) {
+	b, err := os.ReadFile("../../web/src/main.tsx")
+	if err != nil {
+		t.Fatal(err)
+	}
+	places := map[string]bool{}
+	known := map[string]bool{"Dashboards": true} // sections and pages
+	group := ""
+	for _, m := range menuEntry.FindAllStringSubmatch(string(b), -1) {
+		if g := menuGroup.FindStringSubmatch(m[2]); g != nil {
+			group = g[1]
+			known[group] = true
+		}
+		places[group+" › "+m[1]], known[m[1]] = true, true
+	}
+	if len(places) < 50 {
+		t.Fatalf("found only %d pages in the menu", len(places))
+	}
+	pages, _ := filepath.Glob("../../docs/*.md")
+	found := 0
+	for _, page := range append(pages, "../../README.md") {
+		b, err := os.ReadFile(page)
+		if err != nil {
+			t.Fatal(err)
+		}
+		for n, line := range strings.Split(string(b), "\n") {
+			for _, m := range menuPath.FindAllStringSubmatch(line, -1) {
+				place := m[1] + " › " + m[2]
+				if places[place] {
+					found++
+				} else if known[m[1]] { // others are menus of other products
+					t.Errorf("%s, line %d: the menu has no %s", filepath.Base(page), n+1, place)
+				}
+			}
+		}
+	}
+	if found < 50 {
+		t.Errorf("found only %d places in the documentation", found)
+	}
+}
+
 func valid(t *testing.T, page string, whole []string, x conf.Tree) {
 	t.Helper()
 	if !slices.Contains(whole, page) || t.Failed() {

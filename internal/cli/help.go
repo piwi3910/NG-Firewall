@@ -91,9 +91,10 @@ var operational = []command{
 			leaf("malware", "Only malware in downloads"),
 			leaf("threat", "Only what threat blocking stopped"),
 			leaf("system", "Only what happened on the firewall itself"),
+			leaf("service", "What the services say, such as DHCP and VPN. Add part:dhcp for one of them"),
 			leaf("web", "Only suspicious requests to published services"),
 		}, args: func(*CLI, []string) []Option {
-			return []Option{{"follow", "Show new entries as they come"}, {"connection|ips|policy|malware|threat|web|system", "Only this kind"}, searchOptions[0], searchOptions[1], searchOptions[2]}
+			return []Option{{"follow", "Show new entries as they come"}, {"connection|ips|policy|malware|threat|web|system|service", "Only this kind"}, searchOptions[0], searchOptions[1], searchOptions[2]}
 		}},
 		leaf("proxy", "What the proxy does, and who uses it"),
 		leaf("antivirus", "What the malware scanner does and found"),

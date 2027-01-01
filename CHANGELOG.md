@@ -4,6 +4,14 @@ What is new in each version, newest first. A firewall shows this after an update
 Before a release, `packaging/changelog.py VERSION` adds its part; make the text better by hand. The build adds
 what is missing.
 
+## [0.2.14](https://github.com/piwi3910/NG-Firewall/releases/tag/0.2.14), 2027-01-01
+
+The sign-in page keeps what you type. It could start over again and again before, with empty fields. The log shows what every service did, such as DHCP and VPN. The firewall can follow a PTP server and be one, with time stamps in the network card where it can. The proxy passes on the answer of a server that closes early.
+
+- Show what every service does in the log ([#185](https://github.com/piwi3910/NG-Firewall/pull/185))
+- PTP client and server, with time stamps in hardware where the network card can ([#186](https://github.com/piwi3910/NG-Firewall/pull/186))
+- Docs match the web interface again, with more pictures ([#190](https://github.com/piwi3910/NG-Firewall/pull/190))
+
 ## [0.2.13](https://github.com/piwi3910/NG-Firewall/releases/tag/0.2.13), 2027-01-01
 
 The firewall is called Kuvryn Guard now. Interfaces, routes, DHCP servers and most other entries can be turned off without deleting them, also by schedules, monitors and the watchdog. The network map shows switches, access points and the cables between them. The menu is clearer: IPAM, Speedtest, Load balancer, Proxy, UPS and Network integrations have new names, the reverse proxy stands next to its web application firewall, and all address translation is under Policies. A UPS with its own network card works too.

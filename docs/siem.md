@@ -58,9 +58,17 @@ Sentinel gets CEF through a Linux machine with the Azure Monitor Agent.
 3. Run the command that the page shows on the Linux machine. It then listens on port 514.
 4. Add it to the firewall:
 
-```
-fw# set telemetry log-server sentinel host 192.168.1.30 port 514 protocol tcp format cef
-```
+=== "Web interface"
+
+    **Alerts and automation › Telemetry**: **Add log server**, and choose **Microsoft Sentinel or ArcSight (CEF)** under **Written for**.
+
+    ![A log server for Sentinel](images/gui/siem/telemetry+sentinel.png)
+
+=== "Command line"
+
+    ```
+    fw# set telemetry log-server sentinel host 192.168.1.30 port 514 protocol tcp format cef
+    ```
 
 The entries are in the table `CommonSecurityLog`. Up to version 0.2.12 the product in them was `NG Firewall`, so
 searches that somebody saved need the new name:
@@ -94,9 +102,17 @@ filebeat.inputs:
           add_error_key: true
 ```
 
-```
-fw# set telemetry log-server elastic host 192.168.1.40 port 5140 protocol tcp format ecs
-```
+=== "Web interface"
+
+    **Alerts and automation › Telemetry**: **Add log server**, and choose **Elastic (ECS)** under **Written for**.
+
+    ![A log server for Elastic](images/gui/siem/telemetry+elastic.png)
+
+=== "Command line"
+
+    ```
+    fw# set telemetry log-server elastic host 192.168.1.40 port 5140 protocol tcp format ecs
+    ```
 
 Search for `event.module: ngfw and event.type: denied`. What the schema has no name for is below `ngfw`,
 such as `ngfw.list` for the list of threat blocking.
@@ -104,14 +120,21 @@ such as `ngfw.list` for the list of threat blocking.
 ## IBM QRadar
 
 1. Add a log source of the type **Universal LEEF** with the host name of the firewall as its identifier. For encryption, choose the protocol **TLS Syslog** and copy its certificate to `certificate` on the firewall.
-2. Add the log server:
-
-```
-fw# set telemetry log-server qradar host 192.168.1.50 protocol tls format leef
-```
-
+2. Add the log server as below.
 3. QRadar shows events of a new product as unknown until you map them once. Map each
    identifier below to a category under **Log Activity**.
+
+=== "Web interface"
+
+    **Alerts and automation › Telemetry**: **Add log server**, and choose **IBM QRadar (LEEF)** under **Written for**.
+
+    ![A log server for QRadar](images/gui/siem/telemetry+qradar.png)
+
+=== "Command line"
+
+    ```
+    fw# set telemetry log-server qradar host 192.168.1.50 protocol tls format leef
+    ```
 
 ## Amazon Security Lake and other readers of OCSF
 
@@ -119,9 +142,17 @@ Security Lake takes files in the format Parquet, not a stream. A collector that 
 Parquet, such as Fluent Bit, Vector or your own function, goes in between. The entries already have the version
 of OCSF that Security Lake asks for, 1.1.0, so the collector does not need to translate anything.
 
-```
-fw# set telemetry log-server lake host 192.168.1.60 port 5140 protocol tls format ocsf
-```
+=== "Web interface"
+
+    **Alerts and automation › Telemetry**: **Add log server**, and choose **Amazon Security Lake and others (OCSF)** under **Written for**.
+
+    ![A log server for Security Lake](images/gui/siem/telemetry+lake.png)
+
+=== "Command line"
+
+    ```
+    fw# set telemetry log-server lake host 192.168.1.60 port 5140 protocol tls format ocsf
+    ```
 
 ## Identifiers
 
