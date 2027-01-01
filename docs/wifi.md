@@ -52,7 +52,7 @@ which networks are around.
 - **Channel** and its width are chosen for you: 6, 36 or 37. When the neighbors use the same,
   choose another one. After the commit with your country, the list has only the channels
   that it allows.
-  Before a country is chosen, only the rules that hold everywhere count, and the dashboards
+  Before a country is chosen, only the rules that hold everywhere count, and the list
   of the cards says **choose a country first** next to most bands. That is no limit of the card.
 - **Another network on the same card**, such as for guests, is one more interface of the
   type Wi-Fi, with the card under **Card**. Many cards can send only one, and then this is

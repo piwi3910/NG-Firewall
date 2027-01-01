@@ -113,6 +113,8 @@ Devices that know NTS can check that the time comes from this firewall. They nee
 
     **System › Time**, part **How the network gets it**: choose the certificate under **Certificate for encrypted requests**.
 
+    ![The certificate for encrypted requests](images/gui/time/time~how-the-network-gets-it--nts.png)
+
 === "Command line"
 
     ```

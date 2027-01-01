@@ -9,7 +9,7 @@ A new firewall has it on. After an update of an older one, turn it on once.
 
 === "Web interface"
 
-    **Reports › Settings**: choose **On**, then commit. The first records show after a minute.
+    **Traffic and logs › Reports**, view **Settings**: choose **On**, then commit. The first records show after a minute.
 
     ![The settings](images/gui/reports/reports.settings.png)
 
@@ -33,7 +33,7 @@ page. Tell the people on your network that you do this, because the law may ask 
 
 === "Web interface"
 
-    **Reports** begins with an overview. Each kind of report has a list of its own. Click a value to see
+    **Traffic and logs › Reports** begins with an overview. Each kind of report has a list of its own. Click a value to see
     only that, such as one device, and then its websites. **Save as CSV** gives the list to a program
     for tables.
 
@@ -66,7 +66,7 @@ and brackets. The fields are `device:`, `user:`, `site:`, `app:`, `category:`,
 
 === "Web interface"
 
-    **Log › All connections** shows every connection as it happens. Click one, then **Block**. Choose
+    **Traffic and logs › Log**, view **All connections**, shows every connection as it happens. Click one, then **Block**. Choose
     the website, the app, the port or all traffic, and one device, a user or everyone. **Block now**
     puts the rule in force at once and ends connections that are open. The shield next to a row of a
     report does the same.
@@ -90,7 +90,7 @@ name (encrypted client hello) get through. [DNS filtering](dns-filtering.md) hel
 
 ## Suggestions
 
-**Reports › Suggestions**, or `show report suggestions month`, points out:
+**Traffic and logs › Reports**, view **Suggestions**, or `show report suggestions month`, points out:
 
 - policies that nothing uses, and policies that allow every service while only a few are used
 - traffic that is refused again and again because no policy matches
@@ -104,18 +104,27 @@ Where a rule helps, a button makes it. Nothing changes by itself.
 
 ## Get it by email
 
-<!-- pictures: set alert mail type email mail-server mail.example.com sender fw@example.com recipient admin@example.com -->
+<!-- pictures: set alert mail type email server mail.example.com:587 sender fw@example.com recipient admin@example.com -->
 
-The report goes to the recipients of a [channel](notifications.md) that sends email, on Monday at seven:
+The report goes to the recipients of a [channel](notifications.md) that sends email, on Monday at seven unless you
+choose something else:
 
-```
-fw# set reporting email mail
-fw# set reporting every month
-```
+=== "Web interface"
 
-To send it on other days, such as every first Monday, choose a [time range](time-ranges.md) with `reporting during`.
+    **Traffic and logs › Reports**, view **Settings**: choose the channel under **Send by email with**, and **How often**. A button
+    there sends it now.
 
-**Reports › Settings** has a button that sends it now.
+    ![The report by email](images/gui/reports/reports.settings~settings.png)
+
+=== "Command line"
+
+    ```
+    fw# set reporting email mail
+    fw# set reporting every month
+    ```
+
+To send it on other days, such as every first Monday, choose a [time range](time-ranges.md) under **Or when a time range
+begins** or with `reporting during`.
 
 ## Good to know
 

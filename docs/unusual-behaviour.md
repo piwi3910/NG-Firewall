@@ -65,8 +65,10 @@ clearest sign, a new country the weakest:
 
 === "Web interface"
 
-    **Protection › Quarantine › Settings**: add **scan** under **What puts a device there**. Keep **attack** if you
+    **Protection › Quarantine**, part **Settings**: add **scan** under **What puts a device there**. Keep **attack** if you
     want both.
+
+    ![Quarantine after a scan](images/gui/unusual-behaviour/quarantine~settings.png)
 
 === "Command line"
 

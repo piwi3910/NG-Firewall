@@ -66,7 +66,9 @@ server checks such requests itself, open their paths:
 
 === "Web interface"
 
-    In the policy, under **Sign in first**: **Open without signing in**.
+    **Protection › Reverse proxy**: edit the website, and enter the path under **Sign in first** as **Open without signing in**.
+
+    ![A path that is open](images/gui/visitor-sign-in/reverse-proxy=wiki--open-path.png)
 
 === "Command line"
 

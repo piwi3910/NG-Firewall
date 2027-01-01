@@ -49,6 +49,8 @@ own network as well, so it can't infect its neighbours:
 
     **Protection › Quarantine**: under **Settings**, turn on **Also block at switches and access points**.
 
+    ![Blocking at the switch too](images/gui/quarantine/quarantine~settings.png)
+
 === "Command line"
 
     ```

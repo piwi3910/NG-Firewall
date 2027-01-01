@@ -101,6 +101,8 @@ opened, so tell the people on your network.
 
 ## Open connections to your own servers
 
+<!-- pictures: set address mail value 192.168.1.25; set policy internet-to-mail from outside service smtps action allow ips block tls own-servers send-to address mail -->
+
 Visitors from the internet need no certificate, because the firewall shows them the one of the
 server. For websites, [publish the service](published-services.md) instead: that also has a web
 application firewall. For other servers behind a port forward:
@@ -110,6 +112,8 @@ application firewall. For other servers behind a port forward:
     1. **Policies and objects › Certificates**: add the certificate of the server with **Upload one that you have**, and choose the files of the certificate and its private key.
     2. **Protection › SSL inspection**: under **Traffic to look at**, choose **Own servers** for the policy that lets visitors in.
     3. Commit.
+
+    ![The choice for the policy that lets visitors in](images/gui/decryption/decryption~traffic-to-look-at.png)
 
 === "Command line"
 
