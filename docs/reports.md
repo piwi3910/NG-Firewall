@@ -113,6 +113,8 @@ fw# set reporting email mail
 fw# set reporting every month
 ```
 
+To send it on other days, such as every first Monday, choose a [time range](time-ranges.md) with `reporting during`.
+
 **Reports › Settings** has a button that sends it now.
 
 ## Good to know

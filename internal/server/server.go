@@ -309,7 +309,6 @@ func (s *Server) Handler(local bool) http.Handler {
 	mux.HandleFunc("/api/", func(w http.ResponseWriter, _ *http.Request) {
 		writeError(w, fail(http.StatusNotFound, "There is no such address in the API"))
 	})
-	mux.Handle(aigateway.ScreensPath, s.identify(local, http.HandlerFunc(s.aiScreens)))
 	mux.Handle(dnsfilter.ScreensPath, s.identify(local, http.HandlerFunc(s.filterScreens)))
 	if s.web != nil {
 		mux.Handle("/", s.static())
@@ -386,18 +385,30 @@ func (s *Server) GetDraft(context.Context, api.GetDraftRequestObject) (api.GetDr
 }
 
 func (s *Server) PutDraft(ctx context.Context, r api.PutDraftRequestObject) (api.PutDraftResponseObject, error) {
+	if err := s.assign(ctx, &r.Body.Config); err != nil {
+		return nil, err
+	}
 	d, err := s.engine.SetDraft(r.Body.Revision, r.Body.Config, s.guards(ctx)...)
 	return api.PutDraft200JSONResponse(d), err
 }
 
 func (s *Server) RenameEntry(ctx context.Context, r api.RenameEntryRequestObject) (api.RenameEntryResponseObject, error) {
 	// The draft is read here, with its secrets, which belong to names.
-	c, err := model.Rename(s.engine.RawDraft(), model.Str(r.Body.Shared), r.Body.Collection, r.Body.From, r.Body.To)
+	c, err := model.RenameEntry(s.engine.RawDraft(), model.Str(r.Body.Shared), r.Body.Collection, r.Body.From, r.Body.To)
 	if err != nil {
 		return nil, fail(http.StatusUnprocessableEntity, "%v", err)
 	}
 	d, err := s.engine.SetDraft(r.Body.Revision, c, s.guards(ctx)...)
 	return api.RenameEntry200JSONResponse(d), err
+}
+
+func (s *Server) ReplaceEntry(ctx context.Context, r api.ReplaceEntryRequestObject) (api.ReplaceEntryResponseObject, error) {
+	c, err := model.ReplaceEntry(s.engine.RawDraft(), model.Str(r.Body.Shared), r.Body.Collection, r.Body.Name, r.Body.With)
+	if err != nil {
+		return nil, fail(http.StatusUnprocessableEntity, "%v", err)
+	}
+	d, err := s.engine.SetDraft(r.Body.Revision, c, s.guards(ctx)...)
+	return api.ReplaceEntry200JSONResponse(d), err
 }
 
 func (s *Server) GetReferences(_ context.Context, r api.GetReferencesRequestObject) (api.GetReferencesResponseObject, error) {

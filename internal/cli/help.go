@@ -74,6 +74,7 @@ var operational = []command{
 		{word: "report", help: "Websites, apps, devices and more on record, or suggestions for policies", next: reportCommands()},
 		leaf("dynamic-dns", "Last update of each dynamic DNS name"),
 		leaf("alerts", "Recent events, and who was told"),
+		leaf("time-ranges", "When time ranges hold next, such as maintenance windows"),
 		leaf("internet-lines", "Speed, delay and outages of the internet connections"),
 		leaf("backups", "Copies of the configuration elsewhere"),
 		{word: "log", help: "Decisions of policies and alerts. Add follow to keep watching", next: []command{
@@ -92,6 +93,17 @@ var operational = []command{
 		leaf("antivirus", "What the malware scanner does and found"),
 		leaf("ips", "Engines and signatures of intrusion prevention"),
 		leaf("ai-gateway", "Whether programs can use the AI gateway, and what is wrong if not"),
+		{word: "ai-usage", help: "What the AI gateway was used for, by whom and what it cost", next: []command{
+			leaf("hour", "The last hour"), leaf("day", "The last day, also without a word"), leaf("week", "The last week"), leaf("month", "The last month"),
+		}},
+		{word: "dns-activity", help: "How many names devices asked for, and what was blocked", next: []command{
+			leaf("hour", "The last hour, also without a word"), leaf("day", "The last day"), leaf("week", "The last week"),
+		}},
+		{word: "dns-questions", help: "The newest names that devices asked for, and what the filter did", args: func(*CLI, []string) []Option {
+			return []Option{{"blocked", "Only what was blocked"}, {"<text>", "Only names with this in them, or questions of this address"}}
+		}},
+		leaf("dns-lists", "Lists of the DNS filter, and how their download went"),
+		leaf("dns-zones", "Zones that the DNS filter answers for, and what a registrar needs to know"),
 		leaf("dns-finds", "Devices that hide data in DNS or try random names"),
 		leaf("dns-filter", "Whether names are filtered, and what is wrong if not"),
 		leaf("decryption", "What is decrypted for inspection, and what refuses it"),
@@ -303,6 +315,7 @@ var configuration = []command{
 	{word: "delete", help: "Remove a setting", args: (*CLI).pathOptions},
 	{word: "move", help: "Change the order of policies or NAT rules", args: (*CLI).moveOptions},
 	{word: "rename", help: "Give an entry another name, also everywhere it is used", args: (*CLI).renameOptions},
+	{word: "replace", help: "Delete an entry, and use another one wherever it was used", args: (*CLI).renameOptions},
 	{word: "references", help: "Show where an entry is used", args: (*CLI).renameOptions},
 	{word: "show", help: "Show the draft, all or a part of it. Add | compare or | set", args: (*CLI).pathOptions},
 	{word: "commit", help: "Use the draft, and go back after 5 minutes unless confirmed", next: commitWords},

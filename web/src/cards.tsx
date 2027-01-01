@@ -7,6 +7,9 @@ import { type Range, ranges } from "./card";
 import { colors, Legend, Meter, Ranking, Ring, type Series, type Share, Spark, TimeChart, useSize } from "./charts";
 import { useServer } from "./central";
 import type { Card } from "./desk";
+import { dollars, many, useAiUsage, useGateway } from "./pages/ai";
+import { dnsRange, useDnsActivity } from "./pages/dnsactivity";
+import { useFilter } from "./pages/dnsfilter";
 import { kinds as deviceKinds, KindIcon, mapPage, systems, titleOf, useFound } from "./pages/found";
 import { Result } from "./pages/log";
 import { useSecurityCheck } from "./pages/securitycheck";
@@ -416,7 +419,7 @@ function Protection() {
   const all: [string, string, boolean, offered?: boolean][] = [
     ["Intrusion prevention", "/ips", !!c.ips?.enabled, modules],
     ["Malware scanning", "/antivirus", !!c.antivirus?.enabled, modules],
-    ["DNS filtering", "/dns", !!c.dnsFilter?.enabled, modules],
+    ["DNS filtering", "/dns-filtering", !!c.dnsFilter?.enabled, modules],
     ["Web filters", "/web-filters", c.policies.some((p) => p.webFilter && !p.disabled)],
     ["SSL inspection", "/decryption", !!c.decryption?.enabled],
     ["Threat blocking", "/threats", !!c.threatBlocking?.enabled],
@@ -840,6 +843,42 @@ function NewDevices({ card }: CardProps) {
   return <Lines empty={why(d, "No devices were found yet.")} lines={all.slice(0, card.height * 4).map((x) => ({ key: x.mac ?? x.addresses[0] ?? "", to: mapPage(x), main: <span className="flex items-center gap-2"><KindIcon kind={x.kind} size={22} /> {titleOf(x)}</span>, end: when(x.firstSeen!) }))} />;
 }
 
+// ---- names and AI ----
+
+const filterOff = "DNS filtering is off.";
+function Names({ range }: CardProps) {
+  const on = Boolean(useFilter().data?.screens);
+  const a = useDnsActivity(dnsRange(range), on);
+  const d = a.data;
+  const series = [
+    { label: "Answered", color: colors.plain, values: d?.questions.map((n, i) => Math.max(0, n - (d.blocked[i] ?? 0))) ?? [] },
+    { label: "Blocked", color: colors.stopped, values: d?.blocked ?? [] },
+  ];
+  return <TimeChart label="Names that devices asked for" bars series={series} from={Date.parse(d?.from ?? "") || 0} step={(d?.stepSeconds ?? 60) * 1000} format={whole} empty={on ? why(a, "Nobody asked in this time.") : filterOff} />;
+}
+function BlockedNames({ card, range }: CardProps) {
+  const go = useNavigate();
+  const on = Boolean(useFilter().data?.screens);
+  const a = useDnsActivity(dnsRange(range), on);
+  return <Ranking rows={(a.data?.blockedNames ?? []).slice(0, fits(card, 38)).map((c) => ({ key: c.key, label: c.key, value: c.count, text: c.count.toLocaleString(), to: () => void go(`/dns-activity?${new URLSearchParams({ name: c.key })}`) }))} empty={on ? why(a, "Nothing was blocked in this time.") : filterOff} />;
+}
+function AiCost({ card, range }: CardProps) {
+  const on = Boolean(useGateway().data?.working);
+  const u = useAiUsage(range, on);
+  const d = u.data;
+  if (!d) return <Empty>{on ? why(u, "") : "The AI gateway is off."}</Empty>;
+  return (
+    <div className="flex h-full min-h-0 flex-col">
+      <p className="flex items-baseline gap-2 px-4 pt-2 text-lg font-semibold tabular-nums">
+        {dollars(d.total.dollars)} <span className="truncate text-xs font-normal text-soft">{many(d.total.inputTokens + d.total.outputTokens)} tokens in {many(d.total.requests)} requests</span>
+      </p>
+      <div className="min-h-0 flex-1 overflow-hidden">
+        <Ranking rows={[...d.people].sort((a, b) => b.dollars - a.dollars || b.requests - a.requests).slice(0, Math.max(1, fits(card, 38) - 1)).map((p) => ({ key: p.key, label: p.key || "Not known", value: p.dollars, text: dollars(p.dollars) }))} empty="Nobody used it in this time." />
+      </div>
+    </div>
+  );
+}
+
 // ---- all of them ----
 
 const look: Choices = { key: "look", label: "Shown as", of: () => [{ value: "ring", label: "A ring" }], none: "Bars" };
@@ -873,6 +912,10 @@ export const kinds: Record<string, Kind> = {
   threats: { title: "Threat blocking", about: "Stopped traffic with known bad addresses, by hour", group: "Security", width: 4, height: 3, to: "/threats", Body: Threats },
   isolated: { title: "Quarantine and blocks", about: "Devices cut off, and senders that have to wait", group: "Security", width: 4, height: 3, to: "/quarantine", Body: Isolated },
   behaviour: { title: "Unusual behaviour", about: "Devices that do what they never did", group: "Security", width: 4, height: 3, to: "/behaviour", Body: Behaviour },
+
+  names: { title: "Names asked for", about: "Questions to the DNS filter over time, and how many it blocked", group: "Security", width: 6, height: 2, ranged: true, to: "/dns-activity", Body: Names },
+  "blocked-names": { title: "Blocked names", about: "Those that devices asked for most", group: "Security", width: 3, height: 3, ranged: true, to: "/dns-activity?result=blocked", Body: BlockedNames },
+  ai: { title: "AI usage", about: "What it cost, and who used most", group: "Traffic", width: 3, height: 3, ranged: true, to: "/ai-usage", Body: AiCost },
 
   sites: { title: "Firewalls and sites", about: "A picture of the lines, VPNs, other sites and firewalls", group: "Network", width: 6, height: 4, to: "/sdwan", Body: Sites },
   ports: { title: "Ports", about: "The sockets of the machine and their links", group: "Network", width: 6, height: 2, to: "/interfaces", Body: Ports },

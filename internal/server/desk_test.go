@@ -47,3 +47,27 @@ func TestDeskIsPersonal(t *testing.T) {
 		t.Errorf("the dashboards are not there: %v", got)
 	}
 }
+
+func TestDeskFollowsNames(t *testing.T) {
+	s := &Server{desks: newDesks(t.TempDir())}
+	card := func(i string) api.DashboardCard {
+		return api.DashboardCard{Kind: "traffic", Options: &map[string]string{"interface": i}}
+	}
+	boards := []api.Dashboard{{Id: "a", Cards: []api.DashboardCard{card("vlan1"), card("vlan2")}}}
+	if err := s.desks.set("ann", api.Desk{Dashboards: &boards}, time.Now()); err != nil {
+		t.Fatal(err)
+	}
+	s.RenamedDesks([]model.Renamed{
+		{Collection: "users", From: "ann", To: "anna"},
+		{Collection: "interfaces", From: "vlan1", To: "vlan2"},
+		{Collection: "interfaces", From: "vlan2", To: "guests"},
+	})
+	all, err := s.desks.read()
+	if err != nil || len(all) != 1 {
+		t.Fatal(all, err)
+	}
+	cards := (*all["anna"].Desk.Dashboards)[0].Cards
+	if a, b := (*cards[0].Options)["interface"], (*cards[1].Options)["interface"]; a != "vlan2" || b != "guests" {
+		t.Errorf("the cards show %s and %s", a, b)
+	}
+}

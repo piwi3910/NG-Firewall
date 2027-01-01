@@ -429,10 +429,30 @@ export interface paths {
         put?: never;
         /**
          * Give an entry of the draft another name, also everywhere it is used
-         * @description Send the revision you read, as for replacing the draft. Entries keep their secrets. What a
-         *     dynamic object holds while the firewall runs does not move to the new name.
+         * @description Send the revision you read, as for replacing the draft. Entries keep their secrets. Replacing
+         *     the draft does the same when an entry has its `uuid` and another name.
          */
         post: operations["renameEntry"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/config/draft/replace": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Delete an entry of the draft, and use another one wherever it was used
+         * @description Send the revision you read, as for replacing the draft. Both entries are in the same list.
+         */
+        post: operations["replaceEntry"];
         delete?: never;
         options?: never;
         head?: never;
@@ -2604,6 +2624,30 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/kubernetes-files": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Put what a Kubernetes file describes in the draft
+         * @description Translates Deployment, StatefulSet, DaemonSet, Pod, Service, Ingress, ConfigMap, Secret and
+         *     PersistentVolumeClaim into containers, server pools, policies and DNS names. A Service of the
+         *     type LoadBalancer uses the load balancer of the firewall, and an Ingress its reverse proxy.
+         *     The same file again changes what it made before. Nothing is changed when the file asks for
+         *     something that is not possible here.
+         */
+        post: operations["applyKubernetesFile"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/installed-apps/{name}": {
         parameters: {
             query?: never;
@@ -2722,6 +2766,145 @@ export interface paths {
         };
         /** What DNS filtering does now */
         get: operations["getDnsFilterStatus"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/status/dns-filter/activity": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** How many names devices asked for, what was blocked, and who asked most */
+        get: operations["getDnsActivity"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/status/dns-filter/questions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Names that devices asked for, the newest first */
+        get: operations["getDnsQuestions"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/status/dns-filter/lists": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Categories of the DNS filter with their lists, and how the download of each list went */
+        get: operations["getDnsLists"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/status/dns-filter/lists/{name}/refresh": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Download a list of the DNS filter now */
+        post: operations["refreshDnsList"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/status/dns-filter/zones": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** How the zones are that the DNS filter answers for */
+        get: operations["getDnsZones"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/status/dns-filter/zones/{name}/{action}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Do something with a zone now */
+        post: operations["runDnsZoneAction"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/status/ai-gateway/usage": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** What the AI gateway was used for, by whom and what it cost */
+        get: operations["getAiUsage"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/status/ai-gateway/providers/{name}/models": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Models that a server of your own offers
+         * @description The running configuration must have the provider. Services on the internet only tell this to who has a key, so it works for servers that need none.
+         */
+        get: operations["getAiProviderModels"];
         put?: never;
         post?: never;
         delete?: never;
@@ -3504,6 +3687,7 @@ export interface components {
             sendBitsPerSecond: number;
         };
         Controller: {
+            uuid?: components["schemas"]["Uuid"];
             name: components["schemas"]["Name"];
             /** @description Free text */
             description?: string;
@@ -3712,13 +3896,27 @@ export interface components {
             /** @description Do it in this configuration for several firewalls */
             shared?: string;
         };
+        ReplaceRequest: {
+            revision: number;
+            /** @description Such as addresses or sdwan.sites */
+            collection: string;
+            /** @description The entry to delete */
+            name: string;
+            /** @description The entry to use instead */
+            with: string;
+            /** @description Do it in this configuration for several firewalls */
+            shared?: string;
+        };
         Reference: {
             /** @description Property names and entry names, such as policies, guests, sources */
             path: string[];
         };
         Change: {
-            /** @enum {string} */
-            kind: "added" | "removed" | "changed" | "moved";
+            /**
+             * @description With renamed, before and after are the names, and what follows from the new name is not listed
+             * @enum {string}
+             */
+            kind: "added" | "removed" | "changed" | "moved" | "renamed";
             /** @description What changed, such as `[policies, guest-web, action]` */
             path: string[];
             before?: string;
@@ -4432,6 +4630,7 @@ export interface components {
             accepted?: components["schemas"]["AcceptedFinding"][];
         };
         AcceptedFinding: {
+            uuid?: components["schemas"]["Uuid"];
             /** @description Finding as show security-check names it, such as unused/old-camera */
             finding: string;
             /** @description Why it is fine */
@@ -4543,6 +4742,8 @@ export interface components {
              * @enum {string}
              */
             every?: "day" | "week" | "month";
+            /** @description Time ranges that say when to send the report: each time one of them begins. It is then about the last day, week or month, as every says */
+            during?: string[];
         };
         Measurements: {
             /**
@@ -5219,6 +5420,15 @@ export interface components {
             web?: string;
             /** @description Newer version in the catalogue */
             newer?: string;
+            /** @description The containers that run together with it */
+            companions?: components["schemas"]["CompanionStatus"][];
+        };
+        CompanionStatus: {
+            name: string;
+            image: string;
+            state: components["schemas"]["ModuleState"];
+            message?: string;
+            restarts?: number;
         };
         ContainerData: {
             /** @description Name of the container */
@@ -5280,8 +5490,38 @@ export interface components {
             /** @description Zones whose devices may open it. A policy is added for each. Empty means the zone of the interface where the firewall forwards */
             from?: string[];
             settings?: components["schemas"]["ContainerSetting"][];
+            publish?: components["schemas"]["PublishRequest"];
             /** @description The person accepts the terms that the app lists */
             acceptTerms?: boolean;
+        };
+        /** @description Offer the web page of the app through the reverse proxy of the firewall. That adds a server pool, a policy for each zone and, for zones inside, an address and a name in DNS */
+        PublishRequest: {
+            /** @description Name to open it with, such as wifi.example.com */
+            hostName: string;
+            /** @description Certificate to show. Empty means http, without encryption */
+            certificate?: string;
+            /** @description Zones whose devices may open it */
+            from: string[];
+        };
+        KubernetesFile: {
+            /** @description The file, in YAML. It can have several parts with --- between them */
+            text: string;
+            /** @description Bridge for its containers. Empty means the network for apps */
+            interface?: string;
+            /** @description Zones whose devices may use what it offers, which is each Service of the type LoadBalancer and each Ingress */
+            from?: string[];
+            /** @description Certificate for every Ingress. Empty means the one with its name, if there is one */
+            certificate?: string;
+            /** @description Take what the file made out of the draft instead. The data of its containers stays */
+            remove?: boolean;
+        };
+        KubernetesResult: {
+            draft: components["schemas"]["Draft"];
+            containers: string[];
+            /** @description Where to reach it, such as https://wiki.example.com or 192.168.50.12:5432 (tcp) */
+            offered: string[];
+            /** @description What is different from other Kubernetes systems, and what to do next */
+            notes: string[];
         };
         InstalledApp: {
             draft: components["schemas"]["Draft"];
@@ -5378,12 +5618,236 @@ export interface components {
              */
             stoppedUntil?: string;
         };
+        /** @enum {string} */
+        DnsRange: "hour" | "day" | "week";
+        /**
+         * @description changed means that the filter gave another answer than the real one. failed means that there was no answer
+         * @enum {string}
+         */
+        DnsResult: "answered" | "blocked" | "changed" | "failed";
+        Counted: {
+            key: string;
+            /** @description Name for people, if it has one */
+            name?: string;
+            /** Format: int64 */
+            count: number;
+        };
+        DnsActivity: {
+            /**
+             * Format: date-time
+             * @description Time of the first value
+             */
+            from: string;
+            /** @description Time between two values */
+            stepSeconds: number;
+            /** @description Questions in each step */
+            questions: number[];
+            /** @description Blocked ones among them */
+            blocked: number[];
+            /** @description Share that was answered from memory, from 0 to 1. -1 where nobody asked */
+            cached: number[];
+            /** @description Time until half of the answers were there. -1 where nobody asked */
+            milliseconds: number[];
+            /** Format: int64 */
+            totalQuestions: number;
+            /** Format: int64 */
+            totalBlocked: number;
+            /** @description Names that were asked for most */
+            names: components["schemas"]["Counted"][];
+            blockedNames: components["schemas"]["Counted"][];
+            /** @description Devices that asked most */
+            devices: components["schemas"]["Counted"][];
+            /** @description Categories that blocked most */
+            categories: components["schemas"]["Counted"][];
+        };
+        DnsQuestion: {
+            /** Format: date-time */
+            time: string;
+            /** @description Its address */
+            device: string;
+            deviceName?: string;
+            /** @description Name it asked for */
+            name: string;
+            /** @description Kind of record, such as A or AAAA */
+            type: string;
+            result: components["schemas"]["DnsResult"];
+            /** @description Code of the answer, such as NOERROR */
+            code: string;
+            /** @description Whether the answer was in memory */
+            cached: boolean;
+            /** Format: double */
+            milliseconds: number;
+            /** @description What decided, such as the name of a list or of a zone */
+            by?: string;
+            category?: string;
+            /** @description The group of the device */
+            group?: string;
+            /** @description The name on the list */
+            rule?: string;
+            /** @description Server that answered */
+            server?: string;
+        };
+        DnsQuestions: {
+            questions: components["schemas"]["DnsQuestion"][];
+            /** @description For the next page. Missing at the end */
+            next?: string;
+        };
+        DnsListStatus: {
+            /** @description Its name, which the sources of a category take too */
+            name: string;
+            title: string;
+            used: boolean;
+            /** @description Names on it */
+            entries: number;
+            /**
+             * Format: date-time
+             * @description Last download that worked
+             */
+            updated?: string;
+            /** @description What went wrong with the last download */
+            error?: string;
+            url?: string;
+            license?: string;
+            licenseUrl?: string;
+            credit?: string;
+            /** @description Only free for non-commercial use */
+            notCommercial?: boolean;
+            notice?: string;
+        };
+        DnsCategoryStatus: {
+            name: string;
+            title: string;
+            description: string;
+            lists: components["schemas"]["DnsListStatus"][];
+        };
+        DnsListsStatus: {
+            categories: components["schemas"]["DnsCategoryStatus"][];
+            /** @description Lists of your own */
+            lists: components["schemas"]["DnsListStatus"][];
+        };
+        DnsZoneKey: {
+            /** @description Number of the key */
+            tag: number;
+            /** @description Whether the domain above has to know it */
+            main: boolean;
+            /** @description published, active, retired or removed */
+            state: string;
+            /** @description Whether it waits until the domain above knows it */
+            waiting: boolean;
+        };
+        DnsZoneStatus: {
+            name: string;
+            /** @description Name of the view, if it is one */
+            view?: string;
+            /** @enum {string} */
+            kind: "primary" | "secondary" | "block-list" | "catalog";
+            /** Format: int64 */
+            serial?: number;
+            signed?: boolean;
+            /** @description Records that the domain above needs for the signatures */
+            ds?: string[];
+            keys?: components["schemas"]["DnsZoneKey"][];
+            /**
+             * Format: int64
+             * @description Names in a block list
+             */
+            records?: number;
+            /**
+             * Format: int64
+             * @description Questions that a block list answered
+             */
+            hits?: number;
+            /** @description Zones in a catalog */
+            members?: string[];
+            /**
+             * Format: date-time
+             * @description Last time it came from its other server
+             */
+            updated?: string;
+            /** @description Whether it is too old, so that nobody gets an answer from it */
+            expired?: boolean;
+            /** @description A view that is not served yet */
+            waiting?: boolean;
+            error?: string;
+        };
+        DnsZonesStatus: {
+            zones: components["schemas"]["DnsZoneStatus"][];
+        };
+        AiUsed: {
+            key: string;
+            /** Format: int64 */
+            requests: number;
+            /** Format: int64 */
+            inputTokens: number;
+            /** Format: int64 */
+            outputTokens: number;
+            /**
+             * Format: double
+             * @description Without requests whose price is not known
+             */
+            dollars: number;
+        };
+        AiBudgetStatus: {
+            profile: string;
+            /**
+             * Format: date-time
+             * @description Start of this period
+             */
+            since: string;
+            /**
+             * Format: int64
+             * @description Most tokens
+             */
+            tokens?: number;
+            /** Format: int64 */
+            tokensUsed: number;
+            /**
+             * Format: double
+             * @description Most US dollars
+             */
+            dollars?: number;
+            /** Format: double */
+            dollarsUsed: number;
+        };
+        AiUsage: {
+            /**
+             * Format: date-time
+             * @description Time of the first value
+             */
+            from: string;
+            stepSeconds: number;
+            /** @description Requests that got an answer in each step */
+            requests: number[];
+            /** @description Requests that a service could not answer */
+            failed: number[];
+            /** @description Requests over a limit, or that no profile allows */
+            refused: number[];
+            tokens: number[];
+            dollars: number[];
+            /** @description Time until half of the answers were complete. -1 where there were none */
+            milliseconds: number[];
+            total: components["schemas"]["AiUsed"];
+            /** Format: int64 */
+            totalFailed: number;
+            /** Format: int64 */
+            totalRefused: number;
+            /**
+             * Format: int64
+             * @description Requests whose price is not known
+             */
+            unpriced: number;
+            models: components["schemas"]["AiUsed"][];
+            profiles: components["schemas"]["AiUsed"][];
+            /** @description People and devices */
+            people: components["schemas"]["AiUsed"][];
+            budgets: components["schemas"]["AiBudgetStatus"][];
+        };
         DnsFilterStatus: {
             /** @description Whether the running configuration filters */
             enabled: boolean;
             /** @description Whether names are filtered now. Otherwise the firewall answers without a filter */
             filtering: boolean;
-            /** @description Whether the screens of the filter answer */
+            /** @description Whether the own screens of Nexora answer */
             screens: boolean;
             /** @description Whether the filter uses the settings of the running configuration */
             settled?: boolean;
@@ -5557,6 +6021,12 @@ export interface components {
             username?: string;
             password?: string;
         };
+        /**
+         * @description What an entry is recognised by, whatever its name is. The firewall gives it out. An entry that
+         *     comes back with the same uuid and another name was renamed, and everything that names it follows.
+         *     Leave it out for a new entry.
+         */
+        Uuid: string;
         /** @description Letters, digits, dash and underscore, starting with a letter */
         Name: string;
         UpdateFile: {
@@ -5755,6 +6225,8 @@ export interface components {
             channel?: "releases" | "major" | "security" | "nightly";
             /** @description When to look, in the local time of the firewall, such as 02:00. Empty means once a day at no fixed time */
             checkTime?: string;
+            /** @description Time ranges in which to look, once when one begins and once a day while it lasts. Instead of a time and days */
+            checkDuring?: string[];
             /** @description Days to look on at that time. Empty means every day */
             checkDays?: ("monday" | "tuesday" | "wednesday" | "thursday" | "friday" | "saturday" | "sunday")[];
             /**
@@ -5768,6 +6240,8 @@ export interface components {
             automatic?: "install" | "restart";
             /** @description When to install by itself, in the local time of the firewall, such as 03:30 */
             installTime?: string;
+            /** @description Time ranges in which to install by itself, such as every third Friday night. Work begins only while one of them holds. Instead of a time and days */
+            installDuring?: string[];
             /** @description Days to install on. Empty means every day */
             installDays?: ("monday" | "tuesday" | "wednesday" | "thursday" | "friday" | "saturday" | "sunday")[];
             /** @description Web address of a list of versions */
@@ -5926,6 +6400,7 @@ export interface components {
             members?: components["schemas"]["ClusterMember"][];
         };
         ClusterMember: {
+            uuid?: components["schemas"]["Uuid"];
             name: components["schemas"]["Name"];
             /** @description Fingerprint that the firewall proves to have. Set when it joins */
             key?: string;
@@ -6014,6 +6489,7 @@ export interface components {
             serverRole?: "admin" | "operator" | "viewer";
         };
         ManagedFirewall: {
+            uuid?: components["schemas"]["Uuid"];
             name: components["schemas"]["Name"];
             /** @description Free text */
             description?: string;
@@ -6023,6 +6499,7 @@ export interface components {
             key?: string;
         };
         SharedConfig: {
+            uuid?: components["schemas"]["Uuid"];
             name: components["schemas"]["Name"];
             /** @description Free text */
             description?: string;
@@ -6133,6 +6610,7 @@ export interface components {
          */
         Role: "admin" | "operator" | "viewer" | "updater" | "metrics";
         User: {
+            uuid?: components["schemas"]["Uuid"];
             /** @description Name to sign in with. Letters, digits, dot, dash, underscore and @ */
             name: string;
             /** @description Free text */
@@ -6165,6 +6643,7 @@ export interface components {
             sshKeys?: components["schemas"]["SshKey"][];
         };
         SshKey: {
+            uuid?: components["schemas"]["Uuid"];
             /** @description Name of the key, such as laptop */
             name: string;
             /**
@@ -6311,6 +6790,7 @@ export interface components {
             slack?: string[];
         };
         AiProvider: {
+            uuid?: components["schemas"]["Uuid"];
             name: components["schemas"]["Name"];
             /** @description Free text */
             description?: string;
@@ -6329,6 +6809,7 @@ export interface components {
             key?: string;
         };
         AiModel: {
+            uuid?: components["schemas"]["Uuid"];
             /** @description Name that programs ask for, such as claude-sonnet-5-6 or fast */
             name: string;
             /** @description Free text */
@@ -6337,6 +6818,7 @@ export interface components {
             targets?: string[];
         };
         AiProfile: {
+            uuid?: components["schemas"]["Uuid"];
             name: components["schemas"]["Name"];
             /** @description Free text */
             description?: string;
@@ -6385,6 +6867,7 @@ export interface components {
             from?: string[];
         };
         RadiusClient: {
+            uuid?: components["schemas"]["Uuid"];
             name: components["schemas"]["Name"];
             /** @description Free text */
             description?: string;
@@ -6400,6 +6883,7 @@ export interface components {
             secret?: string;
         };
         NetworkAccount: {
+            uuid?: components["schemas"]["Uuid"];
             /** @description Name to join with. Letters, digits, dot, dash, underscore and @ */
             name: string;
             /** @description Free text */
@@ -6419,6 +6903,7 @@ export interface components {
             vlan?: number;
         };
         SshServer: {
+            uuid?: components["schemas"]["Uuid"];
             name: components["schemas"]["Name"];
             /** @description Free text. Users see it when they choose a server */
             description?: string;
@@ -6448,6 +6933,7 @@ export interface components {
             tunnel?: boolean;
         };
         Token: {
+            uuid?: components["schemas"]["Uuid"];
             /** @description Name of the token */
             name: string;
             /**
@@ -6460,6 +6946,7 @@ export interface components {
             expires?: string;
         };
         Group: {
+            uuid?: components["schemas"]["Uuid"];
             /** @description Letters, digits, dot, dash, underscore and @ */
             name: string;
             /** @description Free text */
@@ -6471,6 +6958,7 @@ export interface components {
             role?: components["schemas"]["Role"];
         };
         Device: {
+            uuid?: components["schemas"]["Uuid"];
             name: components["schemas"]["Name"];
             /** @description Free text */
             description?: string;
@@ -6516,6 +7004,7 @@ export interface components {
             providers?: components["schemas"]["Provider"][];
         };
         Provider: {
+            uuid?: components["schemas"]["Uuid"];
             name: components["schemas"]["Name"];
             /** @description Text on the sign-in button. Empty means the name */
             label?: string;
@@ -6698,6 +7187,7 @@ export interface components {
             identifyApps?: boolean;
         };
         Interface: {
+            uuid?: components["schemas"]["Uuid"];
             /** @description Port name as Debian reports it, also for a modem (such as wwan0), or a name you choose for a VLAN, bridge or PPPoE interface */
             name: string;
             /** @description Free text */
@@ -6844,6 +7334,7 @@ export interface components {
             peers?: components["schemas"]["WireguardPeer"][];
         };
         WireguardPeer: {
+            uuid?: components["schemas"]["Uuid"];
             name: components["schemas"]["Name"];
             /** @description Free text */
             description?: string;
@@ -6914,6 +7405,7 @@ export interface components {
             clients?: components["schemas"]["IpsecClient"][];
         };
         IpsecClient: {
+            uuid?: components["schemas"]["Uuid"];
             name: components["schemas"]["Name"];
             /** @description Free text */
             description?: string;
@@ -6930,6 +7422,7 @@ export interface components {
             password?: string;
         };
         Zone: {
+            uuid?: components["schemas"]["Uuid"];
             name: components["schemas"]["Name"];
             /** @description Free text */
             description?: string;
@@ -6944,6 +7437,7 @@ export interface components {
          *     dynamic objects change while the firewall runs, without a commit.
          */
         Address: {
+            uuid?: components["schemas"]["Uuid"];
             name: components["schemas"]["Name"];
             /** @description Free text */
             description?: string;
@@ -6990,6 +7484,7 @@ export interface components {
             refreshMinutes?: number;
         };
         Service: {
+            uuid?: components["schemas"]["Uuid"];
             name: components["schemas"]["Name"];
             /** @description Free text */
             description?: string;
@@ -7036,6 +7531,7 @@ export interface components {
          */
         Dscp: "cs0" | "cs1" | "cs2" | "cs3" | "cs4" | "cs5" | "cs6" | "cs7" | "af11" | "af12" | "af13" | "af21" | "af22" | "af23" | "af31" | "af32" | "af33" | "af41" | "af42" | "af43" | "ef";
         Tag: {
+            uuid?: components["schemas"]["Uuid"];
             name: components["schemas"]["Name"];
             /** @description Free text */
             description?: string;
@@ -7054,6 +7550,7 @@ export interface components {
             community?: string;
         };
         TagRule: {
+            uuid?: components["schemas"]["Uuid"];
             name: components["schemas"]["Name"];
             /** @description Free text */
             description?: string;
@@ -7076,6 +7573,7 @@ export interface components {
             tag: string;
         };
         Policy: {
+            uuid?: components["schemas"]["Uuid"];
             name: components["schemas"]["Name"];
             /** @description Free text */
             description?: string;
@@ -7240,6 +7738,7 @@ export interface components {
             ipv6?: boolean;
         };
         RuleSet: {
+            uuid?: components["schemas"]["Uuid"];
             name: components["schemas"]["Name"];
             /** @description Free text */
             description?: string;
@@ -7247,22 +7746,33 @@ export interface components {
             policies: components["schemas"]["Policy"][];
         };
         TimeRange: {
+            uuid?: components["schemas"]["Uuid"];
             name: components["schemas"]["Name"];
             /** @description Free text */
             description?: string;
-            /** @description Times of the week, in the time zone of the firewall. The range holds in each of them */
+            /** @description Times of the week or month, or dates, in the time zone of the firewall. The range holds in each of them */
             periods: components["schemas"]["TimePeriod"][];
         };
         TimePeriod: {
+            uuid?: components["schemas"]["Uuid"];
             name: components["schemas"]["Name"];
-            /** @description Days on which it starts. Empty means every day */
+            /** @description Days of the week on which it starts. Empty means every day */
             days?: ("monday" | "tuesday" | "wednesday" | "thursday" | "friday" | "saturday" | "sunday")[];
+            /** @description Which of these days of the week in a month, such as third with friday for every third Friday of the month. Empty means each of them */
+            weeks?: ("first" | "second" | "third" | "fourth" | "last")[];
+            /** @description Days of the month on which it starts, from 1 to 31, or last for the last one. A month without such a day is skipped. Empty means every day */
+            monthDays?: string[];
+            /** @description Only in these months. Empty means every month */
+            months?: ("january" | "february" | "march" | "april" | "may" | "june" | "july" | "august" | "september" | "october" | "november" | "december")[];
+            /** @description Only on these dates, such as 2027-03-19. Instead of days, weeks and months */
+            dates?: string[];
             /** @description Such as 08:00. Empty means midnight */
             start?: string;
             /** @description Such as 15:30. A time before the start is on the next day. Empty means midnight at the end of the day */
             end?: string;
         };
         Standard: {
+            uuid?: components["schemas"]["Uuid"];
             name: components["schemas"]["Name"];
             /** @description Free text */
             description?: string;
@@ -7286,6 +7796,7 @@ export interface components {
             logKeyword?: string;
         };
         ServerPool: {
+            uuid?: components["schemas"]["Uuid"];
             name: components["schemas"]["Name"];
             /** @description Free text */
             description?: string;
@@ -7309,6 +7820,7 @@ export interface components {
             healthSeconds?: number;
         };
         NetworkTranslation: {
+            uuid?: components["schemas"]["Uuid"];
             name: components["schemas"]["Name"];
             /** @description Free text */
             description?: string;
@@ -7333,6 +7845,7 @@ export interface components {
             outside: string;
         };
         SourceNat: {
+            uuid?: components["schemas"]["Uuid"];
             name: components["schemas"]["Name"];
             /** @description Free text */
             description?: string;
@@ -7371,6 +7884,7 @@ export interface components {
             outsidePrefix?: string;
         };
         DestinationNat: {
+            uuid?: components["schemas"]["Uuid"];
             name: components["schemas"]["Name"];
             /** @description Free text */
             description?: string;
@@ -7413,6 +7927,7 @@ export interface components {
             targetPort?: string;
         };
         Route: {
+            uuid?: components["schemas"]["Uuid"];
             /** @description Network, such as 10.20.0.0/16 or 0.0.0.0/0, or the name of an address object */
             destination: string;
             /** @description Send the traffic into this interface instead of to a gateway. For VPN, gre, ipip and sit tunnels */
@@ -7432,6 +7947,7 @@ export interface components {
             backupGateway?: string;
         };
         PolicyRoute: {
+            uuid?: components["schemas"]["Uuid"];
             name: components["schemas"]["Name"];
             /** @description Free text */
             description?: string;
@@ -7508,6 +8024,7 @@ export interface components {
             failures?: number;
         };
         SdwanLine: {
+            uuid?: components["schemas"]["Uuid"];
             name: components["schemas"]["Name"];
             /** @description Free text */
             description?: string;
@@ -7526,6 +8043,7 @@ export interface components {
             weight?: number;
         };
         SdwanQuality: {
+            uuid?: components["schemas"]["Uuid"];
             name: components["schemas"]["Name"];
             /** @description Free text */
             description?: string;
@@ -7537,6 +8055,7 @@ export interface components {
             lossPercent?: number;
         };
         SdwanSite: {
+            uuid?: components["schemas"]["Uuid"];
             name: components["schemas"]["Name"];
             /** @description Free text */
             description?: string;
@@ -7552,6 +8071,7 @@ export interface components {
             lines?: components["schemas"]["SdwanSiteLine"][];
         };
         SdwanSiteLine: {
+            uuid?: components["schemas"]["Uuid"];
             /** @description Number of the line, from 1 to 4 */
             number: string;
             /** @description Internet name or address where the site can be reached on this line. Empty if it has none of its own. Of two sites that connect, one needs an address */
@@ -7662,6 +8182,7 @@ export interface components {
             goodEnough: boolean;
         };
         Vrf: {
+            uuid?: components["schemas"]["Uuid"];
             /** @description Up to 15 letters, digits, dashes and underscores, starting with a letter */
             name: string;
             /** @description Free text */
@@ -7705,6 +8226,7 @@ export interface components {
             neighbors?: components["schemas"]["BgpNeighbor"][];
         };
         BgpNeighbor: {
+            uuid?: components["schemas"]["Uuid"];
             /** @description Address of the neighbor */
             address: string;
             /** @description Free text */
@@ -7761,6 +8283,7 @@ export interface components {
             areas?: components["schemas"]["OspfArea"][];
         };
         OspfInterface: {
+            uuid?: components["schemas"]["Uuid"];
             /** @description Interface */
             interface: string;
             /** @description Area, as a number or an address. 0 unless set */
@@ -7784,6 +8307,7 @@ export interface components {
             bfd?: boolean;
         };
         OspfArea: {
+            uuid?: components["schemas"]["Uuid"];
             /** @description Area, as a number or an address */
             area: string;
             /**
@@ -7814,6 +8338,7 @@ export interface components {
             interfaces?: components["schemas"]["IsisInterface"][];
         };
         IsisInterface: {
+            uuid?: components["schemas"]["Uuid"];
             /** @description Interface */
             interface: string;
             /** @description Announce the network of this interface without looking for neighbors */
@@ -7844,6 +8369,7 @@ export interface components {
             interfaces?: components["schemas"]["RipInterface"][];
         };
         RipInterface: {
+            uuid?: components["schemas"]["Uuid"];
             /** @description Interface */
             interface: string;
             /** @description Listen without announcing */
@@ -7855,6 +8381,7 @@ export interface components {
             password?: string;
         };
         Monitor: {
+            uuid?: components["schemas"]["Uuid"];
             name: components["schemas"]["Name"];
             /** @description Free text */
             description?: string;
@@ -7885,6 +8412,7 @@ export interface components {
             onUp?: string[];
         };
         Action: {
+            uuid?: components["schemas"]["Uuid"];
             name: components["schemas"]["Name"];
             /** @description Free text */
             description?: string;
@@ -7909,6 +8437,7 @@ export interface components {
             address?: string;
         };
         Schedule: {
+            uuid?: components["schemas"]["Uuid"];
             name: components["schemas"]["Name"];
             /** @description Free text */
             description?: string;
@@ -7918,6 +8447,8 @@ export interface components {
             days?: ("monday" | "tuesday" | "wednesday" | "thursday" | "friday" | "saturday" | "sunday")[];
             /** @description Local time of the firewall, such as 04:30 */
             time?: string;
+            /** @description Time ranges in which to run. Without a time or minutes, it runs once when one of them begins */
+            during?: string[];
             /** @description Run again and again, counted from midnight, instead of once at a time */
             everyMinutes?: number;
             /** @description Actions to run */
@@ -7944,6 +8475,7 @@ export interface components {
             error?: string;
         };
         Subnet: {
+            uuid?: components["schemas"]["Uuid"];
             name: components["schemas"]["Name"];
             /** @description Free text */
             description?: string;
@@ -7960,6 +8492,7 @@ export interface components {
             vrf?: string;
         };
         Allocation: {
+            uuid?: components["schemas"]["Uuid"];
             name: components["schemas"]["Name"];
             /** @description Free text */
             description?: string;
@@ -8075,6 +8608,7 @@ export interface components {
             warnings: string[];
         };
         DhcpServer: {
+            uuid?: components["schemas"]["Uuid"];
             /** @description Port to serve */
             interface: string;
             /**
@@ -8103,6 +8637,7 @@ export interface components {
             options?: components["schemas"]["DhcpOption"][];
         };
         DhcpOption: {
+            uuid?: components["schemas"]["Uuid"];
             /** @description Option number, such as 66 for a TFTP server or 42 for time servers */
             code: string;
             /**
@@ -8114,12 +8649,14 @@ export interface components {
             always?: boolean;
         };
         DhcpRelay: {
+            uuid?: components["schemas"]["Uuid"];
             /** @description Interface with the devices */
             interface: string;
             /** @description Addresses of the DHCP servers. An IPv6 address is a DHCPv6 server */
             servers?: string[];
         };
         Reservation: {
+            uuid?: components["schemas"]["Uuid"];
             /** @description Host name of the device */
             name: string;
             /**
@@ -8152,18 +8689,21 @@ export interface components {
             domains?: components["schemas"]["ForwardDomain"][];
         };
         EncryptedForwarder: {
+            uuid?: components["schemas"]["Uuid"];
             /** @description Name in the certificate of the server, such as dns.quad9.net */
             name: string;
             /** @description IP addresses of the server */
             addresses?: string[];
         };
         ForwardDomain: {
+            uuid?: components["schemas"]["Uuid"];
             /** @description Domain with everything below it, such as corp.example */
             name: string;
             /** @description IP addresses of the DNS servers that know it */
             servers?: string[];
         };
         DnsHost: {
+            uuid?: components["schemas"]["Uuid"];
             /** @description Host name, such as nas or nas.example.com, or *.example.com for every name below example.com */
             name: string;
             /**
@@ -8186,6 +8726,7 @@ export interface components {
             certificate?: string;
         };
         TimeSource: {
+            uuid?: components["schemas"]["Uuid"];
             name: components["schemas"]["Name"];
             /** @description Free text */
             description?: string;
@@ -8216,6 +8757,7 @@ export interface components {
             disabled?: boolean;
         };
         TimeKey: {
+            uuid?: components["schemas"]["Uuid"];
             /** @description Number of the key, from 1 to 65535. Both sides use the same */
             id: string;
             /**
@@ -8351,6 +8893,7 @@ export interface components {
             label: string;
         };
         Shaping: {
+            uuid?: components["schemas"]["Uuid"];
             /** @description Interface of the internet connection */
             interface: string;
             /**
@@ -8369,6 +8912,7 @@ export interface components {
             disabled?: boolean;
         };
         Bandwidth: {
+            uuid?: components["schemas"]["Uuid"];
             name: components["schemas"]["Name"];
             /** @description Free text */
             description?: string;
@@ -8406,6 +8950,7 @@ export interface components {
             droppedPackets: number;
         };
         DeviceLimit: {
+            uuid?: components["schemas"]["Uuid"];
             name: components["schemas"]["Name"];
             /** @description Free text */
             description?: string;
@@ -8672,6 +9217,7 @@ export interface components {
             kinds?: string[];
         };
         DynamicDns: {
+            uuid?: components["schemas"]["Uuid"];
             /** @description Name to keep up to date, such as home.example.com */
             hostname: string;
             /**
@@ -8758,6 +9304,7 @@ export interface components {
          */
         AlertKind: "link" | "fault" | "service" | "commit" | "sign-in" | "storage" | "hardware" | "monitor" | "schedule" | "power" | "time" | "mobile" | "threat" | "malware" | "attack" | "behaviour" | "quarantine" | "update" | "access" | "module" | "container" | "certificate" | "signatures" | "sdwan" | "cluster" | "firewall" | "shared-configuration" | "assistant" | "ssh-host-key" | "backup" | "device" | "line";
         AlertTarget: {
+            uuid?: components["schemas"]["Uuid"];
             name: components["schemas"]["Name"];
             /**
              * @description How to send the message. Email uses a mail server, microsoft365 and google the mail of your company
@@ -8770,6 +9317,8 @@ export interface components {
             type: "email" | "microsoft365" | "google" | "ntfy" | "telegram" | "pushover" | "whatsapp" | "sms" | "slack" | "teams" | "google-chat" | "discord" | "matrix" | "gotify" | "pagerduty" | "webhook";
             /** @description What to tell about. Empty means everything */
             events?: components["schemas"]["AlertKind"][];
+            /** @description Time ranges in which it gets messages. What happens at other times is not sent later, but stays in the list of events. Empty means always */
+            during?: string[];
             /** @description Only send what notification rules send here */
             rulesOnly?: boolean;
             /**
@@ -8818,6 +9367,7 @@ export interface components {
         };
         /** @description If this happens, then tell these. It looks at events of the firewall or at entries of the log */
         NotificationRule: {
+            uuid?: components["schemas"]["Uuid"];
             name: components["schemas"]["Name"];
             /** @description Turn off without deleting */
             disabled?: boolean;
@@ -8839,6 +9389,8 @@ export interface components {
             quietMinutes?: number;
             /** @description Alerts that get the message */
             to?: string[];
+            /** @description Time ranges in which the rule works. Empty means always */
+            during?: string[];
             /**
              * @description How much a phone draws attention. Low makes no sound. Empty means what fits the event
              * @enum {string}
@@ -8848,6 +9400,7 @@ export interface components {
             text?: string;
         };
         BackupPlace: {
+            uuid?: components["schemas"]["Uuid"];
             name: components["schemas"]["Name"];
             /**
              * @description How to reach it. Sftp is a NAS or server with SSH. Ftps is an FTP server with encryption, and ftp one
@@ -8957,6 +9510,7 @@ export interface components {
             publicKey: string;
         };
         InternetLine: {
+            uuid?: components["schemas"]["Uuid"];
             /** @description Interface of the internet connection */
             interface: string;
             /** @description Speed for receiving that the provider promises in Mbit/s */
@@ -8973,6 +9527,8 @@ export interface components {
             test: "never" | "daily" | "six-hourly" | "hourly";
             /** @description Local time of the first test of the day, such as 04:30. Empty means a time in the night that differs between firewalls */
             time?: string;
+            /** @description Time ranges in which to test by itself: when one begins, and then as often as test says while it lasts. Instead of a time */
+            during?: string[];
             /** @description Address of your own LibreSpeed server to test with. Empty means Cloudflare */
             server?: string;
             /** @description Address that is asked every 10 seconds, for the delay and outages. Empty means 9.9.9.9, and 1.1.1.1 when that one does not answer */
@@ -9321,6 +9877,7 @@ export interface components {
          */
         IpsMode: "detect" | "block" | "off";
         WebFilter: {
+            uuid?: components["schemas"]["Uuid"];
             name: components["schemas"]["Name"];
             /** @description Free text */
             description?: string;
@@ -9375,6 +9932,7 @@ export interface components {
             }[];
         };
         App: {
+            uuid?: components["schemas"]["Uuid"];
             name: components["schemas"]["Name"];
             /** @description Free text */
             description?: string;
@@ -9426,6 +9984,7 @@ export interface components {
             ports?: string[];
         };
         IpsSource: {
+            uuid?: components["schemas"]["Uuid"];
             name: components["schemas"]["Name"];
             /**
              * @description Address of a rules file for Suricata 8, or a .tar.gz with such files
@@ -9434,6 +9993,7 @@ export interface components {
             url: string;
         };
         IpsException: {
+            uuid?: components["schemas"]["Uuid"];
             /** @description Number of the signature */
             signature: string;
             /**
@@ -9545,7 +10105,7 @@ export interface components {
             /** @description What they are for, such as a room or an event */
             description?: string;
         };
-        /** @description DNS filtering for the zones with dns access. The screens of the filter change the same settings */
+        /** @description DNS filtering for the zones with dns access. The own screens of Nexora change the same settings */
         DnsFilter: {
             /** @description Filter names. While the filter is down, the firewall answers without it */
             enabled?: boolean;
@@ -9584,6 +10144,7 @@ export interface components {
             acceptTerms?: boolean;
         };
         DnsUpstream: {
+            uuid?: components["schemas"]["Uuid"];
             /** @description Name of this server */
             name: string;
             /**
@@ -9606,6 +10167,7 @@ export interface components {
             disabled?: boolean;
         };
         DnsForwardZone: {
+            uuid?: components["schemas"]["Uuid"];
             /** @description Domain, such as corp.example.com. Names below it count too */
             domain: string;
             /** @description IP addresses and ports of its servers, such as 10.0.0.53:53 */
@@ -9614,6 +10176,7 @@ export interface components {
             validate?: boolean;
         };
         DnsOption: {
+            uuid?: components["schemas"]["Uuid"];
             /** @description Name of the setting, such as resolver.cache_min_ttl */
             name: string;
             /**
@@ -9623,6 +10186,7 @@ export interface components {
             value: string;
         };
         DnsHosted: {
+            uuid?: components["schemas"]["Uuid"];
             /**
              * @description What it is and its name: zone/example.com, view/example.com/inside, catalog/example.com, rpz/example.com,
              *     key/example, trust-anchor/example.com/12345, no-validation/example.com or odoh. Response policy zones count in their order
@@ -9672,6 +10236,7 @@ export interface components {
             youtube?: "moderate" | "strict";
         };
         DnsCategory: {
+            uuid?: components["schemas"]["Uuid"];
             /** @description Kind of sites */
             name: string;
             /**
@@ -9684,6 +10249,7 @@ export interface components {
             sources?: string[];
         };
         DnsList: {
+            uuid?: components["schemas"]["Uuid"];
             /** @description Name of the list */
             name: string;
             /**
@@ -9703,6 +10269,7 @@ export interface components {
             disabled?: boolean;
         };
         DnsGroup: {
+            uuid?: components["schemas"]["Uuid"];
             /** @description Name of the group */
             name: string;
             /** @description Free text */
@@ -9718,6 +10285,7 @@ export interface components {
             safeSearch?: components["schemas"]["SafeSearch"];
         };
         DnsRewrite: {
+            uuid?: components["schemas"]["Uuid"];
             /** @description Name of this entry */
             name: string;
             /**
@@ -9742,6 +10310,7 @@ export interface components {
             group?: string;
         };
         Container: {
+            uuid?: components["schemas"]["Uuid"];
             /** @description Small letters, digits and dashes */
             name: string;
             /** @description Free text */
@@ -9763,7 +10332,7 @@ export interface components {
              */
             interface: string;
             /**
-             * @description Free IPv4 address in the network of the bridge
+             * @description IPv4 address in the network of the bridge, or the name of one in the address plan. With auto, the firewall puts a free one in its place at once, and notes it in the address plan
              * @default
              */
             address: string;
@@ -9775,12 +10344,35 @@ export interface components {
             volumes?: string[];
             /** @description Arguments for the program in the image */
             arguments?: string[];
-            /** @description Start only once this address and port answers, such as 192.168.50.11:5432. For a program that needs a database */
+            /** @description Start only once this address and port answers, such as 192.168.50.11:5432, or 127.0.0.1:5432 for a companion. For a program that needs a database */
             waitFor?: string;
+            /** @description More containers that run together with this one, such as its database. All of them make one pod: they share the address and reach each other at 127.0.0.1. They start first and stop last */
+            companions?: components["schemas"]["ContainerCompanion"][];
+            /** @description Most memory it may use. Empty means no limit */
+            memoryMb?: number;
+        };
+        ContainerCompanion: {
+            uuid?: components["schemas"]["Uuid"];
+            /** @description Small letters, digits and dashes, such as db */
+            name: string;
+            /**
+             * @description Image to run, such as docker.io/library/mongo:8.0.40
+             * @default
+             */
+            image: string;
+            /** @description Number of the user inside the container that runs the program. Empty means what the image says */
+            user?: number;
+            /** @description Settings for the program */
+            environment?: components["schemas"]["ContainerSetting"][];
+            /** @description Directory in the container that is kept on the firewall, such as /data/db */
+            volumes?: string[];
+            /** @description Arguments for the program in the image */
+            arguments?: string[];
             /** @description Most memory it may use. Empty means no limit */
             memoryMb?: number;
         };
         ContainerSetting: {
+            uuid?: components["schemas"]["Uuid"];
             /** @description Such as TZ */
             name: string;
             /**
@@ -9807,6 +10399,7 @@ export interface components {
             externalKey?: string;
         };
         DnsAccount: {
+            uuid?: components["schemas"]["Uuid"];
             name: components["schemas"]["Name"];
             /** @description Free text */
             description?: string;
@@ -9835,6 +10428,7 @@ export interface components {
             keyAlgorithm?: "hmac-sha256" | "hmac-sha512";
         };
         DnsAccountSetting: {
+            uuid?: components["schemas"]["Uuid"];
             /** @description Name of the setting */
             name: string;
             /** @description Its value, if it is not secret */
@@ -9846,6 +10440,7 @@ export interface components {
             secret?: string;
         };
         Certificate: {
+            uuid?: components["schemas"]["Uuid"];
             name: components["schemas"]["Name"];
             /** @description Free text */
             description?: string;
@@ -9872,6 +10467,7 @@ export interface components {
             key?: string;
         };
         PublishedService: {
+            uuid?: components["schemas"]["Uuid"];
             name: components["schemas"]["Name"];
             /** @description Free text */
             description?: string;
@@ -9966,6 +10562,7 @@ export interface components {
             exceptions?: components["schemas"]["WebFirewallRuleException"][];
         };
         WebFirewallProfile: {
+            uuid?: components["schemas"]["Uuid"];
             name: components["schemas"]["Name"];
             /** @description Free text */
             description?: string;
@@ -9978,6 +10575,7 @@ export interface components {
         };
         /** @description What to leave alone. Each setting makes the exception smaller, and at least one is needed */
         WebFirewallRuleException: {
+            uuid?: components["schemas"]["Uuid"];
             name: components["schemas"]["Name"];
             /** @description Number of the rule, from the log. Empty means every rule */
             rule?: number;
@@ -9987,6 +10585,7 @@ export interface components {
             path?: string;
         };
         PublishedServer: {
+            uuid?: components["schemas"]["Uuid"];
             name: components["schemas"]["Name"];
             /**
              * @description Address or host name of the server. An address object adds a server for each of its addresses
@@ -10017,6 +10616,7 @@ export interface components {
         /** @enum {string} */
         LogKind: "policy" | "ips" | "threat" | "web" | "malware" | "system" | "audit" | "connection";
         LogServer: {
+            uuid?: components["schemas"]["Uuid"];
             name: components["schemas"]["Name"];
             /** @description Free text */
             description?: string;
@@ -10056,6 +10656,7 @@ export interface components {
             kinds?: components["schemas"]["LogKind"][];
         };
         FlowCollector: {
+            uuid?: components["schemas"]["Uuid"];
             name: components["schemas"]["Name"];
             /** @description Free text */
             description?: string;
@@ -10110,6 +10711,7 @@ export interface components {
             contact?: string;
         };
         SnmpUser: {
+            uuid?: components["schemas"]["Uuid"];
             name: components["schemas"]["Name"];
             /**
              * Format: password
@@ -10826,6 +11428,31 @@ export interface operations {
         requestBody: {
             content: {
                 "application/json": components["schemas"]["RenameRequest"];
+            };
+        };
+        responses: {
+            /** @description Stored draft */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Draft"];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    replaceEntry: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ReplaceRequest"];
             };
         };
         responses: {
@@ -13642,6 +14269,31 @@ export interface operations {
             default: components["responses"]["Error"];
         };
     };
+    applyKubernetesFile: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["KubernetesFile"];
+            };
+        };
+        responses: {
+            /** @description The draft with what the file describes */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["KubernetesResult"];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
     removeInstalledApp: {
         parameters: {
             query?: never;
@@ -13793,6 +14445,205 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["DnsFilterStatus"];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    getDnsActivity: {
+        parameters: {
+            query?: {
+                /** @description How far back, an hour unless you say otherwise */
+                range?: components["schemas"]["DnsRange"];
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Answer */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DnsActivity"];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    getDnsQuestions: {
+        parameters: {
+            query?: {
+                /** @description Only questions of this address */
+                device?: string;
+                /** @description Only names with this in them */
+                name?: string;
+                /** @description Only questions that ended like this */
+                result?: components["schemas"]["DnsResult"];
+                /** @description Only what this category blocked */
+                category?: string;
+                /** @description How far back, a day unless you say otherwise */
+                range?: components["schemas"]["DnsRange"];
+                limit?: number;
+                /** @description For the next page, what the answer before gave as next */
+                after?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Answer */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DnsQuestions"];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    getDnsLists: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Answer */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DnsListsStatus"];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    refreshDnsList: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Name of a list of your own, or of a list in a category */
+                name: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Downloaded */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    getDnsZones: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Answer */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DnsZonesStatus"];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    runDnsZoneAction: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Such as example.com, or a list of blocked names that comes as a zone */
+                name: string;
+                /**
+                 * @description refresh gets a zone from its other server. renew-key starts with a new key for the records, and
+                 *     renew-main-key with a new one that the domain above has to know. main-key-known says that the
+                 *     domain above has the DS record of the new main key
+                 */
+                action: "refresh" | "renew-key" | "renew-main-key" | "main-key-known";
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Started */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    getAiUsage: {
+        parameters: {
+            query?: {
+                /** @description How far back, a day unless you say otherwise */
+                range?: components["schemas"]["HistoryRange"];
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Answer */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AiUsage"];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    getAiProviderModels: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Name of the provider */
+                name: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Names of the models */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": string[];
                 };
             };
             default: components["responses"]["Error"];

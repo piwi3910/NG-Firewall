@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""A small stand-in for Fast LLM Proxy, the AI gateway: its settings, screens and
+"""A small stand-in for Fast LLM Proxy, the AI gateway: its settings, usage and
 chat requests. Usage: llm.py SECRETS-FILE [ADDRESS CERTIFICATES]
 
 The address is where all services are that requests were on their way to.
@@ -80,16 +80,22 @@ class Models(Base):
 class Admin(Base):
     def do_GET(self):
         who = signed(self.headers.get("x-fastllm-admin"))
-        if self.path.startswith("/?"):
-            self.answer(200, b"<title>FastLLM</title>", "text/html")
-        elif self.path == "/healthz":
+        path, _, query = self.path.partition("?")
+        if self.path == "/healthz":
             self.answer(200, {})
         elif not who or "user" not in who:
             self.error(401, "sign in")
         elif self.path == "/admin/settings":
             self.answer(200, {"digest": digest})
-        elif self.path == "/admin/config":
-            self.answer(200, {"you": who["user"]})
+        elif path == "/admin/timeseries":
+            n = sum(map(len, seen.values()))
+            self.answer(200, [{"at": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()), "requests": n, "prompt_tokens": 3 * n, "completion_tokens": 4 * n, "unpriced_requests": n}])
+        elif path == "/admin/usage":
+            self.answer(200, [{"key": k, "requests": len(v), "prompt_tokens": 3 * len(v), "completion_tokens": 4 * len(v)} for k, v in seen.items()] if "group_by=principal" in query else [])
+        elif path == "/admin/budgets":
+            self.answer(200, [])
+        elif path == "/admin/providers":
+            self.answer(200, [{"id": p["name"], "name": p["name"]} for p in settings["providers"]])
         else:
             self.error(404, "no")
 

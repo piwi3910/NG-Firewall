@@ -454,13 +454,31 @@ paths:
       tags: [configuration]
       summary: Give an entry of the draft another name, also everywhere it is used
       description: |
-        Send the revision you read, as for replacing the draft. Entries keep their secrets. What a
-        dynamic object holds while the firewall runs does not move to the new name.
+        Send the revision you read, as for replacing the draft. Entries keep their secrets. Replacing
+        the draft does the same when an entry has its `uuid` and another name.
       requestBody:
         required: true
         content:
           application/json:
             schema: { $ref: '#/components/schemas/RenameRequest' }
+      responses:
+        '200':
+          description: Stored draft
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Draft' }
+        default: { $ref: '#/components/responses/Error' }
+  /config/draft/replace:
+    post:
+      operationId: replaceEntry
+      tags: [configuration]
+      summary: Delete an entry of the draft, and use another one wherever it was used
+      description: Send the revision you read, as for replacing the draft. Both entries are in the same list.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/ReplaceRequest' }
       responses:
         '200':
           description: Stored draft
@@ -2346,6 +2364,29 @@ paths:
             application/json:
               schema: { $ref: '#/components/schemas/InstalledApp' }
         default: { $ref: '#/components/responses/Error' }
+  /kubernetes-files:
+    post:
+      operationId: applyKubernetesFile
+      tags: [configuration]
+      summary: Put what a Kubernetes file describes in the draft
+      description: |
+        Translates Deployment, StatefulSet, DaemonSet, Pod, Service, Ingress, ConfigMap, Secret and
+        PersistentVolumeClaim into containers, server pools, policies and DNS names. A Service of the
+        type LoadBalancer uses the load balancer of the firewall, and an Ingress its reverse proxy.
+        The same file again changes what it made before. Nothing is changed when the file asks for
+        something that is not possible here.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/KubernetesFile' }
+      responses:
+        '200':
+          description: The draft with what the file describes
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/KubernetesResult' }
+        default: { $ref: '#/components/responses/Error' }
   /installed-apps/{name}:
     delete:
       operationId: removeInstalledApp
@@ -2441,6 +2482,121 @@ paths:
           content:
             application/json:
               schema: { $ref: '#/components/schemas/DnsFilterStatus' }
+        default: { $ref: '#/components/responses/Error' }
+  /status/dns-filter/activity:
+    get:
+      operationId: getDnsActivity
+      tags: [status]
+      summary: How many names devices asked for, what was blocked, and who asked most
+      parameters:
+        - { name: range, in: query, description: 'How far back, an hour unless you say otherwise', schema: { $ref: '#/components/schemas/DnsRange' } }
+      responses:
+        '200':
+          description: Answer
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/DnsActivity' }
+        default: { $ref: '#/components/responses/Error' }
+  /status/dns-filter/questions:
+    get:
+      operationId: getDnsQuestions
+      tags: [status]
+      summary: Names that devices asked for, the newest first
+      parameters:
+        - { name: device, in: query, schema: { type: string }, description: Only questions of this address }
+        - { name: name, in: query, schema: { type: string, maxLength: 255 }, description: Only names with this in them }
+        - { name: result, in: query, schema: { $ref: '#/components/schemas/DnsResult' }, description: Only questions that ended like this }
+        - { name: category, in: query, schema: { type: string }, description: Only what this category blocked }
+        - { name: range, in: query, description: 'How far back, a day unless you say otherwise', schema: { $ref: '#/components/schemas/DnsRange' } }
+        - { name: limit, in: query, schema: { type: integer, minimum: 1, maximum: 500, default: 100 } }
+        - { name: after, in: query, schema: { type: string, maxLength: 4096 }, description: 'For the next page, what the answer before gave as next' }
+      responses:
+        '200':
+          description: Answer
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/DnsQuestions' }
+        default: { $ref: '#/components/responses/Error' }
+  /status/dns-filter/lists:
+    get:
+      operationId: getDnsLists
+      tags: [status]
+      summary: Categories of the DNS filter with their lists, and how the download of each list went
+      responses:
+        '200':
+          description: Answer
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/DnsListsStatus' }
+        default: { $ref: '#/components/responses/Error' }
+  /status/dns-filter/lists/{name}/refresh:
+    post:
+      operationId: refreshDnsList
+      tags: [status]
+      summary: Download a list of the DNS filter now
+      parameters:
+        - { name: name, in: path, required: true, schema: { type: string }, description: 'Name of a list of your own, or of a list in a category' }
+      responses:
+        '204': { description: Downloaded }
+        default: { $ref: '#/components/responses/Error' }
+  /status/dns-filter/zones:
+    get:
+      operationId: getDnsZones
+      tags: [status]
+      summary: How the zones are that the DNS filter answers for
+      responses:
+        '200':
+          description: Answer
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/DnsZonesStatus' }
+        default: { $ref: '#/components/responses/Error' }
+  /status/dns-filter/zones/{name}/{action}:
+    post:
+      operationId: runDnsZoneAction
+      tags: [status]
+      summary: Do something with a zone now
+      parameters:
+        - { name: name, in: path, required: true, schema: { type: string }, description: 'Such as example.com, or a list of blocked names that comes as a zone' }
+        - name: action
+          in: path
+          required: true
+          description: |
+            refresh gets a zone from its other server. renew-key starts with a new key for the records, and
+            renew-main-key with a new one that the domain above has to know. main-key-known says that the
+            domain above has the DS record of the new main key
+          schema: { type: string, enum: [refresh, renew-key, renew-main-key, main-key-known] }
+      responses:
+        '204': { description: Started }
+        default: { $ref: '#/components/responses/Error' }
+  /status/ai-gateway/usage:
+    get:
+      operationId: getAiUsage
+      tags: [status]
+      summary: What the AI gateway was used for, by whom and what it cost
+      parameters:
+        - { name: range, in: query, description: 'How far back, a day unless you say otherwise', schema: { $ref: '#/components/schemas/HistoryRange' } }
+      responses:
+        '200':
+          description: Answer
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/AiUsage' }
+        default: { $ref: '#/components/responses/Error' }
+  /status/ai-gateway/providers/{name}/models:
+    get:
+      operationId: getAiProviderModels
+      tags: [status]
+      summary: Models that a server of your own offers
+      description: The running configuration must have the provider. Services on the internet only tell this to who has a key, so it works for servers that need none.
+      parameters:
+        - { name: name, in: path, required: true, schema: { type: string }, description: Name of the provider }
+      responses:
+        '200':
+          description: Names of the models
+          content:
+            application/json:
+              schema: { type: array, items: { type: string } }
         default: { $ref: '#/components/responses/Error' }
   /status/visitors:
     get:
@@ -3195,6 +3351,7 @@ components:
       type: object
       required: [name, type, address]
       properties:
+        uuid: { $ref: '#/components/schemas/Uuid' }
         name: { $ref: '#/components/schemas/Name' }
         description: { type: string, description: Free text }
         type:
@@ -3410,6 +3567,15 @@ components:
         from: { type: string }
         to: { type: string }
         shared: { type: string, description: Do it in this configuration for several firewalls }
+    ReplaceRequest:
+      type: object
+      required: [revision, collection, name, with]
+      properties:
+        revision: { type: integer }
+        collection: { type: string, description: 'Such as addresses or sdwan.sites' }
+        name: { type: string, description: The entry to delete }
+        with: { type: string, description: The entry to use instead }
+        shared: { type: string, description: Do it in this configuration for several firewalls }
     Reference:
       type: object
       required: [path]
@@ -3419,7 +3585,7 @@ components:
       type: object
       required: [kind, path]
       properties:
-        kind: { type: string, enum: [added, removed, changed, moved] }
+        kind: { type: string, enum: [added, removed, changed, moved, renamed], description: 'With renamed, before and after are the names, and what follows from the new name is not listed' }
         path:
           type: array
           items: { type: string }
@@ -4076,6 +4242,7 @@ components:
       type: object
       required: [finding]
       properties:
+        uuid: { $ref: '#/components/schemas/Uuid' }
         finding: { type: string, description: 'Finding as show security-check names it, such as unused/old-camera' }
         reason: { type: string, description: Why it is fine }
     SecurityReport:
@@ -4156,6 +4323,7 @@ components:
         noSites: { type: boolean, x-cli-name: no-sites, description: Do not remember which websites and servers were used. Apps still show }
         email: { type: string, x-ref: [alerts], description: 'Channel for email whose recipients get the report, from the notifications. Empty sends none' }
         every: { type: string, enum: [day, week, month], description: How often to send the report. Empty means every week }
+        during: { type: array, x-ref: [timeRanges], description: 'Time ranges that say when to send the report: each time one of them begins. It is then about the last day, week or month, as every says', items: { type: string } }
     Measurements:
       type: object
       required: [from, stepSeconds, interfaces, machine, log]
@@ -4660,6 +4828,19 @@ components:
         app: { type: string, description: App of the catalogue that it belongs to }
         web: { type: string, description: Where to open the app }
         newer: { type: string, description: Newer version in the catalogue }
+        companions:
+          type: array
+          description: The containers that run together with it
+          items: { $ref: '#/components/schemas/CompanionStatus' }
+    CompanionStatus:
+      type: object
+      required: [name, state, image]
+      properties:
+        name: { type: string }
+        image: { type: string }
+        state: { $ref: '#/components/schemas/ModuleState' }
+        message: { type: string }
+        restarts: { type: integer }
     ContainerData:
       type: object
       required: [name, bytes, inUse]
@@ -4726,7 +4907,39 @@ components:
         settings:
           type: array
           items: { $ref: '#/components/schemas/ContainerSetting' }
+        publish: { $ref: '#/components/schemas/PublishRequest' }
         acceptTerms: { type: boolean, description: The person accepts the terms that the app lists }
+    PublishRequest:
+      type: object
+      required: [hostName, from]
+      description: 'Offer the web page of the app through the reverse proxy of the firewall. That adds a server pool, a policy for each zone and, for zones inside, an address and a name in DNS'
+      properties:
+        hostName: { type: string, description: 'Name to open it with, such as wifi.example.com' }
+        certificate: { type: string, description: 'Certificate to show. Empty means http, without encryption' }
+        from:
+          type: array
+          description: Zones whose devices may open it
+          items: { type: string }
+    KubernetesFile:
+      type: object
+      required: [text]
+      properties:
+        text: { type: string, maxLength: 1000000, description: 'The file, in YAML. It can have several parts with --- between them' }
+        interface: { type: string, description: Bridge for its containers. Empty means the network for apps }
+        from:
+          type: array
+          description: 'Zones whose devices may use what it offers, which is each Service of the type LoadBalancer and each Ingress'
+          items: { type: string }
+        certificate: { type: string, description: 'Certificate for every Ingress. Empty means the one with its name, if there is one' }
+        remove: { type: boolean, description: Take what the file made out of the draft instead. The data of its containers stays }
+    KubernetesResult:
+      type: object
+      required: [draft, containers, offered, notes]
+      properties:
+        draft: { $ref: '#/components/schemas/Draft' }
+        containers: { type: array, items: { type: string } }
+        offered: { type: array, items: { type: string }, description: 'Where to reach it, such as https://wiki.example.com or 192.168.50.12:5432 (tcp)' }
+        notes: { type: array, items: { type: string }, description: 'What is different from other Kubernetes systems, and what to do next' }
     InstalledApp:
       type: object
       required: [draft, name, address, notes]
@@ -4796,13 +5009,169 @@ components:
           type: array
           items: { type: string }
         stoppedUntil: { type: string, format: date-time, description: Nobody gets an answer about the domain until then }
+    DnsRange:
+      type: string
+      enum: [hour, day, week]
+    DnsResult:
+      type: string
+      enum: [answered, blocked, changed, failed]
+      description: changed means that the filter gave another answer than the real one. failed means that there was no answer
+    Counted:
+      type: object
+      required: [key, count]
+      properties:
+        key: { type: string }
+        name: { type: string, description: 'Name for people, if it has one' }
+        count: { type: integer, format: int64 }
+    DnsActivity:
+      type: object
+      required: [from, stepSeconds, questions, blocked, cached, milliseconds, totalQuestions, totalBlocked, names, blockedNames, devices, categories]
+      properties:
+        from: { type: string, format: date-time, description: Time of the first value }
+        stepSeconds: { type: integer, description: Time between two values }
+        questions: { type: array, items: { type: number, format: double }, description: Questions in each step }
+        blocked: { type: array, items: { type: number, format: double }, description: Blocked ones among them }
+        cached: { type: array, items: { type: number, format: double }, description: 'Share that was answered from memory, from 0 to 1. -1 where nobody asked' }
+        milliseconds: { type: array, items: { type: number, format: double }, description: 'Time until half of the answers were there. -1 where nobody asked' }
+        totalQuestions: { type: integer, format: int64 }
+        totalBlocked: { type: integer, format: int64 }
+        names: { type: array, items: { $ref: '#/components/schemas/Counted' }, description: Names that were asked for most }
+        blockedNames: { type: array, items: { $ref: '#/components/schemas/Counted' } }
+        devices: { type: array, items: { $ref: '#/components/schemas/Counted' }, description: Devices that asked most }
+        categories: { type: array, items: { $ref: '#/components/schemas/Counted' }, description: Categories that blocked most }
+    DnsQuestion:
+      type: object
+      required: [time, device, name, type, result, code, cached, milliseconds]
+      properties:
+        time: { type: string, format: date-time }
+        device: { type: string, description: Its address }
+        deviceName: { type: string }
+        name: { type: string, description: Name it asked for }
+        type: { type: string, description: 'Kind of record, such as A or AAAA' }
+        result: { $ref: '#/components/schemas/DnsResult' }
+        code: { type: string, description: 'Code of the answer, such as NOERROR' }
+        cached: { type: boolean, description: Whether the answer was in memory }
+        milliseconds: { type: number, format: double }
+        by: { type: string, description: 'What decided, such as the name of a list or of a zone' }
+        category: { type: string }
+        group: { type: string, description: The group of the device }
+        rule: { type: string, description: The name on the list }
+        server: { type: string, description: Server that answered }
+    DnsQuestions:
+      type: object
+      required: [questions]
+      properties:
+        questions: { type: array, items: { $ref: '#/components/schemas/DnsQuestion' } }
+        next: { type: string, description: 'For the next page. Missing at the end' }
+    DnsListStatus:
+      type: object
+      required: [name, title, used, entries]
+      properties:
+        name: { type: string, description: 'Its name, which the sources of a category take too' }
+        title: { type: string }
+        used: { type: boolean }
+        entries: { type: integer, description: Names on it }
+        updated: { type: string, format: date-time, description: Last download that worked }
+        error: { type: string, description: What went wrong with the last download }
+        url: { type: string }
+        license: { type: string }
+        licenseUrl: { type: string }
+        credit: { type: string }
+        notCommercial: { type: boolean, description: Only free for non-commercial use }
+        notice: { type: string }
+    DnsCategoryStatus:
+      type: object
+      required: [name, title, description, lists]
+      properties:
+        name: { type: string }
+        title: { type: string }
+        description: { type: string }
+        lists: { type: array, items: { $ref: '#/components/schemas/DnsListStatus' } }
+    DnsListsStatus:
+      type: object
+      required: [categories, lists]
+      properties:
+        categories: { type: array, items: { $ref: '#/components/schemas/DnsCategoryStatus' } }
+        lists: { type: array, items: { $ref: '#/components/schemas/DnsListStatus' }, description: Lists of your own }
+    DnsZoneKey:
+      type: object
+      required: [tag, main, state, waiting]
+      properties:
+        tag: { type: integer, description: Number of the key }
+        main: { type: boolean, description: Whether the domain above has to know it }
+        state: { type: string, description: 'published, active, retired or removed' }
+        waiting: { type: boolean, description: Whether it waits until the domain above knows it }
+    DnsZoneStatus:
+      type: object
+      required: [name, kind]
+      properties:
+        name: { type: string }
+        view: { type: string, description: 'Name of the view, if it is one' }
+        kind:
+          type: string
+          enum: [primary, secondary, block-list, catalog]
+        serial: { type: integer, format: int64 }
+        signed: { type: boolean }
+        ds: { type: array, items: { type: string }, description: Records that the domain above needs for the signatures }
+        keys: { type: array, items: { $ref: '#/components/schemas/DnsZoneKey' } }
+        records: { type: integer, format: int64, description: Names in a block list }
+        hits: { type: integer, format: int64, description: Questions that a block list answered }
+        members: { type: array, items: { type: string }, description: Zones in a catalog }
+        updated: { type: string, format: date-time, description: Last time it came from its other server }
+        expired: { type: boolean, description: 'Whether it is too old, so that nobody gets an answer from it' }
+        waiting: { type: boolean, description: A view that is not served yet }
+        error: { type: string }
+    DnsZonesStatus:
+      type: object
+      required: [zones]
+      properties:
+        zones: { type: array, items: { $ref: '#/components/schemas/DnsZoneStatus' } }
+    AiUsed:
+      type: object
+      required: [key, requests, inputTokens, outputTokens, dollars]
+      properties:
+        key: { type: string }
+        requests: { type: integer, format: int64 }
+        inputTokens: { type: integer, format: int64 }
+        outputTokens: { type: integer, format: int64 }
+        dollars: { type: number, format: double, description: Without requests whose price is not known }
+    AiBudgetStatus:
+      type: object
+      required: [profile, since, tokensUsed, dollarsUsed]
+      properties:
+        profile: { type: string }
+        since: { type: string, format: date-time, description: Start of this period }
+        tokens: { type: integer, format: int64, description: Most tokens }
+        tokensUsed: { type: integer, format: int64 }
+        dollars: { type: number, format: double, description: Most US dollars }
+        dollarsUsed: { type: number, format: double }
+    AiUsage:
+      type: object
+      required: [from, stepSeconds, requests, failed, refused, tokens, dollars, milliseconds, total, totalFailed, totalRefused, unpriced, models, profiles, people, budgets]
+      properties:
+        from: { type: string, format: date-time, description: Time of the first value }
+        stepSeconds: { type: integer }
+        requests: { type: array, items: { type: number, format: double }, description: Requests that got an answer in each step }
+        failed: { type: array, items: { type: number, format: double }, description: Requests that a service could not answer }
+        refused: { type: array, items: { type: number, format: double }, description: 'Requests over a limit, or that no profile allows' }
+        tokens: { type: array, items: { type: number, format: double } }
+        dollars: { type: array, items: { type: number, format: double } }
+        milliseconds: { type: array, items: { type: number, format: double }, description: 'Time until half of the answers were complete. -1 where there were none' }
+        total: { $ref: '#/components/schemas/AiUsed' }
+        totalFailed: { type: integer, format: int64 }
+        totalRefused: { type: integer, format: int64 }
+        unpriced: { type: integer, format: int64, description: Requests whose price is not known }
+        models: { type: array, items: { $ref: '#/components/schemas/AiUsed' } }
+        profiles: { type: array, items: { $ref: '#/components/schemas/AiUsed' } }
+        people: { type: array, items: { $ref: '#/components/schemas/AiUsed' }, description: People and devices }
+        budgets: { type: array, items: { $ref: '#/components/schemas/AiBudgetStatus' } }
     DnsFilterStatus:
       type: object
       required: [enabled, filtering, screens]
       properties:
         enabled: { type: boolean, description: Whether the running configuration filters }
         filtering: { type: boolean, description: 'Whether names are filtered now. Otherwise the firewall answers without a filter' }
-        screens: { type: boolean, description: Whether the screens of the filter answer }
+        screens: { type: boolean, description: Whether the own screens of Nexora answer, at /dns-filter/ }
         settled: { type: boolean, description: Whether the filter uses the settings of the running configuration }
         error: { type: string, description: What is wrong }
     AiGatewayStatus:
@@ -4957,6 +5326,13 @@ components:
         password: { type: string }
 
     # ---- Configuration ----
+    Uuid:
+      type: string
+      pattern: '^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$'
+      description: |
+        What an entry is recognised by, whatever its name is. The firewall gives it out. An entry that
+        comes back with the same uuid and another name was renamed, and everything that names it follows.
+        Leave it out for a new entry.
     Name:
       type: string
       description: Letters, digits, dash and underscore, starting with a letter
@@ -5109,6 +5485,7 @@ components:
             as 3.0.0, security only releases with security fixes for the version in use, such as 2.1.4 for 2.1.3,
             and nightly also what was built last night. Empty means releases
         checkTime: { type: string, x-cli-name: check-time, description: 'When to look, in the local time of the firewall, such as 02:00. Empty means once a day at no fixed time' }
+        checkDuring: { type: array, x-ref: [timeRanges], x-cli-name: check-during, description: 'Time ranges in which to look, once when one begins and once a day while it lasts. Instead of a time and days', items: { type: string } }
         checkDays:
           type: array
           x-cli-name: check-day
@@ -5124,6 +5501,7 @@ components:
             Debian once they have waited for 30 days, or 7 days with security fixes.
             Empty means that you are only told
         installTime: { type: string, x-cli-name: install-time, description: 'When to install by itself, in the local time of the firewall, such as 03:30' }
+        installDuring: { type: array, x-ref: [timeRanges], x-cli-name: install-during, description: 'Time ranges in which to install by itself, such as every third Friday night. Work begins only while one of them holds. Instead of a time and days', items: { type: string } }
         installDays:
           type: array
           x-cli-name: install-day
@@ -5494,6 +5872,7 @@ components:
       type: object
       required: [name]
       properties:
+        uuid: { $ref: '#/components/schemas/Uuid' }
         name: { $ref: '#/components/schemas/Name' }
         key: { type: string, description: Fingerprint that the firewall proves to have. Set when it joins }
         interfaces:
@@ -5603,6 +5982,7 @@ components:
       type: object
       required: [name]
       properties:
+        uuid: { $ref: '#/components/schemas/Uuid' }
         name: { $ref: '#/components/schemas/Name' }
         description: { type: string, description: Free text }
         disabled: { type: boolean, description: Do not talk to this firewall. It keeps working with what it has }
@@ -5611,6 +5991,7 @@ components:
       type: object
       required: [name]
       properties:
+        uuid: { $ref: '#/components/schemas/Uuid' }
         name: { $ref: '#/components/schemas/Name' }
         description: { type: string, description: Free text }
         disabled: { type: boolean, description: Take this away from the firewalls }
@@ -5738,6 +6119,7 @@ components:
       type: object
       required: [name]
       properties:
+        uuid: { $ref: '#/components/schemas/Uuid' }
         name: { type: string, description: 'Name to sign in with. Letters, digits, dot, dash, underscore and @' }
         description: { type: string, description: Free text }
         disabled: { type: boolean, description: Refuse this user everywhere }
@@ -5774,6 +6156,7 @@ components:
       type: object
       required: [name, key]
       properties:
+        uuid: { $ref: '#/components/schemas/Uuid' }
         name: { type: string, description: 'Name of the key, such as laptop' }
         key: { type: string, default: '', description: 'Public key on one line, such as "ssh-ed25519 AAAA..."' }
     Bastion:
@@ -5948,6 +6331,7 @@ components:
       type: object
       required: [name, type]
       properties:
+        uuid: { $ref: '#/components/schemas/Uuid' }
         name: { $ref: '#/components/schemas/Name' }
         description: { type: string, description: Free text }
         type:
@@ -5961,6 +6345,7 @@ components:
       type: object
       required: [name]
       properties:
+        uuid: { $ref: '#/components/schemas/Uuid' }
         name: { type: string, description: 'Name that programs ask for, such as claude-sonnet-5-6 or fast' }
         description: { type: string, description: Free text }
         targets:
@@ -5972,6 +6357,7 @@ components:
       type: object
       required: [name]
       properties:
+        uuid: { $ref: '#/components/schemas/Uuid' }
         name: { $ref: '#/components/schemas/Name' }
         description: { type: string, description: Free text }
         disabled: { type: boolean, description: Skip this profile }
@@ -6028,6 +6414,7 @@ components:
       type: object
       required: [name, address]
       properties:
+        uuid: { $ref: '#/components/schemas/Uuid' }
         name: { $ref: '#/components/schemas/Name' }
         description: { type: string, description: Free text }
         address: { type: string, x-ref: [addresses], x-object: network, default: '', description: 'IP address of the access point or switch, or a network with several, such as 192.168.1.0/28' }
@@ -6036,6 +6423,7 @@ components:
       type: object
       required: [name]
       properties:
+        uuid: { $ref: '#/components/schemas/Uuid' }
         name: { type: string, description: 'Name to join with. Letters, digits, dot, dash, underscore and @' }
         description: { type: string, description: Free text }
         disabled: { type: boolean, description: Refuse this account without deleting it }
@@ -6047,6 +6435,7 @@ components:
       type: object
       required: [name, address]
       properties:
+        uuid: { $ref: '#/components/schemas/Uuid' }
         name: { $ref: '#/components/schemas/Name' }
         description: { type: string, description: Free text. Users see it when they choose a server }
         disabled: { type: boolean, description: Refuse connections to this server }
@@ -6067,6 +6456,7 @@ components:
       type: object
       required: [name]
       properties:
+        uuid: { $ref: '#/components/schemas/Uuid' }
         name: { type: string, description: Name of the token }
         hash: { type: string, format: password, description: Hash of the token }
         role: { $ref: '#/components/schemas/Role' }
@@ -6075,6 +6465,7 @@ components:
       type: object
       required: [name]
       properties:
+        uuid: { $ref: '#/components/schemas/Uuid' }
         name: { type: string, description: 'Letters, digits, dot, dash, underscore and @' }
         description: { type: string, description: Free text }
         members:
@@ -6092,6 +6483,7 @@ components:
       type: object
       required: [name]
       properties:
+        uuid: { $ref: '#/components/schemas/Uuid' }
         name: { $ref: '#/components/schemas/Name' }
         description: { type: string, description: Free text }
         user: { type: string, x-ref: [users], description: User the device belongs to }
@@ -6151,6 +6543,7 @@ components:
       type: object
       required: [name, type]
       properties:
+        uuid: { $ref: '#/components/schemas/Uuid' }
         name: { $ref: '#/components/schemas/Name' }
         label: { type: string, description: Text on the sign-in button. Empty means the name }
         disabled: { type: boolean, description: Do not offer this service }
@@ -6314,6 +6707,7 @@ components:
       type: object
       required: [name, type, mode]
       properties:
+        uuid: { $ref: '#/components/schemas/Uuid' }
         name: { type: string, description: 'Port name as Debian reports it, also for a modem (such as wwan0), or a name you choose for a VLAN, bridge or PPPoE interface' }
         description: { type: string, description: Free text }
         type:
@@ -6474,6 +6868,7 @@ components:
       type: object
       required: [name, publicKey]
       properties:
+        uuid: { $ref: '#/components/schemas/Uuid' }
         name: { $ref: '#/components/schemas/Name' }
         description: { type: string, description: Free text }
         disabled: { type: boolean, description: Refuse this peer without deleting it }
@@ -6535,6 +6930,7 @@ components:
       type: object
       required: [name]
       properties:
+        uuid: { $ref: '#/components/schemas/Uuid' }
         name: { $ref: '#/components/schemas/Name' }
         description: { type: string, description: Free text }
         disabled: { type: boolean, description: Refuse this client without deleting it }
@@ -6545,6 +6941,7 @@ components:
       type: object
       required: [name, interfaces]
       properties:
+        uuid: { $ref: '#/components/schemas/Uuid' }
         name: { $ref: '#/components/schemas/Name' }
         description: { type: string, description: Free text }
         interfaces:
@@ -6565,6 +6962,7 @@ components:
         dynamic objects change while the firewall runs, without a commit.
       required: [name, type]
       properties:
+        uuid: { $ref: '#/components/schemas/Uuid' }
         name: { $ref: '#/components/schemas/Name' }
         description: { type: string, description: Free text }
         type:
@@ -6644,6 +7042,7 @@ components:
       type: object
       required: [name, protocol]
       properties:
+        uuid: { $ref: '#/components/schemas/Uuid' }
         name: { $ref: '#/components/schemas/Name' }
         description: { type: string, description: Free text }
         protocol:
@@ -6701,6 +7100,7 @@ components:
       type: object
       required: [name, number]
       properties:
+        uuid: { $ref: '#/components/schemas/Uuid' }
         name: { $ref: '#/components/schemas/Name' }
         description: { type: string, description: Free text }
         number: { type: integer, minimum: 1, maximum: 4095, default: 0, description: 'Identifies the tag on connections, and on routes in OSPF and RIP. Every tag has its own' }
@@ -6711,6 +7111,7 @@ components:
       type: object
       required: [name, tag]
       properties:
+        uuid: { $ref: '#/components/schemas/Uuid' }
         name: { $ref: '#/components/schemas/Name' }
         description: { type: string, description: Free text }
         disabled: { type: boolean, description: Skip this rule }
@@ -6742,6 +7143,7 @@ components:
       type: object
       required: [name, from, to, action]
       properties:
+        uuid: { $ref: '#/components/schemas/Uuid' }
         name: { $ref: '#/components/schemas/Name' }
         description: { type: string, description: Free text }
         disabled: { type: boolean, description: Skip this policy }
@@ -6913,6 +7315,7 @@ components:
       type: object
       required: [name, policies]
       properties:
+        uuid: { $ref: '#/components/schemas/Uuid' }
         name: { $ref: '#/components/schemas/Name' }
         description: { type: string, description: Free text }
         policies:
@@ -6926,30 +7329,54 @@ components:
       type: object
       required: [name, periods]
       properties:
+        uuid: { $ref: '#/components/schemas/Uuid' }
         name: { $ref: '#/components/schemas/Name' }
         description: { type: string, description: Free text }
         periods:
           type: array
           x-cli-name: period
           x-cli-key: name
-          description: Times of the week, in the time zone of the firewall. The range holds in each of them
+          description: |
+            Times of the week or month, or dates, in the time zone of the firewall. The range holds in each of them
           items: { $ref: '#/components/schemas/TimePeriod' }
     TimePeriod:
       type: object
       required: [name]
       properties:
+        uuid: { $ref: '#/components/schemas/Uuid' }
         name: { $ref: '#/components/schemas/Name' }
         days:
           type: array
           x-cli-name: day
-          description: Days on which it starts. Empty means every day
+          description: Days of the week on which it starts. Empty means every day
           items: { type: string, enum: [monday, tuesday, wednesday, thursday, friday, saturday, sunday] }
+        weeks:
+          type: array
+          x-cli-name: week
+          description: Which of these days of the week in a month, such as third with friday for every third Friday of the month. Empty means each of them
+          items: { type: string, enum: [first, second, third, fourth, last] }
+        monthDays:
+          type: array
+          x-cli-name: day-of-month
+          description: Days of the month on which it starts, from 1 to 31, or last for the last one. A month without such a day is skipped. Empty means every day
+          items: { type: string }
+        months:
+          type: array
+          x-cli-name: month
+          description: Only in these months. Empty means every month
+          items: { type: string, enum: [january, february, march, april, may, june, july, august, september, october, november, december] }
+        dates:
+          type: array
+          x-cli-name: date
+          description: Only on these dates, such as 2027-03-19. Instead of days, weeks and months
+          items: { type: string }
         start: { type: string, description: 'Such as 08:00. Empty means midnight' }
         end: { type: string, description: 'Such as 15:30. A time before the start is on the next day. Empty means midnight at the end of the day' }
     Standard:
       type: object
       required: [name, to]
       properties:
+        uuid: { $ref: '#/components/schemas/Uuid' }
         name: { $ref: '#/components/schemas/Name' }
         description: { type: string, description: Free text }
         disabled: { type: boolean, description: Skip this standard }
@@ -6965,6 +7392,7 @@ components:
       type: object
       required: [name, servers]
       properties:
+        uuid: { $ref: '#/components/schemas/Uuid' }
         name: { $ref: '#/components/schemas/Name' }
         description: { type: string, description: Free text }
         servers:
@@ -6989,6 +7417,7 @@ components:
       type: object
       required: [name, to, inside, outside]
       properties:
+        uuid: { $ref: '#/components/schemas/Uuid' }
         name: { $ref: '#/components/schemas/Name' }
         description: { type: string, description: Free text }
         disabled: { type: boolean, description: Skip this translation }
@@ -7000,6 +7429,7 @@ components:
       type: object
       required: [name, to]
       properties:
+        uuid: { $ref: '#/components/schemas/Uuid' }
         name: { $ref: '#/components/schemas/Name' }
         description: { type: string, description: Free text }
         disabled: { type: boolean, description: Skip this rule }
@@ -7041,6 +7471,7 @@ components:
       type: object
       required: [name, from, protocol, port, target]
       properties:
+        uuid: { $ref: '#/components/schemas/Uuid' }
         name: { $ref: '#/components/schemas/Name' }
         description: { type: string, description: Free text }
         disabled: { type: boolean, description: Skip this rule }
@@ -7069,6 +7500,7 @@ components:
       type: object
       required: [destination, gateway]
       properties:
+        uuid: { $ref: '#/components/schemas/Uuid' }
         destination: { type: string, x-ref: [addresses], description: 'Network, such as 10.20.0.0/16 or 0.0.0.0/0, or the name of an address object' }
         interface: { type: string, x-ref: [interfaces], description: 'Send the traffic into this interface instead of to a gateway. For VPN, gre, ipip and sit tunnels' }
         gateway: { type: string, x-ref: [addresses], x-object: address, default: '', description: Next router }
@@ -7080,6 +7512,7 @@ components:
       type: object
       required: [name, from]
       properties:
+        uuid: { $ref: '#/components/schemas/Uuid' }
         name: { $ref: '#/components/schemas/Name' }
         description: { type: string, description: Free text }
         disabled: { type: boolean, description: Skip this policy route }
@@ -7165,6 +7598,7 @@ components:
       type: object
       required: [name, interface]
       properties:
+        uuid: { $ref: '#/components/schemas/Uuid' }
         name: { $ref: '#/components/schemas/Name' }
         description: { type: string, description: Free text }
         interface: { type: string, default: '', x-ref: [interfaces], description: Interface of the line }
@@ -7182,6 +7616,7 @@ components:
       type: object
       required: [name]
       properties:
+        uuid: { $ref: '#/components/schemas/Uuid' }
         name: { $ref: '#/components/schemas/Name' }
         description: { type: string, description: Free text }
         latencyMs: { type: integer, minimum: 1, maximum: 10000, x-cli-name: latency-ms, description: Longest time there and back in milliseconds }
@@ -7191,6 +7626,7 @@ components:
       type: object
       required: [name]
       properties:
+        uuid: { $ref: '#/components/schemas/Uuid' }
         name: { $ref: '#/components/schemas/Name' }
         description: { type: string, description: Free text }
         publicKey: { type: string, x-cli-name: public-key, description: Public key of the site. The command show sdwan there prints it }
@@ -7213,6 +7649,7 @@ components:
       type: object
       required: [number]
       properties:
+        uuid: { $ref: '#/components/schemas/Uuid' }
         number: { type: string, description: 'Number of the line, from 1 to 4' }
         address: { type: string, x-ref: [addresses], x-object: host, description: 'Internet name or address where the site can be reached on this line. Empty if it has none of its own. Of two sites that connect, one needs an address' }
     Acceleration:
@@ -7322,6 +7759,7 @@ components:
       type: object
       required: [name, interfaces]
       properties:
+        uuid: { $ref: '#/components/schemas/Uuid' }
         name: { type: string, description: 'Up to 15 letters, digits, dashes and underscores, starting with a letter' }
         description: { type: string, description: Free text }
         interfaces:
@@ -7386,6 +7824,7 @@ components:
       type: object
       required: [address, as]
       properties:
+        uuid: { $ref: '#/components/schemas/Uuid' }
         address: { type: string, description: Address of the neighbor }
         description: { type: string, description: Free text }
         disabled: { type: boolean, description: Keep the session down }
@@ -7455,7 +7894,8 @@ components:
       type: object
       required: [interface]
       properties:
-        interface: { type: string, description: Interface }
+        uuid: { $ref: '#/components/schemas/Uuid' }
+        interface: { type: string, x-ref: [interfaces], description: Interface }
         area: { type: string, description: 'Area, as a number or an address. 0 unless set' }
         passive: { type: boolean, description: Announce the network of this interface without looking for neighbors }
         cost: { type: integer, minimum: 1, maximum: 65535, description: Lower is preferred. Follows the speed of the link unless set }
@@ -7468,6 +7908,7 @@ components:
       type: object
       required: [area, type]
       properties:
+        uuid: { $ref: '#/components/schemas/Uuid' }
         area: { type: string, description: 'Area, as a number or an address' }
         type: { type: string, enum: [stub, totally-stub, nssa], default: stub, description: 'Stub hides routes from outside OSPF, totally-stub also those of other areas, nssa lets this area bring in its own' }
     Isis:
@@ -7499,7 +7940,8 @@ components:
       type: object
       required: [interface]
       properties:
-        interface: { type: string, description: Interface }
+        uuid: { $ref: '#/components/schemas/Uuid' }
+        interface: { type: string, x-ref: [interfaces], description: Interface }
         passive: { type: boolean, description: Announce the network of this interface without looking for neighbors }
         metric: { type: integer, minimum: 1, maximum: 16777215, description: Lower is preferred. 10 unless set }
         pointToPoint: { type: boolean, x-cli-name: point-to-point, description: Only one neighbor can be on this link }
@@ -7532,13 +7974,15 @@ components:
       type: object
       required: [interface]
       properties:
-        interface: { type: string, description: Interface }
+        uuid: { $ref: '#/components/schemas/Uuid' }
+        interface: { type: string, x-ref: [interfaces], description: Interface }
         passive: { type: boolean, description: Listen without announcing }
         password: { type: string, format: password, description: 'Shared password for MD5, up to 16 characters. Not for IPv6' }
     Monitor:
       type: object
       required: [name, type, target]
       properties:
+        uuid: { $ref: '#/components/schemas/Uuid' }
         name: { $ref: '#/components/schemas/Name' }
         description: { type: string, description: Free text }
         disabled: { type: boolean, description: Do not test. A disabled monitor counts as up }
@@ -7564,6 +8008,7 @@ components:
       type: object
       required: [name, type]
       properties:
+        uuid: { $ref: '#/components/schemas/Uuid' }
         name: { $ref: '#/components/schemas/Name' }
         description: { type: string, description: Free text }
         type:
@@ -7580,6 +8025,7 @@ components:
       type: object
       required: [name, actions]
       properties:
+        uuid: { $ref: '#/components/schemas/Uuid' }
         name: { $ref: '#/components/schemas/Name' }
         description: { type: string, description: Free text }
         disabled: { type: boolean, description: Do not run }
@@ -7589,6 +8035,7 @@ components:
           description: Days to run on. Empty means every day
           items: { type: string, enum: [monday, tuesday, wednesday, thursday, friday, saturday, sunday] }
         time: { type: string, description: 'Local time of the firewall, such as 04:30' }
+        during: { type: array, x-ref: [timeRanges], description: 'Time ranges in which to run. Without a time or minutes, it runs once when one of them begins', items: { type: string } }
         everyMinutes: { type: integer, x-cli-name: every-minutes, minimum: 1, maximum: 1440, description: 'Run again and again, counted from midnight, instead of once at a time' }
         actions:
           type: array
@@ -7611,6 +8058,7 @@ components:
       type: object
       required: [name, prefix]
       properties:
+        uuid: { $ref: '#/components/schemas/Uuid' }
         name: { $ref: '#/components/schemas/Name' }
         description: { type: string, description: Free text }
         prefix:
@@ -7634,6 +8082,7 @@ components:
       type: object
       required: [name, subnet, address]
       properties:
+        uuid: { $ref: '#/components/schemas/Uuid' }
         name: { $ref: '#/components/schemas/Name' }
         description: { type: string, description: Free text }
         subnet:
@@ -7753,6 +8202,7 @@ components:
       type: object
       required: [interface, start, end]
       properties:
+        uuid: { $ref: '#/components/schemas/Uuid' }
         interface: { type: string, x-ref: [interfaces], description: Port to serve }
         start: { type: string, default: '', description: 'First IPv4 address to hand out. Empty takes the range from the address plan, if there is one for this network, or serves only IPv6' }
         end: { type: string, default: '', description: Last IPv4 address to hand out }
@@ -7785,6 +8235,7 @@ components:
       type: object
       required: [code, value]
       properties:
+        uuid: { $ref: '#/components/schemas/Uuid' }
         code: { type: string, description: 'Option number, such as 66 for a TFTP server or 42 for time servers' }
         value: { type: string, default: '', description: 'Text, a number, addresses separated by commas, or bytes such as 01:04:00' }
         always: { type: boolean, description: Send it also to devices that do not ask for it }
@@ -7792,6 +8243,7 @@ components:
       type: object
       required: [interface]
       properties:
+        uuid: { $ref: '#/components/schemas/Uuid' }
         interface: { type: string, x-ref: [interfaces], description: Interface with the devices }
         servers:
           type: array
@@ -7804,6 +8256,7 @@ components:
       type: object
       required: [name, mac, address]
       properties:
+        uuid: { $ref: '#/components/schemas/Uuid' }
         name: { type: string, description: Host name of the device }
         mac: { type: string, default: '', description: Hardware address of the device }
         address: { type: string, x-ref: [addresses], x-object: address, default: '', description: IPv4 address to give it }
@@ -7845,6 +8298,7 @@ components:
       type: object
       required: [name]
       properties:
+        uuid: { $ref: '#/components/schemas/Uuid' }
         name: { type: string, description: 'Name in the certificate of the server, such as dns.quad9.net' }
         addresses:
           type: array
@@ -7857,6 +8311,7 @@ components:
       type: object
       required: [name]
       properties:
+        uuid: { $ref: '#/components/schemas/Uuid' }
         name: { type: string, description: 'Domain with everything below it, such as corp.example' }
         servers:
           type: array
@@ -7869,6 +8324,7 @@ components:
       type: object
       required: [name, address]
       properties:
+        uuid: { $ref: '#/components/schemas/Uuid' }
         name: { type: string, description: 'Host name, such as nas or nas.example.com, or *.example.com for every name below example.com' }
         address: { type: string, x-ref: [addresses], x-object: address, default: '', description: IPv4 or IPv6 address }
         ipv6: { type: string, x-ref: [addresses], x-object: address, description: 'IPv6 address as well, if the address above is IPv4' }
@@ -7891,6 +8347,7 @@ components:
       type: object
       required: [name, type]
       properties:
+        uuid: { $ref: '#/components/schemas/Uuid' }
         name: { $ref: '#/components/schemas/Name' }
         description: { type: string, description: Free text }
         type:
@@ -7914,6 +8371,7 @@ components:
       type: object
       required: [id, type]
       properties:
+        uuid: { $ref: '#/components/schemas/Uuid' }
         id: { type: string, description: 'Number of the key, from 1 to 65535. Both sides use the same' }
         type: { type: string, enum: [sha256, sha1, md5], default: sha256, description: How answers are signed. Both sides use the same. Older equipment often knows only sha1 or md5 }
         secret: { type: string, format: password, description: 'The secret both sides know. Start it with HEX: for bytes in hexadecimal' }
@@ -7987,6 +8445,7 @@ components:
       type: object
       required: [interface, downloadMbit, uploadMbit]
       properties:
+        uuid: { $ref: '#/components/schemas/Uuid' }
         interface: { type: string, x-ref: [interfaces], description: Interface of the internet connection }
         downloadMbit: { type: integer, minimum: 1, maximum: 100000, default: 0, x-cli-name: download-mbit, description: 'Speed to receive with, in Mbit/s. Use 90 to 95 percent of what the line reaches' }
         uploadMbit: { type: integer, minimum: 1, maximum: 100000, default: 0, x-cli-name: upload-mbit, description: 'Speed to send with, in Mbit/s. Use 90 to 95 percent of what the line reaches' }
@@ -7996,6 +8455,7 @@ components:
       type: object
       required: [name]
       properties:
+        uuid: { $ref: '#/components/schemas/Uuid' }
         name: { $ref: '#/components/schemas/Name' }
         description: { type: string, description: Free text }
         downloadMbit: { type: integer, minimum: 1, maximum: 100000, x-cli-name: download-mbit, description: 'Highest speed towards the side that opened the connection, in Mbit/s. Empty is not limited' }
@@ -8020,6 +8480,7 @@ components:
       type: object
       required: [name]
       properties:
+        uuid: { $ref: '#/components/schemas/Uuid' }
         name: { $ref: '#/components/schemas/Name' }
         description: { type: string, description: Free text }
         disabled: { type: boolean, description: Turn off without deleting }
@@ -8253,6 +8714,7 @@ components:
       type: object
       required: [hostname, interface, provider]
       properties:
+        uuid: { $ref: '#/components/schemas/Uuid' }
         hostname: { type: string, description: 'Name to keep up to date, such as home.example.com' }
         interface: { type: string, x-ref: [interfaces], default: '', description: Interface whose address to publish }
         provider:
@@ -8336,6 +8798,7 @@ components:
       type: object
       required: [name, type]
       properties:
+        uuid: { $ref: '#/components/schemas/Uuid' }
         name: { $ref: '#/components/schemas/Name' }
         type:
           type: string
@@ -8351,6 +8814,7 @@ components:
           x-cli-name: event
           description: What to tell about. Empty means everything
           items: { $ref: '#/components/schemas/AlertKind' }
+        during: { type: array, x-ref: [timeRanges], description: 'Time ranges in which it gets messages. What happens at other times is not sent later, but stays in the list of events. Empty means always', items: { type: string } }
         rulesOnly: { type: boolean, x-cli-name: rules-only, description: Only send what notification rules send here }
         url:
           type: string
@@ -8397,6 +8861,7 @@ components:
       required: [name]
       description: If this happens, then tell these. It looks at events of the firewall or at entries of the log
       properties:
+        uuid: { $ref: '#/components/schemas/Uuid' }
         name: { $ref: '#/components/schemas/Name' }
         disabled: { type: boolean, description: Turn off without deleting }
         events:
@@ -8424,6 +8889,7 @@ components:
           x-ref: [alerts]
           description: Alerts that get the message
           items: { type: string }
+        during: { type: array, x-ref: [timeRanges], description: 'Time ranges in which the rule works. Empty means always', items: { type: string } }
         importance:
           type: string
           enum: [low, normal, high]
@@ -8433,6 +8899,7 @@ components:
       type: object
       required: [name, type]
       properties:
+        uuid: { $ref: '#/components/schemas/Uuid' }
         name: { $ref: '#/components/schemas/Name' }
         type:
           type: string
@@ -8506,6 +8973,7 @@ components:
       type: object
       required: [interface]
       properties:
+        uuid: { $ref: '#/components/schemas/Uuid' }
         interface: { type: string, x-ref: [interfaces], description: Interface of the internet connection }
         downloadMbit: { type: integer, x-cli-name: download, minimum: 1, maximum: 400000, description: Speed for receiving that the provider promises in Mbit/s }
         uploadMbit: { type: integer, x-cli-name: upload, minimum: 1, maximum: 400000, description: Speed for sending that the provider promises in Mbit/s }
@@ -8516,6 +8984,7 @@ components:
           default: daily
           description: How often to test the speed. A test fills the line for about 20 seconds and moves about 1 GB on a line of 1 Gbit/s
         time: { type: string, description: 'Local time of the first test of the day, such as 04:30. Empty means a time in the night that differs between firewalls' }
+        during: { type: array, x-ref: [timeRanges], description: 'Time ranges in which to test by itself: when one begins, and then as often as test says while it lasts. Instead of a time', items: { type: string } }
         server: { type: string, description: 'Address of your own LibreSpeed server to test with. Empty means Cloudflare' }
         ping: { type: string, x-object: host, x-ref: [addresses], description: 'Address that is asked every 10 seconds, for the delay and outages. Empty means 9.9.9.9, and 1.1.1.1 when that one does not answer' }
         disabled: { type: boolean, description: Measure nothing on this line }
@@ -8854,6 +9323,7 @@ components:
       type: object
       required: [name]
       properties:
+        uuid: { $ref: '#/components/schemas/Uuid' }
         name: { $ref: '#/components/schemas/Name' }
         description: { type: string, description: Free text }
         categories:
@@ -8921,6 +9391,7 @@ components:
       type: object
       required: [name, domains]
       properties:
+        uuid: { $ref: '#/components/schemas/Uuid' }
         name: { $ref: '#/components/schemas/Name' }
         description: { type: string, description: Free text }
         domains:
@@ -8996,12 +9467,14 @@ components:
       type: object
       required: [name, url]
       properties:
+        uuid: { $ref: '#/components/schemas/Uuid' }
         name: { $ref: '#/components/schemas/Name' }
         url: { type: string, default: '', description: 'Address of a rules file for Suricata 8, or a .tar.gz with such files' }
     IpsException:
       type: object
       required: [signature, action]
       properties:
+        uuid: { $ref: '#/components/schemas/Uuid' }
         signature: { type: string, description: Number of the signature, as shown in the log }
         action:
           type: string
@@ -9112,7 +9585,7 @@ components:
     DnsFilter:
       type: object
       x-cli-name: dns-filter
-      description: DNS filtering for the zones with dns access. The screens of the filter change the same settings
+      description: DNS filtering for the zones with dns access. The own screens of Nexora change the same settings
       properties:
         enabled: { type: boolean, description: 'Filter names. While the filter is down, the firewall answers without it' }
         intercept: { type: boolean, description: Also answer devices of these zones that ask another DNS server. This does not catch encrypted DNS }
@@ -9185,6 +9658,7 @@ components:
       type: object
       required: [name, protocol]
       properties:
+        uuid: { $ref: '#/components/schemas/Uuid' }
         name: { type: string, description: Name of this server }
         protocol:
           type: string
@@ -9201,6 +9675,7 @@ components:
       type: object
       required: [domain, addresses]
       properties:
+        uuid: { $ref: '#/components/schemas/Uuid' }
         domain: { type: string, description: 'Domain, such as corp.example.com. Names below it count too' }
         addresses:
           type: array
@@ -9212,12 +9687,14 @@ components:
       type: object
       required: [name, value]
       properties:
+        uuid: { $ref: '#/components/schemas/Uuid' }
         name: { type: string, description: 'Name of the setting, such as resolver.cache_min_ttl' }
         value: { type: string, default: '', description: 'Its value. Several values have a space between them' }
     DnsHosted:
       type: object
       required: [name]
       properties:
+        uuid: { $ref: '#/components/schemas/Uuid' }
         name:
           type: string
           description: |
@@ -9263,6 +9740,7 @@ components:
       type: object
       required: [name, for]
       properties:
+        uuid: { $ref: '#/components/schemas/Uuid' }
         name: { type: string, x-cli-values: [malware, phishing, ads-tracking, adult, gambling, social, crypto-mining, piracy, drugs, fake-news, dating, games], description: Kind of sites }
         for:
           type: string
@@ -9278,6 +9756,7 @@ components:
       type: object
       required: [name, kind, url]
       properties:
+        uuid: { $ref: '#/components/schemas/Uuid' }
         name: { type: string, description: Name of the list }
         kind:
           type: string
@@ -9291,6 +9770,7 @@ components:
       type: object
       required: [name]
       properties:
+        uuid: { $ref: '#/components/schemas/Uuid' }
         name: { type: string, description: Name of the group }
         description: { type: string, description: Free text }
         networks:
@@ -9320,6 +9800,7 @@ components:
       type: object
       required: [name, domain, type, value]
       properties:
+        uuid: { $ref: '#/components/schemas/Uuid' }
         name: { type: string, description: Name of this entry }
         domain: { type: string, default: '', description: 'Name to answer, such as nas.example.com' }
         type:
@@ -9334,6 +9815,7 @@ components:
       type: object
       required: [name, image, interface, address]
       properties:
+        uuid: { $ref: '#/components/schemas/Uuid' }
         name: { type: string, description: 'Small letters, digits and dashes', pattern: '^[a-z]([a-z0-9-]{0,29}[a-z0-9])?$' }
         description: { type: string, description: Free text }
         disabled: { type: boolean, description: Stop this container. Its data is kept }
@@ -9341,7 +9823,7 @@ components:
         image: { type: string, default: '', description: 'Image to run, such as docker.io/library/nginx:1.29' }
         user: { type: integer, minimum: 0, maximum: 65535, description: 'Number of the user inside the container that runs the program. Empty means what the image says. 0 is root there, but nobody special on the firewall' }
         interface: { type: string, x-ref: [interfaces], default: '', description: Bridge that connects the container. A bridge without members keeps containers apart from other devices }
-        address: { type: string, x-ref: [addresses], x-object: address, default: '', description: Free IPv4 address in the network of the bridge }
+        address: { type: string, x-ref: [addresses], x-object: address, x-cli-values: [auto], default: '', description: 'IPv4 address in the network of the bridge, or the name of one in the address plan. With auto, the firewall puts a free one in its place at once, and notes it in the address plan' }
         hostPart: { type: string, x-cli-name: host-part, description: 'End of its IPv6 address, such as ::10. The beginning is the IPv6 network of the bridge, also when the provider changes it. Empty means an address of its own choice' }
         environment:
           type: array
@@ -9358,12 +9840,43 @@ components:
           x-cli-name: argument
           description: Arguments for the program in the image
           items: { type: string }
-        waitFor: { type: string, x-cli-name: wait-for, description: 'Start only once this address and port answers, such as 192.168.50.11:5432. For a program that needs a database' }
+        waitFor: { type: string, x-cli-name: wait-for, description: 'Start only once this address and port answers, such as 192.168.50.11:5432, or 127.0.0.1:5432 for a companion. For a program that needs a database' }
+        companions:
+          type: array
+          x-cli-name: companion
+          x-cli-key: name
+          description: 'More containers that run together with this one, such as its database. All of them make one pod: they share the address and reach each other at 127.0.0.1. They start first and stop last'
+          items: { $ref: '#/components/schemas/ContainerCompanion' }
+        memoryMb: { type: integer, minimum: 16, maximum: 1048576, x-cli-name: memory-mb, description: Most memory it may use. Empty means no limit }
+    ContainerCompanion:
+      type: object
+      required: [name, image]
+      properties:
+        uuid: { $ref: '#/components/schemas/Uuid' }
+        name: { type: string, description: 'Small letters, digits and dashes, such as db', pattern: '^[a-z]([a-z0-9-]{0,29}[a-z0-9])?$' }
+        image: { type: string, default: '', description: 'Image to run, such as docker.io/library/mongo:8.0.40' }
+        user: { type: integer, minimum: 0, maximum: 65535, description: 'Number of the user inside the container that runs the program. Empty means what the image says' }
+        environment:
+          type: array
+          x-cli-key: name
+          description: Settings for the program
+          items: { $ref: '#/components/schemas/ContainerSetting' }
+        volumes:
+          type: array
+          x-cli-name: volume
+          description: 'Directory in the container that is kept on the firewall, such as /data/db'
+          items: { type: string }
+        arguments:
+          type: array
+          x-cli-name: argument
+          description: Arguments for the program in the image
+          items: { type: string }
         memoryMb: { type: integer, minimum: 16, maximum: 1048576, x-cli-name: memory-mb, description: Most memory it may use. Empty means no limit }
     ContainerSetting:
       type: object
       required: [name, value]
       properties:
+        uuid: { $ref: '#/components/schemas/Uuid' }
         name: { type: string, description: 'Such as TZ' }
         value: { type: string, format: password, default: '', description: Can be a password, so it is hidden like one }
     Acme:
@@ -9379,6 +9892,7 @@ components:
       type: object
       required: [name, provider]
       properties:
+        uuid: { $ref: '#/components/schemas/Uuid' }
         name: { $ref: '#/components/schemas/Name' }
         description: { type: string, description: Free text }
         provider:
@@ -9412,6 +9926,7 @@ components:
       type: object
       required: [name]
       properties:
+        uuid: { $ref: '#/components/schemas/Uuid' }
         name: { type: string, description: Name of the setting }
         value: { type: string, description: 'Its value, if it is not secret' }
         secret: { type: string, format: password, description: 'Its value, if it is secret. Reads return ********' }
@@ -9419,6 +9934,7 @@ components:
       type: object
       required: [name, domains, challenge]
       properties:
+        uuid: { $ref: '#/components/schemas/Uuid' }
         name: { $ref: '#/components/schemas/Name' }
         description: { type: string, description: Free text }
         domains:
@@ -9442,6 +9958,7 @@ components:
       type: object
       required: [name, from, mode, port, servers]
       properties:
+        uuid: { $ref: '#/components/schemas/Uuid' }
         name: { $ref: '#/components/schemas/Name' }
         description: { type: string, description: Free text }
         disabled: { type: boolean, description: Skip this service }
@@ -9550,6 +10067,7 @@ components:
       type: object
       required: [name]
       properties:
+        uuid: { $ref: '#/components/schemas/Uuid' }
         name: { $ref: '#/components/schemas/Name' }
         description: { type: string, description: Free text }
         level:
@@ -9573,6 +10091,7 @@ components:
       description: What to leave alone. Each setting makes the exception smaller, and at least one is needed
       required: [name]
       properties:
+        uuid: { $ref: '#/components/schemas/Uuid' }
         name: { $ref: '#/components/schemas/Name' }
         rule: { type: integer, description: 'Number of the rule, from the log. Empty means every rule' }
         field: { type: string, description: 'Only this parameter, cookie or header. Empty means the whole request' }
@@ -9581,6 +10100,7 @@ components:
       type: object
       required: [name, address, port]
       properties:
+        uuid: { $ref: '#/components/schemas/Uuid' }
         name: { $ref: '#/components/schemas/Name' }
         address: { type: string, x-ref: [addresses], default: '', description: Address or host name of the server. An address object adds a server for each of its addresses }
         port: { type: integer, minimum: 1, maximum: 65535, default: 80, description: Port of the server }
@@ -9612,6 +10132,7 @@ components:
       type: object
       required: [name, host, protocol]
       properties:
+        uuid: { $ref: '#/components/schemas/Uuid' }
         name: { $ref: '#/components/schemas/Name' }
         description: { type: string, description: Free text }
         disabled: { type: boolean, description: Send nothing }
@@ -9640,6 +10161,7 @@ components:
       type: object
       required: [name, host]
       properties:
+        uuid: { $ref: '#/components/schemas/Uuid' }
         name: { $ref: '#/components/schemas/Name' }
         description: { type: string, description: Free text }
         disabled: { type: boolean, description: Send nothing }
@@ -9691,6 +10213,7 @@ components:
       type: object
       required: [name]
       properties:
+        uuid: { $ref: '#/components/schemas/Uuid' }
         name: { $ref: '#/components/schemas/Name' }
         password: { type: string, format: password, description: 'Password for authentication with SHA-256, at least 8 characters' }
         encryptionPassword: { type: string, format: password, x-cli-name: encryption-password, description: Password for encryption with AES-128. Empty means the same password }

@@ -4,6 +4,8 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"maps"
+	"slices"
 	"strings"
 
 	"github.com/piwi3910/NG-Firewall/internal/api"
@@ -55,6 +57,7 @@ func (m *Manager) answer(ctx context.Context, c *conversation, set api.Assistant
 		c.history = []message{{Role: "system", Content: instructions}}
 	}
 	c.history = append(c.history, message{Role: "user", Content: m.cleaner().clean(text)})
+	m.step(c)
 	cuts, window := 0, -1
 	for range maxRounds {
 		r, err := service.chat(ctx, c.model, c.history)
@@ -104,12 +107,17 @@ func (m *Manager) answer(ctx context.Context, c *conversation, set api.Assistant
 		if len(r.calls) == 0 {
 			return nil
 		}
+		proposes := false
 		for _, call := range r.calls {
+			proposes = proposes || call.Name == "propose_fix"
 			out, err := m.use(ctx, c, set, call.Name, call.Input)
 			if err != nil {
 				out = "Error: " + err.Error()
 			}
 			c.history = append(c.history, message{Role: "tool", CallID: call.ID, Content: m.cleaner().clean(out)})
+		}
+		if proposes {
+			m.step(c)
 		}
 		if ctx.Err() != nil {
 			return ctx.Err()
@@ -124,8 +132,23 @@ func (m *Manager) answer(ctx context.Context, c *conversation, set api.Assistant
 	return stopped(fmt.Sprintf("The assistant stopped after %d steps without an answer. Ask it to go on, or ask something smaller.", maxRounds))
 }
 
+// step keeps what there is so far, in case the firewall restarts.
+func (m *Manager) step(c *conversation) {
+	m.mu.Lock()
+	c.saved = slices.Clone(c.history)
+	m.mu.Unlock()
+	m.keep(c)
+}
+
 // cleaner knows the secrets of now, so one that changed during a conversation
 // is hidden too.
 func (m *Manager) cleaner() cleaner {
-	return newCleaner(m.engine.View(), m.engine.RawDraft())
+	found := secretsOf(m.engine.View(), m.engine.RawDraft())
+	m.old.Lock()
+	defer m.old.Unlock()
+	// One that was replaced since can still be in a conversation.
+	for _, s := range found {
+		m.secrets[s] = true
+	}
+	return hide(slices.Collect(maps.Keys(m.secrets)))
 }

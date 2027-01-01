@@ -479,3 +479,65 @@ export const more = {
     members: [{ name: "ngfw", online: true, inSync: true, standby: false, active: ["inside"], failedPorts: [], softwareVersion: "0.1.0" }, { name: "ngfw-2", online: true, inSync: true, standby: true, active: [], failedPorts: [], softwareVersion: "0.1.0", lastContact: ago(0) }],
   }),
 };
+
+/** A list of the DNS filter. */
+const list = (name, title, entries, license, more = {}) => ({ name, title, used: true, entries, updated: ago(95), license, ...more });
+
+/** What only the pages of one document show. Elsewhere these parts are off, as in the configuration. */
+export const inDoc = {
+  "dns-filtering": {
+    "/status/modules": [
+      { name: "platform", description: "Runs the modules and your own containers", state: "running", version: "0.1.0" },
+      { name: "dns-filter", description: "Blocks unwanted names for the zones with dns access", state: "running", version: "0.1.0" },
+    ],
+    "/status/dns-filter": { enabled: true, filtering: true, screens: true, settled: true },
+    "/status/dns-filter/lists": () => ({
+      categories: [
+        { name: "malware", title: "Malware", description: "", lists: [list("hagezi-tif", "HaGeZi Threat Intelligence", 642118, "GPL-3.0"), list("urlhaus", "URLhaus", 1204, "CC0"), list("dandelion", "DandelionSprout", 11820, "Dandelicence", { notCommercial: true })] },
+        { name: "ads-tracking", title: "Advertising", description: "", lists: [list("hagezi-pro", "HaGeZi Pro", 231406, "GPL-3.0")] },
+        { name: "adult", title: "Adult", description: "", lists: [list("oisd-nsfw", "OISD NSFW", 389002, "GPL-3.0")] },
+      ],
+      lists: [list("mine", "mine", 312, undefined, { url: "https://example.com/names.txt" })],
+    }),
+    "/status/dns-filter/activity": () => ({
+      from: ago(60), stepSeconds: 60,
+      questions: wave(60, 40, 190, 3).map(Math.round), blocked: wave(60, 4, 31, 5).map(Math.round), cached: wave(60, 0.55, 0.85, 2), milliseconds: wave(60, 4, 19, 8),
+      totalQuestions: 6904, totalBlocked: 1012,
+      names: [["www.example.com", 611], ["api.example.net", 420], ["time.example.org", 288], ["mail.example.com", 171], ["cdn.example.net", 96]].map(([key, count]) => ({ key, count })),
+      blockedNames: [["ads.example.com", 388], ["metrics.example.net", 241], ["tracker.example.org", 140], ["casino.example", 22]].map(([key, count]) => ({ key, count })),
+      devices: [["192.168.1.24", 2810, "television"], ["192.168.1.20", 1904, "laptop"], ["192.168.1.34", 1102, "tablet"], ["192.168.1.10", 540, "nas"]].map(([key, count, name]) => ({ key, count, name })),
+      categories: [["ads-tracking", 930], ["adult", 61], ["malware", 21]].map(([key, count]) => ({ key, count })),
+    }),
+    "/status/dns-filter/questions": () => ({
+      questions: [
+        ["192.168.1.24", "television", "ads.example.com", "A", "blocked", { category: "ads-tracking", by: "hagezi-pro", rule: "ads.example.com" }],
+        ["192.168.1.20", "laptop", "www.example.com", "AAAA", "answered", { cached: true }],
+        ["192.168.1.34", "tablet", "video.example.net", "A", "answered", { group: "kids", server: "firewall" }],
+        ["192.168.1.34", "tablet", "casino.example", "A", "blocked", { category: "adult", group: "kids", by: "oisd-nsfw", rule: "casino.example" }],
+        ["192.168.1.20", "laptop", "api.example.net", "HTTPS", "answered", { server: "firewall" }],
+        ["192.168.1.10", "nas", "old.example.org", "A", "failed", { code: "SERVFAIL" }],
+        ["192.168.1.24", "television", "metrics.example.net", "A", "blocked", { category: "ads-tracking", by: "hagezi-pro", rule: "example.net" }],
+      ].map(([device, deviceName, name, type, result, more], i) => ({ time: ago(0.2 + i * 0.3), device, deviceName, name, type, result, code: "NOERROR", cached: false, milliseconds: result === "blocked" ? 0.1 : 3.4 + 2 * i, ...more })),
+      next: "more",
+    }),
+    "/status/dns-finds": () => [{ kind: "tunnel", device: "192.168.1.34", domain: "t.example.net", first: ago(44), last: ago(3), names: 412, samples: ["mzxw6ytboi.t.example.net", "nbswy3dpeb.t.example.net"] }],
+    "/status/dns-filter/zones": () => ({ zones: [{ name: "house.example", kind: "primary", serial: 2027010101, signed: false }] }),
+  },
+  "ai-gateway": {
+    "/status/ai-gateway": { enabled: true, working: true, screens: true, settled: true },
+    "/status/ai-gateway/usage": () => {
+      const of = (rows) => rows.map(([key, requests, inputTokens, outputTokens, dollars]) => ({ key, requests, inputTokens, outputTokens, dollars }));
+      return {
+        from: ago(day), stepSeconds: 900,
+        requests: wave(96, 0, 14, 3).map(Math.round), failed: wave(96, -2, 1, 4).map((x) => Math.max(0, Math.round(x))), refused: wave(96, -3, 1.4, 6).map((x) => Math.max(0, Math.round(x))),
+        tokens: wave(96, 2000, 96000, 3).map(Math.round), dollars: wave(96, 0.004, 0.16, 3), milliseconds: wave(96, 700, 2900, 5),
+        total: { key: "", requests: 671, inputTokens: 3910000, outputTokens: 402000, dollars: 8.42 },
+        totalFailed: 4, totalRefused: 12, unpriced: 38,
+        models: of([["claude-sonnet-5-6", 402, 3100000, 311000, 7.61], ["fast", 231, 740000, 82000, 0.81], ["chat", 38, 70000, 9000, 0]]),
+        profiles: of([["everybody", 440, 3170000, 320000, 7.61], ["children", 231, 740000, 82000, 0.81]]),
+        people: of([["ann", 390, 2900000, 290000, 7.02], ["ben", 231, 740000, 82000, 0.81], ["nas", 50, 270000, 30000, 0.59]]),
+        budgets: [{ profile: "children", since: ago(3 * day), dollars: 5, dollarsUsed: 3.1, tokensUsed: 2400000 }],
+      };
+    },
+  },
+};

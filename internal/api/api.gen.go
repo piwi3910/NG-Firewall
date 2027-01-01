@@ -877,6 +877,7 @@ const (
 	ChangeKindChanged ChangeKind = "changed"
 	ChangeKindMoved   ChangeKind = "moved"
 	ChangeKindRemoved ChangeKind = "removed"
+	ChangeKindRenamed ChangeKind = "renamed"
 )
 
 // Valid indicates whether the value is a known member of the ChangeKind enum.
@@ -889,6 +890,8 @@ func (e ChangeKind) Valid() bool {
 	case ChangeKindMoved:
 		return true
 	case ChangeKindRemoved:
+		return true
+	case ChangeKindRenamed:
 		return true
 	default:
 		return false
@@ -2065,6 +2068,51 @@ func (e DnsListKind) Valid() bool {
 	}
 }
 
+// Defines values for DnsRange.
+const (
+	DnsRangeDay  DnsRange = "day"
+	DnsRangeHour DnsRange = "hour"
+	DnsRangeWeek DnsRange = "week"
+)
+
+// Valid indicates whether the value is a known member of the DnsRange enum.
+func (e DnsRange) Valid() bool {
+	switch e {
+	case DnsRangeDay:
+		return true
+	case DnsRangeHour:
+		return true
+	case DnsRangeWeek:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for DnsResult.
+const (
+	DnsResultAnswered DnsResult = "answered"
+	DnsResultBlocked  DnsResult = "blocked"
+	DnsResultChanged  DnsResult = "changed"
+	DnsResultFailed   DnsResult = "failed"
+)
+
+// Valid indicates whether the value is a known member of the DnsResult enum.
+func (e DnsResult) Valid() bool {
+	switch e {
+	case DnsResultAnswered:
+		return true
+	case DnsResultBlocked:
+		return true
+	case DnsResultChanged:
+		return true
+	case DnsResultFailed:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for DnsRewriteType.
 const (
 	DnsRewriteTypeA     DnsRewriteType = "A"
@@ -2125,6 +2173,30 @@ func (e DnsUpstreamProtocol) Valid() bool {
 	case DnsUpstreamProtocolTcp:
 		return true
 	case DnsUpstreamProtocolUdp:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for DnsZoneStatusKind.
+const (
+	DnsZoneStatusKindBlockList DnsZoneStatusKind = "block-list"
+	DnsZoneStatusKindCatalog   DnsZoneStatusKind = "catalog"
+	DnsZoneStatusKindPrimary   DnsZoneStatusKind = "primary"
+	DnsZoneStatusKindSecondary DnsZoneStatusKind = "secondary"
+)
+
+// Valid indicates whether the value is a known member of the DnsZoneStatusKind enum.
+func (e DnsZoneStatusKind) Valid() bool {
+	switch e {
+	case DnsZoneStatusKindBlockList:
+		return true
+	case DnsZoneStatusKindCatalog:
+		return true
+	case DnsZoneStatusKindPrimary:
+		return true
+	case DnsZoneStatusKindSecondary:
 		return true
 	default:
 		return false
@@ -4696,6 +4768,81 @@ func (e TimePeriodDays) Valid() bool {
 	}
 }
 
+// Defines values for TimePeriodMonths.
+const (
+	TimePeriodMonthsApril     TimePeriodMonths = "april"
+	TimePeriodMonthsAugust    TimePeriodMonths = "august"
+	TimePeriodMonthsDecember  TimePeriodMonths = "december"
+	TimePeriodMonthsFebruary  TimePeriodMonths = "february"
+	TimePeriodMonthsJanuary   TimePeriodMonths = "january"
+	TimePeriodMonthsJuly      TimePeriodMonths = "july"
+	TimePeriodMonthsJune      TimePeriodMonths = "june"
+	TimePeriodMonthsMarch     TimePeriodMonths = "march"
+	TimePeriodMonthsMay       TimePeriodMonths = "may"
+	TimePeriodMonthsNovember  TimePeriodMonths = "november"
+	TimePeriodMonthsOctober   TimePeriodMonths = "october"
+	TimePeriodMonthsSeptember TimePeriodMonths = "september"
+)
+
+// Valid indicates whether the value is a known member of the TimePeriodMonths enum.
+func (e TimePeriodMonths) Valid() bool {
+	switch e {
+	case TimePeriodMonthsApril:
+		return true
+	case TimePeriodMonthsAugust:
+		return true
+	case TimePeriodMonthsDecember:
+		return true
+	case TimePeriodMonthsFebruary:
+		return true
+	case TimePeriodMonthsJanuary:
+		return true
+	case TimePeriodMonthsJuly:
+		return true
+	case TimePeriodMonthsJune:
+		return true
+	case TimePeriodMonthsMarch:
+		return true
+	case TimePeriodMonthsMay:
+		return true
+	case TimePeriodMonthsNovember:
+		return true
+	case TimePeriodMonthsOctober:
+		return true
+	case TimePeriodMonthsSeptember:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for TimePeriodWeeks.
+const (
+	TimePeriodWeeksFirst  TimePeriodWeeks = "first"
+	TimePeriodWeeksFourth TimePeriodWeeks = "fourth"
+	TimePeriodWeeksLast   TimePeriodWeeks = "last"
+	TimePeriodWeeksSecond TimePeriodWeeks = "second"
+	TimePeriodWeeksThird  TimePeriodWeeks = "third"
+)
+
+// Valid indicates whether the value is a known member of the TimePeriodWeeks enum.
+func (e TimePeriodWeeks) Valid() bool {
+	switch e {
+	case TimePeriodWeeksFirst:
+		return true
+	case TimePeriodWeeksFourth:
+		return true
+	case TimePeriodWeeksLast:
+		return true
+	case TimePeriodWeeksSecond:
+		return true
+	case TimePeriodWeeksThird:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for TimeSourceType.
 const (
 	TimeSourceTypeClock  TimeSourceType = "clock"
@@ -5371,6 +5518,30 @@ func (e DownloadDecryptionAuthorityParamsFormat) Valid() bool {
 	}
 }
 
+// Defines values for RunDnsZoneActionParamsAction.
+const (
+	RunDnsZoneActionParamsActionMainKeyKnown RunDnsZoneActionParamsAction = "main-key-known"
+	RunDnsZoneActionParamsActionRefresh      RunDnsZoneActionParamsAction = "refresh"
+	RunDnsZoneActionParamsActionRenewKey     RunDnsZoneActionParamsAction = "renew-key"
+	RunDnsZoneActionParamsActionRenewMainKey RunDnsZoneActionParamsAction = "renew-main-key"
+)
+
+// Valid indicates whether the value is a known member of the RunDnsZoneActionParamsAction enum.
+func (e RunDnsZoneActionParamsAction) Valid() bool {
+	switch e {
+	case RunDnsZoneActionParamsActionMainKeyKnown:
+		return true
+	case RunDnsZoneActionParamsActionRefresh:
+		return true
+	case RunDnsZoneActionParamsActionRenewKey:
+		return true
+	case RunDnsZoneActionParamsActionRenewMainKey:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for CapturePacketsParamsFormat.
 const (
 	CapturePacketsParamsFormatPcap CapturePacketsParamsFormat = "pcap"
@@ -5502,6 +5673,11 @@ type AcceptedFinding struct {
 
 	// Reason Why it is fine
 	Reason *string `json:"reason,omitempty"`
+
+	// Uuid What an entry is recognised by, whatever its name is. The firewall gives it out. An entry that
+	// comes back with the same uuid and another name was renamed, and everything that names it follows.
+	// Leave it out for a new entry.
+	Uuid *Uuid `json:"uuid,omitempty"`
 }
 
 // Acme Account at the authority that issues certificates
@@ -5547,6 +5723,11 @@ type Action struct {
 
 	// Url Address that a webhook calls with a JSON message. Treated as a secret because it often holds a key
 	Url *string `json:"url,omitempty"`
+
+	// Uuid What an entry is recognised by, whatever its name is. The firewall gives it out. An entry that
+	// comes back with the same uuid and another name was renamed, and everything that names it follows.
+	// Leave it out for a new entry.
+	Uuid *Uuid `json:"uuid,omitempty"`
 }
 
 // ActionType What to do
@@ -5604,6 +5785,11 @@ type Address struct {
 
 	// Users Users and groups for a user object. It holds the addresses of their devices, sign-ins and VPN connections
 	Users *[]string `json:"users,omitempty"`
+
+	// Uuid What an entry is recognised by, whatever its name is. The firewall gives it out. An entry that
+	// comes back with the same uuid and another name was renamed, and everything that names it follows.
+	// Leave it out for a new entry.
+	Uuid *Uuid `json:"uuid,omitempty"`
 
 	// Values Static - host, network or range, such as 10.0.0.5, 10.0.0.0/22 or 10.0.0.5-10.0.0.9. Dns - host names
 	Values *[]string `json:"values,omitempty"`
@@ -5664,6 +5850,21 @@ type AiBudget struct {
 // AiBudgetPeriod How often it starts again. Empty means each month
 type AiBudgetPeriod string
 
+// AiBudgetStatus defines model for AiBudgetStatus.
+type AiBudgetStatus struct {
+	// Dollars Most US dollars
+	Dollars     *float64 `json:"dollars,omitempty"`
+	DollarsUsed float64  `json:"dollarsUsed"`
+	Profile     string   `json:"profile"`
+
+	// Since Start of this period
+	Since time.Time `json:"since"`
+
+	// Tokens Most tokens
+	Tokens     *int64 `json:"tokens,omitempty"`
+	TokensUsed int64  `json:"tokensUsed"`
+}
+
 // AiGateway One address on this firewall for programs that use AI services, such as Claude Code or your
 // own scripts. The firewall keeps the keys, and profiles say who may use which model and how much
 type AiGateway struct {
@@ -5720,6 +5921,11 @@ type AiModel struct {
 
 	// Targets Who answers, as provider/model, such as anthropic/claude-sonnet-5-6. The next one is used when the one before it fails
 	Targets *[]string `json:"targets,omitempty"`
+
+	// Uuid What an entry is recognised by, whatever its name is. The firewall gives it out. An entry that
+	// comes back with the same uuid and another name was renamed, and everything that names it follows.
+	// Leave it out for a new entry.
+	Uuid *Uuid `json:"uuid,omitempty"`
 }
 
 // AiProfile defines model for AiProfile.
@@ -5756,6 +5962,11 @@ type AiProfile struct {
 
 	// Users Users and groups. Empty means anybody
 	Users *[]string `json:"users,omitempty"`
+
+	// Uuid What an entry is recognised by, whatever its name is. The firewall gives it out. An entry that
+	// comes back with the same uuid and another name was renamed, and everything that names it follows.
+	// Leave it out for a new entry.
+	Uuid *Uuid `json:"uuid,omitempty"`
 }
 
 // AiProfileMask defines model for AiProfile.Mask.
@@ -5777,10 +5988,59 @@ type AiProvider struct {
 
 	// Type The service. Choose other for a server of your own or another service that understands the OpenAI format, such as Ollama or vLLM
 	Type AiProviderType `json:"type"`
+
+	// Uuid What an entry is recognised by, whatever its name is. The firewall gives it out. An entry that
+	// comes back with the same uuid and another name was renamed, and everything that names it follows.
+	// Leave it out for a new entry.
+	Uuid *Uuid `json:"uuid,omitempty"`
 }
 
 // AiProviderType The service. Choose other for a server of your own or another service that understands the OpenAI format, such as Ollama or vLLM
 type AiProviderType string
+
+// AiUsage defines model for AiUsage.
+type AiUsage struct {
+	Budgets []AiBudgetStatus `json:"budgets"`
+	Dollars []float64        `json:"dollars"`
+
+	// Failed Requests that a service could not answer
+	Failed []float64 `json:"failed"`
+
+	// From Time of the first value
+	From time.Time `json:"from"`
+
+	// Milliseconds Time until half of the answers were complete. -1 where there were none
+	Milliseconds []float64 `json:"milliseconds"`
+	Models       []AiUsed  `json:"models"`
+
+	// People People and devices
+	People   []AiUsed `json:"people"`
+	Profiles []AiUsed `json:"profiles"`
+
+	// Refused Requests over a limit, or that no profile allows
+	Refused []float64 `json:"refused"`
+
+	// Requests Requests that got an answer in each step
+	Requests     []float64 `json:"requests"`
+	StepSeconds  int       `json:"stepSeconds"`
+	Tokens       []float64 `json:"tokens"`
+	Total        AiUsed    `json:"total"`
+	TotalFailed  int64     `json:"totalFailed"`
+	TotalRefused int64     `json:"totalRefused"`
+
+	// Unpriced Requests whose price is not known
+	Unpriced int64 `json:"unpriced"`
+}
+
+// AiUsed defines model for AiUsed.
+type AiUsed struct {
+	// Dollars Without requests whose price is not known
+	Dollars      float64 `json:"dollars"`
+	InputTokens  int64   `json:"inputTokens"`
+	Key          string  `json:"key"`
+	OutputTokens int64   `json:"outputTokens"`
+	Requests     int64   `json:"requests"`
+}
 
 // AlertEvent defines model for AlertEvent.
 type AlertEvent struct {
@@ -5835,6 +6095,9 @@ type AlertTarget struct {
 	// Disabled Turn off without deleting
 	Disabled *bool `json:"disabled,omitempty"`
 
+	// During Time ranges in which it gets messages. What happens at other times is not sent later, but stays in the list of events. Empty means always
+	During *[]string `json:"during,omitempty"`
+
 	// Events What to tell about. Empty means everything
 	Events *[]AlertKind `json:"events,omitempty"`
 
@@ -5886,6 +6149,11 @@ type AlertTarget struct {
 
 	// Username User name for the mail server
 	Username *string `json:"username,omitempty"`
+
+	// Uuid What an entry is recognised by, whatever its name is. The firewall gives it out. An entry that
+	// comes back with the same uuid and another name was renamed, and everything that names it follows.
+	// Leave it out for a new entry.
+	Uuid *Uuid `json:"uuid,omitempty"`
 }
 
 // AlertTargetSecurity Encryption towards the mail server. Usual ports are 587 for starttls and 465 for tls
@@ -5916,6 +6184,11 @@ type Allocation struct {
 
 	// Use Device is one device or server. Dhcp is the range that the DHCP server hands out where the subnet is in use and no range is set. Reserved is never offered as free
 	Use *AllocationUse `json:"use,omitempty"`
+
+	// Uuid What an entry is recognised by, whatever its name is. The firewall gives it out. An entry that
+	// comes back with the same uuid and another name was renamed, and everything that names it follows.
+	// Leave it out for a new entry.
+	Uuid *Uuid `json:"uuid,omitempty"`
 }
 
 // AllocationUse Device is one device or server. Dhcp is the range that the DHCP server hands out where the subnet is in use and no range is set. Reserved is never offered as free
@@ -5989,6 +6262,11 @@ type App struct {
 
 	// Name Letters, digits, dash and underscore, starting with a letter
 	Name Name `json:"name"`
+
+	// Uuid What an entry is recognised by, whatever its name is. The firewall gives it out. An entry that
+	// comes back with the same uuid and another name was renamed, and everything that names it follows.
+	// Leave it out for a new entry.
+	Uuid *Uuid `json:"uuid,omitempty"`
 }
 
 // AppCatalog defines model for AppCatalog.
@@ -6167,6 +6445,11 @@ type BackupPlace struct {
 
 	// Username User name, or the access key of s3. For smb in a Windows domain write DOMAIN\user
 	Username *string `json:"username,omitempty"`
+
+	// Uuid What an entry is recognised by, whatever its name is. The firewall gives it out. An entry that
+	// comes back with the same uuid and another name was renamed, and everything that names it follows.
+	// Leave it out for a new entry.
+	Uuid *Uuid `json:"uuid,omitempty"`
 }
 
 // BackupPlaceEncrypt With secrets the copies can be read and only passwords and keys in them are encrypted. With everything the place learns nothing about your network
@@ -6255,6 +6538,11 @@ type Bandwidth struct {
 
 	// UploadMbit Highest speed from the side that opened the connection, in Mbit/s. Empty is not limited
 	UploadMbit *int `json:"uploadMbit,omitempty"`
+
+	// Uuid What an entry is recognised by, whatever its name is. The firewall gives it out. An entry that
+	// comes back with the same uuid and another name was renamed, and everything that names it follows.
+	// Leave it out for a new entry.
+	Uuid *Uuid `json:"uuid,omitempty"`
 }
 
 // BandwidthPriority What goes first while a shaped internet connection is full, in both directions. Low suits downloads, high suits video, highest suits calls. Empty follows the priority marks (DSCP) in the packets
@@ -6494,6 +6782,11 @@ type BgpNeighbor struct {
 
 	// Tag Tag for all routes from this neighbor that have none of their own
 	Tag *string `json:"tag,omitempty"`
+
+	// Uuid What an entry is recognised by, whatever its name is. The firewall gives it out. An entry that
+	// comes back with the same uuid and another name was renamed, and everything that names it follows.
+	// Leave it out for a new entry.
+	Uuid *Uuid `json:"uuid,omitempty"`
 }
 
 // BlockAttackers Blocks a sender on the internet for a while when it tries to get in. Nothing gets through from it
@@ -6709,6 +7002,11 @@ type Certificate struct {
 	// Name Letters, digits, dash and underscore, starting with a letter
 	Name Name `json:"name"`
 
+	// Uuid What an entry is recognised by, whatever its name is. The firewall gives it out. An entry that
+	// comes back with the same uuid and another name was renamed, and everything that names it follows.
+	// Leave it out for a new entry.
+	Uuid *Uuid `json:"uuid,omitempty"`
+
 	// Zone Http and tls-alpn - zone where the authority comes in, usually the internet
 	Zone *string `json:"zone,omitempty"`
 }
@@ -6750,15 +7048,17 @@ type CertificateStatusState string
 
 // Change defines model for Change.
 type Change struct {
-	After  *string    `json:"after,omitempty"`
-	Before *string    `json:"before,omitempty"`
-	Kind   ChangeKind `json:"kind"`
+	After  *string `json:"after,omitempty"`
+	Before *string `json:"before,omitempty"`
+
+	// Kind With renamed, before and after are the names, and what follows from the new name is not listed
+	Kind ChangeKind `json:"kind"`
 
 	// Path What changed, such as `[policies, guest-web, action]`
 	Path []string `json:"path"`
 }
 
-// ChangeKind defines model for Change.Kind.
+// ChangeKind With renamed, before and after are the names, and what follows from the new name is not listed
 type ChangeKind string
 
 // CloudflaredSettings Settings of a Cloudflare Tunnel, which publishes services without an open port. Its program lives behind this interface, so policies from the zone decide what it reaches. It gets the address after the one of the interface
@@ -6826,6 +7126,11 @@ type ClusterMember struct {
 
 	// Name Letters, digits, dash and underscore, starting with a letter
 	Name Name `json:"name"`
+
+	// Uuid What an entry is recognised by, whatever its name is. The firewall gives it out. An entry that
+	// comes back with the same uuid and another name was renamed, and everything that names it follows.
+	// Leave it out for a new entry.
+	Uuid *Uuid `json:"uuid,omitempty"`
 }
 
 // ClusterMemberStatus defines model for ClusterMemberStatus.
@@ -6886,6 +7191,15 @@ type CommitRequest struct {
 
 	// Revision The draft revision you reviewed
 	Revision int `json:"revision"`
+}
+
+// CompanionStatus defines model for CompanionStatus.
+type CompanionStatus struct {
+	Image    string      `json:"image"`
+	Message  *string     `json:"message,omitempty"`
+	Name     string      `json:"name"`
+	Restarts *int        `json:"restarts,omitempty"`
+	State    ModuleState `json:"state"`
 }
 
 // CompanyAccounts Accounts that count as those of your company. Policies with company-accounts only let people
@@ -7014,7 +7328,7 @@ type Config struct {
 	// DnsAccounts Access to the DNS provider of your domains
 	DnsAccounts *[]DnsAccount `json:"dnsAccounts,omitempty"`
 
-	// DnsFilter DNS filtering for the zones with dns access. The screens of the filter change the same settings
+	// DnsFilter DNS filtering for the zones with dns access. The own screens of Nexora change the same settings
 	DnsFilter *DnsFilter `json:"dnsFilter,omitempty"`
 
 	// DynamicDns Names on the internet that follow the address of this firewall
@@ -7233,7 +7547,7 @@ type ConnectionList struct {
 
 // Container defines model for Container.
 type Container struct {
-	// Address Free IPv4 address in the network of the bridge
+	// Address IPv4 address in the network of the bridge, or the name of one in the address plan. With auto, the firewall puts a free one in its place at once, and notes it in the address plan
 	Address string `json:"address"`
 
 	// App App of the catalogue that this container was made for. A part of it follows after a slash, such as unifi/db. Set by installing the app
@@ -7241,6 +7555,9 @@ type Container struct {
 
 	// Arguments Arguments for the program in the image
 	Arguments *[]string `json:"arguments,omitempty"`
+
+	// Companions More containers that run together with this one, such as its database. All of them make one pod: they share the address and reach each other at 127.0.0.1. They start first and stop last
+	Companions *[]ContainerCompanion `json:"companions,omitempty"`
 
 	// Description Free text
 	Description *string `json:"description,omitempty"`
@@ -7269,10 +7586,15 @@ type Container struct {
 	// User Number of the user inside the container that runs the program. Empty means what the image says. 0 is root there, but nobody special on the firewall
 	User *int `json:"user,omitempty"`
 
+	// Uuid What an entry is recognised by, whatever its name is. The firewall gives it out. An entry that
+	// comes back with the same uuid and another name was renamed, and everything that names it follows.
+	// Leave it out for a new entry.
+	Uuid *Uuid `json:"uuid,omitempty"`
+
 	// Volumes Directory in the container that is kept on the firewall, such as /data
 	Volumes *[]string `json:"volumes,omitempty"`
 
-	// WaitFor Start only once this address and port answers, such as 192.168.50.11:5432. For a program that needs a database
+	// WaitFor Start only once this address and port answers, such as 192.168.50.11:5432, or 127.0.0.1:5432 for a companion. For a program that needs a database
 	WaitFor *string `json:"waitFor,omitempty"`
 }
 
@@ -7309,6 +7631,35 @@ type ContainerApp struct {
 	Website string  `json:"website"`
 }
 
+// ContainerCompanion defines model for ContainerCompanion.
+type ContainerCompanion struct {
+	// Arguments Arguments for the program in the image
+	Arguments *[]string `json:"arguments,omitempty"`
+
+	// Environment Settings for the program
+	Environment *[]ContainerSetting `json:"environment,omitempty"`
+
+	// Image Image to run, such as docker.io/library/mongo:8.0.40
+	Image string `json:"image"`
+
+	// MemoryMb Most memory it may use. Empty means no limit
+	MemoryMb *int `json:"memoryMb,omitempty"`
+
+	// Name Small letters, digits and dashes, such as db
+	Name string `json:"name"`
+
+	// User Number of the user inside the container that runs the program. Empty means what the image says
+	User *int `json:"user,omitempty"`
+
+	// Uuid What an entry is recognised by, whatever its name is. The firewall gives it out. An entry that
+	// comes back with the same uuid and another name was renamed, and everything that names it follows.
+	// Leave it out for a new entry.
+	Uuid *Uuid `json:"uuid,omitempty"`
+
+	// Volumes Directory in the container that is kept on the firewall, such as /data/db
+	Volumes *[]string `json:"volumes,omitempty"`
+}
+
 // ContainerData defines model for ContainerData.
 type ContainerData struct {
 	Bytes int64 `json:"bytes"`
@@ -7325,6 +7676,11 @@ type ContainerSetting struct {
 	// Name Such as TZ
 	Name string `json:"name"`
 
+	// Uuid What an entry is recognised by, whatever its name is. The firewall gives it out. An entry that
+	// comes back with the same uuid and another name was renamed, and everything that names it follows.
+	// Leave it out for a new entry.
+	Uuid *Uuid `json:"uuid,omitempty"`
+
 	// Value Can be a password
 	Value string `json:"value"`
 }
@@ -7334,12 +7690,15 @@ type ContainerStatus struct {
 	Address *string `json:"address,omitempty"`
 
 	// App App of the catalogue that it belongs to
-	App         *string  `json:"app,omitempty"`
-	CpuPercent  *float64 `json:"cpuPercent,omitempty"`
-	Image       string   `json:"image"`
-	MemoryBytes *int64   `json:"memoryBytes,omitempty"`
-	Message     *string  `json:"message,omitempty"`
-	Name        string   `json:"name"`
+	App *string `json:"app,omitempty"`
+
+	// Companions The containers that run together with it
+	Companions  *[]CompanionStatus `json:"companions,omitempty"`
+	CpuPercent  *float64           `json:"cpuPercent,omitempty"`
+	Image       string             `json:"image"`
+	MemoryBytes *int64             `json:"memoryBytes,omitempty"`
+	Message     *string            `json:"message,omitempty"`
+	Name        string             `json:"name"`
 
 	// Newer Newer version in the catalogue
 	Newer    *string     `json:"newer,omitempty"`
@@ -7387,6 +7746,11 @@ type Controller struct {
 
 	// Username Local account on the controller, without a second factor. For all but Omada. With SNMP, a user of version 3 with SHA and AES
 	Username *string `json:"username,omitempty"`
+
+	// Uuid What an entry is recognised by, whatever its name is. The firewall gives it out. An entry that
+	// comes back with the same uuid and another name was renamed, and everything that names it follows.
+	// Leave it out for a new entry.
+	Uuid *Uuid `json:"uuid,omitempty"`
 }
 
 // ControllerType UniFi Network, TP-Link Omada, a MikroTik switch or router with RouterOS 7, a device with OpenWrt, a switch with SONiC, Cisco Meraki, Zyxel Nebula, HPE Aruba Networking Central, RUCKUS One, or any other switch through SNMP. Aruba, RUCKUS and SNMP are only read
@@ -7567,6 +7931,15 @@ type ConversationInfo struct {
 	User      string    `json:"user"`
 }
 
+// Counted defines model for Counted.
+type Counted struct {
+	Count int64  `json:"count"`
+	Key   string `json:"key"`
+
+	// Name Name for people, if it has one
+	Name *string `json:"name,omitempty"`
+}
+
 // Country Two letters of a country (ISO 3166)
 type Country string
 
@@ -7744,6 +8117,11 @@ type DestinationNat struct {
 
 	// Users Set by policies
 	Users *[]string `json:"users,omitempty"`
+
+	// Uuid What an entry is recognised by, whatever its name is. The firewall gives it out. An entry that
+	// comes back with the same uuid and another name was renamed, and everything that names it follows.
+	// Leave it out for a new entry.
+	Uuid *Uuid `json:"uuid,omitempty"`
 }
 
 // DestinationNatProtocol Protocol
@@ -7774,6 +8152,11 @@ type Device struct {
 
 	// User User the device belongs to
 	User *string `json:"user,omitempty"`
+
+	// Uuid What an entry is recognised by, whatever its name is. The firewall gives it out. An entry that
+	// comes back with the same uuid and another name was renamed, and everything that names it follows.
+	// Leave it out for a new entry.
+	Uuid *Uuid `json:"uuid,omitempty"`
 
 	// Vlan VLAN for this device when it joins that way. Empty means what the access point or switch uses
 	Vlan *int `json:"vlan,omitempty"`
@@ -7851,6 +8234,11 @@ type DeviceLimit struct {
 
 	// UploadMbit Speed a device can send with, in Mbit/s. Empty is not limited
 	UploadMbit *int `json:"uploadMbit,omitempty"`
+
+	// Uuid What an entry is recognised by, whatever its name is. The firewall gives it out. An entry that
+	// comes back with the same uuid and another name was renamed, and everything that names it follows.
+	// Leave it out for a new entry.
+	Uuid *Uuid `json:"uuid,omitempty"`
 
 	// With Only count traffic with these zones, such as the one of the internet. Empty counts all traffic through the firewall
 	With *[]string `json:"with,omitempty"`
@@ -7953,6 +8341,11 @@ type DhcpOption struct {
 	// Code Option number, such as 66 for a TFTP server or 42 for time servers
 	Code string `json:"code"`
 
+	// Uuid What an entry is recognised by, whatever its name is. The firewall gives it out. An entry that
+	// comes back with the same uuid and another name was renamed, and everything that names it follows.
+	// Leave it out for a new entry.
+	Uuid *Uuid `json:"uuid,omitempty"`
+
 	// Value Text, a number, addresses separated by commas, or bytes such as 01:04:00
 	Value string `json:"value"`
 }
@@ -7964,6 +8357,11 @@ type DhcpRelay struct {
 
 	// Servers Addresses of the DHCP servers. An IPv6 address is a DHCPv6 server
 	Servers *[]string `json:"servers,omitempty"`
+
+	// Uuid What an entry is recognised by, whatever its name is. The firewall gives it out. An entry that
+	// comes back with the same uuid and another name was renamed, and everything that names it follows.
+	// Leave it out for a new entry.
+	Uuid *Uuid `json:"uuid,omitempty"`
 }
 
 // DhcpServer defines model for DhcpServer.
@@ -7991,6 +8389,11 @@ type DhcpServer struct {
 
 	// Start First IPv4 address to hand out. Empty takes the range from the address plan, if there is one for this network, or serves only IPv6
 	Start string `json:"start"`
+
+	// Uuid What an entry is recognised by, whatever its name is. The firewall gives it out. An entry that
+	// comes back with the same uuid and another name was renamed, and everything that names it follows.
+	// Leave it out for a new entry.
+	Uuid *Uuid `json:"uuid,omitempty"`
 }
 
 // DhcpServerIpv6 How devices get an address from an IPv6 network of the interface. Automatic lets them choose, assigned gives them one with DHCPv6, and both does both. Android has no DHCPv6
@@ -8042,6 +8445,11 @@ type DnsAccount struct {
 	// Token API token that may change DNS records, for providers that need only one, or the TSIG
 	// secret for rfc2136. Reads return ********
 	Token *string `json:"token,omitempty"`
+
+	// Uuid What an entry is recognised by, whatever its name is. The firewall gives it out. An entry that
+	// comes back with the same uuid and another name was renamed, and everything that names it follows.
+	// Leave it out for a new entry.
+	Uuid *Uuid `json:"uuid,omitempty"`
 }
 
 // DnsAccountKeyAlgorithm Rfc2136 - algorithm of the TSIG key. Empty means hmac-sha256
@@ -8055,8 +8463,46 @@ type DnsAccountSetting struct {
 	// Secret Its value, if it is secret. Reads return ********
 	Secret *string `json:"secret,omitempty"`
 
+	// Uuid What an entry is recognised by, whatever its name is. The firewall gives it out. An entry that
+	// comes back with the same uuid and another name was renamed, and everything that names it follows.
+	// Leave it out for a new entry.
+	Uuid *Uuid `json:"uuid,omitempty"`
+
 	// Value Its value, if it is not secret
 	Value *string `json:"value,omitempty"`
+}
+
+// DnsActivity defines model for DnsActivity.
+type DnsActivity struct {
+	// Blocked Blocked ones among them
+	Blocked      []float64 `json:"blocked"`
+	BlockedNames []Counted `json:"blockedNames"`
+
+	// Cached Share that was answered from memory, from 0 to 1. -1 where nobody asked
+	Cached []float64 `json:"cached"`
+
+	// Categories Categories that blocked most
+	Categories []Counted `json:"categories"`
+
+	// Devices Devices that asked most
+	Devices []Counted `json:"devices"`
+
+	// From Time of the first value
+	From time.Time `json:"from"`
+
+	// Milliseconds Time until half of the answers were there. -1 where nobody asked
+	Milliseconds []float64 `json:"milliseconds"`
+
+	// Names Names that were asked for most
+	Names []Counted `json:"names"`
+
+	// Questions Questions in each step
+	Questions []float64 `json:"questions"`
+
+	// StepSeconds Time between two values
+	StepSeconds    int   `json:"stepSeconds"`
+	TotalBlocked   int64 `json:"totalBlocked"`
+	TotalQuestions int64 `json:"totalQuestions"`
 }
 
 // DnsCategory defines model for DnsCategory.
@@ -8069,12 +8515,25 @@ type DnsCategory struct {
 
 	// Sources Lists to use, by the names the filter gives them. Empty means its usual choice
 	Sources *[]string `json:"sources,omitempty"`
+
+	// Uuid What an entry is recognised by, whatever its name is. The firewall gives it out. An entry that
+	// comes back with the same uuid and another name was renamed, and everything that names it follows.
+	// Leave it out for a new entry.
+	Uuid *Uuid `json:"uuid,omitempty"`
 }
 
 // DnsCategoryFor Block it for everyone, or only for groups that name it
 type DnsCategoryFor string
 
-// DnsFilter DNS filtering for the zones with dns access. The screens of the filter change the same settings
+// DnsCategoryStatus defines model for DnsCategoryStatus.
+type DnsCategoryStatus struct {
+	Description string          `json:"description"`
+	Lists       []DnsListStatus `json:"lists"`
+	Name        string          `json:"name"`
+	Title       string          `json:"title"`
+}
+
+// DnsFilter DNS filtering for the zones with dns access. The own screens of Nexora change the same settings
 type DnsFilter struct {
 	// AcceptTerms Accept the terms of lists that are only free for non-commercial use. Some categories need it
 	AcceptTerms *bool `json:"acceptTerms,omitempty"`
@@ -8137,7 +8596,7 @@ type DnsFilterStatus struct {
 	// Filtering Whether names are filtered now. Otherwise the firewall answers without a filter
 	Filtering bool `json:"filtering"`
 
-	// Screens Whether the screens of the filter answer
+	// Screens Whether the own screens of Nexora answer
 	Screens bool `json:"screens"`
 
 	// Settled Whether the filter uses the settings of the running configuration
@@ -8178,6 +8637,11 @@ type DnsForwardZone struct {
 	// Domain Domain, such as corp.example.com. Names below it count too
 	Domain string `json:"domain"`
 
+	// Uuid What an entry is recognised by, whatever its name is. The firewall gives it out. An entry that
+	// comes back with the same uuid and another name was renamed, and everything that names it follows.
+	// Leave it out for a new entry.
+	Uuid *Uuid `json:"uuid,omitempty"`
+
 	// Validate Check the signatures of its answers
 	Validate *bool `json:"validate,omitempty"`
 }
@@ -8204,6 +8668,11 @@ type DnsGroup struct {
 
 	// SafeSearch Make search engines leave out explicit results
 	SafeSearch *SafeSearch `json:"safeSearch,omitempty"`
+
+	// Uuid What an entry is recognised by, whatever its name is. The firewall gives it out. An entry that
+	// comes back with the same uuid and another name was renamed, and everything that names it follows.
+	// Leave it out for a new entry.
+	Uuid *Uuid `json:"uuid,omitempty"`
 }
 
 // DnsHost defines model for DnsHost.
@@ -8216,6 +8685,11 @@ type DnsHost struct {
 
 	// Name Host name, such as nas or nas.example.com, or *.example.com for every name below example.com
 	Name string `json:"name"`
+
+	// Uuid What an entry is recognised by, whatever its name is. The firewall gives it out. An entry that
+	// comes back with the same uuid and another name was renamed, and everything that names it follows.
+	// Leave it out for a new entry.
+	Uuid *Uuid `json:"uuid,omitempty"`
 }
 
 // DnsHosted defines model for DnsHosted.
@@ -8235,6 +8709,11 @@ type DnsHosted struct {
 
 	// Settings Its settings as JSON, with the names that the API of Nexora has for them
 	Settings *string `json:"settings,omitempty"`
+
+	// Uuid What an entry is recognised by, whatever its name is. The firewall gives it out. An entry that
+	// comes back with the same uuid and another name was renamed, and everything that names it follows.
+	// Leave it out for a new entry.
+	Uuid *Uuid `json:"uuid,omitempty"`
 }
 
 // DnsList defines model for DnsList.
@@ -8253,15 +8732,59 @@ type DnsList struct {
 
 	// Url Web address of the list
 	Url string `json:"url"`
+
+	// Uuid What an entry is recognised by, whatever its name is. The firewall gives it out. An entry that
+	// comes back with the same uuid and another name was renamed, and everything that names it follows.
+	// Leave it out for a new entry.
+	Uuid *Uuid `json:"uuid,omitempty"`
 }
 
 // DnsListKind What to do with the names in it
 type DnsListKind string
 
+// DnsListStatus defines model for DnsListStatus.
+type DnsListStatus struct {
+	Credit *string `json:"credit,omitempty"`
+
+	// Entries Names on it
+	Entries int `json:"entries"`
+
+	// Error What went wrong with the last download
+	Error      *string `json:"error,omitempty"`
+	License    *string `json:"license,omitempty"`
+	LicenseUrl *string `json:"licenseUrl,omitempty"`
+
+	// Name Its name, which the sources of a category take too
+	Name string `json:"name"`
+
+	// NotCommercial Only free for non-commercial use
+	NotCommercial *bool   `json:"notCommercial,omitempty"`
+	Notice        *string `json:"notice,omitempty"`
+	Title         string  `json:"title"`
+
+	// Updated Last download that worked
+	Updated *time.Time `json:"updated,omitempty"`
+	Url     *string    `json:"url,omitempty"`
+	Used    bool       `json:"used"`
+}
+
+// DnsListsStatus defines model for DnsListsStatus.
+type DnsListsStatus struct {
+	Categories []DnsCategoryStatus `json:"categories"`
+
+	// Lists Lists of your own
+	Lists []DnsListStatus `json:"lists"`
+}
+
 // DnsOption defines model for DnsOption.
 type DnsOption struct {
 	// Name Name of the setting, such as resolver.cache_min_ttl
 	Name string `json:"name"`
+
+	// Uuid What an entry is recognised by, whatever its name is. The firewall gives it out. An entry that
+	// comes back with the same uuid and another name was renamed, and everything that names it follows.
+	// Leave it out for a new entry.
+	Uuid *Uuid `json:"uuid,omitempty"`
 
 	// Value Its value. Several values have a space between them
 	Value string `json:"value"`
@@ -8292,6 +8815,56 @@ type DnsProviderSetting struct {
 	Secret   *bool  `json:"secret,omitempty"`
 }
 
+// DnsQuestion defines model for DnsQuestion.
+type DnsQuestion struct {
+	// By What decided, such as the name of a list or of a zone
+	By *string `json:"by,omitempty"`
+
+	// Cached Whether the answer was in memory
+	Cached   bool    `json:"cached"`
+	Category *string `json:"category,omitempty"`
+
+	// Code Code of the answer, such as NOERROR
+	Code string `json:"code"`
+
+	// Device Its address
+	Device     string  `json:"device"`
+	DeviceName *string `json:"deviceName,omitempty"`
+
+	// Group The group of the device
+	Group        *string `json:"group,omitempty"`
+	Milliseconds float64 `json:"milliseconds"`
+
+	// Name Name it asked for
+	Name string `json:"name"`
+
+	// Result changed means that the filter gave another answer than the real one. failed means that there was no answer
+	Result DnsResult `json:"result"`
+
+	// Rule The name on the list
+	Rule *string `json:"rule,omitempty"`
+
+	// Server Server that answered
+	Server *string   `json:"server,omitempty"`
+	Time   time.Time `json:"time"`
+
+	// Type Kind of record, such as A or AAAA
+	Type string `json:"type"`
+}
+
+// DnsQuestions defines model for DnsQuestions.
+type DnsQuestions struct {
+	// Next For the next page. Missing at the end
+	Next      *string       `json:"next,omitempty"`
+	Questions []DnsQuestion `json:"questions"`
+}
+
+// DnsRange defines model for DnsRange.
+type DnsRange string
+
+// DnsResult changed means that the filter gave another answer than the real one. failed means that there was no answer
+type DnsResult string
+
 // DnsRewrite defines model for DnsRewrite.
 type DnsRewrite struct {
 	// Domain Name to answer, such as nas.example.com
@@ -8308,6 +8881,11 @@ type DnsRewrite struct {
 
 	// Type Kind of answer
 	Type DnsRewriteType `json:"type"`
+
+	// Uuid What an entry is recognised by, whatever its name is. The firewall gives it out. An entry that
+	// comes back with the same uuid and another name was renamed, and everything that names it follows.
+	// Leave it out for a new entry.
+	Uuid *Uuid `json:"uuid,omitempty"`
 
 	// Value Address or other name to answer with
 	Value string `json:"value"`
@@ -8358,10 +8936,71 @@ type DnsUpstream struct {
 
 	// Url Its address for doh, such as https://dns.quad9.net/dns-query
 	Url *string `json:"url,omitempty"`
+
+	// Uuid What an entry is recognised by, whatever its name is. The firewall gives it out. An entry that
+	// comes back with the same uuid and another name was renamed, and everything that names it follows.
+	// Leave it out for a new entry.
+	Uuid *Uuid `json:"uuid,omitempty"`
 }
 
 // DnsUpstreamProtocol How to ask it. dot is DNS over TLS, doh is DNS over HTTPS
 type DnsUpstreamProtocol string
+
+// DnsZoneKey defines model for DnsZoneKey.
+type DnsZoneKey struct {
+	// Main Whether the domain above has to know it
+	Main bool `json:"main"`
+
+	// State published, active, retired or removed
+	State string `json:"state"`
+
+	// Tag Number of the key
+	Tag int `json:"tag"`
+
+	// Waiting Whether it waits until the domain above knows it
+	Waiting bool `json:"waiting"`
+}
+
+// DnsZoneStatus defines model for DnsZoneStatus.
+type DnsZoneStatus struct {
+	// Ds Records that the domain above needs for the signatures
+	Ds    *[]string `json:"ds,omitempty"`
+	Error *string   `json:"error,omitempty"`
+
+	// Expired Whether it is too old, so that nobody gets an answer from it
+	Expired *bool `json:"expired,omitempty"`
+
+	// Hits Questions that a block list answered
+	Hits *int64            `json:"hits,omitempty"`
+	Keys *[]DnsZoneKey     `json:"keys,omitempty"`
+	Kind DnsZoneStatusKind `json:"kind"`
+
+	// Members Zones in a catalog
+	Members *[]string `json:"members,omitempty"`
+	Name    string    `json:"name"`
+
+	// Records Names in a block list
+	Records *int64 `json:"records,omitempty"`
+	Serial  *int64 `json:"serial,omitempty"`
+	Signed  *bool  `json:"signed,omitempty"`
+
+	// Updated Last time it came from its other server
+	Updated *time.Time `json:"updated,omitempty"`
+
+	// View Name of the view, if it is one
+	View *string `json:"view,omitempty"`
+
+	// Waiting A view that is not served yet
+	Waiting *bool `json:"waiting,omitempty"`
+}
+
+// DnsZoneStatusKind defines model for DnsZoneStatus.Kind.
+type DnsZoneStatusKind string
+
+// DnsZonesStatus defines model for DnsZonesStatus.
+type DnsZonesStatus struct {
+	Zones []DnsZoneStatus `json:"zones"`
+}
 
 // Draft defines model for Draft.
 type Draft struct {
@@ -8477,6 +9116,11 @@ type DynamicDns struct {
 
 	// Username User name for the service
 	Username *string `json:"username,omitempty"`
+
+	// Uuid What an entry is recognised by, whatever its name is. The firewall gives it out. An entry that
+	// comes back with the same uuid and another name was renamed, and everything that names it follows.
+	// Leave it out for a new entry.
+	Uuid *Uuid `json:"uuid,omitempty"`
 }
 
 // DynamicDnsProvider Cloudflare, a service with the DynDNS protocol such as No-IP or Dynu, or your own web address
@@ -8500,6 +9144,11 @@ type EncryptedForwarder struct {
 
 	// Name Name in the certificate of the server, such as dns.quad9.net
 	Name string `json:"name"`
+
+	// Uuid What an entry is recognised by, whatever its name is. The firewall gives it out. An entry that
+	// comes back with the same uuid and another name was renamed, and everything that names it follows.
+	// Leave it out for a new entry.
+	Uuid *Uuid `json:"uuid,omitempty"`
 }
 
 // Error defines model for Error.
@@ -8742,6 +9391,11 @@ type FlowCollector struct {
 
 	// Port UDP port. Empty means 4739
 	Port *int `json:"port,omitempty"`
+
+	// Uuid What an entry is recognised by, whatever its name is. The firewall gives it out. An entry that
+	// comes back with the same uuid and another name was renamed, and everything that names it follows.
+	// Leave it out for a new entry.
+	Uuid *Uuid `json:"uuid,omitempty"`
 }
 
 // ForwardDomain defines model for ForwardDomain.
@@ -8751,6 +9405,11 @@ type ForwardDomain struct {
 
 	// Servers IP addresses of the DNS servers that know it
 	Servers *[]string `json:"servers,omitempty"`
+
+	// Uuid What an entry is recognised by, whatever its name is. The firewall gives it out. An entry that
+	// comes back with the same uuid and another name was renamed, and everything that names it follows.
+	// Leave it out for a new entry.
+	Uuid *Uuid `json:"uuid,omitempty"`
 }
 
 // FreeAddress defines model for FreeAddress.
@@ -8790,6 +9449,11 @@ type Group struct {
 	// the SSH bastion, viewer only looks, updater only changes dynamic objects, metrics only reads
 	// the measurements. Without a role a user cannot manage the firewall
 	Role *Role `json:"role,omitempty"`
+
+	// Uuid What an entry is recognised by, whatever its name is. The firewall gives it out. An entry that
+	// comes back with the same uuid and another name was renamed, and everything that names it follows.
+	// Leave it out for a new entry.
+	Uuid *Uuid `json:"uuid,omitempty"`
 }
 
 // GuestAccess A page where devices in some zones sign in before they get further than the firewall, such as
@@ -9295,7 +9959,10 @@ type InstallRequest struct {
 	Interface *string `json:"interface,omitempty"`
 
 	// Name Name of the container. Empty means the name of the app
-	Name     *string             `json:"name,omitempty"`
+	Name *string `json:"name,omitempty"`
+
+	// Publish Offer the web page of the app through the reverse proxy of the firewall. That adds a server pool, a policy for each zone and, for zones inside, an address and a name in DNS
+	Publish  *PublishRequest     `json:"publish,omitempty"`
 	Settings *[]ContainerSetting `json:"settings,omitempty"`
 }
 
@@ -9404,6 +10071,11 @@ type Interface struct {
 	// Username User name from the provider for PPPoE or mobile
 	Username *string `json:"username,omitempty"`
 
+	// Uuid What an entry is recognised by, whatever its name is. The firewall gives it out. An entry that
+	// comes back with the same uuid and another name was renamed, and everything that names it follows.
+	// Leave it out for a new entry.
+	Uuid *Uuid `json:"uuid,omitempty"`
+
 	// VlanId VLAN number
 	VlanId *int `json:"vlanId,omitempty"`
 
@@ -9464,6 +10136,9 @@ type InternetLine struct {
 	// DownloadMbit Speed for receiving that the provider promises in Mbit/s
 	DownloadMbit *int `json:"downloadMbit,omitempty"`
 
+	// During Time ranges in which to test by itself: when one begins, and then as often as test says while it lasts. Instead of a time
+	During *[]string `json:"during,omitempty"`
+
 	// Interface Interface of the internet connection
 	Interface string `json:"interface"`
 
@@ -9481,6 +10156,11 @@ type InternetLine struct {
 
 	// UploadMbit Speed for sending that the provider promises in Mbit/s
 	UploadMbit *int `json:"uploadMbit,omitempty"`
+
+	// Uuid What an entry is recognised by, whatever its name is. The firewall gives it out. An entry that
+	// comes back with the same uuid and another name was renamed, and everything that names it follows.
+	// Leave it out for a new entry.
+	Uuid *Uuid `json:"uuid,omitempty"`
 }
 
 // InternetLineTest How often to test the speed. A test fills the line for about 20 seconds and moves about 1 GB on a line of 1 Gbit/s
@@ -9542,6 +10222,11 @@ type IpsException struct {
 
 	// Signature Number of the signature
 	Signature string `json:"signature"`
+
+	// Uuid What an entry is recognised by, whatever its name is. The firewall gives it out. An entry that
+	// comes back with the same uuid and another name was renamed, and everything that names it follows.
+	// Leave it out for a new entry.
+	Uuid *Uuid `json:"uuid,omitempty"`
 }
 
 // IpsExceptionAction Ignore turns the signature off, detect only raises an alert, block stops traffic where a policy blocks
@@ -9560,6 +10245,11 @@ type IpsSource struct {
 
 	// Url Address of a rules file for Suricata 8, or a .tar.gz with such files
 	Url string `json:"url"`
+
+	// Uuid What an entry is recognised by, whatever its name is. The firewall gives it out. An entry that
+	// comes back with the same uuid and another name was renamed, and everything that names it follows.
+	// Leave it out for a new entry.
+	Uuid *Uuid `json:"uuid,omitempty"`
 }
 
 // IpsSourceStatus defines model for IpsSourceStatus.
@@ -9596,6 +10286,11 @@ type IpsecClient struct {
 
 	// User User this client belongs to. A disabled user loses access
 	User *string `json:"user,omitempty"`
+
+	// Uuid What an entry is recognised by, whatever its name is. The firewall gives it out. An entry that
+	// comes back with the same uuid and another name was renamed, and everything that names it follows.
+	// Leave it out for a new entry.
+	Uuid *Uuid `json:"uuid,omitempty"`
 }
 
 // IpsecSettings Settings of an IPsec tunnel with IKEv2
@@ -9701,6 +10396,11 @@ type IsisInterface struct {
 
 	// PointToPoint Only one neighbor can be on this link
 	PointToPoint *bool `json:"pointToPoint,omitempty"`
+
+	// Uuid What an entry is recognised by, whatever its name is. The firewall gives it out. An entry that
+	// comes back with the same uuid and another name was renamed, and everything that names it follows.
+	// Leave it out for a new entry.
+	Uuid *Uuid `json:"uuid,omitempty"`
 }
 
 // KnownNetwork defines model for KnownNetwork.
@@ -9747,6 +10447,36 @@ type KnownRange struct {
 	// Planned Name in the address plan. The DHCP server takes this range by itself when it has none. Missing means the range is a proposal
 	Planned *string `json:"planned,omitempty"`
 	Start   string  `json:"start"`
+}
+
+// KubernetesFile defines model for KubernetesFile.
+type KubernetesFile struct {
+	// Certificate Certificate for every Ingress. Empty means the one with its name, if there is one
+	Certificate *string `json:"certificate,omitempty"`
+
+	// From Zones whose devices may use what it offers, which is each Service of the type LoadBalancer and each Ingress
+	From *[]string `json:"from,omitempty"`
+
+	// Interface Bridge for its containers. Empty means the network for apps
+	Interface *string `json:"interface,omitempty"`
+
+	// Remove Take what the file made out of the draft instead. The data of its containers stays
+	Remove *bool `json:"remove,omitempty"`
+
+	// Text The file, in YAML. It can have several parts with --- between them
+	Text string `json:"text"`
+}
+
+// KubernetesResult defines model for KubernetesResult.
+type KubernetesResult struct {
+	Containers []string `json:"containers"`
+	Draft      Draft    `json:"draft"`
+
+	// Notes What is different from other Kubernetes systems, and what to do next
+	Notes []string `json:"notes"`
+
+	// Offered Where to reach it, such as https://wiki.example.com or 192.168.50.12:5432 (tcp)
+	Offered []string `json:"offered"`
 }
 
 // Lease defines model for Lease.
@@ -9880,6 +10610,11 @@ type LogServer struct {
 
 	// Protocol Only tls hides the log from others on the way
 	Protocol LogServerProtocol `json:"protocol"`
+
+	// Uuid What an entry is recognised by, whatever its name is. The firewall gives it out. An entry that
+	// comes back with the same uuid and another name was renamed, and everything that names it follows.
+	// Leave it out for a new entry.
+	Uuid *Uuid `json:"uuid,omitempty"`
 }
 
 // LogServerFormat How entries are written. Cef is for Microsoft Sentinel and ArcSight, leef for IBM QRadar, splunk for Splunk, ecs for Elastic, and ocsf for Amazon Security Lake and others. Empty means text, with fields such as policy=guest-web
@@ -9922,6 +10657,11 @@ type ManagedFirewall struct {
 
 	// Name Letters, digits, dash and underscore, starting with a letter
 	Name Name `json:"name"`
+
+	// Uuid What an entry is recognised by, whatever its name is. The firewall gives it out. An entry that
+	// comes back with the same uuid and another name was renamed, and everything that names it follows.
+	// Leave it out for a new entry.
+	Uuid *Uuid `json:"uuid,omitempty"`
 }
 
 // ManagedFirewallStatus defines model for ManagedFirewallStatus.
@@ -10088,6 +10828,11 @@ type Monitor struct {
 
 	// Type Kind of test. Ups is down while the UPS runs on its battery
 	Type MonitorType `json:"type"`
+
+	// Uuid What an entry is recognised by, whatever its name is. The firewall gives it out. An entry that
+	// comes back with the same uuid and another name was renamed, and everything that names it follows.
+	// Leave it out for a new entry.
+	Uuid *Uuid `json:"uuid,omitempty"`
 }
 
 // MonitorType Kind of test. Ups is down while the UPS runs on its battery
@@ -10152,6 +10897,11 @@ type NetworkAccount struct {
 	// User User this account belongs to. Policies for that user then apply to its devices. A disabled user cannot join
 	User *string `json:"user,omitempty"`
 
+	// Uuid What an entry is recognised by, whatever its name is. The firewall gives it out. An entry that
+	// comes back with the same uuid and another name was renamed, and everything that names it follows.
+	// Leave it out for a new entry.
+	Uuid *Uuid `json:"uuid,omitempty"`
+
 	// Vlan VLAN for the devices of this account. Empty means what the access point or switch uses
 	Vlan *int `json:"vlan,omitempty"`
 }
@@ -10187,6 +10937,11 @@ type NetworkTranslation struct {
 
 	// To Zone where the traffic leaves
 	To string `json:"to"`
+
+	// Uuid What an entry is recognised by, whatever its name is. The firewall gives it out. An entry that
+	// comes back with the same uuid and another name was renamed, and everything that names it follows.
+	// Leave it out for a new entry.
+	Uuid *Uuid `json:"uuid,omitempty"`
 }
 
 // NewPassword defines model for NewPassword.
@@ -10208,6 +10963,9 @@ type NotificationRule struct {
 
 	// Disabled Turn off without deleting
 	Disabled *bool `json:"disabled,omitempty"`
+
+	// During Time ranges in which the rule works. Empty means always
+	During *[]string `json:"during,omitempty"`
 
 	// Events Events of the firewall that count
 	Events *[]AlertKind `json:"events,omitempty"`
@@ -10234,6 +10992,11 @@ type NotificationRule struct {
 
 	// To Alerts that get the message
 	To *[]string `json:"to,omitempty"`
+
+	// Uuid What an entry is recognised by, whatever its name is. The firewall gives it out. An entry that
+	// comes back with the same uuid and another name was renamed, and everything that names it follows.
+	// Leave it out for a new entry.
+	Uuid *Uuid `json:"uuid,omitempty"`
 }
 
 // NotificationRuleImportance How much a phone draws attention. Low makes no sound. Empty means what fits the event
@@ -10350,6 +11113,11 @@ type OspfArea struct {
 
 	// Type Stub hides routes from outside OSPF, totally-stub also those of other areas, nssa lets this area bring in its own
 	Type OspfAreaType `json:"type"`
+
+	// Uuid What an entry is recognised by, whatever its name is. The firewall gives it out. An entry that
+	// comes back with the same uuid and another name was renamed, and everything that names it follows.
+	// Leave it out for a new entry.
+	Uuid *Uuid `json:"uuid,omitempty"`
 }
 
 // OspfAreaType Stub hides routes from outside OSPF, totally-stub also those of other areas, nssa lets this area bring in its own
@@ -10383,6 +11151,11 @@ type OspfInterface struct {
 
 	// Priority Highest becomes the designated router. 0 never does
 	Priority *int `json:"priority,omitempty"`
+
+	// Uuid What an entry is recognised by, whatever its name is. The firewall gives it out. An entry that
+	// comes back with the same uuid and another name was renamed, and everything that names it follows.
+	// Leave it out for a new entry.
+	Uuid *Uuid `json:"uuid,omitempty"`
 }
 
 // OverriddenSetting defines model for OverriddenSetting.
@@ -10535,6 +11308,11 @@ type Policy struct {
 	// Users Users and groups whose devices the traffic comes from. Empty means any. An unknown device never matches
 	Users *[]string `json:"users,omitempty"`
 
+	// Uuid What an entry is recognised by, whatever its name is. The firewall gives it out. An entry that
+	// comes back with the same uuid and another name was renamed, and everything that names it follows.
+	// Leave it out for a new entry.
+	Uuid *Uuid `json:"uuid,omitempty"`
+
 	// WayOut Send the traffic another way than the routing table says. Without destinations this is only for what the default route reaches, so other inside networks stay reachable
 	WayOut *PolicyWayOut `json:"wayOut,omitempty"`
 
@@ -10634,6 +11412,11 @@ type PolicyRoute struct {
 
 	// Users Set by policies
 	Users *[]string `json:"users,omitempty"`
+
+	// Uuid What an entry is recognised by, whatever its name is. The firewall gives it out. An entry that
+	// comes back with the same uuid and another name was renamed, and everything that names it follows.
+	// Leave it out for a new entry.
+	Uuid *Uuid `json:"uuid,omitempty"`
 }
 
 // PolicyRoutePrefer How to choose between the lines that are good enough. Empty means the first in the list. Share divides the connections by the weight of the lines
@@ -10874,6 +11657,11 @@ type Provider struct {
 
 	// UserAttribute LDAP - attribute with the user name. Empty means sAMAccountName for Active Directory and uid for others
 	UserAttribute *string `json:"userAttribute,omitempty"`
+
+	// Uuid What an entry is recognised by, whatever its name is. The firewall gives it out. An entry that
+	// comes back with the same uuid and another name was renamed, and everything that names it follows.
+	// Leave it out for a new entry.
+	Uuid *Uuid `json:"uuid,omitempty"`
 }
 
 // ProviderType OpenID Connect, such as Google or Microsoft 365, SAML, LDAP including Active Directory, or RADIUS. LDAP and RADIUS check the passwords people type on the sign-in page of this firewall
@@ -10985,6 +11773,18 @@ type ProxyServerStatus struct {
 	Running bool `json:"running"`
 }
 
+// PublishRequest Offer the web page of the app through the reverse proxy of the firewall. That adds a server pool, a policy for each zone and, for zones inside, an address and a name in DNS
+type PublishRequest struct {
+	// Certificate Certificate to show. Empty means http, without encryption
+	Certificate *string `json:"certificate,omitempty"`
+
+	// From Zones whose devices may open it
+	From []string `json:"from"`
+
+	// HostName Name to open it with, such as wifi.example.com
+	HostName string `json:"hostName"`
+}
+
 // PublishedServer defines model for PublishedServer.
 type PublishedServer struct {
 	// Address Address or host name of the server. An address object adds a server for each of its addresses
@@ -11001,6 +11801,11 @@ type PublishedServer struct {
 
 	// Port Port of the server
 	Port int `json:"port"`
+
+	// Uuid What an entry is recognised by, whatever its name is. The firewall gives it out. An entry that
+	// comes back with the same uuid and another name was renamed, and everything that names it follows.
+	// Leave it out for a new entry.
+	Uuid *Uuid `json:"uuid,omitempty"`
 
 	// Weight Share of the work compared with the others. Empty means 1
 	Weight *int `json:"weight,omitempty"`
@@ -11100,6 +11905,11 @@ type PublishedService struct {
 
 	// Users Set by policies
 	Users *[]string `json:"users,omitempty"`
+
+	// Uuid What an entry is recognised by, whatever its name is. The firewall gives it out. An entry that
+	// comes back with the same uuid and another name was renamed, and everything that names it follows.
+	// Leave it out for a new entry.
+	Uuid *Uuid `json:"uuid,omitempty"`
 }
 
 // PublishedServiceBalance How to choose a server. Source keeps a visitor on one server by address. Empty means round-robin
@@ -11259,6 +12069,11 @@ type RadiusClient struct {
 
 	// Secret Shared secret of 16 to 64 characters. Enter the same one there
 	Secret *string `json:"secret,omitempty"`
+
+	// Uuid What an entry is recognised by, whatever its name is. The firewall gives it out. An entry that
+	// comes back with the same uuid and another name was renamed, and everything that names it follows.
+	// Leave it out for a new entry.
+	Uuid *Uuid `json:"uuid,omitempty"`
 }
 
 // RadiusSession defines model for RadiusSession.
@@ -11316,6 +12131,22 @@ type RenameRequest struct {
 	// Shared Do it in this configuration for several firewalls
 	Shared *string `json:"shared,omitempty"`
 	To     string  `json:"to"`
+}
+
+// ReplaceRequest defines model for ReplaceRequest.
+type ReplaceRequest struct {
+	// Collection Such as addresses or sdwan.sites
+	Collection string `json:"collection"`
+
+	// Name The entry to delete
+	Name     string `json:"name"`
+	Revision int    `json:"revision"`
+
+	// Shared Do it in this configuration for several firewalls
+	Shared *string `json:"shared,omitempty"`
+
+	// With The entry to use instead
+	With string `json:"with"`
 }
 
 // ReportAdvice defines model for ReportAdvice.
@@ -11398,6 +12229,9 @@ type ReportRow struct {
 // Reporting Remembers which devices use which websites and apps, how much, and what policies did with it. Turning this on
 // makes the firewall look at the first data of every connection. It stays on this firewall
 type Reporting struct {
+	// During Time ranges that say when to send the report: each time one of them begins. It is then about the last day, week or month, as every says
+	During *[]string `json:"during,omitempty"`
+
 	// Email Channel for email whose recipients get the report, from the notifications. Empty sends none
 	Email *string `json:"email,omitempty"`
 
@@ -11430,6 +12264,11 @@ type Reservation struct {
 
 	// Name Host name of the device
 	Name string `json:"name"`
+
+	// Uuid What an entry is recognised by, whatever its name is. The firewall gives it out. An entry that
+	// comes back with the same uuid and another name was renamed, and everything that names it follows.
+	// Leave it out for a new entry.
+	Uuid *Uuid `json:"uuid,omitempty"`
 }
 
 // RestorePreview What going back to this version would change now. Absent for the running version
@@ -11472,6 +12311,11 @@ type RipInterface struct {
 
 	// Password Shared password for MD5, up to 16 characters. Not for IPv6
 	Password *string `json:"password,omitempty"`
+
+	// Uuid What an entry is recognised by, whatever its name is. The firewall gives it out. An entry that
+	// comes back with the same uuid and another name was renamed, and everything that names it follows.
+	// Leave it out for a new entry.
+	Uuid *Uuid `json:"uuid,omitempty"`
 }
 
 // Role What a user may do. admin does everything, operator does everything except users, sign-in and
@@ -11501,6 +12345,11 @@ type Route struct {
 
 	// Tag Tag for this route. Routing protocols announce it along, and an address object can hold all routes with a tag
 	Tag *string `json:"tag,omitempty"`
+
+	// Uuid What an entry is recognised by, whatever its name is. The firewall gives it out. An entry that
+	// comes back with the same uuid and another name was renamed, and everything that names it follows.
+	// Leave it out for a new entry.
+	Uuid *Uuid `json:"uuid,omitempty"`
 }
 
 // RouteHop defines model for RouteHop.
@@ -11601,6 +12450,11 @@ type RuleSet struct {
 
 	// Policies Like the other policies. An empty zone is that of the place where the set is applied. Otherwise the policy only counts where the zones are the same
 	Policies []Policy `json:"policies"`
+
+	// Uuid What an entry is recognised by, whatever its name is. The firewall gives it out. An entry that
+	// comes back with the same uuid and another name was renamed, and everything that names it follows.
+	// Leave it out for a new entry.
+	Uuid *Uuid `json:"uuid,omitempty"`
 }
 
 // SafeSearch Make search engines leave out explicit results
@@ -11635,6 +12489,9 @@ type Schedule struct {
 	// Disabled Do not run
 	Disabled *bool `json:"disabled,omitempty"`
 
+	// During Time ranges in which to run. Without a time or minutes, it runs once when one of them begins
+	During *[]string `json:"during,omitempty"`
+
 	// EveryMinutes Run again and again, counted from midnight, instead of once at a time
 	EveryMinutes *int `json:"everyMinutes,omitempty"`
 
@@ -11643,6 +12500,11 @@ type Schedule struct {
 
 	// Time Local time of the firewall, such as 04:30
 	Time *string `json:"time,omitempty"`
+
+	// Uuid What an entry is recognised by, whatever its name is. The firewall gives it out. An entry that
+	// comes back with the same uuid and another name was renamed, and everything that names it follows.
+	// Leave it out for a new entry.
+	Uuid *Uuid `json:"uuid,omitempty"`
 }
 
 // ScheduleDays defines model for Schedule.Days.
@@ -11735,6 +12597,11 @@ type SdwanLine struct {
 	// Targets Addresses on the internet to measure the line with, such as 9.9.9.9. The line works while one of them answers. Empty means the line counts as working, and only its tunnels are measured
 	Targets *[]string `json:"targets,omitempty"`
 
+	// Uuid What an entry is recognised by, whatever its name is. The firewall gives it out. An entry that
+	// comes back with the same uuid and another name was renamed, and everything that names it follows.
+	// Leave it out for a new entry.
+	Uuid *Uuid `json:"uuid,omitempty"`
+
 	// Weight Share of the connections this line gets where they are divided. Empty means 1
 	Weight *int `json:"weight,omitempty"`
 }
@@ -11779,6 +12646,11 @@ type SdwanQuality struct {
 
 	// Name Letters, digits, dash and underscore, starting with a letter
 	Name Name `json:"name"`
+
+	// Uuid What an entry is recognised by, whatever its name is. The firewall gives it out. An entry that
+	// comes back with the same uuid and another name was renamed, and everything that names it follows.
+	// Leave it out for a new entry.
+	Uuid *Uuid `json:"uuid,omitempty"`
 }
 
 // SdwanSite defines model for SdwanSite.
@@ -11803,6 +12675,11 @@ type SdwanSite struct {
 
 	// PublicKey Public key of the site. The command show sdwan there prints it
 	PublicKey *string `json:"publicKey,omitempty"`
+
+	// Uuid What an entry is recognised by, whatever its name is. The firewall gives it out. An entry that
+	// comes back with the same uuid and another name was renamed, and everything that names it follows.
+	// Leave it out for a new entry.
+	Uuid *Uuid `json:"uuid,omitempty"`
 }
 
 // SdwanSiteLine defines model for SdwanSiteLine.
@@ -11812,6 +12689,11 @@ type SdwanSiteLine struct {
 
 	// Number Number of the line, from 1 to 4
 	Number string `json:"number"`
+
+	// Uuid What an entry is recognised by, whatever its name is. The firewall gives it out. An entry that
+	// comes back with the same uuid and another name was renamed, and everything that names it follows.
+	// Leave it out for a new entry.
+	Uuid *Uuid `json:"uuid,omitempty"`
 }
 
 // SdwanStatus defines model for SdwanStatus.
@@ -11972,6 +12854,11 @@ type ServerPool struct {
 
 	// Sticky Keep a visitor on one server with a cookie, for https and http
 	Sticky *bool `json:"sticky,omitempty"`
+
+	// Uuid What an entry is recognised by, whatever its name is. The firewall gives it out. An entry that
+	// comes back with the same uuid and another name was renamed, and everything that names it follows.
+	// Leave it out for a new entry.
+	Uuid *Uuid `json:"uuid,omitempty"`
 }
 
 // ServerPoolBalance How to choose a server. Source keeps a visitor on one server by address. Empty means round-robin
@@ -11996,6 +12883,11 @@ type Service struct {
 
 	// Protocol Protocol, or group to join other services. esp and ah carry IPsec, and gre carries tunnels
 	Protocol ServiceProtocol `json:"protocol"`
+
+	// Uuid What an entry is recognised by, whatever its name is. The firewall gives it out. An entry that
+	// comes back with the same uuid and another name was renamed, and everything that names it follows.
+	// Leave it out for a new entry.
+	Uuid *Uuid `json:"uuid,omitempty"`
 }
 
 // ServiceProtocol Protocol, or group to join other services. esp and ah carry IPsec, and gre carries tunnels
@@ -12078,6 +12970,11 @@ type Shaping struct {
 
 	// UploadMbit Speed to send with, in Mbit/s. Use 90 to 95 percent of what the line reaches
 	UploadMbit int `json:"uploadMbit"`
+
+	// Uuid What an entry is recognised by, whatever its name is. The firewall gives it out. An entry that
+	// comes back with the same uuid and another name was renamed, and everything that names it follows.
+	// Leave it out for a new entry.
+	Uuid *Uuid `json:"uuid,omitempty"`
 }
 
 // SharedConfig defines model for SharedConfig.
@@ -12102,6 +12999,11 @@ type SharedConfig struct {
 	// central. With central these parts cannot be changed on the firewall and shared policies come
 	// before its own. With local they are only defaults, and shared policies come after its own
 	OnConflict *SharedConfigOnConflict `json:"onConflict,omitempty"`
+
+	// Uuid What an entry is recognised by, whatever its name is. The firewall gives it out. An entry that
+	// comes back with the same uuid and another name was renamed, and everything that names it follows.
+	// Leave it out for a new entry.
+	Uuid *Uuid `json:"uuid,omitempty"`
 }
 
 // SharedConfigOnConflict Who wins when a firewall has its own entry with the same name or its own value. Empty means
@@ -12171,6 +13073,11 @@ type SnmpUser struct {
 
 	// Password Password for authentication with SHA-256, at least 8 characters
 	Password *string `json:"password,omitempty"`
+
+	// Uuid What an entry is recognised by, whatever its name is. The firewall gives it out. An entry that
+	// comes back with the same uuid and another name was renamed, and everything that names it follows.
+	// Leave it out for a new entry.
+	Uuid *Uuid `json:"uuid,omitempty"`
 }
 
 // SourceNat defines model for SourceNat.
@@ -12225,6 +13132,11 @@ type SourceNat struct {
 
 	// Users Set by policies
 	Users *[]string `json:"users,omitempty"`
+
+	// Uuid What an entry is recognised by, whatever its name is. The firewall gives it out. An entry that
+	// comes back with the same uuid and another name was renamed, and everything that names it follows.
+	// Leave it out for a new entry.
+	Uuid *Uuid `json:"uuid,omitempty"`
 }
 
 // SpeedTest defines model for SpeedTest.
@@ -12294,6 +13206,11 @@ type SshKey struct {
 
 	// Name Name of the key, such as laptop
 	Name string `json:"name"`
+
+	// Uuid What an entry is recognised by, whatever its name is. The firewall gives it out. An entry that
+	// comes back with the same uuid and another name was renamed, and everything that names it follows.
+	// Leave it out for a new entry.
+	Uuid *Uuid `json:"uuid,omitempty"`
 }
 
 // SshRecording defines model for SshRecording.
@@ -12346,6 +13263,11 @@ type SshServer struct {
 
 	// Users Users and groups that may use this server. Empty means nobody
 	Users *[]string `json:"users,omitempty"`
+
+	// Uuid What an entry is recognised by, whatever its name is. The firewall gives it out. An entry that
+	// comes back with the same uuid and another name was renamed, and everything that names it follows.
+	// Leave it out for a new entry.
+	Uuid *Uuid `json:"uuid,omitempty"`
 }
 
 // SshSession defines model for SshSession.
@@ -12396,6 +13318,11 @@ type Standard struct {
 	// To Zone where the traffic leaves, or firewall for traffic to the firewall itself
 	To string `json:"to"`
 
+	// Uuid What an entry is recognised by, whatever its name is. The firewall gives it out. An entry that
+	// comes back with the same uuid and another name was renamed, and everything that names it follows.
+	// Leave it out for a new entry.
+	Uuid *Uuid `json:"uuid,omitempty"`
+
 	// WayOut Send the traffic another way than the routing table says. Without destinations this is only for what the default route reaches, so other inside networks stay reachable
 	WayOut *PolicyWayOut `json:"wayOut,omitempty"`
 }
@@ -12441,6 +13368,11 @@ type Subnet struct {
 
 	// Prefix The network, such as 10.1.0.0/16 or fd00:1::/48
 	Prefix string `json:"prefix"`
+
+	// Uuid What an entry is recognised by, whatever its name is. The firewall gives it out. An entry that
+	// comes back with the same uuid and another name was renamed, and everything that names it follows.
+	// Leave it out for a new entry.
+	Uuid *Uuid `json:"uuid,omitempty"`
 
 	// Vrf Routing table with these addresses. Subnets in different ones may overlap
 	Vrf *string `json:"vrf,omitempty"`
@@ -12528,6 +13460,11 @@ type Tag struct {
 
 	// RouteNumber Number on routes, when other routers use another one than the number above
 	RouteNumber *int64 `json:"routeNumber,omitempty"`
+
+	// Uuid What an entry is recognised by, whatever its name is. The firewall gives it out. An entry that
+	// comes back with the same uuid and another name was renamed, and everything that names it follows.
+	// Leave it out for a new entry.
+	Uuid *Uuid `json:"uuid,omitempty"`
 }
 
 // TagRule defines model for TagRule.
@@ -12558,6 +13495,11 @@ type TagRule struct {
 
 	// Tag Tag for the connection
 	Tag string `json:"tag"`
+
+	// Uuid What an entry is recognised by, whatever its name is. The firewall gives it out. An entry that
+	// comes back with the same uuid and another name was renamed, and everything that names it follows.
+	// Leave it out for a new entry.
+	Uuid *Uuid `json:"uuid,omitempty"`
 }
 
 // TailscaleSettings Settings of the connection to a Tailscale network. That network gives the interface its addresses and routes
@@ -12761,6 +13703,11 @@ type TimeKey struct {
 
 	// Type How answers are signed. Both sides use the same. Older equipment often knows only sha1 or md5
 	Type TimeKeyType `json:"type"`
+
+	// Uuid What an entry is recognised by, whatever its name is. The firewall gives it out. An entry that
+	// comes back with the same uuid and another name was renamed, and everything that names it follows.
+	// Leave it out for a new entry.
+	Uuid *Uuid `json:"uuid,omitempty"`
 }
 
 // TimeKeyType How answers are signed. Both sides use the same. Older equipment often knows only sha1 or md5
@@ -12768,21 +13715,44 @@ type TimeKeyType string
 
 // TimePeriod defines model for TimePeriod.
 type TimePeriod struct {
-	// Days Days on which it starts. Empty means every day
+	// Dates Only on these dates, such as 2027-03-19. Instead of days, weeks and months
+	Dates *[]string `json:"dates,omitempty"`
+
+	// Days Days of the week on which it starts. Empty means every day
 	Days *[]TimePeriodDays `json:"days,omitempty"`
 
 	// End Such as 15:30. A time before the start is on the next day. Empty means midnight at the end of the day
 	End *string `json:"end,omitempty"`
+
+	// MonthDays Days of the month on which it starts, from 1 to 31, or last for the last one. A month without such a day is skipped. Empty means every day
+	MonthDays *[]string `json:"monthDays,omitempty"`
+
+	// Months Only in these months. Empty means every month
+	Months *[]TimePeriodMonths `json:"months,omitempty"`
 
 	// Name Letters, digits, dash and underscore, starting with a letter
 	Name Name `json:"name"`
 
 	// Start Such as 08:00. Empty means midnight
 	Start *string `json:"start,omitempty"`
+
+	// Uuid What an entry is recognised by, whatever its name is. The firewall gives it out. An entry that
+	// comes back with the same uuid and another name was renamed, and everything that names it follows.
+	// Leave it out for a new entry.
+	Uuid *Uuid `json:"uuid,omitempty"`
+
+	// Weeks Which of these days of the week in a month, such as third with friday for every third Friday of the month. Empty means each of them
+	Weeks *[]TimePeriodWeeks `json:"weeks,omitempty"`
 }
 
 // TimePeriodDays defines model for TimePeriod.Days.
 type TimePeriodDays string
+
+// TimePeriodMonths defines model for TimePeriod.Months.
+type TimePeriodMonths string
+
+// TimePeriodWeeks defines model for TimePeriod.Weeks.
+type TimePeriodWeeks string
 
 // TimeRange defines model for TimeRange.
 type TimeRange struct {
@@ -12792,8 +13762,13 @@ type TimeRange struct {
 	// Name Letters, digits, dash and underscore, starting with a letter
 	Name Name `json:"name"`
 
-	// Periods Times of the week, in the time zone of the firewall. The range holds in each of them
+	// Periods Times of the week or month, or dates, in the time zone of the firewall. The range holds in each of them
 	Periods []TimePeriod `json:"periods"`
+
+	// Uuid What an entry is recognised by, whatever its name is. The firewall gives it out. An entry that
+	// comes back with the same uuid and another name was renamed, and everything that names it follows.
+	// Leave it out for a new entry.
+	Uuid *Uuid `json:"uuid,omitempty"`
 }
 
 // TimeReceiver defines model for TimeReceiver.
@@ -12861,6 +13836,11 @@ type TimeSource struct {
 	// another source must tell the time. Clock is a hardware clock that something else keeps right, such as the
 	// clock of the host for a virtual machine
 	Type TimeSourceType `json:"type"`
+
+	// Uuid What an entry is recognised by, whatever its name is. The firewall gives it out. An entry that
+	// comes back with the same uuid and another name was renamed, and everything that names it follows.
+	// Leave it out for a new entry.
+	Uuid *Uuid `json:"uuid,omitempty"`
 }
 
 // TimeSourceType Server is one time server, pool a name with several behind it. Gps is a receiver on a USB or serial
@@ -12962,6 +13942,11 @@ type Token struct {
 	// the SSH bastion, viewer only looks, updater only changes dynamic objects, metrics only reads
 	// the measurements. Without a role a user cannot manage the firewall
 	Role *Role `json:"role,omitempty"`
+
+	// Uuid What an entry is recognised by, whatever its name is. The firewall gives it out. An entry that
+	// comes back with the same uuid and another name was renamed, and everything that names it follows.
+	// Leave it out for a new entry.
+	Uuid *Uuid `json:"uuid,omitempty"`
 }
 
 // TokenRequest defines model for TokenRequest.
@@ -13277,6 +14262,9 @@ type Updates struct {
 	// CheckDays Days to look on at that time. Empty means every day
 	CheckDays *[]UpdatesCheckDays `json:"checkDays,omitempty"`
 
+	// CheckDuring Time ranges in which to look, once when one begins and once a day while it lasts. Instead of a time and days
+	CheckDuring *[]string `json:"checkDuring,omitempty"`
+
 	// CheckTime When to look, in the local time of the firewall, such as 02:00. Empty means once a day at no fixed time
 	CheckTime *string `json:"checkTime,omitempty"`
 
@@ -13285,6 +14273,9 @@ type Updates struct {
 
 	// InstallDays Days to install on. Empty means every day
 	InstallDays *[]UpdatesInstallDays `json:"installDays,omitempty"`
+
+	// InstallDuring Time ranges in which to install by itself, such as every third Friday night. Work begins only while one of them holds. Instead of a time and days
+	InstallDuring *[]string `json:"installDuring,omitempty"`
 
 	// InstallTime When to install by itself, in the local time of the firewall, such as 03:30
 	InstallTime *string `json:"installTime,omitempty"`
@@ -13438,6 +14429,11 @@ type User struct {
 
 	// TwoFactor Secret of the authenticator app. Set it up with the two-factor command or in the web interface
 	TwoFactor *string `json:"twoFactor,omitempty"`
+
+	// Uuid What an entry is recognised by, whatever its name is. The firewall gives it out. An entry that
+	// comes back with the same uuid and another name was renamed, and everything that names it follows.
+	// Leave it out for a new entry.
+	Uuid *Uuid `json:"uuid,omitempty"`
 }
 
 // UserStatus defines model for UserStatus.
@@ -13464,6 +14460,11 @@ type UserStatus struct {
 	// TwoFactor Signs in with a second factor
 	TwoFactor bool `json:"twoFactor"`
 }
+
+// Uuid What an entry is recognised by, whatever its name is. The firewall gives it out. An entry that
+// comes back with the same uuid and another name was renamed, and everything that names it follows.
+// Leave it out for a new entry.
+type Uuid = string
 
 // Values One for each step. It is -1 where nothing was measured
 type Values = []float64
@@ -13642,6 +14643,11 @@ type Vrf struct {
 
 	// Routing Routing protocols
 	Routing *Routing `json:"routing,omitempty"`
+
+	// Uuid What an entry is recognised by, whatever its name is. The firewall gives it out. An entry that
+	// comes back with the same uuid and another name was renamed, and everything that names it follows.
+	// Leave it out for a new entry.
+	Uuid *Uuid `json:"uuid,omitempty"`
 }
 
 // WebCategories defines model for WebCategories.
@@ -13699,6 +14705,11 @@ type WebFilter struct {
 
 	// Unnamed What happens to connections that do not say to which website they go, such as those of games, calls and VPNs. Empty means allow
 	Unnamed *WebFilterUnnamed `json:"unnamed,omitempty"`
+
+	// Uuid What an entry is recognised by, whatever its name is. The firewall gives it out. An entry that
+	// comes back with the same uuid and another name was renamed, and everything that names it follows.
+	// Leave it out for a new entry.
+	Uuid *Uuid `json:"uuid,omitempty"`
 }
 
 // WebFilterUnnamed What happens to connections that do not say to which website they go, such as those of games, calls and VPNs. Empty means allow
@@ -13758,6 +14769,11 @@ type WebFirewallProfile struct {
 
 	// Name Letters, digits, dash and underscore, starting with a letter
 	Name Name `json:"name"`
+
+	// Uuid What an entry is recognised by, whatever its name is. The firewall gives it out. An entry that
+	// comes back with the same uuid and another name was renamed, and everything that names it follows.
+	// Leave it out for a new entry.
+	Uuid *Uuid `json:"uuid,omitempty"`
 }
 
 // WebFirewallProtection Look for attacks in the requests, such as SQL injection, for https and http
@@ -13788,6 +14804,11 @@ type WebFirewallRuleException struct {
 
 	// Rule Number of the rule, from the log. Empty means every rule
 	Rule *int `json:"rule,omitempty"`
+
+	// Uuid What an entry is recognised by, whatever its name is. The firewall gives it out. An entry that
+	// comes back with the same uuid and another name was renamed, and everything that names it follows.
+	// Leave it out for a new entry.
+	Uuid *Uuid `json:"uuid,omitempty"`
 }
 
 // WebFirewallServiceStatus defines model for WebFirewallServiceStatus.
@@ -14065,6 +15086,11 @@ type WireguardPeer struct {
 
 	// User User this device belongs to. A disabled user loses access
 	User *string `json:"user,omitempty"`
+
+	// Uuid What an entry is recognised by, whatever its name is. The firewall gives it out. An entry that
+	// comes back with the same uuid and another name was renamed, and everything that names it follows.
+	// Leave it out for a new entry.
+	Uuid *Uuid `json:"uuid,omitempty"`
 }
 
 // WireguardSettings Settings of a WireGuard tunnel. The interface address is the address of the firewall inside the tunnel
@@ -14101,6 +15127,11 @@ type Zone struct {
 
 	// Name Letters, digits, dash and underscore, starting with a letter
 	Name Name `json:"name"`
+
+	// Uuid What an entry is recognised by, whatever its name is. The firewall gives it out. An entry that
+	// comes back with the same uuid and another name was renamed, and everything that names it follows.
+	// Leave it out for a new entry.
+	Uuid *Uuid `json:"uuid,omitempty"`
 }
 
 // ZoneAccess defines model for Zone.Access.
@@ -14250,6 +15281,12 @@ type GetTrafficReportParams struct {
 	Limit *int `form:"limit,omitempty" json:"limit,omitempty"`
 }
 
+// GetAiUsageParams defines parameters for GetAiUsage.
+type GetAiUsageParams struct {
+	// Range How far back, a day unless you say otherwise
+	Range *HistoryRange `form:"range,omitempty" json:"range,omitempty"`
+}
+
 // UnblockSenderParams defines parameters for UnblockSender.
 type UnblockSenderParams struct {
 	// Address Its address, or the network in the list
@@ -14288,6 +15325,37 @@ type GetDeviceFlowsParams struct {
 	// Device Hardware address or IP address of the device
 	Device string `form:"device" json:"device"`
 }
+
+// GetDnsActivityParams defines parameters for GetDnsActivity.
+type GetDnsActivityParams struct {
+	// Range How far back, an hour unless you say otherwise
+	Range *DnsRange `form:"range,omitempty" json:"range,omitempty"`
+}
+
+// GetDnsQuestionsParams defines parameters for GetDnsQuestions.
+type GetDnsQuestionsParams struct {
+	// Device Only questions of this address
+	Device *string `form:"device,omitempty" json:"device,omitempty"`
+
+	// Name Only names with this in them
+	Name *string `form:"name,omitempty" json:"name,omitempty"`
+
+	// Result Only questions that ended like this
+	Result *DnsResult `form:"result,omitempty" json:"result,omitempty"`
+
+	// Category Only what this category blocked
+	Category *string `form:"category,omitempty" json:"category,omitempty"`
+
+	// Range How far back, a day unless you say otherwise
+	Range *DnsRange `form:"range,omitempty" json:"range,omitempty"`
+	Limit *int      `form:"limit,omitempty" json:"limit,omitempty"`
+
+	// After For the next page, what the answer before gave as next
+	After *string `form:"after,omitempty" json:"after,omitempty"`
+}
+
+// RunDnsZoneActionParamsAction defines parameters for RunDnsZoneAction.
+type RunDnsZoneActionParamsAction string
 
 // DeleteDnsFindParams defines parameters for DeleteDnsFind.
 type DeleteDnsFindParams struct {
@@ -14485,6 +15553,9 @@ type LoadVersionJSONRequestBody = LoadRequest
 // RenameEntryJSONRequestBody defines body for RenameEntry for application/json ContentType.
 type RenameEntryJSONRequestBody = RenameRequest
 
+// ReplaceEntryJSONRequestBody defines body for ReplaceEntry for application/json ContentType.
+type ReplaceEntryJSONRequestBody = ReplaceRequest
+
 // RestoreVersionJSONRequestBody defines body for RestoreVersion for application/json ContentType.
 type RestoreVersionJSONRequestBody = CommitRequest
 
@@ -14508,6 +15579,9 @@ type MirrorDriveJSONRequestBody MirrorDriveJSONBody
 
 // RemoveDriveJSONRequestBody defines body for RemoveDrive for application/json ContentType.
 type RemoveDriveJSONRequestBody RemoveDriveJSONBody
+
+// ApplyKubernetesFileJSONRequestBody defines body for ApplyKubernetesFile for application/json ContentType.
+type ApplyKubernetesFileJSONRequestBody = KubernetesFile
 
 // UpdateObjectJSONRequestBody defines body for UpdateObject for application/json ContentType.
 type UpdateObjectJSONRequestBody = ObjectUpdate
@@ -15045,8 +16119,8 @@ type ClientInterface interface {
 
 	// RenameEntryWithBody Give an entry of the draft another name, also everywhere it is used
 	//
-	// Send the revision you read, as for replacing the draft. Entries keep their secrets. What a
-	// dynamic object holds while the firewall runs does not move to the new name.
+	// Send the revision you read, as for replacing the draft. Entries keep their secrets. Replacing
+	// the draft does the same when an entry has its `uuid` and another name.
 	//
 	// Takes any type of body and a specified content type.
 	//
@@ -15055,13 +16129,31 @@ type ClientInterface interface {
 
 	// RenameEntry Give an entry of the draft another name, also everywhere it is used
 	//
-	// Send the revision you read, as for replacing the draft. Entries keep their secrets. What a
-	// dynamic object holds while the firewall runs does not move to the new name.
+	// Send the revision you read, as for replacing the draft. Entries keep their secrets. Replacing
+	// the draft does the same when an entry has its `uuid` and another name.
 	//
 	// Takes a body of the `application/json` content type.
 	//
 	// Corresponds with POST /config/draft/rename (the `RenameEntry` operationId).
 	RenameEntry(ctx context.Context, body RenameEntryJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// ReplaceEntryWithBody Delete an entry of the draft, and use another one wherever it was used
+	//
+	// Send the revision you read, as for replacing the draft. Both entries are in the same list.
+	//
+	// Takes any type of body and a specified content type.
+	//
+	// Corresponds with POST /config/draft/replace (the `ReplaceEntry` operationId).
+	ReplaceEntryWithBody(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// ReplaceEntry Delete an entry of the draft, and use another one wherever it was used
+	//
+	// Send the revision you read, as for replacing the draft. Both entries are in the same list.
+	//
+	// Takes a body of the `application/json` content type.
+	//
+	// Corresponds with POST /config/draft/replace (the `ReplaceEntry` operationId).
+	ReplaceEntry(ctx context.Context, body ReplaceEntryJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// GetHistory Committed versions, newest first
 	//
@@ -15295,6 +16387,32 @@ type ClientInterface interface {
 	// Corresponds with POST /ips/update (the `UpdateSignatures` operationId).
 	UpdateSignatures(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error)
 
+	// ApplyKubernetesFileWithBody Put what a Kubernetes file describes in the draft
+	//
+	// Translates Deployment, StatefulSet, DaemonSet, Pod, Service, Ingress, ConfigMap, Secret and
+	// PersistentVolumeClaim into containers, server pools, policies and DNS names. A Service of the
+	// type LoadBalancer uses the load balancer of the firewall, and an Ingress its reverse proxy.
+	// The same file again changes what it made before. Nothing is changed when the file asks for
+	// something that is not possible here.
+	//
+	// Takes any type of body and a specified content type.
+	//
+	// Corresponds with POST /kubernetes-files (the `ApplyKubernetesFile` operationId).
+	ApplyKubernetesFileWithBody(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// ApplyKubernetesFile Put what a Kubernetes file describes in the draft
+	//
+	// Translates Deployment, StatefulSet, DaemonSet, Pod, Service, Ingress, ConfigMap, Secret and
+	// PersistentVolumeClaim into containers, server pools, policies and DNS names. A Service of the
+	// type LoadBalancer uses the load balancer of the firewall, and an Ingress its reverse proxy.
+	// The same file again changes what it made before. Nothing is changed when the file asks for
+	// something that is not possible here.
+	//
+	// Takes a body of the `application/json` content type.
+	//
+	// Corresponds with POST /kubernetes-files (the `ApplyKubernetesFile` operationId).
+	ApplyKubernetesFile(ctx context.Context, body ApplyKubernetesFileJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+
 	// GetMetrics Measurements in the text format of Prometheus
 	//
 	// Works with an API token. The role metrics allows this and nothing else.
@@ -15495,6 +16613,18 @@ type ClientInterface interface {
 	// Corresponds with GET /status/ai-gateway (the `GetAiGatewayStatus` operationId).
 	GetAiGatewayStatus(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error)
 
+	// GetAiProviderModels Models that a server of your own offers
+	//
+	// The running configuration must have the provider. Services on the internet only tell this to who has a key, so it works for servers that need none.
+	//
+	// Corresponds with GET /status/ai-gateway/providers/{name}/models (the `GetAiProviderModels` operationId).
+	GetAiProviderModels(ctx context.Context, name string, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// GetAiUsage What the AI gateway was used for, by whom and what it cost
+	//
+	// Corresponds with GET /status/ai-gateway/usage (the `GetAiUsage` operationId).
+	GetAiUsage(ctx context.Context, params *GetAiUsageParams, reqEditors ...RequestEditorFn) (*http.Response, error)
+
 	// GetAlerts Recent events, newest first
 	//
 	// Corresponds with GET /status/alerts (the `GetAlerts` operationId).
@@ -15684,6 +16814,36 @@ type ClientInterface interface {
 	//
 	// Corresponds with GET /status/dns-filter (the `GetDnsFilterStatus` operationId).
 	GetDnsFilterStatus(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// GetDnsActivity How many names devices asked for, what was blocked, and who asked most
+	//
+	// Corresponds with GET /status/dns-filter/activity (the `GetDnsActivity` operationId).
+	GetDnsActivity(ctx context.Context, params *GetDnsActivityParams, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// GetDnsLists Categories of the DNS filter with their lists, and how the download of each list went
+	//
+	// Corresponds with GET /status/dns-filter/lists (the `GetDnsLists` operationId).
+	GetDnsLists(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// RefreshDnsList Download a list of the DNS filter now
+	//
+	// Corresponds with POST /status/dns-filter/lists/{name}/refresh (the `RefreshDnsList` operationId).
+	RefreshDnsList(ctx context.Context, name string, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// GetDnsQuestions Names that devices asked for, the newest first
+	//
+	// Corresponds with GET /status/dns-filter/questions (the `GetDnsQuestions` operationId).
+	GetDnsQuestions(ctx context.Context, params *GetDnsQuestionsParams, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// GetDnsZones How the zones are that the DNS filter answers for
+	//
+	// Corresponds with GET /status/dns-filter/zones (the `GetDnsZones` operationId).
+	GetDnsZones(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// RunDnsZoneAction Do something with a zone now
+	//
+	// Corresponds with POST /status/dns-filter/zones/{name}/{action} (the `RunDnsZoneAction` operationId).
+	RunDnsZoneAction(ctx context.Context, name string, action RunDnsZoneActionParamsAction, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// DeleteDnsFind Forget something suspicious
 	//
@@ -17275,8 +18435,8 @@ func (c *Client) GetReferences(ctx context.Context, params *GetReferencesParams,
 
 // RenameEntryWithBody Give an entry of the draft another name, also everywhere it is used
 //
-// Send the revision you read, as for replacing the draft. Entries keep their secrets. What a
-// dynamic object holds while the firewall runs does not move to the new name.
+// Send the revision you read, as for replacing the draft. Entries keep their secrets. Replacing
+// the draft does the same when an entry has its `uuid` and another name.
 //
 // Takes any type of body and a specified content type.
 //
@@ -17295,14 +18455,52 @@ func (c *Client) RenameEntryWithBody(ctx context.Context, contentType string, bo
 
 // RenameEntry Give an entry of the draft another name, also everywhere it is used
 //
-// Send the revision you read, as for replacing the draft. Entries keep their secrets. What a
-// dynamic object holds while the firewall runs does not move to the new name.
+// Send the revision you read, as for replacing the draft. Entries keep their secrets. Replacing
+// the draft does the same when an entry has its `uuid` and another name.
 //
 // Takes a body of the `application/json` content type.
 //
 // Corresponds with POST /config/draft/rename (the `RenameEntry` operationId).
 func (c *Client) RenameEntry(ctx context.Context, body RenameEntryJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	req, err := NewRenameEntryRequest(c.Server, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// ReplaceEntryWithBody Delete an entry of the draft, and use another one wherever it was used
+//
+// Send the revision you read, as for replacing the draft. Both entries are in the same list.
+//
+// Takes any type of body and a specified content type.
+//
+// Corresponds with POST /config/draft/replace (the `ReplaceEntry` operationId).
+func (c *Client) ReplaceEntryWithBody(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewReplaceEntryRequestWithBody(c.Server, contentType, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// ReplaceEntry Delete an entry of the draft, and use another one wherever it was used
+//
+// Send the revision you read, as for replacing the draft. Both entries are in the same list.
+//
+// Takes a body of the `application/json` content type.
+//
+// Corresponds with POST /config/draft/replace (the `ReplaceEntry` operationId).
+func (c *Client) ReplaceEntry(ctx context.Context, body ReplaceEntryJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewReplaceEntryRequest(c.Server, body)
 	if err != nil {
 		return nil, err
 	}
@@ -17865,6 +19063,52 @@ func (c *Client) UpdateSignatures(ctx context.Context, reqEditors ...RequestEdit
 	return c.Client.Do(req)
 }
 
+// ApplyKubernetesFileWithBody Put what a Kubernetes file describes in the draft
+//
+// Translates Deployment, StatefulSet, DaemonSet, Pod, Service, Ingress, ConfigMap, Secret and
+// PersistentVolumeClaim into containers, server pools, policies and DNS names. A Service of the
+// type LoadBalancer uses the load balancer of the firewall, and an Ingress its reverse proxy.
+// The same file again changes what it made before. Nothing is changed when the file asks for
+// something that is not possible here.
+//
+// Takes any type of body and a specified content type.
+//
+// Corresponds with POST /kubernetes-files (the `ApplyKubernetesFile` operationId).
+func (c *Client) ApplyKubernetesFileWithBody(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewApplyKubernetesFileRequestWithBody(c.Server, contentType, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// ApplyKubernetesFile Put what a Kubernetes file describes in the draft
+//
+// Translates Deployment, StatefulSet, DaemonSet, Pod, Service, Ingress, ConfigMap, Secret and
+// PersistentVolumeClaim into containers, server pools, policies and DNS names. A Service of the
+// type LoadBalancer uses the load balancer of the firewall, and an Ingress its reverse proxy.
+// The same file again changes what it made before. Nothing is changed when the file asks for
+// something that is not possible here.
+//
+// Takes a body of the `application/json` content type.
+//
+// Corresponds with POST /kubernetes-files (the `ApplyKubernetesFile` operationId).
+func (c *Client) ApplyKubernetesFile(ctx context.Context, body ApplyKubernetesFileJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewApplyKubernetesFileRequest(c.Server, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
 // GetMetrics Measurements in the text format of Prometheus
 //
 // Works with an API token. The role metrics allows this and nothing else.
@@ -18345,6 +19589,38 @@ func (c *Client) GetAddressPlan(ctx context.Context, reqEditors ...RequestEditor
 // Corresponds with GET /status/ai-gateway (the `GetAiGatewayStatus` operationId).
 func (c *Client) GetAiGatewayStatus(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	req, err := NewGetAiGatewayStatusRequest(c.Server)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// GetAiProviderModels Models that a server of your own offers
+//
+// The running configuration must have the provider. Services on the internet only tell this to who has a key, so it works for servers that need none.
+//
+// Corresponds with GET /status/ai-gateway/providers/{name}/models (the `GetAiProviderModels` operationId).
+func (c *Client) GetAiProviderModels(ctx context.Context, name string, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewGetAiProviderModelsRequest(c.Server, name)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// GetAiUsage What the AI gateway was used for, by whom and what it cost
+//
+// Corresponds with GET /status/ai-gateway/usage (the `GetAiUsage` operationId).
+func (c *Client) GetAiUsage(ctx context.Context, params *GetAiUsageParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewGetAiUsageRequest(c.Server, params)
 	if err != nil {
 		return nil, err
 	}
@@ -18845,6 +20121,96 @@ func (c *Client) GetDeviceFlows(ctx context.Context, params *GetDeviceFlowsParam
 // Corresponds with GET /status/dns-filter (the `GetDnsFilterStatus` operationId).
 func (c *Client) GetDnsFilterStatus(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	req, err := NewGetDnsFilterStatusRequest(c.Server)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// GetDnsActivity How many names devices asked for, what was blocked, and who asked most
+//
+// Corresponds with GET /status/dns-filter/activity (the `GetDnsActivity` operationId).
+func (c *Client) GetDnsActivity(ctx context.Context, params *GetDnsActivityParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewGetDnsActivityRequest(c.Server, params)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// GetDnsLists Categories of the DNS filter with their lists, and how the download of each list went
+//
+// Corresponds with GET /status/dns-filter/lists (the `GetDnsLists` operationId).
+func (c *Client) GetDnsLists(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewGetDnsListsRequest(c.Server)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// RefreshDnsList Download a list of the DNS filter now
+//
+// Corresponds with POST /status/dns-filter/lists/{name}/refresh (the `RefreshDnsList` operationId).
+func (c *Client) RefreshDnsList(ctx context.Context, name string, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewRefreshDnsListRequest(c.Server, name)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// GetDnsQuestions Names that devices asked for, the newest first
+//
+// Corresponds with GET /status/dns-filter/questions (the `GetDnsQuestions` operationId).
+func (c *Client) GetDnsQuestions(ctx context.Context, params *GetDnsQuestionsParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewGetDnsQuestionsRequest(c.Server, params)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// GetDnsZones How the zones are that the DNS filter answers for
+//
+// Corresponds with GET /status/dns-filter/zones (the `GetDnsZones` operationId).
+func (c *Client) GetDnsZones(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewGetDnsZonesRequest(c.Server)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// RunDnsZoneAction Do something with a zone now
+//
+// Corresponds with POST /status/dns-filter/zones/{name}/{action} (the `RunDnsZoneAction` operationId).
+func (c *Client) RunDnsZoneAction(ctx context.Context, name string, action RunDnsZoneActionParamsAction, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewRunDnsZoneActionRequest(c.Server, name, action)
 	if err != nil {
 		return nil, err
 	}
@@ -21893,6 +23259,46 @@ func NewRenameEntryRequestWithBody(server string, contentType string, body io.Re
 	return req, nil
 }
 
+// NewReplaceEntryRequest calls the generic ReplaceEntry builder with application/json body
+func NewReplaceEntryRequest(server string, body ReplaceEntryJSONRequestBody) (*http.Request, error) {
+	var bodyReader io.Reader
+	buf, err := runtime.JSONMarshal(body)
+	if err != nil {
+		return nil, err
+	}
+	bodyReader = bytes.NewReader(buf)
+	return NewReplaceEntryRequestWithBody(server, "application/json", bodyReader)
+}
+
+// NewReplaceEntryRequestWithBody constructs an http.Request for the ReplaceEntry method, with any body, and a specified content type
+func NewReplaceEntryRequestWithBody(server string, contentType string, body io.Reader) (*http.Request, error) {
+	var err error
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/config/draft/replace"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPost, queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
+
+	return req, nil
+}
+
 // NewGetHistoryRequest constructs an http.Request for the GetHistory method
 func NewGetHistoryRequest(server string) (*http.Request, error) {
 	var err error
@@ -22908,6 +24314,46 @@ func NewUpdateSignaturesRequest(server string) (*http.Request, error) {
 	return req, nil
 }
 
+// NewApplyKubernetesFileRequest calls the generic ApplyKubernetesFile builder with application/json body
+func NewApplyKubernetesFileRequest(server string, body ApplyKubernetesFileJSONRequestBody) (*http.Request, error) {
+	var bodyReader io.Reader
+	buf, err := runtime.JSONMarshal(body)
+	if err != nil {
+		return nil, err
+	}
+	bodyReader = bytes.NewReader(buf)
+	return NewApplyKubernetesFileRequestWithBody(server, "application/json", bodyReader)
+}
+
+// NewApplyKubernetesFileRequestWithBody constructs an http.Request for the ApplyKubernetesFile method, with any body, and a specified content type
+func NewApplyKubernetesFileRequestWithBody(server string, contentType string, body io.Reader) (*http.Request, error) {
+	var err error
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/kubernetes-files"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPost, queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
+
+	return req, nil
+}
+
 // NewGetMetricsRequest constructs an http.Request for the GetMetrics method
 func NewGetMetricsRequest(server string) (*http.Request, error) {
 	var err error
@@ -23753,6 +25199,94 @@ func NewGetAiGatewayStatusRequest(server string) (*http.Request, error) {
 	queryURL, err := serverURL.Parse(operationPath)
 	if err != nil {
 		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewGetAiProviderModelsRequest constructs an http.Request for the GetAiProviderModels method
+func NewGetAiProviderModelsRequest(server string, name string) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "name", name, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/status/ai-gateway/providers/" + pathParam0 + "/models"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewGetAiUsageRequest constructs an http.Request for the GetAiUsage method
+func NewGetAiUsageRequest(server string, params *GetAiUsageParams) (*http.Request, error) {
+	var err error
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/status/ai-gateway/usage"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	if params != nil {
+		// queryValues collects non-styled parameters (passthrough, JSON)
+		// that are safe to round-trip through url.Values.Encode().
+		queryValues := queryURL.Query()
+		// rawQueryFragments collects pre-encoded query fragments from
+		// styled parameters, preserving literal commas as delimiters
+		// per the OpenAPI spec (e.g. "color=blue,black,brown").
+		var rawQueryFragments []string
+
+		if params.Range != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "range", *params.Range, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if encoded := queryValues.Encode(); encoded != "" {
+			rawQueryFragments = append(rawQueryFragments, encoded)
+		}
+		queryURL.RawQuery = strings.Join(rawQueryFragments, "&")
 	}
 
 	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
@@ -24778,6 +26312,315 @@ func NewGetDnsFilterStatusRequest(server string) (*http.Request, error) {
 	}
 
 	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewGetDnsActivityRequest constructs an http.Request for the GetDnsActivity method
+func NewGetDnsActivityRequest(server string, params *GetDnsActivityParams) (*http.Request, error) {
+	var err error
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/status/dns-filter/activity"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	if params != nil {
+		// queryValues collects non-styled parameters (passthrough, JSON)
+		// that are safe to round-trip through url.Values.Encode().
+		queryValues := queryURL.Query()
+		// rawQueryFragments collects pre-encoded query fragments from
+		// styled parameters, preserving literal commas as delimiters
+		// per the OpenAPI spec (e.g. "color=blue,black,brown").
+		var rawQueryFragments []string
+
+		if params.Range != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "range", *params.Range, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if encoded := queryValues.Encode(); encoded != "" {
+			rawQueryFragments = append(rawQueryFragments, encoded)
+		}
+		queryURL.RawQuery = strings.Join(rawQueryFragments, "&")
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewGetDnsListsRequest constructs an http.Request for the GetDnsLists method
+func NewGetDnsListsRequest(server string) (*http.Request, error) {
+	var err error
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/status/dns-filter/lists"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewRefreshDnsListRequest constructs an http.Request for the RefreshDnsList method
+func NewRefreshDnsListRequest(server string, name string) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "name", name, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/status/dns-filter/lists/" + pathParam0 + "/refresh"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPost, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewGetDnsQuestionsRequest constructs an http.Request for the GetDnsQuestions method
+func NewGetDnsQuestionsRequest(server string, params *GetDnsQuestionsParams) (*http.Request, error) {
+	var err error
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/status/dns-filter/questions"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	if params != nil {
+		// queryValues collects non-styled parameters (passthrough, JSON)
+		// that are safe to round-trip through url.Values.Encode().
+		queryValues := queryURL.Query()
+		// rawQueryFragments collects pre-encoded query fragments from
+		// styled parameters, preserving literal commas as delimiters
+		// per the OpenAPI spec (e.g. "color=blue,black,brown").
+		var rawQueryFragments []string
+
+		if params.Device != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "device", *params.Device, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.Name != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "name", *params.Name, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.Result != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "result", *params.Result, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.Category != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "category", *params.Category, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.Range != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "range", *params.Range, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.Limit != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "limit", *params.Limit, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "integer", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.After != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "after", *params.After, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if encoded := queryValues.Encode(); encoded != "" {
+			rawQueryFragments = append(rawQueryFragments, encoded)
+		}
+		queryURL.RawQuery = strings.Join(rawQueryFragments, "&")
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewGetDnsZonesRequest constructs an http.Request for the GetDnsZones method
+func NewGetDnsZonesRequest(server string) (*http.Request, error) {
+	var err error
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/status/dns-filter/zones"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewRunDnsZoneActionRequest constructs an http.Request for the RunDnsZoneAction method
+func NewRunDnsZoneActionRequest(server string, name string, action RunDnsZoneActionParamsAction) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "name", name, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	var pathParam1 string
+
+	pathParam1, err = runtime.StyleParamWithOptions("simple", false, "action", action, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/status/dns-filter/zones/" + pathParam0 + "/" + pathParam1
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPost, queryURL.String(), nil)
 	if err != nil {
 		return nil, err
 	}
@@ -28099,8 +29942,8 @@ type ClientWithResponsesInterface interface {
 
 	// RenameEntryWithBodyWithResponse Give an entry of the draft another name, also everywhere it is used
 	//
-	// Send the revision you read, as for replacing the draft. Entries keep their secrets. What a
-	// dynamic object holds while the firewall runs does not move to the new name.
+	// Send the revision you read, as for replacing the draft. Entries keep their secrets. Replacing
+	// the draft does the same when an entry has its `uuid` and another name.
 	//
 	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 	//
@@ -28109,13 +29952,31 @@ type ClientWithResponsesInterface interface {
 
 	// RenameEntryWithResponse Give an entry of the draft another name, also everywhere it is used
 	//
-	// Send the revision you read, as for replacing the draft. Entries keep their secrets. What a
-	// dynamic object holds while the firewall runs does not move to the new name.
+	// Send the revision you read, as for replacing the draft. Entries keep their secrets. Replacing
+	// the draft does the same when an entry has its `uuid` and another name.
 	//
 	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 	//
 	// Corresponds with POST /config/draft/rename (the `RenameEntry` operationId).
 	RenameEntryWithResponse(ctx context.Context, body RenameEntryJSONRequestBody, reqEditors ...RequestEditorFn) (*RenameEntryResponse, error)
+
+	// ReplaceEntryWithBodyWithResponse Delete an entry of the draft, and use another one wherever it was used
+	//
+	// Send the revision you read, as for replacing the draft. Both entries are in the same list.
+	//
+	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /config/draft/replace (the `ReplaceEntry` operationId).
+	ReplaceEntryWithBodyWithResponse(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*ReplaceEntryResponse, error)
+
+	// ReplaceEntryWithResponse Delete an entry of the draft, and use another one wherever it was used
+	//
+	// Send the revision you read, as for replacing the draft. Both entries are in the same list.
+	//
+	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /config/draft/replace (the `ReplaceEntry` operationId).
+	ReplaceEntryWithResponse(ctx context.Context, body ReplaceEntryJSONRequestBody, reqEditors ...RequestEditorFn) (*ReplaceEntryResponse, error)
 
 	// GetHistoryWithResponse Committed versions, newest first
 	//
@@ -28381,6 +30242,32 @@ type ClientWithResponsesInterface interface {
 	// Corresponds with POST /ips/update (the `UpdateSignatures` operationId).
 	UpdateSignaturesWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*UpdateSignaturesResponse, error)
 
+	// ApplyKubernetesFileWithBodyWithResponse Put what a Kubernetes file describes in the draft
+	//
+	// Translates Deployment, StatefulSet, DaemonSet, Pod, Service, Ingress, ConfigMap, Secret and
+	// PersistentVolumeClaim into containers, server pools, policies and DNS names. A Service of the
+	// type LoadBalancer uses the load balancer of the firewall, and an Ingress its reverse proxy.
+	// The same file again changes what it made before. Nothing is changed when the file asks for
+	// something that is not possible here.
+	//
+	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /kubernetes-files (the `ApplyKubernetesFile` operationId).
+	ApplyKubernetesFileWithBodyWithResponse(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*ApplyKubernetesFileResponse, error)
+
+	// ApplyKubernetesFileWithResponse Put what a Kubernetes file describes in the draft
+	//
+	// Translates Deployment, StatefulSet, DaemonSet, Pod, Service, Ingress, ConfigMap, Secret and
+	// PersistentVolumeClaim into containers, server pools, policies and DNS names. A Service of the
+	// type LoadBalancer uses the load balancer of the firewall, and an Ingress its reverse proxy.
+	// The same file again changes what it made before. Nothing is changed when the file asks for
+	// something that is not possible here.
+	//
+	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /kubernetes-files (the `ApplyKubernetesFile` operationId).
+	ApplyKubernetesFileWithResponse(ctx context.Context, body ApplyKubernetesFileJSONRequestBody, reqEditors ...RequestEditorFn) (*ApplyKubernetesFileResponse, error)
+
 	// GetMetricsWithResponse Measurements in the text format of Prometheus
 	//
 	// Works with an API token. The role metrics allows this and nothing else.
@@ -28614,6 +30501,22 @@ type ClientWithResponsesInterface interface {
 	//
 	// Corresponds with GET /status/ai-gateway (the `GetAiGatewayStatus` operationId).
 	GetAiGatewayStatusWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*GetAiGatewayStatusResponse, error)
+
+	// GetAiProviderModelsWithResponse Models that a server of your own offers
+	//
+	// The running configuration must have the provider. Services on the internet only tell this to who has a key, so it works for servers that need none.
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with GET /status/ai-gateway/providers/{name}/models (the `GetAiProviderModels` operationId).
+	GetAiProviderModelsWithResponse(ctx context.Context, name string, reqEditors ...RequestEditorFn) (*GetAiProviderModelsResponse, error)
+
+	// GetAiUsageWithResponse What the AI gateway was used for, by whom and what it cost
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with GET /status/ai-gateway/usage (the `GetAiUsage` operationId).
+	GetAiUsageWithResponse(ctx context.Context, params *GetAiUsageParams, reqEditors ...RequestEditorFn) (*GetAiUsageResponse, error)
 
 	// GetAlertsWithResponse Recent events, newest first
 	//
@@ -28862,6 +30765,48 @@ type ClientWithResponsesInterface interface {
 	//
 	// Corresponds with GET /status/dns-filter (the `GetDnsFilterStatus` operationId).
 	GetDnsFilterStatusWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*GetDnsFilterStatusResponse, error)
+
+	// GetDnsActivityWithResponse How many names devices asked for, what was blocked, and who asked most
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with GET /status/dns-filter/activity (the `GetDnsActivity` operationId).
+	GetDnsActivityWithResponse(ctx context.Context, params *GetDnsActivityParams, reqEditors ...RequestEditorFn) (*GetDnsActivityResponse, error)
+
+	// GetDnsListsWithResponse Categories of the DNS filter with their lists, and how the download of each list went
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with GET /status/dns-filter/lists (the `GetDnsLists` operationId).
+	GetDnsListsWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*GetDnsListsResponse, error)
+
+	// RefreshDnsListWithResponse Download a list of the DNS filter now
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /status/dns-filter/lists/{name}/refresh (the `RefreshDnsList` operationId).
+	RefreshDnsListWithResponse(ctx context.Context, name string, reqEditors ...RequestEditorFn) (*RefreshDnsListResponse, error)
+
+	// GetDnsQuestionsWithResponse Names that devices asked for, the newest first
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with GET /status/dns-filter/questions (the `GetDnsQuestions` operationId).
+	GetDnsQuestionsWithResponse(ctx context.Context, params *GetDnsQuestionsParams, reqEditors ...RequestEditorFn) (*GetDnsQuestionsResponse, error)
+
+	// GetDnsZonesWithResponse How the zones are that the DNS filter answers for
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with GET /status/dns-filter/zones (the `GetDnsZones` operationId).
+	GetDnsZonesWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*GetDnsZonesResponse, error)
+
+	// RunDnsZoneActionWithResponse Do something with a zone now
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /status/dns-filter/zones/{name}/{action} (the `RunDnsZoneAction` operationId).
+	RunDnsZoneActionWithResponse(ctx context.Context, name string, action RunDnsZoneActionParamsAction, reqEditors ...RequestEditorFn) (*RunDnsZoneActionResponse, error)
 
 	// DeleteDnsFindWithResponse Forget something suspicious
 	//
@@ -31288,6 +33233,54 @@ func (r RenameEntryResponse) ContentType() string {
 	return ""
 }
 
+type ReplaceEntryResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *Draft
+	// JSONDefault the response for an HTTP default `application/json` response
+	JSONDefault *Error
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r ReplaceEntryResponse) GetJSON200() *Draft {
+	return r.JSON200
+}
+
+// GetJSONDefault returns the response for an HTTP default `application/json` response
+func (r ReplaceEntryResponse) GetJSONDefault() *Error {
+	return r.JSONDefault
+}
+
+// GetBody returns the raw response body bytes
+func (r ReplaceEntryResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r ReplaceEntryResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r ReplaceEntryResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r ReplaceEntryResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
 type GetHistoryResponse struct {
 	Body         []byte
 	HTTPResponse *http.Response
@@ -32398,6 +34391,54 @@ func (r UpdateSignaturesResponse) ContentType() string {
 	return ""
 }
 
+type ApplyKubernetesFileResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *KubernetesResult
+	// JSONDefault the response for an HTTP default `application/json` response
+	JSONDefault *Error
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r ApplyKubernetesFileResponse) GetJSON200() *KubernetesResult {
+	return r.JSON200
+}
+
+// GetJSONDefault returns the response for an HTTP default `application/json` response
+func (r ApplyKubernetesFileResponse) GetJSONDefault() *Error {
+	return r.JSONDefault
+}
+
+// GetBody returns the raw response body bytes
+func (r ApplyKubernetesFileResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r ApplyKubernetesFileResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r ApplyKubernetesFileResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r ApplyKubernetesFileResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
 type GetMetricsResponse struct {
 	Body         []byte
 	HTTPResponse *http.Response
@@ -33440,6 +35481,102 @@ func (r GetAiGatewayStatusResponse) StatusCode() int {
 
 // ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
 func (r GetAiGatewayStatusResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type GetAiProviderModelsResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *[]string
+	// JSONDefault the response for an HTTP default `application/json` response
+	JSONDefault *Error
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r GetAiProviderModelsResponse) GetJSON200() *[]string {
+	return r.JSON200
+}
+
+// GetJSONDefault returns the response for an HTTP default `application/json` response
+func (r GetAiProviderModelsResponse) GetJSONDefault() *Error {
+	return r.JSONDefault
+}
+
+// GetBody returns the raw response body bytes
+func (r GetAiProviderModelsResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r GetAiProviderModelsResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r GetAiProviderModelsResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r GetAiProviderModelsResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type GetAiUsageResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *AiUsage
+	// JSONDefault the response for an HTTP default `application/json` response
+	JSONDefault *Error
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r GetAiUsageResponse) GetJSON200() *AiUsage {
+	return r.JSON200
+}
+
+// GetJSONDefault returns the response for an HTTP default `application/json` response
+func (r GetAiUsageResponse) GetJSONDefault() *Error {
+	return r.JSONDefault
+}
+
+// GetBody returns the raw response body bytes
+func (r GetAiUsageResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r GetAiUsageResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r GetAiUsageResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r GetAiUsageResponse) ContentType() string {
 	if r.HTTPResponse != nil {
 		return r.HTTPResponse.Header.Get("Content-Type")
 	}
@@ -34810,6 +36947,280 @@ func (r GetDnsFilterStatusResponse) StatusCode() int {
 
 // ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
 func (r GetDnsFilterStatusResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type GetDnsActivityResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *DnsActivity
+	// JSONDefault the response for an HTTP default `application/json` response
+	JSONDefault *Error
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r GetDnsActivityResponse) GetJSON200() *DnsActivity {
+	return r.JSON200
+}
+
+// GetJSONDefault returns the response for an HTTP default `application/json` response
+func (r GetDnsActivityResponse) GetJSONDefault() *Error {
+	return r.JSONDefault
+}
+
+// GetBody returns the raw response body bytes
+func (r GetDnsActivityResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r GetDnsActivityResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r GetDnsActivityResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r GetDnsActivityResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type GetDnsListsResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *DnsListsStatus
+	// JSONDefault the response for an HTTP default `application/json` response
+	JSONDefault *Error
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r GetDnsListsResponse) GetJSON200() *DnsListsStatus {
+	return r.JSON200
+}
+
+// GetJSONDefault returns the response for an HTTP default `application/json` response
+func (r GetDnsListsResponse) GetJSONDefault() *Error {
+	return r.JSONDefault
+}
+
+// GetBody returns the raw response body bytes
+func (r GetDnsListsResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r GetDnsListsResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r GetDnsListsResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r GetDnsListsResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type RefreshDnsListResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSONDefault the response for an HTTP default `application/json` response
+	JSONDefault *Error
+}
+
+// GetJSONDefault returns the response for an HTTP default `application/json` response
+func (r RefreshDnsListResponse) GetJSONDefault() *Error {
+	return r.JSONDefault
+}
+
+// GetBody returns the raw response body bytes
+func (r RefreshDnsListResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r RefreshDnsListResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r RefreshDnsListResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r RefreshDnsListResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type GetDnsQuestionsResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *DnsQuestions
+	// JSONDefault the response for an HTTP default `application/json` response
+	JSONDefault *Error
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r GetDnsQuestionsResponse) GetJSON200() *DnsQuestions {
+	return r.JSON200
+}
+
+// GetJSONDefault returns the response for an HTTP default `application/json` response
+func (r GetDnsQuestionsResponse) GetJSONDefault() *Error {
+	return r.JSONDefault
+}
+
+// GetBody returns the raw response body bytes
+func (r GetDnsQuestionsResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r GetDnsQuestionsResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r GetDnsQuestionsResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r GetDnsQuestionsResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type GetDnsZonesResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *DnsZonesStatus
+	// JSONDefault the response for an HTTP default `application/json` response
+	JSONDefault *Error
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r GetDnsZonesResponse) GetJSON200() *DnsZonesStatus {
+	return r.JSON200
+}
+
+// GetJSONDefault returns the response for an HTTP default `application/json` response
+func (r GetDnsZonesResponse) GetJSONDefault() *Error {
+	return r.JSONDefault
+}
+
+// GetBody returns the raw response body bytes
+func (r GetDnsZonesResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r GetDnsZonesResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r GetDnsZonesResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r GetDnsZonesResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type RunDnsZoneActionResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSONDefault the response for an HTTP default `application/json` response
+	JSONDefault *Error
+}
+
+// GetJSONDefault returns the response for an HTTP default `application/json` response
+func (r RunDnsZoneActionResponse) GetJSONDefault() *Error {
+	return r.JSONDefault
+}
+
+// GetBody returns the raw response body bytes
+func (r RunDnsZoneActionResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r RunDnsZoneActionResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r RunDnsZoneActionResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r RunDnsZoneActionResponse) ContentType() string {
 	if r.HTTPResponse != nil {
 		return r.HTTPResponse.Header.Get("Content-Type")
 	}
@@ -39280,8 +41691,8 @@ func (c *ClientWithResponses) GetReferencesWithResponse(ctx context.Context, par
 
 // RenameEntryWithBodyWithResponse Give an entry of the draft another name, also everywhere it is used
 //
-// Send the revision you read, as for replacing the draft. Entries keep their secrets. What a
-// dynamic object holds while the firewall runs does not move to the new name.
+// Send the revision you read, as for replacing the draft. Entries keep their secrets. Replacing
+// the draft does the same when an entry has its `uuid` and another name.
 //
 // Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 //
@@ -39296,8 +41707,8 @@ func (c *ClientWithResponses) RenameEntryWithBodyWithResponse(ctx context.Contex
 
 // RenameEntryWithResponse Give an entry of the draft another name, also everywhere it is used
 //
-// Send the revision you read, as for replacing the draft. Entries keep their secrets. What a
-// dynamic object holds while the firewall runs does not move to the new name.
+// Send the revision you read, as for replacing the draft. Entries keep their secrets. Replacing
+// the draft does the same when an entry has its `uuid` and another name.
 //
 // Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 //
@@ -39308,6 +41719,36 @@ func (c *ClientWithResponses) RenameEntryWithResponse(ctx context.Context, body 
 		return nil, err
 	}
 	return ParseRenameEntryResponse(rsp)
+}
+
+// ReplaceEntryWithBodyWithResponse Delete an entry of the draft, and use another one wherever it was used
+//
+// Send the revision you read, as for replacing the draft. Both entries are in the same list.
+//
+// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /config/draft/replace (the `ReplaceEntry` operationId).
+func (c *ClientWithResponses) ReplaceEntryWithBodyWithResponse(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*ReplaceEntryResponse, error) {
+	rsp, err := c.ReplaceEntryWithBody(ctx, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseReplaceEntryResponse(rsp)
+}
+
+// ReplaceEntryWithResponse Delete an entry of the draft, and use another one wherever it was used
+//
+// Send the revision you read, as for replacing the draft. Both entries are in the same list.
+//
+// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /config/draft/replace (the `ReplaceEntry` operationId).
+func (c *ClientWithResponses) ReplaceEntryWithResponse(ctx context.Context, body ReplaceEntryJSONRequestBody, reqEditors ...RequestEditorFn) (*ReplaceEntryResponse, error) {
+	rsp, err := c.ReplaceEntry(ctx, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseReplaceEntryResponse(rsp)
 }
 
 // GetHistoryWithResponse Committed versions, newest first
@@ -39766,6 +42207,44 @@ func (c *ClientWithResponses) UpdateSignaturesWithResponse(ctx context.Context, 
 	return ParseUpdateSignaturesResponse(rsp)
 }
 
+// ApplyKubernetesFileWithBodyWithResponse Put what a Kubernetes file describes in the draft
+//
+// Translates Deployment, StatefulSet, DaemonSet, Pod, Service, Ingress, ConfigMap, Secret and
+// PersistentVolumeClaim into containers, server pools, policies and DNS names. A Service of the
+// type LoadBalancer uses the load balancer of the firewall, and an Ingress its reverse proxy.
+// The same file again changes what it made before. Nothing is changed when the file asks for
+// something that is not possible here.
+//
+// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /kubernetes-files (the `ApplyKubernetesFile` operationId).
+func (c *ClientWithResponses) ApplyKubernetesFileWithBodyWithResponse(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*ApplyKubernetesFileResponse, error) {
+	rsp, err := c.ApplyKubernetesFileWithBody(ctx, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseApplyKubernetesFileResponse(rsp)
+}
+
+// ApplyKubernetesFileWithResponse Put what a Kubernetes file describes in the draft
+//
+// Translates Deployment, StatefulSet, DaemonSet, Pod, Service, Ingress, ConfigMap, Secret and
+// PersistentVolumeClaim into containers, server pools, policies and DNS names. A Service of the
+// type LoadBalancer uses the load balancer of the firewall, and an Ingress its reverse proxy.
+// The same file again changes what it made before. Nothing is changed when the file asks for
+// something that is not possible here.
+//
+// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /kubernetes-files (the `ApplyKubernetesFile` operationId).
+func (c *ClientWithResponses) ApplyKubernetesFileWithResponse(ctx context.Context, body ApplyKubernetesFileJSONRequestBody, reqEditors ...RequestEditorFn) (*ApplyKubernetesFileResponse, error) {
+	rsp, err := c.ApplyKubernetesFile(ctx, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseApplyKubernetesFileResponse(rsp)
+}
+
 // GetMetricsWithResponse Measurements in the text format of Prometheus
 //
 // Works with an API token. The role metrics allows this and nothing else.
@@ -40172,6 +42651,34 @@ func (c *ClientWithResponses) GetAiGatewayStatusWithResponse(ctx context.Context
 		return nil, err
 	}
 	return ParseGetAiGatewayStatusResponse(rsp)
+}
+
+// GetAiProviderModelsWithResponse Models that a server of your own offers
+//
+// The running configuration must have the provider. Services on the internet only tell this to who has a key, so it works for servers that need none.
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with GET /status/ai-gateway/providers/{name}/models (the `GetAiProviderModels` operationId).
+func (c *ClientWithResponses) GetAiProviderModelsWithResponse(ctx context.Context, name string, reqEditors ...RequestEditorFn) (*GetAiProviderModelsResponse, error) {
+	rsp, err := c.GetAiProviderModels(ctx, name, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseGetAiProviderModelsResponse(rsp)
+}
+
+// GetAiUsageWithResponse What the AI gateway was used for, by whom and what it cost
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with GET /status/ai-gateway/usage (the `GetAiUsage` operationId).
+func (c *ClientWithResponses) GetAiUsageWithResponse(ctx context.Context, params *GetAiUsageParams, reqEditors ...RequestEditorFn) (*GetAiUsageResponse, error) {
+	rsp, err := c.GetAiUsage(ctx, params, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseGetAiUsageResponse(rsp)
 }
 
 // GetAlertsWithResponse Recent events, newest first
@@ -40606,6 +43113,84 @@ func (c *ClientWithResponses) GetDnsFilterStatusWithResponse(ctx context.Context
 		return nil, err
 	}
 	return ParseGetDnsFilterStatusResponse(rsp)
+}
+
+// GetDnsActivityWithResponse How many names devices asked for, what was blocked, and who asked most
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with GET /status/dns-filter/activity (the `GetDnsActivity` operationId).
+func (c *ClientWithResponses) GetDnsActivityWithResponse(ctx context.Context, params *GetDnsActivityParams, reqEditors ...RequestEditorFn) (*GetDnsActivityResponse, error) {
+	rsp, err := c.GetDnsActivity(ctx, params, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseGetDnsActivityResponse(rsp)
+}
+
+// GetDnsListsWithResponse Categories of the DNS filter with their lists, and how the download of each list went
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with GET /status/dns-filter/lists (the `GetDnsLists` operationId).
+func (c *ClientWithResponses) GetDnsListsWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*GetDnsListsResponse, error) {
+	rsp, err := c.GetDnsLists(ctx, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseGetDnsListsResponse(rsp)
+}
+
+// RefreshDnsListWithResponse Download a list of the DNS filter now
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /status/dns-filter/lists/{name}/refresh (the `RefreshDnsList` operationId).
+func (c *ClientWithResponses) RefreshDnsListWithResponse(ctx context.Context, name string, reqEditors ...RequestEditorFn) (*RefreshDnsListResponse, error) {
+	rsp, err := c.RefreshDnsList(ctx, name, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseRefreshDnsListResponse(rsp)
+}
+
+// GetDnsQuestionsWithResponse Names that devices asked for, the newest first
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with GET /status/dns-filter/questions (the `GetDnsQuestions` operationId).
+func (c *ClientWithResponses) GetDnsQuestionsWithResponse(ctx context.Context, params *GetDnsQuestionsParams, reqEditors ...RequestEditorFn) (*GetDnsQuestionsResponse, error) {
+	rsp, err := c.GetDnsQuestions(ctx, params, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseGetDnsQuestionsResponse(rsp)
+}
+
+// GetDnsZonesWithResponse How the zones are that the DNS filter answers for
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with GET /status/dns-filter/zones (the `GetDnsZones` operationId).
+func (c *ClientWithResponses) GetDnsZonesWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*GetDnsZonesResponse, error) {
+	rsp, err := c.GetDnsZones(ctx, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseGetDnsZonesResponse(rsp)
+}
+
+// RunDnsZoneActionWithResponse Do something with a zone now
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /status/dns-filter/zones/{name}/{action} (the `RunDnsZoneAction` operationId).
+func (c *ClientWithResponses) RunDnsZoneActionWithResponse(ctx context.Context, name string, action RunDnsZoneActionParamsAction, reqEditors ...RequestEditorFn) (*RunDnsZoneActionResponse, error) {
+	rsp, err := c.RunDnsZoneAction(ctx, name, action, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseRunDnsZoneActionResponse(rsp)
 }
 
 // DeleteDnsFindWithResponse Forget something suspicious
@@ -43152,6 +45737,39 @@ func ParseRenameEntryResponse(rsp *http.Response) (*RenameEntryResponse, error) 
 	return response, nil
 }
 
+// ParseReplaceEntryResponse parses an HTTP response from a ReplaceEntryWithResponse call
+func ParseReplaceEntryResponse(rsp *http.Response) (*ReplaceEntryResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &ReplaceEntryResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest Draft
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSONDefault = &dest
+
+	}
+
+	return response, nil
+}
+
 // ParseGetHistoryResponse parses an HTTP response from a GetHistoryWithResponse call
 func ParseGetHistoryResponse(rsp *http.Response) (*GetHistoryResponse, error) {
 	bodyBytes, err := io.ReadAll(rsp.Body)
@@ -43926,6 +46544,39 @@ func ParseUpdateSignaturesResponse(rsp *http.Response) (*UpdateSignaturesRespons
 	return response, nil
 }
 
+// ParseApplyKubernetesFileResponse parses an HTTP response from a ApplyKubernetesFileWithResponse call
+func ParseApplyKubernetesFileResponse(rsp *http.Response) (*ApplyKubernetesFileResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &ApplyKubernetesFileResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest KubernetesResult
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSONDefault = &dest
+
+	}
+
+	return response, nil
+}
+
 // ParseGetMetricsResponse parses an HTTP response from a GetMetricsWithResponse call
 func ParseGetMetricsResponse(rsp *http.Response) (*GetMetricsResponse, error) {
 	bodyBytes, err := io.ReadAll(rsp.Body)
@@ -44636,6 +47287,72 @@ func ParseGetAiGatewayStatusResponse(rsp *http.Response) (*GetAiGatewayStatusRes
 	switch {
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
 		var dest AiGatewayStatus
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSONDefault = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseGetAiProviderModelsResponse parses an HTTP response from a GetAiProviderModelsWithResponse call
+func ParseGetAiProviderModelsResponse(rsp *http.Response) (*GetAiProviderModelsResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &GetAiProviderModelsResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest []string
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSONDefault = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseGetAiUsageResponse parses an HTTP response from a GetAiUsageWithResponse call
+func ParseGetAiUsageResponse(rsp *http.Response) (*GetAiUsageResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &GetAiUsageResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest AiUsage
 		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}
@@ -45587,6 +48304,196 @@ func ParseGetDnsFilterStatusResponse(rsp *http.Response) (*GetDnsFilterStatusRes
 			return nil, err
 		}
 		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSONDefault = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseGetDnsActivityResponse parses an HTTP response from a GetDnsActivityWithResponse call
+func ParseGetDnsActivityResponse(rsp *http.Response) (*GetDnsActivityResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &GetDnsActivityResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest DnsActivity
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSONDefault = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseGetDnsListsResponse parses an HTTP response from a GetDnsListsWithResponse call
+func ParseGetDnsListsResponse(rsp *http.Response) (*GetDnsListsResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &GetDnsListsResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest DnsListsStatus
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSONDefault = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseRefreshDnsListResponse parses an HTTP response from a RefreshDnsListWithResponse call
+func ParseRefreshDnsListResponse(rsp *http.Response) (*RefreshDnsListResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &RefreshDnsListResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case rsp.StatusCode == 204:
+		break // No content-type
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSONDefault = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseGetDnsQuestionsResponse parses an HTTP response from a GetDnsQuestionsWithResponse call
+func ParseGetDnsQuestionsResponse(rsp *http.Response) (*GetDnsQuestionsResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &GetDnsQuestionsResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest DnsQuestions
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSONDefault = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseGetDnsZonesResponse parses an HTTP response from a GetDnsZonesWithResponse call
+func ParseGetDnsZonesResponse(rsp *http.Response) (*GetDnsZonesResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &GetDnsZonesResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest DnsZonesStatus
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSONDefault = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseRunDnsZoneActionResponse parses an HTTP response from a RunDnsZoneActionWithResponse call
+func ParseRunDnsZoneActionResponse(rsp *http.Response) (*RunDnsZoneActionResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &RunDnsZoneActionResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case rsp.StatusCode == 204:
+		break // No content-type
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
 		var dest Error
@@ -48297,6 +51204,9 @@ type ServerInterface interface {
 	// RenameEntry Give an entry of the draft another name, also everywhere it is used
 	// (POST /config/draft/rename)
 	RenameEntry(w http.ResponseWriter, r *http.Request)
+	// ReplaceEntry Delete an entry of the draft, and use another one wherever it was used
+	// (POST /config/draft/replace)
+	ReplaceEntry(w http.ResponseWriter, r *http.Request)
 	// GetHistory Committed versions, newest first
 	// (GET /config/history)
 	GetHistory(w http.ResponseWriter, r *http.Request)
@@ -48369,6 +51279,9 @@ type ServerInterface interface {
 	// UpdateSignatures Download new signatures now
 	// (POST /ips/update)
 	UpdateSignatures(w http.ResponseWriter, r *http.Request)
+	// ApplyKubernetesFile Put what a Kubernetes file describes in the draft
+	// (POST /kubernetes-files)
+	ApplyKubernetesFile(w http.ResponseWriter, r *http.Request)
 	// GetMetrics Measurements in the text format of Prometheus
 	// (GET /metrics)
 	GetMetrics(w http.ResponseWriter, r *http.Request)
@@ -48438,6 +51351,12 @@ type ServerInterface interface {
 	// GetAiGatewayStatus What the AI gateway does now
 	// (GET /status/ai-gateway)
 	GetAiGatewayStatus(w http.ResponseWriter, r *http.Request)
+	// GetAiProviderModels Models that a server of your own offers
+	// (GET /status/ai-gateway/providers/{name}/models)
+	GetAiProviderModels(w http.ResponseWriter, r *http.Request, name string)
+	// GetAiUsage What the AI gateway was used for, by whom and what it cost
+	// (GET /status/ai-gateway/usage)
+	GetAiUsage(w http.ResponseWriter, r *http.Request, params GetAiUsageParams)
 	// GetAlerts Recent events, newest first
 	// (GET /status/alerts)
 	GetAlerts(w http.ResponseWriter, r *http.Request)
@@ -48528,6 +51447,24 @@ type ServerInterface interface {
 	// GetDnsFilterStatus What DNS filtering does now
 	// (GET /status/dns-filter)
 	GetDnsFilterStatus(w http.ResponseWriter, r *http.Request)
+	// GetDnsActivity How many names devices asked for, what was blocked, and who asked most
+	// (GET /status/dns-filter/activity)
+	GetDnsActivity(w http.ResponseWriter, r *http.Request, params GetDnsActivityParams)
+	// GetDnsLists Categories of the DNS filter with their lists, and how the download of each list went
+	// (GET /status/dns-filter/lists)
+	GetDnsLists(w http.ResponseWriter, r *http.Request)
+	// RefreshDnsList Download a list of the DNS filter now
+	// (POST /status/dns-filter/lists/{name}/refresh)
+	RefreshDnsList(w http.ResponseWriter, r *http.Request, name string)
+	// GetDnsQuestions Names that devices asked for, the newest first
+	// (GET /status/dns-filter/questions)
+	GetDnsQuestions(w http.ResponseWriter, r *http.Request, params GetDnsQuestionsParams)
+	// GetDnsZones How the zones are that the DNS filter answers for
+	// (GET /status/dns-filter/zones)
+	GetDnsZones(w http.ResponseWriter, r *http.Request)
+	// RunDnsZoneAction Do something with a zone now
+	// (POST /status/dns-filter/zones/{name}/{action})
+	RunDnsZoneAction(w http.ResponseWriter, r *http.Request, name string, action RunDnsZoneActionParamsAction)
 	// DeleteDnsFind Forget something suspicious
 	// (DELETE /status/dns-finds)
 	DeleteDnsFind(w http.ResponseWriter, r *http.Request, params DeleteDnsFindParams)
@@ -49467,6 +52404,20 @@ func (siw *ServerInterfaceWrapper) RenameEntry(w http.ResponseWriter, r *http.Re
 	handler.ServeHTTP(w, r)
 }
 
+// ReplaceEntry operation middleware
+func (siw *ServerInterfaceWrapper) ReplaceEntry(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ReplaceEntry(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // GetHistory operation middleware
 func (siw *ServerInterfaceWrapper) GetHistory(w http.ResponseWriter, r *http.Request) {
 
@@ -50116,6 +53067,20 @@ func (siw *ServerInterfaceWrapper) UpdateSignatures(w http.ResponseWriter, r *ht
 	handler.ServeHTTP(w, r)
 }
 
+// ApplyKubernetesFile operation middleware
+func (siw *ServerInterfaceWrapper) ApplyKubernetesFile(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ApplyKubernetesFile(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // GetMetrics operation middleware
 func (siw *ServerInterfaceWrapper) GetMetrics(w http.ResponseWriter, r *http.Request) {
 
@@ -50604,6 +53569,65 @@ func (siw *ServerInterfaceWrapper) GetAiGatewayStatus(w http.ResponseWriter, r *
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.GetAiGatewayStatus(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// GetAiProviderModels operation middleware
+func (siw *ServerInterfaceWrapper) GetAiProviderModels(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "name" -------------
+	var name string
+
+	err = runtime.BindStyledParameterWithOptions("simple", "name", r.PathValue("name"), &name, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "name", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetAiProviderModels(w, r, name)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// GetAiUsage operation middleware
+func (siw *ServerInterfaceWrapper) GetAiUsage(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params GetAiUsageParams
+
+	// ------------- Optional query parameter "range" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "range", r.URL.Query(), &params.Range, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "range"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "range", Err: err})
+		}
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetAiUsage(w, r, params)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -51244,6 +54268,239 @@ func (siw *ServerInterfaceWrapper) GetDnsFilterStatus(w http.ResponseWriter, r *
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.GetDnsFilterStatus(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// GetDnsActivity operation middleware
+func (siw *ServerInterfaceWrapper) GetDnsActivity(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params GetDnsActivityParams
+
+	// ------------- Optional query parameter "range" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "range", r.URL.Query(), &params.Range, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "range"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "range", Err: err})
+		}
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetDnsActivity(w, r, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// GetDnsLists operation middleware
+func (siw *ServerInterfaceWrapper) GetDnsLists(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetDnsLists(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// RefreshDnsList operation middleware
+func (siw *ServerInterfaceWrapper) RefreshDnsList(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "name" -------------
+	var name string
+
+	err = runtime.BindStyledParameterWithOptions("simple", "name", r.PathValue("name"), &name, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "name", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.RefreshDnsList(w, r, name)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// GetDnsQuestions operation middleware
+func (siw *ServerInterfaceWrapper) GetDnsQuestions(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params GetDnsQuestionsParams
+
+	// ------------- Optional query parameter "device" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "device", r.URL.Query(), &params.Device, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "device"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "device", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "name" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "name", r.URL.Query(), &params.Name, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "name"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "name", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "result" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "result", r.URL.Query(), &params.Result, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "result"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "result", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "category" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "category", r.URL.Query(), &params.Category, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "category"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "category", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "range" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "range", r.URL.Query(), &params.Range, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "range"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "range", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "limit" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "limit", r.URL.Query(), &params.Limit, runtime.BindQueryParameterOptions{Type: "integer", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "limit"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "limit", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "after" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "after", r.URL.Query(), &params.After, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "after"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "after", Err: err})
+		}
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetDnsQuestions(w, r, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// GetDnsZones operation middleware
+func (siw *ServerInterfaceWrapper) GetDnsZones(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetDnsZones(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// RunDnsZoneAction operation middleware
+func (siw *ServerInterfaceWrapper) RunDnsZoneAction(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "name" -------------
+	var name string
+
+	err = runtime.BindStyledParameterWithOptions("simple", "name", r.PathValue("name"), &name, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "name", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "action" -------------
+	var action RunDnsZoneActionParamsAction
+
+	err = runtime.BindStyledParameterWithOptions("simple", "action", r.PathValue("action"), &action, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "action", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.RunDnsZoneAction(w, r, name, action)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -52941,6 +56198,7 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 	m.HandleFunc(http.MethodPut+" "+options.BaseURL+"/config/draft/file", wrapper.LoadFile)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/system/power", wrapper.ControlPower)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/config/draft/rename", wrapper.RenameEntry)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/config/draft/replace", wrapper.ReplaceEntry)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/config/draft/references", wrapper.GetReferences)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/config/draft/load", wrapper.LoadVersion)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/config/commit", wrapper.CommitDraft)
@@ -53060,6 +56318,7 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 	m.HandleFunc(http.MethodDelete+" "+options.BaseURL+"/status/container-data/{name}", wrapper.DeleteContainerData)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/container-apps", wrapper.GetContainerApps)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/container-apps/{app}/install", wrapper.InstallContainerApp)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/kubernetes-files", wrapper.ApplyKubernetesFile)
 	m.HandleFunc(http.MethodDelete+" "+options.BaseURL+"/installed-apps/{name}", wrapper.RemoveInstalledApp)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/containers/{name}/update", wrapper.UpdateContainer)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/installed-apps/{name}/update", wrapper.UpdateInstalledApp)
@@ -53067,6 +56326,14 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/status/threats", wrapper.GetThreatStatus)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/status/ips", wrapper.GetIpsStatus)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/status/dns-filter", wrapper.GetDnsFilterStatus)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/status/dns-filter/activity", wrapper.GetDnsActivity)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/status/dns-filter/questions", wrapper.GetDnsQuestions)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/status/dns-filter/lists", wrapper.GetDnsLists)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/status/dns-filter/lists/{name}/refresh", wrapper.RefreshDnsList)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/status/dns-filter/zones", wrapper.GetDnsZones)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/status/dns-filter/zones/{name}/{action}", wrapper.RunDnsZoneAction)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/status/ai-gateway/usage", wrapper.GetAiUsage)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/status/ai-gateway/providers/{name}/models", wrapper.GetAiProviderModels)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/status/visitors", wrapper.GetVisitors)
 	m.HandleFunc(http.MethodDelete+" "+options.BaseURL+"/status/visitors/{user}", wrapper.EndVisitor)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/status/ai-gateway", wrapper.GetAiGatewayStatus)
@@ -54379,6 +57646,45 @@ func (response RenameEntrydefaultJSONResponse) VisitRenameEntryResponse(w http.R
 	return err
 }
 
+type ReplaceEntryRequestObject struct {
+	Body *ReplaceEntryJSONRequestBody
+}
+
+type ReplaceEntryResponseObject interface {
+	VisitReplaceEntryResponse(w http.ResponseWriter) error
+}
+
+type ReplaceEntry200JSONResponse Draft
+
+func (response ReplaceEntry200JSONResponse) VisitReplaceEntryResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ReplaceEntrydefaultJSONResponse struct {
+	Body       Error
+	StatusCode int
+}
+
+func (response ReplaceEntrydefaultJSONResponse) VisitReplaceEntryResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
 type GetHistoryRequestObject struct {
 }
 
@@ -55356,6 +58662,45 @@ func (response UpdateSignaturesdefaultJSONResponse) VisitUpdateSignaturesRespons
 	return err
 }
 
+type ApplyKubernetesFileRequestObject struct {
+	Body *ApplyKubernetesFileJSONRequestBody
+}
+
+type ApplyKubernetesFileResponseObject interface {
+	VisitApplyKubernetesFileResponse(w http.ResponseWriter) error
+}
+
+type ApplyKubernetesFile200JSONResponse KubernetesResult
+
+func (response ApplyKubernetesFile200JSONResponse) VisitApplyKubernetesFileResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ApplyKubernetesFiledefaultJSONResponse struct {
+	Body       Error
+	StatusCode int
+}
+
+func (response ApplyKubernetesFiledefaultJSONResponse) VisitApplyKubernetesFileResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
 type GetMetricsRequestObject struct {
 }
 
@@ -56197,6 +59542,84 @@ type GetAiGatewayStatusdefaultJSONResponse struct {
 }
 
 func (response GetAiGatewayStatusdefaultJSONResponse) VisitGetAiGatewayStatusResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetAiProviderModelsRequestObject struct {
+	Name string `json:"name"`
+}
+
+type GetAiProviderModelsResponseObject interface {
+	VisitGetAiProviderModelsResponse(w http.ResponseWriter) error
+}
+
+type GetAiProviderModels200JSONResponse []string
+
+func (response GetAiProviderModels200JSONResponse) VisitGetAiProviderModelsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetAiProviderModelsdefaultJSONResponse struct {
+	Body       Error
+	StatusCode int
+}
+
+func (response GetAiProviderModelsdefaultJSONResponse) VisitGetAiProviderModelsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetAiUsageRequestObject struct {
+	Params GetAiUsageParams
+}
+
+type GetAiUsageResponseObject interface {
+	VisitGetAiUsageResponse(w http.ResponseWriter) error
+}
+
+type GetAiUsage200JSONResponse AiUsage
+
+func (response GetAiUsage200JSONResponse) VisitGetAiUsageResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetAiUsagedefaultJSONResponse struct {
+	Body       Error
+	StatusCode int
+}
+
+func (response GetAiUsagedefaultJSONResponse) VisitGetAiUsageResponse(w http.ResponseWriter) error {
 
 	var buf bytes.Buffer
 	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
@@ -57299,6 +60722,227 @@ type GetDnsFilterStatusdefaultJSONResponse struct {
 }
 
 func (response GetDnsFilterStatusdefaultJSONResponse) VisitGetDnsFilterStatusResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetDnsActivityRequestObject struct {
+	Params GetDnsActivityParams
+}
+
+type GetDnsActivityResponseObject interface {
+	VisitGetDnsActivityResponse(w http.ResponseWriter) error
+}
+
+type GetDnsActivity200JSONResponse DnsActivity
+
+func (response GetDnsActivity200JSONResponse) VisitGetDnsActivityResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetDnsActivitydefaultJSONResponse struct {
+	Body       Error
+	StatusCode int
+}
+
+func (response GetDnsActivitydefaultJSONResponse) VisitGetDnsActivityResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetDnsListsRequestObject struct {
+}
+
+type GetDnsListsResponseObject interface {
+	VisitGetDnsListsResponse(w http.ResponseWriter) error
+}
+
+type GetDnsLists200JSONResponse DnsListsStatus
+
+func (response GetDnsLists200JSONResponse) VisitGetDnsListsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetDnsListsdefaultJSONResponse struct {
+	Body       Error
+	StatusCode int
+}
+
+func (response GetDnsListsdefaultJSONResponse) VisitGetDnsListsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type RefreshDnsListRequestObject struct {
+	Name string `json:"name"`
+}
+
+type RefreshDnsListResponseObject interface {
+	VisitRefreshDnsListResponse(w http.ResponseWriter) error
+}
+
+type RefreshDnsList204Response struct {
+}
+
+func (response RefreshDnsList204Response) VisitRefreshDnsListResponse(w http.ResponseWriter) error {
+	w.WriteHeader(204)
+	return nil
+}
+
+type RefreshDnsListdefaultJSONResponse struct {
+	Body       Error
+	StatusCode int
+}
+
+func (response RefreshDnsListdefaultJSONResponse) VisitRefreshDnsListResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetDnsQuestionsRequestObject struct {
+	Params GetDnsQuestionsParams
+}
+
+type GetDnsQuestionsResponseObject interface {
+	VisitGetDnsQuestionsResponse(w http.ResponseWriter) error
+}
+
+type GetDnsQuestions200JSONResponse DnsQuestions
+
+func (response GetDnsQuestions200JSONResponse) VisitGetDnsQuestionsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetDnsQuestionsdefaultJSONResponse struct {
+	Body       Error
+	StatusCode int
+}
+
+func (response GetDnsQuestionsdefaultJSONResponse) VisitGetDnsQuestionsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetDnsZonesRequestObject struct {
+}
+
+type GetDnsZonesResponseObject interface {
+	VisitGetDnsZonesResponse(w http.ResponseWriter) error
+}
+
+type GetDnsZones200JSONResponse DnsZonesStatus
+
+func (response GetDnsZones200JSONResponse) VisitGetDnsZonesResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetDnsZonesdefaultJSONResponse struct {
+	Body       Error
+	StatusCode int
+}
+
+func (response GetDnsZonesdefaultJSONResponse) VisitGetDnsZonesResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type RunDnsZoneActionRequestObject struct {
+	Name   string                       `json:"name"`
+	Action RunDnsZoneActionParamsAction `json:"action"`
+}
+
+type RunDnsZoneActionResponseObject interface {
+	VisitRunDnsZoneActionResponse(w http.ResponseWriter) error
+}
+
+type RunDnsZoneAction204Response struct {
+}
+
+func (response RunDnsZoneAction204Response) VisitRunDnsZoneActionResponse(w http.ResponseWriter) error {
+	w.WriteHeader(204)
+	return nil
+}
+
+type RunDnsZoneActiondefaultJSONResponse struct {
+	Body       Error
+	StatusCode int
+}
+
+func (response RunDnsZoneActiondefaultJSONResponse) VisitRunDnsZoneActionResponse(w http.ResponseWriter) error {
 
 	var buf bytes.Buffer
 	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
@@ -60456,6 +64100,9 @@ type StrictServerInterface interface {
 	// RenameEntry Give an entry of the draft another name, also everywhere it is used
 	// (POST /config/draft/rename)
 	RenameEntry(ctx context.Context, request RenameEntryRequestObject) (RenameEntryResponseObject, error)
+	// ReplaceEntry Delete an entry of the draft, and use another one wherever it was used
+	// (POST /config/draft/replace)
+	ReplaceEntry(ctx context.Context, request ReplaceEntryRequestObject) (ReplaceEntryResponseObject, error)
 	// GetHistory Committed versions, newest first
 	// (GET /config/history)
 	GetHistory(ctx context.Context, request GetHistoryRequestObject) (GetHistoryResponseObject, error)
@@ -60528,6 +64175,9 @@ type StrictServerInterface interface {
 	// UpdateSignatures Download new signatures now
 	// (POST /ips/update)
 	UpdateSignatures(ctx context.Context, request UpdateSignaturesRequestObject) (UpdateSignaturesResponseObject, error)
+	// ApplyKubernetesFile Put what a Kubernetes file describes in the draft
+	// (POST /kubernetes-files)
+	ApplyKubernetesFile(ctx context.Context, request ApplyKubernetesFileRequestObject) (ApplyKubernetesFileResponseObject, error)
 	// GetMetrics Measurements in the text format of Prometheus
 	// (GET /metrics)
 	GetMetrics(ctx context.Context, request GetMetricsRequestObject) (GetMetricsResponseObject, error)
@@ -60597,6 +64247,12 @@ type StrictServerInterface interface {
 	// GetAiGatewayStatus What the AI gateway does now
 	// (GET /status/ai-gateway)
 	GetAiGatewayStatus(ctx context.Context, request GetAiGatewayStatusRequestObject) (GetAiGatewayStatusResponseObject, error)
+	// GetAiProviderModels Models that a server of your own offers
+	// (GET /status/ai-gateway/providers/{name}/models)
+	GetAiProviderModels(ctx context.Context, request GetAiProviderModelsRequestObject) (GetAiProviderModelsResponseObject, error)
+	// GetAiUsage What the AI gateway was used for, by whom and what it cost
+	// (GET /status/ai-gateway/usage)
+	GetAiUsage(ctx context.Context, request GetAiUsageRequestObject) (GetAiUsageResponseObject, error)
 	// GetAlerts Recent events, newest first
 	// (GET /status/alerts)
 	GetAlerts(ctx context.Context, request GetAlertsRequestObject) (GetAlertsResponseObject, error)
@@ -60687,6 +64343,24 @@ type StrictServerInterface interface {
 	// GetDnsFilterStatus What DNS filtering does now
 	// (GET /status/dns-filter)
 	GetDnsFilterStatus(ctx context.Context, request GetDnsFilterStatusRequestObject) (GetDnsFilterStatusResponseObject, error)
+	// GetDnsActivity How many names devices asked for, what was blocked, and who asked most
+	// (GET /status/dns-filter/activity)
+	GetDnsActivity(ctx context.Context, request GetDnsActivityRequestObject) (GetDnsActivityResponseObject, error)
+	// GetDnsLists Categories of the DNS filter with their lists, and how the download of each list went
+	// (GET /status/dns-filter/lists)
+	GetDnsLists(ctx context.Context, request GetDnsListsRequestObject) (GetDnsListsResponseObject, error)
+	// RefreshDnsList Download a list of the DNS filter now
+	// (POST /status/dns-filter/lists/{name}/refresh)
+	RefreshDnsList(ctx context.Context, request RefreshDnsListRequestObject) (RefreshDnsListResponseObject, error)
+	// GetDnsQuestions Names that devices asked for, the newest first
+	// (GET /status/dns-filter/questions)
+	GetDnsQuestions(ctx context.Context, request GetDnsQuestionsRequestObject) (GetDnsQuestionsResponseObject, error)
+	// GetDnsZones How the zones are that the DNS filter answers for
+	// (GET /status/dns-filter/zones)
+	GetDnsZones(ctx context.Context, request GetDnsZonesRequestObject) (GetDnsZonesResponseObject, error)
+	// RunDnsZoneAction Do something with a zone now
+	// (POST /status/dns-filter/zones/{name}/{action})
+	RunDnsZoneAction(ctx context.Context, request RunDnsZoneActionRequestObject) (RunDnsZoneActionResponseObject, error)
 	// DeleteDnsFind Forget something suspicious
 	// (DELETE /status/dns-finds)
 	DeleteDnsFind(ctx context.Context, request DeleteDnsFindRequestObject) (DeleteDnsFindResponseObject, error)
@@ -61921,6 +65595,37 @@ func (sh *strictHandler) RenameEntry(w http.ResponseWriter, r *http.Request) {
 	}
 }
 
+// ReplaceEntry operation middleware
+func (sh *strictHandler) ReplaceEntry(w http.ResponseWriter, r *http.Request) {
+	var request ReplaceEntryRequestObject
+
+	var body ReplaceEntryJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.ReplaceEntry(ctx, request.(ReplaceEntryRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "ReplaceEntry")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(ReplaceEntryResponseObject); ok {
+		if err := validResponse.VisitReplaceEntryResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
 // GetHistory operation middleware
 func (sh *strictHandler) GetHistory(w http.ResponseWriter, r *http.Request) {
 	var request GetHistoryRequestObject
@@ -62579,6 +66284,37 @@ func (sh *strictHandler) UpdateSignatures(w http.ResponseWriter, r *http.Request
 	}
 }
 
+// ApplyKubernetesFile operation middleware
+func (sh *strictHandler) ApplyKubernetesFile(w http.ResponseWriter, r *http.Request) {
+	var request ApplyKubernetesFileRequestObject
+
+	var body ApplyKubernetesFileJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.ApplyKubernetesFile(ctx, request.(ApplyKubernetesFileRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "ApplyKubernetesFile")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(ApplyKubernetesFileResponseObject); ok {
+		if err := validResponse.VisitApplyKubernetesFileResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
 // GetMetrics operation middleware
 func (sh *strictHandler) GetMetrics(w http.ResponseWriter, r *http.Request) {
 	var request GetMetricsRequestObject
@@ -63182,6 +66918,58 @@ func (sh *strictHandler) GetAiGatewayStatus(w http.ResponseWriter, r *http.Reque
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(GetAiGatewayStatusResponseObject); ok {
 		if err := validResponse.VisitGetAiGatewayStatusResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// GetAiProviderModels operation middleware
+func (sh *strictHandler) GetAiProviderModels(w http.ResponseWriter, r *http.Request, name string) {
+	var request GetAiProviderModelsRequestObject
+
+	request.Name = name
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.GetAiProviderModels(ctx, request.(GetAiProviderModelsRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "GetAiProviderModels")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(GetAiProviderModelsResponseObject); ok {
+		if err := validResponse.VisitGetAiProviderModelsResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// GetAiUsage operation middleware
+func (sh *strictHandler) GetAiUsage(w http.ResponseWriter, r *http.Request, params GetAiUsageParams) {
+	var request GetAiUsageRequestObject
+
+	request.Params = params
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.GetAiUsage(ctx, request.(GetAiUsageRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "GetAiUsage")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(GetAiUsageResponseObject); ok {
+		if err := validResponse.VisitGetAiUsageResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {
@@ -63927,6 +67715,159 @@ func (sh *strictHandler) GetDnsFilterStatus(w http.ResponseWriter, r *http.Reque
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(GetDnsFilterStatusResponseObject); ok {
 		if err := validResponse.VisitGetDnsFilterStatusResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// GetDnsActivity operation middleware
+func (sh *strictHandler) GetDnsActivity(w http.ResponseWriter, r *http.Request, params GetDnsActivityParams) {
+	var request GetDnsActivityRequestObject
+
+	request.Params = params
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.GetDnsActivity(ctx, request.(GetDnsActivityRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "GetDnsActivity")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(GetDnsActivityResponseObject); ok {
+		if err := validResponse.VisitGetDnsActivityResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// GetDnsLists operation middleware
+func (sh *strictHandler) GetDnsLists(w http.ResponseWriter, r *http.Request) {
+	var request GetDnsListsRequestObject
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.GetDnsLists(ctx, request.(GetDnsListsRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "GetDnsLists")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(GetDnsListsResponseObject); ok {
+		if err := validResponse.VisitGetDnsListsResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// RefreshDnsList operation middleware
+func (sh *strictHandler) RefreshDnsList(w http.ResponseWriter, r *http.Request, name string) {
+	var request RefreshDnsListRequestObject
+
+	request.Name = name
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.RefreshDnsList(ctx, request.(RefreshDnsListRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "RefreshDnsList")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(RefreshDnsListResponseObject); ok {
+		if err := validResponse.VisitRefreshDnsListResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// GetDnsQuestions operation middleware
+func (sh *strictHandler) GetDnsQuestions(w http.ResponseWriter, r *http.Request, params GetDnsQuestionsParams) {
+	var request GetDnsQuestionsRequestObject
+
+	request.Params = params
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.GetDnsQuestions(ctx, request.(GetDnsQuestionsRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "GetDnsQuestions")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(GetDnsQuestionsResponseObject); ok {
+		if err := validResponse.VisitGetDnsQuestionsResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// GetDnsZones operation middleware
+func (sh *strictHandler) GetDnsZones(w http.ResponseWriter, r *http.Request) {
+	var request GetDnsZonesRequestObject
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.GetDnsZones(ctx, request.(GetDnsZonesRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "GetDnsZones")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(GetDnsZonesResponseObject); ok {
+		if err := validResponse.VisitGetDnsZonesResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// RunDnsZoneAction operation middleware
+func (sh *strictHandler) RunDnsZoneAction(w http.ResponseWriter, r *http.Request, name string, action RunDnsZoneActionParamsAction) {
+	var request RunDnsZoneActionRequestObject
+
+	request.Name = name
+	request.Action = action
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.RunDnsZoneAction(ctx, request.(RunDnsZoneActionRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "RunDnsZoneAction")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(RunDnsZoneActionResponseObject); ok {
+		if err := validResponse.VisitRunDnsZoneActionResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {

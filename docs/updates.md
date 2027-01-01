@@ -128,6 +128,8 @@ installs and restarts in the night to Sunday:
     fw# set updates install-day sunday
     ```
 
+- For a day such as every third Friday, or for dates of your choice, use a [time range](time-ranges.md)
+  with `install-during` in place of a time.
 - Updates of modules are installed at that time too, one after the other.
 - Newer parts of Debian are installed at that time once they have waited for 30 days, or for 7 days if they fix
   security problems, because each time needs a restart.
@@ -200,8 +202,8 @@ by a watchdog after 15 minutes. If it hangs before Linux itself runs, switch the
 machine off and on, and the old version starts.
 
 The version before stays on its partition. Go back to it with **Switch to A** or **Switch to B** on the page Updates, or with `update start`, or choose
-it in the boot menu. It uses the configuration of today, or the one it had last if
-it cannot read that. Logs, recordings and the data of containers are shared by all
+it in the boot menu. It uses the configuration of today. If it cannot read
+that, it uses the newest one from before an update that it can read. Logs, recordings and the data of containers are shared by all
 versions. The root password and other changes made by hand in `/etc` belong to one
 version.
 

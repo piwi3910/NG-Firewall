@@ -3,6 +3,7 @@ package engine
 import (
 	"errors"
 	"slices"
+	"strings"
 
 	"github.com/piwi3910/NG-Firewall/internal/api"
 	"github.com/piwi3910/NG-Firewall/internal/identity"
@@ -75,15 +76,17 @@ func hashPasswords(c *model.Config) (changed bool, err error) {
 func (e *Engine) EditUsers(change func(users *[]api.User) error) error {
 	e.mu.Lock()
 	defer e.mu.Unlock()
+	// Somebody can have another name in the draft or in the version before.
+	var made model.Config
 	edit := func(c model.Config) (model.Config, error) {
-		c = model.Clone(c)
-		return c, change(&c.Users)
+		return inDraft(e.running.Config, made, c, func(c *model.Config) error { return sameUsers(e.running.Config.Users, &c.Users, change) })
 	}
 	run := e.running
 	var err error
 	if run.Config, err = edit(run.Config); err != nil {
 		return err
 	}
+	made = run.Config
 	inFile := run.Config
 	var prev *version
 	if e.state.Pending != nil {
@@ -114,6 +117,31 @@ func (e *Engine) EditUsers(change func(users *[]api.User) error) error {
 	}
 	e.running = run
 	return e.saveDraft(d)
+}
+
+// sameUsers calls change without showing it others that have the name of a user who is
+// running now, such as in a draft that deleted that user and made another one.
+func sameUsers(running []api.User, users *[]api.User, change func(users *[]api.User) error) error {
+	const hidden = "?" // not what model.Meanwhile uses
+	for i, u := range *users {
+		if slices.ContainsFunc(running, func(r api.User) bool { return r.Name == u.Name && model.Str(r.Uuid) != model.Str(u.Uuid) }) {
+			(*users)[i].Name = hidden + u.Name
+		}
+	}
+	if err := change(users); err != nil {
+		return err
+	}
+	has := func(name string) bool {
+		return slices.ContainsFunc(*users, func(u api.User) bool { return u.Name == name })
+	}
+	*users = slices.DeleteFunc(*users, func(u api.User) bool {
+		name, ok := strings.CutPrefix(u.Name, hidden)
+		return ok && has(name) // change made one of that name
+	})
+	for i := range *users {
+		(*users)[i].Name = strings.TrimPrefix((*users)[i].Name, hidden)
+	}
+	return nil
 }
 
 // ErrNoUser is returned for a user who is not in the running configuration.

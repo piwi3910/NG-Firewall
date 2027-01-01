@@ -4,6 +4,7 @@ import { type ReactNode, useRef, useState } from "react";
 import { ApiError, base, client, take, useAction, useDraft, useRights } from "../api";
 import type { components } from "../schema";
 import { choices, type Item } from "../form";
+import { timeRanges } from "../policy";
 import { scope } from "../scope";
 import { bytes, Button, Cell, Dialog, Notice, PageHead, Panel, Table, Tag, when } from "../ui";
 import { Section } from "./system";
@@ -32,6 +33,7 @@ const automatic = [
   { value: "restart", label: "Install it, and restart if it needs that" },
 ];
 
+const some = (v: unknown) => Array.isArray(v) && v.length > 0;
 const days = choices("monday", "tuesday", "wednesday", "thursday", "friday", "saturday", "sunday");
 
 const other = (partition: string) => (partition === "a" ? "b" : "a");
@@ -167,11 +169,13 @@ export function Updates() {
         title: "Channel and times",
         fields: [
           { key: "channel", label: "Channel", type: "choice", none: "Every release", options: () => channels, help: "Which versions of NG Firewall this firewall gets. The base OS and modules do not depend on it" },
-          { key: "checkTime", label: "Look at", placeholder: "02:00", show: looks, help: "Local time of the firewall. Empty means once a day at no fixed time" },
-          { key: "checkDays", label: "Look on", type: "list", only: true, any: "Every day", options: days, show: (i) => looks(i) && Boolean(i.checkTime) },
+          { key: "checkTime", label: "Look at", placeholder: "02:00", show: (i) => looks(i) && !some(i.checkDuring), help: "Local time of the firewall. Empty means once a day at no fixed time" },
+          { key: "checkDays", label: "Look on", type: "list", only: true, any: "Every day", options: days, show: (i) => looks(i) && Boolean(i.checkTime) && !some(i.checkDuring) },
+          { key: "checkDuring", label: "Or look in a time range", type: "list", only: true, options: timeRanges, any: "None", show: (i) => looks(i) && !i.checkTime },
           { key: "automatic", label: "When there is a new version", type: "choice", none: "Only tell me", options: () => automatic, show: looks, help: "A version that does not work is undone by itself, and not tried again" },
-          { key: "installTime", label: "Install at", placeholder: "03:30", show: (i) => looks(i) && Boolean(i.automatic), help: "Local time of the firewall. Most versions need no restart. One takes one or two minutes without any connection" },
-          { key: "installDays", label: "Install on", type: "list", only: true, any: "Every day", options: days, show: (i) => looks(i) && Boolean(i.automatic) },
+          { key: "installTime", label: "Install at", placeholder: "03:30", show: (i) => looks(i) && Boolean(i.automatic) && !some(i.installDuring), help: "Local time of the firewall. Most versions need no restart. One takes one or two minutes without any connection" },
+          { key: "installDays", label: "Install on", type: "list", only: true, any: "Every day", options: days, show: (i) => looks(i) && Boolean(i.automatic) && Boolean(i.installTime) && !some(i.installDuring) },
+          { key: "installDuring", label: "Or install in a time range", type: "list", only: true, options: timeRanges, any: "None", show: (i) => looks(i) && Boolean(i.automatic) && !i.installTime, help: "Such as every third Friday night. Work only begins while it holds" },
           { key: "url", label: "Web address of the versions", placeholder: "Releases of NG Firewall", help: "Only for a server of your own" },
           { key: "disabled", label: "Never look for new versions", type: "check" },
         ],

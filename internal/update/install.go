@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"log/slog"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -391,6 +392,16 @@ func Finish() error {
 	c.Stdout, c.Stderr = os.Stdout, os.Stderr
 	if err := c.Run(); err != nil {
 		return fmt.Errorf("hardening: %w", err)
+	}
+	if os.Getenv("NGFW_LIVE") == "1" {
+		// The control service of the version before still runs, so the
+		// configuration is as that one wrote it. This runs here and not before the
+		// installation, so that it also helps with the update that brings it.
+		if r, err := findRoot(); err != nil {
+			slog.Error("no configuration is kept for the other system", "error", err)
+		} else if err := r.saveForOther(); err != nil {
+			slog.Error("keeping the configuration for the other system", "error", err)
+		}
 	}
 	return Entry()
 }

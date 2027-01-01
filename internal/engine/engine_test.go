@@ -6,6 +6,7 @@ import (
 	"os"
 	"path/filepath"
 	"slices"
+	"strings"
 	"testing"
 	"testing/synctest"
 	"time"
@@ -392,6 +393,170 @@ func TestDraftKeepsUpWithChangeAfterAStop(t *testing.T) {
 			if _, err := e.SetDraft(d.Revision, d.Config); err != nil {
 				t.Fatal(err)
 			}
+		}
+	}
+}
+
+func commit(t *testing.T, e *Engine, confirm time.Duration, change func(c *model.Config)) api.Version {
+	t.Helper()
+	d := e.Draft()
+	change(&d.Config)
+	d, err := e.SetDraft(d.Revision, d.Config)
+	if err != nil {
+		t.Fatal(err)
+	}
+	v, err := e.Commit(t.Context(), "admin", d.Revision, "", confirm)
+	if err != nil {
+		var p Problems
+		errors.As(err, &p)
+		t.Fatalf("%v: %+v", err, []api.Problem(p))
+	}
+	return v
+}
+
+func contents(e *Engine, name string) int { return len(e.Objects().Resolve(e.View())[name]) }
+
+// A new name keeps what was learned about an entry, also when it is undone.
+func TestNewNames(t *testing.T) {
+	dir := t.TempDir()
+	e := open(t, dir, &fakeSystem{})
+	commit(t, e, 0, func(c *model.Config) {
+		c.Addresses = append(c.Addresses, api.Address{Name: "seen", Type: api.AddressTypeDynamic})
+		c.Users = append(c.Users, api.User{Name: "eye", Password: model.Ptr("a long password")})
+	})
+	if err := e.Objects().Update("seen", []string{"10.0.0.9"}, nil, 0); err != nil {
+		t.Fatal(err)
+	}
+	var told []string
+	e.OnRename(func(rs []model.Renamed) {
+		for _, r := range rs {
+			told = append(told, r.From+">"+r.To)
+		}
+	})
+	rename := func(c *model.Config) {
+		c.Addresses[0].Name = "known"
+		c.Zones[1].Name = "lan"
+		c.Users[1].Name = "ear"
+	}
+	commit(t, e, time.Hour, rename)
+	if c := e.View(); contents(e, "known") != 1 || c.Policies[0].From != "lan" {
+		t.Errorf("after it: %d addresses, policy from %s", contents(e, "known"), c.Policies[0].From)
+	}
+	if _, err := e.Cancel(t.Context()); err != nil {
+		t.Fatal(err)
+	}
+	if contents(e, "seen") != 1 {
+		t.Error("going back lost the addresses")
+	}
+	if len(told) != 6 {
+		t.Error(told)
+	}
+	// The draft still has the new names. A change of the running configuration, by the
+	// names there, finds the same entries in it.
+	if err := e.EditUser("eye", func(u *api.User) error {
+		u.Tokens = &[]api.Token{{Name: "x", Hash: model.Ptr(strings.Repeat("ab", 32))}}
+		return nil
+	}); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := e.Change(t.Context(), "admin", "", 0, func(c *model.Config) error {
+		for i := range c.Zones {
+			if c.Zones[i].Name == "inside" {
+				c.Zones[i].Description = model.Ptr("home")
+				c.Policies = append(c.Policies, api.Policy{Name: "more", From: "inside", To: "outside", Action: api.PolicyActionDeny})
+				return nil
+			}
+		}
+		return errors.New("there is no zone inside")
+	}); err != nil {
+		t.Fatal(err)
+	}
+	d := e.Draft()
+	if len(d.Problems) > 0 || len(d.Changes) != 3 || len(model.List(d.Config.Users[1].Tokens)) != 1 || d.Config.Policies[1].From != "lan" {
+		t.Errorf("the draft: %+v %+v", d.Problems, d.Changes)
+	}
+	// An earlier version gets the password that the user has now, whatever the name.
+	commit(t, e, 0, func(*model.Config) {})
+	if x := must(e.Version(2)); x.Restore == nil {
+		t.Error("cannot go back")
+	}
+	if _, err := e.Load(2); err != nil {
+		t.Fatal(err)
+	}
+	if u, _ := model.User(e.RawDraft(), "eye"); len(model.List(u.Tokens)) != 1 {
+		t.Error("the token is gone")
+	}
+}
+
+// A restart undoes what nobody confirmed, and the names with it.
+func TestRestartUndoesNewNames(t *testing.T) {
+	dir := t.TempDir()
+	e := open(t, dir, &fakeSystem{})
+	commit(t, e, 0, func(c *model.Config) {
+		c.Addresses = append(c.Addresses, api.Address{Name: "seen", Type: api.AddressTypeDynamic})
+	})
+	if err := e.Objects().Update("seen", []string{"10.0.0.9"}, nil, 0); err != nil {
+		t.Fatal(err)
+	}
+	commit(t, e, time.Hour, func(c *model.Config) { c.Addresses[0].Name = "known" })
+	e = open(t, dir, &fakeSystem{})
+	if contents(e, "seen") != 1 || len(e.undone) != 1 || e.undone[0].To != "seen" {
+		t.Errorf("%d addresses, undone %+v", contents(e, "seen"), e.undone)
+	}
+}
+
+// What does not move to its new name refuses the commit, and nothing is lost, also not
+// of an object that was deleted and whose name another one took.
+func TestRefusedNewNameLosesNothing(t *testing.T) {
+	e := open(t, t.TempDir(), &fakeSystem{})
+	commit(t, e, 0, func(c *model.Config) {
+		c.Addresses = append(c.Addresses, api.Address{Name: "a", Type: api.AddressTypeDynamic}, api.Address{Name: "b", Type: api.AddressTypeDynamic})
+	})
+	if err := errors.Join(e.Objects().Update("a", []string{"10.0.0.9"}, nil, 0), e.Objects().Update("b", []string{"10.0.0.1", "10.0.0.5"}, nil, 0)); err != nil {
+		t.Fatal(err)
+	}
+	full := errors.New("the disk is full")
+	moves := 0
+	e.OnMove(func([]model.Renamed) error {
+		if moves++; moves == 1 {
+			return full
+		}
+		return nil
+	})
+	d := e.Draft()
+	d.Config.Addresses = d.Config.Addresses[:1]
+	d.Config.Addresses[0].Name = "b"
+	d = must(e.SetDraft(d.Revision, d.Config))
+	if _, err := e.Commit(t.Context(), "admin", d.Revision, "", 0); !errors.Is(err, full) {
+		t.Fatal(err)
+	}
+	if moves != 2 || contents(e, "a") != 1 || contents(e, "b") != 2 || len(e.View().Addresses) != 2 {
+		t.Errorf("%d moves, %d and %d addresses", moves, contents(e, "a"), contents(e, "b"))
+	}
+}
+
+// Somebody else in the draft can have the name of a user who is running.
+func TestCredentialsOfTheRightUser(t *testing.T) {
+	e := open(t, t.TempDir(), &fakeSystem{})
+	commit(t, e, 0, func(c *model.Config) {
+		c.Users = append(c.Users, api.User{Name: "bob", Password: model.Ptr("a long password")}, api.User{Name: "eve", Password: model.Ptr("a long password")})
+	})
+	d := e.Draft()
+	n := len(d.Config.Users)
+	d.Config.Users[n-2].Name = "rob"
+	d.Config.Users = append(d.Config.Users[:n-1], api.User{Name: "bob", Password: model.Ptr("another long one")}, api.User{Name: "eve", Password: model.Ptr("another long one"), Uuid: model.Ptr("11111111-1111-4111-8111-111111111111")})
+	must(e.SetDraft(d.Revision, d.Config))
+	for _, name := range []string{"bob", "eve"} {
+		if err := e.EditUser(name, func(u *api.User) error {
+			u.Tokens = &[]api.Token{{Name: "x", Hash: model.Ptr(strings.Repeat("ab", 32))}}
+			return nil
+		}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	for name, want := range map[string]int{"rob": 1, "bob": 0, "eve": 0} {
+		if u, ok := model.User(e.RawDraft(), name); !ok || len(model.List(u.Tokens)) != want {
+			t.Errorf("%s: %v, %d tokens", name, ok, len(model.List(u.Tokens)))
 		}
 	}
 }

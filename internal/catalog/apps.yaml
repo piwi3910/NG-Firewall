@@ -11,6 +11,10 @@
 # It has to run without special rights: as an ordinary user of the firewall that
 # only looks like root inside, without raw sockets, devices or the host network.
 #
+# A part with companion: true runs in the same pod as the main one. They share the
+# address and reach each other at 127.0.0.1, which nobody else can. Another part is a
+# container with an address of its own.
+#
 # In environment and web, {address} is the address of the app, {address/db} that
 # of its part db, {secret} a password made for this installation, and {NAME} what
 # the user entered for the setting NAME. waitFor can use them too.
@@ -39,9 +43,9 @@
       volumes: [/config]
       memoryMb: 1792
       # It looks for its database for half a minute only, and then never again.
-      waitFor: '{address/db}:27017'
+      waitFor: 127.0.0.1:27017
       environment:
-        MONGO_HOST: '{address/db}'
+        MONGO_HOST: 127.0.0.1
         MONGO_PORT: '27017'
         MONGO_DBNAME: unifi
         MONGO_USER: unifi
@@ -50,9 +54,12 @@
         MEM_LIMIT: '1024'
         MEM_STARTUP: '256'
     - name: db
+      companion: true
       image: docker.io/library/mongo:8.0.40@sha256:409c6c0c62512e19f2b24460e17d5114ed147d555ef4b782d72c902cb816c81c
       tags: '8\.0\.\d+'
       volumes: [/data/db, /data/configdb]
+      # Only for the app in the same pod.
+      arguments: [--bind_ip, 127.0.0.1]
       memoryMb: 1024
       environment:
         MONGO_INITDB_ROOT_USERNAME: unifi
