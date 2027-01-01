@@ -3,6 +3,7 @@ import { useEffect, useState } from "react";
 import { client, type Config, take, useWholeDraft } from "./api";
 import { inNetwork, type Network, parseIp, parseNetwork } from "./addr";
 import type { Item } from "./form";
+import { addressNamed, readyMade, singles } from "./known";
 import type { Option } from "./making";
 import type { components } from "./schema";
 import { scope } from "./scope";
@@ -134,6 +135,8 @@ export function offers(wants: Wants, networks: Net[], unused: string | undefined
   const fits = (o: Option) => {
     if (way !== "address") return true;
     if (o.group === "Address plan") return false; // those that fit are there already
+    // Of the ready-made ones, only servers on the internet can stand for an address.
+    if (o.group === readyMade && (wants.free || wants.from || !singles(config, addressNamed(config, o.value)))) return false;
     const values = config.addresses.find((a) => a.name === o.value)?.values;
     return !wants.from || !values || (values.length === 1 && networks.some((n) => inNetwork(n.range, parseIp(values[0]!))));
   };

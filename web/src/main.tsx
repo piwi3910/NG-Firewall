@@ -55,6 +55,7 @@ import { Certificates } from "./pages/certificates";
 import { ServerPools } from "./pages/publish";
 import { Services } from "./pages/services";
 import { useServices } from "./services";
+import { useKnownAddresses } from "./known";
 import { Protocols, Vrfs } from "./pages/routing";
 import { Sdwan } from "./pages/sdwan";
 import { Switches } from "./pages/switches";
@@ -95,7 +96,7 @@ const menu: { to: string; label: string; icon: LucideIcon; page: ReactNode; grou
   { to: "/audit", label: "Audit record", icon: ScrollText, page: <Audit />, manage: true, words: "who changed what" },
   { to: "/policies", label: "Policies", icon: Shield, page: <Policies />, share: true, of: ["policies", "standards"], group: "Policies and objects", words: "nat snat dnat masquerade source destination port forward published services publish policy based routing pbr way out rules acl allow deny block access security policy zone inspection logging schedule" },
   { to: "/rule-sets", label: "Rule sets", icon: ListChecks, page: <RuleSets />, share: true, of: ["ruleSets"], words: "groups of policies jump chain baseline template" },
-  { to: "/addresses", label: "Address objects", icon: Tags, page: <Addresses />, share: true, of: ["addresses"], words: "networks ranges groups hosts geo ip country fqdn dns names dynamic lists" },
+  { to: "/addresses", label: "Address objects", icon: Tags, page: <Addresses />, share: true, of: ["addresses"], words: "networks ranges groups hosts geo ip country fqdn dns names dynamic lists ready-made private rfc1918 bogons multicast" },
   { to: "/services", label: "Services", icon: Plug, page: <Services />, share: true, of: ["services"], words: "ports tcp udp protocols" },
   { to: "/time-ranges", label: "Time ranges", icon: CalendarRange, page: <TimeRanges />, share: true, of: ["timeRanges"], words: "time window maintenance window schedule calendar dates every third friday month school days weekend office hours parental" },
   { to: "/tags", label: "Traffic tags", icon: Tag, page: <TrafficTags />, share: true, of: ["tags", "tagging"], words: "mark label" },
@@ -230,7 +231,9 @@ function WayBack() {
 
 function Shell({ user }: { user: string }) {
   const cache = useQueryClient();
-  useServices(); // the menus of all pages show them
+  // The menus of all pages show these.
+  useServices();
+  useKnownAddresses();
   const status = useStatus();
   const { look, operate, manage } = useRights();
   const shown = menu.filter((m) => look && (manage || !m.manage) && (scope.kind !== "shared" || m.share));

@@ -49,7 +49,7 @@ var operational = []command{
 		}},
 		leaf("sdwan", "Quality of the internet lines and tunnels between sites, which are in use, and the key of this site"),
 		leaf("telemetry", "Whether log servers, flow collectors and OpenTelemetry receive what is sent"),
-		leaf("objects", "Current contents of the address objects"),
+		leaf("objects", "Current contents of the address objects, your own and those that every firewall has"),
 		{word: "routes", help: "Routes in force, of all routing tables or one", args: (*CLI).tableArg},
 		leaf("routing", "Routers this firewall exchanges routes with"),
 		leaf("evpn", "Networks shared with other sites, and where devices are"),
@@ -486,6 +486,18 @@ func serviceOptions(own []Option) []Option {
 	return out
 }
 
+// addressOptions lists the address objects that every firewall has and that fit a
+// setting, but for those that the configuration has itself.
+func addressOptions(n *schema.Node, own []Option) []Option {
+	var out []Option
+	for _, a := range model.KnownAddressesFor(n) {
+		if !slices.ContainsFunc(own, func(o Option) bool { return o.Word == a.Name }) {
+			out = append(out, Option{a.Name, *a.Description})
+		}
+	}
+	return out
+}
+
 func (c *CLI) refOptions(n *schema.Node) []Option {
 	var out []Option
 	for _, r := range n.Refs {
@@ -514,6 +526,10 @@ func (c *CLI) refOptions(n *schema.Node) []Option {
 			out = append(out, own...)
 			if r == "services" {
 				out = append(out, serviceOptions(own)...)
+			}
+			// The address plan is left out where only dynamic objects fit.
+			if r == "addresses" && slices.Contains(n.Refs, "subnets") {
+				out = append(out, addressOptions(n, own)...)
 			}
 		}
 	}

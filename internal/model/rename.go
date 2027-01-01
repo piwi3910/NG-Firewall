@@ -138,10 +138,10 @@ func RenameEntry(c Config, shared, collection, from, to string) (Config, error) 
 }
 
 // ReplaceEntry returns c without an entry of collection. What named it names
-// another entry of that list instead.
+// another entry of that list instead, or an address object that every firewall knows.
 func ReplaceEntry(c Config, shared, collection, name, with string) (Config, error) {
 	return inList(c, shared, collection, name, func(root *schema.Node, t map[string]any, n *schema.Node, l []any) error {
-		if with == name || entryOf(n, l, with) == nil {
+		if with == name || entryOf(n, l, with) == nil && !(collection == "addresses" && knownAddress(with)) {
 			return fmt.Errorf("Choose another %s to use instead", n.Name)
 		}
 		uses := usesOf(root, t, collection)
