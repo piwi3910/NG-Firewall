@@ -2459,7 +2459,7 @@ class OpenvpnPerson:
         self.sock = socket.socket(socket.AF_UNIX)
         self.sock.connect(path)
         threading.Thread(target=self.listen, daemon=True).start()
-        self.send("state on"); self.send("hold release")
+        self.send("state on")
 
     def send(self, line):
         self.sock.sendall(line.encode() + b"\n")
@@ -2469,6 +2469,8 @@ class OpenvpnPerson:
         try:
             for l in self.sock.makefile():
                 self.said.append(l.strip())
+                if l.startswith(">HOLD:"):
+                    self.send("hold release")
                 if "Verification Failed" in l and "CRV1:" in l:
                     challenge = l.split("CRV1:")[1].split("'")[0]
                 elif l.startswith(">PASSWORD:Need 'Auth'") and self.answers:
@@ -2548,7 +2550,7 @@ def t_openvpn():
         since = p["since"]
         piet = api("POST", "/vpn/ovpn/clients", {"name": "piet-laptop", "user": "piet"}); commit(lambda c: None)
         # A short break of the connection asks for nothing again.
-        person.send("signal SIGUSR1"); time.sleep(1); person.send("hold release")
+        person.send("signal SIGUSR1"); time.sleep(1)
         person.said.append(">STATE:0,RECONNECTING")
         person.up()
         assert len(person.answers) == 0 and reaches("road", "192.168.1.10")
@@ -2573,7 +2575,7 @@ def t_openvpn():
         person = OpenvpnPerson(box["config"]).up()
         assert seen_as("lan", "10.60.0.1", 80) == "192.168.1.10", "the network behind a client"
         # Renewed keys need no person either.
-        person.send("signal SIGUSR1"); time.sleep(1); person.send("hold release"); person.said.append(">STATE:0,RECONNECTING")
+        person.send("signal SIGUSR1"); time.sleep(1); person.said.append(">STATE:0,RECONNECTING")
         person.up()
         # Added again means that the old file is worth nothing.
         def drop(c):
