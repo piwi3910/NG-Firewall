@@ -3,6 +3,7 @@ import { Link } from "react-router";
 import { client, type Config, take, useDraft } from "../api";
 import { Feature, turn } from "../feature";
 import type { Field } from "../form";
+import { LogLink } from "../logs";
 import { live as onFirewall } from "../scope";
 import { Cell, Notice, PageHead, Panel, Table, when } from "../ui";
 import { names, tagOptions } from "./collections";
@@ -87,7 +88,7 @@ function Live() {
           ))}
         </Table>
         <p className="px-5 py-4 text-sm text-soft">
-          {s.refused.toLocaleString()} requests refused by the settings below, and {s.failed.toLocaleString()} that a policy refused or a server did not answer. See the <Link to="/log">log</Link>.
+          {s.refused.toLocaleString()} requests refused by the settings below, and {s.failed.toLocaleString()} that a policy refused or a server did not answer. See the <LogLink>log</LogLink>.
         </p>
       </Panel>
       <Panel title="Devices in the last hour" className="mb-6">

@@ -4,7 +4,7 @@
 name: Virtual machines
 on:
   pull_request:
-    paths: [internal/machines/**, internal/catalog/apps.yaml, internal/platform/**, internal/render/platform.go, packaging/modules/platform/**, packaging/modules/Dockerfile, test/machines/**, .github/workflows/machines.yml]
+    paths: [internal/machines/**, internal/catalog/apps.yaml, internal/platform/**, internal/render/platform.go, cmd/ngfw-cni/**, packaging/modules/platform/**, packaging/modules/Dockerfile, test/machines/**, .github/workflows/machines.yml]
   workflow_dispatch:
 permissions:
   contents: read

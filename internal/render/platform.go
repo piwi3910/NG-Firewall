@@ -2,6 +2,7 @@ package render
 
 import (
 	"encoding/json"
+	"fmt"
 	"net/netip"
 	"slices"
 	"strings"
@@ -31,9 +32,15 @@ const (
 
 // Attachment is the place of a container in the network.
 type Attachment struct {
-	Bridge  string `json:"bridge"`
-	Address string `json:"address"` // with prefix length
-	Gateway string `json:"gateway"`
+	Bridge string `json:"bridge,omitempty"`
+	// Port is in place of Bridge for a machine at any other interface. MAC is then the
+	// hardware address of the machine.
+	Port string `json:"port,omitempty"`
+	MAC  string `json:"mac,omitempty"`
+	// Address is without prefix length and Gateway is empty where a DHCP server tells the
+	// firewall about the network.
+	Address string `json:"address"`
+	Gateway string `json:"gateway,omitempty"`
 	// HostPart is the end of its IPv6 address, or empty.
 	HostPart string `json:"hostPart,omitempty"`
 }
@@ -68,14 +75,27 @@ func Attachments(c model.Config) map[string]Attachment {
 	for _, x := range model.Containers(c) {
 		if n, ok := model.ContainerNetwork(c, x); ok {
 			a, _ := netip.ParseAddr(x.Address)
-			out[PodName(x.Name)] = Attachment{x.Interface, netip.PrefixFrom(a, n.Bits()).String(), n.Addr().String(), model.Str(x.HostPart)}
+			out[PodName(x.Name)] = Attachment{Bridge: x.Interface, Address: netip.PrefixFrom(a, n.Bits()).String(), Gateway: n.Addr().String(), HostPart: model.Str(x.HostPart)}
 		}
 	}
 	for _, x := range model.Machines(c) {
-		if n, ok := model.MachineNetwork(c, x); ok {
-			a, _ := netip.ParseAddr(x.Address)
-			out[machinePod+x.Name] = Attachment{Bridge: x.Interface, Address: netip.PrefixFrom(a, n.Bits()).String(), Gateway: n.Addr().String()}
+		i, ok := model.FindInterface(c, x.Interface)
+		a, err := netip.ParseAddr(x.Address)
+		if !ok || err != nil {
+			continue
 		}
+		p := Attachment{Address: x.Address}
+		if n, ok := model.MachineNetwork(c, x); ok {
+			p.Address, p.Gateway = netip.PrefixFrom(a, n.Bits()).String(), n.Addr().String()
+		} else if i.Mode != api.InterfaceModeDhcp {
+			continue
+		}
+		if i.Type == api.InterfaceTypeBridge {
+			p.Bridge = x.Interface
+		} else {
+			p.Port, p.MAC = x.Interface, model.MachineAddress(x)
+		}
+		out[machinePod+x.Name] = p
 	}
 	return out
 }
@@ -156,4 +176,20 @@ func Platform(c model.Config) Rendered {
 	r := Rendered{Files: map[string]File{}}
 	platform(&r, c, nil)
 	return r
+}
+
+// In completes a with what a DHCP server told about its network.
+func (a Attachment) In(network netip.Prefix, router string) (Attachment, error) {
+	ip, err := netip.ParseAddr(a.Address)
+	if err != nil {
+		return a, err
+	}
+	if !network.Contains(ip) {
+		return a, fmt.Errorf("%s is not in %s, the network of %s", ip, network.Masked(), a.Bridge+a.Port)
+	}
+	if a.Gateway = router; router == "" {
+		return a, fmt.Errorf("the DHCP server at %s names no router", a.Bridge+a.Port)
+	}
+	a.Address = netip.PrefixFrom(ip, network.Bits()).String()
+	return a, nil
 }

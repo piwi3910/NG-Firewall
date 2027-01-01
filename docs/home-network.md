@@ -21,7 +21,7 @@ See [Changing the configuration](configuration.md).
     2. **Add interface** with the type **PPPoE** and the login of your provider. It is on `eth0`,
        or on the VLAN of the provider, as in the picture.
     3. Edit `eth1` and choose `dsl` as **IPv6 network from**, below **Part of the provider's prefix**.
-    4. **Network › Zones**: edit `outside` and replace `eth0` with `dsl`.
+    4. **Policies and objects › Zones**: edit `outside` and replace `eth0` with `dsl`.
 
     ![The new PPPoE interface](images/gui/home-network/interfaces+dsl.png)
 
@@ -107,7 +107,7 @@ same numbers. This makes one for guests that reaches only the internet:
 === "Web interface"
 
     1. **Network › Interfaces**: **Add interface** with the type **VLAN**.
-    2. **Network › Zones**: **Add zone** with this interface. It may use `dns` and `ping` of the firewall.
+    2. **Policies and objects › Zones**: **Add zone** with this interface. It may use `dns` and `ping` of the firewall.
     3. **Network › DHCP**: **Add server** for the interface.
     4. **Policies and objects › Policies**: **Add policy** from the new zone to `outside`.
 
@@ -161,7 +161,7 @@ between its ports.
 
     1. **Network › Interfaces**: edit `eth2` and `eth3` and set **Address** to **None**.
     2. **Add interface** with the type **Bridge** and both ports as **Members**.
-    3. **Network › Zones**: **Add zone** with the bridge.
+    3. **Policies and objects › Zones**: **Add zone** with the bridge.
 
     ![A bridge of two ports](images/gui/home-network/interfaces+lab.png)
 

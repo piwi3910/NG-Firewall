@@ -19,7 +19,7 @@ This is not for websites of your own that others visit. For those, see [publishe
 
 === "Web interface"
 
-    1. **Policies and objects › Proxy**: choose **On**.
+    1. **Protection › Proxy**: choose **On**.
     2. Under **Settings**, choose the zones whose devices may use it. Save and commit.
     3. Enter what stands under **Set up devices** on each device.
 
@@ -63,7 +63,7 @@ On top of that, the proxy has filters of its own, for everybody who uses it:
 
 === "Web interface"
 
-    **Policies and objects › Proxy › Settings**: fill in **Sites that nobody gets** and **Types of files that nobody gets**.
+    **Protection › Proxy › Settings**: fill in **Sites that nobody gets** and **Types of files that nobody gets**.
 
 === "Command line"
 
@@ -95,7 +95,7 @@ Put both above the other policies from that zone. Devices that do not use the pr
 
 === "Web interface"
 
-    1. **Policies and objects › Proxy › Settings**: turn on **Ask for a name and password**. Save and commit.
+    1. **Protection › Proxy › Settings**: turn on **Ask for a name and password**. Save and commit.
     2. **Policies and objects › Policies**: choose people or groups in the policies that should depend on them.
 
 === "Command line"

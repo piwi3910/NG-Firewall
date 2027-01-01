@@ -12,7 +12,7 @@ name zones and not ports, so they stay right when you move a network.
 === "Web interface"
 
     1. **Network › Interfaces**: edit the port and give it an address.
-    2. **Network › Zones**: **Add zone** with this interface.
+    2. **Policies and objects › Zones**: **Add zone** with this interface.
 
     ![A zone for guests](images/gui/policies/zones+guest.png)
 

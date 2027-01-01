@@ -78,7 +78,8 @@ func MachineAddress(x api.VirtualMachine) string {
 	return fmt.Sprintf("52:54:%02x:%02x:%02x:%02x", h[0], h[1], h[2], h[3])
 }
 
-// MachineNetwork finds the network that a machine is in.
+// MachineNetwork finds the network that a machine is in. A network that a DHCP server
+// tells the firewall about is not known here.
 func MachineNetwork(c Config, x api.VirtualMachine) (netip.Prefix, bool) {
 	return ContainerNetwork(c, api.Container{Interface: x.Interface, Address: x.Address})
 }
@@ -99,7 +100,7 @@ func (v *checker) machines() {
 		if containers[x.Name] {
 			v.add(p("name"), "There is already a container %s. Their data would be in the same place, so use another name", x.Name)
 		}
-		v.place(ifaces, used, x.Name, x.Interface, x.Address, p)
+		v.place(ifaces, used, x.Name, x.Interface, x.Address, true, p)
 		between := func(field string, n *int, from, to int) {
 			if n != nil && (*n < from || *n > to) {
 				v.add(p(field), "Use a number between %d and %d", from, to)
@@ -179,4 +180,10 @@ func (v *checker) download(p func(f ...string) []string, field string, address *
 	case u.Scheme == "http" && s == "":
 		v.add(p(sumField), "Give the SHA-256 of the file, because nothing protects a download with http")
 	}
+}
+
+// HoldsMachines reports whether a virtual machine can be a device in the network of i.
+// A Wi-Fi access point accepts only its client, and nobody behind it.
+func HoldsMachines(i api.Interface) bool {
+	return CarriesEthernet(i.Type) && (!WifiClient(i) || Bool(Wifi(i).FourAddress))
 }

@@ -65,6 +65,27 @@ short ones are missing. An app that is not known shows as its protocol and port,
 | `signature:…`, `severity:critical`, `category:…`, `list:…` | Attacks and threats |
 | `kind:malware`, `url:http://example.com/*` | Files with malware, and where they came from |
 
+### From settings to their log and back
+
+The pages under **Protection**, and the pages **Apps** and **Web filters**, have a switch
+**Settings | Log** at the top right. **Log** shows only what that page did, such as the attacks that intrusion prevention
+found. The first half of the switch then leads back to the settings. Filters that you add in the log are
+still there when you come back to it. For **DNS filtering**, the log is the page **DNS activity**.
+
+Choose the time **Since the last commit** to see only what your newest change does.
+
+![Attacks in the log, with the way back to the settings](images/gui/monitoring/_ips-log.png)
+
+On the command line, `show log ips` or a search such as `show log event:quarantine` finds the same.
+
+| Page | Search |
+| --- | --- |
+| Intrusion prevention, Malware scanning, Threat blocking, Web firewall | `kind:ips`, `kind:malware`, `kind:threat`, `kind:web` |
+| SSL inspection, Apps, Web filters | `-decryption:none`, `-app:none`, `-webfilter:none` |
+| Quarantine, Automatic blocks | `event:quarantine,quarantine-over`, `event:sign-in,sender-blocked,sender-over` |
+| Unusual behaviour, Decoy | `event:behaviour`, `event:attack "to the decoy"` |
+| Proxy | `event:proxy-blocked` |
+
 The search looks at the latest 20,000 entries or more. To keep all of them,
 [send them to a log server](telemetry.md).
 

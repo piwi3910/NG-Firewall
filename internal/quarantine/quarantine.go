@@ -114,6 +114,8 @@ type Manager struct {
 	Find       func(ctx context.Context, a netip.Addr) (Place, error)
 	Contents   func(model.Config) objects.Contents
 	Leads      func() bool // of a cluster, the member that speaks for both
+	// Note writes to the log what is no reason for an alert.
+	Note func(kind, name, text string)
 
 	file     string
 	wake     chan struct{}
@@ -140,8 +142,8 @@ type Manager struct {
 // New loads the devices from dir.
 func New(dir string) *Manager {
 	m := &Manager{
-		Leads: func() bool { return true },
-		file:  filepath.Join(dir, "quarantine.json"), wake: make(chan struct{}, 1), findings: make(chan Finding, 256),
+		Leads: func() bool { return true }, Note: func(string, string, string) {},
+		file: filepath.Join(dir, "quarantine.json"), wake: make(chan struct{}, 1), findings: make(chan Finding, 256),
 		state: State{}, seen: map[string][]netip.Addr{}, told: map[string]time.Time{}, alerts: map[string]*alerts{}, held: map[string]Device{}, ended: map[string][]netip.Addr{},
 	}
 	s := State{}
@@ -307,7 +309,12 @@ func (m *Manager) refresh(ctx context.Context) error {
 		m.sent = sent
 	}
 	for id, d := range m.held {
-		if _, still := now[id]; !still && !d.Blocked.IsValid() && m.Leads() {
+		if _, still := now[id]; still || !m.Leads() {
+			continue
+		}
+		if d.Blocked.IsValid() {
+			m.Note("sender-over", senderID(d.Blocked), senderID(d.Blocked)+" is no longer blocked")
+		} else {
 			events.Publish("quarantine-over", id, m.name(d)+" is no longer in quarantine")
 		}
 	}

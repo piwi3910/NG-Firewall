@@ -7,8 +7,8 @@ import type { components } from "../schema";
 import { CollectionPage } from "../collection";
 import { KubernetesFile } from "./kubernetes";
 import { moduleNames, State } from "../feature";
-import { bytes, Cell, Notice, PageHead, Panel, Table, Tag } from "../ui";
-import { descriptionField, disabledField, nameColumn, nameField, text } from "./collections";
+import { bytes, Cell, Notice, PageHead, Panel, Table } from "../ui";
+import { addressAsIp, addressColumn, descriptionField, disabledField, nameColumn, nameField, text } from "./collections";
 import { ofInterface } from "../networks";
 import { fixedObjects, ports } from "../objects";
 import { live as onFirewall } from "../scope";
@@ -70,6 +70,7 @@ export function Containers() {
       about="Your own programs, such as one that is not in the app catalogue. Each is a device with its own address, and the zone of its bridge decides what it may do."
       empty="No containers yet. Kubernetes stays off until a container or module needs it."
       fresh={() => ({ name: "", image: "", interface: "", address: "auto" })}
+      convert={addressAsIp}
       columns={[
         nameColumn,
         {
@@ -92,7 +93,7 @@ export function Containers() {
             </div>
           ),
         },
-        { head: "Address", cell: (i) => (i.address ? <Tag mono>{String(i.address)}</Tag> : null) },
+        addressColumn,
         { head: "On", cell: text("interface") },
         { head: "Memory", live: true, cell: (i) => <span className="tabular-nums">{memory(find(i.name)?.memoryBytes)}</span> },
         { head: "Processor", live: true, cell: (i) => <span className="tabular-nums">{cpu(find(i.name)?.cpuPercent)}</span> },
@@ -108,7 +109,7 @@ export function Containers() {
           options: making((c) => ports(c, c.interfaces.filter((i) => i.type === "bridge" && i.mode === "static")), { kind: "interfaces", with: { type: "bridge", mode: "static" } }),
           help: "A bridge with a fixed address. One without members keeps containers apart from your other devices",
         },
-        { key: "address", label: "Address", net: { from: ofInterface, free: true, only: "ipv4" }, options: fixedObjects, placeholder: "192.168.50.10", help: "auto takes a free one in the network of the bridge" },
+        { key: "address", label: "Address", net: { from: ofInterface, free: true, only: "ipv4" }, options: fixedObjects, placeholder: "192.168.50.10", help: "auto takes a free one in the network of the bridge. Policies for the container follow when you change it" },
         { key: "hostPart", label: "End of IPv6 address", placeholder: "::10", help: "The beginning is the IPv6 network of the bridge. Empty means an address of its own choice" },
         environment,
         { key: "volumes", label: "Directories to keep", type: "list", placeholder: "/data", help: "Where the program stores its data. It stays on this firewall when the container is replaced" },

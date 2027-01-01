@@ -1,9 +1,9 @@
 import { useQuery } from "@tanstack/react-query";
 import { RefreshCw } from "lucide-react";
-import { Link } from "react-router";
 import { client, type Config, take, useAction, useDraft } from "../api";
 import { scope, live as onFirewall } from "../scope";
 import { Feature, type Mode, passing, PolicyModes, turn } from "../feature";
+import { LogLink } from "../logs";
 import type { Field } from "../form";
 import { Button, Cell, Notice, PageHead, Panel, Table, Tag, when } from "../ui";
 import { names } from "./collections";
@@ -111,7 +111,7 @@ export function Ips() {
           <Notice tone="warn">Nothing is inspected yet. Choose the policies below.</Notice>
         ) : (
           <p className="text-sm text-soft">
-            What it finds is in the <Link to="/log">log</Link>. {mode === "detect" && "If only real attacks show up there, change to Detect and block."}
+            What it finds is in the <LogLink>log</LogLink>. {mode === "detect" && "If only real attacks show up there, change to Detect and block."}
           </p>
         )}
       </Feature>
