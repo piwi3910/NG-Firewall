@@ -144,7 +144,7 @@ func TestRealMachine(t *testing.T) {
 	use(c(x))
 	inside = func(command string) (string, error) { return l.inside("192.168.60.10", command) }
 	wait("it is at another port", 8*time.Minute, another)
-	if s, _ := inside("ip -br address; ip route; ping -c 2 192.168.60.20; getent hosts deb.debian.org"); !strings.Contains(s, "192.168.60.10/24") || !strings.Contains(s, "default via 192.168.60.1") || !strings.Contains(s, " 2 received") || !strings.Contains(s, "debian.org") {
+	if s, _ := inside("ip -br address; ip route; ping -c 2 192.168.60.20; getent hosts deb.debian.org && echo it finds names"); !strings.Contains(s, "192.168.60.10/24") || !strings.Contains(s, "default via 192.168.60.1") || !strings.Contains(s, " 2 received") || !strings.Contains(s, "it finds names") {
 		t.Errorf("there it has:\n%s", s)
 	}
 	if b, err := exec.Command("ip", "netns", "exec", "device", "ping", "-c", "2", "192.168.60.10").CombinedOutput(); err != nil {
