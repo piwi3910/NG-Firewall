@@ -289,7 +289,7 @@ func Install(c *model.Config, a App, r api.InstallRequest, s Surroundings) (Inst
 		}
 	}
 	own := a.containers()
-	free, err := addresses(e, iface, want, len(own), s.Seen)
+	free, err := addresses(e, iface, want, len(own), a.System != nil, s)
 	if err != nil {
 		return out, err
 	}
@@ -368,7 +368,7 @@ func Install(c *model.Config, a App, r api.InstallRequest, s Surroundings) (Inst
 	}
 	switch i := slices.IndexFunc(c.Zones, func(z api.Zone) bool { return z.Name == zone }); {
 	case i < 0:
-		out.Notes = append(out.Notes, "The bridge "+iface+" is in no zone, so nothing gets to the app or out of it. Add it to one.")
+		out.Notes = append(out.Notes, iface+" is in no zone, so nothing gets to the app or out of it. Add it to one.")
 	case !slices.Contains(model.List(c.Zones[i].Access), api.ZoneAccessDns):
 		out.Notes = append(out.Notes, "The app cannot look up names, because the zone "+zone+" has no access to DNS of the firewall.")
 	}
@@ -489,13 +489,31 @@ func networks(i api.Interface) []netip.Prefix {
 	return out
 }
 
-// addresses finds free ones for n containers. The first is want, if given.
-func addresses(c model.Config, iface, want string, n int, seen func(netip.Addr) bool) ([]netip.Addr, error) {
+// joins reports whether something can be a device in the network of i: a container on
+// a bridge with a fixed address, and a machine on every interface with a network.
+func joins(i api.Interface, machine bool) bool {
+	if machine {
+		return model.HoldsMachines(i) && (i.Mode == api.InterfaceModeDhcp || len(networks(i)) > 0)
+	}
+	return i.Type == api.InterfaceTypeBridge && i.Mode != api.InterfaceModeDhcp && len(networks(i)) > 0
+}
+
+// addresses finds free ones for n containers, or for a machine. The first is want, if
+// given.
+func addresses(c model.Config, iface, want string, n int, machine bool, s Surroundings) ([]netip.Addr, error) {
 	i, ok := model.FindInterface(c, iface)
-	if !ok || i.Type != api.InterfaceTypeBridge {
+	switch {
+	case !ok:
+		return nil, fmt.Errorf("there is no interface %q", iface)
+	case machine && !joins(i, true):
+		return nil, fmt.Errorf("%s has no IPv4 network where a virtual machine could get an address", iface)
+	case machine && want+string(i.Mode) != string(api.InterfaceModeStatic):
+		a, err := spare(c, i, want, s)
+		return []netip.Addr{a}, err
+	case !machine && i.Type != api.InterfaceTypeBridge:
 		return nil, fmt.Errorf("%q is not a bridge", iface)
 	}
-	return free(c, i, want, n, seen)
+	return free(c, i, want, n, s.Seen)
 }
 
 // free finds addresses in the network of i that nothing uses.
@@ -663,6 +681,17 @@ func freeNetwork(c model.Config) netip.Prefix {
 	return netip.MustParsePrefix("172.31.250.1/24")
 }
 
+// ports are those of the app with a protocol.
+func (a App) ports(protocol string) []string {
+	var out []string
+	for _, p := range a.Ports {
+		if k, n, _ := strings.Cut(p, "/"); k == protocol {
+			out = append(out, n)
+		}
+	}
+	return out
+}
+
 // open lets zones reach the ports of the app, at the address of the app or at
 // front.
 func open(c *model.Config, a App, name string, to netip.Addr, zone string, from []string, front *front) error {
@@ -677,7 +706,7 @@ func open(c *model.Config, a App, name string, to netip.Addr, zone string, from 
 		return nil
 	}
 	if zone == "" {
-		return errors.New("the bridge is in no zone, so no policy can let anybody reach the app")
+		return errors.New("its interface is in no zone, so no policy can let anybody reach the app")
 	}
 	// In the address plan it has this name already.
 	if !named(*c, name) {
@@ -685,13 +714,7 @@ func open(c *model.Config, a App, name string, to netip.Addr, zone string, from 
 	}
 	var services []string
 	for _, protocol := range []api.ServiceProtocol{api.ServiceProtocolTcp, api.ServiceProtocolUdp} {
-		var ports []string
-		for _, p := range a.Ports {
-			if k, n, _ := strings.Cut(p, "/"); k == string(protocol) {
-				ports = append(ports, n)
-			}
-		}
-		if len(ports) > 0 {
+		if ports := a.ports(string(protocol)); len(ports) > 0 {
 			n := name + "-" + string(protocol)
 			c.Services = append(c.Services, api.Service{Name: n, Description: &a.Title, Protocol: protocol, Ports: &ports})
 			services = append(services, n)
@@ -859,46 +882,10 @@ func attempt(c *model.Config, change func(*model.Config)) {
 // Remove takes the app called name out of c, with what Install added for it
 // alone.
 func Remove(c *model.Config, name string) error {
-	_, ps, err := parts(*c, name)
-	if err != nil {
+	if _, _, err := parts(*c, name); err != nil {
 		return err
 	}
-	address := addressOf(model.Effective(*c), name)
-	if l := slices.DeleteFunc(slices.Clone(model.Machines(*c)), func(x api.VirtualMachine) bool { return x.Name == name }); len(l) < len(model.Machines(*c)) {
-		c.VirtualMachines = &l
-	}
-	c.Containers = model.Ptr(slices.DeleteFunc(slices.Clone(model.Containers(*c)), func(x api.Container) bool { _, ok := ps[x.Name]; return ok }))
-	fronted := slices.ContainsFunc(c.Policies, func(p api.Policy) bool {
-		return p.SendTo != nil && model.Str(p.SendTo.Address) == name && slices.Equal(model.List(p.Destinations), []string{name + frontSuffix})
-	})
-	published := slices.ContainsFunc(c.Policies, func(p api.Policy) bool {
-		return p.SendTo != nil && model.Str(p.SendTo.Pool) == name && slices.Equal(model.List(p.Destinations), []string{name + webSuffix})
-	})
-	unpublish(c, name)
-	c.Policies = slices.DeleteFunc(slices.Clone(c.Policies), func(p api.Policy) bool {
-		return strings.HasSuffix(p.Name, "-to-"+name) && (slices.Equal(model.List(p.Destinations), []string{name}) || p.SendTo != nil && model.Str(p.SendTo.Address) == name)
-	})
-	try := func(change func(*model.Config)) { attempt(c, change) }
-	if fronted {
-		try(func(n *model.Config) { takeAddress(n, name+frontSuffix) })
-	}
-	if published {
-		try(func(n *model.Config) { takeAddress(n, name+webSuffix) })
-	}
-	for p := range ps {
-		try(func(n *model.Config) { forget(n, p) })
-	}
-	try(func(n *model.Config) {
-		n.Addresses = slices.DeleteFunc(slices.Clone(n.Addresses), func(x api.Address) bool {
-			return x.Name == name && slices.Equal(model.List(x.Values), []string{address})
-		})
-	})
-	for _, protocol := range []string{"-tcp", "-udp"} {
-		try(func(n *model.Config) {
-			n.Services = slices.DeleteFunc(slices.Clone(n.Services), func(x api.Service) bool { return x.Name == name+protocol })
-		})
-	}
-	return nil
+	return Delete(c, name)
 }
 
 // addressOf is the address of the container or virtual machine called name.

@@ -394,6 +394,7 @@ func (s *Server) GetDraft(context.Context, api.GetDraftRequestObject) (api.GetDr
 }
 
 func (s *Server) PutDraft(ctx context.Context, r api.PutDraftRequestObject) (api.PutDraftResponseObject, error) {
+	s.follow(ctx, r.Body)
 	if err := s.assign(ctx, &r.Body.Config); err != nil {
 		return nil, err
 	}

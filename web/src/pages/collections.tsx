@@ -12,7 +12,7 @@ import { type DeviceKind, kindOptions, kinds, systemOptions, systems } from "./f
 import { LiveRoutes } from "./live";
 import { type Part, Section } from "./system";
 import { useNetworks, useWifi, wifiWords, wifiFields, WifiPanels, WifiState } from "./wifi";
-import { devices, fixedObjects, ipv6Mode, ipv6Modes, learnsIpv6, monitors, people, ports } from "../objects";
+import { devices, fixedObjects, ipOf, ipv6Mode, ipv6Modes, learnsIpv6, monitors, people, ports } from "../objects";
 import { ofInterface, useNetworks as useNetworksHere } from "../networks";
 import { live as onFirewall } from "../scope";
 
@@ -49,6 +49,22 @@ export const tagWords = (i: Item) => ((i.tags as string[] | undefined)?.length ?
 export const nameField: Field = { key: "name", label: "Name", placeholder: "Letters, digits, - and _" };
 export const descriptionField: Field = { key: "description", label: "Description" };
 export const disabledField: Field = { key: "disabled", label: "Turn off without deleting", type: "check" };
+/** The address of a container or virtual machine, also when it is entered as a name. */
+export const addressColumn: Column = {
+  head: "Address",
+  cell: (i, config) => {
+    if (!i.address) return null;
+    const ip = ipOf(config, i.address);
+    return (
+      <>
+        <Tag mono>{ip}</Tag>
+        {ip !== i.address && i.address !== i.name && <p className="text-xs text-soft">{String(i.address)}</p>}
+      </>
+    );
+  },
+};
+/** Shows that address in the form too. The firewall finds its name again when it stores the draft, unlike that of a shared configuration. */
+export const addressAsIp = { in: (i: Item, config: Config) => (onFirewall && i.address ? { ...i, address: ipOf(config, i.address) } : i), out: (i: Item) => i };
 export const nameColumn: Column = {
   head: "Name",
   cell: (i) => (

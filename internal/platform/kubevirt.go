@@ -190,9 +190,19 @@ func kubevirtSettings(emulate bool) object {
 	}}
 }
 
+// nameservers are those that x asks: the firewall, or what the DHCP server of its network
+// says.
+func nameservers(c model.Config, x api.VirtualMachine) ([]string, error) {
+	if n, ok := model.MachineNetwork(c, x); ok {
+		return []string{n.Addr().String()}, nil
+	}
+	l, err := Learned(x.Interface)
+	return l.DNS, err
+}
+
 // machine are the objects of a virtual machine: what it does at its first start, and
-// the machine itself. root is where the disks are.
-func machine(c model.Config, x api.VirtualMachine, root string) []object {
+// the machine itself. root is where the disks are, and dns is who answers names for it.
+func machine(c model.Config, x api.VirtualMachine, root string, dns []string) []object {
 	bus, card := "virtio", "virtio"
 	if x.Devices != nil && *x.Devices == api.VirtualMachineDevicesCommon {
 		bus, card = "sata", "e1000e"
@@ -222,10 +232,9 @@ func machine(c model.Config, x api.VirtualMachine, root string) []object {
 			"data": object{"userdata": base64.StdEncoding.EncodeToString([]byte(setup))}})
 	}
 
-	gateway, where := "", ""
+	where := fmt.Sprint(x.Interface, " ", x.Address)
 	if n, ok := model.MachineNetwork(c, x); ok {
-		gateway = n.Addr().String()
-		where = fmt.Sprint(x.Interface, " ", x.Address, " ", n)
+		where += " " + n.String()
 	}
 	devices := object{
 		"disks":      disks,
@@ -261,11 +270,15 @@ func machine(c model.Config, x api.VirtualMachine, root string) []object {
 		"terminationGracePeriodSeconds": shutdownTime,
 		"tolerations":                   always,
 		"dnsPolicy":                     "None",
-		"dnsConfig":                     object{"nameservers": []string{gateway}},
+	}
+	if n, ok := model.MachineNetwork(c, x); ok {
+		spec["dnsConfig"] = object{"nameservers": []string{n.Addr().String()}}
 	}
 	b, _ := json.Marshal(spec)
-	// Without the first start, which a restart does not do again.
+	// Without the first start, which a restart does not do again. And when a DHCP server
+	// names other servers for names, that is no reason to restart a machine.
 	hash := digest(b, where, sizes)
+	spec["dnsConfig"] = object{"nameservers": dns}
 	return append(out, object{"apiVersion": "kubevirt.io/v1", "kind": "VirtualMachine", "metadata": meta(x.Name, UserNamespace), "spec": object{
 		"runStrategy": "Always",
 		"template": object{

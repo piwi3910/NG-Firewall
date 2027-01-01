@@ -133,7 +133,21 @@ func (c *CLI) edit(ctx context.Context, change func(conf.Tree) error) error {
 	if err := read(r, err, &d); err != nil {
 		return err
 	}
+	c.along(model.Diff(cfg, d.Config))
 	return c.keep(d)
+}
+
+// along shows what the firewall changed itself, because a container or virtual machine
+// moved or went.
+func (c *CLI) along(changes []api.Change) {
+	changes = slices.DeleteFunc(slices.Clone(changes), func(x api.Change) bool {
+		// A free address in place of auto, and where the plan notes it.
+		return x.Path[0] == "containers" || x.Path[0] == "virtualMachines" || x.Kind == api.ChangeKindAdded
+	})
+	if len(changes) > 0 {
+		fmt.Fprintln(c.Out, "With it goes or changes, also in the draft:")
+		c.compare(changes)
+	}
 }
 
 // Run executes one line. It returns false when the session ends.

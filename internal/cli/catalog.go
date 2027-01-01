@@ -11,6 +11,7 @@ import (
 
 	"github.com/piwi3910/NG-Firewall/internal/api"
 	"github.com/piwi3910/NG-Firewall/internal/conf"
+	"github.com/piwi3910/NG-Firewall/internal/model"
 )
 
 const appUsage = "use: app install <app> [name <name>] [firewall-address | interface <interface>] [address <address>] [from <zone>]... [publish <host name> [certificate <name>] publish-to <zone>...] [set <setting>=<value>]... [accept-terms], app update <name>, app remove <name>, or app apply <Kubernetes file> [from <zone>]... [interface <bridge>] [certificate <name>] [remove]"
@@ -84,7 +85,7 @@ func installArgs(c *CLI, ws []string) []Option {
 	}
 	return []Option{
 		{"name", "Name of the container. Without it, the name of the app"},
-		{"firewall-address", "Open it at the addresses of the firewall, which forwards the ports of the app"},
+		{"firewall-address", "Open it at the addresses of the firewall, which forwards the ports of the app. Not for virtual machines"},
 		{"interface", "Give it an address in the network of this interface. Without it, a network of its own for apps"},
 		{"address", "Address of the app. Without it, a free one"},
 		{"from", "Zone whose devices may open it. Can be repeated"},
@@ -298,10 +299,15 @@ func (c *CLI) app(ctx context.Context, ws []string) error {
 				return err
 			}
 		} else {
+			if err := c.load(ctx); err != nil {
+				return err
+			}
+			before := c.draft.Config
 			r, err := c.Client.RemoveInstalledApp(ctx, ws[1])
 			if err := read(r, err, &d); err != nil {
 				return err
 			}
+			c.along(model.Diff(before, d.Config))
 			fmt.Fprintf(c.Out, "%s goes with the next commit. Its data stays. See: show container-data\n", ws[1])
 		}
 		return c.keep(d)
