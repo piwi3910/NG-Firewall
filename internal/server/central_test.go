@@ -75,6 +75,25 @@ func TestWorkingOnAManagedFirewall(t *testing.T) {
 		}
 	}
 
+	hs := httptest.NewServer(hub.h)
+	defer hs.Close()
+	y, _, err := dialTerminal(t, hs.URL, "?firewall=b", admin, hs.URL)
+	if err != nil {
+		t.Fatal(err)
+	}
+	y.until("b> ")
+	y.kind("configure\r")
+	y.until("b# ")
+	y.kind("set address from-hub type static value 192.0.2.9\r")
+	y.until("b# ")
+	if d := fmt.Sprint(there.do("GET", "/config/draft", local, "", 200)); !strings.Contains(d, "192.0.2.9") {
+		t.Errorf("the terminal does not reach the other firewall: %s", y.seen.String())
+	}
+	if d := fmt.Sprint(hub.do("GET", "/config/draft", admin, "", 200)); strings.Contains(d, "192.0.2.9") {
+		t.Error("the terminal changed the wrong firewall")
+	}
+	there.do("DELETE", "/config/draft", local, "", 200)
+
 	if s := hub.do("GET", api+"/session", admin, "", 200); s["username"] != "admin (central)" || s["role"] != "admin" {
 		t.Errorf("session: %v", s)
 	}

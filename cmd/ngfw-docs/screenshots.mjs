@@ -195,6 +195,20 @@ const special = {
     await page.waitForTimeout(150);
     await page.screenshot({ path: file });
   },
+  /** The terminal below a page, with a few commands. */
+  async _terminal(file) {
+    await open("policies");
+    await page.setViewportSize({ width: 1280, height: 800 });
+    await page.getByRole("button", { name: "Terminal", exact: true }).click();
+    const lines = page.locator(".xterm-rows");
+    await lines.getByText("> ").first().waitFor();
+    for (const c of ["configure", "set policy guest-web from guest to outside service https action allow", "show | compare"]) {
+      await page.keyboard.type(`${c}\n`);
+      await page.waitForTimeout(300);
+    }
+    await lines.getByText("guest-web").nth(1).waitFor();
+    await page.screenshot({ path: file });
+  },
   /** What the log offers to do about a connection. */
   async _block(file) {
     await open("log?kind=connection&event=9");
