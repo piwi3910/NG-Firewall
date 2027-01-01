@@ -26,9 +26,11 @@ type terminal struct {
 	// Of the command that runs, or nil.
 	ctx  context.Context
 	stop context.CancelFunc
-	// asking is while that command waits for a password, and following while
-	// it goes on until the user presses Enter.
-	asking, following bool
+	// asking is while that command waits for a password.
+	asking bool
+	// following is there while it goes on until the user presses Enter, and
+	// closes then.
+	following <-chan struct{}
 }
 
 // Resize says how large the window of the terminal is.
@@ -60,7 +62,17 @@ func (c *CLI) runTyped(ctx context.Context, line string) (bool, error) {
 	t.mu.Unlock()
 	more, err := c.Run(run, line)
 	t.mu.Lock()
-	t.ctx, t.stop, t.asking, t.following = nil, nil, false, false
+	following := t.following
+	t.mu.Unlock()
+	if following != nil {
+		// Two must not read what is typed.
+		select {
+		case <-following:
+		case <-ctx.Done():
+		}
+	}
+	t.mu.Lock()
+	t.ctx, t.stop, t.asking, t.following = nil, nil, false, nil
 	t.mu.Unlock()
 	if err != nil && run.Err() != nil && ctx.Err() == nil {
 		// The firewall finishes what it began, such as a commit.
@@ -99,9 +111,7 @@ func (c *CLI) interrupt() string {
 	switch {
 	case t.stop == nil:
 		return emptyLine
-	case t.following:
-		return "\r"
-	case t.asking:
+	case t.asking, t.following != nil:
 		t.stop()
 		return emptyLine + "\r"
 	}
@@ -112,11 +122,13 @@ func (c *CLI) interrupt() string {
 func (c *CLI) isFollowing() bool {
 	c.terminal.mu.Lock()
 	defer c.terminal.mu.Unlock()
-	return c.terminal.following
+	return c.terminal.following != nil
 }
 
-// maxAhead is how much may be typed or pasted before it is used.
-const maxAhead = 1 << 20
+// maxAhead is how much may be typed or pasted before it is used. Waiting for
+// room would keep Ctrl C from being seen, and leaving a part out could change
+// what a command means, so more than this ends the session.
+const maxAhead = 4 << 20
 
 // typing holds what was typed until it is used. It reads on while a command
 // runs, so Ctrl C can stop that.
@@ -145,9 +157,6 @@ func (c *CLI) listen(r io.Reader) *typing {
 func (t *typing) add(b []byte, err error, interrupt func() string) bool {
 	t.mu.Lock()
 	defer t.mu.Unlock()
-	for len(t.buf) > maxAhead && t.err == nil {
-		t.more.Wait()
-	}
 	if t.err != nil {
 		return false
 	}
@@ -157,6 +166,10 @@ func (t *typing) add(b []byte, err error, interrupt func() string) bool {
 		} else {
 			t.buf = append(t.buf, x)
 		}
+	}
+	if len(t.buf) > maxAhead {
+		_ = interrupt()
+		t.buf, err = nil, errors.New("more was pasted than the command line can hold")
 	}
 	t.err = err
 	t.more.Broadcast()
@@ -174,7 +187,6 @@ func (t *typing) Read(b []byte) (int, error) {
 	}
 	n := copy(b, t.buf)
 	t.buf = t.buf[n:]
-	t.more.Broadcast()
 	return n, nil
 }
 

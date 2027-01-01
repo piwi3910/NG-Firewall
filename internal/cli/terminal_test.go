@@ -43,12 +43,16 @@ func (s *shown) wait(t *testing.T, what string) {
 }
 
 func TestCtrlC(t *testing.T) {
+	following := make(chan struct{})
 	started, stopped := make(chan struct{}), make(chan struct{})
 	h := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Content-Type", "application/json")
 		switch r.URL.Path {
 		case "/session":
 			_, _ = io.WriteString(w, `{"username":"ann"}`)
+		case "/events":
+			close(following)
+			<-r.Context().Done()
 		case "/status":
 			close(started)
 			<-r.Context().Done()
@@ -94,6 +98,11 @@ func TestCtrlC(t *testing.T) {
 		out.mu.Unlock()
 		time.Sleep(10 * time.Millisecond)
 	}
+	// It stops following the log, also while the firewall does not answer. What
+	// comes next is for the command line again.
+	kind("show log follow\r")
+	<-following
+	kind("\x03")
 	kind("backup x\r")
 	out.wait(t, "files are not available here")
 	kind("exit\r")
@@ -113,6 +122,22 @@ func TestCtrlC(t *testing.T) {
 	}
 	if n := strings.Count(s, "Stopped."); n != 2 {
 		t.Errorf("stopped %d times: %q", n, s)
+	}
+}
+
+func TestTooMuchPasted(t *testing.T) {
+	stopped := false
+	in := &typing{}
+	in.more = sync.NewCond(&in.mu)
+	big := bytes.Repeat([]byte("x"), maxAhead)
+	if !in.add(big, nil, nil) {
+		t.Error("refused what fits")
+	}
+	if in.add([]byte("yy"), nil, func() string { stopped = true; return "" }) || !stopped {
+		t.Error("took more than fits, or the command goes on")
+	}
+	if n, err := in.Read(make([]byte, 9)); n != 0 || err == nil {
+		t.Error("something is left:", n, err)
 	}
 }
 

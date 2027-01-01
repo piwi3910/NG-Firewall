@@ -47,7 +47,7 @@ function Screen({ onExit }: { onExit: () => void }) {
       term.open(at);
       fit.fit();
       term.focus();
-      const socket = new WebSocket(`wss://${window.location.host}/api/v1/terminal${scope.kind === "firewall" ? `?${new URLSearchParams({ firewall: scope.name })}` : ""}`);
+      const socket = new WebSocket(`${window.location.protocol === "http:" ? "ws" : "wss"}://${window.location.host}/api/v1/terminal${scope.kind === "firewall" ? `?${new URLSearchParams({ firewall: scope.name })}` : ""}`);
       socket.binaryType = "arraybuffer";
       const send = (data: string | Uint8Array<ArrayBuffer>) => socket.readyState === WebSocket.OPEN && socket.send(data);
       const size = () => send(JSON.stringify({ cols: term.cols, rows: term.rows }));

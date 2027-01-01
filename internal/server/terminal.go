@@ -119,7 +119,8 @@ func (t terminal) run(conn *websocket.Conn) (websocket.StatusCode, string) {
 			}
 		}
 	}()
-	go t.watch(ctx, conn, cancel)
+	go t.watch(ctx, cancel)
+	go alive(ctx, conn, cancel)
 	fmt.Fprintf(out, "Signed in as %s. Type ? to see what you can do, and exit to leave.\r\n", t.c.Name)
 	done := make(chan error, 1)
 	go func() {
@@ -149,11 +150,11 @@ func (t terminal) run(conn *websocket.Conn) (websocket.StatusCode, string) {
 
 var errSessionOver = errors.New("the session is over")
 
-// watch ends a terminal when its user may no longer have one, or is gone.
-func (t terminal) watch(ctx context.Context, conn *websocket.Conn, cancel context.CancelCauseFunc) {
+// watch ends a terminal when its user may no longer have one.
+func (t terminal) watch(ctx context.Context, cancel context.CancelCauseFunc) {
 	tick := time.NewTicker(terminalCheck)
 	defer tick.Stop()
-	for n := 1; ; n++ {
+	for {
 		select {
 		case <-ctx.Done():
 			return
@@ -164,14 +165,26 @@ func (t terminal) watch(ctx context.Context, conn *websocket.Conn, cancel contex
 			cancel(errSessionOver)
 			return
 		}
-		if n%3 == 0 {
-			wait, stop := context.WithTimeout(ctx, terminalPatience)
-			err := conn.Ping(wait)
-			stop()
-			if err != nil {
-				cancel(err)
-				return
-			}
+	}
+}
+
+// alive ends a terminal when the browser is gone. It can wait long for an
+// answer, which must not hold up watch.
+func alive(ctx context.Context, conn *websocket.Conn, cancel context.CancelCauseFunc) {
+	tick := time.NewTicker(terminalPatience)
+	defer tick.Stop()
+	for {
+		select {
+		case <-ctx.Done():
+			return
+		case <-tick.C:
+		}
+		wait, stop := context.WithTimeout(ctx, terminalPatience)
+		err := conn.Ping(wait)
+		stop()
+		if err != nil {
+			cancel(err)
+			return
 		}
 	}
 }

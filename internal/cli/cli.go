@@ -1096,7 +1096,7 @@ func (c *CLI) Interactive(ctx context.Context, rw io.ReadWriter, host string) er
 		done := make(chan struct{})
 		t.SetPrompt("")
 		c.terminal.mu.Lock()
-		c.terminal.following = true
+		c.terminal.following = done
 		c.terminal.mu.Unlock()
 		go func() {
 			defer close(done)
