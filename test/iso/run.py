@@ -1178,7 +1178,7 @@ def upgrade(con, token, vm):
     assert not s["last"]["undone"], s
     new = kept(token)
     assert new != old and state(s) == {"running": new, "previous": old}, s
-    code, out = con.run("grep -c nomodeset /etc/kvguard/cmdline; findmnt -no SOURCE /var/lib/kvguard /var/lib/kvguard-dns /var/lib/kvguard-volumes; ! grep -E ' /var/lib/ngfw' /etc/fstab && ! systemctl list-units --plain --no-legend 'ngfw*' | grep . && ! ls -d /var/lib/ngfw-*.old 2>/dev/null && ls /var/log/kvguard/")
+    code, out = con.run("grep -c nomodeset /etc/kvguard/cmdline; findmnt -no SOURCE /var/lib/kvguard && findmnt -no SOURCE /var/lib/kvguard-dns && findmnt -no SOURCE /var/lib/kvguard-volumes && ! grep -E '^[^#].* /var/lib/ngfw' /etc/fstab && ! systemctl list-units --plain --no-legend 'ngfw*' | grep . && ! ls -d /var/lib/ngfw-*.old 2>/dev/null && ls /var/log/kvguard/")
     assert code == 0, "the firewall did not move to the new names: " + out
     print(f"updated from {old} to {new}", con.run("cat /proc/cmdline; efibootmgr; ls -l /boot/efi/EFI/*")[1], flush=True)
 
