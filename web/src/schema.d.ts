@@ -4242,8 +4242,46 @@ export interface components {
         NetworkMap: {
             /** @description Ways to the internet */
             lines: components["schemas"]["MapInterface"][];
-            /** @description Networks with devices */
+            /** @description Networks with devices. One that also leads to the internet is in both lists */
             networks: components["schemas"]["MapInterface"][];
+            /** @description The ports of the firewall that lead to these networks */
+            ports: components["schemas"]["MapPort"][];
+            /** @description Switches, access points and routers, as linked controllers and LLDP tell. Each comes after the one it is connected to */
+            equipment: components["schemas"]["MapEquipment"][];
+        };
+        MapPort: {
+            port: string;
+            up: boolean;
+            /** @description It tells what is connected, and asks the other end */
+            lldp: boolean;
+            /** @description Interfaces with devices that use this port, such as VLANs */
+            interfaces: string[];
+        };
+        MapEquipment: {
+            /** @description Its hardware address, or its name if that is not known */
+            id: string;
+            name: string;
+            /** @enum {string} */
+            kind: "switch" | "access-point" | "gateway" | "other";
+            model?: string;
+            address?: string;
+            up: boolean;
+            /** @description The linked controller that knows it. Without one only LLDP tells about it */
+            controller?: string;
+            /** @description The port of the firewall that leads here. Missing if that is not known */
+            root?: string;
+            /** @description False if only its address tells which port leads here, or nothing does */
+            sure: boolean;
+            /** @description The equipment on the way to the firewall */
+            above?: string;
+            /** @description Port there */
+            abovePort?: string;
+            /** @description Its own port on the way to the firewall */
+            port?: string;
+            /** @description Connected over the air to the equipment above */
+            wireless?: boolean;
+            /** @description Hardware addresses of the devices connected to it */
+            devices: string[];
         };
         MapInterface: {
             interface: string;

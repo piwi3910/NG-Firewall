@@ -1,6 +1,7 @@
 package controllers
 
 import (
+	"cmp"
 	"context"
 	"errors"
 	"fmt"
@@ -34,6 +35,9 @@ const (
 	oidIfName      = ".1.3.6.1.2.1.31.1.1.1.1"
 	oidIfAlias     = ".1.3.6.1.2.1.31.1.1.1.18"
 	oidLldp        = ".1.0.8802.1.1.2.1.3"
+	oidLldpPortID  = ".1.0.8802.1.1.2.1.3.7.1.3" // of its own ports
+	oidLldpPort    = ".1.0.8802.1.1.2.1.3.7.1.4"
+	oidNear        = ".1.0.8802.1.1.2.1.4.1.1" // what it sees: a column, then time, port and number
 )
 
 func openSnmp(ctx context.Context, _ *caller, c api.Controller) (Link, error) {
@@ -194,7 +198,66 @@ func (s *snmp) Facts(ctx context.Context) (Facts, error) {
 		}
 	}
 	f.Equipment = []Equipment{e}
-	return f, nil
+	f.Neighbours, err = s.neighbours(ctx, e)
+	return f, err
+}
+
+// neighbours reads what the switch sees through LLDP.
+func (s *snmp) neighbours(ctx context.Context, e Equipment) ([]Neighbour, error) {
+	near, err := s.table(ctx, oidNear)
+	if err != nil || len(near) == 0 {
+		return nil, err
+	}
+	ids, err := s.table(ctx, oidLldpPortID)
+	if err != nil {
+		return nil, err
+	}
+	about, err := s.table(ctx, oidLldpPort)
+	if err != nil {
+		return nil, err
+	}
+	// LLDP counts the ports by itself. What they are called leads to ours.
+	port := func(n string) string {
+		for _, name := range []string{words(ids[n]), words(about[n])} {
+			if i := slices.IndexFunc(e.Ports, func(p Port) bool { return name != "" && (p.ID == name || p.Name == name) }); i >= 0 {
+				return e.Ports[i].ID
+			}
+		}
+		if i := slices.IndexFunc(e.Ports, func(p Port) bool { return p.ID == n }); i >= 0 {
+			return n
+		}
+		return cmp.Or(words(ids[n]), n)
+	}
+	var out []Neighbour
+	for _, k := range slices.Sorted(maps.Keys(near)) {
+		rest, ok := strings.CutPrefix(k, "5.") // the column with what it calls itself
+		if !ok {
+			continue
+		}
+		at := strings.Split(rest, ".")
+		if len(at) != 3 {
+			continue
+		}
+		x := Neighbour{Equipment: e.MAC, Port: port(at[1]), Name: words(near["9."+rest]), FarPort: words(near["7."+rest])}
+		if b, _ := near[k].Value.([]byte); near["4."+rest].Value != nil && whole(near["4."+rest]) == 4 && len(b) == 6 {
+			x.MAC = net.HardwareAddr(b).String()
+		}
+		// A port can be a hardware address too, which tells people little.
+		if p, ok := near["6."+rest]; ok && whole(p) == 3 {
+			x.FarPort = words(near["8."+rest])
+		}
+		if b, _ := near["12."+rest].Value.([]byte); len(b) > 0 {
+			var can []string
+			for i, name := range []string{"other", "repeater", "bridge", "wlan", "router", "telephone", "docsis", "station"} {
+				if b[0]&(0x80>>i) != 0 {
+					can = append(can, name)
+				}
+			}
+			x.Kind = kindOf(strings.Join(can, " "))
+		}
+		out = append(out, x)
+	}
+	return out, nil
 }
 
 func (s *snmp) Check(ctx context.Context, f Facts, w Want) ([]Finding, error) {

@@ -137,6 +137,7 @@ one there yourself.
 These changes work at once and have no commit. OpenWrt undoes a change by itself if the firewall can't reach it
 afterwards. Ports that lead to other equipment or to the firewall
 can't be changed here, so you can't cut yourself off. The [list of devices and the map](devices.md)
-show the switch and port, or the Wi-Fi network, of each device.
+show the switch and port, or the Wi-Fi network, of each device, and the map how
+the equipment is connected.
 
 [Quarantine](quarantine.md#block-it-at-the-switch-too) can also block a device at its switch or access point.

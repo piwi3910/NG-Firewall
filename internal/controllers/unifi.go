@@ -186,7 +186,15 @@ type unifiDevice struct {
 	Uplink struct {
 		MAC  string `json:"uplink_mac"`
 		Port int    `json:"uplink_remote_port"`
+		Own  int    `json:"port_idx"`
+		Type string `json:"type"`
 	} `json:"uplink"`
+	Lldp []struct {
+		Chassis string `json:"chassis_id"`
+		Name    string `json:"chassis_descr"`
+		Port    string `json:"port_id"`
+		Own     int    `json:"local_port_idx"`
+	} `json:"lldp_table"`
 	Ports []struct {
 		Index   int    `json:"port_idx"`
 		Name    string `json:"name"`
@@ -241,6 +249,16 @@ func (u *unifi) Facts(ctx context.Context) (Facts, error) {
 		}
 		if d.Uplink.Port > 0 {
 			e.AbovePort = strconv.Itoa(d.Uplink.Port)
+		}
+		if e.Wireless = d.Uplink.Type == "wireless"; !e.Wireless && d.Uplink.Own > 0 {
+			e.Port = strconv.Itoa(d.Uplink.Own)
+		}
+		for _, n := range d.Lldp {
+			x := Neighbour{Equipment: e.MAC, MAC: mac(n.Chassis), Name: n.Name, FarPort: n.Port}
+			if n.Own > 0 {
+				x.Port = strconv.Itoa(n.Own)
+			}
+			f.Neighbours = append(f.Neighbours, x)
 		}
 		chosen := map[int]string{}
 		for _, raw := range d.Overrides {
