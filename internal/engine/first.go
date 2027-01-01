@@ -40,7 +40,7 @@ func Ports() []string {
 // With one port, that port is the inside, so the firewall can be reached.
 func FirstConfig(ports []string) model.Config {
 	c := model.Config{
-		System: api.System{Hostname: "ngfw"},
+		System: api.System{Hostname: "kvguard"},
 		Dns:    api.Dns{Forwarders: []string{"9.9.9.9", "1.1.1.1"}, Domain: model.Ptr("home.arpa")},
 		Ntp:    api.Ntp{Servers: []string{"0.debian.pool.ntp.org", "1.debian.pool.ntp.org", "2.debian.pool.ntp.org"}},
 	}

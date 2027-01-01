@@ -625,7 +625,7 @@ func certificate(dir string) (tls.Certificate, error) {
 	path := filepath.Join(dir, cluster.WebCertificate)
 	b, err := os.ReadFile(path)
 	if errors.Is(err, fs.ErrNotExist) {
-		if b, err = certs.SelfSigned("Kuvryn Guard", []string{"ngfw", "ngfw.home.arpa"}); err == nil {
+		if b, err = certs.SelfSigned("Kuvryn Guard", []string{"kvguard", "kvguard.home.arpa"}); err == nil {
 			err = store.Write(path, b, 0o600)
 		}
 	}

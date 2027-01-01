@@ -30,7 +30,7 @@ func phoneArgs(c *CLI, ws []string) []Option {
 	case "days":
 		return []Option{{"<number>", "Days from now"}}
 	case "reach":
-		return []Option{{"home", "What devices at home may use"}, {"internet", "Only the internet connection"}}
+		return []Option{{"home", "What devices in the inside network may use"}, {"internet", "Only the internet connection"}}
 	case "address":
 		return []Option{{"<address>", "Such as home.example.com"}}
 	}

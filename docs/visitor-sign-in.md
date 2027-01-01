@@ -1,6 +1,6 @@
 # Sign-in before published servers
 
-<!-- pictures: set acme email me@example.com accept-terms; set certificate wiki domain wiki.example.com challenge http zone outside; set certificate wiki domain login.example.com; set server-pool wiki server web1 address 192.168.1.10 port 8080; set user ann; set group family member ann -->
+<!-- pictures: set acme email me@example.com accept-terms; set certificate wiki domain wiki.example.com challenge http zone outside; set certificate wiki domain login.example.com; set server-pool wiki server web1 address 192.168.1.10 port 8080; set user ann; set group staff member ann -->
 
 A server that you publish can be reached by everybody on the internet, and its own sign-in page is
 the only thing in the way. The firewall can ask first: visitors sign in on a page of the
@@ -23,7 +23,7 @@ It works for policies that send visitors to a [server pool](published-services.m
     fw# set policy wiki from outside service https action allow
     fw# set policy wiki send-to pool wiki certificate wiki host-name wiki.example.com
     fw# set policy wiki sign-in enabled
-    fw# set policy wiki user family
+    fw# set policy wiki user staff
     fw# commit
     fw> show visitors
     ```

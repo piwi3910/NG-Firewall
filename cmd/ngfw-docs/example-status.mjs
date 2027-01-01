@@ -178,7 +178,7 @@ export const status = {
     ],
   }),
   "/status": () => ({
-    hostname: "ngfw", softwareVersion: "0.1.0", architecture: "amd64", uptimeSeconds: 1036800, cpuCount: 4, load: 0.32, memoryTotal: 8.2e9, memoryUsed: 1.9e9, connections: 412, connectionsMax: 262144,
+    hostname: "kvguard", softwareVersion: "0.1.0", architecture: "amd64", uptimeSeconds: 1036800, cpuCount: 4, load: 0.32, memoryTotal: 8.2e9, memoryUsed: 1.9e9, connections: 412, connectionsMax: 262144,
     version: { version: 12, time: ago(2 * day), user: "admin", comment: "Guest network", current: true },
   }),
   "/status/interfaces": [
@@ -540,8 +540,8 @@ export const more = {
     firewalls: [["antwerp", true, "192.0.2.10"], ["ghent", true, "192.0.2.20"], ["warehouse", false, "192.0.2.30"]].map(([name, connected, address], i) => ({ name, connected, address, hostname: `fw-${name}`, softwareVersion: "0.1.0", inSync: i !== 1, lastContact: ago(connected ? 0 : 95), version: 12, zones: ["inside", "internet"] })),
   }),
   "/status/cluster": () => ({
-    self: "ngfw",
-    members: [{ name: "ngfw", online: true, inSync: true, standby: false, active: ["inside"], failedPorts: [], softwareVersion: "0.1.0" }, { name: "ngfw-2", online: true, inSync: true, standby: true, active: [], failedPorts: [], softwareVersion: "0.1.0", lastContact: ago(0) }],
+    self: "kvguard",
+    members: [{ name: "kvguard", online: true, inSync: true, standby: false, active: ["inside"], failedPorts: [], softwareVersion: "0.1.0" }, { name: "kvguard-2", online: true, inSync: true, standby: true, active: [], failedPorts: [], softwareVersion: "0.1.0", lastContact: ago(0) }],
   }),
 };
 

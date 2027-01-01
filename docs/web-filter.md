@@ -9,19 +9,19 @@ You name it in a [policy](policies.md), so it holds for the zones, devices, peop
     2. **Policies and objects › Policies**: open the policy that lets these devices to the internet, and add the part
        **Web filter**. **Open** beside it leads to the settings of the filter, and from there a link leads back.
 
-    ![A web filter](images/gui/web-filter/web-filters+family.png)
+    ![A web filter](images/gui/web-filter/web-filters+office.png)
 
-    ![The policy with the filter](images/gui/web-filter/policies+family-internet.png)
+    ![The policy with the filter](images/gui/web-filter/policies+office-internet.png)
 
     ![Filters, the test and the categories](images/gui/web-filter/web-filters.png)
 
 === "Command line"
 
     ```
-    fw# set web-filter family category porn category gambling category malware category phishing
-    fw# set web-filter family block tiktok.com allow museum.example.org
-    fw# set zone family interface eth2 access dns
-    fw# set policy family-internet from family to outside action allow web-filter family
+    fw# set web-filter office category porn category gambling category malware category phishing
+    fw# set web-filter office block tiktok.com allow museum.example.org
+    fw# set zone office interface eth2 access dns
+    fw# set policy office-internet from office to outside action allow web-filter office
     fw# commit
     ```
 
@@ -69,7 +69,7 @@ blocked, so you can add it.
 Each blocked website is in the log with the policy, the filter and the reason, also when the policy does not log:
 
 ```
-fw> show log webfilter:family
+fw> show log webfilter:office
 ```
 
 ## Good to know

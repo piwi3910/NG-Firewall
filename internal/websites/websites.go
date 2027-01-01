@@ -297,7 +297,7 @@ var Categories = []Category{
 	{api.WebCategoryNameAds, "Ads and trackers", "Advertising and companies that follow people around. Can break websites"},
 	{api.WebCategoryNameVpnProxies, "VPNs and proxies", "Services that go around filters like this one"},
 	{api.WebCategoryNameDoh, "Encrypted DNS", "DNS servers inside web traffic, which go around DNS filtering"},
-	{api.WebCategoryNameDynamicDns, "Dynamic DNS", "Names for computers at home, also popular with criminals"},
+	{api.WebCategoryNameDynamicDns, "Dynamic DNS", "Names for computers whose address changes, also popular with criminals"},
 	{api.WebCategoryNameUrlShorteners, "Short links", "Services that hide where a link goes"},
 	{api.WebCategoryNameSmartTv, "Smart TVs", "What televisions tell their makers. Can stop apps on them"},
 }

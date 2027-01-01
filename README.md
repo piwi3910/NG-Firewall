@@ -6,13 +6,14 @@
 [![Docs](https://github.com/piwi3910/NG-Firewall/actions/workflows/docs.yml/badge.svg?branch=main)](https://piwi3910.github.io/NG-Firewall/)
 [![License](https://img.shields.io/badge/license-Apache%202.0-blue)](LICENSE)
 
-A next generation firewall on standard Debian 13, for amd64 and arm64. A React web interface and a
+A next generation firewall built for enterprises, homelabs and homes alike: a pair of firewalls in a
+data center, every branch office, or the line at home. It uses standard Debian 13, for amd64 and arm64. A React web interface and a
 command line in the style of Cisco and Juniper both use one API, described in
 [api/openapi.yaml](api/openapi.yaml).
 
 **[Documentation](https://piwi3910.github.io/NG-Firewall/)** ·
 [Install](https://piwi3910.github.io/NG-Firewall/install/) ·
-[Set up a home network](https://piwi3910.github.io/NG-Firewall/home-network/) ·
+[Where to start](https://piwi3910.github.io/NG-Firewall/#where-to-start) ·
 [Builds](https://github.com/piwi3910/NG-Firewall/actions/workflows/build.yml?query=branch%3Amain)
 
 ![The policies of a firewall in the web interface](https://piwi3910.github.io/NG-Firewall/images/gui/index/_front.png)

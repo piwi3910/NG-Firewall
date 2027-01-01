@@ -2,11 +2,12 @@
 
 ![](images/logo.png){ width="260" }
 
-A next generation firewall on standard Debian 13, for amd64 and arm64. A web interface and a command
-line in the style of Cisco and Juniper both use one API.
+A next generation firewall built for enterprises, homelabs and homes alike. The same system is meant for a pair of
+firewalls in a data center, every branch office, and the line at home. It uses standard Debian 13, for amd64
+and arm64. A web interface and a command line in the style of Cisco and Juniper both use one API.
 
 [Install it](install.md){ .md-button .md-button--primary }
-[Set up a home network](home-network.md){ .md-button }
+[Where to start](#where-to-start){ .md-button }
 
 <!-- pictures: set zone guest interface eth2 access dns access ping; set address nas value 192.168.1.10; set address servers value 192.168.1.10 value 192.168.1.20-192.168.1.30; set policy web from outside service https action allow send-to address nas; set policy guest-web from guest to outside service web action allow log; set policy no-servers from guest to inside destination servers action reject -->
 
@@ -16,6 +17,41 @@ line in the style of Cisco and Juniper both use one API.
     Everything described here is built and tested on virtual machines with real traffic, on the kernel
     of Debian 13. On real hardware it is new, and few machines have been tried. Do not rely on it alone to
     protect a network.
+
+## Where to start
+
+[Install it](install.md), then [set up internet and networks](home-network.md). What comes next depends on
+where it stands. Every feature is there in all three.
+
+<div class="grid cards" markdown>
+
+- **Enterprise**
+
+    1. Two firewalls that [take over from each other](cluster.md), with [mirrored drives](drives.md).
+    2. Administrators and staff from [Entra ID, Google, LDAP or RADIUS](users.md), with roles and a second factor.
+    3. [Policies](policies.md) per user and app, [SSL inspection](decryption.md) and
+       [intrusion prevention](intrusion-prevention.md).
+    4. Branches over [SD-WAN](sd-wan.md) or [IPsec](vpn.md), with [BGP and OSPF](routing.md), and
+       [one place to manage them all](central-management.md).
+    5. Logs to your [SIEM](siem.md), and [Wi-Fi accounts](wifi-accounts.md) for each person.
+
+- **Homelab**
+
+    1. VLANs with their own [zones](policies.md), and [your switches and access points](switches.md) set up from here.
+    2. [Containers](containers.md), [virtual machines](virtual-machines.md) and [your Kubernetes cluster](kubernetes.md).
+    3. A [reverse proxy](published-services.md) with [certificates](certificates.md) and a
+       [sign-in](visitor-sign-in.md) in front.
+    4. [BGP](routing.md) to your cluster, and [measurements](telemetry.md) for Prometheus.
+
+- **Home**
+
+    1. The [line of your provider](home-network.md#internet-with-pppoe), and
+       [the switch from your old router](home-network.md#replace-the-router-you-have).
+    2. [DNS filtering](dns-filtering.md) and [threat blocking](threat-blocking.md) for every device.
+    3. [Guest Wi-Fi](guest-wifi.md), and [hours for children](policies.md#policies-with-hours).
+    4. [Phones on the way](vpn.md) with a QR code.
+
+</div>
 
 ## What it does
 
@@ -35,7 +71,7 @@ line in the style of Cisco and Juniper both use one API.
 - **Internet lines of all kinds**
 
     PPPoE, DHCP, fixed addresses, VLANs, 4G and 5G, IPv6 with changing prefixes, DS-Lite, MAP and NAT64.
-    [Home network](home-network.md), [IPv6](ipv6.md), [Wi-Fi card](wifi.md), [mobile backup](mobile-power.md)
+    [Internet and networks](home-network.md), [IPv6](ipv6.md), [Wi-Fi card](wifi.md), [mobile backup](mobile-power.md)
 
 - **VPN and sites**
 
@@ -46,7 +82,7 @@ line in the style of Cisco and Juniper both use one API.
 
     BGP, OSPF, IS-IS, RIP, BFD, EVPN, VRFs, and another way out for chosen traffic. [Routing](routing.md)
 
-- **Protection for the whole house**
+- **Protection for the whole network**
 
     DNS filtering, threat lists, guest Wi-Fi, accounts for Wi-Fi and speed limits per device.
     [Web filter](web-filter.md), [DNS filtering](dns-filtering.md), [threat blocking](threat-blocking.md), [quarantine](quarantine.md), [decoys](decoy.md), [unusual behaviour](unusual-behaviour.md), [automatic blocks](automatic-blocks.md), [limits against floods and port scans](limits.md), [security check](security-check.md), [guests](guest-wifi.md), [proxy](proxy.md)

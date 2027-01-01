@@ -230,7 +230,7 @@ func TestAudit(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	for _, want := range []string{`"unknown"`, "Replace the draft", "changed system hostname from ngfw to edge", `"address":"192.0.2.1"`} {
+	for _, want := range []string{`"unknown"`, "Replace the draft", "changed system hostname from kvguard to edge", `"address":"192.0.2.1"`} {
 		if !strings.Contains(string(b), want) {
 			t.Errorf("%s is not in\n%s", want, b)
 		}
