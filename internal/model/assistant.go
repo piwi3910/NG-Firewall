@@ -44,7 +44,7 @@ func ownMachine(c Config, s string) bool {
 	if err != nil {
 		return false
 	}
-	if g, on := AiGateway(c); on && u.Port() == strconv.Itoa(*g.Port) {
+	if g, on := AiGateway(c); on && strings.TrimLeft(u.Port(), "0") == strconv.Itoa(*g.Port) {
 		return false
 	}
 	ip, err := netip.ParseAddr(u.Hostname())
