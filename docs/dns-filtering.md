@@ -130,7 +130,7 @@ The list is made by [HaGeZi](https://github.com/hagezi/dns-blocklists) without a
 ## Zones of your own
 
 The filter can also be the DNS server for whole domains, for your devices or for the internet. For a few names inside,
-own names on the page **DNS servers and names** are easier, and they also work while the filter is off.
+own names on the page **DNS servers** are easier, and they also work while the filter is off.
 
 === "Web interface"
 
@@ -146,7 +146,7 @@ own names on the page **DNS servers and names** are easier, and they also work w
 === "Command line"
 
     ```
-    fw# set dns-filter hosted zone/house.example settings '{"kind":"primary","soa":{"mname":"ns.house.example.","rname":"hostmaster.house.example."}}'
+    fw# set dns-filter hosted zone/house.example settings "{\"kind\":\"primary\",\"soa\":{\"mname\":\"ns.house.example.\",\"rname\":\"hostmaster.house.example.\"}}"
     fw# set dns-filter hosted zone/house.example record "house.example. 3600 NS ns.house.example."
     fw# set dns-filter hosted zone/house.example record "ns.house.example. 3600 A 192.168.1.1"
     fw# set dns-filter hosted zone/house.example record "www.house.example. 300 A 192.168.1.10"
@@ -194,7 +194,7 @@ The settings are those of [Nexora's API](https://github.com/azrtydxb/nexora/blob
 - The firewall's own DNS server always runs, and Nexora stands in front of it for your devices. Names of your
   own belong to that server (`dns host`), so they also work while Nexora is off. Only an answer for one group of
   devices, or another name as the answer, needs `dns-filter rewrite`.
-- **DNS and web filtering › DNS servers and names** has a part **For the DNS filter**: servers that only the filter asks, with DNS over TLS
+- **DNS and web filtering › DNS servers** has a part **For the DNS filter**: servers that only the filter asks, with DNS over TLS
   or HTTPS, looking names up without a provider, DNSSEC, who may ask, and its memory. With servers of its own, the filter asks the
   firewall only for your own names,
   devices and domains with other servers. Then the DNS servers of your network, their encryption and the protection against

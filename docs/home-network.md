@@ -182,7 +182,7 @@ between its ports.
 
     1. **Network › DHCP**: edit the server and add the device under **Reservations**. The list **Leases** on the same page
        shows the hardware address of each device.
-    2. **DNS and web filtering › DNS servers and names**: add the name under **Own names**.
+    2. **DNS and web filtering › DNS servers**: add the name under **Own names**.
 
     ![A reservation for a NAS](images/gui/home-network/dhcp=eth1--reservation.png)
 
@@ -203,7 +203,7 @@ The firewall answers DNS for zones with `dns` access, and asks 9.9.9.9 and 1.1.1
 
 === "Web interface"
 
-    **DNS and web filtering › DNS servers and names**: the page shows on top how a name is looked up, for your network and for the firewall itself. Under
+    **DNS and web filtering › DNS servers**: the page shows on top how a name is looked up, for your network and for the firewall itself. Under
     **DNS servers**, add the servers under **Ask these servers, encrypted** and the domain under **Other servers for some
     domains**. Then **Save to draft**.
 
@@ -236,7 +236,7 @@ updates, lists and time servers, but never asks the DNS filter. It can also have
 
 === "Web interface"
 
-    **DNS and web filtering › DNS servers and names**, under **DNS servers of the firewall itself**: add them under **Ask other servers**.
+    **DNS and web filtering › DNS servers**, under **DNS servers of the firewall itself**: add them under **Ask other servers**.
 
     ![DNS servers of the firewall itself](images/gui/home-network/dns~dns-servers-of-the-firewall-itself.png)
 

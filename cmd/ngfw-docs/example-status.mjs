@@ -466,8 +466,12 @@ export const more = {
 const list = (name, title, entries, license, more = {}) => ({ name, title, used: true, entries, updated: ago(95), license, ...more });
 
 /** What only the pages of one document show. Elsewhere these parts are off, as in the configuration. */
-export const only = {
+export const inDoc = {
   "dns-filtering": {
+    "/status/modules": [
+      { name: "platform", description: "Runs the modules and your own containers", state: "running", version: "0.1.0" },
+      { name: "dns-filter", description: "Blocks unwanted names for the zones with dns access", state: "running", version: "0.1.0" },
+    ],
     "/status/dns-filter": { enabled: true, filtering: true, screens: true, settled: true },
     "/status/dns-filter/lists": () => ({
       categories: [
@@ -498,7 +502,7 @@ export const only = {
       ].map(([device, deviceName, name, type, result, more], i) => ({ time: ago(0.2 + i * 0.3), device, deviceName, name, type, result, code: "NOERROR", cached: false, milliseconds: result === "blocked" ? 0.1 : 3.4 + 2 * i, ...more })),
       next: "more",
     }),
-    "/status/dns-filter/finds": () => [{ kind: "tunnel", device: "192.168.1.34", domain: "t.example.net", first: ago(44), last: ago(3), names: 412, samples: ["mzxw6ytboi.t.example.net", "nbswy3dpeb.t.example.net"] }],
+    "/status/dns-finds": () => [{ kind: "tunnel", device: "192.168.1.34", domain: "t.example.net", first: ago(44), last: ago(3), names: 412, samples: ["mzxw6ytboi.t.example.net", "nbswy3dpeb.t.example.net"] }],
     "/status/dns-filter/zones": () => ({ zones: [{ name: "house.example", kind: "primary", serial: 2027010101, signed: false }] }),
   },
   "ai-gateway": {

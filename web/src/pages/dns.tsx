@@ -346,7 +346,7 @@ export function Dns() {
   const shown = filter?.enabled || scope.kind === "shared" || filter?.upstreams?.length || filter?.forwardZones?.length || filter?.rewrites?.length || filter?.options?.length;
   return (
     <>
-      <PageHead title="DNS servers and names" about="Turns names such as example.com into addresses, for the devices on your network and for the firewall itself." />
+      <PageHead title="DNS servers" about="Turns names such as example.com into addresses, for the devices on your network and for the firewall itself." />
       <div className="mb-4 space-y-2 empty:hidden">
         <FilterNotice />
       </div>

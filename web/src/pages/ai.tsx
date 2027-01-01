@@ -306,8 +306,8 @@ export function AiModels() {
                 {all.map((t, n) => (
                   <li key={t} className="flex items-baseline gap-2">
                     {all.length > 1 && <span className="text-xs text-soft">{n === 0 ? "first" : "then"}</span>}
-                    <span className="font-mono text-sm break-all">{t.slice(t.indexOf("/") + 1)}</span>
-                    <span className="text-xs text-soft">at {t.slice(0, t.indexOf("/"))}</span>
+                    <span className="font-mono text-sm whitespace-nowrap">{t.slice(t.indexOf("/") + 1)}</span>
+                    <span className="text-xs whitespace-nowrap text-soft">at {t.slice(0, t.indexOf("/"))}</span>
                   </li>
                 ))}
               </ol>

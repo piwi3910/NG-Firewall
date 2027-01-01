@@ -23,7 +23,7 @@ import { request } from "node:http";
 import { createRequire } from "node:module";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
-import { more, only, status } from "./example-status.mjs";
+import { inDoc, more, status } from "./example-status.mjs";
 
 // make docs installs it there. CHROME names a browser other than the one of the system.
 const { chromium } = createRequire(resolve("build/playwright/x.js"))("playwright-core");
@@ -126,7 +126,7 @@ async function signIn() {
     const path = url.pathname.replace("/api/v1", "");
     if (route.request().method() !== "GET") return route.continue();
     if (path === "/config/draft" && calm) return route.fulfill({ json: { ...(await api("GET", path)), changes: [] } });
-    const example = only[doc]?.[path] ?? status[path] ?? (doc === "dashboards" ? more[path] : undefined);
+    const example = inDoc[doc]?.[path] ?? status[path] ?? (doc === "dashboards" ? more[path] : undefined);
     if (example) return route.fulfill({ json: typeof example === "function" ? example(url.searchParams) : example });
     return route.continue();
   });

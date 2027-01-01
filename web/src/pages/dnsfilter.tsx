@@ -272,20 +272,22 @@ function Categories({ config }: { config: Config }) {
               <Sprout size={17} aria-hidden className={newest ? "text-accent" : "text-soft"} /> New domains
             </p>
             <p className="mt-1 mb-3 flex-1 text-xs text-soft">Registered in the last seven days, as attacks often use them. It also stops new websites that are harmless, and takes about 200 MB of memory</p>
-            <Choice
-              label="Block New domains"
-              value={newest ? "everyone" : "off"}
-              disabled={!operate || edit.isPending}
-              options={options.slice(0, 2)}
-              onChange={(v) =>
-                v !== (newest ? "everyone" : "off") &&
-                edit.mutate((c) => {
-                  const d = filterOf(c);
-                  const others = (d.lists ?? []).filter((l) => l.url !== fresh.url);
-                  d.lists = v === "off" ? others : [...others, fresh];
-                })
-              }
-            />
+            <div className="flex">
+              <Choice
+                label="Block New domains"
+                value={newest ? "everyone" : "off"}
+                disabled={!operate || edit.isPending}
+                options={options.slice(0, 2)}
+                onChange={(v) =>
+                  v !== (newest ? "everyone" : "off") &&
+                  edit.mutate((c) => {
+                    const d = filterOf(c);
+                    const others = (d.lists ?? []).filter((l) => l.url !== fresh.url);
+                    d.lists = v === "off" ? others : [...others, fresh];
+                  })
+                }
+              />
+            </div>
           </li>
         </ul>
       </div>

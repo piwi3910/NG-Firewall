@@ -51,7 +51,8 @@ function Hosts({ kind, title, about, noun, empty, columns, fields, fresh = {}, t
   title: string;
   about: string;
   noun: string;
-  empty: string;
+  /** Without it, a kind that few people need is only its heading until there is one. */
+  empty?: string;
   columns: Column[];
   fields: Field[] | ((config: Config, adding: boolean) => Field[]);
   fresh?: Item | (() => Item);
@@ -92,7 +93,7 @@ function Hosts({ kind, title, about, noun, empty, columns, fields, fresh = {}, t
   };
   return (
     <Panel>
-      <div className="flex flex-wrap items-center justify-between gap-3 border-b border-line px-5 py-3.5">
+      <div className="flex flex-wrap items-center justify-between gap-3 px-5 py-3.5 not-last:border-b not-last:border-line">
         <div className="min-w-0 flex-1 basis-72">
           <h2 className="font-semibold">{title}</h2>
           <p className="max-w-3xl text-sm text-soft">{about}</p>
@@ -104,7 +105,7 @@ function Hosts({ kind, title, about, noun, empty, columns, fields, fresh = {}, t
         )}
       </div>
       {edit.error && !open && <Notice tone="bad">{edit.error.message}</Notice>}
-      <Table head={[...columns.map((c) => c.head), ""]} empty={empty}>
+      {(empty || items.length > 0) && <Table head={[...columns.map((c) => c.head), ""]} empty={empty ?? ""}>
         {items.map((h) => {
           const s = settingsOf(h);
           return (
@@ -140,7 +141,7 @@ function Hosts({ kind, title, about, noun, empty, columns, fields, fresh = {}, t
             </tr>
           );
         })}
-      </Table>
+      </Table>}
       {open && (
         <Editor
           title={open.old ? `Edit ${noun} ${nameIn(open.old)}` : `Add ${noun}`}
@@ -519,7 +520,7 @@ export function DnsZones() {
   const odoh = hostedOf(config).find((h) => h.name === "odoh");
   return (
     <>
-      <PageHead title="DNS zones" about="Whole domains that this firewall answers for, for your network or for the internet. For a few names inside, Own names on the page DNS servers and names are easier.">
+      <PageHead title="DNS zones" about="Whole domains that this firewall answers for, for your network or for the internet. For a few names inside, Own names on the page DNS servers are easier.">
         <FilterState />
       </PageHead>
       <div className="mb-4 space-y-2 empty:hidden">
@@ -564,7 +565,6 @@ export function DnsZones() {
             title="Other answers for some networks"
             about="A view of a zone with records of its own, such as inside addresses for your own network. It is also called split DNS."
             noun="view"
-            empty="None. Everybody gets the same answers."
             fresh={{ zone: names.length === 1 ? names[0]!.value : "", active: true }}
             fields={(_, adding) => [
               ...(adding ? [{ key: "zone", label: "Zone", type: "choice" as const, options: () => names }] : []),
@@ -604,7 +604,6 @@ export function DnsZones() {
           title="Block lists that come as a zone"
           about="Response policy zones (RPZ), as security companies offer them. They can also give other answers than a block. They count in their order."
           noun="block list"
-          empty="None."
           fresh={{ source_type: "transfer", policy_override: "given", min_refresh_seconds: 60, tsig_algorithm: "hmac-sha256" }}
           toForm={(h) => ({ file: h.file, secret: h.secret })}
           fromForm={({ file, secret: key, name: _, ...rest }) => ({
@@ -651,7 +650,6 @@ export function DnsZones() {
           title="Keys"
           about="Secrets (TSIG) that this and another DNS server share, so that both know who copies or changes a zone."
           noun="key"
-          empty="None."
           fresh={() => ({ algorithm: "hmac-sha256", secret: secret() })}
           toForm={(h) => ({ secret: h.secret })}
           fromForm={({ secret: key, name: _, ...rest }) => ({ settings: rest, ...(key ? { secret: String(key) } : {}) })}
@@ -670,7 +668,6 @@ export function DnsZones() {
           title="Catalogs"
           about="A list of zones for other DNS servers, which then add and remove zones by themselves."
           noun="catalog"
-          empty="None."
           fresh={{ role: "producer" }}
           fromForm={({ name: _, ...rest }) => ({ settings: { primaries: undefined, transfer_allow_cidrs: undefined, transfer_tsig_key: undefined, notify: undefined, ...rest } })}
           fields={[
@@ -692,7 +689,6 @@ export function DnsZones() {
           title="Trusted DNSSEC keys"
           about="Only for domains whose signatures the internet does not know, such as one of your own. Without entries, the keys of the internet count. With entries, add those of the internet too."
           noun="trusted key"
-          empty="The keys of the internet count."
           fields={[
             { key: "zone", label: "Domain", placeholder: "corp.example" },
             { key: "ds", label: "Its DS record", placeholder: "12345 13 2 49FD46E6C4B45C55D4AC…", help: "Number, two kinds and a hash, with spaces between" },
@@ -713,7 +709,6 @@ export function DnsZones() {
           title="Domains without checks for a while"
           about="When the signatures of a domain are broken, its names do not work. Here you can trust it anyway, for 30 days at most."
           noun="domain"
-          empty="None."
           fresh={() => ({ expires_at: `${new Date(Date.now() + 7 * 86400_000).toISOString().slice(0, 19)}Z` })}
           fields={[
             { key: "name", label: "Domain", placeholder: "broken.example" },
