@@ -51,7 +51,7 @@ const precisePorts = (abilities: Ability[]) =>
       ports(c, c.interfaces.filter((i) => ["ethernet", "vlan", "bond"].includes(i.type))).flatMap((o) => {
         const a = abilities.find((x) => x.interface === o.value);
         if (a && !a.hardware && !a.software) return [];
-        return [{ ...o, label: a ? `${o.value}, ${a.hardware ? "stamps in hardware" : "stamps in software"}` : o.value }];
+        return [{ ...o, label: a ? `${o.value}, ${a.hardware ? "hardware" : "software"}` : o.value }];
       }),
     "interfaces",
   );
@@ -74,7 +74,7 @@ const sourceFields = (devices: Device[], abilities: Ability[], can: ReturnType<t
     { key: "device", label: "Receiver", options: of("gps"), placeholder: "/dev/ttyACM0", show: (i) => i.type === "gps", help: `On a USB or serial port. ${found}` },
     { key: "device", label: "Pulse", options: of("pulse"), placeholder: "/dev/pps0", show: (i) => i.type === "pulse", help: `It says when a second starts, not which one, so it needs another source too. ${found}` },
     { key: "device", label: "Clock", options: of("clock"), placeholder: "/dev/ptp0", show: (i) => i.type === "clock", help: `Something else must keep it right, such as the host of a virtual machine. ${found}` },
-    { key: "interface", label: "Interface", type: "choice", options: precisePorts(abilities), show: (i) => i.type === "ptp", help: "The firewall finds the server in the network of this interface. Stamps in hardware are far more exact" },
+    { key: "interface", label: "Interface", type: "choice", options: precisePorts(abilities), show: (i) => i.type === "ptp", help: "The firewall finds the server in the network of this interface. Time stamps in hardware are far more exact than in software" },
     ...agreed((i) => i.type === "ptp"),
     descriptionField,
     { key: "pulseDevice", label: "Separate pulse of the receiver", options: of("pulse"), placeholder: "/dev/pps0", show: (i) => i.type === "gps", more: true, help: "A pulse on the same cable is found by itself" },
@@ -310,7 +310,7 @@ export function Time() {
           { head: "", cell: (i) => (i.disabled ? <Tag>off</Tag> : null) },
         ]}
         fields={[
-          { key: "interface", label: "Interface", type: "choice", options: precisePorts(abilities.data ?? []), help: "Stamps in hardware are far more exact, often below a microsecond. Software is good for some tens of microseconds" },
+          { key: "interface", label: "Interface", type: "choice", options: precisePorts(abilities.data ?? []), help: "Time stamps in hardware are far more exact than in software, often below a microsecond. Software is good for some tens of microseconds" },
           ...agreed(),
           { key: "perSecond", label: "How often a second", type: "choice", number: true, none: "Once", options: () => [2, 4, 8, 16, 32, 64, 128].map((n) => ({ value: String(n), label: n === 8 ? "8 times, usual for sound (AES67)" : `${n} times` })) },
           { key: "priority", label: "Priority", type: "number", placeholder: "128", more: true, help: "With several PTP servers, devices follow the lowest number" },

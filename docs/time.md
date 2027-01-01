@@ -106,6 +106,8 @@ stratum 1.
 
 ## Precise time with PTP
 
+<!-- pictures: set interface eth2 mode dhcp -->
+
 NTP is right to within a millisecond or so on a local network. The Precision Time Protocol (PTP, IEEE 1588) is made
 for devices that need more, such as sound and video over the network (AES67, Dante, SMPTE ST 2110), measuring equipment,
 machines and mobile radio. The firewall can follow a PTP server, which is also called a grandmaster, and can be one.
