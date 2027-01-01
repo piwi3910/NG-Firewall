@@ -21,7 +21,8 @@ nothing. The zone of the network decides what it may do:
 
 The first machine takes a few minutes, because the firewall first fetches
 [KubeVirt](https://kubevirt.io/), which runs the machines on Kubernetes, and then the disk image. The page shows how
-far it is. Without virtual machines nothing of KubeVirt is on the firewall, and deleting the last one removes it.
+far it is. When DNS or the server of the image does not answer, the download tries again by itself, and **Restart** makes it
+try at once. Without virtual machines nothing of KubeVirt is on the firewall, and deleting the last one removes it.
 
 ## Network and address
 
@@ -179,7 +180,8 @@ you made yourself. What serves something else as well stays. Nothing is gone bef
 
 - A machine has one network card, with IPv4 from the firewall. With IPv6 in its network it makes its
   own IPv6 address.
-- The [backup](configuration.md) holds the settings of a machine, not its disks. The same goes for
-  [clusters](cluster.md): the other member starts the machine with disks of its own. Back up what is in the machine from inside it.
+- [VM and pod backup](vm-backup.md) stores machines with their disks elsewhere. The copies of the
+  [configuration](configuration.md) only hold their settings.
+- In a [cluster](cluster.md), the other member starts the machine with disks of its own.
 - Settings that UEFI keeps, and the keys of the security chip, are gone after a restart.
 - Cards and USB devices of the firewall can't be given to a machine.

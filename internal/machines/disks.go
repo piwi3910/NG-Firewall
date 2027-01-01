@@ -14,7 +14,9 @@ import (
 	"hash"
 	"io"
 	"io/fs"
+	"net"
 	"net/http"
+	"net/url"
 	"os"
 	"path/filepath"
 	"sync"
@@ -36,8 +38,12 @@ const (
 	File = "disk.img"
 	// owner is the user that runs machines in the image of KubeVirt.
 	owner = 107
-	// again is how long a download that failed waits.
+	// again is how long a download that failed waits. What can be over in a moment, such as
+	// a DNS server that restarts, begins with soon and waits longer each time.
 	again = 2 * time.Minute
+	soon  = 5 * time.Second
+	// patience is how long such a thing is no fault yet.
+	patience = 2 * time.Minute
 	// stalled is how long a server may send nothing.
 	stalled = time.Minute
 )
@@ -67,6 +73,56 @@ type job struct {
 	note   string
 	err    error
 	ended  time.Time
+	wait   time.Duration // until the next try
+	tries  int           // that failed in a row with something that can be over soon
+	since  time.Time     // the first of them
+}
+
+// state is what to tell about j.
+func (j *job) state() (string, error) {
+	var p *passing
+	if j.ended.IsZero() || !errors.As(j.err, &p) {
+		return j.note, j.err
+	}
+	left := max(time.Until(j.ended.Add(j.wait)).Round(time.Second), time.Second)
+	text := fmt.Sprintf("%s. The firewall tries again by itself in %d seconds", p.Error(), int(left.Seconds()))
+	if time.Since(j.since) < patience {
+		return text, nil
+	}
+	return "", errors.New(text)
+}
+
+// passing is an error that can be over at the next try.
+type passing struct{ text string }
+
+func (p *passing) Error() string { return p.text }
+
+// explain says in plain words why host did not send a file.
+func explain(err error, host string) error {
+	var u *url.Error
+	if errors.As(err, &u) {
+		err = u.Err // without the whole address
+	}
+	var dns *net.DNSError
+	var n net.Error
+	var op *net.OpError
+	switch {
+	case errors.Is(err, context.Canceled):
+		return err
+	case errors.As(err, &dns) && dns.IsNotFound:
+		return fmt.Errorf("the download failed: there is no server called %s", host)
+	case errors.As(err, &dns):
+		return &passing{fmt.Sprintf("DNS does not answer at the moment, so the firewall does not find %s", host)}
+	case errors.As(err, &n) && n.Timeout():
+		return &passing{fmt.Sprintf("%s does not answer at the moment", host)}
+	case errors.Is(err, syscall.ECONNREFUSED):
+		return &passing{fmt.Sprintf("%s refuses the connection at the moment", host)}
+	case errors.Is(err, syscall.ENETUNREACH) || errors.Is(err, syscall.EHOSTUNREACH):
+		return &passing{fmt.Sprintf("The firewall has no way to %s at the moment", host)}
+	case errors.Is(err, io.ErrUnexpectedEOF) || errors.Is(err, io.EOF) || errors.Is(err, syscall.ECONNRESET) || errors.As(err, &op) && op.Op == "read":
+		return &passing{fmt.Sprintf("The connection to %s broke off", host)}
+	}
+	return fmt.Errorf("the download failed: %w", err)
 }
 
 // New prepares disks below root.
@@ -133,20 +189,39 @@ func (d *Disks) Ready(x api.VirtualMachine) (ready bool, note string, err error)
 		}
 		want := fmt.Sprint(s.from, " ", s.sum, " ", s.gb)
 		j := d.jobs[file]
-		if j != nil && j.want == want && (j.ended.IsZero() || time.Since(j.ended) < again) {
-			return false, j.note, j.err
+		if j != nil && j.want == want && (j.ended.IsZero() || time.Since(j.ended) < j.wait) {
+			note, err := j.state()
+			return false, note, err
 		}
 		if j != nil && j.ended.IsZero() {
 			j.cancel() // it ends soon, and then its turn comes again
 			return false, j.note, nil
 		}
 		ctx, cancel := context.WithCancel(context.Background())
-		j = &job{want: want, cancel: cancel, note: "Downloading"}
+		next := &job{want: want, cancel: cancel, note: "Downloading"}
+		if j != nil && j.want == want {
+			next.tries, next.since = j.tries, j.since
+		}
+		j = next
 		d.jobs[file] = j
 		go d.work(ctx, j, file, s.from, s.sum, int64(s.gb)*gb)
 		return false, j.note, nil
 	}
 	return true, "", nil
+}
+
+// Again lets downloads of a machine that wait for their next try begin at once. It
+// reports whether there is a download at all.
+func (d *Disks) Again(machine string) bool {
+	d.mu.Lock()
+	defer d.mu.Unlock()
+	found := false
+	for file, j := range d.jobs {
+		if filepath.Base(filepath.Dir(filepath.Dir(file))) == machine {
+			j.wait, found = 0, true
+		}
+	}
+	return found
 }
 
 // Keep stops downloads for machines that are not in names, and forgets them.
@@ -213,7 +288,7 @@ func create(file string) (*os.File, error) {
 	if err := os.MkdirAll(dir, 0o750); err != nil {
 		return nil, err
 	}
-	noCopyOnWrite(dir)
+	NoCopyOnWrite(dir)
 	f, err := os.OpenFile(file, os.O_CREATE|os.O_TRUNC|os.O_RDWR, 0o600)
 	if err != nil {
 		return nil, err
@@ -246,7 +321,17 @@ func (d *Disks) work(ctx context.Context, j *job, file, from, sum string, size i
 	err := d.fetch(ctx, j, file, from, sum, size)
 	j.cancel()
 	d.mu.Lock()
-	j.err, j.ended, j.note = err, time.Now(), ""
+	j.err, j.ended, j.note, j.wait = err, time.Now(), "", again
+	var p *passing
+	if !errors.As(err, &p) {
+		j.tries = 0
+	} else {
+		if j.tries == 0 {
+			j.since = j.ended
+		}
+		j.wait = min(soon<<min(j.tries/2, 10), again)
+		j.tries++
+	}
 	if err == nil {
 		delete(d.jobs, file)
 	}
@@ -298,8 +383,8 @@ func (d *Disks) fetch(ctx context.Context, j *job, file, from, sum string, size 
 	return os.Rename(next, file)
 }
 
-func (d *Disks) download(ctx context.Context, j *job, to *os.File, from, sum string) error {
-	ctx, cancel := context.WithCancel(ctx)
+func (d *Disks) download(outer context.Context, j *job, to *os.File, from, sum string) error {
+	ctx, cancel := context.WithCancel(outer)
 	defer cancel()
 	r, err := http.NewRequestWithContext(ctx, http.MethodGet, from, nil)
 	if err != nil {
@@ -307,9 +392,12 @@ func (d *Disks) download(ctx context.Context, j *job, to *os.File, from, sum str
 	}
 	resp, err := d.client.Do(r)
 	if err != nil {
-		return fmt.Errorf("the download failed: %w", err)
+		return explain(err, r.URL.Hostname())
 	}
 	defer resp.Body.Close()
+	if s := resp.StatusCode; s >= 500 || s == http.StatusTooManyRequests || s == http.StatusRequestTimeout {
+		return &passing{fmt.Sprintf("%s has a problem at the moment (%s)", resp.Request.URL.Hostname(), resp.Status)}
+	}
 	if resp.StatusCode != http.StatusOK {
 		return fmt.Errorf("the download failed: %s answers %s", resp.Request.URL.Host, resp.Status)
 	}
@@ -326,7 +414,10 @@ func (d *Disks) download(ctx context.Context, j *job, to *os.File, from, sum str
 	}, room: func() error { return d.space() }}
 	defer in.idle.Stop()
 	if _, err := io.Copy(to, in); err != nil {
-		return fmt.Errorf("the download failed: %w", err)
+		if ctx.Err() != nil && outer.Err() == nil {
+			return &passing{fmt.Sprintf("%s stopped sending", resp.Request.URL.Hostname())}
+		}
+		return explain(err, resp.Request.URL.Hostname())
 	}
 	if got := hex.EncodeToString(h.Sum(nil)); sum != "" && got != sum {
 		return fmt.Errorf("the file is not the expected one: its SHA-256 is %s", got)

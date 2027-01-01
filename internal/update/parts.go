@@ -25,6 +25,7 @@ var moduleTitles = map[string]string{
 	"antivirus":  "Malware scanning (ClamAV)",
 	"dns-filter": "DNS filter (Nexora)",
 	"ai-gateway": "AI gateway (Fast LLM Proxy)",
+	"backup":     "VM and pod backup (Velero)",
 }
 
 // ModuleTitle returns what people call a module.

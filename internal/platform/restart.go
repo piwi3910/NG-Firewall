@@ -29,7 +29,7 @@ func (m *Manager) RestartModule(ctx context.Context, name string) error {
 		}
 		return nil
 	}
-	apps := map[string][]string{"antivirus": {antivirusApp}, "dns-filter": {dnsEngine, dnsManager}, "ai-gateway": {aiGatewayApp}}[name]
+	apps := map[string][]string{"antivirus": {antivirusApp}, "dns-filter": {dnsEngine, dnsManager}, "ai-gateway": {aiGatewayApp}, backupModule: {veleroApp, nodeAgentApp}}[name]
 	return m.end(ctx, SystemNamespace, func(app string) bool {
 		return slices.Contains(apps, app) || name == "ips" && strings.HasPrefix(app, "ips-")
 	})

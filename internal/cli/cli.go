@@ -254,6 +254,8 @@ func (c *CLI) operational(ctx context.Context, ws []string) error {
 		return c.signIn(ctx, ws[1:])
 	case "backup":
 		return c.backup(ctx, ws[1:])
+	case "workload-backup":
+		return c.workloadBackup(ctx, ws[1:])
 	case "restart", "shut-down":
 		return c.power(ctx, cmd, ws[1:])
 	case "confirm":
@@ -291,7 +293,7 @@ func (c *CLI) operational(ctx context.Context, ws []string) error {
 // files says whether commands may read and write files.
 func (c *CLI) files() error {
 	if c.OnFirewall {
-		return errors.New("files are not available here. Use ngfw -connect on your own computer, or the web interface")
+		return errors.New("files are not available here. Use kvguard -connect on your own computer, or the web interface")
 	}
 	return nil
 }
@@ -736,6 +738,8 @@ func (c *CLI) show(ctx context.Context, ws []string) error {
 		return c.showLines(ctx)
 	case "backups":
 		return c.showBackups(ctx)
+	case "workload-backups":
+		return c.showWorkloadBackups(ctx)
 	case "vpn":
 		return c.showVPN(ctx)
 	case "vpn-certificate":

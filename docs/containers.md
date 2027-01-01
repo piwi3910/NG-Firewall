@@ -69,7 +69,7 @@ pools, policies and DNS names, which you see in the draft and can change like al
 
 === "Command line"
 
-    On your own computer, with `ngfw -connect`:
+    On your own computer, with `kvguard -connect`:
 
     ```
     fw# app apply wiki.yaml from inside certificate home
@@ -107,11 +107,13 @@ pools, policies and DNS names, which you see in the draft and can change like al
 
 Ready-made apps need no image name or settings to look up: UniFi Network, Omada
 Controller, Home Assistant, Uptime Kuma, Grafana, ntfy, Vaultwarden and LibreSpeed. UniFi OS Server and
-systems such as Ubuntu and Debian are there too, as [virtual machines](virtual-machines.md#ready-made-systems).
+systems such as Ubuntu and Debian are there too, as [virtual machines](virtual-machines.md#ready-made-systems). Each entry says whether it is a container
+or a virtual machine.
 
 === "Web interface"
 
     **Apps and modules › App catalogue**: choose **Install** at an app, who may open it, where devices find it, and **Add to draft**.
+    The buttons above the list show only the containers or only the virtual machines.
 
     ![The app catalogue](images/gui/containers/catalog.png)
 
@@ -143,7 +145,7 @@ systems such as Ubuntu and Debian are there too, as [virtual machines](virtual-m
 - New versions of apps that we tried come with new versions of the firewall and wait for `app update`. The
   page [Updates](updates.md#containers) shows newer ones from the registry. Going
   back to an earlier configuration brings the earlier image back, but not earlier data. Make a
-  backup in the app before you update it.
+  [backup](vm-backup.md) before you update it.
 - Deleting an app or a container, on any page or with `app remove` or `delete container`, also deletes the policies,
   addresses, objects and services that are only there for it. The web interface lists them first. What also serves something else stays.
   The network `apps` goes with the last app or machine in it.

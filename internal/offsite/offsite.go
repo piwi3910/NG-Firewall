@@ -46,6 +46,11 @@ type place interface {
 	list(ctx context.Context) ([]string, error)
 	remove(ctx context.Context, name string) error
 	close()
+
+	// Names can have folders in them for these, and for put and remove.
+	get(ctx context.Context, name string, from, size int64) ([]byte, error)
+	entries(ctx context.Context, folder string) ([]Entry, error)
+	makeFolder(ctx context.Context, name string) error
 }
 
 type record struct {
@@ -71,6 +76,9 @@ type state struct {
 	// Microsoft gives a new token with each use. Here is the newest one of each token
 	// in the configuration or a draft, by the hash of that one.
 	Tokens map[string]newest `json:"tokens,omitempty"`
+
+	// Servers has the key of the server of each place that Reach opened.
+	Servers map[string]*record `json:"servers,omitempty"`
 }
 
 type newest struct {

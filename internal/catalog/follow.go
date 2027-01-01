@@ -137,6 +137,7 @@ func clean(c *model.Config, before model.Config, name string) {
 	if len(model.Machines(*c)) == 0 {
 		c.VirtualMachines = nil
 	}
+	unschedule(c, gone)
 	own := objects(before, name)
 	has := func(suffix string, to func(api.SendTo) *string) bool {
 		return slices.ContainsFunc(before.Policies, func(p api.Policy) bool {
@@ -188,6 +189,36 @@ func clean(c *model.Config, before model.Config, name string) {
 			try(func(n *model.Config) { dropNetwork(n, i.Name) })
 		}
 	}
+}
+
+// unschedule takes names out of the schedules for backups. One that was only there for
+// them goes too, because without a name it would back up everything. What it stored stays.
+func unschedule(c *model.Config, names []string) {
+	if len(model.WorkloadSchedules(*c)) == 0 {
+		return
+	}
+	w := *c.WorkloadBackup
+	var left []api.WorkloadBackupSchedule
+	for _, s := range *w.Schedules {
+		named := len(model.List(s.Containers)) + len(model.List(s.VirtualMachines))
+		for _, l := range []**[]string{&s.Containers, &s.VirtualMachines} {
+			if *l != nil {
+				*l = model.Ptr(slices.DeleteFunc(slices.Clone(**l), func(n string) bool {
+					return slices.Contains(names, n) && !slices.ContainsFunc(places(*c), func(x place) bool { return x.name == n })
+				}))
+			}
+			if len(model.List(*l)) == 0 {
+				*l = nil
+			}
+		}
+		if named == 0 || s.Containers != nil || s.VirtualMachines != nil {
+			left = append(left, s)
+		}
+	}
+	if w.Schedules = nil; len(left) > 0 {
+		w.Schedules = &left
+	}
+	c.WorkloadBackup = &w
 }
 
 // dropNetwork takes away what network made under name.
