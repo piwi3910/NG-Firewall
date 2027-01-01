@@ -239,6 +239,32 @@ paths:
       responses:
         '204': { description: Withdrawn }
         default: { $ref: '#/components/responses/Error' }
+  /desk:
+    get:
+      operationId: getDesk
+      tags: [access]
+      summary: Your dashboards and favourite pages of the web interface
+      description: Each person has their own. Nothing is there until one is changed.
+      responses:
+        '200':
+          description: What the web interface saved
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Desk' }
+        default: { $ref: '#/components/responses/Error' }
+    put:
+      operationId: setDesk
+      tags: [access]
+      summary: Save your dashboards and favourite pages
+      description: This is not part of the configuration, so it needs no commit.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/Desk' }
+      responses:
+        '204': { description: Saved }
+        default: { $ref: '#/components/responses/Error' }
   /two-factor:
     post:
       operationId: beginTwoFactor
@@ -2876,6 +2902,40 @@ components:
       properties:
         current: { type: string }
         new: { type: string }
+    Desk:
+      type: object
+      description: How one person arranged the web interface
+      properties:
+        dashboards:
+          type: array
+          description: Missing means those that the web interface brings
+          items: { $ref: '#/components/schemas/Dashboard' }
+        favourites:
+          type: array
+          description: Pages, such as /policies
+          items: { type: string }
+    Dashboard:
+      type: object
+      required: [id, name, cards]
+      properties:
+        id: { type: string, description: Part of its address }
+        name: { type: string }
+        cards:
+          type: array
+          items: { $ref: '#/components/schemas/DashboardCard' }
+    DashboardCard:
+      type: object
+      required: [id, kind, width, height]
+      properties:
+        id: { type: string }
+        kind: { type: string, description: 'What it shows, such as traffic' }
+        title: { type: string, description: Empty means the usual one }
+        width: { type: integer, minimum: 1, maximum: 12, description: In twelfths of the page }
+        height: { type: integer, minimum: 1, maximum: 12, description: In rows }
+        options:
+          type: object
+          description: 'Settings of the card, such as the interface'
+          additionalProperties: { type: string }
     Session:
       type: object
       required: [username]

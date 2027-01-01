@@ -230,6 +230,30 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/desk": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Your dashboards and favourite pages of the web interface
+         * @description Each person has their own. Nothing is there until one is changed.
+         */
+        get: operations["getDesk"];
+        /**
+         * Save your dashboards and favourite pages
+         * @description This is not part of the configuration, so it needs no commit.
+         */
+        put: operations["setDesk"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/two-factor": {
         parameters: {
             query?: never;
@@ -3198,6 +3222,34 @@ export interface components {
         PasswordChange: {
             current: string;
             new: string;
+        };
+        /** @description How one person arranged the web interface */
+        Desk: {
+            /** @description Missing means those that the web interface brings */
+            dashboards?: components["schemas"]["Dashboard"][];
+            /** @description Pages, such as /policies */
+            favourites?: string[];
+        };
+        Dashboard: {
+            /** @description Part of its address */
+            id: string;
+            name: string;
+            cards: components["schemas"]["DashboardCard"][];
+        };
+        DashboardCard: {
+            id: string;
+            /** @description What it shows, such as traffic */
+            kind: string;
+            /** @description Empty means the usual one */
+            title?: string;
+            /** @description In twelfths of the page */
+            width: number;
+            /** @description In rows */
+            height: number;
+            /** @description Settings of the card, such as the interface */
+            options?: {
+                [key: string]: string;
+            };
         };
         Session: {
             username: string;
@@ -10313,6 +10365,50 @@ export interface operations {
         requestBody?: never;
         responses: {
             /** @description Withdrawn */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    getDesk: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description What the web interface saved */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Desk"];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    setDesk: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["Desk"];
+            };
+        };
+        responses: {
+            /** @description Saved */
             204: {
                 headers: {
                     [name: string]: unknown;

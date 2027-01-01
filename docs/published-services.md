@@ -11,7 +11,7 @@ choose [another authority](#another-authority) or [upload your own](#your-own-ce
 
 === "Web interface"
 
-    **Publishing › Certificates**: **Add certificate**. It asks for the names, how to prove that they are
+    **Policies and objects › Certificates**: **Add certificate**. It asks for the names, how to prove that they are
     yours, and what that way needs. The first time, you also accept the terms of the authority.
 
     ![Adding a certificate](images/gui/published-services/certificates!add-certificate.png)
@@ -66,7 +66,7 @@ For a provider that is not in the list, use `acmedns` or `httpreq` with a server
 
 === "Web interface"
 
-    **Publishing › Certificates**, part **Certificate authority**: **Change**. ZeroSSL, Google Trust Services
+    **Policies and objects › Certificates**, part **Certificate authority**: **Change**. ZeroSSL, Google Trust Services
     and others are in the list, and **Another one, or your own** takes any address with ACME.
 
 === "Command line"
@@ -104,8 +104,8 @@ One policy says who may come in, and which servers get the requests. The servers
 
 === "Web interface"
 
-    1. **Publishing › Server pools**: **Add server pool** with your servers.
-    2. **Firewall › Policies**: **Add policy** from `outside` with the service `https`, and add the part **Send to servers** with the pool, the certificate and the host name.
+    1. **Policies and objects › Server pools**: **Add server pool** with your servers.
+    2. **Policies and objects › Policies**: **Add policy** from `outside` with the service `https`, and add the part **Send to servers** with the pool, the certificate and the host name.
 
     ![The servers](images/gui/published-services/server-pools+shop.png)
 
@@ -135,7 +135,7 @@ website inside as well, add a policy from that zone with the same pool.
 
 === "Web interface"
 
-    **Publishing › Server pools**: edit the pool. Add the servers, and choose how to **Share the work** and the **Health check**.
+    **Policies and objects › Server pools**: edit the pool. Add the servers, and choose how to **Share the work** and the **Health check**.
 
     ![A pool with three servers](images/gui/published-services/server-pools=shop.png)
 

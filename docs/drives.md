@@ -20,7 +20,7 @@ On a firewall that runs:
 
 === "Web interface"
 
-    1. **Firewall itself › Drives** shows the drives with their serial numbers.
+    1. **System › Drives** shows the drives with their serial numbers.
 
         ![The page Drives](images/gui/drives/drives.png)
 
@@ -59,7 +59,7 @@ it is, with its serial number.
 
 === "Web interface"
 
-    **Firewall itself › Drives**: choose **Add to the mirror** for the new drive, and confirm.
+    **System › Drives**: choose **Add to the mirror** for the new drive, and confirm.
 
 === "Command line"
 
@@ -77,7 +77,7 @@ To take out a drive that still works, do this before you unplug it:
 
 === "Web interface"
 
-    **Firewall itself › Drives**: choose **Take out** for the drive, and confirm.
+    **System › Drives**: choose **Take out** for the drive, and confirm.
 
 === "Command line"
 
