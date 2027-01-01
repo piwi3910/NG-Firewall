@@ -70,6 +70,7 @@ type Manager struct {
 	modules    map[string]api.ModuleStatus
 	containers map[string]api.ContainerStatus
 	digests    map[string]string // of the images that containers run
+	refused    []model.Renamed   // what would take back new names that failed
 
 	// Only Run uses these.
 	client  *client
@@ -405,11 +406,19 @@ func condition(p pod) (state api.ModuleState, message string, restarts int) {
 			return api.ModuleStateFault, c.Message, 0
 		}
 	}
+	bad, others := "", 0
 	for _, c := range p.Status.First {
-		if message = trouble(c); message != "" {
-			return api.ModuleStateFault, message, c.Restarts
+		others += c.Restarts
+		if s := trouble(c); s != "" && bad == "" {
+			if bad = s; c.Name != model.WaitName {
+				bad = c.Name + ": " + s
+			}
 		}
 	}
+	if bad != "" {
+		return api.ModuleStateFault, bad, others
+	}
+	restarts = others
 	for _, c := range p.Status.Containers {
 		restarts += c.Restarts
 		if c.State.Running != nil {
@@ -444,9 +453,33 @@ func trouble(c containerState) string {
 // unsteady reports whether p runs only since a moment, after it stopped by
 // itself. It may stop again.
 func unsteady(p pod) bool {
-	return slices.ContainsFunc(p.Status.Containers, func(c containerState) bool {
+	return slices.ContainsFunc(slices.Concat(p.Status.First, p.Status.Containers), func(c containerState) bool {
 		return c.Restarts > 0 && (c.State.Running == nil || time.Since(c.State.Running.Since) < steady)
 	})
+}
+
+// companions tells how those of x are in its pod.
+func companions(x api.Container, p pod) *[]api.CompanionStatus {
+	var out []api.CompanionStatus
+	for _, y := range model.Companions(x) {
+		s := api.CompanionStatus{Name: y.Name, Image: y.Image, State: api.ModuleStateStarting}
+		for _, c := range p.Status.First {
+			if c.Name != y.Name {
+				continue
+			}
+			s.Restarts = &c.Restarts
+			if t := trouble(c); t != "" {
+				s.State, s.Message = api.ModuleStateFault, &t
+			} else if c.State.Running != nil {
+				s.State = api.ModuleStateRunning
+			}
+		}
+		out = append(out, s)
+	}
+	if out == nil {
+		return nil
+	}
+	return &out
 }
 
 func find(pods []pod, app string) (pod, bool) {
@@ -494,9 +527,13 @@ func (m *Manager) judge(ctx context.Context, c model.Config, pods map[string][]p
 	modules, containers := map[string]api.ModuleStatus{}, map[string]api.ContainerStatus{}
 	digests := map[string]string{}
 	for _, p := range pods[UserNamespace] {
-		for _, x := range p.Status.Containers {
+		for _, x := range slices.Concat(p.Status.First, p.Status.Containers) {
 			if _, d, ok := strings.Cut(x.ImageID, "@"); ok && p.Metadata.Deleting == nil {
-				digests[p.Metadata.Labels[appLabel]] = d
+				name := p.Metadata.Labels[appLabel]
+				if x.Name != name {
+					name += "/" + x.Name
+				}
+				digests[name] = d
 			}
 		}
 	}
@@ -597,7 +634,7 @@ func (m *Manager) judge(ctx context.Context, c model.Config, pods map[string][]p
 			if message != "" {
 				s.Message = &message
 			}
-			if state == api.ModuleStateStarting && x.WaitFor != nil && slices.ContainsFunc(p.Status.First, func(c containerState) bool { return c.State.Running != nil }) {
+			if state == api.ModuleStateStarting && x.WaitFor != nil && slices.ContainsFunc(p.Status.First, func(c containerState) bool { return c.Name == model.WaitName && c.State.Running != nil }) {
 				s.Message = model.Ptr("Waiting for " + *x.WaitFor + " to answer")
 			}
 			// Otherwise a container that stops again and again would be well
@@ -605,6 +642,7 @@ func (m *Manager) judge(ctx context.Context, c model.Config, pods map[string][]p
 			if old := before[x.Name]; old.State == api.ModuleStateFault && state != api.ModuleStateFault && unsteady(p) {
 				s.State, s.Message = old.State, old.Message
 			}
+			s.Companions = companions(x, p)
 			if u, ok := m.used[UserNamespace+"/"+p.Metadata.Name]; ok {
 				s.MemoryBytes, s.CpuPercent = &u.memory, &u.cpu
 			}
@@ -681,7 +719,7 @@ func (m *Manager) Modules() []api.ModuleStatus {
 }
 
 // Digest returns which image a container of the user runs, or nothing if that is
-// not known.
+// not known. A companion is such as unifi/db.
 func (m *Manager) Digest(container string) string {
 	m.mu.Lock()
 	defer m.mu.Unlock()

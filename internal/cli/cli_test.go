@@ -230,6 +230,9 @@ func TestNoFilesOnTheFirewall(t *testing.T) {
 	if _, err := c.Run(t.Context(), "load /etc/passwd"); err == nil || !strings.Contains(err.Error(), "files are not available") {
 		t.Errorf("load: %v", err)
 	}
+	if _, err := c.Run(t.Context(), "app apply /etc/passwd"); err == nil || !strings.Contains(err.Error(), "files are not available") {
+		t.Errorf("app apply: %v", err)
+	}
 	for _, line := range []string{"bash", "!sh", "/bin/sh", "/usr/lib/openssh/sftp-server"} {
 		if _, err := c.Run(t.Context(), line); err == nil {
 			t.Errorf("%s did something", line)

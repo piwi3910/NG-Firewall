@@ -7094,6 +7094,15 @@ type CommitRequest struct {
 	Revision int `json:"revision"`
 }
 
+// CompanionStatus defines model for CompanionStatus.
+type CompanionStatus struct {
+	Image    string      `json:"image"`
+	Message  *string     `json:"message,omitempty"`
+	Name     string      `json:"name"`
+	Restarts *int        `json:"restarts,omitempty"`
+	State    ModuleState `json:"state"`
+}
+
 // CompanyAccounts Accounts that count as those of your company. Policies with company-accounts only let people
 // sign in with these. A service without an entry here stays as it is
 type CompanyAccounts struct {
@@ -7434,7 +7443,7 @@ type ConnectionList struct {
 
 // Container defines model for Container.
 type Container struct {
-	// Address Free IPv4 address in the network of the bridge
+	// Address IPv4 address in the network of the bridge, or the name of one in the address plan. With auto, the firewall puts a free one in its place at once, and notes it in the address plan
 	Address string `json:"address"`
 
 	// App App of the catalogue that this container was made for. A part of it follows after a slash, such as unifi/db. Set by installing the app
@@ -7442,6 +7451,9 @@ type Container struct {
 
 	// Arguments Arguments for the program in the image
 	Arguments *[]string `json:"arguments,omitempty"`
+
+	// Companions More containers that run together with this one, such as its database. All of them make one pod: they share the address and reach each other at 127.0.0.1. They start first and stop last
+	Companions *[]ContainerCompanion `json:"companions,omitempty"`
 
 	// Description Free text
 	Description *string `json:"description,omitempty"`
@@ -7478,7 +7490,7 @@ type Container struct {
 	// Volumes Directory in the container that is kept on the firewall, such as /data
 	Volumes *[]string `json:"volumes,omitempty"`
 
-	// WaitFor Start only once this address and port answers, such as 192.168.50.11:5432. For a program that needs a database
+	// WaitFor Start only once this address and port answers, such as 192.168.50.11:5432, or 127.0.0.1:5432 for a companion. For a program that needs a database
 	WaitFor *string `json:"waitFor,omitempty"`
 }
 
@@ -7515,6 +7527,35 @@ type ContainerApp struct {
 	Website string  `json:"website"`
 }
 
+// ContainerCompanion defines model for ContainerCompanion.
+type ContainerCompanion struct {
+	// Arguments Arguments for the program in the image
+	Arguments *[]string `json:"arguments,omitempty"`
+
+	// Environment Settings for the program
+	Environment *[]ContainerSetting `json:"environment,omitempty"`
+
+	// Image Image to run, such as docker.io/library/mongo:8.0.40
+	Image string `json:"image"`
+
+	// MemoryMb Most memory it may use. Empty means no limit
+	MemoryMb *int `json:"memoryMb,omitempty"`
+
+	// Name Small letters, digits and dashes, such as db
+	Name string `json:"name"`
+
+	// User Number of the user inside the container that runs the program. Empty means what the image says
+	User *int `json:"user,omitempty"`
+
+	// Uuid What an entry is recognised by, whatever its name is. The firewall gives it out. An entry that
+	// comes back with the same uuid and another name was renamed, and everything that names it follows.
+	// Leave it out for a new entry.
+	Uuid *Uuid `json:"uuid,omitempty"`
+
+	// Volumes Directory in the container that is kept on the firewall, such as /data/db
+	Volumes *[]string `json:"volumes,omitempty"`
+}
+
 // ContainerData defines model for ContainerData.
 type ContainerData struct {
 	Bytes int64 `json:"bytes"`
@@ -7545,12 +7586,15 @@ type ContainerStatus struct {
 	Address *string `json:"address,omitempty"`
 
 	// App App of the catalogue that it belongs to
-	App         *string  `json:"app,omitempty"`
-	CpuPercent  *float64 `json:"cpuPercent,omitempty"`
-	Image       string   `json:"image"`
-	MemoryBytes *int64   `json:"memoryBytes,omitempty"`
-	Message     *string  `json:"message,omitempty"`
-	Name        string   `json:"name"`
+	App *string `json:"app,omitempty"`
+
+	// Companions The containers that run together with it
+	Companions  *[]CompanionStatus `json:"companions,omitempty"`
+	CpuPercent  *float64           `json:"cpuPercent,omitempty"`
+	Image       string             `json:"image"`
+	MemoryBytes *int64             `json:"memoryBytes,omitempty"`
+	Message     *string            `json:"message,omitempty"`
+	Name        string             `json:"name"`
 
 	// Newer Newer version in the catalogue
 	Newer    *string     `json:"newer,omitempty"`
@@ -9811,7 +9855,10 @@ type InstallRequest struct {
 	Interface *string `json:"interface,omitempty"`
 
 	// Name Name of the container. Empty means the name of the app
-	Name     *string             `json:"name,omitempty"`
+	Name *string `json:"name,omitempty"`
+
+	// Publish Offer the web page of the app through the reverse proxy of the firewall. That adds a server pool, a policy for each zone and, for zones inside, an address and a name in DNS
+	Publish  *PublishRequest     `json:"publish,omitempty"`
 	Settings *[]ContainerSetting `json:"settings,omitempty"`
 }
 
@@ -10293,6 +10340,36 @@ type KnownRange struct {
 	// Planned Name in the address plan. The DHCP server takes this range by itself when it has none. Missing means the range is a proposal
 	Planned *string `json:"planned,omitempty"`
 	Start   string  `json:"start"`
+}
+
+// KubernetesFile defines model for KubernetesFile.
+type KubernetesFile struct {
+	// Certificate Certificate for every Ingress. Empty means the one with its name, if there is one
+	Certificate *string `json:"certificate,omitempty"`
+
+	// From Zones whose devices may use what it offers, which is each Service of the type LoadBalancer and each Ingress
+	From *[]string `json:"from,omitempty"`
+
+	// Interface Bridge for its containers. Empty means the network for apps
+	Interface *string `json:"interface,omitempty"`
+
+	// Remove Take what the file made out of the draft instead. The data of its containers stays
+	Remove *bool `json:"remove,omitempty"`
+
+	// Text The file, in YAML. It can have several parts with --- between them
+	Text string `json:"text"`
+}
+
+// KubernetesResult defines model for KubernetesResult.
+type KubernetesResult struct {
+	Containers []string `json:"containers"`
+	Draft      Draft    `json:"draft"`
+
+	// Notes What is different from other Kubernetes systems, and what to do next
+	Notes []string `json:"notes"`
+
+	// Offered Where to reach it, such as https://wiki.example.com or 192.168.50.12:5432 (tcp)
+	Offered []string `json:"offered"`
 }
 
 // Lease defines model for Lease.
@@ -11496,6 +11573,18 @@ type ProviderRule struct {
 
 	// PsidOffset Offset of the port numbers. 6 unless the provider says otherwise
 	PsidOffset *int `json:"psidOffset,omitempty"`
+}
+
+// PublishRequest Offer the web page of the app through the reverse proxy of the firewall. That adds a server pool, a policy for each zone and, for zones inside, an address and a name in DNS
+type PublishRequest struct {
+	// Certificate Certificate to show. Empty means http, without encryption
+	Certificate *string `json:"certificate,omitempty"`
+
+	// From Zones whose devices may open it
+	From []string `json:"from"`
+
+	// HostName Name to open it with, such as wifi.example.com
+	HostName string `json:"hostName"`
 }
 
 // PublishedServer defines model for PublishedServer.
@@ -15263,6 +15352,9 @@ type MirrorDriveJSONRequestBody MirrorDriveJSONBody
 // RemoveDriveJSONRequestBody defines body for RemoveDrive for application/json ContentType.
 type RemoveDriveJSONRequestBody RemoveDriveJSONBody
 
+// ApplyKubernetesFileJSONRequestBody defines body for ApplyKubernetesFile for application/json ContentType.
+type ApplyKubernetesFileJSONRequestBody = KubernetesFile
+
 // UpdateObjectJSONRequestBody defines body for UpdateObject for application/json ContentType.
 type UpdateObjectJSONRequestBody = ObjectUpdate
 
@@ -16066,6 +16158,32 @@ type ClientInterface interface {
 	//
 	// Corresponds with POST /ips/update (the `UpdateSignatures` operationId).
 	UpdateSignatures(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// ApplyKubernetesFileWithBody Put what a Kubernetes file describes in the draft
+	//
+	// Translates Deployment, StatefulSet, DaemonSet, Pod, Service, Ingress, ConfigMap, Secret and
+	// PersistentVolumeClaim into containers, server pools, policies and DNS names. A Service of the
+	// type LoadBalancer uses the load balancer of the firewall, and an Ingress its reverse proxy.
+	// The same file again changes what it made before. Nothing is changed when the file asks for
+	// something that is not possible here.
+	//
+	// Takes any type of body and a specified content type.
+	//
+	// Corresponds with POST /kubernetes-files (the `ApplyKubernetesFile` operationId).
+	ApplyKubernetesFileWithBody(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// ApplyKubernetesFile Put what a Kubernetes file describes in the draft
+	//
+	// Translates Deployment, StatefulSet, DaemonSet, Pod, Service, Ingress, ConfigMap, Secret and
+	// PersistentVolumeClaim into containers, server pools, policies and DNS names. A Service of the
+	// type LoadBalancer uses the load balancer of the firewall, and an Ingress its reverse proxy.
+	// The same file again changes what it made before. Nothing is changed when the file asks for
+	// something that is not possible here.
+	//
+	// Takes a body of the `application/json` content type.
+	//
+	// Corresponds with POST /kubernetes-files (the `ApplyKubernetesFile` operationId).
+	ApplyKubernetesFile(ctx context.Context, body ApplyKubernetesFileJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// GetMetrics Measurements in the text format of Prometheus
 	//
@@ -18702,6 +18820,52 @@ func (c *Client) UpdateInstalledApp(ctx context.Context, name string, reqEditors
 // Corresponds with POST /ips/update (the `UpdateSignatures` operationId).
 func (c *Client) UpdateSignatures(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	req, err := NewUpdateSignaturesRequest(c.Server)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// ApplyKubernetesFileWithBody Put what a Kubernetes file describes in the draft
+//
+// Translates Deployment, StatefulSet, DaemonSet, Pod, Service, Ingress, ConfigMap, Secret and
+// PersistentVolumeClaim into containers, server pools, policies and DNS names. A Service of the
+// type LoadBalancer uses the load balancer of the firewall, and an Ingress its reverse proxy.
+// The same file again changes what it made before. Nothing is changed when the file asks for
+// something that is not possible here.
+//
+// Takes any type of body and a specified content type.
+//
+// Corresponds with POST /kubernetes-files (the `ApplyKubernetesFile` operationId).
+func (c *Client) ApplyKubernetesFileWithBody(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewApplyKubernetesFileRequestWithBody(c.Server, contentType, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// ApplyKubernetesFile Put what a Kubernetes file describes in the draft
+//
+// Translates Deployment, StatefulSet, DaemonSet, Pod, Service, Ingress, ConfigMap, Secret and
+// PersistentVolumeClaim into containers, server pools, policies and DNS names. A Service of the
+// type LoadBalancer uses the load balancer of the firewall, and an Ingress its reverse proxy.
+// The same file again changes what it made before. Nothing is changed when the file asks for
+// something that is not possible here.
+//
+// Takes a body of the `application/json` content type.
+//
+// Corresponds with POST /kubernetes-files (the `ApplyKubernetesFile` operationId).
+func (c *Client) ApplyKubernetesFile(ctx context.Context, body ApplyKubernetesFileJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewApplyKubernetesFileRequest(c.Server, body)
 	if err != nil {
 		return nil, err
 	}
@@ -23898,6 +24062,46 @@ func NewUpdateSignaturesRequest(server string) (*http.Request, error) {
 	if err != nil {
 		return nil, err
 	}
+
+	return req, nil
+}
+
+// NewApplyKubernetesFileRequest calls the generic ApplyKubernetesFile builder with application/json body
+func NewApplyKubernetesFileRequest(server string, body ApplyKubernetesFileJSONRequestBody) (*http.Request, error) {
+	var bodyReader io.Reader
+	buf, err := runtime.JSONMarshal(body)
+	if err != nil {
+		return nil, err
+	}
+	bodyReader = bytes.NewReader(buf)
+	return NewApplyKubernetesFileRequestWithBody(server, "application/json", bodyReader)
+}
+
+// NewApplyKubernetesFileRequestWithBody constructs an http.Request for the ApplyKubernetesFile method, with any body, and a specified content type
+func NewApplyKubernetesFileRequestWithBody(server string, contentType string, body io.Reader) (*http.Request, error) {
+	var err error
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/kubernetes-files"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPost, queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
 
 	return req, nil
 }
@@ -29763,6 +29967,32 @@ type ClientWithResponsesInterface interface {
 	// Corresponds with POST /ips/update (the `UpdateSignatures` operationId).
 	UpdateSignaturesWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*UpdateSignaturesResponse, error)
 
+	// ApplyKubernetesFileWithBodyWithResponse Put what a Kubernetes file describes in the draft
+	//
+	// Translates Deployment, StatefulSet, DaemonSet, Pod, Service, Ingress, ConfigMap, Secret and
+	// PersistentVolumeClaim into containers, server pools, policies and DNS names. A Service of the
+	// type LoadBalancer uses the load balancer of the firewall, and an Ingress its reverse proxy.
+	// The same file again changes what it made before. Nothing is changed when the file asks for
+	// something that is not possible here.
+	//
+	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /kubernetes-files (the `ApplyKubernetesFile` operationId).
+	ApplyKubernetesFileWithBodyWithResponse(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*ApplyKubernetesFileResponse, error)
+
+	// ApplyKubernetesFileWithResponse Put what a Kubernetes file describes in the draft
+	//
+	// Translates Deployment, StatefulSet, DaemonSet, Pod, Service, Ingress, ConfigMap, Secret and
+	// PersistentVolumeClaim into containers, server pools, policies and DNS names. A Service of the
+	// type LoadBalancer uses the load balancer of the firewall, and an Ingress its reverse proxy.
+	// The same file again changes what it made before. Nothing is changed when the file asks for
+	// something that is not possible here.
+	//
+	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /kubernetes-files (the `ApplyKubernetesFile` operationId).
+	ApplyKubernetesFileWithResponse(ctx context.Context, body ApplyKubernetesFileJSONRequestBody, reqEditors ...RequestEditorFn) (*ApplyKubernetesFileResponse, error)
+
 	// GetMetricsWithResponse Measurements in the text format of Prometheus
 	//
 	// Works with an API token. The role metrics allows this and nothing else.
@@ -33873,6 +34103,54 @@ func (r UpdateSignaturesResponse) StatusCode() int {
 
 // ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
 func (r UpdateSignaturesResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type ApplyKubernetesFileResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *KubernetesResult
+	// JSONDefault the response for an HTTP default `application/json` response
+	JSONDefault *Error
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r ApplyKubernetesFileResponse) GetJSON200() *KubernetesResult {
+	return r.JSON200
+}
+
+// GetJSONDefault returns the response for an HTTP default `application/json` response
+func (r ApplyKubernetesFileResponse) GetJSONDefault() *Error {
+	return r.JSONDefault
+}
+
+// GetBody returns the raw response body bytes
+func (r ApplyKubernetesFileResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r ApplyKubernetesFileResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r ApplyKubernetesFileResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r ApplyKubernetesFileResponse) ContentType() string {
 	if r.HTTPResponse != nil {
 		return r.HTTPResponse.Header.Get("Content-Type")
 	}
@@ -41599,6 +41877,44 @@ func (c *ClientWithResponses) UpdateSignaturesWithResponse(ctx context.Context, 
 	return ParseUpdateSignaturesResponse(rsp)
 }
 
+// ApplyKubernetesFileWithBodyWithResponse Put what a Kubernetes file describes in the draft
+//
+// Translates Deployment, StatefulSet, DaemonSet, Pod, Service, Ingress, ConfigMap, Secret and
+// PersistentVolumeClaim into containers, server pools, policies and DNS names. A Service of the
+// type LoadBalancer uses the load balancer of the firewall, and an Ingress its reverse proxy.
+// The same file again changes what it made before. Nothing is changed when the file asks for
+// something that is not possible here.
+//
+// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /kubernetes-files (the `ApplyKubernetesFile` operationId).
+func (c *ClientWithResponses) ApplyKubernetesFileWithBodyWithResponse(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*ApplyKubernetesFileResponse, error) {
+	rsp, err := c.ApplyKubernetesFileWithBody(ctx, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseApplyKubernetesFileResponse(rsp)
+}
+
+// ApplyKubernetesFileWithResponse Put what a Kubernetes file describes in the draft
+//
+// Translates Deployment, StatefulSet, DaemonSet, Pod, Service, Ingress, ConfigMap, Secret and
+// PersistentVolumeClaim into containers, server pools, policies and DNS names. A Service of the
+// type LoadBalancer uses the load balancer of the firewall, and an Ingress its reverse proxy.
+// The same file again changes what it made before. Nothing is changed when the file asks for
+// something that is not possible here.
+//
+// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /kubernetes-files (the `ApplyKubernetesFile` operationId).
+func (c *ClientWithResponses) ApplyKubernetesFileWithResponse(ctx context.Context, body ApplyKubernetesFileJSONRequestBody, reqEditors ...RequestEditorFn) (*ApplyKubernetesFileResponse, error) {
+	rsp, err := c.ApplyKubernetesFile(ctx, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseApplyKubernetesFileResponse(rsp)
+}
+
 // GetMetricsWithResponse Measurements in the text format of Prometheus
 //
 // Works with an API token. The role metrics allows this and nothing else.
@@ -45872,6 +46188,39 @@ func ParseUpdateSignaturesResponse(rsp *http.Response) (*UpdateSignaturesRespons
 	switch {
 	case rsp.StatusCode == 202:
 		break // No content-type
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSONDefault = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseApplyKubernetesFileResponse parses an HTTP response from a ApplyKubernetesFileWithResponse call
+func ParseApplyKubernetesFileResponse(rsp *http.Response) (*ApplyKubernetesFileResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &ApplyKubernetesFileResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest KubernetesResult
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
 		var dest Error
@@ -50554,6 +50903,9 @@ type ServerInterface interface {
 	// UpdateSignatures Download new signatures now
 	// (POST /ips/update)
 	UpdateSignatures(w http.ResponseWriter, r *http.Request)
+	// ApplyKubernetesFile Put what a Kubernetes file describes in the draft
+	// (POST /kubernetes-files)
+	ApplyKubernetesFile(w http.ResponseWriter, r *http.Request)
 	// GetMetrics Measurements in the text format of Prometheus
 	// (GET /metrics)
 	GetMetrics(w http.ResponseWriter, r *http.Request)
@@ -52327,6 +52679,20 @@ func (siw *ServerInterfaceWrapper) UpdateSignatures(w http.ResponseWriter, r *ht
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.UpdateSignatures(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ApplyKubernetesFile operation middleware
+func (siw *ServerInterfaceWrapper) ApplyKubernetesFile(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ApplyKubernetesFile(w, r)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -55559,6 +55925,7 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 	m.HandleFunc(http.MethodDelete+" "+options.BaseURL+"/status/container-data/{name}", wrapper.DeleteContainerData)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/container-apps", wrapper.GetContainerApps)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/container-apps/{app}/install", wrapper.InstallContainerApp)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/kubernetes-files", wrapper.ApplyKubernetesFile)
 	m.HandleFunc(http.MethodDelete+" "+options.BaseURL+"/installed-apps/{name}", wrapper.RemoveInstalledApp)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/containers/{name}/update", wrapper.UpdateContainer)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/installed-apps/{name}/update", wrapper.UpdateInstalledApp)
@@ -57890,6 +58257,45 @@ type UpdateSignaturesdefaultJSONResponse struct {
 }
 
 func (response UpdateSignaturesdefaultJSONResponse) VisitUpdateSignaturesResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ApplyKubernetesFileRequestObject struct {
+	Body *ApplyKubernetesFileJSONRequestBody
+}
+
+type ApplyKubernetesFileResponseObject interface {
+	VisitApplyKubernetesFileResponse(w http.ResponseWriter) error
+}
+
+type ApplyKubernetesFile200JSONResponse KubernetesResult
+
+func (response ApplyKubernetesFile200JSONResponse) VisitApplyKubernetesFileResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ApplyKubernetesFiledefaultJSONResponse struct {
+	Body       Error
+	StatusCode int
+}
+
+func (response ApplyKubernetesFiledefaultJSONResponse) VisitApplyKubernetesFileResponse(w http.ResponseWriter) error {
 
 	var buf bytes.Buffer
 	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
@@ -63337,6 +63743,9 @@ type StrictServerInterface interface {
 	// UpdateSignatures Download new signatures now
 	// (POST /ips/update)
 	UpdateSignatures(ctx context.Context, request UpdateSignaturesRequestObject) (UpdateSignaturesResponseObject, error)
+	// ApplyKubernetesFile Put what a Kubernetes file describes in the draft
+	// (POST /kubernetes-files)
+	ApplyKubernetesFile(ctx context.Context, request ApplyKubernetesFileRequestObject) (ApplyKubernetesFileResponseObject, error)
 	// GetMetrics Measurements in the text format of Prometheus
 	// (GET /metrics)
 	GetMetrics(ctx context.Context, request GetMetricsRequestObject) (GetMetricsResponseObject, error)
@@ -65433,6 +65842,37 @@ func (sh *strictHandler) UpdateSignatures(w http.ResponseWriter, r *http.Request
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(UpdateSignaturesResponseObject); ok {
 		if err := validResponse.VisitUpdateSignaturesResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// ApplyKubernetesFile operation middleware
+func (sh *strictHandler) ApplyKubernetesFile(w http.ResponseWriter, r *http.Request) {
+	var request ApplyKubernetesFileRequestObject
+
+	var body ApplyKubernetesFileJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.ApplyKubernetesFile(ctx, request.(ApplyKubernetesFileRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "ApplyKubernetesFile")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(ApplyKubernetesFileResponseObject); ok {
+		if err := validResponse.VisitApplyKubernetesFileResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {
