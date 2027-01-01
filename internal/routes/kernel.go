@@ -58,6 +58,7 @@ var protocols = map[byte]string{
 const (
 	viaAttribute = 18     // RTA_VIA, a router of the other address family
 	fibMatch     = 0x2000 // RTM_F_FIB_MATCH: tell the route, not only the way
+	lookupTable  = 0x1000 // RTM_F_LOOKUP_TABLE: without it every IPv4 answer names the main table
 )
 
 var errCut = errors.New("the kernel sent an answer that cannot be read")
@@ -301,7 +302,7 @@ func which(ctx context.Context, to netip.Addr, vrf string, tables map[int]string
 	if to.Is6() {
 		question[0] = unix.AF_INET6
 	}
-	binary.NativeEndian.PutUint32(question[8:], fibMatch)
+	binary.NativeEndian.PutUint32(question[8:], fibMatch|lookupTable)
 	attribute := func(kind uint16, v []byte) {
 		question = binary.NativeEndian.AppendUint16(question, uint16(4+len(v)))
 		question = append(binary.NativeEndian.AppendUint16(question, kind), v...)

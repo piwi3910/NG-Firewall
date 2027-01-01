@@ -105,6 +105,7 @@ function Lookup({ table }: { table: string }) {
               <p>
                 <span className="font-mono">{asked}</span> takes <strong className="font-mono">{r.destination}</strong> {way(r)} ({sourceOf(r.protocol)}).
               </p>
+              {r.table !== table && <p>The table {table} has no route for it, so the table {r.table} decides.</p>}
               {others.map((o, i) => (
                 <p key={i} className="text-soft">
                   {o.used ? "Shares the traffic" : !o.hops.some((h) => h.active) ? "Down" : i === 0 ? "Takes over when it goes" : "After that"}: {way(o) || "no way known"} ({sourceOf(o.protocol)}

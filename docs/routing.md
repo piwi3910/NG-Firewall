@@ -84,6 +84,8 @@
 - The tables of policies with **Policy routing** and of SD-WAN are there too. Which traffic uses them is up to the
   policies, so the route of an address is the answer without them. To include policies, use
   **Alerts and automation › Troubleshoot** or `test policy`.
+- A VRF that has no route for an address, also no default route, uses the main table for it. The answer then says so.
+  Policies still decide whether the traffic may pass.
 - BGP offers only its best route for each network. What other BGP neighbors told about the same network is not shown.
 - With more than 5000 routes, such as the whole internet over BGP, candidates of routing protocols are only shown for an
   address, and searching or sorting by distance and age does not work.

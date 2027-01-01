@@ -83,6 +83,9 @@ func (c *CLI) showRouteTo(ctx context.Context, ws []string) error {
 		fmt.Fprintln(c.Out, "No route leads to", ws[0]+".")
 	default:
 		c.routes(append([]api.RouteStatus{*f.Route}, f.Candidates...))
+		if len(ws) == 3 && f.Route.Table != ws[2] {
+			fmt.Fprintf(c.Out, "The table %s has no route for it, so the table %s decides.\n", ws[2], f.Route.Table)
+		}
 		fmt.Fprintln(c.Out, "Policies and SD-WAN can send traffic another way. To include policies, use: test policy")
 	}
 	return nil

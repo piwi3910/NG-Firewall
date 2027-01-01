@@ -24,7 +24,7 @@ func TestLive(t *testing.T) {
 	t.Logf("%s\n%v %v", b, took, err)
 	if a, err := netip.ParseAddr(os.Getenv("ROUTE_TO")); err == nil {
 		from := time.Now()
-		f, err := r.Find(t.Context(), a, "")
+		f, err := r.Find(t.Context(), a, os.Getenv("ROUTE_VRF"))
 		b, _ := json.MarshalIndent(f, "", " ")
 		t.Logf("%s\n%v %v", b, time.Since(from), err)
 	}
