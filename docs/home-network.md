@@ -267,6 +267,13 @@ every name below a domain, for example when a proxy at home serves them all:
     fw# set dns host *.home.example.com address 192.168.1.20
     ```
 
+### DNS while you change something
+
+A commit does not interrupt DNS. New virtual machines, containers, reserved addresses and own names are taken over while
+the DNS server runs. These changes restart it: own names with `*.`, the DNS servers and domains, DHCP ranges and
+options, turning DNS filtering on or off, and which networks get DNS or DHCP. Questions, and requests for an address, then wait for a moment, usually less than half a
+second, and are answered after that.
+
 ### DNS for the firewall itself
 
 All of this is for the devices on your network. The firewall uses the same servers for its own work, such as
