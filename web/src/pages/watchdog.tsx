@@ -29,6 +29,7 @@ const moduleOptions = () => [
   { value: "antivirus", label: "Malware scanning" },
   { value: "dns-filter", label: "DNS filtering" },
   { value: "ai-gateway", label: "AI gateway" },
+  { value: "backup", label: "VM and pod backup" },
 ];
 const repairs = [
   { value: "restart-interface", label: "Take an interface down and up" },

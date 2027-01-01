@@ -212,6 +212,7 @@ var topics = []struct {
 	re   *regexp.Regexp
 	part api.LogPart
 }{
+	{regexp.MustCompile(`\b(backups? of (containers|virtual machines)|virtual machine (is backed up|goes on)|old backup|for a backup|of backups|(of|before) a restore)\b`), api.LogPartWorkloadBackup},
 	{regexp.MustCompile(`(?i)dynamic dns`), api.LogPartDynamicDns},
 	{regexp.MustCompile(`(?i)\bAI (gateway|models)\b`), api.LogPartAiGateway},
 	{regexp.MustCompile(`(?i)\b(wireguard|ipsec|tailscale|vpn)\b`), api.LogPartVpn},

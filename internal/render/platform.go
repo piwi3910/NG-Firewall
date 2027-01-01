@@ -66,7 +66,7 @@ func NeedsPlatform(c model.Config) bool {
 	if _, ai := model.AiGateway(c); ai || len(model.IpsModes(c)) > 0 || model.DnsFiltering(c) || model.Scans(c) {
 		return true
 	}
-	return model.RunsMachines(c) || slices.ContainsFunc(model.Containers(c), func(x api.Container) bool { return !model.Bool(x.Disabled) })
+	return model.BacksUpWorkloads(c) || model.RunsMachines(c) || slices.ContainsFunc(model.Containers(c), func(x api.Container) bool { return !model.Bool(x.Disabled) })
 }
 
 // Attachments returns the place of each container and virtual machine by PlaceName.
@@ -113,13 +113,23 @@ func platform(r *Rendered, c model.Config, _ objects.Contents) {
 		return
 	}
 	r.Files[NetworksFile] = File{Content: ContainerNetworks(c), Mode: 0o644}
-	r.Files[PlatformFile] = File{Content: header + k3s, Mode: 0o600}
+	r.Files[PlatformFile] = File{Content: header + k3sConfig(c), Mode: 0o600}
 	base := NetworkDir + "/" + FilePrefix + model.PlatformInterface
 	r.Files[base+".netdev"] = File{Content: header + "[NetDev]\nName=" + model.PlatformInterface + "\nKind=dummy\n", Mode: 0o644}
 	r.Files[base+".network"] = File{Content: header + "[Match]\nName=" + model.PlatformInterface + "\n\n[Link]\nRequiredForOnline=no\n\n[Network]\nLinkLocalAddressing=no\nIPv6AcceptRA=no\nAddress=" + PlatformAddress + "/32\n", Mode: 0o644}
 	// The second unit removes the containers when it stops, so the order
 	// matters: Kubernetes would start them again.
 	r.Units = append(r.Units, Unit{Name: "ngfw-platform.service", Files: []string{PlatformFile}, Optional: true}, Unit{Name: "ngfw-containers.service", Optional: true})
+}
+
+// volumeControllers are for volumes as objects of Kubernetes. Only Velero uses those.
+const volumeControllers = "persistentvolume-binder-controller,persistentvolumeclaim-protection-controller,persistentvolume-protection-controller,"
+
+func k3sConfig(c model.Config) string {
+	if !model.BacksUpWorkloads(c) {
+		return k3s
+	}
+	return strings.Replace(k3s, "controllers=", "controllers="+volumeControllers, 1)
 }
 
 // The addresses are only used on the firewall itself. Nothing is reachable from

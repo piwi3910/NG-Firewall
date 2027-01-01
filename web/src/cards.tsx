@@ -17,6 +17,7 @@ import { Select } from "./picker";
 import type { Option } from "./making";
 import { ports } from "./objects";
 import { openAt } from "./policy";
+import { pageOfTunnel } from "./tunnels";
 import { PortIcon, portKinds } from "./ports";
 import type { components } from "./schema";
 import { enter, scope } from "./scope";
@@ -563,12 +564,13 @@ function InternetLines() {
 }
 
 function Peers() {
+  const c = useDraft().data?.config;
   const v = useVpn();
   const peers = (v.data ?? []).flatMap((t) => t.peers.map((p) => ({ ...p, interface: t.interface })));
   return (
     <Lines
       empty={why(v, v.data?.length ? "Nobody is set up for the VPN yet." : "No VPN is set up.")}
-      lines={peers.sort((a, b) => Number(b.connected) - Number(a.connected)).map((p) => ({ key: `${p.interface} ${p.name}`, to: "/vpn", main: p.user ?? p.name, about: `${p.interface}, ↓ ${bytes(p.rxBytes)} ↑ ${bytes(p.txBytes)}`, end: <Tag tone={p.connected ? "good" : "plain"}>{p.connected ? "connected" : "not connected"}</Tag> }))}
+      lines={peers.sort((a, b) => Number(b.connected) - Number(a.connected)).map((p) => ({ key: `${p.interface} ${p.name}`, to: pageOfTunnel(c, p.interface), main: p.user ?? p.name, about: `${p.interface}, ↓ ${bytes(p.rxBytes)} ↑ ${bytes(p.txBytes)}`, end: <Tag tone={p.connected ? "good" : "plain"}>{p.connected ? "connected" : "not connected"}</Tag> }))}
     />
   );
 }
@@ -735,7 +737,7 @@ function Sites() {
   for (const t of vpn) {
     const kind = { wireguard: "WireGuard", ipsec: "IPsec", tailscale: "Tailscale", cloudflared: "Cloudflare" }[t.type] ?? t.type;
     const on = t.peers.filter((p) => p.connected).length;
-    right.push({ key: `vpn ${t.interface}`, icon: t.type === "cloudflared" ? Cloud : t.peers.some((p) => p.user) ? Smartphone : Cable, label: t.interface, about: `${kind}, ${on} of ${t.peers.length} connected`, up: t.error ? false : t.peers.length ? on > 0 : undefined, to: "/vpn" });
+    right.push({ key: `vpn ${t.interface}`, icon: t.type === "cloudflared" ? Cloud : t.peers.some((p) => p.user) ? Smartphone : Cable, label: t.interface, about: `${kind}, ${on} of ${t.peers.length} connected`, up: t.error ? false : t.peers.length ? on > 0 : undefined, to: pageOfTunnel(c, t.interface) });
   }
   const box = Math.min(190, width * 0.3);
   const tall = Math.max(height, Math.max(left.length, right.length) * 50);
@@ -776,7 +778,7 @@ function Sites() {
           </svg>
           {left.map((n, i) => node(n, i, left.length, -1))}
           <div className="absolute grid w-[104px] -translate-1/2 justify-items-center text-center" style={{ left: "50%", top: tall / 2 + 8 }}>
-            <img src="/icon.svg" alt="" className="size-12" />
+            <img src="/logo.webp" alt="" className="size-20 max-w-none" />
             <span className="mt-0.5 max-w-full truncate text-xs font-semibold text-ink">{name}</span>
           </div>
           {right.map((n, i) => node(n, i, right.length, 1))}

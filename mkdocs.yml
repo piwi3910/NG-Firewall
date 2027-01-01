@@ -9,8 +9,8 @@ docs_dir: docs
 site_dir: build/docs
 theme:
   name: material
-  logo: images/icon.svg
-  favicon: images/icon.svg
+  logo: images/logo.webp
+  favicon: images/favicon.png
   # Loads no fonts from outside.
   font: false
   palette:
@@ -117,6 +117,7 @@ nav:
       - AI gateway: ai-gateway.md
       - Containers and apps: containers.md
       - Virtual machines: virtual-machines.md
+      - VM and pod backup: vm-backup.md
       - Kubernetes objects: kubernetes.md
   - Reference:
       - Settings: reference/settings.md

@@ -82,6 +82,7 @@ var operational = []command{
 		leaf("time-ranges", "When time ranges hold next, such as maintenance windows"),
 		leaf("internet-lines", "Speed, delay and outages of the internet connections"),
 		leaf("backups", "Copies of the configuration elsewhere"),
+		leaf("workload-backups", "Backups of containers and virtual machines"),
 		{word: "log", help: "Decisions of policies and alerts. Add follow to keep watching", next: []command{
 			leaf("follow", "Show new entries as they come"),
 			leaf("connection", "Every connection of the last while, also those that no policy logs. Needs reporting"),
@@ -196,7 +197,14 @@ var operational = []command{
 	{word: "backup", help: "Save the running configuration as a file", args: func(_ *CLI, ws []string) []Option {
 		return [][]Option{{{"<file>", "New file"}}, nil}[min(len(ws), 1)]
 	}},
+	{word: "workload-backup", help: "Back up containers and virtual machines now, or restore one", next: workloadBackupCommands},
 	{word: "sign-in", help: "Sign in with a service that the firewall uses", next: []command{
+		{word: "workload-backup", help: "The same, for backups of containers and virtual machines", args: func(c *CLI, ws []string) []Option {
+			if len(ws) == 0 {
+				return c.workloadEntries("destinations")
+			}
+			return nil
+		}},
 		{word: "backup", help: "Google Drive, OneDrive or Dropbox, for copies of the configuration. Opens with a browser on any device", args: func(c *CLI, ws []string) []Option {
 			if len(ws) == 0 {
 				return c.entryNames(schema.Root.ByJSON("backups"), c.tree())
@@ -343,6 +351,7 @@ var configuration = []command{
 		{word: "fix", help: "Make the proposed change", args: findingNames(func(f api.SecurityFinding) bool { return f.Fix != nil })},
 		{word: "accept", help: "Leave it as it is. A reason can follow", args: findingNames(func(api.SecurityFinding) bool { return true })},
 	}},
+	{word: "vpn-import", help: "Connect to an OpenVPN server with the .ovpn file it gave you", args: vpnImportArgs},
 	{word: "vpn-client", help: "Add a device to a VPN interface and show its settings", args: vpnClientArgs},
 	{word: "free-address", help: "Find the lowest free address, range or network in a subnet in IPAM", args: freeAddressArgs},
 	{word: "app", help: "Add, update or remove a ready-made app from the catalogue", next: appCommands},

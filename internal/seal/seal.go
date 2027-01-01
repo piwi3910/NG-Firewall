@@ -7,6 +7,7 @@ import (
 	"crypto/cipher"
 	"crypto/rand"
 	"encoding/base64"
+	"encoding/hex"
 	"errors"
 	"fmt"
 	"io/fs"
@@ -68,6 +69,13 @@ func FromPassword(password, salt string) (*Key, error) {
 		return nil, err
 	}
 	return newKey(k)
+}
+
+// Name makes a name that goes with a password. It takes as long to guess the password from
+// it as from something that was sealed with it.
+func Name(password, purpose string) (string, error) {
+	k, err := scrypt.Key([]byte(password), []byte("name for "+purpose), 1<<16, 8, 1, 32)
+	return hex.EncodeToString(k)[:min(12, 2*len(k))], err
 }
 
 // Seal encrypts s.
