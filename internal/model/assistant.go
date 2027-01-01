@@ -9,7 +9,8 @@ import (
 	"github.com/piwi3910/NG-Firewall/internal/api"
 )
 
-// AssistantDailyTokens is the limit when none is set.
+// AssistantDailyTokens is the limit when none is set, except for a program on
+// the own network, which costs nothing.
 const AssistantDailyTokens = 1_000_000
 
 var modelRE = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9._:/@+-]{0,199}$`)
@@ -18,6 +19,7 @@ var modelRE = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9._:/@+-]{0,199}$`)
 func ModelName(s string) bool { return modelRE.MatchString(s) }
 
 // Assistant returns the settings of the assistant, with defaults filled in.
+// Without DailyTokens there is no limit.
 func Assistant(c Config) api.Assistant {
 	var a api.Assistant
 	if c.Assistant != nil {
@@ -26,10 +28,22 @@ func Assistant(c Config) api.Assistant {
 	if a.Model == nil {
 		a.Model = Ptr("")
 	}
-	if a.DailyTokens == nil {
+	if a.DailyTokens == nil && !ownMachine(Str(a.Url)) {
 		a.DailyTokens = Ptr(AssistantDailyTokens)
 	}
 	return a
+}
+
+// ownMachine reports whether the address is of another machine on an own
+// network. The firewall itself does not count: its AI gateway can pass
+// questions on to services that cost money.
+func ownMachine(s string) bool {
+	u, err := url.Parse(s)
+	if err != nil {
+		return false
+	}
+	ip, err := netip.ParseAddr(u.Hostname())
+	return err == nil && ip.IsPrivate()
 }
 
 // ServiceBase returns the address of a service without the part that people

@@ -5988,7 +5988,7 @@ type Assistant struct {
 	// CheckHours Look for problems by itself every so many hours. Empty means only when asked
 	CheckHours *int `json:"checkHours,omitempty"`
 
-	// DailyTokens Stop for the day after this many tokens, which limits the cost. Empty means 1000000
+	// DailyTokens Stop for the day after this many tokens, which limits the cost. Empty means 1000000, or no limit for a service at a private IP address
 	DailyTokens *int `json:"dailyTokens,omitempty"`
 
 	// Enabled Use the assistant
@@ -6014,8 +6014,10 @@ type AssistantModels struct {
 // AssistantStatus defines model for AssistantStatus.
 type AssistantStatus struct {
 	Conversations []ConversationInfo `json:"conversations"`
-	DailyTokens   int                `json:"dailyTokens"`
-	Enabled       bool               `json:"enabled"`
+
+	// DailyTokens The limit for a day. Missing when there is none
+	DailyTokens *int `json:"dailyTokens,omitempty"`
+	Enabled     bool `json:"enabled"`
 
 	// LastCheck When the last regular check started
 	LastCheck   *time.Time `json:"lastCheck,omitempty"`
