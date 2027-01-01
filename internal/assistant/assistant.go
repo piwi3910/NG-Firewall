@@ -78,6 +78,7 @@ type conversation struct {
 	screen    string    // what was sent of it last
 	history   []message // only for the goroutine that answers
 	saved     []message // history as of the last complete step
+	complete  bool      // the answer is, and the file already says so
 	cancel    context.CancelFunc
 }
 
@@ -102,6 +103,9 @@ type Manager struct {
 
 	// files guards dir. Take it before mu, and never call the engine with it.
 	files sync.Mutex
+	// secrets are all that this process has seen, guarded by old.
+	old     sync.Mutex
+	secrets map[string]bool
 	// The engine calls Running while it is locked, so never call the engine
 	// while holding mu.
 	mu    sync.Mutex
@@ -115,7 +119,7 @@ type Manager struct {
 
 // New returns a manager that keeps its counters and conversations in dir.
 func New(dir string) *Manager {
-	m := &Manager{path: filepath.Join(dir, "assistant.json"), dir: filepath.Join(dir, "assistant"), wake: make(chan struct{}, 1)}
+	m := &Manager{path: filepath.Join(dir, "assistant.json"), dir: filepath.Join(dir, "assistant"), wake: make(chan struct{}, 1), secrets: map[string]bool{}}
 	m.logs = m.readLogs
 	if err := store.ReadJSON(m.path, &m.kept); err != nil {
 		m.kept = kept{}
@@ -419,7 +423,7 @@ func (m *Manager) ready() error {
 // mu.
 func (m *Manager) turn(c *conversation, text string, screen *api.Screen, done func(api.ConversationInfo, error)) {
 	ctx, cancel := context.WithCancel(m.ctx)
-	c.cancel, c.info.Busy = cancel, true
+	c.cancel, c.info.Busy, c.complete = cancel, true, false
 	shown := text
 	if text == checkQuestion {
 		shown = "Look for problems in the configuration and the logs."
@@ -438,15 +442,18 @@ func (m *Manager) turn(c *conversation, text string, screen *api.Screen, done fu
 			slog.Warn("the assistant stopped", "error", m.cleaner().clean(err.Error()))
 			c.add(api.ConversationEntryKindError, m.explain(err))
 		}
-		c.info.Busy = false
 		c.saved = slices.Clone(c.history)
-		info := c.describe()
-		ends := m.ctx.Err() != nil
-		m.mu.Unlock()
 		// When the service ends, the file tells that the answer is missing.
-		if !ends {
+		c.complete = m.ctx.Err() == nil
+		m.mu.Unlock()
+		// Save it before anybody sees that it is complete.
+		if c.complete {
 			m.keep(c)
 		}
+		m.mu.Lock()
+		c.info.Busy = false
+		info := c.describe()
+		m.mu.Unlock()
 		if done != nil && ctx.Err() == nil {
 			done(info, err)
 		}

@@ -74,7 +74,8 @@ func (m *Manager) load() {
 		c.saved = slices.Clone(c.history)
 		if c.info.Busy {
 			c.info.Busy = false
-			c.add(api.ConversationEntryKindError, "The firewall restarted before this answer was complete. Ask again to go on.")
+			last := c.entries[len(c.entries)-1].Time // a restart is no use of it
+			c.add(api.ConversationEntryKindError, "The firewall restarted before this answer was complete. Ask again to go on.").Time = last
 		}
 		m.all = append(m.all, c)
 	}
@@ -142,6 +143,7 @@ func (m *Manager) keep(c *conversation) {
 		return // deleted meanwhile
 	}
 	f := file{Info: c.info, Entries: slices.Clone(c.entries), Model: c.model, History: slices.Clone(c.saved)}
+	f.Info.Busy = f.Info.Busy && !c.complete
 	for _, p := range c.proposals {
 		f.Proposals = append(f.Proposals, fileProposal{p.Proposal, p.title})
 	}
@@ -218,15 +220,16 @@ func (f *file) clean(c cleaner) {
 		}
 		x.Calls = slices.Clone(x.Calls)
 		for j := range x.Calls {
-			x.Calls[j] = c.cleanJSON(x.Calls[j])
+			x.Calls[j] = c.cleanJSON(x.Calls[j], true)
 		}
-		x.Reasoning, x.ReasoningDetails = c.cleanJSON(x.Reasoning), c.cleanJSON(x.ReasoningDetails)
+		x.Reasoning, x.ReasoningDetails = c.cleanJSON(x.Reasoning, false), c.cleanJSON(x.ReasoningDetails, false)
 	}
 }
 
 // cleanJSON cleans the texts in b, also those in the arguments of a call, which
-// are JSON in a text. It keeps b as it is when there is nothing to replace.
-func (c cleaner) cleanJSON(b json.RawMessage) json.RawMessage {
+// are JSON in a text. Of a call it leaves the names alone that join it to its
+// function and its result. It keeps b as it is when there is nothing to replace.
+func (c cleaner) cleanJSON(b json.RawMessage, call bool) json.RawMessage {
 	if len(b) == 0 {
 		return b
 	}
@@ -240,8 +243,8 @@ func (c cleaner) cleanJSON(b json.RawMessage) json.RawMessage {
 	walk = func(v any) any {
 		switch v := v.(type) {
 		case string:
-			if t := strings.TrimSpace(v); strings.HasPrefix(t, "{") && json.Valid([]byte(t)) {
-				return string(c.cleanJSON(json.RawMessage(v)))
+			if t := strings.TrimSpace(v); (strings.HasPrefix(t, "{") || strings.HasPrefix(t, "[")) && json.Valid([]byte(t)) {
+				return string(c.cleanJSON(json.RawMessage(v), false))
 			}
 			return c.clean(v)
 		case []any:
@@ -250,8 +253,9 @@ func (c cleaner) cleanJSON(b json.RawMessage) json.RawMessage {
 			}
 		case map[string]any:
 			for k := range v {
-				// These join a call to its result and its function.
-				if k != "id" && k != "type" && k != "name" {
+				if s, ok := v[k].(string); ok && len(s) >= 3 && secretName.MatchString(k) {
+					v[k] = model.SecretMask
+				} else {
 					v[k] = walk(v[k])
 				}
 			}
@@ -259,7 +263,22 @@ func (c cleaner) cleanJSON(b json.RawMessage) json.RawMessage {
 		return v
 	}
 	before, _ := json.Marshal(v)
-	v = walk(v)
+	if x, ok := v.(map[string]any); ok && call {
+		id, kind := x["id"], x["type"]
+		f, _ := x["function"].(map[string]any)
+		name := f["name"]
+		walk(v)
+		for k, was := range map[string]any{"id": id, "type": kind} {
+			if was != nil {
+				x[k] = was
+			}
+		}
+		if name != nil {
+			f["name"] = name
+		}
+	} else {
+		v = walk(v)
+	}
 	after, err := json.Marshal(v)
 	if err != nil {
 		return nil

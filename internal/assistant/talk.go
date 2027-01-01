@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"maps"
 	"slices"
 	"strings"
 
@@ -142,5 +143,12 @@ func (m *Manager) step(c *conversation) {
 // cleaner knows the secrets of now, so one that changed during a conversation
 // is hidden too.
 func (m *Manager) cleaner() cleaner {
-	return newCleaner(m.engine.View(), m.engine.RawDraft())
+	found := secretsOf(m.engine.View(), m.engine.RawDraft())
+	m.old.Lock()
+	defer m.old.Unlock()
+	// One that was replaced since can still be in a conversation.
+	for _, s := range found {
+		m.secrets[s] = true
+	}
+	return hide(slices.Collect(maps.Keys(m.secrets)))
 }

@@ -799,14 +799,33 @@ func TestRestart(t *testing.T) {
 func TestRestartDuringAnAnswer(t *testing.T) {
 	m, e, _ := open(t, nil, "Done.")
 	id := ask(t, m, "Hello").Info.Id
-	onDisk(t, m, id, idle)
+	if b, err := os.ReadFile(m.file(id)); err != nil || !idle(string(b)) {
+		t.Errorf("people see an answer that is not on the disk: %v", err)
+	}
 	m.mu.Lock()
-	m.find(id).info.Busy = true
+	m.find(id).info.Busy, m.find(id).complete = true, false
 	m.mu.Unlock()
 	m.keep(m.find(id))
 	c, err := again(t, m, e).Get(id)
-	if err != nil || c.Info.Busy || c.Entries[len(c.Entries)-1].Kind != api.ConversationEntryKindError {
+	if err != nil || c.Info.Busy || c.Entries[len(c.Entries)-1].Kind != api.ConversationEntryKindError || !c.Entries[len(c.Entries)-1].Time.Equal(c.Entries[len(c.Entries)-2].Time) {
 		t.Errorf("%+v %v", c, err)
+	}
+}
+
+// A key that was replaced since stays hidden in what was said before.
+func TestReplacedKey(t *testing.T) {
+	m, e, _ := open(t, nil, "Done.")
+	id := ask(t, m, "What is "+pppPassword).Info.Id
+	if _, err := e.Change(t.Context(), "ann", "", 0, func(c *model.Config) error {
+		c.Interfaces[2].Password = model.Ptr("another-one")
+		return nil
+	}); err != nil {
+		t.Fatal(err)
+	}
+	m.keep(m.find(id))
+	var f file
+	if err := store.ReadJSON(m.file(id), &f); err != nil || strings.Contains(fmt.Sprint(f), pppPassword) {
+		t.Errorf("%+v %v", f, err)
 	}
 }
 
@@ -857,8 +876,9 @@ func TestCleanJSON(t *testing.T) {
 		`{"id":"ab","n":12345678901234567890,  "x":"y"}`:                                     `{"id":"ab","n":12345678901234567890,  "x":"y"}`,
 		`{"id":"c1","function":{"name":"f","arguments":"{\"t\":\"password: opensesame\"}"}}`: `{"function":{"arguments":"{\"t\":\"********\"}","name":"f"},"id":"c1"}`,
 		`["ab\"cd"]`: `["********"]`,
+		`{"id":"c1","function":{"name":"f","arguments":"{\"detail\":\"{\\\"password\\\":\\\"opensesame\\\"}\",\"name\":\"ab\\\"cd\"}"}}`: `{"function":{"arguments":"{\"detail\":\"{\\\"password\\\":\\\"********\\\"}\",\"name\":\"********\"}","name":"f"},"id":"c1"}`,
 	} {
-		if got := string(c.cleanJSON(json.RawMessage(in))); got != want {
+		if got := string(c.cleanJSON(json.RawMessage(in), true)); got != want {
 			t.Errorf("%s: %s", in, got)
 		}
 	}
