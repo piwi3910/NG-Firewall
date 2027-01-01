@@ -5,7 +5,7 @@ import { renderSVG } from "uqr";
 import type { components } from "../schema";
 import { type Config, type Problem, client, take, useAction, useDraft, useRights } from "../api";
 import { users } from "../objects";
-import { type Field, Input, type Item } from "../form";
+import { type Field, Input, type Item, useNaming } from "../form";
 import { Button, CopyButton, Dialog, Notice, Panel, when } from "../ui";
 
 type Schemas = components["schemas"];
@@ -76,13 +76,14 @@ function Scan({ made, expires, onClose }: { made: Schemas["VpnClient"]; expires?
 function AddPhone({ now, config, onClose }: { now: Schemas["PhoneVpn"]; config: Config; onClose: () => void }) {
   const [item, setItem] = useState<Item>({ name: "", who: "own", days: "3", reach: "internet", address: now.address ?? "" });
   const [end, setEnd] = useState<string>();
+  const naming = useNaming({ of: "vpnPeers", config, taken: config.interfaces.flatMap((i) => i.wireguard?.peers ?? []).map((x) => x.name) });
   const add = useAction((i: Item) => {
     const expires = guest(i) ? `${new Date(Date.now() + Number(i.days) * 86400000).toISOString().slice(0, 19)}Z` : undefined;
     setEnd(expires);
     return take(
       client.POST("/vpn/phones", {
         body: {
-          name: String(i.name).trim(),
+          name: naming.name(i),
           user: guest(i) ? undefined : (i.user as string) || undefined,
           expires,
           reach: guest(i) ? (i.reach as "home" | "internet") : "home",
@@ -105,9 +106,10 @@ function AddPhone({ now, config, onClose }: { now: Schemas["PhoneVpn"]; config: 
         {add.error && <Notice tone="bad">{[add.error.message, ...problems.map((p) => p.message)].join(". ")}</Notice>}
         {fields(now.zone ?? "")
           .filter((f) => f.show?.(item) ?? true)
-          .map((f) => (
-            <Input key={f.key} field={f} item={item} config={config} onChange={(v) => setItem({ ...item, [f.key]: v })} />
-          ))}
+          .map((f) => {
+            const input = (f: Field, shown: Item) => <Input key={f.key} field={f} item={shown} config={config} onChange={(v) => setItem({ ...item, [f.key]: v })} />;
+            return f.key === "name" ? naming.wrap(f, item, input) : input(f, item);
+          })}
         {now.warnings.map((w) => (
           <Notice key={w} tone="warn">
             {w}.
@@ -115,7 +117,7 @@ function AddPhone({ now, config, onClose }: { now: Schemas["PhoneVpn"]; config: 
         ))}
         <div className="flex justify-end gap-2 border-t border-line pt-5">
           <Button onClick={onClose}>Cancel</Button>
-          <Button look="main" type="submit" disabled={add.isPending || !item.name || !item.address}>
+          <Button look="main" type="submit" disabled={add.isPending || !naming.name(item) || !item.address}>
             Show the QR code
           </Button>
         </div>

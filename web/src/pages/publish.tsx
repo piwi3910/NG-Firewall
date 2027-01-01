@@ -108,6 +108,7 @@ export function ServerPools() {
             { key: "disabled", label: "Off", type: "check" },
           ],
           fresh: { name: "", address: "", port: 80 },
+          entry: "server",
           help: "An address, a host name or an address object. A backup is only used when all others are down",
         },
         {

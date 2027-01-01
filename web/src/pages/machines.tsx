@@ -6,7 +6,7 @@ import { State } from "../feature";
 import type { Field } from "../form";
 import { making } from "../making";
 import { ofInterface } from "../networks";
-import { fixedObjects } from "../objects";
+import { fixedObjects, ports } from "../objects";
 import { MachineScreen } from "../screen";
 import { live as onFirewall, scope } from "../scope";
 import { bytes, Button, Dialog, Notice, Tag } from "../ui";
@@ -80,7 +80,7 @@ export function VirtualMachines() {
           key: "interface",
           label: "Bridge",
           type: "choice",
-          options: making((c) => c.interfaces.filter((i) => i.type === "bridge" && i.mode === "static").map((i) => ({ value: i.name })), { kind: "interfaces", with: { type: "bridge", mode: "static" } }),
+          options: making((c) => ports(c, c.interfaces.filter((i) => i.type === "bridge" && i.mode === "static")), { kind: "interfaces", with: { type: "bridge", mode: "static" } }),
           help: "A bridge with a fixed address. One without members keeps the machine apart from your other devices",
         },
         { key: "address", label: "Address", net: { from: ofInterface, free: true, only: "ipv4" }, options: fixedObjects, placeholder: "192.168.50.10", help: "auto takes a free one in the network of the bridge" },
@@ -94,7 +94,7 @@ export function VirtualMachines() {
         { key: "sshKeys", label: "SSH keys of the first user", type: "paragraphs", more: true, placeholder: "ssh-ed25519 AAAA… me", help: "Public keys, one on each line" },
         { key: "setup", label: "Setup at the first start", type: "file", more: true, help: "A script that starts with #!, or settings that start with #cloud-config" },
         {
-          key: "disks", label: "More disks", type: "items", more: true, fresh: { name: "", sizeGb: 20 },
+          key: "disks", label: "More disks", type: "items", more: true, fresh: { name: "", sizeGb: 20 }, entry: "disk",
           fields: [{ key: "name", label: "Name", placeholder: "data" }, sizeField],
         },
         {

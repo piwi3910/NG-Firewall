@@ -42,8 +42,11 @@ export type Kind = keyof typeof nouns;
 
 /** with holds what the new entry must have to fit, such as the type of an object. */
 export type Make = { kind: Kind; with?: Item };
-/** group is a heading in the menu. find is what a search looks at, if not the value and the label. */
-export type Option = { value: string; label?: string; group?: string; find?: string };
+/**
+ * group is a heading in the menu. find is what a search looks at, if not the value and the label.
+ * port names the interface that the entry is or uses, in zone. The menu then shows both, and whether it is connected.
+ */
+export type Option = { value: string; label?: string; group?: string; find?: string; port?: string; zone?: string };
 /** around is the entry that holds a list of entries, in a field of one of those. */
 export type Options = ((config: Config, item: Item, around: Item) => Option[]) & { makes?: Make[] };
 

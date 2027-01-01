@@ -6,6 +6,7 @@ import { type Config, drop, samePath, useDraft, textOf, useEdit, useReferences, 
 import { Replaced, useGlobal } from "./central";
 import { Editor, type Field, type Item } from "./form";
 import { Making, type Place, Places } from "./making";
+import { Select } from "./picker";
 import { Button, Cell, Dialog, IconButton, Notice, PageHead, Panel, Table, Tag } from "./ui";
 import { live } from "./scope";
 
@@ -170,6 +171,7 @@ export function CollectionPage({ name, title, about, noun, keyField = "name", or
         initial={convert.in({ ...fresh(), ...making.with })}
         config={config}
         keyField={keyField}
+        of={name}
         taken={items.map((x) => String(x[keyField]))}
         onClose={() => making.onDone()}
         onSave={async (item) => {
@@ -299,7 +301,7 @@ export function CollectionPage({ name, title, about, noun, keyField = "name", or
       {leaving && <Removal collection={name} name={leaving} noun={noun} onClose={() => setLeaving("")} onRemove={() => remove(leaving)} />}
       {open && open.at < 0 && adder && adder({ config, onClose: () => setOpen(null), onDone: () => setOpen(null) })}
       {open && open.at < 0 && !adder && (
-        <Editor title={`Add ${noun}`} fields={fields} initial={convert.in(open.item)} config={config} problems={problems} keyField={keyField} taken={items.map((x) => String(x[keyField]))} onClose={() => setOpen(null)} onSave={(edited) => change((l) => void l.push(convert.out(edited)))}>
+        <Editor title={`Add ${noun}`} fields={fields} initial={convert.in(open.item)} config={config} problems={problems} keyField={keyField} of={name} taken={items.map((x) => String(x[keyField]))} onClose={() => setOpen(null)} onSave={(edited) => change((l) => void l.push(convert.out(edited)))}>
           {note?.(open.item)}
         </Editor>
       )}
@@ -394,7 +396,7 @@ function Visit({ place, path, onDone }: { place: Place; path: string[]; onDone: 
     if (!field) return;
     field.closest("details")?.setAttribute("open", "");
     field.scrollIntoView({ block: "nearest" });
-    field.querySelector<HTMLElement>("select, input, textarea, [aria-haspopup]")?.focus();
+    field.querySelector<HTMLElement>("input, textarea, [aria-haspopup]")?.focus();
   }, []);
   return createPortal(
     // Events pass from here to the form around it, which must not take them for its own.
@@ -563,12 +565,7 @@ export function Removal({ collection, name, noun, onRemove, onReplaced, onClose 
       {left.length > 0 && others.length > 0 && (
         <label className="mt-4 block text-sm">
           <span className="mb-2 block font-medium text-ink-2">Use instead</span>
-          <select className="field" value={other} onChange={(e) => setOther(e.target.value)}>
-            <option value="">Nothing. I change these settings myself before I commit</option>
-            {others.map((n) => (
-              <option key={n}>{n}</option>
-            ))}
-          </select>
+          <Select value={other} onChange={setOther} options={[{ value: "", label: "Nothing. I change these settings myself before I commit" }, ...others.map((n) => ({ value: n }))]} />
         </label>
       )}
       <div className="mt-5 flex justify-end gap-2 border-t border-line pt-5">

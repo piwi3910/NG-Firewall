@@ -1,6 +1,9 @@
 import { useQuery } from "@tanstack/react-query";
 import { ChevronDown, ListFilter, Plus, X } from "lucide-react";
 import { Fragment, type ReactNode, useEffect, useLayoutEffect, useRef, useState } from "react";
+import { useDraft } from "./api";
+import { zoneOf } from "./objects";
+import { PortState } from "./picker";
 import { both, grouped, groups, part, values, withValues } from "./search";
 import { Check, Choice } from "./ui";
 
@@ -35,6 +38,7 @@ function useGroup(f: Filters, n?: number) {
 
 /** The values of a field to choose from, with how often each is there. */
 function Values({ f, field, group, change }: { f: Filters; field: FilterField; group: string[]; change: (to: string[]) => void }) {
+  const config = useDraft().data?.config;
   const only = values(group, field.field, false);
   const out = values(group, field.field, true);
   const [not, setNot] = useState(only.length === 0 && out.length > 0);
@@ -97,6 +101,7 @@ function Values({ f, field, group, change }: { f: Filters; field: FilterField; g
             <Check className="min-w-0 flex-1 [&>span:last-child]:truncate" checked={chosen.includes(v.value)} onChange={() => flip(v.value)}>
               {shown(field, v.value, v.label)}
             </Check>
+            {field.field === "interface" && config && <PortState of={{ value: v.value, port: v.value, zone: zoneOf(config, v.value) }} brief />}
             {v.count > 0 && <span className="text-xs text-soft tabular-nums">{v.count.toLocaleString()}</span>}
           </li>
         ))}
@@ -132,7 +137,7 @@ function FilterButton({ f, field, fields, n, label, className, onDone, children 
   }, [open, picked]);
   useEffect(() => {
     if (!open) return;
-    const away = (e: Event) => !box.current?.contains(e.target as Node) && box.current?.hidePopover();
+    const away = (e: Event) => !(e.target instanceof Node && box.current?.contains(e.target)) && box.current?.hidePopover();
     window.addEventListener("scroll", away, true);
     window.addEventListener("resize", away);
     return () => {

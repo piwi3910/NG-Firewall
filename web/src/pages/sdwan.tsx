@@ -13,14 +13,15 @@ import { Button, Cell, IconButton, Notice, PageHead, Panel, Table, Tag } from ".
 import { descriptionField, nameField, names } from "./collections";
 import { mono } from "./live";
 import { ofInterface } from "../networks";
-import { fixedObjects } from "../objects";
+import { fixedObjects, zoneOf } from "../objects";
 import { serviceOptions } from "../services";
 
 type Status = components["schemas"]["SdwanStatus"];
 type Measure = components["schemas"]["SdwanMeasure"];
 
-const of = (list: "lines" | "qualities" | "sites") => (c: Config) => (c.sdwan?.[list] ?? []).map((i) => ({ value: i.name }));
-export const sdwanLines = making(of("lines"), "sdwan.lines");
+const of = (list: "qualities" | "sites") => (c: Config) => (c.sdwan?.[list] ?? []).map((i) => ({ value: i.name }));
+/** A line shows the state of its interface. */
+export const sdwanLines = making((c) => (c.sdwan?.lines ?? []).map((l) => ({ value: l.name, port: l.interface, zone: zoneOf(c, l.interface) })), "sdwan.lines");
 export const sdwanQualities = making(of("qualities"), "sdwan.qualities");
 export const sdwanHubs = (c: Config) => (c.sdwan?.sites ?? []).filter((s) => s.hub && s.name !== c.sdwan?.name).map((s) => ({ value: s.name }));
 
@@ -192,6 +193,7 @@ export function Sdwan() {
             initial={{ name: "" }}
             config={config}
             keyField="name"
+            of={`sdwan.${wanted.key}`}
             taken={itemsOf(wanted).map((x) => String(x.name))}
             onClose={() => asked.onDone()}
             onSave={async (item) => {
@@ -231,6 +233,7 @@ export function Sdwan() {
           problems={problems}
           path={open.list ? (open.old === undefined ? [] : ["sdwan", open.list.key, open.old]) : open.acceleration ? ["sdwan", "acceleration"] : ["sdwan"]}
           keyField={open.list && "name"}
+          of={open.list && `sdwan.${open.list.key}`}
           taken={open.list && itemsOf(open.list).map((x) => String(x.name)).filter((k) => k !== open.old)}
           onClose={close}
           onDelete={asked && open.list ? () => setLeaving({ list: open.list!, name: open.old! }) : undefined}

@@ -7,6 +7,7 @@ import { type Config, client, drop, samePath, take, textOf, useDraft, useEdit, u
 import { Replaced, useGlobal } from "../central";
 import { CollectionPage, Handle, Removal, Words } from "../collection";
 import { Editor, type Field, type Item } from "../form";
+import { Select } from "../picker";
 import { bandwidths, ipsField, keywordField, openAt, PolicyDialog, prefer, QuickEdit, senderFields, type Spot, wayOutFields } from "../policy";
 import { live as onFirewall, scope } from "../scope";
 import { Making, making } from "../making";
@@ -724,23 +725,8 @@ export function Policies() {
             { value: "order", label: "In order" },
           ]}
         />
-        <select aria-label="From zone" className="field w-auto!" value={zones.from} onChange={(e) => setZones({ ...zones, from: e.target.value })}>
-          <option value="">From any zone</option>
-          {config.zones.map((z) => (
-            <option key={z.name} value={z.name}>
-              From {z.name}
-            </option>
-          ))}
-        </select>
-        <select aria-label="To zone" className="field w-auto!" value={zones.to} onChange={(e) => setZones({ ...zones, to: e.target.value })}>
-          <option value="">To any zone</option>
-          {config.zones.map((z) => (
-            <option key={z.name} value={z.name}>
-              To {z.name}
-            </option>
-          ))}
-          <option value="firewall">To this firewall</option>
-        </select>
+        <Select label="From zone" className="w-auto!" value={zones.from} onChange={(from) => setZones({ ...zones, from })} options={[{ value: "", label: "From any zone" }, ...config.zones.map((z) => ({ value: z.name, label: `From ${z.name}` }))]} />
+        <Select label="To zone" className="w-auto!" value={zones.to} onChange={(to) => setZones({ ...zones, to })} options={[{ value: "", label: "To any zone" }, ...config.zones.map((z) => ({ value: z.name, label: `To ${z.name}` })), { value: "firewall", label: "To this firewall" }]} />
         <input aria-label="Search policies" type="search" className="field min-w-48 flex-1" placeholder="Name, address, server, check" value={search} onChange={(e) => setSearch(e.target.value)} />
       </div>
       <Panel>
@@ -915,6 +901,7 @@ export function Policies() {
           problems={problems}
           path={newStandard ? [] : ["standards", String(standard.name)]}
           keyField="name"
+          of="standards"
           taken={(config.standards ?? []).filter((s) => s.name !== standard.name).map((s) => s.name)}
           onClose={() => setStandard(null)}
           onSave={(item) =>

@@ -4,7 +4,8 @@ import { formatIp, hostPart, inNetwork, parseIp, usable, withHost } from "./addr
 import type { Config } from "./api";
 import type { Option } from "./making";
 import { type Net, networkName, usersOf, useWords, type Wants } from "./networks";
-import { Suggest } from "./picker";
+import { zoneOf } from "./objects";
+import { Select, Suggest } from "./picker";
 
 /**
  * An input for an address. Where the network is known, its part of the address
@@ -57,18 +58,21 @@ export function AddressInput({ wants, networks, bound, options, value, onChange,
     <>
       <div data-box className={networks.length ? "field-several flex-nowrap! gap-0!" : undefined} data-invalid={rest["aria-invalid"] || undefined}>
         {menu ? (
-          <span className="relative flex shrink-0 items-center gap-1 self-stretch rounded-sm pl-1.5 font-mono text-sm text-soft focus-within:bg-hover focus-within:text-ink hover:text-ink">
-            {shown?.range.fixed ?? <span className="sr-only">Any</span>}
-            <ChevronDown size={14} aria-hidden />
-            <select aria-label="Network" title="Choose the network" disabled={rest.disabled} className="absolute inset-0 w-full cursor-pointer opacity-0" value={shown?.prefix ?? ""} onChange={(e) => choose(e.target.value)}>
-              <option value="">{wants.free ? "Type the whole address" : "Any address or name"}</option>
-              {networks.map((n) => (
-                <option key={`${n.prefix} ${n.interface}`} value={n.prefix}>
-                  {n.prefix} {networkName(n)}
-                </option>
-              ))}
-            </select>
-          </span>
+          <Select
+            label="Network"
+            title="Choose the network"
+            disabled={rest.disabled}
+            className="flex shrink-0 items-center gap-1 self-stretch rounded-sm pl-1.5 font-mono text-sm text-soft hover:text-ink focus:bg-hover focus:text-ink"
+            value={shown?.prefix ?? ""}
+            onChange={choose}
+            options={[{ value: "", label: wants.free ? "Type the whole address" : "Any address or name" }, ...networks.map((n) => ({ value: n.prefix, label: `${n.prefix}  ${networkName(n)}`, port: n.interface, zone: n.interface && zoneOf(config, n.interface) }))]}
+            trigger={
+              <>
+                {shown?.range.fixed ?? <span className="sr-only">Any</span>}
+                <ChevronDown size={14} aria-hidden />
+              </>
+            }
+          />
         ) : (
           shown && <span className="shrink-0 pl-1.5 font-mono text-sm text-soft">{shown.range.fixed}</span>
         )}

@@ -2,6 +2,7 @@ import { useQuery } from "@tanstack/react-query";
 import { useState } from "react";
 import { Link, useNavigate } from "react-router";
 import { client, type Config, type Event, take, useAction, useDraft } from "./api";
+import { Select } from "./picker";
 import { Button, Choice, Dialog, Notice } from "./ui";
 
 /** Traffic that somebody saw, from which a policy can be made. */
@@ -103,12 +104,7 @@ export function RuleDialog({ seen, onClose }: { seen: Seen; onClose: () => void 
   const zone = (label: string, value: string, set: (v: string) => void, all: string[]) => (
     <label className="block min-w-0 text-sm">
       <span className="mb-1.5 block font-medium">{label}</span>
-      <select className="field" value={value} onChange={(e) => set(e.target.value)}>
-        {!value && <option value="">Choose a zone</option>}
-        {[...new Set([value, ...all])].filter(Boolean).map((z) => (
-          <option key={z}>{z}</option>
-        ))}
-      </select>
+      <Select value={value} onChange={set} options={[...new Set([value, ...all])].filter(Boolean).map((z) => ({ value: z }))} />
     </label>
   );
   const names = config?.zones.map((z) => z.name) ?? [];
@@ -148,16 +144,16 @@ export function RuleDialog({ seen, onClose }: { seen: Seen; onClose: () => void 
         )}
         <label className="block text-sm">
           <span className="mb-1.5 block font-medium">{seen.incoming ? "To whom" : "For whom"}</span>
-          <select className="field" value={who} onChange={(e) => setWho(e.target.value)}>
-            {seen.device && <option value="device">Only {seen.deviceName ? `${seen.deviceName} (${seen.device})` : seen.device}</option>}
-            {seen.user && <option value="user">All devices of {seen.user}</option>}
-            <option value="">Everyone in {(seen.incoming ? to : from) || "the zone"}</option>
-            {!seen.device && list("device").map((d) => (
-              <option key={d.key} value={`=${d.key}`}>
-                Only {d.label ? `${d.label} (${d.key})` : d.key}
-              </option>
-            ))}
-          </select>
+          <Select
+            value={who}
+            onChange={setWho}
+            options={[
+              ...(seen.device ? [{ value: "device", label: `Only ${seen.deviceName ? `${seen.deviceName} (${seen.device})` : seen.device}` }] : []),
+              ...(seen.user ? [{ value: "user", label: `All devices of ${seen.user}` }] : []),
+              { value: "", label: `Everyone in ${(seen.incoming ? to : from) || "the zone"}` },
+              ...(seen.device ? [] : list("device").map((d) => ({ value: `=${d.key}`, label: `Only ${d.label ? `${d.label} (${d.key})` : d.key}` }))),
+            ]}
+          />
         </label>
         <div className="grid grid-cols-2 gap-3">
           {zone("From", from, (v) => setZones({ ...zones, from: v }), names)}

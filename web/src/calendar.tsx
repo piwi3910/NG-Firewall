@@ -1,5 +1,6 @@
 import { ChevronLeft, ChevronRight, X } from "lucide-react";
 import { type ReactNode, useRef, useState } from "react";
+import { Select } from "./picker";
 import { ahead, big, date, dayOf, iso, later, months, type Period, short, starts, today, week, weeks, words } from "./times";
 import { Button, IconButton } from "./ui";
 
@@ -119,19 +120,16 @@ export function Times({ value, onChange, zone }: { value: Period[]; onChange: (v
               <div className="flex flex-wrap items-end gap-2">
                 <label className="min-w-full flex-[2] text-xs text-soft sm:min-w-48">
                   Repeats
-                  <select
-                    className="field mt-1"
+                  <Select
+                    className="mt-1"
                     value={kind}
-                    onChange={(e) => {
+                    options={Object.entries(kinds).map(([k, v]) => ({ value: k, label: v.label }))}
+                    onChange={(k) => {
                       const { days: _d, weeks: _w, monthDays: _m, months: _o, dates: _t, ...rest } = p;
                       setUsed(i);
-                      change(i, { ...rest, ...kinds[e.target.value as Kind].fresh });
+                      change(i, { ...rest, ...kinds[k as Kind].fresh });
                     }}
-                  >
-                    {Object.entries(kinds).map(([k, v]) => (
-                      <option key={k} value={k}>{v.label}</option>
-                    ))}
-                  </select>
+                  />
                 </label>
                 {text("From", "start", "00:00")}
                 {text("Until", "end", "24:00")}

@@ -7,7 +7,8 @@ import { samePath } from "./api";
 import { AddressInput } from "./address";
 import { type Make, Makers, Making, nouns, type Option, type Options } from "./making";
 import { offers, useNetworks, type Wants } from "./networks";
-import { many, Picker, Suggest } from "./picker";
+import { Picker, PortState, Suggest } from "./picker";
+import { propose } from "./propose";
 import { scope } from "./scope";
 import { Button, Check, Dialog, IconButton, Notice } from "./ui";
 
@@ -72,34 +73,12 @@ export type Field = {
   fields?: Field[];
   /** A new entry, for type items. */
   fresh?: Item;
+  /** For type items: new entries get this and a number as their name. */
+  entry?: string;
 };
 
 export const choices = (...values: string[]) => () => values.map((value) => ({ value }));
 
-/** The value of the entries in a menu that add something, followed by which. */
-const add = "\n";
-
-const Additions = ({ makes }: { makes: Make[] }) =>
-  makes.length > 0 && (
-    <>
-      <hr />
-      {makes.map((m, i) => (
-        <option key={m.kind} value={add + i}>
-          New {nouns[m.kind]}…
-        </option>
-      ))}
-    </>
-  );
-
-/** The entries of a short menu. */
-const Entries = ({ of }: { of: Option[] }) =>
-  of.map((o) => (
-    <option key={o.value} value={o.value}>
-      {o.label ?? o.value}
-    </option>
-  ));
-
-const long = (options: Option[]) => options.length > many || options.some((o) => o.group);
 const additions = (makes: Make[], onMake: (m: Make) => void) => makes.map((m) => ({ label: `New ${nouns[m.kind]}…`, onPick: () => onMake(m) }));
 
 /** The dialog of another page on top of this one, to add what a menu lacks. */
@@ -130,6 +109,7 @@ function List({ field, value, onChange, options, id, invalid, disabled, makes, o
           {value.map((v) => (
             <li key={v} className="my-1.5 flex min-w-0 items-center rounded-sm bg-hover pl-2 font-mono text-sm">
               <span className="min-w-0 break-all">{v}</span>
+              <PortState of={options.find((o) => o.value === v)} brief />
               <button type="button" aria-label={`Remove ${v}`} className="shrink-0 rounded-sm p-1 text-soft hover:text-bad" onClick={() => onChange(value.filter((x) => x !== v))}>
                 <X size={14} />
               </button>
@@ -137,14 +117,8 @@ function List({ field, value, onChange, options, id, invalid, disabled, makes, o
           ))}
         </ul>
       )}
-      {field.only && long(options) ? (
-        <Picker id={id} invalid={invalid} disabled={disabled} several value={value} options={options} text={value.length === 0 && field.any ? field.any : "Add…"} onPick={(v) => onChange(value.includes(v) ? value.filter((x) => x !== v) : [...value, v])} more={additions(makes, onMake)} />
-      ) : field.only ? (
-        <select id={id} aria-invalid={invalid} className="field" value="" disabled={disabled || left.length + makes.length === 0} onChange={(e) => (e.target.value.startsWith(add) ? onMake(makes[Number(e.target.value.slice(1))]!) : onChange([...value, e.target.value]))}>
-          <option value="">{value.length === 0 && field.any ? field.any : left.length + makes.length ? "Add…" : options.length ? "Nothing left to add" : "There is nothing to choose yet"}</option>
-          <Entries of={left} />
-          <Additions makes={makes} />
-        </select>
+      {field.only ? (
+        <Picker id={id} invalid={invalid} disabled={disabled || options.length + makes.length === 0} several value={value} options={options} text={value.length === 0 && field.any ? field.any : options.length + makes.length ? "Add…" : "There is nothing to choose yet"} onPick={(v) => onChange(value.includes(v) ? value.filter((x) => x !== v) : [...value, v])} more={additions(makes, onMake)} />
       ) : (
         <Suggest
           id={id}
@@ -172,6 +146,12 @@ function List({ field, value, onChange, options, id, invalid, disabled, makes, o
   );
 }
 
+const next = (base: string, of: Item[]) => {
+  let n = 1;
+  while (of.some((x) => x.name === `${base}${n}`)) n++;
+  return `${base}${n}`;
+};
+
 function Items({ field, value, onChange, config }: { field: Field; value: Item[]; onChange: (v: Item[]) => void; config: Config }) {
   const around = useContext(Around);
   const many = (field.fields?.length ?? 0) > 3; // needs two lines for each entry
@@ -198,7 +178,7 @@ function Items({ field, value, onChange, config }: { field: Field; value: Item[]
           </IconButton>
         </div>
       ))}
-      <Button onClick={() => onChange([...value, field.fresh ?? Object.fromEntries((field.fields ?? []).map((f) => [f.key, f.type === "list" ? [] : f.type === "check" ? undefined : ""]))])}>Add</Button>
+      <Button onClick={() => onChange([...value, field.entry ? { ...field.fresh, name: next(field.entry, value) } : field.fresh ?? Object.fromEntries((field.fields ?? []).map((f) => [f.key, f.type === "list" ? [] : f.type === "check" ? undefined : ""]))])}>Add</Button>
     </div>
   );
 }
@@ -243,11 +223,16 @@ export function Input({ field: given, item, config, onChange, problems = [], dis
         <label htmlFor={id} className="mb-2 block text-sm font-medium text-ink-2">
           {field.label}
         </label>
-        <select {...common} value={typeof value === "boolean" ? String(value) : ""} onChange={(e) => onChange(e.target.value === "" ? undefined : e.target.value === "true")}>
-          <option value="">As each firewall has it</option>
-          <option value="true">On</option>
-          <option value="false">Off</option>
-        </select>
+        <Picker
+          id={id}
+          disabled={disabled}
+          invalid={invalid}
+          help={`${id}-help`}
+          value={[typeof value === "boolean" ? String(value) : ""]}
+          options={[{ value: "" }, { value: "true", label: "On" }, { value: "false", label: "Off" }].map((o) => ({ label: "As each firewall has it", ...o }))}
+          text={value === true ? "On" : value === false ? "Off" : "As each firewall has it"}
+          onPick={(v) => onChange(v === "" ? undefined : v === "true")}
+        />
         {help}
       </div>
     );
@@ -268,18 +253,8 @@ export function Input({ field: given, item, config, onChange, problems = [], dis
       const choose = (v: string) => onChange(field.number && v ? Number(v) : v || (field.none ? undefined : ""));
       const chosen = value === undefined || value === null ? "" : String(value);
       const empty = field.none ? (scope.kind === "shared" && !entry ? `As each firewall has it. Without a choice there: ${field.none}` : field.none) : "Choose…";
-      if (long(options)) {
-        const all = field.none ? [{ value: "", label: empty }, ...options] : options;
-        input = <Picker id={id} invalid={invalid} disabled={disabled} help={`${id}-help`} value={[chosen]} options={all} text={options.find((o) => o.value === chosen)?.label ?? (chosen || empty)} onPick={choose} more={additions(makes, setMaking)} />;
-        break;
-      }
-      input = (
-        <select {...common} value={chosen} onChange={(e) => (e.target.value.startsWith(add) ? setMaking(makes[Number(e.target.value.slice(1))]!) : choose(e.target.value))}>
-          {(field.none || !value) && <option value="">{empty}</option>}
-          <Entries of={options} />
-          <Additions makes={makes} />
-        </select>
-      );
+      const all = field.none ? [{ value: "", label: empty }, ...options] : options;
+      input = <Picker id={id} invalid={invalid} disabled={disabled} help={`${id}-help`} value={[chosen]} options={all} text={options.find((o) => o.value === chosen)?.label ?? (chosen || empty)} onPick={choose} more={additions(makes, setMaking)} />;
       break;
     }
     case "list":
@@ -422,8 +397,62 @@ const given = (v: unknown) => (Array.isArray(v) ? v.length > 0 : v !== undefined
 
 export const same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b);
 
+const nameHelp = "Follows what you choose here, until you type a name of your own";
+
+/**
+ * The name of a new entry. Until somebody types one, it says what the entry does, see
+ * propose.ts. An entry without a name in item is one that still has the suggestion.
+ */
+export function useNaming({ of, key = "name", config, taken, options }: {
+  /** The list it is for, or nothing for an entry that has its name already. */
+  of?: string;
+  key?: string;
+  config: Config;
+  taken?: string[];
+  /** Names that the system gives. Then it is one of these. */
+  options?: Options;
+}) {
+  // While somebody empties the input to type another name, the suggestion must not come back into it.
+  const [emptied, setEmptied] = useState(false);
+  const entered = useRef(false);
+  const suggest = (item: Item): string => {
+    if (!of) return "";
+    const found = options?.(config, item, {}) ?? [];
+    return found.length ? (found.find((o) => !taken?.includes(o.value))?.value ?? "") : propose(of, item, config, taken);
+  };
+  const typed = (item: Item) => String(item[key] ?? "").trim();
+  return {
+    /** What to save. */
+    name: (item: Item) => typed(item) || suggest(item),
+    /** The input for the name. input makes it from a field and the entry. */
+    wrap: (field: Field, item: Item, input: (f: Field, item: Item) => ReactNode) => {
+      if (!of) return input(field, item);
+      const suggestion = typed(item) ? "" : suggest(item);
+      return (
+        <div
+          key={field.key}
+          className="min-w-0"
+          onFocus={(e) => {
+            entered.current = true;
+            if (suggestion && e.target instanceof HTMLInputElement) e.target.select();
+          }}
+          onClick={(e) => {
+            // The first click takes all of a suggestion, to type over it. The next one places the cursor.
+            if (entered.current && suggestion && e.target instanceof HTMLInputElement) e.target.select();
+            entered.current = false;
+          }}
+          onChange={(e) => setEmptied((e.target as unknown as HTMLInputElement).value === "")}
+          onBlur={() => setEmptied(false)}
+        >
+          {input({ ...field, placeholder: suggestion || field.placeholder, help: [field.help, nameHelp].filter(Boolean).join(". ") }, emptied || !suggestion ? item : { ...item, [key]: suggestion })}
+        </div>
+      );
+    },
+  };
+}
+
 /** Edits one entry in a dialog. onSave returns a promise that rejects when the draft was not stored. */
-export function Editor({ title, fields, initial, stored, config, problems = [], path = [], keyField, taken, onSave, onDelete, onClose, children }: {
+export function Editor({ title, fields, initial, stored, config, problems = [], path = [], keyField, of, taken, onSave, onDelete, onClose, children }: {
   title: string;
   fields: Field[];
   initial: Item;
@@ -433,6 +462,8 @@ export function Editor({ title, fields, initial, stored, config, problems = [], 
   problems?: Problem[];
   path?: string[];
   keyField?: string;
+  /** The list that the entry is in, such as "sdwan.lines". A new entry then gets a name that fits it. */
+  of?: string;
   taken?: string[];
   onSave: (item: Item) => Promise<unknown>;
   /** Shows a button that deletes the entry. When it returns a promise that rejects, the dialog says why. */
@@ -462,15 +493,18 @@ export function Editor({ title, fields, initial, stored, config, problems = [], 
   const [error, setError] = useState("");
   const [saving, setSaving] = useState(false);
   const shown = fields.filter((f) => f.show?.(item) ?? true);
+  /** Without what the chosen type does not use. */
+  const keep = (item: Item): Item => Object.fromEntries(Object.entries(item).filter(([k, v]) => v !== undefined && (shown.some((f) => f.key === k) || !fields.some((f) => f.key === k))));
+  const keyed = keyField ? fields.find((f) => f.key === keyField) : undefined;
+  const naming = useNaming({ of: keyed && !initial[keyed.key] ? of : undefined, key: keyField, config, taken, options: keyed?.options });
   const save = async () => {
     // A list takes the typed value when it loses the focus.
     (document.activeElement as HTMLElement | null)?.blur();
     const item = latest.current;
-    const key = keyField ? String(item[keyField] ?? "").trim() : "";
+    const kept = keep(item);
+    const key = keyField ? naming.name(kept) : "";
     if (keyField && !key) return setError(`Enter: ${fields.find((f) => f.key === keyField)?.label.toLowerCase()}`);
     if (taken?.includes(key)) return setError(`${key} already exists`);
-    // Leave out what the chosen type does not use.
-    const kept = Object.fromEntries(Object.entries(item).filter(([k, v]) => v !== undefined && (shown.some((f) => f.key === k) || !fields.some((f) => f.key === k))));
     // The same for the values of a list that has several inputs.
     for (const f of fields.filter((f) => f.part && !shown.includes(f) && kept[f.key])) kept[f.key] = (kept[f.key] as string[]).filter((v) => !f.part!(v, config));
     for (const f of shown) if (f.part && !given(kept[f.key])) delete kept[f.key];
@@ -506,7 +540,8 @@ export function Editor({ title, fields, initial, stored, config, problems = [], 
   const problemsOf = (f: Field) => (path.length ? problems.filter((p) => samePath(p.path, [...path, ...(f.path ?? f.key.split("."))]) && about(f, p.message)).map((p) => p.message) : []);
   // They are about the draft, so not about a value that is not saved yet.
   const changed = (f: Field) => touched.current.has(f.key) && !same(item[f.key], before.current[f.key]);
-  const input = (f: Field) => (
+  const input = (f: Field) => (f === keyed ? naming.wrap(f, keep(item), entry) : entry(f, item));
+  const entry = (f: Field, item: Item) => (
     <div key={`${f.key} ${f.label}`} data-field={f.key} className={f.type === "items" || f.type === "own" || f.type === "paragraphs" ? "col-span-full" : "min-w-0"}>
       <Input
         field={f}
