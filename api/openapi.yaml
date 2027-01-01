@@ -6192,6 +6192,12 @@ components:
           x-cli-key: name
           description: Inside servers that share work. Policies send traffic to them through the reverse proxy and load balancer
           items: { $ref: '#/components/schemas/ServerPool' }
+        reverseProxies:
+          type: array
+          x-cli-name: reverse-proxy
+          x-cli-key: name
+          description: How the firewall answers for websites inside, such as the host names and the certificate. Several policies can send visitors through the same one
+          items: { $ref: '#/components/schemas/ReverseProxy' }
         networkTranslations:
           type: array
           x-cli-name: network-translation
@@ -8068,6 +8074,7 @@ components:
         address: { type: string, x-ref: [addresses], x-object: address, description: Inside IPv4 or IPv6 address to forward to }
         port: { type: string, description: 'Port at the address, such as 8080. Empty keeps the original' }
         pool: { type: string, x-ref: [serverPools], description: Servers that share the work. The firewall answers for them }
+        reverseProxy: { type: string, x-cli-name: reverse-proxy, x-ref: [reverseProxies], description: 'Reverse proxy that has all of this: the pool, the mode, the certificate and the names. Nothing else is set here then' }
         mode:
           type: string
           enum: [https, http, tls, tls-passthrough, tcp]
@@ -8246,6 +8253,26 @@ components:
         sticky: { type: boolean, description: 'Keep a visitor on one server with a cookie, for https and http' }
         healthPath: { type: string, x-cli-name: health-path, description: 'Path that must answer with 2xx or 3xx, such as /health, for https and http. Empty only checks if the server accepts connections' }
         healthSeconds: { type: integer, minimum: 1, maximum: 3600, x-cli-name: health-seconds, description: Time between health checks. Empty means 5 }
+    ReverseProxy:
+      type: object
+      required: [name, pool]
+      properties:
+        uuid: { $ref: '#/components/schemas/Uuid' }
+        name: { $ref: '#/components/schemas/Name' }
+        description: { type: string, description: Free text }
+        pool: { type: string, x-ref: [serverPools], default: '', description: Servers that share the work }
+        mode:
+          type: string
+          enum: [https, http]
+          description: What visitors use. Empty means https
+        certificate: { type: string, x-ref: [certificates], description: Certificate to show, for https }
+        hostNames:
+          type: array
+          x-cli-name: host-name
+          description: Names it answers to, such as www.example.com or *.example.com. Empty means any
+          items: { type: string }
+        path: { type: string, description: 'Only requests below this path, such as /shop' }
+        redirectHttp: { type: boolean, x-cli-name: redirect-http, description: Also listen on port 80 and send visitors to https }
     NetworkTranslation:
       type: object
       required: [name, to, inside, outside]

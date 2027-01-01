@@ -349,6 +349,7 @@ func ServersZone(c Config, p api.Policy) string {
 	if p.To != "" || p.SendTo == nil {
 		return p.To
 	}
+	p.SendTo = SentTo(c, p)
 	if a, ok := oneAddress(Str(p.SendTo.Address)); ok {
 		return ZoneOf(c, a)
 	}

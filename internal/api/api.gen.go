@@ -4801,6 +4801,24 @@ func (e ReportingEvery) Valid() bool {
 	}
 }
 
+// Defines values for ReverseProxyMode.
+const (
+	ReverseProxyModeHttp  ReverseProxyMode = "http"
+	ReverseProxyModeHttps ReverseProxyMode = "https"
+)
+
+// Valid indicates whether the value is a known member of the ReverseProxyMode enum.
+func (e ReverseProxyMode) Valid() bool {
+	switch e {
+	case ReverseProxyModeHttp:
+		return true
+	case ReverseProxyModeHttps:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for RipRedistribute.
 const (
 	RipRedistributeBgp       RipRedistribute = "bgp"
@@ -8815,6 +8833,9 @@ type Config struct {
 	// Reporting Remembers which devices use which websites and apps, how much, and what policies did with it. Turning this on
 	// makes the firewall look at the first data of every connection. It stays on this firewall
 	Reporting *Reporting `json:"reporting,omitempty"`
+
+	// ReverseProxies How the firewall answers for websites inside, such as the host names and the certificate. Several policies can send visitors through the same one
+	ReverseProxies *[]ReverseProxy `json:"reverseProxies,omitempty"`
 
 	// Routes Static routes
 	Routes []Route `json:"routes"`
@@ -14227,6 +14248,41 @@ type RestorePreview struct {
 	Problems []Problem  `json:"problems"`
 }
 
+// ReverseProxy defines model for ReverseProxy.
+type ReverseProxy struct {
+	// Certificate Certificate to show
+	Certificate *string `json:"certificate,omitempty"`
+
+	// Description Free text
+	Description *string `json:"description,omitempty"`
+
+	// HostNames Names it answers to, such as www.example.com or *.example.com. Empty means any
+	HostNames *[]string `json:"hostNames,omitempty"`
+
+	// Mode What visitors use. Empty means https
+	Mode *ReverseProxyMode `json:"mode,omitempty"`
+
+	// Name Letters, digits, dash and underscore, starting with a letter
+	Name Name `json:"name"`
+
+	// Path Only requests below this path, such as /shop
+	Path *string `json:"path,omitempty"`
+
+	// Pool Servers that share the work
+	Pool string `json:"pool"`
+
+	// RedirectHttp Also listen on port 80 and send visitors to https
+	RedirectHttp *bool `json:"redirectHttp,omitempty"`
+
+	// Uuid What an entry is recognised by, whatever its name is. The firewall gives it out. An entry that
+	// comes back with the same uuid and another name was renamed, and everything that names it follows.
+	// Leave it out for a new entry.
+	Uuid *Uuid `json:"uuid,omitempty"`
+}
+
+// ReverseProxyMode What visitors use. Empty means https
+type ReverseProxyMode string
+
 // Rip RIP version 2, on as soon as it has an interface
 type Rip struct {
 	// DefaultRoute Announce a default route
@@ -14780,6 +14836,9 @@ type SendTo struct {
 
 	// RedirectHttp Also listen on port 80 and send visitors to https
 	RedirectHttp *bool `json:"redirectHttp,omitempty"`
+
+	// ReverseProxy Reverse proxy that has all of this: the pool, the mode, the certificate and the names. Nothing else is set here then
+	ReverseProxy *string `json:"reverseProxy,omitempty"`
 }
 
 // SendToMode For a pool. https and http look at each request and can share a port by host name. tls

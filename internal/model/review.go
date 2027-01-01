@@ -36,8 +36,9 @@ func Usable(c Config, name string) bool {
 // This file answers questions about a configuration for the security check.
 
 // WithSets returns c with the policies of rule sets in place of the policies
-// that apply them. Those have a name like APPLYING.RULE.
-func WithSets(c Config) Config { return withSets(c) }
+// that apply them. Those have a name like APPLYING.RULE. Policies have the
+// settings of their reverse proxy.
+func WithSets(c Config) Config { return withProxies(withSets(c)) }
 
 // InternetZones lists the zones where the internet comes in, as far as the
 // configuration tells.
