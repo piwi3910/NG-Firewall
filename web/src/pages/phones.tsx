@@ -16,7 +16,7 @@ const guest = (i: Item) => i.who === "guest";
 
 const fields = (zone: string): Field[] => [
   { key: "name", label: "Name", placeholder: "anna-phone", help: "Letters, digits, dashes and underscores" },
-  { key: "who", label: "Whose is it?", type: "choice", options: () => [{ value: "own", label: "Mine or of someone at home" }, { value: "guest", label: "A guest" }] },
+  { key: "who", label: "Whose is it?", type: "choice", options: () => [{ value: "own", label: "Mine, or of someone in the family or company" }, { value: "guest", label: "A guest" }] },
   {
     key: "days",
     label: "How long may the guest connect?",

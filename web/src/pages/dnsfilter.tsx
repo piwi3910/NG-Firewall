@@ -553,7 +553,7 @@ export function DnsGroups() {
         { head: "Safe search", cell: (i) => <Words of={searches(i)} any="off" /> },
       ]}
       fields={[
-        { key: "name", label: "Name", placeholder: "Children" },
+        { key: "name", label: "Name", placeholder: "Guests" },
         descriptionField,
         { key: "networks", label: "Devices and networks", net: { take: "network" }, type: "list", options: fixedObjects, placeholder: "192.168.1.32/28", help: "A device can only be in one group. The most exact address counts" },
         {

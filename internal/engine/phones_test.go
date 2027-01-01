@@ -75,7 +75,7 @@ func TestAddPhone(t *testing.T) {
 	if p := find(c.Policies, func(p api.Policy) bool { return p.Name == "phones-out" }); p.Ips == nil {
 		t.Error("the inspection was lost")
 	}
-	if c.System.Hostname != "ngfw" {
+	if c.System.Hostname != "kvguard" {
 		t.Error("the draft of somebody else was committed")
 	}
 	soon := time.Now().Add(time.Hour).Format(time.RFC3339)

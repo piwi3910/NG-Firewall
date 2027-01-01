@@ -69,16 +69,16 @@ func TestBrokenFileIsSetAside(t *testing.T) {
 	} {
 		dir := t.TempDir()
 		open(t, dir, &fakeSystem{})
-		change(t, dir, "hostname ngfw;", c.new)
+		change(t, dir, "hostname kvguard;", c.new)
 		e := open(t, dir, &c.sys)
-		if host(e) != "ngfw" || e.Notice() == "" {
+		if host(e) != "kvguard" || e.Notice() == "" {
 			t.Errorf("%s: running %s, notice %q", name, host(e), e.Notice())
 		}
 		b, err := os.ReadFile(filepath.Join(dir, ConfigFile+".rejected"))
 		if err != nil || !strings.Contains(string(b), c.new) {
 			t.Errorf("%s: the refused file is lost: %v", name, err)
 		}
-		if e = open(t, dir, &fakeSystem{}); host(e) != "ngfw" {
+		if e = open(t, dir, &fakeSystem{}); host(e) != "kvguard" {
 			t.Errorf("%s: the good file did not come back", name)
 		}
 	}
@@ -91,7 +91,7 @@ func TestFileHasOnlyConfirmedChanges(t *testing.T) {
 	if _, err := e.Commit(context.Background(), "u", d.Revision, "", 1e12); err != nil {
 		t.Fatal(err)
 	}
-	if e2 := open(t, dir, &fakeSystem{}); host(e2) != "ngfw" {
+	if e2 := open(t, dir, &fakeSystem{}); host(e2) != "kvguard" {
 		t.Errorf("an unconfirmed change survived: %s", host(e2))
 	}
 	e = open(t, dir, &fakeSystem{})

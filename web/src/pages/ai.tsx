@@ -403,7 +403,7 @@ export const AiProfiles = () => (
       { head: "Removes", cell: (i) => <Words of={((i.mask as string[] | undefined) ?? []).map((m) => masks[m] ?? m)} any="nothing" /> },
     ]}
     fields={[
-      { ...nameField, placeholder: "family" },
+      { ...nameField, placeholder: "team" },
       descriptionField,
       { key: "users", label: "Users and groups", type: "list", only: true, any: "Anybody", options: people, help: "The firewall knows people by their devices or their sign-in" },
       { key: "sources", label: "Devices", type: "list", only: true, any: "Any device", options: names("addresses") },

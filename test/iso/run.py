@@ -1441,7 +1441,7 @@ def main():
         tunnels()
 
         # DHCP and DNS from the inside.
-        answer = subprocess.run(["dig", "+short", "+time=5", "@192.168.1.1", "ngfw.home.arpa"], capture_output=True, text=True)
+        answer = subprocess.run(["dig", "+short", "+time=5", "@192.168.1.1", "kvguard.home.arpa"], capture_output=True, text=True)
         assert answer.returncode == 0, answer.stdout + answer.stderr
 
         acceleration(con, token)
