@@ -4937,11 +4937,11 @@ def t_backup_shares():
     "copies go to real FTP, FTPS, Windows and NFS servers, and to FTPS only with the right certificate"
     d = f"{tmp}/shares"
     os.makedirs("/run/vsftpd/empty", exist_ok=True); os.makedirs("/var/run/ganesha", exist_ok=True)
-    for k in ("ftp", "ftps", "smb", "nfs"):
-        os.makedirs(f"{d}/{k}"); os.chmod(f"{d}/{k}", 0o777)
-    os.chmod(d, 0o755)
-    secret = sh("openssl passwd -6 a-password").stdout.strip()
-    open(f"{d}/passwd", "w").write(open("/etc/passwd").read() + f"keeper:{secret}:65531:65534::/:/bin/bash\n")
+    # NFS turns root into the last one.
+    for k, owner in (("ftp", 65531), ("ftps", 65531), ("smb", 65531), ("nfs", 65534)):
+        os.makedirs(f"{d}/{k}"); os.chown(f"{d}/{k}", owner, 65534)
+    hashed = sh("openssl passwd -6 a-password").stdout.strip()
+    open(f"{d}/passwd", "w").write(open("/etc/passwd").read() + f"keeper:{hashed}:65531:65534::/:/bin/bash\n")
     own = ["unshare", "-m", "sh", "-c", f'mount --bind {d}/passwd /etc/passwd && exec "$@"', "sh"]
     sh(f"openssl req -x509 -newkey rsa:2048 -nodes -keyout {d}/key -out {d}/cert -subj /CN=nas -days 3")
     print_of = sh(f"openssl x509 -in {d}/cert -noout -fingerprint -sha256").stdout.strip().split("=")[1]
@@ -4961,7 +4961,7 @@ def t_backup_shares():
     sh(f"unshare -m sh -c 'mount --bind {d}/passwd /etc/passwd && smbpasswd -c {d}/smb.conf -a -s keeper <{d}/twice'")
     start([*own, "smbd", "-F", "--no-process-group", "-s", f"{d}/smb.conf"], "smbd", 4450)
     start(["rpcbind", "-f"], "rpcbind", 111)
-    open(f"{d}/ganesha", "w").write(f"EXPORT {{ Export_Id = 1; Path = {d}/nfs; Pseudo = /copies; Access_Type = RW; SecType = sys; Protocols = 3; FSAL {{ Name = VFS; }} }}\n")
+    open(f"{d}/ganesha", "w").write(f"EXPORT {{ Export_Id = 1; Path = {d}/nfs; Pseudo = /copies; Access_Type = RW; Squash = Root_Squash; Anonymous_Uid = 65534; Anonymous_Gid = 65534; SecType = sys; Protocols = 3; FSAL {{ Name = VFS; }} }}\n")
     start(["ganesha.nfsd", "-F", "-L", f"{d}/ganesha.log", "-f", f"{d}/ganesha", "-p", f"{d}/ganesha.pid"], "ganesha", 2049)
     base = {"filePassword": "a long password", "encrypt": "everything"}
     user = {"username": "keeper", "password": "a-password", **base}
