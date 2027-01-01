@@ -7,7 +7,7 @@ steps: a **channel** says where messages go, and a **rule** says what to tell an
 
 === "Web interface"
 
-    **Diagnosis › Notifications**: **Add channel**. **Send a test** in the list tries it, also before
+    **Alerts and automation › Notifications**: **Add channel**. **Send a test** in the list tries it, also before
     the commit.
 
     ![A channel for a phone](images/gui/notifications/notifications+phone.png)
@@ -53,7 +53,7 @@ become one message on a phone or in a chat.
 
 === "Web interface"
 
-    **Diagnosis › Notifications**: **Add rule**. Choose events of the firewall, or write what to look
+    **Alerts and automation › Notifications**: **Add rule**. Choose events of the firewall, or write what to look
     for in the log. Below the search you see how many entries of the last day it finds.
 
     On the page **Log**, search until you see the right entries. **Tell me about these** makes a rule

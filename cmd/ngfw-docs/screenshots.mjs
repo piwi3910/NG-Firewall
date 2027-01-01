@@ -195,6 +195,28 @@ const special = {
     await page.waitForTimeout(150);
     await page.screenshot({ path: file });
   },
+  /** The dashboard with the diagram of sites. */
+  async _network(file) {
+    await open("dashboards/network");
+    await whole(file, true);
+  },
+  /** The list of cards, as it looks on a screen. */
+  async "_add-cards"(file) {
+    await open("overview");
+    await page.getByRole("button", { name: "Add cards" }).click();
+    await dialog().waitFor();
+    await page.setViewportSize({ width: 1280, height: 720 });
+    await page.waitForTimeout(150);
+    await page.screenshot({ path: file });
+  },
+  /** The list of firewalls above the menu. */
+  async _firewalls(file) {
+    await open("overview");
+    await page.getByRole("button", { name: /Choose another$/ }).first().click();
+    await page.setViewportSize({ width: 1280, height: 560 });
+    await page.waitForTimeout(150);
+    await page.screenshot({ path: file, clip: { x: 0, y: 0, width: 760, height: 400 } });
+  },
   /** What the log offers to do about a connection. */
   async _block(file) {
     await open("log?kind=connection&event=9");

@@ -221,7 +221,15 @@ chooses light. Pages get it from the shared parts and never import `src/azrty`:
   when the page has a search of its own.
 - `charts.tsx`: `TimeChart`, `Spark` and `Ranking`, with `colors` that mean the same everywhere. What a graph
   needs over time goes into `internal/server/history.go`, which keeps it for a month.
+- `charts.tsx` also has `Ring` for parts of a whole and `Meter` for a score.
+- `cards.tsx`: the cards of the dashboards. An entry of `kinds` has a title, one sentence, a size and a
+  component that fills whatever size it gets. It scrolls inside, says why it is empty, and its parts
+  lead to the page about them. The same query keys as on the pages share their answers. Dashboards
+  that everybody starts with are in `desk.ts`. Never rename a kind: people have saved it.
 - `search.ts`: `logPage(word("policy", name))` links to the log with a filter.
+
+The menu shows one section at a time, so keep a section below 14 pages. `groups` in `main.tsx` has the
+sections, and the first page of each says `group`. Documentation writes a page as **Section › Page**.
 
 A new page in `main.tsx` gets `words`: what people may call it, also in other firewalls, and the settings on it. The search
 (`find.tsx`) finds it by them, and the entries of the lists in `of` by their names. A page of 1440 by 780 pixels

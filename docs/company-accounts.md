@@ -10,9 +10,9 @@ the others. For that the firewall has to open the connections to these services,
 
 === "Web interface"
 
-    1. **Firewall › SSL inspection**: click **Make the certificate** and install it on the devices. Then choose
+    1. **Protection › SSL inspection**: click **Make the certificate** and install it on the devices. Then choose
        **Check certificates only**, or open more if you like.
-    2. **Firewall › Company accounts**: enter the accounts of your company.
+    2. **Protection › Company accounts**: enter the accounts of your company.
     3. Under **Where it counts**, choose **Company accounts only** for the policy of these devices, and commit. In the
        policy itself it is the part **Only company accounts**.
 

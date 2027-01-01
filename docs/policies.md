@@ -32,8 +32,8 @@ before `access`:
 
 === "Web interface"
 
-    1. **Firewall › Address objects**: **Add address object** with the addresses of the administrators.
-    2. **Firewall › Policies**: **Add policy** with **This firewall itself** as **To zone** that allows them, and below it one that
+    1. **Policies and objects › Address objects**: **Add address object** with the addresses of the administrators.
+    2. **Policies and objects › Policies**: **Add policy** with **This firewall itself** as **To zone** that allows them, and below it one that
        rejects the others.
 
     ![Only administrators may open the web interface](images/gui/policies/policies+manage.png)
@@ -68,7 +68,7 @@ An object without contents matches nobody.
 
 === "Web interface"
 
-    **Firewall › Address objects**: **Add** next to a type. The list tells static objects from dynamic ones,
+    **Policies and objects › Address objects**: **Add** next to a type. The list tells static objects from dynamic ones,
     which fill themselves, and shows what each object holds now.
 
     ![An object with hosts and a range](images/gui/policies/addresses+servers.png)
@@ -137,7 +137,7 @@ tagging rules.
 
 === "Web interface"
 
-    Every menu for services has them, with a search by name, use or port. **Firewall › Services** lists them
+    Every menu for services has them, with a search by name, use or port. **Policies and objects › Services** lists them
     below your own. **Add service** makes one of your own, and
     the protocol **group** joins several.
 
@@ -167,7 +167,7 @@ tagging rules.
 
 === "Web interface"
 
-    **Firewall › Policies**: **Add policy**, or **Add** in a pair of zones. Every pair of zones has its
+    **Policies and objects › Policies**: **Add policy**, or **Add** in a pair of zones. Every pair of zones has its
     group, also when nothing is allowed there yet. Drag a policy by the dots in front of it to change the
     order, or press the arrow keys there. A menu that lacks what you need has **New…** at its end.
 
@@ -221,7 +221,7 @@ To see what would happen to a connection, ask. Nothing is sent:
 
 === "Web interface"
 
-    **Diagnosis › Troubleshoot**, part **Which policy decides?** It can also try the draft before you commit.
+    **Alerts and automation › Troubleshoot**, part **Which policy decides?** It can also try the draft before you commit.
 
     ![Which policy decides](images/gui/policies/troubleshoot~which-policy-decides.png)
 
@@ -239,7 +239,7 @@ entries:
 
 === "Web interface"
 
-    **Firewall › Policies**: **Add policy** with **Log or adjust only**, and a word of your own as **Keyword in the log**.
+    **Policies and objects › Policies**: **Add policy** with **Log or adjust only**, and a word of your own as **Keyword in the log**.
     Then a click on the word in the list opens the log with these entries.
 
     ![A policy that only logs](images/gui/policies/policies+find-printer.png)
@@ -264,8 +264,8 @@ everything else only after lessons and on weekends:
 
 === "Web interface"
 
-    1. **Firewall › Time ranges**: **Add time range** `free-time` with one period for the afternoons and one for the weekend.
-    2. **Firewall › Policies**: **Add policy** for the sites that are always allowed.
+    1. **Policies and objects › Time ranges**: **Add time range** `free-time` with one period for the afternoons and one for the weekend.
+    2. **Policies and objects › Policies**: **Add policy** for the sites that are always allowed.
     3. Below it, **Add policy** for everything else, and add the part **Only at certain times**.
 
     ![After school and on weekends](images/gui/policies/time-ranges+free-time.png)
@@ -299,8 +299,8 @@ policies below:
 
 === "Web interface"
 
-    1. **Firewall › Rule sets**: **Add rule set**, then add its policies. Leave the zones empty, so they are those of the place where the set is applied.
-    2. **Firewall › Policies**: **Add policy** with **Apply a rule set** in each group that needs it. The arrow in front shows the rules inside.
+    1. **Policies and objects › Rule sets**: **Add rule set**, then add its policies. Leave the zones empty, so they are those of the place where the set is applied.
+    2. **Policies and objects › Policies**: **Add policy** with **Apply a rule set** in each group that needs it. The arrow in front shows the rules inside.
 
     ![A rule set](images/gui/policies/rule-sets.png)
 
@@ -327,7 +327,7 @@ the intrusion prevention. A policy that says something else comes first.
 
 === "Web interface"
 
-    **Firewall › Policies**, part **Standards between zones**. For one exception, add the part **Change the sender** to a policy.
+    **Policies and objects › Policies**, part **Standards between zones**. For one exception, add the part **Change the sender** to a policy.
 
     ![The standards](images/gui/policies/policies~standards-between-zones.png)
 
