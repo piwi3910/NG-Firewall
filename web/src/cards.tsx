@@ -14,6 +14,7 @@ import { kinds as deviceKinds, KindIcon, mapPage, systems, titleOf, useFound } f
 import { Result } from "./pages/log";
 import { useSecurityCheck } from "./pages/securitycheck";
 import { openAt } from "./policy";
+import { PortIcon, portKinds } from "./ports";
 import type { components } from "./schema";
 import { enter, scope } from "./scope";
 import { logPage, word } from "./search";
@@ -526,31 +527,15 @@ function Ports({ card }: CardProps) {
         const zones = c?.zones.filter((z) => z.interfaces.includes(p.name) || c.interfaces.some((x) => x.parent === p.name && z.interfaces.includes(x.name))).map((z) => z.name) ?? [];
         const speed = i?.speedMbps ?? p.megabits;
         const fast = speed ? (speed >= 1000 ? `${speed / 1000} Gbit/s` : `${speed} Mbit/s`) : "";
-        const color = up ? "var(--color-good)" : "var(--color-line-strong)";
         return (
           <li key={p.name}>
             <Link
               to={set ? openAt("/interfaces", "interfaces", p.name) : "/interfaces"}
              
-              title={[p.model, i?.addresses.filter((a) => !a.startsWith("fe80")).join(", "), set?.description].filter(Boolean).join("\n")}
+              title={[p.kind && portKinds[p.kind], p.model, i?.addresses.filter((a) => !a.startsWith("fe80")).join(", "), set?.description].filter(Boolean).join("\n")}
               className="flex w-[88px] flex-col items-center rounded-md px-1 py-1.5 text-center no-underline! hover:bg-hover"
             >
-              <svg viewBox="0 0 40 32" width={big ? 56 : 44} height={big ? 45 : 35} aria-hidden>
-                {p.module || (speed ?? 0) >= 10000 ? (
-                  <>
-                    <rect x={2} y={7} width={36} height={20} rx={2} fill="var(--color-raised)" stroke={color} strokeWidth={1.6} />
-                    <rect x={7} y={12} width={26} height={10} rx={1} fill={up ? color : "none"} opacity={up ? 0.35 : 1} stroke={color} />
-                  </>
-                ) : (
-                  <>
-                    <rect x={2} y={2} width={36} height={28} rx={3} fill="var(--color-raised)" stroke={color} strokeWidth={1.6} />
-                    <path d="M8,25V13H13V9H27V13H32V25Z" fill={up ? color : "none"} fillOpacity={0.35} stroke={color} />
-                    {[12, 15.2, 18.4, 21.6, 24.8, 28].map((x) => (
-                      <line key={x} x1={x} x2={x} y1={21} y2={25} stroke={color} />
-                    ))}
-                  </>
-                )}
-              </svg>
+              <PortIcon quiet kind={p.kind} up={up} width={big ? 56 : 44} />
               <span className="mt-1 max-w-full truncate font-mono text-xs text-ink">{p.name}</span>
               <span className="max-w-full truncate text-[10px] text-soft">{zones.join(", ") || "no zone"}</span>
               <span className={`text-[10px] ${up ? "text-good" : "text-soft"}`}>{up ? fast || "up" : "no link"}</span>

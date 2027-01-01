@@ -88,6 +88,13 @@ func (c *CLI) hardwareSummary(h api.Hardware) {
 	})
 }
 
+func portKind(k *api.PortKind) string {
+	if k == nil {
+		return "-"
+	}
+	return map[api.PortKind]string{api.PortKindCopper: "copper", api.PortKindSfp: "SFP", api.PortKindWifi: "Wi-Fi", api.PortKindMobile: "mobile"}[*k]
+}
+
 func link(p api.HardwarePort) string {
 	switch {
 	case !p.Up:
@@ -212,13 +219,13 @@ func (c *CLI) hardwareDrives(h api.Hardware) {
 
 func (c *CLI) hardwarePorts(h api.Hardware) {
 	c.table(func(w io.Writer) {
-		fmt.Fprintln(w, "PORT\tLINK\tCARD\tDRIVER\tRECEIVED\tSENT\tDAMAGED\tMISSED\tDROPPED\tLINK LOST")
+		fmt.Fprintln(w, "PORT\tKIND\tLINK\tCARD\tDRIVER\tRECEIVED\tSENT\tDAMAGED\tMISSED\tDROPPED\tLINK LOST")
 		for _, p := range h.Ports {
 			card := strings.TrimSpace(or(p.Vendor, "") + " " + or(p.Model, ""))
 			if card == "" {
 				card = "-"
 			}
-			fmt.Fprintf(w, "%s\t%s\t%s\t%s\t%d\t%d\t%d\t%d\t%d\t%d\n", p.Name, link(p), card, or(p.Driver, "-"), p.Received, p.Sent, p.Damaged, p.Missed, p.Dropped, p.LinkLosses)
+			fmt.Fprintf(w, "%s\t%s\t%s\t%s\t%s\t%d\t%d\t%d\t%d\t%d\t%d\n", p.Name, portKind(p.Kind), link(p), card, or(p.Driver, "-"), p.Received, p.Sent, p.Damaged, p.Missed, p.Dropped, p.LinkLosses)
 		}
 	})
 	first := true

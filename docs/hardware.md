@@ -65,6 +65,11 @@ A disk that sleeps is not woken up, and shows its last answer.
 | Dropped | Linux had no use for them, such as protocols that nobody here speaks. Some are normal |
 | Link lost | How often the cable was unplugged, or the other end restarted |
 
+The icon of a port says what fits in: a copper cable (RJ45), an SFP or QSFP module, Wi-Fi or a mobile network. It is green
+when the port has a link. The page **Network › Interfaces** and the dashboard **Network** use the same icons. The firewall
+asks the network card, so an empty SFP port shows as one too. A copper module in an SFP port stays an SFP port. Cards that do
+not tell, which are mostly those of virtual machines, show as copper here and as `-` in `show hardware ports`.
+
 For SFP and QSFP modules that measure, it shows temperature, voltage and light.
 
 ## What the firewall can do

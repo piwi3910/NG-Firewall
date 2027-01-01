@@ -68,12 +68,15 @@ func tooLittle(memory int64) string {
 func (m *Monitor) modems() []string {
 	var out []string
 	for _, dir := range m.glob("sys/class/net/*") {
-		name := filepath.Base(dir)
-		if strings.HasPrefix(name, "ww") && exists(dir+"/device") || strings.Contains(text(dir+"/uevent"), "DEVTYPE=wwan") {
-			out = append(out, name)
+		if modem(dir) {
+			out = append(out, filepath.Base(dir))
 		}
 	}
 	return out
+}
+
+func modem(dir string) bool {
+	return strings.HasPrefix(filepath.Base(dir), "ww") && exists(dir+"/device") || strings.Contains(text(dir+"/uevent"), "DEVTYPE=wwan")
 }
 
 // batteries lists the UPSes on USB. NUT brings a list of those it knows, and

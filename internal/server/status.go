@@ -82,13 +82,19 @@ func (s *Server) GetInterfaceStatus(ctx context.Context, _ api.GetInterfaceStatu
 		maps.Copy(problems, s.CarrierProblems())
 	}
 	maps.Copy(problems, wifiProblems(s.engine.Here()))
+	kinds := map[string]*api.PortKind{}
+	if s.Hardware != nil {
+		for _, p := range s.Hardware.Last().Ports {
+			kinds[p.Name] = p.Kind
+		}
+	}
 	for _, i := range ifs {
 		if i.Flags&net.FlagLoopback != 0 || model.KernelDevice(i.Name) {
 			continue
 		}
 		sys := filepath.Join("/sys/class/net", i.Name)
 		st := api.InterfaceStatus{
-			Name: i.Name, Mac: i.HardwareAddr.String(), Up: i.Flags&net.FlagRunning != 0, Addresses: []string{},
+			Name: i.Name, Mac: i.HardwareAddr.String(), Up: i.Flags&net.FlagRunning != 0, Kind: kinds[i.Name], Addresses: []string{},
 			RxBytes: readInt(sys + "/statistics/rx_bytes"), TxBytes: readInt(sys + "/statistics/tx_bytes"),
 		}
 		if n := readInt(sys + "/speed"); n > 0 {

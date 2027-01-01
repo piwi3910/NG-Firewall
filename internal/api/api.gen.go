@@ -3652,6 +3652,30 @@ func (e PolicyWayOutPrefer) Valid() bool {
 	}
 }
 
+// Defines values for PortKind.
+const (
+	PortKindCopper PortKind = "copper"
+	PortKindMobile PortKind = "mobile"
+	PortKindSfp    PortKind = "sfp"
+	PortKindWifi   PortKind = "wifi"
+)
+
+// Valid indicates whether the value is a known member of the PortKind enum.
+func (e PortKind) Valid() bool {
+	switch e {
+	case PortKindCopper:
+		return true
+	case PortKindMobile:
+		return true
+	case PortKindSfp:
+		return true
+	case PortKindWifi:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for PowerRequestAction.
 const (
 	PowerRequestActionRestart  PowerRequestAction = "restart"
@@ -9711,6 +9735,9 @@ type HardwarePort struct {
 	// HalfDuplex It cannot send and receive at the same time, which is nearly always a fault
 	HalfDuplex *bool `json:"halfDuplex,omitempty"`
 
+	// Kind What one connects to a network card: a copper cable (RJ45), an SFP or QSFP module or cable, Wi-Fi or a mobile network. Left out when the card does not tell, and for interfaces that are not a card
+	Kind *PortKind `json:"kind,omitempty"`
+
 	// LinkLosses How often the link went down since the start
 	LinkLosses int64   `json:"linkLosses"`
 	Mac        *string `json:"mac,omitempty"`
@@ -10086,8 +10113,11 @@ type InterfaceMeasurements struct {
 // InterfaceStatus defines model for InterfaceStatus.
 type InterfaceStatus struct {
 	Addresses []string `json:"addresses"`
-	Mac       string   `json:"mac"`
-	Name      string   `json:"name"`
+
+	// Kind What one connects to a network card: a copper cable (RJ45), an SFP or QSFP module or cable, Wi-Fi or a mobile network. Left out when the card does not tell, and for interfaces that are not a card
+	Kind *PortKind `json:"kind,omitempty"`
+	Mac  string    `json:"mac"`
+	Name string    `json:"name"`
 
 	// Problem Why it does not work, such as a password the provider refuses or a far end of DS-Lite that does not answer
 	Problem   *string `json:"problem,omitempty"`
@@ -11527,6 +11557,9 @@ type PolicyWebFirewall struct {
 	// Profile How to look. Empty means the first level without exceptions
 	Profile *string `json:"profile,omitempty"`
 }
+
+// PortKind What one connects to a network card: a copper cable (RJ45), an SFP or QSFP module or cable, Wi-Fi or a mobile network. Left out when the card does not tell, and for interfaces that are not a card
+type PortKind string
 
 // PowerRequest defines model for PowerRequest.
 type PowerRequest struct {
