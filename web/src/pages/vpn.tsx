@@ -3,14 +3,15 @@ import { Download, ExternalLink, KeyRound, Pencil, Plus, Trash2 } from "lucide-r
 import { type ReactNode, useContext, useEffect, useState } from "react";
 import { createPortal } from "react-dom";
 import type { components } from "../schema";
-import { type Config, type Problem, base, client, drop, samePath, take, useAction, useDraft, useEdit, useRights } from "../api";
+import { type Config, type Problem, client, drop, samePath, take, useAction, useDraft, useEdit, useRights } from "../api";
 import { Words } from "../collection";
 import { Editor, ended, expiresField, type Field, Input, type Item } from "../form";
 import { Making } from "../making";
 import { Button, Cell, CopyButton, Dialog, IconButton, Notice, PageHead, Panel, Table, Tag, bytes, when } from "../ui";
 import { PhonePanel } from "./phones";
 import { isIpv6, names } from "./collections";
-import { fixedObjects, users } from "../objects";
+import { certificates, fixedObjects, users } from "../objects";
+import { Trust } from "./certificates";
 
 type Schemas = components["schemas"];
 type Interface = Schemas["Interface"];
@@ -47,6 +48,7 @@ const tunnelFields: Field[] = [
   { key: "publicAddress", label: "Internet name or address of this firewall", placeholder: "vpn.example.com", help: "Goes into the settings of new devices", show: is("wireguard") },
   { key: "clientNetworks", label: "Networks that devices reach through the tunnel", type: "list", options: fixedObjects, placeholder: "192.168.1.0/24", help: "Used for new devices. Empty sends all their traffic through the tunnel", show: is("wireguard") },
   { key: "serverName", label: "Internet name or address of this firewall", placeholder: "vpn.example.com", help: "People enter this as the server", show: is("users") },
+  { key: "certificate", label: "Certificate", type: "choice", none: "One that the firewall makes", options: certificates, help: "With one from a public authority, devices need nothing installed. It must have the name above. Windows needs one with an RSA key", show: is("users") },
   { key: "addressPool", label: "Network for users", placeholder: "10.9.0.0/24", help: "Each connection gets an address from it", show: is("users") },
   { key: "addressPoolIpv6", label: "IPv6 network for users", placeholder: "fd00:9::/64", help: "Each connection gets an address from it too. Empty means only IPv4", show: is("users") },
   { key: "remoteAddress", label: "Internet name or address of the other firewall", options: fixedObjects, placeholder: "branch.example.com", help: "Empty means the other firewall connects to this one", show: is("site") },
@@ -195,7 +197,7 @@ function AddDevice({ tunnel, config, onClose }: { tunnel: Interface; config: Con
               </dl>
               <div className="flex flex-wrap justify-end gap-2">
                 <CopyButton text={made.password ?? ""} />
-                <Certificate />
+                <Trust config={config} certificate={tunnel.ipsec?.certificate} brief />
               </div>
             </>
           )}
@@ -225,12 +227,6 @@ function AddDevice({ tunnel, config, onClose }: { tunnel: Interface; config: Con
     </Dialog>
   );
 }
-
-const Certificate = () => (
-  <a className="az-btn az-btn--secondary" href={`${base}/vpn/ca`} download="ng-firewall-vpn.pem">
-    <Download size={16} /> Certificate
-  </a>
-);
 
 type Open = { what: "tunnel"; tunnel?: Interface } | { what: "peer"; tunnel: Interface; peer?: Item } | { what: "device"; tunnel: Interface };
 
@@ -362,7 +358,7 @@ export function Vpn() {
                   </p>
                 </div>
                 <div className="flex flex-wrap items-center gap-2">
-                  {kind === "users" && <Certificate />}
+                  {kind === "users" && <Trust config={config} certificate={t.ipsec?.certificate} brief />}
                   {operate && kind === "wireguard" && (
                     <Button onClick={() => setOpen({ what: "peer", tunnel: t })}>
                       <Plus size={16} /> Add firewall

@@ -1,6 +1,7 @@
 package engine
 
 import (
+	"encoding/pem"
 	"errors"
 	"fmt"
 	"io/fs"
@@ -11,6 +12,7 @@ import (
 	"strings"
 
 	"github.com/piwi3910/NG-Firewall/internal/api"
+	"github.com/piwi3910/NG-Firewall/internal/certs"
 	"github.com/piwi3910/NG-Firewall/internal/ipset"
 	"github.com/piwi3910/NG-Firewall/internal/model"
 	"github.com/piwi3910/NG-Firewall/internal/render"
@@ -33,14 +35,46 @@ func (e *Engine) addVPNCertificate(c model.Config, r *render.Rendered) {
 		if i.Type != api.InterfaceTypeIpsec || !model.ForUsers(i) {
 			continue
 		}
-		cert, key, err := vpn.ServerCertificate(e.dir, "vpn-server.pem", model.Str(model.Ipsec(i).ServerName))
-		if err != nil {
-			slog.Error("the VPN has no certificate", "error", err)
-			continue
+		s := model.Ipsec(i)
+		chain, key := e.chosenCertificate(c, model.Str(s.Certificate))
+		if len(chain) == 0 {
+			cert, own, err := vpn.ServerCertificate(e.dir, "vpn-server.pem", model.Str(s.ServerName))
+			if err != nil {
+				slog.Error("the VPN has no certificate", "error", err)
+				continue
+			}
+			chain, key = []string{string(cert)}, string(own)
 		}
-		r.Files[render.IPsecCert] = render.File{Content: string(cert), Mode: 0o644}
-		r.Files[render.IPsecKey] = render.File{Content: string(key), Mode: 0o600}
+		r.Files[render.IPsecCert] = render.File{Content: chain[0], Mode: 0o644}
+		r.Files[render.IPsecKey] = render.File{Content: key, Mode: 0o600}
+		for n, issuer := range chain[1:] {
+			r.Files[fmt.Sprintf("%s/%s%d.pem", render.IPsecIssuers, render.IPsecPrefix, n+1)] = render.File{Content: issuer, Mode: 0o644}
+		}
 	}
+}
+
+// chosenCertificate returns the certificate that a setting names, with those of its
+// issuers, and the key. There is nothing until the authority issued it.
+func (e *Engine) chosenCertificate(c model.Config, name string) (chain []string, key string) {
+	x, ok := model.CertificateNamed(c, name)
+	if !ok {
+		return nil, ""
+	}
+	b, err := os.ReadFile(e.path("certificates/" + model.CertificateID(c, x) + ".pem"))
+	if err != nil || certs.StandIn(b) {
+		if err != nil && !errors.Is(err, fs.ErrNotExist) {
+			slog.Error("a chosen certificate is missing", "certificate", name, "error", err)
+		}
+		return nil, ""
+	}
+	for p, rest := pem.Decode(b); p != nil; p, rest = pem.Decode(rest) {
+		if t := string(pem.EncodeToMemory(p)); p.Type == "CERTIFICATE" {
+			chain = append(chain, t)
+		} else {
+			key = t
+		}
+	}
+	return chain, key
 }
 
 // addRadiusCertificate adds the certificate that devices check before they send
@@ -48,6 +82,11 @@ func (e *Engine) addVPNCertificate(c model.Config, r *render.Rendered) {
 // trust one that they are shown.
 func (e *Engine) addRadiusCertificate(c model.Config, r *render.Rendered) {
 	if !model.RadiusOn(c) {
+		return
+	}
+	if chain, key := e.chosenCertificate(c, model.Str(c.Radius.Certificate)); len(chain) > 0 {
+		r.Files[render.RadiusCert] = render.File{Content: strings.Join(chain, ""), Mode: 0o600}
+		r.Files[render.RadiusKey] = render.File{Content: key, Mode: 0o600}
 		return
 	}
 	cert, key, err := vpn.ServerCertificate(e.dir, "radius-server.pem", model.RadiusServer)

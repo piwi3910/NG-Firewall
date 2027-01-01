@@ -281,6 +281,10 @@ func withoutFiles(c Config) map[string]any {
 	for i := range *c.Certificates {
 		(*c.Certificates)[i].Chain, (*c.Certificates)[i].Key = nil, nil
 	}
+	c.Authorities = Ptr(slices.Clone(List(c.Authorities)))
+	for i := range *c.Authorities {
+		(*c.Authorities)[i].Chain, (*c.Authorities)[i].Key = nil, nil
+	}
 	c.DnsAccounts = Ptr(slices.Clone(List(c.DnsAccounts)))
 	for i := range *c.DnsAccounts {
 		(*c.DnsAccounts)[i].Settings = nil // reach the provider's program as they are, checked in dnsAccount

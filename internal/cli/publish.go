@@ -16,8 +16,13 @@ func (c *CLI) certificates(ctx context.Context) error {
 	if err := read(r, err, &s); err != nil {
 		return err
 	}
+	var made []api.MadeCertificate
+	// Older firewalls do not have this list.
+	if r, err := c.Client.GetMadeCertificates(ctx); read(r, err, &made) != nil {
+		made = nil
+	}
 	c.table(func(w io.Writer) {
-		fmt.Fprintln(w, "CERTIFICATE\tSTATE\tEXPIRES\tISSUER\tNAMES")
+		fmt.Fprintln(w, "CERTIFICATE\tSTATE\tEXPIRES\tISSUER\tNAMES\tUSED IN")
 		for _, x := range s {
 			expires, issuer := "-", "this firewall, for now"
 			if x.SelfSigned == nil {
@@ -26,7 +31,11 @@ func (c *CLI) certificates(ctx context.Context) error {
 					expires = stamp(*x.Expires)
 				}
 			}
-			fmt.Fprintf(w, "%s\t%s\t%s\t%s\t%s\n", x.Name, x.State, expires, issuer, strings.Join(x.Domains, ", "))
+			used := "-"
+			if x.UsedIn != nil && len(*x.UsedIn) > 0 {
+				used = strings.Join(*x.UsedIn, ", ")
+			}
+			fmt.Fprintf(w, "%s\t%s\t%s\t%s\t%s\t%s\n", x.Name, x.State, expires, issuer, strings.Join(x.Domains, ", "), used)
 			if x.Error != nil {
 				fmt.Fprintf(w, "\t%s\n", strings.Join(strings.Fields(*x.Error), " "))
 			}
@@ -35,6 +44,39 @@ func (c *CLI) certificates(ctx context.Context) error {
 			}
 		}
 	})
+	if len(made) > 0 {
+		fmt.Fprintln(c.Out, "\nMade by this firewall, because no certificate was chosen:")
+		c.table(func(w io.Writer) {
+			fmt.Fprintln(w, "FOR\tNAME\tEXPIRES")
+			for _, x := range made {
+				fmt.Fprintf(w, "%s\t%s\t%s\n", x.Use, x.Name, stamp(x.Expires))
+			}
+		})
+	}
+	return nil
+}
+
+func (c *CLI) authorities(ctx context.Context) error {
+	var s []api.AuthorityStatus
+	r, err := c.Client.GetAuthorities(ctx)
+	if err := read(r, err, &s); err != nil {
+		return err
+	}
+	c.table(func(w io.Writer) {
+		fmt.Fprintln(w, "AUTHORITY\tNAME ON DEVICES\tEXPIRES\tFINGERPRINT")
+		for _, x := range s {
+			fmt.Fprintf(w, "%s\t%s\t%s\t%s\n", x.Name, x.Subject, stamp(x.Expires), x.Fingerprint)
+		}
+	})
+	return nil
+}
+
+func (c *CLI) revoke(ctx context.Context, name string) error {
+	r, err := c.Client.RevokeCertificate(ctx, name)
+	if err := read(r, err, nil); err != nil {
+		return err
+	}
+	fmt.Fprintln(c.Out, "Revoked. A new one is requested, see: show certificates")
 	return nil
 }
 

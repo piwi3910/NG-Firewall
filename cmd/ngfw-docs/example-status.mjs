@@ -209,6 +209,12 @@ export const status = {
     { name: "home", domains: ["*.home.example.com"], state: "valid", issuer: "Let's Encrypt E7", expires: ago(-81 * day), next: ago(-51 * day) },
     { name: "shop", domains: ["shop.example.com"], state: "valid", issuer: "Let's Encrypt E7", expires: ago(-62 * day), next: ago(-32 * day) },
     { name: "photos", domains: ["photos.example.com"], state: "requesting", selfSigned: true },
+    { name: "firewall", domains: ["fw.home.arpa", "192.168.1.1"], state: "valid", issuer: "NG Firewall inside 4f09a2", expires: ago(-390 * day), next: ago(-258 * day) },
+    { name: "wifi", domains: ["wifi.home.arpa"], state: "valid", issuer: "NG Firewall inside 4f09a2", expires: ago(-390 * day), next: ago(-258 * day) },
+  ],
+  "/certificates/made": () => [
+    { use: "vpn-authority", name: "NG Firewall VPN", expires: ago(-3600 * day) },
+    { use: "vpn", name: "vpn.example.com", expires: ago(-365 * day) },
   ],
   "/status/leases": () => [
     { address: "192.168.1.120", mac: "02:00:00:00:00:20", hostname: "laptop", expires: ago(-600) },

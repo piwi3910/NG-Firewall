@@ -107,7 +107,7 @@ stratum 1.
 ## Encrypted requests from devices
 
 Devices that know NTS can check that the time comes from this firewall. They need a name from a
-[certificate](published-services.md) of the firewall, and ask on TCP port 4460 first:
+[certificate](certificates.md) of the firewall, and ask on TCP port 4460 first:
 
 === "Web interface"
 

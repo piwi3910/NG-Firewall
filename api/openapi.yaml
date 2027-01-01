@@ -847,6 +847,117 @@ paths:
             application/json:
               schema: { $ref: '#/components/schemas/CertificateStatus' }
         default: { $ref: '#/components/responses/Error' }
+  /certificates/{name}/revoke:
+    post:
+      operationId: revokeCertificate
+      tags: [status]
+      summary: Tell the ACME authority that a certificate must not be trusted any more
+      description: |
+        For when somebody else may have its private key. The firewall then requests a new one with a new
+        key. This cannot be undone.
+      parameters:
+        - name: name
+          in: path
+          required: true
+          schema: { type: string }
+      responses:
+        '202':
+          description: The old one is revoked, and a new one is requested
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/CertificateStatus' }
+        default: { $ref: '#/components/responses/Error' }
+  /certificates/{name}/request:
+    get:
+      operationId: getSigningRequest
+      tags: [status]
+      summary: Signing request for the authority of your company
+      description: For a certificate in the draft with the challenge request. Enter the answer as its chain.
+      parameters:
+        - name: name
+          in: path
+          required: true
+          schema: { type: string }
+      responses:
+        '200':
+          description: Signing request in PEM format
+          headers:
+            Content-Disposition: { schema: { type: string } }
+          content:
+            application/x-pem-file:
+              schema: { type: string }
+        default: { $ref: '#/components/responses/Error' }
+  /certificates/made:
+    get:
+      operationId: getMadeCertificates
+      tags: [status]
+      summary: Certificates that the firewall made for its own services, because none was chosen
+      responses:
+        '200':
+          description: Those in use now
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: '#/components/schemas/MadeCertificate' }
+        default: { $ref: '#/components/responses/Error' }
+  /certificates/read:
+    post:
+      operationId: readCertificateFile
+      tags: [status]
+      summary: Read a certificate and its key from a file
+      description: For files with a password, as Windows makes them. Nothing is stored.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/CertificateFile' }
+      responses:
+        '200':
+          description: What is in it, as PEM text
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/CertificateParts' }
+        default: { $ref: '#/components/responses/Error' }
+  /authorities:
+    get:
+      operationId: getAuthorities
+      tags: [status]
+      summary: Own authorities in the draft
+      responses:
+        '200':
+          description: Authorities with the type own
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: '#/components/schemas/AuthorityStatus' }
+        default: { $ref: '#/components/responses/Error' }
+  /authorities/{name}/{format}:
+    get:
+      operationId: downloadAuthority
+      tags: [status]
+      summary: The certificate of an own authority, as a file for a device that has to trust it
+      parameters:
+        - name: name
+          in: path
+          required: true
+          schema: { type: string }
+        - name: format
+          in: path
+          required: true
+          description: 'crt for Windows, Android and macOS, pem for Linux and Firefox, mobileconfig for iPhone and iPad'
+          schema: { type: string, enum: [crt, pem, mobileconfig] }
+      responses:
+        '200':
+          description: The file
+          headers:
+            Content-Disposition: { schema: { type: string } }
+          content:
+            application/x-x509-ca-cert: { schema: { type: string, format: binary } }
+            application/x-pem-file: { schema: { type: string, format: binary } }
+            application/x-apple-aspen-config: { schema: { type: string, format: binary } }
+        default: { $ref: '#/components/responses/Error' }
   /status/devices:
     get:
       operationId: getDevices
@@ -4661,7 +4772,43 @@ components:
         expires: { type: string, format: date-time }
         next: { type: string, format: date-time, description: When it is requested again }
         uploaded: { type: boolean, description: 'You brought it yourself, so the firewall cannot renew it' }
+        usedIn:
+          type: array
+          description: Settings that use it, such as `interfaces vpn certificate`
+          items: { type: string }
         error: { type: string, description: Why the last request failed }
+    AuthorityStatus:
+      type: object
+      description: An authority of this firewall itself
+      required: [name, subject, fingerprint, expires]
+      properties:
+        name: { type: string }
+        subject: { type: string, description: The name that devices show }
+        fingerprint: { type: string, description: SHA-256 fingerprint }
+        issuer: { type: string, description: 'Who signed it, if that is another authority' }
+        expires: { type: string, format: date-time }
+    MadeCertificate:
+      type: object
+      description: A certificate that the firewall made for a service, because none was chosen
+      required: [use, name, expires]
+      properties:
+        use: { type: string, enum: [web, vpn-authority, vpn, radius, inspection] }
+        name: { type: string, description: The main name in it }
+        expires: { type: string, format: date-time }
+    CertificateFile:
+      type: object
+      required: [file]
+      properties:
+        file: { type: string, format: byte, description: 'A .pfx or .p12 file, or one with PEM text' }
+        password: { type: string, format: password }
+    CertificateParts:
+      type: object
+      required: [chain, key, names, expires]
+      properties:
+        chain: { type: string }
+        key: { type: string }
+        names: { type: array, items: { type: string } }
+        expires: { type: string, format: date-time }
     DnsProvider:
       type: object
       description: A DNS provider that can prove domains, and what it needs
@@ -5235,11 +5382,17 @@ components:
           x-cli-key: name
           description: Access to the DNS provider of your domains
           items: { $ref: '#/components/schemas/DnsAccount' }
+        authorities:
+          type: array
+          x-cli-name: authority
+          x-cli-key: name
+          description: More authorities that issue certificates, next to the one under acme
+          items: { $ref: '#/components/schemas/CertificateAuthority' }
         certificates:
           type: array
           x-cli-name: certificate
           x-cli-key: name
-          description: Certificates the firewall requests and renews
+          description: Certificates for the services of the firewall, and where they come from
           items: { $ref: '#/components/schemas/Certificate' }
         publishedServices:
           type: array
@@ -5775,6 +5928,7 @@ components:
           x-ref: [zones]
           description: Zones with the access points and switches. No policy is needed
           items: { type: string }
+        certificate: { type: string, x-ref: [certificates], description: 'Certificate that devices see before they send a password. Empty means one that the firewall makes' }
     RadiusClient:
       type: object
       required: [name, address]
@@ -6263,6 +6417,7 @@ components:
           description: Networks on the other side. The firewall makes routes to them. Empty means all, add static routes then
           items: { type: string }
         serverName: { type: string, x-cli-name: server-name, description: Internet name of this firewall that users connect to }
+        certificate: { type: string, x-ref: [certificates], description: 'Certificate that users see. It must have the server name. Empty means one that the firewall makes, which devices only trust after they got the certificate of its authority' }
         addressPool: { type: string, x-cli-name: address-pool, description: 'Network that users get an address from, such as 10.9.0.0/24' }
         addressPoolIpv6: { type: string, x-cli-name: address-pool-ipv6, description: 'IPv6 network that users get a second address from, a /64 such as fd00:9::/64' }
         clientDns:
@@ -8665,6 +8820,7 @@ components:
       description: Checks or opens encrypted (TLS, SSL) connections. The tls setting of each policy chooses which
       properties:
         enabled: { type: boolean, description: 'Do what the tls setting of the policies says. When off, encrypted connections stay closed' }
+        authority: { type: string, x-ref: [authorities], description: 'Own authority that signs for opened connections, such as one of your company that devices trust already. Empty means one that the firewall makes' }
         exceptHosts:
           type: array
           x-cli-name: except-host
@@ -9064,7 +9220,7 @@ components:
         value: { type: string, format: password, default: '', description: Can be a password, so it is hidden like one }
     Acme:
       type: object
-      description: Account at the authority that issues certificates
+      description: Account at the authority that issues certificates which name no other
       properties:
         email: { type: string, description: Address for messages about your certificates }
         acceptTerms: { type: boolean, x-cli-name: accept-terms, description: 'You accept the terms of the authority, for Let''s Encrypt see https://letsencrypt.org/repository/' }
@@ -9111,6 +9267,33 @@ components:
         name: { type: string, description: Name of the setting }
         value: { type: string, description: 'Its value, if it is not secret' }
         secret: { type: string, format: password, description: 'Its value, if it is secret. Reads return ********' }
+    CertificateAuthority:
+      type: object
+      required: [name, type]
+      properties:
+        name: { $ref: '#/components/schemas/Name' }
+        description: { type: string, description: Free text }
+        type:
+          type: string
+          enum: [acme, own]
+          default: acme
+          description: |
+            acme is a service that issues certificates by itself, such as Let's Encrypt or a server in your
+            company. own means that this firewall signs certificates itself, which devices trust after you
+            installed the certificate of this authority on them
+        directory: { type: string, description: Acme - its address. Empty means Let's Encrypt }
+        email: { type: string, description: Acme - address for messages about your certificates }
+        acceptTerms: { type: boolean, x-cli-name: accept-terms, description: Acme - you accept its terms }
+        externalKeyId: { type: string, x-cli-name: external-key-id, description: 'Acme - key ID that ZeroSSL, Google and some others give you for external account binding' }
+        externalKey: { type: string, format: password, x-cli-name: external-key, description: 'Acme - the HMAC key that goes with the key ID. Reads return ********' }
+        keyType: { $ref: '#/components/schemas/KeyType' }
+        chain: { type: string, description: 'Own - its certificate and those of its issuers, as PEM text. Empty means that the firewall makes one' }
+        key: { type: string, format: password, description: 'Own - the private key, as PEM text without a password. Empty means that the firewall makes one. Reads return ********' }
+    KeyType:
+      type: string
+      x-cli-name: key-type
+      enum: [ec256, ec384, rsa2048, rsa4096]
+      description: 'Kind of key. Empty means ec256, which is fast and works almost everywhere. Old devices, and Windows as a VPN client, need rsa2048'
     Certificate:
       type: object
       required: [name, domains, challenge]
@@ -9120,20 +9303,28 @@ components:
         domains:
           type: array
           x-cli-name: domain
-          description: Names in the certificate, such as www.example.com or *.example.com. Upload - leave this empty
+          description: Names or IP addresses in the certificate, such as www.example.com or *.example.com. Upload - leave this empty
           items: { type: string }
         challenge:
           type: string
-          enum: [http, tls-alpn, dns, upload]
+          enum: [http, tls-alpn, dns, upload, own-authority, request, self-signed]
           default: http
           description: |
-            How you prove that the names are yours. For http, the authority connects to port 80 of this
-            firewall, for tls-alpn to port 443. For dns, the firewall adds a DNS record; a name with *
-            needs this. upload means that you bring a certificate yourself, and renew it yourself
+            Where the certificate comes from. With http, tls-alpn and dns, an ACME authority such as Let's
+            Encrypt issues it after you proved that the names are yours. For http, it connects to port 80 of
+            this firewall, for tls-alpn to port 443. For dns, the firewall adds a DNS record; a name with *
+            needs this. upload means that you bring a certificate yourself, and renew it yourself.
+            own-authority lets an authority of this firewall sign it. request makes a signing request for
+            the authority of your company, whose answer you enter as chain. self-signed makes one that
+            nobody vouches for
+        authority: { type: string, x-ref: [authorities], description: 'Who issues it. Empty means the settings under acme, and not for upload, request and self-signed' }
         zone: { type: string, x-ref: [zones], description: 'Http and tls-alpn - zone where the authority comes in, usually the internet' }
         dnsAccount: { type: string, x-cli-name: dns-account, x-ref: [dnsAccounts], description: Dns - account to add the record with }
-        chain: { type: string, description: 'Upload - the certificate and those of its issuers, as PEM text' }
-        key: { type: string, format: password, description: 'Upload - the private key, as PEM text without a password. Reads return ********' }
+        keyType: { $ref: '#/components/schemas/KeyType' }
+        profile: { type: string, description: 'Http, tls-alpn and dns - kind of certificate, if the authority offers several, such as shortlived at Let''s Encrypt' }
+        preferredChain: { type: string, x-cli-name: preferred-chain, description: 'Http, tls-alpn and dns - name of the root certificate to lead to, if the authority offers several' }
+        chain: { type: string, description: 'Upload and request - the certificate and those of its issuers, as PEM text' }
+        key: { type: string, format: password, description: 'Upload - the private key, as PEM text without a password. Request - made by the firewall. Reads return ********' }
     PublishedService:
       type: object
       required: [name, from, mode, port, servers]

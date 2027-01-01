@@ -2211,7 +2211,22 @@ secrets { eap { id = "%(username)s"
         assert not reaches("road", "192.168.1.10", 8443) and not reaches("road", "2001:db8:2::10", 8443)
         p = vpn_peer("people", "anna")
         assert p["connected"] and p["addresses"] == ["10.9.0.2", "fd00:9::1:0"], p
-        commit(lambda c: named(c["interfaces"], "people")["ipsec"].update(clients=[]))
+        # A chosen certificate, from an authority below one that the device knows.
+        sh(f"""cd {tmp} && openssl req -x509 -newkey rsa:2048 -nodes -days 9 -subj /CN=company -keyout company.key -out company.pem
+openssl req -newkey rsa:2048 -nodes -subj /CN=company-firewalls -keyout below.key -out below.csr
+printf 'basicConstraints=critical,CA:TRUE\\nkeyUsage=critical,keyCertSign\\n' >below.ext && openssl x509 -req -in below.csr -CA company.pem -CAkey company.key -CAcreateserial -days 9 -extfile below.ext -out below.pem""")
+        def chosen(c):
+            c["authorities"] = [{"name": "company", "type": "own", "chain": open(f"{tmp}/below.pem").read(), "key": open(f"{tmp}/below.key").read()}]
+            c["certificates"] = [{"name": "vpn", "domains": ["203.0.113.2"], "challenge": "own-authority", "authority": "company", "keyType": "rsa2048"}]
+            named(c["interfaces"], "people")["ipsec"]["certificate"] = "vpn"
+        commit(chosen)
+        swanctl("road", road, "--terminate", "--ike", "home")
+        shutil.copy(f"{tmp}/company.pem", f"{road}/etc/swanctl/x509ca/fw.pem")
+        ok, out = swanctl("road", road, "--flush-certs"); assert ok, out
+        ok, out = swanctl("road", road, "--load-all", "--noprompt"); assert ok, out
+        ok, out = swanctl("road", road, "--initiate", "--child", "home", "--timeout", "20"); assert ok, out
+        assert "company-firewalls" in out and seen_as("road", "192.168.1.10", 80) == "10.9.0.2", out
+        commit(lambda c: (named(c["interfaces"], "people")["ipsec"].update(clients=[]), named(c["interfaces"], "people")["ipsec"].pop("certificate"), c.pop("certificates"), c.pop("authorities")))
         assert seen_as("road", "192.168.1.10", 80) != "10.9.0.2", "a removed client is still connected"
         ok, out = swanctl("road", road, "--initiate", "--child", "home", "--timeout", "10"); assert not ok, "a removed client can sign in"
         commit(lambda c: drop_tunnel(c, "people"))
@@ -2567,6 +2582,17 @@ def t_decrypt():
         assert [(x["source"], x["host"]) for x in api("GET", "/status/decryption")["learned"]] == [("192.168.1.10", "site.test")]
         api("DELETE", "/status/decryption/learned")
         assert get(ours) == "203.0.113.2"
+
+        # An authority from the configuration signs instead, without a restart, and then ours again.
+        def company(c):
+            c["authorities"] = [{"name": "company", "type": "own"}]
+            c["decryption"]["authority"] = "company"
+        commit(company)
+        sh(f"curl -sf --unix-socket {tmp}/run/api.sock -o {d}/company.pem http://ngfw/api/v1/authorities/company/pem")
+        wait(lambda: get(f"{d}/company.pem") == "203.0.113.2", "the chosen authority", 10)
+        commit(lambda c: (c["decryption"].pop("authority"), c.pop("authorities")))
+        wait(lambda: get(ours) == "203.0.113.2", "our own authority again", 10)
+        api("DELETE", "/status/decryption/learned")
 
         # Browsers use QUIC unless it is refused.
         code = "import socket; s=socket.socket(2,2); s.settimeout(2); s.connect(('%s',443)); s.send(b'x')\ntry: s.recv(1)\nexcept ConnectionRefusedError: print('refused')\nexcept TimeoutError: print('silence')"
@@ -3327,7 +3353,7 @@ def t_radius():
     server = []
     serve = lambda: serve_radius(server)
     open(f"{tmp}/ca.pem", "w").write(api_text("/vpn/ca"))
-    def join(password, name="carla", method="PEAP", ca="ca.pem", ns="lan", server="192.168.1.1"):
+    def join(password, name="carla", method="PEAP", ca="ca.pem", ns="lan", server="192.168.1.1", domain="radius.ngfw.internal"):
         conf = f"{tmp}/eapol.conf"
         inner = "auth=MSCHAPV2" if method == "PEAP" else "auth=PAP"
         open(conf, "w").write(f'''network={{
@@ -3338,7 +3364,7 @@ def t_radius():
  password="{password}"
  phase2="{inner}"
  ca_cert="{tmp}/{ca}"
- domain_match="radius.ngfw.internal"
+ domain_match="{domain}"
 }}
 ''')
         r = sh(f"eapol_test -c {conf} -a {server} -s {secret} -M {mac} -t 5", ns, check=False)
@@ -3403,6 +3429,20 @@ def t_radius():
         assert [x["mac"] for x in status()["connected"]] == ["00:11:22:33:44:55"], status()
         assert "Received Accounting-Response" in ask("00-11-22-33-44-55", kind="acct", more=",Acct-Status-Type=Stop,Acct-Session-Id=1")
         wait(lambda: not status()["connected"], "the printer to leave")
+
+        # Another certificate, that an authority of this firewall signs.
+        def chosen(c):
+            c["authorities"] = [{"name": "home", "type": "own"}]
+            c["certificates"] = [{"name": "wifi", "domains": ["wifi.example.test"], "challenge": "own-authority", "authority": "home"}]
+            c["radius"]["certificate"] = "wifi"
+        commit(chosen)
+        serve()
+        assert status()["server"] == "wifi.example.test", status()
+        open(f"{tmp}/home-ca.pem", "w").write(api_text("/authorities/home/pem"))
+        assert join(made, name="visitor", ca="home-ca.pem", domain="wifi.example.test")[0], "the chosen certificate is not shown"
+        assert not join(made, name="visitor")[0], "the earlier certificate is still shown"
+        commit(lambda c: (c["radius"].pop("certificate"), c.pop("certificates"), c.pop("authorities")))
+        serve()
 
         # An account without a user, which ends.
         assert join(made, name="visitor")[0]
@@ -5433,6 +5473,27 @@ cat ca.pem >>roots.pem""")
     assert (state("own")["state"], state("own")["uploaded"], state("own")["domains"]) == ("valid", True, ["own.example.test"]), state("own")
     api("POST", "/certificates/own/renew", want=(409,))
 
+    # Another account with its own kind of key, an authority of the firewall itself, and one of a company.
+    def sources(c):
+        c["authorities"] = [{"name": "second", "type": "acme", "directory": "https://203.0.113.1:14000/dir", "acceptTerms": True}, {"name": "home", "type": "own"}]
+        c["certificates"] += [{"name": "rsa", "domains": ["rsa.example.test"], "challenge": "http", "zone": "outside", "authority": "second", "keyType": "rsa2048"},
+                              {"name": "nas", "domains": ["nas.example.test"], "challenge": "own-authority", "authority": "home"},
+                              {"name": "office", "domains": ["office.example.test"], "challenge": "request"}]
+    commit(sources)
+    assert state("nas")["state"] == "valid" and state("office")["state"] == "waiting", (state("nas"), state("office"))
+    wait(lambda: state("rsa")["state"] == "valid", "the certificate of the second account", 60)
+    assert len([f for f in os.listdir(f"{tmp}/state/certificates") if f.startswith("account-")]) == 2
+    open(f"{tmp}/home.pem", "w").write(api_text("/authorities/home/pem"))
+    open(f"{tmp}/office.csr", "w").write(api_text("/certificates/office/request"))
+    sh(f"cd {tmp} && cat home.pem >>roots.pem && printf 'subjectAltName=DNS:office.example.test\\nauthorityKeyIdentifier=keyid\\n' >office.ext && openssl x509 -req -in office.csr -CA ca.pem -CAkey ca.key -CAcreateserial -days 9 -extfile office.ext -out office.pem")
+    commit(lambda c: named(c["certificates"], "office").update(chain=text("office.pem")))
+    assert (state("office")["state"], state("office")["domains"]) == ("valid", ["office.example.test"]), state("office")
+    before = state("www")["expires"]
+    time.sleep(1)
+    api("POST", "/certificates/nas/revoke", want=(409,))
+    api("POST", "/certificates/www/revoke", want=(202,))
+    wait(lambda: state("www")["state"] == "valid" and state("www")["expires"] != before, "a new certificate after the revoked one", 30)
+
     def publish(c):
         c["addresses"] += [{"name": "guests", "type": "dynamic"}, {"name": "pool", "type": "dynamic"}]
         c["certificates"].append({"name": "app", "domains": ["app.example.test"], "challenge": "http", "zone": "outside"})
@@ -5448,6 +5509,8 @@ cat ca.pem >>roots.pem""")
             {**https, "name": "admin", "from": "outside", "sources": ["guests"], "sendTo": {**www, "path": "/admin"}},
             {**https, "name": "app", "from": "outside", "sources": ["guests"], "sendTo": {**www, "certificate": "app", "hostNames": ["app.example.test"]}},
             {**https, "name": "own", "from": "outside", "sendTo": {**www, "certificate": "own", "hostNames": ["own.example.test"]}},
+            {**https, "name": "nas", "from": "outside", "sendTo": {**www, "certificate": "nas", "hostNames": ["nas.example.test"]}},
+            {**https, "name": "office", "from": "outside", "sendTo": {**www, "certificate": "office", "hostNames": ["office.example.test"]}},
             {"name": "private", "from": "inside", "services": ["port-8088"], "action": "allow", "sendTo": {"pool": "first", "mode": "http"}},
             {"name": "raw", "from": "outside", "sources": ["guests"], "services": ["port-2525"], "action": "allow", "sendTo": {"pool": "raw", "mode": "tcp"}}]
     api_draft = edit(publish)
@@ -5477,6 +5540,10 @@ cat ca.pem >>roots.pem""")
 
         got = fetch("wan", "https://443/", "own.example.test", "203.0.113.2")
         assert got[0] == 200, ("the uploaded certificate is not used", got)
+        for n in ("nas", "office"):
+            got = fetch("wan", "https://443/", n + ".example.test", "203.0.113.2")
+            assert got[0] == 200, (n, got)
+            assert [f"policies {n} sendTo certificate"] == [u for u in state(n)["usedIn"] if u.startswith("policies")], state(n)
 
         # Inside, the same name works, and the web interface stays where it was.
         assert fetch("lan", "https://443/", "www.example.test", "203.0.113.2")[0] == 200
@@ -5508,7 +5575,7 @@ cat ca.pem >>roots.pem""")
     finally:
         proxy.terminate(); proxy.wait(); one.terminate()
 
-    commit(lambda c: (c.clear(), c.update(untouched), c.pop("certificates")))
+    commit(lambda c: (c.clear(), c.update(untouched), c.pop("certificates"), c.pop("authorities", None)))
     zone.terminate()
     assert not os.path.exists(f"{tmp}/root/etc/ngfw/generated/haproxy.cfg")
     assert not reaches("wan", "203.0.113.2", 80, timeout=1)

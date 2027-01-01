@@ -9,6 +9,7 @@ import (
 	"fmt"
 	"io"
 	"io/fs"
+	"log/slog"
 	"net"
 	"net/http"
 	"os"
@@ -24,6 +25,10 @@ import (
 
 // AuthorityFile is the certificate authority, in the directory of the manager.
 const AuthorityFile = "authority.pem"
+
+// MadeFile is the authority that the firewall made itself, while another one from
+// the configuration takes its place.
+const MadeFile = "made.pem"
 
 // ErrNoAuthority means that nobody asked for the authority yet.
 var ErrNoAuthority = errors.New("this firewall has made no certificate to trust yet")
@@ -89,6 +94,9 @@ func (m *Manager) Running(c model.Config) {
 	m.active = model.Decrypts(c)
 	m.chosen = map[string]int64{}
 	m.mu.Unlock()
+	if err := m.choose(c); err != nil {
+		slog.Error("the chosen authority does not sign for opened connections", "error", err)
+	}
 	select {
 	case m.wake <- struct{}{}:
 	default:
@@ -96,7 +104,49 @@ func (m *Manager) Running(c model.Config) {
 	m.Certificates()
 }
 
-// Certificates tells the proxy about new certificates of our own servers.
+// choose puts the authority in place that c names, or the one that we made.
+func (m *Manager) choose(c model.Config) error {
+	m.making.Lock()
+	defer m.making.Unlock()
+	path, made := filepath.Join(m.dir, AuthorityFile), filepath.Join(m.dir, MadeFile)
+	own, err := os.ReadFile(made)
+	if err != nil && !errors.Is(err, fs.ErrNotExist) {
+		return err
+	}
+	a := model.Inspection(c)
+	if a == nil {
+		if own == nil {
+			return nil
+		}
+		if err := store.Write(path, own, 0o600); err != nil {
+			return err
+		}
+		return os.Remove(made)
+	}
+	p, err := model.Authority(*a)
+	if err != nil {
+		return err
+	}
+	b, err := model.PairPEM(p)
+	if err != nil {
+		return err
+	}
+	if own == nil {
+		// Devices may trust ours already, so it stays for later.
+		if own, err = os.ReadFile(path); errors.Is(err, fs.ErrNotExist) {
+			own, err = NewAuthority(c.System.Hostname)
+		}
+		if err == nil {
+			err = errors.Join(os.MkdirAll(m.dir, 0o700), store.Write(made, own, 0o600))
+		}
+		if err != nil {
+			return err
+		}
+	}
+	return store.Write(path, b, 0o600)
+}
+
+// Certificates tells the proxy about the authority and new certificates of our own servers.
 func (m *Manager) Certificates() {
 	if m.isActive() {
 		go func() {
@@ -108,6 +158,13 @@ func (m *Manager) Certificates() {
 }
 
 func (m *Manager) sendCertificates(ctx context.Context) error {
+	if b, err := os.ReadFile(filepath.Join(m.dir, AuthorityFile)); err == nil {
+		r, err := m.send(ctx, http.MethodPut, "/authority", bytes.NewReader(b))
+		if err != nil {
+			return err
+		}
+		_ = r.Body.Close()
+	}
 	l := [][]byte{}
 	if m.Own != nil {
 		l = append(l, m.Own()...)
