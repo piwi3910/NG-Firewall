@@ -1,7 +1,8 @@
 import { useQueryClient } from "@tanstack/react-query";
 import { ExternalLink, SquareTerminal, X } from "lucide-react";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { useStatus } from "./api";
+import { Console } from "./console";
 import { scope } from "./scope";
 import { Button, IconButton, Notice } from "./ui";
 
@@ -20,103 +21,24 @@ function storedHeight() {
   }
 }
 
-/** The command line in the window of the browser. `onExit` runs when the user types exit. */
+/** The command line of the firewall. `onExit` runs when the user types exit. */
 function Screen({ onExit }: { onExit: () => void }) {
-  const box = useRef<HTMLDivElement>(null);
   const cache = useQueryClient();
-  const exit = useRef(onExit);
-  exit.current = onExit;
-  const [lost, setLost] = useState("");
-  const [round, setRound] = useState(0);
-  useEffect(() => {
-    const at = box.current!;
-    let gone = false;
-    let end = () => {};
-    setLost("");
-    const start = async () => {
-      // Only who opens a terminal loads the program for it. The font has to be there before its letters are measured.
-      const [{ Terminal }, { FitAddon }] = await Promise.all([import("@xterm/xterm"), import("@xterm/addon-fit"), import("@xterm/xterm/css/xterm.css"), document.fonts.load('13px "Geist Mono"').catch(() => [])]);
-      if (gone) return;
-      const colors = () => {
-        const s = getComputedStyle(at);
-        return { background: s.backgroundColor, foreground: s.color, cursor: s.color, cursorAccent: s.backgroundColor, selectionBackground: s.borderTopColor };
-      };
-      const term = new Terminal({ fontFamily: getComputedStyle(at).fontFamily, fontSize: 13, cursorBlink: !matchMedia("(prefers-reduced-motion: reduce)").matches, scrollback: 5000, theme: colors() });
-      const fit = new FitAddon();
-      term.loadAddon(fit);
-      term.open(at);
-      fit.fit();
-      term.focus();
-      const socket = new WebSocket(`${window.location.protocol === "http:" ? "ws" : "wss"}://${window.location.host}/api/v1/terminal${scope.kind === "firewall" ? `?${new URLSearchParams({ firewall: scope.name })}` : ""}`);
-      socket.binaryType = "arraybuffer";
-      const send = (data: string | Uint8Array<ArrayBuffer>) => socket.readyState === WebSocket.OPEN && socket.send(data);
-      const size = () => send(JSON.stringify({ cols: term.cols, rows: term.rows }));
-      let opened = false;
-      socket.onopen = () => {
-        opened = true;
-        size();
-      };
-      socket.onmessage = (e: MessageEvent<ArrayBuffer | string>) => {
-        // The pages show what a command changed.
-        if (typeof e.data === "string") void cache.invalidateQueries();
-        else term.write(new Uint8Array(e.data));
-      };
-      socket.onclose = (e) => {
-        if (gone) return;
-        term.options.disableStdin = true;
-        term.options.cursorBlink = false;
-        if (e.code === 1000) exit.current();
-        else setLost(e.reason || (opened ? "The connection to the firewall is lost." : "The terminal cannot be opened. Check your connection to the firewall."));
-      };
-      term.onResize(size);
-      term.onData((text) => {
-        const b = new TextEncoder().encode(text);
-        for (let i = 0; i < b.length; i += 65536) send(b.slice(i, i + 65536)); // a long text can be pasted
-      });
-      term.attachCustomKeyEventHandler((e) => {
-        const ctrl = e.ctrlKey && !e.altKey && !e.metaKey;
-        // The browser pastes, and copies what is selected. Otherwise Ctrl C stops a command.
-        if (ctrl && e.code === "KeyV") return false;
-        if (ctrl && e.code === "KeyC" && term.hasSelection()) {
-          if (e.type === "keydown") setTimeout(() => term.clearSelection());
-          return false;
-        }
-        // Tab completes a word, so this is the way out without a mouse.
-        return !(e.key === "Tab" && e.shiftKey);
-      });
-      const resized = new ResizeObserver(() => at.clientHeight > 0 && fit.fit());
-      resized.observe(at);
-      const themed = new MutationObserver(() => (term.options.theme = colors()));
-      themed.observe(document.documentElement, { attributeFilter: ["data-theme"] });
-      end = () => {
-        resized.disconnect();
-        themed.disconnect();
-        socket.close();
-        term.dispose();
-      };
-    };
-    start().catch(() => gone || setLost("The terminal cannot be loaded. Load the page again."));
-    return () => {
-      gone = true;
-      end();
-    };
-  }, [round, cache]);
   return (
-    <div className="flex min-h-0 flex-1 flex-col">
-      {lost && (
-        <div className="p-2">
-          <Notice tone="warn">
-            <div className="flex flex-wrap items-center gap-3">
-              <span className="flex-1">{lost}</span>
-              <Button onClick={() => setRound(round + 1)}>Connect again</Button>
-            </div>
-          </Notice>
-        </div>
+    <Console
+      address={`/api/v1/terminal${scope.kind === "firewall" ? `?${new URLSearchParams({ firewall: scope.name })}` : ""}`}
+      onExit={onExit}
+      // The pages show what a command changed.
+      onText={() => void cache.invalidateQueries()}
+      trouble={(text, again) => (
+        <Notice tone="warn">
+          <div className="flex flex-wrap items-center gap-3">
+            <span className="flex-1">{text}</span>
+            <Button onClick={again}>Connect again</Button>
+          </div>
+        </Notice>
       )}
-      <div className="min-h-0 flex-1 bg-page py-2 pl-3">
-        <div ref={box} data-private className="size-full overflow-hidden border-line-strong bg-page font-mono text-ink" />
-      </div>
-    </div>
+    />
   );
 }
 

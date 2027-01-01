@@ -7,9 +7,10 @@
 | nftables rules and service configuration | `internal/render`, `internal/system` |
 | RADIUS server for Wi-Fi accounts: settings, and who joined | `internal/render/radius.go`, `internal/radius` |
 | SSH bastion, and its side in the control service | `cmd/ngfw-bastion`, `internal/bastion` |
+| SSL VPN portal: its page, and its side in the control service | `web/portal`, `cmd/ngfw-portal`, `internal/portal`. Sign-in and websites: `internal/visitors` and the proxy |
 | Guest Wi-Fi: the page, vouchers and who is signed in | `internal/guests` |
 | Modules and containers | `internal/platform`, `cmd/ngfw-cni`, `packaging/modules` |
-| App catalogue | `internal/catalog`, `test/apps` |
+| App catalogue | `internal/catalog`, and the apps in [a repository of their own](https://github.com/azrtydxb/Kuvryn-Guard-Apps) |
 | SD-WAN: measuring lines and choosing between them | `internal/sdwan` |
 | Acceleration of connections between sites | `internal/accelerate`, `cmd/ngfw-accelerate` |
 | Proxy that devices can be set to use | `internal/forward`, `cmd/ngfw-forward` |

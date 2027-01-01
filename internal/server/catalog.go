@@ -127,10 +127,37 @@ func catalogError(err error) error {
 func (s *Server) GetContainerApps(context.Context, api.GetContainerAppsRequestObject) (api.GetContainerAppsResponseObject, error) {
 	m := s.thisMachine()
 	out := api.GetContainerApps200JSONResponse{}
-	for _, a := range catalog.All {
+	for _, a := range catalog.All() {
 		out = append(out, a.Info(m))
 	}
 	return out, nil
+}
+
+// describeApps is the catalogue for the assistant, which has no use for pictures.
+func (s *Server) describeApps(ctx context.Context, q api.GetContainerAppsRequestObject) (any, error) {
+	l, err := s.GetContainerApps(ctx, q)
+	if apps, ok := l.(api.GetContainerApps200JSONResponse); ok {
+		for i := range apps {
+			apps[i].Logo = nil
+		}
+	}
+	return l, err
+}
+
+// offersApps reports whether this machine is large enough for containers.
+func (s *Server) offersApps() bool {
+	return slices.ContainsFunc(s.Hardware.Capabilities(), func(c api.Capability) bool { return c.Name == api.CapabilityNameModules && c.Available })
+}
+
+func (s *Server) GetAppCatalogStatus(context.Context, api.GetAppCatalogStatusRequestObject) (api.GetAppCatalogStatusResponseObject, error) {
+	return api.GetAppCatalogStatus200JSONResponse(s.Catalog.Status()), nil
+}
+
+func (s *Server) RefreshAppCatalog(ctx context.Context, _ api.RefreshAppCatalogRequestObject) (api.RefreshAppCatalogResponseObject, error) {
+	if err := s.Catalog.Refresh(ctx); err != nil {
+		return nil, fail(http.StatusBadGateway, "The catalogue could not be fetched: %s", err)
+	}
+	return api.RefreshAppCatalog200JSONResponse(s.Catalog.Status()), nil
 }
 
 func (s *Server) InstallContainerApp(ctx context.Context, r api.InstallContainerAppRequestObject) (api.InstallContainerAppResponseObject, error) {

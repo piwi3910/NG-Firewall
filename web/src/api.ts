@@ -61,8 +61,14 @@ export function useRights() {
 export const useStatus = () =>
   useQuery({ queryKey: ["status"], queryFn: () => take(client.GET("/status")), refetchInterval: 5000 });
 
-export const useInterfaces = () =>
-  useQuery({ queryKey: ["interfaces"], queryFn: () => take(client.GET("/status/interfaces")), refetchInterval: 5000 });
+export const useInterfaces = (enabled = true) =>
+  useQuery({ queryKey: ["interfaces"], queryFn: () => take(client.GET("/status/interfaces")), refetchInterval: 5000, enabled });
+
+/** The maker and model of the network card that an interface is, such as Intel I226-V. */
+export function useCards(enabled = true) {
+  const { data } = useInterfaces(enabled && live);
+  return (name: unknown) => data?.find((i) => i.name === name)?.card;
+}
 
 const useCapabilities = () =>
   useQuery({ queryKey: ["capabilities"], queryFn: () => take(client.GET("/status/capabilities")), refetchInterval: 10000, enabled: live });

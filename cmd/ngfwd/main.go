@@ -29,6 +29,7 @@ import (
 	"github.com/piwi3910/NG-Firewall/internal/bastion/broker"
 	"github.com/piwi3910/NG-Firewall/internal/behaviour"
 	"github.com/piwi3910/NG-Firewall/internal/carrier"
+	"github.com/piwi3910/NG-Firewall/internal/catalog"
 	"github.com/piwi3910/NG-Firewall/internal/central"
 	"github.com/piwi3910/NG-Firewall/internal/certs"
 	"github.com/piwi3910/NG-Firewall/internal/changelog"
@@ -55,6 +56,7 @@ import (
 	"github.com/piwi3910/NG-Firewall/internal/monitor"
 	"github.com/piwi3910/NG-Firewall/internal/offsite"
 	"github.com/piwi3910/NG-Firewall/internal/platform"
+	portal "github.com/piwi3910/NG-Firewall/internal/portal/broker"
 	"github.com/piwi3910/NG-Firewall/internal/quarantine"
 	"github.com/piwi3910/NG-Firewall/internal/radius"
 	"github.com/piwi3910/NG-Firewall/internal/render"
@@ -226,7 +228,8 @@ func run(o options, sys *system.System, first func() model.Config) error {
 		sys.Restarting = server.CountUntilRestart(usage)
 	}
 	var err error
-	e, err = engine.Open(o.state, sys, first, usage, mon, dog, wan, certificates, mods, signatures, ssh, decryption, web, filter, ai, names, sites, cen, clu, tele, helper, updates, guest, visit, isolated, trap, fast, proxy, shell, words)
+	access := portal.New(o.run, visit, ssh)
+	e, err = engine.Open(o.state, sys, first, usage, mon, dog, wan, certificates, mods, signatures, ssh, decryption, web, filter, ai, names, sites, cen, clu, tele, helper, updates, guest, visit, access, isolated, trap, fast, proxy, shell, words)
 	if err != nil {
 		return err
 	}
@@ -344,6 +347,8 @@ func run(o options, sys *system.System, first func() model.Config) error {
 	s.UseGuests(guest)
 	s.UseProxy(proxy)
 	s.UseVisitors(visit)
+	access.Contents = e.Contents
+	s.UsePortal(access)
 	s.UseQuarantine(isolated)
 	isolated.Leads = clu.Leads
 	isolated.Note = func(kind, name, text string) {
@@ -359,6 +364,7 @@ func run(o options, sys *system.System, first func() model.Config) error {
 	helper.Attach(e)
 	s.UseAssistant(helper)
 	s.Updates, s.Acceleration = updates, fast
+	s.Catalog = catalog.Open(filepath.Join(o.state, "catalogue.json"))
 	updates.Containers = s.ContainerUpdates
 	clu.Trial = updates.Trial
 	updates.Unconfirmed = func() bool {

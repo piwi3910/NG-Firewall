@@ -531,7 +531,7 @@ function Ports({ card }: CardProps) {
             <Link
               to={set ? openAt("/interfaces", "interfaces", p.name) : "/interfaces"}
              
-              title={[p.kind && portKinds[p.kind], p.model, i?.addresses.filter((a) => !a.startsWith("fe80")).join(", "), set?.description].filter(Boolean).join("\n")}
+              title={[p.kind && portKinds[p.kind], p.card ?? p.model, i?.addresses.filter((a) => !a.startsWith("fe80")).join(", "), set?.description].filter(Boolean).join("\n")}
               className="flex w-[88px] flex-col items-center rounded-md px-1 py-1.5 text-center no-underline! hover:bg-hover"
             >
               <PortIcon quiet kind={p.kind} up={up} width={big ? 56 : 44} />
@@ -665,7 +665,7 @@ function Interfaces() {
   const zones = draft.data?.config.zones ?? [];
   const zoneOf = (name: string) => zones.find((z) => z.interfaces.includes(name))?.name;
   const words = search.trim().toLowerCase();
-  const found = interfaces.filter((i) => (!zone || (zoneOf(i.name) ?? none) === zone) && [i.name, i.mac, ...i.addresses].some((x) => x.toLowerCase().includes(words)));
+  const found = interfaces.filter((i) => (!zone || (zoneOf(i.name) ?? none) === zone) && [i.name, i.mac, i.card ?? "", ...i.addresses].some((x) => x.toLowerCase().includes(words)));
   const up = found.filter((i) => i.up);
   const down = found.filter((i) => !i.up);
   const shown = link === "all" ? found : link === "up" ? up : down;
@@ -685,7 +685,7 @@ function Interfaces() {
           ]}
         />
         <Select label="Zone" className="w-auto! max-md:w-full!" value={zone} onChange={setZone} options={[{ value: "", label: "All zones" }, ...zones.map((z) => ({ value: z.name })), { value: none, label: "In no zone" }]} />
-        <input aria-label="Search interfaces" type="search" className="field w-auto! min-w-48 flex-1" placeholder="Name or address" value={search} onChange={(e) => setSearch(e.target.value)} />
+        <input aria-label="Search interfaces" type="search" className="field w-auto! min-w-48 flex-1" placeholder="Name, card or address" value={search} onChange={(e) => setSearch(e.target.value)} />
       </div>
       <Table filtered head={["Interface", "Zone", "Link", "Addresses", "Receiving", "Sending", "Received", "Sent"]} empty={zone || words ? "Nothing matches." : link === "up" ? "No interface is connected." : link === "down" ? "All interfaces are connected." : "No interfaces."}>
         {shown.map((i) => (
@@ -694,6 +694,7 @@ function Interfaces() {
               <Link to={openAt("/interfaces", "interfaces", i.name)} className="font-mono font-medium">
                 {i.name}
               </Link>
+              {i.card && <p className="text-xs text-soft">{i.card}</p>}
             </Cell>
             <Cell>{zoneOf(i.name) && <Link to={openAt("/zones", "zones", zoneOf(i.name))}>{zoneOf(i.name)}</Link>}</Cell>
             <Cell>

@@ -57,6 +57,8 @@ export type CollectionProps = {
   minor?: boolean;
   /** More about an entry, in its dialog. */
   note?: (item: Item) => ReactNode;
+  /** What the search finds an entry by, besides its settings. */
+  known?: (item: Item) => string | undefined;
   /** Another dialog for adding, instead of the form with all fields. It saves by itself. */
   adder?: (x: { config: Config; onClose: () => void; onDone: (name: string) => void }) => ReactNode;
   /** For fields that are not settings of the entry as they are. */
@@ -68,7 +70,7 @@ export type CollectionProps = {
 const asIs = { in: (i: Item) => i, out: (i: Item) => i };
 
 /** A page that lists and edits one collection of the draft. */
-export function CollectionPage({ name, title, about, noun, keyField = "name", ordered, group, groups: kinds, ready, columns: all, fields, fresh, empty, part, children, minor, note, prefill, onPrefilled, adder, convert = asIs, also }: CollectionProps) {
+export function CollectionPage({ name, title, about, noun, keyField = "name", ordered, group, groups: kinds, ready, columns: all, fields, fresh, empty, part, children, minor, note, known, prefill, onPrefilled, adder, convert = asIs, also }: CollectionProps) {
   const draft = useDraft();
   const edit = useEdit();
   const { operate } = useRights();
@@ -201,7 +203,7 @@ export function CollectionPage({ name, title, about, noun, keyField = "name", or
       document.body,
     );
   const words = search.trim().toLowerCase();
-  const found = items.flatMap((x, i) => (!words || textOf(x).toLowerCase().includes(words) ? i : []));
+  const found = items.flatMap((x, i) => (!words || `${textOf(x)} ${known?.(x) ?? ""}`.toLowerCase().includes(words) ? i : []));
   const titles = [...new Set([...Object.keys((!words && kinds) || {}), ...found.map((i) => group?.(items[i]!) ?? "")])];
   const groups = titles.map((title) => ({ title, of: found.filter((i) => (group?.(items[i]!) ?? "") === title) }));
   const standing = (ready?.of(config) ?? []).filter((x) => !words || textOf(x).toLowerCase().includes(words));

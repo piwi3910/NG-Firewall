@@ -14,7 +14,7 @@ import (
 	"github.com/piwi3910/NG-Firewall/internal/model"
 )
 
-const appUsage = "use: app install <app> [name <name>] [firewall-address | interface <interface>] [address <address>] [from <zone>]... [publish <host name> [certificate <name>] publish-to <zone>...] [set <setting>=<value>]... [accept-terms], app update <name>, app remove <name>, or app apply <Kubernetes file> [from <zone>]... [interface <bridge>] [certificate <name>] [remove]"
+const appUsage = "use: app install <app> [version <version>] [name <name>] [firewall-address | interface <interface>] [address <address>] [from <zone>]... [publish <host name> [certificate <name>] publish-to <zone>...] [set <setting>=<value>]... [accept-terms], app update <name>, app remove <name>, or app apply <Kubernetes file> [from <zone>]... [interface <bridge>] [certificate <name>] [remove]"
 
 var appCommands = []command{
 	{word: "install", help: "Add an app to the draft. See: show app-catalog", args: installArgs},
@@ -67,6 +67,17 @@ func installArgs(c *CLI, ws []string) []Option {
 		return c.names("certificates")
 	case "publish":
 		return []Option{{"<host name>", "Name to open it with, such as wifi.example.com"}}
+	case "version":
+		l, _ := c.catalog(context.Background())
+		var out []Option
+		for _, a := range l {
+			if a.Name == ws[0] {
+				for _, v := range a.Versions {
+					out = append(out, Option{conf.Quote(v.Version), ""})
+				}
+			}
+		}
+		return out
 	case "name":
 		return []Option{{"<name>", "Name of the container"}}
 	case "address":
@@ -84,6 +95,7 @@ func installArgs(c *CLI, ws []string) []Option {
 		return out
 	}
 	return []Option{
+		{"version", "One of the versions that show app-catalog lists. Without it, the newest"},
 		{"name", "Name of the container. Without it, the name of the app"},
 		{"firewall-address", "Open it at the addresses of the firewall, which forwards the ports of the app. Not for virtual machines"},
 		{"interface", "Give it an address in the network of this interface. Without it, a network of its own for apps"},
@@ -229,6 +241,18 @@ func (c *CLI) showCatalog(ctx context.Context, name string) error {
 				fmt.Fprintf(w, "%s\t%s\t%s\t%d MB\t%s\n", a.Name, appKind(a), a.Version, a.MemoryMb, about)
 			}
 		})
+		var s api.AppCatalogStatus
+		r, err := c.Client.GetAppCatalogStatus(ctx)
+		if err := read(r, err, &s); err != nil {
+			return err
+		}
+		fmt.Fprintf(c.Out, "\nCatalogue of %s. The firewall fetches a newer one by itself, or now with: update check\n", stamp(s.Built))
+		if s.Error != nil {
+			fmt.Fprintf(c.Out, "Looking for a newer one did not work: %s\n", *s.Error)
+		}
+		if len(s.LeftOut) > 0 {
+			fmt.Fprintf(c.Out, "These apps need a newer version of the firewall: %s\n", strings.Join(s.LeftOut, ", "))
+		}
 		return nil
 	}
 	i := slices.IndexFunc(l, func(a api.ContainerApp) bool { return a.Name == name })
@@ -241,7 +265,26 @@ func (c *CLI) showCatalog(ctx context.Context, name string) error {
 		line("App", a.Title+" "+a.Version)
 		line("Type", appKind(a))
 		line("About", a.About)
+		for i, v := range a.Versions {
+			s := v.Version
+			if v.Notes != nil {
+				s += ", new in it: " + *v.Notes
+			}
+			if v.Tested != nil {
+				s += ", tried with " + *v.Tested
+			}
+			if i == 0 {
+				s += " (usual)"
+			}
+			line("Version", s)
+		}
 		line("Website", a.Website)
+		if a.Docs != nil {
+			line("Documentation", *a.Docs)
+		}
+		if a.Code != nil {
+			line("Source code", *a.Code)
+		}
 		line("License", a.License)
 		line("Image", a.Source)
 		line("Memory", fmt.Sprintf("up to %d MB", a.MemoryMb))
@@ -325,7 +368,7 @@ func (c *CLI) app(ctx context.Context, ws []string) error {
 	var settings []api.ContainerSetting
 	var publish api.PublishRequest
 	for i := 2; i < len(ws); i++ {
-		k, err := conf.Pick(ws[i], []string{"name", "firewall-address", "interface", "address", "from", "publish", "certificate", "publish-to", "set", "accept-terms"})
+		k, err := conf.Pick(ws[i], []string{"version", "name", "firewall-address", "interface", "address", "from", "publish", "certificate", "publish-to", "set", "accept-terms"})
 		if err != nil {
 			return errors.New(appUsage)
 		}
@@ -345,6 +388,8 @@ func (c *CLI) app(ctx context.Context, ws []string) error {
 			return errors.New(appUsage)
 		}
 		switch k {
+		case "version":
+			q.Version = &v
 		case "name":
 			q.Name = &v
 		case "interface":

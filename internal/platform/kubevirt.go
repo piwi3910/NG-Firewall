@@ -354,19 +354,23 @@ func list[T any](ctx context.Context, c *client, kind, namespace string) ([]T, e
 	return l.Items, c.do(ctx, http.MethodGet, resource(kind, namespace), nil, &l)
 }
 
-// deployed asks whether KubeVirt is ready to take machines.
-func (c *client) deployed(ctx context.Context) (bool, error) {
+// kubevirt asks whether KubeVirt is there, is being deleted, and is ready to take machines.
+func (c *client) kubevirt(ctx context.Context) (there, leaving, ready bool, err error) {
 	var k struct {
+		Metadata struct {
+			Deleting *time.Time `json:"deletionTimestamp"`
+		} `json:"metadata"`
 		Status struct {
 			Phase   string `json:"phase"`
 			Version string `json:"observedKubeVirtVersion"`
 		} `json:"status"`
 	}
-	err := c.do(ctx, http.MethodGet, resource("KubeVirt", kubevirtNamespace)+"/kubevirt", nil, &k)
+	err = c.do(ctx, http.MethodGet, resource("KubeVirt", kubevirtNamespace)+"/kubevirt", nil, &k)
 	if errors.Is(err, errNotThere) {
-		return false, nil
+		return false, false, false, nil
 	}
-	return k.Status.Phase == "Deployed", err
+	leaving = k.Metadata.Deleting != nil
+	return err == nil, leaving, !leaving && k.Status.Phase == "Deployed", err
 }
 
 // screen opens the screen of a running machine.

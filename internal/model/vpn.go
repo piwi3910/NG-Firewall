@@ -106,7 +106,7 @@ func PostQuantum(s api.IpsecSettings) api.IpsecSettingsPostQuantum {
 }
 
 // MayConnect reports whether a VPN client or peer may connect. It may not when
-// it is turned off or has expired, or when its user has.
+// it is turned off or has expired, or when its user has or has no right to use a VPN.
 func MayConnect(c Config, disabled *bool, expires, user *string) bool {
 	if Bool(disabled) || Ended(expires) {
 		return false
@@ -115,7 +115,7 @@ func MayConnect(c Config, disabled *bool, expires, user *string) bool {
 		return true
 	}
 	u, ok := User(c, *user)
-	return ok && !Off(u)
+	return ok && !Off(u) && MayUse(c, u.Name, nil, api.AccessVpn)
 }
 
 // TunnelID is the number that ties IPsec connections to their interface.

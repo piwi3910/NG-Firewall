@@ -132,6 +132,17 @@ func allowed(op string, c *caller) error {
 	return nil
 }
 
+// onlyPortal keeps users without a role out of this interface while they have the SSL
+// VPN portal, where they find what is theirs. Without the portal they may sign in to
+// look after their own account.
+func (s *Server) onlyPortal(r model.Rights) error {
+	c := s.engine.View()
+	if _, on := model.Portal(c); !on || r != 0 {
+		return nil
+	}
+	return fail(http.StatusForbidden, "This account does not manage the firewall. Sign in on the portal at https://%s instead", model.PortalHost(c))
+}
+
 // identify finds out who sent a request. Requests on the local socket come
 // from root, because only root can open it.
 func (s *Server) identify(local bool, next http.Handler) http.Handler {
@@ -166,6 +177,13 @@ func (s *Server) guard(f api.StrictHandlerFunc, op string) api.StrictHandlerFunc
 	return func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
 		c := from(ctx)
 		err := allowed(op, c)
+		if err == nil && c.session != "" && op != "DeleteSession" && !slices.Contains(open, op) {
+			// The portal can be newer than the session, which is over then.
+			if s.onlyPortal(c.Rights) != nil {
+				s.auth.Close(c.session)
+				err = fail(http.StatusUnauthorized, "Sign in first")
+			}
+		}
 		var out any
 		if err == nil {
 			out, err = f(ctx, w, r, request)
@@ -309,6 +327,10 @@ func (s *Server) CreateSession(ctx context.Context, r api.CreateSessionRequestOb
 	c.Name, c.detail = login.User, login.Provider
 	token, expires := s.auth.Open(c.addr, login)
 	who, _ := s.auth.Lookup(token)
+	if err := s.onlyPortal(who.Rights); err != nil {
+		s.auth.Close(token)
+		return nil, err
+	}
 	out := describeSession(who)
 	out.Token = &token
 	return api.CreateSession200JSONResponse{Body: out, Headers: api.CreateSession200ResponseHeaders{SetCookie: sessionCookie(token, expires).String()}}, nil
@@ -408,6 +430,13 @@ func (s *Server) finish(ctx context.Context, provider string, f func(c *caller, 
 		cookie = k.Value
 	}
 	user, token, expires, err := f(c, cookie)
+	if err == nil {
+		who, _ := s.auth.Lookup(token)
+		if err = s.onlyPortal(who.Rights); err != nil {
+			s.auth.Close(token)
+			err = &auth.Refused{Code: "no-role", Err: err}
+		}
+	}
 	if err != nil {
 		return s.refusal(ctx, provider, user, err)
 	}

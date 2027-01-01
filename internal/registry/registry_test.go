@@ -27,12 +27,9 @@ func TestParse(t *testing.T) {
 func TestNewest(t *testing.T) {
 	tags := []string{"1.29", "1.30", "1.9", "2.0", "1.31-alpine", "1.30.1", "latest", "1", "99999999999999999999.1"}
 	for in, want := range map[string]string{"1.29": "1.30", "1.29-alpine": "1.31-alpine", "1.30.0": "1.30.1", "1": "1", "latest": "latest", "2.0": "2.0"} {
-		if got := Newest(in, tags, nil); got != want {
+		if got := Newest(in, tags); got != want {
 			t.Errorf("%s: %s", in, got)
 		}
-	}
-	if got := Newest("1.29", tags, func(string) bool { return false }); got != "1.29" {
-		t.Error(got)
 	}
 }
 
@@ -69,12 +66,12 @@ func TestNewer(t *testing.T) {
 	defer s.Close()
 	c := &Client{HTTP: s.Client(), Scheme: "http"}
 	i, _ := Parse(strings.TrimPrefix(s.URL, "http://") + "/me/app:1.0")
-	got, err := c.Newer(t.Context(), i, nil)
+	got, err := c.Newer(t.Context(), i)
 	if err != nil || got.Tag != "1.2" || got.Digest != digest {
 		t.Errorf("%v %v", got, err)
 	}
 	i.Repository = "me/secret"
-	if _, err := c.Newer(t.Context(), i, nil); err == nil {
+	if _, err := c.Newer(t.Context(), i); err == nil {
 		t.Error("a private image has no error")
 	}
 }

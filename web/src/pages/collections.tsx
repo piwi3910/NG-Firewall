@@ -2,7 +2,7 @@ import { useQuery } from "@tanstack/react-query";
 import { useState } from "react";
 import { Link } from "react-router";
 import type { Config } from "../api";
-import { client, take, useDraft, useHardware, useInterfaces } from "../api";
+import { client, take, useCards, useDraft, useHardware, useInterfaces } from "../api";
 import { CollectionPage, type Column, Words } from "../collection";
 import { choices, type Field, type Item } from "../form";
 import { making } from "../making";
@@ -96,6 +96,7 @@ export function offWith(c: Config, item: Item): string | undefined {
 
 export function Interfaces() {
   const live = useInterfaces();
+  const cardOf = useCards();
   const switches = (useDraft().data?.config.controllers ?? []).filter((x) => !x.disabled && !readOnlyMakers.includes(x.type)).map((x) => x.name);
   const { data: mobile } = useQuery({ queryKey: ["mobile"], queryFn: () => take(client.GET("/status/mobile")), refetchInterval: 5000 });
   const { can, found } = useHardware();
@@ -129,6 +130,7 @@ export function Interfaces() {
       title="Interfaces"
       about="Physical ports and Wi-Fi cards, and the VLANs, bridges, PPPoE connections and tunnels built on them."
       empty="No interfaces yet."
+      known={(i) => cardOf(i.name)}
       fresh={() => ({ name: "", type: "vlan", mode: "static", ipv6Mode: "link-local" })}
       convert={{
         in: (i, c) => ({ ...i, zone: c.zones.find((z) => z.interfaces.includes(String(i.name)))?.name ?? "" }),
@@ -145,7 +147,7 @@ export function Interfaces() {
           <p className="text-sm text-soft">
             Who connects, keys and networks are under <Link className="text-link" to={pageOfTunnel(wifiConfig, String(i.name))}>{pageOfTunnel(wifiConfig, String(i.name)) === "/vpn" ? "VPN servers" : "VPN clients"}</Link>.
           </p>
-        )
+        ) || (cardOf(i.name) && <p className="text-sm text-soft">Network card: {cardOf(i.name)}</p>)
       }
       columns={[
         nameColumn,
@@ -188,6 +190,7 @@ export function Interfaces() {
               {i.type === "pppoe" && ` on ${i.parent ?? "?"}`}
               {is("bridge", "bond")(i) && <Words of={i.members} any="no members" />}
               {evpn(i) ? <> {String((i.tunnel as Item).id ?? "?")}, sites from BGP</> : (tunnels.includes(String(i.type)) || carried.includes(String(i.type))) && <> to <span className="font-mono">{String((i.tunnel as Item | undefined)?.remote ?? "?")}</span></>}
+              {cardOf(i.name) && <p className="mt-0.5 text-xs text-soft">{cardOf(i.name)}</p>}
             </>
           ),
         },
@@ -222,7 +225,7 @@ export function Interfaces() {
           then: (v) => (v === "pppoe" ? { mode: "none", ipv6Mode: "auto" } : v === "vlan" && switches.length ? { controllers: switches } : {}),
           options: (_, item) => Object.entries(typeNames).filter(([value]) => value === item.type || (!onVpnPage({ type: value }) && (value !== "wifi" || can("wifi")) && (value !== "mobile" || can("mobile")))).map(([value, label]) => ({ value, label })),
         },
-        { ...nameField, options: (_, i) => (i.type === "mobile" || i.type === "wifi" ? found(i.type).map((value) => ({ value })) : []), help: "For a port, a card or a modem, the name Debian reports. Otherwise choose one, up to 15 characters" },
+        { ...nameField, options: (_, i) => (i.type === "mobile" || i.type === "wifi" ? found(i.type).map((value) => ({ value, note: cardOf(value) })) : []), help: "For a port, a card or a modem, the name Debian reports. Otherwise choose one, up to 15 characters" },
         descriptionField,
         { key: "zone", label: "Zone", options: names("zones"), show: inZone, help: "Choose a zone or type a new name. Policies of this zone decide what the tunnel may reach. A member of a bridge needs none" },
         ...wifiFields(cards, around, countries, wifiConfig),

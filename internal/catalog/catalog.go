@@ -3,9 +3,8 @@
 package catalog
 
 import (
-	"bytes"
+	"cmp"
 	"crypto/rand"
-	_ "embed"
 	"encoding/hex"
 	"errors"
 	"fmt"
@@ -18,22 +17,19 @@ import (
 	"strconv"
 	"strings"
 
-	"gopkg.in/yaml.v3"
-
 	"github.com/piwi3910/NG-Firewall/internal/api"
 	"github.com/piwi3910/NG-Firewall/internal/ipam"
 	"github.com/piwi3910/NG-Firewall/internal/ipset"
 	"github.com/piwi3910/NG-Firewall/internal/model"
 )
 
-//go:embed apps.yaml
-var file []byte
-
-// App is an entry of apps.yaml.
+// App is an entry of the catalogue.
 type App struct {
-	Name, Title, Category, About, Website, License, Source, After string
+	Name, Title, Category, About, Website, Docs, Code, License, Source, After string
 
-	Terms []struct{ Title, URL string }
+	// Logo is a data address, so that browsers load nothing from outside.
+	Logo  string
+	Terms []Terms
 	// Processor is what the processor must be able to do: mongodb or x86-64-v3.
 	Processor string
 	Web       string
@@ -42,6 +38,19 @@ type App struct {
 	Parts     []Part
 	// System is instead of Parts for an app that is a virtual machine.
 	System *System
+	// Versions has the newest first. Parts and System have its images.
+	Versions []Version
+}
+
+// Terms are what the makers of an app ask people to agree to.
+type Terms struct{ Title, URL string }
+
+// Version is one to choose from, with its exact images.
+type Version struct {
+	Version, Notes string
+	Added, Tested  string // day, and for what installs itself the version that was tried
+	Images         map[string]string
+	Disks          map[string]Image
 }
 
 // Setting is something to ask the user for.
@@ -53,13 +62,12 @@ type Setting struct {
 // Part is a container of an app. The main one is first and has no name.
 type Part struct {
 	Name, Image string
-	Tags        string // for update.py
 	User        *int
 	Volumes     []string
 	Arguments   []string
 	Environment map[string]string
-	MemoryMb    int    `yaml:"memoryMb"`
-	WaitFor     string `yaml:"waitFor"`
+	MemoryMb    int
+	WaitFor     string
 	// Companion runs in the pod of the main one.
 	Companion bool
 }
@@ -73,26 +81,32 @@ func (a App) containers() []Part {
 	return slices.DeleteFunc(slices.Clone(a.Parts), func(p Part) bool { return p.Companion })
 }
 
-// All lists the apps.
-var All = mustLoad()
-
-func mustLoad() []App {
-	d := yaml.NewDecoder(bytes.NewReader(file))
-	d.KnownFields(true)
-	var out []App
-	if err := d.Decode(&out); err != nil {
-		panic(err)
-	}
-	return out
-}
-
 // Find returns the app called name.
 func Find(name string) (App, bool) {
-	i := slices.IndexFunc(All, func(a App) bool { return a.Name == name })
+	all := All()
+	i := slices.IndexFunc(all, func(a App) bool { return a.Name == name })
 	if i < 0 {
 		return App{}, false
 	}
-	return All[i], true
+	return all[i], true
+}
+
+// key is what a version calls the part.
+func (p Part) key() string { return cmp.Or(p.Name, "main") }
+
+// at returns the app with the images of a version.
+func (a App) at(v Version) App {
+	if a.System != nil {
+		s := *a.System
+		s.Version, s.Images = v.Version, v.Disks
+		a.System = &s
+		return a
+	}
+	a.Parts = slices.Clone(a.Parts)
+	for i, p := range a.Parts {
+		a.Parts[i].Image = v.Images[p.key()]
+	}
+	return a
 }
 
 func (a App) memory() int {
@@ -130,29 +144,27 @@ func split(image string) (repository, tag string) {
 	return image, ""
 }
 
-// Version is the tag of the main image, without what comes after the version.
-func (a App) Version() string {
-	if a.System != nil {
-		return a.System.Version
+// Version is the newest one.
+func (a App) Version() string { return a.Versions[0].Version }
+
+func filled(s string) *string {
+	if s == "" {
+		return nil
 	}
-	_, tag := split(a.Parts[0].Image)
-	v, _, _ := strings.Cut(strings.TrimPrefix(tag, "v"), "-")
-	return v
+	return &s
 }
 
 // Info describes the app and says whether this machine can run it.
 func (a App) Info(m Machine) api.ContainerApp {
 	out := api.ContainerApp{Name: a.Name, Title: a.Title, Category: a.Category, About: a.About, Website: a.Website, License: a.License, Source: a.Source,
 		After: a.After, Version: a.Version(), MemoryMb: a.memory(), Ports: a.Ports, Terms: []api.AppTerms{}, Settings: []api.AppSetting{},
-		Machine: a.System != nil, HasWeb: a.Web != ""}
+		Machine: a.System != nil, HasWeb: a.Web != "", Versions: []api.AppVersion{}}
+	for _, v := range a.Versions {
+		out.Versions = append(out.Versions, api.AppVersion{Version: v.Version, Notes: filled(v.Notes), Added: filled(v.Added), Tested: filled(v.Tested)})
+	}
+	out.Logo, out.Docs, out.Code = filled(a.Logo), filled(a.Docs), filled(a.Code)
 	for _, t := range a.Terms {
 		out.Terms = append(out.Terms, api.AppTerms{Title: t.Title, Url: t.URL})
-	}
-	filled := func(s string) *string {
-		if s == "" {
-			return nil
-		}
-		return &s
 	}
 	for _, s := range a.settings() {
 		out.Settings = append(out.Settings, api.AppSetting{Name: s.Name, Title: s.Title, Help: filled(s.Help), Placeholder: filled(s.Placeholder), Required: s.Required, Secret: s.Secret})
@@ -242,6 +254,13 @@ func fill(s string, values map[string]string) string {
 // Install adds an app to c.
 func Install(c *model.Config, a App, r api.InstallRequest, s Surroundings) (Installed, error) {
 	var out Installed
+	if want := model.Str(r.Version); want != "" {
+		i := slices.IndexFunc(a.Versions, func(v Version) bool { return v.Version == want })
+		if i < 0 {
+			return out, fmt.Errorf("the catalogue has no version %s of %s", want, a.Title)
+		}
+		a = a.at(a.Versions[i])
+	}
 	if p := s.problem(a); p != "" {
 		return out, errors.New(p)
 	}
@@ -830,12 +849,19 @@ func companion(a App, name string) (Part, bool) {
 
 var numbers = regexp.MustCompile(`\d+`)
 
-// newer reports whether image is a later version of the same thing than old.
+// newer reports whether image is a later version of the same thing than old. The
+// makers also build a version again, for example with fixes in what it is based on.
+// The catalogue never goes back, so its build is the later one.
 func newer(image, old string) bool {
 	r1, t1 := split(image)
 	r2, t2 := split(old)
-	if r1 != r2 || t1 == t2 {
+	if r1 != r2 {
 		return false
+	}
+	if t1 == t2 {
+		_, d1, _ := strings.Cut(image, "@")
+		_, d2, _ := strings.Cut(old, "@")
+		return d1 != "" && d2 != "" && d1 != d2
 	}
 	n := func(tag string) []int {
 		var out []int
@@ -943,14 +969,18 @@ func Describe(s *api.ContainerStatus, x api.Container, c model.Config, live func
 		}
 	}
 	s.Web = a.opensAt(c, x.Name, values, live)
+	version := a.Version()
+	if _, tag := split(x.Image); strings.HasPrefix(strings.TrimPrefix(tag, "v"), version) {
+		version = "newer build of " + version
+	}
 	for _, y := range model.Containers(c) {
 		if p, ok := ps[y.Name]; ok && newer(p.Image, y.Image) {
-			s.Newer = model.Ptr(a.Version())
+			s.Newer = &version
 		}
 	}
 	for _, y := range model.Companions(x) {
 		if p, ok := companion(a, y.Name); ok && newer(p.Image, y.Image) {
-			s.Newer = model.Ptr(a.Version())
+			s.Newer = &version
 		}
 	}
 }
@@ -974,24 +1004,29 @@ func (a App) opensAt(c model.Config, name string, values map[string]string, live
 	return nil
 }
 
-// Allows returns which tags of an image a container of an app, or its companion, may
-// have, or nil for one that is not from the catalogue.
-func Allows(x api.Container, companion string) func(tag string) bool {
+// Newest returns the image that the catalogue has for a container of an app, or for its
+// companion, if that is a later one. known is false for an image that somebody chose
+// themselves, about which the catalogue says nothing.
+func Newest(x api.Container, companion, image string) (next string, known bool) {
 	app, part, _ := strings.Cut(model.Str(x.App), "/")
 	a, ok := Find(app)
 	if !ok {
-		return nil
+		return "", false
 	}
 	if companion != "" {
 		part = companion
 	}
 	for _, p := range a.Parts {
-		if p.Name != part || p.Tags == "" {
-			continue
-		}
-		if re, err := regexp.Compile("^(?:" + p.Tags + ")$"); err == nil {
-			return re.MatchString
+		if r1, _ := split(p.Image); p.Name == part {
+			r2, tag := split(image)
+			if r1 != r2 || !numbers.MatchString(tag) {
+				return "", false
+			}
+			if newer(p.Image, image) {
+				return p.Image, true
+			}
+			return "", true
 		}
 	}
-	return nil
+	return "", false
 }

@@ -174,6 +174,25 @@ const special = {
     await page.setViewportSize({ width: 900, height: 620 });
     await page.screenshot({ path: file });
   },
+  /** The portal for users, which is a page of its own. */
+  async _dashboard(file) {
+    const apps = [
+      { kind: "website", name: "nas", label: "Files", description: "Documents of all teams", link: "https://nas.vpn.example.com/" },
+      { kind: "vnc", name: "office-pc", label: "Office PC", description: "The computer next to the printer" },
+      { kind: "ssh", name: "web", label: "web", description: "Web server" },
+      { kind: "website", name: "wiki", label: "Wiki", description: "wiki.example.com", link: "https://wiki.example.com/" },
+    ];
+    await page.route("https://vpn.example.com/**", (route) => {
+      const path = new URL(route.request().url()).pathname;
+      if (path === "/api/page") return route.fulfill({ json: { title: "Example Company", user: "ann", until: new Date(Date.now() + 9 * 3600e3).toISOString(), apps } });
+      return route.fulfill({ path: join(`${web}-portal`, path === "/" ? "index.html" : path) });
+    });
+    await page.setViewportSize({ width: 1280, height: 620 });
+    await page.goto("https://vpn.example.com/");
+    await page.getByText("Office PC").waitFor();
+    await page.waitForLoadState("networkidle");
+    await page.screenshot({ path: file });
+  },
   /** The dialog that shows what changes before a commit. */
   async _commit(file) {
     calm = false;

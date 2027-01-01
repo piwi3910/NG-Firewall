@@ -3,7 +3,7 @@ REDOC = 3.5.0
 PLAYWRIGHT = 1.63.0
 ARCH ?= $(shell dpkg --print-architecture)
 
-.PHONY: all generate web test e2e operator-image operator-test deb modules docs screenshots clean
+.PHONY: all generate web test e2e operator-image operator-test catalog deb modules docs screenshots clean
 
 all: web test deb
 
@@ -24,7 +24,7 @@ test:
 
 # Checks real traffic between network namespaces. Needs root.
 e2e:
-	CGO_ENABLED=0 go build -o build/ ./cmd/ngfwd ./cmd/ngfw-cni ./cmd/ngfw-apps ./cmd/ngfw-bastion ./cmd/ngfw-decrypt ./cmd/ngfw-accelerate ./cmd/ngfw-forward ./cmd/ngfw-webfirewall ./cmd/ngfw-ai-gateway ./cmd/ngfw-wifi ./cmd/ngfw-ptp
+	CGO_ENABLED=0 go build -o build/ ./cmd/ngfwd ./cmd/ngfw-cni ./cmd/ngfw-apps ./cmd/ngfw-bastion ./cmd/ngfw-portal ./cmd/ngfw-decrypt ./cmd/ngfw-accelerate ./cmd/ngfw-forward ./cmd/ngfw-webfirewall ./cmd/ngfw-ai-gateway ./cmd/ngfw-wifi ./cmd/ngfw-ptp
 	gcc -O2 -Wall -Werror -shared -fPIC -o build/large-packets.so packaging/modules/large-packets.c
 	packaging/build-mlkem.sh build/ngfw-mlkem.so
 	CGO_ENABLED=0 go build -C tailscale -o ../build/ tailscale.com/cmd/tailscaled ./testcontrol
@@ -41,6 +41,13 @@ operator-image:
 operator-test: operator-image
 	CGO_ENABLED=0 go build -o build/ngfwd ./cmd/ngfwd
 	python3 test/operator/run.py --ngfwd build/ngfwd --image ngfw-operator:test
+
+# The app catalogue that the firewall comes with. Run it before a release.
+catalog:
+	mkdir -p build
+	curl -fsSL -o build/catalogue.json https://github.com/azrtydxb/Kuvryn-Guard-Apps/releases/latest/download/catalogue.json
+	mv build/catalogue.json internal/catalog/catalogue.json
+	go test ./internal/catalog
 
 deb:
 	packaging/build-deb.sh $(ARCH) $(VERSION)
@@ -64,4 +71,4 @@ docs: screenshots
 	mkdocs build --strict
 
 clean:
-	rm -rf build web/dist
+	rm -rf build web/dist web/dist-portal
