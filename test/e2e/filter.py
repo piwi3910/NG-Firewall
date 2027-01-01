@@ -161,7 +161,10 @@ def ask(q, who, reply):
 
 threading.Thread(target=http.server.ThreadingHTTPServer(("127.0.0.1", 5302), Api).serve_forever, daemon=True).start()
 s = socket.socket(socket.AF_INET6, socket.SOCK_DGRAM)
+s.setsockopt(socket.IPPROTO_IPV6, socket.IPV6_RECVPKTINFO, 1)
 s.bind(("::", 5300))
 while True:
-    q, who = s.recvfrom(4096)
-    threading.Thread(target=ask, args=(q, who[0].removeprefix("::ffff:"), lambda b, who=who: s.sendto(b, who)), daemon=True).start()
+    q, to, _, who = s.recvmsg(4096, 64)
+    # The answer comes from the address that was asked. 0 lets the route choose the port.
+    to = [(level, kind, x[:16] + bytes(4)) for level, kind, x in to if kind == socket.IPV6_PKTINFO]
+    threading.Thread(target=ask, args=(q, who[0].removeprefix("::ffff:"), lambda b, who=who, to=to: s.sendmsg([b], to, 0, who)), daemon=True).start()
