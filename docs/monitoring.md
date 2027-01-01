@@ -121,7 +121,8 @@ Several internet lines are better served by [SD-WAN](sd-wan.md).
     fw# set schedule nightly time 04:30 action redial
     ```
 
-`every-minutes` runs again and again instead, and `day` limits the days. Times are in the
+`every-minutes` runs again and again instead, and `day` limits the days. For anything else, such as every third
+Friday or the first day of each month, choose a [time range](time-ranges.md) with `during`. Times are in the
 time zone of the firewall, which is UTC until you set another one on the page System or with `set system
 time-zone Europe/Brussels`.
 

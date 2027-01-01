@@ -4654,6 +4654,81 @@ func (e TimePeriodDays) Valid() bool {
 	}
 }
 
+// Defines values for TimePeriodMonths.
+const (
+	TimePeriodMonthsApril     TimePeriodMonths = "april"
+	TimePeriodMonthsAugust    TimePeriodMonths = "august"
+	TimePeriodMonthsDecember  TimePeriodMonths = "december"
+	TimePeriodMonthsFebruary  TimePeriodMonths = "february"
+	TimePeriodMonthsJanuary   TimePeriodMonths = "january"
+	TimePeriodMonthsJuly      TimePeriodMonths = "july"
+	TimePeriodMonthsJune      TimePeriodMonths = "june"
+	TimePeriodMonthsMarch     TimePeriodMonths = "march"
+	TimePeriodMonthsMay       TimePeriodMonths = "may"
+	TimePeriodMonthsNovember  TimePeriodMonths = "november"
+	TimePeriodMonthsOctober   TimePeriodMonths = "october"
+	TimePeriodMonthsSeptember TimePeriodMonths = "september"
+)
+
+// Valid indicates whether the value is a known member of the TimePeriodMonths enum.
+func (e TimePeriodMonths) Valid() bool {
+	switch e {
+	case TimePeriodMonthsApril:
+		return true
+	case TimePeriodMonthsAugust:
+		return true
+	case TimePeriodMonthsDecember:
+		return true
+	case TimePeriodMonthsFebruary:
+		return true
+	case TimePeriodMonthsJanuary:
+		return true
+	case TimePeriodMonthsJuly:
+		return true
+	case TimePeriodMonthsJune:
+		return true
+	case TimePeriodMonthsMarch:
+		return true
+	case TimePeriodMonthsMay:
+		return true
+	case TimePeriodMonthsNovember:
+		return true
+	case TimePeriodMonthsOctober:
+		return true
+	case TimePeriodMonthsSeptember:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for TimePeriodWeeks.
+const (
+	TimePeriodWeeksFirst  TimePeriodWeeks = "first"
+	TimePeriodWeeksFourth TimePeriodWeeks = "fourth"
+	TimePeriodWeeksLast   TimePeriodWeeks = "last"
+	TimePeriodWeeksSecond TimePeriodWeeks = "second"
+	TimePeriodWeeksThird  TimePeriodWeeks = "third"
+)
+
+// Valid indicates whether the value is a known member of the TimePeriodWeeks enum.
+func (e TimePeriodWeeks) Valid() bool {
+	switch e {
+	case TimePeriodWeeksFirst:
+		return true
+	case TimePeriodWeeksFourth:
+		return true
+	case TimePeriodWeeksLast:
+		return true
+	case TimePeriodWeeksSecond:
+		return true
+	case TimePeriodWeeksThird:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for TimeSourceType.
 const (
 	TimeSourceTypeClock  TimeSourceType = "clock"
@@ -5792,6 +5867,9 @@ type AlertTarget struct {
 
 	// Disabled Turn off without deleting
 	Disabled *bool `json:"disabled,omitempty"`
+
+	// During Time ranges in which it gets messages. What happens at other times is not sent later, but stays in the list of events. Empty means always
+	During *[]string `json:"during,omitempty"`
 
 	// Events What to tell about. Empty means everything
 	Events *[]AlertKind `json:"events,omitempty"`
@@ -9374,6 +9452,9 @@ type InternetLine struct {
 	// DownloadMbit Speed for receiving that the provider promises in Mbit/s
 	DownloadMbit *int `json:"downloadMbit,omitempty"`
 
+	// During Time ranges in which to test by itself: when one begins, and then as often as test says while it lasts. Instead of a time
+	During *[]string `json:"during,omitempty"`
+
 	// Interface Interface of the internet connection
 	Interface string `json:"interface"`
 
@@ -10118,6 +10199,9 @@ type NotificationRule struct {
 
 	// Disabled Turn off without deleting
 	Disabled *bool `json:"disabled,omitempty"`
+
+	// During Time ranges in which the rule works. Empty means always
+	During *[]string `json:"during,omitempty"`
 
 	// Events Events of the firewall that count
 	Events *[]AlertKind `json:"events,omitempty"`
@@ -11220,6 +11304,9 @@ type ReportRow struct {
 // Reporting Remembers which devices use which websites and apps, how much, and what policies did with it. Turning this on
 // makes the firewall look at the first data of every connection. It stays on this firewall
 type Reporting struct {
+	// During Time ranges that say when to send the report: each time one of them begins. It is then about the last day, week or month, as every says
+	During *[]string `json:"during,omitempty"`
+
 	// Email Channel for email whose recipients get the report, from the notifications. Empty sends none
 	Email *string `json:"email,omitempty"`
 
@@ -11456,6 +11543,9 @@ type Schedule struct {
 
 	// Disabled Do not run
 	Disabled *bool `json:"disabled,omitempty"`
+
+	// During Time ranges in which to run. Without a time or minutes, it runs once when one of them begins
+	During *[]string `json:"during,omitempty"`
 
 	// EveryMinutes Run again and again, counted from midnight, instead of once at a time
 	EveryMinutes *int `json:"everyMinutes,omitempty"`
@@ -12590,21 +12680,39 @@ type TimeKeyType string
 
 // TimePeriod defines model for TimePeriod.
 type TimePeriod struct {
-	// Days Days on which it starts. Empty means every day
+	// Dates Only on these dates, such as 2027-03-19. Instead of days, weeks and months
+	Dates *[]string `json:"dates,omitempty"`
+
+	// Days Days of the week on which it starts. Empty means every day
 	Days *[]TimePeriodDays `json:"days,omitempty"`
 
 	// End Such as 15:30. A time before the start is on the next day. Empty means midnight at the end of the day
 	End *string `json:"end,omitempty"`
+
+	// MonthDays Days of the month on which it starts, from 1 to 31, or last for the last one. A month without such a day is skipped. Empty means every day
+	MonthDays *[]string `json:"monthDays,omitempty"`
+
+	// Months Only in these months. Empty means every month
+	Months *[]TimePeriodMonths `json:"months,omitempty"`
 
 	// Name Letters, digits, dash and underscore, starting with a letter
 	Name Name `json:"name"`
 
 	// Start Such as 08:00. Empty means midnight
 	Start *string `json:"start,omitempty"`
+
+	// Weeks Which of these days of the week in a month, such as third with friday for every third Friday of the month. Empty means each of them
+	Weeks *[]TimePeriodWeeks `json:"weeks,omitempty"`
 }
 
 // TimePeriodDays defines model for TimePeriod.Days.
 type TimePeriodDays string
+
+// TimePeriodMonths defines model for TimePeriod.Months.
+type TimePeriodMonths string
+
+// TimePeriodWeeks defines model for TimePeriod.Weeks.
+type TimePeriodWeeks string
 
 // TimeRange defines model for TimeRange.
 type TimeRange struct {
@@ -12614,7 +12722,7 @@ type TimeRange struct {
 	// Name Letters, digits, dash and underscore, starting with a letter
 	Name Name `json:"name"`
 
-	// Periods Times of the week, in the time zone of the firewall. The range holds in each of them
+	// Periods Times of the week or month, or dates, in the time zone of the firewall. The range holds in each of them
 	Periods []TimePeriod `json:"periods"`
 }
 
@@ -13099,6 +13207,9 @@ type Updates struct {
 	// CheckDays Days to look on at that time. Empty means every day
 	CheckDays *[]UpdatesCheckDays `json:"checkDays,omitempty"`
 
+	// CheckDuring Time ranges in which to look, once when one begins and once a day while it lasts. Instead of a time and days
+	CheckDuring *[]string `json:"checkDuring,omitempty"`
+
 	// CheckTime When to look, in the local time of the firewall, such as 02:00. Empty means once a day at no fixed time
 	CheckTime *string `json:"checkTime,omitempty"`
 
@@ -13107,6 +13218,9 @@ type Updates struct {
 
 	// InstallDays Days to install on. Empty means every day
 	InstallDays *[]UpdatesInstallDays `json:"installDays,omitempty"`
+
+	// InstallDuring Time ranges in which to install by itself, such as every third Friday night. Work begins only while one of them holds. Instead of a time and days
+	InstallDuring *[]string `json:"installDuring,omitempty"`
 
 	// InstallTime When to install by itself, in the local time of the firewall, such as 03:30
 	InstallTime *string `json:"installTime,omitempty"`

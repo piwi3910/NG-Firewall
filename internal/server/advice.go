@@ -338,6 +338,15 @@ func due(every string, now time.Time) time.Time {
 	return t
 }
 
+// reportDue is due, or when the last time range for the report began.
+func reportDue(c model.Config, now time.Time) time.Time {
+	if l := model.List(c.Reporting.During); len(l) > 0 {
+		w, _ := model.Around(c, l, now)
+		return w.From
+	}
+	return due(every(c), now)
+}
+
 // mailReport sends the report when it is time.
 func (s *Server) mailReport(ctx context.Context, c model.Config) {
 	r, now := s.Reports, time.Now()
@@ -345,7 +354,7 @@ func (s *Server) mailReport(ctx context.Context, c model.Config) {
 		return
 	}
 	st, err := os.Stat(r.mailed)
-	if err == nil && !st.ModTime().Before(due(every(c), now)) {
+	if err == nil && !st.ModTime().Before(reportDue(c, now)) {
 		return
 	}
 	// The first one waits until it is time.

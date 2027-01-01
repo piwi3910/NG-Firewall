@@ -68,6 +68,7 @@ var operational = []command{
 		{word: "report", help: "Websites, apps, devices and more on record, or suggestions for policies", next: reportCommands()},
 		leaf("dynamic-dns", "Last update of each dynamic DNS name"),
 		leaf("alerts", "Recent events, and who was told"),
+		leaf("time-ranges", "When time ranges hold next, such as maintenance windows"),
 		leaf("internet-lines", "Speed, delay and outages of the internet connections"),
 		leaf("backups", "Copies of the configuration elsewhere"),
 		{word: "log", help: "Decisions of policies and alerts. Add follow to keep watching", next: []command{

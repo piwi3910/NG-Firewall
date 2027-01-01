@@ -183,7 +183,7 @@ func (m *Manager) follow(ctx context.Context, c model.Config, now time.Time) {
 		w := m.lines[n]
 		if w == nil {
 			wctx, cancel := context.WithCancel(ctx)
-			w = &watched{line: l, cancel: cancel, next: next(l, now.In(model.Location(c)), m.state.Seed)}
+			w = &watched{line: l, cancel: cancel, next: next(c, l, now.In(model.Location(c)), m.state.Seed)}
 			// After a change of the settings an outage goes on.
 			if r := m.record(n); len(r.Outages) > 0 && r.Outages[len(r.Outages)-1].End == nil {
 				w.down = true
@@ -192,7 +192,7 @@ func (m *Manager) follow(ctx context.Context, c model.Config, now time.Time) {
 			go m.watch(wctx, w)
 		}
 		if !w.next.IsZero() && !now.Before(w.next) && !m.progress.Running {
-			w.next = next(l, now.In(model.Location(c)), m.state.Seed)
+			w.next = next(c, l, now.In(model.Location(c)), m.state.Seed)
 			if !w.down && due == "" {
 				due = n
 			}
@@ -207,7 +207,7 @@ func (m *Manager) follow(ctx context.Context, c model.Config, now time.Time) {
 }
 
 // next returns when l is tested after now, in the time zone of now.
-func next(l api.InternetLine, now time.Time, seed string) time.Time {
+func next(c model.Config, l api.InternetLine, now time.Time, seed string) time.Time {
 	hours := 24
 	if l.Test != nil {
 		switch *l.Test {
@@ -218,6 +218,21 @@ func next(l api.InternetLine, now time.Time, seed string) time.Time {
 		case api.InternetLineTestHourly:
 			hours = 1
 		}
+	}
+	if during := model.List(l.During); len(during) > 0 {
+		w, after := model.Around(c, during, now)
+		if w.Within(now) {
+			for i := hours; ; i += hours {
+				t := time.Date(w.From.Year(), w.From.Month(), w.From.Day(), w.From.Hour()+i, w.From.Minute(), 0, 0, w.From.Location())
+				if !t.Before(w.To) {
+					break
+				}
+				if t.After(now) {
+					return t
+				}
+			}
+		}
+		return after.From
 	}
 	var h, minute int
 	if t, err := time.Parse("15:04", model.Str(l.Time)); err == nil {

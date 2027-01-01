@@ -128,6 +128,8 @@ installs and restarts in the night to Sunday:
     fw# set updates install-day sunday
     ```
 
+- For a day such as every third Friday, or for dates of your choice, use a [time range](time-ranges.md)
+  with `install-during` in place of a time.
 - Updates of modules are installed at that time too, one after the other.
 - Newer parts of Debian are installed at that time once they have waited for 30 days, or for 7 days if they fix
   security problems, because each time needs a restart.

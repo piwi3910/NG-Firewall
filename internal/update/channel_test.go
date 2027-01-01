@@ -183,6 +183,27 @@ func TestClock(t *testing.T) {
 			t.Errorf("%s at %s: open %q, next %s", x.c.at, x.now, open, next)
 		}
 	}
+	ranges := model.Config{System: api.System{Timezone: model.Ptr("Europe/Brussels")}, TimeRanges: &[]api.TimeRange{
+		{Name: "night", Periods: []api.TimePeriod{{Name: "x", Days: &[]api.TimePeriodDays{"friday"}, Weeks: &[]api.TimePeriodWeeks{"third"}, Start: model.Ptr("22:00"), End: model.Ptr("06:00")}}},
+		{Name: "holidays", Periods: []api.TimePeriod{{Name: "x", Dates: &[]string{"2027-02-01", "2027-02-02", "2027-02-03"}}}},
+	}}
+	for _, x := range []struct{ name, now, open, next string }{
+		{"night", "2027-01-15 21:59", "", "2027-01-15 22:00"},
+		{"night", "2027-01-16 05:59", "2027-01-15 22:00", "2027-02-19 22:00"}, // until it ends, not three hours
+		{"night", "2027-01-16 06:00", "", "2027-02-19 22:00"},
+		{"holidays", "2027-02-03 10:00", "2027-02-03 00:00", ""}, // each day is a new chance
+	} {
+		c := clock{zone: zone, during: []string{x.name}, c: ranges}
+		_, next := c.around(at(x.now))
+		for what, l := range map[string]struct {
+			got  time.Time
+			want string
+		}{"open": {c.open(at(x.now)), x.open}, "next": {next, x.next}} {
+			if s := l.got.Format("2006-01-02 15:04"); l.want == "" && !l.got.IsZero() || l.want != "" && s != l.want {
+				t.Errorf("%s at %s: %s is %s, want %s", x.name, x.now, what, s, l.want)
+			}
+		}
+	}
 	if _, next := (clock{zone: zone}).around(time.Now()); !next.IsZero() {
 		t.Error("no time is a time")
 	}

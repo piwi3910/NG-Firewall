@@ -43,6 +43,10 @@ follows from them. The checks, `internal/render` and the followers of the engine
 the result. Code that reads the configuration for a status page calls
 `engine.Effective()`, and code that changes it works on the stored one.
 
+What happens at set times takes time ranges: a list `during` with `x-ref: [timeRanges]`, checked in `times()` in
+`internal/model/times.go`. `model.Holds` tells whether one holds now, and `model.Around` when the last one began and the next
+one begins. In the web interface, take the options `timeRanges` from `policy.tsx`. Do not add days or dates of your own.
+
 What needs hardware that not every machine has gets a name in `Capability`, a look at the machine in
 `Capabilities` and a check in `Lacks`, both in `internal/hardware/abilities.go`. What a Wi-Fi card can do is in
 `internal/wifi/lacks.go`. The engine refuses such a setting

@@ -5,6 +5,7 @@ import { client, take, useAction, useDraft, useEdit, useRights } from "../api";
 import { colors, Legend, TimeChart } from "../charts";
 import { CollectionPage } from "../collection";
 import type { Field } from "../form";
+import { timeRanges } from "../policy";
 import type { components } from "../schema";
 import { live as onFirewall } from "../scope";
 import { Button, Cell, Choice, duration, Notice, Panel, Table, Tag, when } from "../ui";
@@ -29,7 +30,8 @@ const fields: Field[] = [
     ],
     help: "A test fills the line for about 20 seconds. On 1 Gbit/s it moves about 1 GB, so test a mobile connection rarely",
   },
-  { key: "time", label: "First test of the day", placeholder: "04:30", help: "Empty means a time in the night" },
+  { key: "time", label: "First test of the day", placeholder: "04:30", help: "Empty means a time in the night", show: (i) => i.test !== "never" && !(i.during as string[] | undefined)?.length },
+  { key: "during", label: "Or test in time ranges", type: "list", only: true, options: timeRanges, any: "None", show: (i) => i.test !== "never" && !i.time, help: "When one begins, and then as often as chosen while it lasts" },
   { key: "alertBelowPercent", label: "Slow below (percent of the promise)", type: "number", placeholder: "70", more: true, help: "Two tests in a row must be slower" },
   { key: "server", label: "Own LibreSpeed server", placeholder: "https://speed.example.com", more: true, help: "Empty means Cloudflare" },
   { key: "ping", label: "Address to ask for the delay", placeholder: "9.9.9.9", more: true, help: "Asked every 10 seconds. Empty means 9.9.9.9, and 1.1.1.1 when that one does not answer" },
