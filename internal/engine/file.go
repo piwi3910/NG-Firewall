@@ -8,6 +8,7 @@ import (
 	"log/slog"
 	"os"
 	"path/filepath"
+	"reflect"
 	"strings"
 	"time"
 
@@ -28,6 +29,8 @@ const fileHeader = `# Configuration of NG Firewall.
 # changing it, run: systemctl restart ngfwd
 # A file with a mistake is kept as ngfw.conf.rejected, and the last good
 # configuration stays in force. A new password can be typed as it is.
+# An entry with the same uuid and another name was renamed: what uses it follows by
+# itself. Leave the uuid out of a new entry.
 
 `
 
@@ -64,6 +67,10 @@ func (e *Engine) readFile() (model.Config, error) {
 	if c, err = e.fromTree(t); err != nil {
 		return c, err
 	}
+	// A new name that somebody typed for an entry counts everywhere.
+	read := model.Clone(c)
+	model.Link(e.running.Config, &c)
+	e.linked = !reflect.DeepEqual(read, c)
 	model.MakeSecrets(&c)
 	if _, err := hashPasswords(&c); err != nil {
 		return c, err
@@ -98,6 +105,10 @@ func (e *Engine) followFile() error {
 		return e.writeFile(e.running.Config)
 	}
 	if err == nil && len(model.Diff(e.running.Config, c)) == 0 {
+		if e.linked {
+			// From before entries had a uuid. Whoever edits the file next needs them there.
+			return e.writeFile(e.running.Config)
+		}
 		return nil
 	}
 	if err == nil {
@@ -120,6 +131,9 @@ func (e *Engine) followFile() error {
 	if err := errors.Join(e.writeVersion(next), e.saveState()); err != nil {
 		return err
 	}
+	given := model.Renames(e.running.Config, c)
+	e.objects.Rename(given)
+	e.undone = append(e.undone, given...)
 	e.running = next
 	// Passwords that were typed into the file must not stay readable there.
 	if err := e.writeFile(c); err != nil {

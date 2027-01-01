@@ -429,10 +429,30 @@ export interface paths {
         put?: never;
         /**
          * Give an entry of the draft another name, also everywhere it is used
-         * @description Send the revision you read, as for replacing the draft. Entries keep their secrets. What a
-         *     dynamic object holds while the firewall runs does not move to the new name.
+         * @description Send the revision you read, as for replacing the draft. Entries keep their secrets. Replacing
+         *     the draft does the same when an entry has its `uuid` and another name.
          */
         post: operations["renameEntry"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/config/draft/replace": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Delete an entry of the draft, and use another one wherever it was used
+         * @description Send the revision you read, as for replacing the draft. Both entries are in the same list.
+         */
+        post: operations["replaceEntry"];
         delete?: never;
         options?: never;
         head?: never;
@@ -3599,6 +3619,7 @@ export interface components {
             sendBitsPerSecond: number;
         };
         Controller: {
+            uuid?: components["schemas"]["Uuid"];
             name: components["schemas"]["Name"];
             /** @description Free text */
             description?: string;
@@ -3807,13 +3828,27 @@ export interface components {
             /** @description Do it in this configuration for several firewalls */
             shared?: string;
         };
+        ReplaceRequest: {
+            revision: number;
+            /** @description Such as addresses or sdwan.sites */
+            collection: string;
+            /** @description The entry to delete */
+            name: string;
+            /** @description The entry to use instead */
+            with: string;
+            /** @description Do it in this configuration for several firewalls */
+            shared?: string;
+        };
         Reference: {
             /** @description Property names and entry names, such as policies, guests, sources */
             path: string[];
         };
         Change: {
-            /** @enum {string} */
-            kind: "added" | "removed" | "changed" | "moved";
+            /**
+             * @description With renamed, before and after are the names, and what follows from the new name is not listed
+             * @enum {string}
+             */
+            kind: "added" | "removed" | "changed" | "moved" | "renamed";
             /** @description What changed, such as `[policies, guest-web, action]` */
             path: string[];
             before?: string;
@@ -4527,6 +4562,7 @@ export interface components {
             accepted?: components["schemas"]["AcceptedFinding"][];
         };
         AcceptedFinding: {
+            uuid?: components["schemas"]["Uuid"];
             /** @description Finding as show security-check names it, such as unused/old-camera */
             finding: string;
             /** @description Why it is fine */
@@ -5691,6 +5727,12 @@ export interface components {
             username?: string;
             password?: string;
         };
+        /**
+         * @description What an entry is recognised by, whatever its name is. The firewall gives it out. An entry that
+         *     comes back with the same uuid and another name was renamed, and everything that names it follows.
+         *     Leave it out for a new entry.
+         */
+        Uuid: string;
         /** @description Letters, digits, dash and underscore, starting with a letter */
         Name: string;
         UpdateFile: {
@@ -6061,6 +6103,7 @@ export interface components {
             members?: components["schemas"]["ClusterMember"][];
         };
         ClusterMember: {
+            uuid?: components["schemas"]["Uuid"];
             name: components["schemas"]["Name"];
             /** @description Fingerprint that the firewall proves to have. Set when it joins */
             key?: string;
@@ -6149,6 +6192,7 @@ export interface components {
             serverRole?: "admin" | "operator" | "viewer";
         };
         ManagedFirewall: {
+            uuid?: components["schemas"]["Uuid"];
             name: components["schemas"]["Name"];
             /** @description Free text */
             description?: string;
@@ -6158,6 +6202,7 @@ export interface components {
             key?: string;
         };
         SharedConfig: {
+            uuid?: components["schemas"]["Uuid"];
             name: components["schemas"]["Name"];
             /** @description Free text */
             description?: string;
@@ -6268,6 +6313,7 @@ export interface components {
          */
         Role: "admin" | "operator" | "viewer" | "updater" | "metrics";
         User: {
+            uuid?: components["schemas"]["Uuid"];
             /** @description Name to sign in with. Letters, digits, dot, dash, underscore and @ */
             name: string;
             /** @description Free text */
@@ -6300,6 +6346,7 @@ export interface components {
             sshKeys?: components["schemas"]["SshKey"][];
         };
         SshKey: {
+            uuid?: components["schemas"]["Uuid"];
             /** @description Name of the key, such as laptop */
             name: string;
             /**
@@ -6371,6 +6418,7 @@ export interface components {
             slack?: string[];
         };
         AiProvider: {
+            uuid?: components["schemas"]["Uuid"];
             name: components["schemas"]["Name"];
             /** @description Free text */
             description?: string;
@@ -6389,6 +6437,7 @@ export interface components {
             key?: string;
         };
         AiModel: {
+            uuid?: components["schemas"]["Uuid"];
             /** @description Name that programs ask for, such as claude-sonnet-5-6 or fast */
             name: string;
             /** @description Free text */
@@ -6397,6 +6446,7 @@ export interface components {
             targets?: string[];
         };
         AiProfile: {
+            uuid?: components["schemas"]["Uuid"];
             name: components["schemas"]["Name"];
             /** @description Free text */
             description?: string;
@@ -6447,6 +6497,7 @@ export interface components {
             certificate?: string;
         };
         RadiusClient: {
+            uuid?: components["schemas"]["Uuid"];
             name: components["schemas"]["Name"];
             /** @description Free text */
             description?: string;
@@ -6462,6 +6513,7 @@ export interface components {
             secret?: string;
         };
         NetworkAccount: {
+            uuid?: components["schemas"]["Uuid"];
             /** @description Name to join with. Letters, digits, dot, dash, underscore and @ */
             name: string;
             /** @description Free text */
@@ -6481,6 +6533,7 @@ export interface components {
             vlan?: number;
         };
         SshServer: {
+            uuid?: components["schemas"]["Uuid"];
             name: components["schemas"]["Name"];
             /** @description Free text. Users see it when they choose a server */
             description?: string;
@@ -6510,6 +6563,7 @@ export interface components {
             tunnel?: boolean;
         };
         Token: {
+            uuid?: components["schemas"]["Uuid"];
             /** @description Name of the token */
             name: string;
             /**
@@ -6522,6 +6576,7 @@ export interface components {
             expires?: string;
         };
         Group: {
+            uuid?: components["schemas"]["Uuid"];
             /** @description Letters, digits, dot, dash, underscore and @ */
             name: string;
             /** @description Free text */
@@ -6533,6 +6588,7 @@ export interface components {
             role?: components["schemas"]["Role"];
         };
         Device: {
+            uuid?: components["schemas"]["Uuid"];
             name: components["schemas"]["Name"];
             /** @description Free text */
             description?: string;
@@ -6578,6 +6634,7 @@ export interface components {
             providers?: components["schemas"]["Provider"][];
         };
         Provider: {
+            uuid?: components["schemas"]["Uuid"];
             name: components["schemas"]["Name"];
             /** @description Text on the sign-in button. Empty means the name */
             label?: string;
@@ -6760,6 +6817,7 @@ export interface components {
             identifyApps?: boolean;
         };
         Interface: {
+            uuid?: components["schemas"]["Uuid"];
             /** @description Port name as Debian reports it, also for a modem (such as wwan0), or a name you choose for a VLAN, bridge or PPPoE interface */
             name: string;
             /** @description Free text */
@@ -6906,6 +6964,7 @@ export interface components {
             peers?: components["schemas"]["WireguardPeer"][];
         };
         WireguardPeer: {
+            uuid?: components["schemas"]["Uuid"];
             name: components["schemas"]["Name"];
             /** @description Free text */
             description?: string;
@@ -6978,6 +7037,7 @@ export interface components {
             clients?: components["schemas"]["IpsecClient"][];
         };
         IpsecClient: {
+            uuid?: components["schemas"]["Uuid"];
             name: components["schemas"]["Name"];
             /** @description Free text */
             description?: string;
@@ -6994,6 +7054,7 @@ export interface components {
             password?: string;
         };
         Zone: {
+            uuid?: components["schemas"]["Uuid"];
             name: components["schemas"]["Name"];
             /** @description Free text */
             description?: string;
@@ -7008,6 +7069,7 @@ export interface components {
          *     dynamic objects change while the firewall runs, without a commit.
          */
         Address: {
+            uuid?: components["schemas"]["Uuid"];
             name: components["schemas"]["Name"];
             /** @description Free text */
             description?: string;
@@ -7054,6 +7116,7 @@ export interface components {
             refreshMinutes?: number;
         };
         Service: {
+            uuid?: components["schemas"]["Uuid"];
             name: components["schemas"]["Name"];
             /** @description Free text */
             description?: string;
@@ -7100,6 +7163,7 @@ export interface components {
          */
         Dscp: "cs0" | "cs1" | "cs2" | "cs3" | "cs4" | "cs5" | "cs6" | "cs7" | "af11" | "af12" | "af13" | "af21" | "af22" | "af23" | "af31" | "af32" | "af33" | "af41" | "af42" | "af43" | "ef";
         Tag: {
+            uuid?: components["schemas"]["Uuid"];
             name: components["schemas"]["Name"];
             /** @description Free text */
             description?: string;
@@ -7118,6 +7182,7 @@ export interface components {
             community?: string;
         };
         TagRule: {
+            uuid?: components["schemas"]["Uuid"];
             name: components["schemas"]["Name"];
             /** @description Free text */
             description?: string;
@@ -7140,6 +7205,7 @@ export interface components {
             tag: string;
         };
         Policy: {
+            uuid?: components["schemas"]["Uuid"];
             name: components["schemas"]["Name"];
             /** @description Free text */
             description?: string;
@@ -7304,6 +7370,7 @@ export interface components {
             ipv6?: boolean;
         };
         RuleSet: {
+            uuid?: components["schemas"]["Uuid"];
             name: components["schemas"]["Name"];
             /** @description Free text */
             description?: string;
@@ -7311,6 +7378,7 @@ export interface components {
             policies: components["schemas"]["Policy"][];
         };
         TimeRange: {
+            uuid?: components["schemas"]["Uuid"];
             name: components["schemas"]["Name"];
             /** @description Free text */
             description?: string;
@@ -7318,6 +7386,7 @@ export interface components {
             periods: components["schemas"]["TimePeriod"][];
         };
         TimePeriod: {
+            uuid?: components["schemas"]["Uuid"];
             name: components["schemas"]["Name"];
             /** @description Days on which it starts. Empty means every day */
             days?: ("monday" | "tuesday" | "wednesday" | "thursday" | "friday" | "saturday" | "sunday")[];
@@ -7327,6 +7396,7 @@ export interface components {
             end?: string;
         };
         Standard: {
+            uuid?: components["schemas"]["Uuid"];
             name: components["schemas"]["Name"];
             /** @description Free text */
             description?: string;
@@ -7350,6 +7420,7 @@ export interface components {
             logKeyword?: string;
         };
         ServerPool: {
+            uuid?: components["schemas"]["Uuid"];
             name: components["schemas"]["Name"];
             /** @description Free text */
             description?: string;
@@ -7373,6 +7444,7 @@ export interface components {
             healthSeconds?: number;
         };
         NetworkTranslation: {
+            uuid?: components["schemas"]["Uuid"];
             name: components["schemas"]["Name"];
             /** @description Free text */
             description?: string;
@@ -7397,6 +7469,7 @@ export interface components {
             outside: string;
         };
         SourceNat: {
+            uuid?: components["schemas"]["Uuid"];
             name: components["schemas"]["Name"];
             /** @description Free text */
             description?: string;
@@ -7435,6 +7508,7 @@ export interface components {
             outsidePrefix?: string;
         };
         DestinationNat: {
+            uuid?: components["schemas"]["Uuid"];
             name: components["schemas"]["Name"];
             /** @description Free text */
             description?: string;
@@ -7477,6 +7551,7 @@ export interface components {
             targetPort?: string;
         };
         Route: {
+            uuid?: components["schemas"]["Uuid"];
             /** @description Network, such as 10.20.0.0/16 or 0.0.0.0/0, or the name of an address object */
             destination: string;
             /** @description Send the traffic into this interface instead of to a gateway. For VPN, gre, ipip and sit tunnels */
@@ -7496,6 +7571,7 @@ export interface components {
             backupGateway?: string;
         };
         PolicyRoute: {
+            uuid?: components["schemas"]["Uuid"];
             name: components["schemas"]["Name"];
             /** @description Free text */
             description?: string;
@@ -7572,6 +7648,7 @@ export interface components {
             failures?: number;
         };
         SdwanLine: {
+            uuid?: components["schemas"]["Uuid"];
             name: components["schemas"]["Name"];
             /** @description Free text */
             description?: string;
@@ -7590,6 +7667,7 @@ export interface components {
             weight?: number;
         };
         SdwanQuality: {
+            uuid?: components["schemas"]["Uuid"];
             name: components["schemas"]["Name"];
             /** @description Free text */
             description?: string;
@@ -7601,6 +7679,7 @@ export interface components {
             lossPercent?: number;
         };
         SdwanSite: {
+            uuid?: components["schemas"]["Uuid"];
             name: components["schemas"]["Name"];
             /** @description Free text */
             description?: string;
@@ -7616,6 +7695,7 @@ export interface components {
             lines?: components["schemas"]["SdwanSiteLine"][];
         };
         SdwanSiteLine: {
+            uuid?: components["schemas"]["Uuid"];
             /** @description Number of the line, from 1 to 4 */
             number: string;
             /** @description Internet name or address where the site can be reached on this line. Empty if it has none of its own. Of two sites that connect, one needs an address */
@@ -7726,6 +7806,7 @@ export interface components {
             goodEnough: boolean;
         };
         Vrf: {
+            uuid?: components["schemas"]["Uuid"];
             /** @description Up to 15 letters, digits, dashes and underscores, starting with a letter */
             name: string;
             /** @description Free text */
@@ -7769,6 +7850,7 @@ export interface components {
             neighbors?: components["schemas"]["BgpNeighbor"][];
         };
         BgpNeighbor: {
+            uuid?: components["schemas"]["Uuid"];
             /** @description Address of the neighbor */
             address: string;
             /** @description Free text */
@@ -7825,6 +7907,7 @@ export interface components {
             areas?: components["schemas"]["OspfArea"][];
         };
         OspfInterface: {
+            uuid?: components["schemas"]["Uuid"];
             /** @description Interface */
             interface: string;
             /** @description Area, as a number or an address. 0 unless set */
@@ -7848,6 +7931,7 @@ export interface components {
             bfd?: boolean;
         };
         OspfArea: {
+            uuid?: components["schemas"]["Uuid"];
             /** @description Area, as a number or an address */
             area: string;
             /**
@@ -7878,6 +7962,7 @@ export interface components {
             interfaces?: components["schemas"]["IsisInterface"][];
         };
         IsisInterface: {
+            uuid?: components["schemas"]["Uuid"];
             /** @description Interface */
             interface: string;
             /** @description Announce the network of this interface without looking for neighbors */
@@ -7908,6 +7993,7 @@ export interface components {
             interfaces?: components["schemas"]["RipInterface"][];
         };
         RipInterface: {
+            uuid?: components["schemas"]["Uuid"];
             /** @description Interface */
             interface: string;
             /** @description Listen without announcing */
@@ -7919,6 +8005,7 @@ export interface components {
             password?: string;
         };
         Monitor: {
+            uuid?: components["schemas"]["Uuid"];
             name: components["schemas"]["Name"];
             /** @description Free text */
             description?: string;
@@ -7949,6 +8036,7 @@ export interface components {
             onUp?: string[];
         };
         Action: {
+            uuid?: components["schemas"]["Uuid"];
             name: components["schemas"]["Name"];
             /** @description Free text */
             description?: string;
@@ -7973,6 +8061,7 @@ export interface components {
             address?: string;
         };
         Schedule: {
+            uuid?: components["schemas"]["Uuid"];
             name: components["schemas"]["Name"];
             /** @description Free text */
             description?: string;
@@ -8008,6 +8097,7 @@ export interface components {
             error?: string;
         };
         Subnet: {
+            uuid?: components["schemas"]["Uuid"];
             name: components["schemas"]["Name"];
             /** @description Free text */
             description?: string;
@@ -8024,6 +8114,7 @@ export interface components {
             vrf?: string;
         };
         Allocation: {
+            uuid?: components["schemas"]["Uuid"];
             name: components["schemas"]["Name"];
             /** @description Free text */
             description?: string;
@@ -8139,6 +8230,7 @@ export interface components {
             warnings: string[];
         };
         DhcpServer: {
+            uuid?: components["schemas"]["Uuid"];
             /** @description Port to serve */
             interface: string;
             /**
@@ -8167,6 +8259,7 @@ export interface components {
             options?: components["schemas"]["DhcpOption"][];
         };
         DhcpOption: {
+            uuid?: components["schemas"]["Uuid"];
             /** @description Option number, such as 66 for a TFTP server or 42 for time servers */
             code: string;
             /**
@@ -8178,12 +8271,14 @@ export interface components {
             always?: boolean;
         };
         DhcpRelay: {
+            uuid?: components["schemas"]["Uuid"];
             /** @description Interface with the devices */
             interface: string;
             /** @description Addresses of the DHCP servers. An IPv6 address is a DHCPv6 server */
             servers?: string[];
         };
         Reservation: {
+            uuid?: components["schemas"]["Uuid"];
             /** @description Host name of the device */
             name: string;
             /**
@@ -8216,18 +8311,21 @@ export interface components {
             domains?: components["schemas"]["ForwardDomain"][];
         };
         EncryptedForwarder: {
+            uuid?: components["schemas"]["Uuid"];
             /** @description Name in the certificate of the server, such as dns.quad9.net */
             name: string;
             /** @description IP addresses of the server */
             addresses?: string[];
         };
         ForwardDomain: {
+            uuid?: components["schemas"]["Uuid"];
             /** @description Domain with everything below it, such as corp.example */
             name: string;
             /** @description IP addresses of the DNS servers that know it */
             servers?: string[];
         };
         DnsHost: {
+            uuid?: components["schemas"]["Uuid"];
             /** @description Host name, such as nas or nas.example.com, or *.example.com for every name below example.com */
             name: string;
             /**
@@ -8250,6 +8348,7 @@ export interface components {
             certificate?: string;
         };
         TimeSource: {
+            uuid?: components["schemas"]["Uuid"];
             name: components["schemas"]["Name"];
             /** @description Free text */
             description?: string;
@@ -8280,6 +8379,7 @@ export interface components {
             disabled?: boolean;
         };
         TimeKey: {
+            uuid?: components["schemas"]["Uuid"];
             /** @description Number of the key, from 1 to 65535. Both sides use the same */
             id: string;
             /**
@@ -8415,6 +8515,7 @@ export interface components {
             label: string;
         };
         Shaping: {
+            uuid?: components["schemas"]["Uuid"];
             /** @description Interface of the internet connection */
             interface: string;
             /**
@@ -8433,6 +8534,7 @@ export interface components {
             disabled?: boolean;
         };
         Bandwidth: {
+            uuid?: components["schemas"]["Uuid"];
             name: components["schemas"]["Name"];
             /** @description Free text */
             description?: string;
@@ -8470,6 +8572,7 @@ export interface components {
             droppedPackets: number;
         };
         DeviceLimit: {
+            uuid?: components["schemas"]["Uuid"];
             name: components["schemas"]["Name"];
             /** @description Free text */
             description?: string;
@@ -8736,6 +8839,7 @@ export interface components {
             kinds?: string[];
         };
         DynamicDns: {
+            uuid?: components["schemas"]["Uuid"];
             /** @description Name to keep up to date, such as home.example.com */
             hostname: string;
             /**
@@ -8822,6 +8926,7 @@ export interface components {
          */
         AlertKind: "link" | "fault" | "service" | "commit" | "sign-in" | "storage" | "hardware" | "monitor" | "schedule" | "power" | "time" | "mobile" | "threat" | "malware" | "attack" | "behaviour" | "quarantine" | "update" | "access" | "module" | "container" | "certificate" | "signatures" | "sdwan" | "cluster" | "firewall" | "shared-configuration" | "assistant" | "ssh-host-key" | "backup" | "device" | "line";
         AlertTarget: {
+            uuid?: components["schemas"]["Uuid"];
             name: components["schemas"]["Name"];
             /**
              * @description How to send the message. Email uses a mail server, microsoft365 and google the mail of your company
@@ -8882,6 +8987,7 @@ export interface components {
         };
         /** @description If this happens, then tell these. It looks at events of the firewall or at entries of the log */
         NotificationRule: {
+            uuid?: components["schemas"]["Uuid"];
             name: components["schemas"]["Name"];
             /** @description Turn off without deleting */
             disabled?: boolean;
@@ -8912,6 +9018,7 @@ export interface components {
             text?: string;
         };
         BackupPlace: {
+            uuid?: components["schemas"]["Uuid"];
             name: components["schemas"]["Name"];
             /**
              * @description How to reach it. Sftp is a NAS or server with SSH. Ftps is an FTP server with encryption, and ftp one
@@ -9021,6 +9128,7 @@ export interface components {
             publicKey: string;
         };
         InternetLine: {
+            uuid?: components["schemas"]["Uuid"];
             /** @description Interface of the internet connection */
             interface: string;
             /** @description Speed for receiving that the provider promises in Mbit/s */
@@ -9385,6 +9493,7 @@ export interface components {
          */
         IpsMode: "detect" | "block" | "off";
         WebFilter: {
+            uuid?: components["schemas"]["Uuid"];
             name: components["schemas"]["Name"];
             /** @description Free text */
             description?: string;
@@ -9439,6 +9548,7 @@ export interface components {
             }[];
         };
         App: {
+            uuid?: components["schemas"]["Uuid"];
             name: components["schemas"]["Name"];
             /** @description Free text */
             description?: string;
@@ -9492,6 +9602,7 @@ export interface components {
             ports?: string[];
         };
         IpsSource: {
+            uuid?: components["schemas"]["Uuid"];
             name: components["schemas"]["Name"];
             /**
              * @description Address of a rules file for Suricata 8, or a .tar.gz with such files
@@ -9500,6 +9611,7 @@ export interface components {
             url: string;
         };
         IpsException: {
+            uuid?: components["schemas"]["Uuid"];
             /** @description Number of the signature */
             signature: string;
             /**
@@ -9650,6 +9762,7 @@ export interface components {
             acceptTerms?: boolean;
         };
         DnsUpstream: {
+            uuid?: components["schemas"]["Uuid"];
             /** @description Name of this server */
             name: string;
             /**
@@ -9672,6 +9785,7 @@ export interface components {
             disabled?: boolean;
         };
         DnsForwardZone: {
+            uuid?: components["schemas"]["Uuid"];
             /** @description Domain, such as corp.example.com. Names below it count too */
             domain: string;
             /** @description IP addresses and ports of its servers, such as 10.0.0.53:53 */
@@ -9680,6 +9794,7 @@ export interface components {
             validate?: boolean;
         };
         DnsOption: {
+            uuid?: components["schemas"]["Uuid"];
             /** @description Name of the setting, such as resolver.cache_min_ttl */
             name: string;
             /**
@@ -9689,6 +9804,7 @@ export interface components {
             value: string;
         };
         DnsHosted: {
+            uuid?: components["schemas"]["Uuid"];
             /**
              * @description What it is and its name: zone/example.com, view/example.com/inside, catalog/example.com, rpz/example.com,
              *     key/example, trust-anchor/example.com/12345, no-validation/example.com or odoh. Response policy zones count in their order
@@ -9738,6 +9854,7 @@ export interface components {
             youtube?: "moderate" | "strict";
         };
         DnsCategory: {
+            uuid?: components["schemas"]["Uuid"];
             /** @description Kind of sites */
             name: string;
             /**
@@ -9750,6 +9867,7 @@ export interface components {
             sources?: string[];
         };
         DnsList: {
+            uuid?: components["schemas"]["Uuid"];
             /** @description Name of the list */
             name: string;
             /**
@@ -9769,6 +9887,7 @@ export interface components {
             disabled?: boolean;
         };
         DnsGroup: {
+            uuid?: components["schemas"]["Uuid"];
             /** @description Name of the group */
             name: string;
             /** @description Free text */
@@ -9784,6 +9903,7 @@ export interface components {
             safeSearch?: components["schemas"]["SafeSearch"];
         };
         DnsRewrite: {
+            uuid?: components["schemas"]["Uuid"];
             /** @description Name of this entry */
             name: string;
             /**
@@ -9808,6 +9928,7 @@ export interface components {
             group?: string;
         };
         Container: {
+            uuid?: components["schemas"]["Uuid"];
             /** @description Small letters, digits and dashes */
             name: string;
             /** @description Free text */
@@ -9847,6 +9968,7 @@ export interface components {
             memoryMb?: number;
         };
         ContainerSetting: {
+            uuid?: components["schemas"]["Uuid"];
             /** @description Such as TZ */
             name: string;
             /**
@@ -9873,6 +9995,7 @@ export interface components {
             externalKey?: string;
         };
         DnsAccount: {
+            uuid?: components["schemas"]["Uuid"];
             name: components["schemas"]["Name"];
             /** @description Free text */
             description?: string;
@@ -9901,6 +10024,7 @@ export interface components {
             keyAlgorithm?: "hmac-sha256" | "hmac-sha512";
         };
         DnsAccountSetting: {
+            uuid?: components["schemas"]["Uuid"];
             /** @description Name of the setting */
             name: string;
             /** @description Its value, if it is not secret */
@@ -9912,6 +10036,7 @@ export interface components {
             secret?: string;
         };
         CertificateAuthority: {
+            uuid?: components["schemas"]["Uuid"];
             name: components["schemas"]["Name"];
             /** @description Free text */
             description?: string;
@@ -9951,6 +10076,7 @@ export interface components {
          */
         KeyType: "ec256" | "ec384" | "rsa2048" | "rsa4096";
         Certificate: {
+            uuid?: components["schemas"]["Uuid"];
             name: components["schemas"]["Name"];
             /** @description Free text */
             description?: string;
@@ -9988,6 +10114,7 @@ export interface components {
             key?: string;
         };
         PublishedService: {
+            uuid?: components["schemas"]["Uuid"];
             name: components["schemas"]["Name"];
             /** @description Free text */
             description?: string;
@@ -10082,6 +10209,7 @@ export interface components {
             exceptions?: components["schemas"]["WebFirewallRuleException"][];
         };
         WebFirewallProfile: {
+            uuid?: components["schemas"]["Uuid"];
             name: components["schemas"]["Name"];
             /** @description Free text */
             description?: string;
@@ -10094,6 +10222,7 @@ export interface components {
         };
         /** @description What to leave alone. Each setting makes the exception smaller, and at least one is needed */
         WebFirewallRuleException: {
+            uuid?: components["schemas"]["Uuid"];
             name: components["schemas"]["Name"];
             /** @description Number of the rule, from the log. Empty means every rule */
             rule?: number;
@@ -10103,6 +10232,7 @@ export interface components {
             path?: string;
         };
         PublishedServer: {
+            uuid?: components["schemas"]["Uuid"];
             name: components["schemas"]["Name"];
             /**
              * @description Address or host name of the server. An address object adds a server for each of its addresses
@@ -10133,6 +10263,7 @@ export interface components {
         /** @enum {string} */
         LogKind: "policy" | "ips" | "threat" | "web" | "malware" | "system" | "audit" | "connection";
         LogServer: {
+            uuid?: components["schemas"]["Uuid"];
             name: components["schemas"]["Name"];
             /** @description Free text */
             description?: string;
@@ -10172,6 +10303,7 @@ export interface components {
             kinds?: components["schemas"]["LogKind"][];
         };
         FlowCollector: {
+            uuid?: components["schemas"]["Uuid"];
             name: components["schemas"]["Name"];
             /** @description Free text */
             description?: string;
@@ -10226,6 +10358,7 @@ export interface components {
             contact?: string;
         };
         SnmpUser: {
+            uuid?: components["schemas"]["Uuid"];
             name: components["schemas"]["Name"];
             /**
              * Format: password
@@ -10942,6 +11075,31 @@ export interface operations {
         requestBody: {
             content: {
                 "application/json": components["schemas"]["RenameRequest"];
+            };
+        };
+        responses: {
+            /** @description Stored draft */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Draft"];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    replaceEntry: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ReplaceRequest"];
             };
         };
         responses: {

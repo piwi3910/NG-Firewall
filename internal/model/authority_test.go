@@ -3,6 +3,7 @@ package model
 import (
 	"crypto/rsa"
 	"crypto/x509"
+	"encoding/json"
 	"encoding/pem"
 	"strings"
 	"testing"
@@ -165,5 +166,33 @@ func TestReadPair(t *testing.T) {
 	}
 	if got, err := ReadPair(b, ""); err != nil || !got.Leaf.Equal(p.Leaf) {
 		t.Error(err)
+	}
+}
+
+// A new name of a certificate or an authority goes into every service that chose it,
+// and the files and keys stay the same.
+func TestRenamedCertificates(t *testing.T) {
+	var c Config
+	err := json.Unmarshal([]byte(`{"authorities":[{"name":"home","type":"own"}],
+		"certificates":[{"name":"nas","domains":["nas.home.arpa"],"challenge":"own-authority","authority":"home"}],
+		"system":{"certificate":"nas"},"radius":{"enabled":true,"certificate":"nas"},"decryption":{"authority":"home"},"ntp":{"certificate":"nas"},
+		"interfaces":[{"name":"ike","type":"ipsec","ipsec":{"mode":"users","certificate":"nas"}}],
+		"policies":[{"name":"web","from":"outside","action":"allow","sendTo":{"pool":"p","certificate":"nas"}}]}`), &c)
+	if err != nil {
+		t.Fatal(err)
+	}
+	MakeSecrets(&c)
+	Identify(&c)
+	id := CertificateID(c, (*c.Certificates)[0])
+	got, ok := Rename(c, []Renamed{{Collection: "authorities", From: "home", To: "inside"}, {Collection: "certificates", From: "nas", To: "storage"}})
+	if !ok {
+		t.Fatal("not renamed")
+	}
+	b, _ := json.Marshal(got)
+	if strings.Contains(string(b), `"nas"`) || strings.Contains(string(b), `"home"`) || strings.Count(string(b), `"storage"`) != 6 || strings.Count(string(b), `"inside"`) != 3 {
+		t.Errorf("%s", b)
+	}
+	if CertificateID(got, (*got.Certificates)[0]) != id {
+		t.Error("the certificate is made again")
 	}
 }

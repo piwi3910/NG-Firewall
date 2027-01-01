@@ -94,7 +94,7 @@ func Child(n *schema.Node, word string) (*schema.Node, error) {
 
 // older is Child for a word that may come from an earlier version.
 func older(n *schema.Node, word string) (*schema.Node, error) {
-	if c := n.Child(word); c != nil && c.Legacy {
+	if c := n.Child(word); c != nil && (c.Legacy || n.Kind == schema.Collection && word == schema.ID) {
 		return c, nil
 	}
 	return Child(n, word)
@@ -453,6 +453,14 @@ func Text(v any) string {
 // Block writes what is below path in nested form.
 func Block(t Tree, path []string) (string, error) { return BlockWith(t, path, nil) }
 
+// File writes all of t for the configuration file, with the uuid of every entry, so
+// that an entry with another name is still known as the same one.
+func File(t Tree) string {
+	var b strings.Builder
+	block(&b, schema.Root, t, "", nil, nil, true)
+	return b.String()
+}
+
 // BlockWith also writes notes as comments. They are found by the words of the
 // part they are about, as PathWords gives them.
 func BlockWith(t Tree, path []string, notes map[string]string) (string, error) {
@@ -461,11 +469,14 @@ func BlockWith(t Tree, path []string, notes map[string]string) (string, error) {
 		return "", err
 	}
 	var b strings.Builder
-	block(&b, n, at, "", prefix[1:], notes)
+	block(&b, n, at, "", prefix[1:], notes, false)
 	return b.String(), nil
 }
 
-func block(b *strings.Builder, n *schema.Node, at Tree, indent string, path []string, notes map[string]string) {
+func block(b *strings.Builder, n *schema.Node, at Tree, indent string, path []string, notes map[string]string, ids bool) {
+	if id, _ := at[schema.ID].(string); ids && n.Kind == schema.Collection && id != "" {
+		fmt.Fprintf(b, "%s%s %s;\n", indent, schema.ID, Quote(id))
+	}
 	for _, c := range Settable(n) {
 		v := at[c.JSON]
 		here := append(slices.Clone(path), c.Name)
@@ -479,7 +490,7 @@ func block(b *strings.Builder, n *schema.Node, at Tree, indent string, path []st
 		case schema.Object:
 			var in strings.Builder
 			m, _ := v.(Tree)
-			if block(&in, c, m, indent+"    ", here, notes); in.Len() > 0 {
+			if block(&in, c, m, indent+"    ", here, notes, ids); in.Len() > 0 {
 				fmt.Fprintf(b, "%s%s {\n%s%s}\n", indent, c.Name, in.String(), indent)
 			}
 		case schema.Collection:
@@ -489,7 +500,7 @@ func block(b *strings.Builder, n *schema.Node, at Tree, indent string, path []st
 				key := Quote(fmt.Sprint(m[c.Key]))
 				entry := append(slices.Clone(here), key)
 				fmt.Fprintf(b, "%s%s %s {%s\n", indent, c.Name, key, note(entry))
-				block(b, c, m, indent+"    ", entry, notes)
+				block(b, c, m, indent+"    ", entry, notes, ids)
 				fmt.Fprintf(b, "%s}\n", indent)
 			}
 		case schema.List:

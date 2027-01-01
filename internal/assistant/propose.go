@@ -162,6 +162,7 @@ func ways(old, next model.Config) []string {
 // warnings says in our own words what deserves a look, because the reason that
 // comes with a proposal is only what the outside service says.
 func warnings(old, next model.Config, changes []api.Change) []string {
+	old = model.Link(old, &next) // so that an entry with a new name is compared with itself
 	var out []string
 	add := func(format string, args ...any) {
 		if s := fmt.Sprintf(format, args...); !slices.Contains(out, s) {

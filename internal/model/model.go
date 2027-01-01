@@ -147,10 +147,26 @@ func withSecrets(c Config, f func(path []string, v string) string) Config {
 	return out
 }
 
-// Diff lists what changed from a to b.
+// Diff lists what changed from a to b. An entry with another name is listed as
+// renamed, without the settings that name it, because they mean the same as before.
 func Diff(a, b Config) []api.Change {
 	out := []api.Change{}
-	diffObject(schema.Root, nil, toMap(a), toMap(b), &out)
+	x, y := toMap(a), toMap(b)
+	identify(schema.Root, x, nil, "", uuidFor)
+	identify(schema.Root, y, x, "", uuidFor)
+	rs := renames(x, y)
+	rs.follow(x, x, true)
+	for _, r := range rs {
+		switch {
+		case r.entry[r.key] == r.To: // it is called after an entry that was renamed
+		case r.key == "name":
+			out = append(out, api.Change{Kind: api.ChangeKindRenamed, Path: r.path, Before: &r.From, After: &r.To})
+		default:
+			out = append(out, api.Change{Kind: api.ChangeKindChanged, Path: join(r.path, r.key), Before: &r.From, After: &r.To})
+		}
+	}
+	rs.name()
+	diffObject(schema.Root, nil, x, y, &out)
 	return out
 }
 
@@ -170,7 +186,7 @@ func join(path []string, more ...string) []string { return append(slices.Clone(p
 
 func diffObject(n *schema.Node, path []string, a, b map[string]any, out *[]api.Change) {
 	for _, c := range n.Children {
-		if n.Kind == schema.Collection && c.JSON == n.Key {
+		if n.Kind == schema.Collection && (c.JSON == n.Key || c.JSON == schema.ID) {
 			continue
 		}
 		diffValue(c, join(path, c.JSON), a[c.JSON], b[c.JSON], out)
@@ -205,24 +221,29 @@ func diffValue(n *schema.Node, path []string, a, b any, out *[]api.Change) {
 
 type entry struct {
 	key   string
+	id    string
 	value map[string]any
 }
 
 func entries(n *schema.Node, v any) []entry {
-	list, _ := v.([]any)
 	var out []entry
+	list, _ := v.([]any)
 	for _, e := range list {
 		m, _ := e.(map[string]any)
-		key, _ := m[n.Key].(string)
-		out = append(out, entry{key, m})
+		out = append(out, entry{text(m, n.Key), text(m, schema.ID), m})
 	}
 	return out
 }
 
-func find(es []entry, key string) (map[string]any, bool) {
-	for _, e := range es {
-		if e.key == key {
-			return e.value, true
+// find returns the entry of es that is the same as e, one of the list others: the one
+// with its uuid, or the one with its name if each of the two is new to the other list.
+func find(es, others []entry, e entry) (map[string]any, bool) {
+	known := func(l []entry, id string) bool {
+		return slices.ContainsFunc(l, func(x entry) bool { return x.id == id })
+	}
+	for _, x := range es {
+		if x.id == e.id || x.key == e.key && !known(others, x.id) && !known(es, e.id) {
+			return x.value, true
 		}
 	}
 	return nil, false
@@ -231,7 +252,7 @@ func find(es []entry, key string) (map[string]any, bool) {
 func diffCollection(n *schema.Node, path []string, a, b []entry, out *[]api.Change) {
 	var orderA, orderB []string
 	for _, e := range a {
-		if _, ok := find(b, e.key); ok {
+		if _, ok := find(b, a, e); ok {
 			orderA = append(orderA, e.key)
 		} else {
 			*out = append(*out, api.Change{Kind: api.ChangeKindRemoved, Path: join(path, e.key)})
@@ -239,7 +260,7 @@ func diffCollection(n *schema.Node, path []string, a, b []entry, out *[]api.Chan
 	}
 	for _, e := range b {
 		p := join(path, e.key)
-		old, ok := find(a, e.key)
+		old, ok := find(a, b, e)
 		if !ok {
 			*out = append(*out, api.Change{Kind: api.ChangeKindAdded, Path: p})
 		} else {
