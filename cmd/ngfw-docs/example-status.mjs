@@ -248,11 +248,11 @@ export const status = {
     { name: "home", domains: ["*.home.example.com"], state: "valid", issuer: "Let's Encrypt E7", expires: ago(-81 * day), next: ago(-51 * day) },
     { name: "shop", domains: ["shop.example.com"], state: "valid", issuer: "Let's Encrypt E7", expires: ago(-62 * day), next: ago(-32 * day) },
     { name: "photos", domains: ["photos.example.com"], state: "requesting", selfSigned: true },
-    { name: "firewall", domains: ["fw.home.arpa", "192.168.1.1"], state: "valid", issuer: "NG Firewall inside 4f09a2", expires: ago(-390 * day), next: ago(-258 * day) },
-    { name: "wifi", domains: ["wifi.home.arpa"], state: "valid", issuer: "NG Firewall inside 4f09a2", expires: ago(-390 * day), next: ago(-258 * day) },
+    { name: "firewall", domains: ["fw.home.arpa", "192.168.1.1"], state: "valid", issuer: "Kuvryn Guard inside 4f09a2", expires: ago(-390 * day), next: ago(-258 * day) },
+    { name: "wifi", domains: ["wifi.home.arpa"], state: "valid", issuer: "Kuvryn Guard inside 4f09a2", expires: ago(-390 * day), next: ago(-258 * day) },
   ],
   "/certificates/made": () => [
-    { use: "vpn-authority", name: "NG Firewall VPN", expires: ago(-3600 * day) },
+    { use: "vpn-authority", name: "Kuvryn Guard VPN", expires: ago(-3600 * day) },
     { use: "vpn", name: "vpn.example.com", expires: ago(-365 * day) },
   ],
   "/status/leases": () => [
@@ -289,11 +289,11 @@ export const status = {
       return { mac: `02:00:00:00:00:${last}`, addresses: [address], name, kind, maker, interface: other ? "eth2" : "eth1", zone: other ? "things" : "inside", connected: true, firstSeen: ago(40 * day), lastSeen: ago(0), ...more };
     };
     return [
-      d("10", "192.168.1.10", "nas", "server", "Synology"),
-      d("20", "192.168.1.20", "laptop", "computer", "Apple", { system: "macos", model: "MacBookPro18,1" }),
+      d("10", "192.168.1.10", "nas", "server", "Synology", { link: { controller: "home", equipment: "Cupboard", port: "4" } }),
+      d("20", "192.168.1.20", "laptop", "computer", "Apple", { system: "macos", model: "MacBookPro18,1", link: { controller: "home", equipment: "Living room", wifi: "Home" } }),
       d("31", "192.168.1.31", "television", "tv", "Sony", { system: "android", model: "BRAVIA 4K", link: { controller: "home", equipment: "Cupboard", port: "3" } }),
-      d("44", "192.168.1.44", "Ann's phone", "phone", undefined, { system: "android", privateAddress: true, firstSeen: ago(90) }),
-      d("45", "192.168.1.45", "Office printer", "printer", "Brother", { model: "Brother HL-L2350DW" }),
+      d("44", "192.168.1.44", "Ann's phone", "phone", undefined, { system: "android", privateAddress: true, firstSeen: ago(90), link: { controller: "home", equipment: "Living room", wifi: "Home" } }),
+      d("45", "192.168.1.45", "Office printer", "printer", "Brother", { model: "Brother HL-L2350DW", link: { controller: "garage", equipment: "garage", port: "ether2" } }),
       d("46", "192.168.1.46", "Game console", "console", "Nintendo", { connected: false, lastSeen: ago(2 * day) }),
       d("52", "192.168.20.14", "Kitchen speaker", "speaker", "Sonos", { model: "One" }),
       d("53", "192.168.20.15", "Front door", "camera", "Reolink"),
@@ -310,6 +310,16 @@ export const status = {
     networks: [
       { interface: "eth1", type: "ethernet", zone: "inside", up: true, networks: ["192.168.1.1/24", "2001:db8:10::1/64"] },
       { interface: "eth2", type: "ethernet", zone: "things", up: true, networks: ["192.168.20.1/24"], equipment: ["switch-1"] },
+    ],
+    ports: [
+      { port: "eth1", up: true, lldp: true, interfaces: ["eth1"] },
+      { port: "eth2", up: true, lldp: true, interfaces: ["eth2"] },
+    ],
+    equipment: [
+      { id: "02:00:00:00:01:01", name: "Cupboard", kind: "switch", model: "USW-24-PoE", address: "192.168.1.2", up: true, controller: "home", root: "eth1", sure: true, port: "1", devices: ["02:00:00:00:00:10", "02:00:00:00:00:31"] },
+      { id: "02:00:00:00:01:09", name: "switch-1", kind: "switch", up: true, root: "eth2", sure: true, port: "port7", devices: [] },
+      { id: "02:00:00:00:01:02", name: "Living room", kind: "access-point", model: "U7-Pro", address: "192.168.1.3", up: true, controller: "home", root: "eth1", sure: true, above: "02:00:00:00:01:01", abovePort: "2", port: "1", devices: ["02:00:00:00:00:20", "02:00:00:00:00:44"] },
+      { id: "02:00:00:00:01:03", name: "garage", kind: "switch", model: "CRS310-8G+2S+", up: true, controller: "garage", root: "eth1", sure: true, above: "02:00:00:00:01:01", abovePort: "6", port: "ether1", devices: ["02:00:00:00:00:45"] },
     ],
   },
   "/config/history": () => [
@@ -365,7 +375,7 @@ export const status = {
     ],
     online: { version: "0.2.0", built: ago(2 * day), size: 912e6, newer: true },
     parts: [
-      { kind: "firewall", name: "firewall", title: "NG Firewall", version: "0.1.0", newer: "0.2.0", size: 912e6, checked: ago(90) },
+      { kind: "firewall", name: "firewall", title: "Kuvryn Guard", version: "0.1.0", newer: "0.2.0", size: 912e6, checked: ago(90) },
       {
         kind: "base-os", name: "base-os", title: "Base OS (Debian and the kernel)", version: "Debian 13.2, Linux 6.12.57, packages of 2025-12-02", newer: "3 packages", size: 104e6, security: true,
         restart: "Parts of Debian are used after a restart", checked: ago(90),
@@ -552,6 +562,9 @@ const list = (name, title, entries, license, more = {}) => ({ name, title, used:
 
 /** What only the pages of one document show. Elsewhere these parts are off, as in the configuration. */
 export const inDoc = {
+  "turning-off": {
+    "/status/switched": () => [{ path: ["interfaces", "guest"], on: false, by: "schedule night", time: new Date().toISOString() }],
+  },
   "dns-filtering": {
     "/status/modules": [
       { name: "platform", description: "Runs the modules and your own containers", state: "running", version: "0.1.0" },

@@ -8,7 +8,7 @@ version=$1
 arch=$(dpkg --print-architecture)
 cd "$(dirname "$0")/.."
 work=build/iso-$arch
-out=build/ng-firewall-$version-$arch.iso
+out=build/kuvryn-guard-$version-$arch.iso
 rm -rf "$work"
 mkdir -p "$work/packages/partial" build/cache
 

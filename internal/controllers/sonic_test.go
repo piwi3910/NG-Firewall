@@ -1,6 +1,7 @@
 package controllers
 
 import (
+	"context"
 	"encoding/json"
 	"fmt"
 	"net/http"
@@ -51,7 +52,9 @@ func TestSonic(t *testing.T) {
 			"sonic-vlan:sonic-vlan": `{"sonic-vlan:sonic-vlan":{"VLAN":{"VLAN_LIST":[` + strings.Join(vlans, ",") + `]}}}`,
 			"openconfig-network-instance:network-instances/network-instance=default/fdb/mac-table/entries": `{"openconfig-network-instance:entries":{"entry":[
 				{"mac-address":"02:00:00:00:00:01","vlan":10,"interface":{"interface-ref":{"state":{"interface":"Eth1/1"}}}},{"mac-address":"02:bb:00:00:00:01","vlan":10,"interface":{"interface-ref":{"config":{"interface":"Eth1/2"}}}}]}}`,
-			"openconfig-lldp:lldp/config":  fmt.Sprintf(`{"openconfig-lldp:config":{"enabled":%t}}`, lldp),
+			"openconfig-lldp:lldp/config": fmt.Sprintf(`{"openconfig-lldp:config":{"enabled":%t}}`, lldp),
+			"openconfig-lldp:lldp/interfaces": `{"openconfig-lldp:interfaces":{"interface":[{"name":"Eth1/3","neighbors":{"neighbor":[{"id":"1","state":{"chassis-id":"02:CC:00:00:00:07","system-name":"spine","port-id":"Eth9"},
+				"capabilities":{"capability":[{"state":{"name":"openconfig-lldp-types:MAC_BRIDGE","enabled":true}},{"state":{"name":"openconfig-lldp-types:WLAN_ACCESS_POINT","enabled":false}}]}}]}},{"name":"Eth1/1"}]}}`,
 			"openconfig-system:system/ntp": `{"openconfig-system:ntp":{"servers":{"server":[` + ntp + `]}}}`,
 		}[path]
 		if out == "" {
@@ -67,6 +70,14 @@ func TestSonic(t *testing.T) {
 		t.Errorf("the port to the firewall does not carry the VLAN: %q", calls)
 	}
 	m := New(filepath.Join(t.TempDir(), "blocked"))
+	if err := m.With(t.Context(), x, needs, func(_ context.Context, _ Link, f Facts) error {
+		if n := f.Neighbours; len(n) != 1 || n[0] != (Neighbour{Equipment: "02:cc:00:00:00:01", Port: "Eth1/3", MAC: "02:cc:00:00:00:07", Name: "spine", FarPort: "Eth9", Kind: "switch"}) {
+			t.Errorf("%+v", n)
+		}
+		return nil
+	}); err != nil {
+		t.Error(err)
+	}
 	if err := m.SetPort(t.Context(), x, needs, "02:cc:00:00:00:01", "Eth1/1", 30); err == nil {
 		t.Error("the port to the firewall can be moved")
 	}

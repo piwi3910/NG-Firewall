@@ -1,5 +1,5 @@
 #!/bin/sh
-# Hands the network of this machine to NG Firewall. The installer runs it.
+# Hands the network of this machine to Kuvryn Guard. The installer runs it.
 # On an existing Debian it replaces the network setup at the next start.
 set -e
 # With --services it only settles which services start. An update does that,
@@ -17,9 +17,9 @@ systemctl disable systemd-networkd-wait-online.service 2>/dev/null || true
 if [ "$1" = "--services" ]; then exit 0; fi
 if [ -f /etc/network/interfaces ]; then
 	mv /etc/network/interfaces /etc/network/interfaces.before-ngfw
-	printf '# NG Firewall manages the network.\nauto lo\niface lo inet loopback\n' >/etc/network/interfaces
+	printf '# Kuvryn Guard manages the network.\nauto lo\niface lo inet loopback\n' >/etc/network/interfaces
 fi
 rm -f /etc/resolv.conf
 # The first answers only when the firewall has DNS servers of its own.
 printf 'nameserver 127.0.0.2\nnameserver 127.0.0.1\n' >/etc/resolv.conf
-echo "Done. Restart the machine to start NG Firewall."
+echo "Done. Restart the machine to start Kuvryn Guard."

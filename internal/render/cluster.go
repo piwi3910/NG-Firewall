@@ -122,7 +122,7 @@ func ClusterPlanFile(c model.Config, contents objects.Contents) File {
 		}
 	}
 	for n, i := range c.Interfaces {
-		if i.Name == p.Link {
+		if i.Name == p.Link || model.InterfaceOff(c, i.Name) {
 			continue
 		}
 		owner := model.ClusterOwner(c, i.Name)
@@ -153,6 +153,9 @@ func ClusterPlanFile(c model.Config, contents objects.Contents) File {
 	}
 	routes := routesByInterface(c, contents)
 	for _, i := range c.Interfaces { // in a fixed order
+		if model.InterfaceOff(c, i.Name) {
+			continue
+		}
 		for _, rt := range routes[i.Name] {
 			x := ClusterRoute{Destination: rt.dst.String(), Interface: i.Name, Metric: rt.metric, Source: tunnelSource(c, i, rt.dst)}
 			if rt.gw.IsValid() {

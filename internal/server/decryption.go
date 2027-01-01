@@ -53,7 +53,7 @@ func (s *Server) DownloadDecryptionAuthority(_ context.Context, r api.DownloadDe
 	if err != nil {
 		return nil, err
 	}
-	name := fmt.Sprintf(`attachment; filename="ng-firewall.%s"`, r.Format)
+	name := fmt.Sprintf(`attachment; filename="kuvryn-guard.%s"`, r.Format)
 	h := api.DownloadDecryptionAuthority200ResponseHeaders{ContentDisposition: &name}
 	switch r.Format {
 	case api.DownloadDecryptionAuthorityParamsFormatPem:
@@ -80,7 +80,7 @@ func profile(name, about string, der []byte) string {
 <dict>
 	<key>PayloadType</key><string>Configuration</string>
 	<key>PayloadVersion</key><integer>1</integer>
-	<key>PayloadIdentifier</key><string>ng-firewall.%[1]x</string>
+	<key>PayloadIdentifier</key><string>kuvryn-guard.%[1]x</string>
 	<key>PayloadUUID</key><string>%[2]s</string>
 	<key>PayloadDisplayName</key><string>%[4]s</string>
 	<key>PayloadDescription</key><string>%[6]s</string>
@@ -89,10 +89,10 @@ func profile(name, about string, der []byte) string {
 		<dict>
 			<key>PayloadType</key><string>com.apple.security.root</string>
 			<key>PayloadVersion</key><integer>1</integer>
-			<key>PayloadIdentifier</key><string>ng-firewall.%[1]x.certificate</string>
+			<key>PayloadIdentifier</key><string>kuvryn-guard.%[1]x.certificate</string>
 			<key>PayloadUUID</key><string>%[3]s</string>
 			<key>PayloadDisplayName</key><string>%[4]s</string>
-			<key>PayloadCertificateFileName</key><string>ng-firewall.crt</string>
+			<key>PayloadCertificateFileName</key><string>kuvryn-guard.crt</string>
 			<key>PayloadContent</key><data>%[5]s</data>
 		</dict>
 	</array>

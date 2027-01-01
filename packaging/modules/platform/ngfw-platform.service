@@ -1,5 +1,5 @@
 [Unit]
-Description=Kubernetes for the modules and containers of NG Firewall
+Description=Kubernetes for the modules and containers of Kuvryn Guard
 After=systemd-networkd.service
 ConditionPathExists=/etc/ngfw/generated/k3s.yaml
 

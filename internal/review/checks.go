@@ -236,6 +236,9 @@ func (r *reviewer) tokens() bool {
 			continue
 		}
 		for _, t := range model.List(u.Tokens) {
+			if model.Bool(t.Disabled) {
+				continue
+			}
 			role := t.Role
 			if role == nil || *role == "" {
 				role = u.Role

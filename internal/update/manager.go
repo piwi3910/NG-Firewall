@@ -34,7 +34,7 @@ var (
 	// ErrBusy is returned while an update is being installed.
 	ErrBusy = errors.New("the firewall is busy with an update or its drives. Try again later")
 	// ErrUnsupported is returned on a machine that was not set up for it.
-	ErrUnsupported = errors.New("this firewall was not installed from the NG Firewall image, so it cannot update itself")
+	ErrUnsupported = errors.New("this firewall was not installed from the Kuvryn Guard image, so it cannot update itself")
 )
 
 // Manager offers updates in the control service. The work itself happens in
@@ -575,7 +575,7 @@ func (m *Manager) work(args ...string) error {
 	if err := os.MkdirAll(filepath.Dir(logFile), 0o750); err != nil {
 		return err
 	}
-	_, err := run("systemd-run", append([]string{"--quiet", "--collect", "--unit=" + unit, "--description=NG Firewall update",
+	_, err := run("systemd-run", append([]string{"--quiet", "--collect", "--unit=" + unit, "--description=Kuvryn Guard update",
 		"-p", "PrivateMounts=yes", "-p", "Nice=10", "-p", "CPUWeight=20", "-p", "IOSchedulingClass=idle",
 		"-p", "StandardOutput=append:" + logFile, "-p", "StandardError=append:" + logFile, Command}, args...)...)
 	return err

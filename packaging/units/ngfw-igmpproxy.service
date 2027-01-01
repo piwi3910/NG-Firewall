@@ -1,5 +1,5 @@
 [Unit]
-Description=Television multicast (IGMP proxy) of NG Firewall
+Description=Television multicast (IGMP proxy) of Kuvryn Guard
 After=systemd-networkd.service
 ConditionPathExists=/etc/ngfw/generated/igmpproxy.conf
 StartLimitIntervalSec=0

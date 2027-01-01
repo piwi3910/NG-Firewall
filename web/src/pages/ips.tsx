@@ -6,7 +6,7 @@ import { Feature, type Mode, passing, PolicyModes, turn } from "../feature";
 import { LogLink } from "../logs";
 import type { Field } from "../form";
 import { Button, Cell, Notice, PageHead, Panel, Table, Tag, when } from "../ui";
-import { names } from "./collections";
+import { names, offField } from "./collections";
 import { Section } from "./system";
 
 const settings: Field[] = [
@@ -42,6 +42,7 @@ const lists: Field[] = [
     fields: [
       { key: "name", label: "Name" },
       { key: "url", label: "Web address" },
+      offField,
     ],
   },
   {
@@ -61,6 +62,7 @@ const lists: Field[] = [
           { value: "block", label: "Always block" },
         ],
       },
+      offField,
     ],
   },
 ];

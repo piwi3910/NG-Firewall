@@ -233,10 +233,10 @@ jobs:
         with: { path: build/*.iso, archive: false, retention-days: 14 }
       - uses: actions/upload-artifact@v7
         with:
-          name: ng-firewall-${{ matrix.arch }}
+          name: kuvryn-guard-${{ matrix.arch }}
           path: |
             build/*.iso.sha256
-            build/ng-firewall-*.update
+            build/kuvryn-guard-*.update
             build/update.pub
             build/*.deb
           compression-level: 0
@@ -275,7 +275,7 @@ jobs:
     steps:
       - uses: actions/checkout@v7
       - uses: actions/download-artifact@v8
-        with: { pattern: 'ng-firewall-*-amd64.iso', path: build, merge-multiple: true }
+        with: { pattern: 'kuvryn-guard-*-amd64.iso', path: build, merge-multiple: true }
       - uses: actions/download-artifact@v8
         with: { name: test-updates-amd64, path: build }
       - run: |
@@ -300,7 +300,7 @@ jobs:
     steps:
       - uses: actions/checkout@v7
       - uses: actions/download-artifact@v8
-        with: { pattern: 'ng-firewall-*-arm64.iso', path: build, merge-multiple: true }
+        with: { pattern: 'kuvryn-guard-*-arm64.iso', path: build, merge-multiple: true }
       - uses: actions/download-artifact@v8
         with: { name: test-updates-arm64, path: build }
       - run: |
@@ -324,7 +324,7 @@ jobs:
     steps:
       - uses: actions/checkout@v7
       - uses: actions/download-artifact@v8
-        with: { pattern: 'ng-firewall-*-amd64.iso', path: build, merge-multiple: true }
+        with: { pattern: 'kuvryn-guard-*-amd64.iso', path: build, merge-multiple: true }
       - run: |
           sudo apt-get update -q
           sudo apt-get install -y -q qemu-system-x86 ovmf qemu-utils xorriso
@@ -342,7 +342,7 @@ jobs:
     steps:
       - uses: actions/checkout@v7
       - uses: actions/download-artifact@v8
-        with: { name: ng-firewall-arm64, path: build }
+        with: { name: kuvryn-guard-arm64, path: build }
       # Pull requests build every image too, but do not keep them.
       - name: Build the images
         run: |
@@ -356,14 +356,14 @@ jobs:
             cp /usr/lib/u-boot/qemu_arm64/u-boot.bin build/boards/"
       - uses: actions/upload-artifact@v7
         if: github.event_name != 'pull_request'
-        with: { name: ng-firewall-boards, path: "build/*.img.xz*", compression-level: 0, retention-days: 14 }
+        with: { name: kuvryn-guard-boards, path: "build/*.img.xz*", compression-level: 0, retention-days: 14 }
       - run: sudo apt-get update -q && sudo apt-get install -y -q qemu-system-arm mtools
       - name: Start the system through U-Boot and test it
         run: sudo python3 test/iso/board.py build/boards/system.img --uboot build/boards/u-boot.bin
       - name: Start the image of the Raspberry Pi
         run: |
-          [ -f build/ng-firewall-"$VERSION"-raspberry-pi.img ] || sudo xz -d build/*-raspberry-pi.img.xz
-          sudo python3 test/iso/board.py build/ng-firewall-"$VERSION"-raspberry-pi.img --raspberry-pi
+          [ -f build/kuvryn-guard-"$VERSION"-raspberry-pi.img ] || sudo xz -d build/*-raspberry-pi.img.xz
+          sudo python3 test/iso/board.py build/kuvryn-guard-"$VERSION"-raspberry-pi.img --raspberry-pi
       - uses: actions/upload-artifact@v7
         if: failure()
         with: { name: console-boards, path: build/board-test/serial.log, if-no-files-found: ignore }
@@ -381,7 +381,7 @@ jobs:
       - run: '"$SIGNED" || { echo "Add the secret UPDATE_KEY first" >&2; exit 1; }'
       - uses: actions/checkout@v7
       - uses: actions/download-artifact@v8
-        with: { pattern: 'ng-firewall-a*', merge-multiple: true, path: files }
+        with: { pattern: 'kuvryn-guard-a*', merge-multiple: true, path: files }
       - run: iso/publish.sh nightly "$VERSION" "$GITHUB_SHA" files
 
   # Firewalls installed before there was a list of versions look for the file
@@ -402,9 +402,12 @@ jobs:
       - uses: actions/checkout@v7
         with: { fetch-depth: 0 }
       - uses: actions/download-artifact@v8
-        with: { pattern: 'ng-firewall-*', merge-multiple: true, path: files }
+        with: { pattern: 'kuvryn-guard-*', merge-multiple: true, path: files }
       - run: |
-          for arch in amd64 arm64; do cp files/ng-firewall-*-"$arch".update "files/ng-firewall-$arch.update"; done
+          for arch in amd64 arm64; do
+            cp files/kuvryn-guard-*-"$arch".update "files/kuvryn-guard-$arch.update"
+            cp "files/kuvryn-guard-$arch.update" "files/ng-firewall-$arch.update" # where the first versions look
+          done
           media=()
           if [ "$ISO" = true ]; then media=(files/*.iso files/*.iso.sha256 files/*.img.xz files/*.img.xz.sha256); fi
           # A fix for an earlier line, such as 2.1.4 after 2.2.0, is not the latest release.
@@ -414,7 +417,7 @@ jobs:
           packaging/changelog.py --print "$GITHUB_REF_NAME" >notes.md
           # GitHub answered with an error 500 at the end twice. gh takes back what it began then.
           for try in 1 2 3; do
-            if gh release create "$GITHUB_REF_NAME" --latest="$([ "$latest" = "$GITHUB_REF_NAME" ] && echo true || echo false)" --repo "$GITHUB_REPOSITORY" --notes-file notes.md "${media[@]}" files/ng-firewall-amd64.update files/ng-firewall-arm64.update; then break; fi
+            if gh release create "$GITHUB_REF_NAME" --latest="$([ "$latest" = "$GITHUB_REF_NAME" ] && echo true || echo false)" --repo "$GITHUB_REPOSITORY" --notes-file notes.md "${media[@]}" files/{kuvryn-guard,ng-firewall}-{amd64,arm64}.update; then break; fi
             # The error can also come after the release is there.
             if gh release view "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" --json isDraft,assets --jq 'if .isDraft or (.assets | length) < 2 then error("not complete") else "published" end'; then break; fi
             [ "$try" -lt 3 ] || exit 1

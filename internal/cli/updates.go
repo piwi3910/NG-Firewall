@@ -32,7 +32,7 @@ func (c *CLI) showUpdates(ctx context.Context) error {
 
 func (c *CLI) printUpdates(s api.UpdateStatus) {
 	if !s.Supported {
-		fmt.Fprintln(c.Out, "This firewall was not installed from the NG Firewall image, so it cannot update itself")
+		fmt.Fprintln(c.Out, "This firewall was not installed from the Kuvryn Guard image, so it cannot update itself")
 		return
 	}
 	c.table(func(w io.Writer) {

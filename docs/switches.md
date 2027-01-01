@@ -32,7 +32,7 @@ crosses the network unencrypted, so prefer version 3.
 The services in the cloud are asked every two minutes, and tell of a new device some minutes later than a switch
 in your network. NETGEAR Insight has no API, so use SNMP for its switches.
 
-OpenWrt needs a file that says what the firewall may do. Copy [ng-firewall.json](files/ng-firewall.json) to
+OpenWrt needs a file that says what the firewall may do. Copy [kuvryn-guard.json](files/kuvryn-guard.json) to
 `/usr/share/rpcd/acl.d/` on the device, and run `/etc/init.d/rpcd restart` there. It also needs LuCI with
 HTTPS, and the package `lldpd` for LLDP. After an update of OpenWrt, copy the file again.
 
@@ -137,6 +137,7 @@ one there yourself.
 These changes work at once and have no commit. OpenWrt undoes a change by itself if the firewall can't reach it
 afterwards. Ports that lead to other equipment or to the firewall
 can't be changed here, so you can't cut yourself off. The [list of devices and the map](devices.md)
-show the switch and port, or the Wi-Fi network, of each device.
+show the switch and port, or the Wi-Fi network, of each device, and the map how
+the equipment is connected.
 
 [Quarantine](quarantine.md#block-it-at-the-switch-too) can also block a device at its switch or access point.

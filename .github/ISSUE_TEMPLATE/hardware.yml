@@ -1,5 +1,5 @@
 name: Hardware report
-description: How NG Firewall runs on your machine or board, also when everything works
+description: How Kuvryn Guard runs on your machine or board, also when everything works
 title: "Hardware: "
 labels: [documentation]
 body:

@@ -35,7 +35,7 @@ const repairs = [
   { value: "restart-container", label: "Restart a container" },
   { value: "restart-module", label: "Restart a module" },
   { value: "restart-firewall", label: "Restart the whole firewall" },
-  { value: "run-actions", label: "Run actions, such as calling a web address" },
+  { value: "run-actions", label: "Run actions, such as turning on a backup" },
 ];
 const label = (l: { value: string; label: string }[], v: unknown) => l.find((o) => o.value === v)?.label ?? String(v ?? "");
 const containers = (c: Config) => (c.containers ?? []).map((x) => ({ value: x.name }));
@@ -74,6 +74,7 @@ const fields: Field[] = [
   { key: "restartContainer", label: "Container to restart", at: "Then do this", type: "choice", none: "The one it looks at", options: containers, show: does("restart-container") },
   { key: "restartModule", label: "Module to restart", at: "Then do this", type: "choice", none: "The one it looks at", options: moduleOptions, show: does("restart-module") },
   { key: "run", label: "Actions", at: "Then do this", type: "list", only: true, options: actions, show: does("run-actions") },
+  { key: "afterwards", label: "Actions when it works again", at: "Then do this", type: "list", only: true, options: actions, help: "After a repair, such as turning the backup off again" },
   { key: "attempts", label: "Attempts before it gives up", at: "If that does not help", type: "number", placeholder: "3", show: (i) => i.action !== "restart-firewall" },
   { key: "waitSeconds", label: "Seconds to wait for the repair to help", at: "If that does not help", type: "number", placeholder: "60", show: (i) => i.action !== "restart-firewall", help: "Doubles with each attempt" },
   { key: "atLast", label: "When no attempt helped", at: "If that does not help", type: "choice", none: "Stop trying, and tell me", options: () => [{ value: "restart-firewall", label: "Restart the whole firewall" }], show: (i) => i.action !== "restart-firewall" },

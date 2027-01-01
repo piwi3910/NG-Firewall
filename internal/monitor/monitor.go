@@ -9,6 +9,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"io/fs"
 	"log/slog"
 	"math/rand/v2"
 	"net"
@@ -28,6 +29,7 @@ import (
 	"github.com/piwi3910/NG-Firewall/internal/events"
 	"github.com/piwi3910/NG-Firewall/internal/model"
 	"github.com/piwi3910/NG-Firewall/internal/objects"
+	"github.com/piwi3910/NG-Firewall/internal/store"
 )
 
 // testTimeout is the longest a test may take. Tests with a shorter interval
@@ -62,6 +64,15 @@ type Manager struct {
 	client  *http.Client
 	test    func(ctx context.Context, m api.Monitor) error
 
+	// Change is for actions that turn something on or off, and File remembers what they
+	// did. Load reads it.
+	Change   Change
+	File     string
+	again    time.Duration // until the next try while a commit waits for confirmation
+	entered  model.Config  // the configuration as people see it
+	queue    []turning
+	switched []Switched
+
 	// Power fails while the power is out.
 	Power func() error
 	// Redial connects a mobile connection again.
@@ -72,12 +83,21 @@ type Manager struct {
 func New(services bool) *Manager {
 	return &Manager{
 		services: services,
+		again:    15 * time.Second,
 		states:   map[string]*state{},
 		client:   &http.Client{Timeout: 30 * time.Second},
 		test:     test,
 		Active:   func(string) bool { return true },
 		Power:    func() error { return nil },
 		Redial:   func(string) {},
+	}
+}
+
+// Load reads what actions turned on or off before.
+func (m *Manager) Load(file string) {
+	m.File = file
+	if err := store.ReadJSON(file, &m.switched); err != nil && !errors.Is(err, fs.ErrNotExist) {
+		slog.Error("what actions turned on or off is not known", "error", err)
 	}
 }
 
@@ -268,13 +288,19 @@ func (m *Manager) result(name string, s *state, took time.Duration, err error) {
 		return
 	}
 	now := time.Now()
-	if s.tested.IsZero() {
+	first := s.tested.IsZero()
+	if first {
 		s.since = now
 	}
 	s.tested, s.latency, s.err = now, took, err
 	if (err != nil) == s.down {
 		s.streak = 0
+		var late []string // it came back while nobody looked
+		if first && err == nil && m.switchedBy(by("monitor", name)) {
+			late = model.List(s.def.OnUp)
+		}
 		m.mu.Unlock()
+		m.act(late, "monitor-up", name, "Monitor "+name+" is up again")
 		return
 	}
 	s.streak++
@@ -361,8 +387,20 @@ func (m *Manager) act(names []string, kind, name, text string) {
 	}
 	host, ctx := m.c.System.Hostname, m.ctx
 	m.mu.Unlock()
+	t := turning{by: by(kind, name)}
+	for _, n := range names {
+		if model.Switches(byName[n]) {
+			t.actions = append(t.actions, byName[n])
+		}
+	}
+	if len(t.actions) > 0 {
+		m.turn(t)
+	}
 	go func() {
 		for _, n := range names {
+			if model.Switches(byName[n]) {
+				continue
+			}
 			ctx, cancel := context.WithTimeout(ctx, 30*time.Second)
 			err := m.do(ctx, byName[n], host, kind, name, text)
 			cancel()

@@ -138,7 +138,7 @@ systems such as Ubuntu and Debian are there too, as [virtual machines](virtual-m
   [LinuxServer.io](https://docs.linuxserver.io/images/docker-unifi-network-application/). Apps installed before
   pods existed keep their two containers, and `app update` and `app remove` work for them as before.
 - The firewall names the exact image, and downloads it from Docker Hub at the commit. It is
-  not part of NG Firewall and has its own license. UniFi, Omada and the MongoDB they use
+  not part of Kuvryn Guard and has its own license. UniFi, Omada and the MongoDB they use
   are not open source, so `accept-terms` says that you agree to their terms.
 - New versions of apps that we tried come with new versions of the firewall and wait for `app update`. The
   page [Updates](updates.md#containers) shows newer ones from the registry. Going

@@ -1,4 +1,4 @@
-// Command ngfw-bastion is the SSH bastion of NG Firewall. It has no rights on
+// Command ngfw-bastion is the SSH bastion of Kuvryn Guard. It has no rights on
 // the machine and asks the control service about everything.
 package main
 

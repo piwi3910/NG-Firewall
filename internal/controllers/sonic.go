@@ -26,6 +26,7 @@ const (
 	sonicDevice     = "/restconf/data/sonic-device-metadata:sonic-device-metadata/DEVICE_METADATA/DEVICE_METADATA_LIST=localhost"
 	sonicHosts      = "/restconf/data/openconfig-network-instance:network-instances/network-instance=default/fdb/mac-table/entries"
 	sonicLldp       = "/restconf/data/openconfig-lldp:lldp/config"
+	sonicNear       = "/restconf/data/openconfig-lldp:lldp/interfaces"
 	sonicNtp        = "/restconf/data/openconfig-system:system/ntp"
 	sonicGuard      = "/restconf/data/openconfig-dhcp-snooping:dhcp-snooping/config"
 )
@@ -164,6 +165,50 @@ func (s *sonic) hosts(ctx context.Context) ([]row, error) {
 	return out, nil
 }
 
+// neighbours tells what the switch sees through LLDP.
+func (s *sonic) neighbours(ctx context.Context, own string) ([]Neighbour, error) {
+	var in struct {
+		All struct {
+			List []struct {
+				Name       string `json:"name"`
+				Neighbours struct {
+					List []struct {
+						State struct {
+							Chassis string `json:"chassis-id"`
+							Name    string `json:"system-name"`
+							Port    string `json:"port-id"`
+						} `json:"state"`
+						Capabilities struct {
+							List []struct {
+								State struct {
+									Name    string `json:"name"`
+									Enabled bool   `json:"enabled"`
+								} `json:"state"`
+							} `json:"capability"`
+						} `json:"capabilities"`
+					} `json:"neighbor"`
+				} `json:"neighbors"`
+			} `json:"interface"`
+		} `json:"openconfig-lldp:interfaces"`
+	}
+	if _, err := s.get(ctx, sonicNear, &in); err != nil {
+		return nil, err
+	}
+	var out []Neighbour
+	for _, i := range in.All.List {
+		for _, n := range i.Neighbours.List {
+			var can []string
+			for _, c := range n.Capabilities.List {
+				if c.State.Enabled {
+					can = append(can, c.State.Name)
+				}
+			}
+			out = append(out, Neighbour{Equipment: own, Port: i.Name, MAC: mac(n.State.Chassis), Name: n.State.Name, FarPort: n.State.Port, Kind: kindOf(strings.Join(can, " "))})
+		}
+	}
+	return out, nil
+}
+
 func (s *sonic) uplink(ctx context.Context, macs []string) (string, error) {
 	hosts, err := s.hosts(ctx)
 	if err != nil {
@@ -229,7 +274,8 @@ func (s *sonic) Facts(ctx context.Context) (Facts, error) {
 		}
 	}
 	f.Equipment = []Equipment{e}
-	return f, nil
+	f.Neighbours, err = s.neighbours(ctx, e.MAC)
+	return f, err
 }
 
 func (s *sonic) Check(ctx context.Context, f Facts, w Want) ([]Finding, error) {

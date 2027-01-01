@@ -301,13 +301,22 @@ const special = {
     await page.waitForTimeout(150);
     await page.screenshot({ path: file });
   },
+  /** The map with everything on it. */
+  async _map(file) {
+    await open("map");
+    await page.setViewportSize({ width: 1560, height: 900 });
+    await page.getByRole("button", { name: /Living room/ }).waitFor();
+    await page.waitForTimeout(300);
+    await page.locator("section[aria-label=Map]").screenshot({ path: file });
+  },
   /** The map while it follows a device. */
   async _follow(file) {
     await open("map");
     await page.getByRole("button", { name: /^television/ }).first().click();
     await page.getByRole("heading", { name: "Where its traffic goes now" }).waitFor();
+    await page.setViewportSize({ width: 1560, height: 900 });
     await page.waitForTimeout(300);
-    await whole(file);
+    await page.screenshot({ path: file, clip: await page.locator("main").boundingBox() });
   },
   /** The dialog that puts a device into an address object. */
   async "_add-to-object"(file) {

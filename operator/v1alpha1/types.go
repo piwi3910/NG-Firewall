@@ -2,7 +2,7 @@
 // cluster go into which dynamic object on the firewall.
 //
 // +kubebuilder:object:generate=true
-// +groupName=ng-firewall.io
+// +groupName=guard.kuvryn.io
 package v1alpha1
 
 import (
@@ -12,7 +12,7 @@ import (
 )
 
 // GroupVersion of the resource.
-var GroupVersion = schema.GroupVersion{Group: "ng-firewall.io", Version: "v1alpha1"}
+var GroupVersion = schema.GroupVersion{Group: "guard.kuvryn.io", Version: "v1alpha1"}
 
 // AddToScheme registers the types.
 func AddToScheme(s *runtime.Scheme) error {

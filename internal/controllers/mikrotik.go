@@ -28,11 +28,11 @@ func (r row) list(key string) []string {
 }
 
 // ours marks what the firewall made on the device.
-const ours = "NG Firewall"
+const ours = "Kuvryn Guard"
 
-// isOurs also knows the marks of a version with the next name of the product.
+// isOurs also knows the marks from before the product had its name.
 func isOurs(comment string) bool {
-	return strings.HasPrefix(comment, ours) || strings.HasPrefix(comment, "Kuvryn Guard")
+	return strings.HasPrefix(comment, ours) || strings.HasPrefix(comment, "NG Firewall")
 }
 
 func openMikrotik(ctx context.Context, call *caller, c api.Controller) (Link, error) {
@@ -272,6 +272,23 @@ func (m *mikrotik) Facts(ctx context.Context) (Facts, error) {
 			c.Port = hostPort(h)
 		}
 		f.Clients = append(f.Clients, c)
+	}
+	near, err := m.maybe(ctx, "/ip/neighbor")
+	if err != nil {
+		return f, err
+	}
+	for _, n := range near {
+		x := Neighbour{Equipment: e.MAC, MAC: mac(n["mac-address"]), Name: n["identity"], FarPort: n["interface-name"], Model: n["board"], Kind: kindOf(n["system-caps-enabled"])}
+		// The port comes together with the bridge it is in.
+		for _, p := range strings.Split(n["interface"], ",") {
+			if slices.ContainsFunc(e.Ports, func(q Port) bool { return q.ID == p }) {
+				x.Port = p
+			}
+		}
+		if x.Kind == "" && n["platform"] == "MikroTik" {
+			x.Kind = api.ControllerEquipmentKindOther
+		}
+		f.Neighbours = append(f.Neighbours, x)
 	}
 	return f, nil
 }

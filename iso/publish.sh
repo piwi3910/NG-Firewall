@@ -1,7 +1,7 @@
 #!/bin/bash
 # Publishes updates so that firewalls find them. For GitHub Actions:
 #   iso/publish.sh nightly|TAG VERSION COMMIT DIR
-# DIR has ng-firewall-VERSION-ARCH.update and the packages of the modules. The release "channels" has the list of
+# DIR has kuvryn-guard-VERSION-ARCH.update and the packages of the modules. The release "channels" has the list of
 # versions and the nightly builds. Those of a tag are in the release of the tag,
 # which must exist.
 # Needs: dpkg gh jq python3
@@ -24,10 +24,10 @@ export CONTENTS=$work/contents
 mkdir "$CONTENTS"
 for arch in amd64 arm64; do
 	iso/contents.sh "$dir" "$arch" >"$CONTENTS/$arch.json"
-	f=$work/ng-firewall-$arch.update
+	f=$work/kuvryn-guard-$arch.update
 	# A name of its own for each build, so nobody gets another one halfway.
 	[ "$tag" = nightly ] && f=$work/nightly-${version##*build}-$arch.update
-	ln "$dir/ng-firewall-$version-$arch.update" "$f" 2>/dev/null || cp "$dir/ng-firewall-$version-$arch.update" "$f"
+	ln "$dir/kuvryn-guard-$version-$arch.update" "$f" 2>/dev/null || cp "$dir/kuvryn-guard-$version-$arch.update" "$f"
 	files+=("$f")
 done
 if [ "$tag" = nightly ]; then

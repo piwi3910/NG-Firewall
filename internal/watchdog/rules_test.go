@@ -49,6 +49,7 @@ func (b *bench) fresh(dir string) *Manager {
 		Actions:  func(n []string, _, _, _ string) { b.did = append(b.did, "actions "+strings.Join(n, " ")) },
 		Firewall: func() error { b.did = append(b.did, "firewall"); return nil },
 		Hold:     func() string { return b.hold },
+		Switched: func(string) bool { return false },
 		Active:   func(string) bool { return true }, Here: func(string) bool { return true },
 	}
 	return m
@@ -245,4 +246,22 @@ func TestAnswers(t *testing.T) {
 	if err := try(hangs.Addr().String(), "/"); err == nil {
 		t.Error("a program that hangs answers")
 	}
+}
+
+// What a repair turned on goes off again once the rule is good, and only then.
+func TestActionsAfterwards(t *testing.T) {
+	b := newBench(t, bounce(func(r *api.WatchdogRule) {
+		r.Action, r.RestartInterface = api.WatchdogRuleActionRunActions, nil
+		r.Run, r.Afterwards = &[]string{"backup-on"}, &[]string{"backup-off"}
+	}))
+	b.pass(time.Minute, nil)
+	b.pass(20*time.Second, errDown)
+	b.pass(time.Minute, nil)
+	b.want() // it never repaired anything
+	b.pass(30*time.Second, errDown)
+	b.want("actions backup-on")
+	b.pass(time.Minute, nil)
+	b.want("actions backup-on", "actions backup-off")
+	b.pass(time.Hour, nil)
+	b.want("actions backup-on", "actions backup-off")
 }

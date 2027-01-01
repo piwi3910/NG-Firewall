@@ -1,5 +1,5 @@
 [Unit]
-Description=DNS64 of NG Firewall
+Description=DNS64 of Kuvryn Guard
 After=systemd-networkd.service
 ConditionPathExists=/etc/ngfw/generated/dns64.conf
 StartLimitIntervalSec=0

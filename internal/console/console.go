@@ -175,7 +175,7 @@ func record(name string, id int) map[string]any {
 			gid = n
 		}
 	}
-	return map[string]any{"userName": name, "uid": id, "gid": gid, "realName": "User of NG Firewall", "homeDirectory": "/", "shell": Shell, "disposition": "regular"}
+	return map[string]any{"userName": name, "uid": id, "gid": gid, "realName": "User of Kuvryn Guard", "homeDirectory": "/", "shell": Shell, "disposition": "regular"}
 }
 
 // Password says whether a user can sign in with a password. The code of the

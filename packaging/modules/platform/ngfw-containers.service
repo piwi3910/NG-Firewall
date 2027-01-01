@@ -1,5 +1,5 @@
 [Unit]
-Description=Containers of NG Firewall
+Description=Containers of Kuvryn Guard
 # Kubernetes has to stop first, or it would start them again.
 Before=ngfw-platform.service
 

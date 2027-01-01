@@ -1,5 +1,5 @@
 # The website of the documentation: make docs. Published by .github/workflows/docs.yml.
-site_name: NG Firewall
+site_name: Kuvryn Guard
 site_description: A next generation firewall on Debian, with a web interface, a command line and one API
 site_url: https://piwi3910.github.io/NG-Firewall/
 repo_url: https://github.com/piwi3910/NG-Firewall
@@ -55,6 +55,7 @@ nav:
       - Set up a home network: home-network.md
       - Dashboards and finding your way: dashboards.md
       - Changing the configuration: configuration.md
+      - Turning things off: turning-off.md
       - When something is wrong: troubleshooting.md
   - Firewall:
       - Zones, objects and policies: policies.md

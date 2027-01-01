@@ -107,7 +107,7 @@ func (m Manifest) check() error {
 	module := m.Product == moduleProduct || m.Product == nextModuleProduct
 	switch {
 	case !module && m.Product != product && m.Product != nextProduct:
-		return errors.New("this file is not an update of NG Firewall")
+		return errors.New("this file is not an update of Kuvryn Guard")
 	case m.Format != format:
 		return errors.New("this update needs a newer version first")
 	case !versionRE.MatchString(m.Version) || len(m.Install) == 0 || module != (m.Module != ""):
@@ -164,7 +164,7 @@ func open(r io.Reader, keys []ed25519.PublicKey) (Manifest, *tar.Reader, error) 
 	part := func(name string) ([]byte, error) {
 		h, err := t.Next()
 		if err != nil || h.Name != name || h.Size > maxManifest {
-			return nil, errors.New("this file is not an update of NG Firewall")
+			return nil, errors.New("this file is not an update of Kuvryn Guard")
 		}
 		return io.ReadAll(t)
 	}

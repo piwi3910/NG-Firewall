@@ -5,7 +5,7 @@ them at once:
 
 | Part | Where updates come from | What happens |
 |---|---|---|
-| NG Firewall | Our releases | Most run without a restart |
+| Kuvryn Guard | Our releases | Most run without a restart |
 | Base OS: Debian and the kernel | The servers of Debian, which sign them | Installed on the other partition, and used after a restart |
 | Modules, such as Nexora for the DNS filter, Fast LLM Proxy for the AI gateway, Suricata and K3s | Our updates of each module | Only the module pauses for a moment |
 | Your containers | The registry of each image, such as Docker Hub | The newer image goes into the draft |
@@ -26,7 +26,7 @@ The firewall looks once a day, and installs nothing by itself unless you
     ```
     fw> update check
     fw> show updates
-    fw> update install                      # NG Firewall
+    fw> update install                      # Kuvryn Guard
     fw> update install base-os
     fw> update install module dns-filter
     fw> update install container web         # then commit
@@ -77,12 +77,12 @@ and which of those fix security problems. An alert tells you about new security 
 
 Installing them does not touch the running system: they go into a copy on the other partition, and traffic goes
 on. After the restart, they are [on trial](#how-an-update-with-a-restart-works) like a new version of the firewall.
-A version of NG Firewall that waits on the other partition stays there, and gets the newer parts of Debian as
-well. If you update NG Firewall or a module meanwhile, the other partition follows.
+A version of Kuvryn Guard that waits on the other partition stays there, and gets the newer parts of Debian as
+well. If you update Kuvryn Guard or a module meanwhile, the other partition follows.
 
 ## Modules
 
-An update of a module is made for the latest release of NG Firewall. If yours is older, update that first, which
+An update of a module is made for the latest release of Kuvryn Guard. If yours is older, update that first, which
 brings the newest modules too. The module is replaced in the running system, and the version before returns if
 it does not work.
 
@@ -106,7 +106,7 @@ earlier image back. The data of the container does not go back, so make a backup
 
 ## Channels
 
-The channel decides which versions of NG Firewall your firewall gets. The base OS and modules do not depend on it:
+The channel decides which versions of Kuvryn Guard your firewall gets. The base OS and modules do not depend on it:
 
 | Channel | Gets | For example, 2.1.3 is offered |
 |---|---|---|

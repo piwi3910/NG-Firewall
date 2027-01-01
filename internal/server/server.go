@@ -1,4 +1,4 @@
-// Package server answers the NG Firewall API and serves the web interface.
+// Package server answers the Kuvryn Guard API and serves the web interface.
 package server
 
 import (

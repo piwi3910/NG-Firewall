@@ -8,10 +8,10 @@ kind: ClusterRole
 metadata:
   name: ngfw-operator
 rules:
-  - apiGroups: [ng-firewall.io]
+  - apiGroups: [guard.kuvryn.io]
     resources: [firewallobjects]
     verbs: [get, list, watch, patch]
-  - apiGroups: [ng-firewall.io]
+  - apiGroups: [guard.kuvryn.io]
     resources: [firewallobjects/status, firewallobjects/finalizers]
     verbs: [patch, update]
   - apiGroups: [""]
