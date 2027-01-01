@@ -158,7 +158,10 @@ func TestRealSystems(t *testing.T) {
 				t.Fatal("it is not in the catalogue")
 			}
 			c := model.Clone(base)
-			settings := []api.ContainerSetting{{Name: "DISK_GB", Value: "24"}}
+			settings := []api.ContainerSetting{}
+			if a.System.DiskGb > 32 { // the test machine has no more room
+				settings = append(settings, api.ContainerSetting{Name: "DISK_GB", Value: "24"})
+			}
 			if a.System.Login != "none" {
 				settings = append(settings, api.ContainerSetting{Name: "USER", Value: "me"}, api.ContainerSetting{Name: "SSH_KEY", Value: string(public)})
 			}

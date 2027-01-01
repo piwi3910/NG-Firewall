@@ -394,10 +394,10 @@
   web: http://{address}:8123
   ports: [tcp/8123]
   system:
-    version: '18.0'
+    version: '19.0'
     images:
-      amd64: { url: 'https://github.com/home-assistant/operating-system/releases/download/18.0/haos_ova-18.0.qcow2.xz', sha256: '0000000000000000000000000000000000000000000000000000000000000000' }
-      arm64: { url: 'https://github.com/home-assistant/operating-system/releases/download/18.0/haos_generic-aarch64-18.0.qcow2.xz', sha256: '0000000000000000000000000000000000000000000000000000000000000000' }
+      amd64: { url: 'https://github.com/home-assistant/operating-system/releases/download/19.0/haos_ova-19.0.qcow2.xz', sha256: '242ba983a8a736e2415b8a0702a9b7f68176ea1e2ee3196e1f0263ab4ce4ff97' }
+      arm64: { url: 'https://github.com/home-assistant/operating-system/releases/download/19.0/haos_generic-aarch64-19.0.qcow2.xz', sha256: 'c4c7f5dc5cfb6ff04870ca505da46a28200d7b1f7584e1b117608fe9873ad991' }
     cpus: 2
     memoryMb: 4096
     diskGb: 32

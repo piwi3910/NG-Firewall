@@ -13,7 +13,7 @@ jobs:
     concurrency: { group: "machines-${{ matrix.what }}-${{ github.ref }}", cancel-in-progress: true }
     strategy:
       fail-fast: false
-      matrix: { what: [machine, systems, unifi-os] }
+      matrix: { what: [machine, systems, unifi-os, home-assistant-os] }
     runs-on: ubuntu-24.04
     timeout-minutes: 45
     steps:
@@ -42,7 +42,7 @@ jobs:
           ls -l /dev/kvm || true
           case ${{ matrix.what }} in
             systems) export SYSTEMS=ubuntu,debian,fedora,almalinux,rocky test=RealSystems ;;
-            unifi-os) export SYSTEMS=unifi-os test=RealSystems ;;
+            *-os) export SYSTEMS=${{ matrix.what }} test=RealSystems ;;
             *) export test=RealMachine ;;
           esac
           sudo env "SYSTEMS=$SYSTEMS" MACHINE_IMAGE=https://cloud.debian.org/images/cloud/trixie/latest/debian-13-genericcloud-amd64.qcow2 \
