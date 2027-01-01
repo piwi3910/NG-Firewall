@@ -240,13 +240,17 @@ func (m *Manager) judgeMachines(c model.Config, modules map[string]api.ModuleSta
 			}
 		}
 		if v.err != nil && !errors.Is(v.err, errStarting) {
-			k.State, k.Message = api.ModuleStateFault, model.Ptr(v.err.Error())
+			// Also while its parts come up one after the other, so it is no fault yet.
+			k.State, k.Message = api.ModuleStateStarting, model.Ptr(v.err.Error())
 		} else if v.err != nil {
 			k.Message = model.Ptr("Kubernetes is starting")
 		}
 	}
 	if late(virtualModule, k.State == api.ModuleStateStarting) {
-		k.State, k.Message = api.ModuleStateFault, model.Ptr("KubeVirt is still not ready. It is a download of several hundred MB from quay.io, so check that the firewall reaches the internet")
+		k.State = api.ModuleStateFault
+		if v.err == nil {
+			k.Message = model.Ptr("KubeVirt is still not ready. It is a download of several hundred MB from quay.io, so check that the firewall reaches the internet")
+		}
 	}
 	if m.used != nil {
 		var memory int64

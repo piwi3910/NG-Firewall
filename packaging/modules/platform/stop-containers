@@ -5,8 +5,11 @@
 machines() { pgrep -f '^/usr/bin/virt-launcher '; }
 if [ -n "$(machines)" ]; then
 	for p in $(machines); do
+		# virsh does not find the one in there by itself.
 		# shellcheck disable=SC2016 # the shell in there fills it in
-		timeout 10 nsenter -t "$p" -m -u -i -n -p -S 107 -G 107 -- sh -c 'for d in $(virsh list --name); do virsh shutdown "$d"; done' >/dev/null 2>&1
+		timeout 10 nsenter -t "$p" -m -u -i -n -p -S 107 -G 107 -- env HOME=/tmp \
+			LIBVIRT_DEFAULT_URI='qemu+unix:///session?socket=/var/run/libvirt/virtqemud-sock' \
+			sh -c 'for d in $(virsh list --name); do virsh shutdown "$d"; done'
 	done
 	i=0
 	while [ -n "$(machines)" ] && [ "$i" -lt 90 ]; do
