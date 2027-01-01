@@ -3,6 +3,7 @@ package quarantine
 import (
 	"cmp"
 	"context"
+	"fmt"
 	"net/netip"
 	"slices"
 	"strings"
@@ -71,7 +72,14 @@ func (m *Manager) putSender(ctx context.Context, c model.Config, f Finding, p Pl
 	case m.excepted(c)(d, nil):
 		return d, refuse("%s is an exception", f.Addr)
 	}
-	d, _, err := m.keep(d, long)
+	d, in, err := m.keep(d, long)
+	if err == nil && !in {
+		who := ""
+		if by != "" {
+			who = by + ": "
+		}
+		m.Note("sender-blocked", senderID(d.Blocked), fmt.Sprintf("%s is blocked until %s. %s%s", senderID(d.Blocked), d.Until.In(model.Location(c)).Format("2006-01-02 15:04"), who, d.Text))
+	}
 	return d, err
 }
 

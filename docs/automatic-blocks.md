@@ -39,4 +39,5 @@ off until you turn it on:
   To block somebody for good, use a [policy](policies.md) that denies it. Deny drops
   silently, like a black hole.
 - Repeated failed sign-ins raise the [alert](monitoring.md) `sign-in`. Blocks as such
-  raise none, because the internet is full of such senders.
+  raise none, because the internet is full of such senders. The log has each of them, and
+  when its time is over: **Log** at the top of the page, or `show log event:sender-blocked,sender-over`.
