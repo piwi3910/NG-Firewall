@@ -125,6 +125,7 @@ func open(t *testing.T, change func(*model.Config), turns ...any) (*Manager, *en
 	web := httptest.NewServer(svc)
 	t.Cleanup(web.Close)
 	m := New(t.TempDir())
+	t.Cleanup(m.writing.Wait) // before the directory goes
 	e, err := engine.Open(t.TempDir(), nothing{}, func() model.Config {
 		c := engine.FirstConfig([]string{"eth0", "eth1"})
 		c.Interfaces = append(c.Interfaces, api.Interface{
