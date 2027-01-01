@@ -12,6 +12,7 @@ import { MainMenu, SearchButton, type Section } from "./menu";
 import { Account, TwoFactor } from "./pages/account";
 import { Audit, Devices, SignInSettings, Users } from "./pages/access";
 import { Asking } from "./asking";
+import { Fresh } from "./fresh";
 import { AssistantPanel } from "./assistant";
 import { AssistantSettings } from "./pages/assistant";
 import { Apps } from "./pages/apps";
@@ -250,6 +251,7 @@ function Shell({ user }: { user: string }) {
       <Places value={place}>
       <Asking value={manage && !asking ? openAssistant : null}>
       <div className="min-w-0 flex-1 xl:pr-[var(--assist)]">
+        <Fresh keep={asking} />
         <ScopeBanner />
         {look && (
           <div className="sticky top-0 z-20 flex min-h-[var(--bar)] flex-wrap items-center gap-x-4 gap-y-2 border-b border-line bg-panel px-4 py-1.5 md:px-6 lg:max-xl:pr-[calc(24px+var(--assist))]">

@@ -2,6 +2,7 @@ package assistant
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"strings"
 
@@ -51,8 +52,13 @@ func (m *Manager) answer(ctx context.Context, c *conversation, set api.Assistant
 		c.history = []message{{Role: "system", Content: instructions}}
 	}
 	c.history = append(c.history, message{Role: "user", Content: m.cleaner().clean(text)})
+	cuts, window := 0, -1
 	for range maxRounds {
 		r, err := service.chat(ctx, c.model, c.history)
+		var no *refused
+		if errors.As(err, &no) && no.status < 500 && aboutRoom.MatchString(no.said) && makeRoom(c.history) {
+			continue
+		}
 		if err != nil {
 			return err
 		}
@@ -61,10 +67,32 @@ func (m *Manager) answer(ctx context.Context, c *conversation, set api.Assistant
 		case r.reason == "content_filter":
 			return stopped("The service declined to answer this. Ask it in another way.")
 		case r.reason == "length":
-			return stopped("The answer became too long for the service. Ask for less at once, or choose a model that can read more.")
+			if window < 0 {
+				window = service.window(ctx, c.model)
+			}
+			if cuts++; cuts > maxCuts {
+				return cutOff(r, window)
+			}
+			if !left {
+				return ErrSpent
+			}
+			// A call that was cut off can lack a part, so none of them runs.
+			said := strings.TrimSpace(r.text)
+			if said != "" {
+				m.note(c, api.ConversationEntryKindAnswer, r.text)
+			} else {
+				said = "(cut off)"
+			}
+			// Without a known window, a second time suggests that it is full.
+			if window > 0 && r.size > window*9/10 || window == 0 && cuts > 1 {
+				makeRoom(c.history)
+			}
+			c.history = append(c.history, message{Role: "assistant", Content: said}, message{Role: "user", Content: goOn})
+			continue
 		case len(r.calls) == 0 && strings.TrimSpace(r.text) == "":
 			return stopped("The service gave an empty answer. Ask again, or choose another model.")
 		}
+		cuts = 0
 		c.history = append(c.history, r.message)
 		if strings.TrimSpace(r.text) != "" {
 			m.note(c, api.ConversationEntryKindAnswer, r.text)
@@ -85,7 +113,7 @@ func (m *Manager) answer(ctx context.Context, c *conversation, set api.Assistant
 		if !left {
 			return ErrSpent
 		}
-		if r.size > maxContext {
+		if r.size > maxContext && !makeRoom(c.history) {
 			return stopped("This conversation is too long. Start a new one.")
 		}
 	}

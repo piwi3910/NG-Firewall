@@ -45,7 +45,11 @@ type fake struct {
 	turns []any // []call, string for text, json.RawMessage for a whole answer, or int for an HTTP error
 	asked []string
 	hold  chan struct{}
+	room  int // tokens that /models tells
 }
+
+// tooLong is an answer with status 400.
+type tooLong string
 
 type call struct {
 	name  string
@@ -66,6 +70,10 @@ func (s *fake) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	if r.Header.Get("Authorization") != "Bearer "+apiKey {
 		s.t.Errorf("key: %q", r.Header.Get("Authorization"))
 	}
+	if r.URL.Path == "/v1/models" {
+		_, _ = fmt.Fprintf(w, `{"data":[{"id":"some/model:1","max_model_len":%d}]}`, s.room)
+		return
+	}
 	if r.URL.Path != "/v1/chat/completions" {
 		s.t.Errorf("path: %s", r.URL.Path)
 	}
@@ -83,6 +91,10 @@ func (s *fake) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	case int:
 		w.WriteHeader(x)
 		_, _ = w.Write([]byte(`{"error":{"type":"some_error","message":"no, ` + apiKey + ` is wrong"}}`))
+		return
+	case tooLong:
+		w.WriteHeader(400)
+		_, _ = w.Write([]byte(x))
 		return
 	case json.RawMessage:
 		_, _ = w.Write(x)
@@ -438,7 +450,6 @@ func TestOtherDialects(t *testing.T) {
 		t.Error("an answer without a count is free")
 	}
 	for answer, want := range map[string]string{
-		`{"choices":[{"message":{"content":"half"},"finish_reason":"length"}]}`:          "too long",
 		`{"choices":[{"message":{"content":""},"finish_reason":"stop"}]}`:                "empty answer",
 		`{"choices":[{"message":{"refusal":"I will not"},"finish_reason":"stop"}]}`:      "declined",
 		`{"choices":[{"message":{"content":""},"finish_reason":"content_filter"}]}`:      "declined",
@@ -517,6 +528,48 @@ func TestModels(t *testing.T) {
 	status = 500
 	if _, err := m.Models(t.Context()); err != nil || n != 3 {
 		t.Errorf("%d requests, %v", n, err)
+	}
+}
+
+// A service can end an answer before it is complete. The assistant goes on, and
+// leaves out what it read earlier when the conversation is full.
+func TestAnAnswerThatIsCutOff(t *testing.T) {
+	cut := func(text string, read, wrote int) json.RawMessage {
+		return json.RawMessage(fmt.Sprintf(`{"choices":[{"message":{"content":%q,"tool_calls":[{"id":"x","function":{"name":"report_problem","arguments":"{\"title\": \"ha"}}]},"finish_reason":"length"}],"usage":{"prompt_tokens":%d,"completion_tokens":%d}}`, text, read, wrote))
+	}
+	look := []call{{"read_logs", map[string]any{"source": "system"}}}
+	long := strings.Repeat("a long line of the log ", 100)
+	logs := func(context.Context, logQuery) ([]string, error) { return []string{long}, nil }
+
+	m, _, svc := open(t, nil, look, look, cut("First half,", 4000, 2048), "second half.")
+	m.logs, svc.room = logs, 1_000_000
+	c := ask(t, m, "Hi")
+	if got := kinds(c); got != "question step step answer answer" {
+		t.Errorf("entries: %s %+v", got, c.Entries)
+	}
+	if last := svc.asked[3]; strings.Count(last, long) != 2 || !strings.Contains(last, "First half,") || !strings.Contains(last, "cut off your last message") {
+		t.Errorf("with room left it asked %s", last)
+	}
+
+	m, _, svc = open(t, nil, look, look, cut("", 30_000, 2700), "Fine.")
+	m.logs, svc.room = logs, 32_768
+	ask(t, m, "Hi")
+	if last := svc.asked[3]; strings.Count(last, long) != 1 || !strings.Contains(last, gone) {
+		t.Errorf("without room it asked %s", last)
+	}
+
+	m, _, svc = open(t, nil, look, look, json.RawMessage(nil), "Fine.")
+	m.logs = logs
+	svc.turns[2] = tooLong(`{"object":"error","message":"This model's maximum context length is 32768 tokens. However, you requested 40000 tokens.","code":400}`)
+	if c := ask(t, m, "Hi"); !strings.HasSuffix(kinds(c), "answer") || strings.Count(svc.asked[3], long) != 1 {
+		t.Errorf("after a refusal: %+v", c.Entries)
+	}
+
+	m, _, svc = open(t, nil, cut("a", 30_000, 2000), cut("b", 30_000, 2000), cut("c", 30_000, 2000), cut("d", 30_000, 2768))
+	svc.room = 32_768
+	c = ask(t, m, "Hi")
+	if last := c.Entries[len(c.Entries)-1]; last.Kind != api.ConversationEntryKindError || !strings.Contains(last.Text, "after 2768 tokens, with 30000 tokens read") || !strings.Contains(last.Text, "room for 32768 tokens") {
+		t.Errorf("%+v", last)
 	}
 }
 
