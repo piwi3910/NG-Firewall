@@ -55,6 +55,7 @@ nav:
       - Set up a home network: home-network.md
       - Dashboards and finding your way: dashboards.md
       - Changing the configuration: configuration.md
+      - Turning things off: turning-off.md
       - When something is wrong: troubleshooting.md
   - Firewall:
       - Zones, objects and policies: policies.md

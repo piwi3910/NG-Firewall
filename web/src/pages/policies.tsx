@@ -15,6 +15,7 @@ import { Hover, NearMenu } from "../near";
 import { logPage, word } from "../search";
 import { addressNamed } from "../known";
 import { aboutService } from "../services";
+import { OffNote } from "../turn";
 import { Button, Cell, Check, Choice, Dialog, IconButton, Notice, PageHead, Panel, Switch, Table, Tag, when } from "../ui";
 import { Act } from "./dashboard";
 import { useSecurityCheck } from "./securitycheck";
@@ -579,7 +580,7 @@ export function Policies() {
                     <Tag tone="warn">edited</Tag>
                   </span>
                 )}
-                {p.disabled && <span className="ml-2 text-xs">turned off</span>}
+                <OffNote off={!!p.disabled} path={["policies", p.name]} className="ml-2" />
                 {flat && <p className="text-xs text-ink-2">{title(p.from, "any zone")} → {title(goal(p), p.sendTo ? "its servers" : "any zone")}</p>}
               {p.description && <p className="text-xs text-soft">{p.description}</p>}
                 {central && (

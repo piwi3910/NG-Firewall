@@ -6,7 +6,7 @@ import { CollectionPage, Words } from "../collection";
 import { Editor, type Field, type Item } from "../form";
 import { Button, Cell, Choice, Notice, PageHead, Panel, Table, Tag, when } from "../ui";
 import { Making } from "../making";
-import { descriptionField, nameColumn, nameField } from "./collections";
+import { descriptionField, nameColumn, nameField, offField } from "./collections";
 import { Section } from "./system";
 import { live as onFirewall } from "../scope";
 
@@ -26,6 +26,7 @@ const asked: Field[] = [
   { key: "rule", label: "Rule", type: "number", placeholder: "Every rule", help: "Empty means every rule" },
   { key: "field", label: "Parameter, cookie or header", placeholder: "Every field", help: "Empty means the whole request" },
   { key: "path", label: "Only below this path", placeholder: "Every path", help: "The smaller an exception is, the better the rest stays protected" },
+  offField,
 ];
 
 const tones = { critical: "bad", major: "bad", minor: "warn", informational: "plain" } as const;

@@ -7,9 +7,10 @@ import { CollectionPage, type Column, Words } from "../collection";
 import { choices, Editor, type Field, type Item } from "../form";
 import { Making } from "../making";
 import { Select } from "../picker";
+import { offRow, setOff, Turn } from "../turn";
 import { Button, Cell, duration, IconButton, Notice, PageHead, Panel, Table, Tag } from "../ui";
 import { mono } from "./live";
-import { descriptionField, nameColumn, nameField, names, routeTunnels, tagOptions, tagWords, text } from "./collections";
+import { descriptionField, disabledField, nameColumn, nameField, names, offField, routeTunnels, tagOptions, tagWords, text } from "./collections";
 import { fixedObjects, monitors } from "../objects";
 import { live as onFirewall } from "../scope";
 
@@ -43,6 +44,7 @@ export const Vrfs = () => (
           { key: "metric", label: "Metric", type: "number" },
           { key: "monitor", label: "Monitor", type: "choice", none: "None", options: monitors },
           { key: "backupGateway", label: "Gateway while the monitor is down", net: {}, options: fixedObjects },
+          offField,
         ],
       },
     ]}
@@ -117,7 +119,7 @@ const parts: Part[] = [
           { head: "System", cell: (i) => mono(i.as) },
           { head: "Accepts", cell: (i) => <><Words of={i.accept} any="any network" />{tagWords({ tags: i.acceptTags })}</> },
           { head: "Is told", cell: (i) => <><Words of={i.announce} any="all networks" />{tagWords({ tags: i.announceTags })}</> },
-          flags(["disabled", "off"], ["password", "password"], ["bfd", "BFD"], ["defaultRoute", "default route"], ["evpn", "EVPN"]),
+          flags(["password", "password"], ["bfd", "BFD"], ["defaultRoute", "default route"], ["evpn", "EVPN"]),
         ],
         fields: [
           { key: "address", label: "Address of the neighbor", net: {}, placeholder: "192.0.2.1" },
@@ -137,7 +139,7 @@ const parts: Part[] = [
           { key: "nextHopSelf", label: "Announce this firewall as the next router", type: "check" },
           { key: "evpn", label: "Also exchange networks shared over sites (EVPN)", type: "check", help: "For VXLAN interfaces with EVPN. Only in the main routing table" },
           { key: "routeReflectorClient", label: "Pass on routes between neighbors of the own system", type: "check" },
-          { key: "disabled", label: "Keep the session down", type: "check" },
+          disabledField,
         ],
       },
     ],
@@ -169,6 +171,7 @@ const parts: Part[] = [
           { key: "helloSeconds", label: "Seconds between greetings", type: "number", placeholder: "10", help: "Must be the same on both sides" },
           pointToPoint,
           bfd,
+          disabledField,
         ],
       },
       {
@@ -206,7 +209,7 @@ const parts: Part[] = [
         keyField: "interface",
         empty: "IS-IS is off. Add an interface to turn it on.",
         columns: [portColumn, { head: "Metric", cell: (i) => mono(i.metric) }, flags(["passive", "passive"], ["password", "password"], ["bfd", "BFD"], ["pointToPoint", "point to point"])],
-        fields: [port, passive, secret("Both sides need the same"), { key: "metric", label: "Metric", type: "number", placeholder: "10", help: "The lower sum wins" }, pointToPoint, bfd],
+        fields: [port, passive, secret("Both sides need the same"), { key: "metric", label: "Metric", type: "number", placeholder: "10", help: "The lower sum wins" }, pointToPoint, bfd, disabledField],
       },
     ],
   },
@@ -222,7 +225,7 @@ const parts: Part[] = [
         keyField: "interface",
         empty: "RIP is off. Add an interface to turn it on.",
         columns: [portColumn, flags(["passive", "only listens"], ["password", "password"])],
-        fields: [port, { ...passive, label: "Only listen, without announcing" }, secret("Up to 16 characters. Not together with IPv6")],
+        fields: [port, { ...passive, label: "Only listen, without announcing" }, secret("Up to 16 characters. Not together with IPv6"), disabledField],
       },
     ],
   },
@@ -363,10 +366,16 @@ export function Protocols() {
                       {items.map((item) => {
                         const key = String(item[list.keyField]);
                         return (
-                          <tr key={key} className={item.disabled ? "opacity-55" : ""}>
+                          <tr key={key} className={offRow(item.disabled)}>
                             {list.columns.map((c, i) => (
                               <Cell key={c.head}>
-                                {c.cell(item, config)}
+                                {i === 0 && list.fields.some((f) => f.key === "disabled") ? (
+                                  <Turn name={key} off={!!item.disabled} path={[...root, part.key, list.key, key]} disabled={edit.isPending} onTurn={(off) => void changeList(part.key, list.key, (l) => (l.filter((x) => String(x[list.keyField]) === key).forEach((x) => setOff(x, off)), l)).catch(() => {})}>
+                                    {c.cell(item, config)}
+                                  </Turn>
+                                ) : (
+                                  c.cell(item, config)
+                                )}
                                 {i === 0 && wrong([part.key, list.key, key])}
                               </Cell>
                             ))}

@@ -7,7 +7,7 @@ import { CollectionPage, Words } from "../collection";
 import { Editor, ended, expiresField, type Field, type Item } from "../form";
 import { Button, Cell, Notice, PageHead, Panel, Table, Tag, when } from "../ui";
 import { deviceFields } from "./access";
-import { descriptionField, nameColumn, nameField, names } from "./collections";
+import { descriptionField, disabledField, nameColumn, nameField, names } from "./collections";
 import { certificates, fixedObjects, users } from "../objects";
 import { live as onFirewall } from "../scope";
 import { Trust } from "./certificates";
@@ -23,6 +23,7 @@ const clientFields: Field[] = [
   descriptionField,
   { key: "address", label: "Address", net: {}, options: fixedObjects, placeholder: "192.168.1.10", help: "Its IP address, or a network with several, such as 192.168.1.0/28. With a controller this is often still the address of each access point" },
   { key: "secret", label: "Secret", help: "Enter the same one there. It is not shown again after saving" },
+  disabledField,
 ];
 
 const accountFields: Field[] = [

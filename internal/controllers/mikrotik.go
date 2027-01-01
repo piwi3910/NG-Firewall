@@ -273,6 +273,23 @@ func (m *mikrotik) Facts(ctx context.Context) (Facts, error) {
 		}
 		f.Clients = append(f.Clients, c)
 	}
+	near, err := m.maybe(ctx, "/ip/neighbor")
+	if err != nil {
+		return f, err
+	}
+	for _, n := range near {
+		x := Neighbour{Equipment: e.MAC, MAC: mac(n["mac-address"]), Name: n["identity"], FarPort: n["interface-name"], Model: n["board"], Kind: kindOf(n["system-caps-enabled"])}
+		// The port comes together with the bridge it is in.
+		for _, p := range strings.Split(n["interface"], ",") {
+			if slices.ContainsFunc(e.Ports, func(q Port) bool { return q.ID == p }) {
+				x.Port = p
+			}
+		}
+		if x.Kind == "" && n["platform"] == "MikroTik" {
+			x.Kind = api.ControllerEquipmentKindOther
+		}
+		f.Neighbours = append(f.Neighbours, x)
+	}
 	return f, nil
 }
 

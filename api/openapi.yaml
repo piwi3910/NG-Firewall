@@ -792,6 +792,20 @@ paths:
                 type: array
                 items: { $ref: '#/components/schemas/MonitorStatus' }
         default: { $ref: '#/components/responses/Error' }
+  /status/switched:
+    get:
+      operationId: getSwitched
+      tags: [status]
+      summary: What monitors, schedules and the watchdog turned on or off
+      responses:
+        '200':
+          description: Entries that are on or off because of an action, until an action or a person puts them back
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: '#/components/schemas/Switched' }
+        default: { $ref: '#/components/responses/Error' }
   /objects:
     get:
       operationId: getObjects
@@ -3813,7 +3827,7 @@ components:
         wifi: { type: string, description: Name of the Wi-Fi network }
     NetworkMap:
       type: object
-      required: [lines, networks]
+      required: [lines, networks, ports, equipment]
       properties:
         lines:
           type: array
@@ -3821,8 +3835,48 @@ components:
           items: { $ref: '#/components/schemas/MapInterface' }
         networks:
           type: array
-          description: Networks with devices
+          description: Networks with devices. One that also leads to the internet is in both lists
           items: { $ref: '#/components/schemas/MapInterface' }
+        ports:
+          type: array
+          description: The ports of the firewall that lead to these networks
+          items: { $ref: '#/components/schemas/MapPort' }
+        equipment:
+          type: array
+          description: 'Switches, access points and routers, as linked controllers and LLDP tell. Each comes after the one it is connected to'
+          items: { $ref: '#/components/schemas/MapEquipment' }
+    MapPort:
+      type: object
+      required: [port, up, lldp, interfaces]
+      properties:
+        port: { type: string }
+        up: { type: boolean }
+        lldp: { type: boolean, description: 'It tells what is connected, and asks the other end' }
+        interfaces:
+          type: array
+          description: 'Interfaces with devices that use this port, such as VLANs'
+          items: { type: string }
+    MapEquipment:
+      type: object
+      required: [id, name, kind, up, sure, devices]
+      properties:
+        id: { type: string, description: 'Its hardware address, or its name if that is not known' }
+        name: { type: string }
+        kind: { type: string, enum: [switch, access-point, gateway, other] }
+        model: { type: string }
+        address: { type: string }
+        up: { type: boolean }
+        controller: { type: string, description: The linked controller that knows it. Without one only LLDP tells about it }
+        root: { type: string, description: The port of the firewall that leads here. Missing if that is not known }
+        sure: { type: boolean, description: 'False if only its address tells which port leads here, or nothing does' }
+        above: { type: string, description: The equipment on the way to the firewall }
+        abovePort: { type: string, description: Port there }
+        port: { type: string, description: Its own port on the way to the firewall }
+        wireless: { type: boolean, description: Connected over the air to the equipment above }
+        devices:
+          type: array
+          description: Hardware addresses of the devices connected to it
+          items: { type: string }
     MapInterface:
       type: object
       required: [interface, up, networks]
@@ -6578,6 +6632,7 @@ components:
       properties:
         uuid: { $ref: '#/components/schemas/Uuid' }
         name: { type: string, description: 'Name of the key, such as laptop' }
+        disabled: { type: boolean, description: 'Refuse this key without deleting it' }
         key: { type: string, default: '', description: 'Public key on one line, such as "ssh-ed25519 AAAA..."' }
     Bastion:
       type: object
@@ -6773,6 +6828,7 @@ components:
         uuid: { $ref: '#/components/schemas/Uuid' }
         name: { $ref: '#/components/schemas/Name' }
         description: { type: string, description: Free text }
+        disabled: { type: boolean, description: 'Do not use this service, without deleting it' }
         type:
           type: string
           enum: [anthropic, openai, gemini, openrouter, mistral, groq, deepseek, xai, other]
@@ -6787,6 +6843,7 @@ components:
         uuid: { $ref: '#/components/schemas/Uuid' }
         name: { type: string, description: 'Name that programs ask for, such as claude-sonnet-5-6 or fast' }
         description: { type: string, description: Free text }
+        disabled: { type: boolean, description: 'Do not offer this model, without deleting it' }
         targets:
           type: array
           x-cli-name: target
@@ -6943,6 +7000,7 @@ components:
         uuid: { $ref: '#/components/schemas/Uuid' }
         name: { $ref: '#/components/schemas/Name' }
         description: { type: string, description: Free text }
+        disabled: { type: boolean, description: 'Do not answer this access point or switch, without deleting it' }
         address: { type: string, x-ref: [addresses], x-object: network, default: '', description: 'IP address of the access point or switch, or a network with several, such as 192.168.1.0/28' }
         secret: { type: string, format: password, description: Shared secret of 16 to 64 characters. Enter the same one there }
     NetworkAccount:
@@ -6984,6 +7042,7 @@ components:
       properties:
         uuid: { $ref: '#/components/schemas/Uuid' }
         name: { type: string, description: Name of the token }
+        disabled: { type: boolean, description: 'Refuse this token without deleting it' }
         hash: { type: string, format: password, description: Hash of the token }
         role: { $ref: '#/components/schemas/Role' }
         expires: { type: string, description: 'Last moment it works, such as 2027-12-31T00:00:00Z' }
@@ -7236,6 +7295,7 @@ components:
         uuid: { $ref: '#/components/schemas/Uuid' }
         name: { type: string, description: 'Port name as Debian reports it, also for a modem (such as wwan0), or a name you choose for a VLAN, bridge or PPPoE interface' }
         description: { type: string, description: Free text }
+        disabled: { type: boolean, description: 'Keep this interface down, with everything that is built on it, without deleting it. Policies, zones and services that name it stay as they are' }
         type:
           type: string
           enum: [ethernet, vlan, bridge, pppoe, bond, wifi, mobile, gre, ipip, sit, 6rd, dslite, map-e, map-t, vxlan, geneve, l2tp, wireguard, ipsec, tailscale, cloudflared]
@@ -8035,6 +8095,7 @@ components:
         uuid: { $ref: '#/components/schemas/Uuid' }
         destination: { type: string, x-ref: [addresses], description: 'Network, such as 10.20.0.0/16 or 0.0.0.0/0, or the name of an address object' }
         interface: { type: string, x-ref: [interfaces], description: 'Send the traffic into this interface instead of to a gateway. For VPN, gre, ipip and sit tunnels' }
+        disabled: { type: boolean, description: 'Skip this route without deleting it' }
         gateway: { type: string, x-ref: [addresses], x-object: address, default: '', description: Next router }
         metric: { type: integer, minimum: 0, maximum: 65535, description: Lower wins when routes compete }
         tag: { type: string, x-ref: [tags], description: 'Tag for this route. Routing protocols announce it along, and an address object can hold all routes with a tag' }
@@ -8134,6 +8195,7 @@ components:
         name: { $ref: '#/components/schemas/Name' }
         description: { type: string, description: Free text }
         interface: { type: string, default: '', x-ref: [interfaces], description: Interface of the line }
+        disabled: { type: boolean, description: 'Do not use this line for SD-WAN, without deleting it' }
         gateway: { type: string, x-ref: [addresses], x-object: address, description: Next router. Leave it empty for PPPoE and DHCP }
         targets:
           type: array
@@ -8161,6 +8223,7 @@ components:
         uuid: { $ref: '#/components/schemas/Uuid' }
         name: { $ref: '#/components/schemas/Name' }
         description: { type: string, description: Free text }
+        disabled: { type: boolean, description: 'Do not connect to this site, without deleting it' }
         publicKey: { type: string, x-cli-name: public-key, description: Public key of the site. The command show sdwan there prints it }
         networks:
           type: array
@@ -8428,6 +8491,7 @@ components:
       properties:
         uuid: { $ref: '#/components/schemas/Uuid' }
         interface: { type: string, x-ref: [interfaces], description: Interface }
+        disabled: { type: boolean, description: 'Do not use OSPF on this interface, without deleting the settings' }
         area: { type: string, description: 'Area, as a number or an address. 0 unless set' }
         passive: { type: boolean, description: Announce the network of this interface without looking for neighbors }
         cost: { type: integer, minimum: 1, maximum: 65535, description: Lower is preferred. Follows the speed of the link unless set }
@@ -8474,6 +8538,7 @@ components:
       properties:
         uuid: { $ref: '#/components/schemas/Uuid' }
         interface: { type: string, x-ref: [interfaces], description: Interface }
+        disabled: { type: boolean, description: 'Do not use IS-IS on this interface, without deleting the settings' }
         passive: { type: boolean, description: Announce the network of this interface without looking for neighbors }
         metric: { type: integer, minimum: 1, maximum: 16777215, description: Lower is preferred. 10 unless set }
         pointToPoint: { type: boolean, x-cli-name: point-to-point, description: Only one neighbor can be on this link }
@@ -8508,6 +8573,7 @@ components:
       properties:
         uuid: { $ref: '#/components/schemas/Uuid' }
         interface: { type: string, x-ref: [interfaces], description: Interface }
+        disabled: { type: boolean, description: 'Do not use RIP on this interface, without deleting the settings' }
         passive: { type: boolean, description: Listen without announcing }
         password: { type: string, format: password, description: 'Shared password for MD5, up to 16 characters. Not for IPv6' }
     Monitor:
@@ -8545,14 +8611,26 @@ components:
         description: { type: string, description: Free text }
         type:
           type: string
-          enum: [alert, webhook, reconnect, add-address, remove-address]
+          enum: [alert, webhook, reconnect, add-address, remove-address, turn-on, turn-off]
           default: alert
-          description: What to do
+          description: |
+            What to do. Turn-on and turn-off change whether an entry of the configuration is used, such as an interface or a
+            policy. That is a commit of its own, which leaves your draft alone
         text: { type: string, description: Extra text for alert and webhook }
         url: { type: string, format: password, description: Address that a webhook calls with a JSON message. Treated as a secret because it often holds a key }
         interface: { type: string, x-ref: [interfaces], description: 'PPPoE, mobile or DHCP interface to reconnect' }
         object: { type: string, x-ref: [addresses], description: Dynamic address object to change }
         address: { type: string, description: 'Host, network or range to add to or remove from the object' }
+        kind: { type: string, enum: [interface, policy, standard, network-translation, tagging-rule, route, dhcp-server, dhcp-relay, dns-host, sdwan-line, sdwan-site, shaping, dynamic-dns, container, virtual-machine, monitor, schedule, watchdog-rule, radius-client, network-account, ssh-server, dns-list, ai-model, ai-rule], description: 'For turn-on and turn-off: what kind of entry it is' }
+        item: { type: string, x-ref: [interfaces, policies, standards, networkTranslations, tagging, routes, dhcp, dhcpRelay, dns.hosts, sdwan.lines, sdwan.sites, shaping, dynamicDns, containers, virtualMachines, monitors, schedules, watchdog.rules, radiusClients, networkAccounts, sshServers, dnsFilter.lists, aiGateway.models, aiGateway.rules], description: 'For turn-on and turn-off: name of the entry. Routes go by their destination, and DHCP by its interface' }
+    Switched:
+      type: object
+      required: [path, on, by, time]
+      properties:
+        path: { type: array, items: { type: string }, description: Place of the entry in the configuration }
+        'on': { type: boolean }
+        by: { type: string, description: 'What did so, such as schedule night' }
+        time: { type: string, format: date-time }
     Schedule:
       type: object
       required: [name, actions]
@@ -8628,6 +8706,11 @@ components:
           type: array
           x-ref: [actions]
           description: Actions to run
+          items: { type: string }
+        afterwards:
+          type: array
+          x-ref: [actions]
+          description: Actions to run once it works again after a repair, such as turning something off that the repair turned on
           items: { type: string }
         attempts: { type: integer, minimum: 1, maximum: 20, description: How often to try before giving up. Empty means 3 }
         waitSeconds: { type: integer, x-cli-name: wait, minimum: 10, maximum: 3600, description: 'Time for a repair to help before the next attempt. It doubles with each one, up to an hour. Empty means 60' }
@@ -8840,6 +8923,7 @@ components:
       properties:
         uuid: { $ref: '#/components/schemas/Uuid' }
         interface: { type: string, x-ref: [interfaces], description: Port to serve }
+        disabled: { type: boolean, description: 'Hand out no addresses here, without deleting the settings' }
         start: { type: string, default: '', description: 'First IPv4 address to hand out. Empty takes the range from IPAM, if there is one for this network, or serves only IPv6' }
         end: { type: string, default: '', description: Last IPv4 address to hand out }
         ipv6:
@@ -8873,6 +8957,7 @@ components:
       properties:
         uuid: { $ref: '#/components/schemas/Uuid' }
         code: { type: string, description: 'Option number, such as 66 for a TFTP server or 42 for time servers' }
+        disabled: { type: boolean, description: 'Do not send this option, without deleting it' }
         value: { type: string, default: '', description: 'Text, a number, addresses separated by commas, or bytes such as 01:04:00' }
         always: { type: boolean, description: Send it also to devices that do not ask for it }
     DhcpRelay:
@@ -8881,6 +8966,7 @@ components:
       properties:
         uuid: { $ref: '#/components/schemas/Uuid' }
         interface: { type: string, x-ref: [interfaces], description: Interface with the devices }
+        disabled: { type: boolean, description: 'Do not pass requests on, without deleting the settings' }
         servers:
           type: array
           x-cli-name: server
@@ -8894,6 +8980,7 @@ components:
       properties:
         uuid: { $ref: '#/components/schemas/Uuid' }
         name: { type: string, description: Host name of the device }
+        disabled: { type: boolean, description: 'Skip this reservation without deleting it' }
         mac: { type: string, default: '', description: Hardware address of the device }
         address: { type: string, x-ref: [addresses], x-object: address, default: '', description: IPv4 address to give it }
         hostPart: { type: string, x-cli-name: host-part, description: 'End of the IPv6 address to give it, such as ::10. Needs ipv6 assigned or both' }
@@ -8936,6 +9023,7 @@ components:
       properties:
         uuid: { $ref: '#/components/schemas/Uuid' }
         name: { type: string, description: 'Name in the certificate of the server, such as dns.quad9.net' }
+        disabled: { type: boolean, description: 'Do not use this server, without deleting it' }
         addresses:
           type: array
           x-cli-name: address
@@ -8949,6 +9037,7 @@ components:
       properties:
         uuid: { $ref: '#/components/schemas/Uuid' }
         name: { type: string, description: 'Domain with everything below it, such as corp.example' }
+        disabled: { type: boolean, description: 'Treat this domain as any other, without deleting it' }
         servers:
           type: array
           x-cli-name: server
@@ -8962,6 +9051,7 @@ components:
       properties:
         uuid: { $ref: '#/components/schemas/Uuid' }
         name: { type: string, description: 'Host name, such as nas or nas.example.com, or *.example.com for every name below example.com' }
+        disabled: { type: boolean, description: 'Do not answer with this name, without deleting it' }
         address: { type: string, x-ref: [addresses], x-object: address, default: '', description: IPv4 or IPv6 address }
         ipv6: { type: string, x-ref: [addresses], x-object: address, description: 'IPv6 address as well, if the address above is IPv4' }
     Ntp:
@@ -10113,6 +10203,7 @@ components:
       properties:
         uuid: { $ref: '#/components/schemas/Uuid' }
         name: { $ref: '#/components/schemas/Name' }
+        disabled: { type: boolean, description: 'Do not use these rules, without deleting them' }
         url: { type: string, default: '', description: 'Address of a rules file for Suricata 8, or a .tar.gz with such files' }
     IpsException:
       type: object
@@ -10120,6 +10211,7 @@ components:
       properties:
         uuid: { $ref: '#/components/schemas/Uuid' }
         signature: { type: string, description: Number of the signature, as shown in the log }
+        disabled: { type: boolean, description: 'Skip this exception without deleting it' }
         action:
           type: string
           enum: [ignore, detect, block]
@@ -10321,6 +10413,7 @@ components:
       properties:
         uuid: { $ref: '#/components/schemas/Uuid' }
         domain: { type: string, description: 'Domain, such as corp.example.com. Names below it count too' }
+        disabled: { type: boolean, description: 'Treat this domain as any other, without deleting it' }
         addresses:
           type: array
           x-cli-name: address
@@ -10447,6 +10540,7 @@ components:
         uuid: { $ref: '#/components/schemas/Uuid' }
         name: { type: string, description: Name of this entry }
         domain: { type: string, default: '', description: 'Name to answer, such as nas.example.com' }
+        disabled: { type: boolean, description: 'Skip this entry without deleting it' }
         type:
           type: string
           enum: [A, AAAA, CNAME]
@@ -10815,6 +10909,7 @@ components:
       properties:
         uuid: { $ref: '#/components/schemas/Uuid' }
         name: { $ref: '#/components/schemas/Name' }
+        disabled: { type: boolean, description: 'Skip this exception without deleting it' }
         rule: { type: integer, description: 'Number of the rule, from the log. Empty means every rule' }
         field: { type: string, description: 'Only this parameter, cookie or header. Empty means the whole request' }
         path: { type: string, description: 'Only requests below this path, such as /admin. Empty means all' }
@@ -10937,5 +11032,6 @@ components:
       properties:
         uuid: { $ref: '#/components/schemas/Uuid' }
         name: { $ref: '#/components/schemas/Name' }
+        disabled: { type: boolean, description: 'Refuse this user without deleting it' }
         password: { type: string, format: password, description: 'Password for authentication with SHA-256, at least 8 characters' }
         encryptionPassword: { type: string, format: password, x-cli-name: encryption-password, description: Password for encryption with AES-128. Empty means the same password }

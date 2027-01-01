@@ -64,6 +64,7 @@ func (v *checker) monitoring() {
 			if _, err := ipset.Parse(Str(a.Address)); err != nil {
 				v.add(p("address"), "%q is not a host, network or range", Str(a.Address))
 			}
+		case api.ActionTypeTurnOn, api.ActionTypeTurnOff: // see turns, which needs what is off as well
 		default:
 			v.add(p("type"), "%q is not an action", a.Type)
 		}

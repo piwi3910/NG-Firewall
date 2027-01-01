@@ -7,16 +7,19 @@ import (
 	"net"
 	"net/http"
 	"net/netip"
+	"os"
 	"os/exec"
 	"slices"
 	"strings"
 
 	"github.com/piwi3910/NG-Firewall/internal/api"
+	"github.com/piwi3910/NG-Firewall/internal/controllers"
 	"github.com/piwi3910/NG-Firewall/internal/diag"
 	"github.com/piwi3910/NG-Firewall/internal/discover"
 	"github.com/piwi3910/NG-Firewall/internal/identity"
 	"github.com/piwi3910/NG-Firewall/internal/model"
 	"github.com/piwi3910/NG-Firewall/internal/objects"
+	"github.com/piwi3910/NG-Firewall/internal/review"
 	"github.com/piwi3910/NG-Firewall/internal/traffic"
 )
 
@@ -64,7 +67,7 @@ func (s *Server) UseDiscovery(m *discover.Manager) {
 		}
 		return out
 	}
-	m.Inside = inside
+	m.Inside = searched
 	m.Neighbours = func(ctx context.Context) ([]discover.Neighbour, error) {
 		seen, err := neighbours(ctx)
 		var out []discover.Neighbour
@@ -98,7 +101,7 @@ func (s *Server) SearchDevices(context.Context, api.SearchDevicesRequestObject) 
 func (s *Server) GetDevices(context.Context, api.GetDevicesRequestObject) (api.GetDevicesResponseObject, error) {
 	c := s.engine.Effective()
 	list := devices(c, s.Discovery.List(), s.engine.Identities().All(c))
-	return api.GetDevices200JSONResponse(placed(list, s.Controllers.Places(), ownMACs())), nil
+	return api.GetDevices200JSONResponse(placed(list, s.Controllers.Places(), ownMACs(), located(c))), nil
 }
 
 // devices adds what the configuration and sign-ins say about the devices that
@@ -112,12 +115,7 @@ func devices(c model.Config, found []discover.Device, known []identity.Known) []
 			}
 		}
 	}
-	zones := map[string]string{}
-	for _, z := range c.Zones {
-		for _, i := range z.Interfaces {
-			zones[i] = z.Name
-		}
-	}
+	zones := zonesOf(c)
 	text := func(s string) *string {
 		if s == "" {
 			return nil
@@ -311,17 +309,186 @@ func deviceFlows(streams []diag.Stream, mine map[netip.Addr]bool, names map[neti
 	return out[:min(len(out), 100)]
 }
 
-func (s *Server) GetNetworkMap(ctx context.Context, _ api.GetNetworkMapRequestObject) (api.GetNetworkMapResponseObject, error) {
-	c := s.engine.Effective()
-	equipment := map[string][]string{}
-	if r, err := s.GetLinkNeighbors(ctx, api.GetLinkNeighborsRequestObject{}); err == nil {
-		for _, n := range r.(api.GetLinkNeighbors200JSONResponse) {
-			if x := cmp.Or(model.Str(n.System), model.Str(n.Address)); x != "" {
-				equipment[n.Interface] = append(equipment[n.Interface], x)
+// located finds the interface whose network has an address, and its zone.
+func located(c model.Config) func(string) (string, string) {
+	nets := addressed(c, func(api.Interface) bool { return true })
+	zones := zonesOf(c)
+	return func(s string) (string, string) {
+		a, err := netip.ParseAddr(s)
+		if err != nil {
+			return "", ""
+		}
+		best := -1
+		for k, n := range nets {
+			if n.Network.Contains(a) && (best < 0 || n.Network.Bits() > nets[best].Network.Bits()) {
+				best = k
+			}
+		}
+		if best < 0 {
+			return "", ""
+		}
+		return nets[best].Interface, zones[nets[best].Interface]
+	}
+}
+
+func zonesOf(c model.Config) map[string]string {
+	out := map[string]string{}
+	for _, z := range c.Zones {
+		for _, i := range z.Interfaces {
+			out[i] = z.Name
+		}
+	}
+	return out
+}
+
+// shared finds networks behind another router, where the firewall itself is
+// one of the devices, such as while it is tried out at home. They lead to the
+// internet and have devices of the same people. What tells them from the
+// network of a provider is a private address, and a zone that may manage the
+// firewall.
+func shared(c model.Config) []diag.Inside {
+	managed := review.Managed(c)
+	for _, z := range c.Zones {
+		if slices.ContainsFunc(model.List(z.Access), func(a api.ZoneAccess) bool { return a == api.ZoneAccessHttps || a == api.ZoneAccessSsh }) {
+			for _, i := range z.Interfaces {
+				managed[i] = [2]review.Way{review.Open}
 			}
 		}
 	}
-	return api.GetNetworkMap200JSONResponse(networkMap(c, inside(c), equipment, s.defaultInterfaces(ctx))), nil
+	in := inside(c)
+	nets := addressed(c, func(i api.Interface) bool {
+		_, ok := managed[i.Name]
+		return ok && model.CarriesEthernet(i.Type)
+	})
+	return slices.DeleteFunc(nets, func(n diag.Inside) bool {
+		return !n.Own.IsPrivate() || slices.ContainsFunc(in, func(i diag.Inside) bool { return i.Interface == n.Interface })
+	})
+}
+
+// searched lists the networks to look for devices on.
+func searched(c model.Config) []diag.Inside { return append(inside(c), shared(c)...) }
+
+// portsBelow lists the physical ports that an interface uses.
+func portsBelow(c model.Config, name string) []string {
+	var out []string
+	var walk func(name string, depth int)
+	walk = func(name string, depth int) {
+		i, ok := model.FindInterface(c, name)
+		if !ok || depth > 5 {
+			return
+		}
+		switch i.Type {
+		case api.InterfaceTypeEthernet:
+			if !slices.Contains(out, name) {
+				out = append(out, name)
+			}
+		case api.InterfaceTypeVlan:
+			walk(model.Str(i.Parent), depth+1)
+		case api.InterfaceTypeBond, api.InterfaceTypeBridge:
+			for _, m := range model.List(i.Members) {
+				walk(m, depth+1)
+			}
+		}
+	}
+	walk(name, 0)
+	return out
+}
+
+func (s *Server) GetNetworkMap(ctx context.Context, _ api.GetNetworkMapRequestObject) (api.GetNetworkMapResponseObject, error) {
+	c := s.engine.Effective()
+	var near []api.LinkNeighbor
+	if r, err := s.GetLinkNeighbors(ctx, api.GetLinkNeighborsRequestObject{}); err == nil {
+		near = r.(api.GetLinkNeighbors200JSONResponse)
+	}
+	equipment := map[string][]string{}
+	for _, n := range near {
+		if x := cmp.Or(model.Str(n.System), model.Str(n.Address)); x != "" {
+			equipment[n.Interface] = append(equipment[n.Interface], x)
+		}
+	}
+	var all []controllers.Named
+	if s.Controllers != nil {
+		all = s.Controllers.All()
+	}
+	m := networkMap(c, searched(c), known(c, all), equipment, s.defaultInterfaces(ctx))
+	m.Ports, m.Equipment = wired(c, m.Networks, near, all)
+	return api.GetNetworkMap200JSONResponse(m), nil
+}
+
+// known lists the networks in which a controller has equipment.
+func known(c model.Config, all []controllers.Named) []string {
+	at := located(c)
+	var out []string
+	for _, f := range all {
+		for _, e := range f.Equipment {
+			if i, _ := at(e.Address); i != "" && !slices.Contains(out, i) {
+				out = append(out, i)
+			}
+		}
+	}
+	return out
+}
+
+// wired puts the equipment in its place below the ports of the firewall.
+func wired(c model.Config, networks []api.MapInterface, near []api.LinkNeighbor, all []controllers.Named) ([]api.MapPort, []api.MapEquipment) {
+	ports, equipment := []api.MapPort{}, []api.MapEquipment{}
+	var roots []controllers.Root
+	at := func(name string) int {
+		i := slices.IndexFunc(ports, func(p api.MapPort) bool { return p.Port == name })
+		if i >= 0 {
+			return i
+		}
+		x := api.MapPort{Port: name, Interfaces: []string{}}
+		r := controllers.Root{Port: name}
+		if k, ok := model.FindInterface(c, name); ok {
+			x.Lldp = model.Bool(k.Lldp)
+		}
+		if dev, err := net.InterfaceByName(name); err == nil {
+			x.Up = dev.Flags&net.FlagUp != 0 && dev.Flags&net.FlagRunning != 0
+			r.MACs = append(r.MACs, dev.HardwareAddr.String())
+		}
+		for _, n := range near {
+			if n.Interface == name {
+				y := controllers.Neighbour{Name: model.Str(n.System), FarPort: cmp.Or(model.Str(n.Port), model.Str(n.PortDescription)), Kind: controllers.KindOf(model.List(n.Kinds))}
+				if m, err := net.ParseMAC(model.Str(n.Address)); err == nil {
+					y.MAC = m.String()
+				}
+				// Many switches give a port a hardware address, and describe it in words.
+				if _, err := net.ParseMAC(y.FarPort); err == nil {
+					y.FarPort = model.Str(n.PortDescription)
+				}
+				r.Neighbours = append(r.Neighbours, y)
+			}
+		}
+		ports, roots = append(ports, x), append(roots, r)
+		return len(ports) - 1
+	}
+	for _, n := range networks {
+		for _, p := range portsBelow(c, n.Interface) {
+			i := at(p)
+			ports[i].Interfaces = append(ports[i].Interfaces, n.Interface)
+			if dev, err := net.InterfaceByName(n.Interface); err == nil {
+				if m := dev.HardwareAddr.String(); m != "" && !slices.Contains(roots[i].MACs, m) {
+					roots[i].MACs = append(roots[i].MACs, m)
+				}
+			}
+			for _, a := range n.Networks {
+				if p, err := netip.ParsePrefix(a); err == nil {
+					roots[i].Networks = append(roots[i].Networks, p.Masked())
+				}
+			}
+		}
+	}
+	hostname, _ := os.Hostname()
+	for _, n := range controllers.Topology(all, roots, hostname) {
+		x := api.MapEquipment{Id: n.ID, Name: n.Name, Kind: api.MapEquipmentKind(n.Kind), Model: orNone(n.Model), Address: orNone(n.Address), Up: n.Up, Sure: n.Sure, Controller: orNone(n.Controller),
+			Root: orNone(n.Root), Above: orNone(n.Above), AbovePort: orNone(n.AbovePort), Port: orNone(n.Port), Wireless: yes(n.Wireless), Devices: n.Devices}
+		if x.Devices == nil {
+			x.Devices = []string{}
+		}
+		equipment = append(equipment, x)
+	}
+	return ports, equipment
 }
 
 // defaultInterfaces lists the interfaces of the default routes in force.
@@ -353,7 +520,8 @@ func (s *Server) defaultInterfaces(ctx context.Context) []string {
 	return out
 }
 
-func networkMap(c model.Config, in []diag.Inside, equipment map[string][]string, out []string) api.NetworkMap {
+// networkMap sorts the interfaces. Those in known have equipment of a controller.
+func networkMap(c model.Config, in []diag.Inside, known []string, equipment map[string][]string, out []string) api.NetworkMap {
 	m := api.NetworkMap{Lines: []api.MapInterface{}, Networks: []api.MapInterface{}}
 	outward := map[string]bool{}
 	for _, i := range c.Interfaces {
@@ -390,10 +558,10 @@ func networkMap(c model.Config, in []diag.Inside, equipment map[string][]string,
 		if len(eq) > 0 {
 			x.Equipment = &eq
 		}
-		switch {
-		case outward[i.Name]:
+		if outward[i.Name] {
 			m.Lines = append(m.Lines, x)
-		case slices.ContainsFunc(in, func(n diag.Inside) bool { return n.Interface == i.Name }):
+		}
+		if slices.ContainsFunc(in, func(n diag.Inside) bool { return n.Interface == i.Name }) || slices.Contains(known, i.Name) {
 			m.Networks = append(m.Networks, x)
 		}
 	}

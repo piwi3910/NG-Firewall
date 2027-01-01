@@ -35,10 +35,12 @@ var operational = []command{
 		leaf("interfaces", "Network ports with addresses and traffic"),
 		leaf("policies", "New connections per policy since the last commit and in total, and the last one"),
 		leaf("monitors", "Results of the monitors"),
+		leaf("switched", "What monitors, schedules and the watchdog turned on or off"),
 		leaf("watchdog", "What the watchdog sees and what it restarted"),
 		leaf("acceleration", "Accelerated connections to other sites, and what compression saves"),
 		leaf("controllers", "Switches and access points, their ports and Wi-Fi networks"),
 		leaf("lldp", "Switches and other equipment at the ports"),
+		leaf("map", "Switches and access points, and how they are connected"),
 		leaf("mobile", "4G and 5G connections"),
 		{word: "wifi", help: "Wi-Fi cards, what they can do and who is connected", next: []command{
 			{word: "networks", help: "Look for networks in the neighborhood with a card", args: wifiArg},

@@ -1,6 +1,6 @@
 import { useQuery } from "@tanstack/react-query";
-import { client, take } from "../api";
-import { CollectionPage, Words } from "../collection";
+import { client, type Config, take } from "../api";
+import { CollectionPage, listOf, Words } from "../collection";
 import { choices, type Field, type Item } from "../form";
 import { making } from "../making";
 import { timeRanges } from "../policy";
@@ -28,7 +28,7 @@ export function Monitors() {
       name="monitors"
       noun="monitor"
       title="Monitors"
-      about="Regular tests of hosts and services. They can switch a route to its backup gateway and run actions."
+      about="Regular tests of hosts and services. They can switch a route to its backup gateway and run actions, such as turning something on or off."
       empty="No monitors yet."
       fresh={() => ({ name: "", type: "ping", target: "" })}
       columns={[
@@ -81,20 +81,55 @@ const kinds = [
   { value: "reconnect", label: "Reconnect an interface" },
   { value: "add-address", label: "Add an address to an object" },
   { value: "remove-address", label: "Remove an address from an object" },
+  { value: "turn-on", label: "Turn something on" },
+  { value: "turn-off", label: "Turn something off" },
 ];
+
+/** What an action can turn on and off: the list it is in, and the property that names it there. */
+const switched: Record<string, { label: string; list: string; key?: string }> = {
+  interface: { label: "Interface", list: "interfaces" },
+  policy: { label: "Policy", list: "policies" },
+  standard: { label: "Standard of two zones", list: "standards" },
+  "network-translation": { label: "Network translation", list: "networkTranslations" },
+  "tagging-rule": { label: "Tagging rule", list: "tagging" },
+  route: { label: "Static route", list: "routes", key: "destination" },
+  "dhcp-server": { label: "DHCP server", list: "dhcp", key: "interface" },
+  "dhcp-relay": { label: "DHCP relay", list: "dhcpRelay", key: "interface" },
+  "dns-host": { label: "Own name in DNS", list: "dns.hosts" },
+  "sdwan-line": { label: "SD-WAN line", list: "sdwan.lines" },
+  "sdwan-site": { label: "SD-WAN site", list: "sdwan.sites" },
+  shaping: { label: "Traffic shaping", list: "shaping", key: "interface" },
+  "dynamic-dns": { label: "Dynamic DNS name", list: "dynamicDns" },
+  container: { label: "Container", list: "containers" },
+  "virtual-machine": { label: "Virtual machine", list: "virtualMachines" },
+  monitor: { label: "Monitor", list: "monitors" },
+  schedule: { label: "Schedule", list: "schedules" },
+  "watchdog-rule": { label: "Watchdog rule", list: "watchdog.rules" },
+  "radius-client": { label: "Access point or switch for RADIUS", list: "radiusClients" },
+  "network-account": { label: "Network account", list: "networkAccounts" },
+  "ssh-server": { label: "SSH server", list: "sshServers" },
+  "dns-list": { label: "List of the DNS filter", list: "dnsFilter.lists" },
+  "ai-model": { label: "AI model", list: "aiGateway.models" },
+  "ai-rule": { label: "AI rule", list: "aiGateway.rules" },
+};
+const inList = (c: Config, i: Item) => {
+  const s = switched[String(i.kind)];
+  return s ? listOf(c, s.list).map((x) => ({ value: String(x[s.key ?? "name"]) })) : [];
+};
+const detail = (i: Item) => (i.kind ? `${switched[String(i.kind)]?.label ?? i.kind} ${i.item ?? ""}` : String(i.interface ?? (i.object ? `${i.address} in ${i.object}` : (i.text ?? ""))));
 
 export const Actions = () => (
   <CollectionPage
     name="actions"
     noun="action"
     title="Actions"
-    about="What monitors and schedules can do."
+    about="What monitors, schedules and the watchdog can do."
     empty="No actions yet."
     fresh={() => ({ name: "", type: "alert" })}
     columns={[
       nameColumn,
       { head: "What it does", cell: (i) => label(kinds, i.type) },
-      { head: "Details", cell: (i) => String(i.interface ?? (i.object ? `${i.address} in ${i.object}` : (i.text ?? ""))) },
+      { head: "Details", cell: detail },
     ]}
     fields={[
       nameField,
@@ -105,6 +140,16 @@ export const Actions = () => (
       { key: "interface", label: "Interface", type: "choice", show: is("reconnect"), options: making((c) => ports(c, c.interfaces.filter((i) => i.type === "pppoe" || i.mode === "dhcp" || learnsIpv6(i))), { kind: "interfaces", with: { type: "pppoe" } }) },
       { key: "object", label: "Object", type: "choice", show: is("add-address", "remove-address"), options: dynamicObjects },
       { key: "address", label: "Address", show: is("add-address", "remove-address"), help: "Host, network or range" },
+      {
+        key: "kind",
+        label: "What to turn on or off",
+        type: "choice",
+        show: is("turn-on", "turn-off"),
+        // Only what this firewall has, or there is nothing to pick below.
+        options: (c, i) => Object.entries(switched).filter(([value]) => value === i.kind || inList(c, { kind: value }).length > 0).map(([value, s]) => ({ value, label: s.label })),
+        then: () => ({ item: "" }),
+      },
+      { key: "item", label: "Which one", type: "choice", show: (i) => is("turn-on", "turn-off")(i) && !!i.kind, options: inList, help: "This changes the configuration, as a version of its own in the history. A draft with other changes stays as it is" },
     ]}
   />
 );
