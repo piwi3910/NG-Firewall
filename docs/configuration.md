@@ -43,7 +43,7 @@ version 12` tells what one changed, and `show audit` who did what.
 
 === "Web interface"
 
-    **Firewall itself › History** lists the versions. **View** shows what one changed. **Go back to this
+    **System › History** lists the versions. **View** shows what one changed. **Go back to this
     version** first shows what changes on the firewall, and then uses that version. Like any commit, it
     undoes itself unless you choose **Keep the change** in time.
 
@@ -122,7 +122,7 @@ an event for [notifications](notifications.md).
 
 === "Web interface"
 
-    **Firewall itself › Backups**: **Add place**. **Store a copy now** tries it, also before the commit.
+    **System › Backups**: **Add place**. **Store a copy now** tries it, also before the commit.
 
     ![A place for copies](images/gui/configuration/backups+nas.png)
 

@@ -47,7 +47,7 @@ See [Changing the configuration](configuration.md).
 - `request-prefix` asks for IPv6 for your networks. 56 is usual, some providers give 48 or 64.
   Leave it out, and `prefix-from` too, when the provider has no IPv6.
 - The firewall lowers the size of packets by itself, as PPPoE needs.
-- `show interfaces` and the overview tell whether the line is up and which address it got, and if not,
+- `show interfaces` and the dashboard **Network** tell whether the line is up and which address it got, and if not,
   why: the provider refuses the password, nothing answers, or the cable has no link.
 
 ## Internet with a fixed address
@@ -109,7 +109,7 @@ same numbers. This makes one for guests that reaches only the internet:
     1. **Network › Interfaces**: **Add interface** with the type **VLAN**.
     2. **Network › Zones**: **Add zone** with this interface. It may use `dns` and `ping` of the firewall.
     3. **Network › DHCP**: **Add server** for the interface.
-    4. **Firewall › Policies**: **Add policy** from the new zone to `outside`.
+    4. **Policies and objects › Policies**: **Add policy** from the new zone to `outside`.
 
     ![The VLAN for guests](images/gui/home-network/interfaces+guest.png)
 
@@ -257,8 +257,8 @@ One policy opens a port and sends it to a device inside:
 
 === "Web interface"
 
-    1. **Firewall › Services**: **Add service** with the protocol and port.
-    2. **Firewall › Policies**: **Add policy** from `outside` with this service, add the part **Send to servers** and enter the address of the device.
+    1. **Policies and objects › Services**: **Add service** with the protocol and port.
+    2. **Policies and objects › Policies**: **Add policy** from `outside` with this service, add the part **Send to servers** and enter the address of the device.
 
     ![The policy that forwards the port](images/gui/home-network/policies+game.png)
 
@@ -282,7 +282,7 @@ Traffic shaping keeps delays short while somebody downloads:
 
 === "Web interface"
 
-    **Network › Traffic shaping**: **Add connection**, choose the internet connection and enter both speeds.
+    **Policies and objects › Traffic shaping**: **Add connection**, choose the internet connection and enter both speeds.
 
     ![Traffic shaping for the internet connection](images/gui/home-network/shaping+dsl.png)
 
@@ -337,8 +337,8 @@ For IPTV that uses multicast, name where it comes in and where the receivers are
 
     1. **Network › Discovery and TV**, part **Television from the provider**: choose where it comes in and where the
        receivers are. **Save to draft**.
-    2. **Firewall › Address objects**: add `multicast` with `224.0.0.0/4`.
-    3. **Firewall › Policies**: add a policy from `outside` to `inside` with this destination.
+    2. **Policies and objects › Address objects**: add `multicast` with `224.0.0.0/4`.
+    3. **Policies and objects › Policies**: add a policy from `outside` to `inside` with this destination.
 
     ![Television from the provider](images/gui/home-network/discovery~television-from-the-provider.png)
 
@@ -357,7 +357,7 @@ and use it as `upstream`.
 
 === "Web interface"
 
-    **Diagnosis › Notifications**: **Add channel**. **Send a test** in the list tries it.
+    **Alerts and automation › Notifications**: **Add channel**. **Send a test** in the list tries it.
 
     ![An alert by mail](images/gui/home-network/notifications+me.png)
 

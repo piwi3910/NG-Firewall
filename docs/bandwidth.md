@@ -14,9 +14,9 @@ download program on the NAS marks with `cs1`, and lets everything else go first:
 
 === "Web interface"
 
-    1. **Network › Traffic shaping**: **Add connection**, choose the internet connection and enter both speeds.
+    1. **Policies and objects › Traffic shaping**: **Add connection**, choose the internet connection and enter both speeds.
     2. On the same page, part **Bandwidths**: **Add bandwidth**.
-    3. **Firewall › Policies**: **Add policy** with the action **Log or adjust only**.
+    3. **Policies and objects › Policies**: **Add policy** with the action **Log or adjust only**.
     4. Below **Add**, choose **Bandwidth and priority** and **Only with a priority mark**.
     5. **Save to draft** puts it above the policies that allow or deny. Then **Review and commit**.
 

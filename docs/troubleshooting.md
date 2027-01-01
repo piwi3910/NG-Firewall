@@ -57,7 +57,7 @@ Work from the line inwards, at the machine or with SSH:
 
 ## It is slow
 
-- The numbers on the overview tell whether the processor is busy.
+- The numbers on the dashboard **Status** tell whether the processor is busy.
 - Traffic that is shaped, limited, inspected or decrypted needs the processor. Turn these off one by
   one to find the reason.
 - `show interfaces` tells the speed of each link. 100 Mbit/s on a gigabit port is often a bad cable.

@@ -31,7 +31,7 @@ function rank(words: string[], label: string, more: string) {
 }
 
 /** Finds pages, settings, entries of the configuration and devices. */
-export function Find({ places, onClose }: { places: Place[]; onClose: () => void }) {
+export function Find({ places, recent, onClose }: { places: Place[]; /** Where one was of late, shown before anything is typed. */ recent: string[]; onClose: () => void }) {
   const ref = useRef<HTMLDialogElement>(null);
   const go = useNavigate();
   const draft = useDraft();
@@ -45,8 +45,9 @@ export function Find({ places, onClose }: { places: Place[]; onClose: () => void
   const words = typed.split(/\s+/).filter(Boolean);
   const found: (Found & { n: number })[] = [];
   for (const p of places) {
-    const n = words.length ? rank(words, p.label, `${p.group} ${p.words ?? ""}`) : p.to === "/" ? 0 : 1;
-    if (n) found.push({ n: n + 0.5, key: p.to, icon: p.icon, label: p.label, about: p.group, to: p.to, run: p.run });
+    const n = words.length ? rank(words, p.label, `${p.group} ${p.words ?? ""}`) : 1;
+    const late = words.length ? -1 : recent.indexOf(p.to);
+    if (n) found.push({ n: n + 0.5 + (late < 0 ? 0 : 10 - late), key: p.to, icon: p.icon, label: p.label, about: late < 0 ? p.group : `${p.group} · opened before`, to: p.to, run: p.run });
   }
   if (words.length && draft.data) {
     const config = draft.data.config as unknown as Record<string, unknown>;
@@ -67,7 +68,7 @@ export function Find({ places, onClose }: { places: Place[]; onClose: () => void
     }
   }
   found.sort((a, b) => b.n - a.n);
-  const shown: Found[] = found.slice(0, words.length ? 12 : 60);
+  const shown: Found[] = found.slice(0, words.length ? 12 : 90);
   if (words.length && live) shown.push({ key: "log", icon: List, label: `Search the log for “${text.trim()}”`, about: "Log", to: logPage(text.trim()) });
   const now = Math.min(at, shown.length - 1);
   useEffect(() => {

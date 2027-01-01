@@ -6,7 +6,7 @@ import { Missing } from "../commit";
 import { colors, Legend, Spark, TimeChart } from "../charts";
 import type { components } from "../schema";
 import { bytes, Cell, Choice, Notice, PageHead, Table, Tag, duration, rate, when } from "../ui";
-import { Part, type Range, ranges, storedRange, storeRange, Tile } from "./overview";
+import { Part, type Range, ranges, storedRange, storeRange, Tile } from "../card";
 
 type Hardware = components["schemas"]["Hardware"];
 type Drive = components["schemas"]["HardwareDrive"];

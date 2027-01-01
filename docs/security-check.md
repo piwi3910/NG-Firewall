@@ -6,7 +6,7 @@ take over with one click. It changes nothing by itself, and nothing leaves the f
 
 === "Web interface"
 
-    1. **Firewall › Security check** shows the score and what to do, the most important first.
+    1. **Protection › Security check** shows the score and what to do, the most important first.
     2. **Open** leads to the setting. A button such as **Turn the policy off** makes the change in your draft.
     3. Look at the draft and commit it as always.
 
