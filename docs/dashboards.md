@@ -53,7 +53,7 @@ The name of the firewall above the menu opens a list of what is connected to it:
   the menu, and a bar says that you are working on it.
 - Shared configurations, for several firewalls at once.
 - The other members of a [cluster](cluster.md) open in a new tab, with their own sign-in.
-- [Sites](sdwan.md) open their settings.
+- [Sites](sd-wan.md) open their settings.
 
 The card **Firewalls and sites** shows the same as a diagram.
 
