@@ -21,7 +21,8 @@ nothing. The zone of the network decides what it may do:
 
 The first machine takes a few minutes, because the firewall first fetches
 [KubeVirt](https://kubevirt.io/), which runs the machines on Kubernetes, and then the disk image. The page shows how
-far it is. Without virtual machines nothing of KubeVirt is on the firewall, and deleting the last one removes it.
+far it is. When DNS or the server of the image does not answer, the download tries again by itself, and **Restart** makes it
+try at once. Without virtual machines nothing of KubeVirt is on the firewall, and deleting the last one removes it.
 
 ## Network and address
 

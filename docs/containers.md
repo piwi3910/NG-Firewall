@@ -107,11 +107,13 @@ pools, policies and DNS names, which you see in the draft and can change like al
 
 Ready-made apps need no image name or settings to look up: UniFi Network, Omada
 Controller, Home Assistant, Uptime Kuma, Grafana, ntfy, Vaultwarden and LibreSpeed. UniFi OS Server and
-systems such as Ubuntu and Debian are there too, as [virtual machines](virtual-machines.md#ready-made-systems).
+systems such as Ubuntu and Debian are there too, as [virtual machines](virtual-machines.md#ready-made-systems). Each entry says whether it is a container
+or a virtual machine.
 
 === "Web interface"
 
     **Apps and modules › App catalogue**: choose **Install** at an app, who may open it, where devices find it, and **Add to draft**.
+    The buttons above the list show only the containers or only the virtual machines.
 
     ![The app catalogue](images/gui/containers/catalog.png)
 
