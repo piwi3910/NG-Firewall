@@ -1962,6 +1962,46 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/tools/backup-sign-in": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Begin the sign-in with a cloud service that stores copies
+         * @description Uses the settings in the draft. The sign-in happens in a browser, so the firewall needs no public address.
+         */
+        post: operations["startBackupSignIn"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/tools/backup-sign-in/finish": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Look whether the sign-in is complete, and put it in the draft
+         * @description Call it every few seconds until done is true, or once with the code that the page showed.
+         */
+        post: operations["finishBackupSignIn"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/tools/backup-key/{name}": {
         parameters: {
             query?: never;
@@ -8713,22 +8753,27 @@ export interface components {
         BackupPlace: {
             name: components["schemas"]["Name"];
             /**
-             * @description How to reach it. Sftp is a NAS or server with SSH, webdav is a NAS or a service such as Nextcloud, s3 is storage of Amazon and many others
+             * @description How to reach it. Sftp is a NAS or server with SSH. Ftps is an FTP server with encryption, and ftp one
+             *     without, where everybody on the way can read the password. Smb is a shared folder of Windows or a NAS, nfs
+             *     one of Linux or a NAS. Webdav is a NAS or a service such as Nextcloud, s3 is storage of Amazon and many
+             *     others. Google-drive, onedrive and dropbox need a sign-in with a browser
              * @default sftp
              * @enum {string}
              */
-            type: "sftp" | "webdav" | "s3";
-            /** @description Name or address of the sftp server, with an optional port, such as nas.example.com:22 */
+            type: "sftp" | "ftps" | "ftp" | "smb" | "nfs" | "webdav" | "s3" | "google-drive" | "onedrive" | "dropbox";
+            /** @description Name or address of the sftp, ftps, ftp, smb or nfs server. All but nfs can have a port, such as nas.example.com:22. Ftps with port 990 is encrypted from the start */
             server?: string;
+            /** @description Name of the shared folder for smb, such as backups. For nfs the exported path, such as /volume1/backups */
+            share?: string;
             /** @description Address of the webdav folder, or of the s3 service, such as https://s3.eu-central-1.amazonaws.com */
             url?: string;
             /** @description Bucket of the s3 service */
             bucket?: string;
             /** @description Region of the s3 service. Empty means us-east-1 */
             region?: string;
-            /** @description Folder that exists already, for sftp seen from where the user starts. For s3 it is made. Empty means the first one */
+            /** @description Folder that exists already, for sftp and ftp seen from where the user starts, for smb and nfs in the share. For s3, google-drive, onedrive and dropbox it is made. Empty means the first one, and NG Firewall for google-drive */
             folder?: string;
-            /** @description User name */
+            /** @description User name, or the access key of s3. For smb in a Windows domain write DOMAIN\user */
             username?: string;
             /**
              * Format: password
@@ -8737,8 +8782,22 @@ export interface components {
             password?: string;
             /** @description Public key of the sftp server. Empty means the one it shows first, which is then remembered */
             hostKey?: string;
-            /** @description SHA-256 fingerprint of the certificate of a webdav or s3 server that made its own. Empty means that a known authority must have signed it */
+            /** @description SHA-256 fingerprint of the certificate of a webdav, s3 or ftps server that made its own. Empty means that a known authority must have signed it */
             certificate?: string;
+            /** @description For google-drive, onedrive and dropbox: the client ID or app key of the app that you registered there */
+            clientId?: string;
+            /**
+             * Format: password
+             * @description The client secret of that app. Only google-drive needs it
+             */
+            clientSecret?: string;
+            /** @description For onedrive: the directory (tenant) ID of your organization. Empty means any Microsoft account, if the app allows that */
+            tenant?: string;
+            /**
+             * Format: password
+             * @description What the sign-in with google-drive, onedrive or dropbox gave. The web interface and the command sign-in backup fill it in
+             */
+            token?: string;
             /**
              * Format: password
              * @description Protects the copies, with at least 10 characters. You need it to use one. Keep it somewhere else than on this firewall
@@ -8757,6 +8816,18 @@ export interface components {
             keep: number;
             /** @description Turn off without deleting */
             disabled?: boolean;
+        };
+        BackupSignIn: {
+            /** @description To finish this sign-in with */
+            id: string;
+            /** @description Page to open in a browser. Any device will do */
+            address: string;
+            /** @description To enter on that page */
+            code?: string;
+            /** @description The page shows a code at the end */
+            returnsCode?: boolean;
+            /** Format: date-time */
+            expires: string;
         };
         BackupPlaceStatus: {
             name: string;
@@ -12606,6 +12677,68 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["BackupPlaceStatus"];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    startBackupSignIn: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** @description Name of the place */
+                    name: string;
+                };
+            };
+        };
+        responses: {
+            /** @description What to do in the browser */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BackupSignIn"];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    finishBackupSignIn: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** @description Name of the place */
+                    name: string;
+                    /** @description What the begin of the sign-in gave */
+                    id: string;
+                    /** @description The code that the page showed at the end */
+                    code?: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Whether it is complete */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        done: boolean;
+                    };
                 };
             };
             default: components["responses"]["Error"];
