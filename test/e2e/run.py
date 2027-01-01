@@ -3354,9 +3354,8 @@ def t_radius():
     serve = lambda: serve_radius(server)
     open(f"{tmp}/ca.pem", "w").write(api_text("/vpn/ca"))
     def join(password, name="carla", method="PEAP", ca="ca.pem", ns="lan", server="192.168.1.1", domain="radius.ngfw.internal"):
-        conf = f"{tmp}/eapol.conf"
         inner = "auth=MSCHAPV2" if method == "PEAP" else "auth=PAP"
-        open(conf, "w").write(f'''network={{
+        conf = f'''network={{
  key_mgmt=WPA-EAP
  eap={method}
  identity="{name}"
@@ -3366,8 +3365,8 @@ def t_radius():
  ca_cert="{tmp}/{ca}"
  domain_match="{domain}"
 }}
-''')
-        r = sh(f"eapol_test -c {conf} -a {server} -s {secret} -M {mac} -t 5", ns, check=False)
+'''
+        r = subprocess.run(["ip", "netns", "exec", ns, "eapol_test", "-c", "/dev/stdin", "-a", server, "-s", secret, "-M", mac, "-t", "5"], input=conf, capture_output=True, text=True, timeout=30)
         return r.returncode == 0, r.stdout
     status = lambda: api("GET", "/status/radius")
     last = lambda: (status()["recent"] or [{}])[0]  # follows within seconds
