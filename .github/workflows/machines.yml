@@ -4,7 +4,7 @@
 name: Virtual machines
 on:
   pull_request:
-    paths: [internal/machines/**, internal/catalog/apps.yaml, internal/platform/**, internal/s3serve/**, internal/offsite/**, internal/render/platform.go, cmd/ngfw-cni/**, packaging/modules/platform/**, packaging/modules/Dockerfile, test/machines/**, .github/workflows/machines.yml]
+    paths: [internal/machines/**, internal/catalog/**, internal/platform/**, internal/s3serve/**, internal/offsite/**, internal/render/platform.go, cmd/ngfw-cni/**, packaging/modules/platform/**, packaging/modules/Dockerfile, test/machines/**, .github/workflows/machines.yml]
   workflow_dispatch:
 permissions:
   contents: read
@@ -29,12 +29,11 @@ jobs:
           done
           # For both processors. Each system for amd64 also starts below.
           bad=0
-          for u in $(sed -n "s/.*{ url: '\([^']*\)'.*/\1/p" internal/catalog/apps.yaml); do
+          for u in $(jq -r '.catalogue | fromjson | .apps[].versions[].disks // {} | .[].url' internal/catalog/catalogue.json); do
             curl -fsSLI -o /dev/null -w "%{http_code} %{size_download} %{url_effective}\n" "$u" || { echo "::error::$u is not there"; bad=1; }
           done
           curl -fsS "https://fw-update.ubnt.com/api/firmware-latest?filter=eq~~product~~unifi-os-server" | jq '._embedded.firmware[] | {platform, version, channel, sha256_checksum, file_size, href: ._links.data.href}'
           gh api repos/home-assistant/operating-system/releases/latest | jq '{tag_name, published_at, assets: [.assets[] | select(.name | test("qcow2")) | {name, digest}]}'
-          python3 internal/catalog/update.py; git diff --stat; git checkout internal/catalog/apps.yaml
           exit $bad
       - run: |
           go test -c -o build/platform.test ./internal/platform

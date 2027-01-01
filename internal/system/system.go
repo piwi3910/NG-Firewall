@@ -9,6 +9,7 @@ import (
 	"fmt"
 	"io/fs"
 	"log/slog"
+	"maps"
 	"net"
 	"os"
 	"os/exec"
@@ -105,7 +106,7 @@ func (s *System) Check(ctx context.Context, r render.Rendered) error {
 			continue
 		}
 		copied := filepath.Join(dir, fmt.Sprint(i))
-		if err := os.WriteFile(copied, []byte(r.Files[u.Files[0]].Content), 0o600); err != nil {
+		if err := os.WriteFile(copied, []byte(checked(r, u)), 0o600); err != nil {
 			return err
 		}
 		if _, err := run(ctx, "", u.Check[0], append(slices.Clone(u.Check[1:]), copied)...); err != nil {
@@ -113,6 +114,22 @@ func (s *System) Check(ctx context.Context, r render.Rendered) error {
 		}
 	}
 	return s.checkProxy(ctx, r, dir)
+}
+
+// checked is what the program of u judges.
+func checked(r render.Rendered, u render.Unit) string {
+	s := r.Files[u.Files[0]].Content
+	for f, prefix := range u.Reread {
+		if prefix == "" {
+			continue
+		}
+		for l := range strings.Lines(r.Files[f].Content) {
+			if strings.TrimSpace(l) != "" && !strings.HasPrefix(l, "#") {
+				s += prefix + l
+			}
+		}
+	}
+	return s
 }
 
 // checkProxy lets the proxy judge a copy of its files in dir.
@@ -379,10 +396,17 @@ func (s *System) reload(ctx context.Context, r render.Rendered, changed, stale [
 		_, _ = run(ctx, "", "systemctl", "reset-failed", a[len(a)-1])
 	}
 	for _, u := range r.Units {
-		do := action(u, slices.ContainsFunc(u.Files, func(f string) bool { return slices.Contains(changed, f) }))
-		if u.Optional {
+		differs := func(f string) bool { return slices.Contains(changed, f) }
+		do := action(u, slices.ContainsFunc(u.Files, differs))
+		if do == "start" && slices.ContainsFunc(slices.Collect(maps.Keys(u.Reread)), differs) {
+			do = "reload-or-restart"
+		}
+		switch {
+		case u.Optional:
 			try("systemctl", "--no-block", do, u.Name)
-		} else {
+		case do == "restart" && u.Answers.IsValid():
+			holding(ctx, u, func() { try("systemctl", do, u.Name) })
+		default:
 			try("systemctl", do, u.Name)
 		}
 	}

@@ -224,7 +224,7 @@ chooses light. Pages get it from the shared parts and never import `src/azrty`:
   it does, and below them stands what to do next. `PolicyModes` lists the policies it applies
   to. `about` of a page says what it is, also in the words other firewalls use for it.
 - `ports.tsx`: `PortIcon` for a port of the machine, drawn as copper, SFP, Wi-Fi or mobile. Its `kind` comes with the
-  status of interfaces and of the hardware.
+  status of interfaces and of the hardware, next to `card`, its maker and model. `useCards` in `api.ts` looks that up by name.
 - `logs.tsx`: the switch between settings and their log, which `PageHead` shows. Add a page that writes to the log to
   `pages` there, with the search for its entries. Every service has a line in `parts` there, which puts it in the menu
   of the log and gives its page the switch.

@@ -105,7 +105,8 @@ func TestAssignedIPv6(t *testing.T) {
 	r := result(t, `
 interface eth1 address 2001:db8:2::1/64
 dhcp eth1 ipv6 both reservation nas mac 00:11:22:33:44:55 address 192.168.1.10 host-part ::10`)
-	has(t, r.Files[render.DnsmasqFile].Content, "::1000,::ffff,constructor:eth1,slaac,64,720m", "dhcp-host=00:11:22:33:44:55,192.168.1.10,[::10],nas")
+	has(t, r.Files[render.DnsmasqFile].Content, "::1000,::ffff,constructor:eth1,slaac,64,720m")
+	has(t, r.Files[render.DhcpHostsFile].Content, "00:11:22:33:44:55,192.168.1.10,[::10],nas")
 }
 
 func TestTunnelsBetweenFamilies(t *testing.T) {

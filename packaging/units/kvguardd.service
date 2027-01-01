@@ -9,6 +9,9 @@ RequiresMountsFor=/var/lib/kvguard
 Type=notify
 # The first start makes a configuration from the ports it finds.
 ExecStartPre=/usr/bin/udevadm settle --timeout=30
+# Not LogsDirectory: after the update that renamed it this is a link to the
+# directory of before, which both systems write to. systemd refuses links.
+ExecStartPre=/usr/bin/install -d -m 0750 /var/log/kvguard
 ExecStart=/usr/sbin/kvguardd
 Restart=always
 RestartSec=2
@@ -16,8 +19,6 @@ RestartSec=2
 WatchdogSec=600
 StateDirectory=kvguard
 StateDirectoryMode=0700
-LogsDirectory=kvguard
-LogsDirectoryMode=0750
 CacheDirectory=kvguard
 CacheDirectoryMode=0700
 ProtectHome=yes

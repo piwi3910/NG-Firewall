@@ -213,6 +213,54 @@ def ask_ai():
     return subprocess.run(["curl", "-s", "-m", "10", "http://192.168.1.1:4000/v1/chat/completions", "-H", "Content-Type: application/json", "-d", '{"model":"fast","messages":[{"role":"user","content":"ann@example.com"}]}'], capture_output=True, text=True).stdout
 
 
+def asking(token, f):
+    """Commits f while three programs ask for names all the time. Nobody may notice."""
+    query = b"\x12\x34\x01\x00\x00\x01\x00\x00\x00\x00\x00\x00\x06steady\x04home\x04arpa\x00\x00\x01\x00\x01"
+    over, wrong, asked = threading.Event(), [], []
+    def ask(tcp):
+        while not over.is_set():
+            began = time.time()
+            try:
+                with socket.socket(socket.AF_INET, socket.SOCK_STREAM if tcp else socket.SOCK_DGRAM) as so:
+                    so.settimeout(4 * SLOW)
+                    so.connect(("192.168.1.1", 53))
+                    so.send(len(query).to_bytes(2, "big") * tcp + query)
+                    answer = so.recv(512)[2 * tcp:]
+                    assert answer[3] & 15 == 0 and answer[6:8] == b"\0\1" and bytes([192, 168, 1, 65]) in answer, answer
+                asked.append(time.time() - began)
+            except (OSError, AssertionError) as e:
+                wrong.append(f"{'TCP' if tcp else 'UDP'}: {e!r}")
+            time.sleep(0.002)
+    threads = [threading.Thread(target=ask, args=(tcp,)) for tcp in (False, False, True)]
+    for t in threads:
+        t.start()
+    try:
+        change(token, f)
+    finally:
+        over.set()
+        for t in threads:
+            t.join()
+    print(f"{len(asked)} questions during a commit, the slowest answer took {max(asked) * 1000:.0f} ms", flush=True)
+    assert not wrong, f"{len(wrong)} questions failed: {wrong[:3]}"
+    return max(asked)
+
+
+def names_stay(con, token):
+    """DNS answers all the time while the configuration changes. This comes before DNS64,
+    which takes the questions of this network."""
+    change(token, lambda c: c["dns"].setdefault("hosts", []).append({"name": "steady", "address": "192.168.1.65"}))
+    pid = lambda: con.run("systemctl show -P MainPID kvguard-dnsmasq")[1].split()[-1]
+    before = pid()
+    asking(token, lambda c: c["dhcp"][0].setdefault("reservations", []).append({"name": "printer", "mac": "00:11:22:33:44:66", "address": "192.168.1.66"}))
+    asking(token, lambda c: c["dns"].setdefault("hosts", []).append({"name": "scanner", "address": "192.168.1.67"}))
+    answer = subprocess.run(["dig", "+short", "+time=5", "@192.168.1.1", "scanner.home.arpa"], capture_output=True, text=True).stdout.strip()
+    assert answer == "192.168.1.67", answer
+    assert pid() == before, "a reservation or name restarted the DNS server"
+    slowest = asking(token, lambda c: c["dns"]["hosts"].append({"name": "*.scan.example", "address": "192.168.1.68"}))
+    assert pid() != before, "the DNS server did not restart, so this tests nothing"
+    assert slowest > 0.1, "no question waited for the restart, so this tests nothing"
+
+
 def modules(con, token):
     """Intrusion prevention, the DNS filter, the AI gateway and a container of the user start on
     demand, leave the network of the firewall alone, and go away completely."""
@@ -1360,6 +1408,8 @@ def main():
         shells(con, token)
         keyboard(con, token)
         arguments(con)
+
+        names_stay(con, token)
 
         # Features with a program of their own, in the limits of their units.
         draft = api("GET", "/config/draft", token=token)

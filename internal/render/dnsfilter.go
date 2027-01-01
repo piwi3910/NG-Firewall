@@ -70,13 +70,14 @@ func dnsFilterRedirect(c model.Config) []string {
 	}
 	from := "iifname " + quoted(ports) + " "
 	const question = "meta l4proto { tcp, udp } th dport "
-	if !model.Bool(c.DnsFilter.Intercept) {
-		return []string{fmt.Sprintf("%sfib daddr type local %s@%s redirect to :%d", from, question, dnsFilterSet, DnsFilterPort)}
+	// Only the port changes. redirect would also put in the first address of the port,
+	// and the answer to a question to another one would then not be known as such.
+	out := []string{fmt.Sprintf("%sfib daddr type local %s@%s dnat to :%d", from, question, dnsFilterSet, DnsFilterPort)}
+	if model.Bool(c.DnsFilter.Intercept) {
+		out = append(out, fmt.Sprintf("%s%s@%s redirect to :%d", from, question, dnsFilterSet, DnsFilterPort),
+			from+"fib daddr type != local "+question+"53 redirect to :53")
 	}
-	return []string{
-		fmt.Sprintf("%s%s@%s redirect to :%d", from, question, dnsFilterSet, DnsFilterPort),
-		from + "fib daddr type != local " + question + "53 redirect to :53",
-	}
+	return out
 }
 
 func dnsFilterInput(c model.Config) []string {

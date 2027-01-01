@@ -10,6 +10,7 @@ import (
 	"strings"
 	"sync"
 	"sync/atomic"
+	"syscall"
 	"time"
 
 	"golang.org/x/crypto/ssh"
@@ -28,11 +29,13 @@ const (
 
 // Service is the SSH server that users connect to.
 type Service struct {
-	control    *client
+	control    *Client
 	recordings string
 	config     *ssh.ServerConfig
 	idle       atomic.Int64 // minutes
 	kick       chan struct{}
+	// portal says for a service in browsers where it never goes: to the firewall.
+	portal func(netip.Addr) bool
 
 	mu        sync.Mutex
 	strangers map[string]int
@@ -40,14 +43,27 @@ type Service struct {
 	sessions  map[string]*session
 }
 
-// New asks the control service at socket for the key of the bastion.
-func New(socket, recordings string) (*Service, error) {
-	s := &Service{
-		control: newClient(socket), recordings: recordings, kick: make(chan struct{}, 1),
+// NewPortal returns a service for terminals in browsers. It accepts no
+// connections, so it needs no key of its own. It refuses servers whose address is
+// own, which are those of the firewall.
+func NewPortal(socket, recordings string, own func(netip.Addr) bool) *Service {
+	s := blank(socket, recordings)
+	s.portal = own
+	return s
+}
+
+func blank(socket, recordings string) *Service {
+	return &Service{
+		control: NewClient(socket), recordings: recordings, kick: make(chan struct{}, 1),
 		strangers: map[string]int{}, visits: map[*visit]bool{}, sessions: map[string]*session{},
 	}
+}
+
+// New asks the control service at socket for the key of the bastion.
+func New(socket, recordings string) (*Service, error) {
+	s := blank(socket, recordings)
 	var set Settings
-	if err := s.control.ask("/settings", struct{}{}, &set); err != nil {
+	if err := s.control.Ask("/settings", struct{}{}, &set); err != nil {
 		return nil, err
 	}
 	key, err := ssh.ParsePrivateKey(set.HostKey)
@@ -81,7 +97,7 @@ func source(a net.Addr) string {
 // Serve accepts connections until ctx ends.
 func (s *Service) Serve(ctx context.Context, l net.Listener) error {
 	context.AfterFunc(ctx, func() { _ = l.Close() })
-	go s.report(ctx)
+	go s.Report(ctx)
 	for {
 		conn, err := l.Accept()
 		if ctx.Err() != nil {
@@ -129,7 +145,7 @@ func (s *Service) login(c ssh.ConnMetadata, l Login) (Welcome, error) {
 		l.Address = ap.Addr().Unmap().WithZone("").String()
 	}
 	var w Welcome
-	return w, s.control.ask("/login", l, &w)
+	return w, s.control.Ask("/login", l, &w)
 }
 
 var errWrong = errors.New("not signed in")
@@ -164,7 +180,7 @@ func (s *Service) finish(c ssh.ConnMetadata, ask ssh.KeyboardInteractiveChalleng
 	}
 	if err != nil {
 		slog.Error("cannot sign a user in", "error", err)
-		w.Refused = errNoAnswer.Error()
+		w.Refused = ErrNoAnswer.Error()
 	}
 	if w.Refused != "" {
 		_, _ = ask("", sentence(w.Refused), nil, nil)
@@ -251,17 +267,8 @@ func (s *Service) welcome(raw net.Conn, from string) {
 	s.mu.Unlock()
 	s.changed()
 	done := make(chan struct{})
-	defer func() {
-		close(done)
-		s.mu.Lock()
-		delete(s.visits, v)
-		s.mu.Unlock()
-		v.mu.Lock()
-		defer v.mu.Unlock()
-		for _, l := range v.links {
-			_ = l.Close()
-		}
-	}()
+	defer s.leave(v)
+	defer close(done)
 	go alive(conn, done)
 	go ssh.DiscardRequests(requests)
 	slots := make(chan struct{}, maxChannels)
@@ -284,6 +291,18 @@ func (s *Service) welcome(raw net.Conn, from string) {
 		default:
 			_ = ch.Reject(ssh.ResourceShortage, "Too many sessions at once")
 		}
+	}
+}
+
+// leave forgets a visit and closes what it opened.
+func (s *Service) leave(v *visit) {
+	s.mu.Lock()
+	delete(s.visits, v)
+	s.mu.Unlock()
+	v.mu.Lock()
+	defer v.mu.Unlock()
+	for _, l := range v.links {
+		_ = l.Close()
 	}
 }
 
@@ -315,13 +334,13 @@ func (s *Service) changed() {
 	}
 }
 
-// report tells the control service who is there, and does what it orders. While
-// the control service restarts, sessions go on.
-func (s *Service) report(ctx context.Context) {
+// Report tells the control service who is there, and does what it orders. While
+// the control service restarts, sessions go on. It runs until ctx ends.
+func (s *Service) Report(ctx context.Context) {
 	t := time.NewTicker(reportEvery)
 	defer t.Stop()
 	for {
-		r := Report{Tickets: []string{}, Sessions: []Session{}}
+		r := Report{Portal: s.portal != nil, Tickets: []string{}, Sessions: []Session{}}
 		s.mu.Lock()
 		for v := range s.visits {
 			r.Tickets = append(r.Tickets, v.Ticket)
@@ -331,7 +350,7 @@ func (s *Service) report(ctx context.Context) {
 		}
 		s.mu.Unlock()
 		var o Orders
-		if err := s.control.ask("/report", r, &o); err != nil {
+		if err := s.control.Ask("/report", r, &o); err != nil {
 			slog.Warn("the control service does not answer", "error", err)
 		} else {
 			s.idle.Store(int64(o.IdleMinutes))
@@ -364,6 +383,23 @@ func sentence(s string) string {
 
 // ---- servers ----
 
+// Dial connects to a server, but never to an address that is own. That is looked at
+// after a name became an address.
+func Dial(ctx context.Context, address string, own func(netip.Addr) bool) (net.Conn, error) {
+	d := net.Dialer{Timeout: 10 * time.Second}
+	if own != nil {
+		d.Control = func(_, to string, _ syscall.RawConn) error {
+			ap, err := netip.ParseAddrPort(to)
+			if err == nil && own(ap.Addr().Unmap().WithZone("")) {
+				err = errors.New("it is the firewall itself")
+				slog.Warn("the SSL VPN portal does not open the firewall itself", "address", to)
+			}
+			return err
+		}
+	}
+	return d.DialContext(ctx, "tcp", address)
+}
+
 // link connects to a server, or gives the connection that the visit has.
 func (v *visit) link(t Target) (*ssh.Client, error) {
 	v.mu.Lock()
@@ -394,7 +430,7 @@ func (v *visit) link(t Target) (*ssh.Client, error) {
 		User: t.Login, Auth: auth, ClientVersion: "SSH-2.0-KVGUARD",
 		HostKeyCallback: func(_ string, _ net.Addr, key ssh.PublicKey) error {
 			var ok struct{}
-			wrong = v.s.control.ask("/host-key", HostKey{v.Ticket, t.Server, key.Marshal()}, &ok)
+			wrong = v.s.control.Ask("/host-key", HostKey{v.Ticket, t.Server, key.Marshal()}, &ok)
 			return wrong
 		},
 	}
@@ -406,7 +442,7 @@ func (v *visit) link(t Target) (*ssh.Client, error) {
 	default:
 		config.HostKeyAlgorithms = []string{t.KeyType}
 	}
-	raw, err := net.DialTimeout("tcp", t.Address, 10*time.Second)
+	raw, err := Dial(context.Background(), t.Address, v.s.portal)
 	if err != nil {
 		return nil, fmt.Errorf("the server %s does not answer", t.Server)
 	}

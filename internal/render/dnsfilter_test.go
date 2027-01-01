@@ -28,7 +28,7 @@ func TestDnsFilter(t *testing.T) {
 	c.DnsFilter = &api.DnsFilter{Enabled: model.Ptr(true)}
 	on := rules()
 	contains(t, on, "set dns_filter { type inet_service; }",
-		`iifname { "lan" } fib daddr type local meta l4proto { tcp, udp } th dport @dns_filter redirect to :5300`,
+		`iifname { "lan" } fib daddr type local meta l4proto { tcp, udp } th dport @dns_filter dnat to :5300`,
 		`iifname { "lan" } ct status dnat meta l4proto { tcp, udp } th dport 5300 ct original proto-dst 53 accept`,
 		"udp dport { 50-60 } ", "udp dport 5300 ct original proto-dst 53 ")
 	if strings.Contains(on, "tcp dport 5300 ct original") {

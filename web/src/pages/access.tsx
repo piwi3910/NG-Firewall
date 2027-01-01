@@ -26,6 +26,15 @@ export const roles = [
 const nameField: Field = { key: "name", label: "Name", help: "Letters, digits, dots, dashes, underscores and @" };
 const descriptionField: Field = { key: "description", label: "Description" };
 const roleField: Field = { key: "role", label: "Role on the firewall", type: "choice", none: "None", options: () => roles };
+const kindsOfAccess = [
+  { value: "portal", label: "SSL VPN portal" },
+  { value: "vpn", label: "VPN: every kind into the firewall" },
+  { value: "bastion", label: "SSH bastion" },
+  { value: "websites", label: "Published websites with pre-authentication" },
+  { value: "none", label: "None of these" },
+];
+const accessField = (help: string): Field => ({ key: "access", label: "Remote access", type: "list", only: true, any: "Whatever names them", options: () => kindsOfAccess, help });
+const accessColumn: Column = { head: "Remote access", cell: (i) => <Words of={(i.access as string[] | undefined)?.map((a) => (a === "vpn" ? "VPN" : a))} any="not limited" /> };
 const nameColumn: Column = {
   head: "Name",
   cell: (i) => (
@@ -56,6 +65,7 @@ export function Users() {
           columns={[
             nameColumn,
             roleColumn,
+            accessColumn,
             { head: "Ends", cell: (i) => (i.expires ? ended(i.expires) ? <Tag tone="warn">expired</Tag> : when(String(i.expires)) : "—") },
             {
               head: "Signs in with",
@@ -83,6 +93,7 @@ export function Users() {
             nameField,
             descriptionField,
             roleField,
+            accessField("What the user may use at all, together with what the groups of the user allow. Empty here and there means everything that names the user"),
             { key: "password", label: "Password", type: "password", help: "At least 10 characters. Empty means the user signs in only through an outside service" },
             { key: "email", label: "Mail address", help: "The address this user has at an outside sign-in service, such as Google" },
             {
@@ -126,12 +137,13 @@ export function Users() {
         about="Users with the same role or the same policies."
         empty="No groups yet."
         fresh={() => ({ name: "" })}
-        columns={[nameColumn, roleColumn, { head: "Members", cell: (i) => <Words of={i.members} any="none" /> }, { head: "Outside groups", cell: (i) => <Words of={i.external} /> }]}
+        columns={[nameColumn, roleColumn, accessColumn, { head: "Members", cell: (i) => <Words of={i.members} any="none" /> }, { head: "Outside groups", cell: (i) => <Words of={i.external} /> }]}
         fields={[
           nameField,
           descriptionField,
           { key: "members", label: "Members", type: "list", only: true, options: users },
           roleField,
+          accessField("What the members may use at all. Somebody in several groups may use what any of them allows"),
           { key: "external", label: "Outside groups", type: "list", help: "Names of groups at your sign-in service, or for Microsoft 365 their object IDs. Their members are in this group too" },
         ]}
       />

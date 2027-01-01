@@ -19,7 +19,7 @@ import (
 // cluster is a Kubernetes that only remembers, by path.
 type cluster struct {
 	objects map[string]map[string]any
-	// slow machines take their time to shut down.
+	// slow machines take their time to shut down, and so does KubeVirt.
 	slow bool
 }
 
@@ -36,6 +36,10 @@ func (k *cluster) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		}
 		if o["kind"] == "KubeVirt" {
 			o["status"] = map[string]any{"phase": "Deployed"}
+		}
+		if old := k.objects[path]; old != nil && old["metadata"].(map[string]any)["deletionTimestamp"] != nil {
+			answer(old) // nothing stops a deletion
+			return
 		}
 		k.objects[path] = o
 		if o["kind"] == "VirtualMachine" {
@@ -56,6 +60,10 @@ func (k *cluster) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		if one && k.slow {
 			return
 		}
+		if k.slow && strings.Contains(path, "/kubevirts/") {
+			k.objects[path]["metadata"].(map[string]any)["deletionTimestamp"] = "2027-01-01T21:00:00Z"
+			return
+		}
 		delete(k.objects, path)
 		if !one && !k.slow {
 			delete(k.objects, strings.Replace(path, "/virtualmachines/", "/virtualmachineinstances/", 1))
@@ -63,6 +71,10 @@ func (k *cluster) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	case http.MethodGet:
 		if o := k.objects[path]; o != nil {
 			answer(o)
+			return
+		}
+		if strings.Contains(path, "/kubevirts/") {
+			http.Error(w, "{}", http.StatusNotFound)
 			return
 		}
 		items := []any{}
@@ -173,6 +185,90 @@ func TestMachinesFollowTheConfiguration(t *testing.T) {
 	}
 	if m.virtual.installed {
 		t.Error("it still counts as installed")
+	}
+}
+
+// A restore of the only machine must not take KubeVirt away.
+func TestKubevirtStaysDuringARestore(t *testing.T) {
+	k := &cluster{objects: map[string]map[string]any{}}
+	s := httptest.NewServer(k)
+	defer s.Close()
+	m := New(true)
+	m.client = &client{base: s.URL, http: s.Client()}
+	x := api.VirtualMachine{Name: "one", Interface: "vms", Address: "192.168.50.10", Login: model.Ptr("me"), Password: model.Ptr("secret")}
+	c := machinesOn(x)
+	m.config = c
+	if err := m.keepMachines(t.Context(), c, []api.VirtualMachine{x}, map[string]bool{"one": true}); err != nil {
+		t.Fatal(err)
+	}
+	there := func() bool { return k.objects[resource("KubeVirt", kubevirtNamespace)+"/kubevirt"] != nil }
+	turn := func(n int) {
+		t.Helper()
+		for range n {
+			if m.runMachines(t.Context(), m.without(c), nil); m.virtual.err != nil {
+				t.Fatal(m.virtual.err)
+			}
+		}
+	}
+	m.hold("one", true)
+	turn(5)
+	if k.has("VirtualMachine") != "" || k.has("VirtualMachineInstance") != "" {
+		t.Error("the machine runs while its disk is exchanged")
+	}
+	if !there() || !m.virtual.ready {
+		t.Error("KubeVirt goes away during a restore")
+	}
+
+	// One that is off does not need it, also not during a restore.
+	off := x
+	off.Disabled = model.Ptr(true)
+	m.config = machinesOn(off)
+	turn(5)
+	if there() {
+		t.Error("KubeVirt stays for a machine that is off")
+	}
+	m.hold("one", false)
+}
+
+// Somebody switches the only machine off and on again, while KubeVirt is still going.
+func TestKubevirtComesBackAfterItsEnd(t *testing.T) {
+	k := &cluster{objects: map[string]map[string]any{}}
+	s := httptest.NewServer(k)
+	defer s.Close()
+	m := New(true)
+	m.client = &client{base: s.URL, http: s.Client()}
+	x := api.VirtualMachine{Name: "one", Interface: "vms", Address: "192.168.50.10", Login: model.Ptr("me"), Password: model.Ptr("secret")}
+	keep := func() {
+		t.Helper()
+		if err := m.keepMachines(t.Context(), machinesOn(x), []api.VirtualMachine{x}, map[string]bool{"one": true}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	keep()
+	for range 3 {
+		if err := m.removeKubevirt(t.Context()); err != nil {
+			t.Fatal(err)
+		}
+		k.slow = k.has("VirtualMachineInstance") == ""
+	}
+	at := resource("KubeVirt", kubevirtNamespace) + "/kubevirt"
+	if k.objects[at] == nil {
+		t.Fatal("it is gone at once, which tests nothing")
+	}
+	keep()
+	if m.virtual.ready || !m.virtual.setUp.IsZero() || k.has("VirtualMachine") != "" {
+		t.Error("it counts on a KubeVirt that is going")
+	}
+	delete(k.objects, at)
+	keep()
+	if k.objects[at] == nil || k.has("VirtualMachine") != "one" {
+		t.Error("KubeVirt does not come back")
+	}
+	// It is also made again when somebody deletes it by hand.
+	delete(k.objects, at)
+	keep()
+	if k.objects[at] == nil {
+		t.Error("KubeVirt stays away")
 	}
 }
 

@@ -91,8 +91,8 @@ func numbers(tag string) []int {
 
 // Newest returns the newest of tags that looks like tag and has the same first
 // number, because a later one often needs changes by hand. Such as 1.30 for 1.29,
-// but not 2.0 or 1.30-alpine. fits limits them further, if it is not nil.
-func Newest(tag string, tags []string, fits func(string) bool) string {
+// but not 2.0 or 1.30-alpine.
+func Newest(tag string, tags []string) string {
 	have, shape := numbers(tag), numberRE.ReplaceAllString(tag, "0")
 	if len(have) < 2 {
 		return tag
@@ -100,7 +100,7 @@ func Newest(tag string, tags []string, fits func(string) bool) string {
 	best := have
 	for _, t := range tags {
 		n := numbers(t)
-		if len(n) != len(have) || n[0] != have[0] || numberRE.ReplaceAllString(t, "0") != shape || fits != nil && !fits(t) {
+		if len(n) != len(have) || n[0] != have[0] || numberRE.ReplaceAllString(t, "0") != shape {
 			continue
 		}
 		if slices.Compare(n, best) > 0 {
@@ -121,14 +121,14 @@ type Client struct {
 func New() *Client { return &Client{HTTP: &http.Client{Timeout: 30 * time.Second}, Scheme: "https"} }
 
 // Newer returns the newest image like i, with its digest.
-func (c *Client) Newer(ctx context.Context, i Image, fits func(string) bool) (Image, error) {
+func (c *Client) Newer(ctx context.Context, i Image) (Image, error) {
 	r := &repository{c: c, i: i}
 	if len(numbers(i.Tag)) > 1 {
 		tags, err := r.tags(ctx)
 		if err != nil {
 			return i, err
 		}
-		i.Tag = Newest(i.Tag, tags, fits)
+		i.Tag = Newest(i.Tag, tags)
 	}
 	var err error
 	i.Digest, err = r.digest(ctx, i.Tag)

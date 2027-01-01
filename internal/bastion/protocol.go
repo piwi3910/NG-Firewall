@@ -87,6 +87,9 @@ type HostKey struct {
 
 // Report tells /report who is there.
 type Report struct {
+	// Portal says that these sessions are in browsers, on the SSL VPN portal. That
+	// is another process, so each one reports only its own.
+	Portal   bool      `json:"portal,omitempty"`
 	Tickets  []string  `json:"tickets"`
 	Sessions []Session `json:"sessions"`
 }
@@ -125,13 +128,15 @@ type Refusal struct {
 
 func (r *Refusal) Error() string { return r.Message }
 
-var errNoAnswer = errors.New("the firewall does not answer. Try again in a minute")
+// ErrNoAnswer is returned while the control service does not run.
+var ErrNoAnswer = errors.New("the firewall does not answer. Try again in a minute")
 
-// client asks the control service.
-type client struct{ http http.Client }
+// Client asks the control service.
+type Client struct{ http http.Client }
 
-func newClient(socket string) *client {
-	return &client{http.Client{
+// NewClient returns one for the socket of a broker.
+func NewClient(socket string) *Client {
+	return &Client{http.Client{
 		Timeout: 40 * time.Second, // LDAP and RADIUS can be slow
 		Transport: &http.Transport{DialContext: func(ctx context.Context, _, _ string) (net.Conn, error) {
 			return new(net.Dialer).DialContext(ctx, "unix", socket)
@@ -139,14 +144,15 @@ func newClient(socket string) *client {
 	}}
 }
 
-func (c *client) ask(path string, question, answer any) error {
+// Ask sends a question. A *Refusal is an answer that the user may read.
+func (c *Client) Ask(path string, question, answer any) error {
 	b, err := json.Marshal(question)
 	if err != nil {
 		return err
 	}
 	r, err := c.http.Post("http://kvguard"+path, "application/json", bytes.NewReader(b))
 	if err != nil {
-		return errors.Join(errNoAnswer, err)
+		return errors.Join(ErrNoAnswer, err)
 	}
 	defer r.Body.Close()
 	if r.StatusCode == http.StatusForbidden {
@@ -157,7 +163,7 @@ func (c *client) ask(path string, question, answer any) error {
 		return &no
 	}
 	if r.StatusCode != http.StatusOK {
-		return errNoAnswer
+		return ErrNoAnswer
 	}
 	return json.NewDecoder(r.Body).Decode(answer)
 }

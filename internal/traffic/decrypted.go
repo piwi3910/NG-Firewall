@@ -117,15 +117,17 @@ func (l *Log) malware(r decrypt.Report) {
 			l.Malware(e)
 		}
 	}
-	if l.explain(&e, c) {
-		add()
-		return
+	// A small file can arrive before the kernel names the policy, on a busy machine
+	// by more than a moment.
+	var try func(left int)
+	try = func(left int) {
+		if l.explain(&e, c) || left == 0 {
+			add()
+			return
+		}
+		time.AfterFunc(ownerDelay, func() { try(left - 1) })
 	}
-	// A small file can arrive before the kernel names the policy.
-	time.AfterFunc(ownerDelay, func() {
-		l.explain(&e, c)
-		add()
-	})
+	try(6)
 }
 
 // ownInside remembers a connection also the way that intrusion prevention sees

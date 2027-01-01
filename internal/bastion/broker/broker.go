@@ -64,9 +64,16 @@ type state struct {
 }
 
 type ticket struct {
-	login auth.Login
-	addr  string
-	seen  time.Time
+	// server is set for a ticket of the SSL VPN portal, which is only for that one.
+	server string
+	login  auth.Login
+	addr   string
+	seen   time.Time
+}
+
+type lastReport struct {
+	sessions []bastion.Session
+	at       time.Time
 }
 
 // Broker answers the bastion on a socket of its own.
@@ -77,13 +84,12 @@ type Broker struct {
 	auth   *auth.Auth
 	audit  *audit.Log
 
-	mu       sync.Mutex
-	server   *http.Server
-	state    state
-	tickets  map[string]*ticket
-	sessions []bastion.Session // of the last report
-	reported time.Time
-	ending   map[string]string // sessions to end, and why
+	mu      sync.Mutex
+	server  *http.Server
+	state   state
+	tickets map[string]*ticket
+	reports [2]lastReport     // of the bastion, and of the portal
+	ending  map[string]string // sessions to end, and why
 }
 
 // New makes a broker that keeps its keys in stateDir, listens in runDir and
@@ -120,6 +126,7 @@ func (b *Broker) Renamed(entries []model.Renamed) {
 // Running starts or stops listening. It is part of engine.Follower.
 func (b *Broker) Running(c model.Config) {
 	_, on := model.Bastion(c)
+	on = on || len(model.PortalSSH(c)) > 0
 	b.mu.Lock()
 	defer b.mu.Unlock()
 	if on == (b.server != nil) {
@@ -127,7 +134,7 @@ func (b *Broker) Running(c model.Config) {
 	}
 	if !on {
 		_ = b.server.Close()
-		b.server, b.sessions, b.reported = nil, nil, time.Time{}
+		b.server, b.reports = nil, [2]lastReport{}
 		clear(b.tickets)
 		return
 	}
@@ -187,34 +194,44 @@ func (b *Broker) listen() error {
 		}
 		b.state = s
 	}
-	if err := os.Remove(b.socket); err != nil && !errors.Is(err, fs.ErrNotExist) {
-		return err
+	mux := http.NewServeMux()
+	Handle(mux, "/settings", b.settings)
+	Handle(mux, "/login", b.login)
+	Handle(mux, "/servers", b.servers)
+	Handle(mux, "/connect", b.connect)
+	Handle(mux, "/host-key", b.hostKey)
+	Handle(mux, "/report", b.report)
+	var err error
+	b.server, err = Serve(b.socket, mux)
+	return err
+}
+
+// Serve listens on a socket that only root and the system user of the bastion can
+// open. The SSL VPN portal runs as the same user.
+func Serve(socket string, h http.Handler) (*http.Server, error) {
+	if err := os.Remove(socket); err != nil && !errors.Is(err, fs.ErrNotExist) {
+		return nil, err
 	}
 	old := syscall.Umask(0o177)
-	l, err := net.Listen("unix", b.socket)
+	l, err := net.Listen("unix", socket)
 	syscall.Umask(old)
 	if err != nil {
-		return err
+		return nil, err
 	}
 	if u, err := osuser.Lookup(account); err == nil {
 		uid, _ := strconv.Atoi(u.Uid)
-		if err := os.Chown(b.socket, uid, -1); err != nil {
-			return errors.Join(err, l.Close())
+		if err := os.Chown(socket, uid, -1); err != nil {
+			return nil, errors.Join(err, l.Close())
 		}
 	}
-	mux := http.NewServeMux()
-	handle(mux, "/settings", b.settings)
-	handle(mux, "/login", b.login)
-	handle(mux, "/servers", b.servers)
-	handle(mux, "/connect", b.connect)
-	handle(mux, "/host-key", b.hostKey)
-	handle(mux, "/report", b.report)
-	b.server = &http.Server{Handler: http.MaxBytesHandler(mux, 4<<20), ReadHeaderTimeout: 10 * time.Second}
-	go func(s *http.Server) { _ = s.Serve(l) }(b.server)
-	return nil
+	s := &http.Server{Handler: http.MaxBytesHandler(h, 4<<20), ReadHeaderTimeout: 10 * time.Second}
+	go func() { _ = s.Serve(l) }()
+	return s, nil
 }
 
-func handle[Q, A any](mux *http.ServeMux, path string, f func(Q) (A, error)) {
+// Handle answers the questions of a bastion.Client at path. An error that is no
+// *bastion.Refusal stays in the log.
+func Handle[Q, A any](mux *http.ServeMux, path string, f func(Q) (A, error)) {
 	mux.HandleFunc("POST "+path, func(w http.ResponseWriter, r *http.Request) {
 		var q Q
 		if err := json.NewDecoder(r.Body).Decode(&q); err != nil {
@@ -229,7 +246,7 @@ func handle[Q, A any](mux *http.ServeMux, path string, f func(Q) (A, error)) {
 			_ = json.NewEncoder(w).Encode(no)
 			return
 		} else if err != nil {
-			slog.Error("the SSH bastion got no answer", "question", path, "error", err)
+			slog.Error("a question of a service got no answer", "question", path, "error", err)
 			http.Error(w, "failed", http.StatusInternalServerError)
 			return
 		}
@@ -295,6 +312,9 @@ func (b *Broker) login(q bastion.Login) (bastion.Welcome, error) {
 	if err == nil && l.Provider == "" && model.Bool(c.SignIn.RequireTwoFactor) && model.Str(u.Password) != "" && model.Str(u.TwoFactor) == "" {
 		err = errSecondFactor
 	}
+	if err == nil && !model.MayUse(c, name, l.Groups, api.AccessBastion) {
+		err = errors.New("you may not use the SSH bastion. Ask an administrator of the firewall")
+	}
 	if err != nil && !known {
 		// An unknown name can be a password typed in the wrong place.
 		name = "unknown"
@@ -305,11 +325,22 @@ func (b *Broker) login(q bastion.Login) (bastion.Welcome, error) {
 	} else if err != nil {
 		return bastion.Welcome{Refused: err.Error()}, nil
 	}
-	t := rand.Text()
+	return bastion.Welcome{Ticket: b.issue(ticket{login: l, addr: q.Address}), User: l.User, Groups: l.Groups}, nil
+}
+
+func (b *Broker) issue(t ticket) string {
+	id := rand.Text()
+	t.seen = time.Now()
 	b.mu.Lock()
 	defer b.mu.Unlock()
-	b.tickets[t] = &ticket{login: l, addr: q.Address, seen: time.Now()}
-	return bastion.Welcome{Ticket: t, User: l.User, Groups: l.Groups}, nil
+	b.tickets[id] = &t
+	return id
+}
+
+// Admit gives a ticket for one server to somebody who signed in on the SSL VPN
+// portal at addr. Opening the server still asks whether they may.
+func (b *Broker) Admit(l auth.Login, addr, server string) bastion.Welcome {
+	return bastion.Welcome{Ticket: b.issue(ticket{login: l, addr: addr, server: server}), User: l.User, Groups: l.Groups}
 }
 
 func (b *Broker) visitor(id string) (ticket, error) {
@@ -333,6 +364,21 @@ func may(c model.Config, s api.SshServer, user string, groups []string) bool {
 	return identity.Matches(c, model.List(s.Users), user, groups)
 }
 
+// MayOnPortal reports whether a user can use a server on the SSL VPN portal now.
+func MayOnPortal(c model.Config, server, user string, groups []string) bool {
+	return model.MayUse(c, user, groups, api.AccessPortal) && slices.ContainsFunc(model.PortalSSH(c), func(s api.SshServer) bool {
+		return s.Name == server && may(c, s, user, groups)
+	})
+}
+
+// may reports whether the holder of a ticket can use a server now.
+func (t ticket) may(c model.Config, s api.SshServer) bool {
+	if t.server != "" {
+		return s.Name == t.server && MayOnPortal(c, s.Name, t.login.User, t.login.Groups)
+	}
+	return model.MayUse(c, t.login.User, t.login.Groups, api.AccessBastion) && may(c, s, t.login.User, t.login.Groups)
+}
+
 func (b *Broker) servers(q bastion.Visitor) ([]bastion.Choice, error) {
 	t, err := b.visitor(q.Ticket)
 	if err != nil {
@@ -341,7 +387,7 @@ func (b *Broker) servers(q bastion.Visitor) ([]bastion.Choice, error) {
 	c := b.config()
 	out := []bastion.Choice{}
 	for _, s := range model.SSHServers(c) {
-		if may(c, s, t.login.User, t.login.Groups) {
+		if t.may(c, s) {
 			out = append(out, bastion.Choice{Name: s.Name, Description: model.Str(s.Description)})
 		}
 	}
@@ -388,7 +434,7 @@ func (b *Broker) connect(q bastion.Connect) (bastion.Target, error) {
 		name = bastion.Clean(q.Server)
 	}
 	// The same answer for both, so that nobody can find out what exists.
-	if !ok || !may(c, s, t.login.User, t.login.Groups) {
+	if !ok || !t.may(c, s) || t.server != "" && q.Kind != api.SshSessionKindShell {
 		err = refuse("there is no server %s for you here", strconv.Quote(q.Server))
 	} else if q.Kind == api.SshSessionKindTunnel && !model.Bool(s.Tunnel) {
 		err = refuse("the server %s cannot be reached with ssh -J. Use %s+%s in front of the address of the firewall", s.Name, t.login.User, s.Name)
@@ -396,6 +442,9 @@ func (b *Broker) connect(q bastion.Connect) (bastion.Target, error) {
 	detail := name + ", " + string(q.Kind)
 	if q.Command != "" {
 		detail += ": " + bastion.Clean(q.Command)
+	}
+	if t.server != "" {
+		detail += ", on the SSL VPN portal"
 	}
 	b.record(t.login.User, t.addr, "Open an SSH session", detail, err)
 	if err != nil {
@@ -443,7 +492,7 @@ func (b *Broker) hostKey(q bastion.HostKey) (struct{}, error) {
 	}
 	c := b.config()
 	i := slices.IndexFunc(model.SSHServers(c), func(s api.SshServer) bool { return s.Name == q.Server })
-	if i < 0 || !may(c, model.SSHServers(c)[i], t.login.User, t.login.Groups) {
+	if i < 0 || !t.may(c, model.SSHServers(c)[i]) {
 		return none, refuse("there is no such server")
 	}
 	s := model.SSHServers(c)[i]
@@ -475,13 +524,17 @@ func (b *Broker) report(q bastion.Report) (bastion.Orders, error) {
 	set, _ := model.Bastion(c)
 	now := time.Now()
 	b.mu.Lock()
+	last := &b.reports[0]
+	if q.Portal {
+		last = &b.reports[1]
+	}
 	var gone []bastion.Session
-	for _, s := range b.sessions {
+	for _, s := range last.sessions {
 		if !slices.ContainsFunc(q.Sessions, func(n bastion.Session) bool { return n.Id == s.Id }) {
 			gone = append(gone, s)
 		}
 	}
-	b.sessions, b.reported = q.Sessions, now
+	last.sessions, last.at = q.Sessions, now
 	for _, id := range q.Tickets {
 		if t := b.tickets[id]; t != nil {
 			t.seen = now
@@ -492,12 +545,21 @@ func (b *Broker) report(q bastion.Report) (bastion.Orders, error) {
 			delete(b.tickets, id)
 		}
 	}
-	o := bastion.Orders{IdleMinutes: *set.IdleMinutes, End: b.ending}
-	b.ending = map[string]string{}
+	o := bastion.Orders{IdleMinutes: *set.IdleMinutes, End: map[string]string{}}
+	for _, s := range q.Sessions {
+		if why, ok := b.ending[s.Id]; ok {
+			o.End[s.Id] = why
+			delete(b.ending, s.Id)
+		}
+	}
 	b.mu.Unlock()
 	for _, x := range q.Sessions {
 		i := slices.IndexFunc(model.SSHServers(c), func(s api.SshServer) bool { return s.Name == x.Server })
-		if i < 0 || !may(c, model.SSHServers(c)[i], x.User, x.Groups) {
+		t := ticket{login: auth.Login{User: x.User, Groups: x.Groups}}
+		if q.Portal {
+			t.server = x.Server
+		}
+		if i < 0 || !t.may(c, model.SSHServers(c)[i]) {
 			o.End[x.Id] = "You may no longer use this server"
 		}
 	}
@@ -512,10 +574,12 @@ func (b *Broker) Status() api.BastionStatus {
 	c := b.config()
 	b.mu.Lock()
 	defer b.mu.Unlock()
-	out := api.BastionStatus{Enabled: b.server != nil, Running: time.Since(b.reported) < silence, Sessions: []api.SshSession{}, HostKeys: []api.SshHostKey{}}
-	if !out.Enabled {
+	_, on := model.Bastion(c)
+	out := api.BastionStatus{Enabled: on, Running: on && time.Since(b.reports[0].at) < silence, Sessions: []api.SshSession{}, HostKeys: []api.SshHostKey{}}
+	if b.server == nil {
 		return out
 	}
+	// The keys also count for servers on the SSL VPN portal.
 	if k, err := ssh.ParsePrivateKey(b.state.ClientKey); err == nil {
 		out.PublicKey = model.Ptr(line(k.PublicKey()) + " kvguard-bastion")
 	}
@@ -523,7 +587,7 @@ func (b *Broker) Status() api.BastionStatus {
 		out.Fingerprint = model.Ptr(ssh.FingerprintSHA256(k.PublicKey()))
 	}
 	if out.Running {
-		for _, s := range b.sessions {
+		for _, s := range b.reports[0].sessions {
 			out.Sessions = append(out.Sessions, s.SshSession)
 		}
 	}
@@ -543,7 +607,7 @@ func (b *Broker) Status() api.BastionStatus {
 func (b *Broker) End(id string) error {
 	b.mu.Lock()
 	defer b.mu.Unlock()
-	if !slices.ContainsFunc(b.sessions, func(s bastion.Session) bool { return s.Id == id }) {
+	if !slices.ContainsFunc(append(slices.Clone(b.reports[0].sessions), b.reports[1].sessions...), func(s bastion.Session) bool { return s.Id == id }) {
 		return ErrNotFound
 	}
 	b.ending[id] = "An administrator ended this session"

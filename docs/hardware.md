@@ -70,6 +70,10 @@ when the port has a link. The page **Network › Interfaces** and the dashboard 
 asks the network card, so an empty SFP port shows as one too. A copper module in an SFP port stays an SFP port. Cards that do
 not tell, which are mostly those of virtual machines, show as copper here and as `-` in `show hardware ports`.
 
+The maker and model of each card, such as Intel I226-V or Realtek RTL8125, also show on the page **Network › Interfaces**, in the
+menus that choose an interface and in `show interfaces`, and the search finds a port by them. So you know which socket on the machine is which. The names come from
+a list on the firewall, which needs no internet. A card that is not in it shows its PCI or USB number.
+
 For SFP and QSFP modules that measure, it shows temperature, voltage and light.
 
 ## What the firewall can do

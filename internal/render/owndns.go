@@ -2,6 +2,7 @@ package render
 
 import (
 	"fmt"
+	"net/netip"
 	"strings"
 
 	"github.com/piwi3910/NG-Firewall/internal/model"
@@ -50,5 +51,6 @@ func ownDNS(r *Rendered, c model.Config, _ objects.Contents) {
 		p("rev-server=%s,127.0.0.1", n)
 	}
 	r.Files[OwnDNSFile] = File{Content: b.String(), Mode: 0o644}
-	r.Units = append(r.Units, Unit{Name: OwnDNSUnit, Files: []string{OwnDNSFile}, Check: []string{"dnsmasq", "--test", "-C"}})
+	r.Units = append(r.Units, Unit{Name: OwnDNSUnit, Files: []string{OwnDNSFile}, Check: []string{"dnsmasq", "--test", "-C"},
+		Answers: netip.AddrPortFrom(netip.MustParseAddr(model.OwnDNS), 53)})
 }

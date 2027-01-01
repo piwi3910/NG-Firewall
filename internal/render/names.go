@@ -84,7 +84,8 @@ forward-zone:
 		}
 	}
 	r.Files[unboundFile] = File{Content: b.String(), Mode: 0o644}
-	r.Units = append(r.Units, Unit{Name: "kvguard-unbound.service", Files: []string{unboundFile}, Check: []string{"unbound-checkconf"}})
+	r.Units = append(r.Units, Unit{Name: "kvguard-unbound.service", Files: []string{unboundFile}, Check: []string{"unbound-checkconf"},
+		Answers: netip.AddrPortFrom(netip.MustParseAddr("127.0.0.1"), unboundPort)})
 }
 
 func hasOption(d api.DhcpServer, code string) bool {

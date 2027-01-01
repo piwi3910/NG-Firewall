@@ -24,6 +24,7 @@ var checks = []check{
 	{"management-from-internet", access, high, "The internet cannot reach the web interface or SSH of the firewall", (*reviewer).management},
 	{"service-from-internet", access, high, "The internet cannot use the DNS, time, SNMP and RADIUS services of the firewall", (*reviewer).services},
 	{"two-factor", access, high, "Everyone who manages the firewall with a password also needs a second factor", (*reviewer).twoFactor},
+	{"portal-two-factor", access, high, "Everyone on the SSL VPN portal needs a second factor", (*reviewer).portalTwoFactor},
 	{"open-sign-in", access, high, "Outside sign-in services only let in your own people", (*reviewer).providers},
 	{"endless-token", access, medium, "Tokens that can change the firewall have an end date", (*reviewer).tokens},
 	{"long-session", access, low, "Who signs in has to do it again after a day", (*reviewer).sessions},
@@ -362,6 +363,17 @@ func (r *reviewer) dangerousPorts() bool {
 		}
 	}
 	return len(r.internet) > 0
+}
+
+func (r *reviewer) portalTwoFactor() bool {
+	p, on := model.Portal(r.c)
+	if on && model.Bool(p.WithoutTwoFactor) {
+		r.add(found{importance: high, title: "A password is enough for the SSL VPN portal",
+			text: "Whoever gets hold of a password opens what its user may open inside. With a second factor that is not enough. Everyone without one sets it up at the next visit, with an app on the phone.",
+			path: []string{"portal", "withoutTwoFactor"}, fix: "Ask everyone for a second factor",
+			do: func(c *model.Config) { c.Portal.WithoutTwoFactor = nil }})
+	}
+	return on
 }
 
 func (r *reviewer) plainWebsites() bool {

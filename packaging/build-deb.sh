@@ -8,7 +8,7 @@ cd "$(dirname "$0")/.."
 root=$(mktemp -d)
 trap 'rm -rf "$root"' EXIT
 chmod 755 "$root"
-for cmd in kvguardd kvguard kvguard-bastion kvguard-apps kvguard-update kvguard-login kvguard-watchdog; do
+for cmd in kvguardd kvguard kvguard-bastion kvguard-portal kvguard-apps kvguard-update kvguard-login kvguard-watchdog; do
 	case $cmd in
 	kvguardd) dir=usr/sbin ;;
 	kvguard) dir=usr/bin ;;
@@ -53,6 +53,7 @@ install -Dm644 packaging/files/strongswan-mlkem.conf "$root/etc/strongswan.d/cha
 install -Dm644 packaging/mlkem/mlkem.c "$root/usr/share/doc/kvguard/mlkem.c" # its license and source
 install -d "$root/usr/share/kvguard" "$root/etc/kvguard" "$root/etc/ppp/peers"
 cp -r web/dist "$root/usr/share/kvguard/web"
+cp -r web/dist-portal "$root/usr/share/kvguard/portal"
 install -Dm644 CHANGELOG.md "$root/usr/share/kvguard/CHANGELOG.md" # shown after an update
 install -Dm644 -t "$root/usr/lib/systemd/system" packaging/units/*
 install -Dm644 packaging/files/chrony-dropin.conf "$root/usr/lib/systemd/system/chrony.service.d/ngfw.conf"

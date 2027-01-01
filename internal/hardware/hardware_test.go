@@ -390,3 +390,42 @@ func TestReadSocket(t *testing.T) {
 		t.Logf("%s: %+v %v", name, s, err)
 	}
 }
+
+func TestCard(t *testing.T) {
+	for _, c := range [][4]string{ // id of the maker, maker and model in the database, in a few words
+		{"0x8086", "Intel Corporation", "Ethernet Controller I226-V", "Intel I226-V"},
+		{"0x8086", "Intel Corporation", "Ethernet Controller X710 for 10GbE SFP+", "Intel X710 10GbE SFP+"},
+		{"0x8086", "Intel Corporation", "Ethernet Connection (7) I219-V", "Intel I219-V"},
+		{"0x8086", "Intel Corporation", "82599ES 10-Gigabit SFI/SFP+ Network Connection", "Intel 82599ES 10-Gigabit SFI/SFP+"},
+		{"0x8086", "Intel Corporation", "Wi-Fi 6E(802.11ax) AX210/AX1675* 2x2 [Typhoon Peak]", "Intel Wi-Fi 6E AX210/AX1675* 2x2"},
+		{"0x10ec", "Realtek Semiconductor Co., Ltd.", "RTL8125 2.5GbE Controller", "Realtek RTL8125 2.5GbE"},
+		{"0x10ec", "Realtek Semiconductor Co., Ltd.", "RTL8111/8168/8211/8411 PCI Express Gigabit Ethernet Controller", "Realtek RTL8111/8168/8211/8411"},
+		{"0x14c3", "MEDIATEK Corp.", "MT7922 802.11ax PCI Express Wireless Network Adapter", "MediaTek MT7922 802.11ax"},
+		{"0x15b3", "Mellanox Technologies", "MT27710 Family [ConnectX-4 Lx]", "Mellanox ConnectX-4 Lx"},
+		{"0x1af4", "Red Hat, Inc.", "Virtio network device", "Red Hat Virtio"},
+		{"0x15ad", "VMware", "VMXNET3 Ethernet Controller", "VMware VMXNET3"},
+		{"0x1234", "Example Technologies, Inc.", "Gigabit Ethernet Controller", "Example Gigabit Ethernet Controller"},
+		{"0x1234", "", "PCI 1234:5678", "PCI 1234:5678"},
+		{"0x8086", "Intel Corporation", "PCI 8086:ffff", "Intel PCI 8086:ffff"},
+		{"", "", "", ""},
+	} {
+		got := card(&api.HardwarePort{Vendor: some(c[1]), Model: some(c[2])}, c[0])
+		if c[3] == "" && got != nil || c[3] != "" && (got == nil || *got != c[3]) {
+			t.Errorf("%s %s: got %v, want %q", c[1], c[2], got, c[3])
+			if got != nil {
+				t.Log(*got)
+			}
+		}
+	}
+	// A card on USB that the database does not know.
+	x := machine{t, t.TempDir()}
+	x.put(map[string]string{"sys/devices/usb/2-1/idVendor": "0bda\n", "sys/devices/usb/2-1/idProduct": "8156\n", "sys/devices/usb/2-1/2-1:1.0/bInterfaceNumber": "00\n", "sys/class/net/x0/address": "\n"})
+	x.link("sys/class/net/x0/device", "sys/devices/usb/2-1/2-1:1.0")
+	m := New(false)
+	m.root = x.root
+	p := api.HardwarePort{Name: "x0"}
+	m.describe(&p, x.root+"/sys/class/net/x0")
+	if p.Card == nil || *p.Card != "Realtek USB 0bda:8156" {
+		t.Errorf("%+v", p)
+	}
+}

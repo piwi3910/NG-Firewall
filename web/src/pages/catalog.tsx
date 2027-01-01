@@ -1,5 +1,5 @@
 import { useQuery } from "@tanstack/react-query";
-import { ArrowUp, Box, Download, ExternalLink, Monitor, Trash2 } from "lucide-react";
+import { ArrowUp, Box, Download, ExternalLink, Monitor, RefreshCw, Trash2 } from "lucide-react";
 import { type ReactNode, useState } from "react";
 import { Link } from "react-router";
 import { client, take, useAction, useDraft, useRights } from "../api";
@@ -9,7 +9,7 @@ import { making } from "../making";
 import type { Net } from "../networks";
 import { certificates, holdsMachines, outsideZones } from "../objects";
 import type { components } from "../schema";
-import { bytes, Button, Cell, Check, Choice, Dialog, IconButton, Notice, PageHead, Panel, Table, Tag } from "../ui";
+import { bytes, Button, Cell, Check, Choice, Dialog, IconButton, Notice, PageHead, Panel, Table, Tag, when } from "../ui";
 import { names } from "./collections";
 import { State } from "../feature";
 
@@ -42,6 +42,14 @@ const Kind = ({ machine }: { machine: boolean }) => {
   );
 };
 
+/** The logo of an app, or a neutral picture where its makers do not let us show theirs. */
+const Logo = ({ app }: { app: App }) => {
+  const Icon = app.machine ? Monitor : Box;
+  return (
+    <span className="flex size-10 shrink-0 items-center justify-center overflow-hidden rounded-lg border border-line bg-raised text-soft">{app.logo ? <img src={app.logo} alt="" className="size-8 object-contain" /> : <Icon size={20} aria-hidden />}</span>
+  );
+};
+
 /** A machine takes all its memory, a container only what it needs. */
 const about = (a: App) => (a.machine ? `${a.version === "newest" ? "Newest version" : `Version ${a.version}`}, with ${memory(a.memoryMb)} of memory.` : `Version ${a.version}, up to ${memory(a.memoryMb)} of memory.`);
 
@@ -64,6 +72,7 @@ function Install({ app, onClose }: { app: App; onClose: () => void }) {
         params: { path: { app: app.name } },
         body: {
           name: (item.name as string) || undefined,
+          version: (item.version as string) || undefined,
           firewallAddress: !place || undefined,
           interface: network,
           address: (place && (item.address as string)) || undefined,
@@ -79,7 +88,11 @@ function Install({ app, onClose }: { app: App; onClose: () => void }) {
   const { config } = draft.data;
   const chosen = config.interfaces.find((i) => i.name === network);
   const zoneOf = (name: string) => config.zones.find((z) => z.interfaces.includes(name))?.name;
+  const [newest, ...others] = app.versions;
   const fields: Field[] = [
+    ...(others.length > 0
+      ? [{ key: "version", label: "Version", type: "choice", none: `${newest?.version}, the newest`, options: () => others.map((v) => ({ value: v.version, label: v.version })), help: "Take an earlier one only if you have a reason" } satisfies Field]
+      : []),
     ...app.settings.map((s): Field => ({ key: `setting ${s.name}`, label: s.title, type: s.secret ? "password" : "text", placeholder: s.placeholder, help: s.help })),
     { key: "from", label: "Who may open it", type: "list", only: true, options: names("zones"), help: joins(chosen, app.machine) ? "Zones whose devices reach the app. A policy is added for each. Devices in the network of the app always do" : "Zones whose devices reach the app. A policy is added for each" },
     {
@@ -219,6 +232,8 @@ export function Catalog() {
   const { operate } = useRights();
   const draft = useDraft();
   const catalog = useQuery({ queryKey: ["container-apps"], queryFn: () => take(client.GET("/container-apps")), staleTime: 60000 });
+  const status = useQuery({ queryKey: ["app-catalog"], queryFn: () => take(client.GET("/status/app-catalog")), refetchInterval: 60000 });
+  const refresh = useAction(() => take(client.POST("/container-apps/refresh")));
   const live = useQuery({ queryKey: ["containers"], queryFn: () => take(client.GET("/status/containers")), refetchInterval: 5000 });
   const machines = draft.data?.config.virtualMachines?.filter((m) => m.app) ?? [];
   const running = useQuery({ queryKey: ["virtual-machines"], queryFn: () => take(client.GET("/status/virtual-machines")), refetchInterval: 5000, enabled: machines.length > 0 });
@@ -365,26 +380,47 @@ export function Catalog() {
               ]}
             />
           </div>
+          {status.data && (
+            <div className="mb-4 flex flex-wrap items-center gap-x-3 gap-y-1 text-sm text-soft">
+              <span>
+                Catalogue of {when(status.data.built)}. The firewall fetches a newer one every day.
+                {status.data.checked && !status.data.error && ` Last looked ${when(status.data.checked)}.`}
+              </span>
+              {operate && (
+                <Button disabled={refresh.isPending} onClick={() => refresh.mutate()}>
+                  <RefreshCw size={16} /> Look now
+                </Button>
+              )}
+              {status.data.error && <p className="w-full text-warn">Looking for a newer one did not work: {status.data.error}</p>}
+              {status.data.leftOut.length > 0 && <p className="w-full">These apps need a newer version of the firewall: {status.data.leftOut.join(", ")}</p>}
+            </div>
+          )}
           {catalog.isPending && <p className="text-soft">Loading…</p>}
           <ul className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
             {shown.map((a) => (
               <li key={a.name} className="contents">
                 <Panel className="flex flex-col p-5">
-                  <div className="flex items-start justify-between gap-3">
-                    <h3 className="font-semibold">{a.title}</h3>
+                  <div className="flex items-start gap-3">
+                    <Logo app={a} />
+                    <div className="min-w-0 flex-1">
+                      <h3 className="font-semibold">{a.title}</h3>
+                      <p className="mt-0.5">
+                        <Kind machine={a.machine} />
+                      </p>
+                    </div>
                     <Tag>{a.category}</Tag>
                   </div>
-                  <p className="mt-1">
-                    <Kind machine={a.machine} />
-                  </p>
                   <p className="mt-2 text-sm text-ink-2">{a.about}</p>
                   <p className="mt-2 mb-4 text-xs text-soft">
                     {about(a)} License: {a.license}.
                   </p>
                   {a.problem && <p className="mb-4 text-xs text-warn">Not on this firewall: {a.problem}</p>}
                   <div className="mt-auto flex flex-wrap items-center justify-between gap-3">
-                    <span className="text-sm">
+                    <span className="flex flex-wrap gap-x-3 gap-y-1 text-sm">
                       <Away to={a.website}>Website</Away>
+                      {a.docs && <Away to={a.docs}>Docs</Away>}
+                      {a.code && <Away to={a.code}>Source</Away>}
+                      {a.versions[0]?.notes && <Away to={a.versions[0].notes}>What is new</Away>}
                     </span>
                     {operate && (
                       <Button aria-label={`Install ${a.title}`} disabled={!!a.problem || !draft.data} onClick={() => setChosen(a)}>
