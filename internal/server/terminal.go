@@ -219,7 +219,7 @@ func (t direct) RoundTrip(r *http.Request) (*http.Response, error) {
 		defer func() {
 			if p := recover(); p != nil {
 				if p != http.ErrAbortHandler { //nolint:errorlint // as net/http does
-					slog.Error("a request of a terminal failed", "path", q.URL.Path, "error", p, "stack", string(debug.Stack()))
+					slog.Error("a request of a terminal failed", "error", p, "stack", string(debug.Stack()))
 				}
 				a.WriteHeader(http.StatusInternalServerError)
 				_ = w.CloseWithError(io.ErrUnexpectedEOF)
