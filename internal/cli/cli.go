@@ -603,6 +603,8 @@ func (c *CLI) show(ctx context.Context, ws []string) error {
 		return c.showIps(ctx)
 	case "ai-gateway":
 		return c.showAiGateway(ctx)
+	case "ai-prompt-classes":
+		return c.showAiPromptClasses(ctx)
 	case "ai-usage":
 		return c.showAiUsage(ctx, arg(ws, 1))
 	case "dns-activity":

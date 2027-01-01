@@ -1,5 +1,5 @@
 import { QueryCache, QueryClient, QueryClientProvider, useQueryClient } from "@tanstack/react-query";
-import { type LucideIcon, AppWindow, ArrowLeft, ArrowLeftRight, AtSign, BadgeCheck, Ban, BatteryCharging, Bell, BookA, Box, Boxes, BrainCircuit, Bug, Building2, Cable, CalendarClock, CalendarRange, Cast, ChartNoAxesColumn, ChartPie, Clock, Clock4, Cloud, Container, Cpu, Download, EthernetPort, FileSearch, Funnel, Gauge, ListFilter, Globe, HardDrive, HeartPulse, KeyRound, LayoutDashboard, Layers, Layers2, List, ListChecks, LockOpen, LogOut, Map as MapIcon, MapPinned, Network, OctagonX, Plug, Puzzle, Radar, Radio, Route as RouteIcon, Save, ScanEye, ScrollText, Server, Settings, Shield, ShieldAlert, ShieldCheck, ShieldBan, Smartphone, Sparkles, SquareTerminal, Star, Stethoscope, Store, Tag, Tags, UserCheck, Users as UsersIcon, UsersRound, Waypoints, Wifi, Workflow, Zap } from "lucide-react";
+import { type LucideIcon, AppWindow, ArrowLeft, ArrowLeftRight, AtSign, BadgeCheck, Ban, BatteryCharging, Bell, BookA, Box, Boxes, BrainCircuit, Bug, Building2, Cable, CalendarClock, CalendarRange, Cast, ChartNoAxesColumn, ChartPie, Clock, Clock4, Cloud, Container, Cpu, Download, EthernetPort, FileSearch, Funnel, Gauge, ListFilter, Globe, HardDrive, HeartPulse, KeyRound, LayoutDashboard, Layers, Layers2, List, ListChecks, LockOpen, LogOut, Map as MapIcon, MapPinned, Network, OctagonX, Plug, Puzzle, Radar, Radio, Route as RouteIcon, Save, ScanEye, ScrollText, Server, Settings, Shield, ShieldAlert, ShieldCheck, ShieldBan, Shapes, Smartphone, Split, Sparkles, SquareTerminal, Star, Stethoscope, Store, Tag, Tags, UserCheck, Users as UsersIcon, UsersRound, Waypoints, Wifi, Workflow, Wrench, Zap } from "lucide-react";
 import { type ReactNode, StrictMode, useCallback, useEffect, useState } from "react";
 import { createRoot } from "react-dom/client";
 import { BrowserRouter, Link, Navigate, Route, Routes as Pages, useLocation, useNavigate } from "react-router";
@@ -38,6 +38,7 @@ import { Ips } from "./pages/ips";
 import { Log } from "./pages/log";
 import { Catalog } from "./pages/catalog";
 import { Containers, Modules } from "./pages/modules";
+import { AiClasses, AiRules, AiTools } from "./pages/airules";
 import { Ai, AiModels, AiProfiles, AiProviders, AiUsage } from "./pages/ai";
 import { Company } from "./pages/company";
 import { Actions, Monitors, Schedules } from "./pages/monitoring";
@@ -120,6 +121,9 @@ const menu: { to: string; label: string; icon: LucideIcon; page: ReactNode; grou
   { to: "/ai-providers", label: "Providers", icon: Cloud, page: <AiProviders />, share: true, of: ["aiGateway"], needs: "modules", words: "ai llm api keys anthropic openai gemini openrouter mistral groq deepseek xai ollama vllm accounts" },
   { to: "/ai-models", label: "Models", icon: Box, page: <AiModels />, share: true, of: ["aiGateway"], needs: "modules", words: "ai llm claude gpt gemini llama targets fallback second choice" },
   { to: "/ai-profiles", label: "Who may use it", icon: UserCheck, page: <AiProfiles />, share: true, of: ["aiGateway"], needs: "modules", words: "ai llm profiles budget limits users tokens mask personal data privacy" },
+  { to: "/ai-rules", label: "Routing rules", icon: Split, page: <AiRules />, share: true, of: ["aiGateway"], needs: "modules", words: "ai llm route models by user time length topic cheap local cloud fallback refuse" },
+  { to: "/ai-classes", label: "Prompt classes", icon: Shapes, page: <AiClasses />, share: true, of: ["aiGateway"], needs: "modules", words: "ai llm classifier semantic routing topics kinds of questions code examples" },
+  { to: "/ai-tools", label: "Tool servers", icon: Wrench, page: <AiTools />, share: true, of: ["aiGateway"], needs: "modules", words: "ai llm mcp model context protocol tools agents claude code" },
   { to: "/interfaces", label: "Interfaces", icon: Cable, page: <Interfaces />, group: "Network", words: "ports vlan bridge bond lag pppoe wan lan mtu mac address ipv6 prefix wireguard tunnel link speed wifi wi-fi wlan wireless ssid access point client hotspot" },
   { to: "/zones", label: "Zones", icon: Boxes, page: <Zones />, words: "segments management access ping" },
   { to: "/switches", label: "Switches and Wi-Fi", icon: EthernetPort, page: <Switches />, of: ["controllers"], words: "unifi ubiquiti omada tp-link mikrotik routeros openwrt sonic dell snmp meraki cisco zyxel nebula aruba hpe ruckus controller access points ap vlan ports ssid sdn" },
@@ -164,13 +168,13 @@ const menu: { to: string; label: string; icon: LucideIcon; page: ReactNode; grou
 /** The pages with the dialogs that menus open to add what is not there yet. */
 const makers: Record<Kind, string> = {
   addresses: "/addresses", services: "/services", zones: "/zones", interfaces: "/interfaces", subnets: "/address-plan", vrfs: "/vrfs", users: "/users", groups: "/users",
-  devices: "/devices", tags: "/tags", apps: "/apps", monitors: "/monitors", actions: "/actions", alerts: "/notifications", certificates: "/certificates", timeKeys: "/time", dnsAccounts: "/certificates", serverPools: "/server-pools", timeRanges: "/time-ranges", webFilters: "/web-filters", ruleSets: "/rule-sets", bandwidths: "/shaping", "webFirewall.profiles": "/web-firewall", "sdwan.lines": "/sdwan", "sdwan.qualities": "/sdwan", "aiGateway.providers": "/ai-providers", "aiGateway.models": "/ai-models", "dnsFilter.lists": "/dns-filtering", "dnsFilter.groups": "/dns-groups",
+  devices: "/devices", tags: "/tags", apps: "/apps", monitors: "/monitors", actions: "/actions", alerts: "/notifications", certificates: "/certificates", timeKeys: "/time", dnsAccounts: "/certificates", serverPools: "/server-pools", timeRanges: "/time-ranges", webFilters: "/web-filters", ruleSets: "/rule-sets", bandwidths: "/shaping", "webFirewall.profiles": "/web-firewall", "sdwan.lines": "/sdwan", "sdwan.qualities": "/sdwan", "aiGateway.providers": "/ai-providers", "aiGateway.models": "/ai-models", "aiGateway.profiles": "/ai-profiles", "aiGateway.promptClasses": "/ai-classes", "aiGateway.toolServers": "/ai-tools", "dnsFilter.lists": "/dns-filtering", "dnsFilter.groups": "/dns-groups",
 };
 
 /** The lists whose entries have a dialog of their own that other dialogs can open, by page. */
 const dialogs: Record<string, string> = {
   ...makers,
-  policies: "/policies", standards: "/policies", "securityCheck.accepted": "/security-check", tagging: "/tags", networkTranslations: "/network-translation", routes: "/routes", allocations: "/address-plan", dhcp: "/dhcp", dhcpRelay: "/dhcp", timeSources: "/time", "sdwan.sites": "/sdwan", "aiGateway.profiles": "/ai-profiles", "dnsFilter.rewrites": "/dns", "dnsFilter.upstreams": "/dns", "dnsFilter.forwardZones": "/dns",
+  policies: "/policies", standards: "/policies", "securityCheck.accepted": "/security-check", tagging: "/tags", networkTranslations: "/network-translation", routes: "/routes", allocations: "/address-plan", dhcp: "/dhcp", dhcpRelay: "/dhcp", timeSources: "/time", "sdwan.sites": "/sdwan", "aiGateway.rules": "/ai-rules", "dnsFilter.rewrites": "/dns", "dnsFilter.upstreams": "/dns", "dnsFilter.forwardZones": "/dns",
   shaping: "/shaping", deviceLimits: "/shaping", dynamicDns: "/dynamic-dns", notificationRules: "/notifications", internetLines: "/internet-lines", schedules: "/schedules", containers: "/containers", radiusClients: "/radius", networkAccounts: "/radius", sshServers: "/bastion", controllers: "/switches", backups: "/backups",
 };
 /** The pages of settings that the menu does not name, or that are on several pages. */

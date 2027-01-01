@@ -47,6 +47,8 @@ class Models(Base):
         if not who or "user" in who:
             return self.error(401, "who are you")
         caller = next((c for c in settings["callers"] if c["name"] == who["principal"]), None)
+        if self.path == "/v1/mcp":
+            return self.tools(ask, caller)
         if not caller or "origin" not in who and not any(m in ("*", ask["model"]) for m in caller["models"]):
             return self.error(403, "not allowed")
         if "origin" in who:
@@ -55,7 +57,14 @@ class Models(Base):
         used[:] = [t for t in used if t > time.time() - 60] + [time.time()]
         if len(used) > caller.get("requests_per_min", 1e9):
             return self.error(429, "too many")
-        for t in next(m for m in settings["models"] if m["name"] == ask["model"])["targets"]:
+        m = next(m for m in settings["models"] if m["name"] == ask["model"])
+        for r in m.get("rules", []):
+            if caller["name"] in (r.get("callers") or [caller["name"]]) and len(json.dumps(ask)) / 4 >= r["when"].get("min_prompt_tokens", 0):
+                if "deny" in r:
+                    return self.error(r["deny"]["status"], r["deny"]["message"])
+                m = r
+                break
+        for t in m["targets"]:
             p = next(p for p in settings["providers"] if p["name"] == t["provider"])
             r = urllib.request.Request(p["api_base"] + "/chat/completions", json.dumps({**ask, "model": t["model"]}).encode(),
                                        {"Content-Type": "application/json", "Authorization": "Bearer " + p.get("upstream_api_key", "")})
@@ -65,6 +74,20 @@ class Models(Base):
                 pass
         self.error(502, "nobody answers")
 
+
+    def tools(self, ask, caller):
+        servers = {t["name"]: t for t in settings.get("tool_servers", []) if t["name"] in caller.get("tool_servers", [])}
+        def call(t, method, params):
+            h = {"Content-Type": "application/json", "Authorization": "Bearer " + t.get("upstream_api_key", "")}
+            send = lambda m: urllib.request.urlopen(urllib.request.Request(t["url"], json.dumps({"jsonrpc": "2.0", "id": 1, "method": m, "params": params}).encode(), h), timeout=5)
+            h["Mcp-Session-Id"] = send("initialize").headers["Mcp-Session-Id"]
+            return json.loads(send(method).read())["result"]
+        if ask["method"] == "tools/list":
+            return self.answer(200, {"id": ask["id"], "result": {"tools": [{**x, "name": f"{n}__{x['name']}"} for n, t in servers.items() for x in call(t, "tools/list", {})["tools"]]}})
+        server, _, tool = ask["params"]["name"].partition("__")
+        if server not in servers:
+            return self.answer(200, {"id": ask["id"], "error": {"code": -32602, "message": "no"}})
+        self.answer(200, {"id": ask["id"], "result": call(servers[server], "tools/call", {"name": tool})})
 
     def go_on(self, who, ask):
         if ask["model"] not in who.get("models", [ask["model"]]):

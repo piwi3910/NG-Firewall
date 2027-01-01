@@ -166,6 +166,30 @@ func (e AddressUseKind) Valid() bool {
 	}
 }
 
+// Defines values for AiBalance.
+const (
+	AiBalanceFastest   AiBalance = "fastest"
+	AiBalanceInOrder   AiBalance = "in-order"
+	AiBalanceLeastBusy AiBalance = "least-busy"
+	AiBalanceSpread    AiBalance = "spread"
+)
+
+// Valid indicates whether the value is a known member of the AiBalance enum.
+func (e AiBalance) Valid() bool {
+	switch e {
+	case AiBalanceFastest:
+		return true
+	case AiBalanceInOrder:
+		return true
+	case AiBalanceLeastBusy:
+		return true
+	case AiBalanceSpread:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for AiBudgetPeriod.
 const (
 	AiBudgetPeriodDay   AiBudgetPeriod = "day"
@@ -5814,6 +5838,11 @@ type AddressUse struct {
 // AddressUseKind Where this is known from. Seen is a device on the network that no lease or plan explains
 type AddressUseKind string
 
+// AiBalance Which target answers. In-order takes the first that works. Spread gives each target the same
+// share of the conversations, least-busy takes the one with the fewest requests, and fastest the one that
+// answers soonest. The others stand in for one that fails. Empty means in-order
+type AiBalance string
+
 // AiBudget Most that everybody in this profile may use together. Requests are refused after that until the next period
 type AiBudget struct {
 	// Dollars Most US dollars. Only models with a known price count
@@ -5844,6 +5873,22 @@ type AiBudgetStatus struct {
 	TokensUsed int64  `json:"tokensUsed"`
 }
 
+// AiClassReport defines model for AiClassReport.
+type AiClassReport struct {
+	// Examples How many examples it has
+	Examples int `json:"examples"`
+
+	// Like Another kind that is almost the same
+	Like *string `json:"like,omitempty"`
+	Name string  `json:"name"`
+
+	// Recognized Part of them that the gateway recognizes from the others, from 0 to 1
+	Recognized float32 `json:"recognized"`
+
+	// Trust Part of what it takes for this kind that is of this kind, from 0 to 1
+	Trust float32 `json:"trust"`
+}
+
 // AiGateway One address on this firewall for programs that use AI services, such as Claude Code or your
 // own scripts. The firewall keeps the keys, and profiles say who may use which model and how much
 type AiGateway struct {
@@ -5865,8 +5910,17 @@ type AiGateway struct {
 	// Profiles Who may use which models, and how much. The first match decides; no match is refused
 	Profiles *[]AiProfile `json:"profiles,omitempty"`
 
+	// PromptClasses Kinds of questions that rules can tell apart, each with examples. This needs about 100 MB of memory more
+	PromptClasses *[]AiPromptClass `json:"promptClasses,omitempty"`
+
 	// Providers Services that answer, with your key for each
 	Providers *[]AiProvider `json:"providers,omitempty"`
+
+	// Rules Choose who answers by who asks, when, and what about. The first match decides; without one, the targets of the model answer
+	Rules *[]AiRule `json:"rules,omitempty"`
+
+	// ToolServers Servers with tools for AI programs (MCP). Programs reach them through the gateway, and the firewall keeps the keys
+	ToolServers *[]AiToolServer `json:"toolServers,omitempty"`
 }
 
 // AiGatewayOnFailure What happens to requests that a policy sends here while the gateway does not run. Allow lets them go straight to the service. Empty means allow
@@ -5892,6 +5946,11 @@ type AiGatewayStatus struct {
 
 // AiModel defines model for AiModel.
 type AiModel struct {
+	// Balance Which target answers. In-order takes the first that works. Spread gives each target the same
+	// share of the conversations, least-busy takes the one with the fewest requests, and fastest the one that
+	// answers soonest. The others stand in for one that fails. Empty means in-order
+	Balance *AiBalance `json:"balance,omitempty"`
+
 	// Description Free text
 	Description *string `json:"description,omitempty"`
 
@@ -5939,6 +5998,9 @@ type AiProfile struct {
 	// TokensPerMinute Most tokens in a minute, for all of them together
 	TokensPerMinute *int `json:"tokensPerMinute,omitempty"`
 
+	// Tools Tool servers they may use. Empty means none
+	Tools *[]string `json:"tools,omitempty"`
+
 	// Users Users and groups. Empty means anybody
 	Users *[]string `json:"users,omitempty"`
 
@@ -5950,6 +6012,26 @@ type AiProfile struct {
 
 // AiProfileMask defines model for AiProfile.Mask.
 type AiProfileMask string
+
+// AiPromptClass defines model for AiPromptClass.
+type AiPromptClass struct {
+	// Certainty How clearly a question must be nearer to this kind than to others, in percent. Empty means 10
+	Certainty *int `json:"certainty,omitempty"`
+
+	// Description Free text
+	Description *string `json:"description,omitempty"`
+
+	// Examples Questions of this kind, as people write them. About ten work well
+	Examples *[]string `json:"examples,omitempty"`
+
+	// Name Letters, digits, dash and underscore, starting with a letter
+	Name Name `json:"name"`
+
+	// Uuid What an entry is recognised by, whatever its name is. The firewall gives it out. An entry that
+	// comes back with the same uuid and another name was renamed, and everything that names it follows.
+	// Leave it out for a new entry.
+	Uuid *Uuid `json:"uuid,omitempty"`
+}
 
 // AiProvider defines model for AiProvider.
 type AiProvider struct {
@@ -5976,6 +6058,87 @@ type AiProvider struct {
 
 // AiProviderType The service. Choose other for a server of your own or another service that understands the OpenAI format, such as Ollama or vLLM
 type AiProviderType string
+
+// AiRule defines model for AiRule.
+type AiRule struct {
+	// Balance Which target answers. In-order takes the first that works. Spread gives each target the same
+	// share of the conversations, least-busy takes the one with the fewest requests, and fastest the one that
+	// answers soonest. The others stand in for one that fails. Empty means in-order
+	Balance *AiBalance `json:"balance,omitempty"`
+
+	// BudgetUsed Only after the profile used this much of its budget, in percent
+	BudgetUsed *int `json:"budgetUsed,omitempty"`
+
+	// BusyAt Only while one of the targets has fewer requests than this at the same time. Later rules, or the model, take the rest
+	BusyAt *int `json:"busyAt,omitempty"`
+
+	// Description Free text
+	Description *string `json:"description,omitempty"`
+
+	// Disabled Skip this rule
+	Disabled *bool `json:"disabled,omitempty"`
+
+	// During Time ranges in which this rule holds, one of them. Empty means always
+	During *[]string `json:"during,omitempty"`
+
+	// MaxTokens Only for questions of at most this many tokens, with everything that was said before
+	MaxTokens *int `json:"maxTokens,omitempty"`
+
+	// Message What programs show when it refuses. Empty means a standard text
+	Message *string `json:"message,omitempty"`
+
+	// MinTokens Only for questions of at least this many tokens, with everything that was said before
+	MinTokens *int `json:"minTokens,omitempty"`
+
+	// Models Models that programs ask for. Empty means all
+	Models *[]string `json:"models,omitempty"`
+
+	// Name Letters, digits, dash and underscore, starting with a letter
+	Name Name `json:"name"`
+
+	// Profiles Profiles of who asks. Empty means everybody
+	Profiles *[]string `json:"profiles,omitempty"`
+
+	// PromptClasses What the question is about, one of these. Empty means anything
+	PromptClasses *[]string `json:"promptClasses,omitempty"`
+
+	// Refuse Refuse these questions instead of answering them
+	Refuse *bool `json:"refuse,omitempty"`
+
+	// Targets Who answers, as provider/model, such as ollama/llama3.3
+	Targets *[]string `json:"targets,omitempty"`
+
+	// Uuid What an entry is recognised by, whatever its name is. The firewall gives it out. An entry that
+	// comes back with the same uuid and another name was renamed, and everything that names it follows.
+	// Leave it out for a new entry.
+	Uuid *Uuid `json:"uuid,omitempty"`
+}
+
+// AiToolServer defines model for AiToolServer.
+type AiToolServer struct {
+	// Address Address of the server, such as http://192.168.1.20:8000/mcp
+	Address string `json:"address"`
+
+	// Description Free text. Programs see it
+	Description *string `json:"description,omitempty"`
+
+	// Disabled Offer none of its tools
+	Disabled *bool `json:"disabled,omitempty"`
+
+	// Header Header for the key, if the server wants another one than Authorization with Bearer
+	Header *string `json:"header,omitempty"`
+
+	// Key Key that the server wants. Programs never see it
+	Key *string `json:"key,omitempty"`
+
+	// Name Letters, digits, dash and underscore, starting with a letter
+	Name Name `json:"name"`
+
+	// Uuid What an entry is recognised by, whatever its name is. The firewall gives it out. An entry that
+	// comes back with the same uuid and another name was renamed, and everything that names it follows.
+	// Leave it out for a new entry.
+	Uuid *Uuid `json:"uuid,omitempty"`
+}
 
 // AiUsage defines model for AiUsage.
 type AiUsage struct {
@@ -16499,6 +16662,13 @@ type ClientInterface interface {
 	// Corresponds with GET /status/ai-gateway (the `GetAiGatewayStatus` operationId).
 	GetAiGatewayStatus(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error)
 
+	// GetAiPromptClasses How well the gateway tells the kinds of questions apart
+	//
+	// It sorts each example as if it did not know it. The running configuration must have the kinds.
+	//
+	// Corresponds with GET /status/ai-gateway/prompt-classes (the `GetAiPromptClasses` operationId).
+	GetAiPromptClasses(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error)
+
 	// GetAiProviderModels Models that a server of your own offers
 	//
 	// The running configuration must have the provider. Services on the internet only tell this to who has a key, so it works for servers that need none.
@@ -19470,6 +19640,23 @@ func (c *Client) GetAddressPlan(ctx context.Context, reqEditors ...RequestEditor
 // Corresponds with GET /status/ai-gateway (the `GetAiGatewayStatus` operationId).
 func (c *Client) GetAiGatewayStatus(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	req, err := NewGetAiGatewayStatusRequest(c.Server)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// GetAiPromptClasses How well the gateway tells the kinds of questions apart
+//
+// It sorts each example as if it did not know it. The running configuration must have the kinds.
+//
+// Corresponds with GET /status/ai-gateway/prompt-classes (the `GetAiPromptClasses` operationId).
+func (c *Client) GetAiPromptClasses(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewGetAiPromptClassesRequest(c.Server)
 	if err != nil {
 		return nil, err
 	}
@@ -25075,6 +25262,33 @@ func NewGetAiGatewayStatusRequest(server string) (*http.Request, error) {
 	return req, nil
 }
 
+// NewGetAiPromptClassesRequest constructs an http.Request for the GetAiPromptClasses method
+func NewGetAiPromptClassesRequest(server string) (*http.Request, error) {
+	var err error
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/status/ai-gateway/prompt-classes"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
 // NewGetAiProviderModelsRequest constructs an http.Request for the GetAiProviderModels method
 func NewGetAiProviderModelsRequest(server string, name string) (*http.Request, error) {
 	var err error
@@ -30341,6 +30555,15 @@ type ClientWithResponsesInterface interface {
 	// Corresponds with GET /status/ai-gateway (the `GetAiGatewayStatus` operationId).
 	GetAiGatewayStatusWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*GetAiGatewayStatusResponse, error)
 
+	// GetAiPromptClassesWithResponse How well the gateway tells the kinds of questions apart
+	//
+	// It sorts each example as if it did not know it. The running configuration must have the kinds.
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with GET /status/ai-gateway/prompt-classes (the `GetAiPromptClasses` operationId).
+	GetAiPromptClassesWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*GetAiPromptClassesResponse, error)
+
 	// GetAiProviderModelsWithResponse Models that a server of your own offers
 	//
 	// The running configuration must have the provider. Services on the internet only tell this to who has a key, so it works for servers that need none.
@@ -35313,6 +35536,54 @@ func (r GetAiGatewayStatusResponse) StatusCode() int {
 
 // ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
 func (r GetAiGatewayStatusResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type GetAiPromptClassesResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *[]AiClassReport
+	// JSONDefault the response for an HTTP default `application/json` response
+	JSONDefault *Error
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r GetAiPromptClassesResponse) GetJSON200() *[]AiClassReport {
+	return r.JSON200
+}
+
+// GetJSONDefault returns the response for an HTTP default `application/json` response
+func (r GetAiPromptClassesResponse) GetJSONDefault() *Error {
+	return r.JSONDefault
+}
+
+// GetBody returns the raw response body bytes
+func (r GetAiPromptClassesResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r GetAiPromptClassesResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r GetAiPromptClassesResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r GetAiPromptClassesResponse) ContentType() string {
 	if r.HTTPResponse != nil {
 		return r.HTTPResponse.Header.Get("Content-Type")
 	}
@@ -42437,6 +42708,21 @@ func (c *ClientWithResponses) GetAiGatewayStatusWithResponse(ctx context.Context
 	return ParseGetAiGatewayStatusResponse(rsp)
 }
 
+// GetAiPromptClassesWithResponse How well the gateway tells the kinds of questions apart
+//
+// It sorts each example as if it did not know it. The running configuration must have the kinds.
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with GET /status/ai-gateway/prompt-classes (the `GetAiPromptClasses` operationId).
+func (c *ClientWithResponses) GetAiPromptClassesWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*GetAiPromptClassesResponse, error) {
+	rsp, err := c.GetAiPromptClasses(ctx, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseGetAiPromptClassesResponse(rsp)
+}
+
 // GetAiProviderModelsWithResponse Models that a server of your own offers
 //
 // The running configuration must have the provider. Services on the internet only tell this to who has a key, so it works for servers that need none.
@@ -47075,6 +47361,39 @@ func ParseGetAiGatewayStatusResponse(rsp *http.Response) (*GetAiGatewayStatusRes
 	return response, nil
 }
 
+// ParseGetAiPromptClassesResponse parses an HTTP response from a GetAiPromptClassesWithResponse call
+func ParseGetAiPromptClassesResponse(rsp *http.Response) (*GetAiPromptClassesResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &GetAiPromptClassesResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest []AiClassReport
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSONDefault = &dest
+
+	}
+
+	return response, nil
+}
+
 // ParseGetAiProviderModelsResponse parses an HTTP response from a GetAiProviderModelsWithResponse call
 func ParseGetAiProviderModelsResponse(rsp *http.Response) (*GetAiProviderModelsResponse, error) {
 	bodyBytes, err := io.ReadAll(rsp.Body)
@@ -51089,6 +51408,9 @@ type ServerInterface interface {
 	// GetAiGatewayStatus What the AI gateway does now
 	// (GET /status/ai-gateway)
 	GetAiGatewayStatus(w http.ResponseWriter, r *http.Request)
+	// GetAiPromptClasses How well the gateway tells the kinds of questions apart
+	// (GET /status/ai-gateway/prompt-classes)
+	GetAiPromptClasses(w http.ResponseWriter, r *http.Request)
 	// GetAiProviderModels Models that a server of your own offers
 	// (GET /status/ai-gateway/providers/{name}/models)
 	GetAiProviderModels(w http.ResponseWriter, r *http.Request, name string)
@@ -53304,6 +53626,20 @@ func (siw *ServerInterfaceWrapper) GetAiGatewayStatus(w http.ResponseWriter, r *
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.GetAiGatewayStatus(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// GetAiPromptClasses operation middleware
+func (siw *ServerInterfaceWrapper) GetAiPromptClasses(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetAiPromptClasses(w, r)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -56055,6 +56391,7 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/status/dns-filter/zones/{name}/{action}", wrapper.RunDnsZoneAction)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/status/ai-gateway/usage", wrapper.GetAiUsage)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/status/ai-gateway/providers/{name}/models", wrapper.GetAiProviderModels)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/status/ai-gateway/prompt-classes", wrapper.GetAiPromptClasses)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/status/visitors", wrapper.GetVisitors)
 	m.HandleFunc(http.MethodDelete+" "+options.BaseURL+"/status/visitors/{user}", wrapper.EndVisitor)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/status/ai-gateway", wrapper.GetAiGatewayStatus)
@@ -59262,6 +59599,44 @@ type GetAiGatewayStatusdefaultJSONResponse struct {
 }
 
 func (response GetAiGatewayStatusdefaultJSONResponse) VisitGetAiGatewayStatusResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetAiPromptClassesRequestObject struct {
+}
+
+type GetAiPromptClassesResponseObject interface {
+	VisitGetAiPromptClassesResponse(w http.ResponseWriter) error
+}
+
+type GetAiPromptClasses200JSONResponse []AiClassReport
+
+func (response GetAiPromptClasses200JSONResponse) VisitGetAiPromptClassesResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetAiPromptClassesdefaultJSONResponse struct {
+	Body       Error
+	StatusCode int
+}
+
+func (response GetAiPromptClassesdefaultJSONResponse) VisitGetAiPromptClassesResponse(w http.ResponseWriter) error {
 
 	var buf bytes.Buffer
 	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
@@ -63929,6 +64304,9 @@ type StrictServerInterface interface {
 	// GetAiGatewayStatus What the AI gateway does now
 	// (GET /status/ai-gateway)
 	GetAiGatewayStatus(ctx context.Context, request GetAiGatewayStatusRequestObject) (GetAiGatewayStatusResponseObject, error)
+	// GetAiPromptClasses How well the gateway tells the kinds of questions apart
+	// (GET /status/ai-gateway/prompt-classes)
+	GetAiPromptClasses(ctx context.Context, request GetAiPromptClassesRequestObject) (GetAiPromptClassesResponseObject, error)
 	// GetAiProviderModels Models that a server of your own offers
 	// (GET /status/ai-gateway/providers/{name}/models)
 	GetAiProviderModels(ctx context.Context, request GetAiProviderModelsRequestObject) (GetAiProviderModelsResponseObject, error)
@@ -66597,6 +66975,30 @@ func (sh *strictHandler) GetAiGatewayStatus(w http.ResponseWriter, r *http.Reque
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(GetAiGatewayStatusResponseObject); ok {
 		if err := validResponse.VisitGetAiGatewayStatusResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// GetAiPromptClasses operation middleware
+func (sh *strictHandler) GetAiPromptClasses(w http.ResponseWriter, r *http.Request) {
+	var request GetAiPromptClassesRequestObject
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.GetAiPromptClasses(ctx, request.(GetAiPromptClassesRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "GetAiPromptClasses")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(GetAiPromptClassesResponseObject); ok {
+		if err := validResponse.VisitGetAiPromptClassesResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {

@@ -520,6 +520,7 @@ export const inDoc = {
   },
   "ai-gateway": {
     "/status/ai-gateway": { enabled: true, working: true, screens: true, settled: true },
+    "/status/ai-gateway/prompt-classes": [{ name: "code", examples: 2, recognized: 1, trust: 1 }, { name: "everyday", examples: 2, recognized: 1, trust: 1 }],
     "/status/ai-gateway/usage": () => {
       const of = (rows) => rows.map(([key, requests, inputTokens, outputTokens, dollars]) => ({ key, requests, inputTokens, outputTokens, dollars }));
       return {

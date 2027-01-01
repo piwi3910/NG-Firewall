@@ -37,7 +37,7 @@ var spans = map[api.HistoryRange]struct {
 const micros = 1e6 // parts of a dollar, which the gateway counts in
 
 // ask is call for somebody who looks at a page.
-func (m *Manager) ask(ctx context.Context, path string, out any) error {
+func (m *Manager) ask(ctx context.Context, method, path string, out any) error {
 	m.mu.Lock()
 	on, s := m.config != nil, m.secrets
 	m.mu.Unlock()
@@ -47,7 +47,7 @@ func (m *Manager) ask(ctx context.Context, path string, out any) error {
 	if s.Caller == "" {
 		return ErrStarting
 	}
-	err := m.call(ctx, s, http.MethodGet, path, nil, out)
+	err := m.call(ctx, s, method, path, nil, out)
 	var no *refusal
 	if err != nil && ctx.Err() == nil && !errors.As(err, &no) {
 		return ErrStarting
@@ -87,7 +87,7 @@ func (m *Manager) Usage(ctx context.Context, r api.HistoryRange) (api.AiUsage, e
 		Unpriced     int64     `json:"unpriced_requests"`
 		Milliseconds *float64  `json:"p50_ms"`
 	}
-	if err := m.ask(ctx, "/admin/timeseries?"+with("bucket", strconv.Itoa(span.step)), &points); err != nil {
+	if err := m.ask(ctx, http.MethodGet, "/admin/timeseries?"+with("bucket", strconv.Itoa(span.step)), &points); err != nil {
 		return out, err
 	}
 	out.From, out.StepSeconds = since, span.step
@@ -126,7 +126,7 @@ func (m *Manager) Usage(ctx context.Context, r api.HistoryRange) (api.AiUsage, e
 			Output   int64   `json:"completion_tokens"`
 			Cost     int64   `json:"cost_micros"`
 		}
-		err := m.ask(ctx, "/admin/usage?"+with("group_by", what), &rows)
+		err := m.ask(ctx, http.MethodGet, "/admin/usage?"+with("group_by", what), &rows)
 		l := []api.AiUsed{}
 		for _, x := range rows {
 			l = append(l, api.AiUsed{Key: model.Str(x.Key), Requests: x.Requests, InputTokens: x.Input, OutputTokens: x.Output, Dollars: float64(x.Cost) / micros})
@@ -147,7 +147,7 @@ func (m *Manager) Usage(ctx context.Context, r api.HistoryRange) (api.AiUsage, e
 		CostUsed   int64     `json:"cost_used_micros"`
 		Since      time.Time `json:"window_start"`
 	}
-	if err := m.ask(ctx, "/admin/budgets", &budgets); err != nil {
+	if err := m.ask(ctx, http.MethodGet, "/admin/budgets", &budgets); err != nil {
 		return out, err
 	}
 	for _, b := range budgets {
@@ -167,7 +167,7 @@ func (m *Manager) Models(ctx context.Context, provider string) ([]string, error)
 		ID   string `json:"id"`
 		Name string `json:"name"`
 	}
-	if err := m.ask(ctx, "/admin/providers", &providers); err != nil {
+	if err := m.ask(ctx, http.MethodGet, "/admin/providers", &providers); err != nil {
 		return nil, err
 	}
 	for _, p := range providers {
@@ -179,7 +179,7 @@ func (m *Manager) Models(ctx context.Context, provider string) ([]string, error)
 				Name string `json:"upstream_model"`
 			} `json:"models"`
 		}
-		if err := m.ask(ctx, "/admin/providers/"+url.PathEscape(p.ID)+"/available-models", &offered); err != nil {
+		if err := m.ask(ctx, http.MethodGet, "/admin/providers/"+url.PathEscape(p.ID)+"/available-models", &offered); err != nil {
 			return nil, err
 		}
 		out := []string{}
@@ -190,4 +190,44 @@ func (m *Manager) Models(ctx context.Context, provider string) ([]string, error)
 		return slices.Compact(out), nil
 	}
 	return nil, ErrUnknown
+}
+
+// Classes says how well the gateway tells kinds of questions apart.
+func (m *Manager) Classes(ctx context.Context) ([]api.AiClassReport, error) {
+	c := m.running()
+	if c == nil {
+		return nil, ErrOff
+	}
+	out := []api.AiClassReport{}
+	if g, _ := model.AiGateway(*c); len(model.Items(g.PromptClasses)) == 0 {
+		return out, nil
+	}
+	var said struct {
+		Note    string `json:"note"`
+		Classes []struct {
+			Name      string  `json:"class"`
+			Examples  int     `json:"examples"`
+			Precision float32 `json:"precision"`
+			Recall    float32 `json:"recall"`
+			Collides  bool    `json:"collides"`
+			Nearest   [][]any `json:"nearest"`
+		} `json:"classes"`
+	}
+	if err := m.ask(ctx, http.MethodPost, "/admin/prompt-classes/evaluate", &said); err != nil {
+		return nil, err
+	}
+	if len(said.Classes) == 0 && said.Note != "" {
+		// It starts again with the part for this after the first one was added.
+		return nil, ErrStarting
+	}
+	for _, x := range said.Classes {
+		r := api.AiClassReport{Name: x.Name, Examples: x.Examples, Recognized: x.Recall, Trust: x.Precision}
+		if x.Collides && len(x.Nearest) > 0 && len(x.Nearest[0]) > 0 {
+			if s, ok := x.Nearest[0][0].(string); ok {
+				r.Like = &s
+			}
+		}
+		out = append(out, r)
+	}
+	return out, nil
 }

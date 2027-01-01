@@ -4860,11 +4860,18 @@ class H(http.server.BaseHTTPRequestHandler):
     def do_GET(self): self.reply({"object": "list", "data": [{"id": "small-1"}]})
     def do_POST(self):
         ask = json.loads(self.rfile.read(int(self.headers["Content-Length"])))
+        if "jsonrpc" in ask: return self.tool(ask)
         text = json.dumps({"key": self.headers.get("Authorization"), "others": [k for k in self.headers if k.lower().startswith("x-fastllm") or k.lower() in ("cookie", "x-api-key")], "model": ask["model"], "asked": ask["messages"][0]["content"]})
         self.reply({"id": "1", "object": "chat.completion", "created": 1, "model": ask["model"], "choices": [{"index": 0, "finish_reason": "stop", "message": {"role": "assistant", "content": text}}], "usage": {"prompt_tokens": 3, "completion_tokens": 4, "total_tokens": 7}})
-    def reply(self, x):
+    def do_DELETE(self): self.reply({})
+    def tool(self, ask):
+        # It wants a session first, as many real ones do.
+        if ask["method"] != "initialize" and self.headers.get("Mcp-Session-Id") != "s1": return self.reply({"error": "no session"}, 400)
+        self.reply({"jsonrpc": "2.0", "id": ask.get("id"), "result": {"protocolVersion": "2025-06-18", "tools": [{"name": "look", "inputSchema": {"type": "object"}}],
+                    "content": [{"type": "text", "text": self.headers.get("Authorization")}]}})
+    def reply(self, x, code=200):
         b = json.dumps(x).encode()
-        self.send_response(200); self.send_header("Content-Type", "application/json"); self.send_header("Content-Length", str(len(b))); self.end_headers(); self.wfile.write(b)
+        self.send_response(code); self.send_header("Mcp-Session-Id", "s1"); self.send_header("Content-Type", "application/json"); self.send_header("Content-Length", str(len(b))); self.end_headers(); self.wfile.write(b)
 http.server.ThreadingHTTPServer(("203.0.113.1", 8066), H).serve_forever()
 """
     running = [spawn([sys.executable, "-c", code], "wan", "ai-service")]
@@ -4913,6 +4920,26 @@ http.server.ThreadingHTTPServer(("203.0.113.1", 8066), H).serve_forever()
             u = api("GET", "/status/ai-gateway/usage?range=hour")
             return u["total"]["requests"] >= 2 and u["total"]["inputTokens"] > 0 and {"ann", "guests"} <= {x["key"] for x in u["profiles"]}
         wait(counted, "the usage", 90)
+        # Rules choose who answers, and programs get tools at the same address.
+        def more(c):
+            c["timeRanges"] = (c.get("timeRanges") or []) + [{"name": "all-week", "periods": [{"name": "all"}]}]
+            g = c["aiGateway"]
+            g["toolServers"] = [{"name": "tickets", "address": "http://203.0.113.1:8066/mcp", "key": "tool-key"}]
+            g["profiles"][0]["tools"] = ["tickets"]
+            g["rules"] = [{"name": "long", "profiles": ["ann"], "minTokens": 300, "targets": ["dead/long-1", "far/long-1"]},
+                          {"name": "closed", "models": ["big"], "during": ["all-week"], "refuse": True, "message": "Not this week"}]
+        commit(more)
+        wait(lambda: ask("big")[0] == 403, "the rule that refuses", 15)
+        assert "Not this week" in json.dumps(ask("big")[1])
+        asked = lambda text: json.loads(ask("small", text=text)[1]["choices"][0]["message"]["content"])["model"]
+        assert asked("hi") == "small-1" and asked("word " * 500) == "long-1", "a long question went to the wrong model"
+        def tool(method, params, ns="lan", at="192.168.1.1"):
+            r = sh(f"""curl -s --max-time 20 http://{at}:4000/v1/mcp -H 'Content-Type: application/json' -d '{json.dumps({"jsonrpc": "2.0", "id": 1, "method": method, "params": params})}'""", ns)
+            return json.loads(r.stdout)
+        assert [t["name"] for t in tool("tools/list", {})["result"]["tools"]] == ["tickets__look"]
+        assert tool("tools/call", {"name": "tickets__look"})["result"]["content"][0]["text"] == "Bearer tool-key"
+        assert tool("tools/list", {}, "guest", "192.168.20.1")["result"]["tools"] == [], "a guest sees the tools of others"
+        assert "result" not in tool("tools/call", {"name": "tickets__look"}, "guest", "192.168.20.1")
         # A profile can keep personal data from the service.
         commit(lambda c: c["aiGateway"]["profiles"][0].update(mask=["emails", "cards"]))
         said = lambda: json.loads(ask("small", text="mail ann@example.com or 4111 1111 1111 1111, not 4111 1111 1111 1112")[1]["choices"][0]["message"]["content"])["asked"]
@@ -4932,6 +4959,7 @@ http.server.ThreadingHTTPServer(("203.0.113.1", 8066), H).serve_forever()
     finally:
         def undo(c):
             c["aiGateway"] = None
+            c["timeRanges"] = [r for r in c.get("timeRanges") or [] if r["name"] != "all-week"]
             c["users"] = [u for u in c["users"] if u["name"] != "ann"]
             c["devices"] = [d for d in c["devices"] if d["name"] != "laptop"]
             c["addresses"] = [a for a in c["addresses"] if a["name"] != "guest-net"]
