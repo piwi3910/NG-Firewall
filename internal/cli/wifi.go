@@ -92,7 +92,11 @@ func (c *CLI) showWifi(ctx context.Context, ws []string) error {
 					fmt.Fprintf(w, "Client in a bridge\t%s\n", map[bool]string{true: "yes, when the access point has 4-address mode", false: "no"}[*x.FourAddress])
 				}
 				fmt.Fprintf(w, "Networks at a time\t%d as an access point\n", model.Int(x.MaxNetworks))
-				fmt.Fprintf(w, "Radio rules of\t%s\n", model.Str(x.Country))
+				country := model.Str(x.Country)
+				if country == "00" {
+					country = "no country yet, so only what is allowed everywhere"
+				}
+				fmt.Fprintf(w, "Radio rules of\t%s\n", country)
 			}
 			for _, b := range x.Bands {
 				var use []string
@@ -101,8 +105,14 @@ func (c *CLI) showWifi(ctx context.Context, ws []string) error {
 						use = append(use, strconv.Itoa(ch.Number))
 					}
 				}
-				if len(use) == 0 {
+				switch {
+				case len(use) > 0:
+				case !b.AccessPoint:
 					use = []string{"none, only as a client"}
+				case model.Str(x.Country) == "00":
+					use = []string{"set a country first"}
+				default:
+					use = []string{"none in this country"}
 				}
 				fmt.Fprintf(w, "%s GHz\tup to %d MHz wide, for an access point: %s\n", b.Band, b.Width, strings.Join(use, " "))
 			}

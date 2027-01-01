@@ -168,7 +168,7 @@ export function WifiPanels() {
                   const free = b.accessPoint ? b.channels.filter((x) => x.accessPoint).length : 0;
                   return (
                     <p key={b.band}>
-                      {b.band} GHz: {free ? `${free} channels, up to ${b.width} MHz wide` : <span className="text-soft">only as a client</span>}
+                      {b.band} GHz: {free ? `${free} channels, up to ${b.width} MHz wide` : <span className="text-soft">{!b.accessPoint ? "only as a client" : c.country === "00" ? "choose a country first" : "not in this country"}</span>}
                     </p>
                   );
                 })}

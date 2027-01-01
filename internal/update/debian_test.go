@@ -1,6 +1,9 @@
 package update
 
 import (
+	"errors"
+	"os"
+	"path/filepath"
 	"slices"
 	"testing"
 	"time"
@@ -84,5 +87,26 @@ func TestModuleManifest(t *testing.T) {
 	}
 	if good.suits("1.0.0") != nil || good.suits("1.0.1") == nil {
 		t.Error("it is for one version")
+	}
+}
+
+func TestLastPackage(t *testing.T) {
+	dir := t.TempDir()
+	if got := lastPackage(dir); !got.IsZero() {
+		t.Errorf("without packages: %v", got)
+	}
+	day := time.Date(2027, 1, 1, 3, 13, 0, 0, time.UTC)
+	for name, at := range map[string]time.Time{
+		"zstd.list": day, "locales.list": day.AddDate(0, -1, 0),
+		// Our own packages say nothing about Debian, and neither do other files.
+		"ngfw.list": day.AddDate(0, 0, 1), "ngfw-ips.list": day.AddDate(0, 0, 1), "zstd.md5sums": day.AddDate(0, 0, 1),
+	} {
+		f := filepath.Join(dir, name)
+		if err := errors.Join(os.WriteFile(f, nil, 0o600), os.Chtimes(f, at, at)); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if got := lastPackage(dir); !got.Equal(day) {
+		t.Errorf("got %v, want %v", got, day)
 	}
 }
