@@ -2820,6 +2820,21 @@ def t_antivirus():
         assert s["found"] == s["stopped"] >= 9, s
         assert not any(reaches(ns, a, p, timeout=1) for ns, a in (("lan", "192.168.1.1"), ("wan", "203.0.113.2")) for p in (28015, 28018)), "the proxy is open to everyone"
 
+        # The same for devices that use the proxy, also inside a tunnel.
+        commit(lambda c: c.update(proxy={"enabled": True, "from": ["inside"]}))
+        os.makedirs(f"{tmp}/root/run/ngfw-forward", exist_ok=True)
+        mine.append(spawn([f"{bins}/ngfw-forward", "-config", f"{settings}/forward.json", "-socket", f"{tmp}/root/run/ngfw-forward/control.sock"], "fw", "forward"))
+        wait(lambda: api("GET", "/status/proxy")["running"], "the proxy for devices", 30)
+        for how in ("-x http://192.168.1.1:3128", "-x socks5://192.168.1.1:1080"):
+            for tls in (False, True):
+                where = f"--cacert {ours} --connect-to site.test:443:{seven}:443 https://site.test" if tls else f"http://{seven}:8081"
+                out = lambda name: sh(f"curl -s -m 30 {how} -w ' %{{http_code}}' {where}/{name}", "lan", check=False).stdout
+                assert out("good") == "good 200", (how, tls, out("good"))
+                assert "Test.Eicar" in (got := out("bad")) and got.endswith(" 403"), (how, tls, got[:300])
+        assert log()[0]["source"] == "192.168.1.10" and log()[0].get("policy") == "scan", log()[0]
+        commit(lambda c: c.update(proxy=None))
+        mine.pop().terminate()
+
         # Only writing it down.
         commit(lambda c: next(p for p in c["policies"] if p["name"] == "scan").update(antivirus="detect", tls=None, webFilter=None))
         assert get("bad.zip")[1] == z.getvalue()
@@ -3040,6 +3055,141 @@ def t_apps():
     commit(h)
     p.terminate()
     assert say(eight, netflix) == "ok"
+
+
+def t_proxy():
+    "the proxy serves web, SOCKS and FTP clients under the same policies as without it, for chosen zones only"
+    before = api("GET", "/config/running")
+    d, seven, eight, six = tempfile.mkdtemp(dir=tmp), "198.51.100.7", "198.51.100.8", "2001:db8:1::1"
+    web = ("import http.server,socket\nclass H(http.server.BaseHTTPRequestHandler):\n def do_GET(self):\n  b=(self.client_address[0].replace('::ffff:','')+' '+self.headers['Host']+' '+self.path).encode()\n"
+           "  self.send_response(200); self.send_header('Content-Length',str(len(b))); self.end_headers(); self.wfile.write(b)\n def log_message(*a): pass\n"
+           "class S(http.server.ThreadingHTTPServer): address_family=socket.AF_INET6; request_queue_size=128\nS(('::',8081),H).serve_forever()\n")
+    ftp = ("import socket,socketserver\nclass H(socketserver.StreamRequestHandler):\n def handle(self):\n  say=lambda t: self.wfile.write(t.encode()+b'\\r\\n')\n  say('220 hi'); me=self.client_address[0]; l=None\n"
+           "  for x in self.rfile:\n   v,_,a=x.decode().strip().partition(' ')\n   if v=='USER': say('331 x')\n   elif v=='PASS': say('230 in')\n"
+           "   elif v=='EPSV': l=socket.create_server(('::',0),family=socket.AF_INET6,dualstack_ipv6=True); l.settimeout(5); say('229 x (|||%d|)'%l.getsockname()[1])\n"
+           "   elif v in('RETR','STOR','LIST','NLST'):\n    say('150 go')\n    try: c,_=l.accept()\n    except OSError: say('425 none'); continue\n"
+           "    if v=='STOR':\n     n=0\n     while b:=c.recv(65536): n+=len(b)\n     print('stored',n,flush=True)\n    else: c.sendall(('file '+a+' for '+me.replace('::ffff:','')).encode()*(20000 if a=='big' else 1))\n    c.close(); say('226 done')\n"
+           "   elif v=='QUIT': say('221 bye'); return\n   else: say('200 ok')\n"
+           "class S(socketserver.ThreadingTCPServer): address_family=socket.AF_INET6; allow_reuse_address=True; daemon_threads=True\nS(('::',21),H).serve_forever()\n")
+    mine = [spawn([sys.executable, "-c", web], "wan", "proxied-web"), spawn([sys.executable, "-c", web], "guest", "proxied-guest"), spawn([sys.executable, "-c", ftp], "wan", "proxied-ftp")]
+    wait(lambda: reaches("fw", seven, 8081) and reaches("fw", seven, 21), "the servers", 30)
+    def f(c):
+        c["proxy"] = {"enabled": True, "from": ["inside"], "announce": True, "blockSites": ["bad.test"], "blockFiles": ["exe"], "tag": "proxied"}
+        c["tags"] = (c.get("tags") or []) + [{"name": "proxied", "number": 77}]
+        c["dns"]["hosts"] += [{"name": "web.test", "address": seven}, {"name": "bad.test", "address": seven}, {"name": "eight.test", "address": eight}, {"name": "casino.test", "address": seven}]
+        c["addresses"] += [{"name": "p-eight", "type": "static", "values": [eight]}]
+        c["webFilters"] = [{"name": "kids", "block": ["casino.test"]}]
+        c["policies"][:0] = [{"name": "p-no-eight", "from": "inside", "to": "outside", "destinations": ["p-eight"], "action": "deny", "log": True},
+                             {"name": "p-web", "from": "inside", "to": "outside", "action": "allow", "webFilter": "kids", "log": True}]
+    def curl(url, proxy="http://192.168.1.1:3128", ns="lan", more=""):
+        r = sh(f"curl -s -m 10 -x {proxy} {more} -w ' %{{http_code}}' '{url}'", ns, check=False)
+        return r.stdout.strip() if r.returncode == 0 else f"curl {r.returncode} {r.stdout}".strip()
+    log = lambda q: api("GET", "/events?kind=policy&limit=300&search=" + q)
+    gen = f"{tmp}/root/etc/ngfw/generated"
+    def proxy():
+        os.makedirs(f"{tmp}/root/run/ngfw-forward", exist_ok=True)
+        p = spawn([f"{bins}/ngfw-forward", "-config", f"{gen}/forward.json", "-socket", f"{tmp}/root/run/ngfw-forward/control.sock"], "fw", "forward")
+        mine.append(p)
+        wait(lambda: api("GET", "/status/proxy")["running"], "the proxy", 30)
+        return p
+    try:
+        commit(f)
+        p = proxy()
+        mine.append(spawn(["dnsmasq", "-k", "-C", "/dev/null", "-R", "-h", "--log-queries", "--log-facility=-", "--address=/web.test/bad.test/casino.test/" + seven, f"--address=/eight.test/{eight}"], "fw", "proxied-names"))
+        mine.append(spawn([f"{bins}/ngfw-apps", "-apps", f"{gen}/apps.json", "-web-filters", f"{gen}/web-filters.json", "-lists", d, "-socket", f"{tmp}/root/run/ngfw-apps/control.sock"], "fw", "ngfw-apps"))
+        wait(lambda: len(sh("cat /proc/net/netfilter/nfnetlink_queue", "fw").stdout.splitlines()) == 3, "the classifier")
+
+        # Every protocol, by address and by name, as the device and not as the firewall.
+        got = curl(f"http://{seven}:8081/a")
+        assert got == f"203.0.113.2 {seven}:8081 /a 200", got
+        for how, more in [("http://192.168.1.1:3128", ""), ("http://192.168.1.1:3128", "-p"), ("socks5h://192.168.1.1:1080", ""), ("socks4a://192.168.1.1:1080", "")]:
+            got = curl("http://web.test:8081/b", how, more=more)
+            assert got == "203.0.113.2 web.test:8081 /b 200", (how, more, got)
+        assert curl(f"http://{seven}:8081/c", "socks5://192.168.1.1:1080").endswith("/c 200")
+        got = curl(f"http://[{six}]:8081/d", "http://[2001:db8:2::1]:3128")
+        assert got.startswith("2001:db8:2::10 "), got
+        got = curl(f"http://[{six}]:8081/d")
+        assert got.startswith("2001:db8:2::10 "), f"from IPv4 to IPv6: {got}"
+        e = wait(lambda: next((e for e in log("policy:p-web") if e.get("destination") == seven and e.get("destinationPort") == 8081), None), "the log entry")
+        assert e["source"] == "192.168.1.10" and e["action"] == "allow", e
+        assert "192.168.1.10" in open(f"{tmp}/proxied-names.log").read(), "names are not asked for the device"
+        assert any(int(m) & 0xfff == 77 for m in re.findall(r"mark=(\d+)", sh(f"conntrack -L -p tcp --dst {seven}", "fw").stdout)), "no tag"
+        # Many at once, next to direct ones.
+        r = sh("sh -c 'for i in $(seq 60); do curl -s -m 20 -x http://192.168.1.1:3128 http://198.51.100.7:8081/$i & curl -s -m 20 http://198.51.100.7:8081/$i & done | grep -o 203.0.113.2 | wc -l'", "lan", timeout=60).stdout.strip()
+        assert r == "120", f"{r} of 120 answers"
+
+        # The same policies, web filters and users as without the proxy.
+        for how in ("http://192.168.1.1:3128", "socks5h://192.168.1.1:1080"):
+            assert "203.0.113.2" not in curl("http://eight.test:8081/", how), "a policy does not count"
+            assert "203.0.113.2" not in curl("http://casino.test:8081/", how), "a web filter does not count"
+        wait(lambda: log("policy:p-no-eight"), "the refusal in the log")
+        assert curl("http://bad.test:8081/").endswith(" 403") and curl("http://web.test:8081/x.exe").endswith(" 403")
+        wait(lambda: api("GET", "/events?kind=system&search=bad.test"), "the refusal of the proxy in the log")
+        assert sh("curl -s -m 5 http://192.168.1.1:3128/wpad.dat", "lan").stdout.count("PROXY 192.168.1.1:3128") == 1
+
+        # FTP, with files both ways.
+        use = ("import ftplib,io,sys\nf=ftplib.FTP(); f.connect('192.168.1.1',2121,10); f.login('me@%s','x')\n"
+               "def get(n):\n o=[]; f.retrbinary('RETR '+n,o.append); return b''.join(o)\n" % seven)
+        ask = lambda code: sh(f"{sys.executable} -c " + shlex.quote(use + code), "lan", check=False, timeout=60)
+        r = ask("print(get('a.txt').decode(), len(get('big')))\nf.storbinary('STOR up',io.BytesIO(b'y'*300000))\nf.set_pasv(False); print(get('b.txt').decode())\ntry: get('c.exe')\nexcept ftplib.error_perm: print('no')")
+        assert r.stdout == f"file a.txt for 203.0.113.2 {20000 * len('file big for 203.0.113.2')}\nfile b.txt for 203.0.113.2\nno\n", r.stdout + r.stderr
+        assert "stored 300000" in open(f"{tmp}/proxied-ftp.log").read()
+        got = curl(f"ftp://{seven}/x.txt")
+        assert got == "file x.txt for 203.0.113.2 200", got
+
+        # Nobody else can use it, and it opens no way to the firewall or into other zones.
+        assert not reaches("wan", "203.0.113.2", 3128) and not reaches("guest", "192.168.20.1", 3128) and not reaches("wan", "203.0.113.2", 28020) and not reaches("lan", "192.168.1.1", 28020)
+        for to in ("127.0.0.1:443", "[::1]:443", "198.19.0.1", "localhost", "169.254.1.1"):
+            assert not curl(f"http://{to}/").endswith(" 200"), to
+        assert "curl" in curl("http://192.168.20.10:8081/", "socks5://192.168.1.1:1080"), "a way into the guest zone"
+        def both(c):
+            c["proxy"]["from"] = ["inside", "guest"]
+        commit(both)
+        p.terminate(); p.wait(10)
+        p = proxy()
+        got = curl(f"http://{seven}/", "socks5://192.168.20.1:1080", "guest", "--http0.9")
+        assert "203.0.113.2" in got, got
+        for to in (f"{seven}:8081", "192.168.1.10:80", "192.168.1.1:443", "192.168.20.1:443"):
+            got = curl(f"http://{to}/", "socks5://192.168.20.1:1080", "guest", "--http0.9")
+            assert got.startswith("curl"), f"a guest got to {to}: {got}"
+        assert curl("http://web.test:8081/").endswith(" 200"), "the first zone does not work any more"
+
+        # A device with a user, and then people who sign in.
+        mac = json.loads(sh("ip -j link show trunk", "lan").stdout)[0]["address"]
+        def people(c):
+            c["users"] += [{"name": "kid"}, {"name": "ann", "password": "correct horse battery"}]
+            c["devices"].append({"name": "tablet", "user": "kid", "macs": [mac]})
+            c["policies"].insert(0, {"name": "p-bedtime", "from": "inside", "to": "outside", "users": ["kid"], "action": "deny", "log": True})
+        commit(people)
+        assert "203.0.113.2" not in curl("http://web.test:8081/"), "the device is not known by its hardware address"
+        def signin(c):
+            c["proxy"]["signIn"] = True
+            c["devices"] = [x for x in c["devices"] if x["name"] != "tablet"]
+            c["policies"][0] = {"name": "p-ann", "from": "inside", "to": "outside", "users": ["ann"], "action": "allow", "log": True}
+            c["policies"].insert(1, {"name": "p-rest", "from": "inside", "to": "outside", "action": "deny"})
+        commit(signin)
+        p.send_signal(signal.SIGHUP)
+        wait(lambda: curl("http://web.test:8081/").endswith(" 407"), "the question for a password")
+        assert curl("http://web.test:8081/", more="-U ann:wrong").endswith(" 407")
+        assert "curl" in curl("http://web.test:8081/", "socks5h://192.168.1.1:1080")
+        got = curl("http://web.test:8081/", more="-U 'ann:correct horse battery'")
+        assert got.startswith("203.0.113.2"), got
+        assert curl("http://web.test:8081/", "socks5h://192.168.1.1:1080", more="-U 'ann:correct horse battery'").startswith("203.0.113.2")
+        e = wait(lambda: next(iter(log("policy:p-ann")), None), "the entry of the person")
+        assert e.get("user") == "ann", e
+        s = api("GET", "/status/proxy")
+        assert s["running"] and s["refused"] == 0 and any(x.get("user") == "ann" and x["address"] == "192.168.1.10" for x in s["clients"]), s
+
+        # Off, nothing is left.
+        commit(lambda c: c["proxy"].update(enabled=False))
+        p.terminate(); p.wait(10)
+        assert not os.path.exists(f"{gen}/forward.json")
+        left = sh("nft list ruleset", "fw").stdout + sh("ip rule", "fw").stdout + sh("ip -6 rule", "fw").stdout + sh("ip link", "fw").stdout
+        assert "proxy-" not in left and "proxy_" not in left and "5313" not in left, "something is left"
+    finally:
+        for x in mine: x.kill()
+        def back(c): c.clear(); c.update(before)
+        commit(back)
 
 
 def t_web_filter():

@@ -64,6 +64,7 @@ nav:
       - Web filter: web-filter.md
       - Intrusion prevention: intrusion-prevention.md
       - Malware scanning: malware-scanning.md
+      - Proxy for devices: proxy.md
       - SSL inspection: decryption.md
       - Company accounts only: company-accounts.md
       - Threat blocking: threat-blocking.md

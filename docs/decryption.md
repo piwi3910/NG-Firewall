@@ -15,8 +15,7 @@ closer, and each policy has its own:
 
 Start with checking certificates. It breaks next to nothing, and needs no work on devices.
 
-An explicit proxy, which each device has to be set to use, is not part of the firewall.
-Traffic is inspected on its way instead.
+Traffic is inspected on its way, so devices need no settings for it. It works the same for devices that use the [proxy](proxy.md).
 
 ## Check certificates only
 

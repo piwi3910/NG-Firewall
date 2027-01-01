@@ -548,8 +548,9 @@ func (v *checker) policyRoutes() {
 	}
 }
 
-// MaxPaths is how many ways out fit in the packet mark.
-const MaxPaths = 127
+// MaxPaths is how many ways out fit in the packet mark. The last number means
+// that a packet is an answer for the proxy of devices.
+const MaxPaths = 126
 
 func (v *checker) between(path []string, n *int, low, high int) {
 	if n != nil && (*n < low || *n > high) {

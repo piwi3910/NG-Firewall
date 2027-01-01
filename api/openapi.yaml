@@ -2731,6 +2731,18 @@ paths:
             application/json:
               schema: { $ref: '#/components/schemas/AntivirusStatus' }
         default: { $ref: '#/components/responses/Error' }
+  /status/proxy:
+    get:
+      operationId: getProxyStatus
+      tags: [status]
+      summary: Who uses the proxy for web, FTP and SOCKS
+      responses:
+        '200':
+          description: Answer
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ProxyServerStatus' }
+        default: { $ref: '#/components/responses/Error' }
   /status/decryption/learned:
     delete:
       operationId: forgetRefusals
@@ -5202,6 +5214,7 @@ components:
         dnsFilter: { $ref: '#/components/schemas/DnsFilter' }
         aiGateway: { $ref: '#/components/schemas/AiGateway' }
         companyAccounts: { $ref: '#/components/schemas/CompanyAccounts' }
+        proxy: { $ref: '#/components/schemas/ProxyServer' }
         decryption: { $ref: '#/components/schemas/Decryption' }
         guestAccess: { $ref: '#/components/schemas/GuestAccess' }
         threatBlocking: { $ref: '#/components/schemas/ThreatBlocking' }
@@ -5663,6 +5676,82 @@ components:
           default: allow
           x-cli-name: on-failure
           description: 'What happens to requests that a policy sends here while the gateway does not run. Allow lets them go straight to the service. Empty means allow'
+    ProxyServer:
+      type: object
+      description: |
+        A proxy that devices are set to use, for web pages, FTP and everything that speaks SOCKS.
+        Connections through it meet the same policies as direct ones, with their web filters, apps,
+        inspection and users, as if the device had made them itself
+      properties:
+        enabled: { type: boolean, description: Run the proxy }
+        from:
+          type: array
+          x-ref: [zones]
+          description: Zones whose devices may use the proxy. Never one where the internet comes in
+          items: { type: string }
+        sources:
+          type: array
+          x-cli-name: source
+          x-ref: [addresses]
+          description: Address objects that may use the proxy. Empty means every device in those zones
+          items: { type: string }
+        protocols:
+          type: array
+          x-cli-name: protocol
+          description: 'What the proxy answers to. Http is for web pages, also encrypted ones. Empty means all three'
+          items: { $ref: '#/components/schemas/ProxyProtocol' }
+        httpPort: { type: integer, minimum: 1024, maximum: 65535, x-cli-name: http-port, description: Port for web browsers and programs. Empty means 3128 }
+        socksPort: { type: integer, minimum: 1024, maximum: 65535, x-cli-name: socks-port, description: 'Port for SOCKS, version 4 and 5. Empty means 1080' }
+        ftpPort: { type: integer, minimum: 1024, maximum: 65535, x-cli-name: ftp-port, description: Port for FTP programs. Empty means 2121 }
+        signIn: { type: boolean, x-cli-name: sign-in, description: 'Ask for a name and password. Policies for users then know who uses the device' }
+        announce: { type: boolean, description: 'Tell devices where the proxy is, with a script at /proxy.pac and with DHCP. Only devices that look for a proxy by themselves follow it' }
+        tag: { type: string, x-ref: [tags], description: 'Tag for connections through the proxy, so that policies can tell them from direct ones' }
+        blockSites:
+          type: array
+          x-cli-name: block-site
+          description: 'Sites that the proxy refuses to everybody. example.com includes every name below it, example.com/games only that part, and */ads/ a part of all sites. Parts only work without encryption'
+          items: { type: string }
+        blockFiles:
+          type: array
+          x-cli-name: block-file
+          description: 'Endings of files that the proxy does not fetch, such as exe. Works for FTP and for web pages without encryption'
+          items: { type: string }
+        ftpReadOnly: { type: boolean, x-cli-name: ftp-read-only, description: Let people only read files with FTP }
+    ProxyProtocol:
+      type: string
+      enum: [http, socks, ftp]
+    ProxyServerStatus:
+      type: object
+      required: [active, running, protocols, refused, failed, clients]
+      properties:
+        active: { type: boolean, description: The configuration asks for the proxy }
+        running: { type: boolean, description: The proxy answers }
+        protocols:
+          type: array
+          items: { $ref: '#/components/schemas/ProxyProtocolStatus' }
+        refused: { type: integer, format: int64, description: Requests that the settings of the proxy refused }
+        failed: { type: integer, format: int64, description: Servers that a policy refused or that did not answer }
+        clients:
+          type: array
+          description: Devices that used the proxy in the last hour, the latest first
+          items: { $ref: '#/components/schemas/ProxyClient' }
+    ProxyProtocolStatus:
+      type: object
+      required: [protocol, port, open, total]
+      properties:
+        protocol: { $ref: '#/components/schemas/ProxyProtocol' }
+        port: { type: integer }
+        open: { type: integer, description: Connections from devices now }
+        total: { type: integer, format: int64, description: Connections since the proxy started }
+    ProxyClient:
+      type: object
+      required: [address, open, total, seen]
+      properties:
+        address: { type: string }
+        user: { type: string, description: Who signed in there }
+        open: { type: integer }
+        total: { type: integer, format: int64 }
+        seen: { type: string, format: date-time }
     CompanyAccounts:
       type: object
       x-cli-name: company-accounts

@@ -36,6 +36,7 @@ import (
 	"github.com/piwi3910/NG-Firewall/internal/dnsfilter"
 	"github.com/piwi3910/NG-Firewall/internal/engine"
 	"github.com/piwi3910/NG-Firewall/internal/events"
+	"github.com/piwi3910/NG-Firewall/internal/forward"
 	"github.com/piwi3910/NG-Firewall/internal/guests"
 	hw "github.com/piwi3910/NG-Firewall/internal/hardware"
 	"github.com/piwi3910/NG-Firewall/internal/ips"
@@ -135,6 +136,8 @@ type Server struct {
 	Clock *clocks.Manager
 	// Decryption knows the authority and the proxy that decrypts.
 	Decryption *decrypt.Manager
+	// Forward knows the proxy that devices can be set to use.
+	Forward *forward.Manager
 	// Scanner is the engine that looks for malware.
 	Scanner   *malware.Engine
 	telemetry *telemetry.Manager

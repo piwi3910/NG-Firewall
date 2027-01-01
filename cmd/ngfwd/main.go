@@ -41,6 +41,7 @@ import (
 	"github.com/piwi3910/NG-Firewall/internal/dnsfilter"
 	"github.com/piwi3910/NG-Firewall/internal/engine"
 	"github.com/piwi3910/NG-Firewall/internal/events"
+	"github.com/piwi3910/NG-Firewall/internal/forward"
 	"github.com/piwi3910/NG-Firewall/internal/guests"
 	"github.com/piwi3910/NG-Firewall/internal/hardware"
 	"github.com/piwi3910/NG-Firewall/internal/history"
@@ -175,6 +176,7 @@ func run(o options, sys *system.System, first func() model.Config) error {
 	mon := monitor.New(sys.Services)
 	wan := sdwan.New(sys.Services || sys.Tunnels)
 	fast := accelerate.NewManager(sys.Root + render.AccelerateSocket)
+	proxy := forward.NewManager(sys.Root + render.ForwardSocket)
 	wan.Accelerated, wan.Moved = fast.Ready, fast.Moved
 	cen := central.New(o.state, version)
 	clu := cluster.New(o.state, o.run, version, certDir)
@@ -218,7 +220,7 @@ func run(o options, sys *system.System, first func() model.Config) error {
 		sys.Restarting = server.CountUntilRestart(usage)
 	}
 	var err error
-	e, err = engine.Open(o.state, sys, first, usage, mon, wan, certificates, mods, signatures, ssh, decryption, web, filter, ai, names, sites, cen, clu, tele, helper, updates, guest, visit, isolated, trap, fast, shell, words)
+	e, err = engine.Open(o.state, sys, first, usage, mon, wan, certificates, mods, signatures, ssh, decryption, web, filter, ai, names, sites, cen, clu, tele, helper, updates, guest, visit, isolated, trap, fast, proxy, shell, words)
 	if err != nil {
 		return err
 	}
@@ -328,6 +330,7 @@ func run(o options, sys *system.System, first func() model.Config) error {
 	s.UseFilter(filter)
 	s.AiGateway = ai
 	s.UseGuests(guest)
+	s.UseProxy(proxy)
 	s.UseVisitors(visit)
 	s.UseQuarantine(isolated)
 	isolated.Leads = clu.Leads
@@ -463,6 +466,7 @@ func run(o options, sys *system.System, first func() model.Config) error {
 	go helper.Run(ctx)
 	go wan.Run(ctx)
 	go fast.Run(ctx)
+	go proxy.Run(ctx)
 	go mon.Run(ctx, e.Objects(), e.RoutesChanged)
 	go ssh.Tidy(ctx)
 	go updates.Run(ctx)

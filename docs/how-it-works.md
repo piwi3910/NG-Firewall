@@ -12,6 +12,7 @@
 | App catalogue | `internal/catalog`, `test/apps` |
 | SD-WAN: measuring lines and choosing between them | `internal/sdwan` |
 | Acceleration of connections between sites | `internal/accelerate`, `cmd/ngfw-accelerate` |
+| Proxy that devices can be set to use | `internal/forward`, `cmd/ngfw-forward` |
 | Signatures of intrusion prevention | `internal/ips` |
 | DNS filter: its settings, screens and health | `internal/dnsfilter` |
 | Malware scanning | `internal/malware`, in the proxy of SSL inspection |
