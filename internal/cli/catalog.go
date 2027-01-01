@@ -12,7 +12,7 @@ import (
 	"github.com/piwi3910/NG-Firewall/internal/conf"
 )
 
-const appUsage = "use: app install <app> [name <name>] [interface <bridge>] [address <address>] [from <zone>]... [set <setting>=<value>]... [accept-terms], app update <name>, or app remove <name>"
+const appUsage = "use: app install <app> [name <name>] [firewall-address | interface <interface>] [address <address>] [from <zone>]... [set <setting>=<value>]... [accept-terms], app update <name>, or app remove <name>"
 
 var appCommands = []command{
 	{word: "install", help: "Add an app to the draft. See: show app-catalog", args: installArgs},
@@ -46,7 +46,7 @@ func installArgs(c *CLI, ws []string) []Option {
 		var out []Option
 		list, _ := c.tree()[section].([]any)
 		for _, e := range list {
-			if m := e.(conf.Tree); section != "interfaces" || m["type"] == "bridge" {
+			if m := e.(conf.Tree); section != "interfaces" || m["mode"] != "none" {
 				out = append(out, Option{fmt.Sprint(m["name"]), ""})
 			}
 		}
@@ -60,7 +60,7 @@ func installArgs(c *CLI, ws []string) []Option {
 	case "name":
 		return []Option{{"<name>", "Name of the container"}}
 	case "address":
-		return []Option{{"<address>", "Free address in the network of the bridge"}}
+		return []Option{{"<address>", "Free address in the network of the interface"}}
 	case "set":
 		l, _ := c.catalog(context.Background())
 		var out []Option
@@ -75,7 +75,8 @@ func installArgs(c *CLI, ws []string) []Option {
 	}
 	return []Option{
 		{"name", "Name of the container. Without it, the name of the app"},
-		{"interface", "Bridge that connects it. Without it, a network of its own for apps"},
+		{"firewall-address", "Open it at the addresses of the firewall, which forwards the ports of the app"},
+		{"interface", "Give it an address in the network of this interface. Without it, a network of its own for apps"},
 		{"address", "Address of the app. Without it, a free one"},
 		{"from", "Zone whose devices may open it. Can be repeated"},
 		{"set", "Setting that the app asks for. Can be repeated"},
@@ -215,13 +216,18 @@ func (c *CLI) app(ctx context.Context, ws []string) error {
 	var from []string
 	var settings []api.ContainerSetting
 	for i := 2; i < len(ws); i++ {
-		k, err := conf.Pick(ws[i], []string{"name", "interface", "address", "from", "set", "accept-terms"})
+		k, err := conf.Pick(ws[i], []string{"name", "firewall-address", "interface", "address", "from", "set", "accept-terms"})
 		if err != nil {
 			return errors.New(appUsage)
 		}
 		if k == "accept-terms" {
 			yes := true
 			q.AcceptTerms = &yes
+			continue
+		}
+		if k == "firewall-address" {
+			yes := true
+			q.FirewallAddress = &yes
 			continue
 		}
 		i++

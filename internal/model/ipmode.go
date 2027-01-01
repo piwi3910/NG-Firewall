@@ -72,6 +72,17 @@ func addressKinds(i api.Interface) (four, six bool) {
 	return
 }
 
+// more reports whether i gets its IPv4 address with DHCP and all its fixed ones
+// only stand next to that one. They have /32, so that they bring no network.
+func more(i api.Interface) bool {
+	return i.Mode == api.InterfaceModeDhcp && !slices.ContainsFunc(List(i.Addresses), func(a string) bool {
+		p, err := netip.ParsePrefix(a)
+		return err == nil && p.Addr().Is4() && p.Bits() < 32
+	})
+}
+
+const needsStatic = "IPv4 addresses need the mode static. With dhcp there can only be more of them, with /32"
+
 // addressing checks the two modes of i against its addresses.
 func (v *checker) addressing(i api.Interface) {
 	p := func(f string) []string { return at("interfaces", i.Name, f) }
@@ -82,9 +93,9 @@ func (v *checker) addressing(i api.Interface) {
 		v.add(p("mode"), "%q is not a mode", i.Mode)
 	}
 	if !SetsIPv6(i) {
-		if i.Mode != api.InterfaceModeStatic && four {
-			v.add(p("addresses"), "Addresses need the mode static")
-		} else if i.Mode != api.InterfaceModeStatic && len(List(i.Addresses)) > 0 {
+		if i.Mode != api.InterfaceModeStatic && four && !more(i) {
+			v.add(p("addresses"), needsStatic)
+		} else if i.Mode != api.InterfaceModeStatic && len(List(i.Addresses)) > 0 && (six || !four) {
 			v.add(p("addresses"), "Set how the interface gets its IPv6 address (ipv6-mode), such as static")
 		} else if i.Mode == api.InterfaceModeStatic && len(List(i.Addresses)) == 0 && !DialsUp(i.Type) && Str(i.PrefixFrom) == "" {
 			v.add(p("addresses"), "Add an address, or set the mode to dhcp or none")
@@ -94,8 +105,8 @@ func (v *checker) addressing(i api.Interface) {
 	if i.Mode == api.InterfaceModeStatic && !four && !DialsUp(i.Type) {
 		v.add(p("addresses"), "Add an IPv4 address, or set the mode for IPv4 to dhcp or none")
 	}
-	if i.Mode != api.InterfaceModeStatic && four {
-		v.add(p("addresses"), "IPv4 addresses need the mode static")
+	if i.Mode != api.InterfaceModeStatic && four && !more(i) {
+		v.add(p("addresses"), needsStatic)
 	}
 	m := *i.Ipv6Mode
 	switch m {

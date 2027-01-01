@@ -418,6 +418,12 @@ func TestDailyLimitByDefault(t *testing.T) {
 			t.Errorf("%q has the limit %v", url, set.DailyTokens)
 		}
 	}
+	for _, url := range []string{"http://10.0.0.1:4000/v1", "http://10.0.0.1:04000/v1"} {
+		c := model.Config{Assistant: &api.Assistant{Url: &url}, AiGateway: &api.AiGateway{Enabled: model.Ptr(true)}}
+		if model.Assistant(c).DailyTokens == nil {
+			t.Errorf("the AI gateway of the firewall at %s has no limit", url)
+		}
+	}
 	m, _, _ := open(t, nil, "Fine.")
 	m.set.DailyTokens = nil
 	m.spend(50_000_000)

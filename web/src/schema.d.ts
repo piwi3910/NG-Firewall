@@ -5134,11 +5134,17 @@ export interface components {
         InstallRequest: {
             /** @description Name of the container. Empty means the name of the app */
             name?: string;
-            /** @description Bridge that connects it. Empty makes a new network for apps, or uses the one made before */
+            /** @description Open it at the addresses that the firewall has already. The app stays in its own network, and the firewall forwards its ports from the zones in from */
+            firewallAddress?: boolean;
+            /**
+             * @description Interface whose network it gets an address in. A bridge with a fixed address connects the app
+             *     itself. On any other interface the firewall has the address and forwards the ports of the app,
+             *     which stays in the network for apps. Empty makes a new network for apps, or uses the one made before
+             */
             interface?: string;
-            /** @description Address of the app. Empty means a free one */
+            /** @description Address of the app. Empty means a free one, which the firewall only knows where it has a fixed address itself */
             address?: string;
-            /** @description Zones whose devices may open it. A policy is added for each */
+            /** @description Zones whose devices may open it. A policy is added for each. Empty means the zone of the interface where the firewall forwards */
             from?: string[];
             settings?: components["schemas"]["ContainerSetting"][];
             /** @description The person accepts the terms that the app lists */
@@ -6515,7 +6521,7 @@ export interface components {
              * @enum {string}
              */
             ipv6Mode?: "auto" | "slaac" | "dhcpv6" | "static" | "prefix" | "link-local" | "off";
-            /** @description IPv4 or IPv6 address with prefix length, such as 192.168.1.1/24, or the name of a subnet or allocation of the address plan */
+            /** @description IPv4 or IPv6 address with prefix length, such as 192.168.1.1/24, or the name of a subnet or allocation of the address plan. With the mode dhcp, more IPv4 addresses can stand next to the one of the server, with /32 */
             addresses?: string[];
             mobile?: components["schemas"]["MobileSettings"];
             wifi?: components["schemas"]["WifiSettings"];

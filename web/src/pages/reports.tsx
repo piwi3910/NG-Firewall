@@ -143,7 +143,7 @@ export function Reports() {
       <>
         <PageHead title="Reports" about="Websites, apps and devices on your network. Each firewall keeps its own records." />
         {toggleReports}
-        <Settings />
+        <ReportSettings />
       </>
     );
   return (
@@ -162,7 +162,7 @@ export function Reports() {
       </div>
       {(!on || extra === "settings") && toggleReports}
       {extra === "settings" ? (
-        <Settings />
+        <ReportSettings />
       ) : extra === "advice" ? (
         <Suggestions range={range} onRule={operate ? setRule : undefined} />
       ) : (
@@ -406,7 +406,7 @@ const settings: Field[] = [
   { key: "every", label: "How often", type: "choice", none: "Every week, on Monday", options: () => [{ value: "day", label: "Every day" }, { value: "month", label: "Every month, on the first" }], show: (i) => !!i.email },
 ];
 
-function Settings() {
+export function ReportSettings() {
   const draft = useDraft();
   const { operate } = useRights();
   const test = useAction(() => take(client.POST("/tools/report-test")));
