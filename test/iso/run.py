@@ -833,7 +833,8 @@ def base_os(con, token):
 
 
 def real_modules(con, token):
-    """Updates of modules as firewalls get them, while the modules work."""
+    """Updates of modules as firewalls get them, while the modules work. Returns
+    the configuration with the modules on, from before the updates."""
     def on(c):
         c["policies"][0]["ips"] = "block"
         c["ips"] = {"enabled": True}
@@ -841,6 +842,7 @@ def real_modules(con, token):
         c["aiGateway"] = AI_GATEWAY
     service = ai_service()
     change(token, on)
+    before = config(token)
     states = lambda: {m["name"]: m["state"] for m in api("GET", "/status/modules", token=token)}
     running = lambda: all(states().get(n) == "running" for n in ("platform", "ips", "dns-filter", "ai-gateway"))
     answer = lambda: "small Bearer real-key [email 1]" in ask_ai()
@@ -856,6 +858,7 @@ def real_modules(con, token):
         assert running() and part(token, x["module"])["version"] == x["program"], (states(), part(token, x["module"]))
         wait("an answer of the AI gateway", answer, 120)
     service.kill()
+    return before
 
 
 def updates(con, token):
@@ -1117,7 +1120,7 @@ def upgrade(con, token, vm):
         one_module(con, token)
         token = base_os(con, token)
     if args.modules:
-        real_modules(con, token)
+        before = real_modules(con, token)
 
     off(vm, con)
     os.remove(W("vars.fd"))
