@@ -190,6 +190,8 @@ type Surroundings struct {
 	Machine
 	// Seen reports whether a device uses an address.
 	Seen func(netip.Addr) bool
+	// Own is the IPv4 address that an interface of the firewall got from a server.
+	Own func(iface string) netip.Addr
 	// HasData reports whether a container of that name left data behind.
 	HasData func(name string) bool
 }
@@ -235,12 +237,19 @@ func Install(c *model.Config, a App, r api.InstallRequest, s Surroundings) (Inst
 			out.Notes = append(out.Notes, "It goes on with the data that an earlier container "+n+" left on this firewall.")
 		}
 	}
-	iface := model.Str(r.Interface)
+	front, err := newFront(*c, a, r, s)
+	if err != nil {
+		return out, err
+	}
+	iface, want := model.Str(r.Interface), model.Str(r.Address)
+	if front != nil {
+		iface, want = "", ""
+	}
 	if iface == "" {
 		iface = network(c)
 	}
 	zone := zoneOf(*c, iface)
-	free, err := addresses(model.Effective(*c), iface, model.Str(r.Address), len(a.Parts), s.Seen)
+	free, err := addresses(model.Effective(*c), iface, want, len(a.Parts), s.Seen)
 	if err != nil {
 		return out, err
 	}
@@ -270,7 +279,7 @@ func Install(c *model.Config, a App, r api.InstallRequest, s Surroundings) (Inst
 		}
 		var env []api.ContainerSetting
 		for _, k := range slices.Sorted(maps.Keys(p.Environment)) {
-			if v := fill(p.Environment[k], values); v != "" {
+			if v := front.fill(a, p.Environment[k], values); v != "" {
 				env = append(env, api.ContainerSetting{Name: k, Value: v})
 			}
 		}
@@ -280,7 +289,7 @@ func Install(c *model.Config, a App, r api.InstallRequest, s Surroundings) (Inst
 		list = append(list, x)
 	}
 	c.Containers = &list
-	if err := open(c, a, name, free[0], zone, model.List(r.From)); err != nil {
+	if err := open(c, a, name, free[0], zone, model.List(r.From), front); err != nil {
 		return out, err
 	}
 	switch i := slices.IndexFunc(c.Zones, func(z api.Zone) bool { return z.Name == zone }); {
@@ -289,7 +298,18 @@ func Install(c *model.Config, a App, r api.InstallRequest, s Surroundings) (Inst
 	case !slices.Contains(model.List(c.Zones[i].Access), api.ZoneAccessDns):
 		out.Notes = append(out.Notes, "The app cannot look up names, because the zone "+zone+" has no access to DNS of the firewall.")
 	}
-	out.Name, out.Address, out.Web = name, values["address"], fill(a.Web, values)
+	out.Name, out.Address, out.Web = name, values["address"], front.fill(a, a.Web, values)
+	if front != nil {
+		if front.note != "" {
+			out.Notes = append(out.Notes, front.note)
+		}
+		if at, _, _ := strings.Cut(front.host, ":"); at != "" {
+			out.Address = at
+			out.Notes = append(out.Notes, "Devices only know it as "+at+". Wherever the app or a device asks for the address of the app, enter that one.")
+		} else {
+			out.Web = ""
+		}
+	}
 	if a.After != "" {
 		out.Notes = append(out.Notes, a.After)
 	}
@@ -377,7 +397,7 @@ func zoneOf(c model.Config, iface string) string {
 func networks(i api.Interface) []netip.Prefix {
 	var out []netip.Prefix
 	for _, s := range model.List(i.Addresses) {
-		if p, err := netip.ParsePrefix(s); err == nil && p.Addr().Is4() {
+		if p, err := netip.ParsePrefix(s); err == nil && p.Addr().Is4() && p.Bits() < 32 {
 			out = append(out, p)
 		}
 	}
@@ -390,11 +410,22 @@ func addresses(c model.Config, iface, want string, n int, seen func(netip.Addr) 
 	if !ok || i.Type != api.InterfaceTypeBridge {
 		return nil, fmt.Errorf("%q is not a bridge", iface)
 	}
-	nets := networks(i)
+	return free(c, i, want, n, seen)
+}
+
+// free finds addresses in the network of i that nothing uses.
+func free(c model.Config, i api.Interface, want string, n int, seen func(netip.Addr) bool) ([]netip.Addr, error) {
+	nets, iface := networks(i), i.Name
 	if len(nets) == 0 {
-		return nil, fmt.Errorf("the bridge %s has no fixed IPv4 address", iface)
+		return nil, fmt.Errorf("%s has no fixed IPv4 address", iface)
 	}
+	// More addresses of the firewall, such as those of other apps.
 	used := map[netip.Addr]bool{}
+	for _, s := range model.List(i.Addresses) {
+		if p, err := netip.ParsePrefix(s); err == nil {
+			used[p.Addr()] = true
+		}
+	}
 	for _, x := range model.Containers(c) {
 		if a, err := netip.ParseAddr(x.Address); err == nil {
 			used[a] = true
@@ -425,6 +456,9 @@ func addresses(c model.Config, iface, want string, n int, seen func(netip.Addr) 
 		}
 		if used[a] {
 			return nil, fmt.Errorf("%s is already in use", a)
+		}
+		if slices.ContainsFunc(pools, func(l pool) bool { return !a.Less(l.from) && !l.to.Less(a) }) {
+			return nil, fmt.Errorf("the DHCP server hands out %s. Choose an address outside its range", a)
 		}
 		out, used[a] = append(out, a), true
 	}
@@ -522,8 +556,12 @@ func freeNetwork(c model.Config) netip.Prefix {
 	return netip.MustParsePrefix("172.31.250.1/24")
 }
 
-// open lets zones reach the ports of the app.
-func open(c *model.Config, a App, name string, to netip.Addr, zone string, from []string) error {
+// open lets zones reach the ports of the app, at the address of the app or at
+// front.
+func open(c *model.Config, a App, name string, to netip.Addr, zone string, from []string, front *front) error {
+	if front != nil {
+		from = front.from
+	}
 	from = slices.DeleteFunc(slices.Clone(from), func(z string) bool { return z == zone })
 	if len(from) == 0 {
 		return nil
@@ -546,6 +584,14 @@ func open(c *model.Config, a App, name string, to netip.Addr, zone string, from 
 			services = append(services, n)
 		}
 	}
+	destinations, sendTo := &[]string{name}, (*api.SendTo)(nil)
+	if front != nil {
+		if front.port != 0 {
+			n := len(c.Services) - 1
+			c.Services[n].Ports = &[]string{strconv.Itoa(front.port)}
+		}
+		sendTo, destinations = front.place(c, a, name)
+	}
 	for i, z := range from {
 		if slices.Contains(from[:i], z) {
 			continue
@@ -553,7 +599,7 @@ func open(c *model.Config, a App, name string, to netip.Addr, zone string, from 
 		if !slices.ContainsFunc(c.Zones, func(x api.Zone) bool { return x.Name == z }) {
 			return fmt.Errorf("there is no zone %q", z)
 		}
-		p := api.Policy{Name: z + "-to-" + name, From: z, To: zone, Action: api.PolicyActionAllow, Destinations: &[]string{name}, Services: model.Ptr(slices.Clone(services))}
+		p := api.Policy{Name: z + "-to-" + name, From: z, To: zone, Action: api.PolicyActionAllow, Destinations: destinations, SendTo: sendTo, Services: model.Ptr(slices.Clone(services))}
 		if slices.ContainsFunc(c.Policies, func(x api.Policy) bool { return x.Name == p.Name }) {
 			return fmt.Errorf("there is already a policy %s", p.Name)
 		}
@@ -564,6 +610,14 @@ func open(c *model.Config, a App, name string, to netip.Addr, zone string, from 
 		})
 		if at < 0 {
 			at = len(c.Policies)
+		}
+		if front != nil && front.extra.IsValid() {
+			// Before what is forwarded from all addresses, which takes this one too.
+			if all := slices.IndexFunc(c.Policies, func(x api.Policy) bool {
+				return x.From == z && x.SendTo != nil && len(model.List(x.Destinations)) == 0
+			}); all >= 0 {
+				at = min(at, all)
+			}
 		}
 		c.Policies = slices.Insert(c.Policies, at, p)
 	}
@@ -657,7 +711,7 @@ func Remove(c *model.Config, name string) error {
 	address := list[slices.IndexFunc(list, func(x api.Container) bool { return x.Name == name })].Address
 	c.Containers = model.Ptr(slices.DeleteFunc(slices.Clone(list), func(x api.Container) bool { _, ok := ps[x.Name]; return ok }))
 	c.Policies = slices.DeleteFunc(slices.Clone(c.Policies), func(p api.Policy) bool {
-		return p.Name == p.From+"-to-"+name && slices.Equal(model.List(p.Destinations), []string{name})
+		return p.Name == p.From+"-to-"+name && (slices.Equal(model.List(p.Destinations), []string{name}) || p.SendTo != nil && model.Str(p.SendTo.Address) == name)
 	})
 	// Something that is still used shows as a new problem when it is gone.
 	try := func(change func(*model.Config)) {
@@ -667,6 +721,7 @@ func Remove(c *model.Config, name string) error {
 			*c = next
 		}
 	}
+	try(func(n *model.Config) { takeFront(n, name) })
 	try(func(n *model.Config) {
 		n.Addresses = slices.DeleteFunc(slices.Clone(n.Addresses), func(x api.Address) bool {
 			return x.Name == name && slices.Equal(model.List(x.Values), []string{address})
@@ -681,8 +736,9 @@ func Remove(c *model.Config, name string) error {
 }
 
 // Describe adds to the state of the main container of an app where to open it, and
-// whether the catalogue has a newer version. c has its secrets.
-func Describe(s *api.ContainerStatus, x api.Container, c model.Config) {
+// whether the catalogue has a newer version. c is the effective configuration with its
+// secrets, and live tells the address that an interface got from a server.
+func Describe(s *api.ContainerStatus, x api.Container, c model.Config, live func(iface string) netip.Addr) {
 	s.App = x.App
 	a, ps, err := parts(c, x.Name)
 	if err != nil || a.Name == "" {
@@ -701,7 +757,14 @@ func Describe(s *api.ContainerStatus, x api.Container, c model.Config) {
 			}
 		}
 	}
-	if w := fill(a.Web, values); strings.HasPrefix(w, "http://") || strings.HasPrefix(w, "https://") {
+	web := a.Web
+	if host, moved := forwardedAt(c, a, x, live); host != "" {
+		values["address"] = host
+		if moved {
+			web = strings.ReplaceAll(web, "{address}:"+onlyPort(a), "{address}")
+		}
+	}
+	if w := fill(web, values); strings.HasPrefix(w, "http://") || strings.HasPrefix(w, "https://") {
 		s.Web = &w
 	}
 	for _, y := range model.Containers(c) {

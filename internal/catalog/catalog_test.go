@@ -154,7 +154,7 @@ func TestUpdate(t *testing.T) {
 	now := x.Image
 	x.Image = "docker.io/binwiederhier/ntfy:v2.9.0"
 	var s api.ContainerStatus
-	if Describe(&s, *x, c); s.Newer == nil || *s.Web != "http://"+x.Address {
+	if Describe(&s, *x, c, nil); s.Newer == nil || *s.Web != "http://"+x.Address {
 		t.Errorf("%+v", s)
 	}
 	if err := Update(&c, "ntfy"); err != nil || (*c.Containers)[0].Image != now {
@@ -175,7 +175,21 @@ func TestInstallRefuses(t *testing.T) {
 		"another password": func(_ *model.Config, _ *api.InstallRequest, s *Surroundings) {
 			s.HasData = func(n string) bool { return n == "unifi-db" }
 		},
-		"is not a bridge":     func(_ *model.Config, r *api.InstallRequest, _ *Surroundings) { r.Interface = model.Ptr("eth1") },
+		"no interface \"eth9\"":  func(_ *model.Config, r *api.InstallRequest, _ *Surroundings) { r.Interface = model.Ptr("eth9") },
+		"from a router":          func(_ *model.Config, r *api.InstallRequest, _ *Surroundings) { r.Interface = model.Ptr("eth0") },
+		"zones that may open it": func(_ *model.Config, r *api.InstallRequest, _ *Surroundings) { r.FirewallAddress = model.Ptr(true) },
+		"not both": func(_ *model.Config, r *api.InstallRequest, _ *Surroundings) {
+			r.FirewallAddress, r.Interface, r.From = model.Ptr(true), model.Ptr("eth1"), &[]string{"inside"}
+		},
+		"DHCP server hands out": func(_ *model.Config, r *api.InstallRequest, _ *Surroundings) {
+			r.Interface, r.Address = model.Ptr("eth1"), model.Ptr("192.168.1.150")
+		},
+		"already in use": func(_ *model.Config, r *api.InstallRequest, _ *Surroundings) {
+			r.Interface, r.Address = model.Ptr("eth1"), model.Ptr("192.168.1.1")
+		},
+		"cannot be used": func(_ *model.Config, r *api.InstallRequest, _ *Surroundings) {
+			r.Interface, r.Address = model.Ptr("eth1"), model.Ptr("192.168.9.9")
+		},
 		"no zone \"nowhere\"": func(_ *model.Config, r *api.InstallRequest, _ *Surroundings) { r.From = &[]string{"nowhere"} },
 		"cannot be the name":  func(_ *model.Config, r *api.InstallRequest, _ *Surroundings) { r.Name = model.Ptr("Wi Fi") },
 		"no setting": func(_ *model.Config, r *api.InstallRequest, _ *Surroundings) {
@@ -227,5 +241,117 @@ func TestNewPolicyComesBeforeOneThatStopsAll(t *testing.T) {
 	}
 	if got := strings.Join(names, " "); !strings.HasSuffix(got, "not-ssh inside-to-librespeed nothing") {
 		t.Error(got)
+	}
+}
+
+func forwards(c model.Config) []string {
+	var out []string
+	for _, d := range model.Effective(c).DestinationNat {
+		ports, _ := model.ForwardPorts(model.Effective(c), d)
+		out = append(out, d.From+" "+model.Str(d.Address)+" "+string(d.Protocol)+" "+strings.Join(ports, ",")+" > "+d.Target+" "+model.Str(d.TargetPort))
+	}
+	return out
+}
+
+func webOf(c model.Config, name string, live func(string) netip.Addr) string {
+	e := model.Effective(c)
+	var s api.ContainerStatus
+	for _, x := range model.Containers(e) {
+		if x.Name == name {
+			Describe(&s, x, e, live)
+		}
+	}
+	return model.Str(s.Web)
+}
+
+func TestAtTheAddressOfTheFirewall(t *testing.T) {
+	c := engine.FirstConfig([]string{"eth0", "eth1"})
+	mustInstall(t, &c, "librespeed", api.InstallRequest{})
+	before := model.Clone(c)
+	here := api.InstallRequest{FirewallAddress: model.Ptr(true), From: &[]string{"inside"}, AcceptTerms: model.Ptr(true)}
+	out := mustInstall(t, &c, "unifi", here)
+	app := model.Containers(c)[1].Address
+	if out.Web != "https://192.168.1.1:8443" || out.Address != "192.168.1.1" || webOf(c, "unifi", nil) != out.Web {
+		t.Errorf("%+v, %s", out, webOf(c, "unifi", nil))
+	}
+	if got := forwards(c); !slices.Equal(got, []string{"inside  tcp 8443,8080,6789,8843,8880 > " + app + " ", "inside  udp 3478,10001 > " + app + " "}) {
+		t.Errorf("%q", got)
+	}
+	// The next one with a port that is taken gets another.
+	ntfy := mustInstall(t, &c, "ntfy", here)
+	again := here
+	again.Name = model.Ptr("more")
+	more := mustInstall(t, &c, "ntfy", again)
+	if ntfy.Web != "http://192.168.1.1" || more.Web != "http://192.168.1.1:8081" || webOf(c, "more", nil) != more.Web || !strings.Contains(more.Notes[0], "inside-to-ntfy") {
+		t.Errorf("%+v %+v %s", ntfy, more, webOf(c, "more", nil))
+	}
+	last := model.Containers(c)[len(model.Containers(c))-1]
+	if i := slices.IndexFunc(*last.Environment, func(e api.ContainerSetting) bool { return e.Name == "NTFY_BASE_URL" }); (*last.Environment)[i].Value != more.Web {
+		t.Errorf("the app thinks it is at %s", (*last.Environment)[i].Value)
+	}
+	a, _ := Find("unifi")
+	here.Name = model.Ptr("second")
+	if _, err := Install(model.Ptr(model.Clone(c)), a, here, around()); err == nil || !strings.Contains(err.Error(), "already used by the policy inside-to-unifi") {
+		t.Error(err)
+	}
+	for _, n := range []string{"unifi", "ntfy", "more"} {
+		if err := Remove(&c, n); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if d := model.Diff(before, c); len(d) > 0 {
+		t.Errorf("left: %+v", d)
+	}
+}
+
+func TestAtAnAddressOfItsOwn(t *testing.T) {
+	c := engine.FirstConfig([]string{"eth0", "eth1"}) // eth0 gets its address with DHCP
+	mustInstall(t, &c, "librespeed", api.InstallRequest{})
+	before := model.Clone(c)
+	lan := mustInstall(t, &c, "ntfy", api.InstallRequest{Interface: model.Ptr("eth1")})
+	if i, _ := model.FindInterface(c, "eth1"); lan.Web != "http://192.168.1.10" || model.List(i.Addresses)[len(*i.Addresses)-1] != "192.168.1.10/32" || model.FirstIPv4(i).String() != "192.168.1.1" {
+		t.Errorf("%+v %v", lan, i.Addresses)
+	}
+	wan := mustInstall(t, &c, "ntfy", api.InstallRequest{Interface: model.Ptr("eth0"), Address: model.Ptr("192.168.10.50"), From: &[]string{"outside", "inside"}, Name: model.Ptr("other")})
+	if wan.Web != "http://192.168.10.50" || webOf(c, "other", nil) != wan.Web {
+		t.Errorf("%+v %s", wan, webOf(c, "other", nil))
+	}
+	if got := forwards(c); len(got) != 3 || !strings.HasPrefix(got[1], "outside 192.168.10.50 tcp 80 > ") || !strings.HasPrefix(got[2], "inside 192.168.10.50 tcp 80 > ") {
+		t.Errorf("%q", got)
+	}
+	// Apps at the address of the firewall leave such an address alone, whichever came first.
+	for _, r := range []api.InstallRequest{{Name: model.Ptr("all"), FirewallAddress: model.Ptr(true), From: &[]string{"inside"}}, {Name: model.Ptr("late"), Interface: model.Ptr("eth1")}} {
+		d := model.Clone(c)
+		if first := mustInstall(t, &d, "ntfy", r); strings.Count(first.Web, ":") != 1 {
+			t.Errorf("another port without need: %s", first.Web)
+		}
+		if *r.Name == "all" {
+			r = api.InstallRequest{Name: model.Ptr("late"), Interface: model.Ptr("eth1")}
+			late := mustInstall(t, &d, "ntfy", r)
+			got := forwards(d)
+			at := func(part string) int {
+				return slices.IndexFunc(got, func(s string) bool { return strings.HasPrefix(s, part) })
+			}
+			if late.Web != "http://192.168.1.11" || at("inside 192.168.1.11 tcp 80") > at("inside  tcp 80") {
+				t.Errorf("%s %q", late.Web, got)
+			}
+		}
+	}
+	// It can also be reached at the address that came from the router.
+	live := func(string) netip.Addr { return netip.MustParseAddr("192.168.10.212") }
+	s := around()
+	s.Own = live
+	a, _ := Find("uptime-kuma")
+	up, err := Install(&c, a, api.InstallRequest{FirewallAddress: model.Ptr(true), From: &[]string{"outside"}}, s)
+	if err != nil || up.Web != "http://192.168.10.212:3001" || webOf(c, "uptime-kuma", live) != up.Web {
+		t.Errorf("%+v %v", up, err)
+	}
+	for _, n := range []string{"ntfy", "other", "uptime-kuma"} {
+		if err := Remove(&c, n); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if d := model.Diff(before, c); len(d) > 0 {
+		t.Errorf("left: %+v", d)
 	}
 }

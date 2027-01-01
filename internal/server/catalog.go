@@ -5,6 +5,7 @@ import (
 	"context"
 	"errors"
 	"io/fs"
+	"net"
 	"net/http"
 	"net/netip"
 	"slices"
@@ -32,6 +33,22 @@ func (s *Server) editDraft(ctx context.Context, change func(*model.Config) error
 	}
 }
 
+// leased returns the IPv4 address that an interface has now and did not get from
+// our configuration, where more of them have /32.
+func leased(iface string) netip.Addr {
+	i, err := net.InterfaceByName(iface)
+	if err != nil {
+		return netip.Addr{}
+	}
+	l, _ := i.Addrs()
+	for _, a := range l {
+		if p, err := netip.ParsePrefix(a.String()); err == nil && p.Addr().Is4() && p.Bits() < 32 {
+			return p.Addr()
+		}
+	}
+	return netip.Addr{}
+}
+
 func catalogError(err error) error {
 	if errors.Is(err, catalog.ErrNotInstalled) {
 		return fail(http.StatusNotFound, "%s", err)
@@ -55,7 +72,7 @@ func (s *Server) InstallContainerApp(ctx context.Context, r api.InstallContainer
 	}
 	// Addresses that devices use without telling the DHCP server.
 	seen := hardware(ctx)
-	around := catalog.Surroundings{Machine: catalog.ThisMachine(), Seen: func(a netip.Addr) bool { return seen[a.String()] != "" }, HasData: platform.HasData}
+	around := catalog.Surroundings{Machine: catalog.ThisMachine(), Seen: func(a netip.Addr) bool { return seen[a.String()] != "" }, HasData: platform.HasData, Own: leased}
 	var done catalog.Installed
 	d, err := s.editDraft(ctx, func(c *model.Config) error {
 		var err error

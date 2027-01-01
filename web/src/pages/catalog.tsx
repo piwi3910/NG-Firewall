@@ -18,11 +18,21 @@ const Away = ({ to, children }: { to: string; children: ReactNode }) => (
   </a>
 );
 
+type Interface = NonNullable<ReturnType<typeof useDraft>["data"]>["config"]["interfaces"][number];
+
+/** Where an app can be when it gets no address in the network of an interface. No interface has such a name. */
+const inside = "/inside";
+const ethernet = ["ethernet", "vlan", "bridge", "bond", "wifi"];
+/** The app itself joins a bridge. On other interfaces the firewall forwards to it. */
+const joins = (i?: Interface) => i?.type === "bridge" && i.mode === "static";
+
 const memory = (mb: number) => (mb < 1024 ? `${mb} MB` : `${(mb / 1024).toFixed(1)} GB`);
 
 function Install({ app, onClose }: { app: App; onClose: () => void }) {
   const draft = useDraft();
   const [item, setItem] = useState<Item>({ from: [] });
+  const place = (item.place as string) || undefined;
+  const network = place === inside ? undefined : place;
   const [accepted, setAccepted] = useState(false);
   const [done, setDone] = useState<Installed | null>(null);
   const install = useAction(() =>
@@ -31,8 +41,9 @@ function Install({ app, onClose }: { app: App; onClose: () => void }) {
         params: { path: { app: app.name } },
         body: {
           name: (item.name as string) || undefined,
-          interface: (item.interface as string) || undefined,
-          address: (item.address as string) || undefined,
+          firewallAddress: !place || undefined,
+          interface: network,
+          address: (place && (item.address as string)) || undefined,
           from: item.from as string[],
           settings: app.settings.filter((s) => item[`setting ${s.name}`]).map((s) => ({ name: s.name, value: String(item[`setting ${s.name}`]) })),
           acceptTerms: accepted,
@@ -42,18 +53,43 @@ function Install({ app, onClose }: { app: App; onClose: () => void }) {
   );
   if (!draft.data) return null;
   const { config } = draft.data;
+  const chosen = config.interfaces.find((i) => i.name === network);
+  const zoneOf = (name: string) => config.zones.find((z) => z.interfaces.includes(name))?.name;
   const fields: Field[] = [
     ...app.settings.map((s): Field => ({ key: `setting ${s.name}`, label: s.title, type: s.secret ? "password" : "text", placeholder: s.placeholder, help: s.help })),
-    { key: "from", label: "Who may open it", type: "list", only: true, options: names("zones"), help: "Zones whose devices reach the app. A policy is added for each. Devices in the network of the app always do" },
+    { key: "from", label: "Who may open it", type: "list", only: true, options: names("zones"), help: joins(chosen) ? "Zones whose devices reach the app. A policy is added for each. Devices in the network of the app always do" : "Zones whose devices reach the app. A policy is added for each" },
     {
-      key: "interface",
-      label: "Network",
+      key: "place",
+      label: "Where devices find it",
       type: "choice",
-      none: "A network of its own for apps",
-      options: making((c) => c.interfaces.filter((i) => i.type === "bridge" && i.mode === "static" && i.name !== "apps").map((i) => ({ value: i.name })), { kind: "interfaces", with: { type: "bridge", mode: "static" } }),
-      help: "Apart from your devices, or in the network of one of your bridges",
+      none: "At the address of the firewall",
+      options: making(
+        (c) => [
+          ...c.interfaces
+            .filter((i) => ethernet.includes(i.type) && i.mode !== "none" && i.name !== "apps" && (zoneOf(i.name) || joins(i)) && !c.vrfs?.some((v) => v.interfaces.includes(i.name)))
+            .map((i) => ({ value: i.name, label: `At an address of its own on ${i.name} (${zoneOf(i.name) ?? "in no zone"})` })),
+          { value: inside, label: "Only in the network for apps" },
+        ],
+        { kind: "interfaces", with: { type: "bridge", mode: "static" } },
+      ),
+      help: !place
+        ? "The app runs in a network of its own, and the firewall forwards its ports"
+        : place === inside
+          ? "Devices need a route to that network, which they have when this firewall is their router"
+          : joins(chosen)
+            ? "The app joins this bridge, so devices there also find it by themselves"
+            : "The app runs in a network of its own. The firewall answers for it at this address and forwards its ports",
     },
-    { key: "address", label: "Address", placeholder: "A free one" },
+    ...(place
+      ? [
+          {
+            key: "address",
+            label: "Address",
+            placeholder: chosen?.mode === "dhcp" ? "192.168.1.50" : "A free one",
+            help: chosen?.mode === "dhcp" ? "A free address in that network. Choose one that the router there does not hand out, or reserve it there" : undefined,
+          },
+        ]
+      : []),
     { key: "name", label: "Name", placeholder: app.name, help: "Small letters, digits and dashes" },
   ];
   if (done) {
@@ -95,7 +131,7 @@ function Install({ app, onClose }: { app: App; onClose: () => void }) {
           Version {app.version}, up to {memory(app.memoryMb)} of memory. License: {app.license}. {app.source}
         </p>
         {fields.map((f) => (
-          <Input key={f.key} field={f} item={item} config={config} onChange={(v) => setItem((i) => ({ ...i, [f.key]: v }))} />
+          <Input key={f.key} field={f} item={item} config={config} onChange={(v) => setItem((i) => ({ ...i, ...(f.key === "place" && { address: undefined }), [f.key]: v }))} />
         ))}
         {app.terms.length > 0 && (
           <div className="space-y-3 border-t border-line pt-5 text-sm">
