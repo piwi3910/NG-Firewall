@@ -3577,6 +3577,24 @@ func (e PowerRequestAction) Valid() bool {
 	}
 }
 
+// Defines values for ProposalTouches.
+const (
+	ProposalTouchesAccess ProposalTouches = "access"
+	ProposalTouchesData   ProposalTouches = "data"
+)
+
+// Valid indicates whether the value is a known member of the ProposalTouches enum.
+func (e ProposalTouches) Valid() bool {
+	switch e {
+	case ProposalTouchesAccess:
+		return true
+	case ProposalTouchesData:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for ProviderType.
 const (
 	ProviderTypeLdap   ProviderType = "ldap"
@@ -10692,9 +10710,15 @@ type Proposal struct {
 	// Reason Why
 	Reason string `json:"reason"`
 
+	// Touches What makes this proposal need a second look. Access means that it changes who gets in, and data that it changes where data of this firewall goes. The firewall worked this out itself
+	Touches *[]ProposalTouches `json:"touches,omitempty"`
+
 	// Warnings What to look at before applying it. The firewall worked this out itself
 	Warnings []string `json:"warnings"`
 }
+
+// ProposalTouches defines model for Proposal.Touches.
+type ProposalTouches string
 
 // Provider defines model for Provider.
 type Provider struct {
