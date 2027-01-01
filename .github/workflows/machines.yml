@@ -32,6 +32,7 @@ jobs:
           done
           curl -fsS "https://fw-update.ubnt.com/api/firmware-latest?filter=eq~~product~~unifi-os-server" | jq '._embedded.firmware[] | {platform, version, channel, sha256_checksum, file_size, href: ._links.data.href}'
           curl -fsS https://api.github.com/repos/home-assistant/operating-system/releases/latest | jq '{tag_name, published_at, assets: [.assets[] | select(.name | test("qcow2")) | {name, digest}]}'
+          python3 internal/catalog/update.py; git diff --stat; git checkout internal/catalog/apps.yaml
           exit $bad
       - run: |
           go test -c -o build/platform.test ./internal/platform

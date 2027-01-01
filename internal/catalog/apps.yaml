@@ -334,8 +334,8 @@
   system:
     version: '45'
     images:
-      amd64: { url: 'https://download.fedoraproject.org/pub/fedora/linux/releases/45/Cloud/x86_64/images/Fedora-Cloud-Base-Generic-45-1.4.x86_64.qcow2', sha256: 50bdc5e70f6a24f540932d15411c1c6ae9fcfa40fb990d876d83c5cc823b2ad0 }
-      arm64: { url: 'https://download.fedoraproject.org/pub/fedora/linux/releases/45/Cloud/aarch64/images/Fedora-Cloud-Base-Generic-45-1.4.aarch64.qcow2', sha256: 1632acc8bc14d45b6c9596a0acc71b070d3748d1abdcf1a519be5c983bb0286c }
+      amd64: { url: 'https://download.fedoraproject.org/pub/fedora/linux/releases/45/Cloud/x86_64/images/Fedora-Cloud-Base-Generic-45-1.4.x86_64.qcow2', sha256: '50bdc5e70f6a24f540932d15411c1c6ae9fcfa40fb990d876d83c5cc823b2ad0' }
+      arm64: { url: 'https://download.fedoraproject.org/pub/fedora/linux/releases/45/Cloud/aarch64/images/Fedora-Cloud-Base-Generic-45-1.4.aarch64.qcow2', sha256: '1632acc8bc14d45b6c9596a0acc71b070d3748d1abdcf1a519be5c983bb0286c' }
     cpus: 2
     memoryMb: 2048
     diskGb: 20
@@ -380,3 +380,26 @@
     memoryMb: 2048
     diskGb: 20
     login: needed
+
+- name: home-assistant-os
+  title: Home Assistant OS
+  category: Home
+  about: Home Assistant as a whole system in a virtual machine, with its add-ons, backups and updates. The app Home Assistant is smaller, but has no add-ons.
+  website: https://www.home-assistant.io/
+  license: Apache-2.0
+  source: Disk image of the makers.
+  after: >-
+    The first start takes some minutes. It finds most devices only in its own network. Use
+    a bridge of the network of your smart devices for that. USB and Bluetooth of the firewall do not reach it.
+  web: http://{address}:8123
+  ports: [tcp/8123]
+  system:
+    version: '18.0'
+    images:
+      amd64: { url: 'https://github.com/home-assistant/operating-system/releases/download/18.0/haos_ova-18.0.qcow2.xz', sha256: '0000000000000000000000000000000000000000000000000000000000000000' }
+      arm64: { url: 'https://github.com/home-assistant/operating-system/releases/download/18.0/haos_generic-aarch64-18.0.qcow2.xz', sha256: '0000000000000000000000000000000000000000000000000000000000000000' }
+    cpus: 2
+    memoryMb: 4096
+    diskGb: 32
+    firmware: uefi
+    login: none

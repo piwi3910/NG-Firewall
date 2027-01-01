@@ -30,6 +30,37 @@ far it is. Without virtual machines nothing of KubeVirt is on the firewall, and 
 needs no settings. As for containers, the address is noted in the [address plan](address-plan.md), and a bridge
 without members keeps the machine apart from your other devices.
 
+## Ready-made systems
+
+The [app catalogue](containers.md#app-catalogue) has Ubuntu, Debian, Fedora, AlmaLinux and Rocky Linux, so you need no
+address of an image. It also has UniFi OS Server, Ubiquiti's newer controller, which only runs on a whole
+system.
+
+=== "Web interface"
+
+    **Apps and modules › App catalogue**: choose **Install** at a system, give its user a password or an SSH key,
+    choose who may reach it with SSH, and **Add to draft**.
+
+    ![Install Debian](images/gui/virtual-machines/catalog!install-debian.png)
+
+=== "Command line"
+
+    ```
+    fw> show app-catalog debian
+    fw# app install debian from inside set "PASSWORD=a long password" set MEMORY_MB=4096 set DISK_GB=40
+    fw# app install unifi-os firewall-address from inside accept-terms
+    fw# commit
+    ```
+
+- Installing adds an ordinary virtual machine with its policies to the draft, in the network `apps` unless you choose
+  another.
+- The systems come from their makers, with the newest updates of that version. Afterwards they update themselves, or you
+  do it in them. The firewall does not.
+- **UniFi OS Server** installs itself at the first start, which takes about ten minutes, and then opens at port 11443. Its
+  virtual machine has Ubuntu in it. It takes 4 GB of memory, which Ubiquiti advises for up to 100 UniFi devices. By
+  installing it you agree to Ubiquiti's terms. **UniFi Network**, also in the catalogue, is the older one and needs less
+  memory. To move, make a backup there and restore it in the new one.
+
 ## What the firewall needs
 
 - A processor with hardware virtualization (Intel VT-x, AMD-V, or arm64 with the same), **turned on in its

@@ -133,7 +133,7 @@ function Install({ app, onClose }: { app: App; onClose: () => void }) {
     );
   }
   return (
-    <Dialog title={`Install ${app.title}`} onClose={onClose}>
+    <Dialog wide={app.machine} title={`Install ${app.title}`} onClose={onClose}>
       <form
         className="space-y-5"
         onSubmit={(e) => {
@@ -146,9 +146,11 @@ function Install({ app, onClose }: { app: App; onClose: () => void }) {
         <p className="text-sm text-soft">
           {about(app)} License: {app.license}. {app.source}
         </p>
-        {fields.map((f) => (
-          <Input key={f.key} field={f} item={item} config={config} onChange={(v) => setItem((i) => ({ ...i, ...(f.key === "place" && { address: undefined }), [f.key]: v }))} />
-        ))}
+        <div className={app.machine ? "grid items-start gap-5 sm:grid-cols-2 lg:grid-cols-3" : "space-y-5"}>
+          {fields.map((f) => (
+            <Input key={f.key} field={f} item={item} config={config} onChange={(v) => setItem((i) => ({ ...i, ...(f.key === "place" && { address: undefined }), [f.key]: v }))} />
+          ))}
+        </div>
         {app.terms.length > 0 && (
           <div className="space-y-3 border-t border-line pt-5 text-sm">
             <p>This app is not open source. Its makers ask you to agree to:</p>
