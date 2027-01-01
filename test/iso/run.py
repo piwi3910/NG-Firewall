@@ -245,7 +245,8 @@ def modules(con, token):
     start = time.time()
     try:
         # An emulated processor needs up to 45 minutes to compile the signatures.
-        wait("the modules", lambda: {m["state"] for n, m in state().items() if n != "antivirus"} == {"running"}, 420 if SLOW == 1 else 900)
+        # Two are not asked for here: antivirus has its own test, virtual machines are a download.
+        wait("the modules", lambda: {m["state"] for n, m in state().items() if n not in ("antivirus", "virtual-machines")} == {"running"}, 420 if SLOW == 1 else 900)
         print(f"modules ready in {time.time() - start:.0f} seconds", flush=True)
         wait("the container", lambda: pings("192.168.50.10"), 120)
         wait("its IPv6 address", lambda: con.run("ping -6 -c1 -W2 fd00:50::10")[0] == 0, 30)

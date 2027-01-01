@@ -435,7 +435,7 @@ def t_app_addresses():
         if listener:
             listener.terminate()
         sh("ip netns del app", check=False)
-        # Taking the last app away leaves everything as it was.
+        # Usually nothing is left to undo: an app takes away what was there for it.
         if api("GET", "/config/running") != before:
             commit(lambda c: (c.clear(), c.update(before)))
 
