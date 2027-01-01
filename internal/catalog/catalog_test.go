@@ -522,3 +522,21 @@ func TestBridgeWithAPlannedAddress(t *testing.T) {
 		t.Errorf("%+v %q", x, forwards(c))
 	}
 }
+
+func TestMachineGetsAFreeAddress(t *testing.T) {
+	c := model.Config{
+		Interfaces:      []api.Interface{{Name: "apps", Type: api.InterfaceTypeBridge, Mode: api.InterfaceModeStatic, Addresses: &[]string{"192.168.50.1/24"}}},
+		Containers:      &[]api.Container{{Name: "web", Image: "x:1", Interface: "apps", Address: "auto"}},
+		VirtualMachines: &[]api.VirtualMachine{{Name: "debian", Interface: "apps", Address: "auto"}, {Name: "fedora", Interface: "apps", Address: "auto"}},
+	}
+	if err := Assign(&c, around()); err != nil {
+		t.Fatal(err)
+	}
+	seen := map[string]bool{}
+	for _, a := range []string{model.Containers(c)[0].Address, model.Machines(c)[0].Address, model.Machines(c)[1].Address} {
+		if seen[a] || !strings.HasPrefix(a, "192.168.50.") || a == "192.168.50.1" {
+			t.Errorf("%q twice or wrong", a)
+		}
+		seen[a] = true
+	}
+}

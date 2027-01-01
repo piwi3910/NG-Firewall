@@ -92,6 +92,7 @@ line. The firewall looks when it starts and again all the time, so a modem or UP
 | The page Drives | A second drive |
 | Letting the network card drop blocked senders | A card whose driver can |
 | Modules and containers, with the pages that need them | 2 GB of memory |
+| Virtual machines | Hardware virtualization, turned on in the BIOS |
 
 A commit also refuses such settings when they are new, and so does the API. The same goes for a network port that
 is not there, and for packets (MTU) larger than the card can send. **What was set up before stays**: when a part breaks or is

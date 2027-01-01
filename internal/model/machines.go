@@ -151,8 +151,11 @@ func (v *checker) firstStart(x api.VirtualMachine, p func(f ...string) []string)
 		}
 	}
 	s := Str(x.Setup)
-	if s != "" && !strings.HasPrefix(s, "#!") && !strings.HasPrefix(s, "#cloud-config\n") {
+	if s != "" && !strings.HasPrefix(s, "#!") && !strings.HasPrefix(s, "#cloud-config\n") && !strings.HasPrefix(s, "#cloud-config\r\n") {
 		v.add(p("setup"), "Start with #! for a script, or with the line #cloud-config for settings")
+	}
+	if strings.ContainsFunc(s, func(r rune) bool { return unicode.IsControl(r) && !strings.ContainsRune("\n\r\t", r) }) {
+		v.add(p("setup"), "Use text only. There are control characters in it")
 	}
 	if len(s) > maxSetup {
 		v.add(p("setup"), "Use at most %d kB", maxSetup>>10)

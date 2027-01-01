@@ -1,5 +1,7 @@
 # Containers and app catalogue
 
+For whole systems such as Ubuntu or Windows, see [Virtual machines](virtual-machines.md).
+
 Your own programs can run on the firewall as containers. Each is a device with its own address on a
 bridge, and the zone of the bridge decides what it may do:
 
