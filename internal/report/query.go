@@ -5,6 +5,8 @@ import (
 	"slices"
 	"strings"
 	"time"
+
+	"github.com/piwi3910/NG-Firewall/internal/search"
 )
 
 // span is what a range is made of.
@@ -34,8 +36,52 @@ type Query struct {
 	Search string
 	By     []string // fields that are joined with + count together
 	Limit  int
+	// Sort is how to sort the first list: one of Sorts, with a minus in front
+	// for the largest first. Empty puts the most traffic first.
+	Sort string
+	// Label gives the name that people see, to sort by it.
+	Label func(by, key string) string
 	// Category tells to which category an app belongs.
 	Category func(app string) string
+}
+
+var sorts = map[string]func(a, b Row) int{
+	"traffic":  func(a, b Row) int { return cmp.Compare(a.Sent+a.Received, b.Sent+b.Received) },
+	"sent":     func(a, b Row) int { return cmp.Compare(a.Sent, b.Sent) },
+	"received": func(a, b Row) int { return cmp.Compare(a.Received, b.Received) },
+	"count":    func(a, b Row) int { return cmp.Compare(a.Count.Count, b.Count.Count) },
+	"blocked":  func(a, b Row) int { return cmp.Compare(a.Blocked, b.Blocked) },
+	"devices":  func(a, b Row) int { return cmp.Compare(a.Devices, b.Devices) },
+	"first":    func(a, b Row) int { return a.First.Compare(b.First) },
+	"last":     func(a, b Row) int { return a.Last.Compare(b.Last) },
+}
+
+// Sorts reports whether a list can be sorted by s.
+func Sorts(s string) bool {
+	f, _ := search.Order(s)
+	return s == "" || f == "name" || sorts[f] != nil
+}
+
+// order sorts a list the way a query asks for.
+func (q Query) order(l List) {
+	name, down := search.Order(q.Sort)
+	if name == "name" {
+		shown := make(map[string]string, len(l.Rows))
+		for _, r := range l.Rows {
+			shown[r.Key] = r.Key
+			if q.Label != nil {
+				shown[r.Key] = cmp.Or(q.Label(l.By, r.Key), r.Key)
+			}
+		}
+		slices.SortStableFunc(l.Rows, func(a, b Row) int { return search.Compare(shown[a.Key], shown[b.Key], down) })
+	} else if f := sorts[name]; f != nil {
+		slices.SortStableFunc(l.Rows, func(a, b Row) int {
+			if down {
+				return f(b, a)
+			}
+			return f(a, b)
+		})
+	}
 }
 
 // Between separates the values of fields that count together.
@@ -65,84 +111,17 @@ type Result struct {
 	Lists       []List
 }
 
-type term struct {
-	not   bool
-	field Field
-	word  string
-}
-
-// words separates words at spaces outside of quotation marks.
-func words(s string) []string {
-	var out []string
-	var w strings.Builder
-	quoted, some := false, false
-	end := func() {
-		if some {
-			out = append(out, w.String())
-		}
-		w.Reset()
-		some = false
-	}
-	for _, r := range s {
-		if r == '"' {
-			quoted, some = !quoted, true
-		} else if r == ' ' && !quoted {
-			end()
-		} else {
-			w.WriteRune(r)
-			some = true
-		}
-	}
-	end()
-	return out
-}
-
-const anywhere = Field(-1)
-
-func parse(search string) []term {
-	var out []term
-	for _, w := range words(strings.ToLower(search)) {
-		t := term{field: anywhere}
-		if rest, ok := strings.CutPrefix(w, "-"); ok && rest != "" {
-			t.not, w = true, rest
-		}
-		if k, v, ok := strings.Cut(w, ":"); ok {
-			if f, known := Names[k]; known && v != "" {
-				t.field, w = f, v
-			}
-		}
-		if t.word = w; w != "" {
-			out = append(out, t)
-		}
-	}
-	return out
-}
-
-// None is what a search calls a value that is not known.
-const None = "none"
-
-func (t term) match(v string) bool {
-	v = strings.ToLower(v)
-	if v == "" {
-		return t.word == None
-	}
-	if head, ok := strings.CutSuffix(t.word, "*"); ok && head != "" {
-		return strings.HasPrefix(v, head)
-	}
-	return v == t.word
-}
-
 // answers remembers what a word says about the names of a bucket, because the
 // same name is in many rows.
 type answers struct {
-	term
+	term  search.Term
 	known []int8
 }
 
 func (a *answers) match(n uint32, v func() string) bool {
 	if a.known[n] == 0 {
 		a.known[n] = 1
-		if a.term.match(v()) {
+		if a.term.Is(v()) {
 			a.known[n] = 2
 		}
 	}
@@ -180,7 +159,7 @@ func (s *Store) Read(q Query, now time.Time) Result {
 		by, sums = append(by, fs), append(sums, map[string]*sum{})
 		out.Lists = append(out.Lists, List{By: b})
 	}
-	terms := parse(q.Search)
+	words := search.Parse(q.Search, func(f string) bool { _, ok := Names[f]; return ok })
 	names := s.allNames()
 	categories := map[string]string{}
 	value := func(k Key, f Field) string {
@@ -200,8 +179,8 @@ func (s *Store) Read(q Query, now time.Time) Result {
 		if b == nil {
 			continue
 		}
-		known := make([]answers, len(terms))
-		for i, t := range terms {
+		known := make([]answers, len(words.Terms))
+		for i, t := range words.Terms {
 			known[i] = answers{t, make([]int8, len(b.names))}
 		}
 		for n, c := range b.rows {
@@ -209,7 +188,7 @@ func (s *Store) Read(q Query, now time.Time) Result {
 				continue
 			}
 			k := b.key(n)
-			if slices.ContainsFunc(known, func(a answers) bool { return a.find(n, k, value, names) == a.not }) {
+			if !words.Match(func(t search.Term) bool { return known[t.N].find(n, k, value, names) }) {
 				continue
 			}
 			out.Total.add(*c)
@@ -246,6 +225,9 @@ func (s *Store) Read(q Query, now time.Time) Result {
 		slices.SortFunc(out.Lists[i].Rows, func(a, b Row) int {
 			return cmp.Or(cmp.Compare(b.Sent+b.Received, a.Sent+a.Received), cmp.Compare(b.Count.Count, a.Count.Count), cmp.Compare(a.Key, b.Key))
 		})
+		if i == 0 {
+			q.order(out.Lists[i])
+		}
 		if q.Limit > 0 && len(out.Lists[i].Rows) > q.Limit {
 			out.Lists[i].Rows = out.Lists[i].Rows[:q.Limit]
 		}
@@ -254,17 +236,19 @@ func (s *Store) Read(q Query, now time.Time) Result {
 }
 
 func (a answers) find(n numbered, k Key, value func(Key, Field) string, names map[string]string) bool {
-	switch a.field {
-	case anywhere:
-		return strings.Contains(names[k[Device]], a.word) || slices.ContainsFunc(k[:Kind], func(v string) bool { return strings.Contains(strings.ToLower(v), a.word) })
+	if a.term.Field == "" {
+		return a.term.In(names[k[Device]]) || slices.ContainsFunc(k[:Kind], a.term.In)
+	}
+	f := Names[a.term.Field]
+	switch f {
 	case Device:
-		if d := names[k[Device]]; d != "" && a.term.match(d) {
+		if d := names[k[Device]]; d != "" && a.term.Is(d) {
 			return true
 		}
 	case category:
-		return a.term.match(value(k, category))
+		return a.term.Is(value(k, category))
 	}
-	return a.match(n[a.field], func() string { return k[a.field] })
+	return a.match(n[f], func() string { return k[f] })
 }
 
 // allNames returns the names of devices in small letters.

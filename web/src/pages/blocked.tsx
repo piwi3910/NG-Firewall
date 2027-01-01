@@ -73,7 +73,7 @@ function Live({ config }: { config: Config }) {
       {error && <Notice tone="bad">{error.message}</Notice>}
       {s.data && (s.data.enabled || s.data.senders.length > 0) && (
         <Panel title="Blocked now" className="mb-6">
-          <Table head={["Sender", "Why", "Since", "Until", ""]} empty="No sender is blocked.">
+          <Table sorts head={["Sender", "Why", "Since", "Until", ""]} empty="No sender is blocked.">
             {s.data.senders.map((x) => (
               <tr key={`${x.address} ${x.policy ?? ""}`}>
                 <Cell className="font-mono">{x.address}</Cell>
@@ -82,8 +82,8 @@ function Live({ config }: { config: Config }) {
                   {x.by && <p className="text-xs text-soft">by {x.by}</p>}
                   {x.policy && <p className="text-xs text-soft">Only new connections from its zone</p>}
                 </Cell>
-                <Cell className="whitespace-nowrap">{when(x.since)}</Cell>
-                <Cell className="whitespace-nowrap">{when(x.until)}</Cell>
+                <Cell sort={x.since} className="whitespace-nowrap">{when(x.since)}</Cell>
+                <Cell sort={x.until} className="whitespace-nowrap">{when(x.until)}</Cell>
                 <Cell className="w-0 py-1">
                   {operate && (
                     <Button aria-label={`Unblock ${x.address}`} disabled={unblock.isPending} onClick={() => unblock.mutate(x.address)}>

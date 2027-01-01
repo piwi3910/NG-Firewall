@@ -234,7 +234,11 @@ chooses light. Pages get it from the shared parts and never import `src/azrty`:
   Status: `text-good`, `text-warn`, `text-bad`, always together with a word.
 
 - `Table`: a list of more than 15 rows gets a search by itself and scrolls below its heading. Say `filtered`
-  when the page has a search of its own.
+  when the page has a search of its own. Say `sorts` and each heading with a text sorts the rows that are shown.
+  Give a `Cell` its `sort` when its text does not sort well, such as a time or a size.
+- `filters.tsx`: `FilterBar` above a log or a list, and `ColumnFilter` in a `SortHead`, for lists that the
+  firewall searches and sorts itself. Say which fields there are and how to `load` their values. The language
+  is `internal/search`, and `search.ts` takes it apart for the filters. Use it for each new search.
 - `charts.tsx`: `TimeChart`, `Spark` and `Ranking`, with `colors` that mean the same everywhere. What a graph
   needs over time goes into `internal/server/history.go`, which keeps it for a month.
 - `charts.tsx` also has `Ring` for parts of a whole and `Meter` for a score.
