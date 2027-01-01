@@ -6476,9 +6476,9 @@ def t_portal():
     home = "https://vpn.example.test/"
     def sign_in(who, url):
         status, at, body = curl(who, url)
-        assert status == 200 and at.startswith(home + ".kvguard/sign-in"), (status, at, body[-300:])
+        assert status == 200 and at.startswith(home + ".ngfw/sign-in"), (status, at, body[-300:])
         hidden = {k: html.unescape(v) for k, v in re.findall(r'type="hidden" name="(\w+)" value="([^"]*)"', body)}
-        return curl(who, home + ".kvguard/sign-in", *[x for k, v in {**hidden, "user": who, "password": word}.items() for x in ("--data-urlencode", f"{k}={v}")])
+        return curl(who, home + ".ngfw/sign-in", *[x for k, v in {**hidden, "user": who, "password": word}.items() for x in ("--data-urlencode", f"{k}={v}")])
     def code(secret):
         n = hmac.new(base64.b32decode(secret + "=" * (-len(secret) % 8)), struct.pack(">Q", int(time.time()) // 30), "sha1").digest()
         return f"{(struct.unpack('>I', n[n[-1] & 15:][:4])[0] & 0x7fffffff) % 10**6:06d}"
@@ -6494,7 +6494,7 @@ def t_portal():
         secret = re.search(r"\b[A-Z2-7]{32}\b", body)
         assert status == 200 and secret, (status, at, body[-500:])
         assert page("pia")[0] == 401
-        status, at, body = curl("pia", home + ".kvguard/second-factor", "--data-urlencode", "code=" + code(secret[0]))
+        status, at, body = curl("pia", home + ".ngfw/second-factor", "--data-urlencode", "code=" + code(secret[0]))
         assert status == 200, (status, at, body[-500:])
         got = page("pia")
         assert got[0] == 200, got
