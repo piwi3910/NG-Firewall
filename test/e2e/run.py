@@ -6496,7 +6496,7 @@ def t_portal():
         # Not what is for others, and not a kind of access that the user lacks.
         assert curl("ann", "https://secret.vpn.example.test/")[0] == 403
         status, _, body = sign_in("bob", home)
-        assert status == 403 and page("bob")[0] == 401, (status, body[-500:])
+        assert status == 422 and "nothing here is for you" in body.lower() and page("bob")[0] == 401, (status, body[-500:])
         # The name of the portal never shows the API of the firewall, and the service
         # behind it is not open.
         assert curl("ann", home + "api/v1/status/system", "-H", "Accept: application/json")[0] == 404
@@ -6516,7 +6516,9 @@ def t_portal():
         api("PUT", "/config/draft", {"revision": d["revision"], "config": api("GET", "/config/running")})
         commit(lambda c: next(g for g in c["groups"] if g["name"] == "staff").update(members=["bob"]))
         wait(lambda: curl("ann", "https://wiki.vpn.example.test/")[0] == 403, "the change of the group")
-        assert json.loads(page("ann")[2])["apps"] == []
+        assert page("ann")[0] in (401, 403)
+        commit(lambda c: next(g for g in c["groups"] if g["name"] == "staff").update(members=["ann"]))
+        wait(lambda: page("ann")[0] == 200, "the return to the group")
         api("DELETE", "/status/visitors/ann")
         wait(lambda: page("ann")[0] == 401, "the sign-out")
     finally:

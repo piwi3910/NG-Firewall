@@ -366,7 +366,11 @@ func (v *visit) begin(t target, l auth.Login) error {
 	if !ok {
 		return auth.ErrDisabled
 	}
-	if who.NeedsTwoFactor || v.lacks(t, who) {
+	lacks := v.lacks(t, who)
+	if lacks && !model.EntersPortal(v.c, api.PublishedService{Name: model.PortalService}, who.Name, p.Groups()) {
+		return errNotYours // before they set up something that is of no use to them
+	}
+	if who.NeedsTwoFactor || lacks {
 		return v.askEnrol(t, l)
 	}
 	token, err := v.open(p, who)

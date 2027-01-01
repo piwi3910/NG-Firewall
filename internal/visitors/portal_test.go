@@ -124,3 +124,13 @@ func TestPortalKeepsServersToTheirName(t *testing.T) {
 		t.Error(status, at, body)
 	}
 }
+
+func TestPortalIsNotForEveryone(t *testing.T) {
+	f := open(t, "", portal, func(c *model.Config) { c.Groups[0].Access = &[]api.Access{api.AccessVpn} })
+	b := f.browser()
+	_, at, page := b.get("https://vpn.example.com/")
+	// Somebody who may open nothing is not asked to set up a second factor.
+	if status, _, body := b.signIn(at, page, "anna", password); status != http.StatusUnprocessableEntity || !strings.Contains(body, "Nothing here is for you") || strings.Contains(body, "second-factor") {
+		t.Error(status, body)
+	}
+}

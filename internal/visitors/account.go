@@ -27,6 +27,8 @@ const (
 // errEnrol says that a page for the second factor was sent instead of a session.
 var errEnrol = errors.New("a second factor is set up first")
 
+var errNotYours = errors.New("nothing here is for you. Ask an administrator")
+
 // pending is somebody whose password was right, but who needs a second factor. They
 // reach nothing before they have it.
 type pending struct {
