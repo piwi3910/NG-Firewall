@@ -7542,6 +7542,11 @@ export interface components {
             webFilter?: string;
             /** @description Speed limit and priority for the connections that match. The first matching policy that has one decides. With the action continue it counts for whatever policy below allows them */
             bandwidth?: string;
+            /**
+             * @description Whose speed the bandwidth is. Sender: download is towards the side that opens the connection. Receiver: download is towards the side it goes to, and with share each, every address there has the speed for itself. Empty means sender
+             * @enum {string}
+             */
+            bandwidthFor?: "sender" | "receiver";
             tls?: components["schemas"]["PolicyTls"];
             /**
              * @description What happens to requests that programs send to known AI services. With gateway, they go through the AI gateway, with the key of the program. With gateway-only, all other AI services and websites are refused as well. Devices have to trust the certificate of this firewall. Empty means nothing special

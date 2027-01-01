@@ -5690,6 +5690,7 @@ components:
         deviceLimits:
           type: array
           x-cli-name: device-limit
+          x-legacy: true
           x-cli-key: name
           x-cli-ordered: true
           description: Most speed that each device may use. The first match decides
@@ -7131,6 +7132,11 @@ components:
         antivirus: { $ref: '#/components/schemas/AntivirusMode' }
         webFilter: { type: string, x-cli-name: web-filter, x-ref: [webFilters], description: 'Web filter that decides which websites this policy allows. It goes by the name of the website, which the first data of a connection has' }
         bandwidth: { type: string, x-ref: [bandwidths], description: 'Speed limit and priority for the connections that match. The first matching policy that has one decides. With the action continue it counts for whatever policy below allows them' }
+        bandwidthFor:
+          type: string
+          x-cli-name: bandwidth-for
+          enum: [sender, receiver]
+          description: 'Whose speed the bandwidth is. Sender: download is towards the side that opens the connection. Receiver: download is towards the side it goes to, and with share each, every address there has the speed for itself. Empty means sender'
         tls: { $ref: '#/components/schemas/PolicyTls' }
         ai:
           type: string

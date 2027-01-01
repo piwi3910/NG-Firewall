@@ -30,7 +30,7 @@ func Modernize(c *Config) {
 
 // Legacy reports whether c has parts that Modernize replaces.
 func Legacy(c Config) bool {
-	return len(c.SourceNat)+len(c.DestinationNat)+len(List(c.PolicyRoutes))+len(List(c.PublishedServices)) > 0
+	return len(c.SourceNat)+len(c.DestinationNat)+len(List(c.PolicyRoutes))+len(List(c.PublishedServices))+len(List(c.DeviceLimits)) > 0
 }
 
 type converter struct {
@@ -41,7 +41,7 @@ type converter struct {
 
 func convert(c *Config) {
 	if !Legacy(*c) {
-		c.PolicyRoutes, c.PublishedServices = nil, nil
+		c.PolicyRoutes, c.PublishedServices, c.DeviceLimits = nil, nil, nil
 		return
 	}
 	v := &converter{c: c, policies: map[string]bool{}}
@@ -50,6 +50,7 @@ func convert(c *Config) {
 	for _, p := range c.Policies {
 		v.policies[p.Name] = true
 	}
+	v.limits()
 	for _, r := range List(c.PolicyRoutes) {
 		v.route(r)
 	}
@@ -61,7 +62,7 @@ func convert(c *Config) {
 		v.publish(s)
 	}
 	c.Policies = slices.Concat(v.front, c.Policies)
-	c.SourceNat, c.DestinationNat, c.PolicyRoutes, c.PublishedServices = []api.SourceNat{}, []api.DestinationNat{}, nil, nil
+	c.SourceNat, c.DestinationNat, c.PolicyRoutes, c.PublishedServices, c.DeviceLimits = []api.SourceNat{}, []api.DestinationNat{}, nil, nil, nil
 }
 
 // free makes a name that taken does not have, from name and a word that says
@@ -323,4 +324,77 @@ func (v *converter) publish(s api.PublishedService) {
 		q.From = z
 		v.add(q, z)
 	}
+}
+
+// limits makes a bandwidth of each speed limit per device, and policies in front
+// of all others that give it to what the devices send and receive.
+func (v *converter) limits() {
+	c := v.c
+	// Each bandwidth takes two of the numbers there are, for both sides.
+	room := maxBandwidths - len(bandwidthClasses(Effective(Config{Bandwidths: c.Bandwidths, Policies: c.Policies, RuleSets: c.RuleSets, Standards: c.Standards, Zones: c.Zones})))
+	limits := List(c.DeviceLimits)
+	for i, l := range limits {
+		add := func(name, zone string, objects []string, share api.BandwidthShare) {
+			b := api.Bandwidth{Name: freeName(name, "limit", func(s string) bool {
+				return slices.ContainsFunc(List(c.Bandwidths), func(b api.Bandwidth) bool { return b.Name == s })
+			}), Description: l.Description, DownloadMbit: l.DownloadMbit, UploadMbit: l.UploadMbit, Share: &share}
+			disabled, about := l.Disabled, l.Description
+			if room < 2 {
+				disabled, about = ptr(true), ptr("Off since an update, because there are too many bandwidths")
+				b = api.Bandwidth{}
+				if bs := List(c.Bandwidths); len(bs) > 0 {
+					b = bs[0]
+				}
+			} else {
+				room -= 2
+				c.Bandwidths = ptr(append(slices.Clone(List(c.Bandwidths)), b))
+			}
+			with := List(l.With)
+			if len(with) == 0 {
+				with = []string{""}
+			}
+			var who *[]string
+			if len(objects) > 0 {
+				who = &objects
+			}
+			for _, w := range with {
+				v.add(api.Policy{Name: name, Description: about, Disabled: disabled, From: zone, To: w, Sources: who, Tags: l.Tags, Action: api.PolicyActionContinue, Bandwidth: &b.Name}, "up")
+				v.add(api.Policy{Name: name, Description: about, Disabled: disabled, From: w, To: zone, Destinations: who, Tags: l.Tags, Action: api.PolicyActionContinue, Bandwidth: &b.Name, BandwidthFor: ptr(api.PolicyBandwidthForReceiver)}, "in")
+			}
+		}
+		devices := List(l.Devices)
+		others := len(List(l.Addresses)) + len(List(l.Zones))
+		if room-2*(len(limits)-i-1) < 2*(len(devices)+others) && len(devices) > 1 {
+			// Not enough for one each, so their addresses count one by one.
+			add(l.Name, "", []string{v.device(l.Name, devices)}, api.BandwidthShareEach)
+		} else {
+			for _, d := range devices {
+				name := l.Name
+				if len(devices)+others > 1 {
+					name = l.Name[:min(len(l.Name), 15)] + "-" + d[:min(len(d), 15)]
+				}
+				add(name, "", []string{v.device(d, []string{d})}, api.BandwidthShareTogether)
+			}
+		}
+		if as := List(l.Addresses); len(as) > 0 {
+			add(l.Name, "", as, api.BandwidthShareEach)
+		}
+		for _, z := range List(l.Zones) {
+			add(l.Name, z, nil, api.BandwidthShareEach)
+		}
+	}
+}
+
+// device finds an address object that follows just these devices, or makes it.
+func (v *converter) device(name string, devices []string) string {
+	for _, a := range v.c.Addresses {
+		if a.Type == api.AddressTypeDevice && slices.Equal(List(a.Devices), devices) && len(List(a.Kinds))+len(List(a.Systems)) == 0 {
+			return a.Name
+		}
+	}
+	name = freeName(name, "device", func(s string) bool {
+		return slices.ContainsFunc(planObjects(*v.c), func(a api.Address) bool { return a.Name == s })
+	})
+	v.c.Addresses = append(v.c.Addresses, api.Address{Name: name, Type: api.AddressTypeDevice, Devices: &devices})
+	return name
 }

@@ -3301,6 +3301,8 @@ def t_shaping():
 
 def t_limits():
     "each device keeps to its own speed limit, in both directions, off the fast path"
+    # Limits from before become bandwidths and policies.
+    keep = {k: v for k, v in api("GET", "/config/draft")["config"].items() if k in ("policies", "bandwidths", "addresses", "devices")}
     sh("ip addr add 192.168.1.11/24 dev trunk", "lan")
     try:
         mac = json.loads(sh("ip -j link show trunk", "lan").stdout)[0]["address"]
@@ -3312,6 +3314,7 @@ def t_limits():
         assert 7 < up < 11 and 21 < down < 32, f"up {up:.1f}, down {down:.1f} Mbit/s"
         # With a limit on the zone each address has its own share.
         def g(c):
+            c.update(policies=keep["policies"] + [{"name": "guest-in", "from": "guest", "to": "inside", "action": "allow"}], bandwidths=[])
             c["deviceLimits"] = [{"name": "all", "zones": ["inside"], "downloadMbit": 30, "uploadMbit": 10}]
         commit(g)
         got = []
@@ -3325,8 +3328,16 @@ def t_limits():
         for t in ts: t.start()
         for t in ts: t.join()
         assert len(got) == 2 and all(20 < x < 32 for x in got), got
+        # It is the speed of the device, also when others open the connection.
+        spawn(["iperf3", "-s", "-p", "5205"], "lan", "iperf-5205")
+        wait(lambda: ":5205" in sh("ss -ltn", "lan").stdout, "iperf3", 30)
+        def into(*more):
+            r = json.loads(sh(f"iperf3 -c 192.168.1.10 -p 5205 -t 4 -O 1 -J {' '.join(more)}", "guest", timeout=60).stdout)
+            return r["end"]["sum_received"]["bits_per_second"] / 1e6
+        down, up = into(), into("-R")
+        assert 7 < up < 11 and 20 < down < 32, f"from the guests: up {up:.1f}, down {down:.1f} Mbit/s"
     finally:
-        commit(lambda c: c.update(deviceLimits=[], devices=[]))
+        commit(lambda c: c.update({"bandwidths": [], "devices": [], **keep}))
         sh("ip addr del 192.168.1.11/24 dev trunk", "lan")
     assert speed_mbit("lan") > 50, "still slow"
 
