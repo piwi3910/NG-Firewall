@@ -239,7 +239,8 @@ chooses light. Pages get it from the shared parts and never import `src/azrty`:
   Add each new list whose entries have a name, and leave out secrets, also those in web addresses.
 - `net` on a field that takes an address or a network (`networks.ts` lists what it can say). The input then shows the
   part of the address that the network decides, takes only the rest, and offers free and planned addresses and known
-  devices. `from` says which networks are possible, such as `ofInterface`. Give it to every new field for an address.
+  devices. `from` says which networks are possible, such as `ofInterface`. Give it to every new field for an address, with
+  `free: true` if nobody may have it yet: the network is then asked, and the form warns about an address in use.
 - "Used in" lists open the dialog of each place, through `dialogs` and `pageOf` in `main.tsx`.
   Add a new list with `CollectionPage` to `dialogs`. A page with editors of its own reads `at`
   from `Making`, as `vpn.tsx` does. Settings without a dialog open their page, if the menu

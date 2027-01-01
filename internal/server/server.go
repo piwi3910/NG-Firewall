@@ -40,6 +40,7 @@ import (
 	"github.com/piwi3910/NG-Firewall/internal/forward"
 	"github.com/piwi3910/NG-Firewall/internal/guests"
 	hw "github.com/piwi3910/NG-Firewall/internal/hardware"
+	"github.com/piwi3910/NG-Firewall/internal/inuse"
 	"github.com/piwi3910/NG-Firewall/internal/ips"
 	"github.com/piwi3910/NG-Firewall/internal/linetest"
 	"github.com/piwi3910/NG-Firewall/internal/malware"
@@ -81,6 +82,8 @@ type Server struct {
 	version string
 	// Dir has the certificates that the firewall made for itself.
 	Dir string
+	// inUse asks the networks which addresses devices have.
+	inUse *inuse.Asker
 	// VPN tells the state of the tunnels.
 	VPN *vpn.Monitor
 	// Monitors gives the results of the monitors.
@@ -185,6 +188,7 @@ func New(e *engine.Engine, m *certs.Manager, usersPath, version string, web fs.F
 	}
 	s := &Server{
 		engine: e, certs: m, auth: auth.New(e), audit: audit.New(filepath.Join(filepath.Dir(usersPath), "audit.jsonl")),
+		inUse: inuse.New(),
 		desks: newDesks(filepath.Dir(usersPath)),
 		web:   web, version: version, VPN: &vpn.Monitor{Vici: "/run/charon.vici"}, OnSetup: func() {}, Hardware: hw.New(false),
 	}

@@ -2100,12 +2100,30 @@ paths:
       tags: [status]
       summary: Networks that the firewall knows, who has which address there and what is free
       description: 'The networks of interfaces, in the draft or learned from a DHCP server, and those of the address plan. To fill in addresses without typing them in full.'
+      parameters:
+        - { name: ask, in: query, description: 'Ask the devices on the IPv4 networks of interfaces first which addresses they have. Takes about a second. Of a large network it asks the first 256 addresses', schema: { type: boolean } }
       responses:
         '200':
           description: Networks
           content:
             application/json:
               schema: { $ref: '#/components/schemas/KnownNetworks' }
+        default: { $ref: '#/components/responses/Error' }
+  /status/address-user:
+    get:
+      operationId: getAddressUser
+      tags: [status]
+      summary: Device that uses an address
+      description: 'Asks the network, as the firewall does not know a device that never talked to it. Takes about a second.'
+      parameters:
+        - { name: address, in: query, required: true, description: IPv4 address, schema: { type: string } }
+        - { name: interface, in: query, description: Where to ask. Without it, on the interface whose network has the address, schema: { type: string } }
+      responses:
+        '200':
+          description: The device. Empty if nobody answers
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/AddressUser' }
         default: { $ref: '#/components/responses/Error' }
   /tools/free-address:
     post:
@@ -8712,6 +8730,12 @@ components:
           description: First those of interfaces, in the order of the interfaces, then those that only the address plan has
           items: { $ref: '#/components/schemas/KnownNetwork' }
         unused: { type: string, description: 'IPv4 network that nothing here uses, with the address the firewall could have in it, such as 10.48.86.1/24' }
+    AddressUser:
+      type: object
+      properties:
+        mac: { type: string, description: Hardware address }
+        name: { type: string }
+        interface: { type: string }
     KnownNetwork:
       type: object
       required: [prefix, learned, uses]
