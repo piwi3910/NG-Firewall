@@ -118,6 +118,21 @@ sites, BGP networks, RADIUS clients, SSH servers and log servers.
 Where one address is needed, the object must have exactly one. A host name that is also the name of
 an object with several addresses stays a host name.
 
+### Names
+
+On the command line, you give each policy and object its name. The web interface suggests one when you add
+something, from what you choose: a policy from `kids` to `internet` that denies `https` becomes
+`block-kids-to-internet-https`, and an object with the address 192.168.1.10 becomes `host-192-168-1-10`, or `nas`
+if the firewall knows that address under this name.
+
+The suggestion changes along with your choices. Type over it to use a name of your own, which then stays. Empty
+the field to get the suggestion back. A name that exists already gets a number at its end. What is saved keeps its
+name, also when you change its settings later.
+
+There is no suggestion where the name itself matters, such as for a network port, a domain or a group of people.
+
+![A new policy with the name that the firewall suggests](images/gui/policies/_suggested-name.png)
+
 ### Renaming, and where something is used
 
 Give a zone, an interface, an object, a user or anything else another name, and everything that uses it

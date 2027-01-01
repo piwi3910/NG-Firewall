@@ -333,6 +333,7 @@ export function SignInSettings() {
           problems={problems}
           path={open.at < 0 ? [] : ["signIn", "providers", String(open.item.name)]}
           keyField="name"
+          of="signIn.providers"
           taken={list.filter((_, i) => i !== open.at).map((p) => p.name)}
           onClose={() => setOpen(null)}
           onSave={(v) =>

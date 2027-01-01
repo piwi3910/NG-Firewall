@@ -94,7 +94,7 @@ export function VirtualMachines() {
         { key: "sshKeys", label: "SSH keys of the first user", type: "paragraphs", more: true, placeholder: "ssh-ed25519 AAAA… me", help: "Public keys, one on each line" },
         { key: "setup", label: "Setup at the first start", type: "file", more: true, help: "A script that starts with #!, or settings that start with #cloud-config" },
         {
-          key: "disks", label: "More disks", type: "items", more: true, fresh: { name: "", sizeGb: 20 },
+          key: "disks", label: "More disks", type: "items", more: true, fresh: { name: "", sizeGb: 20 }, entry: "disk",
           fields: [{ key: "name", label: "Name", placeholder: "data" }, sizeField],
         },
         {

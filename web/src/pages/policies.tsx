@@ -915,6 +915,7 @@ export function Policies() {
           problems={problems}
           path={newStandard ? [] : ["standards", String(standard.name)]}
           keyField="name"
+          of="standards"
           taken={(config.standards ?? []).filter((s) => s.name !== standard.name).map((s) => s.name)}
           onClose={() => setStandard(null)}
           onSave={(item) =>

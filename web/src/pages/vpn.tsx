@@ -5,7 +5,7 @@ import { createPortal } from "react-dom";
 import type { components } from "../schema";
 import { type Config, type Problem, client, drop, samePath, take, useAction, useDraft, useEdit, useRights } from "../api";
 import { Words } from "../collection";
-import { Editor, ended, expiresField, type Field, Input, type Item } from "../form";
+import { Editor, ended, expiresField, type Field, Input, type Item, useNaming } from "../form";
 import { Making } from "../making";
 import { Button, Cell, CopyButton, Dialog, IconButton, Notice, PageHead, Panel, Table, Tag, bytes, when } from "../ui";
 import { PhonePanel } from "./phones";
@@ -167,7 +167,8 @@ const Fact = ({ label, children }: { label: string; children: ReactNode }) => (
 function AddDevice({ tunnel, config, onClose }: { tunnel: Interface; config: Config; onClose: () => void }) {
   const [item, setItem] = useState<Item>({ name: "" });
   const [made, setMade] = useState<Client>();
-  const add = useAction((i: Item) => take(client.POST("/vpn/{interface}/clients", { params: { path: { interface: tunnel.name } }, body: { name: String(i.name).trim(), user: (i.user as string) || undefined } })));
+  const naming = useNaming({ of: "vpnPeers", config, taken: (tunnel.wireguard?.peers ?? tunnel.ipsec?.clients ?? []).map((p) => p.name) });
+  const add = useAction((i: Item) => take(client.POST("/vpn/{interface}/clients", { params: { path: { interface: tunnel.name } }, body: { name: naming.name(i), user: (i.user as string) || undefined } })));
   if (made) {
     const file = made.config && URL.createObjectURL(new Blob([made.config], { type: "text/plain" }));
     return (
@@ -215,11 +216,13 @@ function AddDevice({ tunnel, config, onClose }: { tunnel: Interface; config: Con
         }}
       >
         {add.error && <Notice tone="bad">{[add.error.message, ...((add.error as { problems?: Problem[] }).problems ?? []).map((p) => p.message)].join(". ")}</Notice>}
-        <Input field={{ key: "name", label: "Name", help: "Letters, digits, dashes and underscores, such as anna-phone" }} item={item} config={config} onChange={(v) => setItem({ ...item, name: v })} />
+        {naming.wrap({ key: "name", label: "Name", placeholder: "anna-phone", help: "Letters, digits, dashes and underscores" }, item, (f, shown) => (
+          <Input field={f} item={shown} config={config} onChange={(v) => setItem({ ...item, name: v })} />
+        ))}
         <Input field={userField} item={item} config={config} onChange={(v) => setItem({ ...item, user: v })} />
         <div className="flex justify-end gap-2 border-t border-line pt-5">
           <Button onClick={onClose}>Cancel</Button>
-          <Button look="main" type="submit" disabled={add.isPending || !item.name}>
+          <Button look="main" type="submit" disabled={add.isPending || !naming.name(item)}>
             Add device
           </Button>
         </div>
@@ -276,6 +279,7 @@ export function Vpn() {
           problems={problems.filter((p) => p.path[0] === "interfaces").map((p) => ({ ...p, path: p.path.filter((w, n) => n !== 2 || (w !== "wireguard" && w !== "ipsec" && w !== "tailscale" && w !== "cloudflared")) }))}
           path={open.tunnel ? ["interfaces", open.tunnel.name] : []}
           keyField="name"
+          of="interfaces"
           taken={config.interfaces.filter((i) => i.name !== open.tunnel?.name).map((i) => i.name)}
           onClose={close}
           onDelete={asked && open.tunnel ? () => remove(open.tunnel!).then(close) : undefined}
@@ -291,6 +295,7 @@ export function Vpn() {
           problems={problems}
           path={open.peer ? ["interfaces", open.tunnel.name, open.tunnel.type, kindOf(open.tunnel) === "wireguard" ? "peers" : "clients", String(open.peer.name)] : []}
           keyField="name"
+          of="vpnPeers"
           taken={((open.tunnel.wireguard?.peers ?? open.tunnel.ipsec?.clients ?? []) as Item[]).filter((p) => p.name !== open.peer?.name).map((p) => String(p.name))}
           onClose={close}
           onDelete={

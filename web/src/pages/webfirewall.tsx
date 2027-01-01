@@ -86,7 +86,7 @@ const Profiles = () => (
       descriptionField,
       { key: "level", label: "How suspicious to be", type: "number", placeholder: "1, up to 4", help: "Each step finds more attacks, and also takes more normal requests for one" },
       { key: "apps", label: "Applications that run there", type: "list", only: true, options: () => Object.entries(applications).map(([value, label]) => ({ value, label })), help: "Leaves alone what is normal for them" },
-      { key: "exceptions", label: "Exceptions", type: "items", fields: exceptionFields, fresh: { name: "" }, help: "Normal requests that were taken for an attack. Allow, next to a suspicious request on this page, adds them for you" },
+      { key: "exceptions", label: "Exceptions", type: "items", fields: exceptionFields, fresh: { name: "" }, entry: "exception", help: "Normal requests that were taken for an attack. Allow, next to a suspicious request on this page, adds them for you" },
     ]}
   />
 );

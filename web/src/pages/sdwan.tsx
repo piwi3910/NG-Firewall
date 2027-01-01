@@ -192,6 +192,7 @@ export function Sdwan() {
             initial={{ name: "" }}
             config={config}
             keyField="name"
+            of={`sdwan.${wanted.key}`}
             taken={itemsOf(wanted).map((x) => String(x.name))}
             onClose={() => asked.onDone()}
             onSave={async (item) => {
@@ -231,6 +232,7 @@ export function Sdwan() {
           problems={problems}
           path={open.list ? (open.old === undefined ? [] : ["sdwan", open.list.key, open.old]) : open.acceleration ? ["sdwan", "acceleration"] : ["sdwan"]}
           keyField={open.list && "name"}
+          of={open.list && `sdwan.${open.list.key}`}
           taken={open.list && itemsOf(open.list).map((x) => String(x.name)).filter((k) => k !== open.old)}
           onClose={close}
           onDelete={asked && open.list ? () => setLeaving({ list: open.list!, name: open.old! }) : undefined}

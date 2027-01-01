@@ -223,6 +223,29 @@ const special = {
     await page.waitForTimeout(150);
     await page.screenshot({ path: file });
   },
+  /** A new policy with a name made from its settings. */
+  async "_suggested-name"(file) {
+    await open("policies");
+    await page.getByRole("button", { name: "Add policy" }).first().click();
+    const name = dialog().locator('[data-field="name"] input');
+    const is = async (wanted) => {
+      const now = await name.inputValue();
+      if (now !== wanted) throw new Error(`the suggested name is ${now}, not ${wanted}`);
+    };
+    await dialog().getByLabel("From zone").selectOption("inside");
+    await dialog().getByLabel("To zone").selectOption("outside");
+    await is("inside-to-outside");
+    await name.fill("mine");
+    await dialog().getByText("Deny", { exact: true }).click();
+    await is("mine");
+    await name.fill("");
+    await is("");
+    await name.blur();
+    await is("block-inside-to-outside");
+    await page.setViewportSize({ width: 1280, height: 720 });
+    await page.waitForTimeout(150);
+    await dialog().screenshot({ path: file });
+  },
   /** The list of cards, as it looks on a screen. */
   async "_add-cards"(file) {
     await open("overview");
