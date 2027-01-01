@@ -104,6 +104,15 @@ func TestDue(t *testing.T) {
 	}
 }
 
+func TestReportFollowsATimeRange(t *testing.T) {
+	c := model.Config{Reporting: &api.Reporting{During: &[]string{"first"}}, TimeRanges: &[]api.TimeRange{{Name: "first", Periods: []api.TimePeriod{
+		{Name: "x", Days: &[]api.TimePeriodDays{"monday"}, Weeks: &[]api.TimePeriodWeeks{"first"}, Start: model.Ptr("08:00"), End: model.Ptr("09:00")}}}}}
+	// Also when the firewall was off at that time.
+	if got := reportDue(c, time.Date(2026, 3, 4, 6, 0, 0, 0, time.UTC)).Format("2006-01-02 15:04"); got != "2026-03-02 08:00" {
+		t.Error(got)
+	}
+}
+
 func rule(c *model.Config, t *testing.T, r api.TrafficRule) *ruleMaker {
 	t.Helper()
 	m := &ruleMaker{rule: r, called: "Emma's tablet", local: true}

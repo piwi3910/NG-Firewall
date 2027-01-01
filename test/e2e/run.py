@@ -8,8 +8,7 @@ internet, an inside network and a guest VLAN around a namespace that runs
 ngfwd, then checks real traffic. Tests of the fast path and of PPPoE are
 skipped on kernels without them, unless --require-all is given.
 """
-import urllib.parse
-import argparse, base64, contextlib, hashlib, html, http.client, ipaddress, json, os, re, shlex, shutil, signal, socket, ssl, subprocess, sys, tempfile, threading, time, types
+import argparse, base64, contextlib, hashlib, html, http.client, ipaddress, json, os, re, shlex, shutil, signal, socket, ssl, subprocess, sys, tempfile, threading, time, types, urllib.parse
 import http.server
 
 ap = argparse.ArgumentParser()
@@ -1776,7 +1775,8 @@ def drop_tunnel(c, name):
 
 
 def t_assistant():
-    "a fix from the assistant changes traffic only after somebody applies it"
+    "a fix from the assistant survives a restart and changes traffic only after somebody applies it"
+    global fwd
     topics = ["policies", "routes", "neighbors", "connections", "modules", "containers", "ips", "antivirus", "decryption", "telemetry", "central", "events", "dynamic-dns"]
     turns = [
         [("show_configuration", {"path": "policy"}), ("read_logs", {"source": "system", "contains": "ngfwd"}), ("read_logs", {"source": "traffic", "contains": "guest-web"}),
@@ -1827,6 +1827,14 @@ def t_assistant():
         assert len(failed) == 1 and "user" in str(failed), failed  # only the hostile proposal
         assert "/zones" in asked[0] and "guest-web" in asked[1] and "key-of-the-service" not in "".join(asked)
         assert api("GET", "/status")["version"]["version"] == version and not reaches("guest", "203.0.113.1", 8080)
+        # An update restarts the service, and the open fix is still there.
+        fwd.terminate(); fwd.wait()
+        fwd = start(fast)
+        wait(ready, "ngfwd", 60)
+        kept = api("GET", f"/assistant/conversations/{id}")
+        assert [e["text"] for e in kept["entries"]] == [e["text"] for e in talk["entries"]] and kept["info"]["proposals"] == 1, kept
+        file = f"{tmp}/state/assistant/{id}.json"
+        assert os.stat(file).st_mode & 0o777 == 0o600 and "key-of-the-service" not in open(file).read()
         api("POST", f"/assistant/conversations/{id}/proposals/1/apply", {"confirmMinutes": 1})
         assert reaches("guest", "203.0.113.1", 8080)
         api("DELETE", "/config/confirm")
@@ -1836,6 +1844,7 @@ def t_assistant():
         web.server_close()
         os.close(here); os.close(there)
         commit(lambda c: c.pop("assistant", None))
+    assert not os.listdir(f"{tmp}/state/assistant"), "conversations stay while it is off"
 
 
 def t_wireguard():
@@ -4589,7 +4598,17 @@ def t_dns_filter():
         commit(h)
         wait(lambda: ask("ads.example") == "0.0.0.0", "the group to go", 20)
 
-        # The screens: no sign-in, no cookie of ours, and only what the configuration has.
+        # Our pages: what was asked, and how the lists are.
+        def noted():
+            q = api("GET", "/status/dns-filter/questions?name=ads.example&result=blocked&range=hour")["questions"]
+            return q and q[0]["device"] == "192.168.1.10" and q[0]["name"] == "ads.example"
+        wait(noted, "the blocked question", 30)
+        wait(lambda: api("GET", "/status/dns-filter/activity?range=hour")["totalBlocked"] > 0, "the count of questions", 90)
+        lists = api("GET", "/status/dns-filter/lists")["lists"]
+        assert lists and all(l["used"] and l["entries"] for l in lists), lists
+        api("POST", f"/status/dns-filter/lists/{urllib.parse.quote(lists[0]['name'])}/refresh")
+
+        # The screens of Nexora: no sign-in, no cookie of ours, and only what the configuration has.
         code, head, page = screen("GET", "/")
         assert code == 200 and "<title>" in page and "frame-ancestors 'self'" in head["Content-Security-Policy"], (code, page[:200])
         assert screen("POST", "/api/v1/api-tokens", {})[0] == 403 and screen("POST", "/api/v1/users", {})[0] == 403
@@ -4747,6 +4766,7 @@ def t_dns_zones():
         running += filters
         wait(settled, "the filter", 120)
         wait(lambda: ask("www.first.example") == "10.9.9.1", "a zone of the configuration", 60)
+        assert "first.example" in [z["name"] for z in api("GET", "/status/dns-filter/zones")["zones"]]
 
         before = latest()
         zone = screen("POST", "/zones", {"name": "house.example.", "kind": "primary", "default_ttl": 60, "soa": soa, "nameservers": ["ns.house.example."]})["id"]
@@ -4769,6 +4789,9 @@ def t_dns_zones():
             wait(lambda: ask("bad.outside.example") == "10.9.9.3", "the response policy", 30)
             assert {"key/xfr", "rpz/mine.rpz", "no-validation/broken.example", "zone/house.example", "zone/first.example"} <= set(hosted()), hosted()
             assert "dnssec" in json.loads(hosted()["zone/house.example"]["settings"]), hosted()
+            signed = {z["name"]: z for z in api("GET", "/status/dns-filter/zones")["zones"]}
+            assert signed["house.example"]["ds"] and signed["house.example"]["keys"] and signed["mine.rpz"]["kind"] == "block-list", signed
+            api("POST", "/status/dns-filter/zones/house.example/renew-key")
         after = latest()
 
         # Going back removes them, and going forward again brings them with their secrets.
@@ -4851,11 +4874,6 @@ http.server.ThreadingHTTPServer(("203.0.113.1", 8066), H).serve_forever()
         r = sh(f"""curl -s --max-time 20 -w '\n%{{http_code}}' http://{at}:4000/v1/chat/completions -H 'Content-Type: application/json' -H 'Authorization: Bearer mine' -H 'X-Api-Key: mine' {headers} -d '{{"model":"{model}","messages":[{{"role":"user","content":"{text}"}}]}}'""", ns, check=False)
         text, _, number = r.stdout.rpartition("\n")
         return int(number or 0), json.loads(text) if text.startswith("{") else text
-    def screen(path, method="GET"):
-        c = Unix("ngfw")
-        c.request(method, "/ai-gateway" + path, headers={"Cookie": "__Host-ngfw=secret", "X-Fastllm-Admin": "forged"})
-        r = c.getresponse()
-        return r.status, r.headers, r.read().decode()
     def f(c):
         c["users"] = (c.get("users") or []) + [{"name": "ann"}]
         c["devices"] = (c.get("devices") or []) + [{"name": "laptop", "user": "ann", "addresses": ["192.168.1.10"]}]
@@ -4890,12 +4908,11 @@ http.server.ThreadingHTTPServer(("203.0.113.1", 8066), H).serve_forever()
         assert ask("big", "guest", "192.168.20.1", "-H 'X-Fastllm-Caller: v1.7b7d.00'")[0] == 403
         assert not reaches("wan", "203.0.113.2", 4000, timeout=1), "open to a zone that is not named"
         assert not reaches("lan", "192.168.1.1", 5304, timeout=1) and not reaches("lan", "192.168.1.1", 5305, timeout=1), "the gateway answers without its front"
-        # The screens only show things, to the person who is signed in to the firewall.
-        code, head, page = screen("/?embed=usage")
-        assert code == 200 and "<title>" in page and "frame-ancestors 'self'" in head["Content-Security-Policy"], (code, page[:200])
-        code, _, page = screen("/admin/config")
-        assert code == 200 and json.loads(page)["you"] == "root", page[:200]
-        assert screen("/admin/settings", "PUT")[0] == 403
+        # Our page counts what was asked, for each profile.
+        def counted():
+            u = api("GET", "/status/ai-gateway/usage?range=hour")
+            return u["total"]["requests"] >= 2 and u["total"]["inputTokens"] > 0 and {"ann", "guests"} <= {x["key"] for x in u["profiles"]}
+        wait(counted, "the usage", 90)
         # A profile can keep personal data from the service.
         commit(lambda c: c["aiGateway"]["profiles"][0].update(mask=["emails", "cards"]))
         said = lambda: json.loads(ask("small", text="mail ann@example.com or 4111 1111 1111 1111, not 4111 1111 1111 1112")[1]["choices"][0]["message"]["content"])["asked"]

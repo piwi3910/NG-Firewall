@@ -2774,6 +2774,145 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/status/dns-filter/activity": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** How many names devices asked for, what was blocked, and who asked most */
+        get: operations["getDnsActivity"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/status/dns-filter/questions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Names that devices asked for, the newest first */
+        get: operations["getDnsQuestions"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/status/dns-filter/lists": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Categories of the DNS filter with their lists, and how the download of each list went */
+        get: operations["getDnsLists"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/status/dns-filter/lists/{name}/refresh": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Download a list of the DNS filter now */
+        post: operations["refreshDnsList"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/status/dns-filter/zones": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** How the zones are that the DNS filter answers for */
+        get: operations["getDnsZones"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/status/dns-filter/zones/{name}/{action}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Do something with a zone now */
+        post: operations["runDnsZoneAction"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/status/ai-gateway/usage": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** What the AI gateway was used for, by whom and what it cost */
+        get: operations["getAiUsage"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/status/ai-gateway/providers/{name}/models": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Models that a server of your own offers
+         * @description The running configuration must have the provider. Services on the internet only tell this to who has a key, so it works for servers that need none.
+         */
+        get: operations["getAiProviderModels"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/status/visitors": {
         parameters: {
             query?: never;
@@ -4586,6 +4725,8 @@ export interface components {
              * @enum {string}
              */
             every?: "day" | "week" | "month";
+            /** @description Time ranges that say when to send the report: each time one of them begins. It is then about the last day, week or month, as every says */
+            during?: string[];
         };
         Measurements: {
             /**
@@ -5460,12 +5601,236 @@ export interface components {
              */
             stoppedUntil?: string;
         };
+        /** @enum {string} */
+        DnsRange: "hour" | "day" | "week";
+        /**
+         * @description changed means that the filter gave another answer than the real one. failed means that there was no answer
+         * @enum {string}
+         */
+        DnsResult: "answered" | "blocked" | "changed" | "failed";
+        Counted: {
+            key: string;
+            /** @description Name for people, if it has one */
+            name?: string;
+            /** Format: int64 */
+            count: number;
+        };
+        DnsActivity: {
+            /**
+             * Format: date-time
+             * @description Time of the first value
+             */
+            from: string;
+            /** @description Time between two values */
+            stepSeconds: number;
+            /** @description Questions in each step */
+            questions: number[];
+            /** @description Blocked ones among them */
+            blocked: number[];
+            /** @description Share that was answered from memory, from 0 to 1. -1 where nobody asked */
+            cached: number[];
+            /** @description Time until half of the answers were there. -1 where nobody asked */
+            milliseconds: number[];
+            /** Format: int64 */
+            totalQuestions: number;
+            /** Format: int64 */
+            totalBlocked: number;
+            /** @description Names that were asked for most */
+            names: components["schemas"]["Counted"][];
+            blockedNames: components["schemas"]["Counted"][];
+            /** @description Devices that asked most */
+            devices: components["schemas"]["Counted"][];
+            /** @description Categories that blocked most */
+            categories: components["schemas"]["Counted"][];
+        };
+        DnsQuestion: {
+            /** Format: date-time */
+            time: string;
+            /** @description Its address */
+            device: string;
+            deviceName?: string;
+            /** @description Name it asked for */
+            name: string;
+            /** @description Kind of record, such as A or AAAA */
+            type: string;
+            result: components["schemas"]["DnsResult"];
+            /** @description Code of the answer, such as NOERROR */
+            code: string;
+            /** @description Whether the answer was in memory */
+            cached: boolean;
+            /** Format: double */
+            milliseconds: number;
+            /** @description What decided, such as the name of a list or of a zone */
+            by?: string;
+            category?: string;
+            /** @description The group of the device */
+            group?: string;
+            /** @description The name on the list */
+            rule?: string;
+            /** @description Server that answered */
+            server?: string;
+        };
+        DnsQuestions: {
+            questions: components["schemas"]["DnsQuestion"][];
+            /** @description For the next page. Missing at the end */
+            next?: string;
+        };
+        DnsListStatus: {
+            /** @description Its name, which the sources of a category take too */
+            name: string;
+            title: string;
+            used: boolean;
+            /** @description Names on it */
+            entries: number;
+            /**
+             * Format: date-time
+             * @description Last download that worked
+             */
+            updated?: string;
+            /** @description What went wrong with the last download */
+            error?: string;
+            url?: string;
+            license?: string;
+            licenseUrl?: string;
+            credit?: string;
+            /** @description Only free for non-commercial use */
+            notCommercial?: boolean;
+            notice?: string;
+        };
+        DnsCategoryStatus: {
+            name: string;
+            title: string;
+            description: string;
+            lists: components["schemas"]["DnsListStatus"][];
+        };
+        DnsListsStatus: {
+            categories: components["schemas"]["DnsCategoryStatus"][];
+            /** @description Lists of your own */
+            lists: components["schemas"]["DnsListStatus"][];
+        };
+        DnsZoneKey: {
+            /** @description Number of the key */
+            tag: number;
+            /** @description Whether the domain above has to know it */
+            main: boolean;
+            /** @description published, active, retired or removed */
+            state: string;
+            /** @description Whether it waits until the domain above knows it */
+            waiting: boolean;
+        };
+        DnsZoneStatus: {
+            name: string;
+            /** @description Name of the view, if it is one */
+            view?: string;
+            /** @enum {string} */
+            kind: "primary" | "secondary" | "block-list" | "catalog";
+            /** Format: int64 */
+            serial?: number;
+            signed?: boolean;
+            /** @description Records that the domain above needs for the signatures */
+            ds?: string[];
+            keys?: components["schemas"]["DnsZoneKey"][];
+            /**
+             * Format: int64
+             * @description Names in a block list
+             */
+            records?: number;
+            /**
+             * Format: int64
+             * @description Questions that a block list answered
+             */
+            hits?: number;
+            /** @description Zones in a catalog */
+            members?: string[];
+            /**
+             * Format: date-time
+             * @description Last time it came from its other server
+             */
+            updated?: string;
+            /** @description Whether it is too old, so that nobody gets an answer from it */
+            expired?: boolean;
+            /** @description A view that is not served yet */
+            waiting?: boolean;
+            error?: string;
+        };
+        DnsZonesStatus: {
+            zones: components["schemas"]["DnsZoneStatus"][];
+        };
+        AiUsed: {
+            key: string;
+            /** Format: int64 */
+            requests: number;
+            /** Format: int64 */
+            inputTokens: number;
+            /** Format: int64 */
+            outputTokens: number;
+            /**
+             * Format: double
+             * @description Without requests whose price is not known
+             */
+            dollars: number;
+        };
+        AiBudgetStatus: {
+            profile: string;
+            /**
+             * Format: date-time
+             * @description Start of this period
+             */
+            since: string;
+            /**
+             * Format: int64
+             * @description Most tokens
+             */
+            tokens?: number;
+            /** Format: int64 */
+            tokensUsed: number;
+            /**
+             * Format: double
+             * @description Most US dollars
+             */
+            dollars?: number;
+            /** Format: double */
+            dollarsUsed: number;
+        };
+        AiUsage: {
+            /**
+             * Format: date-time
+             * @description Time of the first value
+             */
+            from: string;
+            stepSeconds: number;
+            /** @description Requests that got an answer in each step */
+            requests: number[];
+            /** @description Requests that a service could not answer */
+            failed: number[];
+            /** @description Requests over a limit, or that no profile allows */
+            refused: number[];
+            tokens: number[];
+            dollars: number[];
+            /** @description Time until half of the answers were complete. -1 where there were none */
+            milliseconds: number[];
+            total: components["schemas"]["AiUsed"];
+            /** Format: int64 */
+            totalFailed: number;
+            /** Format: int64 */
+            totalRefused: number;
+            /**
+             * Format: int64
+             * @description Requests whose price is not known
+             */
+            unpriced: number;
+            models: components["schemas"]["AiUsed"][];
+            profiles: components["schemas"]["AiUsed"][];
+            /** @description People and devices */
+            people: components["schemas"]["AiUsed"][];
+            budgets: components["schemas"]["AiBudgetStatus"][];
+        };
         DnsFilterStatus: {
             /** @description Whether the running configuration filters */
             enabled: boolean;
             /** @description Whether names are filtered now. Otherwise the firewall answers without a filter */
             filtering: boolean;
-            /** @description Whether the screens of the filter answer */
+            /** @description Whether the own screens of Nexora answer */
             screens: boolean;
             /** @description Whether the filter uses the settings of the running configuration */
             settled?: boolean;
@@ -5843,6 +6208,8 @@ export interface components {
             channel?: "releases" | "major" | "security" | "nightly";
             /** @description When to look, in the local time of the firewall, such as 02:00. Empty means once a day at no fixed time */
             checkTime?: string;
+            /** @description Time ranges in which to look, once when one begins and once a day while it lasts. Instead of a time and days */
+            checkDuring?: string[];
             /** @description Days to look on at that time. Empty means every day */
             checkDays?: ("monday" | "tuesday" | "wednesday" | "thursday" | "friday" | "saturday" | "sunday")[];
             /**
@@ -5856,6 +6223,8 @@ export interface components {
             automatic?: "install" | "restart";
             /** @description When to install by itself, in the local time of the firewall, such as 03:30 */
             installTime?: string;
+            /** @description Time ranges in which to install by itself, such as every third Friday night. Work begins only while one of them holds. Instead of a time and days */
+            installDuring?: string[];
             /** @description Days to install on. Empty means every day */
             installDays?: ("monday" | "tuesday" | "wednesday" | "thursday" | "friday" | "saturday" | "sunday")[];
             /** @description Web address of a list of versions */
@@ -7288,14 +7657,22 @@ export interface components {
             name: components["schemas"]["Name"];
             /** @description Free text */
             description?: string;
-            /** @description Times of the week, in the time zone of the firewall. The range holds in each of them */
+            /** @description Times of the week or month, or dates, in the time zone of the firewall. The range holds in each of them */
             periods: components["schemas"]["TimePeriod"][];
         };
         TimePeriod: {
             uuid?: components["schemas"]["Uuid"];
             name: components["schemas"]["Name"];
-            /** @description Days on which it starts. Empty means every day */
+            /** @description Days of the week on which it starts. Empty means every day */
             days?: ("monday" | "tuesday" | "wednesday" | "thursday" | "friday" | "saturday" | "sunday")[];
+            /** @description Which of these days of the week in a month, such as third with friday for every third Friday of the month. Empty means each of them */
+            weeks?: ("first" | "second" | "third" | "fourth" | "last")[];
+            /** @description Days of the month on which it starts, from 1 to 31, or last for the last one. A month without such a day is skipped. Empty means every day */
+            monthDays?: string[];
+            /** @description Only in these months. Empty means every month */
+            months?: ("january" | "february" | "march" | "april" | "may" | "june" | "july" | "august" | "september" | "october" | "november" | "december")[];
+            /** @description Only on these dates, such as 2027-03-19. Instead of days, weeks and months */
+            dates?: string[];
             /** @description Such as 08:00. Empty means midnight */
             start?: string;
             /** @description Such as 15:30. A time before the start is on the next day. Empty means midnight at the end of the day */
@@ -7977,6 +8354,8 @@ export interface components {
             days?: ("monday" | "tuesday" | "wednesday" | "thursday" | "friday" | "saturday" | "sunday")[];
             /** @description Local time of the firewall, such as 04:30 */
             time?: string;
+            /** @description Time ranges in which to run. Without a time or minutes, it runs once when one of them begins */
+            during?: string[];
             /** @description Run again and again, counted from midnight, instead of once at a time */
             everyMinutes?: number;
             /** @description Actions to run */
@@ -8845,6 +9224,8 @@ export interface components {
             type: "email" | "microsoft365" | "google" | "ntfy" | "telegram" | "pushover" | "whatsapp" | "sms" | "slack" | "teams" | "google-chat" | "discord" | "matrix" | "gotify" | "pagerduty" | "webhook";
             /** @description What to tell about. Empty means everything */
             events?: components["schemas"]["AlertKind"][];
+            /** @description Time ranges in which it gets messages. What happens at other times is not sent later, but stays in the list of events. Empty means always */
+            during?: string[];
             /** @description Only send what notification rules send here */
             rulesOnly?: boolean;
             /**
@@ -8915,6 +9296,8 @@ export interface components {
             quietMinutes?: number;
             /** @description Alerts that get the message */
             to?: string[];
+            /** @description Time ranges in which the rule works. Empty means always */
+            during?: string[];
             /**
              * @description How much a phone draws attention. Low makes no sound. Empty means what fits the event
              * @enum {string}
@@ -9051,6 +9434,8 @@ export interface components {
             test: "never" | "daily" | "six-hourly" | "hourly";
             /** @description Local time of the first test of the day, such as 04:30. Empty means a time in the night that differs between firewalls */
             time?: string;
+            /** @description Time ranges in which to test by itself: when one begins, and then as often as test says while it lasts. Instead of a time */
+            during?: string[];
             /** @description Address of your own LibreSpeed server to test with. Empty means Cloudflare */
             server?: string;
             /** @description Address that is asked every 10 seconds, for the delay and outages. Empty means 9.9.9.9, and 1.1.1.1 when that one does not answer */
@@ -9627,7 +10012,7 @@ export interface components {
             /** @description What they are for, such as a room or an event */
             description?: string;
         };
-        /** @description DNS filtering for the zones with dns access. The screens of the filter change the same settings */
+        /** @description DNS filtering for the zones with dns access. The own screens of Nexora change the same settings */
         DnsFilter: {
             /** @description Filter names. While the filter is down, the firewall answers without it */
             enabled?: boolean;
@@ -13967,6 +14352,205 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["DnsFilterStatus"];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    getDnsActivity: {
+        parameters: {
+            query?: {
+                /** @description How far back, an hour unless you say otherwise */
+                range?: components["schemas"]["DnsRange"];
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Answer */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DnsActivity"];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    getDnsQuestions: {
+        parameters: {
+            query?: {
+                /** @description Only questions of this address */
+                device?: string;
+                /** @description Only names with this in them */
+                name?: string;
+                /** @description Only questions that ended like this */
+                result?: components["schemas"]["DnsResult"];
+                /** @description Only what this category blocked */
+                category?: string;
+                /** @description How far back, a day unless you say otherwise */
+                range?: components["schemas"]["DnsRange"];
+                limit?: number;
+                /** @description For the next page, what the answer before gave as next */
+                after?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Answer */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DnsQuestions"];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    getDnsLists: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Answer */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DnsListsStatus"];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    refreshDnsList: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Name of a list of your own, or of a list in a category */
+                name: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Downloaded */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    getDnsZones: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Answer */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DnsZonesStatus"];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    runDnsZoneAction: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Such as example.com, or a list of blocked names that comes as a zone */
+                name: string;
+                /**
+                 * @description refresh gets a zone from its other server. renew-key starts with a new key for the records, and
+                 *     renew-main-key with a new one that the domain above has to know. main-key-known says that the
+                 *     domain above has the DS record of the new main key
+                 */
+                action: "refresh" | "renew-key" | "renew-main-key" | "main-key-known";
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Started */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    getAiUsage: {
+        parameters: {
+            query?: {
+                /** @description How far back, a day unless you say otherwise */
+                range?: components["schemas"]["HistoryRange"];
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Answer */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AiUsage"];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    getAiProviderModels: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Name of the provider */
+                name: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Names of the models */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": string[];
                 };
             };
             default: components["responses"]["Error"];

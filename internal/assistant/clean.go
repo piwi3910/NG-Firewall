@@ -23,9 +23,13 @@ var secretREs = []*regexp.Regexp{
 // cleaner hides secrets in text that leaves the firewall.
 type cleaner struct{ known *strings.Replacer }
 
+// secretName fits the names of values that are secret, whatever they are.
+var secretName = regexp.MustCompile(`(?i)(pass(word|wd|phrase)?|pwd|secret|token|api[ _-]?key|psk|(private|pre-?shared)[ _-]?key)$`)
+
 // newCleaner knows the secrets stored in cs, whatever text they turn up in.
-func newCleaner(cs ...model.Config) cleaner {
-	var found []string
+func newCleaner(cs ...model.Config) cleaner { return hide(secretsOf(cs...)) }
+
+func secretsOf(cs ...model.Config) (found []string) {
 	for _, c := range cs {
 		b, err := json.Marshal(c)
 		if err != nil {
@@ -46,6 +50,10 @@ func newCleaner(cs ...model.Config) cleaner {
 			return v, nil
 		})
 	}
+	return found
+}
+
+func hide(found []string) cleaner {
 	// The replacer takes the first that fits, so the longest must come first.
 	slices.SortFunc(found, func(a, b string) int {
 		if d := len(b) - len(a); d != 0 {

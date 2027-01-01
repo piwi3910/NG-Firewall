@@ -69,8 +69,23 @@ class Api(http.server.BaseHTTPRequestHandler):
                 fetch()
                 return self.answer(200, {"digest": digest(), "version": 1, "applied": True, "changes": []})
             if self.command == "GET" and path.startswith("/query-log?"):
-                since = urllib.parse.parse_qs(path.partition("?")[2])["from"][0][:19]
-                return self.answer(200, {"records": [r for r in reversed(log[-1000:]) if r["time"][:19] >= since], "next_cursor": None})
+                want = urllib.parse.parse_qs(path.partition("?")[2])
+                since, part, kind = want["from"][0][:19], want.get("name", [""])[0], want.get("filter")
+                return self.answer(200, {"records": [r for r in reversed(log[-1000:]) if r["time"][:19] >= since and part in r["name"] and (not kind or r["filter"] in kind)], "next_cursor": None})
+            at, _, query = path.partition("?")
+            if self.command == "GET" and at == "/dashboard/series":
+                blocked = sum(r["filter"] == "blocked" for r in log)
+                return self.answer(200, {"step_seconds": 60, "points": [{"at": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()), "qps": len(log) / 60, "blocked_qps": blocked / 60, "cache_hit_ratio": 0, "cache_stale_ratio": 0, "p50_ms": 1}]})
+            if self.command == "GET" and at == "/dashboard/top":
+                return self.answer(200, {"domains": [], "blocked_domains": [], "clients": [], "categories": []})
+            if (self.command, path) == ("GET", "/filter-lists"):
+                return self.answer(200, [{"id": l["name"], "name": l["name"], "url": l["url"], "enabled": l["enabled"], "entry_count": len(names.get(l["url"], ())), "last_error": ""} for l in config["filter_lists"]])
+            if self.command == "POST" and path.startswith("/filter-lists/") and path.endswith("/refresh"):
+                return self.answer(200, {})
+            if self.command == "GET" and path in ("/filter-categories", "/rpz-zones", "/catalog-zones"):
+                return self.answer(200, [])
+            if (self.command, path) == ("GET", "/zones"):
+                return self.answer(200, [{"id": z["name"], "name": z["name"], "kind": z.get("kind", "primary"), "serial": 1} for z in config["zones"]])
             if (self.command, path) == ("GET", "/engines"):
                 return self.answer(200, engines)
             if (self.command, path) == ("POST", "/join-tokens"):

@@ -188,13 +188,19 @@ func TestNext(t *testing.T) {
 		{api.InternetLineTestHourly, "04:15", "2026-12-31 12:20", "2026-12-31 13:15"},
 	} {
 		l := api.InternetLine{Interface: "dsl", Test: &x.test, Time: &x.time}
-		if got := next(l, at(x.now), ""); !got.Equal(at(x.want)) {
+		if got := next(model.Config{}, l, at(x.now), ""); !got.Equal(at(x.want)) {
 			t.Errorf("%s from %s at %s: got %s, want %s", x.test, x.time, x.now, got, x.want)
 		}
 	}
-	got := next(api.InternetLine{Interface: "dsl"}, at("2026-12-31 12:00"), "x")
+	got := next(model.Config{}, api.InternetLine{Interface: "dsl"}, at("2026-12-31 12:00"), "x")
 	if h := got.Hour(); h < 1 || h > 4 {
 		t.Errorf("the usual time is %s, want one in the night", got)
+	}
+	c := model.Config{System: api.System{Timezone: model.Ptr("Europe/Berlin")}, TimeRanges: &[]api.TimeRange{{Name: "first", Periods: []api.TimePeriod{{Name: "x", MonthDays: &[]string{"1"}, Start: model.Ptr("20:00"), End: model.Ptr("04:00")}}}}}
+	for now, want := range map[string]string{"2026-12-31 12:00": "2027-01-01 20:00", "2027-01-01 20:00": "2027-01-02 02:00", "2027-01-02 02:00": "2027-02-01 20:00"} {
+		if got := next(c, api.InternetLine{Interface: "dsl", Test: model.Ptr(api.InternetLineTestSixHourly), During: &[]string{"first"}}, at(now), "x"); !got.Equal(at(want)) {
+			t.Errorf("in a time range at %s: got %s, want %s", now, got, want)
+		}
 	}
 }
 
