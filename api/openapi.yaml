@@ -9247,20 +9247,38 @@ components:
       properties:
         connection:
           type: string
-          enum: [usb, network]
-          description: Usb for a cable to this firewall. Network for a UPS at another machine that shares it with NUT, such as a NAS. Empty means no UPS
+          enum: [usb, network, snmp]
+          description: Usb for a cable to this firewall. Snmp for a UPS with its own network card. Network for a UPS at another machine that shares it with NUT, such as a NAS. Empty means no UPS
         driver:
           type: string
           enum: [usbhid-ups, nutdrv_qx]
           default: usbhid-ups
           description: Language of the UPS on the cable. Usbhid-ups fits APC, Eaton, CyberPower and most others, nutdrv_qx many cheap ones
-        server: { type: string, x-ref: [addresses], x-object: host, description: 'Machine that shares the UPS, with optional port, such as 192.168.1.5. The port is 3493 if left out' }
+        server: { type: string, x-ref: [addresses], x-object: host, description: 'Machine that shares the UPS, or the network card of the UPS, with optional port, such as 192.168.1.5. Without a port it is 3493 for a machine and 161 for a network card' }
         name: { type: string, description: Name of the UPS at that machine. Empty means ups }
-        username: { type: string, description: User name at that machine. Often not needed }
+        username: { type: string, description: 'User name at that machine, often not needed, or the user of SNMP version 3 on the network card' }
         password:
           type: string
           format: password
-          description: Password at that machine
+          description: 'Password at that machine, or the one for authentication with SNMP version 3, at least 8 characters'
+        snmpVersion:
+          type: string
+          enum: [v1, v2c, v3]
+          default: v3
+          x-cli-name: snmp-version
+          description: Version of SNMP that the network card of the UPS speaks. Only v3 encrypts. Many older cards have v1 and no v2c
+        community: { type: string, format: password, description: 'Password of SNMP version 1 or 2c, such as public. Reading is enough' }
+        authentication:
+          type: string
+          enum: [md5, sha, sha-256, sha-384, sha-512]
+          default: sha
+          description: How SNMP version 3 signs in, as set on the network card
+        encryption:
+          type: string
+          enum: [none, des, aes, aes-192, aes-256]
+          default: aes
+          description: How SNMP version 3 encrypts, as set on the network card
+        encryptionPassword: { type: string, format: password, x-cli-name: encryption-password, description: 'Password for encryption with SNMP version 3, at least 8 characters. Empty means the same password' }
         shutdownPercent: { type: integer, minimum: 0, maximum: 95, x-cli-name: shutdown-percent, description: Shut down when the battery has this much left or less. Empty means 20 }
         shutdownMinutes: { type: integer, minimum: 0, maximum: 1440, x-cli-name: shutdown-minutes, description: Shut down when the battery lasts this long or shorter. Empty means 5 }
         onlyWarn: { type: boolean, x-cli-name: only-warn, description: Never shut down, only warn }
