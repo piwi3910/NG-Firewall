@@ -1,16 +1,44 @@
 import { Link } from "react-router";
-import { useDraft } from "../api";
+import { inNetwork, parseIp } from "../addr";
+import { type Config, useDraft } from "../api";
 import { Feature, turn } from "../feature";
 import type { Field } from "../form";
+import { type Net, useNetworks } from "../networks";
+import { ports } from "../objects";
 import { Notice, PageHead } from "../ui";
 import { Section } from "./system";
 
-const settings: Field[] = [
-  { key: "addresses", label: "Addresses of the decoys", net: { free: true, only: "ipv4" }, type: "list", placeholder: "192.168.1.250", help: "Free IPv4 addresses on your networks, outside the DHCP range. One on each network is enough" },
+/** Another router gives the firewall its address there, so the network is not in the configuration. */
+const behind = (c: Config) => c.interfaces.filter((i) => i.mode === "dhcp" && ["ethernet", "vlan", "bridge", "bond", "wifi"].includes(i.type));
+
+const settings = (config: Config, networks: Net[]): Field[] => [
+  {
+    key: "addresses",
+    label: "Addresses of the decoys",
+    // Nobody can look around in a bridge without members, such as the one for apps.
+    net: { free: true, only: "ipv4", from: (n) => n.interface !== undefined && !config.interfaces.some((i) => i.name === n.interface && i.type === "bridge" && !i.members?.length) },
+    type: "list",
+    placeholder: "192.168.1.250",
+    help: "Free IPv4 addresses on your networks, outside the DHCP range. One on each network is enough",
+    then: (v) => {
+      const at = networks.find((n) => n.learned && (v as string[] | undefined)?.some((a) => inNetwork(n.range, parseIp(a))));
+      return at ? { interface: at.interface } : {};
+    },
+  },
+  {
+    key: "interface",
+    label: "Interface behind another router",
+    type: "choice",
+    none: "Not needed",
+    options: (c) => ports(c, behind(c)),
+    show: () => behind(config).length > 0,
+    help: "For addresses in a network where another router gives the firewall its own address. Choose ones that it gives to nobody else",
+  },
 ];
 
 export function Decoy() {
   const draft = useDraft();
+  const { networks } = useNetworks();
   if (!draft.data) return <p className="text-soft">{draft.error?.message ?? "Loading…"}</p>;
   const { config } = draft.data;
   const d = config.decoy;
@@ -37,7 +65,7 @@ export function Decoy() {
         </p>
         <p className="text-sm text-soft">Apps that search the network for devices connect too, so watch the alerts for some days first.</p>
       </Feature>
-      <Section part={{ key: "decoy", title: "Settings", fields: settings }} config={config} />
+      <Section part={{ key: "decoy", title: "Settings", fields: settings(config, networks) }} config={config} />
     </>
   );
 }

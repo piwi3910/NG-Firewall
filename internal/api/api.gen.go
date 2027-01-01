@@ -8646,6 +8646,9 @@ type Decoy struct {
 
 	// Enabled Answer on these addresses
 	Enabled *bool `json:"enabled,omitempty"`
+
+	// Interface Interface that gets its own address from another router, for addresses in its network. Those of networks with a fixed address need none
+	Interface *string `json:"interface,omitempty"`
 }
 
 // Decryption Checks or opens encrypted (TLS, SSL) connections. The tls setting of each policy chooses which
@@ -11148,7 +11151,7 @@ type KnownNetwork struct {
 	// Dhcp Addresses that the DHCP server could hand out
 	Dhcp *KnownRange `json:"dhcp,omitempty"`
 
-	// Free Lowest free address. Missing if there is none, or if somebody else hands out the addresses
+	// Free Lowest free address. Missing if there is none, or if another firewall hands out the addresses. In a learned network, the DHCP server there can still give it away
 	Free *string `json:"free,omitempty"`
 
 	// Interface Interface in this network. Missing if only the address plan has it

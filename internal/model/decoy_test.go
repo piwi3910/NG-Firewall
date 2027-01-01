@@ -29,3 +29,26 @@ func TestDecoy(t *testing.T) {
 		}
 	}
 }
+
+func TestDecoyBehindARouter(t *testing.T) {
+	c := Config{
+		Interfaces: []api.Interface{{Name: "lan", Type: api.InterfaceTypeEthernet, Mode: api.InterfaceModeDhcp}, {Name: "iot", Type: api.InterfaceTypeEthernet, Mode: api.InterfaceModeStatic, Addresses: &[]string{"192.0.2.1/24"}}},
+		Decoy:      &api.Decoy{Enabled: Ptr(true), Interface: Ptr("lan"), Addresses: &[]string{"192.168.10.250", "192.0.2.250"}},
+	}
+	problems := func() []api.Problem {
+		v := &checker{c: Effective(c)}
+		v.decoy()
+		return v.problems
+	}
+	if p := problems(); len(p) > 0 {
+		t.Error(p)
+	}
+	e := Effective(Effective(c))
+	if a, b := List(e.Interfaces[0].Addresses), List(e.Interfaces[1].Addresses); !slices.Equal(a, []string{"192.168.10.250/32"}) || !slices.Equal(b, []string{"192.0.2.1/24", "192.0.2.250/32"}) {
+		t.Error(a, b)
+	}
+	c.Decoy.Interface = Ptr("iot")
+	if p := problems(); len(p) != 2 {
+		t.Error(p)
+	}
+}

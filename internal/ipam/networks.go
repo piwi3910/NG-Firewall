@@ -137,14 +137,15 @@ func (p *Plan) network(n int, learned bool) api.KnownNetwork {
 	if !strings.HasPrefix(s.Name, unnamed) {
 		x.Subnet = &s.Name
 	}
-	if learned || p.parent(n) || p.allowed(n) != nil {
+	// The network of a provider is not ours to take addresses from.
+	if learned && !s.Net.Addr().IsPrivate() || p.parent(n) || p.allowed(n) != nil {
 		return x
 	}
 	free := ipset.Subtract([]ipset.Range{ipset.FromPrefix(s.Net)}, append(p.taken(n, p.known(n)), ends(s.Net)...))
 	if len(free) > 0 {
 		x.Free = model.Ptr(free[0].From.String())
 	}
-	if s.Net.Addr().Is4() {
+	if s.Net.Addr().Is4() && !learned {
 		x.Dhcp = p.dhcp(s, free)
 	}
 	return x

@@ -35,4 +35,6 @@ connection is a clear sign. It is off until you turn it on:
 - This finds who scans within one network too, which the firewall cannot see
   otherwise. A visitor from the internet does not get there.
 - Decoys have IPv4 addresses only, because nobody can try all addresses of an IPv6
-  network. They need an interface with a fixed address, outside VRFs.
+  network. They need an interface outside VRFs. Where another router gives the firewall
+  its address, choose that interface too (`set decoy interface eth1`), and an address that this router gives to
+  nobody else.
