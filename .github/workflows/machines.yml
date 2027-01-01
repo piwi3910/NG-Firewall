@@ -58,5 +58,5 @@ jobs:
           for d in virt-operator virt-api virt-controller; do echo "== $d"; k logs -n kubevirt "deploy/$d" --tail 60 || true; done
           echo "== virt-handler"; k logs -n kubevirt ds/virt-handler --all-containers --tail 80 || true
           k get vm,vmi -A -o yaml | head -250 || true
-          for p in $(k get pods -n containers -o name); do echo "== $p"; k logs -n containers "$p" --all-containers --tail 60 || true; done
+          for p in $(k get pods -n containers -o name); do echo "== $p"; k logs -n containers "$p" --all-containers --tail 120 | grep -v ephemeral-disks || true; done
           sudo journalctl -u ngfw-platform --no-pager | tail -60

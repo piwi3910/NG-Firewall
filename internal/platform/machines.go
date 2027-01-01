@@ -301,7 +301,8 @@ func sentence(s string) string { return strings.ToUpper(s[:1]) + s[1:] }
 func stateOf(x vm) (api.ModuleState, *string) {
 	why := ""
 	for _, c := range x.Status.Conditions {
-		if c.Type == "Failure" && c.Status == "True" || c.Type == "Ready" && c.Status == "False" && why == "" {
+		// What Ready says is only that it does not run.
+		if c.Type == "Failure" && c.Status == "True" || (c.Type == "PodScheduled" || c.Type == "Synchronized") && c.Status == "False" && why == "" {
 			why = c.Message
 		}
 	}
@@ -319,7 +320,8 @@ func stateOf(x vm) (api.ModuleState, *string) {
 	case "Stopping", "Terminating":
 		return api.ModuleStateStarting, model.Ptr("Shutting down")
 	case "ErrorUnschedulable":
-		return api.ModuleStateFault, say("The firewall has not enough free memory or processors for it")
+		// Also for a moment after KubeVirt started. It is a fault when it stays so.
+		return api.ModuleStateStarting, say("It waits for free memory or processors")
 	case "ErrImagePull", "ImagePullBackOff":
 		return api.ModuleStateFault, say("KubeVirt cannot be downloaded")
 	case "CrashLoopBackOff":
