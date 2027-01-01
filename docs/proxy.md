@@ -102,7 +102,7 @@ Put both above the other policies from that zone. Devices that do not use the pr
     fw# commit
     ```
 
-People use their [account](users.md) of this firewall, or of a directory (LDAP or RADIUS) that it asks. Policies for users and the log then know who it is.
+People use their [account](users.md) of this firewall, or of a directory (LDAP or RADIUS) that it asks. Policies for users then know who it is, and with [reports](reports.md) turned on, the log too.
 A few things to know:
 
 - The name counts for the whole device for 12 minutes after its last use, so also for its direct connections. On a device that several
