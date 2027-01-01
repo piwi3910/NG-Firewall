@@ -16,7 +16,7 @@ require (
 	github.com/gosnmp/gosnmp v1.47.0
 	github.com/klauspost/compress v1.21.0
 	github.com/oapi-codegen/runtime v1.11.0
-	github.com/pkg/sftp v1.13.11
+	github.com/pkg/sftp v1.13.13
 	github.com/strongswan/govici v0.8.2
 	golang.org/x/crypto v0.62.0
 	golang.org/x/net v0.65.0
