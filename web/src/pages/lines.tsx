@@ -178,8 +178,8 @@ export function InternetLines() {
       name="internetLines"
       noun="line"
       keyField="interface"
-      title="Internet lines"
-      about="Speed test, delay and outages of your internet connections, with their history. Shows whether you get what the provider promised."
+      title="Speedtest"
+      about="Speed, delay and outages of your internet lines, with their history. Shows whether you get what the provider promised."
       empty="No line is measured yet. Add your internet connection."
       fresh={() => ({ interface: "", test: "daily" })}
       columns={[

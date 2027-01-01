@@ -91,7 +91,7 @@ var operational = []command{
 		}, args: func(*CLI, []string) []Option {
 			return []Option{{"follow", "Show new entries as they come"}, {"connection|ips|policy|malware|threat|web|system", "Only this kind"}, searchOptions[0], searchOptions[1], searchOptions[2]}
 		}},
-		leaf("proxy", "What the proxy for devices does, and who uses it"),
+		leaf("proxy", "What the proxy does, and who uses it"),
 		leaf("antivirus", "What the malware scanner does and found"),
 		leaf("ips", "Engines and signatures of intrusion prevention"),
 		leaf("ai-gateway", "Whether programs can use the AI gateway, and what is wrong if not"),
@@ -220,7 +220,7 @@ var operational = []command{
 	}},
 	{word: "find", help: "Look for something on the network", next: []command{leaf("devices", "Look for devices now, instead of in a while")}},
 	{word: "controller", help: "Check and change switches and access points", next: controllerCommands},
-	{word: "free-address", help: "Find the lowest free address, range or network in a subnet of the address plan", args: freeAddressArgs},
+	{word: "free-address", help: "Find the lowest free address, range or network in a subnet in IPAM", args: freeAddressArgs},
 	{word: "capture", help: "Record packets on an interface", args: func(c *CLI, ws []string) []Option {
 		if len(ws) == 0 {
 			return c.entryNames(schema.Root.ByJSON("interfaces"), c.tree())
@@ -340,7 +340,7 @@ var configuration = []command{
 		{word: "accept", help: "Leave it as it is. A reason can follow", args: findingNames(func(api.SecurityFinding) bool { return true })},
 	}},
 	{word: "vpn-client", help: "Add a device to a VPN interface and show its settings", args: vpnClientArgs},
-	{word: "free-address", help: "Find the lowest free address, range or network in a subnet of the address plan", args: freeAddressArgs},
+	{word: "free-address", help: "Find the lowest free address, range or network in a subnet in IPAM", args: freeAddressArgs},
 	{word: "app", help: "Add, update or remove a ready-made app from the catalogue", next: appCommands},
 	{word: "rollback", help: "Go back to an earlier version, through the draft or at once", args: rollbackArgs},
 	{word: "load", help: "Replace the draft with a configuration file", args: func(*CLI, []string) []Option {

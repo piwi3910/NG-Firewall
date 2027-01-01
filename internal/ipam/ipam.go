@@ -309,7 +309,7 @@ func (p *Plan) allowed(n int) error {
 	case slices.Contains(s.Users, p.me):
 		return nil
 	case len(s.Users) > 0:
-		return fmt.Errorf("%s belongs to %s. This firewall is %s in the address plan", s.Name, strings.Join(s.Users, " and "), p.me)
+		return fmt.Errorf("%s belongs to %s. This firewall is %s in IPAM", s.Name, strings.Join(s.Users, " and "), p.me)
 	}
 	for i := n; i >= 0; i = p.subnets[i].Around {
 		if p.managed(p.subnets[i].Name) {
