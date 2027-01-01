@@ -14,6 +14,7 @@ import (
 	"path/filepath"
 	"regexp"
 	"strings"
+	"sync/atomic"
 	"time"
 
 	"github.com/piwi3910/NG-Firewall/internal/accelerate"
@@ -159,7 +160,9 @@ type Server struct {
 	// FastPath says whether the rules use the kernel flow table.
 	FastPath bool
 	network  network
-	desks    *desks
+	// terminals counts the open ones.
+	terminals atomic.Int32
+	desks     *desks
 }
 
 // New creates a server that serves web. The audit record goes next to
