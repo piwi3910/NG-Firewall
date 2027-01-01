@@ -38,6 +38,7 @@ export const brought: Dashboard[] = [
       ["sites", 7, 4], ["traffic", 5, 2], ["lines", 5, 2],
       ["ports", 12, 2],
       ["vpn", 4, 3], ["routes", 4, 3], ["subnets", 4, 3],
+      ["routing-table", 12, 3],
       ["interfaces", 12, 4],
     ),
   },

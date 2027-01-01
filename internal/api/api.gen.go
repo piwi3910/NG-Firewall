@@ -4807,6 +4807,27 @@ func (e Role) Valid() bool {
 	}
 }
 
+// Defines values for RouteFoundResult.
+const (
+	RouteFoundResultLocal RouteFoundResult = "local"
+	RouteFoundResultNone  RouteFoundResult = "none"
+	RouteFoundResultRoute RouteFoundResult = "route"
+)
+
+// Valid indicates whether the value is a known member of the RouteFoundResult enum.
+func (e RouteFoundResult) Valid() bool {
+	switch e {
+	case RouteFoundResultLocal:
+		return true
+	case RouteFoundResultNone:
+		return true
+	case RouteFoundResultRoute:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for RoutingNeighborProtocol.
 const (
 	RoutingNeighborProtocolBfd    RoutingNeighborProtocol = "bfd"
@@ -14350,6 +14371,19 @@ type Route struct {
 	Uuid *Uuid `json:"uuid,omitempty"`
 }
 
+// RouteFound defines model for RouteFound.
+type RouteFound struct {
+	// Candidates Other routes to the same network, which take over when this one goes
+	Candidates []RouteStatus `json:"candidates"`
+
+	// Result A route leads there, it is the firewall itself, or nothing leads there
+	Result RouteFoundResult `json:"result"`
+	Route  *RouteStatus     `json:"route,omitempty"`
+}
+
+// RouteFoundResult A route leads there, it is the firewall itself, or nothing leads there
+type RouteFoundResult string
+
 // RouteHop defines model for RouteHop.
 type RouteHop struct {
 	// Active The link of the interface is connected
@@ -14360,25 +14394,43 @@ type RouteHop struct {
 
 // RouteStatus defines model for RouteStatus.
 type RouteStatus struct {
+	// AgeSeconds How long a routing protocol has had it. Not known for other routes
+	AgeSeconds  *int64 `json:"ageSeconds,omitempty"`
 	Destination string `json:"destination"`
 
+	// Distance Decides between routes to the same network from several routing protocols. The lower wins
+	Distance *int `json:"distance,omitempty"`
+
 	// Hops Ways to the destination. More than one share the traffic
-	Hops   []RouteHop `json:"hops"`
-	Metric *int       `json:"metric,omitempty"`
+	Hops []RouteHop `json:"hops"`
+
+	// Metric Decides between routes to the same network from one source. The lower wins
+	Metric *int `json:"metric,omitempty"`
 
 	// Protocol Where the route comes from: connected, static, dhcp, bgp, ospf, isis, rip or another source
 	Protocol string `json:"protocol"`
 
 	// Table Main, the name of a VRF, or the way out of a policy route
 	Table string `json:"table"`
+
+	// Used Traffic takes it. Otherwise it is a candidate, which waits for a better route to go
+	Used bool `json:"used"`
 }
 
 // RouteTable defines model for RouteTable.
 type RouteTable struct {
-	// Routes The first 1000 routes
-	Routes []RouteStatus `json:"routes"`
+	// Complete False with thousands of routes. Routes of routing protocols that are only candidates are not in the list then,
+	// and searching or sorting by distance and age finds nothing. Looking up an address shows them.
+	Complete bool          `json:"complete"`
+	Routes   []RouteStatus `json:"routes"`
 
-	// Total Number of routes that match
+	// Tables Routing tables with how many routes each has, whatever was asked for
+	Tables []EventCount `json:"tables"`
+
+	// Top What the routes have most in common. Only when asked for with values
+	Top *[]EventTop `json:"top,omitempty"`
+
+	// Total Number of routes that match, also beyond the limit
 	Total int `json:"total"`
 }
 
@@ -17920,6 +17972,29 @@ type GetRoutesParams struct {
 
 	// Protocol Only routes from this source, such as bgp
 	Protocol *string `form:"protocol,omitempty" json:"protocol,omitempty"`
+
+	// Search Only routes that fit these words, in the language of the search in the log. The fields are destination,
+	// gateway, interface, protocol, table, metric, distance, age, family and state. A network as destination
+	// finds all routes inside of it.
+	Search *string `form:"search,omitempty" json:"search,omitempty"`
+
+	// Sort Field to sort by, with - in front for the largest first. Networks in their order come first unless you say otherwise
+	Sort *string `form:"sort,omitempty" json:"sort,omitempty"`
+
+	// Values Count this many values of each field, for choosing a filter
+	Values *int `form:"values,omitempty" json:"values,omitempty"`
+
+	// Offset Leave out this many routes from the start
+	Offset *int `form:"offset,omitempty" json:"offset,omitempty"`
+	Limit  *int `form:"limit,omitempty" json:"limit,omitempty"`
+}
+
+// FindRouteParams defines parameters for FindRoute.
+type FindRouteParams struct {
+	Address string `form:"address" json:"address"`
+
+	// Table The name of a VRF. Empty or main asks the main routing table
+	Table *string `form:"table,omitempty" json:"table,omitempty"`
 }
 
 // GetSecurityCheckParams defines parameters for GetSecurityCheck.
@@ -19729,10 +19804,18 @@ type ClientInterface interface {
 	// Corresponds with GET /status/radius (the `GetRadiusStatus` operationId).
 	GetRadiusStatus(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error)
 
-	// GetRoutes Routes in force
+	// GetRoutes Routes in force, and those that wait for a better one to go
 	//
 	// Corresponds with GET /status/routes (the `GetRoutes` operationId).
 	GetRoutes(ctx context.Context, params *GetRoutesParams, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// FindRoute The route that an address takes
+	//
+	// Asks the system itself, so it is what a packet from the firewall does. Policy routing and SD-WAN can send
+	// traffic of devices another way.
+	//
+	// Corresponds with GET /status/routes/lookup (the `FindRoute` operationId).
+	FindRoute(ctx context.Context, params *FindRouteParams, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// GetRoutingNeighbors Routers this firewall exchanges routes with
 	//
@@ -23791,11 +23874,29 @@ func (c *Client) GetRadiusStatus(ctx context.Context, reqEditors ...RequestEdito
 	return c.Client.Do(req)
 }
 
-// GetRoutes Routes in force
+// GetRoutes Routes in force, and those that wait for a better one to go
 //
 // Corresponds with GET /status/routes (the `GetRoutes` operationId).
 func (c *Client) GetRoutes(ctx context.Context, params *GetRoutesParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	req, err := NewGetRoutesRequest(c.Server, params)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// FindRoute The route that an address takes
+//
+// Asks the system itself, so it is what a packet from the firewall does. Policy routing and SD-WAN can send
+// traffic of devices another way.
+//
+// Corresponds with GET /status/routes/lookup (the `FindRoute` operationId).
+func (c *Client) FindRoute(ctx context.Context, params *FindRouteParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewFindRouteRequest(c.Server, params)
 	if err != nil {
 		return nil, err
 	}
@@ -31451,6 +31552,128 @@ func NewGetRoutesRequest(server string, params *GetRoutesParams) (*http.Request,
 
 		}
 
+		if params.Search != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "search", *params.Search, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.Sort != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "sort", *params.Sort, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.Values != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "values", *params.Values, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "integer", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.Offset != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "offset", *params.Offset, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "integer", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.Limit != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "limit", *params.Limit, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "integer", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if encoded := queryValues.Encode(); encoded != "" {
+			rawQueryFragments = append(rawQueryFragments, encoded)
+		}
+		queryURL.RawQuery = strings.Join(rawQueryFragments, "&")
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewFindRouteRequest constructs an http.Request for the FindRoute method
+func NewFindRouteRequest(server string, params *FindRouteParams) (*http.Request, error) {
+	var err error
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/status/routes/lookup"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	if params != nil {
+		// queryValues collects non-styled parameters (passthrough, JSON)
+		// that are safe to round-trip through url.Values.Encode().
+		queryValues := queryURL.Query()
+		// rawQueryFragments collects pre-encoded query fragments from
+		// styled parameters, preserving literal commas as delimiters
+		// per the OpenAPI spec (e.g. "color=blue,black,brown").
+		var rawQueryFragments []string
+
+		if queryFrag, err := runtime.StyleParamWithOptions("form", true, "address", params.Address, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
+			return nil, err
+		} else {
+			for _, qp := range strings.Split(queryFrag, "&") {
+				rawQueryFragments = append(rawQueryFragments, qp)
+			}
+		}
+
+		if params.Table != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "table", *params.Table, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
 		if encoded := queryValues.Encode(); encoded != "" {
 			rawQueryFragments = append(rawQueryFragments, encoded)
 		}
@@ -35404,12 +35627,22 @@ type ClientWithResponsesInterface interface {
 	// Corresponds with GET /status/radius (the `GetRadiusStatus` operationId).
 	GetRadiusStatusWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*GetRadiusStatusResponse, error)
 
-	// GetRoutesWithResponse Routes in force
+	// GetRoutesWithResponse Routes in force, and those that wait for a better one to go
 	//
 	// Returns a wrapper object for the known response body format(s).
 	//
 	// Corresponds with GET /status/routes (the `GetRoutes` operationId).
 	GetRoutesWithResponse(ctx context.Context, params *GetRoutesParams, reqEditors ...RequestEditorFn) (*GetRoutesResponse, error)
+
+	// FindRouteWithResponse The route that an address takes
+	//
+	// Asks the system itself, so it is what a packet from the firewall does. Policy routing and SD-WAN can send
+	// traffic of devices another way.
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with GET /status/routes/lookup (the `FindRoute` operationId).
+	FindRouteWithResponse(ctx context.Context, params *FindRouteParams, reqEditors ...RequestEditorFn) (*FindRouteResponse, error)
 
 	// GetRoutingNeighborsWithResponse Routers this firewall exchanges routes with
 	//
@@ -43893,6 +44126,54 @@ func (r GetRoutesResponse) ContentType() string {
 	return ""
 }
 
+type FindRouteResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *RouteFound
+	// JSONDefault the response for an HTTP default `application/json` response
+	JSONDefault *Error
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r FindRouteResponse) GetJSON200() *RouteFound {
+	return r.JSON200
+}
+
+// GetJSONDefault returns the response for an HTTP default `application/json` response
+func (r FindRouteResponse) GetJSONDefault() *Error {
+	return r.JSONDefault
+}
+
+// GetBody returns the raw response body bytes
+func (r FindRouteResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r FindRouteResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r FindRouteResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r FindRouteResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
 type GetRoutingNeighborsResponse struct {
 	Body         []byte
 	HTTPResponse *http.Response
@@ -49546,7 +49827,7 @@ func (c *ClientWithResponses) GetRadiusStatusWithResponse(ctx context.Context, r
 	return ParseGetRadiusStatusResponse(rsp)
 }
 
-// GetRoutesWithResponse Routes in force
+// GetRoutesWithResponse Routes in force, and those that wait for a better one to go
 //
 // Returns a wrapper object for the known response body format(s).
 //
@@ -49557,6 +49838,22 @@ func (c *ClientWithResponses) GetRoutesWithResponse(ctx context.Context, params 
 		return nil, err
 	}
 	return ParseGetRoutesResponse(rsp)
+}
+
+// FindRouteWithResponse The route that an address takes
+//
+// Asks the system itself, so it is what a packet from the firewall does. Policy routing and SD-WAN can send
+// traffic of devices another way.
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with GET /status/routes/lookup (the `FindRoute` operationId).
+func (c *ClientWithResponses) FindRouteWithResponse(ctx context.Context, params *FindRouteParams, reqEditors ...RequestEditorFn) (*FindRouteResponse, error) {
+	rsp, err := c.FindRoute(ctx, params, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseFindRouteResponse(rsp)
 }
 
 // GetRoutingNeighborsWithResponse Routers this firewall exchanges routes with
@@ -56132,6 +56429,39 @@ func ParseGetRoutesResponse(rsp *http.Response) (*GetRoutesResponse, error) {
 	return response, nil
 }
 
+// ParseFindRouteResponse parses an HTTP response from a FindRouteWithResponse call
+func ParseFindRouteResponse(rsp *http.Response) (*FindRouteResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &FindRouteResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest RouteFound
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSONDefault = &dest
+
+	}
+
+	return response, nil
+}
+
 // ParseGetRoutingNeighborsResponse parses an HTTP response from a GetRoutingNeighborsWithResponse call
 func ParseGetRoutingNeighborsResponse(rsp *http.Response) (*GetRoutingNeighborsResponse, error) {
 	bodyBytes, err := io.ReadAll(rsp.Body)
@@ -58539,9 +58869,12 @@ type ServerInterface interface {
 	// GetRadiusStatus The RADIUS server, who joined through it and what it answered
 	// (GET /status/radius)
 	GetRadiusStatus(w http.ResponseWriter, r *http.Request)
-	// GetRoutes Routes in force
+	// GetRoutes Routes in force, and those that wait for a better one to go
 	// (GET /status/routes)
 	GetRoutes(w http.ResponseWriter, r *http.Request, params GetRoutesParams)
+	// FindRoute The route that an address takes
+	// (GET /status/routes/lookup)
+	FindRoute(w http.ResponseWriter, r *http.Request, params FindRouteParams)
 	// GetRoutingNeighbors Routers this firewall exchanges routes with
 	// (GET /status/routing)
 	GetRoutingNeighbors(w http.ResponseWriter, r *http.Request)
@@ -62443,8 +62776,119 @@ func (siw *ServerInterfaceWrapper) GetRoutes(w http.ResponseWriter, r *http.Requ
 		return
 	}
 
+	// ------------- Optional query parameter "search" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "search", r.URL.Query(), &params.Search, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "search"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "search", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "sort" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "sort", r.URL.Query(), &params.Sort, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "sort"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "sort", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "values" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "values", r.URL.Query(), &params.Values, runtime.BindQueryParameterOptions{Type: "integer", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "values"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "values", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "offset" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "offset", r.URL.Query(), &params.Offset, runtime.BindQueryParameterOptions{Type: "integer", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "offset"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "offset", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "limit" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "limit", r.URL.Query(), &params.Limit, runtime.BindQueryParameterOptions{Type: "integer", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "limit"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "limit", Err: err})
+		}
+		return
+	}
+
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.GetRoutes(w, r, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// FindRoute operation middleware
+func (siw *ServerInterfaceWrapper) FindRoute(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params FindRouteParams
+
+	// ------------- Required query parameter "address" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, true, "address", r.URL.Query(), &params.Address, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "address"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "address", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "table" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "table", r.URL.Query(), &params.Table, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "table"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "table", Err: err})
+		}
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.FindRoute(w, r, params)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -63806,6 +64250,7 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/status/bandwidths", wrapper.GetBandwidthStatus)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/status/policies", wrapper.GetPolicyStatus)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/status/routes", wrapper.GetRoutes)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/status/routes/lookup", wrapper.FindRoute)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/status/routing", wrapper.GetRoutingNeighbors)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/status/evpn", wrapper.GetEvpnStatus)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/status/sdwan", wrapper.GetSdwanStatus)
@@ -70445,6 +70890,45 @@ func (response GetRoutesdefaultJSONResponse) VisitGetRoutesResponse(w http.Respo
 	return err
 }
 
+type FindRouteRequestObject struct {
+	Params FindRouteParams
+}
+
+type FindRouteResponseObject interface {
+	VisitFindRouteResponse(w http.ResponseWriter) error
+}
+
+type FindRoute200JSONResponse RouteFound
+
+func (response FindRoute200JSONResponse) VisitFindRouteResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type FindRoutedefaultJSONResponse struct {
+	Body       Error
+	StatusCode int
+}
+
+func (response FindRoutedefaultJSONResponse) VisitFindRouteResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
 type GetRoutingNeighborsRequestObject struct {
 }
 
@@ -73195,9 +73679,12 @@ type StrictServerInterface interface {
 	// GetRadiusStatus The RADIUS server, who joined through it and what it answered
 	// (GET /status/radius)
 	GetRadiusStatus(ctx context.Context, request GetRadiusStatusRequestObject) (GetRadiusStatusResponseObject, error)
-	// GetRoutes Routes in force
+	// GetRoutes Routes in force, and those that wait for a better one to go
 	// (GET /status/routes)
 	GetRoutes(ctx context.Context, request GetRoutesRequestObject) (GetRoutesResponseObject, error)
+	// FindRoute The route that an address takes
+	// (GET /status/routes/lookup)
+	FindRoute(ctx context.Context, request FindRouteRequestObject) (FindRouteResponseObject, error)
 	// GetRoutingNeighbors Routers this firewall exchanges routes with
 	// (GET /status/routing)
 	GetRoutingNeighbors(ctx context.Context, request GetRoutingNeighborsRequestObject) (GetRoutingNeighborsResponseObject, error)
@@ -77818,6 +78305,32 @@ func (sh *strictHandler) GetRoutes(w http.ResponseWriter, r *http.Request, param
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(GetRoutesResponseObject); ok {
 		if err := validResponse.VisitGetRoutesResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// FindRoute operation middleware
+func (sh *strictHandler) FindRoute(w http.ResponseWriter, r *http.Request, params FindRouteParams) {
+	var request FindRouteRequestObject
+
+	request.Params = params
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.FindRoute(ctx, request.(FindRouteRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "FindRoute")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(FindRouteResponseObject); ok {
+		if err := validResponse.VisitFindRouteResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {

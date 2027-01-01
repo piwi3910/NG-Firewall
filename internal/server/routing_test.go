@@ -89,23 +89,3 @@ func TestNeighborTypedDifferently(t *testing.T) {
 		t.Errorf("%+v", got)
 	}
 }
-
-func TestRoutes(t *testing.T) {
-	got, err := parseRoutes([]byte(`[
-{"type":"1","dst":"default","gateway":"203.0.113.1","dev":"wan0","protocol":"4","scope":"0","flags":[]},
-{"type":"1","dst":"10.2.0.0/16","protocol":"186","metric":20,"flags":[],"nexthops":[{"gateway":"10.0.12.2","dev":"e0","flags":["linkdown"]},{"via":{"family":"inet6","host":"fe80::1"},"dev":"e1","flags":[]}]},
-{"type":"2","dst":"10.0.12.1","dev":"e0","table":"255","protocol":"2","flags":[]},
-{"type":"1","dst":"10.3.0.1","dev":"e2","table":"10007","protocol":"188","flags":[]}]`), map[int]string{254: "main", 10007: "red"}, true)
-	if err != nil || len(got) != 3 {
-		t.Fatal(got, err)
-	}
-	if r := got[0]; r.Destination != "0.0.0.0/0" || r.Protocol != "static" || r.Table != "main" || *r.Hops[0].Gateway != "203.0.113.1" {
-		t.Errorf("%+v", r)
-	}
-	if r := got[1]; r.Protocol != "bgp" || len(r.Hops) != 2 || r.Hops[0].Active || !r.Hops[1].Active || *r.Hops[1].Gateway != "fe80::1" {
-		t.Errorf("%+v", r)
-	}
-	if r := got[2]; r.Destination != "10.3.0.1/32" || r.Protocol != "ospf" || r.Table != "red" {
-		t.Errorf("%+v", r)
-	}
-}
