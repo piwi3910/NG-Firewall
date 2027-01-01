@@ -272,6 +272,9 @@ func settings(f api.DnsFilter, own []string) document {
 		d.Upstreams = append(d.Upstreams, usualUpstream)
 	}
 	for _, x := range model.Items(f.ForwardZones) {
+		if model.Bool(x.Disabled) {
+			continue
+		}
 		d.ForwardZones = append(d.ForwardZones, forwardZone{Domain: x.Domain, Addresses: x.Addresses, Validate: model.Bool(x.Validate)})
 	}
 	if apart(f) {
@@ -306,6 +309,9 @@ func settings(f api.DnsFilter, own []string) document {
 		d.Groups = append(d.Groups, g)
 	}
 	for _, x := range model.Items(f.Rewrites) {
+		if model.Bool(x.Disabled) {
+			continue
+		}
 		ttl := usualTTL
 		if x.Ttl != nil {
 			ttl = *x.Ttl
@@ -475,6 +481,11 @@ func adoptResolution(f api.DnsFilter, d document) api.DnsFilter {
 		}
 		zones = append(zones, z)
 	}
+	for _, x := range oldZones {
+		if _, now := index(&zones, func(z api.DnsForwardZone) string { return domain(z.Domain) })[domain(x.Domain)]; model.Bool(x.Disabled) && !now {
+			zones = append(zones, x) // the filter does not know it
+		}
+	}
 	f.ForwardZones = inOrder(zones, at, func(x api.DnsForwardZone) string { return domain(x.Domain) })
 	return f
 }
@@ -591,6 +602,7 @@ func adopt(f api.DnsFilter, d document) api.DnsFilter {
 		}
 		if i, ok := at[rewriteKey(x.Group, x.Name, x.Type, x.Value)]; ok {
 			r := oldRewrites[i]
+			r.Disabled = nil
 			if r.Ttl == nil && ttl != usualTTL || r.Ttl != nil && *r.Ttl != ttl {
 				r.Ttl = &ttl
 			}
@@ -606,6 +618,11 @@ func adopt(f api.DnsFilter, d document) api.DnsFilter {
 			r.Ttl = &ttl
 		}
 		rewrites = append(rewrites, r)
+	}
+	for _, x := range oldRewrites {
+		if _, now := index(&rewrites, key)[key(x)]; model.Bool(x.Disabled) && !now {
+			rewrites = append(rewrites, x) // the filter does not know it
+		}
 	}
 	f.Rewrites = inOrder(rewrites, at, key)
 	return f

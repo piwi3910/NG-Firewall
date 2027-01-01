@@ -19,12 +19,98 @@ import (
 	"github.com/oapi-codegen/runtime"
 )
 
+// Defines values for ActionKind.
+const (
+	ActionKindAiModel            ActionKind = "ai-model"
+	ActionKindAiRule             ActionKind = "ai-rule"
+	ActionKindContainer          ActionKind = "container"
+	ActionKindDhcpRelay          ActionKind = "dhcp-relay"
+	ActionKindDhcpServer         ActionKind = "dhcp-server"
+	ActionKindDnsHost            ActionKind = "dns-host"
+	ActionKindDnsList            ActionKind = "dns-list"
+	ActionKindDynamicDns         ActionKind = "dynamic-dns"
+	ActionKindInterface          ActionKind = "interface"
+	ActionKindMonitor            ActionKind = "monitor"
+	ActionKindNetworkAccount     ActionKind = "network-account"
+	ActionKindNetworkTranslation ActionKind = "network-translation"
+	ActionKindPolicy             ActionKind = "policy"
+	ActionKindRadiusClient       ActionKind = "radius-client"
+	ActionKindRoute              ActionKind = "route"
+	ActionKindSchedule           ActionKind = "schedule"
+	ActionKindSdwanLine          ActionKind = "sdwan-line"
+	ActionKindSdwanSite          ActionKind = "sdwan-site"
+	ActionKindShaping            ActionKind = "shaping"
+	ActionKindSshServer          ActionKind = "ssh-server"
+	ActionKindStandard           ActionKind = "standard"
+	ActionKindTaggingRule        ActionKind = "tagging-rule"
+	ActionKindVirtualMachine     ActionKind = "virtual-machine"
+	ActionKindWatchdogRule       ActionKind = "watchdog-rule"
+)
+
+// Valid indicates whether the value is a known member of the ActionKind enum.
+func (e ActionKind) Valid() bool {
+	switch e {
+	case ActionKindAiModel:
+		return true
+	case ActionKindAiRule:
+		return true
+	case ActionKindContainer:
+		return true
+	case ActionKindDhcpRelay:
+		return true
+	case ActionKindDhcpServer:
+		return true
+	case ActionKindDnsHost:
+		return true
+	case ActionKindDnsList:
+		return true
+	case ActionKindDynamicDns:
+		return true
+	case ActionKindInterface:
+		return true
+	case ActionKindMonitor:
+		return true
+	case ActionKindNetworkAccount:
+		return true
+	case ActionKindNetworkTranslation:
+		return true
+	case ActionKindPolicy:
+		return true
+	case ActionKindRadiusClient:
+		return true
+	case ActionKindRoute:
+		return true
+	case ActionKindSchedule:
+		return true
+	case ActionKindSdwanLine:
+		return true
+	case ActionKindSdwanSite:
+		return true
+	case ActionKindShaping:
+		return true
+	case ActionKindSshServer:
+		return true
+	case ActionKindStandard:
+		return true
+	case ActionKindTaggingRule:
+		return true
+	case ActionKindVirtualMachine:
+		return true
+	case ActionKindWatchdogRule:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for ActionType.
 const (
 	ActionTypeAddAddress    ActionType = "add-address"
 	ActionTypeAlert         ActionType = "alert"
 	ActionTypeReconnect     ActionType = "reconnect"
 	ActionTypeRemoveAddress ActionType = "remove-address"
+	ActionTypeTurnOff       ActionType = "turn-off"
+	ActionTypeTurnOn        ActionType = "turn-on"
 	ActionTypeWebhook       ActionType = "webhook"
 )
 
@@ -38,6 +124,10 @@ func (e ActionType) Valid() bool {
 	case ActionTypeReconnect:
 		return true
 	case ActionTypeRemoveAddress:
+		return true
+	case ActionTypeTurnOff:
+		return true
+	case ActionTypeTurnOn:
 		return true
 	case ActionTypeWebhook:
 		return true
@@ -6168,6 +6258,12 @@ type Action struct {
 	// Interface PPPoE, mobile or DHCP interface to reconnect
 	Interface *string `json:"interface,omitempty"`
 
+	// Item For turn-on and turn-off: name of the entry. Routes go by their destination, and DHCP by its interface
+	Item *string `json:"item,omitempty"`
+
+	// Kind For turn-on and turn-off: what kind of entry it is
+	Kind *ActionKind `json:"kind,omitempty"`
+
 	// Name Letters, digits, dash and underscore, starting with a letter
 	Name Name `json:"name"`
 
@@ -6177,7 +6273,8 @@ type Action struct {
 	// Text Extra text for alert and webhook
 	Text *string `json:"text,omitempty"`
 
-	// Type What to do
+	// Type What to do. Turn-on and turn-off change whether an entry of the configuration is used, such as an interface or a
+	// policy. That is a commit of its own, which leaves your draft alone
 	Type ActionType `json:"type"`
 
 	// Url Address that a webhook calls with a JSON message. Treated as a secret because it often holds a key
@@ -6189,7 +6286,11 @@ type Action struct {
 	Uuid *Uuid `json:"uuid,omitempty"`
 }
 
-// ActionType What to do
+// ActionKind For turn-on and turn-off: what kind of entry it is
+type ActionKind string
+
+// ActionType What to do. Turn-on and turn-off change whether an entry of the configuration is used, such as an interface or a
+// policy. That is a commit of its own, which leaves your draft alone
 type ActionType string
 
 // Address A named set of IPv4 and IPv6 addresses. Policies, NAT and routes refer to it by name, so
@@ -6419,6 +6520,9 @@ type AiModel struct {
 	// Description Free text
 	Description *string `json:"description,omitempty"`
 
+	// Disabled Do not offer this model, without deleting it
+	Disabled *bool `json:"disabled,omitempty"`
+
 	// Name Name that programs ask for, such as claude-sonnet-5-6 or fast
 	Name string `json:"name"`
 
@@ -6505,6 +6609,9 @@ type AiProvider struct {
 
 	// Description Free text
 	Description *string `json:"description,omitempty"`
+
+	// Disabled Do not use this service, without deleting it
+	Disabled *bool `json:"disabled,omitempty"`
 
 	// Key API key of your account there. It never leaves the firewall except to this service
 	Key *string `json:"key,omitempty"`
@@ -8168,7 +8275,7 @@ type Config struct {
 	// Standards What holds between two zones where a policy says nothing else. For each setting, the first standard that has it decides
 	Standards *[]Standard `json:"standards,omitempty"`
 
-	// Subnets The address plan, network by network. A subnet inside another one belongs to it. Its name can stand for its addresses wherever an address object can. A central server gives its plan to all firewalls
+	// Subnets IPAM, network by network. A subnet inside another one belongs to it. Its name can stand for its addresses wherever an address object can. A central server gives its plan to all firewalls
 	Subnets *[]Subnet `json:"subnets,omitempty"`
 
 	// System Settings of the firewall itself
@@ -8278,7 +8385,7 @@ type ConnectionList struct {
 
 // Container defines model for Container.
 type Container struct {
-	// Address IPv4 address in the network of the bridge, or the name of one in the address plan. With auto, the firewall puts a free one in its place at once, and notes it in the address plan
+	// Address IPv4 address in the network of the bridge, or the name of one in IPAM. With auto, the firewall puts a free one in its place at once, and notes it in IPAM
 	Address string `json:"address"`
 
 	// App App of the catalogue that this container was made for. A part of it follows after a slash, such as unifi/db. Set by installing the app
@@ -9084,6 +9191,9 @@ type DhcpOption struct {
 	// Code Option number, such as 66 for a TFTP server or 42 for time servers
 	Code string `json:"code"`
 
+	// Disabled Do not send this option, without deleting it
+	Disabled *bool `json:"disabled,omitempty"`
+
 	// Uuid What an entry is recognised by, whatever its name is. The firewall gives it out. An entry that
 	// comes back with the same uuid and another name was renamed, and everything that names it follows.
 	// Leave it out for a new entry.
@@ -9095,6 +9205,9 @@ type DhcpOption struct {
 
 // DhcpRelay defines model for DhcpRelay.
 type DhcpRelay struct {
+	// Disabled Do not pass requests on, without deleting the settings
+	Disabled *bool `json:"disabled,omitempty"`
+
 	// Interface Interface with the devices
 	Interface string `json:"interface"`
 
@@ -9109,6 +9222,9 @@ type DhcpRelay struct {
 
 // DhcpServer defines model for DhcpServer.
 type DhcpServer struct {
+	// Disabled Hand out no addresses here, without deleting the settings
+	Disabled *bool `json:"disabled,omitempty"`
+
 	// DnsServers IPv4 and IPv6 addresses of DNS servers to hand out. Empty means this firewall
 	DnsServers *[]string `json:"dnsServers,omitempty"`
 
@@ -9130,7 +9246,7 @@ type DhcpServer struct {
 	// Reservations Devices that always get the same address
 	Reservations *[]Reservation `json:"reservations,omitempty"`
 
-	// Start First IPv4 address to hand out. Empty takes the range from the address plan, if there is one for this network, or serves only IPv6
+	// Start First IPv4 address to hand out. Empty takes the range from IPAM, if there is one for this network, or serves only IPv6
 	Start string `json:"start"`
 
 	// Uuid What an entry is recognised by, whatever its name is. The firewall gives it out. An entry that
@@ -9377,6 +9493,9 @@ type DnsForwardZone struct {
 	// Addresses IP addresses and ports of its servers, such as 10.0.0.53:53
 	Addresses []string `json:"addresses"`
 
+	// Disabled Treat this domain as any other, without deleting it
+	Disabled *bool `json:"disabled,omitempty"`
+
 	// Domain Domain, such as corp.example.com. Names below it count too
 	Domain string `json:"domain"`
 
@@ -9422,6 +9541,9 @@ type DnsGroup struct {
 type DnsHost struct {
 	// Address IPv4 or IPv6 address
 	Address string `json:"address"`
+
+	// Disabled Do not answer with this name, without deleting it
+	Disabled *bool `json:"disabled,omitempty"`
 
 	// Ipv6 IPv6 address as well, if the address above is IPv4
 	Ipv6 *string `json:"ipv6,omitempty"`
@@ -9610,6 +9732,9 @@ type DnsResult string
 
 // DnsRewrite defines model for DnsRewrite.
 type DnsRewrite struct {
+	// Disabled Skip this entry without deleting it
+	Disabled *bool `json:"disabled,omitempty"`
+
 	// Domain Name to answer, such as nas.example.com
 	Domain string `json:"domain"`
 
@@ -9924,6 +10049,9 @@ type EncryptedForwarder struct {
 	// Addresses IP addresses of the server
 	Addresses *[]string `json:"addresses,omitempty"`
 
+	// Disabled Do not use this server, without deleting it
+	Disabled *bool `json:"disabled,omitempty"`
+
 	// Name Name in the certificate of the server, such as dns.quad9.net
 	Name string `json:"name"`
 
@@ -10182,6 +10310,9 @@ type FlowCollector struct {
 
 // ForwardDomain defines model for ForwardDomain.
 type ForwardDomain struct {
+	// Disabled Treat this domain as any other, without deleting it
+	Disabled *bool `json:"disabled,omitempty"`
+
 	// Name Domain with everything below it, such as corp.example
 	Name string `json:"name"`
 
@@ -10808,7 +10939,7 @@ type InstalledSystemState string
 
 // Interface defines model for Interface.
 type Interface struct {
-	// Addresses IPv4 or IPv6 address with prefix length, such as 192.168.1.1/24, or the name of a subnet or allocation of the address plan. With the mode dhcp, more IPv4 addresses can stand next to the one of the server, with /32
+	// Addresses IPv4 or IPv6 address with prefix length, such as 192.168.1.1/24, or the name of a subnet or allocation in IPAM. With the mode dhcp, more IPv4 addresses can stand next to the one of the server, with /32
 	Addresses *[]string `json:"addresses,omitempty"`
 
 	// AnySource Accept senders that are reached through another interface. Without this they count as forged and are dropped. Only for networks where answers take another way
@@ -10825,6 +10956,9 @@ type Interface struct {
 
 	// Description Free text
 	Description *string `json:"description,omitempty"`
+
+	// Disabled Keep this interface down, with everything that is built on it, without deleting it. Policies, zones and services that name it stay as they are
+	Disabled *bool `json:"disabled,omitempty"`
 
 	// Ipsec Settings of an IPsec tunnel with IKEv2
 	Ipsec *IpsecSettings `json:"ipsec,omitempty"`
@@ -11032,6 +11166,9 @@ type IpsException struct {
 	// Description Free text
 	Description *string `json:"description,omitempty"`
 
+	// Disabled Skip this exception without deleting it
+	Disabled *bool `json:"disabled,omitempty"`
+
 	// Signature Number of the signature
 	Signature string `json:"signature"`
 
@@ -11052,6 +11189,9 @@ type IpsSeverity string
 
 // IpsSource defines model for IpsSource.
 type IpsSource struct {
+	// Disabled Do not use these rules, without deleting them
+	Disabled *bool `json:"disabled,omitempty"`
+
 	// Name Letters, digits, dash and underscore, starting with a letter
 	Name Name `json:"name"`
 
@@ -11197,6 +11337,9 @@ type IsisInterface struct {
 	// Bfd Detect a dead neighbor within a second
 	Bfd *bool `json:"bfd,omitempty"`
 
+	// Disabled Do not use IS-IS on this interface, without deleting the settings
+	Disabled *bool `json:"disabled,omitempty"`
+
 	// Interface Interface
 	Interface string `json:"interface"`
 
@@ -11232,7 +11375,7 @@ type KnownNetwork struct {
 	// Free Lowest free address. Missing if there is none, or if another firewall hands out the addresses. In a learned network, the DHCP server there can still give it away
 	Free *string `json:"free,omitempty"`
 
-	// Interface Interface in this network. Missing if only the address plan has it
+	// Interface Interface in this network. Missing if only IPAM has it
 	Interface *string `json:"interface,omitempty"`
 
 	// Learned A DHCP server gave the address of the firewall
@@ -11241,7 +11384,7 @@ type KnownNetwork struct {
 	// Prefix Such as 192.168.1.0/24
 	Prefix string `json:"prefix"`
 
-	// Subnet Its name in the address plan
+	// Subnet Its name in IPAM
 	Subnet *string `json:"subnet,omitempty"`
 
 	// Uses What is known about its addresses, in their order. At most 1000
@@ -11251,7 +11394,7 @@ type KnownNetwork struct {
 
 // KnownNetworks defines model for KnownNetworks.
 type KnownNetworks struct {
-	// Networks First those of interfaces, in the order of the interfaces, then those that only the address plan has
+	// Networks First those of interfaces, in the order of the interfaces, then those that only IPAM has
 	Networks []KnownNetwork `json:"networks"`
 
 	// Unused IPv4 network that nothing here uses, with the address the firewall could have in it, such as 10.48.86.1/24
@@ -11262,7 +11405,7 @@ type KnownNetworks struct {
 type KnownRange struct {
 	End string `json:"end"`
 
-	// Planned Name in the address plan. The DHCP server takes this range by itself when it has none. Missing means the range is a proposal
+	// Planned Name in IPAM. The DHCP server takes this range by itself when it has none. Missing means the range is a proposal
 	Planned *string `json:"planned,omitempty"`
 	Start   string  `json:"start"`
 }
@@ -11996,6 +12139,9 @@ type OspfInterface struct {
 
 	// Cost Lower is preferred. Follows the speed of the link unless set
 	Cost *int `json:"cost,omitempty"`
+
+	// Disabled Do not use OSPF on this interface, without deleting the settings
+	Disabled *bool `json:"disabled,omitempty"`
 
 	// HelloSeconds Time between greetings. A neighbor is dead after four. 10 unless set
 	HelloSeconds *int `json:"helloSeconds,omitempty"`
@@ -12939,6 +13085,9 @@ type RadiusClient struct {
 	// Description Free text
 	Description *string `json:"description,omitempty"`
 
+	// Disabled Do not answer this access point or switch, without deleting it
+	Disabled *bool `json:"disabled,omitempty"`
+
 	// Name Letters, digits, dash and underscore, starting with a letter
 	Name Name `json:"name"`
 
@@ -13166,6 +13315,9 @@ type Reservation struct {
 	// Address IPv4 address to give it
 	Address string `json:"address"`
 
+	// Disabled Skip this reservation without deleting it
+	Disabled *bool `json:"disabled,omitempty"`
+
 	// HostPart End of the IPv6 address to give it, such as ::10. Needs ipv6 assigned or both
 	HostPart *string `json:"hostPart,omitempty"`
 
@@ -13213,6 +13365,9 @@ type RipRedistribute string
 
 // RipInterface defines model for RipInterface.
 type RipInterface struct {
+	// Disabled Do not use RIP on this interface, without deleting the settings
+	Disabled *bool `json:"disabled,omitempty"`
+
 	// Interface Interface
 	Interface string `json:"interface"`
 
@@ -13240,6 +13395,9 @@ type Route struct {
 
 	// Destination Network, such as 10.20.0.0/16 or 0.0.0.0/0, or the name of an address object
 	Destination string `json:"destination"`
+
+	// Disabled Skip this route without deleting it
+	Disabled *bool `json:"disabled,omitempty"`
 
 	// Gateway Next router
 	Gateway string `json:"gateway"`
@@ -13492,6 +13650,9 @@ type SdwanLine struct {
 	// Description Free text
 	Description *string `json:"description,omitempty"`
 
+	// Disabled Do not use this line for SD-WAN, without deleting it
+	Disabled *bool `json:"disabled,omitempty"`
+
 	// Gateway Next router. Leave it empty for PPPoE and DHCP
 	Gateway *string `json:"gateway,omitempty"`
 
@@ -13570,6 +13731,9 @@ type SdwanSite struct {
 
 	// Direct Connect directly to every other site that has this too. Without it traffic between two sites goes through a hub
 	Direct *bool `json:"direct,omitempty"`
+
+	// Disabled Do not connect to this site, without deleting it
+	Disabled *bool `json:"disabled,omitempty"`
 
 	// Hub Makes this site a hub, that all sites connect to and that passes traffic on between them. The lowest number is preferred. Each hub has its own
 	Hub *int `json:"hub,omitempty"`
@@ -13975,6 +14139,9 @@ type Snmp struct {
 
 // SnmpUser defines model for SnmpUser.
 type SnmpUser struct {
+	// Disabled Refuse this user without deleting it
+	Disabled *bool `json:"disabled,omitempty"`
+
 	// EncryptionPassword Password for encryption with AES-128. Empty means the same password
 	EncryptionPassword *string `json:"encryptionPassword,omitempty"`
 
@@ -14111,6 +14278,9 @@ type SshHostKey struct {
 
 // SshKey defines model for SshKey.
 type SshKey struct {
+	// Disabled Refuse this key without deleting it
+	Disabled *bool `json:"disabled,omitempty"`
+
 	// Key Public key on one line, such as "ssh-ed25519 AAAA..."
 	Key string `json:"key"`
 
@@ -14325,6 +14495,17 @@ type SwitchPortChange struct {
 
 	// Vlan Zero is the network without a number
 	Vlan int `json:"vlan"`
+}
+
+// Switched defines model for Switched.
+type Switched struct {
+	// By What did so, such as schedule night
+	By string `json:"by"`
+	On bool   `json:"on"`
+
+	// Path Place of the entry in the configuration
+	Path []string  `json:"path"`
+	Time time.Time `json:"time"`
 }
 
 // System Settings of the firewall itself
@@ -14839,6 +15020,9 @@ type TimeStatus struct {
 
 // Token defines model for Token.
 type Token struct {
+	// Disabled Refuse this token without deleting it
+	Disabled *bool `json:"disabled,omitempty"`
+
 	// Expires Last moment it works, such as 2027-12-31T00:00:00Z
 	Expires *string `json:"expires,omitempty"`
 
@@ -15441,7 +15625,7 @@ type VirtualDisk struct {
 
 // VirtualMachine defines model for VirtualMachine.
 type VirtualMachine struct {
-	// Address IPv4 address in the network of the interface, or the name of one in the address plan. The machine gets it with DHCP. With auto, the firewall puts a free one in its place at once, and notes it in the address plan. Where a router gives the firewall its address, only you know which are free, so auto does not work
+	// Address IPv4 address in the network of the interface, or the name of one in IPAM. The machine gets it with DHCP. With auto, the firewall puts a free one in its place at once, and notes it in IPAM. Where a router gives the firewall its address, only you know which are free, so auto does not work
 	Address string `json:"address"`
 
 	// App App of the catalogue that this machine was made for. Set by installing the app
@@ -15724,6 +15908,9 @@ type WatchdogRule struct {
 	// Action What to do. Restart-interface takes it down and up again, and dials again where it dials. Run-actions runs actions of the list action
 	Action WatchdogRuleAction `json:"action"`
 
+	// Afterwards Actions to run once it works again after a repair, such as turning something off that the repair turned on
+	Afterwards *[]string `json:"afterwards,omitempty"`
+
 	// AtLast What to do when no attempt helped. Empty means nothing
 	AtLast *WatchdogRuleAtLast `json:"atLast,omitempty"`
 
@@ -15993,6 +16180,9 @@ type WebFirewallProtection struct {
 
 // WebFirewallRuleException What to leave alone. Each setting makes the exception smaller, and at least one is needed
 type WebFirewallRuleException struct {
+	// Disabled Skip this exception without deleting it
+	Disabled *bool `json:"disabled,omitempty"`
+
 	// Field Only this parameter, cookie or header. Empty means the whole request
 	Field *string `json:"field,omitempty"`
 
@@ -17908,7 +18098,7 @@ type ClientInterface interface {
 	// Corresponds with GET /status/acceleration (the `GetAccelerationStatus` operationId).
 	GetAccelerationStatus(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error)
 
-	// GetAddressPlan Subnets of the address plan, how full they are and who uses them
+	// GetAddressPlan Subnets in IPAM, how full they are and who uses them
 	//
 	// Looks at the draft, the leases and the devices on the network. A central server also asks the firewalls it manages.
 	//
@@ -18307,7 +18497,7 @@ type ClientInterface interface {
 
 	// GetNetworks Networks that the firewall knows, who has which address there and what is free
 	//
-	// The networks of interfaces, in the draft or learned from a DHCP server, and those of the address plan. To fill in addresses without typing them in full.
+	// The networks of interfaces, in the draft or learned from a DHCP server, and those in IPAM. To fill in addresses without typing them in full.
 	//
 	// Corresponds with GET /status/networks (the `GetNetworks` operationId).
 	GetNetworks(ctx context.Context, params *GetNetworksParams, reqEditors ...RequestEditorFn) (*http.Response, error)
@@ -18388,6 +18578,11 @@ type ClientInterface interface {
 	//
 	// Corresponds with GET /status/speed-test (the `GetSpeedTest` operationId).
 	GetSpeedTest(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// GetSwitched What monitors, schedules and the watchdog turned on or off
+	//
+	// Corresponds with GET /status/switched (the `GetSwitched` operationId).
+	GetSwitched(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// GetTelemetryStatus Whether log servers, flow collectors and OpenTelemetry receive what is sent
 	//
@@ -21113,7 +21308,7 @@ func (c *Client) GetAccelerationStatus(ctx context.Context, reqEditors ...Reques
 	return c.Client.Do(req)
 }
 
-// GetAddressPlan Subnets of the address plan, how full they are and who uses them
+// GetAddressPlan Subnets in IPAM, how full they are and who uses them
 //
 // Looks at the draft, the leases and the devices on the network. A central server also asks the firewalls it manages.
 //
@@ -22172,7 +22367,7 @@ func (c *Client) GetNetworkMap(ctx context.Context, reqEditors ...RequestEditorF
 
 // GetNetworks Networks that the firewall knows, who has which address there and what is free
 //
-// The networks of interfaces, in the draft or learned from a DHCP server, and those of the address plan. To fill in addresses without typing them in full.
+// The networks of interfaces, in the draft or learned from a DHCP server, and those in IPAM. To fill in addresses without typing them in full.
 //
 // Corresponds with GET /status/networks (the `GetNetworks` operationId).
 func (c *Client) GetNetworks(ctx context.Context, params *GetNetworksParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
@@ -22384,6 +22579,21 @@ func (c *Client) GetSecurityCheck(ctx context.Context, params *GetSecurityCheckP
 // Corresponds with GET /status/speed-test (the `GetSpeedTest` operationId).
 func (c *Client) GetSpeedTest(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	req, err := NewGetSpeedTestRequest(c.Server)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// GetSwitched What monitors, schedules and the watchdog turned on or off
+//
+// Corresponds with GET /status/switched (the `GetSwitched` operationId).
+func (c *Client) GetSwitched(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewGetSwitchedRequest(c.Server)
 	if err != nil {
 		return nil, err
 	}
@@ -29881,6 +30091,33 @@ func NewGetSpeedTestRequest(server string) (*http.Request, error) {
 	return req, nil
 }
 
+// NewGetSwitchedRequest constructs an http.Request for the GetSwitched method
+func NewGetSwitchedRequest(server string) (*http.Request, error) {
+	var err error
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/status/switched"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
 // NewGetTelemetryStatusRequest constructs an http.Request for the GetTelemetryStatus method
 func NewGetTelemetryStatusRequest(server string) (*http.Request, error) {
 	var err error
@@ -32841,7 +33078,7 @@ type ClientWithResponsesInterface interface {
 	// Corresponds with GET /status/acceleration (the `GetAccelerationStatus` operationId).
 	GetAccelerationStatusWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*GetAccelerationStatusResponse, error)
 
-	// GetAddressPlanWithResponse Subnets of the address plan, how full they are and who uses them
+	// GetAddressPlanWithResponse Subnets in IPAM, how full they are and who uses them
 	//
 	// Looks at the draft, the leases and the devices on the network. A central server also asks the firewalls it manages.
 	//
@@ -33364,7 +33601,7 @@ type ClientWithResponsesInterface interface {
 
 	// GetNetworksWithResponse Networks that the firewall knows, who has which address there and what is free
 	//
-	// The networks of interfaces, in the draft or learned from a DHCP server, and those of the address plan. To fill in addresses without typing them in full.
+	// The networks of interfaces, in the draft or learned from a DHCP server, and those in IPAM. To fill in addresses without typing them in full.
 	//
 	// Returns a wrapper object for the known response body format(s).
 	//
@@ -33469,6 +33706,13 @@ type ClientWithResponsesInterface interface {
 	//
 	// Corresponds with GET /status/speed-test (the `GetSpeedTest` operationId).
 	GetSpeedTestWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*GetSpeedTestResponse, error)
+
+	// GetSwitchedWithResponse What monitors, schedules and the watchdog turned on or off
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with GET /status/switched (the `GetSwitched` operationId).
+	GetSwitchedWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*GetSwitchedResponse, error)
 
 	// GetTelemetryStatusWithResponse Whether log servers, flow collectors and OpenTelemetry receive what is sent
 	//
@@ -41902,6 +42146,54 @@ func (r GetSpeedTestResponse) ContentType() string {
 	return ""
 }
 
+type GetSwitchedResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *[]Switched
+	// JSONDefault the response for an HTTP default `application/json` response
+	JSONDefault *Error
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r GetSwitchedResponse) GetJSON200() *[]Switched {
+	return r.JSON200
+}
+
+// GetJSONDefault returns the response for an HTTP default `application/json` response
+func (r GetSwitchedResponse) GetJSONDefault() *Error {
+	return r.JSONDefault
+}
+
+// GetBody returns the raw response body bytes
+func (r GetSwitchedResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r GetSwitchedResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r GetSwitchedResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r GetSwitchedResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
 type GetTelemetryStatusResponse struct {
 	Body         []byte
 	HTTPResponse *http.Response
@@ -45998,7 +46290,7 @@ func (c *ClientWithResponses) GetAccelerationStatusWithResponse(ctx context.Cont
 	return ParseGetAccelerationStatusResponse(rsp)
 }
 
-// GetAddressPlanWithResponse Subnets of the address plan, how full they are and who uses them
+// GetAddressPlanWithResponse Subnets in IPAM, how full they are and who uses them
 //
 // Looks at the draft, the leases and the devices on the network. A central server also asks the firewalls it manages.
 //
@@ -46917,7 +47209,7 @@ func (c *ClientWithResponses) GetNetworkMapWithResponse(ctx context.Context, req
 
 // GetNetworksWithResponse Networks that the firewall knows, who has which address there and what is free
 //
-// The networks of interfaces, in the draft or learned from a DHCP server, and those of the address plan. To fill in addresses without typing them in full.
+// The networks of interfaces, in the draft or learned from a DHCP server, and those in IPAM. To fill in addresses without typing them in full.
 //
 // Returns a wrapper object for the known response body format(s).
 //
@@ -47105,6 +47397,19 @@ func (c *ClientWithResponses) GetSpeedTestWithResponse(ctx context.Context, reqE
 		return nil, err
 	}
 	return ParseGetSpeedTestResponse(rsp)
+}
+
+// GetSwitchedWithResponse What monitors, schedules and the watchdog turned on or off
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with GET /status/switched (the `GetSwitched` operationId).
+func (c *ClientWithResponses) GetSwitchedWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*GetSwitchedResponse, error) {
+	rsp, err := c.GetSwitched(ctx, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseGetSwitchedResponse(rsp)
 }
 
 // GetTelemetryStatusWithResponse Whether log servers, flow collectors and OpenTelemetry receive what is sent
@@ -53543,6 +53848,39 @@ func ParseGetSpeedTestResponse(rsp *http.Response) (*GetSpeedTestResponse, error
 	return response, nil
 }
 
+// ParseGetSwitchedResponse parses an HTTP response from a GetSwitchedWithResponse call
+func ParseGetSwitchedResponse(rsp *http.Response) (*GetSwitchedResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &GetSwitchedResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest []Switched
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSONDefault = &dest
+
+	}
+
+	return response, nil
+}
+
 // ParseGetTelemetryStatusResponse parses an HTTP response from a GetTelemetryStatusWithResponse call
 func ParseGetTelemetryStatusResponse(rsp *http.Response) (*GetTelemetryStatusResponse, error) {
 	bodyBytes, err := io.ReadAll(rsp.Body)
@@ -55399,7 +55737,7 @@ type ServerInterface interface {
 	// GetAccelerationStatus Accelerated connections to other sites
 	// (GET /status/acceleration)
 	GetAccelerationStatus(w http.ResponseWriter, r *http.Request)
-	// GetAddressPlan Subnets of the address plan, how full they are and who uses them
+	// GetAddressPlan Subnets in IPAM, how full they are and who uses them
 	// (GET /status/address-plan)
 	GetAddressPlan(w http.ResponseWriter, r *http.Request)
 	// GetAddressUser Device that uses an address
@@ -55630,6 +55968,9 @@ type ServerInterface interface {
 	// GetSpeedTest Whether a speed test runs now, and how far it is
 	// (GET /status/speed-test)
 	GetSpeedTest(w http.ResponseWriter, r *http.Request)
+	// GetSwitched What monitors, schedules and the watchdog turned on or off
+	// (GET /status/switched)
+	GetSwitched(w http.ResponseWriter, r *http.Request)
 	// GetTelemetryStatus Whether log servers, flow collectors and OpenTelemetry receive what is sent
 	// (GET /status/telemetry)
 	GetTelemetryStatus(w http.ResponseWriter, r *http.Request)
@@ -59519,6 +59860,20 @@ func (siw *ServerInterfaceWrapper) GetSpeedTest(w http.ResponseWriter, r *http.R
 	handler.ServeHTTP(w, r)
 }
 
+// GetSwitched operation middleware
+func (siw *ServerInterfaceWrapper) GetSwitched(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetSwitched(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // GetTelemetryStatus operation middleware
 func (siw *ServerInterfaceWrapper) GetTelemetryStatus(w http.ResponseWriter, r *http.Request) {
 
@@ -60678,6 +61033,7 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/status/acceleration", wrapper.GetAccelerationStatus)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/status/watchdog", wrapper.GetWatchdogStatus)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/status/monitors", wrapper.GetMonitorStatus)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/status/switched", wrapper.GetSwitched)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/objects", wrapper.GetObjects)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/objects/{name}/entries", wrapper.UpdateObject)
 	m.HandleFunc(http.MethodPut+" "+options.BaseURL+"/objects/{name}/entries", wrapper.ReplaceObject)
@@ -67341,6 +67697,44 @@ func (response GetSpeedTestdefaultJSONResponse) VisitGetSpeedTestResponse(w http
 	return err
 }
 
+type GetSwitchedRequestObject struct {
+}
+
+type GetSwitchedResponseObject interface {
+	VisitGetSwitchedResponse(w http.ResponseWriter) error
+}
+
+type GetSwitched200JSONResponse []Switched
+
+func (response GetSwitched200JSONResponse) VisitGetSwitchedResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetSwitcheddefaultJSONResponse struct {
+	Body       Error
+	StatusCode int
+}
+
+func (response GetSwitcheddefaultJSONResponse) VisitGetSwitchedResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
 type GetTelemetryStatusRequestObject struct {
 }
 
@@ -69488,7 +69882,7 @@ type StrictServerInterface interface {
 	// GetAccelerationStatus Accelerated connections to other sites
 	// (GET /status/acceleration)
 	GetAccelerationStatus(ctx context.Context, request GetAccelerationStatusRequestObject) (GetAccelerationStatusResponseObject, error)
-	// GetAddressPlan Subnets of the address plan, how full they are and who uses them
+	// GetAddressPlan Subnets in IPAM, how full they are and who uses them
 	// (GET /status/address-plan)
 	GetAddressPlan(ctx context.Context, request GetAddressPlanRequestObject) (GetAddressPlanResponseObject, error)
 	// GetAddressUser Device that uses an address
@@ -69719,6 +70113,9 @@ type StrictServerInterface interface {
 	// GetSpeedTest Whether a speed test runs now, and how far it is
 	// (GET /status/speed-test)
 	GetSpeedTest(ctx context.Context, request GetSpeedTestRequestObject) (GetSpeedTestResponseObject, error)
+	// GetSwitched What monitors, schedules and the watchdog turned on or off
+	// (GET /status/switched)
+	GetSwitched(ctx context.Context, request GetSwitchedRequestObject) (GetSwitchedResponseObject, error)
 	// GetTelemetryStatus Whether log servers, flow collectors and OpenTelemetry receive what is sent
 	// (GET /status/telemetry)
 	GetTelemetryStatus(ctx context.Context, request GetTelemetryStatusRequestObject) (GetTelemetryStatusResponseObject, error)
@@ -74335,6 +74732,30 @@ func (sh *strictHandler) GetSpeedTest(w http.ResponseWriter, r *http.Request) {
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(GetSpeedTestResponseObject); ok {
 		if err := validResponse.VisitGetSpeedTestResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// GetSwitched operation middleware
+func (sh *strictHandler) GetSwitched(w http.ResponseWriter, r *http.Request) {
+	var request GetSwitchedRequestObject
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.GetSwitched(ctx, request.(GetSwitchedRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "GetSwitched")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(GetSwitchedResponseObject); ok {
+		if err := validResponse.VisitGetSwitchedResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {

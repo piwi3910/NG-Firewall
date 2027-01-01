@@ -40,7 +40,7 @@ func (m *Monitor) Capabilities() []api.Capability {
 	modems := m.modems()
 	add(api.CapabilityNameMobile, "Internet over 4G or 5G", len(modems) > 0, modems, "No modem is connected")
 	batteries, known := m.batteries()
-	add(api.CapabilityNameUps, "Battery backup (UPS) on a USB cable", len(batteries) > 0 || !known, batteries, "No UPS that the firewall knows is connected with USB. One with its own network card, or that another machine shares, works")
+	add(api.CapabilityNameUps, "UPS (battery backup) on a USB cable", len(batteries) > 0 || !known, batteries, "No UPS that the firewall knows is connected with USB. One with its own network card, or that another machine shares, works")
 	serial := m.serialPorts()
 	add(api.CapabilityNameGps, "Time from a GPS receiver", len(serial) > 0, serial, "There is no serial port, and no USB device with one")
 	pulses := m.devices("sys/class/pps/pps*")

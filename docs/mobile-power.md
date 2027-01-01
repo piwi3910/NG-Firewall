@@ -5,7 +5,7 @@
 === "Web interface"
 
     1. **Network › Interfaces**: **Add interface** with the type **Mobile (4G or 5G)**, and put it in the zone of the internet.
-    2. **System › Battery backup**: choose where the UPS is connected, then **Save to draft**. For a UPS with
+    2. **System › UPS**: choose where the UPS is connected, then **Save to draft**. For a UPS with
        its own network card, see [A UPS on the network](#a-ups-on-the-network).
     3. **Network › Interfaces**: edit a port and turn on **Show what is connected here (LLDP)**.
 
@@ -54,7 +54,7 @@ a user that may only read. Then enter the same here:
 
 === "Web interface"
 
-    1. **System › Battery backup**: choose **On the network, with SNMP**.
+    1. **System › UPS**: choose **On the network, with SNMP**.
     2. Enter the address of the UPS, the SNMP user and its password. **Authentication** and
        **Encryption** must be the same as on the UPS.
     3. **Save to draft**, then commit. After up to a minute, **State** shows the model and the battery.

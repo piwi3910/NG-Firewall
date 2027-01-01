@@ -32,7 +32,7 @@ export const names = (key: "interfaces" | "zones" | "addresses" | "subnets") =>
 export const objects = (c: Config): { name: string }[] => [...c.addresses, ...(c.subnets ?? []), ...(c.allocations ?? [])];
 
 /** Names of the plan that an interface can take its address from. */
-export const planned = making((c) => [...(c.subnets ?? []), ...(c.allocations ?? []).filter((a) => (a.use ?? "device") === "device")].map((x) => ({ value: x.name, label: `${"prefix" in x ? x.prefix : x.address}  ${x.name}`, group: "Address plan" })), "subnets");
+export const planned = making((c) => [...(c.subnets ?? []), ...(c.allocations ?? []).filter((a) => (a.use ?? "device") === "device")].map((x) => ({ value: x.name, label: `${"prefix" in x ? x.prefix : x.address}  ${x.name}`, group: "IPAM" })), "subnets");
 
 /** Whether an address, or what a name of the address plan stands for, is IPv6. */
 export const isIpv6 = (v: string, c: Config) => {
@@ -52,6 +52,8 @@ export const tagWords = (i: Item) => ((i.tags as string[] | undefined)?.length ?
 export const nameField: Field = { key: "name", label: "Name", placeholder: "Letters, digits, - and _" };
 export const descriptionField: Field = { key: "description", label: "Description" };
 export const disabledField: Field = { key: "disabled", label: "Turn off without deleting", type: "check" };
+/** The same in the small forms of a list in an entry. */
+export const offField: Field = { key: "disabled", label: "Off", type: "check" };
 /** The address of a container or virtual machine, also when it is entered as a name. */
 export const addressColumn: Column = {
   head: "Address",
@@ -78,6 +80,16 @@ export const nameColumn: Column = {
   ),
 };
 export const text = (key: string, any = "") => (i: Item) => (i[key] ? String(i[key]) : <span className="text-soft">{any}</span>);
+
+/** The interface that is turned off and takes this one along: itself, or what it is built on. */
+export function offWith(c: Config, item: Item): string | undefined {
+  const seen = new Set<string>();
+  for (let i: Item | undefined = item; i && !seen.has(String(i.name)); i = c.interfaces.find((x) => x.name === i?.parent) as Item | undefined) {
+    if (i.disabled) return String(i.name);
+    seen.add(String(i.name));
+  }
+  return undefined;
+}
 
 export function Interfaces() {
   const live = useInterfaces();
@@ -117,7 +129,9 @@ export function Interfaces() {
         nameColumn,
         {
           head: "Link",
-          cell: (i) => {
+          cell: (i, c) => {
+            const by = offWith(c, i);
+            if (by) return <Tag>{by === i.name ? "off" : `off with ${by}`}</Tag>;
             const m = mobile?.find((x) => x.name === i.name);
             if (m) {
               const bad = Boolean(m.error);
@@ -255,7 +269,7 @@ export function Interfaces() {
           show: (i) => i.type === "pppoe" || !dialsUp(i),
           help: "Members of a bridge or of joined ports need None",
         },
-        { key: "addresses", label: "Fixed IPv4 addresses", net: { take: "new", only: "ipv4" }, at: "IPv4", type: "list", part: (v, c) => !isIpv6(v, c), placeholder: "192.168.1.1/24", options: plannedOf(false), show: (i) => !dialsUp(i) && (i.mode === "static" || (i.mode === "dhcp" && ((i.addresses as string[] | undefined) ?? []).some((a) => /^[0-9.]+\/32$/.test(a)))), help: "Or the name of a subnet or address of the address plan. Next to one from a DHCP server they end with /32" },
+        { key: "addresses", label: "Fixed IPv4 addresses", net: { take: "new", only: "ipv4" }, at: "IPv4", type: "list", part: (v, c) => !isIpv6(v, c), placeholder: "192.168.1.1/24", options: plannedOf(false), show: (i) => !dialsUp(i) && (i.mode === "static" || (i.mode === "dhcp" && ((i.addresses as string[] | undefined) ?? []).some((a) => /^[0-9.]+\/32$/.test(a)))), help: "Or the name of a subnet or address in IPAM. Next to one from a DHCP server they end with /32" },
         {
           key: "ipv6Mode",
           label: "IPv6 address",
@@ -277,11 +291,12 @@ export function Interfaces() {
           help: "Internet connection that asks for a prefix. Devices here use a part of it",
         },
         { key: "prefixId", label: "IPv6 network number", at: "IPv6", type: "number", placeholder: "Automatic", show: (i) => hasIpv6(i) && i.ipv6Mode === "prefix" },
-        { key: "addresses", label: "Fixed IPv6 addresses", at: "IPv6", type: "list", part: isIpv6, placeholder: "2001:db8:1::1/64", options: plannedOf(true), show: (i) => hasIpv6(i) && !["off", "link-local"].includes(String(i.ipv6Mode)) && (i.ipv6Mode === "static" || i.ipv6Mode === "prefix" || ((i.addresses as string[] | undefined) ?? []).some((a) => !/^[0-9.]+\//.test(a))), help: "Or the name of a subnet or address of the address plan" },
+        { key: "addresses", label: "Fixed IPv6 addresses", at: "IPv6", type: "list", part: isIpv6, placeholder: "2001:db8:1::1/64", options: plannedOf(true), show: (i) => hasIpv6(i) && !["off", "link-local"].includes(String(i.ipv6Mode)) && (i.ipv6Mode === "static" || i.ipv6Mode === "prefix" || ((i.addresses as string[] | undefined) ?? []).some((a) => !/^[0-9.]+\//.test(a))), help: "Or the name of a subnet or address in IPAM" },
         { key: "requestPrefix", label: "Ask the provider for an IPv6 prefix of length", at: "IPv6", type: "number", placeholder: "Do not ask", show: (i) => hasIpv6(i) && !is("gre", "ipip", "sit")(i) && ["auto", "slaac", "dhcpv6", "static"].includes(String(i.ipv6Mode)), help: "For an internet connection. Often 56 or 48. Your provider can tell. Inside interfaces can then take their IPv6 network from it" },
         { key: "mtu", label: "MTU", type: "number", placeholder: "Automatic", more: true },
         { key: "anySource", label: "Accept senders that belong to another interface", type: "check", more: true, help: "Otherwise they count as forged. Only for networks where answers take another way" },
         { key: "lldp", label: "Show what is connected here (LLDP)", type: "check", show: is("ethernet"), help: "Switches and access points tell their name and port, and learn the name of this firewall. Better off towards the internet" },
+        disabledField,
       ]}
     >
       <WifiPanels />
@@ -538,13 +553,15 @@ function Nat64() {
   return data && onFirewall ? <Section part={nat64} config={data.config} look="plain" /> : null;
 }
 
+/** The part of the page Policies about networks as a whole. */
 export const NetworkTranslation = () => (
-  <div className="space-y-10">
+  <>
     <CollectionPage
+      part
       name="networkTranslations"
       noun="translation"
       title="Network translation"
-      about="Translates whole networks, so that every device keeps an address of its own (NPTv6 and NETMAP). To hide devices behind the address of the firewall, or to forward a port, use the page Policies."
+      about="Swaps whole networks one to one, so that every device keeps an address of its own (NPTv6 and NETMAP)."
       empty="No translations. Networks keep their addresses."
       fresh={() => ({ name: "", to: "", inside: "", outside: "" })}
       columns={[
@@ -564,8 +581,10 @@ export const NetworkTranslation = () => (
         disabledField,
       ]}
     />
-    <Nat64 />
-  </div>
+    <div className="mt-6">
+      <Nat64 />
+    </div>
+  </>
 );
 
 /** Interfaces that a static route can lead into without a gateway. */
@@ -594,6 +613,7 @@ export const Routes = () => (
       { key: "tag", label: "Tag", type: "choice", none: "None", options: tagOptions, help: "Routing protocols and address objects can ask for it" },
       { key: "monitor", label: "Monitor of the gateway", type: "choice", none: "None", options: monitors, help: "Traffic uses the backup gateway while this monitor is down" },
       { key: "backupGateway", label: "Backup gateway", net: {}, options: fixedObjects, show: (i) => Boolean(i.monitor || i.backupGateway) },
+      disabledField,
     ]}
   >
     <LiveRoutes />
@@ -615,7 +635,7 @@ export function Dhcp() {
       fresh={() => ({ interface: "", start: "", end: "" })}
       columns={[
         { head: "Interface", cell: text("interface") },
-        { head: "Range", cell: (i) => (i.start ? `${i.start} to ${i.end}` : <span className="text-soft">from the address plan, or only IPv6</span>) },
+        { head: "Range", cell: (i) => (i.start ? `${i.start} to ${i.end}` : <span className="text-soft">from IPAM, or only IPv6</span>) },
         { head: "DNS servers", cell: (i) => <Words of={i.dnsServers} any="this firewall" /> },
         { head: "Reservations", cell: (i) => ((i.reservations as unknown[]) ?? []).length || "" },
       ]}
@@ -638,7 +658,7 @@ export function Dhcp() {
           net: { from: ofInterface, end: "start", only: "ipv4" },
           below: (i) => {
             const range = networks.find((n) => n.interface === i.interface && n.dhcp?.planned)?.dhcp;
-            if (!i.start && !i.end) return <p className="mt-1.5 text-xs text-soft">{range ? `Both empty: ${range.start} to ${range.end}, which is ${range.planned} in the address plan` : "Both empty: only IPv6, as the address plan has no DHCP range for this network"}</p>;
+            if (!i.start && !i.end) return <p className="mt-1.5 text-xs text-soft">{range ? `Both empty: ${range.start} to ${range.end}, which is ${range.planned} in IPAM` : "Both empty: only IPv6, as IPAM has no DHCP range for this network"}</p>;
             return null;
           },
         },
@@ -675,6 +695,7 @@ export function Dhcp() {
             },
             { key: "address", label: "Address", options: fixedObjects, net: { from: ofInterface, free: true, only: "ipv4" } },
             { key: "hostPart", label: "End of IPv6 address" },
+            offField,
           ],
         },
         {
@@ -686,8 +707,10 @@ export function Dhcp() {
             { key: "code", label: "Number" },
             { key: "value", label: "Value" },
             { key: "always", label: "Send unasked", type: "check" },
+            offField,
           ],
         },
+        disabledField,
       ]}
     >
       {onFirewall && <Panel title="Leases" className="mt-6">
@@ -718,6 +741,7 @@ export function Dhcp() {
         fields={[
           { key: "interface", label: "Interface with the devices", type: "choice", options: names("interfaces") },
           { key: "servers", label: "DHCP servers", net: {}, type: "list", options: fixedObjects, placeholder: "192.168.1.10", help: "IPv4 or IPv6 addresses. An IPv6 address is a DHCPv6 server" },
+          disabledField,
         ]}
       />
     </CollectionPage>

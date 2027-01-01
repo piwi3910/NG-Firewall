@@ -20,7 +20,7 @@ middle of the house usually reaches further than a card in a cupboard.
     1. **Network › Interfaces**: edit the Wi-Fi card. If it is listed as a port, choose the type **Wi-Fi**.
     2. Under **What the card does**, choose **Access point**. Enter a name and a password, and choose your country.
     3. Give it a fixed IPv4 address. **Save to draft**.
-    4. **Network › Zones**: add a zone with this interface. **Network › DHCP**: give its devices addresses.
+    4. **Policies and objects › Zones**: add a zone with this interface. **Network › DHCP**: give its devices addresses.
     5. **Policies and objects › Policies**: allow the zone to the internet. Then commit.
 
     ![The Wi-Fi card as an access point](images/gui/wifi/interfaces=wlan0.png)
@@ -89,7 +89,7 @@ addresses and see each other.
 
     1. **Network › Interfaces**: **Look around** below the list shows the networks in reach.
     2. Edit the Wi-Fi card. Under **What the card does**, choose **Client**. Choose the network and enter its password.
-    3. **Network › Zones**: put the card in the zone **outside** when the network leads to the internet. Then commit.
+    3. **Policies and objects › Zones**: put the card in the zone **outside** when the network leads to the internet. Then commit.
 
     ![The Wi-Fi card as a client](images/gui/wifi/interfaces=wlan0--client.png)
 

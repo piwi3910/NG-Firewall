@@ -10,7 +10,7 @@ import (
 
 // modem runs the service that knows modems, for internal/mobile.
 func modem(r *Rendered, c model.Config, _ objects.Contents) {
-	if slices.ContainsFunc(c.Interfaces, func(i api.Interface) bool { return i.Type == api.InterfaceTypeMobile }) {
+	if slices.ContainsFunc(c.Interfaces, func(i api.Interface) bool { return i.Type == api.InterfaceTypeMobile && !model.InterfaceOff(c, i.Name) }) {
 		r.Units = append(r.Units, Unit{Name: "ModemManager.service"})
 	}
 }

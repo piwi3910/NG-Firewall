@@ -816,6 +816,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/status/switched": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** What monitors, schedules and the watchdog turned on or off */
+        get: operations["getSwitched"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/objects": {
         parameters: {
             query?: never;
@@ -2290,7 +2307,7 @@ export interface paths {
             cookie?: never;
         };
         /**
-         * Subnets of the address plan, how full they are and who uses them
+         * Subnets in IPAM, how full they are and who uses them
          * @description Looks at the draft, the leases and the devices on the network. A central server also asks the firewalls it manages.
          */
         get: operations["getAddressPlan"];
@@ -2311,7 +2328,7 @@ export interface paths {
         };
         /**
          * Networks that the firewall knows, who has which address there and what is free
-         * @description The networks of interfaces, in the draft or learned from a DHCP server, and those of the address plan. To fill in addresses without typing them in full.
+         * @description The networks of interfaces, in the draft or learned from a DHCP server, and those in IPAM. To fill in addresses without typing them in full.
          */
         get: operations["getNetworks"];
         put?: never;
@@ -6779,7 +6796,7 @@ export interface components {
             /** @description Actions at set times */
             schedules?: components["schemas"]["Schedule"][];
             watchdog?: components["schemas"]["Watchdog"];
-            /** @description The address plan, network by network. A subnet inside another one belongs to it. Its name can stand for its addresses wherever an address object can. A central server gives its plan to all firewalls */
+            /** @description IPAM, network by network. A subnet inside another one belongs to it. Its name can stand for its addresses wherever an address object can. A central server gives its plan to all firewalls */
             subnets?: components["schemas"]["Subnet"][];
             /** @description Who gets which address in the subnets. The name can stand for the address wherever an address object can, and the DNS service of the firewall knows it */
             allocations?: components["schemas"]["Allocation"][];
@@ -7136,6 +7153,8 @@ export interface components {
             uuid?: components["schemas"]["Uuid"];
             /** @description Name of the key, such as laptop */
             name: string;
+            /** @description Refuse this key without deleting it */
+            disabled?: boolean;
             /**
              * @description Public key on one line, such as "ssh-ed25519 AAAA..."
              * @default
@@ -7290,6 +7309,8 @@ export interface components {
             name: components["schemas"]["Name"];
             /** @description Free text */
             description?: string;
+            /** @description Do not use this service, without deleting it */
+            disabled?: boolean;
             /**
              * @description The service. Choose other for a server of your own or another service that understands the OpenAI format, such as Ollama or vLLM
              * @default anthropic
@@ -7310,6 +7331,8 @@ export interface components {
             name: string;
             /** @description Free text */
             description?: string;
+            /** @description Do not offer this model, without deleting it */
+            disabled?: boolean;
             /** @description Who answers, as provider/model, such as anthropic/claude-sonnet-5-6. The next one is used when the one before it fails */
             targets?: string[];
             balance?: components["schemas"]["AiBalance"];
@@ -7451,6 +7474,8 @@ export interface components {
             name: components["schemas"]["Name"];
             /** @description Free text */
             description?: string;
+            /** @description Do not answer this access point or switch, without deleting it */
+            disabled?: boolean;
             /**
              * @description IP address of the access point or switch, or a network with several, such as 192.168.1.0/28
              * @default
@@ -7516,6 +7541,8 @@ export interface components {
             uuid?: components["schemas"]["Uuid"];
             /** @description Name of the token */
             name: string;
+            /** @description Refuse this token without deleting it */
+            disabled?: boolean;
             /**
              * Format: password
              * @description Hash of the token
@@ -7772,6 +7799,8 @@ export interface components {
             name: string;
             /** @description Free text */
             description?: string;
+            /** @description Keep this interface down, with everything that is built on it, without deleting it. Policies, zones and services that name it stay as they are */
+            disabled?: boolean;
             /**
              * @description A physical port, an interface built on top of others, a Wi-Fi card (wifi), a 4G or 5G modem (mobile), or a tunnel. Of the tunnels, gre and ipip carry IP, sit carries IPv6 over IPv4 (6in4), 6rd carries IPv6 over the IPv4 of a provider, dslite, map-e and map-t carry IPv4 over the IPv6 of a provider, and vxlan, geneve and l2tp carry Ethernet and can join a bridge. None of these encrypts. The others are VPN tunnels
              * @default ethernet
@@ -7802,7 +7831,7 @@ export interface components {
              * @enum {string}
              */
             ipv6Mode?: "auto" | "slaac" | "dhcpv6" | "static" | "prefix" | "link-local" | "off";
-            /** @description IPv4 or IPv6 address with prefix length, such as 192.168.1.1/24, or the name of a subnet or allocation of the address plan. With the mode dhcp, more IPv4 addresses can stand next to the one of the server, with /32 */
+            /** @description IPv4 or IPv6 address with prefix length, such as 192.168.1.1/24, or the name of a subnet or allocation in IPAM. With the mode dhcp, more IPv4 addresses can stand next to the one of the server, with /32 */
             addresses?: string[];
             mobile?: components["schemas"]["MobileSettings"];
             wifi?: components["schemas"]["WifiSettings"];
@@ -8519,6 +8548,8 @@ export interface components {
             destination: string;
             /** @description Send the traffic into this interface instead of to a gateway. For VPN, gre, ipip and sit tunnels */
             interface?: string;
+            /** @description Skip this route without deleting it */
+            disabled?: boolean;
             /**
              * @description Next router
              * @default
@@ -8620,6 +8651,8 @@ export interface components {
              * @default
              */
             interface: string;
+            /** @description Do not use this line for SD-WAN, without deleting it */
+            disabled?: boolean;
             /** @description Next router. Leave it empty for PPPoE and DHCP */
             gateway?: string;
             /** @description Addresses on the internet to measure the line with, such as 9.9.9.9. The line works while one of them answers. Empty means the line counts as working, and only its tunnels are measured */
@@ -8646,6 +8679,8 @@ export interface components {
             name: components["schemas"]["Name"];
             /** @description Free text */
             description?: string;
+            /** @description Do not connect to this site, without deleting it */
+            disabled?: boolean;
             /** @description Public key of the site. The command show sdwan there prints it */
             publicKey?: string;
             /** @description Networks at the site that the others can reach, such as 10.1.0.0/16 */
@@ -8873,6 +8908,8 @@ export interface components {
             uuid?: components["schemas"]["Uuid"];
             /** @description Interface */
             interface: string;
+            /** @description Do not use OSPF on this interface, without deleting the settings */
+            disabled?: boolean;
             /** @description Area, as a number or an address. 0 unless set */
             area?: string;
             /** @description Announce the network of this interface without looking for neighbors */
@@ -8928,6 +8965,8 @@ export interface components {
             uuid?: components["schemas"]["Uuid"];
             /** @description Interface */
             interface: string;
+            /** @description Do not use IS-IS on this interface, without deleting the settings */
+            disabled?: boolean;
             /** @description Announce the network of this interface without looking for neighbors */
             passive?: boolean;
             /** @description Lower is preferred. 10 unless set */
@@ -8959,6 +8998,8 @@ export interface components {
             uuid?: components["schemas"]["Uuid"];
             /** @description Interface */
             interface: string;
+            /** @description Do not use RIP on this interface, without deleting the settings */
+            disabled?: boolean;
             /** @description Listen without announcing */
             passive?: boolean;
             /**
@@ -9004,11 +9045,12 @@ export interface components {
             /** @description Free text */
             description?: string;
             /**
-             * @description What to do
+             * @description What to do. Turn-on and turn-off change whether an entry of the configuration is used, such as an interface or a
+             *     policy. That is a commit of its own, which leaves your draft alone
              * @default alert
              * @enum {string}
              */
-            type: "alert" | "webhook" | "reconnect" | "add-address" | "remove-address";
+            type: "alert" | "webhook" | "reconnect" | "add-address" | "remove-address" | "turn-on" | "turn-off";
             /** @description Extra text for alert and webhook */
             text?: string;
             /**
@@ -9022,6 +9064,22 @@ export interface components {
             object?: string;
             /** @description Host, network or range to add to or remove from the object */
             address?: string;
+            /**
+             * @description For turn-on and turn-off: what kind of entry it is
+             * @enum {string}
+             */
+            kind?: "interface" | "policy" | "standard" | "network-translation" | "tagging-rule" | "route" | "dhcp-server" | "dhcp-relay" | "dns-host" | "sdwan-line" | "sdwan-site" | "shaping" | "dynamic-dns" | "container" | "virtual-machine" | "monitor" | "schedule" | "watchdog-rule" | "radius-client" | "network-account" | "ssh-server" | "dns-list" | "ai-model" | "ai-rule";
+            /** @description For turn-on and turn-off: name of the entry. Routes go by their destination, and DHCP by its interface */
+            item?: string;
+        };
+        Switched: {
+            /** @description Place of the entry in the configuration */
+            path: string[];
+            on: boolean;
+            /** @description What did so, such as schedule night */
+            by: string;
+            /** Format: date-time */
+            time: string;
         };
         Schedule: {
             uuid?: components["schemas"]["Uuid"];
@@ -9105,6 +9163,8 @@ export interface components {
             restartModule?: "platform" | "ips" | "antivirus" | "dns-filter" | "ai-gateway";
             /** @description Actions to run */
             run?: string[];
+            /** @description Actions to run once it works again after a repair, such as turning something off that the repair turned on */
+            afterwards?: string[];
             /** @description How often to try before giving up. Empty means 3 */
             attempts?: number;
             /** @description Time for a repair to help before the next attempt. It doubles with each one, up to an hour. Empty means 60 */
@@ -9239,7 +9299,7 @@ export interface components {
             warnings: string[];
         };
         KnownNetworks: {
-            /** @description First those of interfaces, in the order of the interfaces, then those that only the address plan has */
+            /** @description First those of interfaces, in the order of the interfaces, then those that only IPAM has */
             networks: components["schemas"]["KnownNetwork"][];
             /** @description IPv4 network that nothing here uses, with the address the firewall could have in it, such as 10.48.86.1/24 */
             unused?: string;
@@ -9253,12 +9313,12 @@ export interface components {
         KnownNetwork: {
             /** @description Such as 192.168.1.0/24 */
             prefix: string;
-            /** @description Interface in this network. Missing if only the address plan has it */
+            /** @description Interface in this network. Missing if only IPAM has it */
             interface?: string;
             /** @description Address of this firewall there */
             address?: string;
             vrf?: string;
-            /** @description Its name in the address plan */
+            /** @description Its name in IPAM */
             subnet?: string;
             /** @description A DHCP server gave the address of the firewall */
             learned: boolean;
@@ -9272,7 +9332,7 @@ export interface components {
         KnownRange: {
             start: string;
             end: string;
-            /** @description Name in the address plan. The DHCP server takes this range by itself when it has none. Missing means the range is a proposal */
+            /** @description Name in IPAM. The DHCP server takes this range by itself when it has none. Missing means the range is a proposal */
             planned?: string;
         };
         SubnetStatus: {
@@ -9334,8 +9394,10 @@ export interface components {
             uuid?: components["schemas"]["Uuid"];
             /** @description Port to serve */
             interface: string;
+            /** @description Hand out no addresses here, without deleting the settings */
+            disabled?: boolean;
             /**
-             * @description First IPv4 address to hand out. Empty takes the range from the address plan, if there is one for this network, or serves only IPv6
+             * @description First IPv4 address to hand out. Empty takes the range from IPAM, if there is one for this network, or serves only IPv6
              * @default
              */
             start: string;
@@ -9363,6 +9425,8 @@ export interface components {
             uuid?: components["schemas"]["Uuid"];
             /** @description Option number, such as 66 for a TFTP server or 42 for time servers */
             code: string;
+            /** @description Do not send this option, without deleting it */
+            disabled?: boolean;
             /**
              * @description Text, a number, addresses separated by commas, or bytes such as 01:04:00
              * @default
@@ -9375,6 +9439,8 @@ export interface components {
             uuid?: components["schemas"]["Uuid"];
             /** @description Interface with the devices */
             interface: string;
+            /** @description Do not pass requests on, without deleting the settings */
+            disabled?: boolean;
             /** @description Addresses of the DHCP servers. An IPv6 address is a DHCPv6 server */
             servers?: string[];
         };
@@ -9382,6 +9448,8 @@ export interface components {
             uuid?: components["schemas"]["Uuid"];
             /** @description Host name of the device */
             name: string;
+            /** @description Skip this reservation without deleting it */
+            disabled?: boolean;
             /**
              * @description Hardware address of the device
              * @default
@@ -9415,6 +9483,8 @@ export interface components {
             uuid?: components["schemas"]["Uuid"];
             /** @description Name in the certificate of the server, such as dns.quad9.net */
             name: string;
+            /** @description Do not use this server, without deleting it */
+            disabled?: boolean;
             /** @description IP addresses of the server */
             addresses?: string[];
         };
@@ -9422,6 +9492,8 @@ export interface components {
             uuid?: components["schemas"]["Uuid"];
             /** @description Domain with everything below it, such as corp.example */
             name: string;
+            /** @description Treat this domain as any other, without deleting it */
+            disabled?: boolean;
             /** @description IP addresses of the DNS servers that know it */
             servers?: string[];
         };
@@ -9429,6 +9501,8 @@ export interface components {
             uuid?: components["schemas"]["Uuid"];
             /** @description Host name, such as nas or nas.example.com, or *.example.com for every name below example.com */
             name: string;
+            /** @description Do not answer with this name, without deleting it */
+            disabled?: boolean;
             /**
              * @description IPv4 or IPv6 address
              * @default
@@ -10747,6 +10821,8 @@ export interface components {
         IpsSource: {
             uuid?: components["schemas"]["Uuid"];
             name: components["schemas"]["Name"];
+            /** @description Do not use these rules, without deleting them */
+            disabled?: boolean;
             /**
              * @description Address of a rules file for Suricata 8, or a .tar.gz with such files
              * @default
@@ -10757,6 +10833,8 @@ export interface components {
             uuid?: components["schemas"]["Uuid"];
             /** @description Number of the signature */
             signature: string;
+            /** @description Skip this exception without deleting it */
+            disabled?: boolean;
             /**
              * @description Ignore turns the signature off, detect only raises an alert, block stops traffic where a policy blocks
              * @default ignore
@@ -10931,6 +11009,8 @@ export interface components {
             uuid?: components["schemas"]["Uuid"];
             /** @description Domain, such as corp.example.com. Names below it count too */
             domain: string;
+            /** @description Treat this domain as any other, without deleting it */
+            disabled?: boolean;
             /** @description IP addresses and ports of its servers, such as 10.0.0.53:53 */
             addresses: string[];
             /** @description Check the signatures of its answers */
@@ -11054,6 +11134,8 @@ export interface components {
              * @default
              */
             domain: string;
+            /** @description Skip this entry without deleting it */
+            disabled?: boolean;
             /**
              * @description Kind of answer
              * @default A
@@ -11093,7 +11175,7 @@ export interface components {
              */
             interface: string;
             /**
-             * @description IPv4 address in the network of the bridge, or the name of one in the address plan. With auto, the firewall puts a free one in its place at once, and notes it in the address plan
+             * @description IPv4 address in the network of the bridge, or the name of one in IPAM. With auto, the firewall puts a free one in its place at once, and notes it in IPAM
              * @default
              */
             address: string;
@@ -11159,7 +11241,7 @@ export interface components {
              */
             interface: string;
             /**
-             * @description IPv4 address in the network of the interface, or the name of one in the address plan. The machine gets it with DHCP. With auto, the firewall puts a free one in its place at once, and notes it in the address plan. Where a router gives the firewall its address, only you know which are free, so auto does not work
+             * @description IPv4 address in the network of the interface, or the name of one in IPAM. The machine gets it with DHCP. With auto, the firewall puts a free one in its place at once, and notes it in IPAM. Where a router gives the firewall its address, only you know which are free, so auto does not work
              * @default
              */
             address: string;
@@ -11472,6 +11554,8 @@ export interface components {
         WebFirewallRuleException: {
             uuid?: components["schemas"]["Uuid"];
             name: components["schemas"]["Name"];
+            /** @description Skip this exception without deleting it */
+            disabled?: boolean;
             /** @description Number of the rule, from the log. Empty means every rule */
             rule?: number;
             /** @description Only this parameter, cookie or header. Empty means the whole request */
@@ -11608,6 +11692,8 @@ export interface components {
         SnmpUser: {
             uuid?: components["schemas"]["Uuid"];
             name: components["schemas"]["Name"];
+            /** @description Refuse this user without deleting it */
+            disabled?: boolean;
             /**
              * Format: password
              * @description Password for authentication with SHA-256, at least 8 characters
@@ -12824,6 +12910,27 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["MonitorStatus"][];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    getSwitched: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Entries that are on or off because of an action, until an action or a person puts them back */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Switched"][];
                 };
             };
             default: components["responses"]["Error"];
@@ -14703,7 +14810,7 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description Address plan */
+            /** @description IPAM */
             200: {
                 headers: {
                     [name: string]: unknown;

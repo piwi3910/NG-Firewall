@@ -33,8 +33,8 @@ export function ServerPools() {
     <CollectionPage
       name="serverPools"
       noun="server pool"
-      title="Server pools"
-      about="Servers inside that share the work. A policy sends traffic to a pool (reverse proxy and load balancer), and the firewall checks which servers work."
+      title="Load balancer"
+      about="Pools of servers inside that share the work. A policy sends traffic to a pool, also as a reverse proxy, and the firewall checks which servers work."
       empty="No server pools yet. Add one here, or while you add a policy."
       fresh={() => ({ name: "", servers: [{ name: "server1", address: "", port: 80 }] })}
       columns={[

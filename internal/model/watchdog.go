@@ -139,6 +139,7 @@ func (v *checker) watchdog() {
 			v.add(p("action"), "%q is not something to do", r.Action)
 		}
 		refs(v, actions, "action", List(r.Run), p("run"))
+		refs(v, actions, "action", List(r.Afterwards), p("afterwards"))
 		if r.AtLast != nil && *r.AtLast != "" && !r.AtLast.Valid() {
 			v.add(p("atLast"), "Choose nothing or restart-firewall")
 		}
