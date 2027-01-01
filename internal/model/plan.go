@@ -111,7 +111,7 @@ func effective(c Config) Config { return complete(withoutOff(c)) }
 
 // complete is effective with what is turned off.
 func complete(c Config) Config {
-	c = withPortal(withPolicies(withSets(withServices(withAddresses(c)))))
+	c = withPortal(withPolicies(withProxies(withSets(withServices(withAddresses(c))))))
 	if len(List(c.Subnets)) == 0 && len(List(c.Allocations)) == 0 {
 		c.Addresses = withKnown(c.Addresses)
 		return c

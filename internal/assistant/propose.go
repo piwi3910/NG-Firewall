@@ -225,7 +225,9 @@ func warnings(old, next model.Config, changes []api.Change) []string {
 		case "standards":
 			add("Standard %s changes the sender address, the way out, the inspection or the logging of all traffic between its zones.", name)
 		case "serverPools":
-			add("Server pool %s changes for every policy that sends traffic to it.", name)
+			add("Load balancer %s changes for every policy that sends traffic to it.", name)
+		case "reverseProxies":
+			add("Reverse proxy %s changes for every policy that sends visitors through it.", name)
 		case "networkTranslations":
 			add("Networks are translated in another way, so their devices can be reached at other addresses.")
 		case "webFilters":

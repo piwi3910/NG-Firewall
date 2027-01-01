@@ -8,6 +8,7 @@ import { Button, Cell, Choice, Notice, PageHead, Panel, Table, Tag, when } from 
 import { Making } from "../making";
 import { descriptionField, nameColumn, nameField, offField } from "./collections";
 import { Section } from "./system";
+import { sentTo } from "../policy";
 import { live as onFirewall } from "../scope";
 
 type Finding = NonNullable<Event["findings"]>[number];
@@ -64,7 +65,10 @@ function policyOf(c: Config, service = ""): Policy | undefined {
 const profileOf = (c: Config, service?: string) => c.webFirewall?.profiles?.find((x) => x.name === policyOf(c, service)?.webFirewall?.profile);
 
 /** Whether the firewall reads the requests of a policy, so that it can look for attacks in them. */
-export const reads = (p: Policy) => p.action === "allow" && !!p.sendTo?.pool && ["https", "http"].includes(p.sendTo.mode || (p.sendTo.certificate ? "https" : "tcp"));
+export const reads = (c: Config, p: Policy) => {
+  const to = sentTo(c, p);
+  return p.action === "allow" && !!to?.pool && ["https", "http"].includes(to.mode || (to.certificate ? "https" : "tcp"));
+};
 
 const Profiles = () => (
   <CollectionPage
@@ -103,30 +107,31 @@ export function WebFirewall() {
   if (making) return <Profiles />;
   if (!draft.data) return <p className="text-soft">{draft.error?.message ?? "Loading…"}</p>;
   const { config } = draft.data;
-  const services = config.policies.filter(reads);
+  const services = config.policies.filter((p) => reads(config, p));
   const names = (service?: string) => (profileOf(config, service)?.exceptions ?? []).map((x) => x.name);
   return (
     <>
-      <PageHead title="Web firewall" about="A WAF, a web application firewall: looks for attacks in requests that policies send to your servers, such as SQL injection." />
+      <PageHead title="WAF profiles" about="For the WAF, the web application firewall, which looks for attacks such as SQL injection in requests to your websites. A policy turns it on and can choose a profile." />
       <div className="mb-4 space-y-2 empty:hidden">
         {live.error && <Notice tone="bad">{live.error.message}</Notice>}
         {events.error && <Notice tone="bad">{events.error.message}</Notice>}
         {edit.error && <Notice tone="bad">{edit.error.message}</Notice>}
       </div>
-      <Panel title="Look for attacks" className="mb-6">
+      <Profiles />
+      <Panel title="Look for attacks" className="mt-6 mb-6">
         <p className="border-b border-line px-5 py-3 text-sm text-soft">
           Start with Detect only: it writes attacks to the log and stops nothing. If no normal requests show up below after some days, change to Detect and block. It works after the commit and needs no module.
         </p>
         {services.length === 0 ? (
           <p className="px-5 py-8 text-center text-sm text-soft">
-            It protects websites that a <Link to="/policies">policy</Link> sends to a server pool, with a certificate or as HTTP. Add one first.
+            It protects websites that a <Link to="/policies">policy</Link> sends to a load balancer, with a certificate or as HTTP. Add one first.
           </p>
         ) : (
           <Table head={["Policy", "Names", ""]} empty="">
             {services.map((s) => (
               <tr key={s.name} className={s.disabled ? "opacity-55" : ""}>
                 <Cell className="font-medium">{s.name}</Cell>
-                <Cell>{s.sendTo?.hostNames?.join(", ") || "any"}</Cell>
+                <Cell>{sentTo(config, s)?.hostNames?.join(", ") || "any"}</Cell>
                 <Cell className="w-0">
                   <Choice
                     label={`Look for attacks in ${s.name}`}
@@ -232,7 +237,6 @@ export function WebFirewall() {
         </Panel>
         <p className="mt-3 text-xs text-soft">Values are never kept, because they can be passwords. The same finding from the same address is written down once in ten seconds.</p>
       </div>}
-      <Profiles />
       {open && (
         <Editor
           title={`Allow this for ${open.event.service}`}

@@ -1,23 +1,27 @@
 import { useQuery } from "@tanstack/react-query";
 import { Pencil, Plus, Trash2 } from "lucide-react";
-import { useState } from "react";
+import { useContext, useState } from "react";
 import { Link } from "react-router";
 import { client, type Config, drop, samePath, take, useDraft, useEdit, useRename, useRights } from "../api";
 import { useGlobal } from "../central";
-import { Removal } from "../collection";
+import { CollectionPage, Removal, Words } from "../collection";
+import { Making } from "../making";
 import type { Item } from "../form";
-import { openAt, place, PolicyDialog } from "../policy";
+import { certificates } from "../objects";
+import { openAt, place, PolicyDialog, pools, sentTo } from "../policy";
 import { live as onFirewall } from "../scope";
 import { Button, bytes, Cell, Choice, IconButton, Notice, PageHead, Panel, Table, Tag } from "../ui";
+import { descriptionField, nameColumn, nameField } from "./collections";
 import { reads } from "./webfirewall";
 
 type Policy = Config["policies"][number];
 /** One policy that sends visitors to a pool. set is the rule set it is in, if any. */
 type Site = { p: Policy; set?: string };
 
+const isSite = (c: Config) => (p: Policy) => !!p.sendTo?.reverseProxy || (!!p.sendTo?.pool && ["https", "http"].includes(modeOf(c, p)));
 const sitesOf = (c: Config): Site[] => [
-  ...c.policies.filter((p) => p.sendTo?.pool).map((p) => ({ p })),
-  ...(c.ruleSets ?? []).flatMap((s) => s.policies.filter((p) => p.sendTo?.pool).map((p) => ({ p, set: s.name }))),
+  ...c.policies.filter(isSite(c)).map((p) => ({ p })),
+  ...(c.ruleSets ?? []).flatMap((s) => s.policies.filter(isSite(c)).map((p) => ({ p, set: s.name }))),
 ];
 const find = (c: Config, { p, set }: Site) => (set ? c.ruleSets?.find((s) => s.name === set)?.policies : c.policies)?.find((x) => x.name === p.name);
 
@@ -27,42 +31,84 @@ const runs = (c: Config, { p, set }: Site) => {
   return (x: { name: string }) => names.includes(x.name.split("/")[0]!);
 };
 
-const modes: Record<string, string> = { https: "HTTPS", http: "HTTP, not encrypted", tls: "TLS", "tls-passthrough": "TLS, opened by the servers", tcp: "TCP" };
-const modeOf = (p: Policy) => p.sendTo?.mode || (p.sendTo?.certificate ? "https" : "tcp");
+const modes: Record<string, string> = { https: "HTTPS", http: "HTTP, not encrypted" };
+const modeOf = (c: Config, p: Policy) => {
+  const to = sentTo(c, p);
+  return to?.mode || (to?.certificate ? "https" : "tcp");
+};
 
 /** What a new website starts with. Who may come in and which servers answer is for the person to say. */
 const fresh: Item = { name: "", from: "", to: "", action: "allow", services: ["https"], sendTo: { mode: "https", redirectHttp: true }, webFirewall: { mode: "detect" } };
 
-/** Everything that visitors can reach through the firewall. It shows and changes policies, and keeps nothing of its own. */
+/** What a policy names instead of saying how the firewall answers for a website. */
+const Shared = () => (
+  <CollectionPage
+    part
+    name="reverseProxies"
+    noun="reverse proxy"
+    title="Reverse proxies"
+    about="How the firewall answers for a website, once for several policies, such as one for visitors from the internet and one for devices inside."
+    empty="No reverse proxies. A policy can also have these settings for itself."
+    fresh={() => ({ name: "", mode: "https", redirectHttp: true })}
+    columns={[
+      nameColumn,
+      { head: "Names", cell: (i) => <Words of={(i.hostNames as string[] | undefined) ?? []} any="any name" /> },
+      { head: "Servers", cell: (i) => (i.pool ? <Link to={openAt("/server-pools", "serverPools", i.pool)}>{String(i.pool)}</Link> : "—") },
+      { head: "Certificate", cell: (i) => (i.certificate ? <Link to={openAt("/certificates", "certificates", i.certificate)}>{String(i.certificate)}</Link> : "none") },
+      { head: "Used by", cell: (i, c) => <Words of={sitesOf(c).filter((s) => s.p.sendTo?.reverseProxy === i.name).map((s) => (s.set ? `${s.set}: ${s.p.name}` : s.p.name))} any="no policy" /> },
+    ]}
+    fields={[
+      nameField,
+      descriptionField,
+      { key: "pool", label: "Servers (load balancer)", type: "choice", options: pools },
+      {
+        key: "mode",
+        label: "Visitors use",
+        type: "choice",
+        options: () => [
+          { value: "https", label: "HTTPS" },
+          { value: "http", label: "HTTP, without encryption" },
+        ],
+      },
+      { key: "certificate", label: "Certificate", type: "choice", none: "None", options: certificates, show: (i) => i.mode !== "http" },
+      { key: "hostNames", label: "Host names, or any", type: "list", placeholder: "www.example.com" },
+      { key: "path", label: "Only below this path", placeholder: "Every path" },
+      { key: "redirectHttp", label: "Send visitors of port 80 to HTTPS", type: "check", show: (i) => i.mode !== "http" },
+    ]}
+  />
+);
+
+/** The websites that visitors can reach through the firewall. Below the reverse proxies, it shows and changes policies, and keeps nothing of its own. */
 export function ReverseProxy() {
   const draft = useDraft();
   const edit = useEdit();
   const rename = useRename();
   const { operate } = useRights();
   const global = useGlobal();
+  const making = useContext(Making);
   const published = useQuery({ queryKey: ["published"], queryFn: () => take(client.GET("/status/published")), refetchInterval: 5000, enabled: onFirewall, retry: false });
   const certificates = useQuery({ queryKey: ["certificates"], queryFn: () => take(client.GET("/certificates")), refetchInterval: 5000, enabled: onFirewall });
   const inspected = useQuery({ queryKey: ["web-firewall"], queryFn: () => take(client.GET("/status/web-firewall")), refetchInterval: 5000, enabled: onFirewall });
   const [open, setOpen] = useState<{ item: Item; isNew: boolean } | null>(null);
   const [leaving, setLeaving] = useState("");
+  if (making) return <Shared />;
   if (!draft.data) return <p className="text-soft">{draft.error?.message ?? "Loading…"}</p>;
   const { config, problems, changes } = draft.data;
   const sites = sitesOf(config);
   const save = async (item: Item, old?: string) => {
     if (!item.from) throw new Error("Choose the zone of the visitors");
-    if (!(item.sendTo as Policy["sendTo"])?.pool) throw new Error("Choose the server pool");
     await edit.mutateAsync((c) => place(c, item, old));
     if (old !== undefined && item.name !== old) await rename.mutateAsync({ collection: "policies", from: old, to: String(item.name) });
   };
 
   const row = (site: Site) => {
     const { p, set } = site;
-    const to = p.sendTo!;
-    const mode = modeOf(p);
+    const to = sentTo(config, p)!;
+    const mode = modeOf(config, p);
     const mine = runs(config, site);
     const now = (published.data ?? []).filter(mine);
     // Policies that differ only in their zone run as one, under the name of the first.
-    const servers = now[0]?.servers ?? published.data?.find((x) => sites.some((s) => s.p.sendTo?.pool === to.pool && runs(config, s)(x)))?.servers ?? [];
+    const servers = now[0]?.servers ?? published.data?.find((x) => sites.some((s) => sentTo(config, s.p)?.pool === to.pool && runs(config, s)(x)))?.servers ?? [];
     const up = servers.filter((s) => s.state === "up" || s.state === "unchecked").length;
     const waf = (inspected.data?.services ?? []).filter(mine);
     const suspicious = waf.reduce((n, x) => n + x.suspicious, 0);
@@ -77,7 +123,7 @@ export function ReverseProxy() {
           <ul>
             {(names.length ? names : ["Any name"]).map((n) => (
               <li key={n} className="font-medium">
-                {names.length && !n.includes("*") && (mode === "https" || mode === "http") ? (
+                {names.length && !n.includes("*") ? (
                   <a href={`${mode}://${n}${to.path ?? ""}`} target="_blank" rel="noopener noreferrer">{n}{to.path}</a>
                 ) : (
                   <>{n}{to.path}</>
@@ -86,7 +132,7 @@ export function ReverseProxy() {
             ))}
           </ul>
           <p className="text-xs text-soft">
-            {set ? `${set}: ` : ""}{p.name}, {modes[mode]}
+            {set ? `${set}: ` : ""}{p.name}, {modes[mode]}{to.reverseProxy ? `, reverse proxy ${to.reverseProxy}` : ""}
           </p>
           {(p.disabled || p.signIn?.enabled || central || (!set && changes.some((c) => samePath(c.path, path)))) && (
             <div className="mt-1 flex flex-wrap gap-1.5">
@@ -102,7 +148,7 @@ export function ReverseProxy() {
         </Cell>
         <Cell>{p.from || (set ? "where the set is applied" : "—")}</Cell>
         <Cell>
-          <Link to={openAt("/server-pools", "serverPools", to.pool)}>{to.pool}</Link>
+          {to.pool ? <Link to={openAt("/server-pools", "serverPools", to.pool)}>{to.pool}</Link> : "—"}
           {servers.length > 0 && (
             <p className="mt-1">
               <Tag tone={up === servers.length ? "good" : up ? "warn" : "bad"}>{up} of {servers.length} working</Tag>
@@ -120,11 +166,11 @@ export function ReverseProxy() {
               )}
             </>
           ) : (
-            <span className="text-soft">{mode === "tls-passthrough" ? "on the servers" : "none"}</span>
+            <span className="text-soft">none</span>
           )}
         </Cell>
         <Cell>
-          {reads(p) ? (
+          {reads(config, p) ? (
             <>
               <Choice
                 label={`Web firewall for ${p.name}`}
@@ -151,7 +197,7 @@ export function ReverseProxy() {
               )}
             </>
           ) : (
-            <span className="text-soft">only for HTTPS and HTTP</span>
+            <span className="text-soft">only for allowed traffic</span>
           )}
         </Cell>
         {onFirewall && (
@@ -187,7 +233,7 @@ export function ReverseProxy() {
   const error = edit.error ?? rename.error ?? published.error ?? inspected.error;
   return (
     <>
-      <PageHead title="Reverse proxy" about="Websites and other services behind this firewall that visitors can reach, each with its servers, its certificate and its web firewall (WAF). Every line is a policy, so it is also on the page Policies.">
+      <PageHead title="Reverse proxy" about="Answers for websites behind this firewall. Policies send visitors to it, and can add the web firewall (WAF).">
         {operate && (
           <Button look="main" onClick={() => setOpen({ item: fresh, isNew: true })}>
             <Plus size={16} /> Add website
@@ -199,9 +245,10 @@ export function ReverseProxy() {
           <Notice tone="bad">{error.message}</Notice>
         </div>
       )}
-      <Panel>
+      <Shared />
+      <Panel title="Websites" className="mt-6">
         {sites.length ? (
-          <Table head={["Website or service", "Open to", "Servers", "Certificate", "Web firewall", ...(onFirewall ? ["Requests"] : []), ""]} empty="">
+          <Table head={["Website", "Open to", "Servers", "Certificate", "Web firewall", ...(onFirewall ? ["Requests"] : []), ""]} empty="">
             {sites.map(row)}
           </Table>
         ) : (

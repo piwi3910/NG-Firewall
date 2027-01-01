@@ -237,7 +237,7 @@ export function Decryption() {
           <p>Visitors from the internet cannot be asked to install a certificate, and need not: the firewall uses the certificate of your server itself.</p>
           <ul className="list-disc space-y-1.5 pl-5">
             <li>
-              For websites, let the policy send visitors to a <Link to="/server-pools">server pool</Link>. The firewall then also inspects the requests with its web application firewall.
+              For websites, let the policy send visitors to a <Link to="/server-pools">load balancer</Link>. The firewall then also inspects the requests with its web application firewall.
             </li>
             <li>
               For servers behind a port forward, add their certificate and key under <Link to="/certificates">Certificates</Link>, and choose Own servers above for the policy that lets visitors in.

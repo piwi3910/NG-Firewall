@@ -450,7 +450,7 @@ func freeName(c model.Config, a App, want string) (string, error) {
 			}
 		}
 		if slices.ContainsFunc(model.List(c.ServerPools), func(x api.ServerPool) bool { return x.Name == name }) {
-			return fmt.Sprintf("there is already a server pool %s", name)
+			return fmt.Sprintf("there is already a load balancer %s", name)
 		}
 		for _, x := range c.Services {
 			if x.Name == name+"-tcp" || x.Name == name+"-udp" {

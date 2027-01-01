@@ -242,7 +242,7 @@ func Occupied(c Config, zone string, addr netip.Addr, protocol string, port int)
 				if slices.ContainsFunc(l.Services, func(s api.PublishedService) bool { return OfPortal(s.Name) }) {
 					return "the SSL VPN portal"
 				}
-				return "a policy with a server pool"
+				return "a policy with a load balancer"
 			}
 		}
 		if slices.Contains(authorityZones(c, port), zone) && (port == 80 || port == 443) {
