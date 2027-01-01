@@ -107,7 +107,7 @@ export function Section({ part, config, look = "main" }: { part: Part; config: C
   const now = item ?? flatten((config[part.key] ?? {}) as Item, part.fields);
   const shown = part.fields.filter((f) => f.show?.(now) ?? true);
   return (
-    <Panel title={part.title}>
+    <Panel title={part.title} part={part.key}>
       <form
         className="@container space-y-5 p-5"
         onSubmit={async (e) => {
@@ -125,7 +125,7 @@ export function Section({ part, config, look = "main" }: { part: Part; config: C
         {edit.error && <Notice tone="bad">{edit.error.message}</Notice>}
         <div className="grid gap-x-5 gap-y-5 @2xl:grid-cols-2 @5xl:grid-cols-3">
           {shown.map((f) => (
-            <div key={f.key} className={f.type === "items" || f.type === "paragraphs" ? "col-span-full" : "min-w-0"}>
+            <div key={f.key} data-field={f.key} className={f.type === "items" || f.type === "paragraphs" ? "col-span-full" : "min-w-0"}>
               <Input
                 field={f}
                 item={now}
