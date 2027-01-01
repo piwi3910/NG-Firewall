@@ -23,10 +23,7 @@ export function MachineScreen({ name, onClose }: { name: string; onClose: () => 
       screen.current = rfb;
       rfb.scaleViewport = true;
       rfb.background = "transparent";
-      rfb.addEventListener("connect", () => {
-        setState("open");
-        rfb.focus();
-      });
+      rfb.addEventListener("connect", () => setState("open"));
       rfb.addEventListener("disconnect", () => {
         screen.current = null;
         if (!gone) setState(why || "The screen is closed. The machine may be restarting.");
@@ -40,6 +37,10 @@ export function MachineScreen({ name, onClose }: { name: string; onClose: () => 
     };
   }, [name, round]);
   const open = state === "open";
+  // Only once it shows. Without this, Escape would close the window instead of going to the machine.
+  useEffect(() => {
+    if (open) screen.current?.focus();
+  }, [open]);
   return (
     <Dialog wide title={`Screen of ${name}`} onClose={onClose}>
       <div className="space-y-3">
