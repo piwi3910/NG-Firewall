@@ -7,7 +7,7 @@ import { samePath } from "./api";
 import { AddressInput } from "./address";
 import { type Make, Makers, Making, nouns, type Option, type Options } from "./making";
 import { offers, useNetworks, type Wants } from "./networks";
-import { many, Picker, Suggest } from "./picker";
+import { Picker, PortState, Suggest } from "./picker";
 import { scope } from "./scope";
 import { Button, Check, Dialog, IconButton, Notice } from "./ui";
 
@@ -76,30 +76,6 @@ export type Field = {
 
 export const choices = (...values: string[]) => () => values.map((value) => ({ value }));
 
-/** The value of the entries in a menu that add something, followed by which. */
-const add = "\n";
-
-const Additions = ({ makes }: { makes: Make[] }) =>
-  makes.length > 0 && (
-    <>
-      <hr />
-      {makes.map((m, i) => (
-        <option key={m.kind} value={add + i}>
-          New {nouns[m.kind]}…
-        </option>
-      ))}
-    </>
-  );
-
-/** The entries of a short menu. */
-const Entries = ({ of }: { of: Option[] }) =>
-  of.map((o) => (
-    <option key={o.value} value={o.value}>
-      {o.label ?? o.value}
-    </option>
-  ));
-
-const long = (options: Option[]) => options.length > many || options.some((o) => o.group);
 const additions = (makes: Make[], onMake: (m: Make) => void) => makes.map((m) => ({ label: `New ${nouns[m.kind]}…`, onPick: () => onMake(m) }));
 
 /** The dialog of another page on top of this one, to add what a menu lacks. */
@@ -130,6 +106,7 @@ function List({ field, value, onChange, options, id, invalid, disabled, makes, o
           {value.map((v) => (
             <li key={v} className="my-1.5 flex min-w-0 items-center rounded-sm bg-hover pl-2 font-mono text-sm">
               <span className="min-w-0 break-all">{v}</span>
+              <PortState of={options.find((o) => o.value === v)} brief />
               <button type="button" aria-label={`Remove ${v}`} className="shrink-0 rounded-sm p-1 text-soft hover:text-bad" onClick={() => onChange(value.filter((x) => x !== v))}>
                 <X size={14} />
               </button>
@@ -137,14 +114,8 @@ function List({ field, value, onChange, options, id, invalid, disabled, makes, o
           ))}
         </ul>
       )}
-      {field.only && long(options) ? (
-        <Picker id={id} invalid={invalid} disabled={disabled} several value={value} options={options} text={value.length === 0 && field.any ? field.any : "Add…"} onPick={(v) => onChange(value.includes(v) ? value.filter((x) => x !== v) : [...value, v])} more={additions(makes, onMake)} />
-      ) : field.only ? (
-        <select id={id} aria-invalid={invalid} className="field" value="" disabled={disabled || left.length + makes.length === 0} onChange={(e) => (e.target.value.startsWith(add) ? onMake(makes[Number(e.target.value.slice(1))]!) : onChange([...value, e.target.value]))}>
-          <option value="">{value.length === 0 && field.any ? field.any : left.length + makes.length ? "Add…" : options.length ? "Nothing left to add" : "There is nothing to choose yet"}</option>
-          <Entries of={left} />
-          <Additions makes={makes} />
-        </select>
+      {field.only ? (
+        <Picker id={id} invalid={invalid} disabled={disabled || options.length + makes.length === 0} several value={value} options={options} text={value.length === 0 && field.any ? field.any : options.length + makes.length ? "Add…" : "There is nothing to choose yet"} onPick={(v) => onChange(value.includes(v) ? value.filter((x) => x !== v) : [...value, v])} more={additions(makes, onMake)} />
       ) : (
         <Suggest
           id={id}
@@ -243,11 +214,16 @@ export function Input({ field: given, item, config, onChange, problems = [], dis
         <label htmlFor={id} className="mb-2 block text-sm font-medium text-ink-2">
           {field.label}
         </label>
-        <select {...common} value={typeof value === "boolean" ? String(value) : ""} onChange={(e) => onChange(e.target.value === "" ? undefined : e.target.value === "true")}>
-          <option value="">As each firewall has it</option>
-          <option value="true">On</option>
-          <option value="false">Off</option>
-        </select>
+        <Picker
+          id={id}
+          disabled={disabled}
+          invalid={invalid}
+          help={`${id}-help`}
+          value={[typeof value === "boolean" ? String(value) : ""]}
+          options={[{ value: "" }, { value: "true", label: "On" }, { value: "false", label: "Off" }].map((o) => ({ label: "As each firewall has it", ...o }))}
+          text={value === true ? "On" : value === false ? "Off" : "As each firewall has it"}
+          onPick={(v) => onChange(v === "" ? undefined : v === "true")}
+        />
         {help}
       </div>
     );
@@ -268,18 +244,8 @@ export function Input({ field: given, item, config, onChange, problems = [], dis
       const choose = (v: string) => onChange(field.number && v ? Number(v) : v || (field.none ? undefined : ""));
       const chosen = value === undefined || value === null ? "" : String(value);
       const empty = field.none ? (scope.kind === "shared" && !entry ? `As each firewall has it. Without a choice there: ${field.none}` : field.none) : "Choose…";
-      if (long(options)) {
-        const all = field.none ? [{ value: "", label: empty }, ...options] : options;
-        input = <Picker id={id} invalid={invalid} disabled={disabled} help={`${id}-help`} value={[chosen]} options={all} text={options.find((o) => o.value === chosen)?.label ?? (chosen || empty)} onPick={choose} more={additions(makes, setMaking)} />;
-        break;
-      }
-      input = (
-        <select {...common} value={chosen} onChange={(e) => (e.target.value.startsWith(add) ? setMaking(makes[Number(e.target.value.slice(1))]!) : choose(e.target.value))}>
-          {(field.none || !value) && <option value="">{empty}</option>}
-          <Entries of={options} />
-          <Additions makes={makes} />
-        </select>
-      );
+      const all = field.none ? [{ value: "", label: empty }, ...options] : options;
+      input = <Picker id={id} invalid={invalid} disabled={disabled} help={`${id}-help`} value={[chosen]} options={all} text={options.find((o) => o.value === chosen)?.label ?? (chosen || empty)} onPick={choose} more={additions(makes, setMaking)} />;
       break;
     }
     case "list":

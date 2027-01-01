@@ -2,6 +2,7 @@ import { useQuery } from "@tanstack/react-query";
 import { Activity, Cctv, CircleHelp, Gamepad2, Laptop, Lightbulb, type LucideIcon, Pencil, Plus, Printer, RefreshCw, Router, Server, Settings2, Smartphone, Speaker, Tablet, Tv } from "lucide-react";
 import { useState } from "react";
 import { Link } from "react-router";
+import { Select } from "../picker";
 import type { components } from "../schema";
 import { ApiError, client, type Config, take, useDraft, useEdit, useRights } from "../api";
 import { Editor, type Field, type Item } from "../form";
@@ -285,29 +286,9 @@ export function Found() {
     <Panel title="On your network" className="mb-6">
       <div className="flex flex-wrap items-center gap-3 border-b border-line px-4 py-2">
         <Choice label="Show devices" value={show} onChange={setShow} options={[{ value: "here", label: "Connected", count: here.length }, { value: "away", label: "Away", count: away.length }, { value: "all", label: "All", count: found.length }]} />
-        <select aria-label="Zone" className="field w-auto max-md:w-full" value={zone} onChange={(e) => setZone(e.target.value)}>
-          <option value="">All zones</option>
-          {zones.map((z) => (
-            <option key={z}>{z}</option>
-          ))}
-        </select>
-        <select aria-label="Kind" className="field w-auto max-md:w-full" value={kind} onChange={(e) => setKind(e.target.value)}>
-          <option value="">All kinds</option>
-          {Object.entries(kinds).filter(([k]) => all.some((d) => d.kind === k)).map(([k, x]) => (
-            <option key={k} value={k}>
-              {x.label}
-            </option>
-          ))}
-          <option value="none">Not known</option>
-        </select>
-        <select aria-label="Operating system" className="field w-auto max-md:w-full" value={system} onChange={(e) => setSystem(e.target.value)}>
-          <option value="">All systems</option>
-          {systemOptions().filter((o) => all.some((d) => d.system === o.value)).map((o) => (
-            <option key={o.value} value={o.value}>
-              {o.label}
-            </option>
-          ))}
-        </select>
+        <Select label="Zone" className="w-auto! max-md:w-full!" value={zone} onChange={setZone} options={[{ value: "", label: "All zones" }, ...zones.map((z) => ({ value: z }))]} />
+        <Select label="Kind" className="w-auto! max-md:w-full!" value={kind} onChange={setKind} options={[{ value: "", label: "All kinds" }, ...Object.entries(kinds).filter(([k]) => all.some((d) => d.kind === k)).map(([k, x]) => ({ value: k, label: x.label })), { value: "none", label: "Not known" }]} />
+        <Select label="Operating system" className="w-auto! max-md:w-full!" value={system} onChange={setSystem} options={[{ value: "", label: "All systems" }, ...systemOptions().filter((o) => all.some((d) => d.system === o.value))]} />
         <input aria-label="Search devices" type="search" className="field min-w-36 flex-1" placeholder="Name, maker or address" value={search} onChange={(e) => setSearch(e.target.value)} />
         {operate && !off && (
           <Button onClick={() => void look()}>

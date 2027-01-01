@@ -6,6 +6,7 @@ import { type Config, client, samePath, take, useDraft, useEdit } from "../api";
 import { CollectionPage, type Column, Words } from "../collection";
 import { choices, Editor, type Field, type Item } from "../form";
 import { Making } from "../making";
+import { Select } from "../picker";
 import { Button, Cell, duration, IconButton, Notice, PageHead, Panel, Table, Tag } from "../ui";
 import { mono } from "./live";
 import { descriptionField, nameColumn, nameField, names, routeTunnels, tagOptions, tagWords, text } from "./collections";
@@ -331,12 +332,7 @@ export function Protocols() {
       {(config.vrfs ?? []).length > 0 && (
         <label className="mb-6 block max-w-xs">
           <span className="mb-2 block text-sm font-medium text-ink-2">Routing table</span>
-          <select className="field" value={vrf} onChange={(e) => setVrf(e.target.value)}>
-            <option value="">Main</option>
-            {config.vrfs?.map((v) => (
-              <option key={v.name}>{v.name}</option>
-            ))}
-          </select>
+          <Select value={vrf} onChange={setVrf} options={[{ value: "", label: "Main" }, ...(config.vrfs ?? []).map((v) => ({ value: v.name }))]} />
         </label>
       )}
       <div className="space-y-6">

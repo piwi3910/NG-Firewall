@@ -1,5 +1,9 @@
 import type { Config } from "./api";
-import { making } from "./making";
+import { making, type Option } from "./making";
+
+/** Interfaces for a menu, which shows their zone and whether they are connected. Every menu of interfaces uses it. */
+export const ports = (c: Config, those: { name: string }[] = c.interfaces): Option[] => those.map((i) => ({ value: i.name, port: i.name, zone: zoneOf(c, i.name) }));
+export const zoneOf = (c: Config, port: string) => c.zones.find((z) => z.interfaces.includes(port))?.name;
 
 /** Names that can stand for a typed address: address objects with fixed contents, and the address plan. */
 export const fixedObjects = making(

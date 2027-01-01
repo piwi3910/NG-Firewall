@@ -6,6 +6,7 @@ import { client, take, useAction, useDraft, useRights } from "../api";
 import { colors, Legend, Ranking, TimeChart } from "../charts";
 import { Feature, turn } from "../feature";
 import type { Field, Item } from "../form";
+import { Select } from "../picker";
 import { timeRanges } from "../policy";
 import { RuleDialog, type Seen } from "../rule";
 import { live as onFirewall } from "../scope";
@@ -136,13 +137,7 @@ export function Reports() {
   return (
     <>
       <PageHead title="Reports">
-        <select aria-label="Time" className="field w-auto!" value={range} onChange={(e) => set({ range: e.target.value })}>
-          {ranges.map((r) => (
-            <option key={r.value} value={r.value}>
-              {r.label}
-            </option>
-          ))}
-        </select>
+        <Select label="Time" className="w-auto!" value={range} onChange={(v) => set({ range: v })} options={ranges} />
       </PageHead>
       <div className="mb-3">
         <Choice label="Report" value={extra || view.value} options={[...views.map(({ value, label }) => ({ value, label })), { value: "advice", label: "Suggestions" }, { value: "settings", label: "Settings" }]} onChange={(v) => set({ view: v, sort: "" })} />

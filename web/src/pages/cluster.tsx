@@ -1,8 +1,9 @@
 import { Copy, Plus } from "lucide-react";
 import { type FormEvent, type ReactNode, useState } from "react";
-import { type Config, client, samePath, take, useAction, useCluster, useEditWhole, useInterfaces, useRights, useWholeDraft } from "../api";
+import { type Config, client, samePath, take, useAction, useCluster, useEditWhole, useRights, useWholeDraft } from "../api";
 import { Words } from "../collection";
 import { Editor, type Field, Input, type Item } from "../form";
+import { ports } from "../objects";
 import { scope } from "../scope";
 import { Button, Cell, Dialog, Notice, PageHead, Panel, Table, Tag, when } from "../ui";
 
@@ -28,7 +29,6 @@ function NameInput({ value, onChange, placeholder, help }: { value: string; onCh
 
 function Create() {
   const draft = useWholeDraft();
-  const ports = useInterfaces();
   const [name, setName] = useState("");
   const [item, setItem] = useState<Item>({});
   const create = useAction(() => take(client.POST("/cluster", { body: { name, link: String(item.link) } })));
@@ -39,7 +39,7 @@ function Create() {
     label: "Network port with the cable to the other firewall",
     type: "choice",
     none: "Choose a port",
-    options: (c) => c.interfaces.filter((i) => i.type === "ethernet" && !used.has(i.name)).map((i) => ({ value: i.name, label: ports.data?.some((p) => p.name === i.name && p.up) ? `${i.name}, connected` : i.name })),
+    options: (c) => ports(c, c.interfaces.filter((i) => i.type === "ethernet" && !used.has(i.name))),
     help: "It is for the two firewalls only, so it must not be in a zone",
   };
   return (
@@ -154,7 +154,7 @@ const memberFields: Field[] = [
     label: "Interfaces it serves while both work",
     type: "list",
     only: true,
-    options: (c) => c.interfaces.filter((i) => i.name !== c.cluster?.link).map((i) => ({ value: i.name })),
+    options: (c) => ports(c, c.interfaces.filter((i) => i.name !== c.cluster?.link)),
     help: "What no member has belongs to the first one. Give each member some for active/active, or leave this empty for active/backup",
   },
   {

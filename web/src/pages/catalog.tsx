@@ -75,7 +75,7 @@ function Install({ app, onClose }: { app: App; onClose: () => void }) {
         (c) => [
           ...c.interfaces
             .filter((i) => ethernet.includes(i.type) && i.mode !== "none" && i.name !== "apps" && (zoneOf(i.name) || joins(i)) && !c.vrfs?.some((v) => v.interfaces.includes(i.name)))
-            .map((i) => ({ value: i.name, label: `At an address of its own on ${i.name} (${zoneOf(i.name) ?? "in no zone"})` })),
+            .map((i) => ({ value: i.name, label: `At an address of its own on ${i.name}`, port: i.name, zone: zoneOf(i.name) })),
           { value: inside, label: "Only in the network for apps" },
         ],
         { kind: "interfaces", with: { type: "bridge", mode: "static" } },

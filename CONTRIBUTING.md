@@ -212,8 +212,8 @@ chooses light. Pages get it from the shared parts and never import `src/azrty`:
   `Button`, `IconButton`, `Check`. A page has one `look="main"` button. `danger`
   is for what cannot be undone.
 - `lines.tsx`: lays out a grid of `Field`s, with checkboxes on lines of their own.
-- `form.tsx`: describe inputs as `Field`s for `Editor` or `Input`. An input or
-  select of your own gets `className="field"`.
+- `form.tsx`: describe inputs as `Field`s for `Editor` or `Input`. An input of
+  your own gets `className="field"`.
   Long forms get columns by themselves. Give a rarely needed field `more: true`. A dialog
   should fit on a screen of 1440 by 780 pixels without scrolling.
 - `feature.tsx`: what can be off has a `Feature` at the top of its page. Each choice says what
@@ -225,9 +225,13 @@ chooses light. Pages get it from the shared parts and never import `src/azrty`:
   `Switch` in `ui.tsx` is for what changes at once. In a form, use `Check`.
 - `policy.tsx`: `PolicyDialog` has every part of a policy, `QuickEdit` changes one cell of the list. Both use the
   same fields and `tidy`, so a new part that the list should change only needs an entry in `quick`.
+- `picker.tsx`: every menu to choose from a list. Use `Select` outside of `Field`s, and never a `<select>` of the
+  browser, which looks different on each system. `Suggest` is for text with suggestions.
+- `ports()` in `objects.ts`: options that are interfaces. Their menus show the zone and whether it is connected. Give
+  an option that uses an interface, such as an SD-WAN line, its `port` and `zone`.
 - `making.ts`: options that are names of other entries come from `names()`, `objects.ts` or
   `making()`, so the menu can also add a new one. A new kind goes into `nouns` there and
-  into `makers` in `main.tsx`. Options can have a `group`, and long menus get a search.
+  into `makers` in `main.tsx`. Options can have a `group`. Menus get a search, except for a few fixed choices.
 - `net` on a field that takes an address or a network (`networks.ts` lists what it can say). The input then shows the
   part of the address that the network decides, takes only the rest, and offers free and planned addresses and known
   devices. `from` says which networks are possible, such as `ofInterface`. Give it to every new field for an address.
