@@ -9,8 +9,8 @@ VLAN. It is off until you turn it on.
 
 === "Web interface"
 
-    1. **Access › Guest Wi-Fi**: choose **On**. Under **Settings**, choose the zone and how guests get in. **Save to draft**.
-    2. **Firewall › Policies**: allow the zone to reach the internet, and commit.
+    1. **Users and devices › Guest Wi-Fi**: choose **On**. Under **Settings**, choose the zone and how guests get in. **Save to draft**.
+    2. **Policies and objects › Policies**: allow the zone to reach the internet, and commit.
     3. **Make vouchers** on the page Guest Wi-Fi. **Print** puts them on paper.
 
     ![The settings for guests](images/gui/guest-wifi/guests~settings.png)

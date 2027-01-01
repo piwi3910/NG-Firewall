@@ -6,7 +6,7 @@ bridge, and the zone of the bridge decides what it may do:
 === "Web interface"
 
     1. **Network › Interfaces**: **Add interface** with the type **Bridge**, and put it in a zone of its own.
-    2. **Services › Containers**: **Add container**.
+    2. **Apps and modules › Containers**: **Add container**.
 
     ![A container](images/gui/containers/containers+web.png)
 
@@ -31,7 +31,7 @@ Controller, Home Assistant, Uptime Kuma, Grafana, ntfy, Vaultwarden and LibreSpe
 
 === "Web interface"
 
-    **Services › App catalogue**: choose **Install** at an app, who may open it, where devices find it, and **Add to draft**.
+    **Apps and modules › App catalogue**: choose **Install** at an app, who may open it, where devices find it, and **Add to draft**.
 
     ![The app catalogue](images/gui/containers/catalog.png)
 

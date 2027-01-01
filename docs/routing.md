@@ -4,7 +4,7 @@
 
 === "Web interface"
 
-    - Another way for some traffic: **Firewall › Policies**, **Add policy** with the part **Way out**.
+    - Another way for some traffic: **Policies and objects › Policies**, **Add policy** with the part **Way out**.
     - OSPF, BGP, IS-IS and RIP: **Network › Routing protocols**. Each has its settings, and a list of neighbors or interfaces.
     - Tunnels: **Network › Interfaces**, **Add interface** with the type of the tunnel.
     - VRFs: **Network › VRFs**, **Add VRF**.

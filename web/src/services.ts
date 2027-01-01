@@ -29,6 +29,14 @@ export function traffic(s: Known, all: Known[] = catalog.services): string {
   return [s.protocol, s.ports?.join(", ")].filter(Boolean).join(" ");
 }
 
+/** The use and the ports of a service by name. */
+export function aboutService(c: Config, name: string): { title?: string; traffic: string; own: boolean } | undefined {
+  const mine = c.services.find((s) => s.name === name);
+  if (mine) return { title: mine.description, traffic: [mine.protocol === "group" ? "" : mine.protocol, (mine.members ?? mine.ports)?.join(", ")].filter(Boolean).join(" "), own: true };
+  const known = catalog.services.find((s) => s.name === name);
+  return known && { title: known.title, traffic: traffic(known), own: false };
+}
+
 const own = "Yours";
 const option = (s: Known): Option => ({
   value: s.name,

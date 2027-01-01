@@ -11,7 +11,7 @@ It works for policies that send visitors to a [server pool](published-services.m
 
 === "Web interface"
 
-    1. **Firewall › Policies**: add or open the policy that sends visitors to the pool.
+    1. **Policies and objects › Policies**: add or open the policy that sends visitors to the pool.
     2. **Add › Sign in first**.
     3. **Users and groups** says who may enter. Empty means everyone who can sign in here.
 
@@ -31,7 +31,7 @@ It works for policies that send visitors to a [server pool](published-services.m
 People sign in the same way as in the web interface: with a password on this firewall and their second
 factor, with LDAP, Active Directory or RADIUS, or through Google and other outside services. See
 [Users and sign-in](users.md). They need no role, so they can't open the web interface with it.
-A sign-in lasts 12 hours, or as long as **Access › Sign-in** says.
+A sign-in lasts 12 hours, or as long as **Users and devices › Sign-in** says.
 
 To let your own network in without a sign-in, add a second policy from that zone
 without **Sign in first**.
@@ -43,7 +43,7 @@ one sign-in opens all servers that the visitor may use:
 
 === "Web interface"
 
-    **Access › Sign-in**: **Name where visitors of published servers sign in**.
+    **Users and devices › Sign-in**: **Name where visitors of published servers sign in**.
 
     ![The settings for sign-in](images/gui/visitor-sign-in/sign-in~settings.png)
 
@@ -87,7 +87,7 @@ around the firewall. The server never sees the password or the cookie of the fir
 
 === "Web interface"
 
-    **Access › Sign-in** lists the visitors who signed in, and can sign them out.
+    **Users and devices › Sign-in** lists the visitors who signed in, and can sign them out.
 
     ![Visitors who signed in](images/gui/visitor-sign-in/sign-in~visitors-of-published-servers.png)
 

@@ -7470,6 +7470,34 @@ type Credentials struct {
 	Username string  `json:"username"`
 }
 
+// Dashboard defines model for Dashboard.
+type Dashboard struct {
+	Cards []DashboardCard `json:"cards"`
+
+	// Id Part of its address
+	Id   string `json:"id"`
+	Name string `json:"name"`
+}
+
+// DashboardCard defines model for DashboardCard.
+type DashboardCard struct {
+	// Height In rows
+	Height int    `json:"height"`
+	Id     string `json:"id"`
+
+	// Kind What it shows, such as traffic
+	Kind string `json:"kind"`
+
+	// Options Settings of the card, such as the interface
+	Options *map[string]string `json:"options,omitempty"`
+
+	// Title Empty means the usual one
+	Title *string `json:"title,omitempty"`
+
+	// Width In twelfths of the page
+	Width int `json:"width"`
+}
+
 // Decoy Addresses that nobody uses, where the firewall pretends to be a computer. Whoever connects to one
 // looks for something to attack, which raises an alert. Also called a honeypot
 type Decoy struct {
@@ -7554,6 +7582,15 @@ type DecryptionStatus struct {
 
 	// Stopped Connections stopped because of their certificate or because they could not be decrypted
 	Stopped int64 `json:"stopped"`
+}
+
+// Desk How one person arranged the web interface
+type Desk struct {
+	// Dashboards Missing means those that the web interface brings
+	Dashboards *[]Dashboard `json:"dashboards,omitempty"`
+
+	// Favourites Pages, such as /policies
+	Favourites *[]string `json:"favourites,omitempty"`
 }
 
 // DestinationNat defines model for DestinationNat.
@@ -14160,6 +14197,9 @@ type SetSwitchPortJSONRequestBody = SwitchPortChange
 // SetWifiNetworkJSONRequestBody defines body for SetWifiNetwork for application/json ContentType.
 type SetWifiNetworkJSONRequestBody = WifiChange
 
+// SetDeskJSONRequestBody defines body for SetDesk for application/json ContentType.
+type SetDeskJSONRequestBody = Desk
+
 // MirrorDriveJSONRequestBody defines body for MirrorDrive for application/json ContentType.
 type MirrorDriveJSONRequestBody MirrorDriveJSONBody
 
@@ -14855,6 +14895,31 @@ type ClientInterface interface {
 	//
 	// Corresponds with GET /decryption/authority/{format} (the `DownloadDecryptionAuthority` operationId).
 	DownloadDecryptionAuthority(ctx context.Context, format DownloadDecryptionAuthorityParamsFormat, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// GetDesk Your dashboards and favourite pages of the web interface
+	//
+	// Each person has their own. Nothing is there until one is changed.
+	//
+	// Corresponds with GET /desk (the `GetDesk` operationId).
+	GetDesk(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// SetDeskWithBody Save your dashboards and favourite pages
+	//
+	// This is not part of the configuration, so it needs no commit.
+	//
+	// Takes any type of body and a specified content type.
+	//
+	// Corresponds with PUT /desk (the `SetDesk` operationId).
+	SetDeskWithBody(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// SetDesk Save your dashboards and favourite pages
+	//
+	// This is not part of the configuration, so it needs no commit.
+	//
+	// Takes a body of the `application/json` content type.
+	//
+	// Corresponds with PUT /desk (the `SetDesk` operationId).
+	SetDesk(ctx context.Context, body SetDeskJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// GetDnsProviders DNS providers that can prove domains, and the settings each one needs
 	//
@@ -17203,6 +17268,61 @@ func (c *Client) MakeDecryptionAuthority(ctx context.Context, reqEditors ...Requ
 // Corresponds with GET /decryption/authority/{format} (the `DownloadDecryptionAuthority` operationId).
 func (c *Client) DownloadDecryptionAuthority(ctx context.Context, format DownloadDecryptionAuthorityParamsFormat, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	req, err := NewDownloadDecryptionAuthorityRequest(c.Server, format)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// GetDesk Your dashboards and favourite pages of the web interface
+//
+// Each person has their own. Nothing is there until one is changed.
+//
+// Corresponds with GET /desk (the `GetDesk` operationId).
+func (c *Client) GetDesk(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewGetDeskRequest(c.Server)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// SetDeskWithBody Save your dashboards and favourite pages
+//
+// This is not part of the configuration, so it needs no commit.
+//
+// Takes any type of body and a specified content type.
+//
+// Corresponds with PUT /desk (the `SetDesk` operationId).
+func (c *Client) SetDeskWithBody(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewSetDeskRequestWithBody(c.Server, contentType, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// SetDesk Save your dashboards and favourite pages
+//
+// This is not part of the configuration, so it needs no commit.
+//
+// Takes a body of the `application/json` content type.
+//
+// Corresponds with PUT /desk (the `SetDesk` operationId).
+func (c *Client) SetDesk(ctx context.Context, body SetDeskJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewSetDeskRequest(c.Server, body)
 	if err != nil {
 		return nil, err
 	}
@@ -21756,6 +21876,73 @@ func NewDownloadDecryptionAuthorityRequest(server string, format DownloadDecrypt
 	if err != nil {
 		return nil, err
 	}
+
+	return req, nil
+}
+
+// NewGetDeskRequest constructs an http.Request for the GetDesk method
+func NewGetDeskRequest(server string) (*http.Request, error) {
+	var err error
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/desk"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewSetDeskRequest calls the generic SetDesk builder with application/json body
+func NewSetDeskRequest(server string, body SetDeskJSONRequestBody) (*http.Request, error) {
+	var bodyReader io.Reader
+	buf, err := runtime.JSONMarshal(body)
+	if err != nil {
+		return nil, err
+	}
+	bodyReader = bytes.NewReader(buf)
+	return NewSetDeskRequestWithBody(server, "application/json", bodyReader)
+}
+
+// NewSetDeskRequestWithBody constructs an http.Request for the SetDesk method, with any body, and a specified content type
+func NewSetDeskRequestWithBody(server string, contentType string, body io.Reader) (*http.Request, error) {
+	var err error
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/desk"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPut, queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
 
 	return req, nil
 }
@@ -27311,6 +27498,33 @@ type ClientWithResponsesInterface interface {
 	// Corresponds with GET /decryption/authority/{format} (the `DownloadDecryptionAuthority` operationId).
 	DownloadDecryptionAuthorityWithResponse(ctx context.Context, format DownloadDecryptionAuthorityParamsFormat, reqEditors ...RequestEditorFn) (*DownloadDecryptionAuthorityResponse, error)
 
+	// GetDeskWithResponse Your dashboards and favourite pages of the web interface
+	//
+	// Each person has their own. Nothing is there until one is changed.
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with GET /desk (the `GetDesk` operationId).
+	GetDeskWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*GetDeskResponse, error)
+
+	// SetDeskWithBodyWithResponse Save your dashboards and favourite pages
+	//
+	// This is not part of the configuration, so it needs no commit.
+	//
+	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with PUT /desk (the `SetDesk` operationId).
+	SetDeskWithBodyWithResponse(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*SetDeskResponse, error)
+
+	// SetDeskWithResponse Save your dashboards and favourite pages
+	//
+	// This is not part of the configuration, so it needs no commit.
+	//
+	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with PUT /desk (the `SetDesk` operationId).
+	SetDeskWithResponse(ctx context.Context, body SetDeskJSONRequestBody, reqEditors ...RequestEditorFn) (*SetDeskResponse, error)
+
 	// GetDnsProvidersWithResponse DNS providers that can prove domains, and the settings each one needs
 	//
 	// Returns a wrapper object for the known response body format(s).
@@ -30883,6 +31097,95 @@ func (r DownloadDecryptionAuthorityResponse) StatusCode() int {
 
 // ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
 func (r DownloadDecryptionAuthorityResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type GetDeskResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *Desk
+	// JSONDefault the response for an HTTP default `application/json` response
+	JSONDefault *Error
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r GetDeskResponse) GetJSON200() *Desk {
+	return r.JSON200
+}
+
+// GetJSONDefault returns the response for an HTTP default `application/json` response
+func (r GetDeskResponse) GetJSONDefault() *Error {
+	return r.JSONDefault
+}
+
+// GetBody returns the raw response body bytes
+func (r GetDeskResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r GetDeskResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r GetDeskResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r GetDeskResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type SetDeskResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSONDefault the response for an HTTP default `application/json` response
+	JSONDefault *Error
+}
+
+// GetJSONDefault returns the response for an HTTP default `application/json` response
+func (r SetDeskResponse) GetJSONDefault() *Error {
+	return r.JSONDefault
+}
+
+// GetBody returns the raw response body bytes
+func (r SetDeskResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r SetDeskResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r SetDeskResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r SetDeskResponse) ContentType() string {
 	if r.HTTPResponse != nil {
 		return r.HTTPResponse.Header.Get("Content-Type")
 	}
@@ -38201,6 +38504,51 @@ func (c *ClientWithResponses) DownloadDecryptionAuthorityWithResponse(ctx contex
 	return ParseDownloadDecryptionAuthorityResponse(rsp)
 }
 
+// GetDeskWithResponse Your dashboards and favourite pages of the web interface
+//
+// Each person has their own. Nothing is there until one is changed.
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with GET /desk (the `GetDesk` operationId).
+func (c *ClientWithResponses) GetDeskWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*GetDeskResponse, error) {
+	rsp, err := c.GetDesk(ctx, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseGetDeskResponse(rsp)
+}
+
+// SetDeskWithBodyWithResponse Save your dashboards and favourite pages
+//
+// This is not part of the configuration, so it needs no commit.
+//
+// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with PUT /desk (the `SetDesk` operationId).
+func (c *ClientWithResponses) SetDeskWithBodyWithResponse(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*SetDeskResponse, error) {
+	rsp, err := c.SetDeskWithBody(ctx, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseSetDeskResponse(rsp)
+}
+
+// SetDeskWithResponse Save your dashboards and favourite pages
+//
+// This is not part of the configuration, so it needs no commit.
+//
+// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with PUT /desk (the `SetDesk` operationId).
+func (c *ClientWithResponses) SetDeskWithResponse(ctx context.Context, body SetDeskJSONRequestBody, reqEditors ...RequestEditorFn) (*SetDeskResponse, error) {
+	rsp, err := c.SetDesk(ctx, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseSetDeskResponse(rsp)
+}
+
 // GetDnsProvidersWithResponse DNS providers that can prove domains, and the settings each one needs
 //
 // Returns a wrapper object for the known response body format(s).
@@ -42073,6 +42421,68 @@ func ParseDownloadDecryptionAuthorityResponse(rsp *http.Response) (*DownloadDecr
 			headers.ContentDisposition = &value
 		}
 		response.Headers200 = &headers
+	}
+
+	return response, nil
+}
+
+// ParseGetDeskResponse parses an HTTP response from a GetDeskWithResponse call
+func ParseGetDeskResponse(rsp *http.Response) (*GetDeskResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &GetDeskResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest Desk
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSONDefault = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseSetDeskResponse parses an HTTP response from a SetDeskWithResponse call
+func ParseSetDeskResponse(rsp *http.Response) (*SetDeskResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &SetDeskResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case rsp.StatusCode == 204:
+		break // No content-type
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSONDefault = &dest
+
 	}
 
 	return response, nil
@@ -46580,6 +46990,12 @@ type ServerInterface interface {
 	// DownloadDecryptionAuthority The certificate as a file for a device
 	// (GET /decryption/authority/{format})
 	DownloadDecryptionAuthority(w http.ResponseWriter, r *http.Request, format DownloadDecryptionAuthorityParamsFormat)
+	// GetDesk Your dashboards and favourite pages of the web interface
+	// (GET /desk)
+	GetDesk(w http.ResponseWriter, r *http.Request)
+	// SetDesk Save your dashboards and favourite pages
+	// (PUT /desk)
+	SetDesk(w http.ResponseWriter, r *http.Request)
 	// GetDnsProviders DNS providers that can prove domains, and the settings each one needs
 	// (GET /dns-providers)
 	GetDnsProviders(w http.ResponseWriter, r *http.Request)
@@ -47956,6 +48372,34 @@ func (siw *ServerInterfaceWrapper) DownloadDecryptionAuthority(w http.ResponseWr
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.DownloadDecryptionAuthority(w, r, format)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// GetDesk operation middleware
+func (siw *ServerInterfaceWrapper) GetDesk(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetDesk(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// SetDesk operation middleware
+func (siw *ServerInterfaceWrapper) SetDesk(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.SetDesk(w, r)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -50925,6 +51369,8 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 	m.HandleFunc(http.MethodDelete+" "+options.BaseURL+"/users/{name}/two-factor", wrapper.ResetTwoFactor)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/users/{name}/tokens", wrapper.CreateToken)
 	m.HandleFunc(http.MethodDelete+" "+options.BaseURL+"/users/{name}/tokens/{token}", wrapper.DeleteToken)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/desk", wrapper.GetDesk)
+	m.HandleFunc(http.MethodPut+" "+options.BaseURL+"/desk", wrapper.SetDesk)
 	m.HandleFunc(http.MethodDelete+" "+options.BaseURL+"/two-factor", wrapper.DisableTwoFactor)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/two-factor", wrapper.BeginTwoFactor)
 	m.HandleFunc(http.MethodPut+" "+options.BaseURL+"/two-factor", wrapper.EnableTwoFactor)
@@ -52974,6 +53420,77 @@ type DownloadDecryptionAuthoritydefaultJSONResponse struct {
 }
 
 func (response DownloadDecryptionAuthoritydefaultJSONResponse) VisitDownloadDecryptionAuthorityResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetDeskRequestObject struct {
+}
+
+type GetDeskResponseObject interface {
+	VisitGetDeskResponse(w http.ResponseWriter) error
+}
+
+type GetDesk200JSONResponse Desk
+
+func (response GetDesk200JSONResponse) VisitGetDeskResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetDeskdefaultJSONResponse struct {
+	Body       Error
+	StatusCode int
+}
+
+func (response GetDeskdefaultJSONResponse) VisitGetDeskResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type SetDeskRequestObject struct {
+	Body *SetDeskJSONRequestBody
+}
+
+type SetDeskResponseObject interface {
+	VisitSetDeskResponse(w http.ResponseWriter) error
+}
+
+type SetDesk204Response struct {
+}
+
+func (response SetDesk204Response) VisitSetDeskResponse(w http.ResponseWriter) error {
+	w.WriteHeader(204)
+	return nil
+}
+
+type SetDeskdefaultJSONResponse struct {
+	Body       Error
+	StatusCode int
+}
+
+func (response SetDeskdefaultJSONResponse) VisitSetDeskResponse(w http.ResponseWriter) error {
 
 	var buf bytes.Buffer
 	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
@@ -58230,6 +58747,12 @@ type StrictServerInterface interface {
 	// DownloadDecryptionAuthority The certificate as a file for a device
 	// (GET /decryption/authority/{format})
 	DownloadDecryptionAuthority(ctx context.Context, request DownloadDecryptionAuthorityRequestObject) (DownloadDecryptionAuthorityResponseObject, error)
+	// GetDesk Your dashboards and favourite pages of the web interface
+	// (GET /desk)
+	GetDesk(ctx context.Context, request GetDeskRequestObject) (GetDeskResponseObject, error)
+	// SetDesk Save your dashboards and favourite pages
+	// (PUT /desk)
+	SetDesk(ctx context.Context, request SetDeskRequestObject) (SetDeskResponseObject, error)
 	// GetDnsProviders DNS providers that can prove domains, and the settings each one needs
 	// (GET /dns-providers)
 	GetDnsProviders(ctx context.Context, request GetDnsProvidersRequestObject) (GetDnsProvidersResponseObject, error)
@@ -60014,6 +60537,61 @@ func (sh *strictHandler) DownloadDecryptionAuthority(w http.ResponseWriter, r *h
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(DownloadDecryptionAuthorityResponseObject); ok {
 		if err := validResponse.VisitDownloadDecryptionAuthorityResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// GetDesk operation middleware
+func (sh *strictHandler) GetDesk(w http.ResponseWriter, r *http.Request) {
+	var request GetDeskRequestObject
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.GetDesk(ctx, request.(GetDeskRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "GetDesk")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(GetDeskResponseObject); ok {
+		if err := validResponse.VisitGetDeskResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// SetDesk operation middleware
+func (sh *strictHandler) SetDesk(w http.ResponseWriter, r *http.Request) {
+	var request SetDeskRequestObject
+
+	var body SetDeskJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.SetDesk(ctx, request.(SetDeskRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "SetDesk")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(SetDeskResponseObject); ok {
+		if err := validResponse.VisitSetDeskResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {
