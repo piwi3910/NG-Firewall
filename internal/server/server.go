@@ -51,6 +51,7 @@ import (
 	"github.com/piwi3910/NG-Firewall/internal/objects"
 	"github.com/piwi3910/NG-Firewall/internal/offsite"
 	"github.com/piwi3910/NG-Firewall/internal/platform"
+	portal "github.com/piwi3910/NG-Firewall/internal/portal/broker"
 	"github.com/piwi3910/NG-Firewall/internal/quarantine"
 	"github.com/piwi3910/NG-Firewall/internal/radius"
 	"github.com/piwi3910/NG-Firewall/internal/review"
@@ -167,6 +168,8 @@ type Server struct {
 	Guests *guests.Manager
 	// Visitors asks people to sign in before they reach published servers.
 	Visitors *visitors.Manager
+	// Portal decides what users open on the SSL VPN portal.
+	Portal *portal.Broker
 	// Quarantine cuts off devices that attack others.
 	Quarantine *quarantine.Manager
 	// Power restarts or stops the machine. Nil where that is not ours to do.

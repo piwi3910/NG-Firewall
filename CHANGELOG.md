@@ -4,6 +4,18 @@ What is new in each version, newest first. A firewall shows this after an update
 Before a release, `packaging/changelog.py VERSION` adds its part; make the text better by hand. The build adds
 what is missing.
 
+## [0.2.16](https://github.com/piwi3910/NG-Firewall/releases/tag/0.2.16), 2027-01-01
+
+DNS answers again on a port with more than one address. Before, devices could get the answer from the wrong port and refuse it. The parts of a policy have their usual technical names, and a policy can name a reverse proxy, a web application firewall or a load balancer. VPN servers and VPN clients have a page each. DNS filtering and the AI gateway are under Protection. Interfaces show which network card they are. Apps and virtual machines get newer versions without an update of the firewall.
+
+- Technical names in policies, and Port forward apart from Load balancer ([#198](https://github.com/piwi3910/NG-Firewall/pull/198))
+- Reverse proxy, WAF and load balancer as parts of a policy, with their objects beside the policies ([#199](https://github.com/piwi3910/NG-Firewall/pull/199))
+- Move DNS filtering and the AI gateway under Protection, as tabs ([#201](https://github.com/piwi3910/NG-Firewall/pull/201))
+- Split VPN into servers and clients, and move Tailscale and Cloudflare to the interfaces ([#203](https://github.com/piwi3910/NG-Firewall/pull/203))
+- Show which network card each interface is, such as Intel I226-V ([#204](https://github.com/piwi3910/NG-Firewall/pull/204))
+- Apps and virtual machines get newer versions without a firewall update ([#206](https://github.com/piwi3910/NG-Firewall/pull/206))
+- Fix: a restore of the only virtual machine could leave it off ([#207](https://github.com/piwi3910/NG-Firewall/pull/207))
+
 ## [0.2.15](https://github.com/piwi3910/NG-Firewall/releases/tag/0.2.15), 2027-01-01
 
 The Kuvryn Guard logo is everywhere. Virtual machines, containers and pods have backups of their own, with times and places to keep them, under Apps and modules. The app catalogue says what is a container and what a virtual machine. A download for a virtual machine tries again by itself. On the command line, kvguard works beside ngfw.

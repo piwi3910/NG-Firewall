@@ -11,6 +11,9 @@ A WireGuard tunnel with a port of its own is a server, and one without is a clie
 is a client when it has the address of that firewall. OpenVPN is a server or a client by its role. Tailscale and Cloudflare Tunnel are in the list of
 **Network › Interfaces**, next to GRE and IPIP. On the command line all of them are interfaces.
 
+Users who only need a few websites, terminals or screens can do without a VPN program: see the
+[SSL VPN portal](ssl-vpn.md).
+
 ## Phones and laptops
 
 **Add phone** on the page VPN servers shows a QR code for the WireGuard app, and so does
@@ -178,7 +181,7 @@ have a second factor, the app asks for the code too:
   what is behind it.
 - `sign-in certificate` asks nobody for a password. Use it for people who only sign in with Google or another outside
   service, as they have no password here.
-- Who is turned off, deleted or past the end is out within seconds. A sign-in counts as long as one in the web interface,
+- Who is turned off, deleted, past the end or loses the right to use a VPN is out within seconds. A sign-in counts as long as one in the web interface,
   12 hours unless you changed it. Then the app asks again.
 - The file holds a private key that the firewall does not keep. When it is lost, delete the device and add it again. The
   old file then no longer works.

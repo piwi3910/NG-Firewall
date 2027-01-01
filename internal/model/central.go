@@ -89,7 +89,7 @@ func (v *checker) central() {
 			}
 			for _, s := range Items(v.c.PublishedServices) {
 				if s.Port == CentralServerPort(v.c) {
-					v.add(at("central", "port"), "The published service %s has the same port", s.Name)
+					v.add(at("central", "port"), "%s has the same port", serviceNamed(s))
 				}
 			}
 		case api.CentralRoleClient:
@@ -152,7 +152,7 @@ func centralAccess(path []string) bool {
 }
 
 // AccessParts are the parts of the configuration that say who may do what.
-var AccessParts = []string{"users", "groups", "signIn", "bastion", "sshServers", "cluster", "assistant", "backups", "workloadBackup"}
+var AccessParts = []string{"users", "groups", "signIn", "bastion", "sshServers", "portal", "portalApps", "cluster", "assistant", "backups", "workloadBackup"}
 
 func accessPart(name string) bool { return slices.Contains(AccessParts, name) }
 

@@ -229,6 +229,7 @@ const parts: Part[] = [
     fields: [
       { key: "signIn.enabled", label: "Ask visitors to sign in", type: "check" },
       { key: "signIn.openPaths", label: "Open without signing in", type: "list", placeholder: "/api/webhook", help: "Paths for apps and services that cannot show a page, with everything below them" },
+      { key: "signIn.portal", label: "Show it on the SSL VPN portal", type: "check", help: "To those who may enter. They then sign in on the portal" },
     ],
     links: () => [{ label: "Ways to sign in", to: "/sign-in" }],
   },

@@ -104,6 +104,18 @@ func TestWhoMayConnect(t *testing.T) {
 	}
 }
 
+func TestRightToUseVPN(t *testing.T) {
+	right := []string{"common_name=laptop-00", "username=anna", "password=the right password"}
+	for want, access := range map[bool][]api.Access{false: {api.AccessPortal}, true: {api.AccessPortal, api.AccessVpn}} {
+		m, now := fixture(t, func(c *model.Config) {
+			c.Groups = append(c.Groups, api.Group{Name: "office", Members: &[]string{"anna"}, Access: &access})
+		})
+		if got := ask(m, now, right...) == nil; got != want {
+			t.Errorf("with the rights %v: %v", access, got)
+		}
+	}
+}
+
 func TestSecondFactor(t *testing.T) {
 	m, now := fixture(t, func(c *model.Config) {
 		for n := range c.Users {

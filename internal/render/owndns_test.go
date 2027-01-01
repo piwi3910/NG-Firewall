@@ -20,7 +20,9 @@ func TestOwnDNS(t *testing.T) {
 	if _, on := r.Files[OwnDNSFile]; on {
 		t.Error("runs without need")
 	}
-	contains(t, r.Files[DnsmasqFile].Content, "host-record=nas,nas.home.arpa,fd00::10,192.168.1.10\n", "address=/*.app.example/192.168.1.20\n", "local=/*.app.example/\n")
+	contains(t, r.Files[DnsmasqFile].Content, "address=/*.app.example/192.168.1.20\n", "local=/*.app.example/\n")
+
+	contains(t, r.Files[DnsHostsFile].Content, "192.168.1.10 nas.home.arpa nas\n", "fd00::10 nas.home.arpa nas\n")
 
 	c.System.DnsServers = &[]string{"1.1.1.1", "2606:4700:4700::1111"}
 	r = Render(c, nil)
@@ -41,4 +43,18 @@ func TestOwnDNS(t *testing.T) {
 			t.Errorf("%s: %s", name, out)
 		}
 	}
+}
+
+// A change of the main file restarts the DNS server, one of the other does not.
+func TestMachinesKeepTheDnsServer(t *testing.T) {
+	c := home()
+	before := Render(c, nil)
+	c.VirtualMachines = &[]api.VirtualMachine{{Name: "unifi", Interface: "eth1", Address: "192.168.1.9"}}
+	c.Dns.Hosts = &[]api.DnsHost{{Name: "unifi", Address: "192.168.1.9"}}
+	c.Dhcp[0].Reservations = &[]api.Reservation{{Name: "printer", Mac: "00-11-22-33-44-55", Address: "192.168.1.20"}}
+	after := Render(c, nil)
+	if before.Files[DnsmasqFile].Content != after.Files[DnsmasqFile].Content {
+		t.Error("the DNS server would restart")
+	}
+	contains(t, after.Files[DhcpHostsFile].Content, model.MachineAddress((*c.VirtualMachines)[0])+",ignore\n", "00:11:22:33:44:55,192.168.1.20,printer\n")
 }

@@ -85,6 +85,10 @@ func (m *Manager) decide(c model.Config, i api.Interface, env map[string]string)
 	if err != nil {
 		return cl, err
 	}
+	// Only now it is known which groups an outside service gives.
+	if !model.MayUse(c, l.User, l.Groups, api.AccessVpn) {
+		return cl, refusal{"its user may not use a VPN", "You may not connect"}
+	}
 	m.mu.Lock()
 	m.proofs[*cl.Certificate] = m.Auth.Prove(l)
 	m.save()
@@ -148,7 +152,7 @@ func (m *Manager) signedIn(c model.Config, cl api.OpenvpnClient) bool {
 		return false
 	}
 	who, ok := p.Caller(c)
-	return ok && who.Name == model.Str(cl.User)
+	return ok && who.Name == model.Str(cl.User) && model.MayUse(c, who.Name, p.Groups(), api.AccessVpn)
 }
 
 // settings are what a client gets when it connects: its addresses, and for OpenVPN

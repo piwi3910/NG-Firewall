@@ -87,7 +87,7 @@ func (v *checker) bastion() {
 	}
 	for _, s := range Published(c) {
 		if on && s.Port == *b.Port && slices.ContainsFunc(s.From, func(z string) bool { return slices.Contains(List(b.From), z) }) {
-			v.add(at("bastion", "port"), "The published service %s uses this port", s.Name)
+			v.add(at("bastion", "port"), "%s uses this port", serviceNamed(s))
 		}
 	}
 	if *b.IdleMinutes < 0 || *b.IdleMinutes > 10080 {

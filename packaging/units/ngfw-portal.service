@@ -1,0 +1,37 @@
+[Unit]
+Description=SSL VPN portal of Kuvryn Guard
+After=systemd-networkd.service ngfwd.service
+ConditionPathExists=/etc/ngfw/generated/portal.env
+StartLimitIntervalSec=0
+
+[Service]
+EnvironmentFile=/etc/ngfw/generated/portal.env
+ExecStart=/usr/lib/ngfw/ngfw-portal -listen ${LISTEN}
+Restart=always
+RestartSec=2
+User=ngfw-bastion
+# Recordings of terminals go to those of the SSH bastion.
+StateDirectory=ngfw-bastion
+StateDirectoryMode=0700
+CapabilityBoundingSet=
+NoNewPrivileges=yes
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+PrivateDevices=yes
+ProtectProc=invisible
+ProtectClock=yes
+ProtectHostname=yes
+ProtectControlGroups=yes
+ProtectKernelLogs=yes
+ProtectKernelModules=yes
+ProtectKernelTunables=yes
+RestrictAddressFamilies=AF_UNIX AF_INET AF_INET6 AF_NETLINK
+RestrictNamespaces=yes
+RestrictRealtime=yes
+RestrictSUIDSGID=yes
+LockPersonality=yes
+MemoryDenyWriteExecute=yes
+SystemCallArchitectures=native
+SystemCallFilter=@system-service
+UMask=0077

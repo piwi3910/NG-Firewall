@@ -1561,6 +1561,18 @@ paths:
             application/x-asciicast:
               schema: { type: string, format: binary }
         default: { $ref: '#/components/responses/Error' }
+  /status/portal:
+    get:
+      operationId: getPortalStatus
+      tags: [status]
+      summary: The SSL VPN portal, who is signed in and what is open
+      responses:
+        '200':
+          description: State of the portal
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/PortalStatus' }
+        default: { $ref: '#/components/responses/Error' }
   /status/vpn:
     get:
       operationId: getVpnStatus
@@ -4440,6 +4452,39 @@ components:
         account: { type: string, description: Name that was given. Empty for a device that asked by its hardware address }
         vlan: { type: integer }
         reason: { type: string, description: Why it was refused }
+    PortalStatus:
+      type: object
+      required: [enabled, running, users, sessions]
+      properties:
+        enabled: { type: boolean }
+        running: { type: boolean, description: The service behind the portal answers }
+        address: { type: string, description: Address for users }
+        users:
+          type: array
+          description: Who is signed in, the newest first. End it with DELETE /status/visitors/{user}
+          items: { $ref: '#/components/schemas/PortalUser' }
+        sessions:
+          type: array
+          description: Open terminals and screens. Websites are in the log
+          items: { $ref: '#/components/schemas/PortalSession' }
+    PortalUser:
+      type: object
+      required: [user, address, since, until, apps]
+      properties:
+        user: { type: string }
+        source: { type: string, description: Outside sign-in service. Missing for a password on this firewall }
+        address: { type: string, description: Where the user signed in from }
+        since: { type: string, format: date-time }
+        until: { type: string, format: date-time }
+        apps: { type: integer, description: How many apps the user can open }
+    PortalSession:
+      type: object
+      required: [user, app, kind, started]
+      properties:
+        user: { type: string }
+        app: { type: string }
+        kind: { type: string, enum: [ssh, vnc] }
+        started: { type: string, format: date-time }
     BastionStatus:
       type: object
       required: [enabled, running, sessions, hostKeys]
@@ -4618,7 +4663,7 @@ components:
       description: 'Service has what the services of the firewall say about their work, such as DHCP and VPN, together with the system events. It is only kept in memory. Connection has every new connection while reporting is on, also those that no policy logs. The others are a decision of a policy that logs, an alert of intrusion prevention, traffic stopped because of a list of dangerous addresses, a suspicious request to a published service, malware in a download, or something else that happened on the firewall'
     LogPart:
       type: string
-      enum: [interfaces, internet, sdwan, dhcp, dns, dynamic-dns, routing, ipv6, multicast, wifi, switches, devices, vpn, bastion, reverse-proxy, certificates, wifi-accounts, guests, proxy, ai-gateway, dns-filter, ips, malware, threats, web-firewall, decryption, apps, quarantine, blocks, decoy, behaviour, changes, configuration, modules, containers, monitors, watchdog, schedules, updates, backups, workload-backup, hardware, ups, time, cluster, central, telemetry, assistant, firewall]
+      enum: [interfaces, internet, sdwan, dhcp, dns, dynamic-dns, routing, ipv6, multicast, wifi, switches, devices, vpn, portal, bastion, reverse-proxy, certificates, wifi-accounts, guests, proxy, ai-gateway, dns-filter, ips, malware, threats, web-firewall, decryption, apps, quarantine, blocks, decoy, behaviour, changes, configuration, modules, containers, monitors, watchdog, schedules, updates, backups, workload-backup, hardware, ups, time, cluster, central, telemetry, assistant, firewall]
       description: |
         Service or feature that an entry of the log comes from. Changes are sign-ins and everything that
         somebody did, which only administrators see. Firewall is the rest
@@ -6518,6 +6563,13 @@ components:
           x-cli-key: name
           description: Servers that users reach through the SSH bastion
           items: { $ref: '#/components/schemas/SshServer' }
+        portal: { $ref: '#/components/schemas/Portal' }
+        portalApps:
+          type: array
+          x-cli-name: portal-app
+          x-cli-key: name
+          description: Websites and screens that users open from the SSL VPN portal
+          items: { $ref: '#/components/schemas/PortalApp' }
         radius: { $ref: '#/components/schemas/Radius' }
         radiusClients:
           type: array
@@ -6803,6 +6855,14 @@ components:
         What a user may do. admin does everything, operator does everything except users, sign-in and
         the SSH bastion, viewer only looks, updater only changes dynamic objects, metrics only reads
         the measurements. Without a role a user cannot manage the firewall
+    Access:
+      type: string
+      enum: [portal, vpn, bastion, websites, none]
+      description: |
+        A kind of remote access. portal is the SSL VPN portal with what it opens, vpn is every VPN into
+        the firewall, bastion is the SSH bastion, websites are published websites that ask for a
+        sign-in first, none is none of these. It only takes away: what somebody may open is still decided
+        by the users of each app, server, device and policy. Managing the firewall needs a role instead
     User:
       type: object
       required: [name]
@@ -6813,6 +6873,10 @@ components:
         disabled: { type: boolean, description: Refuse this user everywhere }
         expires: { type: string, description: 'Last moment this user is let in, such as 2027-12-31T00:00:00Z. After it the user is refused everywhere. Empty means no end' }
         role: { $ref: '#/components/schemas/Role' }
+        access:
+          type: array
+          description: 'Kinds of remote access this user may use, together with those of the groups of the user. Empty here and in all those groups means every kind, wherever something names the user'
+          items: { $ref: '#/components/schemas/Access' }
         email: { type: string, description: Address this user has at an outside sign-in service }
         password:
           type: string
@@ -6869,6 +6933,57 @@ components:
         port: { type: integer, minimum: 1024, maximum: 65535, description: Port of the bastion. Empty means 2222 }
         idleMinutes: { type: integer, minimum: 1, maximum: 10080, x-cli-name: idle-minutes, description: End a session without traffic after this time. Empty means never }
         recordingDays: { type: integer, minimum: 1, maximum: 3650, x-cli-name: recording-days, description: How long recordings are kept. Empty means 90 }
+    Portal:
+      type: object
+      description: |
+        SSL VPN without a program on the device. Users sign in on a website of their own, away from the web
+        interface of the firewall, and open inside websites, screens and SSH servers from there in the browser
+      properties:
+        enabled: { type: boolean, description: Run the portal }
+        hostName: { type: string, x-cli-name: host-name, description: 'Name of the portal, such as vpn.example.com. It must lead to this firewall, and so must the names of its websites' }
+        certificate: { type: string, x-ref: [certificates], description: 'Certificate to show. It needs the name of the portal and those of its websites, so one for *.vpn.example.com and vpn.example.com is easiest' }
+        from:
+          type: array
+          x-ref: [zones]
+          description: Zones that may reach the portal. No policy is needed
+          items: { type: string }
+        sources:
+          type: array
+          x-cli-name: source
+          x-ref: [addresses]
+          description: Address objects that may connect. Empty means any
+          items: { type: string }
+        port: { type: integer, minimum: 1, maximum: 65535, description: 'Port of the portal. Published websites can share it. Empty means 443' }
+        title: { type: string, description: 'What the portal calls itself, such as the name of your company. Empty means its host name' }
+        withoutTwoFactor: { type: boolean, x-cli-name: without-two-factor, description: 'Let in users who only have a password. Otherwise they set up an authenticator app when they sign in for the first time. The sign-in services of Google, Microsoft and others decide this themselves' }
+    PortalApp:
+      type: object
+      required: [name, address]
+      properties:
+        uuid: { $ref: '#/components/schemas/Uuid' }
+        name: { $ref: '#/components/schemas/Name' }
+        label: { type: string, description: What users see. Empty means the name }
+        description: { type: string, description: Free text. Users see it below the label }
+        disabled: { type: boolean, description: Take it off the portal without deleting it }
+        kind:
+          type: string
+          enum: [website, vnc]
+          description: 'Website opens a web server under a name of its own. VNC shows the screen of a computer. Empty means website'
+        address: { type: string, x-ref: [addresses], x-object: host, default: '', description: Host name or IP address of the inside server }
+        port: { type: integer, minimum: 1, maximum: 65535, description: 'Port of the server. Empty means 80 for a website, 443 for one with https and 5900 for VNC' }
+        users:
+          type: array
+          x-cli-name: user
+          x-ref: [users, groups]
+          description: Users and groups that see and open it. Empty means nobody
+          items: { type: string }
+        hostName: { type: string, x-cli-name: host-name, description: 'Website - name it has on the portal. Empty means its own name in front of that of the portal, such as nas.vpn.example.com' }
+        serverTls:
+          type: string
+          x-cli-name: server-tls
+          enum: [none, verify, no-verify]
+          description: 'Website - whether the server itself uses https. Verify only accepts a certificate of a public authority for its host name, no-verify accepts any. Empty means none'
+        path: { type: string, description: 'Website - page to open first, such as /admin. Users can go to the other pages too' }
     AiGateway:
       type: object
       x-cli-name: ai-gateway
@@ -7249,6 +7364,7 @@ components:
         password: { type: string, format: password, description: Password of that account. Empty means the key of the bastion }
         hostKey: { type: string, x-cli-name: host-key, description: 'Public key of the server. Empty means the one it shows at the first connection, which is then remembered' }
         record: { type: boolean, description: Record what appears on the screen. Commands without a screen are recorded up to 1 MB. The contents of files are not }
+        portal: { type: boolean, description: 'Also offer this server on the SSL VPN portal, as a terminal in the browser. This works without the bastion' }
         tunnel: { type: boolean, description: 'Also let these users pass through with ssh -J and their own account on the server. The firewall cannot see or record what happens there' }
     Token:
       type: object
@@ -7278,6 +7394,10 @@ components:
           description: Names of groups at an outside sign-in service. Their members are in this group too
           items: { type: string }
         role: { $ref: '#/components/schemas/Role' }
+        access:
+          type: array
+          description: 'Kinds of remote access the members may use. Who is in several groups may use what any of them has. Empty adds nothing and takes nothing away'
+          items: { $ref: '#/components/schemas/Access' }
     Device:
       type: object
       required: [name]
@@ -8169,6 +8289,7 @@ components:
       description: 'Visitors sign in at the firewall before they reach the servers. Needs a pool with https. The users of the policy say who may enter, and without any that is everyone who can sign in here'
       properties:
         enabled: { type: boolean, description: Ask visitors to sign in }
+        portal: { type: boolean, description: 'Also show these servers on the SSL VPN portal, to those who may enter. Visitors then sign in there' }
         openPaths:
           type: array
           x-cli-name: open-path

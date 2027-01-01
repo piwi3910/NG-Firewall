@@ -53,6 +53,8 @@ type Manager struct {
 	Auth *auth.Auth
 	// Log writes to the audit record who signed in or failed to.
 	Log func(user, address, detail string, err error)
+	// Changed writes there that somebody changed the own account.
+	Changed func(user, address, action string, err error)
 
 	file, socket string
 	wake         chan struct{}
@@ -62,6 +64,7 @@ type Manager struct {
 	c        model.Config
 	sessions map[string]*session // by the hash of the token
 	codes    map[string]code     // by the hash of the code
+	pending  map[string]pending  // who sets up a second factor, by the hash of a cookie
 	again    time.Time           // send the list again until then
 
 	// apply is held while the list goes out, so that an older one cannot come last.
@@ -97,9 +100,9 @@ type code struct {
 // listens on socket.
 func New(file, socket string) *Manager {
 	return &Manager{
-		Log: func(string, string, string, error) {}, file: file, socket: socket,
+		Log: func(string, string, string, error) {}, Changed: func(string, string, string, error) {}, file: file, socket: socket,
 		wake: make(chan struct{}, 1), checks: make(chan struct{}, 4),
-		sessions: map[string]*session{}, codes: map[string]code{},
+		sessions: map[string]*session{}, codes: map[string]code{}, pending: map[string]pending{},
 	}
 }
 
@@ -174,16 +177,36 @@ func (m *Manager) Running(c model.Config) {
 	}
 }
 
+// config returns the running configuration. Passwords and second factors change
+// without a commit, so the users are looked up each time.
 func (m *Manager) config() model.Config {
+	var users []api.User
+	if m.Auth != nil {
+		users = m.Auth.View().Users
+	}
 	m.mu.Lock()
 	defer m.mu.Unlock()
+	if users != nil {
+		m.c.Users = users
+	}
 	return m.c
 }
 
 // may reports whether a visitor may use a published service.
 func may(c model.Config, s api.PublishedService, who auth.Caller, groups []string) bool {
+	if who.NeedsTwoFactor || lacks(c, s, who) {
+		return false
+	}
+	if model.OfPortal(s.Name) {
+		return model.EntersPortal(c, s, who.Name, groups)
+	}
 	users := model.List(s.Users)
-	return !who.NeedsTwoFactor && (len(users) == 0 || identity.Matches(c, users, who.Name, groups))
+	return model.MayUse(c, who.Name, groups, api.AccessWebsites) && (len(users) == 0 || identity.Matches(c, users, who.Name, groups))
+}
+
+// lacks reports whether somebody first has to set up a second factor to use s.
+func lacks(c model.Config, s api.PublishedService, who auth.Caller) bool {
+	return model.OfPortal(s.Name) && model.LacksSecondFactor(c, who.Name, who.Provider)
 }
 
 // list writes what the proxy has to know, and forgets who is out. It needs m.mu.
@@ -210,8 +233,14 @@ func (m *Manager) list() string {
 func (m *Manager) refresh(ctx context.Context) error {
 	m.apply.Lock()
 	defer m.apply.Unlock()
+	m.config()
 	m.mu.Lock()
 	now := time.Now()
+	for k, p := range m.pending {
+		if now.After(p.expires) {
+			delete(m.pending, k)
+		}
+	}
 	for k, c := range m.codes {
 		if now.After(c.expires) {
 			delete(m.codes, k)
@@ -380,8 +409,58 @@ func (m *Manager) End(ctx context.Context, user string) error {
 	return m.refresh(ctx)
 }
 
+// Person is somebody on the SSL VPN portal.
+type Person struct {
+	User, Provider, Address string
+	Groups                  []string
+	Since, Until            time.Time
+}
+
+// person returns who has a session, if that lets them on the portal. It needs m.mu.
+func (m *Manager) person(s *session) (Person, bool) {
+	who, ok := s.proof.Caller(m.c)
+	i := slices.IndexFunc(model.ForVisitors(m.c), func(x api.PublishedService) bool { return x.Name == model.PortalService })
+	if !ok || i < 0 || !may(m.c, model.ForVisitors(m.c)[i], who, s.proof.Groups()) {
+		return Person{}, false
+	}
+	return Person{who.Name, who.Provider, s.address, s.proof.Groups(), s.since, who.Expires}, true
+}
+
+// OnPortal tells who has a token and may use the portal now, and the configuration
+// that says so.
+func (m *Manager) OnPortal(token string) (Person, model.Config, bool) {
+	c := m.config()
+	if token == "" {
+		return Person{}, c, false
+	}
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	s := m.sessions[digest(token)]
+	if s == nil {
+		return Person{}, c, false
+	}
+	p, ok := m.person(s)
+	return p, c, ok
+}
+
+// Portal lists who is signed in and may use the portal, the newest first.
+func (m *Manager) Portal() ([]Person, model.Config) {
+	c := m.config()
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	var out []Person
+	for _, s := range m.sessions {
+		if p, ok := m.person(s); ok {
+			out = append(out, p)
+		}
+	}
+	slices.SortFunc(out, func(a, b Person) int { return b.Since.Compare(a.Since) })
+	return out, c
+}
+
 // Status lists who is signed in, the newest first.
 func (m *Manager) Status() []api.Visitor {
+	m.config()
 	m.mu.Lock()
 	defer m.mu.Unlock()
 	out := []api.Visitor{}
@@ -395,7 +474,13 @@ func (m *Manager) Status() []api.Visitor {
 			v.Source = &who.Provider
 		}
 		for _, x := range model.ForVisitors(m.c) {
-			if n := model.PolicyOf(x.Name); may(m.c, x, who, s.proof.Groups()) && !slices.Contains(v.Servers, n) {
+			n := model.PolicyOf(x.Name)
+			if app, ok := model.PortalAppOf(x.Name); ok {
+				n = app
+			} else if x.Name == model.PortalService {
+				n = "SSL VPN portal"
+			}
+			if may(m.c, x, who, s.proof.Groups()) && !slices.Contains(v.Servers, n) {
 				v.Servers = append(v.Servers, n)
 			}
 		}
