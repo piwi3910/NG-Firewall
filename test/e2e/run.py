@@ -2585,7 +2585,7 @@ def t_openvpn():
         person.end()
         OpenvpnPerson(box["config"]).refused()
         person = OpenvpnPerson(again["config"]).up(); person.end()
-        seen = [e["text"] for e in api("GET", "/events?part=vpn&limit=200") if "ovpn" in (e.get("text") or "")]
+        seen = [e["text"] for e in api("GET", "/events?kind=service&part=vpn&limit=200") if "ovpn" in (e.get("text") or "")]
         assert any("olga-laptop is connected to ovpn from 198.51.100.66" in t for t in seen), seen[:20]
     finally:
         for p in running + ([person.p] if person else []):
