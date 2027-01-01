@@ -20,7 +20,9 @@ func (c *CLI) machines(ctx context.Context) ([]api.VirtualMachineStatus, error) 
 
 func (c *CLI) showMachines(ctx context.Context) error {
 	s, err := measured(ctx, func() ([]api.VirtualMachineStatus, error) { return c.machines(ctx) },
-		func(m api.VirtualMachineStatus) bool { return m.State == api.ModuleStateRunning && m.MemoryBytes == nil })
+		func(m api.VirtualMachineStatus) bool {
+			return m.State == api.ModuleStateRunning && m.MemoryBytes == nil
+		})
 	if err != nil {
 		return err
 	}
