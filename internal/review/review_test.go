@@ -2,6 +2,7 @@ package review
 
 import (
 	"slices"
+	"strings"
 	"testing"
 	"time"
 
@@ -278,5 +279,83 @@ func TestNarrowPolicyStaysNextToOpenOne(t *testing.T) {
 	find(t, r, "open-to-internet/open")
 	if slices.Contains(ids(r), "repeated/web") {
 		t.Error(ids(r))
+	}
+}
+
+// Blocking attackers in a home network, or its default route, do not make it
+// the internet, and nobody gets advice to lock themselves out.
+func TestBehindAnotherRouter(t *testing.T) {
+	c := engine.FirstConfig([]string{"eth0"})
+	c.Zones[1].Name = "home"
+	c.Zones = c.Zones[1:]
+	c.Policies, c.Standards = nil, nil
+	c.BlockAttackers = &api.BlockAttackers{Enabled: model.Ptr(true), Zones: l("home")}
+	behind := Facts{Behind: map[string]bool{"home": true}}
+	for _, id := range ids(Look(c, behind)) {
+		if strings.Contains(id, "internet") {
+			t.Errorf("found %s", id)
+		}
+	}
+	if f := find(t, Look(c, Facts{}), "management-from-internet/home"); f.Fix != nil || f.Importance != high || !strings.Contains(f.Text, "only way") {
+		t.Errorf("with a public address: %+v", f)
+	}
+
+	c = first()
+	c.Zones[0].Access = &[]api.ZoneAccess{api.ZoneAccessHttps, api.ZoneAccessDns}
+	r := Look(c, Facts{Behind: map[string]bool{"outside": true}})
+	if f := find(t, r, "management-from-internet/outside"); f.Fix == nil || f.Importance != medium || strings.Contains(f.Title, "internet") {
+		t.Errorf("between two routers: %+v", f)
+	}
+	c.Radius = &api.Radius{Enabled: model.Ptr(true), From: l("outside")}
+	if f := find(t, Look(c, Facts{Behind: map[string]bool{"outside": true}}), "service-from-internet/radius-outside"); f.Importance != low || strings.Contains(f.Title, "internet") {
+		t.Errorf("between two routers: %+v", f)
+	}
+	if f := find(t, r, "service-from-internet/dns-outside"); f.Importance != low {
+		t.Errorf("between two routers: %+v", f)
+	}
+}
+
+func TestManaged(t *testing.T) {
+	addr := func(name string, v ...string) api.Address {
+		return api.Address{Name: name, Type: api.AddressTypeStatic, Values: &v}
+	}
+	rule := func(action api.PolicyAction, from ...string) api.Policy {
+		p := api.Policy{Name: "p", From: "inside", To: "firewall", Action: action}
+		if len(from) > 0 {
+			p.Sources = &from
+		}
+		return p
+	}
+	for i, x := range []struct {
+		access   bool
+		policies []api.Policy
+		want     Way
+	}{
+		{true, nil, Open},
+		{false, nil, Closed},
+		{true, []api.Policy{rule(deny, "some")}, Some},
+		{true, []api.Policy{rule(deny, "all")}, Closed},
+		{true, []api.Policy{rule(deny, "low"), rule(deny, "high")}, Closed},
+		{false, []api.Policy{rule(allow, "all")}, Open},
+		{false, []api.Policy{rule(allow, "some"), rule(deny)}, Some},
+		{false, []api.Policy{rule(deny, "some"), rule(allow, "some"), rule(deny)}, Closed},
+		{false, []api.Policy{rule(deny, "more"), rule(allow, "some"), rule(deny)}, Closed},
+		{false, []api.Policy{rule(deny, "some"), rule(allow, "more"), rule(deny)}, Some},
+	} {
+		c := first()
+		c.Addresses = []api.Address{addr("some", "192.168.1.5"), addr("more", "192.168.1.0/24"), addr("all", "0.0.0.0/0", "::/0"), addr("low", "0.0.0.0/1", "::/0"), addr("high", "128.0.0.0/1")}
+		if !x.access {
+			c.Zones[1].Access = nil
+		}
+		c.Policies = x.policies
+		if got := Managed(c)["eth1"]; got != [2]Way{x.want, x.want} {
+			t.Errorf("%d: %v, want %v", i, got, x.want)
+		}
+	}
+	c := first()
+	c.Interfaces = append(c.Interfaces, api.Interface{Name: "br0", Type: api.InterfaceTypeBridge, Mode: api.InterfaceModeNone}, api.Interface{Name: "wlan0", Type: api.InterfaceTypeWifi, Mode: api.InterfaceModeStatic})
+	c.Zones[1].Interfaces = append(c.Zones[1].Interfaces, "br0", "wlan0")
+	if m := Managed(c); len(m) != 1 {
+		t.Errorf("without an address or off: %v", m)
 	}
 }
