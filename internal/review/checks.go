@@ -65,7 +65,7 @@ func (r *reviewer) reaches(zone string, protocol api.ServiceProtocol, port int, 
 		if p.From != zone || p.To != model.Firewall || !model.PortsOf(r.c, model.List(p.Services)).Has(protocol, port) {
 			continue
 		}
-		some := narrowed(p)
+		some := r.narrowed(p)
 		switch p.Action {
 		case api.PolicyActionAllow:
 			if !some {
@@ -99,16 +99,6 @@ func closeAccess(zone string, services ...api.ZoneAccess) func(c *model.Config) 
 
 // opened reports the services of the firewall itself that zone gets to.
 func (r *reviewer) opened(zone, of string, importance api.Importance, title, text string, services []api.ZoneAccess, by []reach) {
-	if r.behind[zone] {
-		// Everybody in the network of the other router still gets there.
-		importance = low
-		if services[0] == api.ZoneAccessHttps || services[0] == api.ZoneAccessSsh {
-			importance = medium
-		}
-		title = strings.Replace(title, "Everyone on the internet", "Everyone in the network of the router before it", 1)
-		title = strings.Replace(title, "open to the internet", "open to the network of the router before it", 1)
-		text = "Zone " + zone + " has private addresses, so the internet gets here only if the router before this firewall passes it on. " + text
-	}
 	f := found{of: of, importance: importance, title: title, path: []string{"zones", zone, "access"}}
 	var policies []string
 	for _, b := range by {
@@ -132,6 +122,20 @@ func (r *reviewer) opened(zone, of string, importance api.Importance, title, tex
 		}
 	}
 	f.text = text
+	r.addOutside(zone, f)
+}
+
+// addOutside reports something about a zone where the internet comes in. Behind
+// another router, only its network surely gets there.
+func (r *reviewer) addOutside(zone string, f found) {
+	if r.behind[zone] {
+		if f.importance = low; strings.HasPrefix(f.title, "Everyone") {
+			f.importance = medium
+		}
+		f.title = strings.Replace(f.title, "Everyone on the internet", "Everyone in the network of the router before it", 1)
+		f.title = strings.Replace(f.title, "open to the internet", "open to the network of the router before it", 1)
+		f.text = "Zone " + zone + " has private addresses, so the internet gets here only if the router before this firewall passes it on. " + f.text
+	}
 	r.add(f)
 }
 
@@ -164,11 +168,11 @@ func (r *reviewer) services() bool {
 				"Few networks need that, and every open service can be attacked.", []api.ZoneAccess{api.ZoneAccessNtp}, []reach{x})
 		}
 		if s := snmp(r.c); s != nil && slices.Contains(model.List(s.Zones), z) && len(model.List(s.Sources)) == 0 {
-			r.add(found{of: "snmp-" + z, importance: high, title: "Everyone on the internet can ask this firewall over SNMP",
+			r.addOutside(z, found{of: "snmp-" + z, importance: high, title: "Everyone on the internet can ask this firewall over SNMP",
 				text: "It tells a lot about your network. Choose the addresses that may ask, or only zones inside.", path: []string{"telemetry", "snmp"}})
 		}
 		if x := r.c.Radius; x != nil && model.Bool(x.Enabled) && slices.Contains(model.List(x.From), z) {
-			r.add(found{of: "radius-" + z, importance: high, title: "The RADIUS server is open to the internet",
+			r.addOutside(z, found{of: "radius-" + z, importance: high, title: "The RADIUS server is open to the internet",
 				text: "RADIUS hardly protects itself. Offer it only to zones with your access points and switches.", path: []string{"radius", "from"}})
 		}
 	}

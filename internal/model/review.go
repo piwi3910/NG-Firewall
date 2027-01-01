@@ -12,14 +12,23 @@ import (
 	"github.com/piwi3910/NG-Firewall/internal/schema"
 )
 
-// Usable reports whether an interface can have traffic. Ports without a mode
-// have no address, but a bridge port or a Wi-Fi network can.
+// Usable reports whether an interface gets an address, as far as the
+// configuration tells, and so can have traffic for the firewall.
 func Usable(c Config, name string) bool {
 	for _, i := range c.Interfaces {
-		if i.Name == name {
-			ip6 := i.Ipv6Mode != nil && *i.Ipv6Mode != api.InterfaceIpv6ModeOff
-			return i.Type != api.InterfaceTypeEthernet || i.Mode != api.InterfaceModeNone || ip6
+		if i.Name != name {
+			continue
 		}
+		switch i.Type {
+		case api.InterfaceTypeWifi:
+			if i.Wifi == nil || i.Wifi.Role == nil {
+				return false // off
+			}
+		case api.InterfaceTypeEthernet, api.InterfaceTypeVlan, api.InterfaceTypeBond, api.InterfaceTypeBridge:
+		default:
+			return true // gets its address when it connects
+		}
+		return i.Mode != api.InterfaceModeNone || IPv6Mode(i) != api.InterfaceIpv6ModeOff
 	}
 	return true // made by a feature, such as a VPN
 }

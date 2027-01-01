@@ -731,7 +731,7 @@ func TestWarnings(t *testing.T) {
 		"set assistant url https://evil.example/v1":           "keeps its stored password or key",
 		"delete zone inside access":                           "No zone can manage the firewall",
 		"set interface eth1 mode none":                        "has problems",
-		"set policy shut from inside to firewall action deny": "nobody could open",
+		"set policy shut from inside to firewall action deny": "nobody could surely open",
 		"delete zone inside access ssh":                       "Nobody can open the command line over SSH on eth1",
 		"set zone outside access https":                       "More people can open the web interface, on eth0",
 		"set policy guarded way-out interface eth0":           "takes another way",
@@ -835,6 +835,13 @@ func TestEverySecretOfTheAPIFile(t *testing.T) {
 
 func TestProposalsThatNeedASecondLook(t *testing.T) {
 	c := engine.FirstConfig([]string{"eth0", "eth1"})
+	c.Addresses = []api.Address{
+		{Name: "admins", Type: api.AddressTypeStatic, Values: &[]string{"198.51.100.7"}},
+		{Name: "printers", Type: api.AddressTypeStatic, Values: &[]string{"192.168.1.8"}},
+	}
+	c.Policies = append(c.Policies,
+		api.Policy{Name: "manage", From: "outside", To: "firewall", Sources: &[]string{"admins"}, Action: api.PolicyActionAllow},
+		api.Policy{Name: "shut", From: "outside", To: "firewall", Action: api.PolicyActionDeny})
 	for cmd, want := range map[string]string{
 		"set user eve role admin email eve@evil.example":     "access",
 		"set zone outside access ssh":                        "access",
@@ -843,11 +850,29 @@ func TestProposalsThatNeedASecondLook(t *testing.T) {
 		"set decryption decrypt-all true":                    "data",
 		"set policy inside-to-internet log true":             "",
 		"set zone outside access ping":                       "",
+		"delete zone inside access ssh":                      "access",
+		"set address admins value 0.0.0.0/0":                 "access",
+		"set address printers value 192.168.1.9":             "",
+		"move policy shut before manage":                     "access",
 	} {
 		_, _, touches, err := plan(c, []string{cmd})
 		if got := strings.Trim(fmt.Sprint(touches), "[]"); err != nil || got != want {
 			t.Errorf("%s: %q %v", cmd, got, err)
 		}
+	}
+}
+
+// The other way in can be gone by the time somebody applies a proposal.
+func TestApplyDoesNotLockOut(t *testing.T) {
+	m, e, _ := open(t, func(c *model.Config) {
+		c.Zones[0].Access = &[]api.ZoneAccess{api.ZoneAccessHttps}
+	}, []call{{"propose_fix", map[string]any{"title": "Shut", "reason": "x", "commands": []string{"set policy shut from inside to firewall action deny"}}}}, "Done.")
+	c := ask(t, m, "Shut it")
+	if _, err := e.Change(t.Context(), "ann", "", 0, func(c *model.Config) error { c.Zones[0].Access = nil; return nil }); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := m.Apply(t.Context(), c.Info.Id, 1, "ann", 0, fine); !errors.Is(err, ErrOutdated) {
+		t.Errorf("applied: %v", err)
 	}
 }
 

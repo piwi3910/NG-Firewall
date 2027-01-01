@@ -28,6 +28,8 @@ var (
 // it showed.
 var ErrOutdated = errors.New("the configuration changed since this was proposed, so applying it would do something else. Ask the assistant again")
 
+var errLocksOut = errors.New("after this nobody could surely open the web interface or the command line of the firewall from any network. Keep https or ssh in the zone where the administrator is")
+
 const maxCommands = 100
 
 // apply runs set, delete and move commands on c.
@@ -110,24 +112,23 @@ func plan(c model.Config, commands []string) ([]api.Change, []string, []api.Prop
 		}
 		return nil, nil, nil, errors.New("the result has problems: " + strings.Join(out, "; "))
 	}
-	was, is := review.Managed(c), review.Managed(next)
-	if len(was) > 0 && len(is) == 0 {
-		return nil, nil, nil, errors.New("after this nobody could open the web interface or the command line of the firewall from any network. Keep https or ssh in the zone where the administrator is")
+	if review.LocksOut(c, next) {
+		return nil, nil, nil, errLocksOut
 	}
-	access, more := ways(c, next, was, is)
 	var touches []api.ProposalTouches
-	if more || slices.ContainsFunc(changes, func(x api.Change) bool { return slices.Contains(gives, x.Path[0]) || x.Path[0] == "central" }) {
+	if review.Entrance(c) != review.Entrance(next) || slices.ContainsFunc(changes, func(x api.Change) bool { return slices.Contains(gives, x.Path[0]) || x.Path[0] == "central" }) {
 		touches = append(touches, api.ProposalTouchesAccess)
 	}
 	if slices.ContainsFunc(changes, func(x api.Change) bool { return slices.Contains(sends, x.Path[0]) }) {
 		touches = append(touches, api.ProposalTouchesData)
 	}
-	return changes, append(access, warnings(c, next, changes)...), touches, nil
+	return changes, append(ways(c, next), warnings(c, next, changes)...), touches, nil
 }
 
-// ways compares how people get to the web interface and the command line. It
-// also reports whether more people do.
-func ways(old, next model.Config, was, is map[string][2]review.Way) (out []string, more bool) {
+// ways compares how people get to the web interface and the command line.
+func ways(old, next model.Config) []string {
+	var out []string
+	was, is := review.Managed(old), review.Managed(next)
 	zone := func(c model.Config, port string) string {
 		for _, z := range c.Zones {
 			if slices.Contains(z.Interfaces, port) {
@@ -151,12 +152,11 @@ func ways(old, next model.Config, was, is map[string][2]review.Way) (out []strin
 			case b == review.Some && a == review.Open:
 				out = append(out, fmt.Sprintf("Only some can still open %s on %s (zone %s). Check that you are one of them.", what, p, zone(old, p)))
 			case b > a:
-				more = true
 				out = append(out, fmt.Sprintf("More people can open %s, on %s (zone %s).", what, p, zone(next, p)))
 			}
 		}
 	}
-	return out, more
+	return out
 }
 
 // warnings says in our own words what deserves a look, because the reason that

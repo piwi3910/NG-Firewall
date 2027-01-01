@@ -5,6 +5,7 @@ import (
 	"net"
 	"net/http"
 	"net/netip"
+	"reflect"
 	"slices"
 	"strings"
 	"time"
@@ -136,8 +137,8 @@ func (s *Server) securityUpdate() string {
 }
 
 // facts gathers what the security check wants to know besides the configuration.
-func (s *Server) facts(now time.Time) review.Facts {
-	f := review.Facts{Now: now, SecurityUpdate: s.securityUpdate(), Empty: map[string]bool{}, Ports: map[string][]string{}, Behind: s.behind()}
+func (s *Server) facts(of model.Config, now time.Time) review.Facts {
+	f := review.Facts{Now: now, SecurityUpdate: s.securityUpdate(), Empty: map[string]bool{}, Ports: map[string][]string{}, Behind: s.behind(of)}
 	if s.Usage != nil {
 		f.Usage = s.Usage.Of()
 	}
@@ -174,11 +175,21 @@ func (s *Server) facts(now time.Time) review.Facts {
 	return f
 }
 
-// behind lists the zones that have private addresses only.
-func (s *Server) behind() map[string]bool {
-	c, _ := s.engine.Running()
+// behind lists the zones of c that have private addresses only. Where c has
+// other settings for a zone than what runs, the addresses of now say nothing.
+func (s *Server) behind(c model.Config) map[string]bool {
+	now, _ := s.engine.Running()
+	port := func(c model.Config, name string) any {
+		if i := slices.IndexFunc(c.Interfaces, func(i api.Interface) bool { return i.Name == name }); i >= 0 {
+			return c.Interfaces[i]
+		}
+		return nil
+	}
 	out := map[string]bool{}
 	for _, z := range c.Zones {
+		if slices.ContainsFunc(z.Interfaces, func(i string) bool { return !reflect.DeepEqual(port(c, i), port(now, i)) }) {
+			continue
+		}
 		var all []netip.Addr
 		for _, name := range z.Interfaces {
 			i, err := net.InterfaceByName(name)
@@ -197,7 +208,7 @@ func (s *Server) behind() map[string]bool {
 	return out
 }
 
-func (s *Server) review(c model.Config) review.Report { return review.Look(c, s.facts(time.Now())) }
+func (s *Server) review(c model.Config) review.Report { return review.Look(c, s.facts(c, time.Now())) }
 
 // openFindings lists what lowers the score of c, the most important first.
 func (s *Server) openFindings(c model.Config) []review.Finding {
@@ -208,14 +219,16 @@ func (s *Server) openFindings(c model.Config) []review.Finding {
 
 func (s *Server) GetSecurityCheck(_ context.Context, r api.GetSecurityCheckRequestObject) (api.GetSecurityCheckResponseObject, error) {
 	c, _ := s.engine.Running()
-	facts := s.facts(time.Now())
+	facts := s.facts(c, time.Now())
 	x := review.Look(c, facts)
 	if model.Bool(r.Params.Draft) {
 		before := map[string]api.Importance{}
 		for _, f := range x.Findings {
 			before[f.Id] = f.Importance
 		}
-		x = review.Look(s.engine.DraftConfig(), facts)
+		draft := s.engine.DraftConfig()
+		facts.Behind = s.behind(draft)
+		x = review.Look(draft, facts)
 		for i, f := range x.Findings {
 			if _, was := before[f.Id]; !was {
 				x.Findings[i].New = model.Ptr(true)
