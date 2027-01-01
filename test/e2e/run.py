@@ -770,6 +770,33 @@ def t_monitor():
     commit(undo)
 
 
+def t_watchdog():
+    "a rule of the watchdog repairs what stopped, gives up after its attempts, and sees when it works again"
+    def f(c):
+        c["addresses"].append({"name": "stopped", "type": "dynamic"})
+        c["actions"] = [{"name": "raise", "type": "add-address", "object": "stopped", "address": "198.51.100.8"}]
+        c["watchdog"] = {"rules": [{"name": "service", "check": "tcp", "target": "203.0.113.1", "port": 8114, "interface": "wan0", "intervalSeconds": 2, "failures": 2,
+                                    "action": "run-actions", "run": ["raise"], "attempts": 2, "waitSeconds": 10}]}
+        c["policies"].insert(0, {"name": "stopped", "from": "inside", "to": "outside", "destinations": ["stopped"], "action": "reject"})
+    listen("wan", 8114, "watched")
+    service = procs[-1]
+    rule = lambda: api("GET", "/status/watchdog")["rules"][0]
+    commit(f)
+    wait(lambda: rule()["state"] == "good", "the first test", 30)
+    assert reaches("lan", "198.51.100.8") and rule()["attempts"] == 0
+    service.terminate(); service.wait()
+    wait(lambda: rule()["attempts"] == 1, "the repair", 30)
+    wait(lambda: not reaches("lan", "198.51.100.8", timeout=1), "what the repair does", 20)
+    wait(lambda: rule()["state"] == "gave-up", "the end of the attempts", 70)
+    assert rule()["attempts"] == 2 and api("GET", "/status/watchdog")["hang"]["state"] == "off"
+    listen("wan", 8114, "watched")
+    wait(lambda: rule()["state"] == "good", "the service to work again", 30)
+    def undo(c):
+        c["policies"] = [p for p in c["policies"] if p["name"] != "stopped"]
+        c["watchdog"] = c["actions"] = None
+    commit(undo)
+
+
 def t_feed():
     "a downloaded list is used in policies"
     d = tempfile.mkdtemp(dir=tmp)
@@ -2353,7 +2380,22 @@ secrets { eap { id = "%(username)s"
         assert not reaches("road", "192.168.1.10", 8443) and not reaches("road", "2001:db8:2::10", 8443)
         p = vpn_peer("people", "anna")
         assert p["connected"] and p["addresses"] == ["10.9.0.2", "fd00:9::1:0"], p
-        commit(lambda c: named(c["interfaces"], "people")["ipsec"].update(clients=[]))
+        # A chosen certificate, from an authority below one that the device knows.
+        sh(f"""cd {tmp} && openssl req -x509 -newkey rsa:2048 -nodes -days 9 -subj /CN=company -keyout company.key -out company.pem
+openssl req -newkey rsa:2048 -nodes -subj /CN=company-firewalls -keyout below.key -out below.csr
+printf 'basicConstraints=critical,CA:TRUE\\nkeyUsage=critical,keyCertSign\\n' >below.ext && openssl x509 -req -in below.csr -CA company.pem -CAkey company.key -CAcreateserial -days 9 -extfile below.ext -out below.pem""")
+        def chosen(c):
+            c["authorities"] = [{"name": "company", "type": "own", "chain": open(f"{tmp}/below.pem").read(), "key": open(f"{tmp}/below.key").read()}]
+            c["certificates"] = [{"name": "vpn", "domains": ["203.0.113.2"], "challenge": "own-authority", "authority": "company", "keyType": "rsa2048"}]
+            named(c["interfaces"], "people")["ipsec"]["certificate"] = "vpn"
+        commit(chosen)
+        swanctl("road", road, "--terminate", "--ike", "home")
+        shutil.copy(f"{tmp}/company.pem", f"{road}/etc/swanctl/x509ca/fw.pem")
+        ok, out = swanctl("road", road, "--flush-certs"); assert ok, out
+        ok, out = swanctl("road", road, "--load-all", "--noprompt"); assert ok, out
+        ok, out = swanctl("road", road, "--initiate", "--child", "home", "--timeout", "20"); assert ok, out
+        assert "company-firewalls" in out and seen_as("road", "192.168.1.10", 80) == "10.9.0.2", out
+        commit(lambda c: (named(c["interfaces"], "people")["ipsec"].update(clients=[]), named(c["interfaces"], "people")["ipsec"].pop("certificate"), c.pop("certificates"), c.pop("authorities")))
         assert seen_as("road", "192.168.1.10", 80) != "10.9.0.2", "a removed client is still connected"
         ok, out = swanctl("road", road, "--initiate", "--child", "home", "--timeout", "10"); assert not ok, "a removed client can sign in"
         commit(lambda c: drop_tunnel(c, "people"))
@@ -2710,6 +2752,17 @@ def t_decrypt():
         api("DELETE", "/status/decryption/learned")
         assert get(ours) == "203.0.113.2"
 
+        # An authority from the configuration signs instead, without a restart, and then ours again.
+        def company(c):
+            c["authorities"] = [{"name": "company", "type": "own"}]
+            c["decryption"]["authority"] = "company"
+        commit(company)
+        sh(f"curl -sf --unix-socket {tmp}/run/api.sock -o {d}/company.pem http://ngfw/api/v1/authorities/company/pem")
+        wait(lambda: get(f"{d}/company.pem") == "203.0.113.2", "the chosen authority", 10)
+        commit(lambda c: (c["decryption"].pop("authority"), c.pop("authorities")))
+        wait(lambda: get(ours) == "203.0.113.2", "our own authority again", 10)
+        api("DELETE", "/status/decryption/learned")
+
         # Browsers use QUIC unless it is refused.
         code = "import socket; s=socket.socket(2,2); s.settimeout(2); s.connect(('%s',443)); s.send(b'x')\ntry: s.recv(1)\nexcept ConnectionRefusedError: print('refused')\nexcept TimeoutError: print('silence')"
         udp = lambda a: sh(f'{sys.executable} -c "{code % a}"', "lan").stdout.strip()
@@ -2962,6 +3015,21 @@ def t_antivirus():
         assert s["found"] == s["stopped"] >= 9, s
         assert not any(reaches(ns, a, p, timeout=1) for ns, a in (("lan", "192.168.1.1"), ("wan", "203.0.113.2")) for p in (28015, 28018)), "the proxy is open to everyone"
 
+        # The same for devices that use the proxy, also inside a tunnel.
+        commit(lambda c: c.update(proxy={"enabled": True, "from": ["inside"]}))
+        os.makedirs(f"{tmp}/root/run/ngfw-forward", exist_ok=True)
+        mine.append(spawn([f"{bins}/ngfw-forward", "-config", f"{settings}/forward.json", "-socket", f"{tmp}/root/run/ngfw-forward/control.sock"], "fw", "forward"))
+        wait(lambda: api("GET", "/status/proxy")["running"], "the proxy for devices", 30)
+        for how in ("-x http://192.168.1.1:3128", "-x socks5://192.168.1.1:1080"):
+            for tls in (False, True):
+                where = f"--cacert {ours} --connect-to site.test:443:{seven}:443 https://site.test" if tls else f"http://{seven}:8081"
+                out = lambda name: sh(f"curl -s -m 30 {how} -w ' %{{http_code}}' {where}/{name}", "lan", check=False).stdout
+                assert out("good") == "good 200", (how, tls, out("good"))
+                assert "Test.Eicar" in (got := out("bad")) and got.endswith(" 403"), (how, tls, got[:300])
+        assert log()[0]["source"] == "192.168.1.10" and log()[0].get("policy") == "scan", log()[0]
+        commit(lambda c: c.update(proxy=None))
+        mine.pop().terminate()
+
         # Only writing it down.
         commit(lambda c: next(p for p in c["policies"] if p["name"] == "scan").update(antivirus="detect", tls=None, webFilter=None))
         assert get("bad.zip")[1] == z.getvalue()
@@ -3192,6 +3260,165 @@ def t_apps():
     assert say(eight, netflix) == "ok"
 
 
+def t_proxy():
+    "the proxy serves web, SOCKS and FTP clients under the same policies as without it, for chosen zones only"
+    before = api("GET", "/config/running")
+    d, seven, eight, six = tempfile.mkdtemp(dir=tmp), "198.51.100.7", "198.51.100.8", "2001:db8:1::1"
+    web = ("import http.server,socket\nclass H(http.server.BaseHTTPRequestHandler):\n def do_GET(self):\n  b=(self.client_address[0].replace('::ffff:','')+' '+self.headers['Host']+' '+self.path).encode()\n"
+           "  self.send_response(200); self.send_header('Content-Length',str(len(b))); self.end_headers(); self.wfile.write(b)\n def log_message(*a): pass\n"
+           "class S(http.server.ThreadingHTTPServer): address_family=socket.AF_INET6; request_queue_size=128\nS(('::',8081),H).serve_forever()\n")
+    ftp = ("import socket,socketserver\nclass H(socketserver.StreamRequestHandler):\n def handle(self):\n  say=lambda t: self.wfile.write(t.encode()+b'\\r\\n')\n  say('220 hi'); me=self.client_address[0]; l=None\n"
+           "  for x in self.rfile:\n   v,_,a=x.decode().strip().partition(' ')\n   if v=='USER': say('331 x')\n   elif v=='PASS': say('230 in')\n"
+           "   elif v=='EPSV': l=socket.create_server(('::',0),family=socket.AF_INET6,dualstack_ipv6=True); l.settimeout(5); say('229 x (|||%d|)'%l.getsockname()[1])\n"
+           "   elif v in('RETR','STOR','LIST','NLST'):\n    say('150 go')\n    try: c,_=l.accept()\n    except OSError: say('425 none'); continue\n"
+           "    if v=='STOR':\n     n=0\n     while b:=c.recv(65536): n+=len(b)\n     print('stored',n,flush=True)\n    else: c.sendall(('file '+a+' for '+me.replace('::ffff:','')).encode()*(20000 if a=='big' else 1))\n    c.close(); say('226 done')\n"
+           "   elif v=='QUIT': say('221 bye'); return\n   else: say('200 ok')\n"
+           "class S(socketserver.ThreadingTCPServer): address_family=socket.AF_INET6; allow_reuse_address=True; daemon_threads=True\nS(('::',21),H).serve_forever()\n")
+    mine = [spawn([sys.executable, "-c", web], "wan", "proxied-web"), spawn([sys.executable, "-c", web], "guest", "proxied-guest"), spawn([sys.executable, "-c", ftp], "wan", "proxied-ftp")]
+    wait(lambda: reaches("fw", seven, 8081) and reaches("fw", seven, 21), "the servers", 30)
+    def f(c):
+        c["reporting"] = {"enabled": True}  # puts people and zones in the log
+        c["proxy"] = {"enabled": True, "from": ["inside"], "announce": True, "blockSites": ["bad.test"], "blockFiles": ["exe"], "tag": "proxied"}
+        c["tags"] = (c.get("tags") or []) + [{"name": "proxied", "number": 77}]
+        c["dns"]["hosts"] += [{"name": "web.test", "address": seven}, {"name": "bad.test", "address": seven}, {"name": "eight.test", "address": eight}, {"name": "casino.test", "address": seven}]
+        c["addresses"] += [{"name": "p-eight", "type": "static", "values": [eight]}]
+        c["webFilters"] = [{"name": "kids", "block": ["casino.test"]}]
+        c["policies"][:0] = [{"name": "p-no-eight", "from": "inside", "to": "outside", "destinations": ["p-eight"], "action": "deny", "log": True},
+                             {"name": "p-web", "from": "inside", "to": "outside", "action": "allow", "webFilter": "kids", "log": True}]
+    def curl(url, proxy="http://192.168.1.1:3128", ns="lan", more=""):
+        r = sh(f"curl -s -m 10 -x {proxy} {more} -w ' %{{http_code}}' '{url}'", ns, check=False)
+        return r.stdout.strip() if r.returncode == 0 else f"curl {r.returncode} {r.stdout}".strip()
+    log = lambda q: api("GET", "/events?kind=policy&limit=300&search=" + q)
+    gen = f"{tmp}/root/etc/ngfw/generated"
+    def proxy():
+        os.makedirs(f"{tmp}/root/run/ngfw-forward", exist_ok=True)
+        p = spawn([f"{bins}/ngfw-forward", "-config", f"{gen}/forward.json", "-socket", f"{tmp}/root/run/ngfw-forward/control.sock"], "fw", "forward")
+        mine.append(p)
+        wait(lambda: api("GET", "/status/proxy")["running"], "the proxy", 30)
+        return p
+    try:
+        commit(f)
+        p = proxy()
+        mine.append(spawn(["dnsmasq", "-k", "-C", "/dev/null", "-R", "-h", "--log-queries", "--log-facility=-", "--address=/web.test/bad.test/casino.test/" + seven, f"--address=/eight.test/{eight}"], "fw", "proxied-names"))
+        mine.append(spawn([f"{bins}/ngfw-apps", "-apps", f"{gen}/apps.json", "-web-filters", f"{gen}/web-filters.json", "-lists", d, "-socket", f"{tmp}/root/run/ngfw-apps/control.sock"], "fw", "ngfw-apps"))
+        wait(lambda: len(sh("cat /proc/net/netfilter/nfnetlink_queue", "fw").stdout.splitlines()) == 3, "the classifier")
+
+        # Every protocol, by address and by name, as the device and not as the firewall.
+        got = curl(f"http://{seven}:8081/a")
+        assert got == f"203.0.113.2 {seven}:8081 /a 200", got
+        for how, more in [("http://192.168.1.1:3128", ""), ("http://192.168.1.1:3128", "-p"), ("socks5h://192.168.1.1:1080", ""), ("socks4a://192.168.1.1:1080", "")]:
+            got = curl("http://web.test:8081/b", how, more=more)
+            assert got == "203.0.113.2 web.test:8081 /b 200", (how, more, got)
+        assert curl(f"http://{seven}:8081/c", "socks5://192.168.1.1:1080").endswith("/c 200")
+        got = curl(f"http://[{six}]:8081/d", "http://[2001:db8:2::1]:3128")
+        assert got.startswith("2001:db8:2::10 "), got
+        got = curl(f"http://[{six}]:8081/d")
+        assert got.startswith("2001:db8:2::10 "), f"from IPv4 to IPv6: {got}"
+        e = wait(lambda: next((e for e in log("policy:p-web") if e.get("destination") == seven and e.get("destinationPort") == 8081), None), "the log entry")
+        assert (e["source"], e["action"], e["in"], e["out"]) == ("192.168.1.10", "allow", "lan0", "wan0"), e
+        assert "192.168.1.10" in open(f"{tmp}/proxied-names.log").read(), "names are not asked for the device"
+        assert any(int(m) & 0xfff == 77 for m in re.findall(r"mark=(\d+)", sh(f"conntrack -L -p tcp --dst {seven}", "fw").stdout)), "no tag"
+        # Many at once, next to direct ones.
+        r = sh("sh -c 'for i in $(seq 60); do curl -s -m 20 -x http://192.168.1.1:3128 http://198.51.100.7:8081/$i & curl -s -m 20 http://198.51.100.7:8081/$i & done | grep -o 203.0.113.2 | wc -l'", "lan", timeout=60).stdout.strip()
+        assert r == "120", f"{r} of 120 answers"
+
+        # The same policies, web filters and users as without the proxy.
+        for how in ("http://192.168.1.1:3128", "socks5h://192.168.1.1:1080"):
+            assert "203.0.113.2" not in curl("http://eight.test:8081/", how), "a policy does not count"
+            assert "203.0.113.2" not in curl("http://casino.test:8081/", how), "a web filter does not count"
+        wait(lambda: log("policy:p-no-eight"), "the refusal in the log")
+        assert curl("http://bad.test:8081/").endswith(" 403") and curl("http://web.test:8081/x.exe").endswith(" 403")
+        wait(lambda: api("GET", "/events?kind=system&search=bad.test"), "the refusal of the proxy in the log")
+        assert sh("curl -s -m 5 http://192.168.1.1:3128/wpad.dat", "lan").stdout.count("PROXY 192.168.1.1:3128") == 1
+
+        # FTP, with files both ways.
+        use = ("import ftplib,io,sys\nf=ftplib.FTP(); f.connect('192.168.1.1',2121,10); f.login('me@%s','x')\n"
+               "def get(n):\n o=[]; f.retrbinary('RETR '+n,o.append); return b''.join(o)\n" % seven)
+        ask = lambda code: sh(f"{sys.executable} -c " + shlex.quote(use + code), "lan", check=False, timeout=60)
+        r = ask("print(get('a.txt').decode(), len(get('big')))\nf.storbinary('STOR up',io.BytesIO(b'y'*300000))\nf.set_pasv(False); print(get('b.txt').decode())\ntry: get('c.exe')\nexcept ftplib.error_perm: print('no')")
+        assert r.stdout == f"file a.txt for 203.0.113.2 {20000 * len('file big for 203.0.113.2')}\nfile b.txt for 203.0.113.2\nno\n", r.stdout + r.stderr
+        assert "stored 300000" in open(f"{tmp}/proxied-ftp.log").read()
+        got = curl(f"ftp://{seven}/x.txt")
+        assert got == "file x.txt for 203.0.113.2 200", got
+
+        # Nobody else can use it, and it opens no way to the firewall or into other zones.
+        assert not reaches("wan", "203.0.113.2", 3128) and not reaches("guest", "192.168.20.1", 3128) and not reaches("wan", "203.0.113.2", 28020) and not reaches("lan", "192.168.1.1", 28020)
+        for to in ("127.0.0.1:443", "[::1]:443", "198.19.0.1", "localhost", "169.254.1.1"):
+            assert not curl(f"http://{to}/").endswith(" 200"), to
+        assert "curl" in curl("http://192.168.20.10:8081/", "socks5://192.168.1.1:1080"), "a way into the guest zone"
+        def both(c):
+            c["proxy"]["from"] = ["inside", "guest"]
+        commit(both)
+        p.terminate(); p.wait(10)
+        p = proxy()
+        got = curl(f"http://{seven}/", "socks5://192.168.20.1:1080", "guest", "--http0.9")
+        assert "203.0.113.2" in got, got
+        for to in (f"{seven}:8081", "192.168.1.10:80", "192.168.1.1:443", "192.168.20.1:443"):
+            got = curl(f"http://{to}/", "socks5://192.168.20.1:1080", "guest", "--http0.9")
+            assert got.startswith("curl"), f"a guest got to {to}: {got}"
+        assert curl("http://web.test:8081/").endswith(" 200"), "the first zone does not work any more"
+
+        # A device with a user, and then people who sign in.
+        mac = json.loads(sh("ip -j link show trunk", "lan").stdout)[0]["address"]
+        def people(c):
+            c["users"] += [{"name": "kid"}, {"name": "ann", "password": "correct horse battery"}]
+            c["devices"].append({"name": "tablet", "user": "kid", "macs": [mac]})
+            c["policies"].insert(0, {"name": "p-bedtime", "from": "inside", "to": "outside", "users": ["kid"], "action": "deny", "log": True})
+        commit(people)
+        assert "203.0.113.2" not in curl("http://web.test:8081/"), "the device is not known by its hardware address"
+        def signin(c):
+            c["proxy"]["signIn"] = True
+            c["devices"] = [x for x in c["devices"] if x["name"] != "tablet"]
+            c["policies"][0] = {"name": "p-ann", "from": "inside", "to": "outside", "users": ["ann"], "action": "allow", "log": True}
+            c["policies"].insert(1, {"name": "p-rest", "from": "inside", "to": "outside", "action": "deny"})
+        commit(signin)
+        p.send_signal(signal.SIGHUP)
+        wait(lambda: curl("http://web.test:8081/").endswith(" 407"), "the question for a password")
+        assert curl("http://web.test:8081/", more="-U ann:wrong").endswith(" 407")
+        assert "curl" in curl("http://web.test:8081/", "socks5h://192.168.1.1:1080")
+        got = curl("http://web.test:8081/", more="-U 'ann:correct horse battery'")
+        assert got.startswith("203.0.113.2"), got
+        assert curl("http://web.test:8081/", "socks5h://192.168.1.1:1080", more="-U 'ann:correct horse battery'").startswith("203.0.113.2")
+        # The names in the log follow within 20 seconds.
+        try:
+            wait(lambda: curl("http://web.test:8081/", more="-H 'Connection: close' -U 'ann:correct horse battery'") and any(e.get("user") == "ann" and e.get("in") == "lan0" and e.get("from") == "inside" for e in log("policy:p-ann")), "the entry of the person", 60)
+        except RuntimeError as e:
+            raise RuntimeError(f"{e}: {log('policy:p-ann')[:4]} {api('GET', '/status/proxy')}")
+        s = api("GET", "/status/proxy")
+        assert s["running"] and s["refused"] == 0 and any(x.get("user") == "ann" and x["address"] == "192.168.1.10" for x in s["clients"]), s
+
+        # A zone with a new name keeps its proxy. The service manager starts it again at once.
+        commit(lambda c: next(z for z in c["zones"] if z["name"] == "inside").update(name="home"))
+        assert api("GET", "/config/running")["proxy"]["from"] == ["home", "guest"], "the proxy lost its zone"
+        p.send_signal(signal.SIGHUP)
+        p.wait(10)
+        p = proxy()
+        got = curl("http://web.test:8081/", more="-U 'ann:correct horse battery'")
+        assert got.startswith("203.0.113.2"), f"after the new name of the zone: {got}"
+
+        # Who loses the account loses open connections as well.
+        echo()
+        long = spawn([sys.executable, "-c", "import socket,time\ns=socket.create_connection(('192.168.1.1',1080),5); s.settimeout(5)\n"
+                      "s.sendall(b'\\5\\1\\2'); s.recv(2); s.sendall(b'\\1\\3ann\\x15correct horse battery'); s.recv(2)\n"
+                      "s.sendall(b'\\5\\1\\0\\1'+socket.inet_aton('198.51.100.7')+(5001).to_bytes(2,'big')); assert s.recv(10)[1]==0\n"
+                      "while 1: s.sendall(b'x'); assert s.recv(9); time.sleep(0.3)"], "lan", "proxied-long")
+        time.sleep(6)
+        assert long.poll() is None, "a long connection ended"
+        commit(lambda c: next(u for u in c["users"] if u["name"] == "ann").update(disabled=True))
+        wait(lambda: long.poll() is not None, "the connection of a disabled user to end", 30)
+
+        # Off, nothing is left.
+        commit(lambda c: c["proxy"].update(enabled=False))
+        p.terminate(); p.wait(10)
+        assert not os.path.exists(f"{gen}/forward.json")
+        left = sh("nft list ruleset", "fw").stdout + sh("ip rule", "fw").stdout + sh("ip -6 rule", "fw").stdout + sh("ip link", "fw").stdout
+        assert "proxy-" not in left and "proxy_" not in left and "5313" not in left, "something is left"
+    finally:
+        for x in mine: x.kill()
+        def back(c): c.clear(); c.update(before)
+        commit(back)
+
+
 def t_web_filter():
     "web filters block websites by kind and by name, or all but a few, before any of their data gets out, and the log says why"
     before = api("GET", "/config/running")
@@ -3301,6 +3528,8 @@ def t_shaping():
 
 def t_limits():
     "each device keeps to its own speed limit, in both directions, off the fast path"
+    # Limits from before become bandwidths and policies.
+    keep = {k: v for k, v in api("GET", "/config/draft")["config"].items() if k in ("policies", "bandwidths", "addresses", "devices")}
     sh("ip addr add 192.168.1.11/24 dev trunk", "lan")
     try:
         mac = json.loads(sh("ip -j link show trunk", "lan").stdout)[0]["address"]
@@ -3312,6 +3541,7 @@ def t_limits():
         assert 7 < up < 11 and 21 < down < 32, f"up {up:.1f}, down {down:.1f} Mbit/s"
         # With a limit on the zone each address has its own share.
         def g(c):
+            c.update(policies=keep["policies"] + [{"name": "guest-in", "from": "guest", "to": "inside", "action": "allow"}], bandwidths=[])
             c["deviceLimits"] = [{"name": "all", "zones": ["inside"], "downloadMbit": 30, "uploadMbit": 10}]
         commit(g)
         got = []
@@ -3325,8 +3555,16 @@ def t_limits():
         for t in ts: t.start()
         for t in ts: t.join()
         assert len(got) == 2 and all(20 < x < 32 for x in got), got
+        # It is the speed of the device, also when others open the connection.
+        spawn(["iperf3", "-s", "-p", "5205"], "lan", "iperf-5205")
+        wait(lambda: ":5205" in sh("ss -ltn", "lan").stdout, "iperf3", 30)
+        def into(*more):
+            r = json.loads(sh(f"iperf3 -c 192.168.1.10 -p 5205 -t 4 -O 1 -J {' '.join(more)}", "guest", timeout=60).stdout)
+            return r["end"]["sum_received"]["bits_per_second"] / 1e6
+        down, up = into(), into("-R")
+        assert 7 < up < 11 and 20 < down < 32, f"from the guests: up {up:.1f}, down {down:.1f} Mbit/s"
     finally:
-        commit(lambda c: c.update(deviceLimits=[], devices=[]))
+        commit(lambda c: c.update({"bandwidths": [], "devices": [], **keep}))
         sh("ip addr del 192.168.1.11/24 dev trunk", "lan")
     assert speed_mbit("lan") > 50, "still slow"
 
@@ -3477,10 +3715,9 @@ def t_radius():
     server = []
     serve = lambda: serve_radius(server)
     open(f"{tmp}/ca.pem", "w").write(api_text("/vpn/ca"))
-    def join(password, name="carla", method="PEAP", ca="ca.pem", ns="lan", server="192.168.1.1"):
-        conf = f"{tmp}/eapol.conf"
+    def join(password, name="carla", method="PEAP", ca="ca.pem", ns="lan", server="192.168.1.1", domain="radius.ngfw.internal"):
         inner = "auth=MSCHAPV2" if method == "PEAP" else "auth=PAP"
-        open(conf, "w").write(f'''network={{
+        conf = f'''network={{
  key_mgmt=WPA-EAP
  eap={method}
  identity="{name}"
@@ -3488,10 +3725,10 @@ def t_radius():
  password="{password}"
  phase2="{inner}"
  ca_cert="{tmp}/{ca}"
- domain_match="radius.ngfw.internal"
+ domain_match="{domain}"
 }}
-''')
-        r = sh(f"eapol_test -c {conf} -a {server} -s {secret} -M {mac} -t 5", ns, check=False)
+'''
+        r = subprocess.run(["ip", "netns", "exec", ns, "eapol_test", "-c", "/dev/stdin", "-a", server, "-s", secret, "-M", mac, "-t", "5"], input=conf, capture_output=True, text=True, timeout=30)
         return r.returncode == 0, r.stdout
     status = lambda: api("GET", "/status/radius")
     last = lambda: (status()["recent"] or [{}])[0]  # follows within seconds
@@ -3553,6 +3790,20 @@ def t_radius():
         assert [x["mac"] for x in status()["connected"]] == ["00:11:22:33:44:55"], status()
         assert "Received Accounting-Response" in ask("00-11-22-33-44-55", kind="acct", more=",Acct-Status-Type=Stop,Acct-Session-Id=1")
         wait(lambda: not status()["connected"], "the printer to leave")
+
+        # Another certificate, that an authority of this firewall signs.
+        def chosen(c):
+            c["authorities"] = [{"name": "home", "type": "own"}]
+            c["certificates"] = [{"name": "wifi", "domains": ["wifi.example.test"], "challenge": "own-authority", "authority": "home"}]
+            c["radius"]["certificate"] = "wifi"
+        commit(chosen)
+        serve()
+        assert status()["server"] == "wifi.example.test", status()
+        open(f"{tmp}/home-ca.pem", "w").write(api_text("/authorities/home/pem"))
+        assert join(made, name="visitor", ca="home-ca.pem", domain="wifi.example.test")[0], "the chosen certificate is not shown"
+        assert not join(made, name="visitor")[0], "the earlier certificate is still shown"
+        commit(lambda c: (c["radius"].pop("certificate"), c.pop("certificates"), c.pop("authorities")))
+        serve()
 
         # An account without a user, which ends.
         assert join(made, name="visitor")[0]
@@ -5096,8 +5347,12 @@ def t_backup_shares():
     d = f"{tmp}/shares"
     os.makedirs("/run/vsftpd/empty", exist_ok=True); os.makedirs("/var/run/ganesha", exist_ok=True)
     # NFS turns root into the last one.
+    for k in ("ftp", "ftps", "smb", "nfs"):
+        os.makedirs(f"{d}/{k}")
+    # NFS finds files by handles, which the file systems of the test machine do not all keep.
+    sh(f"truncate -s 32M {d}/disk && mkfs.ext4 -q {d}/disk && mount -o loop {d}/disk {d}/nfs && rmdir {d}/nfs/lost+found")
     for k, owner in (("ftp", 65531), ("ftps", 65531), ("smb", 65531), ("nfs", 65534)):
-        os.makedirs(f"{d}/{k}"); os.chown(f"{d}/{k}", owner, 65534)
+        os.chown(f"{d}/{k}", owner, 65534)
     hashed = sh("openssl passwd -6 a-password").stdout.strip()
     open(f"{d}/passwd", "w").write(open("/etc/passwd").read() + f"keeper:{hashed}:65531:65534::/:/bin/bash\n")
     own = ["unshare", "-m", "sh", "-c", f'mount --bind {d}/passwd /etc/passwd && exec "$@"', "sh"]
@@ -5135,8 +5390,8 @@ def t_backup_shares():
         state = lambda: api("GET", "/status/backups")["places"]
         try:
             wait(lambda: all(p["current"] for p in state()), "the copies", 60)
-        except AssertionError:
-            raise AssertionError(state())
+        except RuntimeError as e:
+            raise RuntimeError(f"{e}: {state()} {open(f'{d}/ganesha.log').read()[-3000:]}")
         for p in places:
             files = os.listdir(f"{d}/{p['name']}")
             assert len(files) == 1 and files[0].endswith(".conf") and os.path.getsize(f"{d}/{p['name']}/{files[0]}") > 1000, (p["name"], files)
@@ -5158,6 +5413,7 @@ def t_backup_shares():
     finally:
         for p in started:
             p.kill(); p.wait()
+        sh(f"umount {d}/nfs", check=False)
         if configured:
             commit(lambda c: c.update(backups=[]))
 
@@ -5668,6 +5924,27 @@ cat ca.pem >>roots.pem""")
     assert (state("own")["state"], state("own")["uploaded"], state("own")["domains"]) == ("valid", True, ["own.example.test"]), state("own")
     api("POST", "/certificates/own/renew", want=(409,))
 
+    # Another account with its own kind of key, an authority of the firewall itself, and one of a company.
+    def sources(c):
+        c["authorities"] = [{"name": "second", "type": "acme", "directory": "https://203.0.113.1:14000/dir", "acceptTerms": True}, {"name": "home", "type": "own"}]
+        c["certificates"] += [{"name": "rsa", "domains": ["rsa.example.test"], "challenge": "http", "zone": "outside", "authority": "second", "keyType": "rsa2048"},
+                              {"name": "nas", "domains": ["nas.example.test"], "challenge": "own-authority", "authority": "home"},
+                              {"name": "office", "domains": ["office.example.test"], "challenge": "request"}]
+    commit(sources)
+    assert state("nas")["state"] == "valid" and state("office")["state"] == "waiting", (state("nas"), state("office"))
+    wait(lambda: state("rsa")["state"] == "valid", "the certificate of the second account", 60)
+    assert len([f for f in os.listdir(f"{tmp}/state/certificates") if f.startswith("account-")]) == 2
+    open(f"{tmp}/home.pem", "w").write(api_text("/authorities/home/pem"))
+    open(f"{tmp}/office.csr", "w").write(api_text("/certificates/office/request"))
+    sh(f"cd {tmp} && cat home.pem >>roots.pem && printf 'subjectAltName=DNS:office.example.test\\nauthorityKeyIdentifier=keyid\\n' >office.ext && openssl x509 -req -in office.csr -CA ca.pem -CAkey ca.key -CAcreateserial -days 9 -extfile office.ext -out office.pem")
+    commit(lambda c: named(c["certificates"], "office").update(chain=text("office.pem")))
+    assert (state("office")["state"], state("office")["domains"]) == ("valid", ["office.example.test"]), state("office")
+    before = state("www")["expires"]
+    time.sleep(1)
+    api("POST", "/certificates/nas/revoke", want=(409,))
+    api("POST", "/certificates/www/revoke", want=(202,))
+    wait(lambda: state("www")["state"] == "valid" and state("www")["expires"] != before, "a new certificate after the revoked one", 30)
+
     def publish(c):
         c["addresses"] += [{"name": "guests", "type": "dynamic"}, {"name": "pool", "type": "dynamic"}]
         c["certificates"].append({"name": "app", "domains": ["app.example.test"], "challenge": "http", "zone": "outside"})
@@ -5683,6 +5960,8 @@ cat ca.pem >>roots.pem""")
             {**https, "name": "admin", "from": "outside", "sources": ["guests"], "sendTo": {**www, "path": "/admin"}},
             {**https, "name": "app", "from": "outside", "sources": ["guests"], "sendTo": {**www, "certificate": "app", "hostNames": ["app.example.test"]}},
             {**https, "name": "own", "from": "outside", "sendTo": {**www, "certificate": "own", "hostNames": ["own.example.test"]}},
+            {**https, "name": "nas", "from": "outside", "sendTo": {**www, "certificate": "nas", "hostNames": ["nas.example.test"]}},
+            {**https, "name": "office", "from": "outside", "sendTo": {**www, "certificate": "office", "hostNames": ["office.example.test"]}},
             {"name": "private", "from": "inside", "services": ["port-8088"], "action": "allow", "sendTo": {"pool": "first", "mode": "http"}},
             {"name": "raw", "from": "outside", "sources": ["guests"], "services": ["port-2525"], "action": "allow", "sendTo": {"pool": "raw", "mode": "tcp"}}]
     api_draft = edit(publish)
@@ -5712,6 +5991,10 @@ cat ca.pem >>roots.pem""")
 
         got = fetch("wan", "https://443/", "own.example.test", "203.0.113.2")
         assert got[0] == 200, ("the uploaded certificate is not used", got)
+        for n in ("nas", "office"):
+            got = fetch("wan", "https://443/", n + ".example.test", "203.0.113.2")
+            assert got[0] == 200, (n, got)
+            assert [f"policies {n} sendTo certificate"] == [u for u in state(n)["usedIn"] if u.startswith("policies")], state(n)
 
         # Inside, the same name works, and the web interface stays where it was.
         assert fetch("lan", "https://443/", "www.example.test", "203.0.113.2")[0] == 200
@@ -5743,7 +6026,7 @@ cat ca.pem >>roots.pem""")
     finally:
         proxy.terminate(); proxy.wait(); one.terminate()
 
-    commit(lambda c: (c.clear(), c.update(untouched), c.pop("certificates")))
+    commit(lambda c: (c.clear(), c.update(untouched), c.pop("certificates"), c.pop("authorities", None)))
     zone.terminate()
     assert not os.path.exists(f"{tmp}/root/etc/ngfw/generated/haproxy.cfg")
     assert not reaches("wan", "203.0.113.2", 80, timeout=1)

@@ -96,8 +96,8 @@ Connection and packet marks are shared, so always set them with a mask:
 | `0x00300000` | Whether the app of a connection is known |
 | `0x00003fff` | On packets only: the app of a packet on its way through the forward chain |
 | `0x00808000` | Acceleration between sites, on connections and packets, with rule priorities 401 and 410 and conntrack zone 2 |
+| `0x7f000000` | Within the bits of policy routing: packets that answer the proxy for devices, with rule priority 402 and conntrack zone 3. No way out gets this number |
 | `0x00004000` | Packets between two accelerating firewalls |
-| `0x00200000` | Packets of devices with a speed limit, which skip the fast path |
 | `0x00080000` | Packets of the Tailscale service itself, with rule priorities 5200 to 5299 |
 
 SD-WAN changes the chains `steer_...`, `route_moved` and `route_dead` and the routes with protocol
@@ -219,6 +219,8 @@ chooses light. Pages get it from the shared parts and never import `src/azrty`:
 - `feature.tsx`: what can be off has a `Feature` at the top of its page. Each choice says what
   it does, and below them stands what to do next. `PolicyModes` lists the policies it applies
   to. `about` of a page says what it is, also in the words other firewalls use for it.
+- `ports.tsx`: `PortIcon` for a port of the machine, drawn as copper, SFP, Wi-Fi or mobile. Its `kind` comes with the
+  status of interfaces and of the hardware.
 - `near.tsx`: `NearMenu` for what one can do with a row, and `Hover` for a card with more about an object.
   `Switch` in `ui.tsx` is for what changes at once. In a form, use `Check`.
 - `policy.tsx`: `PolicyDialog` has every part of a policy, `QuickEdit` changes one cell of the list. Both use the
@@ -281,6 +283,10 @@ Look at the page in both themes and at 390 pixels wide.
   `internal/server/access.go` names it. A new service gets limits in its unit, and
   `test/security/units.sh` checks them. `test/security/attack.py` attacks a running test
   firewall, so add new kinds of attacks there. The workflow Security looks for known weaknesses.
+
+- The watchdog: `test/watchdog/hang.sh` hangs a virtual machine, `interface.sh` takes real
+  interfaces down and up, and `container.sh` restarts a pod in a real K3s. Run them when you
+  change what restarts something.
 
 `make test` must pass. `test/e2e/vm.sh --only basic,<name>` runs traffic tests in
 a virtual machine when your own kernel lacks something. Do not skip a failing

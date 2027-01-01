@@ -10,6 +10,7 @@ import (
 	"testing"
 
 	"github.com/piwi3910/NG-Firewall/internal/api"
+	"github.com/piwi3910/NG-Firewall/internal/certs"
 	"github.com/piwi3910/NG-Firewall/internal/model"
 	"github.com/piwi3910/NG-Firewall/internal/render"
 )
@@ -116,5 +117,43 @@ func TestIPsecClientAndCertificate(t *testing.T) {
 	})
 	if err != nil {
 		t.Error(err)
+	}
+}
+
+func TestChosenCertificates(t *testing.T) {
+	e, dir := withVPN(t)
+	c := model.Clone(e.draft.Config)
+	c.Authorities = &[]api.CertificateAuthority{{Name: "home", Type: "own"}}
+	c.Certificates = &[]api.Certificate{
+		{Name: "vpn", Domains: []string{"vpn.example.com"}, Challenge: model.FromOwn, Authority: model.Ptr("home")},
+		{Name: "wifi", Domains: []string{"wifi.example.com"}, Challenge: model.FromRequest},
+	}
+	model.MakeSecrets(&c)
+	c.Interfaces[3].Ipsec.Certificate = model.Ptr("vpn")
+	c.Radius = &api.Radius{Enabled: model.Ptr(true), Certificate: model.Ptr("wifi")}
+	if err := certs.New(filepath.Join(dir, "certificates"), nil, nil).Prepare(c); err != nil {
+		t.Fatal(err)
+	}
+	r := render.Rendered{Files: map[string]render.File{}}
+	e.addVPNCertificate(c, &r)
+	e.addRadiusCertificate(c, &r)
+	read := func(name string) *x509.Certificate {
+		p, _ := pem.Decode([]byte(r.Files[name].Content))
+		if p == nil {
+			t.Fatal("no file ", name)
+		}
+		x, err := x509.ParseCertificate(p.Bytes)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return x
+	}
+	leaf, issuer := read(render.IPsecCert), read(render.IPsecIssuers+"/ngfw-1.pem")
+	if leaf.VerifyHostname("vpn.example.com") != nil || leaf.CheckSignatureFrom(issuer) != nil || !strings.Contains(r.Files[render.IPsecKey].Content, "PRIVATE KEY") {
+		t.Error("the VPN does not show the chosen certificate")
+	}
+	// Until the company answers, the one that the firewall made stays.
+	if read(render.RadiusCert).VerifyHostname(model.RadiusServer) != nil {
+		t.Error("RADIUS has no certificate meanwhile")
 	}
 }

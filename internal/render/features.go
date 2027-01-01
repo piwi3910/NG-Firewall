@@ -23,6 +23,7 @@ var features = []func(r *Rendered, c model.Config, contents objects.Contents){
 	ups,
 	modem,
 	snmp,
+	watchdog,
 }
 
 // inputRules give nftables rules that let traffic reach a service on the
@@ -47,4 +48,4 @@ var dstnatRules = []func(c model.Config) []string{
 }
 
 // objectUsers list the address objects that these rules refer to.
-var objectUsers = []func(c model.Config) []string{policyRouteObjects, limitObjects, threatObjects, evpnObjects}
+var objectUsers = []func(c model.Config) []string{policyRouteObjects, threatObjects, evpnObjects}

@@ -75,6 +75,9 @@ type Log struct {
 	OnAdd func(api.Event)
 	// App gives the name for the number of an app on a packet.
 	App func(number uint32) string
+	// Arrived gives the interface that a device is on, when in is one of the
+	// proxy that made the connection for it.
+	Arrived func(in, source string) string
 	// Keyword gives the word that a policy puts in its log entries, or what is
 	// blocked between two interfaces when no policy decided.
 	Keyword func(policy, in, out string) string

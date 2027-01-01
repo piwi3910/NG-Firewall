@@ -4,6 +4,7 @@ import { Link, useSearchParams } from "react-router";
 import { client, take, useHardware } from "../api";
 import { Missing } from "../commit";
 import { colors, Legend, Spark, TimeChart } from "../charts";
+import { PortIcon } from "../ports";
 import type { components } from "../schema";
 import { bytes, Cell, Choice, Notice, PageHead, Table, Tag, duration, rate, when } from "../ui";
 import { Part, type Range, ranges, storedRange, storeRange, Tile } from "../card";
@@ -406,8 +407,13 @@ function Ports({ h, past }: { h: Hardware; past: Past }) {
           {h.ports.map((p) => (
             <tr key={p.name}>
               <Cell>
-                <span className="font-mono font-medium">{p.name}</span>
-                <p className="font-mono text-xs text-soft">{p.mac}</p>
+                <div className="flex items-center gap-2.5">
+                  <PortIcon kind={p.kind} up={p.up} width={30} />
+                  <div>
+                    <span className="font-mono font-medium">{p.name}</span>
+                    <p className="font-mono text-xs text-soft">{p.mac}</p>
+                  </div>
+                </div>
               </Cell>
               <Cell className="whitespace-nowrap">
                 <Tag tone={p.halfDuplex ? "warn" : p.up ? "good" : "plain"}>{p.halfDuplex ? `${linkOf(p)}, half duplex` : linkOf(p)}</Tag>

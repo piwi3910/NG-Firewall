@@ -16,6 +16,28 @@ import (
 // BandwidthCounter names the counters of a bandwidth: up, down and lost.
 func BandwidthCounter(name, what string) string { return "bandwidth_" + name + "." + what }
 
+const (
+	// A sender may use what it saved up in this part of a second. With less, one
+	// connection does not reach the speed.
+	burstPerSecond = 4
+	// The kernel hands over many packets as one. A smaller burst would drop
+	// them always.
+	minBurst = 256 << 10
+)
+
+func over(mbit int) string {
+	rate := int64(mbit) * 125000
+	return fmt.Sprintf("rate over %d bytes/second burst %d bytes", rate, max(rate/burstPerSecond, minBurst))
+}
+
+// bandwidthChain holds packets to the speed, as one side sees it.
+func bandwidthChain(b model.BandwidthClass) string {
+	if b.Receiver {
+		return "bandwidth_" + b.Name + ".in"
+	}
+	return "bandwidth_" + b.Name
+}
+
 var bandwidthOf = fmt.Sprintf("ct mark and %#x ", model.BandwidthMask)
 
 // noBandwidth matches connections that may use the fast path.
@@ -38,7 +60,7 @@ func (n *nft) setBandwidth(p api.Policy) {
 func (n *nft) useBandwidth() {
 	var to []string
 	for _, b := range model.UsedBandwidths(n.c) {
-		to = append(to, fmt.Sprintf("%#x : jump bandwidth_%s", model.BandwidthMark(n.c, b.Name), b.Name))
+		to = append(to, fmt.Sprintf("%#x : jump %s", b.Mark, bandwidthChain(b)))
 	}
 	if len(to) > 0 {
 		n.line("    %svmap { %s }", bandwidthOf, strings.Join(to, ", "))
@@ -50,35 +72,45 @@ func (n *nft) bandwidths(zones map[string]api.Zone) {
 	if len(used) == 0 {
 		return
 	}
+	written := map[string]bool{}
 	for _, b := range used {
 		each := b.Share != nil && *b.Share == api.BandwidthShareEach
 		dirs := []struct {
 			name, ct string
 			mbit     *int
 		}{{"up", "original", b.UploadMbit}, {"down", "reply", b.DownloadMbit}}
-		for _, what := range []string{"up", "down", "lost"} {
-			n.line("  counter %s { }", BandwidthCounter(b.Name, what))
+		account := "original"
+		if b.Receiver {
+			// After a translation, answers come from the real address.
+			dirs[0].ct, dirs[1].ct, account = "reply", "original", "reply"
 		}
-		for _, d := range dirs {
-			if d.mbit == nil {
-				continue
+		// Both sides share what follows.
+		if !written[b.Name] {
+			written[b.Name] = true
+			for _, what := range []string{"up", "down", "lost"} {
+				n.line("  counter %s { }", BandwidthCounter(b.Name, what))
 			}
-			if each {
-				n.line("  set bandwidth_%s.%s4 { type ipv4_addr; flags dynamic,timeout; timeout 1m; size 65535; }", b.Name, d.name)
-				n.line("  set bandwidth_%s.%s6 { type ipv6_addr; flags dynamic,timeout; timeout 1m; size 65535; }", b.Name, d.name)
-			} else {
-				n.line("  limit bandwidth_%s.%s { %s; }", b.Name, d.name, over(*d.mbit))
+			for _, d := range dirs {
+				if d.mbit == nil {
+					continue
+				}
+				if each {
+					n.line("  set bandwidth_%s.%s4 { type ipv4_addr; flags dynamic,timeout; timeout 1m; size 65535; }", b.Name, d.name)
+					n.line("  set bandwidth_%s.%s6 { type ipv6_addr; flags dynamic,timeout; timeout 1m; size 65535; }", b.Name, d.name)
+				} else {
+					n.line("  limit bandwidth_%s.%s { %s; }", b.Name, d.name, over(*d.mbit))
+				}
 			}
 		}
-		n.line("  chain bandwidth_%s {", b.Name)
+		n.line("  chain %s {", bandwidthChain(b))
 		lost := BandwidthCounter(b.Name, "lost")
 		for _, d := range dirs {
 			switch {
 			case d.mbit == nil:
 			case each:
-				// The one who opened the connection has the account, for both directions.
-				n.line("    ct direction %s update @bandwidth_%s.%s4 { ct original ip saddr limit %s } counter name %s drop", d.ct, b.Name, d.name, over(*d.mbit), lost)
-				n.line("    ct direction %s update @bandwidth_%s.%s6 { ct original ip6 saddr limit %s } counter name %s drop", d.ct, b.Name, d.name, over(*d.mbit), lost)
+				// One side of the connection has the account, for both directions.
+				n.line("    ct direction %s update @bandwidth_%s.%s4 { ct %s ip saddr limit %s } counter name %s drop", d.ct, b.Name, d.name, account, over(*d.mbit), lost)
+				n.line("    ct direction %s update @bandwidth_%s.%s6 { ct %s ip6 saddr limit %s } counter name %s drop", d.ct, b.Name, d.name, account, over(*d.mbit), lost)
 			default:
 				n.line(`    ct direction %s limit name "bandwidth_%s.%s" counter name %s drop`, d.ct, b.Name, d.name, lost)
 			}
@@ -195,7 +227,7 @@ func PrioritizedBandwidths(c model.Config) []BandwidthPriority {
 	var out []BandwidthPriority
 	for _, b := range model.UsedBandwidths(c) {
 		if b.Priority != nil && priorityClasses[*b.Priority] != "" {
-			out = append(out, BandwidthPriority{model.BandwidthMark(c, b.Name), priorityClasses[*b.Priority]})
+			out = append(out, BandwidthPriority{b.Mark, priorityClasses[*b.Priority]})
 		}
 	}
 	return out

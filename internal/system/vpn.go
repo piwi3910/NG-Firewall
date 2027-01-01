@@ -75,10 +75,15 @@ func (s *System) applyIPsec(ctx context.Context, r render.Rendered, ch changes) 
 	if err := vpn.Disconnect(limit, s.vici(), connections, drop); err != nil {
 		return err
 	}
+	_, err := run(ctx, "", "swanctl", s.loadIPsec()...)
+	return err
+}
+
+// loadIPsec are the arguments with which swanctl loads all connections.
+func (s *System) loadIPsec() []string {
 	args := []string{"--load-all", "--noprompt", "--uri", "unix://" + s.vici()}
 	if s.Root != "" {
 		args = append(args, "--file", s.Root+render.SwanctlDir+"/swanctl.conf")
 	}
-	_, err := run(ctx, "", "swanctl", args...)
-	return err
+	return args
 }

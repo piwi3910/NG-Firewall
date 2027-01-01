@@ -132,7 +132,8 @@ type Manager struct {
 	// apply is held while the list goes to the kernel, so that an older one
 	// cannot come last.
 	apply sync.Mutex
-	held  map[string]Device // what the kernel has
+	held  map[string]Device       // what the kernel has
+	ended map[string][]netip.Addr // addresses of devices whose connections were ended
 	sent  string
 }
 
@@ -141,7 +142,7 @@ func New(dir string) *Manager {
 	m := &Manager{
 		Leads: func() bool { return true },
 		file:  filepath.Join(dir, "quarantine.json"), wake: make(chan struct{}, 1), findings: make(chan Finding, 256),
-		state: State{}, seen: map[string][]netip.Addr{}, told: map[string]time.Time{}, alerts: map[string]*alerts{}, held: map[string]Device{},
+		state: State{}, seen: map[string][]netip.Addr{}, told: map[string]time.Time{}, alerts: map[string]*alerts{}, held: map[string]Device{}, ended: map[string][]netip.Addr{},
 	}
 	s := State{}
 	if err := store.ReadJSON(m.file, &s); err == nil && s != nil {
@@ -283,11 +284,19 @@ func (m *Manager) refresh(ctx context.Context) error {
 	sent := fmt.Sprint(list)
 	var cut []netip.Addr
 	var senders []netip.Prefix
+	ended := map[string][]netip.Addr{}
 	for id, d := range now {
 		if _, was := m.held[id]; !was && d.Blocked.IsValid() {
 			senders = append(senders, d.Blocked)
-		} else if !was {
-			cut = append(cut, m.addresses(d)...)
+		} else if !d.Blocked.IsValid() {
+			// Also an address that the device got, or showed, later.
+			as := slices.Clone(m.addresses(d))
+			for _, a := range as {
+				if !slices.Contains(m.ended[id], a) {
+					cut = append(cut, a)
+				}
+			}
+			ended[id] = as
 		}
 	}
 	m.mu.Unlock()
@@ -302,7 +311,7 @@ func (m *Manager) refresh(ctx context.Context) error {
 			events.Publish("quarantine-over", id, m.name(d)+" is no longer in quarantine")
 		}
 	}
-	m.held = now
+	m.held, m.ended = now, ended
 	m.mu.Lock()
 	maps.DeleteFunc(m.seen, func(id string, _ []netip.Addr) bool { _, ok := m.state[id]; return !ok })
 	m.mu.Unlock()

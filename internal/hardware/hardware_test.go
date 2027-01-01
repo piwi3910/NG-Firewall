@@ -11,6 +11,8 @@ import (
 	"testing"
 	"time"
 
+	"golang.org/x/sys/unix"
+
 	"github.com/piwi3910/NG-Firewall/internal/api"
 )
 
@@ -324,5 +326,67 @@ func TestNoFans(t *testing.T) {
 	x.put(map[string]string{"sys/devices/cpu/hwmon/fan1_input": "900\n"})
 	if h := look(); h.NoFans != nil || len(h.Fans) != 1 {
 		t.Error("there is a fan")
+	}
+}
+
+func TestPortKind(t *testing.T) {
+	const other, none = 0xff, 0xef
+	for name, c := range map[string]struct {
+		model  string
+		file   string
+		module bool
+		socket *socket
+		want   api.PortKind
+	}{
+		"copper card":                  {model: "Ethernet Controller I226-V", socket: &socket{port: 0, copper: true}, want: api.PortKindCopper},
+		"chip on a board":              {socket: &socket{port: 2, copper: true}, want: api.PortKindCopper},
+		"empty X710":                   {model: "Ethernet Controller X710 for 10GbE SFP+", socket: &socket{port: other}, want: api.PortKindSfp},
+		"X710 with a copper module":    {model: "Ethernet Controller X710 for 10GbE SFP+", socket: &socket{port: 0, copper: true}, want: api.PortKindSfp},
+		"X710 for copper, no link":     {model: "Ethernet Controller X710 for 10GBASE-T", socket: &socket{port: other}, want: api.PortKindCopper},
+		"card for both, this is fiber": {model: "Adapter with 2x SFP+ and 2x 1000BASE-T", socket: &socket{port: 3, fiber: true}, want: api.PortKindSfp},
+		"unknown card with a module":   {module: true, socket: &socket{port: 0, copper: true}, want: api.PortKindSfp},
+		"unknown card, empty":          {socket: &socket{port: none, fiber: true}, want: api.PortKindSfp},
+		"cable with fixed ends":        {socket: &socket{port: 5}, want: api.PortKindSfp},
+		"virtual":                      {socket: &socket{port: other}},
+		"no answer":                    {},
+		"wifi":                         {file: "phy80211/name", want: api.PortKindWifi},
+		"modem":                        {file: "uevent", want: api.PortKindMobile},
+	} {
+		t.Run(name, func(t *testing.T) {
+			x := machine{t, t.TempDir()}
+			dir := "sys/class/net/x0/"
+			x.put(map[string]string{dir + "address": "02:00:00:00:00:01\n"})
+			if c.file != "" {
+				x.put(map[string]string{dir + c.file: "DEVTYPE=wwan\n"})
+			}
+			m := New(false)
+			m.root = x.root
+			m.socket = func(string) (socket, error) {
+				if c.socket == nil {
+					return socket{}, errors.New("none")
+				}
+				return *c.socket, nil
+			}
+			p := api.HardwarePort{Name: "x0", Model: some(c.model)}
+			if c.module {
+				p.Module = &api.HardwarePortModule{}
+			}
+			got := m.kind(&p, x.root+"/"+dir)
+			if c.want == "" && got != nil || c.want != "" && (got == nil || *got != c.want) {
+				t.Errorf("got %v, want %q", got, c.want)
+			}
+		})
+	}
+}
+
+// The kernel answers the question in two steps, which a wrong layout would break.
+func TestReadSocket(t *testing.T) {
+	if _, err := readSocket("lo"); err != nil && !errors.Is(err, unix.EOPNOTSUPP) {
+		t.Error(err)
+	}
+	for _, dir := range New(false).glob("sys/class/net/*/device") {
+		name := filepath.Base(filepath.Dir(dir))
+		s, err := readSocket(name)
+		t.Logf("%s: %+v %v", name, s, err)
 	}
 }

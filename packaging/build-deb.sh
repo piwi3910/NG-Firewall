@@ -8,7 +8,7 @@ cd "$(dirname "$0")/.."
 root=$(mktemp -d)
 trap 'rm -rf "$root"' EXIT
 chmod 755 "$root"
-for cmd in ngfwd ngfw ngfw-bastion ngfw-apps ngfw-update ngfw-login; do
+for cmd in ngfwd ngfw ngfw-bastion ngfw-apps ngfw-update ngfw-login ngfw-watchdog; do
 	case $cmd in
 	ngfwd) dir=usr/sbin ;;
 	ngfw) dir=usr/bin ;;
@@ -24,6 +24,7 @@ for cmd in ngfwd ngfw ngfw-bastion ngfw-apps ngfw-update ngfw-login; do
 done
 CGO_ENABLED=0 GOOS=linux GOARCH=$arch go build -trimpath -buildvcs=false -ldflags "-s -w" -o "$root/usr/lib/ngfw/ngfw-decrypt" ./cmd/ngfw-decrypt
 CGO_ENABLED=0 GOOS=linux GOARCH=$arch go build -trimpath -buildvcs=false -ldflags "-s -w" -o "$root/usr/lib/ngfw/ngfw-accelerate" ./cmd/ngfw-accelerate
+CGO_ENABLED=0 GOOS=linux GOARCH=$arch go build -trimpath -buildvcs=false -ldflags "-s -w" -o "$root/usr/lib/ngfw/ngfw-forward" ./cmd/ngfw-forward
 CGO_ENABLED=0 GOOS=linux GOARCH=$arch go build -trimpath -buildvcs=false -ldflags "-s -w" -o "$root/usr/lib/ngfw/ngfw-webfirewall" ./cmd/ngfw-webfirewall
 CGO_ENABLED=0 GOOS=linux GOARCH=$arch go build -trimpath -buildvcs=false -ldflags "-s -w" -o "$root/usr/lib/ngfw/ngfw-ai-gateway" ./cmd/ngfw-ai-gateway
 CGO_ENABLED=0 GOOS=linux GOARCH=$arch go build -trimpath -buildvcs=false -ldflags "-s -w" -o "$root/usr/lib/ngfw/ngfw-wifi" ./cmd/ngfw-wifi

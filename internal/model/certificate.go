@@ -150,7 +150,7 @@ func PairPEM(c *tls.Certificate) ([]byte, error) {
 // CertificateNames lists the domain names of a certificate. An uploaded one has
 // them inside.
 func CertificateNames(x api.Certificate) []string {
-	if x.Challenge != "upload" {
+	if x.Challenge != FromUpload && (x.Challenge != FromRequest || Str(x.Chain) == "") {
 		return x.Domains
 	}
 	if c, err := Pair(Str(x.Chain), Str(x.Key)); err == nil {
@@ -161,8 +161,12 @@ func CertificateNames(x api.Certificate) []string {
 
 // LeafNames lists the domain names in a certificate.
 func LeafNames(c *x509.Certificate) []string {
-	if len(c.DNSNames) == 0 && HostName(c.Subject.CommonName) {
+	out := slices.Clone(c.DNSNames)
+	for _, ip := range c.IPAddresses {
+		out = append(out, ip.String())
+	}
+	if len(out) == 0 && HostName(c.Subject.CommonName) {
 		return []string{c.Subject.CommonName}
 	}
-	return c.DNSNames
+	return out
 }

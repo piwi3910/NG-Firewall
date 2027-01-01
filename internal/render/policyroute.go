@@ -34,7 +34,7 @@ const (
 
 // path is one way out that policy routes use.
 type path struct {
-	id     int // 1 to 127
+	id     int // 1 to 126
 	iface  string
 	gw     netip.Addr // not valid for an interface that needs no gateway
 	dhcp   bool       // the IPv4 gateway comes from the provider
@@ -91,13 +91,14 @@ func paths(c model.Config) []path {
 		out = append(out, p)
 	}
 	slices.SortFunc(out, func(a, b path) int { return strings.Compare(a.key(), b.key()) })
-	used := map[int]bool{}
+	const numbers = model.MaxPaths + 1
+	used := map[int]bool{numbers: true} // see forward.Mark
 	for i := range out[:min(len(out), model.MaxPaths)] {
 		h := fnv.New32a()
 		_, _ = h.Write([]byte(out[i].key()))
-		id := int(h.Sum32()%model.MaxPaths) + 1
+		id := int(h.Sum32()%numbers) + 1
 		for used[id] {
-			id = id%model.MaxPaths + 1
+			id = id%numbers + 1
 		}
 		used[id] = true
 		out[i].id = id

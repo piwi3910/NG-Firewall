@@ -127,10 +127,11 @@ export const status = {
     ],
     drives: [{ name: "nvme0n1", kind: "nvme", model: "Example SSD 256GB", serial: "EX256-0001", firmware: "2B1Q", size: 256060514304, readBytesPerSecond: 0, writeBytesPerSecond: 81920, busyPercent: 0.4, health: "good", reasons: [], celsius: 43.9, wearPercent: 3, sparePercent: 100, hours: 4210, starts: 18, writtenBytes: 6.4e12, errors: 0, checked: ago(12) }],
     ports: [
-      { name: "eth0", mac: "02:00:00:00:00:01", up: true, megabits: 1000, halfDuplex: false, vendor: "Intel", model: "Ethernet Controller I226-V", driver: "igc", firmware: "2017:888d", slot: "5.0 GT/s x1", slotMax: "5.0 GT/s x1", queues: 4, receiveBitsPerSecond: 186e6, sendBitsPerSecond: 14e6, receivePacketsPerSecond: 16900, sendPacketsPerSecond: 8200, received: 612e6, sent: 301e6, damaged: 0, missed: 0, dropped: 214, linkLosses: 1 },
-      { name: "eth1", mac: "02:00:00:00:00:02", up: true, megabits: 1000, halfDuplex: false, vendor: "Intel", model: "Ethernet Controller I226-V", driver: "igc", firmware: "2017:888d", slot: "5.0 GT/s x1", slotMax: "5.0 GT/s x1", queues: 4, receiveBitsPerSecond: 14e6, sendBitsPerSecond: 186e6, receivePacketsPerSecond: 8300, sendPacketsPerSecond: 17000, received: 309e6, sent: 618e6, damaged: 3, missed: 0, dropped: 1822, linkLosses: 2 },
-      { name: "eth2", mac: "02:00:00:00:00:03", up: false, vendor: "Intel", model: "Ethernet Controller I226-V", driver: "igc", firmware: "2017:888d", slot: "5.0 GT/s x1", slotMax: "5.0 GT/s x1", queues: 4, receiveBitsPerSecond: 0, sendBitsPerSecond: 0, receivePacketsPerSecond: 0, sendPacketsPerSecond: 0, received: 0, sent: 0, damaged: 0, missed: 0, dropped: 0, linkLosses: 0 },
-      { name: "eth3", mac: "02:00:00:00:00:04", up: true, megabits: 10000, halfDuplex: false, vendor: "Intel", model: "Ethernet Controller X710 for 10GbE SFP+", driver: "i40e", firmware: "9.20", slot: "8.0 GT/s x4", slotMax: "8.0 GT/s x8", queues: 4, receiveBitsPerSecond: 2.1e6, sendBitsPerSecond: 1.4e6, receivePacketsPerSecond: 410, sendPacketsPerSecond: 380, received: 18e6, sent: 17e6, damaged: 0, missed: 0, dropped: 12, linkLosses: 0, module: { vendor: "Example Optics", part: "SFP-10G-SR", serial: "EO7731", celsius: 46.2, volts: 3.29, receiveDbm: -2.8, sendDbm: -2.3, receiveLowDbm: -13.9 } },
+      { name: "eth0", mac: "02:00:00:00:00:01", up: true, kind: "copper", megabits: 1000, halfDuplex: false, vendor: "Intel", model: "Ethernet Controller I226-V", driver: "igc", firmware: "2017:888d", slot: "5.0 GT/s x1", slotMax: "5.0 GT/s x1", queues: 4, receiveBitsPerSecond: 186e6, sendBitsPerSecond: 14e6, receivePacketsPerSecond: 16900, sendPacketsPerSecond: 8200, received: 612e6, sent: 301e6, damaged: 0, missed: 0, dropped: 214, linkLosses: 1 },
+      { name: "eth1", mac: "02:00:00:00:00:02", up: true, kind: "copper", megabits: 1000, halfDuplex: false, vendor: "Intel", model: "Ethernet Controller I226-V", driver: "igc", firmware: "2017:888d", slot: "5.0 GT/s x1", slotMax: "5.0 GT/s x1", queues: 4, receiveBitsPerSecond: 14e6, sendBitsPerSecond: 186e6, receivePacketsPerSecond: 8300, sendPacketsPerSecond: 17000, received: 309e6, sent: 618e6, damaged: 3, missed: 0, dropped: 1822, linkLosses: 2 },
+      { name: "eth2", mac: "02:00:00:00:00:03", up: false, kind: "copper", vendor: "Intel", model: "Ethernet Controller I226-V", driver: "igc", firmware: "2017:888d", slot: "5.0 GT/s x1", slotMax: "5.0 GT/s x1", queues: 4, receiveBitsPerSecond: 0, sendBitsPerSecond: 0, receivePacketsPerSecond: 0, sendPacketsPerSecond: 0, received: 0, sent: 0, damaged: 0, missed: 0, dropped: 0, linkLosses: 0 },
+      { name: "eth3", mac: "02:00:00:00:00:04", up: true, kind: "sfp", megabits: 10000, halfDuplex: false, vendor: "Intel", model: "Ethernet Controller X710 for 10GbE SFP+", driver: "i40e", firmware: "9.20", slot: "8.0 GT/s x4", slotMax: "8.0 GT/s x8", queues: 4, receiveBitsPerSecond: 2.1e6, sendBitsPerSecond: 1.4e6, receivePacketsPerSecond: 410, sendPacketsPerSecond: 380, received: 18e6, sent: 17e6, damaged: 0, missed: 0, dropped: 12, linkLosses: 0, module: { vendor: "Example Optics", part: "SFP-10G-SR", serial: "EO7731", celsius: 46.2, volts: 3.29, receiveDbm: -2.8, sendDbm: -2.3, receiveLowDbm: -13.9 } },
+      { name: "wlan0", mac: "02:00:00:00:00:05", up: true, kind: "wifi", vendor: "MediaTek", model: "MT7922 802.11ax PCI Express Wireless Network Adapter", driver: "mt7921e", slot: "5.0 GT/s x1", slotMax: "5.0 GT/s x1", queues: 1, receiveBitsPerSecond: 3.2e6, sendBitsPerSecond: 9.8e6, receivePacketsPerSecond: 620, sendPacketsPerSecond: 1100, received: 8e6, sent: 14e6, damaged: 0, missed: 0, dropped: 31, linkLosses: 1 },
     ],
     processes: [
       { name: "ngfwd", count: 1, percent: 2.1, memory: 188e6 },
@@ -177,9 +178,11 @@ export const status = {
     version: { version: 12, time: ago(2 * day), user: "admin", comment: "Guest network", current: true },
   }),
   "/status/interfaces": [
-    { name: "eth0", mac: "02:00:00:00:00:01", up: true, speedMbps: 1000, addresses: ["198.51.100.10/24"], rxBytes: 842e9, txBytes: 96e9 },
-    { name: "eth1", mac: "02:00:00:00:00:02", up: true, speedMbps: 1000, addresses: ["192.168.1.1/24", "2001:db8:10::1/64"], rxBytes: 98e9, txBytes: 851e9 },
-    { name: "eth2", mac: "02:00:00:00:00:03", up: false, addresses: [], rxBytes: 0, txBytes: 0 },
+    { name: "eth0", mac: "02:00:00:00:00:01", up: true, kind: "copper", speedMbps: 1000, addresses: ["198.51.100.10/24"], rxBytes: 842e9, txBytes: 96e9 },
+    { name: "eth1", mac: "02:00:00:00:00:02", up: true, kind: "copper", speedMbps: 1000, addresses: ["192.168.1.1/24", "2001:db8:10::1/64"], rxBytes: 98e9, txBytes: 851e9 },
+    { name: "eth2", mac: "02:00:00:00:00:03", up: false, kind: "copper", addresses: [], rxBytes: 0, txBytes: 0 },
+    { name: "eth3", mac: "02:00:00:00:00:04", up: true, kind: "sfp", speedMbps: 10000, addresses: [], rxBytes: 21e9, txBytes: 19e9 },
+    { name: "wlan0", mac: "02:00:00:00:00:05", up: true, kind: "wifi", addresses: [], rxBytes: 9e9, txBytes: 17e9 },
   ],
   "/status/wifi": [
     {
@@ -222,6 +225,12 @@ export const status = {
     { name: "home", domains: ["*.home.example.com"], state: "valid", issuer: "Let's Encrypt E7", expires: ago(-81 * day), next: ago(-51 * day) },
     { name: "shop", domains: ["shop.example.com"], state: "valid", issuer: "Let's Encrypt E7", expires: ago(-62 * day), next: ago(-32 * day) },
     { name: "photos", domains: ["photos.example.com"], state: "requesting", selfSigned: true },
+    { name: "firewall", domains: ["fw.home.arpa", "192.168.1.1"], state: "valid", issuer: "NG Firewall inside 4f09a2", expires: ago(-390 * day), next: ago(-258 * day) },
+    { name: "wifi", domains: ["wifi.home.arpa"], state: "valid", issuer: "NG Firewall inside 4f09a2", expires: ago(-390 * day), next: ago(-258 * day) },
+  ],
+  "/certificates/made": () => [
+    { use: "vpn-authority", name: "NG Firewall VPN", expires: ago(-3600 * day) },
+    { use: "vpn", name: "vpn.example.com", expires: ago(-365 * day) },
   ],
   "/status/leases": () => [
     { address: "192.168.1.120", mac: "02:00:00:00:00:20", hostname: "laptop", expires: ago(-600) },
@@ -366,6 +375,11 @@ export const status = {
   },
   "/status/web-firewall": { running: true, services: [{ name: "shop", mode: "detect", inspected: 18230, suspicious: 6, blocked: 0 }] },
   "/status/antivirus": () => ({ active: true, ready: true, version: "1.4.3", signatures: "27860", signaturesFrom: ago(400), scanned: 48210, found: 2, stopped: 2, skipped: 14, failed: 0 }),
+  "/status/proxy": () => ({
+    active: true, running: true, refused: 12, failed: 31,
+    protocols: [{ protocol: "http", port: 3128, open: 14, total: 8204 }, { protocol: "socks", port: 1080, open: 2, total: 96 }, { protocol: "ftp", port: 2121, open: 0, total: 7 }],
+    clients: [{ address: "192.168.1.21", open: 13, total: 7911, seen: ago(0) }, { address: "192.168.1.34", open: 3, total: 396, seen: ago(6) }],
+  }),
   "/status/visitors": () => [
     { user: "ann", source: "google", address: "198.51.100.24", since: ago(14), until: ago(14 - 12 * 60), servers: ["photos", "wiki"] },
     { user: "tom", address: "203.0.113.90", since: ago(190), until: ago(190 - 12 * 60), servers: ["wiki"] },
@@ -445,6 +459,14 @@ export const more = {
   "/status/address-plan": () => ({
     subnets: [["home", "192.168.1.0/24", 254, 61], ["guest", "192.168.20.0/24", 254, 18], ["cameras", "192.168.30.0/28", 14, 12], ["servers", "192.168.40.0/26", 62, 9]].map(([name, prefix, total, used]) => ({ name, prefix, depth: 0, firewalls: [], available: true, total, used, usedPercent: Math.round((used / total) * 100), uses: [] })),
     warnings: [],
+  }),
+  "/status/watchdog": () => ({
+    hang: { state: "active", device: "SP5100 TCO timer", hardware: true },
+    restarts: 0,
+    rules: [
+      { name: "line", state: "good", since: ago(300), attempts: 1, lastAction: "restart the interface dsl", lastActionAt: ago(302) },
+      { name: "home-assistant", state: "good", since: ago(9000), attempts: 0 },
+    ],
   }),
   "/status/monitors": () => [
     { name: "internet", up: true, tested: true, since: ago(6 * day), lastTest: ago(0), milliseconds: 6.2 },
