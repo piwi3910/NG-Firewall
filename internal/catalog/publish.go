@@ -163,7 +163,8 @@ func unpublish(c *model.Config, name string) {
 	if c.Dns.Hosts = &hosts; len(hosts) == 0 {
 		c.Dns.Hosts = nil
 	}
-	if slices.ContainsFunc(c.Policies, func(p api.Policy) bool { return p.SendTo != nil && model.Str(p.SendTo.Pool) == name }) {
+	if slices.ContainsFunc(c.Policies, func(p api.Policy) bool { return p.SendTo != nil && model.Str(p.SendTo.Pool) == name }) ||
+		slices.ContainsFunc(model.List(c.ReverseProxies), func(r api.ReverseProxy) bool { return r.Pool == name }) {
 		return // somebody uses the servers for something else
 	}
 	pools := slices.DeleteFunc(slices.Clone(model.List(c.ServerPools)), func(x api.ServerPool) bool { return x.Name == name })

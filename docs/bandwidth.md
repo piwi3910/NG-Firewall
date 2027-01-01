@@ -19,8 +19,8 @@ download program on the NAS marks with `cs1`, and lets everything else go first:
 
     1. **Traffic and logs › Speedtest**, part **Short delays on a full line**: **Add connection** and enter both speeds.
     2. **Policies and objects › Traffic shaping**: **Add bandwidth**.
-    3. **Policies and objects › Policies**: **Add policy** with the action **Log or adjust only**.
-    4. Below **Add**, choose **Bandwidth and priority** and **Only with a priority mark**.
+    3. **Policies and objects › Policies**: **Add policy** with the action **Continue**.
+    4. Below **Add**, choose **Traffic shaping** and **Match DSCP**.
     5. **Save to draft** puts it above the policies that allow or deny. Then **Review and commit**.
 
     ![A bandwidth for downloads](images/gui/bandwidth/shaping+downloads.png)
@@ -80,7 +80,7 @@ each guest 50 Mbit/s:
 
     1. **Policies and objects › Address objects**: **Add address object** of the type **Device**, and choose the tablet.
     2. **Policies and objects › Traffic shaping**: add a bandwidth. For one that many devices use, choose **Each address that opens connections**.
-    3. **Policies and objects › Policies**: add a policy with the action **Log or adjust only** for what the tablet opens.
+    3. **Policies and objects › Policies**: add a policy with the action **Continue** for what the tablet opens.
     4. Add a second one for what others open to the tablet, with **Whose speed it is** set to **Of the side it goes to**.
 
     ![What others open to the tablet](images/gui/bandwidth/policies+to-tablet.png)
@@ -117,7 +117,7 @@ bandwidth of a policy both counted, and now the first policy does.
   Nothing reserves a minimum speed.
 - **Fast path**: connections with a bandwidth do not use it, so they need more processor power.
 - **Not possible**: traffic to the firewall itself, and services that the firewall passes on to a
-  server pool, or opens with [SSL inspection](decryption.md) for your own servers. When an app is only recognised after SSL inspection, its connection has no bandwidth.
+  load balancer, or opens with [SSL inspection](decryption.md) for your own servers. When an app is only recognised after SSL inspection, its connection has no bandwidth.
 - There can be 30 bandwidths. One for both senders and receivers counts twice.
 
 `show bandwidths` tells how much went through and was dropped. `show connections` names the bandwidth of a

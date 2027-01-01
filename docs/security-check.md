@@ -62,7 +62,7 @@ internet. The check never proposes to close the last way to the web interface an
 | Can be one | Two policies next to each other differ in one thing only |
 | Matches nobody | Its address object should fill by itself, but is empty |
 | Turned off | It is turned off for more than 30 days |
-| Objects that nothing uses | Address objects, services and server pools |
+| Objects that nothing uses | Address objects, services and load balancers |
 
 A policy that blocks never counts as unused, because it can be right without ever matching. What is used once a
 year, such as the way in for an auditor, looks unused. Accept that with a reason.

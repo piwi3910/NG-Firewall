@@ -4,6 +4,17 @@ What is new in each version, newest first. A firewall shows this after an update
 Before a release, `packaging/changelog.py VERSION` adds its part; make the text better by hand. The build adds
 what is missing.
 
+## [0.2.15](https://github.com/piwi3910/NG-Firewall/releases/tag/0.2.15), 2027-01-01
+
+The Kuvryn Guard logo is everywhere. Virtual machines, containers and pods have backups of their own, with times and places to keep them, under Apps and modules. The app catalogue says what is a container and what a virtual machine. A download for a virtual machine tries again by itself. On the command line, kvguard works beside ngfw.
+
+- Type kvguard on the command line, ngfw goes on working ([#188](https://github.com/piwi3910/NG-Firewall/pull/188))
+- Back up virtual machines, containers and pods with Velero ([#189](https://github.com/piwi3910/NG-Firewall/pull/189))
+- Test that the sign-in page asks only for what needs no sign-in ([#191](https://github.com/piwi3910/NG-Firewall/pull/191))
+- Docs: new front page for enterprise, homelab and home ([#192](https://github.com/piwi3910/NG-Firewall/pull/192))
+- Tell virtual machines from containers in the app catalogue, and retry their downloads ([#194](https://github.com/piwi3910/NG-Firewall/pull/194))
+- Show the real Kuvryn Guard logo everywhere ([#195](https://github.com/piwi3910/NG-Firewall/pull/195))
+
 ## [0.2.14](https://github.com/piwi3910/NG-Firewall/releases/tag/0.2.14), 2027-01-01
 
 The sign-in page keeps what you type. It could start over again and again before, with empty fields. The log shows what every service did, such as DHCP and VPN. The firewall can follow a PTP server and be one, with time stamps in the network card where it can. The proxy passes on the answer of a server that closes early.

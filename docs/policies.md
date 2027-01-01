@@ -275,22 +275,22 @@ What else a policy can do:
 
 | Part | What it does | See |
 | --- | --- | --- |
-| `send-to` | Sends the traffic to a server inside, or to a pool of them | [Published services](published-services.md), [Port forwards](home-network.md#port-forwards) |
+| `send-to` | Port forward: passes the traffic on to one server inside. Load balancer: shares it among several, also as a reverse proxy | [Published services](published-services.md), [Port forwards](home-network.md#port-forwards) |
 | `web-firewall` | Looks for attacks in requests to a website | [Web application firewall](web-firewall.md) |
 | `ips` | Looks for attacks in any traffic | [Intrusion prevention](intrusion-prevention.md) |
 | `antivirus` | Scans downloads for malware | [Malware scanning](malware-scanning.md) |
 | `web-filter` | Chooses which websites it allows | [Web filter](web-filter.md) |
 | `tls` | Checks certificates, or opens encrypted connections for that | [SSL inspection](decryption.md) |
 | `ai` | Takes requests to AI services to the AI gateway | [AI gateway](ai-gateway.md#programs-that-you-dont-set-up) |
-| `company-accounts` | Lets only accounts of your company in | [Company accounts](company-accounts.md) |
-| `way-out` | Chooses the line, router or tunnel | [Routing](routing.md), [SD-WAN](sd-wan.md) |
-| `sender` | Changes the address that the other side sees | [Below](#the-sender-that-others-see) |
-| `guard` | Limits each sender, against floods and scans | [Floods and port scans](limits.md) |
-| `during` | Holds only at some times | [Below](#policies-with-hours) |
+| `company-accounts` | Tenant restrictions: lets only accounts of your company in | [Tenant restrictions](company-accounts.md) |
+| `way-out` | Policy routing: chooses the line, router or tunnel | [Routing](routing.md), [SD-WAN](sd-wan.md) |
+| `sender` | Source NAT: changes the address that the other side sees | [Below](#source-nat) |
+| `guard` | DoS protection: limits each source, against floods and scans | [Floods and port scans](limits.md) |
+| `during` | Schedule: holds only at some times | [Below](#policies-with-hours) |
 | `user` | Only for some users | [Users and sign-in](users.md) |
 | `app` | Only for some apps, on any port | [Apps](apps.md) |
 | `tag`, `set-tag` | Reads or sets a mark | [Traffic and route tags](tags.md) |
-| `dscp`, `bandwidth` | Reads the priority mark of packets, limits the speed or gives priority | [Bandwidth and priority](bandwidth.md) |
+| `dscp`, `bandwidth` | Matches DSCP, the priority mark of packets. Traffic shaping limits the speed or gives priority | [Bandwidth and priority](bandwidth.md) |
 
 To see what would happen to a connection, ask. Nothing is sent:
 
@@ -314,7 +314,7 @@ entries:
 
 === "Web interface"
 
-    **Policies and objects › Policies**: **Add policy** with **Log or adjust only**, and a word of your own as **Keyword in the log**.
+    **Policies and objects › Policies**: **Add policy** with **Continue**, and a word of your own as **Keyword in the log**.
     Then a click on the word in the list opens the log with these entries.
 
     ![A policy that only logs](images/gui/policies/policies+find-printer.png)
@@ -341,7 +341,7 @@ everything else only after lessons and on weekends:
 
     1. **Policies and objects › Time ranges**: **Add time range** `free-time` with one period for the afternoons and one for the weekend.
     2. **Policies and objects › Policies**: **Add policy** for the sites that are always allowed.
-    3. Below it, **Add policy** for everything else, and add the part **Only at certain times**.
+    3. Below it, **Add policy** for everything else, and add the part **Schedule**.
 
     ![After school and on weekends](images/gui/policies/time-ranges+free-time.png)
 
@@ -375,7 +375,7 @@ policies below:
 === "Web interface"
 
     1. **Policies and objects › Rule sets**: **Add rule set**, then add its policies. Leave the zones empty, so they are those of the place where the set is applied.
-    2. **Policies and objects › Policies**: **Add policy** with **Apply a rule set** in each group that needs it. The arrow in front shows the rules inside.
+    2. **Policies and objects › Policies**: **Add policy** with **Jump to rule set** in each group that needs it. The arrow in front shows the rules inside.
 
     ![A rule set](images/gui/policies/rule-sets.png)
 
@@ -392,22 +392,22 @@ policies below:
 - A change of the set counts everywhere at once. Its page lists where it is applied, so look there first.
 - The policy that applies it can narrow it, for example with `source` or `during`.
 - Each place counts its own matches, as `guest-dns.others`.
-- A rule set cannot apply another one, and its rules cannot choose servers, the way out or the sender.
+- A rule set cannot apply another one, and its rules cannot have a port forward, a load balancer, policy routing or source NAT.
 
-## The sender that others see
+## Source NAT
 
 A new firewall shares its internet address among all devices. That is a **standard**: it says what usually
-happens between two zones, so that not every policy has to say it. A standard can choose the sender, the way out and
+happens between two zones, so that not every policy has to say it. A standard can choose source NAT, policy routing and
 the intrusion prevention. A policy that says something else comes first.
 
 === "Web interface"
 
-    **Policies and objects › Policies**, part **Standards between zones**. The view **Address translation** shows
-    everything that changes addresses, without the other policies. For one exception, add the part **Change the sender** to a policy.
+    **Policies and objects › Policies**, part **Standards between zones**. The view **NAT** shows
+    everything that changes addresses, without the other policies. For one exception, add the part **Source NAT** to a policy.
 
     ![The standards](images/gui/policies/policies~standards-between-zones.png)
 
-    ![All address translation in one view](images/gui/policies/policies.addresses.png)
+    ![All NAT in one view](images/gui/policies/policies.addresses.png)
 
 === "Command line"
 
@@ -432,7 +432,7 @@ same network, or when IPv6 addresses inside should stay the same with every prov
 
 === "Web interface"
 
-    **Policies and objects › Policies**, view **Address translation**: **Add translation** under **Network translation**.
+    **Policies and objects › Policies**, view **NAT**: **Add translation** under **Network translation**.
 
     ![A network that others see under other addresses](images/gui/policies/policies.addresses+partner-net.png)
 
@@ -448,7 +448,7 @@ still decide who may connect.
 ## Coming from an earlier version
 
 Source NAT, port forwards, policy routes and published services had lists of their own. The update turns
-them into policies, standards and [server pools](published-services.md#several-servers) that do the same, in
+them into policies, standards and [load balancers](published-services.md#several-servers) that do the same, in
 the same order. The configuration file changes with the first commit after the update, and an
 earlier version cannot read the new file. If you [go back](updates.md), the configuration from before the update comes back too.
 

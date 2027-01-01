@@ -4,6 +4,7 @@
 # A firewall from that time asks for a package ngfw in an update, and calls two
 # programs in it. The packages of the modules keep dpkg from purging what the
 # former ones had. All of them are almost empty and bring the ones of now.
+# Not in the section oldlibs: apt then takes them away again in the same update.
 set -euo pipefail
 version=$1 arch=$2 dir=$3
 work=$(mktemp -d)
@@ -29,7 +30,7 @@ for name in "" -platform -ips -antivirus -dns-filter -ai-gateway -backup; do
 		Version: $version
 		Architecture: $arch
 		Maintainer: Kuvryn Guard <noreply@github.com>
-		Section: oldlibs
+		Section: net
 		Priority: optional
 		Depends: kvguard$name
 		Description: former name of kvguard$name

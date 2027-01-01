@@ -52,7 +52,7 @@ Work from the line inwards, at the machine or with SSH:
   Intrusion prevention.
 - With malware scanning, `show log malware`. Add the site under `antivirus except-host` when a file is stopped
   by mistake.
-- With DNS filtering, **DNS and web filtering › DNS activity** shows what the device asked for and what was blocked. Enter its
+- With DNS filtering, **Protection › DNS filtering › Activity** shows what the device asked for and what was blocked. Enter its
   address there.
 - With threat blocking, `show threats`. With decryption, `show decryption` lists what refuses it.
 
