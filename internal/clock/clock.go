@@ -19,6 +19,7 @@ import (
 	"github.com/piwi3910/NG-Firewall/internal/api"
 	"github.com/piwi3910/NG-Firewall/internal/events"
 	"github.com/piwi3910/NG-Firewall/internal/model"
+	"github.com/piwi3910/NG-Firewall/internal/ptp"
 	"github.com/piwi3910/NG-Firewall/internal/render"
 )
 
@@ -159,6 +160,26 @@ func (m *Manager) watch(ctx context.Context) {
 	}
 }
 
+// quality tells PTP servers how right the clock is.
+func quality(c model.Config, st api.TimeStatus) ptp.Clock {
+	q := ptp.Clock{At: time.Now()}
+	if !st.Synchronized || st.AccuracySeconds == nil {
+		return q
+	}
+	q.Accuracy, q.Source = *st.AccuracySeconds, ptp.Other
+	for _, s := range model.TimeSources(c) {
+		if s.Name == model.Str(st.Source) {
+			switch s.Type {
+			case api.TimeSourceTypeGps, api.TimeSourceTypePulse:
+				q.Source = ptp.Receiver
+			case api.TimeSourceTypePtp:
+				q.Source = ptp.Ptp
+			}
+		}
+	}
+	return q
+}
+
 // look finds out whether the clock follows a source. That chrony itself stopped
 // is noticed elsewhere.
 func (m *Manager) look(ctx context.Context) {
@@ -168,6 +189,7 @@ func (m *Manager) look(ctx context.Context) {
 	}
 	m.mu.Lock()
 	m.synced = st.Synchronized
+	c := m.c
 	said := ""
 	switch now := time.Now(); {
 	case m.synced:
@@ -179,6 +201,9 @@ func (m *Manager) look(ctx context.Context) {
 		m.bad, said = true, "time-down"
 	}
 	m.mu.Unlock()
+	if len(model.PtpServers(c)) > 0 {
+		ptp.Tell(quality(c, st))
+	}
 	switch said {
 	case "time-up":
 		m.publish(said, "clock", "The clock follows a time source again")

@@ -281,6 +281,17 @@ const special = {
     await page.waitForTimeout(150);
     await page.screenshot({ path: file });
   },
+  /** What the services say, with the menu to choose one. */
+  async _services(file) {
+    await open("log?kind=service");
+    await page.setViewportSize({ width: 1440, height: 620 });
+    await page.getByText("ann-phone is connected").waitFor();
+    await page.getByText("All services", { exact: true }).first().click();
+    await page.getByRole("combobox", { name: "Search" }).fill("network");
+    await page.getByText("1,840").waitFor();
+    await page.waitForTimeout(150);
+    await page.screenshot({ path: file });
+  },
   /** Two groups of filters in the log, and the values of one. */
   async _filters(file) {
     await open("log?search=user%3Aben+app%3Ayoutube+or+action%3Adeny%2Creject");

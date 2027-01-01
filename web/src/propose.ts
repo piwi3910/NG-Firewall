@@ -226,7 +226,7 @@ const makers: Record<string, (i: Item, c: Config) => string> = {
     const device = mac && c.devices?.find((d) => d.macs?.some((m) => m.toLowerCase().replaceAll("-", ":") === mac))?.name;
     return i.use === "dhcp" || i.use === "reserved" ? join([i.use, i.address || i.subnet]) : word(device) || (i.address ? place(some(i.address), c) : "");
   },
-  timeSources: (i, c) => (["server", "pool"].includes(some(i.type)) ? server(i.address, c) : word(i.type)),
+  timeSources: (i, c) => (["server", "pool"].includes(some(i.type)) ? server(i.address, c) : i.type === "ptp" ? join(["ptp", i.interface]) : word(i.type)),
   bandwidths: (i) => join([i.downloadMbit && `down-${some(i.downloadMbit)}`, i.uploadMbit && `up-${some(i.uploadMbit)}`, (i.downloadMbit || i.uploadMbit) && i.share === "each" && "each", i.priority && `${some(i.priority)}-priority`]),
   controllers: (i) => word(i.type),
   // The address of a channel can be a secret, so it stays out of the name.

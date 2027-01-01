@@ -13,8 +13,8 @@ import (
 	"github.com/piwi3910/NG-Firewall/internal/traffic"
 )
 
-func (s *Server) GetEvents(_ context.Context, r api.GetEventsRequestObject) (api.GetEventsResponseObject, error) {
-	q := query(r.Params.Kind, r.Params.Search, r.Params.Since, r.Params.Until)
+func (s *Server) GetEvents(ctx context.Context, r api.GetEventsRequestObject) (api.GetEventsResponseObject, error) {
+	q := query(ctx, r.Params.Kind, r.Params.Part, r.Params.Search, r.Params.Since, r.Params.Until)
 	q.Limit = 100
 	if r.Params.After != nil {
 		q.After = *r.Params.After
@@ -28,7 +28,7 @@ func (s *Server) GetEvents(_ context.Context, r api.GetEventsRequestObject) (api
 	if q.Sort = model.Str(r.Params.Sort); !traffic.Sorts(q.Sort) {
 		return nil, fail(http.StatusBadRequest, "The log cannot be sorted by %q", q.Sort)
 	}
-	return api.GetEvents200JSONResponse(s.events(q.Kind).Find(q)), nil
+	return api.GetEvents200JSONResponse(s.events(kindOf(r.Params.Kind)).Find(q)), nil
 }
 
 func kindOf(k *api.EventKind) api.EventKind {
@@ -41,6 +41,9 @@ func kindOf(k *api.EventKind) api.EventKind {
 // events chooses the log. The one with every connection is apart, so that it
 // does not push out what somebody wanted to have logged.
 func (s *Server) events(kind api.EventKind) *traffic.Log {
+	if kind == api.EventKindService {
+		return s.Traffic.Services
+	}
 	if kind != api.EventKindConnection {
 		return s.Traffic
 	}
@@ -50,10 +53,17 @@ func (s *Server) events(kind api.EventKind) *traffic.Log {
 	return &traffic.Log{}
 }
 
-func query(kind *api.EventKind, search *string, since, until *time.Time) traffic.Query {
+func query(ctx context.Context, kind *api.EventKind, part *api.LogPart, search *string, since, until *time.Time) traffic.Query {
 	q := traffic.Query{Search: model.Str(search)}
-	if kind != nil {
+	if kind != nil && *kind != api.EventKindService { // that log also has the system events
 		q.Kind = *kind
+	}
+	if part != nil {
+		q.Part = *part
+	}
+	// The same people as for the audit record, where these come from.
+	if from(ctx).Rights&model.Manage == 0 {
+		q.Hide = api.LogPartChanges
 	}
 	if since != nil {
 		q.Since = *since
@@ -64,12 +74,12 @@ func query(kind *api.EventKind, search *string, since, until *time.Time) traffic
 	return q
 }
 
-func (s *Server) GetEventSummary(_ context.Context, r api.GetEventSummaryRequestObject) (api.GetEventSummaryResponseObject, error) {
+func (s *Server) GetEventSummary(ctx context.Context, r api.GetEventSummaryRequestObject) (api.GetEventSummaryResponseObject, error) {
 	values, err := between("values", r.Params.Values, 1, 200, 8)
 	if err != nil {
 		return nil, err
 	}
-	return api.GetEventSummary200JSONResponse(s.events(kindOf(r.Params.Kind)).Summary(query(r.Params.Kind, r.Params.Search, r.Params.Since, r.Params.Until), values, time.Now())), nil
+	return api.GetEventSummary200JSONResponse(s.events(kindOf(r.Params.Kind)).Summary(query(ctx, r.Params.Kind, r.Params.Part, r.Params.Search, r.Params.Since, r.Params.Until), values, time.Now())), nil
 }
 
 func (s *Server) GetModules(context.Context, api.GetModulesRequestObject) (api.GetModulesResponseObject, error) {

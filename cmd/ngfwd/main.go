@@ -61,6 +61,7 @@ import (
 	"github.com/piwi3910/NG-Firewall/internal/review"
 	"github.com/piwi3910/NG-Firewall/internal/sdwan"
 	"github.com/piwi3910/NG-Firewall/internal/server"
+	"github.com/piwi3910/NG-Firewall/internal/servicelog"
 	"github.com/piwi3910/NG-Firewall/internal/store"
 	"github.com/piwi3910/NG-Firewall/internal/system"
 	"github.com/piwi3910/NG-Firewall/internal/telemetry"
@@ -347,7 +348,9 @@ func run(o options, sys *system.System, first func() model.Config) error {
 	isolated.Note = func(kind, name, text string) {
 		decisions.System(events.Event{Time: time.Now(), Kind: kind, Name: name, Text: text})
 	}
-	guest.Log = func(name, text string) { decisions.System(events.Event{Time: time.Now(), Name: name, Text: text}) }
+	guest.Log = func(name, text string) {
+		decisions.System(events.Event{Time: time.Now(), Kind: "guest", Name: name, Text: text})
+	}
 	s.Threats = threats.New(filepath.Join(o.state, "threats.json"), e.Objects())
 	defer s.Threats.Save()
 	decisions.Threat = s.Threats.Seen
@@ -411,6 +414,14 @@ func run(o options, sys *system.System, first func() model.Config) error {
 	})
 	if err != nil {
 		return err
+	}
+	said := servicelog.New(decisions, s.Audit())
+	said.Clean, said.Tell = helper.Cleaner, s.Alerts().Seen
+	s.VPN.Tell = said.VPN
+	if sys.Services {
+		go said.Run(ctx)
+	} else {
+		said.Start(nil)
 	}
 	events.Subscribe(decisions.System)
 	logStart(filepath.Join(o.state, "boot-id"), decisions.System)
