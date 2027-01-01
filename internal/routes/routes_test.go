@@ -93,27 +93,32 @@ func TestFRR(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	d, err := readKnown(strings.NewReader(string(b) + "{}\n"))
-	if err != nil {
-		t.Fatal(err)
-	}
-	var got []string
-	for _, r := range d.candidates {
-		got = append(got, fmt.Sprint(r.Destination, " ", r.Protocol, " ", r.Distance, "/", r.Metric, " ", state(r)))
-	}
-	slices.Sort(got)
-	if want := []string{"10.0.12.0/24 bgp 20/0 down", "10.0.12.0/24 ospf 110/10 candidate", "10.91.0.0/16 ospf 110/20 candidate", "10.92.0.0/16 bgp 20/0 candidate", "10.92.0.0/16 ospf 110/20 candidate"}; !slices.Equal(got, want) {
-		t.Error(got)
-	}
-	r := route("main", "10.91.0.0/16", "bgp", 20, true)
-	r.Used = true
-	if d.fill(&r); r.Distance != 20 || r.Metric != 0 || r.Age <= 0 {
-		t.Errorf("%+v", r)
-	}
-	r = route("main", "10.92.0.0/16", "static", 500, true)
-	r.Used = true
-	if d.fill(&r); r.Distance != -1 || r.Metric != 500 {
-		t.Errorf("a static route got what belongs to BGP: %+v", r)
+	// Version 10 puts the routes under the name of the VRF.
+	for version, answer := range map[string]string{"8": string(b) + "{}\n", "10": `{"default":` + string(b) + `,"red":{}}` + "\n{}\n"} {
+		t.Run(version, func(t *testing.T) {
+			d, err := readKnown(strings.NewReader(answer))
+			if err != nil {
+				t.Fatal(err)
+			}
+			var got []string
+			for _, r := range d.candidates {
+				got = append(got, fmt.Sprint(r.Destination, " ", r.Protocol, " ", r.Distance, "/", r.Metric, " ", state(r)))
+			}
+			slices.Sort(got)
+			if want := []string{"10.0.12.0/24 bgp 20/0 down", "10.0.12.0/24 ospf 110/10 candidate", "10.91.0.0/16 ospf 110/20 candidate", "10.92.0.0/16 bgp 20/0 candidate", "10.92.0.0/16 ospf 110/20 candidate"}; !slices.Equal(got, want) {
+				t.Error(got)
+			}
+			r := route("main", "10.91.0.0/16", "bgp", 20, true)
+			r.Used = true
+			if d.fill(&r); r.Distance != 20 || r.Metric != 0 || r.Age <= 0 {
+				t.Errorf("%+v", r)
+			}
+			r = route("main", "10.92.0.0/16", "static", 500, true)
+			r.Used = true
+			if d.fill(&r); r.Distance != -1 || r.Metric != 500 {
+				t.Errorf("a static route got what belongs to BGP: %+v", r)
+			}
+		})
 	}
 }
 

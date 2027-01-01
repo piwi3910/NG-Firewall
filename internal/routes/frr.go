@@ -84,40 +84,69 @@ type details struct {
 	candidates []Route
 }
 
-// readKnown reads the answers to one or several commands.
+// readKnown reads the answers to one or several commands. Asked for all VRFs,
+// newer versions of FRRouting put the routes of each under its name, and older
+// ones write one object after the other.
 func readKnown(in io.Reader) (details, error) {
 	d := details{installed: map[place]known{}}
 	dec := json.NewDecoder(in)
 	for {
-		var answer map[string][]known
+		var answer map[string]json.RawMessage
 		if err := dec.Decode(&answer); errors.Is(err, io.EOF) {
 			return d, nil
 		} else if err != nil {
 			return d, err
 		}
-		for to, ks := range answer {
-			p, err := netip.ParsePrefix(to)
-			if err != nil {
+		for name, b := range answer {
+			if b[0] != '{' {
+				if err := d.add(name, "", b); err != nil {
+					return d, err
+				}
 				continue
 			}
-			for _, k := range ks {
-				protocol := learned[k.Protocol]
-				if protocol == "" {
-					continue
+			var routes map[string]json.RawMessage
+			if err := json.Unmarshal(b, &routes); err != nil {
+				return d, err
+			}
+			for to, b := range routes {
+				if err := d.add(to, name, b); err != nil {
+					return d, err
 				}
-				if k.Installed && k.Selected {
-					d.installed[place{k.table(), protocol, p}] = k
-					continue
-				}
-				r := Route{Table: k.table(), Destination: p, Protocol: protocol, Metric: k.Metric, Distance: k.Distance, Age: uptime(k.Uptime)}
-				for _, h := range k.Hops {
-					a, _ := netip.ParseAddr(h.IP)
-					r.Hops = append(r.Hops, Hop{a, h.Interface, h.Active})
-				}
-				d.candidates = append(d.candidates, r)
 			}
 		}
 	}
+}
+
+// add takes the routes to one network.
+func (d *details) add(to, vrf string, b []byte) error {
+	p, err := netip.ParsePrefix(to)
+	if err != nil {
+		return nil
+	}
+	var ks []known
+	if err := json.Unmarshal(b, &ks); err != nil {
+		return err
+	}
+	for _, k := range ks {
+		if k.Vrf == "" {
+			k.Vrf = vrf
+		}
+		protocol := learned[k.Protocol]
+		if protocol == "" {
+			continue
+		}
+		if k.Installed && k.Selected {
+			d.installed[place{k.table(), protocol, p}] = k
+			continue
+		}
+		r := Route{Table: k.table(), Destination: p, Protocol: protocol, Metric: k.Metric, Distance: k.Distance, Age: uptime(k.Uptime)}
+		for _, h := range k.Hops {
+			a, _ := netip.ParseAddr(h.IP)
+			r.Hops = append(r.Hops, Hop{a, h.Interface, h.Active})
+		}
+		d.candidates = append(d.candidates, r)
+	}
+	return nil
 }
 
 // fill adds what the kernel does not know about a route.
