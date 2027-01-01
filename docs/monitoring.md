@@ -7,17 +7,17 @@
 | Command | Page | Shows |
 | --- | --- | --- |
 | `show status` | Dashboard Status | Health, load, memory, problems |
-| `show hardware` | Hardware | Temperatures, fans, drives, memory and network cards. See [Hardware](hardware.md) |
+| `show hardware` | System › Hardware | Temperatures, fans, drives, memory and network cards. See [Hardware](hardware.md) |
 | `show interfaces` | Dashboard Network | Links, addresses and traffic |
-| `show report apps week` | Reports | [Websites, apps, devices and more](reports.md) on record |
+| `show report apps week` | Traffic and logs › Reports | [Websites, apps, devices and more](reports.md) on record |
 | `show usage day` | Dashboard Status | Devices, apps and destinations with the most traffic |
-| `show devices` | Network map | [Devices](devices.md) on your networks and where their traffic goes |
-| `show traffic` | Live traffic | Who uses the line now |
-| `show connections` | Live traffic | What is open, the largest first, with [filters](#filter-and-sort) |
-| `show log follow` | Log | Decisions of policies, attacks, threats |
-| `show alerts` | Alerts | Recent events |
-| `show time` | Time | Whether the clock is right, and who asks for it |
-| `show audit` | Audit record | Who signed in and changed what |
+| `show devices` | Traffic and logs › Network map | [Devices](devices.md) on your networks and where their traffic goes |
+| `show traffic` | Traffic and logs › Live traffic | Who uses the line now |
+| `show connections` | Traffic and logs › Live traffic | What is open, the largest first, with [filters](#filter-and-sort) |
+| `show log follow` | Traffic and logs › Log | Decisions of policies, attacks, threats |
+| `show alerts` | Alerts and automation › Notifications, and the card **Alerts** of a dashboard | Recent events |
+| `show time` | System › Time | Whether the clock is right, and who asks for it |
+| `show audit` | Traffic and logs › Audit record | [Who signed in and changed what](#who-changed-what) |
 
 [The dashboards](dashboards.md) have graphs of the last hour, day, week or month: traffic of each
 interface, decisions in the log, processor, memory, connections and temperature. Click a device, an
@@ -27,7 +27,24 @@ in a zone but have no link.
 
 ![The dashboard Status](images/gui/monitoring/overview.png)
 
-![Live traffic](images/gui/monitoring/live.png)
+## Live traffic
+
+=== "Web interface"
+
+    **Traffic and logs › Live traffic** lists the devices that use the line now, and every open connection. Choose a
+    device to see only its connections. **Pause** holds the picture still, and **Log** at the end of a row shows what the
+    log says about it. **End all connections** makes everything pass the policies again, such as after a commit that
+    forbids something. Calls and downloads stop then.
+
+    ![Live traffic](images/gui/monitoring/live.png)
+
+=== "Command line"
+
+    ```
+    fw> show traffic
+    fw> show connections device:tablet
+    fw> clear connections
+    ```
 
 The firewall itself keeps what the graphs show, for 31 days and never more than a few megabytes: the
 longer ago, the coarser. Who uses the line is read from the open connections twice a minute, so very
@@ -37,7 +54,7 @@ short ones are missing. An app that is not known shows as its protocol and port,
 
 === "Web interface"
 
-    **Log** follows what happens now. Choose a kind and a time, then add filters with the buttons
+    **Traffic and logs › Log** follows what happens now. Choose a kind and a time, then add filters with the buttons
     above the log or in the heading of a column. Right-click a value to see only it, or all but it.
     Click a bar for its time, and an entry for its details and its policy. **All connections** also has what no policy logs,
     and from there you can [block it at once](reports.md#block-something-you-see).
@@ -136,6 +153,22 @@ Live traffic has the fields `device`, `source`, `destination`, `address`, `port`
 Sorting covers all that matches, not only what is on the screen. A sorted log is read again
 every five seconds while you follow it.
 
+## Who changed what
+
+=== "Web interface"
+
+    **Traffic and logs › Audit record** lists every sign-in, commit and other action of a person or a program, with the
+    address it came from. Only administrators see it.
+
+    ![The audit record](images/gui/monitoring/audit.png)
+
+=== "Command line"
+
+    ```
+    fw> show audit
+    fw> show audit 100 user:ann
+    ```
+
 To send logs, flows and measurements elsewhere, see [Telemetry](telemetry.md).
 
 To get a message when something happens, see [Notifications](notifications.md).
@@ -195,8 +228,26 @@ time-zone Europe/Brussels`.
 
 ## Look closer
 
-- `test policy from 192.168.1.10 to 1.1.1.1 protocol tcp port 443` says which policy decides, without
-  sending anything. The page Troubleshoot does the same.
-- `capture eth1 address 192.168.1.10 port 443 seconds 20` shows packets. In the web interface, the
-  recording downloads as a file for Wireshark. While it runs on a VLAN, bridge, bond or PPPoE
-  interface, traffic does not take the fast path.
+Ask which policy decides about a connection, without sending anything, or record the packets of an interface:
+
+=== "Web interface"
+
+    **Alerts and automation › Troubleshoot**:
+
+    - **Which policy decides?** Enter the addresses, the protocol and the port, and click **Check**. It names the policy
+      and each step on the way there. It can also try the draft before you commit.
+    - **Record packets**: choose the interface and **Record**. The packets show on the page, or download as a
+      **File for Wireshark**. Only administrators can do this.
+
+    ![Which policy decides](images/gui/monitoring/troubleshoot~which-policy-decides.png)
+
+    ![Record packets](images/gui/monitoring/troubleshoot~record-packets.png)
+
+=== "Command line"
+
+    ```
+    fw> test policy from 192.168.1.10 to 1.1.1.1 protocol tcp port 443
+    fw> capture eth1 address 192.168.1.10 port 443 seconds 20
+    ```
+
+While a recording runs on a VLAN, bridge, bond or PPPoE interface, traffic does not take the fast path.

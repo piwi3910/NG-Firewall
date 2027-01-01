@@ -233,7 +233,7 @@ tagging rules.
     group, also when nothing is allowed there yet. Drag a policy by the dots in front of it to change the
     order, or press the arrow keys there. A menu that lacks what you need has **New…** at its end.
 
-    A policy starts small. **Add to this policy** adds a part, such as servers or intrusion prevention.
+    A policy starts small. The buttons after **Add** add a part, such as servers or intrusion prevention.
     In the list, a click on a part opens its detailed settings, and a link there leads back to the policy.
 
     ![A policy for guests](images/gui/policies/policies+guest-web.png)
@@ -422,8 +422,28 @@ the intrusion prevention. A policy that says something else comes first.
   the sender as it is, such as towards a VPN.
 - Another line in the zone `outside` needs nothing more.
 - An action of `continue` with a part, as here, chooses only that part. The policies below still decide.
-- IPv6 needs none of this. For lines without a prefix, see [IPv6](ipv6.md). To swap whole networks, use
-  the view **Address translation** of the same page, part **Network translation**.
+- IPv6 needs none of this. For lines without a prefix, see [IPv6](ipv6.md), and to swap whole networks, see below.
+
+## Swap whole networks
+
+Two networks of the same size can stand for each other, address by address (NETMAP, and NPTv6 for IPv6). Every
+device keeps an address of its own and can be reached under it from the other side. This helps when two sites use the
+same network, or when IPv6 addresses inside should stay the same with every provider:
+
+=== "Web interface"
+
+    **Policies and objects › Policies**, view **Address translation**: **Add translation** under **Network translation**.
+
+    ![A network that others see under other addresses](images/gui/policies/policies.addresses+partner-net.png)
+
+=== "Command line"
+
+    ```
+    fw# set network-translation partner-net to outside inside 192.168.1.0/24 outside 10.11.1.0/24
+    ```
+
+Here `192.168.1.10` appears as `10.11.1.10` in the zone `outside`, and answers there under that address. Policies
+still decide who may connect.
 
 ## Coming from an earlier version
 

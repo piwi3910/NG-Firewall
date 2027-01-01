@@ -120,6 +120,8 @@ The channel decides which versions of Kuvryn Guard your firewall gets. The base 
     1. **System › Updates**, below **Channel and times**: choose the channel.
     2. **Save to draft**, and then commit.
 
+    ![The channel](images/gui/updates/updates~channel-and-times--channel.png)
+
 === "Command line"
 
     ```

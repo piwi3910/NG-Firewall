@@ -78,7 +78,7 @@ each guest 50 Mbit/s:
 
 === "Web interface"
 
-    1. **Policies and objects › Address objects**: **Add object** of the type for devices, and choose the tablet.
+    1. **Policies and objects › Address objects**: **Add address object** of the type **Device**, and choose the tablet.
     2. **Policies and objects › Traffic shaping**: add a bandwidth. For one that many devices use, choose **Each address that opens connections**.
     3. **Policies and objects › Policies**: add a policy with the action **Log or adjust only** for what the tablet opens.
     4. Add a second one for what others open to the tablet, with **Whose speed it is** set to **Of the side it goes to**.

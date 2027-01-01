@@ -36,7 +36,7 @@ Some programs need a second one, such as a database. Put it in the same pod as a
 
 === "Web interface"
 
-    **Services › Containers**: open the container, and add the other one under **Runs together with**.
+    **Apps and modules › Containers**: open the container, and add the other one under **Runs together with**.
 
     ![A container with its database](images/gui/containers/containers+wiki.png)
 
@@ -63,7 +63,7 @@ pools, policies and DNS names, which you see in the draft and can change like al
 
 === "Web interface"
 
-    **Services › Containers**: choose **Use a Kubernetes file**, paste the file, and say who may use what it offers.
+    **Apps and modules › Containers**: choose **Use a Kubernetes file**, paste the file, and say who may use what it offers.
 
     ![A Kubernetes file](images/gui/containers/containers!use-a-kubernetes-file.png)
 

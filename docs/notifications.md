@@ -93,10 +93,18 @@ Microsoft ends sending mail with a password (SMTP basic authentication) during 2
 3. Under **Certificates & secrets**, make a client secret. It expires after the time you choose, so note the date.
 4. Use the two IDs from the overview and the value of the secret:
 
-```
-fw# set alert office type microsoft365 tenant 0f5e9a3c-1111-4222-8333-444455556666 account 7b1d2c3e-1111-4222-8333-444455556666 token "value-of-the-secret"
-fw# set alert office sender firewall@example.com recipient me@example.com
-```
+=== "Web interface"
+
+    **Alerts and automation › Notifications**: **Add channel**, and choose **Microsoft 365** under **Send by**.
+
+    ![A channel for Microsoft 365](images/gui/notifications/notifications+office.png)
+
+=== "Command line"
+
+    ```
+    fw# set alert office type microsoft365 tenant 0f5e9a3c-1111-4222-8333-444455556666 account 7b1d2c3e-1111-4222-8333-444455556666 token "value-of-the-secret"
+    fw# set alert office sender firewall@example.com recipient me@example.com
+    ```
 
 With this permission the application can send as everybody in the company. Limit it to the mailbox of
 the sender with [RBAC for applications](https://learn.microsoft.com/en-us/exchange/permissions-exo/application-rbac) in Exchange Online.
@@ -121,9 +129,17 @@ WhatsApp only accepts automatic messages from businesses, under conditions of Me
   Utility in English with one variable, such as `Message from the firewall: {{1}} End of message.`
 - Meta charges for messages, and the people who get them must have agreed.
 
-```
-fw# set alert mobile type whatsapp account 106540352242922 token "access-token" template firewall_message recipient +971501234567
-```
+=== "Web interface"
+
+    **Alerts and automation › Notifications**: **Add channel**, and choose **WhatsApp Business** under **Send by**.
+
+    ![A channel for WhatsApp](images/gui/notifications/notifications+mobile.png)
+
+=== "Command line"
+
+    ```
+    fw# set alert mobile type whatsapp account 106540352242922 token "access-token" template firewall_message recipient +971501234567
+    ```
 
 `account` is the phone number ID that Meta shows, not the number. Use the permanent token of a system
 user, because the first one Meta shows ends after a day. If this is only for yourself, Telegram or ntfy need none of that.
