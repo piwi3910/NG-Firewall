@@ -34,6 +34,13 @@ func (m *Manager) hold(name string, on bool) {
 	m.poke()
 }
 
+// restoresMachine tells whether a machine only stands still for a moment.
+func (m *Manager) restoresMachine() bool {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	return slices.ContainsFunc(model.Machines(m.config), func(x api.VirtualMachine) bool { return m.held[x.Name] && !model.Bool(x.Disabled) })
+}
+
 // without returns c with what is held switched off.
 func (m *Manager) without(c model.Config) model.Config {
 	m.mu.Lock()
