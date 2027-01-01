@@ -113,7 +113,7 @@ func (m *Manager) watchRules(ctx context.Context) {
 				t = &tally{}
 				tallies[h.rule] = t
 			}
-			if r := m.rule(h.rule); r != nil {
+			if r := m.rule(h.rule); r != nil && m.holds(r.During, h.at) {
 				t.add(h, *r)
 				m.judge(ctx, *r, t)
 			}
@@ -200,7 +200,7 @@ func (m *Manager) fire(ctx context.Context, r rule, t tally) {
 	}
 	for _, to := range model.List(r.To) {
 		// Who gets every such event has this one already.
-		if a := m.target(to); a != nil && (h.event == nil || t.held > 1 || !wants(*a, msg.Event)) {
+		if a := m.target(to); a != nil && model.Holds(m.c, a.During, time.Now()) && (h.event == nil || t.held > 1 || !wants(*a, msg.Event)) {
 			m.queue = append(m.queue, &delivery{target: to, event: e, text: msg})
 		}
 	}

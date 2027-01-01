@@ -33,11 +33,17 @@ func (v *checker) updates() {
 	if t := Str(u.InstallTime); t != "" {
 		v.clock(p("installTime"), t)
 	}
+	if len(List(u.CheckDuring)) > 0 && Str(u.CheckTime) != "" {
+		v.add(p("checkDuring"), "Set a time or a time range, not both")
+	}
+	if len(List(u.InstallDuring)) > 0 && (Str(u.InstallTime) != "" || len(List(u.InstallDays)) > 0) {
+		v.add(p("installDuring"), "Set a time or a time range, not both")
+	}
 	switch a := zero(u.Automatic); a {
 	case "":
 	case api.UpdatesAutomaticInstall, api.UpdatesAutomaticRestart:
-		if Str(u.InstallTime) == "" {
-			v.add(p("installTime"), "Enter when to install, such as 03:30")
+		if Str(u.InstallTime) == "" && len(List(u.InstallDuring)) == 0 {
+			v.add(p("installTime"), "Enter when to install, such as 03:30, or choose a time range")
 		}
 		if Bool(u.Disabled) {
 			v.add(p("automatic"), "The firewall can only install by itself if it may look for newer versions")

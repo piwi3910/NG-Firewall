@@ -90,6 +90,14 @@ func TestDue(t *testing.T) {
 	}
 	nightly := api.Schedule{Time: model.Ptr("04:30"), Days: &[]api.ScheduleDays{api.ScheduleDaysWednesday}}
 	often := api.Schedule{EveryMinutes: model.Ptr(90)}
+	// Every third Friday in the night, and a weekend that is two days in a row.
+	cfg := model.Config{TimeRanges: &[]api.TimeRange{
+		{Name: "patch", Periods: []api.TimePeriod{{Name: "x", Days: &[]api.TimePeriodDays{"friday"}, Weeks: &[]api.TimePeriodWeeks{"third"}, Start: model.Ptr("22:00"), End: model.Ptr("02:00")}}},
+		{Name: "weekend", Periods: []api.TimePeriod{{Name: "x", Days: &[]api.TimePeriodDays{"saturday", "sunday"}}}},
+	}}
+	begins := api.Schedule{During: &[]string{"patch"}}
+	weekend := api.Schedule{During: &[]string{"weekend"}}
+	repeats := api.Schedule{During: &[]string{"patch"}, EveryMinutes: model.Ptr(60)}
 	for _, c := range []struct {
 		s    api.Schedule
 		t    string
@@ -101,9 +109,17 @@ func TestDue(t *testing.T) {
 		{often, "2026-12-30 00:00", true},
 		{often, "2026-12-30 03:00", true},
 		{often, "2026-12-30 02:00", false},
+		{begins, "2027-01-15 22:00", true},
+		{begins, "2027-01-15 22:01", false},
+		{begins, "2027-01-22 22:00", false},
+		{weekend, "2027-01-02 00:00", true},
+		{weekend, "2027-01-03 00:00", false}, // it goes on
+		{repeats, "2027-01-16 01:00", true},
+		{repeats, "2027-01-16 02:00", false},
+		{repeats, "2027-01-15 21:00", false},
 		{api.Schedule{EveryMinutes: model.Ptr(1), Disabled: model.Ptr(true)}, "2026-12-30 00:00", false},
 	} {
-		if got := due(c.s, at(c.t)); got != c.want {
+		if got := due(cfg, c.s, at(c.t)); got != c.want {
 			t.Errorf("%+v at %s: got %v", c.s, c.t, got)
 		}
 	}

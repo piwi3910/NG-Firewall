@@ -4725,6 +4725,8 @@ export interface components {
              * @enum {string}
              */
             every?: "day" | "week" | "month";
+            /** @description Time ranges that say when to send the report: each time one of them begins. It is then about the last day, week or month, as every says */
+            during?: string[];
         };
         Measurements: {
             /**
@@ -6206,6 +6208,8 @@ export interface components {
             channel?: "releases" | "major" | "security" | "nightly";
             /** @description When to look, in the local time of the firewall, such as 02:00. Empty means once a day at no fixed time */
             checkTime?: string;
+            /** @description Time ranges in which to look, once when one begins and once a day while it lasts. Instead of a time and days */
+            checkDuring?: string[];
             /** @description Days to look on at that time. Empty means every day */
             checkDays?: ("monday" | "tuesday" | "wednesday" | "thursday" | "friday" | "saturday" | "sunday")[];
             /**
@@ -6219,6 +6223,8 @@ export interface components {
             automatic?: "install" | "restart";
             /** @description When to install by itself, in the local time of the firewall, such as 03:30 */
             installTime?: string;
+            /** @description Time ranges in which to install by itself, such as every third Friday night. Work begins only while one of them holds. Instead of a time and days */
+            installDuring?: string[];
             /** @description Days to install on. Empty means every day */
             installDays?: ("monday" | "tuesday" | "wednesday" | "thursday" | "friday" | "saturday" | "sunday")[];
             /** @description Web address of a list of versions */
@@ -7651,14 +7657,22 @@ export interface components {
             name: components["schemas"]["Name"];
             /** @description Free text */
             description?: string;
-            /** @description Times of the week, in the time zone of the firewall. The range holds in each of them */
+            /** @description Times of the week or month, or dates, in the time zone of the firewall. The range holds in each of them */
             periods: components["schemas"]["TimePeriod"][];
         };
         TimePeriod: {
             uuid?: components["schemas"]["Uuid"];
             name: components["schemas"]["Name"];
-            /** @description Days on which it starts. Empty means every day */
+            /** @description Days of the week on which it starts. Empty means every day */
             days?: ("monday" | "tuesday" | "wednesday" | "thursday" | "friday" | "saturday" | "sunday")[];
+            /** @description Which of these days of the week in a month, such as third with friday for every third Friday of the month. Empty means each of them */
+            weeks?: ("first" | "second" | "third" | "fourth" | "last")[];
+            /** @description Days of the month on which it starts, from 1 to 31, or last for the last one. A month without such a day is skipped. Empty means every day */
+            monthDays?: string[];
+            /** @description Only in these months. Empty means every month */
+            months?: ("january" | "february" | "march" | "april" | "may" | "june" | "july" | "august" | "september" | "october" | "november" | "december")[];
+            /** @description Only on these dates, such as 2027-03-19. Instead of days, weeks and months */
+            dates?: string[];
             /** @description Such as 08:00. Empty means midnight */
             start?: string;
             /** @description Such as 15:30. A time before the start is on the next day. Empty means midnight at the end of the day */
@@ -8340,6 +8354,8 @@ export interface components {
             days?: ("monday" | "tuesday" | "wednesday" | "thursday" | "friday" | "saturday" | "sunday")[];
             /** @description Local time of the firewall, such as 04:30 */
             time?: string;
+            /** @description Time ranges in which to run. Without a time or minutes, it runs once when one of them begins */
+            during?: string[];
             /** @description Run again and again, counted from midnight, instead of once at a time */
             everyMinutes?: number;
             /** @description Actions to run */
@@ -9208,6 +9224,8 @@ export interface components {
             type: "email" | "microsoft365" | "google" | "ntfy" | "telegram" | "pushover" | "whatsapp" | "sms" | "slack" | "teams" | "google-chat" | "discord" | "matrix" | "gotify" | "pagerduty" | "webhook";
             /** @description What to tell about. Empty means everything */
             events?: components["schemas"]["AlertKind"][];
+            /** @description Time ranges in which it gets messages. What happens at other times is not sent later, but stays in the list of events. Empty means always */
+            during?: string[];
             /** @description Only send what notification rules send here */
             rulesOnly?: boolean;
             /**
@@ -9278,6 +9296,8 @@ export interface components {
             quietMinutes?: number;
             /** @description Alerts that get the message */
             to?: string[];
+            /** @description Time ranges in which the rule works. Empty means always */
+            during?: string[];
             /**
              * @description How much a phone draws attention. Low makes no sound. Empty means what fits the event
              * @enum {string}
@@ -9414,6 +9434,8 @@ export interface components {
             test: "never" | "daily" | "six-hourly" | "hourly";
             /** @description Local time of the first test of the day, such as 04:30. Empty means a time in the night that differs between firewalls */
             time?: string;
+            /** @description Time ranges in which to test by itself: when one begins, and then as often as test says while it lasts. Instead of a time */
+            during?: string[];
             /** @description Address of your own LibreSpeed server to test with. Empty means Cloudflare */
             server?: string;
             /** @description Address that is asked every 10 seconds, for the delay and outages. Empty means 9.9.9.9, and 1.1.1.1 when that one does not answer */

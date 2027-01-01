@@ -671,6 +671,8 @@ func (c *CLI) show(ctx context.Context, ws []string) error {
 		return c.showDynamicDNS(ctx)
 	case "alerts":
 		return c.showAlerts(ctx)
+	case "time-ranges":
+		return c.showTimeRanges(ctx)
 	case "internet-lines":
 		return c.showLines(ctx)
 	case "backups":

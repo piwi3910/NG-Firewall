@@ -52,6 +52,7 @@ type Manager struct {
 
 	mu      sync.Mutex
 	zone    *time.Location
+	c       model.Config
 	targets []api.AlertTarget
 	last    map[string]time.Time // when a target got its last message
 	events  []*event             // oldest first
@@ -122,10 +123,18 @@ func (m *Manager) saveNowAndThen(ctx context.Context) {
 func (m *Manager) Follow(_ context.Context, c model.Config) {
 	m.mu.Lock()
 	defer m.mu.Unlock()
-	m.zone = model.Location(c)
+	m.zone, m.c = model.Location(c), c
 	m.targets = slices.DeleteFunc(slices.Clone(model.List(c.Alerts)), func(a api.AlertTarget) bool { return model.Bool(a.Disabled) })
 	m.queue = slices.DeleteFunc(m.queue, func(d *delivery) bool { return m.target(d.target) == nil })
 	m.follow(model.List(c.NotificationRules))
+}
+
+// holds reports whether one of the time ranges held at a time.
+func (m *Manager) holds(during *[]string, at time.Time) bool {
+	m.mu.Lock()
+	c := m.c
+	m.mu.Unlock()
+	return model.Holds(c, during, at)
 }
 
 func (m *Manager) target(name string) *api.AlertTarget {
@@ -164,7 +173,7 @@ func (m *Manager) Receive(ev events.Event) {
 	defer m.mu.Unlock()
 	m.keep(e)
 	for _, t := range m.targets {
-		if wants(t, ev.Kind) {
+		if wants(t, ev.Kind) && model.Holds(m.c, t.During, ev.Time) {
 			m.queue = append(m.queue, &delivery{target: t.Name, event: e, text: e.AlertEvent})
 		}
 	}
