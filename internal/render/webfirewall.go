@@ -3,6 +3,7 @@ package render
 import (
 	"encoding/json"
 	"fmt"
+	"slices"
 	"strings"
 
 	"github.com/piwi3910/NG-Firewall/internal/api"
@@ -28,7 +29,10 @@ func webFirewall(r *Rendered, c model.Config) {
 	s := webfirewall.Settings{Listen: fmt.Sprintf("127.0.0.1:%d", model.WebFirewallPort), Next: fmt.Sprintf("127.0.0.1:%d", model.WebFirewallAfter)}
 	for _, x := range services {
 		p := x.Protection
-		w := webfirewall.Service{Name: x.Name, Mode: *p.Mode, Level: 1, Apps: model.List(p.Apps), Exceptions: model.List(p.Exceptions)}
+		w := webfirewall.Service{Name: x.Name, Mode: *p.Mode, Level: 1, Apps: model.List(p.Apps), Exceptions: slices.Clone(model.List(p.Exceptions))}
+		for i := range w.Exceptions {
+			w.Exceptions[i].Uuid = nil
+		}
 		if p.Level != nil {
 			w.Level = *p.Level
 		}

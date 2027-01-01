@@ -188,6 +188,14 @@ func refreshed(a api.Address) bool {
 	return !slices.Contains([]api.AddressType{api.AddressTypeStatic, api.AddressTypeGroup, api.AddressTypeDynamic}, a.Type)
 }
 
+// Rename gives the contents of objects to those that have another name now. Define
+// has to follow.
+func (m *Manager) Rename(entries []model.Renamed) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	model.Move(m.objects, "addresses", entries)
+}
+
 // Define sets the objects of the running configuration.
 func (m *Manager) Define(c model.Config) {
 	m.mu.Lock()

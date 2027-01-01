@@ -2,7 +2,7 @@ import { ChevronDown, GripVertical, Pencil, Plus, Trash2 } from "lucide-react";
 import { Fragment, type PointerEvent, type ReactNode, useContext, useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { useSearchParams } from "react-router";
-import { type Config, samePath, useDraft, useEdit, useReferences, useRename, useRights } from "./api";
+import { type Config, samePath, useDraft, useEdit, textOf, useReferences, useRename, useReplace, useRights } from "./api";
 import { Replaced, useGlobal } from "./central";
 import { Editor, type Field, type Item } from "./form";
 import { Making, type Place, Places } from "./making";
@@ -121,14 +121,18 @@ export function CollectionPage({ name, title, about, noun, keyField = "name", or
     });
     if (item[keyField] !== old) await rename.mutateAsync({ collection: name, from: old, to: String(item[keyField]) });
   };
-  const renaming = fields.map((f) => (f.key === keyField ? { ...f, help: "A new name also goes into everything that uses it" } : f));
+  const renaming = (item: Item) => {
+    // The system names the ports. Another name means another port.
+    const port = name === "interfaces" && item.type === "ethernet";
+    return fields.map((f) => (f.key === keyField ? { ...f, help: port ? "The system gives a port its name. For a name of your own, use the description" : "A new name also goes into everything that uses it" } : f));
+  };
   const entry = (item: Item, onClose: () => void, onDelete?: () => void) => {
     const key = String(item[keyField]);
     const now = items.find((x) => String(x[keyField]) === key);
     return (
       <Editor
         title={`Edit ${noun} ${key}`}
-        fields={renaming}
+        fields={renaming(item)}
         initial={convert.in(item)}
         stored={now && convert.in(now)}
         config={config}
@@ -177,7 +181,7 @@ export function CollectionPage({ name, title, about, noun, keyField = "name", or
       document.body,
     );
   const words = search.trim().toLowerCase();
-  const found = items.flatMap((x, i) => (!words || JSON.stringify(Object.values(x)).toLowerCase().includes(words) ? i : []));
+  const found = items.flatMap((x, i) => (!words || textOf(x).toLowerCase().includes(words) ? i : []));
   const titles = [...new Set([...Object.keys((!words && kinds) || {}), ...found.map((i) => group?.(items[i]!) ?? "")])];
   const groups = titles.map((title) => ({ title, of: found.filter((i) => (group?.(items[i]!) ?? "") === title) }));
   const plural = noun.endsWith("y") ? `${noun.slice(0, -1)}ies` : `${noun}s`;
@@ -459,10 +463,14 @@ function UseList({ paths, open, setOpen }: { paths: string[][]; open: string[] |
 }
 
 /** Deletes an entry at once when nothing uses it, and asks otherwise. */
-export function Removal({ collection, name, noun, onRemove, onClose }: { collection: string; name: string; noun: string; onRemove: () => Promise<unknown>; onClose: () => void }) {
+export function Removal({ collection, name, noun, onRemove, onReplaced, onClose }: { collection: string; name: string; noun: string; onRemove: () => Promise<unknown>; /** Another entry took its place. */ onReplaced?: () => void; onClose: () => void }) {
   const uses = useReferences(collection, name);
   const started = useRef(false);
   const [open, setOpen] = useState<string[] | null>(null);
+  const draft = useDraft().data;
+  const replace = useReplace();
+  const [other, setOther] = useState("");
+  const others = draft ? listOf(draft.config, collection).map((x) => String(x.name ?? "")).filter((n) => n && n !== name) : [];
   // Somebody who was asked decides, also when nothing uses it any more.
   const asked = useRef(false);
   if (uses.data?.length) asked.current = true;
@@ -481,12 +489,24 @@ export function Removal({ collection, name, noun, onRemove, onClose }: { collect
   const left = uses.data ?? [];
   return (
     <Dialog title={`Delete ${noun} ${name}?`} onClose={onClose}>
-      <p className="text-sm">{left.length ? "These settings still use it. You cannot commit until they name something else. Click one to change it:" : "Nothing uses it any more."}</p>
+      <p className="text-sm">{left.length ? "These settings still use it. Choose what they use instead, or click one to change it:" : "Nothing uses it any more."}</p>
       <UseList paths={left.map((r) => r.path)} open={open} setOpen={setOpen} />
+      {left.length > 0 && others.length > 0 && (
+        <label className="mt-4 block text-sm">
+          <span className="mb-2 block font-medium text-ink-2">Use instead</span>
+          <select className="field" value={other} onChange={(e) => setOther(e.target.value)}>
+            <option value="">Nothing. I change these settings myself before I commit</option>
+            {others.map((n) => (
+              <option key={n}>{n}</option>
+            ))}
+          </select>
+        </label>
+      )}
+      {replace.error && <p className="mt-3 text-sm text-bad">{replace.error.message}</p>}
       <div className="mt-5 flex justify-end gap-2 border-t border-line pt-5">
         <Button onClick={onClose}>Cancel</Button>
-        <Button look="main" onClick={remove}>
-          {left.length ? "Delete anyway" : "Delete"}
+        <Button look="main" disabled={replace.isPending} onClick={() => (left.length && other ? replace.mutate({ collection, name, with: other }, { onSuccess: () => (onClose(), onReplaced?.()) }) : remove())}>
+          {!left.length ? "Delete" : other ? "Delete and replace" : "Delete anyway"}
         </Button>
       </div>
     </Dialog>

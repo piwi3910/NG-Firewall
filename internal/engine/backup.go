@@ -81,7 +81,7 @@ func sealed(c model.Config, key *seal.Key) (string, error) {
 	if err := schema.Secrets(t, func(_ []string, v string) (string, error) { return key.Seal(v), nil }); err != nil {
 		return "", err
 	}
-	return conf.Block(t, nil)
+	return conf.File(t), nil
 }
 
 // LoadFile puts a configuration file into the draft.

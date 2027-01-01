@@ -158,6 +158,15 @@ func (m *Manager) Run(ctx context.Context) {
 	}
 }
 
+// Renamed keeps the results of a line whose interface gets another name.
+func (m *Manager) Renamed(entries []model.Renamed) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	if model.Move(m.state.Lines, "interfaces", entries) {
+		m.save()
+	}
+}
+
 // follow starts and stops watching as c says, and starts tests that are due.
 func (m *Manager) follow(ctx context.Context, c model.Config, now time.Time) {
 	m.mu.Lock()

@@ -167,6 +167,22 @@ export function useRename() {
   });
 }
 
+/** Deletes an entry of the draft, and uses another one of the same list wherever it was used. */
+export function useReplace() {
+  const cache = useQueryClient();
+  return useMutation({
+    mutationFn: async (x: { collection: string; name: string; with: string }) => {
+      const now = cache.getQueryData<Draft>(["draft"]) ?? (await take(client.GET("/config/draft")));
+      return take(client.POST("/config/draft/replace", { body: { ...x, shared: sharedName, revision: now.revision } }));
+    },
+    onSuccess: (draft) => cache.setQueryData(["draft"], draft),
+    onError: () => cache.invalidateQueries({ queryKey: ["draft"] }),
+  });
+}
+
+/** What the search looks through: all that an entry says, without its uuid. */
+export const textOf = (x: object) => JSON.stringify(Object.values({ ...x, uuid: undefined }), (key, v) => (key === "uuid" ? undefined : v));
+
 /** Where the draft uses an entry. */
 export const useReferences = (collection: string, name: string) => {
   const revision = useQueryClient().getQueryData<Draft>(["draft"])?.revision;

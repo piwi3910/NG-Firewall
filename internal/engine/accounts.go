@@ -75,15 +75,17 @@ func hashPasswords(c *model.Config) (changed bool, err error) {
 func (e *Engine) EditUsers(change func(users *[]api.User) error) error {
 	e.mu.Lock()
 	defer e.mu.Unlock()
+	// Somebody can have another name in the draft or in the version before.
+	var made model.Config
 	edit := func(c model.Config) (model.Config, error) {
-		c = model.Clone(c)
-		return c, change(&c.Users)
+		return inDraft(e.running.Config, made, c, func(c *model.Config) error { return change(&c.Users) })
 	}
 	run := e.running
 	var err error
 	if run.Config, err = edit(run.Config); err != nil {
 		return err
 	}
+	made = run.Config
 	inFile := run.Config
 	var prev *version
 	if e.state.Pending != nil {

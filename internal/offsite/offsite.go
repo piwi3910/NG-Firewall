@@ -101,6 +101,15 @@ func New(path string, e Engine) *Manager {
 	return m
 }
 
+// Renamed keeps what is known about a place when it gets another name.
+func (m *Manager) Renamed(entries []model.Renamed) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	if model.Move(m.state.Records, "backups", entries) {
+		m.save()
+	}
+}
+
 func (m *Manager) save() {
 	if err := store.WriteJSON(m.path, m.state); err != nil {
 		slog.Error("remembering the backups", "error", err)
@@ -129,7 +138,7 @@ func (m *Manager) identity() (ssh.Signer, error) {
 }
 
 func hash(p api.BackupPlace) string {
-	p.Keep = nil
+	p.Keep, p.Uuid = nil, nil
 	b, err := json.Marshal(p)
 	if err != nil {
 		panic(err)

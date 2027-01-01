@@ -1,0 +1,592 @@
+package model
+
+import (
+	"crypto/rand"
+	"crypto/sha256"
+	"encoding/json"
+	"fmt"
+	"regexp"
+	"slices"
+	"strings"
+
+	"github.com/piwi3910/NG-Firewall/internal/schema"
+)
+
+// Every entry of a list has a uuid that stays the same while its name changes.
+// Settings show the names of what they refer to, so that the file, the command
+// line and the API are easy to read. What they refer to follows the uuid: as
+// soon as an entry comes back with another name, everything that named it does too.
+
+var entryIDRE = regexp.MustCompile(`^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$`)
+
+func formatUUID(b []byte, version byte) string {
+	b[6], b[8] = b[6]&0x0f|version<<4, b[8]&0x3f|0x80
+	return fmt.Sprintf("%x-%x-%x-%x-%x", b[:4], b[4:6], b[6:8], b[8:10], b[10:16])
+}
+
+// newUUID returns one that nothing had before.
+func newUUID() string {
+	b := make([]byte, 16)
+	_, _ = rand.Read(b) // it never fails
+	return formatUUID(b, 4)
+}
+
+// uuidFor always returns the same one for the same place. Configurations from
+// before entries had one get it from here, so that all copies of them agree.
+func uuidFor(place string) string {
+	h := sha256.Sum256([]byte("ngfw entry\n" + place))
+	return formatUUID(h[:16], 8)
+}
+
+func objectsIn(v any) []map[string]any {
+	l, _ := v.([]any)
+	out := make([]map[string]any, 0, len(l))
+	for _, e := range l {
+		if m, ok := e.(map[string]any); ok {
+			out = append(out, m)
+		}
+	}
+	return out
+}
+
+func text(m map[string]any, key string) string {
+	s, _ := m[key].(string)
+	return s
+}
+
+// partner finds the entry of old that e came from: the one with its uuid, or
+// with its name if the uuid is not known there.
+func partner(n *schema.Node, e map[string]any, old []map[string]any) map[string]any {
+	id, key := text(e, schema.ID), text(e, n.Key)
+	var named map[string]any
+	for _, o := range old {
+		if id != "" && text(o, schema.ID) == id {
+			return o
+		}
+		if text(o, n.Key) == key && key != "" {
+			named = o
+		}
+	}
+	return named
+}
+
+// identify gives the entries in t a uuid where they have none of their own. With
+// old, an entry without one is the one that had its name there.
+func identify(n *schema.Node, t, old map[string]any, place string, fresh func(place string) string) bool {
+	changed := false
+	for _, c := range n.Children {
+		here := place + "\x00" + c.JSON
+		switch c.Kind {
+		case schema.Object:
+			if m, ok := t[c.JSON].(map[string]any); ok {
+				o, _ := old[c.JSON].(map[string]any)
+				changed = identify(c, m, o, here, fresh) || changed
+			}
+		case schema.Collection:
+			es, before := objectsIn(t[c.JSON]), objectsIn(old[c.JSON])
+			used := map[string]bool{}
+			var without []map[string]any
+			keep := func(e map[string]any) bool {
+				id := text(e, schema.ID)
+				if !entryIDRE.MatchString(id) || used[id] {
+					return false
+				}
+				used[id] = true
+				return true
+			}
+			// Of an entry and its copy, the one that kept the name is the entry.
+			for _, same := range []bool{true, false} {
+				for _, e := range es {
+					o := partner(c, e, before)
+					if (o != nil && text(o, c.Key) == text(e, c.Key)) == same && !keep(e) {
+						without = append(without, e)
+					}
+				}
+			}
+			for _, e := range without {
+				changed = true
+				if o := partner(c, map[string]any{c.Key: e[c.Key]}, before); o != nil && entryIDRE.MatchString(text(o, schema.ID)) && !used[text(o, schema.ID)] {
+					e[schema.ID] = o[schema.ID]
+				} else {
+					at := here + "\x00" + text(e, c.Key)
+					for e[schema.ID] = fresh(at); used[text(e, schema.ID)]; e[schema.ID] = fresh(at) {
+						at += "+"
+					}
+				}
+				used[text(e, schema.ID)] = true
+			}
+			for _, e := range es {
+				changed = identify(c, e, partner(c, e, before), here+"\x00"+text(e, c.Key), fresh) || changed
+			}
+		}
+	}
+	return changed
+}
+
+func fromMap(t map[string]any) Config {
+	b, err := json.Marshal(t)
+	if err != nil {
+		panic(err)
+	}
+	var c Config
+	if err := json.Unmarshal(b, &c); err != nil {
+		panic(err)
+	}
+	Normalize(&c)
+	return c
+}
+
+// Identify gives entries without a uuid one that depends only on their place and
+// name. It is for what earlier software wrote.
+func Identify(c *Config) {
+	t := toMap(*c)
+	if identify(schema.Root, t, nil, "", uuidFor) {
+		*c = fromMap(t)
+	}
+}
+
+// IdentifyTree is Identify for a part of a configuration, described by n.
+func IdentifyTree(n *schema.Node, t map[string]any) { identify(n, t, nil, "", uuidFor) }
+
+// Adopt gives the entries of c that old does not have the uuid of those with the same
+// name in from, where the same entries were made.
+func Adopt(c *Config, old, from Config) {
+	t := toMap(*c)
+	if adopt(schema.Root, t, toMap(old), toMap(from)) {
+		*c = fromMap(t)
+	}
+}
+
+func adopt(n *schema.Node, t, old, from map[string]any) bool {
+	changed := false
+	for _, c := range n.Children {
+		switch c.Kind {
+		case schema.Object:
+			x, _ := t[c.JSON].(map[string]any)
+			y, _ := old[c.JSON].(map[string]any)
+			z, _ := from[c.JSON].(map[string]any)
+			if x != nil && z != nil {
+				changed = adopt(c, x, y, z) || changed
+			}
+		case schema.Collection:
+			was, l := objectsIn(old[c.JSON]), objectsIn(from[c.JSON])
+			for _, e := range objectsIn(t[c.JSON]) {
+				name := map[string]any{c.Key: e[c.Key]}
+				before, made := partner(c, name, was), partner(c, name, l)
+				if made == nil {
+					continue
+				}
+				if before == nil && made[schema.ID] != nil {
+					e[schema.ID], changed = made[schema.ID], true
+				}
+				changed = adopt(c, e, before, made) || changed
+			}
+		}
+	}
+	return changed
+}
+
+// Link makes next what follows old: new entries get a uuid, and what names an
+// entry that has another name now gets that name. It returns old as it would be
+// with the new names, to compare with or to take secrets from.
+func Link(old Config, next *Config) Config {
+	a, b := toMap(old), toMap(*next)
+	identify(schema.Root, a, nil, "", uuidFor)
+	identify(schema.Root, b, a, "", func(string) string { return newUUID() })
+	rs := renames(a, b)
+	rs.follow(a, b, false)
+	rs.follow(a, a, true)
+	rs.name()
+	replaced(schema.Root, a, b)
+	*next = fromMap(b)
+	return fromMap(a)
+}
+
+// replaced takes the entries out of a that b does not have any more and whose name
+// another entry got, so that each name stands for one entry.
+func replaced(n *schema.Node, a, b map[string]any) {
+	for _, c := range n.Children {
+		switch c.Kind {
+		case schema.Object:
+			x, _ := a[c.JSON].(map[string]any)
+			y, _ := b[c.JSON].(map[string]any)
+			if x != nil && y != nil {
+				replaced(c, x, y)
+			}
+		case schema.Collection:
+			was, is := objectsIn(a[c.JSON]), objectsIn(b[c.JSON])
+			var keep []any
+			for _, e := range was {
+				if !slices.ContainsFunc(was, func(o map[string]any) bool {
+					return text(o, c.Key) == text(e, c.Key) && text(o, schema.ID) != text(e, schema.ID) && has(is, o) && !has(is, e)
+				}) {
+					keep = append(keep, e)
+				}
+			}
+			if len(keep) < len(was) {
+				a[c.JSON] = keep
+			}
+			for _, e := range objectsIn(a[c.JSON]) {
+				if o := partner(c, e, is); o != nil {
+					replaced(c, e, o)
+				}
+			}
+		}
+	}
+}
+
+// has reports whether the entry e is in l, whatever its name there.
+func has(l []map[string]any, e map[string]any) bool {
+	return slices.ContainsFunc(l, func(x map[string]any) bool { return text(x, schema.ID) == text(e, schema.ID) })
+}
+
+// Renamed is an entry with another name than before.
+type Renamed struct {
+	// Collection is such as zones or sdwan.sites. Lists in entries of others
+	// are not in there, except those of shared configurations.
+	Collection string
+	// Shared is the name of the shared configuration it is in, or nothing.
+	Shared   string
+	From, To string
+
+	before string // the earlier name of the shared configuration
+	path   []string
+	entry  map[string]any // in the earlier configuration
+	key    string
+}
+
+type renaming []Renamed
+
+// Renames lists the entries of old that have another name in next.
+func Renames(old, next Config) []Renamed {
+	a, b := toMap(old), toMap(next)
+	identify(schema.Root, a, nil, "", uuidFor)
+	identify(schema.Root, b, a, "", uuidFor)
+	return slices.DeleteFunc(renames(a, b), func(r Renamed) bool { return r.Collection == "" })
+}
+
+// Back returns what undoes entries.
+func Back(entries []Renamed) []Renamed {
+	out := slices.Clone(entries)
+	for i, r := range out {
+		out[i].From, out[i].To = r.To, r.From
+		out[i].Shared, out[i].before = r.before, r.Shared
+	}
+	return out
+}
+
+// Rename returns c with new names for entries, also in all settings that name them.
+// It reports false, and leaves c as it is, if two entries would have the same name.
+func Rename(c Config, entries []Renamed) (Config, bool) {
+	if len(entries) == 0 {
+		return Clone(c), true
+	}
+	t := toMap(c)
+	var rs renaming
+	for _, r := range entries {
+		root, at := schema.Root, t
+		if r.before != "" {
+			s := entryOf(schema.Root.At(sharedList), anys(partOf(t, "central", "shared")), r.before)
+			at, _ = s["config"].(map[string]any)
+			root = schema.Root.At(sharedList + ".config")
+		}
+		n, l := listOf(root, at, r.Collection)
+		if n == nil || n.Key != "name" {
+			continue // it is called after another entry
+		}
+		if r.entry = entryOf(n, l, r.From); r.entry == nil {
+			continue
+		}
+		r.key = n.Key
+		rs = append(rs, r)
+	}
+	rs.follow(t, t, true)
+	rs.name()
+	for _, r := range rs {
+		root, at := schema.Root, t
+		if r.before != "" {
+			now := r.Shared
+			s := entryOf(schema.Root.At(sharedList), anys(partOf(t, "central", "shared")), now)
+			if s == nil {
+				s = entryOf(schema.Root.At(sharedList), anys(partOf(t, "central", "shared")), r.before)
+			}
+			at, _ = s["config"].(map[string]any)
+			root = schema.Root.At(sharedList + ".config")
+		}
+		n, l := listOf(root, at, r.Collection)
+		same := 0
+		for _, e := range objectsIn(l) {
+			if text(e, n.Key) == r.To {
+				same++
+			}
+		}
+		if same != 1 {
+			return c, false
+		}
+	}
+	return fromMap(t), true
+}
+
+func anys(v any) []any { l, _ := v.([]any); return l }
+
+const sharedList = "central.shared"
+
+func renames(a, b map[string]any) renaming {
+	var out renaming
+	// collection is empty in entries, whose lists nothing refers to.
+	var walk func(n *schema.Node, a, b map[string]any, collection string, named bool, shared, before string, path []string)
+	walk = func(n *schema.Node, a, b map[string]any, collection string, named bool, shared, before string, path []string) {
+		for _, c := range n.Children {
+			coll := c.JSON
+			if collection != "" {
+				coll = collection + "." + c.JSON
+			}
+			switch c.Kind {
+			case schema.Object:
+				x, _ := a[c.JSON].(map[string]any)
+				y, _ := b[c.JSON].(map[string]any)
+				if x != nil && y != nil {
+					walk(c, x, y, coll, named, shared, before, join(path, c.JSON))
+				}
+			case schema.Collection:
+				was := objectsIn(a[c.JSON])
+				for _, e := range objectsIn(b[c.JSON]) {
+					o := partner(c, e, was)
+					if o == nil {
+						continue
+					}
+					from, to := text(o, c.Key), text(e, c.Key)
+					if from != to {
+						r := Renamed{Collection: coll, Shared: shared, From: from, To: to, before: before, path: join(path, c.JSON, to), entry: o, key: c.Key}
+						if !named {
+							r.Collection = ""
+						}
+						out = append(out, r)
+					}
+					below := join(path, c.JSON, to)
+					if coll == sharedList && named && shared == "" {
+						x, _ := o["config"].(map[string]any)
+						y, _ := e["config"].(map[string]any)
+						if x != nil && y != nil {
+							walk(c.ByJSON("config"), x, y, "", true, to, from, join(below, "config"))
+						}
+						continue
+					}
+					walk(c, o, e, coll, false, shared, before, below)
+				}
+			}
+		}
+	}
+	walk(schema.Root, a, b, "", true, "", "", nil)
+	return out
+}
+
+// name gives the entries of the earlier configuration their new names.
+func (rs renaming) name() {
+	for _, r := range rs {
+		r.entry[r.key] = r.To
+	}
+}
+
+// follow puts the new names in the settings of t that name an entry. old is the
+// configuration before. Without all, only names that t itself has nothing for
+// are changed, because t can have them on purpose.
+func (rs renaming) follow(old, t map[string]any, all bool) {
+	if !slices.ContainsFunc(rs, func(r Renamed) bool { return r.Collection != "" }) {
+		return
+	}
+	scopes := map[string]map[string]any{}
+	for _, s := range objectsIn(partOf(t, "central", "shared")) {
+		scopes[text(s, "name")], _ = s["config"].(map[string]any)
+	}
+	one := func(before, now string, was, is map[string]any, root *schema.Node) {
+		if was == nil || is == nil {
+			return
+		}
+		objects := objectsOf(configOf(was))
+		eachReference(root, is, func(_ []string, n *schema.Node, v string) string {
+			to, found := "", 0
+			for _, coll := range n.Refs {
+				// Shared configurations use the address plan of the server.
+				plan := before != "" && (coll == "subnets" || coll == "allocations")
+				x, l := listOf(root, was, coll)
+				if plan {
+					x, l = listOf(schema.Root, old, coll)
+				}
+				if x == nil || entryOf(x, l, v) == nil {
+					continue
+				}
+				found++
+				for _, r := range rs {
+					if r.Collection == coll && r.From == v && (r.before == before || plan && r.Shared == "") {
+						to = r.To
+					}
+				}
+			}
+			// With two entries of that name it can mean the other.
+			if to == "" || found != 1 {
+				return v
+			}
+			if n.Object == "host" {
+				if _, err := stands(objects, n, v); err != nil {
+					return v
+				}
+			}
+			if !all && slices.ContainsFunc(n.Refs, func(coll string) bool {
+				x, l := listOf(root, is, coll)
+				return x != nil && entryOf(x, l, v) != nil
+			}) {
+				return v
+			}
+			return to
+		})
+	}
+	one("", "", old, t, schema.Root)
+	for _, s := range objectsIn(partOf(old, "central", "shared")) {
+		before := text(s, "name")
+		now := before
+		for _, r := range rs {
+			if !all && r.Collection == sharedList && r.From == before {
+				now = r.To
+			}
+		}
+		was, _ := s["config"].(map[string]any)
+		one(before, now, was, scopes[now], schema.Root.At("central.shared.config"))
+	}
+}
+
+// configOf is t as a configuration, or as much of it as can be read.
+func configOf(t map[string]any) Config {
+	var c Config
+	if b, err := json.Marshal(t); err == nil {
+		_ = json.Unmarshal(b, &c)
+	}
+	return c
+}
+
+func partOf(t map[string]any, words ...string) any {
+	var v any = t
+	for _, w := range words {
+		m, _ := v.(map[string]any)
+		v = m[w]
+	}
+	return v
+}
+
+// logWords are the words of a search in the log that take the name of an entry.
+var logWords = map[string]*schema.Node{
+	"policy": {Refs: []string{"policies"}}, "from": {Refs: []string{"zones"}}, "to": {Refs: []string{"zones"}},
+	"in": {Refs: []string{"interfaces"}}, "out": {Refs: []string{"interfaces"}}, "interface": {Refs: []string{"interfaces"}},
+	"user": {Refs: []string{"users"}}, "device": {Refs: []string{"devices"}}, "app": {Refs: []string{"apps"}},
+	"list": {Refs: []string{"addresses"}}, "webfilter": {Refs: []string{"webFilters"}}, "site": {Refs: []string{"sdwan.sites"}},
+}
+
+var logWordRE = regexp.MustCompile(`(^|[\s-])([a-z]+):("?)([A-Za-z0-9_.@-]+)`)
+
+// findingLists are the lists with the names that findings of the security check end with.
+var findingLists = &schema.Node{Refs: []string{"policies", "zones", "interfaces", "users", "addresses", "services", "certificates"}}
+
+var providers = &schema.Node{Refs: []string{"aiGateway.providers"}}
+
+// eachReference calls f for every name of an entry in the settings of t, which
+// root describes, and puts there what f returns. n says what it can name. Shared
+// configurations in t have names of their own and are left out.
+func eachReference(root *schema.Node, t map[string]any, f func(path []string, n *schema.Node, v string) string) {
+	value := func(x *schema.Node, here []string, v string) string {
+		switch {
+		case len(x.Refs) > 0:
+			return f(here, x, v)
+		case here[0] == "aiGateway" && x.JSON == "targets":
+			// A target starts with the name of its provider.
+			if p, model, ok := AiTarget(v); ok {
+				return f(here, providers, p) + "/" + model
+			}
+		case here[0] == "notificationRules" && x.JSON == "log":
+			return logWordRE.ReplaceAllStringFunc(v, func(s string) string {
+				m := logWordRE.FindStringSubmatch(s)
+				n := logWords[m[2]]
+				if n == nil {
+					return s
+				}
+				return m[1] + m[2] + ":" + m[3] + f(here, n, m[4])
+			})
+		case here[0] == "securityCheck" && x.JSON == "finding":
+			if check, name, ok := strings.Cut(v, "/"); ok {
+				return check + "/" + f(here, findingLists, name)
+			}
+		}
+		return v
+	}
+	var walk func(n *schema.Node, at map[string]any, path []string)
+	walk = func(n *schema.Node, at map[string]any, path []string) {
+		for _, x := range n.Children {
+			here := join(path, x.JSON)
+			switch v := at[x.JSON].(type) {
+			case string:
+				at[x.JSON] = value(x, here, v)
+			case map[string]any:
+				walk(x, v, here)
+			case []any:
+				changed := false
+				for i, e := range v {
+					switch e := e.(type) {
+					case string:
+						v[i] = value(x, here, e)
+						changed = changed || v[i] != e
+					case map[string]any:
+						entry := join(here, text(e, x.Key))
+						if n == schema.Root.At("central") && x.JSON == "shared" {
+							for _, c := range x.Children {
+								l, _ := e[c.JSON].([]any)
+								changed := false
+								for i := range l {
+									if s, ok := l[i].(string); ok {
+										l[i] = value(c, join(entry, c.JSON), s)
+										changed = changed || l[i] != s
+									}
+								}
+								if changed {
+									e[c.JSON] = once(l)
+								}
+							}
+							continue
+						}
+						walk(x, e, entry)
+					}
+				}
+				if changed {
+					at[x.JSON] = once(v)
+				}
+			}
+		}
+	}
+	walk(root, t, nil)
+}
+
+// once leaves out words that are empty or there already, as after an entry was replaced
+// with another one of the same list.
+func once(l []any) []any {
+	var out []any
+	for _, x := range l {
+		if x != "" && !slices.Contains(out, x) {
+			out = append(out, x)
+		}
+	}
+	return out
+}
+
+// Move gives what m has for entries of a collection to their new names. The maps
+// can lack some of them. It reports whether anything moved.
+func Move[T any](m map[string]T, collection string, entries []Renamed) bool {
+	moved := map[string]T{}
+	for _, r := range entries {
+		if x, ok := m[r.From]; ok && r.Collection == collection && r.Shared == "" {
+			moved[r.To] = x
+			delete(m, r.From)
+		}
+	}
+	for name, x := range moved {
+		m[name] = x
+	}
+	return len(moved) > 0
+}
