@@ -16,6 +16,20 @@ export const fixedObjects = making(
   { kind: "addresses", with: { type: "static" } },
 );
 
+/** The address that a name stands for, or the address itself. */
+export const ipOf = (c: Config, value: unknown): string => {
+  const planned = c.allocations?.find((a) => a.name === value)?.address;
+  const values = c.addresses.find((a) => a.name === value)?.values;
+  return planned ?? (values?.length === 1 ? values[0]! : String(value ?? ""));
+};
+
+/** The IPv4 network of an interface, unless a router gives it one. */
+export const hasNetwork = (i: Config["interfaces"][number]) => !!i.addresses?.some((a) => !a.includes(":") && !a.endsWith("/32"));
+
+/** Interfaces whose network a virtual machine can join: cables of all kinds, but not a Wi-Fi client, whose access point knows only the client. */
+export const holdsMachines = (i: Config["interfaces"][number]) =>
+  ["ethernet", "vlan", "bridge", "bond", "wifi", "vxlan", "geneve", "l2tp"].includes(i.type) && (i.mode === "dhcp" || hasNetwork(i)) && !(i.type === "wifi" && i.wifi?.role === "client" && !i.wifi.fourAddress);
+
 /** Zones where inside senders get another address, which is where the internet is. */
 export const outsideZones = (c: Config) => new Set([...(c.standards ?? []), ...c.policies].filter((x) => !x.disabled && x.to && (x.sender?.use === "outgoing" || x.sender?.use === "address")).map((x) => x.to));
 

@@ -2,8 +2,10 @@ import { ChevronDown, GripVertical, Pencil, Plus, Trash2 } from "lucide-react";
 import { Fragment, type PointerEvent, type ReactNode, useContext, useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { useSearchParams } from "react-router";
-import { type Config, drop, samePath, useDraft, textOf, useEdit, useReferences, useRename, useReplace, useRights } from "./api";
+import { useQuery } from "@tanstack/react-query";
+import { client, type Config, drop, samePath, take, useDraft, textOf, useEdit, useReferences, useRename, useReplace, useRights } from "./api";
 import { Replaced, useGlobal } from "./central";
+import { Changes } from "./commit";
 import { Editor, type Field, type Item } from "./form";
 import { knownAddresses } from "./known";
 import { Making, type Place, Places } from "./making";
@@ -57,7 +59,7 @@ export type CollectionProps = {
   /** Another dialog for adding, instead of the form with all fields. It saves by itself. */
   adder?: (x: { config: Config; onClose: () => void; onDone: (name: string) => void }) => ReactNode;
   /** For fields that are not settings of the entry as they are. */
-  convert?: { in: (item: Item) => Item; out: (item: Item) => Item };
+  convert?: { in: (item: Item, config: Config) => Item; out: (item: Item) => Item };
 };
 
 const asIs = { in: (i: Item) => i, out: (i: Item) => i };
@@ -110,6 +112,8 @@ export function CollectionPage({ name, title, about, noun, keyField = "name", or
     void change((l) => void l.splice(to, 0, ...l.splice(from, 1))).catch(() => {}); // the page shows why
   };
   const remove = (key: string) => change((l) => drop(l, (x) => String(x[keyField]) === key));
+  // A shared configuration has nothing that the firewall could follow.
+  const Gone = live && (name === "containers" || name === "virtualMachines") ? Leaving : Removal;
   const add = operate && (
     <Button look={part || minor ? "plain" : "main"} onClick={() => setOpen({ item: fresh(), at: -1 })}>
       <Plus size={16} /> Add {noun}
@@ -137,8 +141,8 @@ export function CollectionPage({ name, title, about, noun, keyField = "name", or
       <Editor
         title={`Edit ${noun} ${key}`}
         fields={renaming(item)}
-        initial={convert.in(item)}
-        stored={now && convert.in(now)}
+        initial={convert.in(item, config)}
+        stored={now && convert.in(now, config)}
         config={config}
         problems={problems}
         path={[...path, key]}
@@ -159,7 +163,7 @@ export function CollectionPage({ name, title, about, noun, keyField = "name", or
     return createPortal(
       <>
         {entry(item, () => making.onDone(), () => setLeaving(visited))}
-        {leaving && <Removal collection={name} name={leaving} noun={noun} onClose={() => setLeaving("")} onRemove={() => remove(leaving)} />}
+        {leaving && <Gone collection={name} name={leaving} noun={noun} onClose={() => setLeaving("")} onRemove={() => remove(leaving)} />}
       </>,
       document.body,
     );
@@ -171,7 +175,7 @@ export function CollectionPage({ name, title, about, noun, keyField = "name", or
       <Editor
         title={`Add ${noun}`}
         fields={fields}
-        initial={convert.in({ ...fresh(), ...making.with })}
+        initial={convert.in({ ...fresh(), ...making.with }, config)}
         config={config}
         keyField={keyField}
         of={name}
@@ -325,10 +329,10 @@ export function CollectionPage({ name, title, about, noun, keyField = "name", or
         </p>
       </Panel>
       {children}
-      {leaving && <Removal collection={name} name={leaving} noun={noun} onClose={() => setLeaving("")} onRemove={() => remove(leaving)} />}
+      {leaving && <Gone collection={name} name={leaving} noun={noun} onClose={() => setLeaving("")} onRemove={() => remove(leaving)} />}
       {open && open.at < 0 && adder && adder({ config, onClose: () => setOpen(null), onDone: () => setOpen(null) })}
       {open && open.at < 0 && !adder && (
-        <Editor title={`Add ${noun}`} fields={fields} initial={convert.in(open.item)} config={config} problems={problems} keyField={keyField} of={name} taken={items.map((x) => String(x[keyField]))} onClose={() => setOpen(null)} onSave={(edited) => change((l) => void l.push(convert.out(edited)))}>
+        <Editor title={`Add ${noun}`} fields={fields} initial={convert.in(open.item, config)} config={config} problems={problems} keyField={keyField} of={name} taken={items.map((x) => String(x[keyField]))} onClose={() => setOpen(null)} onSave={(edited) => change((l) => void l.push(convert.out(edited)))}>
           {note?.(open.item)}
         </Editor>
       )}
@@ -529,6 +533,68 @@ function UseList({ paths, open, setOpen }: { paths: string[][]; open: string[] |
       </ul>
       {place && <Visit key={open.join("/")} place={place} path={open} onDone={() => setOpen(null)} />}
     </>
+  );
+}
+
+/** What goes with a container or virtual machine, and what still names its address afterwards. */
+export function Along({ name }: { name: string }) {
+  const revision = useDraft().data?.revision;
+  const { data, error } = useQuery({ queryKey: ["removal", name, revision], queryFn: () => take(client.GET("/containers/{name}/removal", { params: { path: { name } } })) });
+  const [open, setOpen] = useState<string[] | null>(null);
+  if (error) return <Notice tone="bad">{error.message}</Notice>;
+  if (!data) return <p className="text-soft">Looking for what belongs to it…</p>;
+  return (
+    <div className="space-y-4 text-sm">
+      {data.changes.length > 0 ? (
+        <>
+          <p>This goes with it, also if you made it yourself:</p>
+          <div className="max-h-72 overflow-y-auto">
+            <Changes list={data.changes} none="" />
+          </div>
+        </>
+      ) : (
+        <p>Nothing else in the configuration belongs to it.</p>
+      )}
+      {data.uses.length > 0 && (
+        <div>
+          <p>These settings name its address and stay. Change them if you no longer need that:</p>
+          <UseList paths={data.uses.map((r) => r.path)} open={open} setOpen={setOpen} />
+        </div>
+      )}
+      <p className="text-soft">It stops with the next commit. Its data stays on this firewall until you delete it in the app catalogue.</p>
+    </div>
+  );
+}
+
+/** Asks before a container or virtual machine is deleted, because more goes with it. */
+function Leaving({ name, noun, onRemove, onClose }: { collection: string; name: string; noun: string; onRemove: () => Promise<unknown>; onClose: () => void }) {
+  const [error, setError] = useState("");
+  const [busy, setBusy] = useState(false);
+  const remove = async () => {
+    setBusy(true);
+    try {
+      await onRemove();
+      onClose();
+    } catch (e) {
+      setError((e as Error).message);
+      setBusy(false);
+    }
+  };
+  return (
+    <Dialog title={`Delete ${noun} ${name}?`} onClose={onClose}>
+      {error && (
+        <div className="mb-4">
+          <Notice tone="bad">{error}</Notice>
+        </div>
+      )}
+      <Along name={name} />
+      <div className="mt-5 flex justify-end gap-2 border-t border-line pt-5">
+        <Button onClick={onClose}>Cancel</Button>
+        <Button look="danger" disabled={busy} onClick={() => void remove()}>
+          Delete
+        </Button>
+      </div>
+    </Dialog>
   );
 }
 

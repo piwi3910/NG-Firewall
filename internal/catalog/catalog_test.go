@@ -620,12 +620,23 @@ func TestSystems(t *testing.T) {
 		t.Errorf("left: %+v", model.Diff(before, c))
 	}
 
-	// UniFi is at the address of the firewall, and its web page is found there.
-	out = mustInstall(t, &c, "unifi-os", api.InstallRequest{FirewallAddress: model.Ptr(true), From: &[]string{"inside"}, AcceptTerms: model.Ptr(true)})
+	// UniFi is a device in the network of a port, with its whole address and no policy.
+	a, _ = Find("unifi-os")
+	if _, err := Install(&c, a, api.InstallRequest{FirewallAddress: model.Ptr(true), From: &[]string{"inside"}, AcceptTerms: model.Ptr(true)}, around()); err == nil {
+		t.Error("a machine is at the address of the firewall")
+	}
+	if _, err := Install(&c, a, api.InstallRequest{Interface: model.Ptr("eth0"), AcceptTerms: model.Ptr(true)}, around()); err == nil || !strings.Contains(err.Error(), "from a router") {
+		t.Errorf("an address that the router may give to others: %v", err)
+	}
+	policies := len(c.Policies)
+	out = mustInstall(t, &c, "unifi-os", api.InstallRequest{Interface: model.Ptr("eth1"), Address: model.Ptr("192.168.1.14"), From: &[]string{"inside"}, AcceptTerms: model.Ptr(true)})
+	if len(c.Policies) != policies || len(model.List(c.Interfaces[1].Addresses)) != 1 {
+		t.Errorf("the firewall forwards to it: %+v", c.Policies)
+	}
 	x := model.Machines(model.Effective(c))[0]
 	s := api.VirtualMachineStatus{}
 	DescribeMachine(&s, x, model.Effective(c), nil)
-	if out.Web != "https://192.168.1.1:11443" || model.Str(s.Web) != out.Web || x.Login != nil {
+	if out.Web != "https://192.168.1.14" || model.Str(s.Web) != out.Web || x.Login != nil {
 		t.Errorf("it opens at %q and %q", out.Web, model.Str(s.Web))
 	}
 	if !strings.Contains(*x.Setup, "${") && !strings.Contains(*x.Setup, "$url") || strings.Contains(*x.Setup, "{address}") {

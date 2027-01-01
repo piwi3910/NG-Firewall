@@ -30,10 +30,22 @@ ip link set ngfw-node up
 ip link add vms type bridge
 ip addr add 192.168.50.1/24 dev vms
 ip link set vms up
+# A port with a device on its cable.
+ip netns add device
+ip link add lan0 type veth peer name eth0 netns device
+ip addr add 192.168.60.1/24 dev lan0
+ip link set lan0 up
+ip -n device addr add 192.168.60.20/24 dev eth0
+ip -n device link set eth0 up
 sysctl -qw net.ipv4.ip_forward=1 net.bridge.bridge-nf-call-iptables=0 || true
-iptables -I FORWARD -i vms -j ACCEPT
-iptables -I FORWARD -o vms -j ACCEPT
-iptables -t nat -A POSTROUTING -s 192.168.50.0/24 ! -o vms -j MASQUERADE
+for p in vms/192.168.50 lan0/192.168.60; do
+  iptables -I FORWARD -i "${p%/*}" -j ACCEPT
+  iptables -I FORWARD -o "${p%/*}" -j ACCEPT
+  iptables -t nat -A POSTROUTING -s "${p#*/}.0/24" ! -o "${p%/*}" -j MASQUERADE
+done
 # The firewall answers names on its address. Here the resolver of this computer does.
 dns=$(awk '$1 == "nameserver" && $2 ~ /^[0-9.]+$/ { print $2; exit }' /run/systemd/resolve/resolv.conf)
-for p in udp tcp; do iptables -t nat -A PREROUTING -i vms -d 192.168.50.1 -p "$p" --dport 53 -j DNAT --to-destination "$dns"; done
+for p in udp tcp; do
+  iptables -t nat -A PREROUTING -i vms -d 192.168.50.1 -p "$p" --dport 53 -j DNAT --to-destination "$dns"
+  iptables -t nat -A PREROUTING -i lan0 -d 192.168.60.1 -p "$p" --dport 53 -j DNAT --to-destination "$dns"
+done

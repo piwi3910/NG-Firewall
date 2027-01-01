@@ -28,12 +28,23 @@ func TestMachines(t *testing.T) {
 		"virtualMachines.unifi.name: There is already a container unifi":              func(_ *model.Config, x *api.VirtualMachine) { x.Name = "unifi" },
 		"virtualMachines.debian.address: ":                                            func(_ *model.Config, x *api.VirtualMachine) { x.Address = "192.168.50.10" },
 		"virtualMachines.debian.address: 192.168.50.1 is the address of the firewall": func(_ *model.Config, x *api.VirtualMachine) { x.Address = "192.168.50.1" },
-		"virtualMachines.debian.interface: eth0 is not a bridge":                      func(_ *model.Config, x *api.VirtualMachine) { x.Interface = "eth0" },
-		"virtualMachines.debian.cpus: Use a number":                                   func(_ *model.Config, x *api.VirtualMachine) { x.Cpus = model.Ptr(0) },
-		"virtualMachines.debian.memoryMb: Use a number":                               func(_ *model.Config, x *api.VirtualMachine) { x.MemoryMb = model.Ptr(100) },
-		"virtualMachines.debian.image: \"file:///etc/shadow\" is not the address":     func(_ *model.Config, x *api.VirtualMachine) { x.Image = model.Ptr("file:///etc/shadow") },
-		"virtualMachines.debian.imageSha256: Give the SHA-256":                        func(_ *model.Config, x *api.VirtualMachine) { x.Image = model.Ptr("http://example.com/a.img") },
-		"virtualMachines.debian.disks.../x: \"../x\" is used already or is not":       func(_ *model.Config, x *api.VirtualMachine) { x.Disks = &[]api.VirtualDisk{{Name: "../x", SizeGb: 1}} },
+		"virtualMachines.debian.interface: eth9 has no IPv4 network": func(c *model.Config, x *api.VirtualMachine) {
+			c.Interfaces = append(c.Interfaces, api.Interface{Name: "eth9", Type: api.InterfaceTypeEthernet, Mode: api.InterfaceModeNone})
+			x.Interface = "eth9"
+		},
+		"virtualMachines.debian.address: A router gives addresses to eth9": func(c *model.Config, x *api.VirtualMachine) {
+			c.Interfaces = append(c.Interfaces, api.Interface{Name: "eth9", Type: api.InterfaceTypeEthernet, Mode: api.InterfaceModeDhcp})
+			x.Interface, x.Address = "eth9", "auto"
+		},
+		"virtualMachines.debian.address: 192.168.9.5 is one more address of the firewall": func(c *model.Config, x *api.VirtualMachine) {
+			c.Interfaces = append(c.Interfaces, api.Interface{Name: "eth9", Type: api.InterfaceTypeEthernet, Mode: api.InterfaceModeStatic, Addresses: &[]string{"192.168.9.1/24", "192.168.9.5/32"}})
+			x.Interface, x.Address = "eth9", "192.168.9.5"
+		},
+		"virtualMachines.debian.cpus: Use a number":                               func(_ *model.Config, x *api.VirtualMachine) { x.Cpus = model.Ptr(0) },
+		"virtualMachines.debian.memoryMb: Use a number":                           func(_ *model.Config, x *api.VirtualMachine) { x.MemoryMb = model.Ptr(100) },
+		"virtualMachines.debian.image: \"file:///etc/shadow\" is not the address": func(_ *model.Config, x *api.VirtualMachine) { x.Image = model.Ptr("file:///etc/shadow") },
+		"virtualMachines.debian.imageSha256: Give the SHA-256":                    func(_ *model.Config, x *api.VirtualMachine) { x.Image = model.Ptr("http://example.com/a.img") },
+		"virtualMachines.debian.disks.../x: \"../x\" is used already or is not":   func(_ *model.Config, x *api.VirtualMachine) { x.Disks = &[]api.VirtualDisk{{Name: "../x", SizeGb: 1}} },
 		"virtualMachines.debian.disks.disk: \"disk\" is used already": func(_ *model.Config, x *api.VirtualMachine) {
 			x.Disks = &[]api.VirtualDisk{{Name: model.MainDisk, SizeGb: 1}}
 		},

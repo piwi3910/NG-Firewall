@@ -10678,14 +10678,14 @@ type InstallRequest struct {
 	// Address Address of the app. Empty means a free one, which the firewall only knows where it has a fixed address itself
 	Address *string `json:"address,omitempty"`
 
-	// FirewallAddress Open it at the addresses that the firewall has already. The app stays in its own network, and the firewall forwards its ports from the zones in from
+	// FirewallAddress Open it at the addresses that the firewall has already. The app stays in its own network, and the firewall forwards its ports from the zones in from. Not for virtual machines
 	FirewallAddress *bool `json:"firewallAddress,omitempty"`
 
 	// From Zones whose devices may open it. A policy is added for each. Empty means the zone of the interface where the firewall forwards
 	From *[]string `json:"from,omitempty"`
 
-	// Interface Interface whose network it gets an address in. A bridge with a fixed address connects the app
-	// itself. On any other interface the firewall has the address and forwards the ports of the app,
+	// Interface Interface whose network it gets an address in. A virtual machine joins that network itself, and a
+	// bridge with a fixed address connects a container too. For a container on any other interface the firewall has the address and forwards the ports of the app,
 	// which stays in the network for apps. Empty makes a new network for apps, or uses the one made before
 	Interface *string `json:"interface,omitempty"`
 
@@ -12942,6 +12942,15 @@ type ReleaseChange struct {
 
 	// Url The pull request on GitHub
 	Url *string `json:"url,omitempty"`
+}
+
+// Removal defines model for Removal.
+type Removal struct {
+	// Changes What goes or changes with it
+	Changes []Change `json:"changes"`
+
+	// Uses Settings that still name its address afterwards
+	Uses []Reference `json:"uses"`
 }
 
 // RenameRequest defines model for RenameRequest.
@@ -15330,7 +15339,7 @@ type VirtualDisk struct {
 
 // VirtualMachine defines model for VirtualMachine.
 type VirtualMachine struct {
-	// Address IPv4 address in the network of the bridge, or the name of one in the address plan. The machine gets it with DHCP. With auto, the firewall puts a free one in its place at once, and notes it in the address plan
+	// Address IPv4 address in the network of the interface, or the name of one in the address plan. The machine gets it with DHCP. With auto, the firewall puts a free one in its place at once, and notes it in the address plan. Where a router gives the firewall its address, only you know which are free, so auto does not work
 	Address string `json:"address"`
 
 	// App App of the catalogue that this machine was made for. Set by installing the app
@@ -15369,7 +15378,7 @@ type VirtualMachine struct {
 	// InstallerSha256 SHA-256 of the file at installer
 	InstallerSha256 *string `json:"installerSha256,omitempty"`
 
-	// Interface Bridge that connects the machine. A bridge without members keeps it apart from other devices
+	// Interface Interface whose network the machine joins, as a device with an address of its own: a port, a VLAN, a bond or a bridge. A bridge without members keeps it apart from other devices
 	Interface string `json:"interface"`
 
 	// Login User to make at the first start, who may use sudo. This and the next settings work with images that have cloud-init, as those for clouds do
@@ -17393,6 +17402,14 @@ type ClientInterface interface {
 	// Corresponds with POST /container-apps/{app}/install (the `InstallContainerApp` operationId).
 	InstallContainerApp(ctx context.Context, app string, body InstallContainerAppJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
 
+	// GetContainerRemoval What goes when a container or virtual machine is deleted from the draft
+	//
+	// Deleting one also takes away the policies, addresses, objects and services that are only there for
+	// it, whether installing an app made them or a person.
+	//
+	// Corresponds with GET /containers/{name}/removal (the `GetContainerRemoval` operationId).
+	GetContainerRemoval(ctx context.Context, name string, reqEditors ...RequestEditorFn) (*http.Response, error)
+
 	// UpdateContainer Give a container in the draft the newer image that was found
 	//
 	// The image is named with its digest, so an earlier configuration brings the earlier image back
@@ -17554,8 +17571,8 @@ type ClientInterface interface {
 
 	// RemoveInstalledApp Take an app out of the draft
 	//
-	// Removes its containers, and the policies, services and address object that installing it
-	// made, unless something else uses them. Its data stays until it is deleted.
+	// Removes its containers or virtual machine, and the policies, services, addresses and objects that are
+	// only there for it. GET /containers/{name}/removal lists them. Its data stays until it is deleted.
 	//
 	// Corresponds with DELETE /installed-apps/{name} (the `RemoveInstalledApp` operationId).
 	RemoveInstalledApp(ctx context.Context, name string, reqEditors ...RequestEditorFn) (*http.Response, error)
@@ -20030,6 +20047,24 @@ func (c *Client) InstallContainerApp(ctx context.Context, app string, body Insta
 	return c.Client.Do(req)
 }
 
+// GetContainerRemoval What goes when a container or virtual machine is deleted from the draft
+//
+// Deleting one also takes away the policies, addresses, objects and services that are only there for
+// it, whether installing an app made them or a person.
+//
+// Corresponds with GET /containers/{name}/removal (the `GetContainerRemoval` operationId).
+func (c *Client) GetContainerRemoval(ctx context.Context, name string, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewGetContainerRemovalRequest(c.Server, name)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
 // UpdateContainer Give a container in the draft the newer image that was found
 //
 // # The image is named with its digest, so an earlier configuration brings the earlier image back
@@ -20411,8 +20446,8 @@ func (c *Client) GetEventSummary(ctx context.Context, params *GetEventSummaryPar
 
 // RemoveInstalledApp Take an app out of the draft
 //
-// Removes its containers, and the policies, services and address object that installing it
-// made, unless something else uses them. Its data stays until it is deleted.
+// Removes its containers or virtual machine, and the policies, services, addresses and objects that are
+// only there for it. GET /containers/{name}/removal lists them. Its data stays until it is deleted.
 //
 // Corresponds with DELETE /installed-apps/{name} (the `RemoveInstalledApp` operationId).
 func (c *Client) RemoveInstalledApp(ctx context.Context, name string, reqEditors ...RequestEditorFn) (*http.Response, error) {
@@ -25269,6 +25304,40 @@ func NewInstallContainerAppRequestWithBody(server string, app string, contentTyp
 	}
 
 	req.Header.Add("Content-Type", contentType)
+
+	return req, nil
+}
+
+// NewGetContainerRemovalRequest constructs an http.Request for the GetContainerRemoval method
+func NewGetContainerRemovalRequest(server string, name string) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "name", name, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/containers/" + pathParam0 + "/removal"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
 
 	return req, nil
 }
@@ -32206,6 +32275,16 @@ type ClientWithResponsesInterface interface {
 	// Corresponds with POST /container-apps/{app}/install (the `InstallContainerApp` operationId).
 	InstallContainerAppWithResponse(ctx context.Context, app string, body InstallContainerAppJSONRequestBody, reqEditors ...RequestEditorFn) (*InstallContainerAppResponse, error)
 
+	// GetContainerRemovalWithResponse What goes when a container or virtual machine is deleted from the draft
+	//
+	// Deleting one also takes away the policies, addresses, objects and services that are only there for
+	// it, whether installing an app made them or a person.
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with GET /containers/{name}/removal (the `GetContainerRemoval` operationId).
+	GetContainerRemovalWithResponse(ctx context.Context, name string, reqEditors ...RequestEditorFn) (*GetContainerRemovalResponse, error)
+
 	// UpdateContainerWithResponse Give a container in the draft the newer image that was found
 	//
 	// The image is named with its digest, so an earlier configuration brings the earlier image back
@@ -32387,8 +32466,8 @@ type ClientWithResponsesInterface interface {
 
 	// RemoveInstalledAppWithResponse Take an app out of the draft
 	//
-	// Removes its containers, and the policies, services and address object that installing it
-	// made, unless something else uses them. Its data stays until it is deleted.
+	// Removes its containers or virtual machine, and the policies, services, addresses and objects that are
+	// only there for it. GET /containers/{name}/removal lists them. Its data stays until it is deleted.
 	//
 	// Returns a wrapper object for the known response body format(s).
 	//
@@ -36165,6 +36244,54 @@ func (r InstallContainerAppResponse) StatusCode() int {
 
 // ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
 func (r InstallContainerAppResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type GetContainerRemovalResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *Removal
+	// JSONDefault the response for an HTTP default `application/json` response
+	JSONDefault *Error
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r GetContainerRemovalResponse) GetJSON200() *Removal {
+	return r.JSON200
+}
+
+// GetJSONDefault returns the response for an HTTP default `application/json` response
+func (r GetContainerRemovalResponse) GetJSONDefault() *Error {
+	return r.JSONDefault
+}
+
+// GetBody returns the raw response body bytes
+func (r GetContainerRemovalResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r GetContainerRemovalResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r GetContainerRemovalResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r GetContainerRemovalResponse) ContentType() string {
 	if r.HTTPResponse != nil {
 		return r.HTTPResponse.Header.Get("Content-Type")
 	}
@@ -44969,6 +45096,22 @@ func (c *ClientWithResponses) InstallContainerAppWithResponse(ctx context.Contex
 	return ParseInstallContainerAppResponse(rsp)
 }
 
+// GetContainerRemovalWithResponse What goes when a container or virtual machine is deleted from the draft
+//
+// Deleting one also takes away the policies, addresses, objects and services that are only there for
+// it, whether installing an app made them or a person.
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with GET /containers/{name}/removal (the `GetContainerRemoval` operationId).
+func (c *ClientWithResponses) GetContainerRemovalWithResponse(ctx context.Context, name string, reqEditors ...RequestEditorFn) (*GetContainerRemovalResponse, error) {
+	rsp, err := c.GetContainerRemoval(ctx, name, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseGetContainerRemovalResponse(rsp)
+}
+
 // UpdateContainerWithResponse Give a container in the draft the newer image that was found
 //
 // # The image is named with its digest, so an earlier configuration brings the earlier image back
@@ -45282,8 +45425,8 @@ func (c *ClientWithResponses) GetEventSummaryWithResponse(ctx context.Context, p
 
 // RemoveInstalledAppWithResponse Take an app out of the draft
 //
-// Removes its containers, and the policies, services and address object that installing it
-// made, unless something else uses them. Its data stays until it is deleted.
+// Removes its containers or virtual machine, and the policies, services, addresses and objects that are
+// only there for it. GET /containers/{name}/removal lists them. Its data stays until it is deleted.
 //
 // Returns a wrapper object for the known response body format(s).
 //
@@ -49438,6 +49581,39 @@ func ParseInstallContainerAppResponse(rsp *http.Response) (*InstallContainerAppR
 	switch {
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
 		var dest InstalledApp
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSONDefault = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseGetContainerRemovalResponse parses an HTTP response from a GetContainerRemovalWithResponse call
+func ParseGetContainerRemovalResponse(rsp *http.Response) (*GetContainerRemovalResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &GetContainerRemovalResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest Removal
 		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}
@@ -54992,6 +55168,9 @@ type ServerInterface interface {
 	// InstallContainerApp Add an app to the draft
 	// (POST /container-apps/{app}/install)
 	InstallContainerApp(w http.ResponseWriter, r *http.Request, app string)
+	// GetContainerRemoval What goes when a container or virtual machine is deleted from the draft
+	// (GET /containers/{name}/removal)
+	GetContainerRemoval(w http.ResponseWriter, r *http.Request, name string)
 	// UpdateContainer Give a container in the draft the newer image that was found
 	// (POST /containers/{name}/update)
 	UpdateContainer(w http.ResponseWriter, r *http.Request, name string)
@@ -56477,6 +56656,32 @@ func (siw *ServerInterfaceWrapper) InstallContainerApp(w http.ResponseWriter, r 
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.InstallContainerApp(w, r, app)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// GetContainerRemoval operation middleware
+func (siw *ServerInterfaceWrapper) GetContainerRemoval(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "name" -------------
+	var name string
+
+	err = runtime.BindStyledParameterWithOptions("simple", "name", r.PathValue("name"), &name, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "name", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetContainerRemoval(w, r, name)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -60486,6 +60691,7 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/container-apps/{app}/install", wrapper.InstallContainerApp)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/kubernetes-files", wrapper.ApplyKubernetesFile)
 	m.HandleFunc(http.MethodDelete+" "+options.BaseURL+"/installed-apps/{name}", wrapper.RemoveInstalledApp)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/containers/{name}/removal", wrapper.GetContainerRemoval)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/containers/{name}/update", wrapper.UpdateContainer)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/installed-apps/{name}/update", wrapper.UpdateInstalledApp)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/threat-feeds", wrapper.GetThreatFeeds)
@@ -62477,6 +62683,45 @@ type InstallContainerAppdefaultJSONResponse struct {
 }
 
 func (response InstallContainerAppdefaultJSONResponse) VisitInstallContainerAppResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetContainerRemovalRequestObject struct {
+	Name string `json:"name"`
+}
+
+type GetContainerRemovalResponseObject interface {
+	VisitGetContainerRemovalResponse(w http.ResponseWriter) error
+}
+
+type GetContainerRemoval200JSONResponse Removal
+
+func (response GetContainerRemoval200JSONResponse) VisitGetContainerRemovalResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetContainerRemovaldefaultJSONResponse struct {
+	Body       Error
+	StatusCode int
+}
+
+func (response GetContainerRemovaldefaultJSONResponse) VisitGetContainerRemovalResponse(w http.ResponseWriter) error {
 
 	var buf bytes.Buffer
 	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
@@ -69012,6 +69257,9 @@ type StrictServerInterface interface {
 	// InstallContainerApp Add an app to the draft
 	// (POST /container-apps/{app}/install)
 	InstallContainerApp(ctx context.Context, request InstallContainerAppRequestObject) (InstallContainerAppResponseObject, error)
+	// GetContainerRemoval What goes when a container or virtual machine is deleted from the draft
+	// (GET /containers/{name}/removal)
+	GetContainerRemoval(ctx context.Context, request GetContainerRemovalRequestObject) (GetContainerRemovalResponseObject, error)
 	// UpdateContainer Give a container in the draft the newer image that was found
 	// (POST /containers/{name}/update)
 	UpdateContainer(ctx context.Context, request UpdateContainerRequestObject) (UpdateContainerResponseObject, error)
@@ -70904,6 +71152,32 @@ func (sh *strictHandler) InstallContainerApp(w http.ResponseWriter, r *http.Requ
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(InstallContainerAppResponseObject); ok {
 		if err := validResponse.VisitInstallContainerAppResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// GetContainerRemoval operation middleware
+func (sh *strictHandler) GetContainerRemoval(w http.ResponseWriter, r *http.Request, name string) {
+	var request GetContainerRemovalRequestObject
+
+	request.Name = name
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.GetContainerRemoval(ctx, request.(GetContainerRemovalRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "GetContainerRemoval")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(GetContainerRemovalResponseObject); ok {
+		if err := validResponse.VisitGetContainerRemovalResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {

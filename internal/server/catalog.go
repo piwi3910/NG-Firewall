@@ -1,8 +1,10 @@
 package server
 
 import (
+	"bytes"
 	"cmp"
 	"context"
+	"encoding/json"
 	"errors"
 	"io/fs"
 	"net"
@@ -89,6 +91,20 @@ func (s *Server) around(ctx context.Context) catalog.Surroundings {
 		}}
 }
 
+// follow lets policies and addresses follow containers and machines that somebody moved
+// or deleted, before a draft is stored.
+func (s *Server) follow(ctx context.Context, u *api.PutDraftJSONRequestBody) {
+	d := s.engine.Draft()
+	places := func(c model.Config) []byte {
+		b, _ := json.Marshal([]any{c.Containers, c.VirtualMachines})
+		return b
+	}
+	// A draft that is no longer the newest is refused later.
+	if d.Revision == u.Revision && !bytes.Equal(places(d.Config), places(u.Config)) {
+		catalog.Follow(&u.Config, d.Config, s.around(ctx))
+	}
+}
+
 // assign gives containers and machines that ask for it an address, before a draft is stored.
 func (s *Server) assign(ctx context.Context, c *model.Config) error {
 	if !slices.ContainsFunc(model.Containers(*c), func(x api.Container) bool { return x.Address == catalog.Auto }) &&
@@ -159,6 +175,14 @@ func (s *Server) RemoveInstalledApp(ctx context.Context, r api.RemoveInstalledAp
 		return nil
 	})
 	return api.RemoveInstalledApp200JSONResponse(d), err
+}
+
+func (s *Server) GetContainerRemoval(_ context.Context, r api.GetContainerRemovalRequestObject) (api.GetContainerRemovalResponseObject, error) {
+	changes, uses, err := catalog.Goes(s.engine.Draft().Config, r.Name)
+	if err != nil {
+		return nil, fail(http.StatusNotFound, "There is no container or virtual machine %q", r.Name)
+	}
+	return api.GetContainerRemoval200JSONResponse{Changes: changes, Uses: uses}, nil
 }
 
 // hasContainer reports whether the running configuration or the draft has a

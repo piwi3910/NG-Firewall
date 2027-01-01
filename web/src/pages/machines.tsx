@@ -6,11 +6,11 @@ import { State } from "../feature";
 import type { Field } from "../form";
 import { making } from "../making";
 import { ofInterface } from "../networks";
-import { fixedObjects, ports } from "../objects";
+import { fixedObjects, holdsMachines, ports } from "../objects";
 import { MachineScreen } from "../screen";
 import { live as onFirewall, scope } from "../scope";
-import { bytes, Button, Dialog, Notice, Tag } from "../ui";
-import { descriptionField, disabledField, nameColumn, nameField, text } from "./collections";
+import { bytes, Button, Dialog, Notice } from "../ui";
+import { addressAsIp, addressColumn, descriptionField, disabledField, nameColumn, nameField, text } from "./collections";
 
 const sizeField: Field = { key: "sizeGb", label: "Size (GB)", type: "number" };
 const sum: Omit<Field, "key"> = { label: "SHA-256 of the file", more: true, placeholder: "64 digits and letters", help: "From the page that offers the file. Another file is then refused" };
@@ -35,7 +35,7 @@ export function VirtualMachines() {
       name="virtualMachines"
       noun="virtual machine"
       title="Virtual machines"
-      about="Whole systems such as Ubuntu or Windows that run on this firewall, apart from the firewall itself. Each is a device with its own address, and the zone of its bridge decides what it may do."
+      about="Whole systems such as Ubuntu or Windows that run on this firewall, apart from the firewall itself. Each is a device in the network you choose, with a whole address of its own, and the zone of that network decides what it may do."
       empty="No virtual machines yet. KubeVirt, which runs them, is fetched when you commit the first one. Until then it uses nothing."
       fresh={() => ({ name: "", interface: "", address: "auto", cpus: 2, memoryMb: 2048, diskGb: 20 })}
       columns={[
@@ -47,8 +47,8 @@ export function VirtualMachines() {
             return s ? <State state={s.state} message={s.message} /> : <span className="text-soft">not committed</span>;
           },
         },
-        { head: "Address", cell: (i) => (i.address ? <Tag mono>{String(i.address)}</Tag> : null) },
-        { head: "On", cell: text("interface") },
+        addressColumn,
+        { head: "Network", cell: text("interface") },
         {
           head: "Size",
           cell: (i) => (
@@ -78,12 +78,12 @@ export function VirtualMachines() {
         descriptionField,
         {
           key: "interface",
-          label: "Bridge",
+          label: "Network",
           type: "choice",
-          options: making((c) => ports(c, c.interfaces.filter((i) => i.type === "bridge" && i.mode === "static")), { kind: "interfaces", with: { type: "bridge", mode: "static" } }),
-          help: "A bridge with a fixed address. One without members keeps the machine apart from your other devices",
+          options: making((c) => ports(c, c.interfaces.filter(holdsMachines)), { kind: "interfaces", with: { type: "bridge", mode: "static" } }),
+          help: "The machine joins the network of this interface like any other device. A bridge without members keeps it apart from them",
         },
-        { key: "address", label: "Address", net: { from: ofInterface, free: true, only: "ipv4" }, options: fixedObjects, placeholder: "192.168.50.10", help: "auto takes a free one in the network of the bridge" },
+        { key: "address", label: "Address", net: { from: ofInterface, free: true, only: "ipv4" }, options: fixedObjects, placeholder: "192.168.50.10", help: "The whole address belongs to the machine. auto takes a free one. Where a router gives out the addresses, choose one that it gives to nobody else" },
         { key: "cpus", label: "Processors", type: "number" },
         { key: "memoryMb", label: "Memory (MB)", type: "number", help: "Taken from the firewall while it runs, and about 250 MB more" },
         { key: "diskGb", label: "Disk (GB)", type: "number", help: "It can become larger later, but not smaller" },
@@ -111,7 +111,8 @@ export function VirtualMachines() {
         { key: "tpm", label: "Security chip (TPM 2.0)", type: "check", more: true, help: "It forgets its keys when the machine restarts, so do not encrypt a disk with it" },
         { ...disabledField, label: "Shut down without deleting" },
       ]}
-      note={() => <p className="text-sm text-soft">Changes restart the machine when you commit them. Only the description does not.</p>}
+      convert={addressAsIp}
+      note={() => <p className="text-sm text-soft">Changes restart the machine when you commit them. Only the description does not. You can change the network and the address at any time: the disks stay, and policies for the machine follow.</p>}
     >
       {error && <Notice tone="bad">{error.message}</Notice>}
       {screen && <MachineScreen name={screen} onClose={() => setScreen("")} />}
