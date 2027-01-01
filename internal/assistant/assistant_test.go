@@ -9,6 +9,8 @@ import (
 	"io"
 	"net/http"
 	"net/http/httptest"
+	"os"
+	"path/filepath"
 	"slices"
 	"strings"
 	"sync"
@@ -20,6 +22,7 @@ import (
 	"github.com/piwi3910/NG-Firewall/internal/model"
 	"github.com/piwi3910/NG-Firewall/internal/render"
 	"github.com/piwi3910/NG-Firewall/internal/schema"
+	"github.com/piwi3910/NG-Firewall/internal/store"
 
 	apispec "github.com/piwi3910/NG-Firewall/api"
 )
@@ -122,6 +125,7 @@ func open(t *testing.T, change func(*model.Config), turns ...any) (*Manager, *en
 	web := httptest.NewServer(svc)
 	t.Cleanup(web.Close)
 	m := New(t.TempDir())
+	t.Cleanup(m.writing.Wait) // before the directory goes
 	e, err := engine.Open(t.TempDir(), nothing{}, func() model.Config {
 		c := engine.FirstConfig([]string{"eth0", "eth1"})
 		c.Interfaces = append(c.Interfaces, api.Interface{
@@ -715,6 +719,172 @@ func TestTrafficLog(t *testing.T) {
 }
 
 // What the parts of later features need besides a plain change.
+// again starts a new manager on the files of m, as an update does.
+func again(t *testing.T, m *Manager, e *engine.Engine) *Manager {
+	t.Helper()
+	x := New(filepath.Dir(m.path))
+	x.Attach(e)
+	x.logs, x.ctx = m.logs, m.ctx
+	c, _ := e.Running()
+	x.Running(c)
+	return x
+}
+
+func onDisk(t *testing.T, m *Manager, id string, done func(string) bool) {
+	t.Helper()
+	for range 500 {
+		if b, err := os.ReadFile(m.file(id)); err == nil && done(string(b)) {
+			return
+		}
+		time.Sleep(10 * time.Millisecond)
+	}
+	t.Fatal("the conversation is not on the disk")
+}
+
+func idle(s string) bool { return strings.Contains(s, `"busy":false`) }
+
+func TestRestart(t *testing.T) {
+	fix := call{"propose_fix", map[string]any{"title": "Ping", "reason": "x", "commands": []string{"set zone outside access ping"}}}
+	other := call{"propose_fix", map[string]any{"title": "Name", "reason": "x", "commands": []string{"set system hostname edge"}}}
+	m, e, svc := open(t, nil, []call{fix, other}, "Done. password: opensesame", "More.")
+	c := ask(t, m, "My key is "+apiKey)
+	id := c.Info.Id
+	onDisk(t, m, id, idle)
+	b, _ := os.ReadFile(m.file(id))
+	if s := string(b); strings.Contains(s, apiKey) || strings.Contains(s, "opensesame") {
+		t.Errorf("a secret on the disk: %s", s)
+	}
+	for path, want := range map[string]os.FileMode{m.file(id): 0o600, m.dir: 0o700} {
+		if i, err := os.Stat(path); err != nil || i.Mode().Perm() != want {
+			t.Errorf("%s: %v %v", path, i.Mode(), err)
+		}
+	}
+
+	x := again(t, m, e)
+	now, err := x.Get(id)
+	if err != nil || now.Info.Proposals != 2 || len(now.Entries) != len(c.Entries) || now.Info.Busy {
+		t.Fatalf("after a restart: %+v %v", now, err)
+	}
+	if _, err := x.Apply(t.Context(), id, 1, "ann", 0, fine); err != nil {
+		t.Fatal(err)
+	}
+	// What was applied stays so, and what does not fit any more is refused.
+	if _, err := e.Change(t.Context(), "ann", "", 0, func(c *model.Config) error { c.System.Hostname = "edge"; return nil }); err != nil {
+		t.Fatal(err)
+	}
+	x = again(t, x, e)
+	if _, err := x.Apply(t.Context(), id, 1, "ann", 0, fine); !errors.Is(err, ErrApplied) {
+		t.Errorf("applied twice: %v", err)
+	}
+	if _, err := x.Apply(t.Context(), id, 2, "ann", 0, fine); !errors.Is(err, ErrOutdated) {
+		t.Errorf("applied what is different now: %v", err)
+	}
+	// The model still knows what was said.
+	if _, err := x.Continue(id, "Go on", nil); err != nil {
+		t.Fatal(err)
+	}
+	wait(t, x, id)
+	onDisk(t, x, id, func(s string) bool { return idle(s) && strings.Contains(s, "More.") })
+	if last := svc.asked[len(svc.asked)-1]; !strings.Contains(last, "Go on") || !strings.Contains(last, "set system hostname edge") {
+		t.Errorf("sent after a restart: %s", last)
+	}
+	if err := x.Delete(id); err != nil {
+		t.Fatal(err)
+	}
+	x.keep(&conversation{info: api.ConversationInfo{Id: id}}) // somebody was still at it
+	if _, err := again(t, x, e).Get(id); !errors.Is(err, ErrNotFound) {
+		t.Errorf("deleted, but still there: %v", err)
+	}
+}
+
+func TestRestartDuringAnAnswer(t *testing.T) {
+	m, e, _ := open(t, nil, "Done.")
+	id := ask(t, m, "Hello").Info.Id
+	if b, err := os.ReadFile(m.file(id)); err != nil || !idle(string(b)) {
+		t.Errorf("people see an answer that is not on the disk: %v", err)
+	}
+	m.mu.Lock()
+	m.find(id).info.Busy, m.find(id).complete = true, false
+	m.mu.Unlock()
+	m.keep(m.find(id))
+	c, err := again(t, m, e).Get(id)
+	if err != nil || c.Info.Busy || c.Entries[len(c.Entries)-1].Kind != api.ConversationEntryKindError || !c.Entries[len(c.Entries)-1].Time.Equal(c.Entries[len(c.Entries)-2].Time) {
+		t.Errorf("%+v %v", c, err)
+	}
+}
+
+// A key that was replaced since stays hidden in what was said before.
+func TestReplacedKey(t *testing.T) {
+	m, e, _ := open(t, nil, "Done.")
+	id := ask(t, m, "What is "+pppPassword).Info.Id
+	if _, err := e.Change(t.Context(), "ann", "", 0, func(c *model.Config) error {
+		c.Interfaces[2].Password = model.Ptr("another-one")
+		return nil
+	}); err != nil {
+		t.Fatal(err)
+	}
+	m.keep(m.find(id))
+	var f file
+	if err := store.ReadJSON(m.file(id), &f); err != nil || strings.Contains(fmt.Sprint(f), pppPassword) {
+		t.Errorf("%+v %v", f, err)
+	}
+}
+
+func TestOldConversations(t *testing.T) {
+	m, e, _ := open(t, nil, "Done.")
+	id := ask(t, m, "Hello").Info.Id
+	onDisk(t, m, id, idle)
+	b, _ := os.ReadFile(m.file(id))
+	var f file
+	if err := json.Unmarshal(b, &f); err != nil {
+		t.Fatal(err)
+	}
+	write := func(name string, age time.Duration) {
+		f.Info.Id, f.Info.Started = name, time.Now().Add(-age)
+		for i := range f.Entries {
+			f.Entries[i].Time = f.Info.Started
+		}
+		if err := store.WriteJSON(m.file(name), f); err != nil {
+			t.Fatal(err)
+		}
+	}
+	write("old", maxAge+time.Hour)
+	for i := range maxConversations {
+		write(fmt.Sprintf("n%d", i), time.Duration(i+1)*time.Minute)
+	}
+	for name, s := range map[string]string{"broken": `{"info":`, "empty": `{}`, ".x.json.1": "x"} {
+		if err := os.WriteFile(filepath.Join(m.dir, name), []byte(s), 0o600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	x := again(t, m, e)
+	es, _ := os.ReadDir(m.dir)
+	if len(x.all) != maxConversations || len(es) != maxConversations || x.find("old") != nil || x.find(id) == nil || x.find("n29") != nil {
+		t.Errorf("%d conversations, %d files", len(x.all), len(es))
+	}
+	// Turning it off forgets them on the disk too.
+	c, _ := e.Running()
+	c.Assistant = nil
+	x.Running(c)
+	if es, _ := os.ReadDir(m.dir); len(es) != 0 {
+		t.Errorf("%d files while it is off", len(es))
+	}
+}
+
+func TestCleanJSON(t *testing.T) {
+	c := newCleaner(model.Config{Assistant: &api.Assistant{ApiKey: model.Ptr("ab\"cd")}})
+	for in, want := range map[string]string{
+		`{"id":"ab","n":12345678901234567890,  "x":"y"}`:                                     `{"id":"ab","n":12345678901234567890,  "x":"y"}`,
+		`{"id":"c1","function":{"name":"f","arguments":"{\"t\":\"password: opensesame\"}"}}`: `{"function":{"arguments":"{\"t\":\"********\"}","name":"f"},"id":"c1"}`,
+		`["ab\"cd"]`: `["********"]`,
+		`{"id":"c1","function":{"name":"f","arguments":"{\"detail\":\"{\\\"password\\\":\\\"opensesame\\\"}\",\"name\":\"ab\\\"cd\"}"}}`: `{"function":{"arguments":"{\"detail\":\"{\\\"password\\\":\\\"********\\\"}\",\"name\":\"********\"}","name":"f"},"id":"c1"}`,
+	} {
+		if got := string(c.cleanJSON(json.RawMessage(in), true)); got != want {
+			t.Errorf("%s: %s", in, got)
+		}
+	}
+}
+
 func TestWarnings(t *testing.T) {
 	c := engine.FirstConfig([]string{"eth0", "eth1"})
 	c.Assistant = &api.Assistant{ApiKey: model.Ptr(apiKey), Url: model.Ptr("https://a.example/v1")}

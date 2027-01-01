@@ -92,7 +92,7 @@ const menu: { to: string; label: string; icon: LucideIcon; page: ReactNode; grou
   { to: "/rule-sets", label: "Rule sets", icon: ListChecks, page: <RuleSets />, share: true, of: ["ruleSets"], words: "groups of policies jump chain baseline template" },
   { to: "/addresses", label: "Address objects", icon: Tags, page: <Addresses />, share: true, of: ["addresses"], words: "networks ranges groups hosts geo ip country fqdn dns names dynamic lists" },
   { to: "/services", label: "Services", icon: Plug, page: <Services />, share: true, of: ["services"], words: "ports tcp udp protocols" },
-  { to: "/time-ranges", label: "Time ranges", icon: CalendarRange, page: <TimeRanges />, share: true, of: ["timeRanges"], words: "schedule school days weekend office hours parental" },
+  { to: "/time-ranges", label: "Time ranges", icon: CalendarRange, page: <TimeRanges />, share: true, of: ["timeRanges"], words: "time window maintenance window schedule calendar dates every third friday month school days weekend office hours parental" },
   { to: "/tags", label: "Traffic tags", icon: Tag, page: <TrafficTags />, share: true, of: ["tags", "tagging"], words: "mark label" },
   { to: "/shaping", label: "Traffic shaping", icon: Gauge, page: <Shaping />, share: true, of: ["shaping", "bandwidths", "deviceLimits"], words: "qos quality of service bandwidth limit speed bufferbloat priority dscp" },
   { to: "/server-pools", label: "Server pools", icon: Server, page: <ServerPools />, share: true, of: ["serverPools"], words: "published services reverse proxy load balancer balancing health check website" },

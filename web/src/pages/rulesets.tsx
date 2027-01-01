@@ -2,9 +2,11 @@ import { Pencil, Plus, Trash2 } from "lucide-react";
 import { Fragment, useContext, useEffect, useState } from "react";
 import { createPortal } from "react-dom";
 import { Link, useSearchParams } from "react-router";
+import { Times } from "../calendar";
+import { ahead, big, date, hours, type Period, words } from "../times";
 import { type Config, drop, samePath, useDraft, useEdit, useRights } from "../api";
 import { CollectionPage, Handle, Words } from "../collection";
-import { choices, type Item } from "../form";
+import type { Item } from "../form";
 import { Making } from "../making";
 import { openAt, PolicyDialog } from "../policy";
 import { Button, Cell, IconButton, Notice, Panel, Table } from "../ui";
@@ -14,12 +16,18 @@ import { PolicyCells } from "./policies";
 type Policy = Config["policies"][number];
 type RuleSet = NonNullable<Config["ruleSets"]>[number];
 
-const day = (d: string) => d[0]!.toUpperCase() + d.slice(1, 3);
-const week = ["monday", "tuesday", "wednesday", "thursday", "friday", "saturday", "sunday"];
-const days = (of: string[]) => {
-  if (!of.length || of.length === 7) return "every day";
-  const at = week.flatMap((d, i) => (of.includes(d) ? i : []));
-  return at.length > 2 && at.at(-1)! - at[0]! === at.length - 1 ? `${day(week[at[0]!]!)} to ${day(week[at.at(-1)!]!)}` : at.map((i) => day(week[i]!)).join(", ");
+/** What uses a time range. */
+const users = (c: Config, name: string) => {
+  const of = (l: { name: string; during?: string[] }[] | undefined, what = "") => (l ?? []).filter((x) => x.during?.includes(name)).map((x) => what + x.name);
+  return [
+    ...of([...c.policies, ...(c.ruleSets ?? []).flatMap((s) => s.policies)]),
+    ...(c.updates?.checkDuring?.includes(name) || c.updates?.installDuring?.includes(name) ? ["updates"] : []),
+    ...of(c.schedules, "schedule "),
+    ...of((c.internetLines ?? []).map((l) => ({ name: l.interface, during: l.during })), "speed test "),
+    ...(c.reporting?.during?.includes(name) ? ["report"] : []),
+    ...of(c.notificationRules, "notification "),
+    ...of(c.alerts, "channel "),
+  ];
 };
 
 export const TimeRanges = () => (
@@ -27,8 +35,8 @@ export const TimeRanges = () => (
     name="timeRanges"
     noun="time range"
     title="Time ranges"
-    about="Times of the week for policies that do not always hold, such as school days. They follow the time zone of the firewall. To run actions at set times, use Schedules."
-    empty="No time ranges yet. Policies always hold."
+    about="Time windows, such as school days, every third Friday night, or chosen dates. Policies, updates, schedules, speed tests, reports and notifications can use them."
+    empty="No time ranges yet."
     fresh={() => ({ name: "", periods: [{ name: "times", days: [], start: "", end: "" }] })}
     columns={[
       nameColumn,
@@ -36,16 +44,22 @@ export const TimeRanges = () => (
         head: "Holds",
         cell: (i) => (
           <ul>
-            {((i.periods as { name: string; days?: string[]; start?: string; end?: string }[] | undefined) ?? []).map((p) => (
+            {((i.periods as Period[] | undefined) ?? []).map((p) => (
               <li key={p.name}>
-                {days(p.days ?? [])}
-                {p.start || p.end ? `, ${p.start || "00:00"} to ${p.end || "24:00"}` : ", all day"}
+                {big(words(p))}, {hours(p)}
               </li>
             ))}
           </ul>
         ),
       },
-      { head: "Used by", cell: (i, c) => <Words of={[...c.policies, ...(c.ruleSets ?? []).flatMap((s) => s.policies)].filter((p) => p.during?.includes(String(i.name))).map((p) => p.name)} any="no policy" /> },
+      {
+        head: "Next",
+        cell: (i, c) => {
+          const n = ahead((i.periods as Period[] | undefined) ?? [], c.system?.timezone, 1)[0];
+          return n ? date(n.day) : "never again";
+        },
+      },
+      { head: "Used by", cell: (i, c) => <Words of={users(c, String(i.name))} any="nothing" /> },
     ]}
     fields={[
       nameField,
@@ -53,13 +67,8 @@ export const TimeRanges = () => (
       {
         key: "periods",
         label: "Times",
-        type: "items",
-        fields: [
-          { key: "name", label: "Name" },
-          { key: "days", label: "Days", type: "list", only: true, options: choices(...week), any: "Every day" },
-          { key: "start", label: "From", placeholder: "00:00" },
-          { key: "end", label: "Until", placeholder: "24:00" },
-        ],
+        type: "own",
+        edit: (v, onChange, c) => <Times value={(v as Period[] | undefined) ?? []} onChange={onChange} zone={c.system?.timezone} />,
         help: "A time until that is before the time from is on the next day. The range holds in each of these",
       },
     ]}

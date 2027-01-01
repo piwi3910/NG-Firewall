@@ -2475,6 +2475,29 @@ paths:
             application/json:
               schema: { $ref: '#/components/schemas/InstalledApp' }
         default: { $ref: '#/components/responses/Error' }
+  /kubernetes-files:
+    post:
+      operationId: applyKubernetesFile
+      tags: [configuration]
+      summary: Put what a Kubernetes file describes in the draft
+      description: |
+        Translates Deployment, StatefulSet, DaemonSet, Pod, Service, Ingress, ConfigMap, Secret and
+        PersistentVolumeClaim into containers, server pools, policies and DNS names. A Service of the
+        type LoadBalancer uses the load balancer of the firewall, and an Ingress its reverse proxy.
+        The same file again changes what it made before. Nothing is changed when the file asks for
+        something that is not possible here.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/KubernetesFile' }
+      responses:
+        '200':
+          description: The draft with what the file describes
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/KubernetesResult' }
+        default: { $ref: '#/components/responses/Error' }
   /installed-apps/{name}:
     delete:
       operationId: removeInstalledApp
@@ -4399,6 +4422,7 @@ components:
         noSites: { type: boolean, x-cli-name: no-sites, description: Do not remember which websites and servers were used. Apps still show }
         email: { type: string, x-ref: [alerts], description: 'Channel for email whose recipients get the report, from the notifications. Empty sends none' }
         every: { type: string, enum: [day, week, month], description: How often to send the report. Empty means every week }
+        during: { type: array, x-ref: [timeRanges], description: 'Time ranges that say when to send the report: each time one of them begins. It is then about the last day, week or month, as every says', items: { type: string } }
     Measurements:
       type: object
       required: [from, stepSeconds, interfaces, machine, log]
@@ -4903,6 +4927,19 @@ components:
         app: { type: string, description: App of the catalogue that it belongs to }
         web: { type: string, description: Where to open the app }
         newer: { type: string, description: Newer version in the catalogue }
+        companions:
+          type: array
+          description: The containers that run together with it
+          items: { $ref: '#/components/schemas/CompanionStatus' }
+    CompanionStatus:
+      type: object
+      required: [name, state, image]
+      properties:
+        name: { type: string }
+        image: { type: string }
+        state: { $ref: '#/components/schemas/ModuleState' }
+        message: { type: string }
+        restarts: { type: integer }
     ContainerData:
       type: object
       required: [name, bytes, inUse]
@@ -4969,7 +5006,39 @@ components:
         settings:
           type: array
           items: { $ref: '#/components/schemas/ContainerSetting' }
+        publish: { $ref: '#/components/schemas/PublishRequest' }
         acceptTerms: { type: boolean, description: The person accepts the terms that the app lists }
+    PublishRequest:
+      type: object
+      required: [hostName, from]
+      description: 'Offer the web page of the app through the reverse proxy of the firewall. That adds a server pool, a policy for each zone and, for zones inside, an address and a name in DNS'
+      properties:
+        hostName: { type: string, description: 'Name to open it with, such as wifi.example.com' }
+        certificate: { type: string, description: 'Certificate to show. Empty means http, without encryption' }
+        from:
+          type: array
+          description: Zones whose devices may open it
+          items: { type: string }
+    KubernetesFile:
+      type: object
+      required: [text]
+      properties:
+        text: { type: string, maxLength: 1000000, description: 'The file, in YAML. It can have several parts with --- between them' }
+        interface: { type: string, description: Bridge for its containers. Empty means the network for apps }
+        from:
+          type: array
+          description: 'Zones whose devices may use what it offers, which is each Service of the type LoadBalancer and each Ingress'
+          items: { type: string }
+        certificate: { type: string, description: 'Certificate for every Ingress. Empty means the one with its name, if there is one' }
+        remove: { type: boolean, description: Take what the file made out of the draft instead. The data of its containers stays }
+    KubernetesResult:
+      type: object
+      required: [draft, containers, offered, notes]
+      properties:
+        draft: { $ref: '#/components/schemas/Draft' }
+        containers: { type: array, items: { type: string } }
+        offered: { type: array, items: { type: string }, description: 'Where to reach it, such as https://wiki.example.com or 192.168.50.12:5432 (tcp)' }
+        notes: { type: array, items: { type: string }, description: 'What is different from other Kubernetes systems, and what to do next' }
     InstalledApp:
       type: object
       required: [draft, name, address, notes]
@@ -5551,6 +5620,7 @@ components:
             as 3.0.0, security only releases with security fixes for the version in use, such as 2.1.4 for 2.1.3,
             and nightly also what was built last night. Empty means releases
         checkTime: { type: string, x-cli-name: check-time, description: 'When to look, in the local time of the firewall, such as 02:00. Empty means once a day at no fixed time' }
+        checkDuring: { type: array, x-ref: [timeRanges], x-cli-name: check-during, description: 'Time ranges in which to look, once when one begins and once a day while it lasts. Instead of a time and days', items: { type: string } }
         checkDays:
           type: array
           x-cli-name: check-day
@@ -5566,6 +5636,7 @@ components:
             Debian once they have waited for 30 days, or 7 days with security fixes.
             Empty means that you are only told
         installTime: { type: string, x-cli-name: install-time, description: 'When to install by itself, in the local time of the firewall, such as 03:30' }
+        installDuring: { type: array, x-ref: [timeRanges], x-cli-name: install-during, description: 'Time ranges in which to install by itself, such as every third Friday night. Work begins only while one of them holds. Instead of a time and days', items: { type: string } }
         installDays:
           type: array
           x-cli-name: install-day
@@ -7331,7 +7402,8 @@ components:
           type: array
           x-cli-name: period
           x-cli-key: name
-          description: Times of the week, in the time zone of the firewall. The range holds in each of them
+          description: |
+            Times of the week or month, or dates, in the time zone of the firewall. The range holds in each of them
           items: { $ref: '#/components/schemas/TimePeriod' }
     TimePeriod:
       type: object
@@ -7342,8 +7414,28 @@ components:
         days:
           type: array
           x-cli-name: day
-          description: Days on which it starts. Empty means every day
+          description: Days of the week on which it starts. Empty means every day
           items: { type: string, enum: [monday, tuesday, wednesday, thursday, friday, saturday, sunday] }
+        weeks:
+          type: array
+          x-cli-name: week
+          description: Which of these days of the week in a month, such as third with friday for every third Friday of the month. Empty means each of them
+          items: { type: string, enum: [first, second, third, fourth, last] }
+        monthDays:
+          type: array
+          x-cli-name: day-of-month
+          description: Days of the month on which it starts, from 1 to 31, or last for the last one. A month without such a day is skipped. Empty means every day
+          items: { type: string }
+        months:
+          type: array
+          x-cli-name: month
+          description: Only in these months. Empty means every month
+          items: { type: string, enum: [january, february, march, april, may, june, july, august, september, october, november, december] }
+        dates:
+          type: array
+          x-cli-name: date
+          description: Only on these dates, such as 2027-03-19. Instead of days, weeks and months
+          items: { type: string }
         start: { type: string, description: 'Such as 08:00. Empty means midnight' }
         end: { type: string, description: 'Such as 15:30. A time before the start is on the next day. Empty means midnight at the end of the day' }
     Standard:
@@ -8009,6 +8101,7 @@ components:
           description: Days to run on. Empty means every day
           items: { type: string, enum: [monday, tuesday, wednesday, thursday, friday, saturday, sunday] }
         time: { type: string, description: 'Local time of the firewall, such as 04:30' }
+        during: { type: array, x-ref: [timeRanges], description: 'Time ranges in which to run. Without a time or minutes, it runs once when one of them begins', items: { type: string } }
         everyMinutes: { type: integer, x-cli-name: every-minutes, minimum: 1, maximum: 1440, description: 'Run again and again, counted from midnight, instead of once at a time' }
         actions:
           type: array
@@ -8787,6 +8880,7 @@ components:
           x-cli-name: event
           description: What to tell about. Empty means everything
           items: { $ref: '#/components/schemas/AlertKind' }
+        during: { type: array, x-ref: [timeRanges], description: 'Time ranges in which it gets messages. What happens at other times is not sent later, but stays in the list of events. Empty means always', items: { type: string } }
         rulesOnly: { type: boolean, x-cli-name: rules-only, description: Only send what notification rules send here }
         url:
           type: string
@@ -8861,6 +8955,7 @@ components:
           x-ref: [alerts]
           description: Alerts that get the message
           items: { type: string }
+        during: { type: array, x-ref: [timeRanges], description: 'Time ranges in which the rule works. Empty means always', items: { type: string } }
         importance:
           type: string
           enum: [low, normal, high]
@@ -8955,6 +9050,7 @@ components:
           default: daily
           description: How often to test the speed. A test fills the line for about 20 seconds and moves about 1 GB on a line of 1 Gbit/s
         time: { type: string, description: 'Local time of the first test of the day, such as 04:30. Empty means a time in the night that differs between firewalls' }
+        during: { type: array, x-ref: [timeRanges], description: 'Time ranges in which to test by itself: when one begins, and then as often as test says while it lasts. Instead of a time', items: { type: string } }
         server: { type: string, description: 'Address of your own LibreSpeed server to test with. Empty means Cloudflare' }
         ping: { type: string, x-object: host, x-ref: [addresses], description: 'Address that is asked every 10 seconds, for the delay and outages. Empty means 9.9.9.9, and 1.1.1.1 when that one does not answer' }
         disabled: { type: boolean, description: Measure nothing on this line }
@@ -9794,7 +9890,7 @@ components:
         image: { type: string, default: '', description: 'Image to run, such as docker.io/library/nginx:1.29' }
         user: { type: integer, minimum: 0, maximum: 65535, description: 'Number of the user inside the container that runs the program. Empty means what the image says. 0 is root there, but nobody special on the firewall' }
         interface: { type: string, x-ref: [interfaces], default: '', description: Bridge that connects the container. A bridge without members keeps containers apart from other devices }
-        address: { type: string, x-ref: [addresses], x-object: address, default: '', description: Free IPv4 address in the network of the bridge }
+        address: { type: string, x-ref: [addresses], x-object: address, x-cli-values: [auto], default: '', description: 'IPv4 address in the network of the bridge, or the name of one in the address plan. With auto, the firewall puts a free one in its place at once, and notes it in the address plan' }
         hostPart: { type: string, x-cli-name: host-part, description: 'End of its IPv6 address, such as ::10. The beginning is the IPv6 network of the bridge, also when the provider changes it. Empty means an address of its own choice' }
         environment:
           type: array
@@ -9811,7 +9907,37 @@ components:
           x-cli-name: argument
           description: Arguments for the program in the image
           items: { type: string }
-        waitFor: { type: string, x-cli-name: wait-for, description: 'Start only once this address and port answers, such as 192.168.50.11:5432. For a program that needs a database' }
+        waitFor: { type: string, x-cli-name: wait-for, description: 'Start only once this address and port answers, such as 192.168.50.11:5432, or 127.0.0.1:5432 for a companion. For a program that needs a database' }
+        companions:
+          type: array
+          x-cli-name: companion
+          x-cli-key: name
+          description: 'More containers that run together with this one, such as its database. All of them make one pod: they share the address and reach each other at 127.0.0.1. They start first and stop last'
+          items: { $ref: '#/components/schemas/ContainerCompanion' }
+        memoryMb: { type: integer, minimum: 16, maximum: 1048576, x-cli-name: memory-mb, description: Most memory it may use. Empty means no limit }
+    ContainerCompanion:
+      type: object
+      required: [name, image]
+      properties:
+        uuid: { $ref: '#/components/schemas/Uuid' }
+        name: { type: string, description: 'Small letters, digits and dashes, such as db', pattern: '^[a-z]([a-z0-9-]{0,29}[a-z0-9])?$' }
+        image: { type: string, default: '', description: 'Image to run, such as docker.io/library/mongo:8.0.40' }
+        user: { type: integer, minimum: 0, maximum: 65535, description: 'Number of the user inside the container that runs the program. Empty means what the image says' }
+        environment:
+          type: array
+          x-cli-key: name
+          description: Settings for the program
+          items: { $ref: '#/components/schemas/ContainerSetting' }
+        volumes:
+          type: array
+          x-cli-name: volume
+          description: 'Directory in the container that is kept on the firewall, such as /data/db'
+          items: { type: string }
+        arguments:
+          type: array
+          x-cli-name: argument
+          description: Arguments for the program in the image
+          items: { type: string }
         memoryMb: { type: integer, minimum: 16, maximum: 1048576, x-cli-name: memory-mb, description: Most memory it may use. Empty means no limit }
     ContainerSetting:
       type: object

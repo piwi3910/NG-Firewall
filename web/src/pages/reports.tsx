@@ -5,7 +5,8 @@ import { Link, useSearchParams } from "react-router";
 import { client, take, useAction, useDraft, useRights } from "../api";
 import { colors, Legend, Ranking, TimeChart } from "../charts";
 import { Feature, turn } from "../feature";
-import type { Field } from "../form";
+import type { Field, Item } from "../form";
+import { timeRanges } from "../policy";
 import { RuleDialog, type Seen } from "../rule";
 import { live as onFirewall } from "../scope";
 import type { components } from "../schema";
@@ -401,11 +402,14 @@ function Suggestions({ range, onRule }: { range: Schemas["ReportRange"]; onRule?
   );
 }
 
+const timed = (i: Item) => Boolean((i.during as string[] | undefined)?.length);
 const settings: Field[] = [
   { key: "keepDays", label: "Days to keep", type: "number", placeholder: "90", help: "Older records are deleted. The size on disk stays limited" },
   { key: "noSites", label: "Do not remember websites and servers", type: "check", help: "Apps, devices and policies still show. The log leaves out the names too" },
   { key: "email", label: "Send by email with", type: "choice", none: "Do not send", options: (c) => (c.alerts ?? []).filter((a) => ["email", "microsoft365", "google"].includes(a.type)).map((a) => ({ value: a.name })), help: "A channel for email, from the page Notifications. The report goes to its recipients" },
-  { key: "every", label: "How often", type: "choice", none: "Every week, on Monday", options: () => [{ value: "day", label: "Every day" }, { value: "month", label: "Every month, on the first" }], show: (i) => !!i.email },
+  { key: "every", label: "How often", type: "choice", none: "Every week, on Monday", options: () => [{ value: "day", label: "Every day" }, { value: "month", label: "Every month, on the first" }], show: (i) => !!i.email && !timed(i) },
+  { key: "every", label: "It covers", type: "choice", none: "The last week", options: () => [{ value: "day", label: "The last day" }, { value: "month", label: "The last month" }], show: (i) => !!i.email && timed(i) },
+  { key: "during", label: "Or when a time range begins", type: "list", only: true, options: timeRanges, any: "None", show: (i) => !!i.email, help: "Such as every first Monday. The report goes out each time it begins" },
 ];
 
 export function ReportSettings() {

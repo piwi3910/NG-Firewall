@@ -2736,6 +2736,30 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/kubernetes-files": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Put what a Kubernetes file describes in the draft
+         * @description Translates Deployment, StatefulSet, DaemonSet, Pod, Service, Ingress, ConfigMap, Secret and
+         *     PersistentVolumeClaim into containers, server pools, policies and DNS names. A Service of the
+         *     type LoadBalancer uses the load balancer of the firewall, and an Ingress its reverse proxy.
+         *     The same file again changes what it made before. Nothing is changed when the file asks for
+         *     something that is not possible here.
+         */
+        post: operations["applyKubernetesFile"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/installed-apps/{name}": {
         parameters: {
             query?: never;
@@ -4813,6 +4837,8 @@ export interface components {
              * @enum {string}
              */
             every?: "day" | "week" | "month";
+            /** @description Time ranges that say when to send the report: each time one of them begins. It is then about the last day, week or month, as every says */
+            during?: string[];
         };
         Measurements: {
             /**
@@ -5489,6 +5515,15 @@ export interface components {
             web?: string;
             /** @description Newer version in the catalogue */
             newer?: string;
+            /** @description The containers that run together with it */
+            companions?: components["schemas"]["CompanionStatus"][];
+        };
+        CompanionStatus: {
+            name: string;
+            image: string;
+            state: components["schemas"]["ModuleState"];
+            message?: string;
+            restarts?: number;
         };
         ContainerData: {
             /** @description Name of the container */
@@ -5550,8 +5585,38 @@ export interface components {
             /** @description Zones whose devices may open it. A policy is added for each. Empty means the zone of the interface where the firewall forwards */
             from?: string[];
             settings?: components["schemas"]["ContainerSetting"][];
+            publish?: components["schemas"]["PublishRequest"];
             /** @description The person accepts the terms that the app lists */
             acceptTerms?: boolean;
+        };
+        /** @description Offer the web page of the app through the reverse proxy of the firewall. That adds a server pool, a policy for each zone and, for zones inside, an address and a name in DNS */
+        PublishRequest: {
+            /** @description Name to open it with, such as wifi.example.com */
+            hostName: string;
+            /** @description Certificate to show. Empty means http, without encryption */
+            certificate?: string;
+            /** @description Zones whose devices may open it */
+            from: string[];
+        };
+        KubernetesFile: {
+            /** @description The file, in YAML. It can have several parts with --- between them */
+            text: string;
+            /** @description Bridge for its containers. Empty means the network for apps */
+            interface?: string;
+            /** @description Zones whose devices may use what it offers, which is each Service of the type LoadBalancer and each Ingress */
+            from?: string[];
+            /** @description Certificate for every Ingress. Empty means the one with its name, if there is one */
+            certificate?: string;
+            /** @description Take what the file made out of the draft instead. The data of its containers stays */
+            remove?: boolean;
+        };
+        KubernetesResult: {
+            draft: components["schemas"]["Draft"];
+            containers: string[];
+            /** @description Where to reach it, such as https://wiki.example.com or 192.168.50.12:5432 (tcp) */
+            offered: string[];
+            /** @description What is different from other Kubernetes systems, and what to do next */
+            notes: string[];
         };
         InstalledApp: {
             draft: components["schemas"]["Draft"];
@@ -6294,6 +6359,8 @@ export interface components {
             channel?: "releases" | "major" | "security" | "nightly";
             /** @description When to look, in the local time of the firewall, such as 02:00. Empty means once a day at no fixed time */
             checkTime?: string;
+            /** @description Time ranges in which to look, once when one begins and once a day while it lasts. Instead of a time and days */
+            checkDuring?: string[];
             /** @description Days to look on at that time. Empty means every day */
             checkDays?: ("monday" | "tuesday" | "wednesday" | "thursday" | "friday" | "saturday" | "sunday")[];
             /**
@@ -6307,6 +6374,8 @@ export interface components {
             automatic?: "install" | "restart";
             /** @description When to install by itself, in the local time of the firewall, such as 03:30 */
             installTime?: string;
+            /** @description Time ranges in which to install by itself, such as every third Friday night. Work begins only while one of them holds. Instead of a time and days */
+            installDuring?: string[];
             /** @description Days to install on. Empty means every day */
             installDays?: ("monday" | "tuesday" | "wednesday" | "thursday" | "friday" | "saturday" | "sunday")[];
             /** @description Web address of a list of versions */
@@ -7745,14 +7814,22 @@ export interface components {
             name: components["schemas"]["Name"];
             /** @description Free text */
             description?: string;
-            /** @description Times of the week, in the time zone of the firewall. The range holds in each of them */
+            /** @description Times of the week or month, or dates, in the time zone of the firewall. The range holds in each of them */
             periods: components["schemas"]["TimePeriod"][];
         };
         TimePeriod: {
             uuid?: components["schemas"]["Uuid"];
             name: components["schemas"]["Name"];
-            /** @description Days on which it starts. Empty means every day */
+            /** @description Days of the week on which it starts. Empty means every day */
             days?: ("monday" | "tuesday" | "wednesday" | "thursday" | "friday" | "saturday" | "sunday")[];
+            /** @description Which of these days of the week in a month, such as third with friday for every third Friday of the month. Empty means each of them */
+            weeks?: ("first" | "second" | "third" | "fourth" | "last")[];
+            /** @description Days of the month on which it starts, from 1 to 31, or last for the last one. A month without such a day is skipped. Empty means every day */
+            monthDays?: string[];
+            /** @description Only in these months. Empty means every month */
+            months?: ("january" | "february" | "march" | "april" | "may" | "june" | "july" | "august" | "september" | "october" | "november" | "december")[];
+            /** @description Only on these dates, such as 2027-03-19. Instead of days, weeks and months */
+            dates?: string[];
             /** @description Such as 08:00. Empty means midnight */
             start?: string;
             /** @description Such as 15:30. A time before the start is on the next day. Empty means midnight at the end of the day */
@@ -8434,6 +8511,8 @@ export interface components {
             days?: ("monday" | "tuesday" | "wednesday" | "thursday" | "friday" | "saturday" | "sunday")[];
             /** @description Local time of the firewall, such as 04:30 */
             time?: string;
+            /** @description Time ranges in which to run. Without a time or minutes, it runs once when one of them begins */
+            during?: string[];
             /** @description Run again and again, counted from midnight, instead of once at a time */
             everyMinutes?: number;
             /** @description Actions to run */
@@ -9302,6 +9381,8 @@ export interface components {
             type: "email" | "microsoft365" | "google" | "ntfy" | "telegram" | "pushover" | "whatsapp" | "sms" | "slack" | "teams" | "google-chat" | "discord" | "matrix" | "gotify" | "pagerduty" | "webhook";
             /** @description What to tell about. Empty means everything */
             events?: components["schemas"]["AlertKind"][];
+            /** @description Time ranges in which it gets messages. What happens at other times is not sent later, but stays in the list of events. Empty means always */
+            during?: string[];
             /** @description Only send what notification rules send here */
             rulesOnly?: boolean;
             /**
@@ -9372,6 +9453,8 @@ export interface components {
             quietMinutes?: number;
             /** @description Alerts that get the message */
             to?: string[];
+            /** @description Time ranges in which the rule works. Empty means always */
+            during?: string[];
             /**
              * @description How much a phone draws attention. Low makes no sound. Empty means what fits the event
              * @enum {string}
@@ -9508,6 +9591,8 @@ export interface components {
             test: "never" | "daily" | "six-hourly" | "hourly";
             /** @description Local time of the first test of the day, such as 04:30. Empty means a time in the night that differs between firewalls */
             time?: string;
+            /** @description Time ranges in which to test by itself: when one begins, and then as often as test says while it lasts. Instead of a time */
+            during?: string[];
             /** @description Address of your own LibreSpeed server to test with. Empty means Cloudflare */
             server?: string;
             /** @description Address that is asked every 10 seconds, for the delay and outages. Empty means 9.9.9.9, and 1.1.1.1 when that one does not answer */
@@ -10313,7 +10398,7 @@ export interface components {
              */
             interface: string;
             /**
-             * @description Free IPv4 address in the network of the bridge
+             * @description IPv4 address in the network of the bridge, or the name of one in the address plan. With auto, the firewall puts a free one in its place at once, and notes it in the address plan
              * @default
              */
             address: string;
@@ -10325,8 +10410,30 @@ export interface components {
             volumes?: string[];
             /** @description Arguments for the program in the image */
             arguments?: string[];
-            /** @description Start only once this address and port answers, such as 192.168.50.11:5432. For a program that needs a database */
+            /** @description Start only once this address and port answers, such as 192.168.50.11:5432, or 127.0.0.1:5432 for a companion. For a program that needs a database */
             waitFor?: string;
+            /** @description More containers that run together with this one, such as its database. All of them make one pod: they share the address and reach each other at 127.0.0.1. They start first and stop last */
+            companions?: components["schemas"]["ContainerCompanion"][];
+            /** @description Most memory it may use. Empty means no limit */
+            memoryMb?: number;
+        };
+        ContainerCompanion: {
+            uuid?: components["schemas"]["Uuid"];
+            /** @description Small letters, digits and dashes, such as db */
+            name: string;
+            /**
+             * @description Image to run, such as docker.io/library/mongo:8.0.40
+             * @default
+             */
+            image: string;
+            /** @description Number of the user inside the container that runs the program. Empty means what the image says */
+            user?: number;
+            /** @description Settings for the program */
+            environment?: components["schemas"]["ContainerSetting"][];
+            /** @description Directory in the container that is kept on the firewall, such as /data/db */
+            volumes?: string[];
+            /** @description Arguments for the program in the image */
+            arguments?: string[];
             /** @description Most memory it may use. Empty means no limit */
             memoryMb?: number;
         };
@@ -14416,6 +14523,31 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["InstalledApp"];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    applyKubernetesFile: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["KubernetesFile"];
+            };
+        };
+        responses: {
+            /** @description The draft with what the file describes */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["KubernetesResult"];
                 };
             };
             default: components["responses"]["Error"];

@@ -3,6 +3,8 @@ package server
 import (
 	"context"
 	"net/http"
+	"slices"
+	"strings"
 	"sync"
 	"time"
 
@@ -19,11 +21,22 @@ const atOnce = 4
 // downloaded.
 func (s *Server) ContainerUpdates(ctx context.Context) []api.UpdatePart {
 	var out []api.UpdatePart
-	var all []api.Container
+	type image struct {
+		name, image string
+		allows      func(tag string) bool
+	}
+	var all []image
+	add := func(x image) {
+		all = append(all, x)
+		out = append(out, api.UpdatePart{Kind: api.UpdatePartKindContainer, Name: x.name, Title: "Container " + x.name, Version: x.image})
+	}
 	for _, x := range model.Containers(s.engine.View()) {
-		if !model.Bool(x.Disabled) {
-			all = append(all, x)
-			out = append(out, api.UpdatePart{Kind: api.UpdatePartKindContainer, Name: x.Name, Title: "Container " + x.Name, Version: x.Image})
+		if model.Bool(x.Disabled) {
+			continue
+		}
+		add(image{x.Name, x.Image, catalog.Allows(x, "")})
+		for _, y := range model.Companions(x) {
+			add(image{x.Name + "/" + y.Name, y.Image, catalog.Allows(x, y.Name)})
 		}
 	}
 	client, limit := registry.New(), make(chan struct{}, atOnce)
@@ -32,7 +45,7 @@ func (s *Server) ContainerUpdates(ctx context.Context) []api.UpdatePart {
 		wait.Go(func() {
 			limit <- struct{}{}
 			defer func() { <-limit }()
-			newer, err := newerImage(ctx, client, x, s.Platform.Digest(x.Name))
+			newer, err := newerImage(ctx, client, x.image, x.allows, s.Platform.Digest(x.name))
 			if err != nil {
 				out[i].Error = model.Ptr(err.Error())
 			} else if newer != "" {
@@ -45,17 +58,17 @@ func (s *Server) ContainerUpdates(ctx context.Context) []api.UpdatePart {
 	return out
 }
 
-// newerImage returns the image that should replace that of x, or nothing. running
-// is the digest of what runs, if it is known.
-func newerImage(ctx context.Context, c *registry.Client, x api.Container, running string) (string, error) {
-	now, err := registry.Parse(x.Image)
+// newerImage returns the one that should replace image, or nothing. allows is nil or
+// says which tags are fine, and running is the digest of what runs, if it is known.
+func newerImage(ctx context.Context, c *registry.Client, image string, allows func(string) bool, running string) (string, error) {
+	now, err := registry.Parse(image)
 	if err != nil {
 		return "", err
 	}
 	if now.Tag == "" {
 		return "", nil // somebody wants exactly this one
 	}
-	next, err := c.Newer(ctx, now, catalog.Allows(x))
+	next, err := c.Newer(ctx, now, allows)
 	if err != nil {
 		return "", err
 	}
@@ -83,13 +96,20 @@ func (s *Server) UpdateContainer(ctx context.Context, r api.UpdateContainerReque
 	d, err := s.editDraft(ctx, func(c *model.Config) error {
 		list := model.Containers(*c)
 		for i := range list {
-			if list[i].Name != r.Name {
+			at := &list[i].Image
+			if name, companion, ok := strings.Cut(r.Name, "/"); list[i].Name != name {
 				continue
+			} else if with := model.Companions(list[i]); ok {
+				k := slices.IndexFunc(with, func(y api.ContainerCompanion) bool { return y.Name == companion })
+				if k < 0 {
+					continue
+				}
+				at = &with[k].Image
 			}
-			if list[i].Image != before && list[i].Image != image {
+			if *at != before && *at != image {
 				return fail(http.StatusConflict, "The draft already has another image for the container %s", r.Name)
 			}
-			list[i].Image = image
+			*at = image
 			return nil
 		}
 		return fail(http.StatusNotFound, "The draft has no container %s", r.Name)

@@ -5,6 +5,7 @@ import (
 	"testing"
 
 	"github.com/piwi3910/NG-Firewall/internal/model"
+	"github.com/piwi3910/NG-Firewall/internal/update"
 )
 
 func TestAppsGoThroughTheDraft(t *testing.T) {
@@ -43,4 +44,37 @@ func TestAppsGoThroughTheDraft(t *testing.T) {
 	net.do("DELETE", "/installed-apps/grafana", admin, "", 404)
 	// The running one still uses its data.
 	net.do("DELETE", "/status/container-data/grafana", admin, "", 409)
+}
+
+// A container made by hand takes its address from the plan as well, and the
+// passwords of what runs together with it stay secret.
+func TestContainersMadeByHand(t *testing.T) {
+	s, net, _, admin := ready(t)
+	net.do("POST", "/container-apps/ntfy/install", admin, `{}`, 200)
+	net.change(admin, 200, add("containers", map[string]any{"name": "wiki", "image": "docker.io/library/nginx:1.29", "interface": "apps", "address": "auto",
+		"companions": []any{map[string]any{"name": "db", "image": "docker.io/library/postgres:17", "environment": []any{map[string]any{"name": "PASS", "value": "not for everyone"}}}}}))
+	if a := net.do("GET", "/config/draft", admin, "", 200); strings.Contains(jsonOf(t, a), "not for everyone") {
+		t.Error("the answer shows the password of a companion")
+	}
+	net.change(admin, 200, add("zones", map[string]any{"name": "other", "interfaces": []any{}}))
+	c := s.engine.RawDraft()
+	x := model.Containers(c)[1]
+	if e := model.List(model.Companions(x)[0].Environment); x.Address != "wiki" || e[0].Value != "not for everyone" {
+		t.Errorf("address %s, settings %+v", x.Address, e)
+	}
+	if x := model.Containers(model.Effective(c))[1]; x.Address == model.Containers(model.Effective(c))[0].Address || !strings.HasPrefix(x.Address, "192.168.") {
+		t.Errorf("address %s", x.Address)
+	}
+	// The name of a companion arrives whole.
+	s.Updates = &update.Manager{}
+	file := "kind: Secret\\nmetadata: { name: s }\\nstringData: { k: not for everyone }\\n---\\nkind: Pod\\nmetadata: { name: shop }\\nspec: { containers: [{ name: shop, image: y, envFrom: [{ secretRef: { name: s } }] }] }"
+	if a := net.do("POST", "/kubernetes-files", admin, `{"text":"`+file+`"}`, 200); strings.Contains(jsonOf(t, a), "not for everyone") || !strings.Contains(jsonOf(t, a), `"containers":["shop"]`) {
+		t.Errorf("%v", a)
+	}
+	net.do("POST", "/kubernetes-files", admin, `{"text":"kind: CronJob"}`, 422)
+	net.do("POST", "/kubernetes-files", admin, `{"text":"`+strings.Repeat("a", 1000001)+`"}`, 413)
+
+	if a := net.do("POST", "/containers/wiki%2Fdb/update", admin, "", 409); !strings.Contains(jsonOf(t, a), "container wiki/db") {
+		t.Errorf("%v", a)
+	}
 }

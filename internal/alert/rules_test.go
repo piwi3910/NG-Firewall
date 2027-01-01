@@ -69,6 +69,17 @@ func TestRules(t *testing.T) {
 		"nothing twice": {rule: func(r *api.NotificationRule) { r.Log, r.Events = nil, &commits }, to: func(a *api.AlertTarget) { a.RulesOnly = nil }, do: func(m *Manager) {
 			m.Receive(events.Event{Time: time.Now(), Kind: "commit", Text: "version 2"})
 		}, want: "0s version 2"},
+		"outside of its time range": {rule: func(r *api.NotificationRule) { r.During = &[]string{"later"} }, do: func(m *Manager) {
+			m.Seen(denied("10.0.0.5", 22))
+			time.Sleep(2 * time.Hour)
+			m.Seen(denied("10.0.0.5", 22))
+		}, want: "2h0m0s ssh: blocked from laptop (10.0.0.5) to 192.0.2.9 port 22 policy guests"},
+		"a channel outside of its time range": {to: func(a *api.AlertTarget) { a.During, a.RulesOnly = &[]string{"later"}, nil }, do: func(m *Manager) {
+			time.Sleep(2 * time.Hour)
+			m.Receive(events.Event{Time: time.Now(), Kind: "commit", Text: "first"})
+			time.Sleep(21*time.Hour + 30*time.Minute)
+			m.Receive(events.Event{Time: time.Now(), Kind: "commit", Text: "second"})
+		}, want: "2h0m0s first"},
 		"turned off": {rule: func(r *api.NotificationRule) { r.Disabled = model.Ptr(true) }, do: func(m *Manager) { m.Seen(denied("10.0.0.5", 22)) }},
 	} {
 		t.Run(name, func(t *testing.T) {
@@ -90,7 +101,8 @@ func TestRules(t *testing.T) {
 				if c.to != nil {
 					c.to(&a)
 				}
-				m.Follow(t.Context(), model.Config{Alerts: &[]api.AlertTarget{a}, NotificationRules: &[]api.NotificationRule{r}})
+				m.Follow(t.Context(), model.Config{Alerts: &[]api.AlertTarget{a}, NotificationRules: &[]api.NotificationRule{r},
+					TimeRanges: &[]api.TimeRange{{Name: "later", Periods: []api.TimePeriod{{Name: "x", Start: model.Ptr("01:00"), End: model.Ptr("23:00")}}}}})
 				ctx, stop := context.WithCancel(t.Context())
 				go m.Run(ctx)
 				c.do(m)

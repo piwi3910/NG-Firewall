@@ -2,7 +2,7 @@
 """Lets the modules use the newest versions of their programs, where these stay
 compatible: the newest patch of K3s, the newest build of Debian, and the newest
 commits of Nexora and Fast LLM Proxy whose checks passed. It changes the
-Dockerfiles, which name what was tried last by hand. Builds of main, releases and
+Dockerfiles, which name what was released last, so that no release goes back. Builds of main, releases and
 updates of modules run this, pull requests do not. When a server does not answer,
 the version stays.
 
@@ -35,6 +35,9 @@ def commit(repository, now):
         runs = get(f"https://api.github.com/repos/{repository}/commits/{c['sha']}/check-runs?per_page=100")["check_runs"]
         if runs and all(r["status"] == "completed" and r["conclusion"] in ("success", "skipped", "neutral") for r in runs):
             return c["sha"]
+    if ahead["commits"]:
+        # Look at this one: an installed firewall can have a newer one already.
+        print(f"::warning::{repository}: none of the {len(ahead['commits'])} commits after {now[:12]} has passed all its checks, so that one stays")
     return now
 
 

@@ -37,7 +37,7 @@ export type Field = {
   key: string;
   label: string;
   help?: string;
-  type?: "text" | "password" | "number" | "check" | "choice" | "list" | "items" | "paragraphs" | "time" | "file";
+  type?: "text" | "password" | "number" | "check" | "choice" | "list" | "items" | "paragraphs" | "time" | "file" | "own";
   /** A choice whose values are numbers. */
   number?: boolean;
   placeholder?: string;
@@ -66,6 +66,8 @@ export type Field = {
   more?: boolean;
   /** In an Editor: where the setting is in the entry, if key does not say so. */
   path?: string[];
+  /** An input of its own, for type own. It gets the whole width. */
+  edit?: (value: unknown, onChange: (v: unknown) => void, config: Config) => ReactNode;
   /** Inputs of each entry, for type items. */
   fields?: Field[];
   /** A new entry, for type items. */
@@ -173,14 +175,20 @@ function List({ field, value, onChange, options, id, invalid, disabled, makes, o
 function Items({ field, value, onChange, config }: { field: Field; value: Item[]; onChange: (v: Item[]) => void; config: Config }) {
   const around = useContext(Around);
   const many = (field.fields?.length ?? 0) > 3; // needs two lines for each entry
+  const nested = field.fields?.some((f) => f.type === "items"); // a small form for each entry
+  const grid = nested
+    ? "grid min-w-0 flex-1 items-start gap-x-5 gap-y-3.5 md:grid-cols-2 lg:grid-cols-3"
+    : many
+      ? "grid min-w-0 flex-1 grid-cols-[repeat(auto-fit,minmax(7.5rem,1fr))] gap-x-2"
+      : "flex min-w-0 flex-1 flex-wrap items-end gap-2";
   return (
     <div className={many ? "space-y-5" : "space-y-2"}>
       {value.map((entry, i) => (
-        <div key={i} className={`flex gap-2 ${many ? "items-start" : "items-end"}`}>
-          <div className={many ? "grid min-w-0 flex-1 grid-cols-[repeat(auto-fit,minmax(7.5rem,1fr))] gap-x-2" : "flex min-w-0 flex-1 flex-wrap items-end gap-2"}>
+        <div key={i} className={`flex gap-2 ${many ? "items-start" : "items-end"} ${nested ? "rounded-md border border-line p-3" : ""}`}>
+          <div className={grid}>
             {field.fields?.map((f) => (
               // The inputs of a line stand next to each other, however long the labels above and the words below are.
-              <div key={f.key} className={!many ? "min-w-24 flex-1" : f.type === "check" ? "row-span-2 min-w-0 self-center" : "row-span-2 grid min-w-0 grid-rows-subgrid pb-2 last:pb-0 [&>div]:contents"}>
+              <div key={f.key} className={nested ? (f.type === "items" ? "col-span-full min-w-0" : "min-w-0") : !many ? "min-w-24 flex-1" : f.type === "check" ? "row-span-2 min-w-0 self-center" : "row-span-2 grid min-w-0 grid-rows-subgrid pb-2 last:pb-0 [&>div]:contents"}>
                 <Input field={f} item={flatten(entry, field.fields ?? [])} config={config} onChange={(v) => onChange(value.map((e, j) => (j === i ? unflatten({ ...flatten(e, field.fields ?? []), [f.key]: v, ...f.then?.(v, e, around) }, field.fields ?? []) : e)))} />
               </div>
             ))}
@@ -285,6 +293,9 @@ export function Input({ field: given, item, config, onChange, problems = [], dis
           </Around>
         </InEntry>
       );
+      break;
+    case "own":
+      input = field.edit?.(value, onChange, config);
       break;
     case "paragraphs":
       // Each line is an entry. Empty ones stay while typing, and Section drops them.
@@ -496,7 +507,7 @@ export function Editor({ title, fields, initial, stored, config, problems = [], 
   // They are about the draft, so not about a value that is not saved yet.
   const changed = (f: Field) => touched.current.has(f.key) && !same(item[f.key], before.current[f.key]);
   const input = (f: Field) => (
-    <div key={`${f.key} ${f.label}`} data-field={f.key} className={f.type === "items" || f.type === "paragraphs" ? "col-span-full" : "min-w-0"}>
+    <div key={`${f.key} ${f.label}`} data-field={f.key} className={f.type === "items" || f.type === "own" || f.type === "paragraphs" ? "col-span-full" : "min-w-0"}>
       <Input
         field={f}
         item={f.part ? { ...item, [f.key]: valuesOf(f) } : item}
@@ -518,7 +529,7 @@ export function Editor({ title, fields, initial, stored, config, problems = [], 
   const more = shown.filter((f) => f.more);
   const first = usual.findIndex((f) => f.at);
   const columns = [...new Set(usual.flatMap((f) => f.at ?? []))];
-  const wide = fields.length > 4;
+  const wide = fields.length > 4 || fields.some((f) => f.type === "own");
   const grid = wide ? "grid gap-x-5 gap-y-3.5 md:grid-cols-2 lg:grid-cols-3" : "space-y-5";
   return (
     <Dialog title={title} onClose={onClose} wide={wide}>

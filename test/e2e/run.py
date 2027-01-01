@@ -404,18 +404,19 @@ def t_app_addresses():
     assert [x.get("web") for x in (a, b, c)] == ["http://192.168.1.1", "http://192.168.1.50", "http://192.168.1.1:8080"], [x.get("web") for x in (a, b, c)]
     config = c["draft"]["config"]
     # Nothing starts containers here, so an address and a listener stand for each.
-    bridge = next(i for i in config["interfaces"] if i["name"] == "apps")
+    planned = {x["name"]: x["address"] for x in config["allocations"]}
+    bridge = next(x for x in config["subnets"] if x["name"] == "apps")["prefix"].replace(".0/", ".1/")
     sh("ip netns del app", check=False)
     sh("ip netns add app")
     listener = None
     try:
         for x in ("ip link add apps type bridge", "ip link set apps up", "ip link add a0 type veth peer name eth0 netns app", "ip link set a0 master apps up"):
             sh(x, "fw")
-        sh(f"ip addr add {bridge['addresses'][0]} dev apps", "fw")
+        sh(f"ip addr add {bridge} dev apps", "fw")
         for x in config["containers"]:
-            sh(f"ip addr add {x['address']}/24 dev eth0", "app")
+            sh(f"ip addr add {planned[x['address']]}/24 dev eth0", "app")
         sh("ip link set eth0 up", "app")
-        sh(f"ip route add default via {bridge['addresses'][0].split('/')[0]}", "app")
+        sh(f"ip route add default via {bridge.split('/')[0]}", "app")
         sh("ip addr add 192.168.1.50/32 dev lan0", "fw")
         listener = listen("app", 80, "listen-app")
         api("POST", "/config/commit", {"revision": c["draft"]["revision"], "confirmMinutes": 0})
@@ -435,6 +436,115 @@ def t_app_addresses():
             listener.terminate()
         sh("ip netns del app", check=False)
         commit(lambda c: (c.clear(), c.update(before)))
+
+
+def t_published_app():
+    "an app takes its addresses from the plan, and the reverse proxy offers it under a name"
+    before = api("GET", "/config/running")
+    edit(lambda c: c.update(subnets=[{"name": "home", "prefix": "10.60.0.0/16"}]))
+    a = api("POST", "/container-apps/ntfy/install", {"publish": {"hostName": "push.example.test", "from": ["inside", "outside"]}})
+    assert not a["draft"]["problems"], a["draft"]["problems"]
+    assert a["web"] == "http://push.example.test", a["web"]
+    config = a["draft"]["config"]
+    planned = {x["name"]: x["address"] for x in config["allocations"]}
+    assert planned["ntfy"].startswith("10.60.0.") and planned["ntfy-web"].startswith("10.60.0."), planned
+    # Nothing starts containers here, so an address and a web server stand for it.
+    sh("ip netns del app", check=False)
+    sh("ip netns add app")
+    mine = []
+    try:
+        for x in ("ip link add apps type bridge", "ip link set apps up", "ip link add a0 type veth peer name eth0 netns app", "ip link set a0 master apps up", "ip addr add 10.60.0.1/24 dev apps", f"ip addr add {planned['ntfy-web']}/32 dev apps"):
+            sh(x, "fw")
+        for x in (f"ip addr add {planned['ntfy']}/24 dev eth0", "ip link set eth0 up", "ip route add default via 10.60.0.1"):
+            sh(x, "app")
+        mine.append(web_server("app", 80, "push"))
+        api("POST", "/config/commit", {"revision": a["draft"]["revision"], "confirmMinutes": 0})
+        mine.append(start_proxy()[0])
+        mine.append(dnsmasq("fw", generated("dnsmasq.conf"), "dnsmasq"))
+        name = lambda: sh("dig +short +time=1 +tries=1 @192.168.1.1 push.example.test", "lan", check=False).stdout.strip()
+        wait(lambda: name() == planned["ntfy-web"], "the name of the app")
+        get = lambda ns, at, host="push.example.test": sh(f"curl -s -m 4 --resolve {host}:80:{at} http://{host}/", ns, check=False).stdout
+        wait(lambda: '"push"' in get("lan", planned["ntfy-web"]), "the app inside", 20)
+        assert '"push"' in get("wan", "203.0.113.2"), "the app from the internet"
+        assert '"push"' not in get("lan", planned["ntfy-web"], "other.example.test"), "another name"
+        for ns, at in (("guest", planned["ntfy-web"]), ("lan", planned["ntfy"]), ("guest", planned["ntfy"])):
+            assert '"push"' not in get(ns, at), f"{ns} reaches {at}"
+        d = api("DELETE", "/installed-apps/ntfy")
+        left = json.dumps(d["config"])
+        assert "ntfy" not in left and "push.example" not in left and planned["ntfy-web"] not in left, "the app left something behind"
+        api("POST", "/config/commit", {"revision": d["revision"], "confirmMinutes": 0})
+        assert not get("wan", "203.0.113.2")
+    finally:
+        for p in mine:
+            p.terminate()
+        sh("ip link del apps", "fw", check=False)
+        sh("ip netns del app", check=False)
+        commit(lambda c: (c.clear(), c.update(before)))
+
+
+def t_kubernetes_file():
+    "services and ingresses of a Kubernetes file use the load balancer and the reverse proxy"
+    before = api("GET", "/config/running")
+    text = """
+kind: Deployment
+metadata: { name: shop }
+spec: { template: { metadata: { labels: { app: shop } }, spec: { containers: [{ name: shop, image: docker.io/library/nginx:1.29, ports: [{ name: web, containerPort: 8000 }] }] } } }
+---
+kind: Deployment
+metadata: { name: shop-old }
+spec: { template: { metadata: { labels: { app: shop } }, spec: { containers: [{ name: shop-old, image: docker.io/library/nginx:1.28, ports: [{ name: web, containerPort: 8000 }] }] } } }
+---
+kind: Service
+metadata: { name: front }
+spec: { type: LoadBalancer, selector: { app: shop }, ports: [{ port: 81, targetPort: web }] }
+---
+kind: Service
+metadata: { name: names }
+spec: { type: LoadBalancer, loadBalancerIP: 192.168.1.61, selector: { app: shop }, ports: [{ port: 82, targetPort: web }] }
+---
+kind: Ingress
+metadata: { name: shop }
+spec: { rules: [{ host: shop.example.test, http: { paths: [{ path: /, backend: { service: { name: front, port: { number: 81 } } } }] } }] }
+"""
+    a = api("POST", "/kubernetes-files", {"text": text, "from": ["inside"]})
+    config = a["draft"]["config"]
+    assert not a["draft"]["problems"], a["draft"]["problems"]
+    planned = {x["name"]: x["address"] for x in config["allocations"]}
+    bridge = next(x for x in config["subnets"] if x["name"] == "apps")["prefix"].replace(".0/", ".1/")
+    mine = []
+    sh("ip netns del app", check=False)
+    sh("ip netns add app")
+    try:
+        for x in ("ip link add apps type bridge", "ip link set apps up", "ip link add a0 type veth peer name eth0 netns app", "ip link set a0 master apps up", f"ip addr add {bridge} dev apps", f"ip addr add {planned['front-lb']}/32 dev apps", f"ip addr add {planned['shop-web']}/32 dev apps", "ip addr add 192.168.1.61/32 dev lan0"):
+            sh(x, "fw")
+        for n in ("shop", "shop-old"):
+            sh(f"ip addr add {planned[n]}/24 dev eth0", "app")
+        for x in ("ip link set eth0 up", f"ip route add default via {bridge.split('/')[0]}"):
+            sh(x, "app")
+        # Both programs are in one place, so each answers with the address it was asked at.
+        mine.append(spawn([sys.executable, "-c", "import http.server as h\nclass H(h.BaseHTTPRequestHandler):\n def do_GET(s):\n  b=s.connection.getsockname()[0].encode(); s.send_response(200); s.send_header('Content-Length',str(len(b))); s.end_headers(); s.wfile.write(b)\nh.ThreadingHTTPServer(('',8000),H).serve_forever()"], "app", "web-shop"))
+        api("POST", "/config/commit", {"revision": a["draft"]["revision"], "confirmMinutes": 0})
+        mine.append(start_proxy()[0])
+        get = lambda ns, url, more="": sh(f"curl -s -m 4 {more} {url}", ns, check=False).stdout
+        both = {planned["shop"], planned["shop-old"]}
+        for at in (f"http://{planned['front-lb']}:81", "http://192.168.1.61:82"):
+            wait(lambda: get("lan", at) in both, f"the service at {at}", 20)
+            assert {get("lan", at) for _ in range(6)} == both, f"{at} does not share the work"
+            assert not get("guest", at), f"guests reach {at}"
+        name = f"--resolve shop.example.test:80:{planned['shop-web']}"
+        assert get("lan", "http://shop.example.test/", name) in both, "the ingress"
+        assert get("lan", f"http://{planned['shop-web']}/") not in both, "another name"
+        d = api("POST", "/kubernetes-files", {"text": text, "remove": True})["draft"]
+        left = json.dumps([d["config"].get(k) for k in ("containers", "policies", "serverPools", "allocations", "addresses", "dns", "services")])
+        assert "shop" not in left and "front" not in left, left
+    finally:
+        for p in mine:
+            p.terminate()
+        sh("ip link del apps", "fw", check=False)
+        sh("ip addr del 192.168.1.61/32 dev lan0", "fw", check=False)
+        sh("ip netns del app", check=False)
+        edit(lambda c: (c.clear(), c.update(before)))
+        api("POST", "/config/commit", {"revision": api("GET", "/config/draft")["revision"]}, want=(200, 409))
 
 
 def t_nat_conditions():
@@ -1665,7 +1775,8 @@ def drop_tunnel(c, name):
 
 
 def t_assistant():
-    "a fix from the assistant changes traffic only after somebody applies it"
+    "a fix from the assistant survives a restart and changes traffic only after somebody applies it"
+    global fwd
     topics = ["policies", "routes", "neighbors", "connections", "modules", "containers", "ips", "antivirus", "decryption", "telemetry", "central", "events", "dynamic-dns"]
     turns = [
         [("show_configuration", {"path": "policy"}), ("read_logs", {"source": "system", "contains": "ngfwd"}), ("read_logs", {"source": "traffic", "contains": "guest-web"}),
@@ -1716,6 +1827,14 @@ def t_assistant():
         assert len(failed) == 1 and "user" in str(failed), failed  # only the hostile proposal
         assert "/zones" in asked[0] and "guest-web" in asked[1] and "key-of-the-service" not in "".join(asked)
         assert api("GET", "/status")["version"]["version"] == version and not reaches("guest", "203.0.113.1", 8080)
+        # An update restarts the service, and the open fix is still there.
+        fwd.terminate(); fwd.wait()
+        fwd = start(fast)
+        wait(ready, "ngfwd", 60)
+        kept = api("GET", f"/assistant/conversations/{id}")
+        assert [e["text"] for e in kept["entries"]] == [e["text"] for e in talk["entries"]] and kept["info"]["proposals"] == 1, kept
+        file = f"{tmp}/state/assistant/{id}.json"
+        assert os.stat(file).st_mode & 0o777 == 0o600 and "key-of-the-service" not in open(file).read()
         api("POST", f"/assistant/conversations/{id}/proposals/1/apply", {"confirmMinutes": 1})
         assert reaches("guest", "203.0.113.1", 8080)
         api("DELETE", "/config/confirm")
@@ -1725,6 +1844,7 @@ def t_assistant():
         web.server_close()
         os.close(here); os.close(there)
         commit(lambda c: c.pop("assistant", None))
+    assert not os.listdir(f"{tmp}/state/assistant"), "conversations stay while it is off"
 
 
 def t_wireguard():

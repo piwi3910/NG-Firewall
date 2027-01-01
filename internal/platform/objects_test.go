@@ -45,6 +45,36 @@ func TestContainersStayInTheirPlace(t *testing.T) {
 	}
 }
 
+func TestCompanionsStartFirst(t *testing.T) {
+	c := model.Config{Interfaces: []api.Interface{{Name: "apps", Type: api.InterfaceTypeBridge, Addresses: &[]string{"192.168.50.1/24"}}}, Containers: &[]api.Container{
+		{Name: "wifi", Image: "x:1", Interface: "apps", Address: "192.168.50.10", Volumes: &[]string{"/data"}, WaitFor: model.Ptr("127.0.0.1:27017"),
+			Companions: &[]api.ContainerCompanion{{Name: "db", Image: "mongo:8", Volumes: &[]string{"/data"}, Arguments: &[]string{"--quiet"}}}}}}
+	b, _ := json.Marshal(workloads(c, nil))
+	var w []struct {
+		Spec struct {
+			Template struct {
+				Spec struct {
+					InitContainers []struct{ Name, RestartPolicy string }
+					Containers     []struct{ Name string }
+				}
+			}
+		}
+	}
+	if err := json.Unmarshal(b, &w); err != nil {
+		t.Fatal(err)
+	}
+	s := w[0].Spec.Template.Spec
+	if len(s.InitContainers) != 2 || s.InitContainers[0].Name != "db" || s.InitContainers[0].RestartPolicy != "Always" || s.InitContainers[1].Name != model.WaitName || s.InitContainers[1].RestartPolicy != "" || len(s.Containers) != 1 {
+		t.Errorf("%+v", s)
+	}
+	// The same directory in both is not the same data.
+	for _, want := range []string{`"path":"/var/lib/ngfw-volumes/wifi/data"`, `"path":"/var/lib/ngfw-volumes/wifi/companion:db/data"`} {
+		if !strings.Contains(string(b), want) {
+			t.Errorf("no %s in %s", want, b)
+		}
+	}
+}
+
 func TestGivesUp(t *testing.T) {
 	for shown, want := range map[string]bool{"0\nactive\n": false, "2\nactivating\n": false, "3\nactivating\n": true, "0\nfailed\n": true, "": false} {
 		if got := givesUp(shown); got != want {

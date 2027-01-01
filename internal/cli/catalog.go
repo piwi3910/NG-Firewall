@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"os"
 	"slices"
 	"strings"
 
@@ -12,12 +13,13 @@ import (
 	"github.com/piwi3910/NG-Firewall/internal/conf"
 )
 
-const appUsage = "use: app install <app> [name <name>] [firewall-address | interface <interface>] [address <address>] [from <zone>]... [set <setting>=<value>]... [accept-terms], app update <name>, or app remove <name>"
+const appUsage = "use: app install <app> [name <name>] [firewall-address | interface <interface>] [address <address>] [from <zone>]... [publish <host name> [certificate <name>] publish-to <zone>...] [set <setting>=<value>]... [accept-terms], app update <name>, app remove <name>, or app apply <Kubernetes file> [from <zone>]... [interface <bridge>] [certificate <name>] [remove]"
 
 var appCommands = []command{
 	{word: "install", help: "Add an app to the draft. See: show app-catalog", args: installArgs},
 	{word: "update", help: "Bring an app in the draft to the version of the catalogue", args: installedArg},
 	{word: "remove", help: "Take an app out of the draft. Its data stays", args: installedArg},
+	{word: "apply", help: "Put the containers, services and ingresses of a Kubernetes file in the draft", args: applyArgs},
 }
 
 func (c *CLI) catalog(ctx context.Context) ([]api.ContainerApp, error) {
@@ -38,25 +40,32 @@ func catalogArg(c *CLI, ws []string) []Option {
 	return out
 }
 
+// names lists the entries of a section of the draft, and of the interfaces those
+// that can have addresses.
+func (c *CLI) names(section string) []Option {
+	var out []Option
+	list, _ := c.tree()[section].([]any)
+	for _, e := range list {
+		if m := e.(conf.Tree); section != "interfaces" || m["mode"] != "none" {
+			out = append(out, Option{fmt.Sprint(m["name"]), ""})
+		}
+	}
+	return out
+}
+
 func installArgs(c *CLI, ws []string) []Option {
 	if len(ws) == 0 {
 		return catalogArg(c, ws)
 	}
-	names := func(section string) []Option {
-		var out []Option
-		list, _ := c.tree()[section].([]any)
-		for _, e := range list {
-			if m := e.(conf.Tree); section != "interfaces" || m["mode"] != "none" {
-				out = append(out, Option{fmt.Sprint(m["name"]), ""})
-			}
-		}
-		return out
-	}
 	switch ws[len(ws)-1] {
 	case "interface":
-		return names("interfaces")
-	case "from":
-		return names("zones")
+		return c.names("interfaces")
+	case "from", "publish-to":
+		return c.names("zones")
+	case "certificate":
+		return c.names("certificates")
+	case "publish":
+		return []Option{{"<host name>", "Name to open it with, such as wifi.example.com"}}
 	case "name":
 		return []Option{{"<name>", "Name of the container"}}
 	case "address":
@@ -79,9 +88,92 @@ func installArgs(c *CLI, ws []string) []Option {
 		{"interface", "Give it an address in the network of this interface. Without it, a network of its own for apps"},
 		{"address", "Address of the app. Without it, a free one"},
 		{"from", "Zone whose devices may open it. Can be repeated"},
+		{"publish", "Offer its web page under this host name, through the reverse proxy of the firewall"},
+		{"certificate", "Certificate to show there. Without it, http without encryption"},
+		{"publish-to", "Zone whose devices may open that host name. Can be repeated"},
 		{"set", "Setting that the app asks for. Can be repeated"},
 		{"accept-terms", "You accept the terms that show app-catalog lists"},
 	}
+}
+
+func applyArgs(c *CLI, ws []string) []Option {
+	if len(ws) == 0 {
+		return []Option{{"<file>", "File in YAML, on the machine where you run this"}}
+	}
+	switch ws[len(ws)-1] {
+	case "from":
+		return c.names("zones")
+	case "interface":
+		return c.names("interfaces")
+	case "certificate":
+		return c.names("certificates")
+	}
+	return []Option{
+		{"from", "Zone whose devices may use its services of the type LoadBalancer and its ingresses. Can be repeated"},
+		{"interface", "Bridge for its containers. Without it, the network for apps"},
+		{"certificate", "Certificate for its ingresses. Without it, the one with their name"},
+		{"remove", "Take what the file made out of the draft instead"},
+	}
+}
+
+func (c *CLI) apply(ctx context.Context, ws []string) error {
+	if err := c.files(); err != nil {
+		return fmt.Errorf("%w. In the web interface, paste it at Services, Containers, Kubernetes file", err)
+	}
+	q := api.KubernetesFile{}
+	var from []string
+	for i := 1; i < len(ws); i++ {
+		k, err := conf.Pick(ws[i], []string{"from", "interface", "certificate", "remove"})
+		if err != nil {
+			return errors.New(appUsage)
+		}
+		if k == "remove" {
+			yes := true
+			q.Remove = &yes
+			continue
+		}
+		i++
+		v := arg(ws, i)
+		switch {
+		case v == "":
+			return errors.New(appUsage)
+		case k == "from":
+			from = append(from, v)
+		case k == "interface":
+			q.Interface = &v
+		default:
+			q.Certificate = &v
+		}
+	}
+	if from != nil {
+		q.From = &from
+	}
+	f, err := c.openFile(ws[0], os.O_RDONLY)
+	if err != nil {
+		return err
+	}
+	b, err := io.ReadAll(f)
+	if err := errors.Join(err, f.Close()); err != nil {
+		return err
+	}
+	q.Text = string(b)
+	var a api.KubernetesResult
+	r, err := c.Client.ApplyKubernetesFile(ctx, q)
+	if err := read(r, err, &a); err != nil {
+		return err
+	}
+	if q.Remove != nil {
+		fmt.Fprintln(c.Out, "What the file made goes with the next commit")
+	} else {
+		fmt.Fprintf(c.Out, "In the draft: %s. Commit it to download and start them\n", strings.Join(a.Containers, ", "))
+	}
+	for _, o := range a.Offered {
+		fmt.Fprintf(c.Out, "Reach it at %s\n", o)
+	}
+	for _, n := range a.Notes {
+		fmt.Fprintln(c.Out, n)
+	}
+	return c.keep(a.Draft)
 }
 
 func installedArg(c *CLI, ws []string) []Option {
@@ -192,10 +284,12 @@ func (c *CLI) showContainerData(ctx context.Context) error {
 
 func (c *CLI) app(ctx context.Context, ws []string) error {
 	op, err := conf.Pick(arg(ws, 0), words(appCommands))
-	if err != nil || len(ws) < 2 || op != "install" && len(ws) != 2 {
+	if err != nil || len(ws) < 2 || op != "install" && op != "apply" && len(ws) != 2 {
 		return errors.New(appUsage)
 	}
 	switch op {
+	case "apply":
+		return c.apply(ctx, ws[1:])
 	case "update", "remove":
 		var d api.Draft
 		if op == "update" {
@@ -215,8 +309,9 @@ func (c *CLI) app(ctx context.Context, ws []string) error {
 	var q api.InstallRequest
 	var from []string
 	var settings []api.ContainerSetting
+	var publish api.PublishRequest
 	for i := 2; i < len(ws); i++ {
-		k, err := conf.Pick(ws[i], []string{"name", "firewall-address", "interface", "address", "from", "set", "accept-terms"})
+		k, err := conf.Pick(ws[i], []string{"name", "firewall-address", "interface", "address", "from", "publish", "certificate", "publish-to", "set", "accept-terms"})
 		if err != nil {
 			return errors.New(appUsage)
 		}
@@ -244,6 +339,12 @@ func (c *CLI) app(ctx context.Context, ws []string) error {
 			q.Address = &v
 		case "from":
 			from = append(from, v)
+		case "publish":
+			publish.HostName = v
+		case "certificate":
+			publish.Certificate = &v
+		case "publish-to":
+			publish.From = append(publish.From, v)
 		case "set":
 			name, value, ok := strings.Cut(v, "=")
 			if !ok {
@@ -253,6 +354,14 @@ func (c *CLI) app(ctx context.Context, ws []string) error {
 		}
 	}
 	q.From, q.Settings = &from, &settings
+	if publish.HostName != "" {
+		if publish.From == nil {
+			publish.From = from
+		}
+		q.Publish = &publish
+	} else if publish.Certificate != nil || publish.From != nil {
+		return errors.New(appUsage)
+	}
 	var a api.InstalledApp
 	r, err := c.Client.InstallContainerApp(ctx, ws[1], q)
 	if err := read(r, err, &a); err != nil {
