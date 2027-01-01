@@ -94,7 +94,7 @@ const menu: { to: string; label: string; icon: LucideIcon; page: ReactNode; grou
   { to: "/reports", label: "Reports", icon: ChartPie, page: <Reports />, share: true, of: ["reporting"], words: "reporting websites visited sites apps usage users devices statistics analytics top countries suggestions advice csv telemetry insight" },
   { to: "/internet-lines", label: "Internet lines", icon: Gauge, page: <InternetLines />, share: true, of: ["internetLines", "shaping"], words: "traffic shaping line speed busy full calls games qos speed test speedtest bandwidth wan latency ping packet loss outage uptime provider isp bufferbloat history" },
   { to: "/audit", label: "Audit record", icon: ScrollText, page: <Audit />, manage: true, words: "who changed what" },
-  { to: "/policies", label: "Policies", icon: Shield, page: <Policies />, share: true, of: ["policies", "standards"], group: "Policies and objects", words: "nat snat dnat masquerade source destination port forward published services publish policy based routing pbr way out rules acl allow deny block access security policy zone inspection logging schedule" },
+  { to: "/policies", label: "Policies", icon: Shield, page: <Policies />, share: true, of: ["policies", "standards", "networkTranslations", "nat64"], group: "Policies and objects", words: "nat snat dnat masquerade source destination port forward published services publish policy based routing pbr way out rules acl allow deny block access security policy zone inspection logging schedule" },
   { to: "/rule-sets", label: "Rule sets", icon: ListChecks, page: <RuleSets />, share: true, of: ["ruleSets"], words: "groups of policies jump chain baseline template" },
   { to: "/addresses", label: "Address objects", icon: Tags, page: <Addresses />, share: true, of: ["addresses"], words: "networks ranges groups hosts geo ip country fqdn dns names dynamic lists ready-made private rfc1918 bogons multicast" },
   { to: "/services", label: "Services", icon: Plug, page: <Services />, share: true, of: ["services"], words: "ports tcp udp protocols" },
@@ -139,7 +139,6 @@ const menu: { to: string; label: string; icon: LucideIcon; page: ReactNode; grou
   { to: "/routing", label: "Routing protocols", icon: Waypoints, page: <Protocols />, share: true, of: ["routing"], words: "bgp ospf rip isis bfd router id" },
   { to: "/vrfs", label: "VRFs", icon: Layers, page: <Vrfs />, words: "virtual routing table" },
   { to: "/sdwan", label: "SD-WAN", icon: Workflow, page: <Sdwan />, share: true, of: ["sdwan"], words: "lines sites failover quality latency wan acceleration" },
-  { to: "/network-translation", label: "Network translation", icon: ArrowLeftRight, page: <NetworkTranslation />, share: true, of: ["networkTranslations", "nat64"], words: "nat nat64 dns64 nptv6 netmap prefix ipv6" },
   { to: "/dynamic-dns", label: "Dynamic DNS", icon: AtSign, page: <DynamicDns />, share: true, of: ["dynamicDns"], words: "ddns dyndns hostname no-ip duckdns cloudflare dynu" },
   { to: "/discovery", label: "Discovery and TV", icon: Cast, page: <Discovery />, share: true, of: ["mdns", "igmpProxy"], words: "mdns bonjour airplay chromecast iptv igmp multicast" },
   { to: "/vpn", label: "VPN", icon: Globe, page: <Vpn />, group: "Remote access", words: "wireguard ipsec tailscale cloudflare tunnel phone qr code remote access site to site" },
@@ -182,7 +181,7 @@ const makers: Record<Kind, string> = {
 /** The lists whose entries have a dialog of their own that other dialogs can open, by page. */
 const dialogs: Record<string, string> = {
   ...makers,
-  policies: "/policies", standards: "/policies", "securityCheck.accepted": "/security-check", tagging: "/tags", networkTranslations: "/network-translation", routes: "/routes", allocations: "/address-plan", dhcp: "/dhcp", dhcpRelay: "/dhcp", timeSources: "/time", "sdwan.sites": "/sdwan", "aiGateway.rules": "/ai-rules", "dnsFilter.rewrites": "/dns", "dnsFilter.upstreams": "/dns", "dnsFilter.forwardZones": "/dns",
+  policies: "/policies", standards: "/policies", "securityCheck.accepted": "/security-check", tagging: "/tags", networkTranslations: "/policies", routes: "/routes", allocations: "/address-plan", dhcp: "/dhcp", dhcpRelay: "/dhcp", timeSources: "/time", "sdwan.sites": "/sdwan", "aiGateway.rules": "/ai-rules", "dnsFilter.rewrites": "/dns", "dnsFilter.upstreams": "/dns", "dnsFilter.forwardZones": "/dns",
   shaping: "/internet-lines", dynamicDns: "/dynamic-dns", notificationRules: "/notifications", internetLines: "/internet-lines", schedules: "/schedules", "watchdog.rules": "/watchdog", containers: "/containers", virtualMachines: "/virtual-machines", radiusClients: "/radius", networkAccounts: "/radius", sshServers: "/bastion", controllers: "/switches", backups: "/backups",
 };
 /** The pages of settings that the menu does not name, or that are on several pages. */
@@ -229,6 +228,13 @@ function WayBack() {
   );
 }
 
+/** Address translation had pages of its own. An entry that the old address names still opens. */
+function Translation() {
+  const query = new URLSearchParams(useLocation().search);
+  query.set("view", "addresses");
+  return <Navigate to={`/policies?${query}`} replace />;
+}
+
 function Shell({ user }: { user: string }) {
   const cache = useQueryClient();
   // The menus of all pages show these.
@@ -251,8 +257,9 @@ function Shell({ user }: { user: string }) {
     const m = operate ? shown.find((m) => m.to === to) : undefined;
     // Also where the page shows more to others, only an administrator can change these.
     if (!manage && adminOnly.includes(path[0]!)) return undefined;
-    // The reports themselves are in front of their settings.
-    return m && { page: path[0] === "reporting" ? <ReportSettings /> : m.page, label: m.label, kind, at, from };
+    // These settings are only a part of their page.
+    const part: Record<string, ReactNode> = { reporting: <ReportSettings />, networkTranslations: <NetworkTranslation />, nat64: <NetworkTranslation /> };
+    return m && { page: part[path[0]!] ?? m.page, label: m.label, kind, at, from };
   };
   const leave = async () => {
     await take(home.DELETE("/session")).catch(() => {});
@@ -297,6 +304,8 @@ function Shell({ user }: { user: string }) {
     });
   const labelOf = (path: string) => places.find((p) => p.to === path)?.label ?? menu.find((m) => m.to === path)?.label ?? (path === "/account" ? "Your account" : "the page before");
   const stays = (to: Scope["kind"]) => pathname !== "/account" && (to === "shared" ? menu.some((m) => m.to === pathname && m.share) : true);
+  // A view of a page, which the search finds by its own name.
+  if (look) places.push({ to: "/policies?view=addresses", label: "Address translation", icon: ArrowLeftRight, group: "Policies and objects", words: "nat snat dnat masquerade network translation nat64 dns64 nptv6 netmap prefix ipv6" });
   // Only the search has it. In the bar it is a button.
   if (look) places.push({ to: terminalPage, label: "Terminal", icon: SquareTerminal, group: "Opens below the page", words: "cli console command line shell ssh commands", run: () => setTyping(true) });
   return (
@@ -361,7 +370,10 @@ function Shell({ user }: { user: string }) {
             {scope.kind !== "shared" && look && ["/", "/dashboards/:id"].map((p) => <Route key={p} path={p} element={<DashboardPage />} />)}
             {scope.kind === "shared" && look && <Route path="/" element={<Navigate to="/policies" replace />} />}
             {!look && <Route path="/" element={<Account />} />}
-            {["/nat", "/published", "/policy-routes"].map((p) => (
+            {["/nat", "/network-translation"].map((p) => (
+              <Route key={p} path={p} element={<Translation />} />
+            ))}
+            {["/published", "/policy-routes"].map((p) => (
               <Route key={p} path={p} element={<Navigate to="/policies" replace />} />
             ))}
             <Route path="/assistant-settings" element={<Navigate to="/assistant" replace />} />

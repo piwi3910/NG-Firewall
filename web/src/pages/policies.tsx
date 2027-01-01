@@ -18,7 +18,7 @@ import { aboutService } from "../services";
 import { Button, Cell, Check, Choice, Dialog, IconButton, Notice, PageHead, Panel, Switch, Table, Tag, when } from "../ui";
 import { Act } from "./dashboard";
 import { useSecurityCheck } from "./securitycheck";
-import { descriptionField, disabledField, nameColumn, nameField, names } from "./collections";
+import { descriptionField, disabledField, nameColumn, nameField, names, NetworkTranslation } from "./collections";
 
 type Policy = Config["policies"][number];
 type Standard = NonNullable<Config["standards"]>[number];
@@ -337,12 +337,15 @@ export function Policies() {
   const [leaving, setLeaving] = useState("");
   const [search, setSearch] = useState("");
   const [zones, setZones] = useState({ from: "", to: "" });
-  const [kind, setKind] = useState<keyof typeof kinds>("all");
   const [folded, setFolded] = useState<string[]>([]);
   const [closed, setClosed] = useState<string[]>([]); // rule sets that do not show their policies
   const [said, setSaid] = useState("");
   const [query, setQuery] = useSearchParams();
   const wanted = query.get("open");
+  // In the address, so that links and the button back of the browser lead to it.
+  const view = query.get("view") ?? "";
+  const kind = Object.hasOwn(kinds, view) ? (view as keyof typeof kinds) : "all";
+  const setKind = (k: keyof typeof kinds) => setQuery((q) => (k === "all" ? q.delete("view") : q.set("view", k), q), { replace: true });
   const loaded = !!draft.data;
   // Another dialog asks for the one of a policy or a standard.
   const asked = useContext(Making);
@@ -351,6 +354,11 @@ export function Policies() {
   useEffect(() => {
     if (gone) asked?.onDone();
   }, [gone]);
+  // The list with this entry is in one of the views. It opens the entry by itself.
+  const translation = !asked && !!wanted?.startsWith("networkTranslations:");
+  useEffect(() => {
+    if (translation && kind !== "addresses") setKind("addresses");
+  }, [translation, kind]);
   const managed = (name: string) => global.paths.some((p) => p.length === 2 && samePath(p, ["policies", name]));
   useEffect(() => {
     if (asked || !draft.data || !wanted?.startsWith("policies:")) return;
@@ -731,7 +739,7 @@ export function Policies() {
         <input aria-label="Search policies" type="search" className="field min-w-48 flex-1" placeholder="Name, address, server, check" value={search} onChange={(e) => setSearch(e.target.value)} />
       </div>
       <Panel>
-        <Table filtered head={["Name", "Source", "Destination", "Service or app", "Action", "Then", ...(onFirewall ? ["Matches"] : []), ""]} empty={narrowed ? "Nothing matches." : "No zones yet. Add them on the page Zones, and each pair shows here."}>
+        <Table filtered head={["Name", "Source", "Destination", "Service or app", "Action", "Then", ...(onFirewall ? ["Matches"] : []), ""]} empty={narrowed ? (kind === "addresses" && !words.length && !zones.from && !zones.to ? "No policy translates addresses by itself. What holds for whole zones and networks is below." : "Nothing matches.") : "No zones yet. Add them on the page Zones, and each pair shows here."}>
           {flat
             ? [
                 ...inOrder.map((i) => row(i, filtered ? [] : inOrder)),
@@ -889,8 +897,9 @@ export function Policies() {
           </div>
         </Dialog>
       )}
-      <p className="mt-3 text-xs text-soft">The block at the end of each pair cannot be changed or removed. Only its log can be turned off. Services that you turn on elsewhere, such as DHCP or a VPN, open what they need on this firewall by themselves.</p>
+      <p className="mt-3 text-xs text-soft">The block at the end of each pair cannot be changed or removed. Only its log can be turned off. Services that you turn on elsewhere, such as DHCP or a VPN, open what they need on this firewall by themselves.{kind !== "addresses" && <> Networks that are swapped as a whole, and IPv4 for devices with only IPv6, are in the view <Link className="text-link" to="?view=addresses">Address translation</Link>.</>}</p>
       {standards}
+      {kind === "addresses" && <NetworkTranslation />}
       {removal}
       {open && dialog(open.item, open.isNew, () => setOpen(null))}
       {standard && (
