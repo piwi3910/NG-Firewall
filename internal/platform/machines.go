@@ -400,7 +400,16 @@ func (m *Manager) runningMachine(name string) (*client, error) {
 }
 
 // RestartMachine starts a machine again. With force it gets no time to shut down.
-func (m *Manager) RestartMachine(ctx context.Context, name string, force bool) error {
+func (m *Manager) RestartMachine(ctx context.Context, name string, force bool) (err error) {
+	// A new one may have nothing to start yet but its download.
+	if m.virtual.disks.Again(name) {
+		defer m.poke()
+		defer func() {
+			if errors.Is(err, ErrNotRunning) {
+				err = nil
+			}
+		}()
+	}
 	c, err := m.runningMachine(name)
 	if err != nil {
 		return err
