@@ -10,6 +10,8 @@ Log4Shell. It is a part of that policy, needs no module, and works for `https` a
 
     **Policies and objects › Policies**: open the policy of the website, and add **Web firewall (WAF)**. It starts with **Detect only**. In a policy without a reverse proxy, this adds the reverse proxy too.
 
+    ![The policy of a website with its web firewall](images/gui/web-firewall/policies=shop.png)
+
     The page **Policies and objects › WAF profiles** has the same choice for all websites together:
 
     ![Each website has its own choice](images/gui/web-firewall/web-firewall~look-for-attacks.png)

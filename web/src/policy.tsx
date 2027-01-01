@@ -204,7 +204,7 @@ const parts: Part[] = [
       },
       { key: "webFirewall.profile", label: "Profile", type: "choice", none: "Usual, without exceptions", options: profiles },
     ],
-    links: (i) => [i["webFirewall.profile"] ? { label: `Open ${String(i["webFirewall.profile"])}`, to: openAt("/web-firewall", "webFirewall.profiles", i["webFirewall.profile"]) } : { label: "Open web firewall", to: "/web-firewall" }],
+    links: (i) => [i["webFirewall.profile"] ? { label: `Open ${String(i["webFirewall.profile"])}`, to: openAt("/web-firewall", "webFirewall.profiles", i["webFirewall.profile"]) } : { label: "Open WAF profiles", to: "/web-firewall" }],
   },
   {
     key: "signIn",
