@@ -148,8 +148,12 @@ func (c *CLI) apply(ctx context.Context, ws []string) error {
 	if from != nil {
 		q.From = &from
 	}
-	b, err := os.ReadFile(ws[0])
+	f, err := c.openFile(ws[0], os.O_RDONLY)
 	if err != nil {
+		return err
+	}
+	b, err := io.ReadAll(f)
+	if err := errors.Join(err, f.Close()); err != nil {
 		return err
 	}
 	q.Text = string(b)
