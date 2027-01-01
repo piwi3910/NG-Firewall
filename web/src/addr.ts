@@ -98,5 +98,7 @@ export function withHost(net: Network, text: string): string {
   const groups = t.split(":").filter(Boolean);
   if (t.includes("::") || t.startsWith(":") || groups.length > open(net) || !groups.every((g) => /^[0-9a-f]{1,4}$/i.test(g))) return t;
   const n = groups.reduce((n, g) => n * 65536n + BigInt(`0x${g}`), 0n);
-  return formatIp({ six: true, n: net.first + n });
+  // Typed groups are whole ones, also where the network decides a part of the first.
+  const typed = BigInt(16 * groups.length);
+  return formatIp({ six: true, n: ((net.first >> typed) << typed) + n });
 }

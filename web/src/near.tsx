@@ -1,4 +1,4 @@
-import { type ReactNode, useEffect, useLayoutEffect, useRef, useState } from "react";
+import { type ReactNode, useEffect, useId, useLayoutEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 
 /** Keeps a small box on the screen, next to what it is about. Lists that scroll do not cut it off. */
@@ -64,6 +64,8 @@ export function NearMenu({ label, at, onClose, children }: { label: string; at: 
 export function Hover({ card, children }: { card: () => ReactNode; children: ReactNode }) {
   const [at, setAt] = useState<DOMRect | null>(null);
   const timer = useRef(0);
+  const id = useId();
+  const box = useRef<HTMLSpanElement>(null);
   const stop = () => {
     clearTimeout(timer.current);
     setAt(null);
@@ -74,16 +76,23 @@ export function Hover({ card, children }: { card: () => ReactNode; children: Rea
     document.addEventListener("scroll", stop, true);
     return () => document.removeEventListener("scroll", stop, true);
   }, [at]);
+  // Screen readers read it with what has the focus.
+  useEffect(() => {
+    const on = at && box.current?.querySelector("a, button, [tabindex]");
+    if (!on) return;
+    on.setAttribute("aria-describedby", id);
+    return () => on.removeAttribute("aria-describedby");
+  }, [at]);
   const start = (e: React.SyntheticEvent<HTMLElement>, wait: number) => {
-    const box = e.currentTarget.getBoundingClientRect();
+    const here = e.currentTarget.getBoundingClientRect();
     clearTimeout(timer.current);
-    timer.current = window.setTimeout(() => setAt(box), wait);
+    timer.current = window.setTimeout(() => setAt(here), wait);
   };
   return (
-    <span className="inline-flex max-w-full" onPointerEnter={(e) => e.pointerType === "mouse" && start(e, 250)} onPointerLeave={stop} onPointerDown={stop} onFocus={(e) => e.target.matches(":focus-visible") && start(e, 0)} onBlur={stop}>
+    <span ref={box} className="inline-flex max-w-full" onPointerEnter={(e) => e.pointerType === "mouse" && start(e, 250)} onPointerLeave={stop} onPointerDown={stop} onFocus={(e) => e.target.matches(":focus-visible") && start(e, 0)} onBlur={stop}>
       {children}
       {at && (
-        <Near at={at} role="tooltip" className="pointer-events-none max-w-80 min-w-48 p-3 text-sm">
+        <Near at={at} id={id} role="tooltip" className="pointer-events-none max-w-80 min-w-48 p-3 text-sm">
           {card()}
         </Near>
       )}
