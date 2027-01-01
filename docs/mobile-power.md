@@ -5,7 +5,7 @@
 === "Web interface"
 
     1. **Network › Interfaces**: **Add interface** with the type **Mobile (4G or 5G)**, and put it in the zone of the internet.
-    2. **System › Battery backup**: choose where the UPS is connected, then **Save to draft**.
+    2. **System › UPS**: choose where the UPS is connected, then **Save to draft**.
     3. **Network › Interfaces**: edit a port and turn on **Show what is connected here (LLDP)**.
 
     ![A mobile connection](images/gui/mobile-power/interfaces+wwan0.png)
