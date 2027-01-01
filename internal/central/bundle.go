@@ -23,6 +23,9 @@ const format = 1
 
 const signedAs = "ngfw central bundle\n"
 
+// nextSignedAs is the same from a server with the next name of the product.
+const nextSignedAs = "kuvryn-guard central bundle\n"
+
 // Bundle is what a server wants on one firewall.
 type Bundle struct {
 	Format   int       `json:"format"`
@@ -124,7 +127,8 @@ func (b Bundle) sign(key ed25519.PrivateKey) (Signed, error) {
 // open checks that the server with this fingerprint made s for firewall.
 func (s Signed) open(server, firewall string) (Bundle, error) {
 	var b Bundle
-	if len(s.Key) != ed25519.PublicKeySize || peer.Fingerprint(s.Key) != server || !ed25519.Verify(s.Key, slices.Concat([]byte(signedAs), s.Payload), s.Signature) {
+	if len(s.Key) != ed25519.PublicKeySize || peer.Fingerprint(s.Key) != server ||
+		!ed25519.Verify(s.Key, slices.Concat([]byte(signedAs), s.Payload), s.Signature) && !ed25519.Verify(s.Key, slices.Concat([]byte(nextSignedAs), s.Payload), s.Signature) {
 		return b, errors.New("the signature is not from the server")
 	}
 	if err := json.NewDecoder(bytes.NewReader(s.Payload)).Decode(&b); err != nil {

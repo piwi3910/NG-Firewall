@@ -88,6 +88,9 @@ func (s *Server) passOn(w http.ResponseWriter, r *http.Request) {
 			p.Out.URL, p.Out.Host = target, "firewall"
 			p.Out.Header.Del("Authorization")
 			p.Out.Header.Del("Cookie")
+			for _, h := range []string{userHeader, rightsHeader, tokenHeader} {
+				p.Out.Header.Del(nextHeader(h)) // from the browser, so worth nothing
+			}
 			p.Out.Header.Set(userHeader, c.Name)
 			p.Out.Header.Set(rightsHeader, strconv.Itoa(int(c.Rights)))
 			p.Out.Header.Set(tokenHeader, c.Token)
@@ -115,15 +118,24 @@ func (s *Server) passOn(w http.ResponseWriter, r *http.Request) {
 	p.ServeHTTP(w, r)
 }
 
+// nextHeader is the header that a central server with the next name of the product
+// sends instead of h. An earlier server passes on what the browser sent there, so
+// it only counts without h.
+func nextHeader(h string) string { return "Kuvryn-Guard-" + strings.TrimPrefix(h, "Ngfw-") }
+
 // CentralHandler answers requests that come through the central server.
 func (s *Server) CentralHandler() http.Handler {
 	routes := s.routes()
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		c := &caller{signedIn: true, addr: "central server"}
-		n, _ := strconv.Atoi(r.Header.Get(rightsHeader))
+		get := r.Header.Get
+		if get(rightsHeader) == "" {
+			get = func(h string) string { return r.Header.Get(nextHeader(h)) }
+		}
+		n, _ := strconv.Atoi(get(rightsHeader))
 		// The brackets keep this apart from users of this firewall.
-		c.Name = r.Header.Get(userHeader) + " (central)"
-		c.Token = r.Header.Get(tokenHeader)
+		c.Name = get(userHeader) + " (central)"
+		c.Token = get(tokenHeader)
 		c.Rights = model.Rights(n) & s.Central.Rights()
 		r = r.WithContext(context.WithValue(r.Context(), callerKey{}, c))
 		c.request = r

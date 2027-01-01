@@ -147,14 +147,18 @@ func (s *server) byKey(key string) (api.ManagedFirewall, bool) {
 	return api.ManagedFirewall{}, false
 }
 
+func joins(cs tls.ConnectionState) bool {
+	return cs.NegotiatedProtocol == protoJoin || cs.NegotiatedProtocol == nextProtoJoin
+}
+
 func (s *server) accept(l net.Listener) {
 	cfg := &tls.Config{
 		Certificates: []tls.Certificate{s.id.Certificate}, MinVersion: tls.VersionTLS13,
 		ClientAuth: tls.RequireAnyClientCert, SessionTicketsDisabled: true,
-		NextProtos: []string{protoLink, protoJoin},
+		NextProtos: []string{protoLink, protoJoin, nextProtoLink, nextProtoJoin},
 		VerifyConnection: func(cs tls.ConnectionState) error {
 			// Joining is proven with a code instead.
-			if _, ok := s.byKey(peer.Of(cs)); !ok && cs.NegotiatedProtocol != protoJoin {
+			if _, ok := s.byKey(peer.Of(cs)); !ok && !joins(cs) {
 				return errors.New("this firewall has not joined")
 			}
 			return nil
@@ -182,7 +186,7 @@ func (s *server) accept(l net.Listener) {
 			t := tls.Server(c, cfg)
 			_ = c.SetDeadline(time.Now().Add(peer.HandshakeTime))
 			err := t.HandshakeContext(s.ctx)
-			if err == nil && t.ConnectionState().NegotiatedProtocol == protoJoin {
+			if err == nil && joins(t.ConnectionState()) {
 				s.joining(t)
 				err = errors.New("done")
 			}

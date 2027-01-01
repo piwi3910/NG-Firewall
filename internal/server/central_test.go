@@ -156,6 +156,22 @@ func TestWorkingOnAManagedFirewall(t *testing.T) {
 	hub.change(op, 403, config(func(s map[string]any) { s["all"] = false }))
 	hub.change(op, 403, func(c map[string]any) { delete(c["central"].(map[string]any), "firewalls") })
 
+	// A server with the next name of the product sends its own headers. Those of a
+	// browser never count, because the server sends its own too.
+	for _, x := range []struct {
+		old, next string
+		want      int
+	}{{"", "1", 200}, {"", "", 403}, {"0", "15", 403}} {
+		q := httptest.NewRequest("GET", "https://fw/api/v1/config/running", nil)
+		q.Header.Set(rightsHeader, x.old)
+		q.Header.Set(nextHeader(rightsHeader), x.next)
+		w := httptest.NewRecorder()
+		branch.CentralHandler().ServeHTTP(w, q)
+		if w.Code != x.want {
+			t.Errorf("rights %q and %q: %d", x.old, x.next, w.Code)
+		}
+	}
+
 	// Nobody can pose as the server on the normal port.
 	r := client{t, headerAdder{there.h}}
 	r.do("GET", "/config/running", "", "", 401)
