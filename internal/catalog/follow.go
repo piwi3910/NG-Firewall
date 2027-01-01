@@ -182,6 +182,31 @@ func clean(c *model.Config, before model.Config, name string) {
 			n.Services = slices.DeleteFunc(slices.Clone(n.Services), func(x api.Service) bool { return x.Name == name+protocol })
 		})
 	}
+	for _, i := range c.Interfaces {
+		if i.Type == api.InterfaceTypeBridge && model.Str(i.Description) == appsDescription && len(model.List(i.Members)) == 0 &&
+			!slices.ContainsFunc(places(*c), func(x place) bool { return x.iface == i.Name }) {
+			try(func(n *model.Config) { dropNetwork(n, i.Name) })
+		}
+	}
+}
+
+// dropNetwork takes away what network made under name.
+func dropNetwork(c *model.Config, name string) {
+	c.Interfaces = slices.DeleteFunc(slices.Clone(c.Interfaces), func(x api.Interface) bool { return x.Name == name })
+	c.Zones = slices.DeleteFunc(slices.Clone(c.Zones), func(x api.Zone) bool {
+		return x.Name == name && slices.Equal(x.Interfaces, []string{name})
+	})
+	c.Policies = slices.DeleteFunc(slices.Clone(c.Policies), func(p api.Policy) bool { return p.From == name && p.Name == name+"-to-"+p.To })
+	if l := slices.DeleteFunc(slices.Clone(model.List(c.Standards)), func(x api.Standard) bool { return model.Str(x.From) == name && x.Name == name+"-to-"+x.To }); len(l) == 0 {
+		c.Standards = nil
+	} else {
+		c.Standards = &l
+	}
+	if l := slices.DeleteFunc(slices.Clone(model.List(c.Subnets)), func(x api.Subnet) bool { return x.Name == name }); len(l) == 0 {
+		c.Subnets = nil
+	} else {
+		c.Subnets = &l
+	}
 }
 
 // move lets the address plan, the objects and the policies of a container or virtual

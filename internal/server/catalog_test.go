@@ -82,9 +82,6 @@ func TestContainersMadeByHand(t *testing.T) {
 // The pages store the whole draft. What belongs to a container follows it there too.
 func TestContainersTakeTheirPoliciesAlong(t *testing.T) {
 	s, net, _, admin := ready(t)
-	net.do("POST", "/container-apps/ntfy/install", admin, `{}`, 200)
-	net.do("DELETE", "/installed-apps/ntfy", admin, "", 200)
-	// The network for apps stays.
 	empty := s.engine.RawDraft()
 	net.do("POST", "/container-apps/ntfy/install", admin, `{"from":["inside"]}`, 200)
 	set := func(change func(map[string]any)) {

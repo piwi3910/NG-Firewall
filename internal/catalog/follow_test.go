@@ -55,8 +55,6 @@ func TestDeletingTakesAllAlong(t *testing.T) {
 			}
 			t.Run(app+" "+where, func(t *testing.T) {
 				c := engine.FirstConfig([]string{"eth0", "eth1"})
-				// The network for apps stays for the next one.
-				network(&c, around())
 				before := model.Clone(c)
 				q := request(a)
 				q.Interface, q.FirewallAddress = r.Interface, r.FirewallAddress
@@ -106,6 +104,27 @@ func TestDeletingKeepsWhatIsShared(t *testing.T) {
 	}
 	if !named(after, name) || policy(after, "inside-to-debian") != nil {
 		t.Error("the group lost its member, or the policy is still there")
+	}
+}
+
+// The network for apps goes with the last one in it, unless it serves something else.
+func TestNetworkForAppsGoesLast(t *testing.T) {
+	c := engine.FirstConfig([]string{"eth0", "eth1"})
+	before := model.Clone(c)
+	mustInstall(t, &c, "ntfy", api.InstallRequest{})
+	mustInstall(t, &c, "debian", request(App{System: &System{Login: "needed"}}))
+	there := func(c model.Config) bool { _, ok := model.FindInterface(c, "apps"); return ok }
+	if err := Delete(&c, "ntfy"); err != nil || !there(c) {
+		t.Fatalf("the other one lost its network: %v", err)
+	}
+	used := model.Clone(c)
+	used.Policies = append(used.Policies, api.Policy{Name: "mine", From: "inside", To: "apps", Action: api.PolicyActionAllow})
+	if err := Delete(&used, "debian"); err != nil || !there(used) {
+		t.Errorf("a policy lost its zone: %v", err)
+	}
+	valid(t, used)
+	if err := Delete(&c, "debian"); err != nil || len(model.Diff(before, c)) > 0 {
+		t.Errorf("left: %v %+v", err, model.Diff(before, c))
 	}
 }
 

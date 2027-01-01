@@ -146,6 +146,7 @@ systems such as Ubuntu and Debian are there too, as [virtual machines](virtual-m
   backup in the app before you update it.
 - Deleting an app or a container, on any page or with `app remove` or `delete container`, also deletes the policies,
   addresses, objects and services that are only there for it. The web interface lists them first. What also serves something else stays.
+  The network `apps` goes with the last app or machine in it.
 - `app remove` keeps the data. `show container-data` lists it, and `clear container-data`
   deletes it.
 - An app has no more rights than your own containers: no USB, no Bluetooth, no Wi-Fi.
