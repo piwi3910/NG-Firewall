@@ -198,6 +198,7 @@ chooses light. Pages get it from the shared parts and never import `src/azrty`:
 - `ui.tsx`: `PageHead`, `Panel`, `Table` with `Cell`, `Dialog`, `Choice`, `Notice`, `Tag`,
   `Button`, `IconButton`, `Check`. A page has one `look="main"` button. `danger`
   is for what cannot be undone.
+- `lines.tsx`: lays out a grid of `Field`s, with checkboxes on lines of their own.
 - `form.tsx`: describe inputs as `Field`s for `Editor` or `Input`. An input or
   select of your own gets `className="field"`.
   Long forms get columns by themselves. Give a rarely needed field `more: true`. A dialog

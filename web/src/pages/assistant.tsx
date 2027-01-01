@@ -66,7 +66,7 @@ export function AssistantSettings() {
             title: "Settings",
             fields: [
               { key: "url", label: "Address of the service", placeholder: "https://api.openai.com/v1", help: "Any service or program that is compatible with OpenAI, also one on your own network, such as http://192.168.1.20:11434/v1" },
-              { key: "apiKey", label: "Key", type: "password", help: "From the service. A program of your own may need none" },
+              { key: "apiKey", label: "API key", type: "password", help: "From the service. A program of your own may need none" },
               { key: "model", label: "Model", help: "As the service calls it. Save the address and key first to choose from a list below" },
               { key: "dailyTokens", label: "Most tokens in one day", type: "number", placeholder: "1000000", help: "Limits the cost. The assistant shows how many were used" },
               { key: "checkHours", label: "Look for problems every so many hours", type: "number", placeholder: "Only when asked" },

@@ -11,7 +11,7 @@ your own network, so that nothing leaves the house.
 
 === "Web interface"
 
-    1. **Firewall itself › Assistant**: enter the address of the service, such as `https://api.openai.com/v1`, and its key. **Save to draft**.
+    1. **Firewall itself › Assistant**: enter the address of the service, such as `https://api.openai.com/v1`, and its API key. **Save to draft**.
     2. **Show its models** tests the address and the key. Choose a model.
     3. Choose **On** and commit.
 
