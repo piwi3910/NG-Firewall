@@ -1077,6 +1077,12 @@ def upgrade(con, token, vm):
     apart = ("sourceNat", "destinationNat", "policyRoutes", "publishedServices")
     older = lambda c: any(c.get(k) for k in apart)
 
+    # Versions up to 0.2 had no uuids. A newer one adds them, and that is no change.
+    def plain(x):
+        if isinstance(x, dict):
+            return {k: plain(v) for k, v in x.items() if k != "uuid"}
+        return [plain(v) for v in x] if isinstance(x, list) else x
+
     def kept(t):
         nonlocal before
         now = config(t)
@@ -1085,7 +1091,7 @@ def upgrade(con, token, vm):
         elif older(before) and not older(now):
             assert [x["to"] for x in now.get("standards") or [] if x.get("sender")] == [x["to"] for x in before["sourceNat"]], now
             before = {k: v for k, v in before.items() if k not in apart}
-        lost = [f"{k}: {x}" for k, v in before.items() if isinstance(v, list) for x in v if x not in (now.get(k) or [])]
+        lost = [f"{k}: {x}" for k, v in before.items() if isinstance(v, list) for x in plain(v) if x not in plain(now.get(k) or [])]
         assert not lost, "the update changed the configuration: " + "; ".join(lost)
         st = api("GET", "/status", token=t)
         assert not st.get("fault"), st
