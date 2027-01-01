@@ -33,8 +33,8 @@ without members keeps the machine apart from your other devices.
 ## Ready-made systems
 
 The [app catalogue](containers.md#app-catalogue) has Ubuntu, Debian, Fedora, AlmaLinux and Rocky Linux, so you need no
-address of an image. It also has UniFi OS Server, Ubiquiti's newer controller, which only runs on a whole
-system.
+address of an image. It also has Home Assistant OS, and UniFi OS Server, Ubiquiti's newer controller, which only
+runs on a whole system.
 
 === "Web interface"
 
@@ -60,6 +60,8 @@ system.
   virtual machine has Ubuntu in it. It takes 4 GB of memory, which Ubiquiti advises for up to 100 UniFi devices. By
   installing it you agree to Ubiquiti's terms. **UniFi Network**, also in the catalogue, is the older one and needs less
   memory. To move, make a backup there and restore it in the new one.
+- **Home Assistant OS** has the add-ons that the smaller app **Home Assistant** lacks. It asks for no user here: open
+  port 8123 after some minutes and make one. USB sticks in the firewall do not reach it.
 
 ## What the firewall needs
 
