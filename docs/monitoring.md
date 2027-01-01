@@ -13,7 +13,7 @@
 | `show usage day` | Dashboard Status | Devices, apps and destinations with the most traffic |
 | `show devices` | Network map | [Devices](devices.md) on your networks and where their traffic goes |
 | `show traffic` | Live traffic | Who uses the line now |
-| `show connections` | Live traffic | What is open, the largest first |
+| `show connections` | Live traffic | What is open, the largest first, with [filters](#filter-and-sort) |
 | `show log follow` | Log | Decisions of policies, attacks, threats |
 | `show alerts` | Alerts | Recent events |
 | `show time` | Time | Whether the clock is right, and who asks for it |
@@ -37,9 +37,9 @@ short ones are missing. An app that is not known shows as its protocol and port,
 
 === "Web interface"
 
-    **Log** follows what happens now. Choose a kind and a time, type words, or click a value on the
-    left. Click a bar for its time, and an entry for its details: from there you get to
-    its policy, and each value can become a filter. **All connections** also has what no policy logs,
+    **Log** follows what happens now. Choose a kind and a time, then add filters with the buttons
+    above the log or in the heading of a column. Right-click a value to see only it, or all but it.
+    Click a bar for its time, and an entry for its details and its policy. **All connections** also has what no policy logs,
     and from there you can [block it at once](reports.md#block-something-you-see).
 
     ![The log](images/gui/monitoring/log.png)
@@ -51,7 +51,7 @@ short ones are missing. An app that is not known shows as its protocol and port,
     fw> show log follow policy:guest-web -port:53
     ```
 
-An entry must have all words, in any place. A word can ask for one field:
+[Filter and sort](#filter-and-sort) tells how to put filters together. The fields of the log are:
 
 | Word | Finds |
 | --- | --- |
@@ -64,12 +64,56 @@ An entry must have all words, in any place. A word can ask for one field:
 | `in:eth1`, `out:eth0`, `interface:eth0` | Where it came in or left |
 | `signature:…`, `severity:critical`, `category:…`, `list:…` | Attacks and threats |
 | `kind:malware`, `url:http://example.com/*` | Files with malware, and where they came from |
-| `-port:53` | Leaves out what matches |
-| `app:goo*` | What begins like this |
-| `"link is down"` | Words that belong together |
 
 The search looks at the latest 20,000 entries or more. To keep all of them,
 [send them to a log server](telemetry.md).
+
+## Filter and sort
+
+The log, [reports](reports.md), live traffic and the audit record all filter in the same way.
+
+=== "Web interface"
+
+    Each filter button, and the funnel in the heading of a column, lists the values that are there with
+    how often. Choose one or more, or type another. **Is not** leaves them out. The chosen filters show
+    below the buttons: click one to change it, and **+ or** to begin another group. An entry has to fit
+    all filters of one group. The same search stands in the field above, where you can also type it.
+
+    Click the heading of a column to sort by it, and again to turn the order around. Smaller lists, such
+    as quarantine, sort in the same way.
+
+    ![Two groups of filters in the log](images/gui/monitoring/_filters.png)
+
+=== "Command line"
+
+    ```
+    fw> show log (device:tablet or user:ann) not port:53,853
+    fw> show connections received:>100MB not protocol:udp sort:-received
+    fw> show report websites week device:tablet sort:-count
+    fw> show audit 100 user:ann result:refused
+    ```
+
+| You write | It finds |
+| --- | --- |
+| `tablet youtube` or `tablet and youtube` | What has both words, in any place |
+| `device:tablet or user:ann` | What fits one side |
+| `not port:53` or `-port:53` | What does not fit |
+| `(device:tablet or device:phone) port:443` | Brackets hold together what belongs together |
+| `port:80,443` | One of several values |
+| `app:goo*` | What begins like this |
+| `received:>10MB`, `port:<1024` | More or less than a number |
+| `user:none` | What has no value there |
+| `"link is down"`, `device:"my tablet"` | Words that belong together |
+
+Without brackets, `and` goes before `or`. On the command line, `sort:app` sorts by a field and
+`sort:-app` the other way around.
+
+Live traffic has the fields `device`, `source`, `destination`, `address`, `port`, `protocol`, `state`,
+`sent`, `received`, `traffic`, `tag` and `bandwidth`. The audit record has `user`, `from`, `action`,
+`detail`, `token` and `result` (`done` or `refused`).
+
+Sorting covers all that matches, not only what is on the screen. A sorted log is read again
+every five seconds while you follow it.
 
 To send logs, flows and measurements elsewhere, see [Telemetry](telemetry.md).
 

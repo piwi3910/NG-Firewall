@@ -15,6 +15,7 @@ import (
 	"time"
 
 	"github.com/piwi3910/NG-Firewall/internal/api"
+	"github.com/piwi3910/NG-Firewall/internal/audit"
 	"github.com/piwi3910/NG-Firewall/internal/auth"
 	"github.com/piwi3910/NG-Firewall/internal/console"
 	"github.com/piwi3910/NG-Firewall/internal/engine"
@@ -85,7 +86,7 @@ var needs = map[string]model.Rights{
 	"InviteFirewall": model.Manage, "JoinCentral": model.Manage, "LeaveCentral": model.Manage,
 	"CreateCluster": model.Manage, "InviteMember": model.Manage, "JoinCluster": model.Manage, "LeaveCluster": model.Manage, "RemoveMember": model.Manage,
 	"UploadUpdate": model.Manage, "InstallUpdate": model.Manage, "StartSystem": model.Manage, "MirrorDrive": model.Manage, "RemoveDrive": model.Manage,
-	"BackupConfig": model.Manage, "CopyBackup": model.Manage, "ForgetBackupKey": model.Manage, "ControlPower": model.Manage,
+	"BackupConfig": model.Manage, "CopyBackup": model.Manage, "ForgetBackupKey": model.Manage, "StartBackupSignIn": model.Manage, "FinishBackupSignIn": model.Manage, "ControlPower": model.Manage,
 	// A recording can hold passwords and other private data. A question about
 	// the policies changes nothing.
 	// Whoever knows a voucher can use it.
@@ -526,13 +527,15 @@ func (s *Server) DisableTwoFactor(ctx context.Context, r api.DisableTwoFactorReq
 }
 
 func (s *Server) GetAudit(_ context.Context, r api.GetAuditRequestObject) (api.GetAuditResponseObject, error) {
-	limit := 200
+	q := audit.Query{Limit: 200, User: model.Str(r.Params.User), Search: model.Str(r.Params.Search)}
 	if r.Params.Limit != nil {
-		limit = min(max(*r.Params.Limit, 1), 1000)
+		q.Limit = min(max(*r.Params.Limit, 1), 1000)
 	}
-	var before time.Time
 	if r.Params.Before != nil {
-		before = *r.Params.Before
+		q.Before = *r.Params.Before
 	}
-	return api.GetAudit200JSONResponse(s.audit.Read(limit, before, model.Str(r.Params.User))), nil
+	if r.Params.Since != nil {
+		q.Since = *r.Params.Since
+	}
+	return api.GetAudit200JSONResponse(s.audit.Read(q)), nil
 }

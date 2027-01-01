@@ -211,13 +211,13 @@ export function InternetLines() {
             <>
               <Results line={line} tests={own} />
               <Panel title={`Tests of ${line}`} className="mt-6">
-                <Table head={["Time", "Download", "Upload", "Delay", "While full", "Server", "Notes"]} empty="No test yet.">
+                <Table sorts head={["Time", "Download", "Upload", "Delay", "While full", "Server", "Notes"]} empty="No test yet.">
                   {own.slice(0, 100).map((t) => (
                     <tr key={t.time}>
-                      <Cell>{when(t.time)}</Cell>
-                      <Cell>{speed(t.downloadMbit)}</Cell>
-                      <Cell>{speed(t.uploadMbit)}</Cell>
-                      <Cell>{t.milliseconds ? wait(t.milliseconds) : "—"}</Cell>
+                      <Cell sort={t.time}>{when(t.time)}</Cell>
+                      <Cell sort={t.downloadMbit}>{speed(t.downloadMbit)}</Cell>
+                      <Cell sort={t.uploadMbit}>{speed(t.uploadMbit)}</Cell>
+                      <Cell sort={t.milliseconds}>{t.milliseconds ? wait(t.milliseconds) : "—"}</Cell>
                       <Cell>{t.downloadMilliseconds === undefined && t.uploadMilliseconds === undefined ? "—" : `${wait(t.downloadMilliseconds)} / ${wait(t.uploadMilliseconds)}`}</Cell>
                       <Cell>{t.server}</Cell>
                       <Cell>
@@ -232,12 +232,12 @@ export function InternetLines() {
                 </Table>
               </Panel>
               <Panel title={`Outages of ${line}`} className="mt-6">
-                <Table head={["From", "Until", "How long"]} empty="No outage since measuring began.">
+                <Table sorts head={["From", "Until", "How long"]} empty="No outage since measuring began.">
                   {outages.map((o) => (
                     <tr key={o.start}>
-                      <Cell>{when(o.start)}</Cell>
-                      <Cell>{o.end ? when(o.end) : <Tag tone="bad">lasts</Tag>}</Cell>
-                      <Cell>{duration(((o.end ? Date.parse(o.end) : Date.now()) - Date.parse(o.start)) / 1000)}</Cell>
+                      <Cell sort={o.start}>{when(o.start)}</Cell>
+                      <Cell sort={o.end}>{o.end ? when(o.end) : <Tag tone="bad">lasts</Tag>}</Cell>
+                      <Cell sort={(o.end ? Date.parse(o.end) : Date.now()) - Date.parse(o.start)}>{duration(((o.end ? Date.parse(o.end) : Date.now()) - Date.parse(o.start)) / 1000)}</Cell>
                     </tr>
                   ))}
                 </Table>

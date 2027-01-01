@@ -19,6 +19,14 @@ const reported = {
   host: [["rr1.youtube.com", 9.4, 120, 0, 4], ["www.example.com", 3.1, 800, 0, 9]],
 };
 
+/** Enough of the search for the examples: words of field:value with commas and a minus, and or between groups. */
+const fits = (search, of) =>
+  !search || search.split(" or ").some((g) => g.split(" ").every((w) => {
+    const [, not, field, text] = /^(-?)([a-z]+):(.*)$/.exec(w) ?? [];
+    return !field || text.split(",").some((v) => of(field).includes(v)) === !not;
+  }));
+const blocked = ["deny", "reject", "block"];
+
 const talk = { id: "example", title: "Why does the guest network have no websites?", user: "admin", started: ago(4), busy: false, problems: 0, proposals: 1 };
 
 export const status = {
@@ -154,6 +162,8 @@ export const status = {
     total: 1284, from: ago(60), stepSeconds: 60,
     bars: Array.from({ length: 60 }, (_, i) => ({ allowed: 14 + ((i * 7) % 11), blocked: 2 + ((i * 5) % 7), other: i % 17 ? 0 : 1 })),
     top: [
+      { field: "device", values: [{ value: "laptop", count: 604 }, { value: "television", count: 377 }, { value: "tablet", count: 131 }, { value: "none", count: 91 }] },
+      { field: "user", values: [{ value: "ann", count: 604 }, { value: "none", count: 549 }, { value: "ben", count: 131 }] },
       { field: "action", values: [{ value: "allow", count: 1012 }, { value: "deny", count: 241 }, { value: "block", count: 24 }, { value: "alert", count: 7 }] },
       { field: "source", values: [{ value: "192.168.1.20", count: 604 }, { value: "192.168.1.31", count: 377 }, { value: "203.0.113.66", count: 91 }] },
       { field: "destination", values: [{ value: "203.0.113.80", count: 512 }, { value: "203.0.113.17", count: 311 }, { value: "198.51.100.10", count: 241 }] },
@@ -196,13 +206,16 @@ export const status = {
     { address: "192.168.1.44", name: "Ann's phone", mac: "02:00:00:00:00:44", interface: "eth1", connections: 9, receiveBitsPerSecond: 0.7e6, sendBitsPerSecond: 0.1e6 },
     { address: "192.168.20.14", name: "Kitchen speaker", mac: "02:00:00:00:00:52", interface: "eth2", connections: 3, receiveBitsPerSecond: 0.3e6, sendBitsPerSecond: 0.02e6 },
   ],
-  "/status/connections": {
-    total: 3,
-    connections: [
-      { protocol: "tcp", state: "established", source: "192.168.1.20", sourcePort: 50112, destination: "203.0.113.80", destinationPort: 443, translatedSource: "198.51.100.10", sentBytes: 2.1e6, receivedBytes: 734e6, fastPath: true, expiresSeconds: 86300 },
-      { protocol: "udp", source: "192.168.1.31", sourcePort: 41822, destination: "203.0.113.17", destinationPort: 443, translatedSource: "198.51.100.10", sentBytes: 1.2e6, receivedBytes: 212e6, fastPath: true, expiresSeconds: 110 },
-      { protocol: "tcp", state: "established", source: "192.168.1.10", sourcePort: 38220, destination: "203.0.113.5", destinationPort: 22, translatedSource: "198.51.100.10", sentBytes: 88e6, receivedBytes: 0.9e6, fastPath: false, expiresSeconds: 86000 },
-    ],
+  "/status/connections": (query) => {
+    const all = [
+      { protocol: "tcp", state: "ESTABLISHED", source: "192.168.1.20", deviceName: "laptop", sourcePort: 50112, destination: "203.0.113.80", destinationPort: 443, translatedSource: "198.51.100.10", sentBytes: 2.1e6, receivedBytes: 734e6, fastPath: true, expiresSeconds: 86300 },
+      { protocol: "udp", source: "192.168.1.31", deviceName: "television", sourcePort: 41822, destination: "203.0.113.17", destinationPort: 443, translatedSource: "198.51.100.10", sentBytes: 1.2e6, receivedBytes: 212e6, fastPath: true, expiresSeconds: 110 },
+      { protocol: "tcp", state: "ESTABLISHED", source: "192.168.1.10", deviceName: "nas", sourcePort: 38220, destination: "203.0.113.5", destinationPort: 22, translatedSource: "198.51.100.10", sentBytes: 88e6, receivedBytes: 0.9e6, fastPath: false, expiresSeconds: 86000 },
+    ];
+    const of = (c, f) => String({ port: c.destinationPort, device: c.deviceName }[f] ?? c[f] ?? "none");
+    const found = all.filter((c) => fits(query.get("search"), (f) => (f === "address" ? [c.source, c.destination] : [of(c, f)])));
+    const top = ["device", "source", "destination", "port", "protocol", "state", "tag", "bandwidth"].map((field) => ({ field, values: [...new Set(found.map((c) => of(c, field)))].map((value) => ({ value, count: found.filter((c) => of(c, field) === value).length })) }));
+    return { total: found.length, connections: found, ...(query.get("values") && { top }) };
   },
   "/status/bandwidths": [{ name: "downloads", downloadBytes: 38.2e9, uploadBytes: 1.1e9, droppedPackets: 48210 }],
   "/certificates": () => [
@@ -381,7 +394,7 @@ export const status = {
       { id: 4, time: ago(12), kind: "policy", action: "deny", protocol: "tcp", source: "203.0.113.9", sourcePort: 51515, destination: "198.51.100.10", destinationPort: 23, in: "eth0" },
     ]
       .filter((e) => !query.get("kind") || e.kind === query.get("kind"))
-      .filter((e) => query.get("search") !== "action:blocked" || ["deny", "reject", "block"].includes(e.action)),
+      .filter((e) => fits(query.get("search"), (f) => [String({ port: e.destinationPort, device: e.deviceName, action: e.action }[f] ?? e[f] ?? "none"), ...(f === "action" && blocked.includes(e.action) ? ["blocked"] : [])])),
   "/vpn/phones": { address: "home.example.com", ready: false, warnings: [], zone: "inside" },
   "/status/modules": [
     { name: "platform", description: "Runs the modules and your own containers", state: "running", version: "0.1.0" },

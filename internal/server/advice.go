@@ -15,6 +15,7 @@ import (
 	"github.com/piwi3910/NG-Firewall/internal/apps"
 	"github.com/piwi3910/NG-Firewall/internal/model"
 	"github.com/piwi3910/NG-Firewall/internal/report"
+	"github.com/piwi3910/NG-Firewall/internal/search"
 )
 
 const (
@@ -42,7 +43,7 @@ func (s *Server) GetReportAdvice(_ context.Context, r api.GetReportAdviceRequest
 // quoted writes a value for a search.
 func quoted(field, v string) string {
 	if v == "" {
-		v = report.None
+		v = search.None
 	}
 	if strings.Contains(v, " ") {
 		v = `"` + v + `"`

@@ -28,10 +28,16 @@ func TestCountAndSearch(t *testing.T) {
 		if r.Total.Count != 4 || r.Lists[0].Rows[0].Key != "video.example" || r.Lists[0].Rows[1].Devices != 2 || r.Lists[1].Rows[0].Key != "video" || r.Lists[2].Total != 3 {
 			t.Errorf("%s: %+v", span, r)
 		}
-		for q, want := range map[string]int64{"device:tablet": 2, "device:bb -category:video": 1, "example.com": 3, "site:exam*": 3, "user:none": 4, "app:films": 1, "nothing": 0} {
+		for q, want := range map[string]int64{"device:tablet": 2, "device:bb -category:video": 1, "example.com": 3, "site:exam*": 3, "user:none": 4, "app:films": 1, "nothing": 0, "app:films or device:aa": 3, "site:a,example.com not device:bb": 2} {
 			if n := s.Read(Query{Range: span, Search: q, Category: kind}, now).Total.Count; n != want {
 				t.Errorf("%s %q: %d instead of %d", span, q, n, want)
 			}
+		}
+	}
+	for by, want := range map[string]string{"": "bb", "-traffic": "bb", "traffic": "aa", "name": "aa", "-name": "bb"} {
+		r := s.Read(Query{Range: "day", By: []string{"device"}, Limit: 1, Sort: by, Label: func(_, k string) string { return s.NameOf(k) }}, now)
+		if r.Lists[0].Rows[0].Key != want {
+			t.Errorf("sorted by %q: %+v", by, r.Lists[0].Rows)
 		}
 	}
 	for _, span := range []string{"hour", "day", "week", "month", "quarter", "year"} {

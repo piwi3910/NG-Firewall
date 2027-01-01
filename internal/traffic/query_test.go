@@ -47,6 +47,9 @@ func TestSearch(t *testing.T) {
 		"port:443 -app:youtube":       "[3]",
 		"-port:443 -port:53 -port:25": "[5]",
 		"unknown:guest":               "[]",
+		"port:25,53":                  "[4 2]",
+		"policy:guest or port:25":     "[4 2 1]",
+		"(policy:guest or port:25) not app:youtube": "[4 2]",
 	} {
 		ids := []int64{}
 		for _, e := range l.Find(Query{Search: search, Limit: 10}) {
@@ -63,7 +66,20 @@ func TestSearch(t *testing.T) {
 		t.Errorf("got %v", es)
 	}
 
-	s := l.Summary(Query{}, start.Add(5*time.Minute))
+	for sort, want := range map[string]string{"time": "[1 2 3]", "-time": "[5 4 3]", "port": "[2 4 3]", "-port": "[3 1 4]", "source": "[3 1 2]", "policy": "[4 1 3]"} {
+		ids := []int64{}
+		for _, e := range l.Find(Query{Sort: sort, Limit: 3}) {
+			ids = append(ids, e.Id)
+		}
+		if fmt.Sprint(ids) != want {
+			t.Errorf("sorted by %s: got %v, want %s", sort, ids, want)
+		}
+	}
+	if Sorts("nonsense") || !Sorts("-source") || !Sorts("") {
+		t.Error("what can be sorted by")
+	}
+
+	s := l.Summary(Query{}, 0, start.Add(5*time.Minute))
 	var allowed, stopped, other int
 	for _, b := range s.Bars {
 		allowed, stopped, other = allowed+b.Allowed, stopped+b.Blocked, other+b.Other
@@ -76,7 +92,7 @@ func TestSearch(t *testing.T) {
 			t.Errorf("got %v", x.Values)
 		}
 	}
-	if s := l.Summary(Query{Search: "nothing"}, start); s.Total != 0 || len(s.Bars) == 0 {
+	if s := l.Summary(Query{Search: "nothing"}, 0, start); s.Total != 0 || len(s.Bars) == 0 {
 		t.Errorf("got %+v", s)
 	}
 }

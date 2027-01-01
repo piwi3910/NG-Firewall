@@ -56,7 +56,13 @@ var operational = []command{
 		{word: "assistant", help: "Conversations with the assistant, or one of them", args: func(*CLI, []string) []Option {
 			return []Option{{"<number>", "1 is the newest"}}
 		}},
-		{word: "connections", help: "Tracked connections, the largest first", args: settingOptions(connectionSettings)},
+		{word: "connections", help: "Tracked connections, the largest first", args: func(c *CLI, ws []string) []Option {
+			out := settingOptions(connectionSettings)(c, ws)
+			if len(ws) == 0 {
+				out = append(out, searchOptions...)
+			}
+			return out
+		}},
 		leaf("bandwidths", "What went through each bandwidth that policies use, since the last commit"),
 		leaf("traffic", "Traffic of each inside device now"),
 		{word: "usage", help: "Devices, apps and destinations with the most traffic", next: []command{
@@ -80,7 +86,7 @@ var operational = []command{
 			leaf("system", "Only what happened on the firewall itself"),
 			leaf("web", "Only suspicious requests to published services"),
 		}, args: func(*CLI, []string) []Option {
-			return []Option{{"follow", "Show new entries as they come"}, {"connection|ips|policy|malware|threat|web|system", "Only this kind"}, {"<text>", "Only entries with this in them, or in one field, such as policy:guest, source:192.168.1.0/24, -port:53, keyword:debug1 or action:blocked"}}
+			return []Option{{"follow", "Show new entries as they come"}, {"connection|ips|policy|malware|threat|web|system", "Only this kind"}, searchOptions[0], searchOptions[1], searchOptions[2]}
 		}},
 		leaf("antivirus", "What the malware scanner does and found"),
 		leaf("ips", "Engines and signatures of intrusion prevention"),
@@ -141,7 +147,7 @@ var operational = []command{
 		leaf("guests", "Guest devices that are signed in"),
 		leaf("vouchers", "Codes for guests"),
 		{word: "audit", help: "Who did what", args: func(*CLI, []string) []Option {
-			return []Option{{"<number>", "How many entries, 30 if left out"}}
+			return append([]Option{{"<number>", "How many entries, 30 if left out"}}, searchOptions[:2]...)
 		}},
 		leaf("central", "Managed firewalls, or the server that manages this one"),
 		leaf("cluster", "The two firewalls of a cluster, and which of them does what"),
@@ -159,6 +165,14 @@ var operational = []command{
 	}},
 	{word: "backup", help: "Save the running configuration as a file", args: func(_ *CLI, ws []string) []Option {
 		return [][]Option{{{"<file>", "New file"}}, nil}[min(len(ws), 1)]
+	}},
+	{word: "sign-in", help: "Sign in with a service that the firewall uses", next: []command{
+		{word: "backup", help: "Google Drive, OneDrive or Dropbox, for copies of the configuration. Opens with a browser on any device", args: func(c *CLI, ws []string) []Option {
+			if len(ws) == 0 {
+				return c.entryNames(schema.Root.ByJSON("backups"), c.tree())
+			}
+			return nil
+		}},
 	}},
 	{word: "test", help: "Try something out", next: []command{
 		{word: "policy", help: "Which rule would this traffic hit?", args: settingOptions(policyTestSettings)},

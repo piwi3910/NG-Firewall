@@ -153,7 +153,7 @@ export function WebFirewall() {
       </Panel>
       <div className="grid items-start gap-5 xl:grid-cols-2">
         {onFirewall && <Panel title="Protected now">
-          <Table head={["Service", "Attacks are", "Inspected", "Suspicious", "Stopped"]} empty={live.isPending ? "Loading…" : "Not running."}>
+          <Table sorts head={["Service", "Attacks are", "Inspected", "Suspicious", "Stopped"]} empty={live.isPending ? "Loading…" : "Not running."}>
             {(live.data?.services ?? []).map((s) => (
               <tr key={s.name}>
                 <Cell className="font-medium">{s.name}</Cell>
@@ -161,7 +161,7 @@ export function WebFirewall() {
                   <Tag tone={s.mode === "block" ? "good" : "warn"}>{s.mode === "block" ? "stopped" : "only logged"}</Tag>
                 </Cell>
                 {[s.inspected, s.suspicious, s.blocked].map((n, i) => (
-                  <Cell key={i} className="tabular-nums">
+                  <Cell key={i} sort={n} className="tabular-nums">
                     {n.toLocaleString()}
                   </Cell>
                 ))}
@@ -189,10 +189,10 @@ export function WebFirewall() {
       </div>
       {onFirewall && <div className="mt-6">
         <Panel title="Suspicious requests">
-          <Table head={["Time", "Result", "Request", "What was found"]} empty={events.isPending ? "Loading…" : "Nothing suspicious so far."}>
+          <Table sorts head={["Time", "Result", "Request", "What was found"]} empty={events.isPending ? "Loading…" : "Nothing suspicious so far."}>
             {(events.data ?? []).map((e) => (
               <tr key={e.id}>
-                <Cell className="whitespace-nowrap">{when(e.time)}</Cell>
+                <Cell sort={e.time} className="whitespace-nowrap">{when(e.time)}</Cell>
                 <Cell>
                   <Tag tone={e.action === "block" ? "bad" : "warn"}>{e.action === "block" ? "stopped" : "logged"}</Tag>
                 </Cell>

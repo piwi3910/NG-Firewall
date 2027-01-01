@@ -320,7 +320,7 @@ export function Found() {
           <Notice tone={seen.error ? "bad" : "info"}>{seen.error?.message ?? looking}</Notice>
         </div>
       )}
-      <Table filtered head={["Device", "Maker", "Network", "Addresses", "User", "Seen", "Objects", ""]} empty={off ? "The firewall does not look for devices. Turn it on in the detection settings." : words.length || zone || kind || system ? "Nothing matches." : show === "away" ? "All known devices are connected." : seen.isPending ? "Loading…" : "No device found yet. The first search takes a minute."}>
+      <Table sorts filtered head={["Device", "Maker", "Network", "Addresses", "User", "Seen", "Objects", ""]} empty={off ? "The firewall does not look for devices. Turn it on in the detection settings." : words.length || zone || kind || system ? "Nothing matches." : show === "away" ? "All known devices are connected." : seen.isPending ? "Loading…" : "No device found yet. The first search takes a minute."}>
         {shown.map((d) => {
           const known = config && entryOf(config, d);
           const objects = config ? [...new Set([...objectsOf(config, known?.name), ...fitting(config, d, known)])] : [];
@@ -356,7 +356,7 @@ export function Found() {
               <Cell>
                 {d.user ?? "—"} {d.source && d.source !== "device" && <Tag>{d.source}</Tag>}
               </Cell>
-              <Cell className="whitespace-nowrap">{d.connected === false ? (d.lastSeen ? when(d.lastSeen) : "—") : "now"}</Cell>
+              <Cell sort={d.connected === false ? d.lastSeen : "9"} className="whitespace-nowrap">{d.connected === false ? (d.lastSeen ? when(d.lastSeen) : "—") : "now"}</Cell>
               <Cell>
                 <span className="flex flex-wrap gap-1">{objects.length ? objects.map((o) => <Tag key={o} mono>{o}</Tag>) : "—"}</span>
               </Cell>

@@ -1,5 +1,5 @@
-import { Check as CheckIcon, CircleCheck, CircleX, Copy, Info, Sparkles, TriangleAlert, X } from "lucide-react";
-import { type ButtonHTMLAttributes, type InputHTMLAttributes, type ReactNode, useContext, useEffect, useId, useLayoutEffect, useRef, useState } from "react";
+import { ArrowDown, ArrowUp, ArrowUpDown, Check as CheckIcon, CircleCheck, CircleX, Copy, Info, Sparkles, TriangleAlert, X } from "lucide-react";
+import { type ButtonHTMLAttributes, type InputHTMLAttributes, type ReactNode, Children, Fragment, isValidElement, useContext, useEffect, useId, useLayoutEffect, useRef, useState } from "react";
 import { Asking } from "./asking";
 
 const looks = {
@@ -101,13 +101,54 @@ export function Panel({ title, children, className = "", part }: { title?: strin
 /** Lists longer than this get a search, and scroll in their frame. */
 const long = 15;
 
+/** What a cell shows, as text. Its sort says it better for what people read differently, such as a time. */
+function textOf(n: ReactNode): string {
+  if (typeof n === "string" || typeof n === "number") return String(n);
+  if (Array.isArray(n)) return n.map(textOf).join(" ");
+  if (!isValidElement<{ children?: ReactNode; sort?: string | number }>(n)) return "";
+  return n.props.sort !== undefined ? String(n.props.sort) : textOf(n.props.children);
+}
+
+const cellOf = (row: ReactNode, n: number) => (isValidElement<{ children?: ReactNode }>(row) ? textOf(Children.toArray(row.props.children)[n]).trim() : "");
+
+/** Numbers by size, the rest by letters, and what is empty at the end. */
+function order(a: string, b: string, down: boolean) {
+  if (!a || !b) return Number(!a) - Number(!b);
+  const [x, y] = [Number(a), Number(b)];
+  const n = Number.isNaN(x) || Number.isNaN(y) ? a.localeCompare(b, undefined, { numeric: true, sensitivity: "base" }) : x - y;
+  return down ? -n : n;
+}
+
+/**
+ * A heading that sorts by its column. by is the field that is sorted by now,
+ * with a minus in front for the largest first. children are more buttons.
+ */
+export function SortHead({ label, field, by, down = false, onSort, children }: { label: string; field: string; by: string; /** The first click puts the largest first. */ down?: boolean; onSort: (by: string) => void; children?: ReactNode }) {
+  const on = by === field || by === `-${field}`;
+  const Icon = !on ? ArrowUpDown : by === field ? ArrowUp : ArrowDown;
+  return (
+    <th aria-sort={!on ? "none" : by === field ? "ascending" : "descending"}>
+      <span className="flex items-center gap-0.5">
+        <button type="button" title={`Sort by ${label.toLowerCase()}`} className={`group/sort flex cursor-pointer items-center gap-1 whitespace-nowrap hover:text-ink ${on ? "text-ink" : ""}`} onClick={() => onSort(on ? (by === field ? `-${field}` : field) : down ? `-${field}` : field)}>
+          {label}
+          <Icon size={12} aria-hidden className={on ? "text-link" : "opacity-45 group-hover/sort:opacity-100"} />
+        </button>
+        {children}
+      </span>
+    </th>
+  );
+}
+
 /**
  * A long list gets a search over what its rows show, and its heading stays in
- * sight. A page that has filters of its own says so.
+ * sight. A page that has filters of its own says so. With sorts, a click on a
+ * heading sorts the rows that are here. Give a Cell its sort when its text does
+ * not sort well.
  */
-export function Table({ head, children, empty, filtered }: { head: string[]; children: ReactNode[]; empty: string; filtered?: boolean }) {
+export function Table({ head, children, empty, filtered, sorts }: { head: ReactNode[]; children: ReactNode[]; empty: string; filtered?: boolean; sorts?: boolean }) {
   const body = useRef<HTMLTableSectionElement>(null);
   const [search, setSearch] = useState("");
+  const [by, setBy] = useState("");
   const [left, setLeft] = useState(-1);
   const find = !filtered && children.length > long;
   const words = find ? search.trim().toLowerCase() : "";
@@ -123,6 +164,8 @@ export function Table({ head, children, empty, filtered }: { head: string[]; chi
     setLeft(n);
   });
   if (children.length === 0) return <p className="px-4 py-8 text-center text-sm text-soft">{empty}</p>;
+  const column = Number(by.replace("-", ""));
+  const rows = by ? children.map((row) => ({ row, v: cellOf(row, column) })).sort((a, b) => order(a.v, b.v, by.startsWith("-"))).map((x) => x.row) : children;
   return (
     <>
       {find && (
@@ -137,12 +180,12 @@ export function Table({ head, children, empty, filtered }: { head: string[]; chi
         <table className="az-table">
           <thead>
             <tr>
-              {head.map((h, i) => (
-                <th key={i}>{h || <span className="sr-only">Actions</span>}</th>
-              ))}
+              {head.map((h, i) =>
+                isValidElement(h) ? <Fragment key={i}>{h}</Fragment> : sorts && h ? <SortHead key={i} label={String(h)} field={String(i)} by={by} onSort={setBy} /> : <th key={i}>{h || <span className="sr-only">Actions</span>}</th>,
+              )}
             </tr>
           </thead>
-          <tbody ref={body}>{children}</tbody>
+          <tbody ref={body}>{rows}</tbody>
         </table>
       </div>
       {words && left === 0 && <p className="px-4 py-8 text-center text-sm text-soft">Nothing matches.</p>}
@@ -183,7 +226,8 @@ export function Pick<T extends string>({ label, value, options, onChange }: { la
   );
 }
 
-export const Cell = ({ children, className = "" }: { children?: ReactNode; className?: string }) => <td className={`align-middle first:text-ink ${className}`}>{children}</td>;
+/** sort is what a list sorts by, where that differs from what one reads. */
+export const Cell = ({ children, className = "" }: { children?: ReactNode; className?: string; sort?: string | number }) => <td className={`align-middle first:text-ink ${className}`}>{children}</td>;
 
 /** wide is for forms with many inputs. */
 export function Dialog({ title, onClose, children, side = false, wide = false }: { title: string; onClose: () => void; children: ReactNode; side?: boolean; wide?: boolean }) {

@@ -60,7 +60,7 @@ function Live() {
       {error && <Notice tone="bad">{error.message}</Notice>}
       {s.data.error && <Notice tone="bad">{s.data.error}</Notice>}
       <Panel title="Signed in now">
-        <Table head={["Device", "Addresses", "Came in with", "Since", "Until", ""]} empty="No guests are signed in.">
+        <Table sorts head={["Device", "Addresses", "Came in with", "Since", "Until", ""]} empty="No guests are signed in.">
           {s.data.devices.map((d) => (
             <tr key={d.mac}>
               <Cell>
@@ -76,8 +76,8 @@ function Live() {
                 {d.user ? `user ${d.user}` : d.voucher ? <>voucher ending in <span className="font-mono">{d.voucher}</span></> : "terms"}
                 {d.description && <p className="text-xs text-soft">{d.description}</p>}
               </Cell>
-              <Cell className="whitespace-nowrap">{when(d.since)}</Cell>
-              <Cell className="whitespace-nowrap">{when(d.until)}</Cell>
+              <Cell sort={d.since} className="whitespace-nowrap">{when(d.since)}</Cell>
+              <Cell sort={d.until} className="whitespace-nowrap">{when(d.until)}</Cell>
               <Cell className="w-0 py-1">
                 {operate && (
                   <Button look="danger" aria-label={`Sign out ${d.hostname ?? d.mac}`} disabled={end.isPending} onClick={() => end.mutate(d.mac)}>
@@ -203,7 +203,7 @@ function Vouchers() {
           </Button>
         </div>
       </div>
-      <Table head={["Code", "State", "Time", "Devices", "Ends", "For", ""]} empty="No vouchers yet.">
+      <Table sorts head={["Code", "State", "Time", "Devices", "Ends", "For", ""]} empty="No vouchers yet.">
         {list.data.map((v) => (
           <tr key={v.code}>
             <Cell className="font-mono whitespace-nowrap">
@@ -216,7 +216,7 @@ function Vouchers() {
             <Cell className="whitespace-nowrap">
               {v.used} of {v.devices}
             </Cell>
-            <Cell className="whitespace-nowrap">{when(v.until ?? v.useBefore)}</Cell>
+            <Cell sort={v.until ?? v.useBefore} className="whitespace-nowrap">{when(v.until ?? v.useBefore)}</Cell>
             <Cell>{v.description ?? "—"}</Cell>
             <Cell className="w-0 py-1">
               <IconButton label={`Delete ${v.code} and sign out its devices`} disabled={drop.isPending} onClick={() => drop.mutate(v.code)}>
