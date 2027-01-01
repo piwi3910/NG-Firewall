@@ -14,7 +14,9 @@ import (
 // Query says which events to return.
 type Query struct {
 	Kind   api.EventKind
-	Search string // in the language of the package search
+	Part   api.LogPart
+	Hide   api.LogPart // what the caller may not see
+	Search string      // in the language of the package search
 	// After and Before are numbers of events, which are not included.
 	After, Before int64
 	Since, Until  time.Time
@@ -83,6 +85,13 @@ var fields = map[string]func(e api.Event) []string{
 	"name":      func(e api.Event) []string { return []string{model.Str(e.Name)} },
 	"event":     func(e api.Event) []string { return []string{model.Str(e.Event)} },
 	"webfilter": func(e api.Event) []string { return []string{model.Str(e.WebFilter)} },
+	"part":      func(e api.Event) []string { return []string{string(partOf(e))} },
+	"level": func(e api.Event) []string {
+		if e.Level == nil {
+			return []string{""}
+		}
+		return []string{string(*e.Level)}
+	},
 	"limit": func(e api.Event) []string {
 		if e.Limit == nil {
 			return []string{""}
@@ -129,7 +138,7 @@ func (l *Log) each(q Query, f func(api.Event) bool) {
 		if e.Id <= q.After {
 			return
 		}
-		if q.Before != 0 && e.Id >= q.Before || q.Kind != "" && e.Kind != q.Kind || !q.Until.IsZero() && !e.Time.Before(q.Until) || e.Time.Before(q.Since) ||
+		if q.Before != 0 && e.Id >= q.Before || q.Kind != "" && e.Kind != q.Kind || q.Part != "" && partOf(e) != q.Part || q.Hide != "" && partOf(e) == q.Hide || !q.Until.IsZero() && !e.Time.Before(q.Until) || e.Time.Before(q.Since) ||
 			!words.Match(matches(e)) {
 			continue
 		}
@@ -188,7 +197,7 @@ const (
 
 // tops are the fields whose values a summary counts.
 var tops = []string{"action", "keyword", "device", "user", "site", "app", "source", "destination", "port", "protocol", "policy", "kind", "signature",
-	"severity", "category", "country", "from", "to", "in", "out", "server", "service", "list", "webfilter", "decryption", "event", "name"}
+	"severity", "category", "country", "from", "to", "in", "out", "server", "service", "list", "webfilter", "decryption", "event", "name", "part", "level"}
 
 // steps are widths of a bar that people can read.
 var steps = []time.Duration{time.Second, 5 * time.Second, 10 * time.Second, 30 * time.Second, time.Minute, 5 * time.Minute, 10 * time.Minute, 30 * time.Minute,

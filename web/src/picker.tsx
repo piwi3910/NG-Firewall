@@ -157,6 +157,7 @@ export function Suggest({ options, value, onText, onPick = onText, onKeyDown, on
                 <Mark on={o.value === value} />
                 <span className="min-w-0 truncate">{o.label ?? o.value}</span>
                 <PortState of={o} aligned />
+                {o.note && <span className="ml-auto shrink-0 pl-4 font-sans text-xs text-soft tabular-nums">{o.note}</span>}
               </li>
             </Fragment>
           ))}
@@ -367,6 +368,7 @@ export function Picker({ id, value, options, onPick, text, several = false, more
                         <Mark on={on} />
                         <span className="min-w-0 truncate">{o.label ?? o.value}</span>
                         <PortState of={o} aligned />
+                        {o.note && <span className="ml-auto shrink-0 pl-4 font-sans text-xs text-soft tabular-nums">{o.note}</span>}
                       </li>
                     );
                   })}

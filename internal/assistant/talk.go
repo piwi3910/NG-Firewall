@@ -142,6 +142,12 @@ func (m *Manager) step(c *conversation) {
 
 // cleaner knows the secrets of now, so one that changed during a conversation
 // is hidden too.
+// Cleaner returns what hides secrets, and characters that change how a text looks.
+func (m *Manager) Cleaner() func(string) string {
+	c := m.cleaner()
+	return func(s string) string { return c.clean(plain(s)) }
+}
+
 func (m *Manager) cleaner() cleaner {
 	found := secretsOf(m.engine.View(), m.engine.RawDraft())
 	m.old.Lock()

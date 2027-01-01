@@ -1,11 +1,75 @@
 import type { ReactNode } from "react";
 import { Link, useLocation, useSearchParams } from "react-router";
 import { type Config, type Event, useDraft } from "./api";
+import type { components } from "./schema";
 import { live } from "./scope";
 
 /** What the log has to show for a page of settings. With reporting on, the list of all connections says more. */
-type Ask = { kind?: string; search?: string };
+type Ask = { kind?: string; part?: Part; search?: string };
 type Page = { label: string; ask: (c: Config) => Ask | undefined; /** What has to be so before something shows up. */ hint: string };
+
+export type Part = components["schemas"]["LogPart"];
+
+const groups = { network: "Network", access: "Access and websites", protection: "Protection", apps: "Apps and modules", firewall: "The firewall itself" };
+/**
+ * Every service and feature that writes to the log, in the order of the menu. to is the page with its
+ * settings, which gets the switch to these entries by itself. What only writes a few events that must
+ * last is read from the log on the drive, and the rest from the one of the services.
+ */
+export const parts: Record<Part, { label: string; group: keyof typeof groups; to?: string; lasting?: true }> = {
+  interfaces: { label: "Interfaces", group: "network", to: "/interfaces" },
+  internet: { label: "Internet lines", group: "network", to: "/internet-lines" },
+  sdwan: { label: "SD-WAN", group: "network", to: "/sdwan" },
+  dhcp: { label: "DHCP", group: "network", to: "/dhcp" },
+  dns: { label: "DNS servers", group: "network", to: "/dns" },
+  "dns-filter": { label: "DNS filter", group: "network" },
+  "dynamic-dns": { label: "Dynamic DNS", group: "network", to: "/dynamic-dns" },
+  routing: { label: "Routing protocols", group: "network", to: "/routing" },
+  ipv6: { label: "IPv6 translation", group: "network" },
+  multicast: { label: "Multicast and TV", group: "network", to: "/discovery" },
+  wifi: { label: "Wi-Fi", group: "network" },
+  switches: { label: "Switches and access points", group: "network", to: "/switches" },
+  devices: { label: "New devices", group: "network", to: "/devices" },
+  vpn: { label: "VPN", group: "access", to: "/vpn" },
+  bastion: { label: "SSH bastion", group: "access", to: "/bastion" },
+  "reverse-proxy": { label: "Reverse proxy", group: "access", to: "/server-pools" },
+  certificates: { label: "Certificates", group: "access", to: "/certificates" },
+  "wifi-accounts": { label: "Wi-Fi accounts (RADIUS)", group: "access", to: "/radius" },
+  guests: { label: "Guest Wi-Fi", group: "access", to: "/guests" },
+  proxy: { label: "Proxy for devices", group: "protection", to: "/proxy" },
+  quarantine: { label: "Quarantine", group: "protection", to: "/quarantine", lasting: true },
+  blocks: { label: "Automatic blocks", group: "protection", to: "/blocked", lasting: true },
+  decoy: { label: "Decoy", group: "protection", to: "/decoy", lasting: true },
+  behaviour: { label: "Unusual behaviour", group: "protection", to: "/behaviour", lasting: true },
+  ips: { label: "Intrusion prevention engine", group: "protection" },
+  malware: { label: "Malware scanner", group: "protection" },
+  threats: { label: "Devices that reached for threats", group: "protection" },
+  "web-firewall": { label: "Web firewall engine", group: "protection" },
+  decryption: { label: "SSL inspection engine", group: "protection" },
+  apps: { label: "App recognition", group: "protection" },
+  "ai-gateway": { label: "AI gateway", group: "apps", to: "/ai" },
+  containers: { label: "Containers and virtual machines", group: "apps", to: "/containers" },
+  modules: { label: "Modules", group: "apps", to: "/modules" },
+  changes: { label: "Sign-ins and changes", group: "firewall" },
+  configuration: { label: "Configuration", group: "firewall", to: "/history" },
+  monitors: { label: "Monitors", group: "firewall", to: "/monitors" },
+  watchdog: { label: "Watchdog", group: "firewall", to: "/watchdog" },
+  schedules: { label: "Schedules", group: "firewall", to: "/schedules" },
+  updates: { label: "Updates", group: "firewall", to: "/updates" },
+  backups: { label: "Backups", group: "firewall", to: "/backups" },
+  hardware: { label: "Hardware and drives", group: "firewall", to: "/hardware" },
+  ups: { label: "Battery backup (UPS)", group: "firewall", to: "/ups" },
+  time: { label: "Time", group: "firewall", to: "/time" },
+  cluster: { label: "Cluster", group: "firewall", to: "/cluster" },
+  central: { label: "Central management", group: "firewall", to: "/central" },
+  telemetry: { label: "SNMP", group: "firewall", to: "/telemetry" },
+  assistant: { label: "Assistant", group: "firewall", to: "/assistant" },
+  firewall: { label: "Everything else", group: "firewall" },
+};
+export const groupOf = (p: Part) => groups[parts[p].group];
+export const isPart = (p: string | null): p is Part => p !== null && Object.hasOwn(parts, p);
+/** What the log asks for to show a part. */
+export const askFor = (part: Part): Ask => (parts[part].lasting ? { part } : { part, kind: "service" });
 
 const logs = "Connections show here when the log of their policy is on, or all of them while reporting is on.";
 const connections = (c: Config, search: string): Ask => ({ search, ...(c.reporting?.enabled && { kind: "connection" }) });
@@ -27,30 +91,33 @@ const pages: Record<string, Page> = {
     hint: logs,
   },
   "/threats": { label: "Threat blocking", ask: () => ({ kind: "threat" }), hint: "Traffic from and to addresses on a list shows here." },
-  "/quarantine": { label: "Quarantine", ask: () => ({ search: "event:quarantine,quarantine-over" }), hint: "Each device that goes into quarantine or leaves it shows here." },
-  "/blocked": { label: "Automatic blocks", ask: () => ({ search: "event:sign-in,sender-blocked,sender-over" }), hint: "Repeated failed sign-ins show here, and each sender that is blocked." },
-  "/decoy": { label: "Decoy", ask: () => ({ search: 'event:attack "to the decoy"' }), hint: "Who connects to a decoy shows here, at most once an hour for each device." },
-  "/behaviour": { label: "Unusual behaviour", ask: () => ({ search: "event:behaviour" }), hint: "What a device does for the first time shows here, once it is known." },
+  "/quarantine": { label: "Quarantine", ask: () => askFor("quarantine"), hint: "Each device that goes into quarantine or leaves it shows here." },
+  "/blocked": { label: "Automatic blocks", ask: () => askFor("blocks"), hint: "Repeated failed sign-ins show here, and each sender that is blocked." },
+  "/decoy": { label: "Decoy", ask: () => askFor("decoy"), hint: "Who connects to a decoy shows here, at most once an hour for each device." },
+  "/behaviour": { label: "Unusual behaviour", ask: () => askFor("behaviour"), hint: "What a device does for the first time shows here, once it is known." },
   "/web-filters": { label: "Web filters", ask: () => ({ search: "-webfilter:none" }), hint: "Each blocked website shows here, also when the policy does not log." },
-  "/proxy": { label: "Proxy for devices", ask: () => ({ search: "event:proxy-blocked" }), hint: "What the settings of the proxy refuse shows here." },
+  "/proxy": { label: "Proxy for devices", ask: () => askFor("proxy"), hint: "What the settings of the proxy refuse shows here." },
 };
+for (const [part, { label, to }] of Object.entries(parts) as [Part, (typeof parts)[Part]][])
+  if (to) pages[to] ??= { label, ask: () => askFor(part), hint: `What ${label} does shows here, from the moment that it is in use.` };
+
 /** DNS has a log of its own. */
 const dns: Record<string, string> = { "/dns-filtering": "DNS filtering", "/dns-groups": "Device groups" };
 const activity = "/dns-activity";
 
 const ofKind: Record<string, string> = { ips: "/ips", malware: "/antivirus", web: "/web-firewall", threat: "/threats" };
-const ofEvent: Record<string, string> = { quarantine: "/quarantine", "quarantine-over": "/quarantine", "sign-in": "/blocked", "sender-blocked": "/blocked", "sender-over": "/blocked", behaviour: "/behaviour", "proxy-blocked": "/proxy" };
 
 /** The pages with the settings behind an entry of the log. */
 export function settingsOf(e: Event) {
-  const decoy = e.event === "attack" && e.text?.includes("to the decoy") ? "/decoy" : undefined;
-  const all = [ofKind[e.kind], ofEvent[e.event ?? ""], decoy, e.decryption && "/decryption"];
+  const all = [ofKind[e.kind], e.part && parts[e.part].to, e.decryption && "/decryption"];
   return all.flatMap((to) => (to ? [{ to, label: pages[to]!.label }] : []));
 }
 
 /** The settings that the log is open for: those somebody came from, unless another kind was chosen since. */
 function settingsFor(params: URLSearchParams) {
   const from = params.get("of") ?? "";
+  const part = params.get("part");
+  if (isPart(part)) return parts[part].to;
   return ofKind[params.get("kind") ?? ""] ?? (pages[from] ? from : undefined);
 }
 export const hintFor = (params: URLSearchParams) => pages[settingsFor(params) ?? ""]?.hint;
@@ -67,7 +134,7 @@ export function keepLog(params: URLSearchParams) {
   now.delete("event");
   // Only as long as it still shows what belongs to these settings.
   const asked = new URLSearchParams(k.asked.split("?")[1]);
-  const same = now.get("kind") === asked.get("kind") && (now.get("search") ?? "").includes(asked.get("search") ?? "");
+  const same = now.get("kind") === asked.get("kind") && now.get("part") === asked.get("part") && (now.get("search") ?? "").includes(asked.get("search") ?? "");
   k.now = same ? `/log?${now}` : k.asked;
 }
 

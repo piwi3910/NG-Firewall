@@ -2494,6 +2494,27 @@ func (e EventDirection) Valid() bool {
 	}
 }
 
+// Defines values for EventLevel.
+const (
+	EventLevelError   EventLevel = "error"
+	EventLevelInfo    EventLevel = "info"
+	EventLevelWarning EventLevel = "warning"
+)
+
+// Valid indicates whether the value is a known member of the EventLevel enum.
+func (e EventLevel) Valid() bool {
+	switch e {
+	case EventLevelError:
+		return true
+	case EventLevelInfo:
+		return true
+	case EventLevelWarning:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for EventLimit.
 const (
 	EventLimitNew  EventLimit = "new"
@@ -2539,6 +2560,7 @@ const (
 	EventKindIps        EventKind = "ips"
 	EventKindMalware    EventKind = "malware"
 	EventKindPolicy     EventKind = "policy"
+	EventKindService    EventKind = "service"
 	EventKindSystem     EventKind = "system"
 	EventKindThreat     EventKind = "threat"
 	EventKindWeb        EventKind = "web"
@@ -2554,6 +2576,8 @@ func (e EventKind) Valid() bool {
 	case EventKindMalware:
 		return true
 	case EventKindPolicy:
+		return true
+	case EventKindService:
 		return true
 	case EventKindSystem:
 		return true
@@ -3328,6 +3352,162 @@ func (e LogKind) Valid() bool {
 	case LogKindThreat:
 		return true
 	case LogKindWeb:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for LogPart.
+const (
+	LogPartAiGateway     LogPart = "ai-gateway"
+	LogPartApps          LogPart = "apps"
+	LogPartAssistant     LogPart = "assistant"
+	LogPartBackups       LogPart = "backups"
+	LogPartBastion       LogPart = "bastion"
+	LogPartBehaviour     LogPart = "behaviour"
+	LogPartBlocks        LogPart = "blocks"
+	LogPartCentral       LogPart = "central"
+	LogPartCertificates  LogPart = "certificates"
+	LogPartChanges       LogPart = "changes"
+	LogPartCluster       LogPart = "cluster"
+	LogPartConfiguration LogPart = "configuration"
+	LogPartContainers    LogPart = "containers"
+	LogPartDecoy         LogPart = "decoy"
+	LogPartDecryption    LogPart = "decryption"
+	LogPartDevices       LogPart = "devices"
+	LogPartDhcp          LogPart = "dhcp"
+	LogPartDns           LogPart = "dns"
+	LogPartDnsFilter     LogPart = "dns-filter"
+	LogPartDynamicDns    LogPart = "dynamic-dns"
+	LogPartFirewall      LogPart = "firewall"
+	LogPartGuests        LogPart = "guests"
+	LogPartHardware      LogPart = "hardware"
+	LogPartInterfaces    LogPart = "interfaces"
+	LogPartInternet      LogPart = "internet"
+	LogPartIps           LogPart = "ips"
+	LogPartIpv6          LogPart = "ipv6"
+	LogPartMalware       LogPart = "malware"
+	LogPartModules       LogPart = "modules"
+	LogPartMonitors      LogPart = "monitors"
+	LogPartMulticast     LogPart = "multicast"
+	LogPartProxy         LogPart = "proxy"
+	LogPartQuarantine    LogPart = "quarantine"
+	LogPartReverseProxy  LogPart = "reverse-proxy"
+	LogPartRouting       LogPart = "routing"
+	LogPartSchedules     LogPart = "schedules"
+	LogPartSdwan         LogPart = "sdwan"
+	LogPartSwitches      LogPart = "switches"
+	LogPartTelemetry     LogPart = "telemetry"
+	LogPartThreats       LogPart = "threats"
+	LogPartTime          LogPart = "time"
+	LogPartUpdates       LogPart = "updates"
+	LogPartUps           LogPart = "ups"
+	LogPartVpn           LogPart = "vpn"
+	LogPartWatchdog      LogPart = "watchdog"
+	LogPartWebFirewall   LogPart = "web-firewall"
+	LogPartWifi          LogPart = "wifi"
+	LogPartWifiAccounts  LogPart = "wifi-accounts"
+)
+
+// Valid indicates whether the value is a known member of the LogPart enum.
+func (e LogPart) Valid() bool {
+	switch e {
+	case LogPartAiGateway:
+		return true
+	case LogPartApps:
+		return true
+	case LogPartAssistant:
+		return true
+	case LogPartBackups:
+		return true
+	case LogPartBastion:
+		return true
+	case LogPartBehaviour:
+		return true
+	case LogPartBlocks:
+		return true
+	case LogPartCentral:
+		return true
+	case LogPartCertificates:
+		return true
+	case LogPartChanges:
+		return true
+	case LogPartCluster:
+		return true
+	case LogPartConfiguration:
+		return true
+	case LogPartContainers:
+		return true
+	case LogPartDecoy:
+		return true
+	case LogPartDecryption:
+		return true
+	case LogPartDevices:
+		return true
+	case LogPartDhcp:
+		return true
+	case LogPartDns:
+		return true
+	case LogPartDnsFilter:
+		return true
+	case LogPartDynamicDns:
+		return true
+	case LogPartFirewall:
+		return true
+	case LogPartGuests:
+		return true
+	case LogPartHardware:
+		return true
+	case LogPartInterfaces:
+		return true
+	case LogPartInternet:
+		return true
+	case LogPartIps:
+		return true
+	case LogPartIpv6:
+		return true
+	case LogPartMalware:
+		return true
+	case LogPartModules:
+		return true
+	case LogPartMonitors:
+		return true
+	case LogPartMulticast:
+		return true
+	case LogPartProxy:
+		return true
+	case LogPartQuarantine:
+		return true
+	case LogPartReverseProxy:
+		return true
+	case LogPartRouting:
+		return true
+	case LogPartSchedules:
+		return true
+	case LogPartSdwan:
+		return true
+	case LogPartSwitches:
+		return true
+	case LogPartTelemetry:
+		return true
+	case LogPartThreats:
+		return true
+	case LogPartTime:
+		return true
+	case LogPartUpdates:
+		return true
+	case LogPartUps:
+		return true
+	case LogPartVpn:
+		return true
+	case LogPartWatchdog:
+		return true
+	case LogPartWebFirewall:
+		return true
+	case LogPartWifi:
+		return true
+	case LogPartWifiAccounts:
 		return true
 	default:
 		return false
@@ -9913,8 +10093,11 @@ type Event struct {
 	// Keyword Keyword of the policy that wrote this entry
 	Keyword *string `json:"keyword,omitempty"`
 
-	// Kind Connection has every new connection while reporting is on, also those that no policy logs. The others are a decision of a policy that logs, an alert of intrusion prevention, traffic stopped because of a list of dangerous addresses, a suspicious request to a published service, malware in a download, or something else that happened on the firewall
+	// Kind Service has what the services of the firewall say about their work, such as DHCP and VPN, together with the system events. It is only kept in memory. Connection has every new connection while reporting is on, also those that no policy logs. The others are a decision of a policy that logs, an alert of intrusion prevention, traffic stopped because of a list of dangerous addresses, a suspicious request to a published service, malware in a download, or something else that happened on the firewall
 	Kind EventKind `json:"kind"`
+
+	// Level How serious a message of a service is
+	Level *EventLevel `json:"level,omitempty"`
 
 	// Limit Limit of the policy that the sender went over, so the connection was dropped
 	Limit *EventLimit `json:"limit,omitempty"`
@@ -9930,6 +10113,10 @@ type Event struct {
 
 	// Out Interface where the traffic leaves
 	Out *string `json:"out,omitempty"`
+
+	// Part Service or feature that an entry of the log comes from. Changes are sign-ins and everything that
+	// somebody did, which only administrators see. Firewall is the rest
+	Part *LogPart `json:"part,omitempty"`
 
 	// Policy Policy that decided about the connection. Missing when no policy matched
 	Policy   *string `json:"policy,omitempty"`
@@ -9981,6 +10168,9 @@ type EventAction string
 // EventDirection How the device is involved. With in, others connect to it
 type EventDirection string
 
+// EventLevel How serious a message of a service is
+type EventLevel string
+
 // EventLimit Limit of the policy that the sender went over, so the connection was dropped
 type EventLimit string
 
@@ -10007,7 +10197,7 @@ type EventCount struct {
 	Value string  `json:"value"`
 }
 
-// EventKind Connection has every new connection while reporting is on, also those that no policy logs. The others are a decision of a policy that logs, an alert of intrusion prevention, traffic stopped because of a list of dangerous addresses, a suspicious request to a published service, malware in a download, or something else that happened on the firewall
+// EventKind Service has what the services of the firewall say about their work, such as DHCP and VPN, together with the system events. It is only kept in memory. Connection has every new connection while reporting is on, also those that no policy logs. The others are a decision of a policy that logs, an alert of intrusion prevention, traffic stopped because of a list of dangerous addresses, a suspicious request to a published service, malware in a download, or something else that happened on the firewall
 type EventKind string
 
 // EventSummary defines model for EventSummary.
@@ -11315,6 +11505,10 @@ type LogMeasurements struct {
 	// Blocked Dropped, refused or stopped
 	Blocked Values `json:"blocked"`
 }
+
+// LogPart Service or feature that an entry of the log comes from. Changes are sign-ins and everything that
+// somebody did, which only administrators see. Firewall is the rest
+type LogPart string
 
 // LogServer defines model for LogServer.
 type LogServer struct {
@@ -16300,6 +16494,9 @@ type GetEventsParams struct {
 	// Kind Only events of this kind
 	Kind *EventKind `form:"kind,omitempty" json:"kind,omitempty"`
 
+	// Part Only what this service or feature wrote
+	Part *LogPart `form:"part,omitempty" json:"part,omitempty"`
+
 	// Search Only events that fit these words, each in any place. `field:value` asks for one field, such as
 	// `policy:guest`, `source:192.168.1.0/24`, `action:blocked`, `app:youtube*`, `port:>1023` or `policy:none`.
 	// Several values with commas, such as `port:80,443`, mean any of them. Words next to each other must all
@@ -16332,6 +16529,9 @@ type GetEventsParams struct {
 type GetEventSummaryParams struct {
 	// Kind Only events of this kind
 	Kind *EventKind `form:"kind,omitempty" json:"kind,omitempty"`
+
+	// Part Only what this service or feature wrote
+	Part *LogPart `form:"part,omitempty" json:"part,omitempty"`
 
 	// Search Only events that fit these words, each in any place. `field:value` asks for one field, such as
 	// `policy:guest`, `source:192.168.1.0/24`, `action:blocked`, `app:youtube*`, `port:>1023` or `policy:none`.
@@ -25880,6 +26080,18 @@ func NewGetEventsRequest(server string, params *GetEventsParams) (*http.Request,
 
 		}
 
+		if params.Part != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "part", *params.Part, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
 		if params.Search != nil {
 
 			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "search", *params.Search, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
@@ -26009,6 +26221,18 @@ func NewGetEventSummaryRequest(server string, params *GetEventSummaryParams) (*h
 		if params.Kind != nil {
 
 			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "kind", *params.Kind, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.Part != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "part", *params.Part, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
 				return nil, err
 			} else {
 				for _, qp := range strings.Split(queryFrag, "&") {
@@ -56981,6 +57205,19 @@ func (siw *ServerInterfaceWrapper) GetEvents(w http.ResponseWriter, r *http.Requ
 		return
 	}
 
+	// ------------- Optional query parameter "part" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "part", r.URL.Query(), &params.Part, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "part"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "part", Err: err})
+		}
+		return
+	}
+
 	// ------------- Optional query parameter "search" -------------
 
 	err = runtime.BindQueryParameterWithOptions("form", true, false, "search", r.URL.Query(), &params.Search, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
@@ -57101,6 +57338,19 @@ func (siw *ServerInterfaceWrapper) GetEventSummary(w http.ResponseWriter, r *htt
 			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "kind"})
 		} else {
 			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "kind", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "part" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "part", r.URL.Query(), &params.Part, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "part"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "part", Err: err})
 		}
 		return
 	}
