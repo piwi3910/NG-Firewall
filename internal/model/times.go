@@ -222,6 +222,13 @@ func (v *checker) times() {
 	for _, r := range WatchdogRules(v.c) {
 		during(r.During, "watchdog", "rules", r.Name, "during")
 	}
+	for _, s := range WorkloadSchedules(v.c) {
+		if Str(s.Time) == "" {
+			begins(s.During, "workloadBackup", "schedules", s.Name, "during")
+		} else {
+			during(s.During, "workloadBackup", "schedules", s.Name, "during")
+		}
+	}
 	if u := v.c.Updates; u != nil {
 		during(u.CheckDuring, "updates", "checkDuring")
 		during(u.InstallDuring, "updates", "installDuring")

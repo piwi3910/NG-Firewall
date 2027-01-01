@@ -26,13 +26,14 @@ var ofEvent = map[string]api.LogPart{
 	"behaviour": api.LogPartBehaviour, "quarantine": api.LogPartQuarantine, "sender": api.LogPartBlocks, "sign-in": api.LogPartBlocks,
 	"proxy-blocked": api.LogPartProxy, "guest": api.LogPartGuests, "device": api.LogPartDevices, "controller": api.LogPartSwitches,
 	"commit": api.LogPartConfiguration, "fault": api.LogPartConfiguration, "access": api.LogPartConfiguration,
-	"update": api.LogPartUpdates, "backup": api.LogPartBackups, "certificate": api.LogPartCertificates, "ssh-host-key": api.LogPartBastion,
+	"update": api.LogPartUpdates, "backup": api.LogPartBackups, "workload-backup-failed": api.LogPartWorkloadBackup, "workload-backup-works": api.LogPartWorkloadBackup,
+	"workload-backup-restored": api.LogPartWorkloadBackup, "workload-backup-restore-failed": api.LogPartWorkloadBackup, "certificate": api.LogPartCertificates, "ssh-host-key": api.LogPartBastion,
 	"module": api.LogPartModules, "container": api.LogPartContainers, "machine": api.LogPartContainers,
 	"cluster": api.LogPartCluster, "firewall": api.LogPartCentral, "shared": api.LogPartCentral, "assistant": api.LogPartAssistant,
 }
 
 // ofModule tells the part for an optional module.
-var ofModule = map[string]api.LogPart{"dns-filter": api.LogPartDnsFilter, "ai-gateway": api.LogPartAiGateway, "ips": api.LogPartIps, "antivirus": api.LogPartMalware, "virtual-machines": api.LogPartContainers}
+var ofModule = map[string]api.LogPart{"dns-filter": api.LogPartDnsFilter, "ai-gateway": api.LogPartAiGateway, "ips": api.LogPartIps, "antivirus": api.LogPartMalware, "virtual-machines": api.LogPartContainers, "backup": api.LogPartWorkloadBackup}
 
 // ofUnit tells the part for a systemd unit, without what comes after an @.
 var ofUnit = map[string]api.LogPart{

@@ -177,7 +177,7 @@ func build(json string, raw, schemas *yaml.Node, omit []string) *Node {
 		item := deref(get(s, "items"), schemas)
 		if text(item, "type") == "object" {
 			n.Kind = Collection
-			n.Children = children(item, schemas, omit)
+			n.Children = children(item, schemas, append(list(get(s, "items"), "x-cli-omit"), omit...))
 		} else {
 			n.Kind = List
 			n.Type = text(item, "type")

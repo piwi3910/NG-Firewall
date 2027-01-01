@@ -270,6 +270,7 @@ func (s *smbPlace) close() {
 
 // nfsPlace speaks version 3 by itself, so the firewall needs no file system of the kernel.
 type nfsPlace struct {
+	name   string
 	target *nfs.Target
 	folder string
 	stop   []func() bool
@@ -338,7 +339,7 @@ func mount(c *rpc.Client, share string, auth rpc.Auth) ([]byte, error) {
 }
 
 func openNFS(ctx context.Context, p api.BackupPlace) (place, error) {
-	n := &nfsPlace{folder: strings.Trim(model.Str(p.Folder), "/")}
+	n := &nfsPlace{name: p.Name, folder: strings.Trim(model.Str(p.Folder), "/")}
 	if err := n.open(ctx, strings.Trim(model.Str(p.Server), "[]"), model.Str(p.Share)); err != nil {
 		n.close()
 		return nil, err
@@ -371,7 +372,8 @@ func (n *nfsPlace) open(ctx context.Context, host, share string) error {
 	if err != nil {
 		return fmt.Errorf("no NFS of version 3 there: %w", err)
 	}
-	key := host + "\x00" + share + "\x00" + string(handle)
+	// Two that are open at a time must not take each other's connection.
+	key := n.name + "\x00" + host + "\x00" + share + "\x00" + string(handle)
 	targetsMu.Lock()
 	defer targetsMu.Unlock()
 	if t := targets[key]; t != nil {

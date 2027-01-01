@@ -47,5 +47,21 @@ COPY --from=antivirus-build /out /
 COPY --from=first-signatures-build /first-signatures /usr/lib/ngfw/first-signatures
 ENTRYPOINT ["/usr/sbin/clamd"]
 
+# The makers of Velero publish no image on Debian, so this compiles it. Its definitions of
+# objects are in internal/platform/velero, and have to be those of this version.
+FROM golang:1.27-trixie AS backup-build
+ENV CGO_ENABLED=0 GOTOOLCHAIN=local VELERO=v1.19.0 STORAGE=v1.15.0
+RUN mkdir -p /out/plugins \
+ && cd "$(go mod download -json github.com/velero-io/velero@$VELERO | sed -n 's/.*"Dir": "\(.*\)".*/\1/p')" \
+ && go build -trimpath -o /out/ -ldflags "-s -w -X github.com/velero-io/velero/pkg/buildinfo.Version=$VELERO \
+    -X sigs.k8s.io/controller-runtime/pkg/metrics/server.DefaultBindAddress=0" ./cmd/velero ./cmd/velero-restore-helper \
+ && cd "$(go mod download -json github.com/velero-io/velero-plugin-for-aws@$STORAGE | sed -n 's/.*"Dir": "\(.*\)".*/\1/p')" \
+ && go build -trimpath -o /out/plugins/ -ldflags "-s -w" ./velero-plugin-for-aws
+
+# Nothing but these programs, which need no library. They talk only to the firewall.
+FROM scratch AS backup
+COPY --from=backup-build /out /
+ENTRYPOINT ["/velero"]
+
 # Kubernetes in one program, as its makers publish it for amd64 and arm64.
 FROM rancher/k3s:v1.36.8-k3s1@sha256:be6b5f16c4979560eb7a6450470bff646e84e7c1f00d6cfc473c6c0894b2a834 AS k3s
