@@ -36,7 +36,7 @@ func (c *CLI) backup(ctx context.Context, ws []string) error {
 	if err := read(r, err, &b); err != nil {
 		return err
 	}
-	f, err := os.OpenFile(ws[0], os.O_CREATE|os.O_EXCL|os.O_WRONLY, 0o600)
+	f, err := c.openFile(ws[0], os.O_CREATE|os.O_EXCL|os.O_WRONLY)
 	if err != nil {
 		return err
 	}

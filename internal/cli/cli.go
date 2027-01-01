@@ -38,7 +38,8 @@ type CLI struct {
 	asked        time.Time
 	// typed returns a channel that closes when the user presses Enter. It is
 	// only set on a terminal, and whoever calls it has to wait for the channel.
-	typed func() <-chan struct{}
+	typed    func() <-chan struct{}
+	terminal terminal
 }
 
 var errExit = errors.New("exit")
@@ -858,8 +859,12 @@ func (c *CLI) configure(ctx context.Context, ws []string) error {
 		if err := c.files(); err != nil {
 			return err
 		}
-		b, err := os.ReadFile(rest[0])
+		f, err := c.openFile(rest[0], os.O_RDONLY)
 		if err != nil {
+			return err
+		}
+		b, err := io.ReadAll(f)
+		if err := errors.Join(err, f.Close()); err != nil {
 			return err
 		}
 		q := api.LoadFileRequest{Text: string(b)}
@@ -1065,7 +1070,7 @@ func (c *CLI) rollback(ctx context.Context, ws []string) error {
 }
 
 const helpText = `Type ? at any point to see what can follow, and Tab to complete a word.
-Words can be shortened: "sh int" is "show interfaces".
+Words can be shortened: "sh int" is "show interfaces". Ctrl C stops a command.
 
   configure                 start changing the configuration
   set policy web from inside to outside service https action allow
@@ -1080,12 +1085,21 @@ Words can be shortened: "sh int" is "show interfaces".
 
 // Interactive reads lines from a terminal until the user leaves.
 func (c *CLI) Interactive(ctx context.Context, rw io.ReadWriter, host string) error {
-	t := term.NewTerminal(rw, c.Prompt(host))
+	in := c.listen(rw)
+	defer in.end()
+	t := term.NewTerminal(struct {
+		io.Reader
+		io.Writer
+	}{in, rw}, c.Prompt(host))
+	c.attach(t)
 	c.Out = t
-	c.ReadPassword = t.ReadPassword
+	c.ReadPassword = c.ask
 	c.typed = func() <-chan struct{} {
 		done := make(chan struct{})
 		t.SetPrompt("")
+		c.terminal.mu.Lock()
+		c.terminal.following = done
+		c.terminal.mu.Unlock()
 		go func() {
 			defer close(done)
 			_, _ = t.ReadLine()
@@ -1093,7 +1107,7 @@ func (c *CLI) Interactive(ctx context.Context, rw io.ReadWriter, host string) er
 		return done
 	}
 	t.AutoCompleteCallback = func(line string, pos int, key rune) (string, int, bool) {
-		if (key != '\t' && key != '?') || pos != len(line) || strings.Count(line, `"`)%2 == 1 {
+		if (key != '\t' && key != '?') || pos != len(line) || strings.Count(line, `"`)%2 == 1 || c.isFollowing() {
 			return "", 0, false
 		}
 		next, opts := c.complete(line)
@@ -1120,7 +1134,7 @@ func (c *CLI) Interactive(ctx context.Context, rw io.ReadWriter, host string) er
 		} else if err != nil && !errors.Is(err, term.ErrPasteIndicator) {
 			return err
 		}
-		more, err := c.Run(ctx, line)
+		more, err := c.runTyped(ctx, line)
 		if err != nil {
 			fmt.Fprintf(t, "%s\n", err)
 		}

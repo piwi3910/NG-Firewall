@@ -8,7 +8,7 @@ somebody works on stays as it is.
 
 === "Web interface"
 
-    **Network › VPN**: **Add phone**, then scan the QR code with the WireGuard app.
+    **Remote access › VPN**: **Add phone**, then scan the QR code with the WireGuard app.
 
     ![Add a phone](images/gui/vpn/vpn!add-phone.png)
 
@@ -45,8 +45,8 @@ A tunnel is an interface. Put it in a zone, and policies decide what may pass.
 
 === "Web interface"
 
-    1. **Network › VPN**: **Add tunnel** with its zone.
-    2. **Firewall › Policies**: allow what the zone may reach.
+    1. **Remote access › VPN**: **Add tunnel** with its zone.
+    2. **Policies and objects › Policies**: allow what the zone may reach.
     3. **Add device** or **Add firewall** at the tunnel, and commit.
 
     ![A WireGuard tunnel](images/gui/vpn/vpn+vpn0.png)
@@ -98,7 +98,7 @@ do it too, such as another NG Firewall. Otherwise the tunnel works as before.
 
 === "Web interface"
 
-    **Network › VPN**: edit the IPsec tunnel and choose **Protection from quantum
+    **Remote access › VPN**: edit the IPsec tunnel and choose **Protection from quantum
     computers**. A connected tunnel shows whether it has post-quantum keys.
 
     ![An IPsec tunnel that needs post-quantum keys](images/gui/vpn/vpn+site0.png)

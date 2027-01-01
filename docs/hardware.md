@@ -5,7 +5,7 @@ and network cards. There is nothing to switch on.
 
 === "Web interface"
 
-    **Firewall itself › Hardware** shows what happens now and, in graphs, the last hour, day, week or month.
+    **System › Hardware** shows what happens now and, in graphs, the last hour, day, week or month.
 
     ![The page Hardware](images/gui/hardware/hardware.png)
 
@@ -74,7 +74,7 @@ line. The firewall looks when it starts and again all the time, so a modem or UP
 
 === "Web interface"
 
-    **Firewall itself › Hardware › What it can do** lists what is here, and the reason for what is not.
+    **System › Hardware › What it can do** lists what is here, and the reason for what is not.
 
     ![What this machine can do](images/gui/hardware/_capabilities.png)
 
@@ -113,7 +113,7 @@ Choose the event `hardware` for a [notification](notifications.md), or no event 
 - a port has many damaged or missed packets, or works at half duplex.
 
 Something must last for half a minute before it counts, and you hear again when it is over. The same problems
-stand at the top of the pages Hardware and Overview. Full disks have the event `storage`.
+stand at the top of the page Hardware and of every dashboard. Full disks have the event `storage`.
 
 ## Send it elsewhere
 

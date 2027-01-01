@@ -5,54 +5,11 @@ import { enter, scope } from "./scope";
 import { Button, Notice } from "./ui";
 
 /** Status of this firewall as a server, whatever the pages work on. */
-export const useServer = () => useQuery({ queryKey: ["server"], queryFn: () => take(home.GET("/status/central")), refetchInterval: 10000 });
+export const useServer = (on = true) => useQuery({ queryKey: ["server"], queryFn: () => take(home.GET("/status/central")), refetchInterval: 10000, enabled: on });
 
-const useShared = (on: boolean) =>
+/** The names of its shared configurations. */
+export const useShared = (on: boolean) =>
   useQuery({ queryKey: ["shared-names"], queryFn: async () => ((await take(home.GET("/config/draft"))).config.central?.shared ?? []).map((s) => s.name), refetchInterval: 10000, enabled: on });
-
-/** Chooses what the pages work on. Only on a central server. */
-export function ScopeChoice() {
-  const server = useServer();
-  const on = server.data?.role === "server";
-  const shared = useShared(on);
-  if (!on) return null;
-  const value = scope.kind === "own" ? "own" : `${scope.kind} ${scope.name}`;
-  const firewalls = server.data?.firewalls ?? [];
-  const known = value === "own" || (scope.kind === "firewall" ? firewalls : (shared.data ?? []).map((name) => ({ name }))).some((x) => scope.kind !== "own" && x.name === scope.name);
-  return (
-    <select
-      aria-label="Work on"
-      className="field mt-5"
-      value={value}
-      onChange={(e) => {
-        const [kind, name = ""] = e.target.value.split(" ");
-        enter(kind === "own" ? { kind } : { kind: kind as "firewall" | "shared", name });
-      }}
-    >
-      <option value="own">This firewall</option>
-      {!known && scope.kind !== "own" && <option value={value}>{scope.name}</option>}
-      {firewalls.length > 0 && (
-        <optgroup label="Firewalls">
-          {firewalls.map((f) => (
-            <option key={f.name} value={`firewall ${f.name}`}>
-              {f.name}
-              {f.connected ? "" : " (offline)"}
-            </option>
-          ))}
-        </optgroup>
-      )}
-      {!!shared.data?.length && (
-        <optgroup label="Shared configurations">
-          {shared.data.map((name) => (
-            <option key={name} value={`shared ${name}`}>
-              {name}
-            </option>
-          ))}
-        </optgroup>
-      )}
-    </select>
-  );
-}
 
 /** What the central server sets on the firewall that the pages show. */
 export function useGlobal() {
