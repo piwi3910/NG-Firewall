@@ -384,8 +384,8 @@ function Visit({ place, path, onDone }: { place: Place; path: string[]; onDone: 
     const at = (box.current ?? [...document.querySelectorAll("dialog[open]")].at(-1)) as HTMLElement | undefined;
     const part = place.kind ? "" : `[data-part="${CSS.escape(path[0]!)}"] `;
     // The name of the entry can be the same as that of a setting.
-    const skip = Math.max(0, Math.min(path.length - (place.at?.length ?? path.length), path.length - 2));
-    const spans = path.slice(skip).flatMap((_, n) => path.slice(skip + n + 1).map((_, m) => path.slice(skip + n + 1, path.length - m).join(".")));
+    const rest = path.slice(Math.min(place.from ?? 1, path.length - 1));
+    const spans = rest.flatMap((_, n) => rest.slice(n).map((_, m) => rest.slice(n, rest.length - m).join(".")));
     const field = spans.map((f) => at?.querySelector(`${part}[data-field="${CSS.escape(f)}"]`)).find(Boolean);
     if (!field) return;
     field.closest("details")?.setAttribute("open", "");
@@ -480,13 +480,19 @@ export function Removal({ collection, name, noun, onRemove, onClose }: { collect
   // Somebody who was asked decides, also when nothing uses it any more.
   const asked = useRef(false);
   if (uses.data?.length || (uses.isError && !started.current)) asked.current = true;
+  const shown = useRef(true);
+  useEffect(() => {
+    shown.current = true;
+    return () => void (shown.current = false);
+  }, []);
   const remove = async () => {
     if (started.current) return;
     started.current = true;
     setBusy(true);
     try {
       await onRemove();
-      onClose();
+      // Somebody can have closed this meanwhile, and opened the question about another entry.
+      if (shown.current) onClose();
     } catch (e) {
       started.current = false;
       asked.current = true;

@@ -9,7 +9,7 @@ import { Editor, ended, expiresField, type Field, Input, type Item } from "../fo
 import { Making } from "../making";
 import { Button, Cell, CopyButton, Dialog, IconButton, Notice, PageHead, Panel, Table, Tag, bytes, when } from "../ui";
 import { PhonePanel } from "./phones";
-import { names } from "./collections";
+import { isIpv6, names } from "./collections";
 import { fixedObjects, users } from "../objects";
 
 type Schemas = components["schemas"];
@@ -134,7 +134,7 @@ function store(c: Config, item: Item, before?: string) {
   // Interfaces can set IPv6 apart. The mode is then about IPv4 alone, so only a change of the addresses changes it.
   const list = addresses as string[] | undefined;
   const unchanged = hidden("addresses") || JSON.stringify(old?.addresses ?? []) === JSON.stringify(list ?? []);
-  const four = old?.ipv6Mode ? list?.some((a) => !a.includes(":")) : list;
+  const four = old?.ipv6Mode ? list?.some((a) => !isIpv6(a, c)) : list;
   const mode = old && unchanged ? old.mode : four ? "static" : "none";
   const next = { ...others, ...own, ...(hidden("addresses") ? {} : { addresses }), mode, type: kind === "wireguard" || kind === "tailscale" || kind === "cloudflared" ? kind : "ipsec" } as Interface;
   if (kind === "wireguard") next.wireguard = { ...settings, peers: old?.wireguard?.peers };
