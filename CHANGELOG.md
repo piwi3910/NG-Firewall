@@ -4,6 +4,14 @@ What is new in each version, newest first. A firewall shows this after an update
 Before a release, `packaging/changelog.py VERSION` adds its part; make the text better by hand. The build adds
 what is missing.
 
+## [0.2.17](https://github.com/piwi3910/NG-Firewall/releases/tag/0.2.17), 2027-01-01
+
+Users can have a portal of their own, over SSL, with the websites and services that are open to them. It asks for a second factor and never shows the firewall itself. DNS keeps answering while changes are applied. The pages for static routes, routing protocols and VRFs show the routes that are in use now, and so does show routes on the command line. The DNS filter answers from the address that was asked, also on a port with more than one.
+
+- Keep DNS running during changes ([#197](https://github.com/piwi3910/NG-Firewall/pull/197))
+- Add an SSL VPN portal for users ([#205](https://github.com/piwi3910/NG-Firewall/pull/205))
+- Show the routing table on all routing pages and as a dashboard card ([#209](https://github.com/piwi3910/NG-Firewall/pull/209))
+
 ## [0.2.16](https://github.com/piwi3910/NG-Firewall/releases/tag/0.2.16), 2027-01-01
 
 DNS answers again on a port with more than one address. Before, devices could get the answer from the wrong port and refuse it. The parts of a policy have their usual technical names, and a policy can name a reverse proxy, a web application firewall or a load balancer. VPN servers and VPN clients have a page each. DNS filtering and the AI gateway are under Protection. Interfaces show which network card they are. Apps and virtual machines get newer versions without an update of the firewall.

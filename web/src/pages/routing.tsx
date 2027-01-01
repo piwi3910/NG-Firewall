@@ -10,9 +10,16 @@ import { Select } from "../picker";
 import { offRow, setOff, Turn } from "../turn";
 import { Button, Cell, duration, IconButton, Notice, PageHead, Panel, Table, Tag } from "../ui";
 import { mono } from "./live";
+import { learned, RoutingTable } from "./routes";
 import { descriptionField, disabledField, nameColumn, nameField, names, offField, routeTunnels, tagOptions, tagWords, text } from "./collections";
 import { fixedObjects, monitors } from "../objects";
 import { live as onFirewall } from "../scope";
+
+/** Begins with the table of the first VRF, because the main one is on the page of static routes. */
+function VrfTables() {
+  const draft = useDraft();
+  return draft.data ? <RoutingTable first={draft.data.config.vrfs?.[0]?.name} /> : null;
+}
 
 export const Vrfs = () => (
   <CollectionPage
@@ -48,7 +55,9 @@ export const Vrfs = () => (
         ],
       },
     ]}
-  />
+  >
+    <VrfTables />
+  </CollectionPage>
 );
 
 /** One protocol: a few settings, and lists of neighbors or interfaces. */
@@ -342,6 +351,8 @@ export function Protocols() {
         {edit.error && <Notice tone="bad">{edit.error.message}</Notice>}
         {onFirewall && <Neighbors />}
         {onFirewall && <Evpn />}
+        {/* Another table begins with its first page. */}
+        <RoutingTable key={vrf} table={vrf || "main"} start={learned} />
         {parts.map((part) => {
           const now = (routing[part.key] as Item | undefined) ?? {};
           return (

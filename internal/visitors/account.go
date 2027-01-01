@@ -111,7 +111,7 @@ func (v *visit) enrol() {
 		v.show(http.StatusForbidden, view{target: p.t, Error: sentence(err)})
 		return
 	}
-	// The next request can come before the proxy is told about changes by itself.
+	// The page of the portal can ask for its content before anybody follows the link.
 	if err := v.m.refresh(v.r.Context()); err != nil {
 		slog.Error("the proxy does not know which visitors signed in", "error", err)
 	}

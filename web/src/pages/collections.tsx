@@ -11,7 +11,7 @@ import type { components } from "../schema";
 import { Cell, Dialog, Notice, Panel, Table, Tag, when } from "../ui";
 import { type DeviceKind, kindOptions, kinds, systemOptions, systems } from "./found";
 import { JoinedPanels } from "./joined";
-import { LiveRoutes } from "./live";
+import { RoutingTable } from "./routes";
 import { type Part, Section } from "./system";
 import { useNetworks, useWifi, wifiWords, wifiFields, WifiPanels, WifiState } from "./wifi";
 import { knownAddresses, knownOptions, useKnownAddresses } from "../known";
@@ -650,7 +650,7 @@ export const Routes = () => (
       disabledField,
     ]}
   >
-    <LiveRoutes />
+    <RoutingTable />
   </CollectionPage>
 );
 

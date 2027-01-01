@@ -2,6 +2,7 @@ package visitors
 
 import (
 	"net/http"
+	"os"
 	"regexp"
 	"slices"
 	"strings"
@@ -65,11 +66,8 @@ func TestPortalSignIn(t *testing.T) {
 	if status != 200 || !strings.Contains(body, "recovery codes") || link == nil {
 		t.Fatal(status, body)
 	}
-	f.m.apply.Lock()
-	told := f.m.sent
-	f.m.apply.Unlock()
-	if !strings.Contains(told, "|anna\n") {
-		t.Errorf("the proxy does not know who just finished: %q", told)
+	if list, err := os.ReadFile(f.m.file); err != nil || !strings.Contains(string(list), "anna") {
+		t.Errorf("the proxy does not know about the sign-in yet: %v %q", err, list)
 	}
 	if _, at, body = b.get("https://vpn.example.com" + strings.ReplaceAll(link[1], "&amp;", "&")); at != "https://nas.vpn.example.com/deep?q=1" || !strings.Contains(body, "user=anna") || !strings.HasSuffix(body, "cookie=") {
 		t.Fatal(at, body, b.trail)
