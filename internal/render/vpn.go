@@ -21,6 +21,8 @@ const (
 	IPsecClients = IPsecDir + "/ngfw-clients.conf"
 	IPsecCert    = SwanctlDir + "/x509/ngfw-vpn.pem"
 	IPsecKey     = SwanctlDir + "/private/ngfw-vpn.pem"
+	// IPsecIssuers has the certificates between that of the VPN and its authority.
+	IPsecIssuers = SwanctlDir + "/x509ca"
 	IPsecUnit    = "ngfw-ipsec.service"
 )
 

@@ -229,6 +229,11 @@ func (c *CLI) operational(ctx context.Context, ws []string) error {
 			return errors.New("use: renew certificate <name>")
 		}
 		return c.renew(ctx, ws[2])
+	case "revoke":
+		if _, err := conf.Pick(arg(ws, 1), []string{"certificate"}); err != nil || len(ws) != 3 {
+			return errors.New("use: revoke certificate <name>")
+		}
+		return c.revoke(ctx, ws[2])
 	case "assistant":
 		return c.assistant(ctx, ws[1:])
 	case "sign-in":
@@ -683,6 +688,14 @@ func (c *CLI) show(ctx context.Context, ws []string) error {
 		return c.showVPNCertificate(ctx)
 	case "certificates":
 		return c.certificates(ctx)
+	case "authorities":
+		return c.authorities(ctx)
+	case "authority-certificate":
+		r, err := c.Client.DownloadAuthority(ctx, arg(ws, 1), "pem")
+		return c.text(r, err)
+	case "signing-request":
+		r, err := c.Client.GetSigningRequest(ctx, arg(ws, 1))
+		return c.text(r, err)
 	case "dns-providers":
 		return c.dnsProviders(ctx, arg(ws, 1))
 	case "published-services":

@@ -12,15 +12,26 @@ import (
 	"time"
 
 	"github.com/piwi3910/NG-Firewall/internal/api"
-	"github.com/piwi3910/NG-Firewall/internal/certs"
 	"github.com/piwi3910/NG-Firewall/internal/dnsproviders"
 	"github.com/piwi3910/NG-Firewall/internal/model"
 	"github.com/piwi3910/NG-Firewall/internal/render"
 )
 
 func (s *Server) GetCertificates(context.Context, api.GetCertificatesRequestObject) (api.GetCertificatesResponseObject, error) {
-	c := s.engine.Effective()
-	return api.GetCertificates200JSONResponse(s.certs.Status(c)), nil
+	out := s.certs.Status(s.engine.Effective())
+	c := s.engine.View() // places as people entered them
+	for i := range out {
+		refs, err := model.References(c, "", "certificates", out[i].Name)
+		if err != nil {
+			return nil, err
+		}
+		used := []string{}
+		for _, r := range refs {
+			used = append(used, strings.Join(r.Path, " "))
+		}
+		out[i].UsedIn = &used
+	}
+	return api.GetCertificates200JSONResponse(out), nil
 }
 
 func (s *Server) RenewCertificate(ctx context.Context, r api.RenewCertificateRequestObject) (api.RenewCertificateResponseObject, error) {
@@ -28,13 +39,8 @@ func (s *Server) RenewCertificate(ctx context.Context, r api.RenewCertificateReq
 	if err := s.certs.Renew(r.Name); err != nil {
 		return nil, err
 	}
-	c := s.engine.Effective()
-	for _, x := range s.certs.Status(c) {
-		if x.Name == r.Name {
-			return api.RenewCertificate202JSONResponse(x), nil
-		}
-	}
-	return nil, certs.ErrNotFound
+	x, err := s.certificate(r.Name)
+	return api.RenewCertificate202JSONResponse(x), err
 }
 
 func (s *Server) GetDnsProviders(context.Context, api.GetDnsProvidersRequestObject) (api.GetDnsProvidersResponseObject, error) {

@@ -445,6 +445,35 @@ export function Uses({ collection, name }: { collection: string; name: string })
   );
 }
 
+/** The same for a cell of a table, in words. Places with the same words stand there once. */
+export function UsedIn({ collection, name, say }: { collection: string; name: string; say: (path: string[]) => string }) {
+  const uses = useReferences(collection, name);
+  const find = useContext(Places);
+  const global = useGlobal();
+  const [open, setOpen] = useState<string[] | null>(null);
+  const places = new Map((uses.data ?? []).map((r) => [say(r.path), r.path]));
+  const place = open && find(open);
+  return (
+    <>
+      {places.size === 0 && <span className="text-soft">{uses.isSuccess ? "Nothing yet" : "—"}</span>}
+      <ul>
+        {[...places].map(([words, path]) => (
+          <li key={words}>
+            {find(path) && !global.paths.some((g) => samePath(path, g)) ? (
+              <button type="button" className="text-left text-link hover:underline" onClick={() => setOpen(path)}>
+                {words}
+              </button>
+            ) : (
+              words
+            )}
+          </li>
+        ))}
+      </ul>
+      {place && <Visit key={open.join("/")} place={place} path={open} onDone={() => setOpen(null)} />}
+    </>
+  );
+}
+
 /** Each place opens what stands there. Its parent holds what is open, because the list can become empty meanwhile. */
 function UseList({ paths, open, setOpen }: { paths: string[][]; open: string[] | null; setOpen: (path: string[] | null) => void }) {
   const find = useContext(Places);

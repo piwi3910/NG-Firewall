@@ -1,19 +1,21 @@
 import { useQuery } from "@tanstack/react-query";
-import { Download, Plus } from "lucide-react";
+import { Plus } from "lucide-react";
 import { useState } from "react";
-import { type Config, base, client, take, useDraft, useEdit, useRights } from "../api";
+import { type Config, client, take, useDraft, useEdit, useRights } from "../api";
 import { Feature, turn } from "../feature";
 import { CollectionPage, Words } from "../collection";
 import { Editor, ended, expiresField, type Field, type Item } from "../form";
 import { Button, Cell, Notice, PageHead, Panel, Table, Tag, when } from "../ui";
 import { deviceFields } from "./access";
 import { descriptionField, nameColumn, nameField, names } from "./collections";
-import { fixedObjects, users } from "../objects";
+import { certificates, fixedObjects, users } from "../objects";
 import { live as onFirewall } from "../scope";
+import { Trust } from "./certificates";
 import { Section } from "./system";
 
 const settings: Field[] = [
   { key: "from", label: "Zones with the access points and switches", type: "list", only: true, options: names("zones") },
+  { key: "certificate", label: "Certificate that devices see", type: "choice", none: "One that the firewall makes", options: certificates, help: "Devices check its name before they send a password" },
 ];
 
 const clientFields: Field[] = [
@@ -66,9 +68,7 @@ function Live() {
               Join with the name and password of an account, by PEAP with MSCHAPv2. The device must trust the certificate of this firewall. If it asks for a domain, enter <span className="font-mono">{s.data.server}</span>.
             </dd>
             <dd className="mt-3">
-              <a className="az-btn az-btn--secondary" href={`${base}/vpn/ca`} download="ng-firewall-ca.pem">
-                <Download size={16} /> Certificate
-              </a>
+              {draft && <Trust config={draft.config} certificate={draft.config.radius?.certificate} />}
             </dd>
           </div>
         </dl>

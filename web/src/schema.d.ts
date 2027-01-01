@@ -889,6 +889,118 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/certificates/{name}/revoke": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Tell the ACME authority that a certificate must not be trusted any more
+         * @description For when somebody else may have its private key. The firewall then requests a new one with a new
+         *     key. This cannot be undone.
+         */
+        post: operations["revokeCertificate"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/certificates/{name}/request": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Signing request for the authority of your company
+         * @description For a certificate in the draft with the challenge request. Enter the answer as its chain.
+         */
+        get: operations["getSigningRequest"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/certificates/made": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Certificates that the firewall made for its own services, because none was chosen */
+        get: operations["getMadeCertificates"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/certificates/read": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Read a certificate and its key from a file
+         * @description For files with a password, as Windows makes them. Nothing is stored.
+         */
+        post: operations["readCertificateFile"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/authorities": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Own authorities in the draft */
+        get: operations["getAuthorities"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/authorities/{name}/{format}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The certificate of an own authority, as a file for a device that has to trust it */
+        get: operations["downloadAuthority"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/status/devices": {
         parameters: {
             query?: never;
@@ -5871,8 +5983,47 @@ export interface components {
             next?: string;
             /** @description You brought it yourself, so the firewall cannot renew it */
             uploaded?: boolean;
+            /** @description Settings that use it, such as `interfaces vpn certificate` */
+            usedIn?: string[];
             /** @description Why the last request failed */
             error?: string;
+        };
+        /** @description An authority of this firewall itself */
+        AuthorityStatus: {
+            name: string;
+            /** @description The name that devices show */
+            subject: string;
+            /** @description SHA-256 fingerprint */
+            fingerprint: string;
+            /** @description Who signed it, if that is another authority */
+            issuer?: string;
+            /** Format: date-time */
+            expires: string;
+        };
+        /** @description A certificate that the firewall made for a service, because none was chosen */
+        MadeCertificate: {
+            /** @enum {string} */
+            use: "web" | "vpn-authority" | "vpn" | "radius" | "inspection";
+            /** @description The main name in it */
+            name: string;
+            /** Format: date-time */
+            expires: string;
+        };
+        CertificateFile: {
+            /**
+             * Format: byte
+             * @description A .pfx or .p12 file, or one with PEM text
+             */
+            file: string;
+            /** Format: password */
+            password?: string;
+        };
+        CertificateParts: {
+            chain: string;
+            key: string;
+            names: string[];
+            /** Format: date-time */
+            expires: string;
         };
         /** @description A DNS provider that can prove domains, and what it needs */
         DnsProvider: {
@@ -6334,7 +6485,9 @@ export interface components {
             acme?: components["schemas"]["Acme"];
             /** @description Access to the DNS provider of your domains */
             dnsAccounts?: components["schemas"]["DnsAccount"][];
-            /** @description Certificates the firewall requests and renews */
+            /** @description More authorities that issue certificates, next to the one under acme */
+            authorities?: components["schemas"]["CertificateAuthority"][];
+            /** @description Certificates for the services of the firewall, and where they come from */
             certificates?: components["schemas"]["Certificate"][];
             /** @description Inside servers offered to other zones through the reverse proxy and load balancer */
             publishedServices?: components["schemas"]["PublishedService"][];
@@ -6772,6 +6925,8 @@ export interface components {
             enabled?: boolean;
             /** @description Zones with the access points and switches. No policy is needed */
             from?: string[];
+            /** @description Certificate that devices see before they send a password. Empty means one that the firewall makes */
+            certificate?: string;
         };
         RadiusClient: {
             uuid?: components["schemas"]["Uuid"];
@@ -7302,6 +7457,8 @@ export interface components {
             remoteNetworks?: string[];
             /** @description Internet name of this firewall that users connect to */
             serverName?: string;
+            /** @description Certificate that users see. It must have the server name. Empty means one that the firewall makes, which devices only trust after they got the certificate of its authority */
+            certificate?: string;
             /** @description Network that users get an address from, such as 10.9.0.0/24 */
             addressPool?: string;
             /** @description IPv6 network that users get a second address from, a /64 such as fd00:9::/64 */
@@ -9875,6 +10032,8 @@ export interface components {
         Decryption: {
             /** @description Do what the tls setting of the policies says. When off, encrypted connections stay closed */
             enabled?: boolean;
+            /** @description Own authority that signs for opened connections, such as one of your company that devices trust already. Empty means one that the firewall makes */
+            authority?: string;
             /** @description Sites that are never decrypted or checked. example.com includes every name below it */
             exceptHosts?: string[];
             /** @description Address objects whose traffic is never decrypted or checked, as sender or receiver. For devices that cannot trust the certificate of this firewall */
@@ -10289,7 +10448,7 @@ export interface components {
              */
             value: string;
         };
-        /** @description Account at the authority that issues certificates */
+        /** @description Account at the authority that issues certificates which name no other */
         Acme: {
             /** @description Address for messages about your certificates */
             email?: string;
@@ -10346,30 +10505,81 @@ export interface components {
              */
             secret?: string;
         };
+        CertificateAuthority: {
+            uuid?: components["schemas"]["Uuid"];
+            name: components["schemas"]["Name"];
+            /** @description Free text */
+            description?: string;
+            /**
+             * @description acme is a service that issues certificates by itself, such as Let's Encrypt or a server in your
+             *     company. own means that this firewall signs certificates itself, which devices trust after you
+             *     installed the certificate of this authority on them
+             * @default acme
+             * @enum {string}
+             */
+            type: "acme" | "own";
+            /** @description Acme - its address. Empty means Let's Encrypt */
+            directory?: string;
+            /** @description Acme - address for messages about your certificates */
+            email?: string;
+            /** @description Acme - you accept its terms */
+            acceptTerms?: boolean;
+            /** @description Acme - key ID that ZeroSSL, Google and some others give you for external account binding */
+            externalKeyId?: string;
+            /**
+             * Format: password
+             * @description Acme - the HMAC key that goes with the key ID. Reads return ********
+             */
+            externalKey?: string;
+            keyType?: components["schemas"]["KeyType"];
+            /** @description Own - its certificate and those of its issuers, as PEM text. Empty means that the firewall makes one */
+            chain?: string;
+            /**
+             * Format: password
+             * @description Own - the private key, as PEM text without a password. Empty means that the firewall makes one. Reads return ********
+             */
+            key?: string;
+        };
+        /**
+         * @description Kind of key. Empty means ec256, which is fast and works almost everywhere. Old devices, and Windows as a VPN client, need rsa2048
+         * @enum {string}
+         */
+        KeyType: "ec256" | "ec384" | "rsa2048" | "rsa4096";
         Certificate: {
             uuid?: components["schemas"]["Uuid"];
             name: components["schemas"]["Name"];
             /** @description Free text */
             description?: string;
-            /** @description Names in the certificate, such as www.example.com or *.example.com. Upload - leave this empty */
+            /** @description Names or IP addresses in the certificate, such as www.example.com or *.example.com. Upload - leave this empty */
             domains: string[];
             /**
-             * @description How you prove that the names are yours. For http, the authority connects to port 80 of this
-             *     firewall, for tls-alpn to port 443. For dns, the firewall adds a DNS record; a name with *
-             *     needs this. upload means that you bring a certificate yourself, and renew it yourself
+             * @description Where the certificate comes from. With http, tls-alpn and dns, an ACME authority such as Let's
+             *     Encrypt issues it after you proved that the names are yours. For http, it connects to port 80 of
+             *     this firewall, for tls-alpn to port 443. For dns, the firewall adds a DNS record; a name with *
+             *     needs this. upload means that you bring a certificate yourself, and renew it yourself.
+             *     own-authority lets an authority of this firewall sign it. request makes a signing request for
+             *     the authority of your company, whose answer you enter as chain. self-signed makes one that
+             *     nobody vouches for
              * @default http
              * @enum {string}
              */
-            challenge: "http" | "tls-alpn" | "dns" | "upload";
+            challenge: "http" | "tls-alpn" | "dns" | "upload" | "own-authority" | "request" | "self-signed";
+            /** @description Who issues it. Empty means the settings under acme, and not for upload, request and self-signed */
+            authority?: string;
             /** @description Http and tls-alpn - zone where the authority comes in, usually the internet */
             zone?: string;
             /** @description Dns - account to add the record with */
             dnsAccount?: string;
-            /** @description Upload - the certificate and those of its issuers, as PEM text */
+            keyType?: components["schemas"]["KeyType"];
+            /** @description Http, tls-alpn and dns - kind of certificate, if the authority offers several, such as shortlived at Let's Encrypt */
+            profile?: string;
+            /** @description Http, tls-alpn and dns - name of the root certificate to lead to, if the authority offers several */
+            preferredChain?: string;
+            /** @description Upload and request - the certificate and those of its issuers, as PEM text */
             chain?: string;
             /**
              * Format: password
-             * @description Upload - the private key, as PEM text without a password. Reads return ********
+             * @description Upload - the private key, as PEM text without a password. Request - made by the firewall. Reads return ********
              */
             key?: string;
         };
@@ -11957,6 +12167,148 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["CertificateStatus"];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    revokeCertificate: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                name: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The old one is revoked, and a new one is requested */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CertificateStatus"];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    getSigningRequest: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                name: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Signing request in PEM format */
+            200: {
+                headers: {
+                    "Content-Disposition"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/x-pem-file": string;
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    getMadeCertificates: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Those in use now */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MadeCertificate"][];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    readCertificateFile: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CertificateFile"];
+            };
+        };
+        responses: {
+            /** @description What is in it, as PEM text */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CertificateParts"];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    getAuthorities: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Authorities with the type own */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AuthorityStatus"][];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    downloadAuthority: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                name: string;
+                /** @description crt for Windows, Android and macOS, pem for Linux and Firefox, mobileconfig for iPhone and iPad */
+                format: "crt" | "pem" | "mobileconfig";
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The file */
+            200: {
+                headers: {
+                    "Content-Disposition"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/x-x509-ca-cert": string;
+                    "application/x-pem-file": string;
+                    "application/x-apple-aspen-config": string;
                 };
             };
             default: components["responses"]["Error"];

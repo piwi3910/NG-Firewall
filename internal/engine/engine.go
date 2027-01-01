@@ -415,15 +415,16 @@ func (e *Engine) RoutesChanged() {
 	}
 }
 
-// check prepares and judges a configuration without changing what is in force.
-func (e *Engine) check(ctx context.Context, c model.Config, r render.Rendered) error {
-	c = model.Effective(c)
+// check prepares and judges a configuration without changing what is in force. It
+// renders after that, because files such as certificates may be made only then.
+func (e *Engine) check(ctx context.Context, c model.Config) (render.Rendered, error) {
 	for _, f := range e.follow {
-		if err := f.Prepare(c); err != nil {
-			return err
+		if err := f.Prepare(model.Effective(c)); err != nil {
+			return render.Rendered{}, err
 		}
 	}
-	return e.sys.Check(ctx, r)
+	r := e.render(c)
+	return r, e.sys.Check(ctx, r)
 }
 
 // tell lets the followers know which configuration is in force now.
@@ -884,8 +885,8 @@ func (e *Engine) commit(ctx context.Context, user, comment string, c model.Confi
 			restore()
 		}
 	}()
-	r := e.render(next.Config)
-	if err := e.check(ctx, next.Config, r); err != nil {
+	r, err := e.check(ctx, next.Config)
+	if err != nil {
 		return none, fmt.Errorf("the system refused the configuration, nothing was changed: %w", err)
 	}
 	if err := e.writeVersion(next); err != nil {
@@ -911,7 +912,7 @@ func (e *Engine) commit(ctx context.Context, user, comment string, c model.Confi
 		return none, errors.Join(err, e.writeFile(oldRunning.Config))
 	}
 	e.running, done = next, true
-	err := e.renamed(given)
+	err = e.renamed(given)
 	e.objects.Define(model.Effective(next.Config))
 	if err == nil {
 		err = e.sys.Apply(ctx, r)

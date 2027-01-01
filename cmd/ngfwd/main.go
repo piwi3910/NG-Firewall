@@ -160,9 +160,9 @@ func run(o options, sys *system.System, first func() model.Config) error {
 	var e *engine.Engine
 	proofs := &certs.TLSChallenge{Address: fmt.Sprintf(":%d", model.TLSChallengePort)}
 	certificates := certs.New(certDir, certs.ACME{Dir: certDir, TLS: proofs, DNSProof: sys.Root + "/usr/lib/ngfw/ngfw-dnsproof"}, func() {
-		// The time service has a copy of its certificate.
+		// Some services have a copy of their certificate.
 		go func() {
-			if c := e.View(); model.Str(c.Ntp.Certificate) != "" {
+			if model.CopiesCertificates(e.View()) {
 				e.Reapply(ctx)
 			}
 		}()
@@ -260,6 +260,7 @@ func run(o options, sys *system.System, first func() model.Config) error {
 	if err != nil {
 		return err
 	}
+	s.Dir = o.state
 	s.Auth().Keep(filepath.Join(o.run, "sessions.json"))
 	visit.Keep(filepath.Join(o.run, "visitors.json"))
 	s.Central, s.Cluster = cen, clu

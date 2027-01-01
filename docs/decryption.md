@@ -85,7 +85,9 @@ it. It needs no sign-in, but the [zone](policies.md) of the device must have the
 | Firefox | It can use the certificates of the system. Otherwise import the `.pem` file under **View Certificates › Authorities** |
 
 The private key never leaves the firewall and is not part of the configuration, so a new
-installation has a new certificate. Whoever controls the firewall can read what is
+installation has a new certificate. If your devices trust an authority of your company already, let it sign
+instead: add it under [Certificates](certificates.md#an-authority-of-your-own), and choose it with
+`set decryption authority company` or under **Settings** on the page. Whoever controls the firewall can read what is
 opened, so tell the people on your network.
 
 ### What stays closed
@@ -121,7 +123,7 @@ application firewall. For other servers behind a port forward:
     ```
 
 The firewall takes the same certificate that the server shows, or another one of yours for the same
-name, such as one that it [requests itself](published-services.md). When it has none, the connection stays closed
+name, such as one that it [requests itself](certificates.md). When it has none, the connection stays closed
 and the log says so. Replace your own certificate here too when you renew it on the server. The server sees the
 address of the visitor, as without inspection, and has to send its answers through the firewall.
 

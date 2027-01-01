@@ -77,6 +77,8 @@ type Server struct {
 	audit   *audit.Log
 	web     fs.FS
 	version string
+	// Dir has the certificates that the firewall made for itself.
+	Dir string
 	// VPN tells the state of the tunnels.
 	VPN *vpn.Monitor
 	// Monitors gives the results of the monitors.

@@ -81,8 +81,8 @@ type rendezvous struct{ from, to netip.AddrPort }
 type Proxy struct {
 	settings  atomic.Pointer[chooser]
 	judges    *websites.Judges
-	issuer    *issuer // devices trust this one
-	untrusted *issuer // nobody trusts this one
+	issuer    atomic.Pointer[issuer] // devices trust this one
+	untrusted *issuer                // nobody trusts this one
 	own       atomic.Pointer[ownCertificates]
 	roots     *x509.CertPool
 	buffers   sync.Pool
@@ -108,10 +108,6 @@ type Proxy struct {
 
 // New creates a proxy with the authority in PEM format.
 func New(s Settings, authority []byte) (*Proxy, error) {
-	ca, key, err := ParseAuthority(authority)
-	if err != nil {
-		return nil, err
-	}
 	p := &Proxy{
 		judges: websites.NewJudges(websites.Dir),
 		slots:  make(chan struct{}, maxOpen), learned: map[refusal]learned{}, waiting: map[rendezvous]chan *net.TCPConn{},
@@ -120,7 +116,7 @@ func New(s Settings, authority []byte) (*Proxy, error) {
 	}
 	p.buffers.New = func() any { b := make([]byte, bufferSize); return &b }
 	p.through = p.kernel
-	if p.issuer, err = newIssuer(ca, key); err != nil {
+	if err := p.Sign(authority); err != nil {
 		return nil, err
 	}
 	// Where the certificate of a server is not in order, the client gets one
@@ -130,10 +126,7 @@ func New(s Settings, authority []byte) (*Proxy, error) {
 	if err != nil {
 		return nil, err
 	}
-	if ca, key, err = ParseAuthority(b); err != nil {
-		return nil, err
-	}
-	if p.untrusted, err = newIssuer(ca, key); err != nil {
+	if p.untrusted, err = newIssuer(b); err != nil {
 		return nil, err
 	}
 	if p.roots, err = x509.SystemCertPool(); err != nil {
@@ -141,6 +134,18 @@ func New(s Settings, authority []byte) (*Proxy, error) {
 	}
 	p.Configure(s)
 	return p, nil
+}
+
+// Sign makes authority, in PEM format, sign for connections from now on.
+func (p *Proxy) Sign(authority []byte) error {
+	if i := p.issuer.Load(); i != nil && bytes.Equal(i.from, authority) {
+		return nil
+	}
+	i, err := newIssuer(authority)
+	if err == nil {
+		p.issuer.Store(i)
+	}
+	return err
 }
 
 // Configure changes the settings for new connections.
@@ -557,7 +562,7 @@ func (p *Proxy) serve(c *net.TCPConn, as Way) {
 	}
 
 	if cert == nil {
-		maker := p.issuer
+		maker := p.issuer.Load()
 		if !s.trusted {
 			maker = p.untrusted
 		}

@@ -18,6 +18,7 @@ import (
 	"log/slog"
 	"maps"
 	"math/big"
+	"net"
 	"os"
 	"path/filepath"
 	"slices"
@@ -41,6 +42,10 @@ const standInName = "NG Firewall"
 // configuration.
 var ErrNotFound = errors.New("there is no such certificate in the running configuration")
 
+// ErrNotRequested is returned when asked to revoke a certificate that no ACME
+// authority issued.
+var ErrNotRequested = errors.New("only a certificate from an ACME authority can be revoked here")
+
 // ErrUploaded is returned when asked to renew a certificate that someone brought.
 var ErrUploaded = errors.New("you uploaded this certificate, so only you can renew it. Upload the new one in its place")
 
@@ -60,13 +65,21 @@ type Issuer interface {
 	Obtain(ctx context.Context, r Request) ([]byte, error)
 	// RenewNow asks the authority whether leaf should be replaced already.
 	RenewNow(ctx context.Context, r Request, leaf *x509.Certificate) bool
+	// Revoke tells the authority that the certificate in chain is not to be trusted.
+	Revoke(ctx context.Context, r Request, chain []byte) error
 }
 
 // Request is everything needed to get one certificate.
 type Request struct {
-	ID      string // see model.CertificateID
-	Acme    api.Acme
-	Cert    api.Certificate
+	ID   string // see model.CertificateID
+	Acme api.Acme
+	Cert api.Certificate
+	// Authority is the name of the authority, or empty for the one in Acme of the
+	// configuration.
+	Authority string
+	// By is the own authority that signs it, without ACME.
+	By      *api.CertificateAuthority
+	ends    time.Time // of By
 	Account *api.DnsAccount
 	Old     *x509.Certificate // to replace, or nil
 }
@@ -125,16 +138,25 @@ type item struct {
 	again   bool // asked for while a request was on its way
 }
 
-func (i *item) uploaded() bool { return i.req.Cert.Challenge == "upload" }
+// brought says whether a person renews it.
+func (i *item) brought() bool { return model.Brought(i.req.Cert) }
 
 func (i *item) standIn() bool {
-	return !i.uploaded() && i.leaf.Issuer.CommonName == standInName && i.leaf.Subject.CommonName == standInName
+	return i.req.Cert.Challenge != model.FromUpload && i.leaf.Issuer.CommonName == standInName && i.leaf.Subject.CommonName == standInName
+}
+
+// last says whether it ends with its own authority, so that a new one would too.
+func (i *item) last() bool {
+	return i.req.By != nil && !i.req.ends.After(i.leaf.NotAfter)
 }
 
 // renewAt leaves a third of the lifetime for renewing.
 func (i *item) renewAt() time.Time {
 	if i.standIn() || i.early {
 		return time.Time{}
+	}
+	if i.last() {
+		return i.leaf.NotAfter
 	}
 	return i.leaf.NotBefore.Add(i.leaf.NotAfter.Sub(i.leaf.NotBefore) * 2 / 3)
 }
@@ -173,9 +195,12 @@ func requests(c model.Config) []Request {
 	var out []Request
 	accounts := model.Items(c.DnsAccounts)
 	for _, x := range model.Items(c.Certificates) {
-		r := Request{ID: model.CertificateID(c, x), Cert: x}
-		if c.Acme != nil {
-			r.Acme = *c.Acme
+		r := Request{ID: model.CertificateID(c, x), Cert: x, Acme: model.AcmeOf(c, x), Authority: model.Str(x.Authority)}
+		if a, ok := model.AuthorityNamed(c, r.Authority); ok && x.Challenge == model.FromOwn {
+			r.By = &a
+			if by, err := model.Authority(a); err == nil {
+				r.ends = by.Leaf.NotAfter
+			}
 		}
 		if i := slices.IndexFunc(accounts, func(a api.DnsAccount) bool { return a.Name == model.Str(x.DnsAccount) }); i >= 0 && x.Challenge == "dns" {
 			r.Account = &accounts[i]
@@ -193,14 +218,10 @@ func (m *Manager) load(r Request) (*item, error) {
 		err = i.parse(b)
 	}
 	if err != nil {
-		if !errors.Is(err, fs.ErrNotExist) && !i.uploaded() {
+		if !errors.Is(err, fs.ErrNotExist) && model.Requested(r.Cert) {
 			slog.Warn("a certificate is unreadable and will be requested again", "certificate", r.Cert.Name, "error", err)
 		}
-		if i.uploaded() {
-			b, err = uploaded(r.Cert)
-		} else {
-			b, err = SelfSigned(standInName, r.Cert.Domains)
-		}
+		b, err = made(r)
 		if err != nil {
 			return nil, err
 		}
@@ -215,12 +236,34 @@ func (m *Manager) load(r Request) (*item, error) {
 	return i, nil
 }
 
-func uploaded(x api.Certificate) ([]byte, error) {
-	c, err := model.Pair(model.Str(x.Chain), model.Str(x.Key))
+// made returns what can be had without asking anyone: the certificate itself, or
+// one that stands in for it.
+func made(r Request) ([]byte, error) {
+	switch x := r.Cert; {
+	case x.Challenge == model.FromUpload, x.Challenge == model.FromRequest && model.Str(x.Chain) != "":
+		c, err := model.Pair(model.Str(x.Chain), model.Str(x.Key))
+		if err != nil {
+			return nil, err
+		}
+		return model.PairPEM(c)
+	case x.Challenge == model.FromOwn, x.Challenge == model.FromSelf:
+		return sign(r)
+	}
+	return SelfSigned(standInName, r.Cert.Domains)
+}
+
+func sign(r Request) ([]byte, error) {
+	if r.Cert.Challenge == model.FromSelf {
+		return model.SignCertificate(r.Cert, nil)
+	}
+	if r.By == nil {
+		return nil, errors.New("there is no such authority")
+	}
+	by, err := model.Authority(*r.By)
 	if err != nil {
 		return nil, err
 	}
-	return model.PairPEM(c)
+	return model.SignCertificate(r.Cert, by)
 }
 
 func (i *item) triesPath() string { return strings.TrimSuffix(i.path, ".pem") + ".json" }
@@ -332,13 +375,41 @@ func (m *Manager) Renew(name string) error {
 	if i == nil {
 		return ErrNotFound
 	}
-	if i.uploaded() {
+	if i.brought() {
 		return ErrUploaded
 	}
 	i.early, i.tries.Next = true, time.Time{}
 	i.again = i.working
 	m.poke()
 	return nil
+}
+
+// Revoke tells the authority that a certificate must not be trusted any more, and
+// then requests a new one.
+func (m *Manager) Revoke(ctx context.Context, name string) error {
+	m.mu.Lock()
+	i := m.items[name]
+	if i == nil {
+		m.mu.Unlock()
+		return ErrNotFound
+	}
+	if !model.Requested(i.req.Cert) || i.standIn() {
+		m.mu.Unlock()
+		return ErrNotRequested
+	}
+	r := i.req
+	b, err := os.ReadFile(i.path)
+	m.mu.Unlock()
+	if err != nil {
+		return err
+	}
+	ctx, cancel := context.WithTimeout(ctx, time.Minute)
+	defer cancel()
+	if err := m.issuer.Revoke(ctx, r, b); err != nil {
+		return err
+	}
+	slog.Warn("a certificate was revoked", "certificate", name)
+	return m.Renew(name)
 }
 
 // All returns every certificate that is not a stand-in, with its key as PEM.
@@ -375,8 +446,11 @@ func (m *Manager) Status(c model.Config) []api.CertificateStatus {
 				s.State = "expired"
 			}
 		}
-		if i.uploaded() {
-			s.Uploaded, s.Domains = model.Ptr(true), append([]string{}, model.LeafNames(i.leaf)...)
+		if i.brought() {
+			s.Uploaded = model.Ptr(true)
+			if !i.standIn() {
+				s.Domains = append([]string{}, model.LeafNames(i.leaf)...)
+			}
 			out = append(out, s)
 			continue
 		}
@@ -435,7 +509,7 @@ func (m *Manager) nextDue() (*item, Request, time.Duration) {
 		return nil, Request{}, time.Minute
 	}
 	for _, i := range m.items {
-		if i.uploaded() {
+		if i.brought() {
 			continue
 		}
 		d := max(time.Until(i.due()), time.Until(m.start))
@@ -453,9 +527,16 @@ func (m *Manager) nextDue() (*item, Request, time.Duration) {
 }
 
 func (m *Manager) request(ctx context.Context, i *item, r Request) {
+	local := !model.Requested(r.Cert)
 	slog.Info("requesting a certificate", "certificate", r.Cert.Name, "domains", r.Cert.Domains)
 	limit, cancel := context.WithTimeout(ctx, longest)
-	b, err := m.issuer.Obtain(limit, r)
+	var b []byte
+	var err error
+	if local {
+		b, err = sign(r)
+	} else {
+		b, err = m.issuer.Obtain(limit, r)
+	}
 	cancel()
 	if ctx.Err() != nil {
 		return // the service stops, so this says nothing about the request
@@ -504,7 +585,7 @@ func (m *Manager) warn() {
 	m.mu.Lock()
 	defer m.mu.Unlock()
 	for name, i := range m.items {
-		if !i.uploaded() {
+		if !i.brought() && !i.last() || i.standIn() {
 			continue
 		}
 		left := time.Until(i.leaf.NotAfter)
@@ -528,7 +609,13 @@ func (m *Manager) warn() {
 		if left <= 0 {
 			says = "has expired"
 		}
-		events.Publish("certificate-expires", name, fmt.Sprintf("The certificate %s %s. You uploaded it, so upload a new one in its place", name, says))
+		todo := "You uploaded it, so upload a new one in its place"
+		if i.req.By != nil {
+			todo = "So does its authority " + i.req.By.Name + ", so make a new authority"
+		} else if i.req.Cert.Challenge == model.FromRequest {
+			todo = "Get a new one from your company and enter it in its place"
+		}
+		events.Publish("certificate-expires", name, fmt.Sprintf("The certificate %s %s. %s", name, says, todo))
 	}
 }
 
@@ -546,7 +633,7 @@ func (m *Manager) askAuthority(ctx context.Context) {
 	m.mu.Lock()
 	var ask []question
 	for _, i := range m.items {
-		if !i.standIn() && !i.uploaded() && i.tries.Error == "" && time.Since(i.asked) > 6*time.Hour {
+		if !i.standIn() && model.Requested(i.req.Cert) && i.tries.Error == "" && time.Since(i.asked) > 6*time.Hour {
 			i.asked = time.Now()
 			ask = append(ask, question{i, i.req, i.leaf})
 		}
@@ -597,11 +684,17 @@ func SelfSigned(commonName string, names []string) ([]byte, error) {
 	t := &x509.Certificate{
 		SerialNumber: serial,
 		Subject:      pkix.Name{CommonName: commonName},
-		DNSNames:     names,
 		NotBefore:    time.Now().Add(-24 * time.Hour),
 		NotAfter:     time.Now().AddDate(10, 0, 0),
 		KeyUsage:     x509.KeyUsageDigitalSignature,
 		ExtKeyUsage:  []x509.ExtKeyUsage{x509.ExtKeyUsageServerAuth},
+	}
+	for _, n := range names {
+		if ip := net.ParseIP(n); ip != nil {
+			t.IPAddresses = append(t.IPAddresses, ip)
+		} else {
+			t.DNSNames = append(t.DNSNames, n)
+		}
 	}
 	der, err := x509.CreateCertificate(rand.Reader, t, t, &key.PublicKey, key)
 	if err != nil {
@@ -613,4 +706,10 @@ func SelfSigned(commonName string, names []string) ([]byte, error) {
 	}
 	return append(pem.EncodeToMemory(&pem.Block{Type: "CERTIFICATE", Bytes: der}),
 		pem.EncodeToMemory(&pem.Block{Type: "PRIVATE KEY", Bytes: k})...), nil
+}
+
+// StandIn says whether b, a file of the manager, only stands in for a certificate.
+func StandIn(b []byte) bool {
+	var i item
+	return i.parse(b) != nil || i.standIn()
 }
