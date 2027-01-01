@@ -31,4 +31,16 @@ func TestAddressPlan(t *testing.T) {
 	if s["nextFree"] != "10.77.0.3" || !strings.Contains(s["prefix"].(string), "10.77") {
 		t.Errorf("%v", s)
 	}
+	// Without a plan, the networks of interfaces are known as well.
+	remote.do("GET", "/status/networks", "", "", 401)
+	c.change(admin, 200, func(x map[string]any) {
+		x["subnets"], x["allocations"] = []any{}, []any{}
+		x["interfaces"] = append(x["interfaces"].([]any), map[string]any{"name": "lab", "type": "bridge", "mode": "static", "addresses": []any{"10.78.1.1/24"}, "members": []any{}})
+	})
+	r := c.do("GET", "/status/networks", admin, "", 200)
+	all := r["networks"].([]any)
+	lab := all[len(all)-1].(map[string]any)
+	if lab["interface"] != "lab" || lab["free"] != "10.78.1.2" || lab["dhcp"].(map[string]any)["start"] != "10.78.1.100" || r["unused"] == nil {
+		t.Errorf("%v", r)
+	}
 }

@@ -36,12 +36,12 @@ export const Vrfs = () => (
         fresh: { destination: "", gateway: "" },
         fields: [
           { key: "destination", label: "Destination", placeholder: "10.20.0.0/16" },
-          { key: "gateway", label: "Gateway", options: fixedObjects, placeholder: "192.168.1.2" },
+          { key: "gateway", label: "Gateway", net: {}, options: fixedObjects, placeholder: "192.168.1.2" },
           { key: "tag", label: "Tag", type: "choice", none: "None", options: tagOptions },
           { key: "interface", label: "Or into a tunnel", type: "choice", none: "No tunnel", options: routeTunnels },
           { key: "metric", label: "Metric", type: "number" },
           { key: "monitor", label: "Monitor", type: "choice", none: "None", options: monitors },
-          { key: "backupGateway", label: "Gateway while the monitor is down", options: fixedObjects },
+          { key: "backupGateway", label: "Gateway while the monitor is down", net: {}, options: fixedObjects },
         ],
       },
     ]}
@@ -100,7 +100,7 @@ const parts: Part[] = [
     about: "Between networks of different owners, or many sites",
     settings: [
       { key: "as", label: "Autonomous system number", type: "number", placeholder: "65001", help: "BGP is on when this is set. 64512 to 65534 are free for private use" },
-      { key: "networks", label: "Networks to announce", type: "list", options: fixedObjects, placeholder: "10.1.0.0/16", help: "Each is announced only while the firewall has a route to it" },
+      { key: "networks", label: "Networks to announce", net: { take: "network" }, type: "list", options: fixedObjects, placeholder: "10.1.0.0/16", help: "Each is announced only while the firewall has a route to it" },
       sources("ospf", "isis", "rip"),
       onlyTagged,
       { key: "maxPaths", label: "Equally good ways to use at the same time", type: "number", placeholder: "1" },
@@ -119,7 +119,7 @@ const parts: Part[] = [
           flags(["disabled", "off"], ["password", "password"], ["bfd", "BFD"], ["defaultRoute", "default route"], ["evpn", "EVPN"]),
         ],
         fields: [
-          { key: "address", label: "Address of the neighbor", placeholder: "192.0.2.1" },
+          { key: "address", label: "Address of the neighbor", net: {}, placeholder: "192.0.2.1" },
           descriptionField,
           { key: "as", label: "Autonomous system number", type: "number" },
           secret("Both sides need the same"),

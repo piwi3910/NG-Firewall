@@ -1,5 +1,5 @@
 import { Check, ChevronDown, Plus } from "lucide-react";
-import { type InputHTMLAttributes, type KeyboardEvent, useEffect, useLayoutEffect, useRef, useState } from "react";
+import { Fragment, type InputHTMLAttributes, type KeyboardEvent, useEffect, useLayoutEffect, useRef, useState } from "react";
 import type { Option } from "./making";
 
 /** From this many entries on, a menu gets a search. */
@@ -32,7 +32,9 @@ export function Suggest({ options, value, onText, onPick = onText, onKeyDown, on
   const [typed, setTyped] = useState(false); // until then, all entries show
   const [at, setAt] = useState(-1);
   const words = typed ? value.trim().toLowerCase() : "";
-  const found = options.filter((o) => `${o.value} ${o.label ?? ""}`.toLowerCase().includes(words)).slice(0, 200);
+  const fit = options.filter((o) => (o.find ?? `${o.value} ${o.label ?? ""}`).toLowerCase().includes(words)).slice(0, 200);
+  // Those of one group stand together, in the order of the first of each.
+  const found = [...new Set(fit.map((o) => o.group))].flatMap((g) => fit.filter((o) => o.group === g));
   const shows = open && found.length > 0;
   useLayoutEffect(() => {
     const b = box.current;
@@ -61,7 +63,7 @@ export function Suggest({ options, value, onText, onPick = onText, onKeyDown, on
   };
   const move = (to: number) => {
     setAt(to);
-    box.current?.children[to]?.scrollIntoView({ block: "nearest" });
+    document.getElementById(`${rest.id}-${to}`)?.scrollIntoView({ block: "nearest" });
   };
   return (
     <>
@@ -99,18 +101,24 @@ export function Suggest({ options, value, onText, onPick = onText, onKeyDown, on
       {shows && (
         <ul ref={box} id={`${rest.id}-list`} role="listbox" popover="manual" className="fixed m-0 overflow-y-auto rounded-md border border-line bg-raised p-1 text-sm text-ink shadow-lg">
           {found.map((o, n) => (
-            <li
-              key={o.value}
-              id={`${rest.id}-${n}`}
-              role="option"
-              aria-selected={o.value === value}
-              className={`cursor-pointer truncate rounded-sm px-2 py-1.5 ${n === at ? "bg-hover" : ""}`}
-              onPointerMove={() => at !== n && setAt(n)}
-              onMouseDown={(e) => e.preventDefault()} // the input keeps the focus
-              onClick={() => pick(o)}
-            >
-              {o.label ?? o.value}
-            </li>
+            <Fragment key={o.value}>
+              {o.group && o.group !== found[n - 1]?.group && (
+                <li role="presentation" className="px-2 pt-2 pb-1 text-xs font-medium text-soft">
+                  {o.group}
+                </li>
+              )}
+              <li
+                id={`${rest.id}-${n}`}
+                role="option"
+                aria-selected={o.value === value}
+                className={`cursor-pointer truncate rounded-sm px-2 py-1.5 ${n === at ? "bg-hover" : ""}`}
+                onPointerMove={() => at !== n && setAt(n)}
+                onMouseDown={(e) => e.preventDefault()} // the input keeps the focus
+                onClick={() => pick(o)}
+              >
+                {o.label ?? o.value}
+              </li>
+            </Fragment>
           ))}
         </ul>
       )}

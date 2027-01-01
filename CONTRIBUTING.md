@@ -209,6 +209,9 @@ chooses light. Pages get it from the shared parts and never import `src/azrty`:
 - `making.ts`: options that are names of other entries come from `names()`, `objects.ts` or
   `making()`, so the menu can also add a new one. A new kind goes into `nouns` there and
   into `makers` in `main.tsx`. Options can have a `group`, and long menus get a search.
+- `net` on a field that takes an address or a network (`networks.ts` lists what it can say). The input then shows the
+  part of the address that the network decides, takes only the rest, and offers free and planned addresses and known
+  devices. `from` says which networks are possible, such as `ofInterface`. Give it to every new field for an address.
 - "Used in" lists open the dialog of each place, through `dialogs` and `pageOf` in `main.tsx`.
   Add a new list with `CollectionPage` to `dialogs`. A page with editors of its own reads `at`
   from `Making`, as `vpn.tsx` does. Settings without a dialog open their page, if the menu
