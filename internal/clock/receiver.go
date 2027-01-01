@@ -8,6 +8,7 @@ import (
 	"io/fs"
 	"os"
 	"path/filepath"
+	"slices"
 	"sync"
 	"time"
 
@@ -15,6 +16,8 @@ import (
 
 	"github.com/piwi3910/NG-Firewall/internal/api"
 	"github.com/piwi3910/NG-Firewall/internal/model"
+	"github.com/piwi3910/NG-Firewall/internal/ptp"
+	"github.com/piwi3910/NG-Firewall/internal/refclock"
 	"github.com/piwi3910/NG-Firewall/internal/render"
 )
 
@@ -76,6 +79,8 @@ func (s *source) run(ctx context.Context) {
 		}
 	case api.TimeSourceTypePulse:
 		read = s.seconds
+	case api.TimeSourceTypePtp:
+		read = s.network
 	default:
 		read = s.hardware
 	}
@@ -124,7 +129,7 @@ func (s *source) seconds(ctx context.Context) error {
 		}
 		right := at.Round(time.Second)
 		s.told(right)
-		send(s.def.PulseSocket, at, right.Sub(at))
+		refclock.Send(s.def.PulseSocket, at, right.Sub(at))
 	})
 }
 
@@ -239,13 +244,13 @@ func (s *source) deliver(t, start, now time.Time) {
 		start = now // it never pauses
 	}
 	s.told(t)
-	send(s.def.Socket, start, t.Add(time.Duration(model.Int(s.def.Source.OffsetMs))*time.Millisecond).Sub(start))
+	refclock.Send(s.def.Socket, start, t.Add(time.Duration(model.Int(s.def.Source.OffsetMs))*time.Millisecond).Sub(start))
 	s.mu.Lock()
 	pulse := s.pulse
 	s.mu.Unlock()
 	// The message is about the second that the last pulse began.
 	if d := start.Sub(pulse); d > 0 && d < 950*time.Millisecond && t.Nanosecond() == 0 {
-		send(s.def.PulseSocket, pulse, t.Sub(pulse))
+		refclock.Send(s.def.PulseSocket, pulse, t.Sub(pulse))
 	}
 }
 
@@ -271,6 +276,32 @@ func setSpeed(d *os.File, speed uint32) error {
 	return errors.Join(err, set)
 }
 
+// network looks at how the service for PTP does, which gives chrony the time itself.
+func (s *source) network(ctx context.Context) error {
+	t := time.NewTicker(time.Second)
+	defer t.Stop()
+	for {
+		list := ptp.Status()
+		i := slices.IndexFunc(list, func(p api.PtpPort) bool { return model.Str(p.Source) == s.def.Source.Name })
+		switch {
+		case i < 0:
+			s.set(func(st *api.TimeReceiver) { st.Error = model.Ptr("the PTP service does not run") })
+		case list[i].State == api.PtpPortStateFollowing:
+			s.set(func(st *api.TimeReceiver) { st.Connected = true })
+			s.told(time.Now())
+		case list[i].Error != nil:
+			s.set(func(st *api.TimeReceiver) { st.Error = list[i].Error })
+		default:
+			s.set(func(st *api.TimeReceiver) { st.Error = model.Ptr("no PTP server was found") })
+		}
+		select {
+		case <-ctx.Done():
+			return ctx.Err()
+		case <-t.C:
+		}
+	}
+}
+
 // hardware compares a clock device with the clock of this machine.
 func (s *source) hardware(ctx context.Context) error {
 	d, err := os.Open(*s.def.Source.Device)
@@ -278,11 +309,10 @@ func (s *source) hardware(ctx context.Context) error {
 		return err
 	}
 	defer d.Close()
-	id := int32(^int(d.Fd())<<3 | 3) // FD_TO_CLOCKID in linux/posix-timers.h
 	t := time.NewTicker(time.Second)
 	defer t.Stop()
 	for {
-		at, ahead, err := compare(id)
+		at, ahead, err := refclock.Compare(d)
 		if err != nil {
 			return errors.New("the device is not a clock")
 		}
@@ -294,7 +324,7 @@ func (s *source) hardware(ctx context.Context) error {
 			})
 		} else {
 			s.told(right)
-			send(s.def.Socket, at, ahead)
+			refclock.Send(s.def.Socket, at, ahead)
 		}
 		select {
 		case <-ctx.Done():
@@ -302,22 +332,4 @@ func (s *source) hardware(ctx context.Context) error {
 		case <-t.C:
 		}
 	}
-}
-
-// compare reads the clock id between two looks at ours. The shortest of some
-// tries is the least disturbed.
-func compare(id int32) (at time.Time, ahead time.Duration, err error) {
-	best := time.Hour
-	for range 10 {
-		var a, x, b unix.Timespec
-		if err := errors.Join(unix.ClockGettime(unix.CLOCK_REALTIME, &a), unix.ClockGettime(id, &x), unix.ClockGettime(unix.CLOCK_REALTIME, &b)); err != nil {
-			return at, 0, err
-		}
-		from, to := time.Unix(a.Unix()), time.Unix(b.Unix())
-		if d := to.Sub(from); d >= 0 && d < best {
-			best, at = d, from.Add(d/2)
-			ahead = time.Unix(x.Unix()).Sub(at)
-		}
-	}
-	return at, ahead, nil
 }

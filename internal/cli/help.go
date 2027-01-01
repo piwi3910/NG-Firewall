@@ -46,6 +46,7 @@ var operational = []command{
 		leaf("ups", "State of the battery backup"),
 		{word: "time", help: "The clock, the sources it follows and who asks for the time", next: []command{
 			leaf("devices", "Serial ports, pulses and clocks that a time source can use"),
+			leaf("ports", "Which ports can stamp packets for PTP in the network card"),
 		}},
 		leaf("sdwan", "Quality of the internet lines and tunnels between sites, which are in use, and the key of this site"),
 		leaf("telemetry", "Whether log servers, flow collectors and OpenTelemetry receive what is sent"),

@@ -1350,6 +1350,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/status/time/ports": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * What each port can do for PTP
+         * @description Ports and VLANs of the running configuration that are there.
+         */
+        get: operations["getPtpAbilities"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/status/lldp": {
         parameters: {
             query?: never;
@@ -5228,7 +5248,7 @@ export interface components {
         };
         Capability: {
             /** @enum {string} */
-            name: "mobile" | "ups" | "gps" | "pulse" | "clock" | "mirror" | "early-drop" | "modules" | "virtual-machines" | "wifi";
+            name: "mobile" | "ups" | "gps" | "pulse" | "clock" | "ptp-hardware" | "mirror" | "early-drop" | "modules" | "virtual-machines" | "wifi";
             /** @description What it is */
             title: string;
             available: boolean;
@@ -6789,6 +6809,8 @@ export interface components {
             ntp: components["schemas"]["Ntp"];
             /** @description Time sources with settings of their own, such as a signed time server or a GPS receiver. They count next to the plain time servers */
             timeSources?: components["schemas"]["TimeSource"][];
+            /** @description Interfaces on which this firewall gives the time with PTP (IEEE 1588), for devices that need it more exact than NTP. To follow a PTP server, add a time source of the type ptp */
+            ptpServers?: components["schemas"]["PtpServer"][];
             /** @description Keys that this firewall shares with other time servers and with devices that ask it for the time */
             timeKeys?: components["schemas"]["TimeKey"][];
             /** @description Pass DHCP requests of an interface on to a server elsewhere */
@@ -9457,11 +9479,12 @@ export interface components {
              * @description Server is one time server, pool a name with several behind it. Gps is a receiver on a USB or serial
              *     port, for GPS, Galileo, GLONASS or BeiDou. Pulse is a device that only marks where each second starts, so
              *     another source must tell the time. Clock is a hardware clock that something else keeps right, such as the
-             *     clock of the host for a virtual machine
+             *     clock of the host for a virtual machine. Ptp is a PTP server (IEEE 1588) on the network of an interface,
+             *     which the firewall finds by itself
              * @default server
              * @enum {string}
              */
-            type: "server" | "pool" | "gps" | "pulse" | "clock";
+            type: "server" | "pool" | "gps" | "pulse" | "clock" | "ptp";
             /** @description Server and pool - name or address */
             address?: string;
             /** @description Server and pool - encrypt and check the answers (NTS). The server must offer it, and be named as in its certificate */
@@ -9474,10 +9497,99 @@ export interface components {
             pulseDevice?: string;
             /** @description Gps and clock - milliseconds to add to the time of the device. For a receiver, how long after the second its message starts. A clock that counts without leap seconds (TAI) needs -37000 */
             offsetMs?: number;
+            /** @description Ptp - the interface whose network has the PTP server. A port or a VLAN */
+            interface?: string;
+            /** @description Ptp - number of the PTP domain, the same as on the server. Empty means 0 */
+            domain?: number;
+            transport?: components["schemas"]["PtpTransport"];
+            delay?: components["schemas"]["PtpDelay"];
             /** @description Use this source rather than others that are right too */
             prefer?: boolean;
             /** @description Do not use it */
             disabled?: boolean;
+        };
+        /**
+         * @description What carries the PTP messages, the same on both sides. Ethernet needs no address and also works on a port that is part of a bridge. Empty means ipv4
+         * @enum {string}
+         */
+        PtpTransport: "ipv4" | "ipv6" | "ethernet";
+        /**
+         * @description How the time on the way is measured, the same on both sides. Peer-to-peer needs a switch that knows PTP, or a direct cable. Empty means end-to-end
+         * @enum {string}
+         */
+        PtpDelay: "end-to-end" | "peer-to-peer";
+        PtpServer: {
+            uuid?: components["schemas"]["Uuid"];
+            /** @description A port or a VLAN. Everybody in its network can get the time */
+            interface: string;
+            /** @description Free text */
+            description?: string;
+            /** @description Number of the PTP domain, the same as on the devices. Empty means 0 */
+            domain?: number;
+            transport?: components["schemas"]["PtpTransport"];
+            delay?: components["schemas"]["PtpDelay"];
+            /** @description How often a second the time is sent - 1, 2, 4, 8, 16, 32, 64 or 128. Sound over the network (AES67) often wants 8. Empty means 1 */
+            perSecond?: number;
+            /** @description Where there are several PTP servers, devices follow the one with the lowest number. Empty means 128 */
+            priority?: number;
+            /** @description Turn off without deleting */
+            disabled?: boolean;
+        };
+        PtpPort: {
+            interface: string;
+            /**
+             * @description Whether the firewall follows a server there or is one
+             * @enum {string}
+             */
+            role: "client" | "server";
+            /** @description Client - the time source */
+            source?: string;
+            /**
+             * @description Where the time of packets is noted. The network card is far more exact than the kernel
+             * @enum {string}
+             */
+            stamps: "hardware" | "software";
+            /** @description The clock of the network card, with hardware */
+            clock?: string;
+            /** @description Why it is software */
+            note?: string;
+            /**
+             * @description Waiting has not found a server or has just started, following gets the time, serving gives it
+             * @enum {string}
+             */
+            state: "waiting" | "following" | "serving" | "fault";
+            /** @description What is wrong */
+            error?: string;
+            /** @description Identity of the PTP clock that leads */
+            server?: string;
+            /** @description Its class. 6 follows a receiver of its own, 248 does not */
+            serverClass?: number;
+            /** @description Client - clocks on the way to that one */
+            steps?: number;
+            /**
+             * Format: double
+             * @description Client - how far the clock was ahead of the server at the last message. It is the clock of the network card with hardware, and that of the firewall with software
+             */
+            offsetSeconds?: number;
+            /**
+             * Format: double
+             * @description Client - how long a packet is on its way
+             */
+            delaySeconds?: number;
+            /**
+             * Format: int64
+             * @description Server - requests of devices since it started
+             */
+            requests?: number;
+        };
+        PtpAbility: {
+            interface: string;
+            /** @description The network card notes when packets leave and come */
+            hardware: boolean;
+            /** @description The kernel can do it, which is less exact */
+            software: boolean;
+            /** @description The clock of the network card */
+            clock?: string;
         };
         TimeKey: {
             uuid?: components["schemas"]["Uuid"];
@@ -9532,6 +9644,8 @@ export interface components {
             error?: string;
             sources: components["schemas"]["TimeSourceStatus"][];
             receivers: components["schemas"]["TimeReceiver"][];
+            /** @description Interfaces with PTP */
+            ptp?: components["schemas"]["PtpPort"][];
             /** @description Devices that asked, the latest first. At most 200 */
             clients: components["schemas"]["TimeClient"][];
         };
@@ -13480,6 +13594,27 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["TimeDevice"][];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    getPtpAbilities: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Ports */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PtpAbility"][];
                 };
             };
             default: components["responses"]["Error"];

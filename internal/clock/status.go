@@ -17,6 +17,7 @@ import (
 
 	"github.com/piwi3910/NG-Firewall/internal/api"
 	"github.com/piwi3910/NG-Firewall/internal/model"
+	"github.com/piwi3910/NG-Firewall/internal/ptp"
 	"github.com/piwi3910/NG-Firewall/internal/render"
 )
 
@@ -162,7 +163,13 @@ func (m *Manager) Status(ctx context.Context) api.TimeStatus {
 	c := m.c
 	m.mu.Unlock()
 	for _, s := range m.receivers() {
+		if s.def.Source.Type == api.TimeSourceTypePtp {
+			continue // in the list of interfaces with PTP
+		}
 		st.Receivers = append(st.Receivers, s.view())
+	}
+	if l := ptp.Status(); len(l) > 0 {
+		st.Ptp = &l
 	}
 	st.Serving = model.ServesTime(c)
 	if err != nil || !st.Serving {
@@ -187,6 +194,29 @@ func (m *Manager) Status(ctx context.Context) api.TimeStatus {
 	slices.SortStableFunc(st.Clients, func(a, b api.TimeClient) int { return cmp.Compare(ago(a), ago(b)) })
 	st.Clients = st.Clients[:min(len(st.Clients), maxClients)]
 	return st
+}
+
+// Abilities tells what each port can do for PTP.
+func (m *Manager) Abilities() []api.PtpAbility {
+	m.mu.Lock()
+	c := m.c
+	m.mu.Unlock()
+	out := []api.PtpAbility{}
+	for _, i := range c.Interfaces {
+		if !model.PtpCan(i) {
+			continue
+		}
+		s, err := ptp.Look(i.Name)
+		if err != nil {
+			continue
+		}
+		a := api.PtpAbility{Interface: i.Name, Hardware: s.Hardware, Software: s.Software}
+		if s.Hardware {
+			a.Clock = model.Ptr(fmt.Sprintf("/dev/ptp%d", s.Clock))
+		}
+		out = append(out, a)
+	}
+	return out
 }
 
 // Devices lists what a time source can use on this machine.

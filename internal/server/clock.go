@@ -15,3 +15,8 @@ func (s *Server) GetTimeStatus(ctx context.Context, _ api.GetTimeStatusRequestOb
 func (s *Server) GetTimeDevices(context.Context, api.GetTimeDevicesRequestObject) (api.GetTimeDevicesResponseObject, error) {
 	return api.GetTimeDevices200JSONResponse(s.Clock.Devices()), nil
 }
+
+// GetPtpAbilities tells what each port can do for PTP.
+func (s *Server) GetPtpAbilities(context.Context, api.GetPtpAbilitiesRequestObject) (api.GetPtpAbilitiesResponseObject, error) {
+	return api.GetPtpAbilities200JSONResponse(s.Clock.Abilities()), nil
+}

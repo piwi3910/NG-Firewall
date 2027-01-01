@@ -4058,6 +4058,114 @@ def t_time():
     assert not os.path.exists(f"{tmp}/root/etc/chrony/ngfw.keys")
 
 
+def t_ptp():
+    "the firewall follows a PTP server and is one itself, with stamps of the kernel and of the network card"
+    ports = lambda: {p["interface"]: p for p in api("GET", "/status/time").get("ptp", [])}
+    source = lambda n: next((x for x in api("GET", "/status/time")["sources"] if x["name"] == n), {})
+    running = []
+    def run(ns, name, *cmd):
+        running.append(spawn(list(cmd), ns, name))
+        return running[-1]
+    def service():
+        # As its unit does, without the right to set the clock of the machine.
+        return run("fw", "ptp", "setpriv", "--bounding-set=-sys_time", f"{bins}/ngfw-ptp", f"{tmp}/root/etc/ngfw/generated/ptp.json")
+    def ptp4l(ns, port, name, *more):
+        return run(ns, name, "ptp4l", "-i", port, "-m", "-q", f"--uds_address={tmp}/{name}.ptp", f"--uds_ro_address={tmp}/{name}.look", *more)
+    def ask(ns, name, what, domain=0):
+        return sh(f"pmc -u -b 0 -d {domain} -i {tmp}/{name}.ask -s {tmp}/{name}.look 'GET {what}'", ns, check=False).stdout
+    def value(ns, name, what, field, domain=0):
+        m = re.search(rf"\b{field}\s+(\S+)", ask(ns, name, what, domain))
+        return m and m[1]
+    def end():
+        for p in running[::-1]:
+            p.terminate(); p.wait()
+        running.clear()
+    cards = os.path.exists(f"{bins}/cards.ko") and sh(f"insmod {bins}/cards.ko", check=False).returncode == 0
+    sh("ip netns add exact")
+    try:
+        # Outside is a server, and the firewall is one for inside.
+        def f(c):
+            c["ntp"] = {"servers": []}
+            c["timeSources"] = [{"name": "precise", "type": "ptp", "interface": "wan0", "domain": 3}]
+            c["ptpServers"] = [{"interface": "lan0", "perSecond": 2, "priority": 77}]
+        commit(f)
+        assert "udp dport { 319, 320 }" in sh("nft list ruleset", "fw").stdout
+        ability = {a["interface"]: a for a in api("GET", "/status/time/ports")}
+        assert ability["lan0"]["software"] and not ability["lan0"]["hardware"] and "guest20" in ability, ability
+        service()
+        running.append(chrony("fw", generated_chrony(), "time-ptp"))
+        ptp4l("wan", "eth0", "far-server", "-S", "-4", "--serverOnly=1", "--domainNumber=3", "--free_running=1")
+        ptp4l("lan", "trunk", "device", "-S", "-4", "--clientOnly=1", "--free_running=1")
+        ptp4l("guest", "v20", "stranger", "-S", "-4", "--clientOnly=1", "--free_running=1")
+        got = wait(lambda: ports().get("wan0", {}).get("state") == "following" and ports()["wan0"], "the server outside", 40)
+        assert got["role"] == "client" and got["source"] == "precise" and got["stamps"] == "software" and got["note"], got
+        s = wait(lambda: (x := source("precise")).get("state") == "followed" and x, "chrony to follow it", 60)
+        assert abs(s["offsetSeconds"]) < 0.01, s
+        wait(lambda: value("lan", "device", "TIME_STATUS_NP", "gmPresent") == "true", "the device inside", 20)
+        assert value("lan", "device", "PARENT_DATA_SET", "grandmasterPriority1") == "77"
+        wait(lambda: abs(float(value("lan", "device", "CURRENT_DATA_SET", "offsetFromMaster") or 1e9)) < 1e7 and ports()["lan0"].get("requests"), "the time inside", 20)
+        # Once the firewall follows something, it says so to the devices.
+        wait(lambda: value("lan", "device", "TIME_PROPERTIES_DATA_SET", "timeTraceable") == "1" and value("lan", "device", "TIME_PROPERTIES_DATA_SET", "timeSource") == "0x40", "the quality of the time", 30)
+        assert ports()["lan0"]["state"] == "serving" and value("guest", "stranger", "TIME_STATUS_NP", "gmPresent") == "false"
+        # The time service starts again, and still gets the time.
+        running[-4].terminate(); running[-4].wait()
+        running[-4] = chrony("fw", generated_chrony(), "time-ptp")
+        wait(lambda: source("precise").get("answered"), "the time after a restart", 40)
+        running[-3].terminate(); running[-3].wait()
+        wait(lambda: ports()["wan0"]["state"] == "waiting", "the end of the server", 30)
+        end()
+        assert not api("GET", "/status/time").get("ptp")
+        if not cards:
+            print("not tried: stamps of a network card. See test/ptp/cards.c", flush=True)
+            return
+
+        # The clock of the card outside is a quarter of a second ahead, in TAI.
+        sh("ip link set stamp0 netns fw"); sh("ip link set stamp1 netns exact"); sh("ip link set stamp1 up", "exact"); sh("ip link set stamp0 up", "fw")
+        mine, other = [sh(f"ethtool -T {p}", ns).stdout for p, ns in (("stamp0", "fw"), ("stamp1", "exact"))]
+        mine, other = [re.search(r"(?:Hardware Clock|provider index): (\d+)", x)[1] for x in (mine, other)]
+        clock = lambda n: float(re.search(r"is (-?\d+)ns", sh(f"phc_ctl /dev/ptp{n} cmp").stdout)[1]) / 1e9 + 37
+        def g(c):
+            c["interfaces"].append({"name": "stamp0", "type": "ethernet", "mode": "none"})
+            c["ptpServers"] = []
+            c["timeSources"] = [{"name": "precise", "type": "ptp", "interface": "stamp0", "transport": "ethernet"}]
+        commit(g)
+        sh(f"phc_ctl /dev/ptp{other} set {time.time() + 37.25:.6f}")
+        assert "stamp0" in [a["interface"] for a in api("GET", "/status/time/ports") if a["hardware"]]
+        service(); running.append(chrony("fw", generated_chrony(), "time-ptp"))
+        ptp4l("exact", "stamp1", "card-server", "-H", "-2", "--serverOnly=1", "--step_threshold=0.001")
+        got = wait(lambda: ports().get("stamp0", {}).get("state") == "following" and ports()["stamp0"], "the card to follow", 50)
+        assert got["stamps"] == "hardware" and got["clock"] == f"/dev/ptp{mine}" and not got.get("note"), got
+        wait(lambda: abs(clock(mine) - clock(other)) < 2e-3, "the clock of the card", 30)
+        s = wait(lambda: (x := source("precise")).get("answered") and x, "chrony to hear it", 40)
+        print(f"the card outside differs by {clock(other):.6f} s, chrony found {s['offsetSeconds']:.6f} s", flush=True)
+        assert abs(abs(s["offsetSeconds"]) - 0.25) < 0.02 and s["offsetSeconds"] < 0, s
+        end()
+
+        # The other way round: the card of the firewall gets the time of the firewall.
+        commit(lambda c: c.update(timeSources=[], ptpServers=[{"interface": "stamp0", "transport": "ethernet"}]))
+        service()
+        ptp4l("exact", "stamp1", "card-client", "-H", "-2", "--clientOnly=1", "--step_threshold=0.001")
+        wait(lambda: ports().get("stamp0", {}).get("state") == "serving" and abs(clock(mine)) < 1e-3, "the card to serve", 40)
+        assert ports()["stamp0"]["stamps"] == "hardware"
+        wait(lambda: abs(clock(other)) < 2e-3, "the time in the other card", 40)
+        assert value("exact", "card-client", "TIME_PROPERTIES_DATA_SET", "ptpTimescale") == "1"
+        print(f"the clocks of the cards are off by {clock(mine) * 1e9:.0f} ns and {clock(other) * 1e9:.0f} ns", flush=True)
+    finally:
+        end()
+        if sys.exc_info()[0]:
+            print("---- PTP", ports(), *(open(f"{tmp}/{n}.log").read()[-2500:] for n in ("ptp", "time-ptp") if os.path.exists(f"{tmp}/{n}.log")), sep="\n", flush=True)
+        commit(lambda c: (c.clear(), c.update(plain)))
+        sh("ip netns del exact", check=False)
+        if cards:
+            time.sleep(1)  # a card comes back from a network that ends
+            sh("ip link set stamp0 netns 1", "fw", check=False)
+            sh("rmmod cards", check=False)
+
+
+def generated_chrony():
+    return open(f"{tmp}/root/etc/chrony/ngfw.conf").read()
+
+
 @contextlib.contextmanager
 def wifi_cards(channels=1):
     "three cards that hear each other: wifi0 of the firewall, and radio in air1 and air2"
@@ -6439,7 +6547,7 @@ try:
         lacks = "flow table" if t in (t_fast, t_capture_vlan, t_pppoe, t_prefix) and not fast else "PPPoE" if t in (t_pppoe, t_prefix) and not os.path.exists("/dev/ppp") else ""
         if t is t_lldp and int(sh("networkctl --version").stdout.split()[1]) < 257:
             lacks = "recent networkctl"
-        missing = [b for b in {t_mobile: ("fakemodem",), t_wifi: ("ngfw-wifi",), t_tailscale: ("tailscaled", "testcontrol"), t_cloudflared: ("cloudflared",), t_decrypt: ("ngfw-decrypt",), t_decrypt_modes: ("ngfw-decrypt",), t_webfirewall: ("ngfw-webfirewall",)}.get(t, ()) if not os.path.exists(f"{bins}/{b}")]
+        missing = [b for b in {t_mobile: ("fakemodem",), t_ptp: ("ngfw-ptp",), t_wifi: ("ngfw-wifi",), t_tailscale: ("tailscaled", "testcontrol"), t_cloudflared: ("cloudflared",), t_decrypt: ("ngfw-decrypt",), t_decrypt_modes: ("ngfw-decrypt",), t_webfirewall: ("ngfw-webfirewall",)}.get(t, ()) if not os.path.exists(f"{bins}/{b}")]
         if t is t_published and not os.path.exists(args.pebble):
             missing = [args.pebble]
         elif t is t_published and not os.path.exists(f"{bins}/ngfw-dnsproof"):
