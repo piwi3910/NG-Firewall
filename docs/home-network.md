@@ -330,7 +330,7 @@ The first two list the services and what one of them needs. The last tells how t
 
 ### With a DNS account
 
-A [DNS account](published-services.md#dns-providers) that proves domains for certificates can also keep a name up to
+A [DNS account](certificates.md#dns-providers) that proves domains for certificates can also keep a name up to
 date, so the token is stored once. Azure, Google Cloud, TransIP and the interface of netcup always need one.
 
 === "Web interface"
