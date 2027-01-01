@@ -23,7 +23,7 @@ const settings: Field[] = [
 const serverFields: Field[] = [
   nameField,
   { ...descriptionField, help: "Users see this when they choose a server" },
-  { key: "address", label: "Address", options: fixedObjects, help: "Host name or IP address" },
+  { key: "address", label: "Address", net: {}, options: fixedObjects, help: "Host name or IP address" },
   { key: "port", label: "Port", type: "number", placeholder: "22" },
   { key: "users", label: "Who may use it", type: "list", only: true, options: people, help: "Users and groups. Empty means nobody" },
   { key: "login", label: "Account on the server", placeholder: "the name of the user" },

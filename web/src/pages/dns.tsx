@@ -209,7 +209,7 @@ const more: Field[] = [
     help: "Only the categories and lists of the group count for its devices",
     fields: [
       { key: "name", label: "Name" },
-      { key: "networks", label: "Addresses and networks", type: "list" },
+      { key: "networks", label: "Addresses and networks", net: { take: "network" }, type: "list" },
       { key: "categories", label: "Block categories", type: "list", only: true, options: () => Object.entries(kinds).map(([value, label]) => ({ value, label })) },
       { key: "lists", label: "Your own lists", type: "list" },
       { key: "allow", label: "Never block", type: "list" },
@@ -292,7 +292,7 @@ const servers: Field[] = [
     help: "Such as the domain of an office behind a VPN",
     fields: [
       { key: "name", label: "Domain", placeholder: "corp.example" },
-      { key: "servers", label: "Servers", type: "list", options: fixedObjects, placeholder: "10.0.0.53" },
+      { key: "servers", label: "Servers", net: {}, type: "list", options: fixedObjects, placeholder: "10.0.0.53" },
     ],
   },
 ];
@@ -306,8 +306,8 @@ const ownNames: Field[] = [
     help: "*.example.com stands for every name below example.com. Devices that got their address from this firewall are known by their name already",
     fields: [
       { key: "name", label: "Name", placeholder: "nas" },
-      { key: "address", label: "Address", options: fixedObjects },
-      { key: "ipv6", label: "IPv6 address as well", options: fixedObjects },
+      { key: "address", label: "Address", net: {}, options: fixedObjects },
+      { key: "ipv6", label: "IPv6 address as well", net: { only: "ipv6" }, options: fixedObjects },
     ],
   },
 ];

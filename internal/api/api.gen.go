@@ -9595,6 +9595,52 @@ type IsisInterface struct {
 	PointToPoint *bool `json:"pointToPoint,omitempty"`
 }
 
+// KnownNetwork defines model for KnownNetwork.
+type KnownNetwork struct {
+	// Address Address of this firewall there
+	Address *string `json:"address,omitempty"`
+
+	// Dhcp Addresses that the DHCP server could hand out
+	Dhcp *KnownRange `json:"dhcp,omitempty"`
+
+	// Free Lowest free address. Missing if there is none, or if somebody else hands out the addresses
+	Free *string `json:"free,omitempty"`
+
+	// Interface Interface in this network. Missing if only the address plan has it
+	Interface *string `json:"interface,omitempty"`
+
+	// Learned A DHCP server gave the address of the firewall
+	Learned bool `json:"learned"`
+
+	// Prefix Such as 192.168.1.0/24
+	Prefix string `json:"prefix"`
+
+	// Subnet Its name in the address plan
+	Subnet *string `json:"subnet,omitempty"`
+
+	// Uses What is known about its addresses, in their order. At most 1000
+	Uses []AddressUse `json:"uses"`
+	Vrf  *string      `json:"vrf,omitempty"`
+}
+
+// KnownNetworks defines model for KnownNetworks.
+type KnownNetworks struct {
+	// Networks First those of interfaces, in the order of the interfaces, then those that only the address plan has
+	Networks []KnownNetwork `json:"networks"`
+
+	// Unused IPv4 network that nothing here uses, with the address the firewall could have in it, such as 10.48.86.1/24
+	Unused *string `json:"unused,omitempty"`
+}
+
+// KnownRange Addresses that the DHCP server could hand out
+type KnownRange struct {
+	End string `json:"end"`
+
+	// Planned Name in the address plan. The DHCP server takes this range by itself when it has none. Missing means the range is a proposal
+	Planned *string `json:"planned,omitempty"`
+	Start   string  `json:"start"`
+}
+
 // Lease defines model for Lease.
 type Lease struct {
 	Address  string    `json:"address"`
@@ -15521,6 +15567,13 @@ type ClientInterface interface {
 	// Corresponds with GET /status/network-map (the `GetNetworkMap` operationId).
 	GetNetworkMap(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error)
 
+	// GetNetworks Networks that the firewall knows, who has which address there and what is free
+	//
+	// The networks of interfaces, in the draft or learned from a DHCP server, and those of the address plan. To fill in addresses without typing them in full.
+	//
+	// Corresponds with GET /status/networks (the `GetNetworks` operationId).
+	GetNetworks(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error)
+
 	// GetPolicyStatus Matches per policy since the last commit
 	//
 	// Corresponds with GET /status/policies (the `GetPolicyStatus` operationId).
@@ -18863,6 +18916,23 @@ func (c *Client) GetMonitorStatus(ctx context.Context, reqEditors ...RequestEdit
 // Corresponds with GET /status/network-map (the `GetNetworkMap` operationId).
 func (c *Client) GetNetworkMap(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	req, err := NewGetNetworkMapRequest(c.Server)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// GetNetworks Networks that the firewall knows, who has which address there and what is free
+//
+// The networks of interfaces, in the draft or learned from a DHCP server, and those of the address plan. To fill in addresses without typing them in full.
+//
+// Corresponds with GET /status/networks (the `GetNetworks` operationId).
+func (c *Client) GetNetworks(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewGetNetworksRequest(c.Server)
 	if err != nil {
 		return nil, err
 	}
@@ -24940,6 +25010,33 @@ func NewGetNetworkMapRequest(server string) (*http.Request, error) {
 	return req, nil
 }
 
+// NewGetNetworksRequest constructs an http.Request for the GetNetworks method
+func NewGetNetworksRequest(server string) (*http.Request, error) {
+	var err error
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/status/networks"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
 // NewGetPolicyStatusRequest constructs an http.Request for the GetPolicyStatus method
 func NewGetPolicyStatusRequest(server string) (*http.Request, error) {
 	var err error
@@ -28354,6 +28451,15 @@ type ClientWithResponsesInterface interface {
 	//
 	// Corresponds with GET /status/network-map (the `GetNetworkMap` operationId).
 	GetNetworkMapWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*GetNetworkMapResponse, error)
+
+	// GetNetworksWithResponse Networks that the firewall knows, who has which address there and what is free
+	//
+	// The networks of interfaces, in the draft or learned from a DHCP server, and those of the address plan. To fill in addresses without typing them in full.
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with GET /status/networks (the `GetNetworks` operationId).
+	GetNetworksWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*GetNetworksResponse, error)
 
 	// GetPolicyStatusWithResponse Matches per policy since the last commit
 	//
@@ -35110,6 +35216,54 @@ func (r GetNetworkMapResponse) ContentType() string {
 	return ""
 }
 
+type GetNetworksResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *KnownNetworks
+	// JSONDefault the response for an HTTP default `application/json` response
+	JSONDefault *Error
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r GetNetworksResponse) GetJSON200() *KnownNetworks {
+	return r.JSON200
+}
+
+// GetJSONDefault returns the response for an HTTP default `application/json` response
+func (r GetNetworksResponse) GetJSONDefault() *Error {
+	return r.JSONDefault
+}
+
+// GetBody returns the raw response body bytes
+func (r GetNetworksResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r GetNetworksResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r GetNetworksResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r GetNetworksResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
 type GetPolicyStatusResponse struct {
 	Body         []byte
 	HTTPResponse *http.Response
@@ -39988,6 +40142,21 @@ func (c *ClientWithResponses) GetNetworkMapWithResponse(ctx context.Context, req
 		return nil, err
 	}
 	return ParseGetNetworkMapResponse(rsp)
+}
+
+// GetNetworksWithResponse Networks that the firewall knows, who has which address there and what is free
+//
+// The networks of interfaces, in the draft or learned from a DHCP server, and those of the address plan. To fill in addresses without typing them in full.
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with GET /status/networks (the `GetNetworks` operationId).
+func (c *ClientWithResponses) GetNetworksWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*GetNetworksResponse, error) {
+	rsp, err := c.GetNetworks(ctx, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseGetNetworksResponse(rsp)
 }
 
 // GetPolicyStatusWithResponse Matches per policy since the last commit
@@ -45289,6 +45458,39 @@ func ParseGetNetworkMapResponse(rsp *http.Response) (*GetNetworkMapResponse, err
 	return response, nil
 }
 
+// ParseGetNetworksResponse parses an HTTP response from a GetNetworksWithResponse call
+func ParseGetNetworksResponse(rsp *http.Response) (*GetNetworksResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &GetNetworksResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest KnownNetworks
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSONDefault = &dest
+
+	}
+
+	return response, nil
+}
+
 // ParseGetPolicyStatusResponse parses an HTTP response from a GetPolicyStatusWithResponse call
 func ParseGetPolicyStatusResponse(rsp *http.Response) (*GetPolicyStatusResponse, error) {
 	bodyBytes, err := io.ReadAll(rsp.Body)
@@ -47435,6 +47637,9 @@ type ServerInterface interface {
 	// GetNetworkMap The internet lines and the networks with devices around this firewall
 	// (GET /status/network-map)
 	GetNetworkMap(w http.ResponseWriter, r *http.Request)
+	// GetNetworks Networks that the firewall knows, who has which address there and what is free
+	// (GET /status/networks)
+	GetNetworks(w http.ResponseWriter, r *http.Request)
 	// GetPolicyStatus Matches per policy since the last commit
 	// (GET /status/policies)
 	GetPolicyStatus(w http.ResponseWriter, r *http.Request)
@@ -50380,6 +50585,20 @@ func (siw *ServerInterfaceWrapper) GetNetworkMap(w http.ResponseWriter, r *http.
 	handler.ServeHTTP(w, r)
 }
 
+// GetNetworks operation middleware
+func (siw *ServerInterfaceWrapper) GetNetworks(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetNetworks(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // GetPolicyStatus operation middleware
 func (siw *ServerInterfaceWrapper) GetPolicyStatus(w http.ResponseWriter, r *http.Request) {
 
@@ -51700,6 +51919,7 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/status/speed-test", wrapper.GetSpeedTest)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/tools/speed-test", wrapper.StartSpeedTest)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/status/address-plan", wrapper.GetAddressPlan)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/status/networks", wrapper.GetNetworks)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/tools/free-address", wrapper.FindFreeAddress)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/tools/policy-test", wrapper.TestPolicy)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/tools/capture", wrapper.CapturePackets)
@@ -56799,6 +57019,44 @@ func (response GetNetworkMapdefaultJSONResponse) VisitGetNetworkMapResponse(w ht
 	return err
 }
 
+type GetNetworksRequestObject struct {
+}
+
+type GetNetworksResponseObject interface {
+	VisitGetNetworksResponse(w http.ResponseWriter) error
+}
+
+type GetNetworks200JSONResponse KnownNetworks
+
+func (response GetNetworks200JSONResponse) VisitGetNetworksResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetNetworksdefaultJSONResponse struct {
+	Body       Error
+	StatusCode int
+}
+
+func (response GetNetworksdefaultJSONResponse) VisitGetNetworksResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
 type GetPolicyStatusRequestObject struct {
 }
 
@@ -59262,6 +59520,9 @@ type StrictServerInterface interface {
 	// GetNetworkMap The internet lines and the networks with devices around this firewall
 	// (GET /status/network-map)
 	GetNetworkMap(ctx context.Context, request GetNetworkMapRequestObject) (GetNetworkMapResponseObject, error)
+	// GetNetworks Networks that the firewall knows, who has which address there and what is free
+	// (GET /status/networks)
+	GetNetworks(ctx context.Context, request GetNetworksRequestObject) (GetNetworksResponseObject, error)
 	// GetPolicyStatus Matches per policy since the last commit
 	// (GET /status/policies)
 	GetPolicyStatus(ctx context.Context, request GetPolicyStatusRequestObject) (GetPolicyStatusResponseObject, error)
@@ -62969,6 +63230,30 @@ func (sh *strictHandler) GetNetworkMap(w http.ResponseWriter, r *http.Request) {
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(GetNetworkMapResponseObject); ok {
 		if err := validResponse.VisitGetNetworkMapResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// GetNetworks operation middleware
+func (sh *strictHandler) GetNetworks(w http.ResponseWriter, r *http.Request) {
+	var request GetNetworksRequestObject
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.GetNetworks(ctx, request.(GetNetworksRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "GetNetworks")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(GetNetworksResponseObject); ok {
+		if err := validResponse.VisitGetNetworksResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {

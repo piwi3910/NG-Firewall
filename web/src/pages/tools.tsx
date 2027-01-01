@@ -64,7 +64,7 @@ export function LiveTraffic() {
   const words = search.trim().toLowerCase();
   const found = (devices.data ?? []).filter((d) => [d.name, d.address, d.mac, d.interface].some((x) => x?.toLowerCase().includes(words)));
   const fields: Field[] = [
-    { key: "address", label: "Address or network", placeholder: "192.168.1.10" },
+    { key: "address", label: "Address or network", net: {}, placeholder: "192.168.1.10" },
     { key: "port", label: "To port", type: "number" },
     { key: "protocol", label: "Protocol", type: "choice", none: "Any", options: choices("tcp", "udp", "icmp") },
     { key: "tag", label: "Traffic tag", type: "choice", none: "Any", options: tagOptions },
@@ -167,8 +167,8 @@ function WhichPolicy() {
   });
   const apps = appChoices(useApps().data, draft.data?.config).filter((a) => a.group !== "Whole categories");
   const fields: Field[] = [
-    { key: "source", label: "From address", placeholder: "192.168.1.10" },
-    { key: "destination", label: "To address", placeholder: "203.0.113.80" },
+    { key: "source", label: "From address", net: {}, placeholder: "192.168.1.10" },
+    { key: "destination", label: "To address", net: {}, placeholder: "203.0.113.80" },
     { key: "protocol", label: "Protocol", type: "choice", options: choices("tcp", "udp", "icmp") },
     { key: "port", label: "To port", type: "number", show: (i) => i.protocol !== "icmp" },
     { key: "app", label: "App", type: "choice", none: "Not known", options: () => apps, help: "Leaves out policies that name apps while not known" },
@@ -285,7 +285,7 @@ function Capture() {
         { value: "pcap", label: "File for Wireshark" },
       ],
     },
-    { key: "address", label: "Only this address or network", placeholder: "Any" },
+    { key: "address", label: "Only this address or network", net: {}, placeholder: "Any" },
     { key: "protocol", label: "Only this protocol", type: "choice", none: "Any", options: choices("tcp", "udp", "icmp", "arp") },
     { key: "port", label: "Only this port", type: "number", placeholder: "Any" },
     { key: "seconds", label: "Stop after (seconds)", type: "number" },

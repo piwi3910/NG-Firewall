@@ -2056,6 +2056,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/status/networks": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Networks that the firewall knows, who has which address there and what is free
+         * @description The networks of interfaces, in the draft or learned from a DHCP server, and those of the address plan. To fill in addresses without typing them in full.
+         */
+        get: operations["getNetworks"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/tools/free-address": {
         parameters: {
             query?: never;
@@ -7829,6 +7849,37 @@ export interface components {
             /** @description What does not fit together, such as a network that two firewalls use */
             warnings: string[];
         };
+        KnownNetworks: {
+            /** @description First those of interfaces, in the order of the interfaces, then those that only the address plan has */
+            networks: components["schemas"]["KnownNetwork"][];
+            /** @description IPv4 network that nothing here uses, with the address the firewall could have in it, such as 10.48.86.1/24 */
+            unused?: string;
+        };
+        KnownNetwork: {
+            /** @description Such as 192.168.1.0/24 */
+            prefix: string;
+            /** @description Interface in this network. Missing if only the address plan has it */
+            interface?: string;
+            /** @description Address of this firewall there */
+            address?: string;
+            vrf?: string;
+            /** @description Its name in the address plan */
+            subnet?: string;
+            /** @description A DHCP server gave the address of the firewall */
+            learned: boolean;
+            /** @description Lowest free address. Missing if there is none, or if somebody else hands out the addresses */
+            free?: string;
+            dhcp?: components["schemas"]["KnownRange"];
+            /** @description What is known about its addresses, in their order. At most 1000 */
+            uses: components["schemas"]["AddressUse"][];
+        };
+        /** @description Addresses that the DHCP server could hand out */
+        KnownRange: {
+            start: string;
+            end: string;
+            /** @description Name in the address plan. The DHCP server takes this range by itself when it has none. Missing means the range is a proposal */
+            planned?: string;
+        };
         SubnetStatus: {
             name: string;
             description?: string;
@@ -12662,6 +12713,27 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["AddressPlan"];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    getNetworks: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Networks */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["KnownNetworks"];
                 };
             };
             default: components["responses"]["Error"];
