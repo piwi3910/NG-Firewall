@@ -5347,8 +5347,12 @@ def t_backup_shares():
     d = f"{tmp}/shares"
     os.makedirs("/run/vsftpd/empty", exist_ok=True); os.makedirs("/var/run/ganesha", exist_ok=True)
     # NFS turns root into the last one.
+    for k in ("ftp", "ftps", "smb", "nfs"):
+        os.makedirs(f"{d}/{k}")
+    # NFS finds files by handles, which the file systems of the test machine do not all keep.
+    sh(f"truncate -s 32M {d}/disk && mkfs.ext4 -q {d}/disk && mount -o loop {d}/disk {d}/nfs && rmdir {d}/nfs/lost+found")
     for k, owner in (("ftp", 65531), ("ftps", 65531), ("smb", 65531), ("nfs", 65534)):
-        os.makedirs(f"{d}/{k}"); os.chown(f"{d}/{k}", owner, 65534)
+        os.chown(f"{d}/{k}", owner, 65534)
     hashed = sh("openssl passwd -6 a-password").stdout.strip()
     open(f"{d}/passwd", "w").write(open("/etc/passwd").read() + f"keeper:{hashed}:65531:65534::/:/bin/bash\n")
     own = ["unshare", "-m", "sh", "-c", f'mount --bind {d}/passwd /etc/passwd && exec "$@"', "sh"]
@@ -5387,7 +5391,7 @@ def t_backup_shares():
         try:
             wait(lambda: all(p["current"] for p in state()), "the copies", 60)
         except RuntimeError as e:
-            raise RuntimeError(f"{e}: {state()}")
+            raise RuntimeError(f"{e}: {state()} {open(f'{d}/ganesha.log').read()[-3000:]}")
         for p in places:
             files = os.listdir(f"{d}/{p['name']}")
             assert len(files) == 1 and files[0].endswith(".conf") and os.path.getsize(f"{d}/{p['name']}/{files[0]}") > 1000, (p["name"], files)
@@ -5409,6 +5413,7 @@ def t_backup_shares():
     finally:
         for p in started:
             p.kill(); p.wait()
+        sh(f"umount {d}/nfs", check=False)
         if configured:
             commit(lambda c: c.update(backups=[]))
 
