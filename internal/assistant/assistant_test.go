@@ -408,6 +408,24 @@ func TestLimitsAndErrors(t *testing.T) {
 	}
 }
 
+func TestDailyLimitByDefault(t *testing.T) {
+	for url, want := range map[string]bool{
+		"https://api.example.com/v1": true, "http://127.0.0.1:4000/v1": true, "": true,
+		"http://192.168.1.20:8000/v1": false, "https://10.0.0.5/v1": false, "http://[fd00::5]:8000/v1": false,
+	} {
+		set := model.Assistant(model.Config{Assistant: &api.Assistant{Url: &url}})
+		if (set.DailyTokens != nil) != want {
+			t.Errorf("%q has the limit %v", url, set.DailyTokens)
+		}
+	}
+	m, _, _ := open(t, nil, "Fine.")
+	m.set.DailyTokens = nil
+	m.spend(50_000_000)
+	if c := ask(t, m, "Hi"); c.Entries[1].Text != "Fine." || m.Status().DailyTokens != nil {
+		t.Errorf("without a limit: %+v", c.Entries)
+	}
+}
+
 func TestTurningItOffStopsEverything(t *testing.T) {
 	m, e, svc := open(t, nil, "Never sent.")
 	svc.hold = make(chan struct{})

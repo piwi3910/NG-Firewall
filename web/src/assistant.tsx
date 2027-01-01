@@ -355,7 +355,7 @@ export function AssistantPanel({ page, chosen, choose, onClose }: { page: string
                     <span className="break-words">Include this screen: {title}</span>
                   </Check>
                   <p className="text-xs text-soft">
-                    Goes to {s.model}, without passwords and keys{s.withoutLogs && ", log lines and the text of the page"}. {s.tokensToday.toLocaleString()} of {s.dailyTokens.toLocaleString()} tokens used today.
+                    Goes to {s.model}, without passwords and keys{s.withoutLogs && ", log lines and the text of the page"}. {s.tokensToday.toLocaleString()}{s.dailyTokens !== undefined && ` of ${s.dailyTokens.toLocaleString()}`} tokens used today.
                   </p>
                 </>
               )}

@@ -84,7 +84,8 @@ func newService(set api.Assistant) *service {
 	return &service{
 		url: model.ServiceBase(model.Str(set.Url)), key: model.Str(set.ApiKey), pause: time.Second,
 		http: &http.Client{
-			Timeout: 10 * time.Minute,
+			// A model on a small machine can think for minutes.
+			Timeout: 30 * time.Minute,
 			// A redirect could take the key and the configuration elsewhere.
 			CheckRedirect: func(*http.Request, []*http.Request) error { return errRedirect },
 		},
