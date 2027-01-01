@@ -699,7 +699,7 @@ paths:
     get:
       operationId: getRoutes
       tags: [status]
-      summary: Routes in force
+      summary: Routes in force, and those that wait for a better one to go
       parameters:
         - name: table
           in: query
@@ -709,12 +709,41 @@ paths:
           in: query
           description: Only routes from this source, such as bgp
           schema: { type: string }
+        - name: search
+          in: query
+          description: |
+            Only routes that fit these words, in the language of the search in the log. The fields are destination,
+            gateway, interface, protocol, table, metric, distance, age, family and state. A network as destination
+            finds all routes inside of it.
+          schema: { type: string, maxLength: 1000 }
+        - { name: sort, in: query, description: 'Field to sort by, with - in front for the largest first. Networks in their order come first unless you say otherwise', schema: { type: string, maxLength: 30 } }
+        - { name: values, in: query, description: 'Count this many values of each field, for choosing a filter', schema: { type: integer, minimum: 0, maximum: 200, default: 0 } }
+        - { name: offset, in: query, description: Leave out this many routes from the start, schema: { type: integer, minimum: 0, maximum: 100000, default: 0 } }
+        - { name: limit, in: query, schema: { type: integer, minimum: 1, maximum: 1000, default: 1000 } }
       responses:
         '200':
           description: Routes
           content:
             application/json:
               schema: { $ref: '#/components/schemas/RouteTable' }
+        default: { $ref: '#/components/responses/Error' }
+  /status/routes/lookup:
+    get:
+      operationId: findRoute
+      tags: [status]
+      summary: The route that an address takes
+      description: |
+        Asks the system itself, so it is what a packet from the firewall does. Policy routing and SD-WAN can send
+        traffic of devices another way.
+      parameters:
+        - { name: address, in: query, required: true, schema: { type: string, maxLength: 60 } }
+        - { name: table, in: query, description: The name of a VRF. Empty or main asks the main routing table, schema: { type: string } }
+      responses:
+        '200':
+          description: The route, if there is one
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/RouteFound' }
         default: { $ref: '#/components/responses/Error' }
   /status/routing:
     get:
@@ -4224,21 +4253,46 @@ components:
         since: { type: string, format: date-time, description: Since when the policy is as it is now }
     RouteTable:
       type: object
-      required: [total, routes]
+      required: [total, routes, tables, complete]
       properties:
-        total: { type: integer, description: Number of routes that match }
+        total: { type: integer, description: 'Number of routes that match, also beyond the limit' }
         routes:
           type: array
-          description: The first 1000 routes
+          items: { $ref: '#/components/schemas/RouteStatus' }
+        tables:
+          type: array
+          description: Routing tables with how many routes each has, whatever was asked for
+          items: { $ref: '#/components/schemas/EventCount' }
+        complete:
+          type: boolean
+          description: |
+            False with thousands of routes. Routes of routing protocols that are only candidates are not in the list then,
+            and searching or sorting by distance and age finds nothing. Looking up an address shows them.
+        top:
+          type: array
+          description: What the routes have most in common. Only when asked for with values
+          items: { $ref: '#/components/schemas/EventTop' }
+    RouteFound:
+      type: object
+      required: [result, candidates]
+      properties:
+        result: { type: string, enum: [route, local, none], description: 'A route leads there, it is the firewall itself, or nothing leads there' }
+        route: { $ref: '#/components/schemas/RouteStatus' }
+        candidates:
+          type: array
+          description: Other routes to the same network, which take over when this one goes
           items: { $ref: '#/components/schemas/RouteStatus' }
     RouteStatus:
       type: object
-      required: [table, destination, protocol, hops]
+      required: [table, destination, protocol, hops, used]
       properties:
         table: { type: string, description: 'Main, the name of a VRF, or the way out of a policy route' }
         destination: { type: string }
         protocol: { type: string, description: 'Where the route comes from: connected, static, dhcp, bgp, ospf, isis, rip or another source' }
-        metric: { type: integer }
+        metric: { type: integer, description: 'Decides between routes to the same network from one source. The lower wins' }
+        distance: { type: integer, description: 'Decides between routes to the same network from several routing protocols. The lower wins' }
+        ageSeconds: { type: integer, format: int64, description: How long a routing protocol has had it. Not known for other routes }
+        used: { type: boolean, description: 'Traffic takes it. Otherwise it is a candidate, which waits for a better route to go' }
         hops:
           type: array
           description: Ways to the destination. More than one share the traffic

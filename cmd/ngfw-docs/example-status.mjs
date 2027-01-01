@@ -535,15 +535,22 @@ export const status = {
 
 // Only for the pictures of the dashboards, which show a bit of everything. The pages
 // about these features show what the service itself says.
+/** Routes of a firewall with two VRFs, and enough of their search for the pictures. */
+const routed = [
+  ["main", "0.0.0.0/0", "static", "198.51.100.1", "eth0"], ["main", "10.9.0.0/24", "ospf", "192.168.1.2", "eth1", 110, 20, 93000], ["main", "10.20.0.0/24", "bgp", "192.0.2.1", "eth2", 20, 0, 8110],
+  ["main", "10.20.1.0/24", "bgp", "192.0.2.1", "eth2", 20, 0, 8110], ["main", "10.20.1.0/24", "ospf", "192.168.1.2", "eth1", 110, 30, 93000, false], ["main", "10.30.0.0/24", "bgp", "192.0.2.1", "eth2", 20, 0, 640],
+  ["main", "192.0.2.0/24", "connected", "", "eth2"], ["main", "192.168.1.0/24", "connected", "", "eth1"], ["main", "198.51.100.0/24", "connected", "", "eth0"], ["main", "2001:db8:1::/64", "connected", "", "eth1"],
+  ["lab", "0.0.0.0/0", "static", "10.77.0.1", "eth3"], ["lab", "10.77.0.0/24", "connected", "", "eth3"], ["lab", "10.78.0.0/24", "static", "10.77.0.9", "eth3", , 50],
+].map(([table, destination, protocol, gateway, name, distance, metric, ageSeconds, used = true]) => ({ table, destination, protocol, used, distance, metric, ageSeconds, hops: [{ ...(gateway && { gateway }), interface: name, active: true }] }));
+function routingTable(query) {
+  const only = /protocol:([a-z,-]+)/.exec(query.get("search") ?? "")?.[1].split(",");
+  const routes = routed.filter((r) => (!query.get("table") || r.table === query.get("table")) && (!only || only.includes(r.protocol)));
+  const count = (key, of) => Object.entries(Object.groupBy(of, (r) => r[key])).map(([value, l]) => ({ value, count: l.length })).sort((a, b) => b.count - a.count);
+  return { total: routes.length, complete: true, routes: routes.slice(0, Number(query.get("limit") ?? 1000)), tables: count("table", routed), top: [{ field: "protocol", values: count("protocol", routes) }] };
+}
 const quarters = Array.from({ length: 24 }, (_, i) => i);
 export const more = {
-  "/status/routes": () => ({
-    total: 8,
-    routes: [
-      ["0.0.0.0/0", "static", "198.51.100.1", "eth0"], ["198.51.100.0/24", "connected", "", "eth0"], ["192.168.1.0/24", "connected", "", "eth1"], ["192.168.20.0/24", "connected", "", "eth2"],
-      ["10.20.0.0/24", "bgp", "10.255.0.2", "wg0"], ["10.20.1.0/24", "bgp", "10.255.0.2", "wg0"], ["10.30.0.0/24", "bgp", "10.255.0.3", "wg0"], ["10.9.0.0/24", "ospf", "192.168.1.2", "eth1"],
-    ].map(([destination, protocol, gateway, name]) => ({ table: "main", destination, protocol, hops: [{ ...(gateway && { gateway }), interface: name, active: true }] })),
-  }),
+  "/status/routes": routingTable,
   "/status/internet-lines": () => ({
     lines: [{ interface: "eth0", measured: true, up: true, milliseconds: 6.2, lossPercent: 0, availablePercent: 99.98, outages: 1 }],
     outages: [{ interface: "eth0", start: ago(6 * day), end: ago(6 * day - 9) }],
@@ -595,6 +602,7 @@ const list = (name, title, entries, license, more = {}) => ({ name, title, used:
 
 /** What only the pages of one document show. Elsewhere these parts are off, as in the configuration. */
 export const inDoc = {
+  routing: { "/status/routes": routingTable },
   "vm-backup": {
     "/status/modules": [
       { name: "platform", description: "Runs the modules and your own containers", state: "running", version: "0.1.0" },

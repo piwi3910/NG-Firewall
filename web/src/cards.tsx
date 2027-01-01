@@ -12,6 +12,7 @@ import { dnsRange, useDnsActivity } from "./pages/dnsactivity";
 import { useFilter } from "./pages/dnsfilter";
 import { kinds as deviceKinds, KindIcon, mapPage, systems, titleOf, useFound } from "./pages/found";
 import { Result } from "./pages/log";
+import { learned, routesPage, RoutingTableCard, sourceOf, sources, tableOptions, useRoutes } from "./pages/routes";
 import { useSecurityCheck } from "./pages/securitycheck";
 import { Select } from "./picker";
 import type { Option } from "./making";
@@ -573,12 +574,16 @@ function Peers() {
   );
 }
 
-const protocols: Record<string, string> = { connected: "Connected", static: "Static", dhcp: "DHCP", bgp: "BGP", ospf: "OSPF", isis: "IS-IS", rip: "RIP", kernel: "Kernel" };
 function RouteRing() {
-  const r = useQuery({ queryKey: ["routes-by"], queryFn: () => take(client.GET("/status/routes", { params: { query: {} } })), refetchInterval: 30_000 });
-  const n = new Map<string, number>();
-  for (const x of r.data?.routes ?? []) n.set(x.protocol, (n.get(x.protocol) ?? 0) + 1);
-  return <Ring empty={why(r, "No routes.")} total={(r.data?.routes.length ?? 0).toLocaleString()} unit={r.data && r.data.total > r.data.routes.length ? `of ${r.data.total.toLocaleString()} routes` : "routes"} shares={[...n].sort((a, b) => b[1] - a[1]).map(([k, value]) => ({ key: k, label: protocols[k] ?? k, value }))} />;
+  const go = useNavigate();
+  const r = useRoutes({ table: "*", limit: 1, values: 20 });
+  const from = r.data?.top?.find((t) => t.field === "protocol")?.values ?? [];
+  return <Ring empty={why(r, "No routes.")} total={(r.data?.total ?? 0).toLocaleString()} unit="routes" shares={from.map((v) => ({ key: v.value, label: sourceOf(v.value), value: v.count, to: () => void go(routesPage("*", word("protocol", v.value))) }))} />;
+}
+
+const learnedFrom = learned.replace("protocol:", "");
+function RouteList({ card }: CardProps) {
+  return <RoutingTableCard table={card.options?.table} source={card.options?.source} empty={why} />;
 }
 
 function Subnets({ card }: CardProps) {
@@ -896,6 +901,15 @@ export const kinds: Record<string, Kind> = {
   interfaces: { title: "Interfaces", about: "All of them in a table, with speed and addresses", group: "Network", width: 12, height: 4, to: "/interfaces", Body: Interfaces },
   lines: { title: "Internet lines", about: "Delay, losses and outages", group: "Network", width: 4, height: 2, to: "/internet-lines", Body: InternetLines },
   vpn: { title: "VPN", about: "Who is connected", group: "Network", width: 4, height: 3, to: "/vpn", Body: Peers },
+  "routing-table": {
+    title: (c) => (c.options?.table ? `Routing table ${c.options.table === "*" ? "of all VRFs" : c.options.table}` : "Routing table"), about: "Networks, gateways and where each route comes from, of one VRF or all", group: "Network", width: 6, height: 3,
+    to: (c) => routesPage(c.options?.table, c.options?.source && `protocol:${c.options.source}`),
+    options: [
+      { key: "table", label: "VRF", of: tableOptions, none: "Main routing table" },
+      { key: "source", label: "Routes from", of: () => [{ value: learnedFrom, label: "All routing protocols" }, ...Object.entries(sources).map(([value, label]) => ({ value, label }))], none: "Every source" },
+    ],
+    Body: RouteList,
+  },
   routes: { title: "Routes", about: "Where they come from", group: "Network", width: 4, height: 3, to: "/routes", Body: RouteRing },
   subnets: { title: "Addresses in use", about: "How full each network is", group: "Network", width: 4, height: 3, to: "/address-plan", Body: Subnets },
   monitors: { title: "Monitors", about: "What you watch, and whether it answers", group: "Network", width: 4, height: 3, to: "/monitors", Body: Monitors },
