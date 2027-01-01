@@ -4,6 +4,17 @@ What is new in each version, newest first. A firewall shows this after an update
 Before a release, `packaging/changelog.py VERSION` adds its part; make the text better by hand. The build adds
 what is missing.
 
+## [0.2.12](https://github.com/piwi3910/NG-Firewall/releases/tag/0.2.12), 2027-01-01
+
+Virtual machines join any network as a device of their own, and UniFi OS Server opens at its plain address. Deleting a machine, container or app also takes away what was only there for it. Before you use an address, the firewall asks the network whether a device already has it, and it offers free addresses behind another router too. Well-known networks such as private-networks and public-dns are ready to use in policies. Each protection page has a link to its log, and the log one back.
+
+- Warn about addresses that a device on the network already uses ([#170](https://github.com/piwi3910/NG-Firewall/pull/170))
+- Accept updates and connections under the next name of the product ([#171](https://github.com/piwi3910/NG-Firewall/pull/171))
+- Give virtual machines their whole address, and clean up after them ([#172](https://github.com/piwi3910/NG-Firewall/pull/172))
+- Ready-made address objects for private networks and other well-known ones ([#173](https://github.com/piwi3910/NG-Firewall/pull/173))
+- Offer free addresses in networks behind another router ([#174](https://github.com/piwi3910/NG-Firewall/pull/174))
+- Jump between protection settings and their log ([#175](https://github.com/piwi3910/NG-Firewall/pull/175))
+
 ## [0.2.11](https://github.com/piwi3910/NG-Firewall/releases/tag/0.2.11), 2027-01-01
 
 All dropdowns look the same and can be searched, and those with interfaces show the zone and whether a cable is connected. New policies, objects and other entries get a suggested name.
