@@ -39,6 +39,9 @@ import (
 const (
 	protoLink = "ngfw-cluster-link/1"
 	protoJoin = "ngfw-cluster-join/1"
+	// A member with the next name of the product may ask for these.
+	nextProtoLink = "kuvryn-guard-cluster-link/1"
+	nextProtoJoin = "kuvryn-guard-cluster-join/1"
 
 	invitationTime = time.Hour
 	askTime        = 30 * time.Second // the other side may commit
@@ -96,22 +99,26 @@ func (m *Manager) serve(ctx context.Context, l net.Listener, id *peer.Identity) 
 	}
 	t := tls.NewListener(l, &tls.Config{
 		Certificates: []tls.Certificate{id.Certificate}, MinVersion: tls.VersionTLS13,
-		ClientAuth: tls.RequireAnyClientCert, SessionTicketsDisabled: true, NextProtos: []string{protoLink, protoJoin},
+		ClientAuth: tls.RequireAnyClientCert, SessionTicketsDisabled: true, NextProtos: []string{protoLink, protoJoin, nextProtoLink, nextProtoJoin},
 		VerifyConnection: func(cs tls.ConnectionState) error {
 			// Joining is proven with a code instead.
-			if cs.NegotiatedProtocol == protoJoin || m.known(peer.Of(cs)) {
+			if joins(cs) || m.known(peer.Of(cs)) {
 				return nil
 			}
 			return errors.New("not a member")
 		},
 	})
-	for _, p := range []string{protoLink, protoJoin} {
+	for _, p := range []string{protoLink, protoJoin, nextProtoLink, nextProtoJoin} {
 		s.TLSNextProto[p] = func(s *http.Server, c *tls.Conn, h http.Handler) {
 			(&http2.Server{IdleTimeout: time.Minute}).ServeConn(c, &http2.ServeConnOpts{Context: ctx, BaseConfig: s, Handler: h})
 		}
 	}
 	go func() { _ = s.Serve(t) }()
 	return func() { _ = s.Close() }
+}
+
+func joins(cs tls.ConnectionState) bool {
+	return cs.NegotiatedProtocol == protoJoin || cs.NegotiatedProtocol == nextProtoJoin
 }
 
 // known reports whether key belongs to the other member.
@@ -197,7 +204,7 @@ func (m *Manager) handler() http.Handler {
 	})
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		switch {
-		case r.TLS != nil && r.TLS.NegotiatedProtocol == protoJoin:
+		case r.TLS != nil && joins(*r.TLS):
 			joining.ServeHTTP(w, r)
 		case r.TLS != nil && m.known(peer.Of(*r.TLS)): // it may have been removed since
 			members.ServeHTTP(w, r)
