@@ -7,7 +7,7 @@ export const many = 12;
 
 /** Puts a list below its field, or above it where there is more room. */
 function place(box: HTMLElement, field: HTMLElement) {
-  const from = field.getBoundingClientRect();
+  const from = (field.closest("[data-box]") ?? field).getBoundingClientRect();
   const below = window.innerHeight - from.bottom - 12;
   const up = below < 280 && from.top > below;
   box.style.left = `${from.left}px`;

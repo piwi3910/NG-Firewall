@@ -3,7 +3,7 @@ import { type ReactNode, useContext, useRef, useState } from "react";
 import { useNavigate } from "react-router";
 import { type Config, type Problem, samePath } from "./api";
 import { Uses } from "./collection";
-import { type Field, flatten, Input, type Item, unflatten } from "./form";
+import { type Field, flatten, Input, type Item, unflatten, same } from "./form";
 import { Making, making } from "./making";
 import { certificates, dynamicObjects, fixedObjects, people } from "./objects";
 import { descriptionField, disabledField, nameField, names, priorities, tagOptions } from "./pages/collections";
@@ -374,7 +374,7 @@ export function PolicyDialog({ title, initial, config, problems = [], path = [],
   isNew: boolean;
   onSave: (item: Item) => Promise<unknown>;
   /** Shows a button that deletes the policy. */
-  onDelete?: () => void;
+  onDelete?: () => unknown;
   onClose: () => void;
   /** Where the page is that shows this policy, for the way back. */
   back: (name: string) => string;
@@ -395,6 +395,15 @@ export function PolicyDialog({ title, initial, config, problems = [], path = [],
     latest.current = next;
     setItem(next);
   };
+  const erase = async () => {
+    setSaving(true);
+    try {
+      await onDelete?.();
+    } catch (e) {
+      setError((e as Error).message);
+    }
+    setSaving(false);
+  };
   const save = async (then?: string) => {
     (document.activeElement as HTMLElement | null)?.blur(); // a list takes what is typed
     const now = latest.current;
@@ -412,6 +421,7 @@ export function PolicyDialog({ title, initial, config, problems = [], path = [],
       setSaving(false);
     }
   };
+  const before = flatten(initial, every);
   const input = (f: Field) => (
     <div key={`${f.key} ${f.label}`} data-field={f.key} className="min-w-0">
       <Input
@@ -419,7 +429,7 @@ export function PolicyDialog({ title, initial, config, problems = [], path = [],
         item={item}
         config={config}
         onChange={(v) => set({ ...latest.current, [f.key]: v })}
-        problems={path.length ? problems.filter((p) => samePath(p.path, [...path, ...f.key.split(".")])).map((p) => p.message) : []}
+        problems={path.length && same(item[f.key], before[f.key]) ? problems.filter((p) => samePath(p.path, [...path, ...f.key.split(".")])).map((p) => p.message) : []}
       />
     </div>
   );
@@ -551,7 +561,7 @@ export function PolicyDialog({ title, initial, config, problems = [], path = [],
         </div>
         <div className="sticky bottom-0 z-10 -mx-6 mt-5 -mb-6 flex justify-end gap-2 border-t border-line bg-raised px-6 py-3">
           {onDelete && (
-            <Button look="danger" className="mr-auto" disabled={saving} onClick={onDelete}>
+            <Button look="danger" className="mr-auto" disabled={saving} onClick={() => void erase()}>
               Delete
             </Button>
           )}

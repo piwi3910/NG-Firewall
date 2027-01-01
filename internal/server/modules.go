@@ -72,7 +72,7 @@ func (s *Server) GetContainers(context.Context, api.GetContainersRequestObject) 
 	for i := range out {
 		for _, x := range model.Containers(c) {
 			if x.Name == out[i].Name {
-				catalog.Describe(&out[i], x, c)
+				catalog.Describe(&out[i], x, c, leased)
 			}
 		}
 	}
