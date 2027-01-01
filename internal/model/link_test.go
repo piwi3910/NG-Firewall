@@ -91,6 +91,18 @@ func TestNamesFollowTheEntry(t *testing.T) {
 	}
 }
 
+func TestARenamedTransferKeyKeepsItsSecret(t *testing.T) {
+	hosted := []api.DnsHosted{{Name: "key/one", Secret: Ptr("hidden")}}
+	next := Config{DnsFilter: &api.DnsFilter{Hosted: &hosted}}
+	Link(Config{}, &next)
+	c := MaskSecrets(next)
+	(*c.DnsFilter.Hosted)[0].Name = "key/two"
+	RestoreSecrets(&c, Link(next, &c))
+	if got := Str((*c.DnsFilter.Hosted)[0].Secret); got != "hidden" {
+		t.Error("the secret is gone:", got)
+	}
+}
+
 func TestLinkKeepsSecretsAndOrder(t *testing.T) {
 	old := linked(t)
 	c := MaskSecrets(old)

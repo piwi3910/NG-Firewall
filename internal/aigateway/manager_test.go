@@ -99,7 +99,7 @@ func (p *proxy) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		p.digest = &d
 	case "GET /livez", "POST /admin/prices/sync":
 	case "GET /admin/timeseries":
-		_, _ = io.WriteString(w, `[{"at":"2027-01-01T08:00:00Z","requests":6,"upstream_errors":1,"refused_budget":2,"unpriced_requests":6,"prompt_tokens":10,"completion_tokens":5,"cost_micros":1000000,"p50_ms":120},
+		_, _ = io.WriteString(w, `[{"at":"2027-01-01T08:00:00Z","requests":6,"upstream_errors":1,"refused_budget":2,"refused_unattributed":3,"unpriced_requests":6,"prompt_tokens":10,"completion_tokens":5,"cost_micros":1000000,"p50_ms":120},
 			{"at":"2027-01-01T08:15:00Z","requests":4,"cost_micros":500000,"p50_ms":null}]`)
 	case "GET /admin/usage":
 		_, _ = io.WriteString(w, `[{"key":"kim","requests":5,"prompt_tokens":10,"completion_tokens":5,"cost_micros":1500000},{"key":null,"requests":2}]`)
@@ -163,7 +163,7 @@ func TestManager(t *testing.T) {
 	if p.seen.Get(front.AdminHeader) == "" {
 		t.Error("it does not say who it is")
 	}
-	if u2.Total.Requests != 7 || u2.TotalRefused != 2 || u2.TotalFailed != 1 || u2.Unpriced != 3 || u2.Total.Dollars != 1.5 || u2.StepSeconds != 900 || len(u2.Requests) != 2 {
+	if u2.Total.Requests != 7 || u2.TotalRefused != 5 || u2.TotalFailed != 1 || u2.Unpriced != 3 || u2.Total.Dollars != 1.5 || u2.StepSeconds != 900 || len(u2.Requests) != 2 {
 		t.Errorf("%+v", u2)
 	}
 	if len(u2.People) != 2 || u2.People[0].Key != "kim" || u2.People[1].Key != "" || u2.Budgets[0].Profile != "children" || *u2.Budgets[0].Dollars != 2 || u2.Budgets[0].DollarsUsed != 0.5 {

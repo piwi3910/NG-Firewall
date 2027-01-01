@@ -23,7 +23,7 @@ var said = map[string]string{
 	"/filter-lists":      `[{"id":"a","name":"mine","url":"https://example.com/x","enabled":true,"entry_count":3},{"id":"b","name":"catalog:malware:urlhaus","category_key":"malware"}]`,
 	"/filter-categories": `[{"key":"malware","name":"Malware","mode":"everyone","sources":[{"key":"urlhaus","list_id":"b","name":"URLhaus","enabled":true,"commercial_use":false,"last_error":"too slow"}]}]`,
 	"/zones":             `[{"id":"z","name":"house.example.","kind":"primary","serial":7,"dnssec_enabled":true,"view_count":1},{"id":"c","name":"cat.example.","kind":"primary"}]`,
-	"/zones/z/views":     `[{"id":"v","name":"house.example.","kind":"primary","view_name":"inside","state":"staged"}]`,
+	"/zones/z/views":     `{"items":[{"id":"z","name":"default","is_default":true,"kind":"primary","state":"active"},{"id":"v","family_id":"z","name":"inside","is_default":false,"kind":"primary","state":"staged"}]}`,
 	"/zones/z/dnssec":    `{"ds":["house.example. IN DS 1 13 2 AB"],"keys":[{"id":"k","role":"ksk","key_tag":1,"state":"active","ds_state":"pending"},{"id":"old","role":"zsk","state":"removed"}]}`,
 	"/rpz-zones":         `[{"id":"r","name":"bad.rpz.","status":[{"records":10,"hits":2,"serial":3}]}]`,
 	"/catalog-zones":     `[{"name":"cat.example.","members":[{"name":"house.example."}]}]`,
@@ -81,7 +81,7 @@ func TestPages(t *testing.T) {
 	if x := z.Zones[0]; len(*x.Keys) != 1 || !(*x.Keys)[0].Waiting || len(*x.Ds) != 1 {
 		t.Errorf("%+v", x)
 	}
-	if x := z.Zones[1]; *x.View != "inside" || !*x.Waiting {
+	if x := z.Zones[1]; x.Name != "house.example" || *x.View != "inside" || !*x.Waiting {
 		t.Errorf("%+v", x)
 	}
 	if x := z.Zones[3]; x.Kind != api.DnsZoneStatusKindCatalog || (*x.Members)[0] != "house.example" {

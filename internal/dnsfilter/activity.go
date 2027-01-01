@@ -399,15 +399,22 @@ func (m *Manager) Zones(ctx context.Context) (api.DnsZonesStatus, error) {
 		if z.Views == 0 {
 			continue
 		}
-		var views []zoneState
+		var views struct {
+			Items []struct {
+				zoneState
+				View    string `json:"name"` // the name of the view, not of the zone
+				Default bool   `json:"is_default"`
+			} `json:"items"`
+		}
 		if err := m.ask(ctx, http.MethodGet, "/zones/"+url.PathEscape(z.ID)+"/views", nil, &views); err != nil {
 			return out, err
 		}
-		for _, v := range views {
-			if v.View == "" {
+		for _, v := range views.Items {
+			if v.Default {
 				continue
 			}
-			if err := add(v); err != nil {
+			v.Name, v.zoneState.View = z.Name, v.View
+			if err := add(v.zoneState); err != nil {
 				return out, err
 			}
 		}
