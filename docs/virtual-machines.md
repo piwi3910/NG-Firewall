@@ -28,14 +28,14 @@ far it is. Without virtual machines nothing of KubeVirt is on the firewall, and 
 - **Network** is any port, VLAN, bond or bridge of the firewall with an IPv4 network. The machine joins it like one more
   device on the cable. Devices there reach it directly, without a policy, and find it with a search (broadcast).
 - **Address** `auto` takes a free one. Choose your own outside the range of the DHCP server. The machine gets it with DHCP, so
-  the system in it needs no settings. The address is noted in the [address plan](address-plan.md) if the plan knows the network.
+  the system in it needs no settings. The address is noted in [IPAM](address-plan.md) if the plan knows the network.
 - Where a router gives the firewall its address, only you know which are free: enter one that the router gives to
   nobody else. Gateway and DNS are then those that the router names.
 - **To keep a machine apart** from your other devices, add an interface with the type **Bridge**, a fixed address and no members, put
   it in a zone of its own, and choose it as the network. Policies then decide who reaches the machine.
 - A Wi-Fi network that the firewall itself joins as a client can't hold machines, unless it uses four addresses.
 
-**Change the network or the address** at any time. The machine restarts at the commit and keeps its disks. The address plan, address objects
+**Change the network or the address** at any time. The machine restarts at the commit and keeps its disks. IPAM, address objects
 and policies for the machine follow:
 
 === "Web interface"

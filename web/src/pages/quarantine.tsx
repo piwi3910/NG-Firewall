@@ -32,7 +32,7 @@ const settings: Field[] = [
   },
   { key: "severity", label: "Least severity of an attack", type: "choice", none: "major", options: choices("critical", "minor") },
   { key: "minutes", label: "Minutes after the last attack", type: "number", placeholder: "60" },
-  { key: "atSwitch", label: "Also block at switches and access points", type: "check", help: "Then it reaches nobody on its own network either, nor this web interface or what it may still reach. Works with what is connected under Switches and Wi-Fi" },
+  { key: "atSwitch", label: "Also block at switches and access points", type: "check", help: "Then it reaches nobody on its own network either, nor this web interface or what it may still reach. Works with what is connected under Network integrations" },
   { key: "exceptions", label: "Never in quarantine", type: "list", only: true, options: names("addresses"), help: "Address objects, such as servers you cannot miss" },
   { key: "allow", label: "Still reachable from quarantine", type: "list", only: true, options: names("addresses"), help: "Address objects, such as an update server. A policy must allow it too" },
 ];

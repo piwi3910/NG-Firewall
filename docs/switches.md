@@ -1,7 +1,10 @@
-# Switches and Wi-Fi
+# Network integrations
 
-Connect the firewall to the controller of your switches and access points. It then knows at which
+Link the firewall to switches and access points of other makers, or to their controller. It then knows at which
 port or Wi-Fi network each device is, creates new VLANs there, and checks that both fit together.
+
+The ports and the Wi-Fi card of the firewall itself are not here but under **Network › Interfaces**, see
+[home network](home-network.md) and [Wi-Fi](wifi.md).
 
 | | Address | Sign in with |
 | --- | --- | --- |
@@ -45,7 +48,7 @@ SONiC forgets changes at a restart until you save them there with `write memory`
 
 === "Web interface"
 
-    1. **Network › Switches and Wi-Fi**: **Add controller**. Choose the maker, and enter address and account.
+    1. **Network › Network integrations**: **Add controller**. Choose the maker, and enter address and account.
     2. Compare the fingerprint of the certificate and accept it. Before that, the firewall sends no password.
     3. The firewall lists each setting that does not fit. Untick what you want to keep, and choose **Change**.
     4. Commit.
@@ -115,7 +118,7 @@ one there yourself.
 
 === "Web interface"
 
-    **Network › Switches and Wi-Fi** lists the equipment. **Ports** shows each port, where you can choose the
+    **Network › Network integrations** lists the equipment. **Ports** shows each port, where you can choose the
     VLAN of its devices. The same choice stands next to each Wi-Fi network, except with
     Nebula, whose API does not offer it.
 
