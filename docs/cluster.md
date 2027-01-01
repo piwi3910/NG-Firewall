@@ -85,6 +85,7 @@ Everything else follows the work:
 - **Your own containers** run on the member that serves their network. The other
   one starts them at a failover, which can take a few minutes, and has its own
   copy of their data: what a container saved on one is not on the other.
+- **The watchdog** follows a rule on the member that has the interface or container.
 - **Dynamic DNS, monitors, schedules and device discovery** work on one member
   at a time. Discovery only joins networks that the same member serves.
 - **IPv6 networks from the provider** reach only interfaces of the member that

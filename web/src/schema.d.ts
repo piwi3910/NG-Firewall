@@ -742,6 +742,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/status/watchdog": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** What the watchdog sees and what it did */
+        get: operations["getWatchdogStatus"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/status/monitors": {
         parameters: {
             query?: never;
@@ -6444,6 +6461,7 @@ export interface components {
             actions?: components["schemas"]["Action"][];
             /** @description Actions at set times */
             schedules?: components["schemas"]["Schedule"][];
+            watchdog?: components["schemas"]["Watchdog"];
             /** @description The address plan, network by network. A subnet inside another one belongs to it. Its name can stand for its addresses wherever an address object can. A central server gives its plan to all firewalls */
             subnets?: components["schemas"]["Subnet"][];
             /** @description Who gets which address in the subnets. The name can stand for the address wherever an address object can, and the DNS service of the firewall knows it */
@@ -8616,6 +8634,136 @@ export interface components {
             /** @description Actions to run */
             actions: string[];
         };
+        /** @description Repairs by itself what stopped working */
+        Watchdog: {
+            /** @description Restart the firewall when it hangs, with the watchdog in its hardware if there is one */
+            restartOnHang?: boolean;
+            /** @description How long it may hang before it restarts. Empty means 60 */
+            hangSeconds?: number;
+            /** @description How often rules may restart the whole firewall within 24 hours. Empty means 2 */
+            restartsPerDay?: number;
+            /** @description What to look at, and what to do when it stops working */
+            rules?: components["schemas"]["WatchdogRule"][];
+        };
+        WatchdogRule: {
+            uuid?: components["schemas"]["Uuid"];
+            name: components["schemas"]["Name"];
+            /** @description Free text */
+            description?: string;
+            /** @description Do not use this rule */
+            disabled?: boolean;
+            /**
+             * @description What to look at. Ping, tcp, http and dns test a target. Monitor follows one of the monitors.
+             *     Container fails when a container does not run, or does not answer on its port. Module is the same for an
+             *     optional feature of the firewall
+             * @default ping
+             * @enum {string}
+             */
+            check: "ping" | "tcp" | "http" | "dns" | "monitor" | "container" | "module";
+            /** @description Host to reach for ping and tcp, URL for http, or name to look up for dns */
+            target?: string;
+            /** @description Port for tcp, or the port on which a container has to answer */
+            port?: number;
+            /** @description For a container with a port: ask for this page, such as /. An answer below 500 is good. Without it, a connection is enough, which a program that hangs may still accept */
+            path?: string;
+            /** @description Send the test out of this interface. Empty follows the routes */
+            interface?: string;
+            /** @description Monitor to follow */
+            monitor?: string;
+            /** @description Container to look at */
+            container?: string;
+            /**
+             * @description Feature to look at. Platform is Kubernetes, which the others and all containers run on
+             * @enum {string}
+             */
+            module?: "platform" | "ips" | "antivirus" | "dns-filter" | "ai-gateway";
+            /** @description Time between tests in seconds. Empty means 10 */
+            intervalSeconds?: number;
+            /** @description Tests in a row that must fail before something is done. Empty means 3 */
+            failures?: number;
+            /**
+             * @description What to do. Restart-interface takes it down and up again, and dials again where it dials. Run-actions runs actions of the list action
+             * @default restart-interface
+             * @enum {string}
+             */
+            action: "restart-interface" | "restart-container" | "restart-module" | "restart-firewall" | "run-actions";
+            /** @description Interface to restart */
+            restartInterface?: string;
+            /** @description Container to restart. Empty means the one that the rule looks at */
+            restartContainer?: string;
+            /**
+             * @description Feature to restart. Empty means the one that the rule looks at
+             * @enum {string}
+             */
+            restartModule?: "platform" | "ips" | "antivirus" | "dns-filter" | "ai-gateway";
+            /** @description Actions to run */
+            run?: string[];
+            /** @description How often to try before giving up. Empty means 3 */
+            attempts?: number;
+            /** @description Time for a repair to help before the next attempt. It doubles with each one, up to an hour. Empty means 60 */
+            waitSeconds?: number;
+            /**
+             * @description What to do when no attempt helped. Empty means nothing
+             * @enum {string}
+             */
+            atLast?: "nothing" | "restart-firewall";
+            /** @description Time ranges in which the rule may repair, such as a maintenance window. Outside those it still looks, and waits with the repair. Empty means always */
+            during?: string[];
+        };
+        WatchdogStatus: {
+            hang: components["schemas"]["HangStatus"];
+            /** @description How often rules restarted the firewall in the last 24 hours */
+            restarts: number;
+            rules: components["schemas"]["WatchdogRuleStatus"][];
+        };
+        HangStatus: {
+            /**
+             * @description Paused after several restarts in a short time, or while an update proves itself
+             * @enum {string}
+             */
+            state: "off" | "starting" | "active" | "paused" | "fault";
+            /** @description Why it is paused or does not work */
+            message?: string;
+            /** @description Name of the watchdog, such as SP5100 TCO timer */
+            device?: string;
+            /** @description False for a watchdog in software, which cannot help when Linux itself stops */
+            hardware?: boolean;
+            /**
+             * Format: date-time
+             * @description When the firewall last started again after it hung or lost power
+             */
+            lastRestart?: string;
+            /** @description What was wrong before that start */
+            lastReason?: string;
+        };
+        WatchdogRuleStatus: {
+            name: string;
+            /**
+             * @description Waiting until the first result, failing until it counts or while its time ranges do not let it repair, repairing while it tries, gave-up after the last attempt until it works again. Elsewhere means that the other member of a cluster looks
+             * @enum {string}
+             */
+            state: "elsewhere" | "waiting" | "good" | "failing" | "repairing" | "gave-up";
+            /**
+             * Format: date-time
+             * @description When the state last changed
+             */
+            since?: string;
+            /** @description Why the last test failed */
+            error?: string;
+            /** @description Attempts since it last worked for ten minutes */
+            attempts: number;
+            /**
+             * Format: date-time
+             * @description When the next attempt is due, or when the next time range for it begins
+             */
+            next?: string;
+            /** @description What it did last */
+            lastAction?: string;
+            /** Format: date-time */
+            lastActionAt?: string;
+            /** @description Why that did not work */
+            lastActionError?: string;
+        };
         MonitorStatus: {
             name: string;
             up: boolean;
@@ -9448,7 +9596,8 @@ export interface components {
          *     a configuration that could not be applied, service is a service that stopped, commit is a new
          *     configuration, sign-in is repeated failed sign-ins, storage is a disk that
          *     fills up or a mirrored drive that fails, hardware is heat, a fan, a drive, memory or a network card
-         *     that needs attention, monitor is a monitor that goes down or comes back, schedule is an alert sent by a schedule,
+         *     that needs attention, monitor is a monitor that goes down or comes back, watchdog is a
+         *     rule of the watchdog that repairs something, gives up or restarts the firewall, schedule is an alert sent by a schedule,
          *     power is a power cut and other news of the UPS, time is a clock without a source or a receiver that fails, mobile is a mobile connection that takes over,
          *     threat is a device inside that tries to reach a dangerous address, malware is a file with malware that a device downloads, attack is one that intrusion
          *     prevention found in what a device inside sends or could not stop from outside, or a connection
@@ -9464,7 +9613,7 @@ export interface components {
          *     detection reports them, line is an internet line that does not work or is slower than promised
          * @enum {string}
          */
-        AlertKind: "link" | "fault" | "service" | "commit" | "sign-in" | "storage" | "hardware" | "monitor" | "schedule" | "power" | "time" | "mobile" | "threat" | "malware" | "attack" | "behaviour" | "quarantine" | "update" | "access" | "module" | "container" | "certificate" | "signatures" | "sdwan" | "cluster" | "firewall" | "shared-configuration" | "assistant" | "ssh-host-key" | "backup" | "device" | "line";
+        AlertKind: "link" | "fault" | "service" | "commit" | "sign-in" | "storage" | "hardware" | "monitor" | "watchdog" | "schedule" | "power" | "time" | "mobile" | "threat" | "malware" | "attack" | "behaviour" | "quarantine" | "update" | "access" | "module" | "container" | "certificate" | "signatures" | "sdwan" | "cluster" | "firewall" | "shared-configuration" | "assistant" | "ssh-host-key" | "backup" | "device" | "line";
         AlertTarget: {
             uuid?: components["schemas"]["Uuid"];
             name: components["schemas"]["Name"];
@@ -12062,6 +12211,27 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["AccelerationStatus"];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    getWatchdogStatus: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The watchdog for the whole firewall, and its rules */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WatchdogStatus"];
                 };
             };
             default: components["responses"]["Error"];

@@ -282,6 +282,10 @@ Look at the page in both themes and at 390 pixels wide.
   `test/security/units.sh` checks them. `test/security/attack.py` attacks a running test
   firewall, so add new kinds of attacks there. The workflow Security looks for known weaknesses.
 
+- The watchdog: `test/watchdog/hang.sh` hangs a virtual machine, `interface.sh` takes real
+  interfaces down and up, and `container.sh` restarts a pod in a real K3s. Run them when you
+  change what restarts something.
+
 `make test` must pass. `test/e2e/vm.sh --only basic,<name>` runs traffic tests in
 a virtual machine when your own kernel lacks something. Do not skip a failing
 test.

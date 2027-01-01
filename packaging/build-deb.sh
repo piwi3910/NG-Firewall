@@ -8,7 +8,7 @@ cd "$(dirname "$0")/.."
 root=$(mktemp -d)
 trap 'rm -rf "$root"' EXIT
 chmod 755 "$root"
-for cmd in ngfwd ngfw ngfw-bastion ngfw-apps ngfw-update ngfw-login; do
+for cmd in ngfwd ngfw ngfw-bastion ngfw-apps ngfw-update ngfw-login ngfw-watchdog; do
 	case $cmd in
 	ngfwd) dir=usr/sbin ;;
 	ngfw) dir=usr/bin ;;

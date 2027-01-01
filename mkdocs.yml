@@ -100,6 +100,7 @@ nav:
   - Operation:
       - Reports: reports.md
       - Monitoring: monitoring.md
+      - Watchdog: watchdog.md
       - Internet lines: internet-lines.md
       - Hardware: hardware.md
       - Notifications: notifications.md

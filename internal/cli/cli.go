@@ -473,6 +473,8 @@ func (c *CLI) show(ctx context.Context, ws []string) error {
 		return c.showSdwan(ctx)
 	case "telemetry":
 		return c.telemetry(ctx)
+	case "watchdog":
+		return c.showWatchdog(ctx)
 	case "monitors":
 		var s []api.MonitorStatus
 		r, err := c.Client.GetMonitorStatus(ctx)
