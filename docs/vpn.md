@@ -73,24 +73,107 @@ A tunnel is an interface. Put it in a zone, and policies decide what may pass.
   `set user anna expires 2027-01-31T18:00:00Z`. Within seconds after it they are
   refused everywhere, as if turned off. They stay in the configuration, so a
   later end lets them in again.
-- IPsec devices must trust the certificate of the firewall:
-  `show vpn-certificate`, or the button on the VPN page. They need nothing when you
-  choose a [certificate](certificates.md) that they trust already, such as with
-  `set interface ike0 ipsec certificate vpn`. It must have the server name, and an RSA key
-  for Windows. Windows only offers old
-  algorithms by itself. Set strong ones with `Set-VpnConnectionIPsecConfiguration`.
-- IPsec protects against quantum computers when the other side can. See below.
-- `set interface ts0 type tailscale mode none` joins a Tailscale network, or one
-  with a coordination server of your own such as Headscale. Without an auth key,
-  `show vpn` and the VPN page show where to sign in. Its traffic passes the
-  policies of the firewall as well as the rules of that network. It is slower
-  than the other two, because it does not run in the kernel.
-- `set interface cf0 type cloudflared` with a token publishes services through a
-  Cloudflare Tunnel. The program is treated like a machine of its own: its zone
-  needs access to DNS, a policy to the internet, and one to each service.
+- IPsec protects against quantum computers when the other side can. See [below](#protection-from-quantum-computers).
 - Networks behind a peer or site get a route by themselves, except 0.0.0.0/0. For
   a peer with that network, add static routes into the tunnel for what is there,
   or set `any-source` on it. Other senders count as forged.
+
+## Connect another firewall
+
+With WireGuard, each side needs the public key of the other:
+
+=== "Web interface"
+
+    **Remote access › VPN**: **Add firewall** at the tunnel. Enter the public key of the other firewall, the networks behind
+    it, and where to connect to. Do the same there with the key that this page shows.
+
+    ![Another firewall on a WireGuard tunnel](images/gui/vpn/vpn!add-firewall.png)
+
+=== "Command line"
+
+    ```
+    fw# set interface vpn0 wireguard peer branch public-key "BxQTChsiKTA3PkVMU1phaG92fYSLkpmgp661vMPK0dg=" network 10.20.0.0/16 endpoint branch.example.com:51820
+    fw# commit
+    fw# run show vpn
+    ```
+
+For IPsec, see the example [below](#protection-from-quantum-computers).
+
+## People with the VPN of their system
+
+Windows, macOS, iPhones and Android have an IPsec client built in, so nobody has to install an app:
+
+=== "Web interface"
+
+    1. **Remote access › VPN**: **Add tunnel** of the type **IPsec for people**, with the internet name of this firewall and a network for users.
+    2. **Add device** at the tunnel for each person, which shows the password once.
+    3. **Policies and objects › Policies**: allow what the zone may reach.
+
+    ![An IPsec tunnel for people](images/gui/vpn/vpn+ike0.png)
+
+=== "Command line"
+
+    ```
+    fw# set interface ike0 type ipsec mode none ipsec role users server-name vpn.example.com address-pool 10.9.0.0/24
+    fw# set zone vpn interface ike0
+    fw# vpn-client ike0 anna-laptop user anna
+    fw# commit
+    ```
+
+- Devices must trust the certificate of the firewall: `show vpn-certificate`, or the button on the VPN page. They need
+  nothing when you choose a [certificate](certificates.md) that they trust already, such as with
+  `set interface ike0 ipsec certificate vpn`. It must have the server name, and an RSA key for Windows.
+- Windows only offers old algorithms by itself. Set strong ones with `Set-VpnConnectionIPsecConfiguration`.
+
+## Tailscale
+
+The firewall can join a Tailscale network, or one with a coordination server of your own such as Headscale. This also
+works behind a provider that shares one address between customers:
+
+=== "Web interface"
+
+    1. **Remote access › VPN**: **Add tunnel** of the type **Tailscale**. Name the networks that the others may reach, and commit.
+    2. Without an auth key, **Sign in to Tailscale** shows at the tunnel. Click it and sign in.
+    3. Approve the networks on the admin page of Tailscale too.
+
+    ![Joining a Tailscale network](images/gui/vpn/vpn+ts0.png)
+
+=== "Command line"
+
+    ```
+    fw# set interface ts0 type tailscale mode none tailscale network 192.168.1.0/24
+    fw# set zone vpn interface ts0
+    fw# commit
+    fw# run show vpn
+    ```
+
+Its traffic passes the policies of the firewall as well as the rules of that network. It is slower than WireGuard and
+IPsec, because it does not run in the kernel.
+
+## Cloudflare Tunnel
+
+This publishes services through Cloudflare without an open port:
+
+=== "Web interface"
+
+    1. Make a tunnel in the dashboard of Cloudflare, and copy its token.
+    2. **Remote access › VPN**: **Add tunnel** of the type **Cloudflare Tunnel** with the token, a zone of its own and an unused network.
+    3. **Policies and objects › Policies**: allow the zone to reach the internet, and each service that you publish.
+
+    ![A Cloudflare Tunnel](images/gui/vpn/vpn+cf0.png)
+
+=== "Command line"
+
+    ```
+    fw# set interface cf0 type cloudflared mode static address 10.255.77.1/30 cloudflared token eyJhIjoiZXhhbXBsZSIsInQiOiJleGFtcGxlIiwicyI6ImV4YW1wbGUifQ==
+    fw# set zone cloudflare interface cf0 access dns
+    fw# set policy cloudflare-out from cloudflare to outside action allow
+    fw# set address nas value 192.168.1.10
+    fw# set policy cloudflare-nas from cloudflare to inside destination nas service https action allow
+    fw# commit
+    ```
+
+Its program is treated like a machine of its own, so the policies of its zone decide what it reaches.
 
 ## Protection from quantum computers
 

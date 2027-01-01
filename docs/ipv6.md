@@ -70,7 +70,7 @@ A configuration from before this setting has no `ipv6-mode`. It works as it did:
   `assigned` or `both`. Android cannot use assigned addresses.
 - **NAT** is not needed for IPv6. For a line without a prefix, `sender ipv6` in
   the [standard](policies.md#the-sender-that-others-see) to that zone shares the address of the firewall. A
-  `network-translation` with `inside` and `outside` translates a whole network one to one. Policies also send
+  [network translation](policies.md#swap-whole-networks) swaps a whole network one to one. Policies also send
   ports to servers with IPv6.
 - **NAT64 and DNS64** let devices without IPv4 reach IPv4 servers. Policies about
   IPv4 addresses, users and zones hold for them. Phones and computers that
@@ -106,7 +106,7 @@ A configuration from before this setting has no `ipv6-mode`. It works as it did:
     and one for 6rd, not in a VRF or a cluster. All traffic of `map-e` goes
     through the gateway of the provider, also to other customers. For `map-t` the
     provider must give a prefix, not only an address.
-- **DHCPv6 in another network**: `dhcp-relay` takes IPv6 addresses of servers too.
+- **DHCPv6 in another network**: a [DHCP relay](home-network.md#a-dhcp-server-somewhere-else) takes IPv6 addresses of servers too.
   Prefixes for routers behind it are not passed on.
 - **Television over IPv6**: `set igmp-proxy ipv6 true` passes on what receivers
   ask for.

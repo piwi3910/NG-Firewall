@@ -3,8 +3,8 @@
 This takes about ten minutes on an ordinary PC. The installer needs no internet.
 
 !!! warning "Early version"
-    So far Kuvryn Guard was installed and tested on virtual machines only, not on real
-    hardware. Keep the router you have now at hand, so you can put it back.
+    Kuvryn Guard is tested on virtual machines. On real hardware it is new, and few machines
+    have been tried. Keep the router you have now at hand, so you can put it back.
 
 ## What you need
 
@@ -20,7 +20,11 @@ A Raspberry Pi and similar boards use a [disk image](boards.md) instead.
 ## 1. Get the ISO
 
 [Releases](https://github.com/piwi3910/NG-Firewall/releases) have the ISO for `amd64`
-(Intel and AMD) and `arm64`. While there is no release yet, take a build:
+(Intel and AMD) and `arm64`. Not every release has one: take the newest that does, which the files under
+**Assets** show. After the installation, [update](updates.md) to the newest version. ISOs up to 0.2.12 are called
+`ng-firewall-…`, the earlier name.
+
+For something newer than that, take a build:
 
 1. Sign in to GitHub and open the
    [builds of main](https://github.com/piwi3910/NG-Firewall/actions/workflows/build.yml?query=branch%3Amain).
@@ -42,7 +46,7 @@ The page shows the SHA-256 of the file under Digest. Compare it with `sha256sum 
 Use balenaEtcher, Raspberry Pi Imager or Rufus (in Rufus choose "DD image"), or on Linux:
 
 ```
-sudo dd if=kuvryn-guard-0.1.0-amd64.iso of=/dev/sdX bs=4M conv=fsync status=progress
+sudo dd if=kuvryn-guard-VERSION-amd64.iso of=/dev/sdX bs=4M conv=fsync status=progress
 ```
 
 `/dev/sdX` is the stick, which `lsblk` shows. `dd` overwrites whatever you name there. On a Mac
@@ -50,7 +54,7 @@ sudo dd if=kuvryn-guard-0.1.0-amd64.iso of=/dev/sdX bs=4M conv=fsync status=prog
 
 ```
 diskutil unmountDisk /dev/diskN
-sudo dd if=kuvryn-guard-0.1.0-amd64.iso of=/dev/rdiskN bs=4m
+sudo dd if=kuvryn-guard-VERSION-amd64.iso of=/dev/rdiskN bs=4m
 ```
 
 A Mac then says that it can't read the disk. Choose **Eject**.

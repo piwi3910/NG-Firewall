@@ -330,6 +330,8 @@ feature. A new page goes into `nav` in `mkdocs.yml`, and a new feature into the 
   section into a real `ngfwd` and takes it, so pictures are never out of date and not in
   the repository. `cmd/ngfw-docs/screenshots.mjs` explains the names, and
   `example-status.mjs` has what a firewall in use would show.
+- Write where a page is as in the menu, such as `**Network › DHCP**`. `make test` checks that it is there, so
+  whoever moves or renames a page finds the texts to change.
 - Use documentation addresses, such as 192.0.2.1, 198.51.100.1, 203.0.113.1,
   2001:db8:: and example.com.
 

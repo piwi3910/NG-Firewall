@@ -39,10 +39,19 @@ See [Changing the configuration](configuration.md).
 - **The provider uses a VLAN**, as many fiber lines do: make the VLAN first, on the
   internet port and without an address. Then use it for PPPoE in place of the port.
 
-    ```
-    fw# set interface wan35 type vlan parent eth0 vlan-id 35 mode none
-    fw# set interface dsl parent wan35
-    ```
+    === "Web interface"
+
+        **Network › Interfaces**: **Add interface** with the type **VLAN** on the internet port, with **None** as the address.
+        Then edit the PPPoE interface and choose the VLAN under **On interface**.
+
+        ![The VLAN of the provider](images/gui/home-network/interfaces+wan35.png)
+
+    === "Command line"
+
+        ```
+        fw# set interface wan35 type vlan parent eth0 vlan-id 35 mode none
+        fw# set interface dsl parent wan35
+        ```
 
 - `request-prefix` asks for IPv6 for your networks. 56 is usual, some providers give 48 or 64.
   Leave it out, and `prefix-from` too, when the provider has no IPv6.
@@ -196,6 +205,27 @@ between its ports.
 Devices that got an address by DHCP and tell their name are known in DNS under that name already.
 `show leases` lists them. Further DHCP options go under `option`, such as `option 66` for telephones.
 
+### A DHCP server somewhere else
+
+When a server in another network gives out the addresses, such as one of Windows, the firewall can pass the
+requests on to it instead of answering them:
+
+=== "Web interface"
+
+    1. **Network › DHCP**: delete the server of that interface.
+    2. Under **Relay** on the same page, **Add relay** with the interface of the devices and the address of the server.
+
+    ![Requests go to another server](images/gui/home-network/dhcp+guest--relay.png)
+
+=== "Command line"
+
+    ```
+    fw# delete dhcp guest
+    fw# set dhcp-relay guest server 192.168.1.10
+    ```
+
+The server needs a range for the network of these devices. An IPv6 address is taken as a DHCPv6 server.
+
 ## DNS
 
 The firewall answers DNS for zones with `dns` access, and asks 9.9.9.9 and 1.1.1.1 unless you change
@@ -225,9 +255,17 @@ domain, such as the one of a company behind a VPN. Blocking advertising and malw
 `dns host` answers names of your own, with an IPv6 address as well if you like. `*.` in front stands for
 every name below a domain, for example when a proxy at home serves them all:
 
-```
-fw# set dns host *.home.example.com address 192.168.1.20
-```
+=== "Web interface"
+
+    **DNS and web filtering › DNS servers**, part **Own names**.
+
+    ![A name for everything below a domain](images/gui/home-network/dns~own-names.png)
+
+=== "Command line"
+
+    ```
+    fw# set dns host *.home.example.com address 192.168.1.20
+    ```
 
 ### DNS for the firewall itself
 

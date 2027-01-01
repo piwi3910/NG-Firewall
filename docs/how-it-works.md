@@ -41,8 +41,8 @@ versions all follow the API specification, so they cannot drift apart.
 
 - **On Debian itself:** the kernel with nftables and its flow table, systemd-networkd, FRRouting,
   strongSwan, WireGuard, dnsmasq, HAProxy and our own programs.
-- **In containers**, only when used: intrusion prevention, DNS filtering, the AI gateway and your own programs. See
-  [Modules](modules.md).
+- **In containers**, only when used: intrusion prevention, malware scanning, DNS filtering, the AI gateway, your own
+  programs and virtual machines. See [Modules](modules.md).
 
 Packets go through one nftables table, `inet ngfw`. Policies decide there about the first packets of a
 connection, together with the classifier for apps, the inspection and the decrypting proxy when a policy

@@ -401,6 +401,15 @@ export const status = {
       { name: "sdb", size: 256060514304, model: "Example SSD 256GB", serial: "EX256-0002", state: "free" },
     ],
   },
+  "/audit": [
+    { time: ago(4), user: "admin", address: "192.168.1.20", action: "Make the draft the running configuration", detail: "Guest network", ok: true },
+    { time: ago(9), user: "admin", address: "192.168.1.20", action: "Replace the draft", ok: true },
+    { time: ago(12), user: "admin", address: "192.168.1.20", action: "Sign in", ok: true },
+    { time: ago(95), user: "k8s", token: "operator", address: "192.168.1.10", action: "Add or remove entries of a dynamic object", detail: "k8s-web", ok: true },
+    { time: ago(310), user: "ann", address: "192.168.1.44", action: "Make the draft the running configuration", ok: false },
+    { time: ago(312), user: "ann", address: "192.168.1.44", action: "Sign in", ok: true },
+    { time: ago(1490), user: "admin", action: "Sign in", ok: true },
+  ],
   "/status/alerts": () => [
     { time: ago(35), event: "link", message: "eth2 has no link" },
     { time: ago(2 * day), event: "commit", message: "admin committed version 12" },
