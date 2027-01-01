@@ -4,6 +4,7 @@ import (
 	"context"
 	"crypto/sha256"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
 	"net"
@@ -96,9 +97,20 @@ func (p *proxy) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		b, _ := io.ReadAll(r.Body)
 		d := fmt.Sprintf("%x", sha256.Sum256(b))
 		p.digest = &d
+	case "GET /healthz", "POST /admin/prices/sync":
+	case "GET /admin/timeseries":
+		_, _ = io.WriteString(w, `[{"at":"2027-01-01T08:00:00Z","requests":6,"upstream_errors":1,"refused_budget":2,"unpriced_requests":6,"prompt_tokens":10,"completion_tokens":5,"cost_micros":1000000,"p50_ms":120},
+			{"at":"2027-01-01T08:15:00Z","requests":4,"cost_micros":500000,"p50_ms":null}]`)
+	case "GET /admin/usage":
+		_, _ = io.WriteString(w, `[{"key":"kim","requests":5,"prompt_tokens":10,"completion_tokens":5,"cost_micros":1500000},{"key":null,"requests":2}]`)
+	case "GET /admin/budgets":
+		_, _ = io.WriteString(w, `[{"principal":"children","cost_total_micros":2000000,"cost_used_micros":500000,"window_start":"2027-01-01T00:00:00Z"}]`)
+	case "GET /admin/providers":
+		_, _ = io.WriteString(w, `[{"id":"1","name":"home"}]`)
+	case "GET /admin/providers/1/available-models":
+		_, _ = io.WriteString(w, `{"models":[{"upstream_model":"org/small"},{"upstream_model":"org/large"}]}`)
 	default:
-		w.Header().Set("Set-Cookie", "a=b")
-		w.Header().Set("Content-Security-Policy", "frame-ancestors 'none'")
+		w.WriteHeader(404)
 	}
 }
 
@@ -144,26 +156,27 @@ func TestManager(t *testing.T) {
 		t.Error("it did not get its settings again")
 	}
 
-	show := func(method, path string) *httptest.ResponseRecorder {
-		w := httptest.NewRecorder()
-		r := httptest.NewRequest(method, path, nil)
-		r.Header.Set("Cookie", "__Host-ngfw=secret")
-		r.Header.Set("Authorization", "Bearer secret")
-		m.Screens(w, r, "kim")
-		return w
+	u2, err := m.Usage(context.Background(), api.HistoryRangeDay)
+	if err != nil {
+		t.Fatal(err)
 	}
-	w := show("GET", "/ai-gateway/?embed=usage")
-	if w.Code != 200 || p.path != "/?embed=usage" || p.seen.Get("Cookie")+p.seen.Get("Authorization") != "" || p.seen.Get(front.AdminHeader) == "" {
-		t.Error(w.Code, p.path, p.seen)
+	if p.seen.Get(front.AdminHeader) == "" {
+		t.Error("it does not say who it is")
 	}
-	if w.Header().Get("Set-Cookie") != "" || !strings.Contains(w.Header().Get("Content-Security-Policy"), "frame-ancestors 'self'") {
-		t.Error(w.Header())
+	if u2.Total.Requests != 7 || u2.TotalRefused != 2 || u2.TotalFailed != 1 || u2.Unpriced != 3 || u2.Total.Dollars != 1.5 || u2.StepSeconds != 900 || len(u2.Requests) != 2 {
+		t.Errorf("%+v", u2)
 	}
-	if w := show("PUT", "/ai-gateway/admin/settings"); w.Code != 403 {
-		t.Error("the screens can change something:", w.Code)
+	if len(u2.People) != 2 || u2.People[0].Key != "kim" || u2.People[1].Key != "" || u2.Budgets[0].Profile != "children" || *u2.Budgets[0].Dollars != 2 || u2.Budgets[0].DollarsUsed != 0.5 {
+		t.Errorf("%+v", u2)
 	}
-	if w := show("GET", "/ai-gateway/a/../b"); w.Code != 400 {
-		t.Error(w.Code)
+	if l, err := m.Models(context.Background(), "home"); err != nil || strings.Join(l, " ") != "org/large org/small" {
+		t.Error(l, err)
+	}
+	if _, err := m.Models(context.Background(), "nobody"); !errors.Is(err, ErrUnknown) {
+		t.Error(err)
+	}
+	if _, err := New(filepath.Join(dir, "other"), "").Usage(context.Background(), api.HistoryRangeDay); !errors.Is(err, ErrOff) {
+		t.Error(err)
 	}
 
 	p.refuse, p.digest = true, nil
@@ -177,7 +190,7 @@ func TestManager(t *testing.T) {
 	if s := m.Status(); s.Enabled || s.Working || s.Error != nil {
 		t.Error(s)
 	}
-	if w := show("GET", "/ai-gateway/"); w.Code != 404 {
-		t.Error("it shows screens while it is off")
+	if _, err := m.Usage(context.Background(), api.HistoryRangeDay); !errors.Is(err, ErrOff) {
+		t.Error("it shows usage while it is off:", err)
 	}
 }

@@ -85,6 +85,17 @@ var operational = []command{
 		leaf("antivirus", "What the malware scanner does and found"),
 		leaf("ips", "Engines and signatures of intrusion prevention"),
 		leaf("ai-gateway", "Whether programs can use the AI gateway, and what is wrong if not"),
+		{word: "ai-usage", help: "What the AI gateway was used for, by whom and what it cost", next: []command{
+			leaf("hour", "The last hour"), leaf("day", "The last day, also without a word"), leaf("week", "The last week"), leaf("month", "The last month"),
+		}},
+		{word: "dns-activity", help: "How many names devices asked for, and what was blocked", next: []command{
+			leaf("hour", "The last hour, also without a word"), leaf("day", "The last day"), leaf("week", "The last week"),
+		}},
+		{word: "dns-questions", help: "The newest names that devices asked for, and what the filter did", args: func(*CLI, []string) []Option {
+			return []Option{{"blocked", "Only what was blocked"}, {"<text>", "Only names with this in them, or questions of this address"}}
+		}},
+		leaf("dns-lists", "Lists of the DNS filter, and how their download went"),
+		leaf("dns-zones", "Zones that the DNS filter answers for, and what a registrar needs to know"),
 		leaf("dns-finds", "Devices that hide data in DNS or try random names"),
 		leaf("dns-filter", "Whether names are filtered, and what is wrong if not"),
 		leaf("decryption", "What is decrypted for inspection, and what refuses it"),

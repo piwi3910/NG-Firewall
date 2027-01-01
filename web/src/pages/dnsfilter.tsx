@@ -1,8 +1,8 @@
-import { useQuery } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Bug, Check as CheckIcon, Clapperboard, Dices, Fish, Gamepad2, HeartHandshake, type LucideIcon, Megaphone, MessagesSquare, Newspaper, Pickaxe, Pill, RefreshCw, Sprout, Trash2, VenetianMask } from "lucide-react";
-import { useContext, useState } from "react";
+import { useContext, useEffect, useState } from "react";
 import { Link } from "react-router";
-import { client, type Config, samePath, take, useAction, useDraft, useEdit, useRights } from "../api";
+import { client, type Config, samePath, take, useAction, useDraft, useEdit, useRights, useStatus } from "../api";
 import { CollectionPage, Words } from "../collection";
 import { Feature, turn } from "../feature";
 import type { Field, Item } from "../form";
@@ -449,8 +449,26 @@ function OwnLists() {
   );
 }
 
+// The screens of Nexora that open in their own tab. The firewall itself does
+// what the others are for, such as its users.
+const screens = "dashboard,query-log,resolution,filtering,filter-categories,policies,rpz,rewrites,dnssec,zones,catalog-zones,access-control,settings,audit,help";
+
 export function DnsFiltering() {
   const draft = useDraft();
+  const cache = useQueryClient();
+  const version = useStatus().data?.version.version;
+  useEffect(() => {
+    try {
+      localStorage.setItem("nexora-screens", screens);
+    } catch {
+      // It shows all its screens then.
+    }
+  }, []);
+  // A change in the screens of Nexora is a new version of the configuration.
+  useEffect(() => {
+    void cache.invalidateQueries({ queryKey: ["draft"] });
+    void cache.invalidateQueries({ queryKey: ["history"] });
+  }, [cache, version]);
   const s = useFilter().data;
   const asked = useContext(Making);
   if (asked?.kind) return <OwnLists />;
