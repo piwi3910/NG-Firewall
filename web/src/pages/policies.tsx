@@ -221,7 +221,7 @@ function Then({ p, config, servers }: { p: Policy; config: Config; servers?: { u
           only company accounts
         </Chip>
       )}
-      {p.bandwidth && <Chip to={openAt("/shaping", "bandwidths", p.bandwidth)} state={state}>bandwidth {p.bandwidth}</Chip>}
+      {p.bandwidth && <Chip to={openAt("/shaping", "bandwidths", p.bandwidth)} state={state}>bandwidth {p.bandwidth}{p.bandwidthFor === "receiver" && " of the receiver"}</Chip>}
       {p.wayOut && (p.wayOut.lines?.length || p.wayOut.site ? <Chip to="/sdwan" state={state}>{wayWords(p.wayOut)}</Chip> : <Tag>{wayWords(p.wayOut)}</Tag>)}
       {p.sender && <Tag>{senderWords(p.sender)}</Tag>}
       {p.guard && (p.guard.then === "block" ? <Chip to="/blocked" state={state} tone="good" title="Show who is blocked">{guardWords(p.guard)}</Chip> : <Tag>{guardWords(p.guard)}</Tag>)}

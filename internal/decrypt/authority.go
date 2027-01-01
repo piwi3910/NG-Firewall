@@ -96,17 +96,29 @@ func Fingerprint(c *x509.Certificate) string {
 
 // issuer makes certificates that look like those of the servers.
 type issuer struct {
-	ca  *x509.Certificate
-	key crypto.Signer
-	own *ecdsa.PrivateKey // of all the certificates it makes
+	ca    *x509.Certificate
+	key   crypto.Signer
+	chain [][]byte          // of ca and its own issuers
+	from  []byte            // the authority in PEM format
+	own   *ecdsa.PrivateKey // of all the certificates it makes
 
 	mu   sync.Mutex
 	made map[[32]byte]*tls.Certificate
 }
 
-func newIssuer(ca *x509.Certificate, key crypto.Signer) (*issuer, error) {
-	own, err := ecdsa.GenerateKey(elliptic.P256(), rand.Reader)
-	return &issuer{ca: ca, key: key, own: own, made: map[[32]byte]*tls.Certificate{}}, err
+func newIssuer(authority []byte) (*issuer, error) {
+	ca, key, err := ParseAuthority(authority)
+	if err != nil {
+		return nil, err
+	}
+	i := &issuer{ca: ca, key: key, from: authority, made: map[[32]byte]*tls.Certificate{}}
+	for p, rest := pem.Decode(authority); p != nil; p, rest = pem.Decode(rest) {
+		if p.Type == "CERTIFICATE" {
+			i.chain = append(i.chain, p.Bytes)
+		}
+	}
+	i.own, err = ecdsa.GenerateKey(elliptic.P256(), rand.Reader)
+	return i, err
 }
 
 // certificate returns a certificate with the names of real. The client checks
@@ -145,7 +157,7 @@ func (i *issuer) certificate(real *x509.Certificate) (*tls.Certificate, error) {
 	if err != nil {
 		return nil, err
 	}
-	c = &tls.Certificate{Certificate: [][]byte{der, i.ca.Raw}, PrivateKey: i.own, Leaf: leaf}
+	c = &tls.Certificate{Certificate: append([][]byte{der}, i.chain...), PrivateKey: i.own, Leaf: leaf}
 	i.mu.Lock()
 	defer i.mu.Unlock()
 	if len(i.made) >= maxMinted {

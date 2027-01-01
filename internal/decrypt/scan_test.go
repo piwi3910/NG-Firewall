@@ -103,7 +103,7 @@ func TestScansAndFiltersWebsites(t *testing.T) {
 		{1, "GET / HTTP/1.1\r\nHost: www.site.test\r\n\r\n", "", false},
 		{2, "GET / HTTP/1.0\r\n\r\n", "", true}, // names none, and only some are allowed
 	} {
-		w.proxy.marks = func(netip.AddrPort, netip.AddrPort) (ctmark.Marks, error) {
+		w.proxy.answers = func(netip.AddrPort, netip.AddrPort) (ctmark.Marks, error) {
 			return ctmark.Marks{Labels: []byte{x.label}}, nil
 		}
 		c, err := net.Dial("tcp", w.address)

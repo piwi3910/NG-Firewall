@@ -14,7 +14,7 @@ generate:
 	cd operator && go mod tidy && go tool controller-gen object crd paths=./v1alpha1 output:object:dir=v1alpha1 output:crd:stdout | sed 1d > deploy/crd.yaml
 
 web:
-	cd web && npm ci && npm run build
+	cd web && npm ci && npm test && npm run build
 
 test:
 	go vet ./...
@@ -24,7 +24,7 @@ test:
 
 # Checks real traffic between network namespaces. Needs root.
 e2e:
-	CGO_ENABLED=0 go build -o build/ ./cmd/ngfwd ./cmd/ngfw-apps ./cmd/ngfw-bastion ./cmd/ngfw-decrypt ./cmd/ngfw-accelerate ./cmd/ngfw-webfirewall ./cmd/ngfw-ai-gateway ./cmd/ngfw-wifi
+	CGO_ENABLED=0 go build -o build/ ./cmd/ngfwd ./cmd/ngfw-apps ./cmd/ngfw-bastion ./cmd/ngfw-decrypt ./cmd/ngfw-accelerate ./cmd/ngfw-forward ./cmd/ngfw-webfirewall ./cmd/ngfw-ai-gateway ./cmd/ngfw-wifi
 	gcc -O2 -Wall -Werror -shared -fPIC -o build/large-packets.so packaging/modules/large-packets.c
 	packaging/build-mlkem.sh build/ngfw-mlkem.so
 	CGO_ENABLED=0 go build -C tailscale -o ../build/ tailscale.com/cmd/tailscaled ./testcontrol

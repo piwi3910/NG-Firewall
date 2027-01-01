@@ -742,6 +742,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/status/watchdog": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** What the watchdog sees and what it did */
+        get: operations["getWatchdogStatus"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/status/monitors": {
         parameters: {
             query?: never;
@@ -883,6 +900,118 @@ export interface paths {
          *     The answer comes at once, the request goes on in the background.
          */
         post: operations["renewCertificate"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/certificates/{name}/revoke": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Tell the ACME authority that a certificate must not be trusted any more
+         * @description For when somebody else may have its private key. The firewall then requests a new one with a new
+         *     key. This cannot be undone.
+         */
+        post: operations["revokeCertificate"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/certificates/{name}/request": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Signing request for the authority of your company
+         * @description For a certificate in the draft with the challenge request. Enter the answer as its chain.
+         */
+        get: operations["getSigningRequest"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/certificates/made": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Certificates that the firewall made for its own services, because none was chosen */
+        get: operations["getMadeCertificates"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/certificates/read": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Read a certificate and its key from a file
+         * @description For files with a password, as Windows makes them. Nothing is stored.
+         */
+        post: operations["readCertificateFile"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/authorities": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Own authorities in the draft */
+        get: operations["getAuthorities"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/authorities/{name}/{format}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The certificate of an own authority, as a file for a device that has to trust it */
+        get: operations["downloadAuthority"];
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -3433,6 +3562,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/status/proxy": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Who uses the proxy for web, FTP and SOCKS */
+        get: operations["getProxyStatus"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/status/decryption/learned": {
         parameters: {
             query?: never;
@@ -5960,8 +6106,47 @@ export interface components {
             next?: string;
             /** @description You brought it yourself, so the firewall cannot renew it */
             uploaded?: boolean;
+            /** @description Settings that use it, such as `interfaces vpn certificate` */
+            usedIn?: string[];
             /** @description Why the last request failed */
             error?: string;
+        };
+        /** @description An authority of this firewall itself */
+        AuthorityStatus: {
+            name: string;
+            /** @description The name that devices show */
+            subject: string;
+            /** @description SHA-256 fingerprint */
+            fingerprint: string;
+            /** @description Who signed it, if that is another authority */
+            issuer?: string;
+            /** Format: date-time */
+            expires: string;
+        };
+        /** @description A certificate that the firewall made for a service, because none was chosen */
+        MadeCertificate: {
+            /** @enum {string} */
+            use: "web" | "vpn-authority" | "vpn" | "radius" | "inspection";
+            /** @description The main name in it */
+            name: string;
+            /** Format: date-time */
+            expires: string;
+        };
+        CertificateFile: {
+            /**
+             * Format: byte
+             * @description A .pfx or .p12 file, or one with PEM text
+             */
+            file: string;
+            /** Format: password */
+            password?: string;
+        };
+        CertificateParts: {
+            chain: string;
+            key: string;
+            names: string[];
+            /** Format: date-time */
+            expires: string;
         };
         /** @description A DNS provider that can prove domains, and what it needs */
         DnsProvider: {
@@ -6365,6 +6550,7 @@ export interface components {
             actions?: components["schemas"]["Action"][];
             /** @description Actions at set times */
             schedules?: components["schemas"]["Schedule"][];
+            watchdog?: components["schemas"]["Watchdog"];
             /** @description The address plan, network by network. A subnet inside another one belongs to it. Its name can stand for its addresses wherever an address object can. A central server gives its plan to all firewalls */
             subnets?: components["schemas"]["Subnet"][];
             /** @description Who gets which address in the subnets. The name can stand for the address wherever an address object can, and the DNS service of the firewall knows it */
@@ -6406,6 +6592,7 @@ export interface components {
             dnsFilter?: components["schemas"]["DnsFilter"];
             aiGateway?: components["schemas"]["AiGateway"];
             companyAccounts?: components["schemas"]["CompanyAccounts"];
+            proxy?: components["schemas"]["ProxyServer"];
             decryption?: components["schemas"]["Decryption"];
             guestAccess?: components["schemas"]["GuestAccess"];
             threatBlocking?: components["schemas"]["ThreatBlocking"];
@@ -6425,7 +6612,9 @@ export interface components {
             acme?: components["schemas"]["Acme"];
             /** @description Access to the DNS provider of your domains */
             dnsAccounts?: components["schemas"]["DnsAccount"][];
-            /** @description Certificates the firewall requests and renews */
+            /** @description More authorities that issue certificates, next to the one under acme */
+            authorities?: components["schemas"]["CertificateAuthority"][];
+            /** @description Certificates for the services of the firewall, and where they come from */
             certificates?: components["schemas"]["Certificate"][];
             /** @description Inside servers offered to other zones through the reverse proxy and load balancer */
             publishedServices?: components["schemas"]["PublishedService"][];
@@ -6768,6 +6957,81 @@ export interface components {
             onFailure: "allow" | "deny";
         };
         /**
+         * @description A proxy that devices are set to use, for web pages, FTP and everything that speaks SOCKS.
+         *     Connections through it meet the same policies as direct ones, with their web filters, apps,
+         *     inspection and users, as if the device had made them itself
+         */
+        ProxyServer: {
+            /** @description Run the proxy */
+            enabled?: boolean;
+            /** @description Zones whose devices may use the proxy. Never one where the internet comes in */
+            from?: string[];
+            /** @description Address objects that may use the proxy. Empty means every device in those zones */
+            sources?: string[];
+            /** @description What the proxy answers to. Http is for web pages, also encrypted ones. Empty means all three */
+            protocols?: components["schemas"]["ProxyProtocol"][];
+            /** @description Port for web browsers and programs. Empty means 3128 */
+            httpPort?: number;
+            /** @description Port for SOCKS, version 4 and 5. Empty means 1080 */
+            socksPort?: number;
+            /** @description Port for FTP programs. Empty means 2121 */
+            ftpPort?: number;
+            /** @description Ask for a name and password. Policies for users then know who uses the device */
+            signIn?: boolean;
+            /** @description Tell devices where the proxy is, with a script at /proxy.pac and with DHCP. Only devices that look for a proxy by themselves follow it */
+            announce?: boolean;
+            /** @description Tag for connections through the proxy, so that policies can tell them from direct ones */
+            tag?: string;
+            /** @description Sites that the proxy refuses to everybody. example.com includes every name below it, example.com/games only that part, and *\/ads/ a part of all sites. Parts only work without encryption */
+            blockSites?: string[];
+            /** @description Endings of files that the proxy does not fetch, such as exe. Works for FTP and for web pages without encryption */
+            blockFiles?: string[];
+            /** @description Let people only read files with FTP */
+            ftpReadOnly?: boolean;
+        };
+        /** @enum {string} */
+        ProxyProtocol: "http" | "socks" | "ftp";
+        ProxyServerStatus: {
+            /** @description The configuration asks for the proxy */
+            active: boolean;
+            /** @description The proxy answers */
+            running: boolean;
+            protocols: components["schemas"]["ProxyProtocolStatus"][];
+            /**
+             * Format: int64
+             * @description Requests that the settings of the proxy refused
+             */
+            refused: number;
+            /**
+             * Format: int64
+             * @description Servers that a policy refused or that did not answer
+             */
+            failed: number;
+            /** @description Devices that used the proxy in the last hour, the latest first */
+            clients: components["schemas"]["ProxyClient"][];
+        };
+        ProxyProtocolStatus: {
+            protocol: components["schemas"]["ProxyProtocol"];
+            port: number;
+            /** @description Connections from devices now */
+            open: number;
+            /**
+             * Format: int64
+             * @description Connections since the proxy started
+             */
+            total: number;
+        };
+        ProxyClient: {
+            address: string;
+            /** @description Who signed in there */
+            user?: string;
+            open: number;
+            /** Format: int64 */
+            total: number;
+            /** Format: date-time */
+            seen: string;
+        };
+        /**
          * @description Accounts that count as those of your company. Policies with company-accounts only let people
          *     sign in with these. A service without an entry here stays as it is
          */
@@ -6863,6 +7127,8 @@ export interface components {
             enabled?: boolean;
             /** @description Zones with the access points and switches. No policy is needed */
             from?: string[];
+            /** @description Certificate that devices see before they send a password. Empty means one that the firewall makes */
+            certificate?: string;
         };
         RadiusClient: {
             uuid?: components["schemas"]["Uuid"];
@@ -7393,6 +7659,8 @@ export interface components {
             remoteNetworks?: string[];
             /** @description Internet name of this firewall that users connect to */
             serverName?: string;
+            /** @description Certificate that users see. It must have the server name. Empty means one that the firewall makes, which devices only trust after they got the certificate of its authority */
+            certificate?: string;
             /** @description Network that users get an address from, such as 10.9.0.0/24 */
             addressPool?: string;
             /** @description IPv6 network that users get a second address from, a /64 such as fd00:9::/64 */
@@ -7633,6 +7901,11 @@ export interface components {
             webFilter?: string;
             /** @description Speed limit and priority for the connections that match. The first matching policy that has one decides. With the action continue it counts for whatever policy below allows them */
             bandwidth?: string;
+            /**
+             * @description Whose speed the bandwidth is. Sender: download is towards the side that opens the connection. Receiver: download is towards the side it goes to, and with share each, every address there has the speed for itself. Empty means sender
+             * @enum {string}
+             */
+            bandwidthFor?: "sender" | "receiver";
             tls?: components["schemas"]["PolicyTls"];
             /**
              * @description What happens to requests that programs send to known AI services. With gateway, they go through the AI gateway, with the key of the program. With gateway-only, all other AI services and websites are refused as well. Devices have to trust the certificate of this firewall. Empty means nothing special
@@ -8451,6 +8724,136 @@ export interface components {
             everyMinutes?: number;
             /** @description Actions to run */
             actions: string[];
+        };
+        /** @description Repairs by itself what stopped working */
+        Watchdog: {
+            /** @description Restart the firewall when it hangs, with the watchdog in its hardware if there is one */
+            restartOnHang?: boolean;
+            /** @description How long it may hang before it restarts. Empty means 60 */
+            hangSeconds?: number;
+            /** @description How often rules may restart the whole firewall within 24 hours. Empty means 2 */
+            restartsPerDay?: number;
+            /** @description What to look at, and what to do when it stops working */
+            rules?: components["schemas"]["WatchdogRule"][];
+        };
+        WatchdogRule: {
+            uuid?: components["schemas"]["Uuid"];
+            name: components["schemas"]["Name"];
+            /** @description Free text */
+            description?: string;
+            /** @description Do not use this rule */
+            disabled?: boolean;
+            /**
+             * @description What to look at. Ping, tcp, http and dns test a target. Monitor follows one of the monitors.
+             *     Container fails when a container does not run, or does not answer on its port. Module is the same for an
+             *     optional feature of the firewall
+             * @default ping
+             * @enum {string}
+             */
+            check: "ping" | "tcp" | "http" | "dns" | "monitor" | "container" | "module";
+            /** @description Host to reach for ping and tcp, URL for http, or name to look up for dns */
+            target?: string;
+            /** @description Port for tcp, or the port on which a container has to answer */
+            port?: number;
+            /** @description For a container with a port: ask for this page, such as /. An answer below 500 is good. Without it, a connection is enough, which a program that hangs may still accept */
+            path?: string;
+            /** @description Send the test out of this interface. Empty follows the routes */
+            interface?: string;
+            /** @description Monitor to follow */
+            monitor?: string;
+            /** @description Container to look at */
+            container?: string;
+            /**
+             * @description Feature to look at. Platform is Kubernetes, which the others and all containers run on
+             * @enum {string}
+             */
+            module?: "platform" | "ips" | "antivirus" | "dns-filter" | "ai-gateway";
+            /** @description Time between tests in seconds. Empty means 10 */
+            intervalSeconds?: number;
+            /** @description Tests in a row that must fail before something is done. Empty means 3 */
+            failures?: number;
+            /**
+             * @description What to do. Restart-interface takes it down and up again, and dials again where it dials. Run-actions runs actions of the list action
+             * @default restart-interface
+             * @enum {string}
+             */
+            action: "restart-interface" | "restart-container" | "restart-module" | "restart-firewall" | "run-actions";
+            /** @description Interface to restart */
+            restartInterface?: string;
+            /** @description Container to restart. Empty means the one that the rule looks at */
+            restartContainer?: string;
+            /**
+             * @description Feature to restart. Empty means the one that the rule looks at
+             * @enum {string}
+             */
+            restartModule?: "platform" | "ips" | "antivirus" | "dns-filter" | "ai-gateway";
+            /** @description Actions to run */
+            run?: string[];
+            /** @description How often to try before giving up. Empty means 3 */
+            attempts?: number;
+            /** @description Time for a repair to help before the next attempt. It doubles with each one, up to an hour. Empty means 60 */
+            waitSeconds?: number;
+            /**
+             * @description What to do when no attempt helped. Empty means nothing
+             * @enum {string}
+             */
+            atLast?: "nothing" | "restart-firewall";
+            /** @description Time ranges in which the rule may repair, such as a maintenance window. Outside those it still looks, and waits with the repair. Empty means always */
+            during?: string[];
+        };
+        WatchdogStatus: {
+            hang: components["schemas"]["HangStatus"];
+            /** @description How often rules restarted the firewall in the last 24 hours */
+            restarts: number;
+            rules: components["schemas"]["WatchdogRuleStatus"][];
+        };
+        HangStatus: {
+            /**
+             * @description Paused after several restarts in a short time, or while an update proves itself
+             * @enum {string}
+             */
+            state: "off" | "starting" | "active" | "paused" | "fault";
+            /** @description Why it is paused or does not work */
+            message?: string;
+            /** @description Name of the watchdog, such as SP5100 TCO timer */
+            device?: string;
+            /** @description False for a watchdog in software, which cannot help when Linux itself stops */
+            hardware?: boolean;
+            /**
+             * Format: date-time
+             * @description When the firewall last started again after it hung or lost power
+             */
+            lastRestart?: string;
+            /** @description What was wrong before that start */
+            lastReason?: string;
+        };
+        WatchdogRuleStatus: {
+            name: string;
+            /**
+             * @description Waiting until the first result, failing until it counts or while its time ranges do not let it repair, repairing while it tries, gave-up after the last attempt until it works again. Elsewhere means that the other member of a cluster looks
+             * @enum {string}
+             */
+            state: "elsewhere" | "waiting" | "good" | "failing" | "repairing" | "gave-up";
+            /**
+             * Format: date-time
+             * @description When the state last changed
+             */
+            since?: string;
+            /** @description Why the last test failed */
+            error?: string;
+            /** @description Attempts since it last worked for ten minutes */
+            attempts: number;
+            /**
+             * Format: date-time
+             * @description When the next attempt is due, or when the next time range for it begins
+             */
+            next?: string;
+            /** @description What it did last */
+            lastAction?: string;
+            /** Format: date-time */
+            lastActionAt?: string;
+            /** @description Why that did not work */
+            lastActionError?: string;
         };
         MonitorStatus: {
             name: string;
@@ -9284,7 +9687,8 @@ export interface components {
          *     a configuration that could not be applied, service is a service that stopped, commit is a new
          *     configuration, sign-in is repeated failed sign-ins, storage is a disk that
          *     fills up or a mirrored drive that fails, hardware is heat, a fan, a drive, memory or a network card
-         *     that needs attention, monitor is a monitor that goes down or comes back, schedule is an alert sent by a schedule,
+         *     that needs attention, monitor is a monitor that goes down or comes back, watchdog is a
+         *     rule of the watchdog that repairs something, gives up or restarts the firewall, schedule is an alert sent by a schedule,
          *     power is a power cut and other news of the UPS, time is a clock without a source or a receiver that fails, mobile is a mobile connection that takes over,
          *     threat is a device inside that tries to reach a dangerous address, malware is a file with malware that a device downloads, attack is one that intrusion
          *     prevention found in what a device inside sends or could not stop from outside, or a connection
@@ -9300,7 +9704,7 @@ export interface components {
          *     detection reports them, line is an internet line that does not work or is slower than promised
          * @enum {string}
          */
-        AlertKind: "link" | "fault" | "service" | "commit" | "sign-in" | "storage" | "hardware" | "monitor" | "schedule" | "power" | "time" | "mobile" | "threat" | "malware" | "attack" | "behaviour" | "quarantine" | "update" | "access" | "module" | "container" | "certificate" | "signatures" | "sdwan" | "cluster" | "firewall" | "shared-configuration" | "assistant" | "ssh-host-key" | "backup" | "device" | "line";
+        AlertKind: "link" | "fault" | "service" | "commit" | "sign-in" | "storage" | "hardware" | "monitor" | "watchdog" | "schedule" | "power" | "time" | "mobile" | "threat" | "malware" | "attack" | "behaviour" | "quarantine" | "update" | "access" | "module" | "container" | "certificate" | "signatures" | "sdwan" | "cluster" | "firewall" | "shared-configuration" | "assistant" | "ssh-host-key" | "backup" | "device" | "line";
         AlertTarget: {
             uuid?: components["schemas"]["Uuid"];
             name: components["schemas"]["Name"];
@@ -9966,6 +10370,8 @@ export interface components {
         Decryption: {
             /** @description Do what the tls setting of the policies says. When off, encrypted connections stay closed */
             enabled?: boolean;
+            /** @description Own authority that signs for opened connections, such as one of your company that devices trust already. Empty means one that the firewall makes */
+            authority?: string;
             /** @description Sites that are never decrypted or checked. example.com includes every name below it */
             exceptHosts?: string[];
             /** @description Address objects whose traffic is never decrypted or checked, as sender or receiver. For devices that cannot trust the certificate of this firewall */
@@ -10463,7 +10869,7 @@ export interface components {
              */
             sizeGb: number;
         };
-        /** @description Account at the authority that issues certificates */
+        /** @description Account at the authority that issues certificates which name no other */
         Acme: {
             /** @description Address for messages about your certificates */
             email?: string;
@@ -10520,30 +10926,81 @@ export interface components {
              */
             secret?: string;
         };
+        CertificateAuthority: {
+            uuid?: components["schemas"]["Uuid"];
+            name: components["schemas"]["Name"];
+            /** @description Free text */
+            description?: string;
+            /**
+             * @description acme is a service that issues certificates by itself, such as Let's Encrypt or a server in your
+             *     company. own means that this firewall signs certificates itself, which devices trust after you
+             *     installed the certificate of this authority on them
+             * @default acme
+             * @enum {string}
+             */
+            type: "acme" | "own";
+            /** @description Acme - its address. Empty means Let's Encrypt */
+            directory?: string;
+            /** @description Acme - address for messages about your certificates */
+            email?: string;
+            /** @description Acme - you accept its terms */
+            acceptTerms?: boolean;
+            /** @description Acme - key ID that ZeroSSL, Google and some others give you for external account binding */
+            externalKeyId?: string;
+            /**
+             * Format: password
+             * @description Acme - the HMAC key that goes with the key ID. Reads return ********
+             */
+            externalKey?: string;
+            keyType?: components["schemas"]["KeyType"];
+            /** @description Own - its certificate and those of its issuers, as PEM text. Empty means that the firewall makes one */
+            chain?: string;
+            /**
+             * Format: password
+             * @description Own - the private key, as PEM text without a password. Empty means that the firewall makes one. Reads return ********
+             */
+            key?: string;
+        };
+        /**
+         * @description Kind of key. Empty means ec256, which is fast and works almost everywhere. Old devices, and Windows as a VPN client, need rsa2048
+         * @enum {string}
+         */
+        KeyType: "ec256" | "ec384" | "rsa2048" | "rsa4096";
         Certificate: {
             uuid?: components["schemas"]["Uuid"];
             name: components["schemas"]["Name"];
             /** @description Free text */
             description?: string;
-            /** @description Names in the certificate, such as www.example.com or *.example.com. Upload - leave this empty */
+            /** @description Names or IP addresses in the certificate, such as www.example.com or *.example.com. Upload - leave this empty */
             domains: string[];
             /**
-             * @description How you prove that the names are yours. For http, the authority connects to port 80 of this
-             *     firewall, for tls-alpn to port 443. For dns, the firewall adds a DNS record; a name with *
-             *     needs this. upload means that you bring a certificate yourself, and renew it yourself
+             * @description Where the certificate comes from. With http, tls-alpn and dns, an ACME authority such as Let's
+             *     Encrypt issues it after you proved that the names are yours. For http, it connects to port 80 of
+             *     this firewall, for tls-alpn to port 443. For dns, the firewall adds a DNS record; a name with *
+             *     needs this. upload means that you bring a certificate yourself, and renew it yourself.
+             *     own-authority lets an authority of this firewall sign it. request makes a signing request for
+             *     the authority of your company, whose answer you enter as chain. self-signed makes one that
+             *     nobody vouches for
              * @default http
              * @enum {string}
              */
-            challenge: "http" | "tls-alpn" | "dns" | "upload";
+            challenge: "http" | "tls-alpn" | "dns" | "upload" | "own-authority" | "request" | "self-signed";
+            /** @description Who issues it. Empty means the settings under acme, and not for upload, request and self-signed */
+            authority?: string;
             /** @description Http and tls-alpn - zone where the authority comes in, usually the internet */
             zone?: string;
             /** @description Dns - account to add the record with */
             dnsAccount?: string;
-            /** @description Upload - the certificate and those of its issuers, as PEM text */
+            keyType?: components["schemas"]["KeyType"];
+            /** @description Http, tls-alpn and dns - kind of certificate, if the authority offers several, such as shortlived at Let's Encrypt */
+            profile?: string;
+            /** @description Http, tls-alpn and dns - name of the root certificate to lead to, if the authority offers several */
+            preferredChain?: string;
+            /** @description Upload and request - the certificate and those of its issuers, as PEM text */
             chain?: string;
             /**
              * Format: password
-             * @description Upload - the private key, as PEM text without a password. Reads return ********
+             * @description Upload - the private key, as PEM text without a password. Request - made by the firewall. Reads return ********
              */
             key?: string;
         };
@@ -11933,6 +12390,27 @@ export interface operations {
             default: components["responses"]["Error"];
         };
     };
+    getWatchdogStatus: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The watchdog for the whole firewall, and its rules */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WatchdogStatus"];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
     getMonitorStatus: {
         parameters: {
             query?: never;
@@ -12131,6 +12609,148 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["CertificateStatus"];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    revokeCertificate: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                name: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The old one is revoked, and a new one is requested */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CertificateStatus"];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    getSigningRequest: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                name: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Signing request in PEM format */
+            200: {
+                headers: {
+                    "Content-Disposition"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/x-pem-file": string;
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    getMadeCertificates: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Those in use now */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MadeCertificate"][];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    readCertificateFile: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CertificateFile"];
+            };
+        };
+        responses: {
+            /** @description What is in it, as PEM text */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CertificateParts"];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    getAuthorities: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Authorities with the type own */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AuthorityStatus"][];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    downloadAuthority: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                name: string;
+                /** @description crt for Windows, Android and macOS, pem for Linux and Firefox, mobileconfig for iPhone and iPad */
+                format: "crt" | "pem" | "mobileconfig";
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The file */
+            200: {
+                headers: {
+                    "Content-Disposition"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/x-x509-ca-cert": string;
+                    "application/x-pem-file": string;
+                    "application/x-apple-aspen-config": string;
                 };
             };
             default: components["responses"]["Error"];
@@ -15478,6 +16098,27 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["AntivirusStatus"];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    getProxyStatus: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Answer */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProxyServerStatus"];
                 };
             };
             default: components["responses"]["Error"];

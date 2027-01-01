@@ -6,6 +6,7 @@
     "dev": "vite",
     "generate": "openapi-typescript ../api/openapi.yaml -o src/schema.d.ts",
     "check": "tsc --noEmit",
+    "test": "node --test test/*.test.mjs",
     "build": "tsc --noEmit && vite build"
   },
   "dependencies": {

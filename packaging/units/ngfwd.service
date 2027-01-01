@@ -12,6 +12,8 @@ ExecStartPre=/usr/bin/udevadm settle --timeout=30
 ExecStart=/usr/sbin/ngfwd
 Restart=always
 RestartSec=2
+# It tells every half minute that it does not hang. A commit may take minutes.
+WatchdogSec=600
 StateDirectory=ngfw
 StateDirectoryMode=0700
 LogsDirectory=ngfw

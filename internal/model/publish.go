@@ -157,11 +157,16 @@ func CertificateID(c Config, x api.Certificate) string {
 		names[i] = strings.ToLower(names[i])
 	}
 	slices.Sort(names)
-	dir := ""
-	if c.Acme != nil {
-		dir = Str(c.Acme.Directory)
+	if !Requested(x) {
+		return certificateID(c, x, names)
 	}
-	h := sha256.Sum256([]byte(dir + "\n" + strings.Join(names, "\n")))
+	id := Str(AcmeOf(c, x).Directory) + "\n" + strings.Join(names, "\n")
+	for _, s := range []string{kindOf(x.KeyType), Str(x.Profile), Str(x.PreferredChain)} {
+		if s != "" {
+			id += "\n\x00" + s
+		}
+	}
+	h := sha256.Sum256([]byte(id))
 	return hex.EncodeToString(h[:12])
 }
 
@@ -255,6 +260,7 @@ func Occupied(c Config, zone string, addr netip.Addr, protocol string, port int)
 	return ""
 }
 
+var mailRE = regexp.MustCompile(`^[^\s@<>,]+@[^\s@<>,]+$`)
 var pathRE = regexp.MustCompile(`^/[A-Za-z0-9._~/@:+=-]*$`)
 var healthRE = regexp.MustCompile(`^/[A-Za-z0-9._~/@:+=?&,-]*$`)
 
@@ -279,32 +285,42 @@ func (v *checker) certificates(zones map[string]api.Zone) map[string]api.Certifi
 	for _, a := range Items(v.c.DnsAccounts) {
 		v.dnsAccount(a)
 	}
-	var m api.Acme
 	if v.c.Acme != nil {
-		m = *v.c.Acme
+		v.acme(*v.c.Acme, "acme")
 	}
-	if s := Str(m.Email); s != "" && !regexp.MustCompile(`^[^\s@<>,]+@[^\s@<>,]+$`).MatchString(s) {
-		v.add(at("acme", "email"), "%q is not an email address", s)
-	}
-	if s := Str(m.Directory); s != "" && (!strings.HasPrefix(s, "https://") || strings.ContainsAny(s, " \t")) {
-		v.add(at("acme", "directory"), "Enter an https address")
-	}
-	if (Str(m.ExternalKeyId) == "") != (Str(m.ExternalKey) == "") {
-		v.add(at("acme", "externalKeyId"), "Enter both the key ID and the key that the authority gave you")
-	}
+	authorities := v.authorities()
 	certs := keys(v, "certificates", Items(v.c.Certificates), func(x api.Certificate) string { return x.Name }, nameRE, nameRule)
-	requested := func(x api.Certificate) bool { return x.Challenge != "upload" }
-	if slices.ContainsFunc(Items(v.c.Certificates), requested) && !Bool(m.AcceptTerms) {
-		v.add(at("acme", "acceptTerms"), "Accept the terms of the certificate authority to request certificates")
-	}
 	for _, x := range Items(v.c.Certificates) {
 		p := func(f string) []string { return at("certificates", x.Name, f) }
-		if !requested(x) {
+		v.keyType(x.KeyType, p("keyType"))
+		if x.Challenge == FromUpload {
 			v.uploaded(x)
 			continue
 		}
-		if Str(x.Chain) != "" || Str(x.Key) != "" {
+		requested := Requested(x)
+		m := AcmeOf(v.c, x)
+		if n := Str(x.Authority); n != "" || x.Challenge == FromOwn {
+			ref(v, authorities, "authority", n, p("authority"))
+			if a, ok := authorities[n]; ok {
+				switch {
+				case requested && a.Type != "acme":
+					v.add(p("authority"), "%s signs by itself, so choose own-authority instead of proving the names", n)
+				case x.Challenge == FromOwn && a.Type != "own":
+					v.add(p("authority"), "%s is an ACME authority, so choose how to prove the names", n)
+				case !requested && x.Challenge != FromOwn:
+					v.add(p("authority"), "The authority has no use here")
+				case requested && !Bool(a.AcceptTerms):
+					v.add(at("authorities", n, "acceptTerms"), "Accept the terms of this authority to request certificates from it")
+				}
+			}
+		} else if requested && !Bool(m.AcceptTerms) {
+			v.add(at("acme", "acceptTerms"), "Accept the terms of the certificate authority to request certificates")
+		}
+		if x.Challenge != FromRequest && (Str(x.Chain) != "" || Str(x.Key) != "") {
 			v.add(p("chain"), "Only a certificate that you upload has this. The authority sends its own")
+		}
+		if !requested && (Str(x.Profile) != "" || Str(x.PreferredChain) != "") {
+			v.add(p("profile"), "Only ACME authorities offer a choice of certificates")
 		}
 		if len(x.Domains) == 0 {
 			v.add(p("domains"), "Add a name")
@@ -313,14 +329,41 @@ func (v *checker) certificates(zones map[string]api.Zone) map[string]api.Certifi
 			v.add(p("domains"), "A certificate can have up to 100 names")
 		}
 		for i, d := range x.Domains {
+			ip, err := netip.ParseAddr(d)
 			switch {
-			case !publicName(d) || Str(m.Directory) == "" && !strings.Contains(d, "."):
-				v.add(p("domains"), "%q is not a full domain name, such as www.example.com", d)
 			case slices.ContainsFunc(x.Domains[:i], func(o string) bool { return strings.EqualFold(o, d) }):
 				v.add(p("domains"), "%q is listed twice", d)
-			case strings.HasPrefix(d, "*.") && x.Challenge != "dns":
+			case err == nil && (ip.Zone() != "" || ip.IsUnspecified() || ip.IsMulticast() || ip.Is4In6() || ip.String() != d):
+				v.add(p("domains"), "%q is not an address for a certificate", d)
+			case err == nil && x.Challenge == "dns":
+				v.add(p("domains"), "An address needs the challenge http or tls-alpn")
+			case err == nil && requested && Str(m.Directory) == "" && Str(x.Profile) != "shortlived":
+				v.add(p("domains"), "Let's Encrypt only issues certificates for addresses with the profile shortlived")
+			case err == nil:
+			case !publicName(d) || strings.Trim(d, "0123456789.") == "" || requested && Str(m.Directory) == "" && !strings.Contains(d, "."):
+				v.add(p("domains"), "%q is not a full domain name, such as www.example.com", d)
+			case strings.HasPrefix(d, "*.") && requested && x.Challenge != "dns":
 				v.add(p("domains"), "%q needs the challenge dns", d)
 			}
+		}
+		if !requested {
+			if Str(x.Zone) != "" || Str(x.DnsAccount) != "" {
+				v.add(p("challenge"), "Only names that are proven to an ACME authority need a zone or a DNS account")
+			}
+			if x.Challenge == FromRequest {
+				if _, err := privateKey(Str(x.Key)); err != nil {
+					v.pairError(err, p)
+				} else if Str(x.Chain) != "" {
+					if _, err := Pair(Str(x.Chain), Str(x.Key)); err != nil {
+						var k KeyError
+						if errors.As(err, &k) {
+							err = errors.New("this certificate was made for another signing request")
+						}
+						v.add(p("chain"), "%s", err)
+					}
+				}
+			}
+			continue
 		}
 		switch x.Challenge {
 		case "http", "tls-alpn":
@@ -361,16 +404,14 @@ func (v *checker) uploaded(x api.Certificate) {
 	if Str(x.Zone) != "" || Str(x.DnsAccount) != "" {
 		v.add(p("challenge"), "A certificate that you upload has no zone and no DNS account")
 	}
+	if Str(x.Authority) != "" || kindOf(x.KeyType) != "" || Str(x.Profile) != "" || Str(x.PreferredChain) != "" {
+		v.add(p("challenge"), "A certificate that you upload has its own authority and kind of key already")
+	}
 	if len(x.Domains) > 0 {
 		v.add(p("domains"), "Leave this empty. The names are in the certificate that you upload")
 	}
 	if _, err := Pair(Str(x.Chain), Str(x.Key)); err != nil {
-		f := "chain"
-		var k KeyError
-		if errors.As(err, &k) {
-			f = "key"
-		}
-		v.add(p(f), "%s", err)
+		v.pairError(err, p)
 	}
 }
 

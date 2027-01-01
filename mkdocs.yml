@@ -66,6 +66,7 @@ nav:
       - Web filter: web-filter.md
       - Intrusion prevention: intrusion-prevention.md
       - Malware scanning: malware-scanning.md
+      - Proxy for devices: proxy.md
       - SSL inspection: decryption.md
       - Company accounts only: company-accounts.md
       - Threat blocking: threat-blocking.md
@@ -87,6 +88,7 @@ nav:
       - VPN: vpn.md
   - Publishing:
       - Published services: published-services.md
+      - Certificates: certificates.md
       - Web application firewall: web-firewall.md
       - Sign-in before servers: visitor-sign-in.md
   - Access:
@@ -98,6 +100,7 @@ nav:
   - Operation:
       - Reports: reports.md
       - Monitoring: monitoring.md
+      - Watchdog: watchdog.md
       - Internet lines: internet-lines.md
       - Hardware: hardware.md
       - Notifications: notifications.md

@@ -41,7 +41,7 @@ func website(t *testing.T, s Settings, h2 bool, answer http.HandlerFunc) (*world
 	t.Cleanup(srv.Close)
 	at := netip.MustParseAddrPort(srv.Listener.Addr().String())
 	w.proxy.original = func(*net.TCPConn) (netip.AddrPort, error) { return at, nil }
-	w.proxy.marks = func(netip.AddrPort, netip.AddrPort) (ctmark.Marks, error) {
+	w.proxy.answers = func(netip.AddrPort, netip.AddrPort) (ctmark.Marks, error) {
 		return ctmark.Marks{Labels: []byte{1}}, nil
 	}
 	l, err := net.Listen("tcp", "127.0.0.1:0")

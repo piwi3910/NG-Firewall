@@ -91,6 +91,18 @@ func TestNamesFollowTheEntry(t *testing.T) {
 	}
 }
 
+func TestARenamedTransferKeyKeepsItsSecret(t *testing.T) {
+	hosted := []api.DnsHosted{{Name: "key/one", Secret: Ptr("hidden")}}
+	next := Config{DnsFilter: &api.DnsFilter{Hosted: &hosted}}
+	Link(Config{}, &next)
+	c := MaskSecrets(next)
+	(*c.DnsFilter.Hosted)[0].Name = "key/two"
+	RestoreSecrets(&c, Link(next, &c))
+	if got := Str((*c.DnsFilter.Hosted)[0].Secret); got != "hidden" {
+		t.Error("the secret is gone:", got)
+	}
+}
+
 func TestLinkKeepsSecretsAndOrder(t *testing.T) {
 	old := linked(t)
 	c := MaskSecrets(old)
@@ -286,5 +298,19 @@ func TestMeanwhile(t *testing.T) {
 	}
 	if got, ok := Rename(known, back); !ok || !reflect.DeepEqual(toMap(got), toMap(c)) {
 		t.Errorf("%v %+v", ok, got.Zones)
+	}
+}
+
+func TestTheProxyFollowsItsZone(t *testing.T) {
+	old := linked(t)
+	if err := fill(&old, `{"proxy":{"from":["inside"],"sources":["nas"]}}`); err != nil {
+		t.Fatal(err)
+	}
+	c := Clone(old)
+	c.Zones[0].Name = "home"
+	c.Addresses[0].Name = "store"
+	Link(old, &c)
+	if z, a := (*c.Proxy.From)[0], (*c.Proxy.Sources)[0]; z != "home" || a != "store" {
+		t.Errorf("the proxy serves %s and %s", z, a)
 	}
 }

@@ -135,13 +135,13 @@ var features = []func(v *checker){
 	(*checker).vpn,
 	(*checker).access,
 	(*checker).monitoring,
+	(*checker).watchdog,
 	(*checker).bastion,
 	(*checker).radius,
 	(*checker).aiGateway,
 	(*checker).bonds,
 	(*checker).prefixes,
 	(*checker).shaping,
-	(*checker).deviceLimits,
 	(*checker).bandwidths,
 	(*checker).deviceDetection,
 	(*checker).lldp,
@@ -163,6 +163,7 @@ var features = []func(v *checker){
 	(*checker).dnsFilter,
 	(*checker).decryption,
 	(*checker).antivirus,
+	(*checker).proxyServer,
 	(*checker).companyAccounts,
 	(*checker).guests,
 	(*checker).quarantine,
@@ -282,6 +283,10 @@ func withoutFiles(c Config) map[string]any {
 	c.Certificates = Ptr(slices.Clone(List(c.Certificates)))
 	for i := range *c.Certificates {
 		(*c.Certificates)[i].Chain, (*c.Certificates)[i].Key = nil, nil
+	}
+	c.Authorities = Ptr(slices.Clone(List(c.Authorities)))
+	for i := range *c.Authorities {
+		(*c.Authorities)[i].Chain, (*c.Authorities)[i].Key = nil, nil
 	}
 	c.DnsAccounts = Ptr(slices.Clone(List(c.DnsAccounts)))
 	for i := range *c.DnsAccounts {

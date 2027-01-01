@@ -34,6 +34,7 @@ var operational = []command{
 		leaf("interfaces", "Network ports with addresses and traffic"),
 		leaf("policies", "New connections per policy since the last commit and in total, and the last one"),
 		leaf("monitors", "Results of the monitors"),
+		leaf("watchdog", "What the watchdog sees and what it restarted"),
 		leaf("acceleration", "Accelerated connections to other sites, and what compression saves"),
 		leaf("controllers", "Switches and access points, their ports and Wi-Fi networks"),
 		leaf("lldp", "Switches and other equipment at the ports"),
@@ -89,6 +90,7 @@ var operational = []command{
 		}, args: func(*CLI, []string) []Option {
 			return []Option{{"follow", "Show new entries as they come"}, {"connection|ips|policy|malware|threat|web|system", "Only this kind"}, searchOptions[0], searchOptions[1], searchOptions[2]}
 		}},
+		leaf("proxy", "What the proxy for devices does, and who uses it"),
 		leaf("antivirus", "What the malware scanner does and found"),
 		leaf("ips", "Engines and signatures of intrusion prevention"),
 		leaf("ai-gateway", "Whether programs can use the AI gateway, and what is wrong if not"),
@@ -144,7 +146,10 @@ var operational = []command{
 		leaf("vpn", "VPN tunnels and who is connected"),
 		leaf("vpn-certificate", "Certificate that IPsec clients and devices on Wi-Fi with accounts must trust"),
 		leaf("published-services", "Health and traffic of published services and their servers"),
-		leaf("certificates", "Certificates, when they expire and what went wrong"),
+		leaf("certificates", "Certificates, when they expire, what uses them and what went wrong"),
+		leaf("authorities", "Own authorities in the draft, which devices have to trust"),
+		{word: "authority-certificate", help: "The certificate of an own authority, for devices that have to trust it", args: func(c *CLI, _ []string) []Option { return c.entryNames(schema.Root.ByJSON("authorities"), c.tree()) }},
+		{word: "signing-request", help: "What the authority of your company needs to make a certificate", args: func(c *CLI, _ []string) []Option { return c.entryNames(schema.Root.ByJSON("certificates"), c.tree()) }},
 		{word: "dns-providers", help: "DNS providers that can prove a domain, or what one of them needs", args: func(c *CLI, _ []string) []Option {
 			return c.refOptions(&schema.Node{Refs: []string{"builtinDnsProviders"}})
 		}},
@@ -218,6 +223,9 @@ var operational = []command{
 	{word: "make", help: "Make something that is needed later", next: []command{leaf("decryption-certificate", "The certificate that devices must trust before policies open their connections")}},
 	{word: "drive", help: "Mirror everything on several drives", next: driveCommands},
 	{word: "renew", help: "Request something again", next: []command{{word: "certificate", help: "Request a certificate now", args: func(*CLI, []string) []Option {
+		return []Option{{"<name>", "Certificate in the running configuration"}}
+	}}}},
+	{word: "revoke", help: "Have something not trusted any more", next: []command{{word: "certificate", help: "Tell the ACME authority that others may have the key, and request a new certificate", args: func(*CLI, []string) []Option {
 		return []Option{{"<name>", "Certificate in the running configuration"}}
 	}}}},
 	{word: "assistant", help: "Ask an outside language model about this firewall", next: []command{

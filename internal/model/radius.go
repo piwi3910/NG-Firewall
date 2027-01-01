@@ -55,6 +55,7 @@ func (v *checker) radius() {
 		if Bool(r.Enabled) && len(List(r.From)) == 0 && !WifiAccounts(c) {
 			v.add(at("radius", "from"), "Choose the zones with the access points and switches")
 		}
+		v.certificateFor(Str(r.Certificate), "", at("radius", "certificate"))
 	}
 	keys(v, "radiusClients", RadiusClients(c), func(x api.RadiusClient) string { return x.Name }, nameRE, nameRule)
 	seen := map[netip.Prefix]string{}

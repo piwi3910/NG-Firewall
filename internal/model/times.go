@@ -219,6 +219,9 @@ func (v *checker) times() {
 	for _, r := range List(v.c.NotificationRules) {
 		during(r.During, "notificationRules", r.Name, "during")
 	}
+	for _, r := range WatchdogRules(v.c) {
+		during(r.During, "watchdog", "rules", r.Name, "during")
+	}
 	if u := v.c.Updates; u != nil {
 		during(u.CheckDuring, "updates", "checkDuring")
 		during(u.InstallDuring, "updates", "installDuring")

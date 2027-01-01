@@ -4,6 +4,7 @@ import { type ReactNode, useState } from "react";
 import { client, type Config, samePath, take, useAction, useDraft, useEdit, useRights } from "../api";
 import { Words } from "../collection";
 import { Editor, type Field, type Item } from "../form";
+import { bare, type Entry, readRecord, same, wholeName, writeRecord } from "../records";
 import type { components } from "../schema";
 import { Button, Cell, CopyButton, Dialog, IconButton, Notice, PageHead, Panel, Table, Tag, when } from "../ui";
 import { FilterNotice, FilterState, useFilter } from "./dnsfilter";
@@ -22,8 +23,6 @@ const settingsOf = (h: Hosted): Settings => {
     return {};
   }
 };
-const bare = (s: unknown) => String(s ?? "").trim().replace(/\.$/, "");
-const same = (a: unknown, b: unknown) => bare(a).toLowerCase() === bare(b).toLowerCase();
 const nameIn = (h: Hosted) => h.name.split("/").slice(1).join("/");
 const named = (c: Config, kind: string) => hostedOf(c).filter((h) => h.name.startsWith(`${kind}/`));
 const given = (v: unknown) => v !== undefined && v !== null && v !== "" && v !== false && !(Array.isArray(v) && !v.length);
@@ -77,7 +76,18 @@ function Hosts({ kind, title, about, noun, empty, columns, fields, fresh = {}, t
       d.hosted = l.length ? l : undefined;
     });
   const save = async (item: Item) => {
-    const old = open?.old;
+    const before = open?.old;
+    await change((l) => {
+      if (!before) return [...l, made(item)];
+      // The entry as it is now: somebody may have changed its records since the dialog opened.
+      const old = l.find((x) => x.name === before.name);
+      if (!old) throw new Error(`${nameIn(before)} does not exist any more`);
+      const h = made(item, old);
+      const [was, is] = [nameIn(old), nameIn(h)];
+      return l.map((x) => (x === old ? h : is === was ? x : renamed(x, kind, was, is)));
+    });
+  };
+  const made = (item: Item, old?: Hosted): Hosted => {
     const made = fromForm?.(item, old) ?? { settings: item };
     const { name: _, ...rest } = { ...(made.settings ?? {}) };
     // What the form does not have stays.
@@ -85,11 +95,7 @@ function Hosts({ kind, title, about, noun, empty, columns, fields, fresh = {}, t
     const name = made.name ?? bare(item.name);
     const h: Hosted = { ...old, name: `${kind}/${name}`, settings: Object.keys(settings).length ? JSON.stringify(settings) : undefined };
     for (const k of ["records", "file", "secret"] as const) if (k in made) Object.assign(h, { [k]: made[k] });
-    await change((l) => {
-      if (!old) return [...l, h];
-      const before = nameIn(old);
-      return l.map((x) => (x.name === old.name ? h : name === before ? x : renamed(x, kind, before, name)));
-    });
+    return h;
   };
   return (
     <Panel>
@@ -162,47 +168,8 @@ function Hosts({ kind, title, about, noun, empty, columns, fields, fresh = {}, t
 
 // ---- records ----
 
-type Entry = { name: string; ttl?: number; type: string; data: string };
 const recordTypes = ["A", "AAAA", "CNAME", "MX", "TXT", "NS", "SRV", "PTR", "CAA", "DNAME", "SVCB", "HTTPS", "TLSA", "SSHFP", "NAPTR", "DS"];
-const pointing = ["CNAME", "NS", "MX", "SRV", "PTR", "DNAME"]; // their last word is a name
 const examples: Record<string, string> = { A: "192.0.2.10", AAAA: "2001:db8::10", CNAME: "www", MX: "10 mail", TXT: "v=spf1 -all", NS: "ns", SRV: "10 5 5060 sip", PTR: "nas.example.com", CAA: '0 issue "letsencrypt.org"' };
-
-/** A name as it stands in a zone: without the zone, and @ for the zone itself. */
-function inZone(name: string, zone: string) {
-  const n = bare(name);
-  const z = bare(zone).toLowerCase();
-  if (n.toLowerCase() === z) return "@";
-  return n.toLowerCase().endsWith(`.${z}`) ? n.slice(0, -z.length - 1) : `${n}.`;
-}
-/** The whole name. Inside a zone, a name with a dot at its end is whole already. */
-function wholeName(name: string, zone: string) {
-  const n = name.trim();
-  if (n === "@" || !n) return `${bare(zone)}.`;
-  if (n.endsWith(".")) return n;
-  return same(n, zone) || n.toLowerCase().endsWith(`.${bare(zone).toLowerCase()}`) ? `${n}.` : `${n}.${bare(zone)}.`;
-}
-function readRecord(line: string, zone: string): Entry {
-  const m = /^(\S+)\s+(\d+)\s+(?:IN\s+)?(\S+)\s+([\s\S]*)$/.exec(line.trim());
-  if (!m) return { name: line, type: "", data: "" };
-  const [, name = "", ttl, type = "", data = ""] = m;
-  const words = data.split(/\s+/);
-  const one = type === "TXT" && /^"((?:[^"\\]|\\.)*)"$/.exec(data);
-  return {
-    name: inZone(name, zone),
-    ttl: Number(ttl),
-    type,
-    data: pointing.includes(type) && words.at(-1) !== "." ? [...words.slice(0, -1), inZone(words.at(-1)!, zone)].join(" ") : one ? one[1]!.replace(/\\(["\\])/g, "$1") : data,
-  };
-}
-function writeRecord(r: Entry, zone: string, ttl: number) {
-  const data = r.data.trim();
-  const words = data.split(/\s+/);
-  const last = words.at(-1)!;
-  // A target such as mail.other.example is another domain, and one such as mail is in this zone.
-  const target = last === "." || last.endsWith(".") ? last : last.includes(".") ? `${last}.` : wholeName(last, zone);
-  const out = pointing.includes(r.type) ? [...words.slice(0, -1), target].join(" ") : r.type === "TXT" && !data.startsWith('"') ? (data.match(/[\s\S]{1,250}/g) ?? [""]).map((t) => `"${t.replace(/(["\\])/g, "\\$1")}"`).join(" ") : data;
-  return `${wholeName(r.name, zone)} ${r.ttl ?? ttl} ${r.type} ${out}`;
-}
 
 const most = 200; // rows in the dialog
 
@@ -314,6 +281,7 @@ function Records({ of, onClose }: { of: Hosted; onClose: () => void }) {
                   (c) => {
                     const h = hostedOf(c).find((x) => x.name === of.name);
                     if (!h) throw new Error(`${nameIn(of)} does not exist any more`);
+                    if (JSON.stringify(h.records ?? []) !== JSON.stringify(of.records ?? [])) throw new Error("Somebody else changed these records meanwhile. Close this and open it again to see them.");
                     h.records = lines;
                   },
                   { onSuccess: onClose },

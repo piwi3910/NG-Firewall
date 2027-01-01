@@ -42,8 +42,9 @@ complain.
 ## Delay while the line is full
 
 Many lines get slow to answer while they are full, and calls and games suffer. Each test shows the delay of the
-idle line and of the full one. When it rises by more than 30 ms, the page offers to add traffic shaping at
-95 percent of the measured speed to the draft.
+idle line and of the full one. When it rises by more than 30 ms, the page offers to hold the line at
+95 percent of the measured speed. That is the part **Short delays on a full line** of the same page, see
+[Calls and games on a busy line](home-network.md#calls-and-games-on-a-busy-line).
 
 ## Outages
 

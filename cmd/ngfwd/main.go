@@ -41,6 +41,7 @@ import (
 	"github.com/piwi3910/NG-Firewall/internal/dnsfilter"
 	"github.com/piwi3910/NG-Firewall/internal/engine"
 	"github.com/piwi3910/NG-Firewall/internal/events"
+	"github.com/piwi3910/NG-Firewall/internal/forward"
 	"github.com/piwi3910/NG-Firewall/internal/guests"
 	"github.com/piwi3910/NG-Firewall/internal/hardware"
 	"github.com/piwi3910/NG-Firewall/internal/history"
@@ -68,6 +69,7 @@ import (
 	"github.com/piwi3910/NG-Firewall/internal/ups"
 	"github.com/piwi3910/NG-Firewall/internal/visitors"
 	"github.com/piwi3910/NG-Firewall/internal/vpn"
+	"github.com/piwi3910/NG-Firewall/internal/watchdog"
 	"github.com/piwi3910/NG-Firewall/internal/webfirewall"
 	"github.com/piwi3910/NG-Firewall/internal/websites"
 	"github.com/piwi3910/NG-Firewall/internal/wifi"
@@ -160,9 +162,9 @@ func run(o options, sys *system.System, first func() model.Config) error {
 	var e *engine.Engine
 	proofs := &certs.TLSChallenge{Address: fmt.Sprintf(":%d", model.TLSChallengePort)}
 	certificates := certs.New(certDir, certs.ACME{Dir: certDir, TLS: proofs, DNSProof: sys.Root + "/usr/lib/ngfw/ngfw-dnsproof"}, func() {
-		// The time service has a copy of its certificate.
+		// Some services have a copy of their certificate.
 		go func() {
-			if c := e.View(); model.Str(c.Ntp.Certificate) != "" {
+			if model.CopiesCertificates(e.View()) {
 				e.Reapply(ctx)
 			}
 		}()
@@ -173,8 +175,10 @@ func run(o options, sys *system.System, first func() model.Config) error {
 	})
 	decryption.Own = certificates.All
 	mon := monitor.New(sys.Services)
+	dog := watchdog.New(o.state, sys.Root+render.WatchdogRun)
 	wan := sdwan.New(sys.Services || sys.Tunnels)
 	fast := accelerate.NewManager(sys.Root + render.AccelerateSocket)
+	proxy := forward.NewManager(sys.Root + render.ForwardSocket)
 	wan.Accelerated, wan.Moved = fast.Ready, fast.Moved
 	cen := central.New(o.state, version)
 	clu := cluster.New(o.state, o.run, version, certDir)
@@ -218,7 +222,7 @@ func run(o options, sys *system.System, first func() model.Config) error {
 		sys.Restarting = server.CountUntilRestart(usage)
 	}
 	var err error
-	e, err = engine.Open(o.state, sys, first, usage, mon, wan, certificates, mods, signatures, ssh, decryption, web, filter, ai, names, sites, cen, clu, tele, helper, updates, guest, visit, isolated, trap, fast, shell, words)
+	e, err = engine.Open(o.state, sys, first, usage, mon, dog, wan, certificates, mods, signatures, ssh, decryption, web, filter, ai, names, sites, cen, clu, tele, helper, updates, guest, visit, isolated, trap, fast, proxy, shell, words)
 	if err != nil {
 		return err
 	}
@@ -260,6 +264,7 @@ func run(o options, sys *system.System, first func() model.Config) error {
 	if err != nil {
 		return err
 	}
+	s.Dir = o.state
 	s.Auth().Keep(filepath.Join(o.run, "sessions.json"))
 	visit.Keep(filepath.Join(o.run, "visitors.json"))
 	s.Central, s.Cluster = cen, clu
@@ -330,8 +335,9 @@ func run(o options, sys *system.System, first func() model.Config) error {
 	s.Monitors, s.Sdwan, s.Platform, s.Ips, s.Traffic, s.Bastion, s.Decryption, s.WebFirewall = mon, wan, mods, signatures, decisions, ssh, decryption, web
 	s.Radius = radius.New(filepath.Join(o.state, "radius.json"), sys.Root+render.RadiusEvents)
 	s.UseFilter(filter)
-	s.AiGateway = ai
+	s.AiGateway, s.Watchdog = ai, dog
 	s.UseGuests(guest)
+	s.UseProxy(proxy)
 	s.UseVisitors(visit)
 	s.UseQuarantine(isolated)
 	isolated.Leads = clu.Leads
@@ -467,7 +473,40 @@ func run(o options, sys *system.System, first func() model.Config) error {
 	go helper.Run(ctx)
 	go wan.Run(ctx)
 	go fast.Run(ctx)
+	go proxy.Run(ctx)
 	go mon.Run(ctx, e.Objects(), e.RoutesChanged)
+	dog.Run(ctx, watchdog.Do{
+		Test: monitor.Test, Monitor: mon.Result, Actions: mon.Act,
+		Container: mods.State, Module: mods.ModuleState, RestartPod: mods.Restart, RestartModule: mods.RestartModule,
+		Interface: func(ctx context.Context, name string) error {
+			for _, i := range e.Here().Interfaces {
+				if i.Name == name {
+					return sys.RestartInterface(ctx, i, mon.Reconnect)
+				}
+			}
+			return fmt.Errorf("this firewall does not have %s now", name)
+		},
+		Firewall: func() error {
+			if s.Power == nil {
+				return errors.New("this firewall does not control the machine it runs on")
+			}
+			return s.Power("reboot")
+		},
+		Hold: func() string {
+			if s.Updates.Busy() || s.Updates.Trial() {
+				return "an update is being installed"
+			}
+			if _, now := e.Running(); now.ConfirmBy != nil {
+				return "a commit waits to be confirmed"
+			}
+			return ""
+		},
+		Active: clu.Active,
+		Here: func(container string) bool {
+			return slices.ContainsFunc(model.Containers(e.Here()), func(x api.Container) bool { return x.Name == container })
+		},
+	})
+	go stayAlive(ctx, e)
 	go ssh.Tidy(ctx)
 	go updates.Run(ctx)
 	issue := func() { loginScreen(ctx, e, s.SetupCode()) }
@@ -483,6 +522,22 @@ func run(o options, sys *system.System, first func() model.Config) error {
 	}
 	slog.Info("ready", "version", version, "address", o.listen)
 	return s.Serve(ctx, socket, https)
+}
+
+// stayAlive tells systemd that this service does not hang. Otherwise systemd starts it
+// again after WatchdogSec, which is long, because a commit may take minutes.
+func stayAlive(ctx context.Context, e *engine.Engine) {
+	t := time.NewTicker(30 * time.Second)
+	defer t.Stop()
+	for {
+		e.Running() // waits while something has the lock
+		store.Notify("WATCHDOG=1")
+		select {
+		case <-ctx.Done():
+			return
+		case <-t.C:
+		}
+	}
 }
 
 // followTunnels keeps up with peers whose address changes, and renews the

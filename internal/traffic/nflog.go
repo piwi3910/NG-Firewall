@@ -192,6 +192,9 @@ func (l *Log) packet(attrs []byte, names map[uint32]string) {
 	if len(w) != 3 || !ok {
 		return
 	}
+	if l.Arrived != nil {
+		in = l.Arrived(in, c.Source)
+	}
 	if w[0] == render.ThreatPrefix {
 		e := event(api.EventKindThreat, api.EventActionBlock, time.Now(), c)
 		e.In, e.List, e.Listed = optional(in), optional(w[1]), model.Ptr(api.EventListedSource)

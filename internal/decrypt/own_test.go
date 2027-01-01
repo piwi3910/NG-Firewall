@@ -26,7 +26,7 @@ func (w *world) acceptsAs(way Way) {
 	}
 	w.t.Cleanup(func() { _ = l.Close() })
 	none := func(_, _ netip.AddrPort) (ctmark.Marks, error) { return ctmark.Marks{Mark: 1}, nil }
-	w.proxy.marks, w.proxy.answers = none, none
+	w.proxy.answers = none
 	go func() { _ = w.proxy.Accept(l, way) }()
 	w.address = l.Addr().String()
 }
@@ -117,7 +117,7 @@ func TestOpensOwnServers(t *testing.T) {
 	}
 	// A visitor who does not like the certificate changes nothing for others.
 	for range 4 {
-		_, _, _, _ = w.visit("site.test", pool(w.proxy.issuer), "hi")
+		_, _, _, _ = w.visit("site.test", pool(w.proxy.issuer.Load()), "hi")
 	}
 	if _, _, r, _ := w.visit("site.test", trust, "hi"); r.Result != api.DecryptionResultDecrypted {
 		t.Errorf("got %+v", r)

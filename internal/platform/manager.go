@@ -740,6 +740,22 @@ func (m *Manager) Modules() []api.ModuleStatus {
 	return out
 }
 
+// State tells how a container of the user is, without measuring what it uses.
+func (m *Manager) State(container string) (s api.ContainerStatus, known bool) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	s, known = m.containers[container]
+	return s, known
+}
+
+// ModuleState tells how a module is, without measuring what it uses.
+func (m *Manager) ModuleState(name string) (s api.ModuleStatus, known bool) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	s, known = m.modules[name]
+	return s, known
+}
+
 // Digest returns which image a container of the user runs, or nothing if that is
 // not known. A companion is such as unifi/db.
 func (m *Manager) Digest(container string) string {

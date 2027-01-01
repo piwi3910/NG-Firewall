@@ -33,11 +33,7 @@ func (m *Manager) trustIssuer() (*issuer, error) {
 	m.trust.mu.Lock()
 	defer m.trust.mu.Unlock()
 	if m.trust.issuer == nil || m.trust.file != string(b) {
-		ca, key, err := ParseAuthority(b)
-		if err != nil {
-			return nil, err
-		}
-		i, err := newIssuer(ca, key)
+		i, err := newIssuer(b)
 		if err != nil {
 			return nil, err
 		}

@@ -25,6 +25,7 @@ import (
 	legolog "github.com/go-acme/lego/v5/log"
 	"github.com/go-acme/lego/v5/registration"
 
+	"github.com/piwi3910/NG-Firewall/internal/api"
 	"github.com/piwi3910/NG-Firewall/internal/model"
 	"github.com/piwi3910/NG-Firewall/internal/store"
 )
@@ -60,7 +61,11 @@ type account struct {
 
 func (a ACME) client(ctx context.Context, r Request) (*lego.Client, error) {
 	legolog.SetDefault(slog.Default())
-	h := sha256.Sum256([]byte(r.directory()))
+	id := r.directory()
+	if r.Authority != "" {
+		id += "\n" + r.Authority // two can have the same address and another account
+	}
+	h := sha256.Sum256([]byte(id))
 	path := filepath.Join(a.Dir, "account-"+hex.EncodeToString(h[:8])+".json")
 	u := &user{email: model.Str(r.Acme.Email)}
 	var saved account
@@ -149,7 +154,8 @@ func (a ACME) Obtain(ctx context.Context, r Request) ([]byte, error) {
 	if err != nil {
 		return nil, err
 	}
-	req := certificate.ObtainRequest{Domains: r.Cert.Domains, KeyType: certcrypto.EC256, Bundle: true}
+	req := certificate.ObtainRequest{Domains: r.Cert.Domains, KeyType: keyType(r.Cert.KeyType), Bundle: true,
+		Profile: model.Str(r.Cert.Profile), PreferredChain: model.Str(r.Cert.PreferredChain)}
 	if r.Old != nil {
 		if id, err := acmeapi.MakeARICertID(r.Old); err == nil {
 			// Authorities do not count a replacement towards their limits.
@@ -176,4 +182,32 @@ func (a ACME) RenewNow(ctx context.Context, r Request, leaf *x509.Certificate) b
 	}
 	info, err := c.Certificate.GetRenewalInfo(ctx, leaf)
 	return err == nil && info.ShouldRenewAt(time.Now(), 6*time.Hour) != nil
+}
+
+func keyType(t *api.KeyType) certcrypto.KeyType {
+	if t != nil {
+		switch *t {
+		case "ec384":
+			return certcrypto.EC384
+		case "rsa2048":
+			return certcrypto.RSA2048
+		case "rsa4096":
+			return certcrypto.RSA4096
+		}
+	}
+	return certcrypto.EC256
+}
+
+// Revoke implements Issuer.
+func (a ACME) Revoke(ctx context.Context, r Request, chain []byte) error {
+	c, err := a.client(ctx, r)
+	if err != nil {
+		return err
+	}
+	// The key may be known to others, which is the usual reason.
+	reason := acme.CRLReasonKeyCompromise
+	if err := c.Certificate.RevokeWithReason(ctx, chain, &reason); err != nil {
+		return fmt.Errorf("the authority did not revoke it: %w", err)
+	}
+	return nil
 }
