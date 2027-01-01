@@ -67,7 +67,7 @@ func run() (string, error) {
 		return in.CNIVersion, loopback(in.CNIVersion)
 	}
 	pod := podName(os.Getenv("CNI_ARGS"))
-	// A virtual machine has a new pod each time it starts, after the last one is gone.
+	// A virtual machine has a new pod each time it starts.
 	pod = render.PlaceName(pod)
 	link := platform.LinkName(pod)
 	switch cmd := os.Getenv("CNI_COMMAND"); cmd {
@@ -76,8 +76,9 @@ func run() (string, error) {
 	case "ADD":
 		return in.CNIVersion, add(in.CNIVersion, pod, link)
 	case "DEL":
-		// It may be gone already, together with the container.
-		if _, err := os.Stat(filepath.Join("/sys/class/net", link)); err == nil {
+		// It may be gone already, together with the container. And the next pod of a virtual
+		// machine can start before the last one is cleaned up, so it may be that of the next.
+		if of, err := os.ReadFile(filepath.Join("/sys/class/net", link, "ifalias")); err == nil && ours(string(of), os.Getenv("CNI_CONTAINERID")) {
 			return in.CNIVersion, ip("link", "del", link)
 		}
 		return in.CNIVersion, nil
@@ -86,6 +87,13 @@ func run() (string, error) {
 	default:
 		return in.CNIVersion, fmt.Errorf("unknown command %q", cmd)
 	}
+}
+
+// ours reports whether a link with the note of is the one of container. Those from before
+// this note have none.
+func ours(of, container string) bool {
+	of = strings.TrimSpace(of)
+	return of == "" || of == container
 }
 
 // namespace returns the name of the network of the container.
@@ -148,6 +156,7 @@ func add(version, pod, link string) error {
 		err = ip("-n", ns, "token", "set", a.HostPart, "dev", inside)
 	}
 	for _, args := range [][]string{
+		{"link", "set", link, "alias", os.Getenv("CNI_CONTAINERID")},
 		{"link", "set", link, "master", a.Bridge},
 		{"link", "set", link, "up"},
 		{"-n", ns, "addr", "add", a.Address, "dev", inside},

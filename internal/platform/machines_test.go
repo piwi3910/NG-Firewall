@@ -242,7 +242,7 @@ func TestKubevirtListensOnlyHere(t *testing.T) {
 func TestStateOfMachine(t *testing.T) {
 	for status, want := range map[string]api.ModuleState{
 		`{"printableStatus":"Running"}`: api.ModuleStateRunning, `{"printableStatus":"Starting"}`: api.ModuleStateStarting, `{"printableStatus":"Paused"}`: api.ModuleStateFault,
-		`{"printableStatus":"Starting","conditions":[{"type":"Failure","status":"True","message":"no room"}]}`:                   api.ModuleStateFault,
+		`{"printableStatus":"Starting","conditions":[{"type":"Failure","status":"True","message":"no room"}]}`:                          api.ModuleStateFault,
 		`{"printableStatus":"ErrorUnschedulable","conditions":[{"type":"PodScheduled","status":"False","message":"Insufficient cpu"}]}`: api.ModuleStateStarting,
 		`{"printableStatus":"SomethingNew"}`: api.ModuleStateFault,
 	} {

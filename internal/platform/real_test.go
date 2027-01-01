@@ -257,6 +257,12 @@ func (l *lab) wait(what string, limit time.Duration, ok func() bool) {
 			last = now
 		}
 		if time.Since(from) > limit {
+			for _, c := range []string{"ip -d -br link", "ip neigh", "bridge link", "find " + render.VolumesDir + " -name disk.img -ls"} {
+				out, _ := exec.Command("sh", "-c", c).CombinedOutput()
+				l.t.Logf("%s\n%s", c, out)
+			}
+			s, err := l.inside("192.168.50.10", "lsblk -b; uptime")
+			l.t.Logf("inside: %v\n%s", err, s)
 			l.t.Fatalf("%s does not happen", what)
 		}
 		time.Sleep(time.Second)
