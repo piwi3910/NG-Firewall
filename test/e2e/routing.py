@@ -84,7 +84,7 @@ def sync():
                 if f.endswith(".netdev") and f in old:
                     if "Kind=l2tp" in old[f]:
                         sh("ip l2tp del tunnel tunnel_id 5", "fw", check=False)
-                    sh(f"ip link del {f[8:-7]}", "fw", check=False)
+                    sh(f"ip link del {f.removeprefix('10-kvguard-').removesuffix('.netdev')}", "fw", check=False)
         for f in glob.glob("/etc/systemd/network/*"):
             os.remove(f)
         for f, text in now.items():
