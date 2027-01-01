@@ -446,10 +446,14 @@ const zoneFields = (_: Config, adding: boolean): Field[] => [
   { key: "zonemd_verify", label: "Checksum of the whole zone", ...verify, more: true, show: is("kind", "secondary") },
 ];
 
-const mailOf = (r: unknown) => bare(r).replace(/(?<!\\)\./, "@").replace(/\\\./g, ".");
+const mailOf = (r: unknown) => {
+  let found = false;
+  // The first dot without a backslash stands for the @.
+  return bare(r).replace(/\\(.)|\./g, (_, kept?: string) => kept ?? (found ? "." : ((found = true), "@")));
+};
 const rnameOf = (m: string) => {
   const at = m.lastIndexOf("@");
-  return at < 0 ? `${bare(m)}.` : `${m.slice(0, at).replace(/\./g, "\\.")}.${bare(m.slice(at + 1))}.`;
+  return at < 0 ? `${bare(m)}.` : `${m.slice(0, at).replace(/[\\.]/g, "\\$&")}.${bare(m.slice(at + 1))}.`;
 };
 
 function zoneForm(_: Hosted, s: Settings): Item {
