@@ -212,6 +212,49 @@ func Manages(z api.Zone, port int) bool {
 	return z.Access != nil && slices.ContainsFunc(*z.Access, func(a api.ZoneAccess) bool { return managementPorts[a] == port })
 }
 
+// Occupied says what already gets the IPv4 traffic from zone to a port of the firewall,
+// or nothing. Without a valid addr that is any address of the firewall. An address
+// just for something, with /32, does not stand in the way of the others, nor they
+// in its way, as long as its policy comes first. c is an effective configuration.
+func Occupied(c Config, zone string, addr netip.Addr, protocol string, port int) string {
+	same := func(s string) bool {
+		a, _ := netip.ParseAddr(s)
+		if a == addr || addr.IsValid() {
+			return a == addr
+		}
+		return !slices.ContainsFunc(c.Interfaces, func(i api.Interface) bool { return slices.Contains(List(i.Addresses), s+"/32") })
+	}
+	six := func(s string) bool { a, err := netip.ParseAddr(s); return err == nil && a.Is6() }
+	for _, d := range c.DestinationNat {
+		if !Bool(d.Disabled) && !six(d.Target) && d.From == zone && string(d.Protocol) == protocol && Forwards(c, d, port) && same(Str(d.Address)) {
+			return "the policy " + PolicyOf(d.Name)
+		}
+	}
+	tcp := protocol == "tcp"
+	if tcp {
+		for _, l := range Listeners(c) {
+			if l.Zone == zone && l.Port == port && !l.Address.Is6() && (!l.Address.IsValid() || !addr.IsValid() || l.Address == addr) {
+				return "a policy with a server pool"
+			}
+		}
+		if slices.Contains(authorityZones(c, port), zone) && (port == 80 || port == 443) {
+			return "the certificate authority"
+		}
+	}
+	if addr.IsValid() {
+		return "" // an address just for this
+	}
+	for _, z := range c.Zones {
+		if z.Name == zone && (tcp || port == 53) && Manages(z, port) {
+			return "the firewall itself"
+		}
+	}
+	if g, on := AiGateway(c); tcp && on && port == *g.Port && slices.Contains(List(g.From), zone) {
+		return "the AI gateway"
+	}
+	return ""
+}
+
 var pathRE = regexp.MustCompile(`^/[A-Za-z0-9._~/@:+=-]*$`)
 var healthRE = regexp.MustCompile(`^/[A-Za-z0-9._~/@:+=?&,-]*$`)
 

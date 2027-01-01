@@ -27,7 +27,7 @@
     - { title: Server Side Public License of MongoDB, url: 'https://www.mongodb.com/legal/licensing/server-side-public-license' }
   after: >-
     Devices in another network do not find the controller by themselves. Set the inform
-    address in the controller to the address of this app, and give it to each device, or
+    host in the controller to the address where devices open this app, and give it to each device, or
     hand it out with DHCP option 43. In a bridge of the network of the devices they find it
     without that.
   processor: mongodb
