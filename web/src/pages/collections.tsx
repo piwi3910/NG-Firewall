@@ -12,7 +12,7 @@ import { type DeviceKind, kindOptions, kinds, systemOptions, systems } from "./f
 import { LiveRoutes } from "./live";
 import { type Part, Section } from "./system";
 import { useNetworks, useWifi, wifiWords, wifiFields, WifiPanels, WifiState } from "./wifi";
-import { devices, fixedObjects, ipv6Mode, ipv6Modes, learnsIpv6, monitors, people } from "../objects";
+import { devices, fixedObjects, ipv6Mode, ipv6Modes, learnsIpv6, monitors, people, ports } from "../objects";
 import { ofInterface, useNetworks as useNetworksHere } from "../networks";
 import { live as onFirewall } from "../scope";
 
@@ -20,7 +20,10 @@ import { live as onFirewall } from "../scope";
 const readOnlyMakers = ["snmp", "aruba", "ruckus"];
 
 export const names = (key: "interfaces" | "zones" | "addresses" | "subnets") =>
-  making((c, item) => (key === "addresses" ? objects(c) : (c[key] ?? [])).filter((x) => x.name !== item.name).map((x) => ({ value: x.name })), key);
+  making((c, item) => {
+    const those = (key === "addresses" ? objects(c) : (c[key] ?? [])).filter((x) => x.name !== item.name);
+    return key === "interfaces" ? ports(c, those) : those.map((x) => ({ value: x.name }));
+  }, key);
 
 /** What a policy can name: address objects, and the subnets and addresses of the plan. */
 export const objects = (c: Config): { name: string }[] => [...c.addresses, ...(c.subnets ?? []), ...(c.allocations ?? [])];
@@ -251,7 +254,7 @@ export function Interfaces() {
           at: "IPv6",
           type: "choice",
           show: (i) => hasIpv6(i) && i.ipv6Mode === "prefix",
-          options: (c, item) => c.interfaces.filter((x) => (x.requestPrefix || x.type === "6rd") && x.name !== item.name).map((x) => ({ value: x.name })),
+          options: (c, item) => ports(c, c.interfaces.filter((x) => (x.requestPrefix || x.type === "6rd") && x.name !== item.name)),
           help: "Internet connection that asks for a prefix. Devices here use a part of it",
         },
         { key: "prefixId", label: "IPv6 network number", at: "IPv6", type: "number", placeholder: "Automatic", show: (i) => hasIpv6(i) && i.ipv6Mode === "prefix" },
@@ -545,7 +548,7 @@ export const NetworkTranslation = () => (
 );
 
 /** Interfaces that a static route can lead into without a gateway. */
-export const routeTunnels = (c: Config) => c.interfaces.filter((i) => ["wireguard", "ipsec", "gre", "ipip", "sit"].includes(i.type ?? "")).map((i) => ({ value: i.name }));
+export const routeTunnels = (c: Config) => ports(c, c.interfaces.filter((i) => ["wireguard", "ipsec", "gre", "ipip", "sit"].includes(i.type ?? "")));
 
 export const Routes = () => (
   <CollectionPage
@@ -600,7 +603,7 @@ export function Dhcp() {
           key: "interface",
           label: "Interface",
           type: "choice",
-          options: making((c) => c.interfaces.map((i) => ({ value: i.name, label: [i.name, ...networks.filter((n) => n.interface === i.name && !n.range.six && !n.learned).map((n) => n.prefix)].join("  ") })), "interfaces"),
+          options: making((c) => ports(c).map((i) => ({ ...i, label: [i.value, ...networks.filter((n) => n.interface === i.value && !n.range.six && !n.learned).map((n) => n.prefix)].join("  ") })), "interfaces"),
           // A range that is free, or the one of the plan, which needs no typing at all.
           then: (v) => {
             const range = networks.find((n) => n.interface === v && n.dhcp)?.dhcp;

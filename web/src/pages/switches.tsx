@@ -1,6 +1,7 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { ScanSearch } from "lucide-react";
 import { Fragment, useEffect, useState } from "react";
+import { Select } from "../picker";
 import type { components } from "../schema";
 import { client, type Config, take, useDraft, useEdit, useRights } from "../api";
 import { CollectionPage } from "../collection";
@@ -223,29 +224,24 @@ function Vlan({ of, vlan, label, save }: { of: Status; vlan: number; label: stri
   if (!networks.some((n) => n.vlan === vlan)) networks.push({ name: "", vlan });
   return (
     <>
-      <select
-        aria-label={label}
-        className="field w-auto"
-        value={vlan}
+      <Select
+        label={label}
+        className="w-auto!"
+        value={String(vlan)}
         disabled={busy}
-        onChange={async (e) => {
+        options={networks.map((n) => ({ value: String(n.vlan), label: n.vlan ? `${n.vlan} ${n.name}` : n.name }))}
+        onChange={async (v) => {
           setBusy(true);
           setError("");
           try {
-            await save(Number(e.target.value));
+            await save(Number(v));
             await cache.refetchQueries({ queryKey: ["controllers"] });
           } catch (x) {
             setError((x as Error).message);
           }
           setBusy(false);
         }}
-      >
-        {networks.map((n) => (
-          <option key={n.vlan} value={n.vlan}>
-            {n.vlan ? `${n.vlan} ${n.name}` : n.name}
-          </option>
-        ))}
-      </select>
+      />
       {error && <p className="mt-1 max-w-md text-xs text-bad">{error}</p>}
     </>
   );

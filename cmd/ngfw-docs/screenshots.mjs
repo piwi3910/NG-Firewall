@@ -345,8 +345,8 @@ async function picture(name, file) {
   await page.evaluate(() => {
     for (const f of document.querySelectorAll("dialog[open] [data-field]")) {
       if (f.querySelector("li")) continue;
-      const inputs = [...f.querySelectorAll("input, select, textarea")];
-      if (inputs.length && inputs.every((x) => (x.type === "checkbox" ? !x.checked : !x.value))) f.style.display = "none";
+      const inputs = [...f.querySelectorAll("input, textarea, [data-value]")];
+      if (inputs.length && inputs.every((x) => (x.type === "checkbox" ? !x.checked : !(x.dataset.value ?? x.value)))) f.style.display = "none";
     }
     for (const f of document.querySelectorAll("dialog[open] details:has([data-field])")) {
       const used = [...f.querySelectorAll("[data-field]")].some((x) => x.style.display !== "none");

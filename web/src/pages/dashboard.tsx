@@ -6,6 +6,7 @@ import { client, take, useDraft, useInterfaces, useStatus } from "../api";
 import { type Range, ranges, storedRange, storeRange } from "../card";
 import { groups, kinds, titleOfCard } from "../cards";
 import { brought, type Card, fresh, useDesk } from "../desk";
+import { Select } from "../picker";
 import { Button, Choice, Dialog, IconButton, Notice, PageHead } from "../ui";
 
 const gap = 12;
@@ -216,14 +217,7 @@ function CardSettings({ card, onSave, onClose }: { card: Card; onSave: (c: Parti
           kind?.options?.map((o) => (
             <label key={o.key} className="block text-sm font-medium text-ink-2">
               {o.label}
-              <select className="field mt-1.5" value={options[o.key] ?? ""} onChange={(e) => setOptions({ ...options, [o.key]: e.target.value })}>
-                {o.none && <option value="">{o.none}</option>}
-                {o.of(config).map((x) => (
-                  <option key={x.value} value={x.value}>
-                    {x.label}
-                  </option>
-                ))}
-              </select>
+              <Select className="mt-1.5" value={options[o.key] ?? ""} onChange={(v) => setOptions({ ...options, [o.key]: v })} options={[...(o.none ? [{ value: "", label: o.none }] : []), ...o.of(config)]} />
             </label>
           ))}
         <label className="block text-sm font-medium text-ink-2">

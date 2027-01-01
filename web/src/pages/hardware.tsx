@@ -1,9 +1,12 @@
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import { type ReactNode, useState } from "react";
 import { Link, useSearchParams } from "react-router";
-import { client, take, useHardware } from "../api";
+import { client, take, useDraft, useHardware } from "../api";
 import { Missing } from "../commit";
 import { colors, Legend, Spark, TimeChart } from "../charts";
+import type { Option } from "../making";
+import { ports } from "../objects";
+import { Select } from "../picker";
 import { PortIcon } from "../ports";
 import type { components } from "../schema";
 import { bytes, Cell, Choice, Notice, PageHead, Table, Tag, duration, rate, when } from "../ui";
@@ -86,14 +89,10 @@ function useHardwareHistory(range: Range): Past & { old: boolean; error: Error |
 }
 
 /** Chooses what a graph is about. */
-function Which({ label, value, names, onChange }: { label: string; value?: string; names: string[]; onChange: (v: string) => void }) {
+function Which({ label, value, names, options = names.map((n) => ({ value: n })), onChange }: { label: string; value?: string; names: string[]; options?: Option[]; onChange: (v: string) => void }) {
   if (names.length < 2) return null;
   return (
-    <select aria-label={label} className="field w-auto! max-w-48 py-1! text-xs!" value={value} onChange={(e) => onChange(e.target.value)}>
-      {names.map((n) => (
-        <option key={n}>{n}</option>
-      ))}
-    </select>
+    <Select label={label} className="w-auto! max-w-64 py-1! text-xs!" value={value ?? ""} onChange={onChange} options={options} />
   );
 }
 
@@ -147,9 +146,10 @@ function DriveGraph({ past, h, className }: { past: Past; h: Hardware; className
 function PacketGraph({ past, h, className }: { past: Past; h: Hardware; className: string }) {
   const [chosen, setChosen] = useState("");
   const names = h.ports.map((p) => p.name);
+  const config = useDraft().data?.config;
   const name = names.includes(chosen) ? chosen : (h.ports.find((p) => p.up)?.name ?? names[0]);
   return (
-    <Part title="Packets per second" className={className} more={<Which label="Port" value={name} names={names} onChange={setChosen} />}>
+    <Part title="Packets per second" className={className} more={<Which label="Port" value={name} names={names} options={config && ports(config, h.ports)} onChange={setChosen} />}>
       <TimeChart label={`Packets of ${name ?? "the ports"}`} series={name ? [{ label: "Received and sent", color: colors.plain, values: past.of("packets", name) }] : []} from={past.from} step={past.step} format={count} empty={past.empty} />
     </Part>
   );

@@ -6,6 +6,7 @@ import { type Config, drop, samePath, useDraft, textOf, useEdit, useReferences, 
 import { Replaced, useGlobal } from "./central";
 import { Editor, type Field, type Item } from "./form";
 import { Making, type Place, Places } from "./making";
+import { Select } from "./picker";
 import { Button, Cell, Dialog, IconButton, Notice, PageHead, Panel, Table, Tag } from "./ui";
 import { live } from "./scope";
 
@@ -394,7 +395,7 @@ function Visit({ place, path, onDone }: { place: Place; path: string[]; onDone: 
     if (!field) return;
     field.closest("details")?.setAttribute("open", "");
     field.scrollIntoView({ block: "nearest" });
-    field.querySelector<HTMLElement>("select, input, textarea, [aria-haspopup]")?.focus();
+    field.querySelector<HTMLElement>("input, textarea, [aria-haspopup]")?.focus();
   }, []);
   return createPortal(
     // Events pass from here to the form around it, which must not take them for its own.
@@ -563,12 +564,7 @@ export function Removal({ collection, name, noun, onRemove, onReplaced, onClose 
       {left.length > 0 && others.length > 0 && (
         <label className="mt-4 block text-sm">
           <span className="mb-2 block font-medium text-ink-2">Use instead</span>
-          <select className="field" value={other} onChange={(e) => setOther(e.target.value)}>
-            <option value="">Nothing. I change these settings myself before I commit</option>
-            {others.map((n) => (
-              <option key={n}>{n}</option>
-            ))}
-          </select>
+          <Select value={other} onChange={setOther} options={[{ value: "", label: "Nothing. I change these settings myself before I commit" }, ...others.map((n) => ({ value: n }))]} />
         </label>
       )}
       <div className="mt-5 flex justify-end gap-2 border-t border-line pt-5">

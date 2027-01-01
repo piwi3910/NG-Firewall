@@ -3,6 +3,7 @@ import { useState } from "react";
 import { client, type Config, take, useDraft } from "../api";
 import { CollectionPage, Words } from "../collection";
 import type { Field } from "../form";
+import { Select } from "../picker";
 import { scope } from "../scope";
 import { Button, Cell, Panel, Table } from "../ui";
 import { descriptionField, nameColumn, nameField } from "./collections";
@@ -85,14 +86,7 @@ export function Apps() {
       )}
       <div className="mt-6 mb-4 flex flex-wrap gap-3">
         <input aria-label="Search known apps" type="search" className="field min-w-56 flex-1" placeholder="Search known apps" value={search} onChange={(e) => setSearch(e.target.value)} />
-        <select aria-label="Category" className="field min-w-56 flex-1" value={category} onChange={(e) => setCategory(e.target.value)}>
-          <option value="">All categories</option>
-          {categories.map((c) => (
-            <option key={c.name} value={c.name}>
-              {c.title}
-            </option>
-          ))}
-        </select>
+        <Select label="Category" className="min-w-56 flex-1" value={category} onChange={setCategory} options={[{ value: "", label: "All categories" }, ...categories.map((c) => ({ value: c.name, label: c.title }))]} />
       </div>
       {words || category ? (
         <Panel title={`Known apps: ${count(found.length)}`}>
