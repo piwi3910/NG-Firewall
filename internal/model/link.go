@@ -116,6 +116,13 @@ func identify(n *schema.Node, t, old map[string]any, place string, fresh func(pl
 				used[text(e, schema.ID)] = true
 			}
 			for _, e := range es {
+				if x, _ := e["config"].(map[string]any); x != nil && c == schema.Root.At(sharedList) {
+					// The firewalls have these entries among their own, without the name of the
+					// shared configuration, and have to come to the same uuids.
+					o, _ := partner(c, e, before)["config"].(map[string]any)
+					changed = identify(c.ByJSON("config"), x, o, "", fresh) || changed
+					continue
+				}
 				changed = identify(c, e, partner(c, e, before), here+"\x00"+text(e, c.Key), fresh) || changed
 			}
 		}
@@ -494,10 +501,50 @@ var logWords = map[string]*schema.Node{
 	"list": {Refs: []string{"addresses"}}, "webfilter": {Refs: []string{"webFilters"}}, "site": {Refs: []string{"sdwan.sites"}},
 }
 
-var logWordRE = regexp.MustCompile(`(^|[\s-])([a-z]+):("?)([A-Za-z0-9_.@-]+)`)
+var logWordRE = regexp.MustCompile(`(^|[\s-])([a-z]+):("?)([A-Za-z0-9_.@-]+)("?\*?)`)
 
-// findingLists are the lists with the names that findings of the security check end with.
-var findingLists = &schema.Node{Refs: []string{"policies", "zones", "interfaces", "users", "addresses", "services", "certificates"}}
+// findings is the node of settings that name what a finding of the security check is about.
+var findings = &schema.Node{Name: "finding"}
+
+// aboutPolicies are the checks whose findings end with the name of a policy.
+var aboutPolicies = []string{
+	"open-to-internet", "dangerous-port", "plain-website", "unencrypted", "no-limits-inside", "incoming-not-inspected",
+	"never-reached", "repeated", "empty-object", "unused", "wide", "joinable", "turned-off",
+}
+
+// findingOf lets f change the name of an entry in the name of a finding, such as
+// unused/old-camera or service-from-internet/dns-outside. Others name no entry, or
+// something else, such as a list.
+func findingOf(v string, f func(n *schema.Node, name string) string) string {
+	check, of, ok := strings.Cut(v, "/")
+	if !ok {
+		return v
+	}
+	about := func(collection, name string) string {
+		findings := *findings
+		findings.Refs = []string{collection}
+		return f(&findings, name)
+	}
+	switch {
+	case slices.Contains(aboutPolicies, check):
+		if to := about("policies", of); to != of {
+			return check + "/" + to
+		}
+		// A policy of a rule set is called after the one that applies the set.
+		if head, rest, ok := strings.Cut(of, "."); ok {
+			return check + "/" + about("policies", head) + "." + rest
+		}
+	case check == "management-from-internet":
+		return check + "/" + about("zones", of)
+	case check == "service-from-internet":
+		if service, zone, ok := strings.Cut(of, "-"); ok {
+			return check + "/" + service + "-" + about("zones", zone)
+		}
+	case check == "open-sign-in":
+		return check + "/" + about("signIn.providers", of)
+	}
+	return v
+}
 
 var providers = &schema.Node{Refs: []string{"aiGateway.providers"}}
 
@@ -518,15 +565,13 @@ func eachReference(root *schema.Node, t map[string]any, f func(path []string, n 
 			return logWordRE.ReplaceAllStringFunc(v, func(s string) string {
 				m := logWordRE.FindStringSubmatch(s)
 				n := logWords[m[2]]
-				if n == nil {
-					return s
+				if n == nil || strings.HasSuffix(m[5], "*") {
+					return s // with a star it is the beginning of several names
 				}
-				return m[1] + m[2] + ":" + m[3] + f(here, n, m[4])
+				return m[1] + m[2] + ":" + m[3] + f(here, n, m[4]) + m[5]
 			})
 		case here[0] == "securityCheck" && x.JSON == "finding":
-			if check, name, ok := strings.Cut(v, "/"); ok {
-				return check + "/" + f(here, findingLists, name)
-			}
+			return findingOf(v, func(n *schema.Node, name string) string { return f(here, n, name) })
 		}
 		return v
 	}
@@ -588,18 +633,58 @@ func once(l []any) []any {
 	return out
 }
 
+// Freed returns the name that gets free when entries of collection get new names and
+// one of them takes the name to. It is for what an entry that is gone left there, and
+// with Back it returns to where it was. It says false if that entry is renamed too.
+func Freed(collection string, entries []Renamed, to string) (string, bool) {
+	from := map[string]string{}
+	moves := false
+	for _, r := range entries {
+		if r.Collection == collection && r.Shared == "" {
+			from[r.To] = r.From
+			moves = moves || r.From == to
+		}
+	}
+	if _, ok := from[to]; !ok || moves {
+		return "", false
+	}
+	for range from {
+		if x, ok := from[to]; ok {
+			to = x
+		}
+	}
+	return to, true
+}
+
 // Move gives what m has for entries of a collection to their new names. The maps
-// can lack some of them. It reports whether anything moved.
+// can lack some of them. What an entry that is gone left under such a name gets the
+// name that is free now. It reports whether anything moved.
 func Move[T any](m map[string]T, collection string, entries []Renamed) bool {
 	moved := map[string]T{}
 	for _, r := range entries {
-		if x, ok := m[r.From]; ok && r.Collection == collection && r.Shared == "" {
+		if r.Collection != collection || r.Shared != "" {
+			continue
+		}
+		if x, ok := m[r.From]; ok {
 			moved[r.To] = x
+		}
+		if free, ok := Freed(collection, entries, r.To); ok {
+			if x, ok := m[r.To]; ok {
+				moved[free] = x
+			}
+		}
+	}
+	if len(moved) == 0 {
+		return false
+	}
+	for _, r := range entries {
+		if r.Collection == collection && r.Shared == "" {
 			delete(m, r.From)
+			delete(m, r.To)
 		}
 	}
 	for name, x := range moved {
 		m[name] = x
 	}
-	return len(moved) > 0
+	return true
 }

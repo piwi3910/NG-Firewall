@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"errors"
 	"fmt"
+	"log/slog"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -338,13 +339,14 @@ var kept = map[string]bool{"boot": true, "lost+found": true}
 
 // saveConfig keeps a copy of the configuration for a system, as it was when that
 // system stopped using it.
-func saveConfig(system string) error {
-	to := savedDir(system)
+func saveConfig(system string) error { return saveFrom(configDir, savedDir(system)) }
+
+func saveFrom(dir, to string) error {
 	part := to + ".part"
 	if err := errors.Join(os.RemoveAll(part), os.MkdirAll(part, 0o700)); err != nil {
 		return err
 	}
-	if err := copyConfig(configDir, part); err != nil {
+	if err := copyConfig(dir, part); err != nil {
 		return err
 	}
 	if err := errors.Join(os.RemoveAll(to), os.Rename(part, to)); err != nil {
@@ -373,23 +375,69 @@ func copyConfig(from, to string) error {
 // restoreConfig puts the saved copy back, if there is one. It can be repeated
 // when the power goes in the middle.
 func restoreConfig(system string) (bool, error) {
-	from := savedDir(system)
+	back, err := restoreFrom(savedDir(system), configDir)
+	if !back || err != nil {
+		return false, err
+	}
+	return true, settle(configDir)
+}
+
+func restoreFrom(from, dir string) (bool, error) {
 	if _, err := os.Stat(from); errors.Is(err, os.ErrNotExist) {
 		return false, nil
 	}
-	es, err := os.ReadDir(configDir)
+	es, err := os.ReadDir(dir)
 	if err != nil {
 		return false, err
 	}
 	for _, e := range es {
 		if !kept[e.Name()] {
-			if err := os.RemoveAll(filepath.Join(configDir, e.Name())); err != nil {
+			if err := os.RemoveAll(filepath.Join(dir, e.Name())); err != nil {
 				return false, err
 			}
 		}
 	}
-	if err := copyConfig(from, configDir); err != nil {
+	if err := copyConfig(from, dir); err != nil {
 		return false, err
 	}
-	return true, settle(configDir)
+	return true, nil
+}
+
+// understands says whether the version at root can use the configuration in dir.
+func understands(root, dir string) error {
+	out, err := exec.Command(filepath.Join(root, "usr/sbin/ngfwd"), "-check", "-state", dir).CombinedOutput()
+	if err != nil {
+		return fmt.Errorf("%w: %s", err, bytes.TrimSpace(out))
+	}
+	return nil
+}
+
+// saveForOther keeps the configuration of now for the other system, which stays
+// behind while the running one is updated. The new version may soon write
+// something that the other one cannot read, and it then goes on with this copy.
+func (r root) saveForOther() error {
+	name := other(r.system)
+	p, ok := r.Systems[name]
+	if !ok {
+		return nil
+	}
+	device, err := p.device()
+	if err != nil {
+		return err
+	}
+	at, unmount, err := mountTemporarily(device, "ext4", true)
+	if err != nil {
+		return err
+	}
+	return errors.Join(saveReadable(at, configDir, savedDir(name)), unmount())
+}
+
+// saveReadable replaces the copy in to, unless the version at root cannot read
+// what is in dir. The older copy is then the last one that it can use.
+func saveReadable(root, dir, to string) error {
+	if err := understands(root, dir); err != nil {
+		slog.Info("the other system cannot read the configuration, so its older copy stays", "reason", err)
+		return nil
+	}
+	return saveFrom(dir, to)
 }

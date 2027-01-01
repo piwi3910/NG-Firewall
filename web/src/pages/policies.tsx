@@ -422,7 +422,7 @@ export function Policies() {
       if (i < 0) throw new Error(`The policy ${name} does not exist any more.`);
       let as = `${name}-copy`;
       for (let n = 2; c.policies.some((p) => p.name === as); n++) as = `${name}-copy-${n}`;
-      c.policies.splice(i + 1, 0, { ...structuredClone(c.policies[i]!), name: as, disabled: true });
+      c.policies.splice(i + 1, 0, { ...structuredClone(c.policies[i]!), uuid: undefined, name: as, disabled: true });
     });
   /** Turns the log of what is blocked by default on or off, for one pair of zones. */
   const setQuiet = (a: string, b: string, quiet: boolean) =>

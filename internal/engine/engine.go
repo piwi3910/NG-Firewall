@@ -131,6 +131,8 @@ type Engine struct {
 	// onKeep changes the draft once a timed Change is confirmed.
 	onKeep   func() *draft
 	onRename []func([]model.Renamed)
+	// linked says that the file lacked uuids when it was read.
+	linked bool
 	// undone are the names that came back because of a restart.
 	undone []model.Renamed
 }
