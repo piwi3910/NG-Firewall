@@ -2664,7 +2664,7 @@ export interface paths {
         put?: never;
         /**
          * Look for newer versions now
-         * @description Asks for releases of the firewall and its modules, packages of Debian, and images of containers. If that takes long, the answer says that it goes on
+         * @description Asks for releases of the firewall and its modules, packages of Debian, the app catalogue, and images of containers. If that takes long, the answer says that it goes on
          */
         post: operations["checkUpdates"];
         delete?: never;
@@ -3011,6 +3011,43 @@ export interface paths {
         };
         /** Ready-made apps that can run as containers */
         get: operations["getContainerApps"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/container-apps/refresh": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Fetch the newest app catalogue now
+         * @description The firewall also does this by itself when it looks for updates. What is installed stays as it is
+         */
+        post: operations["refreshAppCatalog"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/status/app-catalog": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** How new the app catalogue is */
+        get: operations["getAppCatalogStatus"];
         put?: never;
         post?: never;
         delete?: never;
@@ -4561,6 +4598,8 @@ export interface components {
             /** @description Link is connected */
             up: boolean;
             kind?: components["schemas"]["PortKind"];
+            /** @description Maker and model of the network card in a few words, such as Intel I226-V. Its PCI or USB number when nobody knows the model. Left out for interfaces that are not a card */
+            card?: string;
             speedMbps?: number;
             addresses: string[];
             /** Format: int64 */
@@ -5679,6 +5718,8 @@ export interface components {
             mac?: string;
             up: boolean;
             kind?: components["schemas"]["PortKind"];
+            /** @description Maker and model of the network card in a few words, such as Intel I226-V. Its PCI or USB number when nobody knows the model. Left out for interfaces that are not a card */
+            card?: string;
             /** @description Speed of the link in Mbit/s */
             megabits?: number;
             /** @description It cannot send and receive at the same time, which is nearly always a fault */
@@ -6084,6 +6125,14 @@ export interface components {
             /** @description Ports that its users and devices need, such as tcp/443 */
             ports: string[];
             settings: components["schemas"]["AppSetting"][];
+            /** @description Web address of its documentation */
+            docs?: string;
+            /** @description Web address of its source code */
+            code?: string;
+            /** @description Logo as a data address. Missing if its makers do not allow that we use it */
+            logo?: string;
+            /** @description Versions to choose from, newest first */
+            versions: components["schemas"]["AppVersion"][];
             /** @description It is a virtual machine and not a container */
             machine: boolean;
             /** @description It has a web page that can be published */
@@ -6092,6 +6141,31 @@ export interface components {
             problem?: string;
             /** @description What could go wrong on this firewall */
             warning?: string;
+        };
+        AppVersion: {
+            version: string;
+            /** @description Web address of what is new in it */
+            notes?: string;
+            /** @description Day the catalogue got it, such as 2027-01-01 */
+            added?: string;
+            /** @description For an app that installs its newest version itself, the one that was tried */
+            tested?: string;
+        };
+        AppCatalogStatus: {
+            /**
+             * Format: date-time
+             * @description When this catalogue was made
+             */
+            built: string;
+            /**
+             * Format: date-time
+             * @description When the firewall last asked for a newer one
+             */
+            checked?: string;
+            /** @description Why that did not work. The catalogue from before stays in use */
+            error?: string;
+            /** @description Apps that need a newer version of the firewall */
+            leftOut: string[];
         };
         AppTerms: {
             title: string;
@@ -6108,6 +6182,8 @@ export interface components {
         InstallRequest: {
             /** @description Name of the container. Empty means the name of the app */
             name?: string;
+            /** @description One of the versions in the catalogue. Empty means the newest */
+            version?: string;
             /** @description Open it at the addresses that the firewall has already. The app stays in its own network, and the firewall forwards its ports from the zones in from. Not for virtual machines */
             firewallAddress?: boolean;
             /**
@@ -6752,10 +6828,10 @@ export interface components {
         /** @description Something with updates of its own */
         UpdatePart: {
             /**
-             * @description The firewall itself, Debian with the kernel, a module such as the DNS filter, or a container of the user
+             * @description The firewall itself, Debian with the kernel, a module such as the DNS filter, the app catalogue, which is renewed by itself, or a container of the user
              * @enum {string}
              */
-            kind: "firewall" | "base-os" | "module" | "container";
+            kind: "firewall" | "base-os" | "module" | "catalog" | "container";
             /** @description Such as dns-filter, or the name of a container */
             name: string;
             title: string;
@@ -16283,6 +16359,48 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ContainerApp"][];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    refreshAppCatalog: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Answer */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AppCatalogStatus"];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    getAppCatalogStatus: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Answer */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AppCatalogStatus"];
                 };
             };
             default: components["responses"]["Error"];
