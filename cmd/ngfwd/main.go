@@ -1,4 +1,4 @@
-// Command ngfwd is the control service of NG Firewall. It owns the
+// Command ngfwd is the control service of Kuvryn Guard. It owns the
 // configuration, applies it, and answers the API.
 package main
 
@@ -599,7 +599,7 @@ func watchPorts(ctx context.Context, e *engine.Engine, issue func()) {
 func loginScreen(ctx context.Context, e *engine.Engine, code string) {
 	c := e.Effective()
 	var b strings.Builder
-	b.WriteString("\nNG Firewall\n\nWeb interface:\n")
+	b.WriteString("\nKuvryn Guard\n\nWeb interface:\n")
 	for _, i := range render.AccessPorts(c, "https") {
 		fmt.Fprintf(&b, "  https://\\4{%s}  (%s)\n", i, i)
 	}
@@ -625,7 +625,7 @@ func certificate(dir string) (tls.Certificate, error) {
 	path := filepath.Join(dir, cluster.WebCertificate)
 	b, err := os.ReadFile(path)
 	if errors.Is(err, fs.ErrNotExist) {
-		if b, err = certs.SelfSigned("NG Firewall", []string{"ngfw", "ngfw.home.arpa"}); err == nil {
+		if b, err = certs.SelfSigned("Kuvryn Guard", []string{"ngfw", "ngfw.home.arpa"}); err == nil {
 			err = store.Write(path, b, 0o600)
 		}
 	}

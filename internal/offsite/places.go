@@ -223,7 +223,7 @@ func distrust(err error) error {
 }
 
 func do(c *http.Client, r *http.Request) (int, []byte, error) {
-	r.Header.Set("User-Agent", "NG-Firewall")
+	r.Header.Set("User-Agent", "Kuvryn-Guard")
 	resp, err := c.Do(r)
 	if err != nil {
 		var ue *url.Error

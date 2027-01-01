@@ -312,3 +312,22 @@ func TestASCII(t *testing.T) {
 		t.Errorf("%q", s)
 	}
 }
+
+// A firewall from before the product had its name goes on with its folder.
+func TestGoogleFolderOfBefore(t *testing.T) {
+	fakeClouds(t, t.TempDir())
+	enter := func(name string) string {
+		g := &googleDrive{cloud: &cloud{http.DefaultClient, "access"}, ids: map[string][]string{}}
+		if err := g.enter(t.Context(), name); err != nil {
+			t.Fatal(err)
+		}
+		return g.folder
+	}
+	old := enter(oldGoogleFolder)
+	if got := enter(googleFolder); got != old {
+		t.Errorf("the copies go to folder %s instead of %s", got, old)
+	}
+	if got := enter("another"); got == old {
+		t.Error("a folder that somebody chose is not the one of before")
+	}
+}

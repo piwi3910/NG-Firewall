@@ -92,7 +92,7 @@ func (a ACME) client(ctx context.Context, r Request) (*lego.Client, error) {
 	}
 	conf := lego.NewConfig(u)
 	conf.CADirURL = r.directory()
-	conf.UserAgent = "ng-firewall"
+	conf.UserAgent = "kuvryn-guard"
 	c, err := lego.NewClient(conf)
 	if err != nil {
 		return nil, fmt.Errorf("the certificate authority does not answer: %w", err)

@@ -162,7 +162,7 @@ func newKey() ([]byte, error) {
 	if err != nil {
 		return nil, err
 	}
-	p, err := ssh.MarshalPrivateKey(key, "NG Firewall")
+	p, err := ssh.MarshalPrivateKey(key, "Kuvryn Guard")
 	if err != nil {
 		return nil, err
 	}

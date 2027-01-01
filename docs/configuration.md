@@ -161,7 +161,7 @@ stores copies.
 
 ### Sign in with Google Drive, OneDrive or Dropbox
 
-These services only let in apps that they know. NG Firewall has no app of its own there, so you register
+These services only let in apps that they know. Kuvryn Guard has no app of its own there, so you register
 one in your account. That takes some minutes, once, and the same app works for all your firewalls. The
 firewall needs no public address: you sign in with a browser on any device.
 
@@ -174,7 +174,7 @@ firewall needs no public address: you sign in with a browser on any device.
     4. Under **Credentials**, make an **OAuth client ID** of the type **TVs and Limited Input devices**. Copy
        its client ID and client secret.
 
-    The firewall only sees the files it made itself. It makes the folder `NG Firewall`, or the one you set
+    The firewall only sees the files it made itself. It makes the folder `Kuvryn Guard`, or the one you set
     as `folder`. You can move the folder in Drive.
 
 === "OneDrive"

@@ -1,5 +1,5 @@
 [Unit]
-Description=Proxy for devices by NG Firewall
+Description=Proxy for devices by Kuvryn Guard
 After=network.target ngfw-rules.service
 ConditionPathExists=/etc/ngfw/generated/forward.json
 StartLimitIntervalSec=0

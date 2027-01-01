@@ -40,7 +40,9 @@ const (
 	googleScope    = "https://www.googleapis.com/auth/drive.file"
 	microsoftScope = "Files.ReadWrite.AppFolder offline_access"
 
-	googleFolder = "NG Firewall"
+	googleFolder = "Kuvryn Guard"
+	// The one of firewalls from before the product had its name. They go on with it.
+	oldGoogleFolder = "NG Firewall"
 )
 
 // ---- Sign-in ----
@@ -401,11 +403,17 @@ func (g *googleDrive) find(ctx context.Context, query string) ([]driveFile, erro
 
 // enter goes into a folder, and makes it when it is not there.
 func (g *googleDrive) enter(ctx context.Context, name string) error {
-	q := "trashed = false and mimeType = '" + driveFolder + "' and name = '" + strings.NewReplacer(`\`, `\\`, `'`, `\'`).Replace(name) + "'"
-	if g.folder != "" {
-		q += " and '" + g.folder + "' in parents"
-	} // Else anywhere, so somebody can move the first one.
-	l, err := g.find(ctx, q)
+	look := func(name string) ([]driveFile, error) {
+		q := "trashed = false and mimeType = '" + driveFolder + "' and name = '" + strings.NewReplacer(`\`, `\\`, `'`, `\'`).Replace(name) + "'"
+		if g.folder != "" {
+			q += " and '" + g.folder + "' in parents"
+		} // Else anywhere, so somebody can move the first one.
+		return g.find(ctx, q)
+	}
+	l, err := look(name)
+	if err == nil && len(l) == 0 && g.folder == "" && name == googleFolder {
+		l, err = look(oldGoogleFolder)
+	}
 	if err != nil {
 		return fmt.Errorf("looking for the folder: %w", err)
 	}

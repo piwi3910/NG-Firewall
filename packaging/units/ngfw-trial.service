@@ -1,5 +1,5 @@
 [Unit]
-Description=NG Firewall health check of a new system
+Description=Kuvryn Guard health check of a new system
 DefaultDependencies=no
 After=ngfw-boot.service
 Conflicts=shutdown.target

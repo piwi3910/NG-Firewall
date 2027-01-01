@@ -1,5 +1,5 @@
 [Unit]
-Description=DHCP and DNS server of NG Firewall
+Description=DHCP and DNS server of Kuvryn Guard
 After=systemd-networkd.service ngfwd.service
 ConditionPathExists=/etc/ngfw/generated/dnsmasq.conf
 RequiresMountsFor=/var/lib/ngfw

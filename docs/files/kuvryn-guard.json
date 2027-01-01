@@ -1,6 +1,6 @@
 {
-	"ng-firewall": {
-		"description": "What NG Firewall reads and changes",
+	"kuvryn-guard": {
+		"description": "What Kuvryn Guard reads and changes",
 		"read": {
 			"ubus": {
 				"system": ["board"],

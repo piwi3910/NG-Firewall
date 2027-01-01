@@ -1,9 +1,9 @@
 openapi: 3.1.0
 info:
-  title: NG Firewall API
+  title: Kuvryn Guard API
   version: 1.0.0
   description: |
-    Every NG Firewall interface, including the web interface and the command line, uses this API.
+    Every Kuvryn Guard interface, including the web interface and the command line, uses this API.
 
     Configuration changes go into a shared draft. Commit the draft to make it the running
     configuration. A commit can require confirmation: if it is not confirmed in time, the
@@ -5967,7 +5967,7 @@ components:
           x-cli-name: install-day
           description: Days to install on. Empty means every day
           items: { type: string, enum: [monday, tuesday, wednesday, thursday, friday, saturday, sunday] }
-        url: { type: string, description: Web address of a list of versions, or of one update file. Empty means the releases of NG Firewall }
+        url: { type: string, description: Web address of a list of versions, or of one update file. Empty means the releases of Kuvryn Guard }
     Config:
       type: object
       required: [system, interfaces, zones, addresses, services, policies, sourceNat, destinationNat, routes, dhcp, dns, ntp, users, groups, devices, signIn]
@@ -9665,7 +9665,7 @@ components:
         url: { type: string, description: 'Address of the webdav folder, or of the s3 service, such as https://s3.eu-central-1.amazonaws.com' }
         bucket: { type: string, description: Bucket of the s3 service }
         region: { type: string, description: Region of the s3 service. Empty means us-east-1 }
-        folder: { type: string, description: 'Folder that exists already, for sftp and ftp seen from where the user starts, for smb and nfs in the share. For s3, google-drive, onedrive and dropbox it is made. Empty means the first one, and NG Firewall for google-drive' }
+        folder: { type: string, description: 'Folder that exists already, for sftp and ftp seen from where the user starts, for smb and nfs in the share. For s3, google-drive, onedrive and dropbox it is made. Empty means the first one, and Kuvryn Guard for google-drive' }
         username: { type: string, description: 'User name, or the access key of s3. For smb in a Windows domain write DOMAIN\user' }
         password:
           type: string

@@ -1,5 +1,5 @@
 [Unit]
-Description=Decryption of connections for inspection by NG Firewall
+Description=Decryption of connections for inspection by Kuvryn Guard
 After=network.target ngfw-rules.service
 ConditionPathExists=/etc/ngfw/generated/decrypt.json
 StartLimitIntervalSec=0

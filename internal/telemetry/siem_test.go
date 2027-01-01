@@ -90,7 +90,7 @@ func same(t *testing.T, got, want string) {
 
 func TestCEF(t *testing.T) {
 	l := written(t, cef)
-	same(t, l[0], `CEF:0|NG Firewall|NG Firewall|1.2.3|policy-allow|Connection allowed by policy|2|rt=1700000000123 dvchost=fw1 cat=policy src=192.168.1.10 dst=198.51.100.7 spt=50000 dpt=443 proto=tcp app=tls deviceInboundInterface=lan0 deviceOutboundInterface=wan0 act=allow msg=Connection allowed by policy cs1=inside-to-internet cs1Label=Policy cs2=inside cs2Label=Source zone cs3=outside cs3Label=Destination zone cs4=youtube cs4Label=App`)
+	same(t, l[0], `CEF:0|Kuvryn Guard|Kuvryn Guard|1.2.3|policy-allow|Connection allowed by policy|2|rt=1700000000123 dvchost=fw1 cat=policy src=192.168.1.10 dst=198.51.100.7 spt=50000 dpt=443 proto=tcp app=tls deviceInboundInterface=lan0 deviceOutboundInterface=wan0 act=allow msg=Connection allowed by policy cs1=inside-to-internet cs1Label=Policy cs2=inside cs2Label=Source zone cs3=outside cs3Label=Destination zone cs4=youtube cs4Label=App`)
 	for i, part := range map[int]string{
 		1:  `c6a2=2001:db8::10 c6a2Label=Source IPv6 Address c6a3=2001:db8:1::1 c6a3Label=Destination IPv6 Address`,
 		4:  `|ips-2010935|ET MALWARE Test \| x|10|`,
@@ -114,7 +114,7 @@ func TestCEF(t *testing.T) {
 
 func TestLEEF(t *testing.T) {
 	l := written(t, leef)
-	same(t, l[0], strings.ReplaceAll(`LEEF:1.0|NG Firewall|NG Firewall|1.2.3|policy-allow|devTime=2023-11-14T22:13:20.123+0000;devTimeFormat=yyyy-MM-dd'T'HH:mm:ss.SSSZ;cat=policy;sev=2;src=192.168.1.10;dst=198.51.100.7;srcPort=50000;dstPort=443;proto=tcp;policy=inside-to-internet;msg=Connection allowed by policy;action=allow;in=lan0;out=wan0;app=youtube;application=tls;in_zone=inside;out_zone=outside`, ";", "\t"))
+	same(t, l[0], strings.ReplaceAll(`LEEF:1.0|Kuvryn Guard|Kuvryn Guard|1.2.3|policy-allow|devTime=2023-11-14T22:13:20.123+0000;devTimeFormat=yyyy-MM-dd'T'HH:mm:ss.SSSZ;cat=policy;sev=2;src=192.168.1.10;dst=198.51.100.7;srcPort=50000;dstPort=443;proto=tcp;policy=inside-to-internet;msg=Connection allowed by policy;action=allow;in=lan0;out=wan0;app=youtube;application=tls;in_zone=inside;out_zone=outside`, ";", "\t"))
 	// A key twice would leave it to QRadar which one counts.
 	for _, s := range l {
 		seen := map[string]bool{}
@@ -130,7 +130,7 @@ func TestLEEF(t *testing.T) {
 
 func TestSplunk(t *testing.T) {
 	l := written(t, splunk)
-	same(t, l[0], `vendor_product="NG Firewall" dvc="fw1" type="policy" event_id="policy-allow" severity_id="2" action="allowed" vendor_action="allow" src="192.168.1.10" dest="198.51.100.7" src_port="50000" dest_port="443" transport="tcp" src_interface="lan0" dest_interface="wan0" src_zone="inside" dest_zone="outside" rule="inside-to-internet" app="youtube" application="tls"`)
+	same(t, l[0], `vendor_product="Kuvryn Guard" dvc="fw1" type="policy" event_id="policy-allow" severity_id="2" action="allowed" vendor_action="allow" src="192.168.1.10" dest="198.51.100.7" src_port="50000" dest_port="443" transport="tcp" src_interface="lan0" dest_interface="wan0" src_zone="inside" dest_zone="outside" rule="inside-to-internet" app="youtube" application="tls"`)
 	for i, part := range map[int]string{
 		1:  `rule="a|b=c\\d \"q\""`,
 		4:  `action="blocked" vendor_action="block" severity="critical" ids_type="network"`,

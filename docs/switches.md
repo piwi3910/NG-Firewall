@@ -32,7 +32,7 @@ crosses the network unencrypted, so prefer version 3.
 The services in the cloud are asked every two minutes, and tell of a new device some minutes later than a switch
 in your network. NETGEAR Insight has no API, so use SNMP for its switches.
 
-OpenWrt needs a file that says what the firewall may do. Copy [ng-firewall.json](files/ng-firewall.json) to
+OpenWrt needs a file that says what the firewall may do. Copy [kuvryn-guard.json](files/kuvryn-guard.json) to
 `/usr/share/rpcd/acl.d/` on the device, and run `/etc/init.d/rpcd restart` there. It also needs LuCI with
 HTTPS, and the package `lldpd` for LLDP. After an update of OpenWrt, copy the file again.
 

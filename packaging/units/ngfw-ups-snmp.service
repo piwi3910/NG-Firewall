@@ -1,5 +1,5 @@
 [Unit]
-Description=Driver of a UPS with its own network card of NG Firewall
+Description=Driver of a UPS with its own network card of Kuvryn Guard
 ConditionPathExists=/etc/ngfw/generated/ups.conf
 StartLimitIntervalSec=0
 

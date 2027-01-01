@@ -1,5 +1,5 @@
 [Unit]
-Description=NG Firewall failover between the members of a cluster
+Description=Kuvryn Guard failover between the members of a cluster
 Documentation=https://github.com/piwi3910/NG-Firewall
 After=systemd-networkd.service
 ConditionPathExists=/etc/ngfw/generated/cluster.json

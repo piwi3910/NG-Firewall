@@ -1,4 +1,4 @@
-// Command ngfw is the command line of NG Firewall.
+// Command ngfw is the command line of Kuvryn Guard.
 package main
 
 import (

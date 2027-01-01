@@ -730,7 +730,10 @@ func (m *mirror) nameInFirmware() {
 	}
 }
 
-const firmwareLabel = "NG Firewall drive"
+const (
+	firmwareLabel    = "Kuvryn Guard drive"
+	oldFirmwareLabel = "NG Firewall drive" // from before the product had its name
+)
 
 // firmwareEntries finds the entries of the installer and our own.
 func firmwareEntries(list string) []string {
@@ -741,7 +744,7 @@ func firmwareEntries(list string) []string {
 			continue
 		}
 		label, _, _ := strings.Cut(strings.TrimLeft(rest[4:], "* "), "\t")
-		if _, err := strconv.ParseUint(rest[:4], 16, 16); err == nil && (strings.TrimSpace(label) == "debian" || strings.HasPrefix(label, firmwareLabel)) {
+		if _, err := strconv.ParseUint(rest[:4], 16, 16); err == nil && (strings.TrimSpace(label) == "debian" || strings.HasPrefix(label, firmwareLabel) || strings.HasPrefix(label, oldFirmwareLabel)) {
 			out = append(out, rest[:4])
 		}
 	}

@@ -1,4 +1,4 @@
-// Package cli is the command line of NG Firewall.
+// Package cli is the command line of Kuvryn Guard.
 package cli
 
 import (
