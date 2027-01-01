@@ -2322,6 +2322,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/status/address-user": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Device that uses an address
+         * @description Asks the network, as the firewall does not know a device that never talked to it. Takes about a second.
+         */
+        get: operations["getAddressUser"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/tools/free-address": {
         parameters: {
             query?: never;
@@ -9180,6 +9200,12 @@ export interface components {
             /** @description IPv4 network that nothing here uses, with the address the firewall could have in it, such as 10.48.86.1/24 */
             unused?: string;
         };
+        AddressUser: {
+            /** @description Hardware address */
+            mac?: string;
+            name?: string;
+            interface?: string;
+        };
         KnownNetwork: {
             /** @description Such as 192.168.1.0/24 */
             prefix: string;
@@ -14617,7 +14643,10 @@ export interface operations {
     };
     getNetworks: {
         parameters: {
-            query?: never;
+            query?: {
+                /** @description Ask the devices on the IPv4 networks of interfaces first which addresses they have. Takes about a second. Of a large network it asks the first 256 addresses */
+                ask?: boolean;
+            };
             header?: never;
             path?: never;
             cookie?: never;
@@ -14631,6 +14660,32 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["KnownNetworks"];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    getAddressUser: {
+        parameters: {
+            query: {
+                /** @description IPv4 address */
+                address: string;
+                /** @description Where to ask. Without it */
+                interface?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The device. Empty if nobody answers */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AddressUser"];
                 };
             };
             default: components["responses"]["Error"];

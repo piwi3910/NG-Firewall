@@ -214,8 +214,11 @@ func (m Machine) problem(a App) string {
 // Surroundings is what the configuration does not tell.
 type Surroundings struct {
 	Machine
-	// Seen reports whether a device uses an address.
+	// Seen reports whether a device used an address, as far as the firewall noticed.
 	Seen func(netip.Addr) bool
+	// Device asks the network of iface who has an address now, and returns the
+	// hardware address. Without it, only Seen counts.
+	Device func(iface string, a netip.Addr) string
 	// Own is the IPv4 address that an interface of the firewall got from a server.
 	Own func(iface string) netip.Addr
 	// Plan is the address plan of an effective configuration.
@@ -289,7 +292,7 @@ func Install(c *model.Config, a App, r api.InstallRequest, s Surroundings) (Inst
 		}
 	}
 	own := a.containers()
-	free, err := addresses(e, iface, want, len(own), s.Seen)
+	free, err := addresses(e, iface, want, len(own), s)
 	if err != nil {
 		return out, err
 	}
@@ -490,16 +493,16 @@ func networks(i api.Interface) []netip.Prefix {
 }
 
 // addresses finds free ones for n containers. The first is want, if given.
-func addresses(c model.Config, iface, want string, n int, seen func(netip.Addr) bool) ([]netip.Addr, error) {
+func addresses(c model.Config, iface, want string, n int, s Surroundings) ([]netip.Addr, error) {
 	i, ok := model.FindInterface(c, iface)
 	if !ok || i.Type != api.InterfaceTypeBridge {
 		return nil, fmt.Errorf("%q is not a bridge", iface)
 	}
-	return free(c, i, want, n, seen)
+	return free(c, i, want, n, s)
 }
 
 // free finds addresses in the network of i that nothing uses.
-func free(c model.Config, i api.Interface, want string, n int, seen func(netip.Addr) bool) ([]netip.Addr, error) {
+func free(c model.Config, i api.Interface, want string, n int, s Surroundings) ([]netip.Addr, error) {
 	nets, iface := networks(i), i.Name
 	if len(nets) == 0 {
 		return nil, fmt.Errorf("%s has no fixed IPv4 address", iface)
@@ -550,6 +553,9 @@ func free(c model.Config, i api.Interface, want string, n int, seen func(netip.A
 		if slices.ContainsFunc(pools, func(l pool) bool { return !a.Less(l.from) && !l.to.Less(a) }) {
 			return nil, fmt.Errorf("the DHCP server hands out %s. Choose an address outside its range", a)
 		}
+		if err := s.unused(iface, a); err != nil {
+			return nil, err
+		}
 		out, used[a] = append(out, a), true
 	}
 	for _, p := range nets {
@@ -562,7 +568,7 @@ func free(c model.Config, i api.Interface, want string, n int, seen func(netip.A
 		}
 		planned := model.PlanTaken(c, model.VrfOf(c)[iface], p)
 		for a = a.Next(); len(out) < n && p.Contains(a) && p.Contains(a.Next()); a = a.Next() {
-			if ipset.Contains(planned, a) || a == p.Addr() || used[a] || seen(a) || slices.ContainsFunc(pools, func(l pool) bool { return !a.Less(l.from) && !l.to.Less(a) }) {
+			if ipset.Contains(planned, a) || a == p.Addr() || used[a] || s.Seen(a) || slices.ContainsFunc(pools, func(l pool) bool { return !a.Less(l.from) && !l.to.Less(a) }) || s.unused(iface, a) != nil {
 				continue
 			}
 			out = append(out, a)
@@ -572,6 +578,17 @@ func free(c model.Config, i api.Interface, want string, n int, seen func(netip.A
 		return nil, fmt.Errorf("the network of %s has not enough free addresses", iface)
 	}
 	return out, nil
+}
+
+// unused refuses an address that a device on the network of iface has.
+func (s Surroundings) unused(iface string, a netip.Addr) error {
+	if s.Device == nil {
+		return nil
+	}
+	if mac := s.Device(iface, a); mac != "" {
+		return fmt.Errorf("%s is already in use on the network of %s, by the device with the hardware address %s. Choose another address", a, iface, mac)
+	}
+	return nil
 }
 
 // network returns the bridge for apps. It makes one in a zone of its own,
