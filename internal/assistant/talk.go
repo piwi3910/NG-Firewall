@@ -70,12 +70,6 @@ func (m *Manager) answer(ctx context.Context, c *conversation, set api.Assistant
 			if window < 0 {
 				window = service.window(ctx, c.model)
 			}
-			if cuts++; cuts > maxCuts {
-				return cutOff(r, window)
-			}
-			if !left {
-				return ErrSpent
-			}
 			// A call that was cut off can lack a part, so none of them runs.
 			said := strings.TrimSpace(r.text)
 			if said != "" {
@@ -83,11 +77,18 @@ func (m *Manager) answer(ctx context.Context, c *conversation, set api.Assistant
 			} else {
 				said = "(cut off)"
 			}
+			c.history = append(c.history, message{Role: "assistant", Content: said})
+			if cuts++; cuts > maxCuts {
+				return cutOff(r, window)
+			}
+			if !left {
+				return ErrSpent
+			}
 			// Without a known window, a second time suggests that it is full.
 			if window > 0 && r.size > window*9/10 || window == 0 && cuts > 1 {
 				makeRoom(c.history)
 			}
-			c.history = append(c.history, message{Role: "assistant", Content: said}, message{Role: "user", Content: goOn})
+			c.history = append(c.history, message{Role: "user", Content: goOn})
 			continue
 		case len(r.calls) == 0 && strings.TrimSpace(r.text) == "":
 			return stopped("The service gave an empty answer. Ask again, or choose another model.")

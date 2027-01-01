@@ -19,8 +19,9 @@ export function Fresh({ keep }: { keep: boolean }) {
     queryFn: async () => {
       const r = await fetch("/", { cache: "no-cache" });
       const page = r.ok ? await r.text() : "";
-      // Another answer, such as an error, says nothing.
-      return Boolean(mine) && page.includes('type="module"') && !page.includes(`"${mine}"`);
+      // Another answer says nothing, and what was known before stays.
+      if (!page.includes('type="module"')) throw new Error("not the web interface");
+      return Boolean(mine) && !page.includes(`"${mine}"`);
     },
     refetchInterval: 60_000,
     refetchOnWindowFocus: true,

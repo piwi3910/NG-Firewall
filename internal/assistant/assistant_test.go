@@ -586,6 +586,9 @@ func TestAnAnswerThatIsCutOff(t *testing.T) {
 	m, _, svc = open(t, nil, cut("a", 30_000, 2000), cut("b", 30_000, 2000), cut("c", 30_000, 2000), cut("d", 30_000, 2768))
 	svc.room = 32_768
 	c = ask(t, m, "Hi")
+	if got := kinds(c); got != "question answer answer answer answer error" {
+		t.Errorf("a part of the answer is lost: %s", got)
+	}
 	if last := c.Entries[len(c.Entries)-1]; last.Kind != api.ConversationEntryKindError || !strings.Contains(last.Text, "after 2768 tokens, with 30000 tokens read") || !strings.Contains(last.Text, "room for 32768 tokens") {
 		t.Errorf("%+v", last)
 	}
