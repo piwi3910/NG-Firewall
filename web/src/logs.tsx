@@ -18,7 +18,7 @@ const groups = { network: "Network", access: "Access and websites", protection: 
  */
 export const parts: Record<Part, { label: string; group: keyof typeof groups; to?: string; lasting?: true }> = {
   interfaces: { label: "Interfaces", group: "network", to: "/interfaces" },
-  internet: { label: "Internet lines", group: "network", to: "/internet-lines" },
+  internet: { label: "Internet connections", group: "network", to: "/internet-lines" },
   sdwan: { label: "SD-WAN", group: "network", to: "/sdwan" },
   dhcp: { label: "DHCP", group: "network", to: "/dhcp" },
   dns: { label: "DNS servers", group: "network", to: "/dns" },
@@ -26,17 +26,17 @@ export const parts: Record<Part, { label: string; group: keyof typeof groups; to
   "dynamic-dns": { label: "Dynamic DNS", group: "network", to: "/dynamic-dns" },
   routing: { label: "Routing protocols", group: "network", to: "/routing" },
   ipv6: { label: "IPv6 translation", group: "network" },
-  multicast: { label: "Multicast and TV", group: "network", to: "/discovery" },
+  multicast: { label: "mDNS and IGMP", group: "network", to: "/discovery" },
   wifi: { label: "Wi-Fi", group: "network" },
-  switches: { label: "Switches and access points", group: "network", to: "/switches" },
+  switches: { label: "Network integrations", group: "network", to: "/switches" },
   devices: { label: "New devices", group: "network", to: "/devices" },
   vpn: { label: "VPN", group: "access", to: "/vpn" },
   bastion: { label: "SSH bastion", group: "access", to: "/bastion" },
-  "reverse-proxy": { label: "Reverse proxy", group: "access", to: "/server-pools" },
+  "reverse-proxy": { label: "Reverse proxy", group: "access", to: "/reverse-proxy" },
   certificates: { label: "Certificates", group: "access", to: "/certificates" },
   "wifi-accounts": { label: "Wi-Fi accounts (RADIUS)", group: "access", to: "/radius" },
   guests: { label: "Guest Wi-Fi", group: "access", to: "/guests" },
-  proxy: { label: "Proxy for devices", group: "protection", to: "/proxy" },
+  proxy: { label: "Proxy", group: "protection", to: "/proxy" },
   quarantine: { label: "Quarantine", group: "protection", to: "/quarantine", lasting: true },
   blocks: { label: "Automatic blocks", group: "protection", to: "/blocked", lasting: true },
   decoy: { label: "Decoy", group: "protection", to: "/decoy", lasting: true },
@@ -58,7 +58,7 @@ export const parts: Record<Part, { label: string; group: keyof typeof groups; to
   updates: { label: "Updates", group: "firewall", to: "/updates" },
   backups: { label: "Backups", group: "firewall", to: "/backups" },
   hardware: { label: "Hardware and drives", group: "firewall", to: "/hardware" },
-  ups: { label: "Battery backup (UPS)", group: "firewall", to: "/ups" },
+  ups: { label: "UPS", group: "firewall", to: "/ups" },
   time: { label: "Time", group: "firewall", to: "/time" },
   cluster: { label: "Cluster", group: "firewall", to: "/cluster" },
   central: { label: "Central management", group: "firewall", to: "/central" },
@@ -96,7 +96,7 @@ const pages: Record<string, Page> = {
   "/decoy": { label: "Decoy", ask: () => askFor("decoy"), hint: "Who connects to a decoy shows here, at most once an hour for each device." },
   "/behaviour": { label: "Unusual behaviour", ask: () => askFor("behaviour"), hint: "What a device does for the first time shows here, once it is known." },
   "/web-filters": { label: "Web filters", ask: () => ({ search: "-webfilter:none" }), hint: "Each blocked website shows here, also when the policy does not log." },
-  "/proxy": { label: "Proxy for devices", ask: () => askFor("proxy"), hint: "What the settings of the proxy refuse shows here." },
+  "/proxy": { label: "Proxy", ask: () => askFor("proxy"), hint: "What the settings of the proxy refuse shows here." },
 };
 for (const [part, { label, to }] of Object.entries(parts) as [Part, (typeof parts)[Part]][])
   if (to) pages[to] ??= { label, ask: () => askFor(part), hint: `What ${label} does shows here, from the moment that it is in use.` };

@@ -8,7 +8,7 @@ Log4Shell. It is a part of that policy, needs no module, and works for `https` a
 
 === "Web interface"
 
-    **Policies and objects › Policies**: edit the policy of the website and add the part **Web firewall**. Or choose **Detect only** for it in **Protection › Web firewall**, which lists all of them.
+    **Protection › Web firewall**: choose **Detect only** for the website. The page **Reverse proxy** next to it has the same choice for each website, and so has its policy.
 
     ![Each website has its own choice](images/gui/web-firewall/web-firewall~look-for-attacks.png)
 

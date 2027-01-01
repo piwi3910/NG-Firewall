@@ -17,7 +17,7 @@ info:
     so an answer never has them.
 
     Where a property has `x-object`, the name of an address object can stand for its `address`,
-    `network` or `host`. Only static objects, groups of them and names from the address plan
+    `network` or `host`. Only static objects, groups of them and names from IPAM
     work there. A property that is not a list takes an object with one address or network.
 
     A central management server passes on requests to the firewalls it manages: the API of
@@ -2085,11 +2085,11 @@ paths:
     get:
       operationId: getAddressPlan
       tags: [status]
-      summary: Subnets of the address plan, how full they are and who uses them
+      summary: Subnets in IPAM, how full they are and who uses them
       description: Looks at the draft, the leases and the devices on the network. A central server also asks the firewalls it manages.
       responses:
         '200':
-          description: Address plan
+          description: IPAM
           content:
             application/json:
               schema: { $ref: '#/components/schemas/AddressPlan' }
@@ -2099,7 +2099,7 @@ paths:
       operationId: getNetworks
       tags: [status]
       summary: Networks that the firewall knows, who has which address there and what is free
-      description: 'The networks of interfaces, in the draft or learned from a DHCP server, and those of the address plan. To fill in addresses without typing them in full.'
+      description: 'The networks of interfaces, in the draft or learned from a DHCP server, and those in IPAM. To fill in addresses without typing them in full.'
       parameters:
         - { name: ask, in: query, description: 'Ask the devices on the IPv4 networks of interfaces first which addresses they have. Takes about a second. Of a large network it asks the first 256 addresses', schema: { type: boolean } }
       responses:
@@ -6067,7 +6067,7 @@ components:
           type: array
           x-cli-name: subnet
           x-cli-key: name
-          description: The address plan, network by network. A subnet inside another one belongs to it. Its name can stand for its addresses wherever an address object can. A central server gives its plan to all firewalls
+          description: IPAM, network by network. A subnet inside another one belongs to it. Its name can stand for its addresses wherever an address object can. A central server gives its plan to all firewalls
           items: { $ref: '#/components/schemas/Subnet' }
         allocations:
           type: array
@@ -7277,7 +7277,7 @@ components:
         addresses:
           type: array
           x-cli-name: address
-          description: 'IPv4 or IPv6 address with prefix length, such as 192.168.1.1/24, or the name of a subnet or allocation of the address plan. With the mode dhcp, more IPv4 addresses can stand next to the one of the server, with /32'
+          description: 'IPv4 or IPv6 address with prefix length, such as 192.168.1.1/24, or the name of a subnet or allocation in IPAM. With the mode dhcp, more IPv4 addresses can stand next to the one of the server, with /32'
           items: { type: string }
         mobile: { $ref: '#/components/schemas/MobileSettings' }
         wifi: { $ref: '#/components/schemas/WifiSettings' }
@@ -8760,7 +8760,7 @@ components:
       properties:
         networks:
           type: array
-          description: First those of interfaces, in the order of the interfaces, then those that only the address plan has
+          description: First those of interfaces, in the order of the interfaces, then those that only IPAM has
           items: { $ref: '#/components/schemas/KnownNetwork' }
         unused: { type: string, description: 'IPv4 network that nothing here uses, with the address the firewall could have in it, such as 10.48.86.1/24' }
     AddressUser:
@@ -8774,10 +8774,10 @@ components:
       required: [prefix, learned, uses]
       properties:
         prefix: { type: string, description: 'Such as 192.168.1.0/24' }
-        interface: { type: string, description: Interface in this network. Missing if only the address plan has it }
+        interface: { type: string, description: Interface in this network. Missing if only IPAM has it }
         address: { type: string, description: Address of this firewall there }
         vrf: { type: string }
-        subnet: { type: string, description: Its name in the address plan }
+        subnet: { type: string, description: Its name in IPAM }
         learned: { type: boolean, description: A DHCP server gave the address of the firewall, so the network can change }
         free: { type: string, description: 'Lowest free address. Missing if there is none, or if another firewall hands out the addresses. In a learned network, the DHCP server there can still give it away' }
         dhcp: { $ref: '#/components/schemas/KnownRange' }
@@ -8792,7 +8792,7 @@ components:
       properties:
         start: { type: string }
         end: { type: string }
-        planned: { type: string, description: 'Name in the address plan. The DHCP server takes this range by itself when it has none. Missing means the range is a proposal' }
+        planned: { type: string, description: 'Name in IPAM. The DHCP server takes this range by itself when it has none. Missing means the range is a proposal' }
     SubnetStatus:
       type: object
       required: [name, prefix, depth, usedPercent, firewalls, available, uses]
@@ -8850,7 +8850,7 @@ components:
       properties:
         uuid: { $ref: '#/components/schemas/Uuid' }
         interface: { type: string, x-ref: [interfaces], description: Port to serve }
-        start: { type: string, default: '', description: 'First IPv4 address to hand out. Empty takes the range from the address plan, if there is one for this network, or serves only IPv6' }
+        start: { type: string, default: '', description: 'First IPv4 address to hand out. Empty takes the range from IPAM, if there is one for this network, or serves only IPv6' }
         end: { type: string, default: '', description: Last IPv4 address to hand out }
         ipv6:
           type: string
@@ -10477,7 +10477,7 @@ components:
         image: { type: string, default: '', description: 'Image to run, such as docker.io/library/nginx:1.29' }
         user: { type: integer, minimum: 0, maximum: 65535, description: 'Number of the user inside the container that runs the program. Empty means what the image says. 0 is root there, but nobody special on the firewall' }
         interface: { type: string, x-ref: [interfaces], default: '', description: Bridge that connects the container. A bridge without members keeps containers apart from other devices }
-        address: { type: string, x-ref: [addresses], x-object: address, x-cli-values: [auto], default: '', description: 'IPv4 address in the network of the bridge, or the name of one in the address plan. With auto, the firewall puts a free one in its place at once, and notes it in the address plan' }
+        address: { type: string, x-ref: [addresses], x-object: address, x-cli-values: [auto], default: '', description: 'IPv4 address in the network of the bridge, or the name of one in IPAM. With auto, the firewall puts a free one in its place at once, and notes it in IPAM' }
         hostPart: { type: string, x-cli-name: host-part, description: 'End of its IPv6 address, such as ::10. The beginning is the IPv6 network of the bridge, also when the provider changes it. Empty means an address of its own choice' }
         environment:
           type: array
@@ -10543,7 +10543,7 @@ components:
         disabled: { type: boolean, description: Shut this machine down and leave it off. Its disks are kept }
         app: { type: string, description: App of the catalogue that this machine was made for. Set by installing the app }
         interface: { type: string, x-ref: [interfaces], default: '', description: 'Interface whose network the machine joins, as a device with an address of its own: a port, a VLAN, a bond or a bridge. A bridge without members keeps it apart from other devices' }
-        address: { type: string, x-ref: [addresses], x-object: address, x-cli-values: [auto], default: '', description: 'IPv4 address in the network of the interface, or the name of one in the address plan. The machine gets it with DHCP. With auto, the firewall puts a free one in its place at once, and notes it in the address plan. Where a router gives the firewall its address, only you know which are free, so auto does not work' }
+        address: { type: string, x-ref: [addresses], x-object: address, x-cli-values: [auto], default: '', description: 'IPv4 address in the network of the interface, or the name of one in IPAM. The machine gets it with DHCP. With auto, the firewall puts a free one in its place at once, and notes it in IPAM. Where a router gives the firewall its address, only you know which are free, so auto does not work' }
         cpus: { type: integer, minimum: 1, maximum: 64, default: 2, description: Processors }
         memoryMb: { type: integer, minimum: 256, maximum: 1048576, default: 2048, x-cli-name: memory-mb, description: 'Memory. It is taken from the firewall while the machine runs, and about 250 MB more' }
         diskGb: { type: integer, minimum: 1, maximum: 65536, default: 20, x-cli-name: disk-gb, description: 'Size of its disk. It can become larger later, but not smaller' }

@@ -12,7 +12,7 @@ name zones and not ports, so they stay right when you move a network.
 === "Web interface"
 
     1. **Network › Interfaces**: edit the port and give it an address.
-    2. **Network › Zones**: **Add zone** with this interface.
+    2. **Policies and objects › Zones**: **Add zone** with this interface.
 
     ![A zone for guests](images/gui/policies/zones+guest.png)
 
@@ -135,7 +135,7 @@ anything first.
 
 ### Objects in place of typed addresses
 
-Static objects, groups of them and names from the [address plan](address-plan.md) also stand for typed
+Static objects, groups of them and names from [IPAM](address-plan.md) also stand for typed
 addresses: gateways, DNS and DHCP servers, the target of a port forward, networks behind a VPN, SD-WAN
 sites, BGP networks, RADIUS clients, SSH servers and log servers.
 
@@ -402,9 +402,12 @@ the intrusion prevention. A policy that says something else comes first.
 
 === "Web interface"
 
-    **Policies and objects › Policies**, part **Standards between zones**. For one exception, add the part **Change the sender** to a policy.
+    **Policies and objects › Policies**, part **Standards between zones**. The view **Address translation** shows
+    everything that changes addresses, without the other policies. For one exception, add the part **Change the sender** to a policy.
 
     ![The standards](images/gui/policies/policies~standards-between-zones.png)
+
+    ![All address translation in one view](images/gui/policies/policies.addresses.png)
 
 === "Command line"
 
@@ -420,7 +423,7 @@ the intrusion prevention. A policy that says something else comes first.
 - Another line in the zone `outside` needs nothing more.
 - An action of `continue` with a part, as here, chooses only that part. The policies below still decide.
 - IPv6 needs none of this. For lines without a prefix, see [IPv6](ipv6.md). To swap whole networks, use
-  **Network › Network translation**.
+  the view **Address translation** of the same page, part **Network translation**.
 
 ## Coming from an earlier version
 

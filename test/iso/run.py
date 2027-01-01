@@ -1337,6 +1337,9 @@ def main():
         for unit in ("ngfw-dnsmasq", "ngfw-proxy", "ngfw-webfirewall", "chrony", "systemd-networkd", "ssh"):
             code, out = con.run(f"systemctl is-active {unit}")
             assert code == 0, unit + ": " + out
+        for part in ("dns", "reverse-proxy", "time"):  # what they write to the journal is in the log of the firewall
+            code, out = con.run(f"ngfw show log service part:{part}")
+            assert code == 0 and f" {part} " in out, f"the log has nothing of {part}: " + out
         code, out = con.run("nft list flowtables | grep -c devices")
         assert code == 0, "no fast path: " + out
         code, out = con.run("findmnt -no FSTYPE /; findmnt -no FSTYPE /var/lib/ngfw")

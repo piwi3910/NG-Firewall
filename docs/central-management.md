@@ -6,7 +6,7 @@ it a server and let the zone they come from in:
 === "Web interface"
 
     1. **Several firewalls › Central management**, part **Manage other firewalls from here**: enter the address where the others reach this one.
-    2. **Network › Zones**: edit the zone they come from and add `central`.
+    2. **Policies and objects › Zones**: edit the zone they come from and add `central`.
     3. After the commit, **Add firewall** on the page Central management makes the code for the other one.
 
     ![The page Central management](images/gui/central-management/central.png)
@@ -49,7 +49,7 @@ interface. Both sides remember the key of the other.
 - **What is global** shows on the firewall itself: in the web interface at each
   entry and on top of each page, and on the command line as a comment in `show`
   and in `show central`. Both also say what a global setting replaced.
-- **The [address plan](address-plan.md)** of the server goes to every firewall by
+- **The [IPAM](address-plan.md)** of the server goes to every firewall by
   itself, so no two sites use the same addresses.
 - `central preview` shows what the draft would change on each firewall, and which
   one would refuse it.

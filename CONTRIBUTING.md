@@ -231,7 +231,8 @@ chooses light. Pages get it from the shared parts and never import `src/azrty`:
 - `near.tsx`: `NearMenu` for what one can do with a row, and `Hover` for a card with more about an object.
   `Switch` in `ui.tsx` is for what changes at once. In a form, use `Check`.
 - `policy.tsx`: `PolicyDialog` has every part of a policy, `QuickEdit` changes one cell of the list. Both use the
-  same fields and `tidy`, so a new part that the list should change only needs an entry in `quick`.
+  same fields and `tidy`, so a new part that the list should change only needs an entry in `quick`. With `website` it
+  leaves out what does not fit a policy for a server pool, for the page Reverse proxy.
 - `picker.tsx`: every menu to choose from a list. Use `Select` outside of `Field`s, and never a `<select>` of the
   browser, which looks different on each system. `Suggest` is for text with suggestions.
 - `ports()` in `objects.ts`: options that are interfaces. Their menus show the zone and whether it is connected. Give
@@ -271,7 +272,7 @@ chooses light. Pages get it from the shared parts and never import `src/azrty`:
   that everybody starts with are in `desk.ts`. Never rename a kind: people have saved it.
 - `search.ts`: `logPage(word("policy", name))` links to the log with a filter.
 
-The menu shows one section at a time, so keep a section below 14 pages. `groups` in `main.tsx` has the
+The menu shows one section at a time, so keep a section at 14 pages or fewer. `groups` in `main.tsx` has the
 sections, and the first page of each says `group`. Documentation writes a page as **Section › Page**.
 
 A new page in `main.tsx` gets `words`: what people may call it, also in other firewalls, and the settings on it. The search
