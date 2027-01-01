@@ -4,6 +4,7 @@ import (
 	"net/netip"
 	"net/url"
 	"regexp"
+	"strconv"
 	"strings"
 
 	"github.com/piwi3910/NG-Firewall/internal/api"
@@ -28,18 +29,22 @@ func Assistant(c Config) api.Assistant {
 	if a.Model == nil {
 		a.Model = Ptr("")
 	}
-	if a.DailyTokens == nil && !ownMachine(Str(a.Url)) {
+	if a.DailyTokens == nil && !ownMachine(c, Str(a.Url)) {
 		a.DailyTokens = Ptr(AssistantDailyTokens)
 	}
 	return a
 }
 
 // ownMachine reports whether the address is of another machine on an own
-// network. The firewall itself does not count: its AI gateway can pass
-// questions on to services that cost money.
-func ownMachine(s string) bool {
+// network. The AI gateway of the firewall does not count, because it can pass
+// questions on to services that cost money. Its port tells, as the firewall can
+// have addresses that the configuration does not know.
+func ownMachine(c Config, s string) bool {
 	u, err := url.Parse(s)
 	if err != nil {
+		return false
+	}
+	if g, on := AiGateway(c); on && strings.TrimLeft(u.Port(), "0") == strconv.Itoa(*g.Port) {
 		return false
 	}
 	ip, err := netip.ParseAddr(u.Hostname())

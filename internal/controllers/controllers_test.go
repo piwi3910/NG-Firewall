@@ -458,6 +458,78 @@ func TestUnifiKey(t *testing.T) {
 	}
 }
 
+// TestUnifiKeyEverywhere has a console that takes the key for its web pages too.
+func TestUnifiKeyEverywhere(t *testing.T) {
+	var calls []string
+	settings := map[string]map[string]any{"ntp": {"key": "ntp", "setting_preference": "auto"}, "locale": {"key": "locale", "timezone": "UTC"}}
+	nets := []map[string]any{{"_id": "n", "name": "Default", "purpose": "corporate"}}
+	status := 200
+	x := at(t, http.HandlerFunc(func(w http.ResponseWriter, q *http.Request) {
+		if q.Header.Get("X-API-Key") != "k" {
+			w.WriteHeader(401)
+			return
+		}
+		var in map[string]any
+		_ = json.NewDecoder(q.Body).Decode(&in)
+		if p, ok := strings.CutPrefix(q.URL.Path, "/proxy/network/integration/v1"); ok {
+			switch {
+			case p == "/sites":
+				_, _ = fmt.Fprint(w, `{"totalCount":1,"data":[{"id":"s","internalReference":"abc","name":"Home"}]}`)
+			case p == "/sites/s/networks" && q.Method == http.MethodPost:
+				nets = append(nets, map[string]any{"_id": "v", "name": in["name"], "purpose": "vlan-only", "vlan_enabled": true, "vlan": in["vlanId"], "dhcpguard_enabled": true, "dhcpd_ip_1": "198.51.100.1"})
+			default:
+				_, _ = fmt.Fprint(w, `{}`)
+			}
+			return
+		}
+		p, ok := strings.CutPrefix(q.URL.Path, "/proxy/network/api/s/abc")
+		if !ok {
+			t.Errorf("%s %s", q.Method, q.URL.Path) // such as signing in or out
+		}
+		if status != 200 {
+			w.WriteHeader(status)
+			return
+		}
+		if q.Method != http.MethodGet {
+			calls = append(calls, q.Method+" "+p+" "+fmt.Sprint(in["cmd"]))
+		}
+		out := any([]any{})
+		switch {
+		case p == "/stat/sysinfo":
+			out = []any{map[string]any{"version": "11.1.69"}}
+		case p == "/rest/networkconf":
+			out = nets
+		case p == "/rest/networkconf/n":
+			for k, v := range in {
+				nets[0][k] = v
+			}
+		case p == "/get/setting":
+			out = []any{settings["ntp"], settings["locale"]}
+		case strings.HasPrefix(p, "/set/setting/"):
+			settings[strings.TrimPrefix(p, "/set/setting/")] = in
+		}
+		_ = json.NewEncoder(w).Encode(map[string]any{"meta": map[string]any{"rc": "ok"}, "data": out})
+	}), api.Controller{Type: "unifi", Key: model.Ptr("k"), Site: model.Ptr("Home")})
+	before, after := fixAll(t, x)
+	same(t, "found", before, []string{"dhcp-guard-0", "time", "timezone", "vlan-30"})
+	same(t, "left", after, nil)
+	m := New(filepath.Join(t.TempDir(), "blocked"))
+	calls = nil
+	err := m.With(t.Context(), x, needs, func(ctx context.Context, l Link, f Facts) error { return l.Block(ctx, "02:bb:00:00:00:77", true) })
+	if err != nil {
+		t.Error(err)
+	}
+	same(t, "calls", calls, []string{"POST /cmd/stamgr block-sta"})
+	// An older one refuses, and one that is starting can take it later.
+	for code, full := range map[int]bool{401: true, 404: true, 503: false} {
+		status = code
+		l, err := Open(t.Context(), x)
+		if _, ok := l.(*unifiKey); ok != full || (err == nil) != full {
+			t.Errorf("%d: %T %v", code, l, err)
+		}
+	}
+}
+
 // TestRealUnifi changes a real controller, so it needs one made for tests:
 // UNIFI_TEST=address:8443 UNIFI_USER=... UNIFI_PASSWORD=...
 func TestRealUnifi(t *testing.T) {

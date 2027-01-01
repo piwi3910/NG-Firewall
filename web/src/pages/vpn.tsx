@@ -1,15 +1,15 @@
 import { useQuery } from "@tanstack/react-query";
 import { Download, ExternalLink, KeyRound, Pencil, Plus, Trash2 } from "lucide-react";
-import { type ReactNode, useContext, useState } from "react";
+import { type ReactNode, useContext, useEffect, useState } from "react";
 import { createPortal } from "react-dom";
 import type { components } from "../schema";
-import { type Config, type Problem, base, client, samePath, take, useAction, useDraft, useEdit, useRights } from "../api";
+import { type Config, type Problem, base, client, drop, samePath, take, useAction, useDraft, useEdit, useRights } from "../api";
 import { Words } from "../collection";
 import { Editor, ended, expiresField, type Field, Input, type Item } from "../form";
 import { Making } from "../making";
 import { Button, Cell, CopyButton, Dialog, IconButton, Notice, PageHead, Panel, Table, Tag, bytes, when } from "../ui";
 import { PhonePanel } from "./phones";
-import { names } from "./collections";
+import { isIpv6, names } from "./collections";
 import { fixedObjects, users } from "../objects";
 
 type Schemas = components["schemas"];
@@ -124,12 +124,19 @@ function toForm(i: Interface, c: Config): Item {
 function store(c: Config, item: Item, before?: string) {
   const { kind, zone, ...rest } = item;
   const old = c.interfaces.find((i) => i.name === before);
+  if (before && !old) throw new Error("This tunnel does not exist any more. Close this and add it again if you still need it.");
   const settings = Object.fromEntries(Object.entries(rest).filter(([k]) => !outer.includes(k)));
   const own = Object.fromEntries(Object.entries(rest).filter(([k]) => outer.includes(k)));
   const addresses = (own.addresses as string[] | undefined)?.length ? own.addresses : undefined;
   // What this form does not show stays as it is.
-  const others = Object.fromEntries(Object.entries(old ?? {}).filter(([k]) => !outer.includes(k) && !["type", "mode", "wireguard", "ipsec", "tailscale", "cloudflared"].includes(k)));
-  const next = { ...others, ...own, addresses, mode: addresses ? "static" : "none", type: kind === "wireguard" || kind === "tailscale" || kind === "cloudflared" ? kind : "ipsec" } as Interface;
+  const hidden = (k: string) => tunnelFields.some((f) => f.key === k) && !tunnelFields.some((f) => f.key === k && (f.show?.(item) ?? true));
+  const others = Object.fromEntries(Object.entries(old ?? {}).filter(([k]) => (!outer.includes(k) || hidden(k)) && !["type", "mode", "wireguard", "ipsec", "tailscale", "cloudflared"].includes(k)));
+  // Interfaces can set IPv6 apart. The mode is then about IPv4 alone, so only a change of the addresses changes it.
+  const list = addresses as string[] | undefined;
+  const unchanged = hidden("addresses") || JSON.stringify(old?.addresses ?? []) === JSON.stringify(list ?? []);
+  const four = old?.ipv6Mode ? list?.some((a) => !isIpv6(a, c)) : list;
+  const mode = old && unchanged ? old.mode : four ? "static" : "none";
+  const next = { ...others, ...own, ...(hidden("addresses") ? {} : { addresses }), mode, type: kind === "wireguard" || kind === "tailscale" || kind === "cloudflared" ? kind : "ipsec" } as Interface;
   if (kind === "wireguard") next.wireguard = { ...settings, peers: old?.wireguard?.peers };
   else if (kind === "tailscale") next.tailscale = settings;
   else if (kind === "cloudflared") next.cloudflared = settings;
@@ -239,8 +246,13 @@ export function Vpn() {
     const tunnel = draft.data?.config.interfaces.find((i) => i.name === name);
     if (!tunnel) return null;
     const found = ((type === "wireguard" ? tunnel.wireguard?.peers : tunnel.ipsec?.clients) as Item[] | undefined)?.find((p) => p.name === peer);
+    if (peer && (type === "wireguard" || type === "ipsec") && !found) return null;
     return found ? { what: "peer", tunnel, peer: found } : { what: "tunnel", tunnel };
   });
+  const gone = !!asked && !!draft.data && !open;
+  useEffect(() => {
+    if (gone) asked?.onDone();
+  }, [gone]);
   if (!draft.data) return <p className="text-soft">{draft.error?.message ?? "Loading…"}</p>;
   const { config, problems, changes } = draft.data;
   const tunnels = config.interfaces.filter(isTunnel);
@@ -270,7 +282,7 @@ export function Vpn() {
           keyField="name"
           taken={config.interfaces.filter((i) => i.name !== open.tunnel?.name).map((i) => i.name)}
           onClose={close}
-          onDelete={asked && open.tunnel ? () => void remove(open.tunnel!).then(close, () => {}) : undefined}
+          onDelete={asked && open.tunnel ? () => remove(open.tunnel!).then(close) : undefined}
           onSave={(item) => edit.mutateAsync((c) => store(c, item, open.tunnel?.name))}
         />
       )}
@@ -288,18 +300,14 @@ export function Vpn() {
           onDelete={
             asked
               ? () =>
-                  void edit
-                    .mutateAsync((c) => {
-                      const l = list(c, open.tunnel);
-                      l.splice(l.findIndex((x) => x.name === open.peer?.name) >>> 0, 1);
-                    })
-                    .then(close, () => {})
+                  edit.mutateAsync((c) => drop(list(c, open.tunnel), (x) => x.name === open.peer?.name)).then(close)
               : undefined
           }
           onSave={(item) =>
             edit.mutateAsync((c) => {
               const l = list(c, open.tunnel);
               const at = open.peer ? l.findIndex((x) => x.name === open.peer?.name) : -1;
+              if (open.peer && at < 0) throw new Error("This entry does not exist any more. Close this and add it again if you still need it.");
               if (at < 0) l.push(item);
               else l[at] = item;
             })

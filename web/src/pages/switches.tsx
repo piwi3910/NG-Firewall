@@ -26,12 +26,13 @@ const fields: Field[] = [
   { key: "address", label: "Address", placeholder: "The usual one", show: is("meraki", "nebula"), more: true, help: "Of the API, for regions with their own, such as api.meraki.cn" },
   { key: "address", label: "Address", placeholder: "de1.api.central.arubanetworks.com", show: is("aruba"), help: "Of the API in your region" },
   { key: "address", label: "Address", placeholder: "api.eu.ruckus.cloud", show: is("ruckus"), help: "Of the API in your region. api.ruckus.cloud is North America" },
-  { key: "username", label: "User name", show: is("unifi", "mikrotik", "openwrt", "sonic"), help: "A local account that may change settings, without a second factor" },
+  { key: "key", label: "API key", type: "password", show: is("unifi"), help: "Made by an administrator of the site. On a current UniFi console it is all that the firewall needs" },
+  { key: "username", label: "User name", show: is("unifi"), help: "Only without an API key, or if the check asks for it. A local account that may change settings, without a second factor" },
+  { key: "username", label: "User name", show: is("mikrotik", "openwrt", "sonic"), help: "A local account that may change settings, without a second factor" },
   { key: "password", label: "Password", type: "password", show: is("unifi", "mikrotik", "openwrt", "sonic") },
   { key: "username", label: "User name", show: is("snmp"), help: "Of SNMP version 3, with SHA and AES. Reading is enough" },
   { key: "password", label: "Password", type: "password", show: is("snmp"), help: "The same for signing in and for encryption" },
   { key: "key", label: "Community", type: "password", show: is("snmp"), help: "Instead of a user, for switches that only have version 2c. It crosses the network unencrypted" },
-  { key: "key", label: "API key", type: "password", show: is("unifi"), help: "Instead of an account. With a key alone, UniFi can't block devices or change ports" },
   { key: "key", label: "API key or client secret", type: "password", show: is("omada") },
   { key: "key", label: "API key", type: "password", show: is("meraki", "nebula") },
   { key: "clientId", label: "Client ID", show: is("omada"), help: "Only with a client secret. Empty with an API key" },
@@ -158,7 +159,7 @@ function Check({ name, onClose }: { name: string; onClose: () => void }) {
           </p>
         )}
         {scan?.trusted && findings.length === 0 && !busy && <Notice tone="good">Everything fits this firewall.</Notice>}
-        {findings.length > 0 && !results && <p className="text-sm">These settings differ from what this firewall needs to work well with it. Untick what you want to keep.</p>}
+        {findings.length > 0 && !results && <p className="text-sm">{findings.some((f) => f.change) ? "These settings differ from what this firewall needs to work well with it. It changes those with a tick. Untick what you want to keep." : "The firewall can't change these for you:"}</p>}
         {sides.map(({ side, title, about }) => {
           const list = findings.filter((f) => f.side === side);
           return (

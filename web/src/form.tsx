@@ -114,13 +114,14 @@ function List({ field, value, onChange, options, id, invalid, disabled, makes, o
     setText("");
   };
   return (
-    <div>
+    // What is chosen stands in the same box as the input, so that the box lines up with its neighbors.
+    <div data-box={value.length > 0 || undefined} data-invalid={invalid || undefined} className={value.length ? "field-several" : undefined}>
       {value.length > 0 && (
-        <ul className="mb-2 flex flex-wrap gap-1.5">
+        <ul className="contents">
           {value.map((v) => (
-            <li key={v} className="flex items-center rounded-sm bg-hover pl-2 font-mono text-sm">
-              {v}
-              <button type="button" aria-label={`Remove ${v}`} className="rounded-sm p-1.5 text-soft hover:text-bad" onClick={() => onChange(value.filter((x) => x !== v))}>
+            <li key={v} className="my-1.5 flex min-w-0 items-center rounded-sm bg-hover pl-2 font-mono text-sm">
+              <span className="min-w-0 break-all">{v}</span>
+              <button type="button" aria-label={`Remove ${v}`} className="shrink-0 rounded-sm p-1 text-soft hover:text-bad" onClick={() => onChange(value.filter((x) => x !== v))}>
                 <X size={14} />
               </button>
             </li>
@@ -143,7 +144,7 @@ function List({ field, value, onChange, options, id, invalid, disabled, makes, o
           options={left}
           value={text}
           disabled={disabled}
-          placeholder={field.placeholder ?? "Type and press Enter"}
+          placeholder={value.length ? "Add…" : (field.placeholder ?? "Type and press Enter")}
           onText={setText}
           onPick={(v) => {
             onChange([...value, v]);
@@ -388,7 +389,7 @@ export function unflatten(item: Item, fields: Field[]): Item {
 /** Whether an input has a value. */
 const given = (v: unknown) => (Array.isArray(v) ? v.length > 0 : v !== undefined && v !== "" && v !== false);
 
-const same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b);
+export const same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b);
 
 /** Edits one entry in a dialog. onSave returns a promise that rejects when the draft was not stored. */
 export function Editor({ title, fields, initial, stored, config, problems = [], path = [], keyField, taken, onSave, onDelete, onClose, children }: {
@@ -403,8 +404,8 @@ export function Editor({ title, fields, initial, stored, config, problems = [], 
   keyField?: string;
   taken?: string[];
   onSave: (item: Item) => Promise<unknown>;
-  /** Shows a button that deletes the entry. */
-  onDelete?: () => void;
+  /** Shows a button that deletes the entry. When it returns a promise that rejects, the dialog says why. */
+  onDelete?: () => unknown;
   onClose: () => void;
   children?: ReactNode;
 }) {
@@ -415,12 +416,14 @@ export function Editor({ title, fields, initial, stored, config, problems = [], 
   });
   // What the inputs hold now, also before the next render.
   const latest = useRef(item);
+  // What somebody changed here stays, whatever the draft says.
+  const touched = useRef(new Set<string>());
   const before = useRef(flatten(stored ?? initial, fields));
   useEffect(() => {
     if (!stored) return;
     const [was, now] = [before.current, flatten(stored, fields)];
     before.current = now;
-    const changed = [...new Set([...Object.keys(was), ...Object.keys(now)])].filter((k) => !same(was[k], now[k]) && same(latest.current[k], was[k]));
+    const changed = [...new Set([...Object.keys(was), ...Object.keys(now)])].filter((k) => !touched.current.has(k) && !same(was[k], now[k]) && same(latest.current[k], was[k]));
     if (!changed.length) return;
     latest.current = { ...latest.current, ...Object.fromEntries(changed.map((k) => [k, now[k]])) };
     setItem(latest.current);
@@ -451,6 +454,15 @@ export function Editor({ title, fields, initial, stored, config, problems = [], 
       setSaving(false);
     }
   };
+  const erase = async () => {
+    setSaving(true);
+    try {
+      await onDelete?.();
+    } catch (e) {
+      setError((e as Error).message);
+    }
+    setSaving(false);
+  };
   const [expanded, setExpanded] = useState(() => fields.some((f) => f.more && given(item[f.key])));
   const valuesOf = (f: Field) => ((item[f.key] as string[] | undefined) ?? []).filter((v) => !f.part || f.part(v, config));
   /** Whether a problem is about this input, when several have the same property. */
@@ -461,6 +473,8 @@ export function Editor({ title, fields, initial, stored, config, problems = [], 
     return names(f) || !others.some(names);
   };
   const problemsOf = (f: Field) => (path.length ? problems.filter((p) => samePath(p.path, [...path, ...(f.path ?? f.key.split("."))]) && about(f, p.message)).map((p) => p.message) : []);
+  // They are about the draft, so not about a value that is not saved yet.
+  const changed = (f: Field) => touched.current.has(f.key) && !same(item[f.key], before.current[f.key]);
   const input = (f: Field) => (
     <div key={`${f.key} ${f.label}`} data-field={f.key} className={f.type === "items" || f.type === "paragraphs" ? "col-span-full" : "min-w-0"}>
       <Input
@@ -468,13 +482,14 @@ export function Editor({ title, fields, initial, stored, config, problems = [], 
         item={f.part ? { ...item, [f.key]: valuesOf(f) } : item}
         config={config}
         onChange={(v) => change(f, v)}
-        problems={problemsOf(f)}
+        problems={changed(f) ? [] : problemsOf(f)}
       />
       {f.below?.(item, (v) => change(f, v))}
     </div>
   );
   const change = (f: Field, v: unknown) => {
           const rest = f.part ? ((latest.current[f.key] as string[] | undefined) ?? []).filter((x) => !f.part!(x, config)) : [];
+          for (const k of [f.key, ...Object.keys(f.then?.(v) ?? {})]) touched.current.add(k);
           latest.current = { ...latest.current, [f.key]: f.part ? [...rest, ...(v as string[])] : v, ...f.then?.(v) };
           setItem(latest.current);
   };
@@ -522,7 +537,7 @@ export function Editor({ title, fields, initial, stored, config, problems = [], 
         {children && <div className="mt-5">{children}</div>}
         <div className="sticky bottom-0 z-10 -mx-6 mt-5 -mb-6 flex justify-end gap-2 border-t border-line bg-raised px-6 py-3">
           {onDelete && (
-            <Button look="danger" className="mr-auto" disabled={saving} onClick={onDelete}>
+            <Button look="danger" className="mr-auto" disabled={saving} onClick={() => void erase()}>
               Delete
             </Button>
           )}

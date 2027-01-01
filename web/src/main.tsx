@@ -39,7 +39,7 @@ import { Actions, Monitors, Schedules } from "./pages/monitoring";
 import { NetworkMap } from "./pages/map";
 import { Discovery, DynamicDns, Shaping } from "./pages/home";
 import { Overview } from "./pages/overview";
-import { Reports } from "./pages/reports";
+import { Reports, ReportSettings } from "./pages/reports";
 import { AddressPlan } from "./pages/plan";
 import { Policies } from "./pages/policies";
 import { RuleSets, TimeRanges } from "./pages/rulesets";
@@ -161,19 +161,20 @@ const dialogs: Record<string, string> = {
 };
 /** The pages of settings that the menu does not name, or that are on several pages. */
 const settingsOn: Record<string, string> = { system: "/dns", cluster: "/cluster", central: "/central", ups: "/ups" };
+const adminOnly = ["users", "groups", "signIn", "bastion", "sshServers", "assistant", "backups", "central", "cluster"];
 const tunnels = ["wireguard", "ipsec", "tailscale", "cloudflared"];
 
 /** The page with a setting, and what its dialog needs to know. */
-function pageOf(path: string[]): { to?: string; kind?: string; at?: string[] } {
+function pageOf(path: string[]): { to?: string; kind?: string; at?: string[]; from?: number } {
   const [first = "", name, inside = ""] = path;
   // These pages have several lists and settings, each with a dialog.
   if (first === "routing" || (first === "vrfs" && inside === "routing")) return { to: "/routing", kind: "routing", at: path };
-  if (first === "sdwan") return { to: "/sdwan", kind: "sdwan", at: path.slice(1) };
-  if (first === "interfaces" && tunnels.includes(inside)) return { to: "/vpn", kind: "interfaces", at: path.slice(1) };
-  if (first === "aiGateway" && path.length > 2) return { to: "/ai", kind: "aiGateway", at: path.slice(1) };
+  if (first === "sdwan") return { to: "/sdwan", kind: "sdwan", at: path.slice(1), from: 3 };
+  if (first === "interfaces" && tunnels.includes(inside)) return { to: "/vpn", kind: "interfaces", at: path.slice(1), from: path[3] === "peers" || path[3] === "clients" ? 5 : 3 };
+  if (first === "aiGateway" && path.length > 2) return { to: "/ai", kind: "aiGateway", at: path.slice(1), from: 3 };
   for (const n of [1, 2]) {
     const list = path.slice(0, n).join(".");
-    if (dialogs[list] && path.length > n) return { to: dialogs[list], kind: list, at: path.slice(n) };
+    if (dialogs[list] && path.length > n) return { to: dialogs[list], kind: list, at: path.slice(n), from: list === "ruleSets" && path[2] === "policies" ? 4 : n + 1 };
   }
   return { to: first === "system" && name === "certificate" ? "/system" : (settingsOn[first] ?? menu.find((m) => m.of?.includes(first))?.to) };
 }
@@ -215,9 +216,12 @@ function Shell({ user }: { user: string }) {
     return shown.find((m) => m.to === makers[kind])?.page;
   };
   const place = (path: string[]): Setting | undefined => {
-    const { to, kind, at } = pageOf(path);
+    const { to, kind, at, from } = pageOf(path);
     const m = operate ? shown.find((m) => m.to === to) : undefined;
-    return m && { page: m.page, label: m.label, kind, at };
+    // Also where the page shows more to others, only an administrator can change these.
+    if (!manage && adminOnly.includes(path[0]!)) return undefined;
+    // The reports themselves are in front of their settings.
+    return m && { page: path[0] === "reporting" ? <ReportSettings /> : m.page, label: m.label, kind, at, from };
   };
   const leave = async () => {
     await take(home.DELETE("/session")).catch(() => {});
