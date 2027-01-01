@@ -68,6 +68,55 @@ func (s *Server) CopyBackup(ctx context.Context, r api.CopyBackupRequestObject) 
 	return api.CopyBackup200JSONResponse(st), nil
 }
 
+// signInPlace finds the place in the draft that somebody signs in for.
+func (s *Server) signInPlace(ctx context.Context, name string) (api.BackupPlace, error) {
+	from(ctx).detail = name
+	l := model.List(s.engine.DraftConfig().Backups)
+	i := slices.IndexFunc(l, func(p api.BackupPlace) bool { return p.Name == name })
+	if i < 0 {
+		return api.BackupPlace{}, fail(http.StatusNotFound, "There is no place for backups named %q", name)
+	}
+	return l[i], nil
+}
+
+// StartBackupSignIn asks a cloud service for what somebody has to do in a browser.
+func (s *Server) StartBackupSignIn(ctx context.Context, r api.StartBackupSignInRequestObject) (api.StartBackupSignInResponseObject, error) {
+	p, err := s.signInPlace(ctx, r.Body.Name)
+	if err != nil {
+		return nil, err
+	}
+	out, err := s.Offsite.StartSignIn(ctx, p)
+	if err != nil {
+		return nil, fail(http.StatusBadGateway, "No sign-in: %v", err)
+	}
+	return api.StartBackupSignIn200JSONResponse(out), nil
+}
+
+// FinishBackupSignIn puts the sign-in in the draft once it is complete.
+func (s *Server) FinishBackupSignIn(ctx context.Context, r api.FinishBackupSignInRequestObject) (api.FinishBackupSignInResponseObject, error) {
+	p, err := s.signInPlace(ctx, r.Body.Name)
+	if err != nil {
+		return nil, err
+	}
+	token, err := s.Offsite.FinishSignIn(ctx, p, r.Body.Id, model.Str(r.Body.Code))
+	if err != nil {
+		return nil, fail(http.StatusBadGateway, "No sign-in: %v", err)
+	}
+	if token == "" {
+		return api.FinishBackupSignIn200JSONResponse{}, nil
+	}
+	_, err = s.editDraft(ctx, func(c *model.Config) error {
+		l := model.List(c.Backups)
+		i := slices.IndexFunc(l, func(q api.BackupPlace) bool { return q.Name == p.Name && model.SignInApp(q) == model.SignInApp(p) })
+		if i < 0 {
+			return fail(http.StatusConflict, "%s changed meanwhile. Sign in again", p.Name)
+		}
+		l[i].Token = &token
+		return nil
+	})
+	return api.FinishBackupSignIn200JSONResponse{Done: err == nil}, err
+}
+
 // ForgetBackupKey trusts a server that was installed again.
 func (s *Server) ForgetBackupKey(ctx context.Context, r api.ForgetBackupKeyRequestObject) (api.ForgetBackupKeyResponseObject, error) {
 	from(ctx).detail = r.Name

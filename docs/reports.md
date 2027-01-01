@@ -57,9 +57,10 @@ page. Tell the people on your network that you do this, because the law may ask 
 | SSL inspection | What was [opened](decryption.md), what was not, and why |
 | Published services | Requests to your own servers, their answers and where visitors come from |
 
-The search takes words like the one of the log: `device:`, `user:`, `site:`, `app:`, `category:`,
+Filters and sorting work [as in the log](monitoring.md#filter-and-sort), also with `and`, `or`, `not`
+and brackets. The fields are `device:`, `user:`, `site:`, `app:`, `category:`,
 `port:`, `country:`, `policy:`, `from:`, `to:`, `direction:` (`out`, `in`, `between`) and
-`action:blocked`. A `-` in front leaves out, and `none` is for what is not known.
+`action:blocked`.
 
 ## Block something you see
 

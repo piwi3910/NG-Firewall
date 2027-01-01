@@ -2,6 +2,7 @@ package server
 
 import (
 	"fmt"
+	"github.com/piwi3910/NG-Firewall/internal/audit"
 	"os"
 	"path/filepath"
 	"strings"
@@ -239,7 +240,7 @@ func TestAudit(t *testing.T) {
 			t.Errorf("%s is in the record", bad)
 		}
 	}
-	es := s.audit.Read(2, time.Time{}, "admin")
+	es := s.audit.Read(audit.Query{Limit: 2, User: "admin"})
 	if len(es) != 2 || es[0].Action != "Make the draft the running configuration" {
 		t.Errorf("read %+v", es)
 	}

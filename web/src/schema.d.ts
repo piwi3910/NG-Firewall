@@ -2074,6 +2074,46 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/tools/backup-sign-in": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Begin the sign-in with a cloud service that stores copies
+         * @description Uses the settings in the draft. The sign-in happens in a browser, so the firewall needs no public address.
+         */
+        post: operations["startBackupSignIn"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/tools/backup-sign-in/finish": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Look whether the sign-in is complete, and put it in the draft
+         * @description Call it every few seconds until done is true, or once with the code that the page showed.
+         */
+        post: operations["finishBackupSignIn"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/tools/backup-key/{name}": {
         parameters: {
             query?: never;
@@ -4144,12 +4184,16 @@ export interface components {
             /** @description Connections that match, also beyond the limit */
             total: number;
             connections: components["schemas"]["Connection"][];
+            /** @description What the connections have most in common. Only when asked for with values */
+            top?: components["schemas"]["EventTop"][];
         };
         Connection: {
             protocol: string;
             /** @description State of a TCP connection, such as ESTABLISHED */
             state?: string;
             source: string;
+            /** @description Device inside that takes part */
+            deviceName?: string;
             sourcePort?: number;
             /** @description Address the sender asked for */
             destination: string;
@@ -8870,22 +8914,27 @@ export interface components {
         BackupPlace: {
             name: components["schemas"]["Name"];
             /**
-             * @description How to reach it. Sftp is a NAS or server with SSH, webdav is a NAS or a service such as Nextcloud, s3 is storage of Amazon and many others
+             * @description How to reach it. Sftp is a NAS or server with SSH. Ftps is an FTP server with encryption, and ftp one
+             *     without, where everybody on the way can read the password. Smb is a shared folder of Windows or a NAS, nfs
+             *     one of Linux or a NAS. Webdav is a NAS or a service such as Nextcloud, s3 is storage of Amazon and many
+             *     others. Google-drive, onedrive and dropbox need a sign-in with a browser
              * @default sftp
              * @enum {string}
              */
-            type: "sftp" | "webdav" | "s3";
-            /** @description Name or address of the sftp server, with an optional port, such as nas.example.com:22 */
+            type: "sftp" | "ftps" | "ftp" | "smb" | "nfs" | "webdav" | "s3" | "google-drive" | "onedrive" | "dropbox";
+            /** @description Name or address of the sftp, ftps, ftp, smb or nfs server. All but nfs can have a port, such as nas.example.com:22. Ftps with port 990 is encrypted from the start */
             server?: string;
+            /** @description Name of the shared folder for smb, such as backups. For nfs the exported path, such as /volume1/backups */
+            share?: string;
             /** @description Address of the webdav folder, or of the s3 service, such as https://s3.eu-central-1.amazonaws.com */
             url?: string;
             /** @description Bucket of the s3 service */
             bucket?: string;
             /** @description Region of the s3 service. Empty means us-east-1 */
             region?: string;
-            /** @description Folder that exists already, for sftp seen from where the user starts. For s3 it is made. Empty means the first one */
+            /** @description Folder that exists already, for sftp and ftp seen from where the user starts, for smb and nfs in the share. For s3, google-drive, onedrive and dropbox it is made. Empty means the first one, and NG Firewall for google-drive */
             folder?: string;
-            /** @description User name */
+            /** @description User name, or the access key of s3. For smb in a Windows domain write DOMAIN\user */
             username?: string;
             /**
              * Format: password
@@ -8894,8 +8943,22 @@ export interface components {
             password?: string;
             /** @description Public key of the sftp server. Empty means the one it shows first, which is then remembered */
             hostKey?: string;
-            /** @description SHA-256 fingerprint of the certificate of a webdav or s3 server that made its own. Empty means that a known authority must have signed it */
+            /** @description SHA-256 fingerprint of the certificate of a webdav, s3 or ftps server that made its own. Empty means that a known authority must have signed it */
             certificate?: string;
+            /** @description For google-drive, onedrive and dropbox: the client ID or app key of the app that you registered there */
+            clientId?: string;
+            /**
+             * Format: password
+             * @description The client secret of that app. Only google-drive needs it
+             */
+            clientSecret?: string;
+            /** @description For onedrive: the directory (tenant) ID of your organization. Empty means any Microsoft account, if the app allows that */
+            tenant?: string;
+            /**
+             * Format: password
+             * @description What the sign-in with google-drive, onedrive or dropbox gave. The web interface and the command sign-in backup fill it in
+             */
+            token?: string;
             /**
              * Format: password
              * @description Protects the copies, with at least 10 characters. You need it to use one. Keep it somewhere else than on this firewall
@@ -8914,6 +8977,18 @@ export interface components {
             keep: number;
             /** @description Turn off without deleting */
             disabled?: boolean;
+        };
+        BackupSignIn: {
+            /** @description To finish this sign-in with */
+            id: string;
+            /** @description Page to open in a browser. Any device will do */
+            address: string;
+            /** @description To enter on that page */
+            code?: string;
+            /** @description The page shows a code at the end */
+            returnsCode?: boolean;
+            /** Format: date-time */
+            expires: string;
         };
         BackupPlaceStatus: {
             name: string;
@@ -10177,9 +10252,11 @@ export interface components {
     };
     parameters: {
         /**
-         * @description Only events that have all these words, in any place. `field:value` asks for one field, such as
-         *     `policy:guest`, `source:192.168.1.0/24`, `action:blocked`, `app:youtube*` or `policy:none`, and `-` in
-         *     front of a word leaves events out. Quotation marks keep words together. The fields are kind,
+         * @description Only events that fit these words, each in any place. `field:value` asks for one field, such as
+         *     `policy:guest`, `source:192.168.1.0/24`, `action:blocked`, `app:youtube*`, `port:>1023` or `policy:none`.
+         *     Several values with commas, such as `port:80,443`, mean any of them. Words next to each other must all
+         *     fit, `or` between them asks for one side, `not` or `-` in front leaves events out, and brackets group:
+         *     `(app:youtube or site:example.com) -device:tv`. Quotation marks keep words together. The fields are kind,
          *     action, policy, source, destination, address, port, protocol, app, in, out, interface, signature,
          *     severity, category, server, service, list, name, decryption, device, user, country, site, from and to.
          */
@@ -10646,8 +10723,12 @@ export interface operations {
                 limit?: number;
                 /** @description Only entries older than this */
                 before?: string;
+                /** @description Only entries from this time on */
+                since?: string;
                 /** @description Only entries of this user */
                 user?: string;
+                /** @description Only entries that fit these words, in the language of the search in the log. The fields are user, from, action, detail, token and result, which is done or refused */
+                search?: string;
             };
             header?: never;
             path?: never;
@@ -12485,6 +12566,16 @@ export interface operations {
                 protocol?: string;
                 /** @description Only connections with this tag */
                 tag?: string;
+                /**
+                 * @description Only connections that fit these words, in the language of the search in the log. The fields are source,
+                 *     destination, address, device, port, protocol, state, sent, received, traffic, tag and bandwidth. Amounts
+                 *     can be compared, such as `received:>10MB`.
+                 */
+                search?: string;
+                /** @description Field to sort by, with - in front for the largest first. The most traffic comes first unless you say otherwise */
+                sort?: string;
+                /** @description Count this many values of each field, for choosing a filter */
+                values?: number;
                 limit?: number;
             };
             header?: never;
@@ -12669,11 +12760,14 @@ export interface operations {
                 /** @description What to count by. Each gives a list, so ask for all you need at once */
                 by?: components["schemas"]["ReportField"][];
                 /**
-                 * @description Only what has all these words, such as `device:tablet category:video -app:netflix`. A word asks for one of
-                 *     the fields of `by`. `-` in front leaves out, `*` at the end finds what begins like this, and `none` is
-                 *     for what is not known.
+                 * @description Only what fits these words, such as `device:tablet category:video -app:netflix`. A word asks for one of
+                 *     the fields of `by`. `-` or `not` in front leaves out, `or` between words asks for one side, commas give
+                 *     several values of a field, brackets group, `*` at the end finds what begins like this, and `none` is for
+                 *     what is not known.
                  */
                 search?: string;
+                /** @description How to sort the first list: name, traffic, sent, received, count, blocked, devices, first or last, with - in front for the largest first. The most traffic comes first unless you say otherwise */
+                sort?: string;
                 /** @description Length of each list */
                 limit?: number;
             };
@@ -12957,6 +13051,68 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["BackupPlaceStatus"];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    startBackupSignIn: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** @description Name of the place */
+                    name: string;
+                };
+            };
+        };
+        responses: {
+            /** @description What to do in the browser */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BackupSignIn"];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    finishBackupSignIn: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** @description Name of the place */
+                    name: string;
+                    /** @description What the begin of the sign-in gave */
+                    id: string;
+                    /** @description The code that the page showed at the end */
+                    code?: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Whether it is complete */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        done: boolean;
+                    };
                 };
             };
             default: components["responses"]["Error"];
@@ -13404,9 +13560,11 @@ export interface operations {
                 /** @description Only events of this kind */
                 kind?: components["schemas"]["EventKind"];
                 /**
-                 * @description Only events that have all these words, in any place. `field:value` asks for one field, such as
-                 *     `policy:guest`, `source:192.168.1.0/24`, `action:blocked`, `app:youtube*` or `policy:none`, and `-` in
-                 *     front of a word leaves events out. Quotation marks keep words together. The fields are kind,
+                 * @description Only events that fit these words, each in any place. `field:value` asks for one field, such as
+                 *     `policy:guest`, `source:192.168.1.0/24`, `action:blocked`, `app:youtube*`, `port:>1023` or `policy:none`.
+                 *     Several values with commas, such as `port:80,443`, mean any of them. Words next to each other must all
+                 *     fit, `or` between them asks for one side, `not` or `-` in front leaves events out, and brackets group:
+                 *     `(app:youtube or site:example.com) -device:tv`. Quotation marks keep words together. The fields are kind,
                  *     action, policy, source, destination, address, port, protocol, app, in, out, interface, signature,
                  *     severity, category, server, service, list, name, decryption, device, user, country, site, from and to.
                  */
@@ -13419,6 +13577,8 @@ export interface operations {
                 before?: number;
                 /** @description Only events with a higher id. Send the highest id you have to follow the log */
                 after?: number;
+                /** @description Field to sort by, such as source, or -port for the largest first. What is not known comes last. The newest come first unless you say otherwise */
+                sort?: string;
                 /** @description At most this many */
                 limit?: number;
             };
@@ -13446,9 +13606,11 @@ export interface operations {
                 /** @description Only events of this kind */
                 kind?: components["schemas"]["EventKind"];
                 /**
-                 * @description Only events that have all these words, in any place. `field:value` asks for one field, such as
-                 *     `policy:guest`, `source:192.168.1.0/24`, `action:blocked`, `app:youtube*` or `policy:none`, and `-` in
-                 *     front of a word leaves events out. Quotation marks keep words together. The fields are kind,
+                 * @description Only events that fit these words, each in any place. `field:value` asks for one field, such as
+                 *     `policy:guest`, `source:192.168.1.0/24`, `action:blocked`, `app:youtube*`, `port:>1023` or `policy:none`.
+                 *     Several values with commas, such as `port:80,443`, mean any of them. Words next to each other must all
+                 *     fit, `or` between them asks for one side, `not` or `-` in front leaves events out, and brackets group:
+                 *     `(app:youtube or site:example.com) -device:tv`. Quotation marks keep words together. The fields are kind,
                  *     action, policy, source, destination, address, port, protocol, app, in, out, interface, signature,
                  *     severity, category, server, service, list, name, decryption, device, user, country, site, from and to.
                  */
@@ -13457,6 +13619,8 @@ export interface operations {
                 since?: components["parameters"]["EventsSince"];
                 /** @description Only events before this time */
                 until?: components["parameters"]["EventsUntil"];
+                /** @description How many values of each field to count */
+                values?: number;
             };
             header?: never;
             path?: never;

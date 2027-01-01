@@ -118,12 +118,20 @@ func TestCopies(t *testing.T) {
 	defer dav.Close()
 	bucket := httptest.NewServer(fakeS3(files))
 	defer bucket.Close()
+	fakeClouds(t, files)
+	app := model.Ptr("app-id")
 	for _, p := range []api.BackupPlace{
 		{Name: "nas", Type: api.BackupPlaceTypeSftp, Server: &address, Folder: &files, Username: model.Ptr("fw"), Password: model.Ptr("pw")},
 		{Name: "cloud", Type: api.BackupPlaceTypeWebdav, Url: &dav.URL, Username: model.Ptr("fw"), Password: model.Ptr("pw")},
 		{Name: "s3", Type: api.BackupPlaceTypeS3, Url: &bucket.URL, Bucket: model.Ptr("b"), Folder: model.Ptr("home fw"), Username: model.Ptr("k"), Password: model.Ptr("s")},
+		{Name: "google", Type: api.BackupPlaceTypeGoogleDrive, ClientId: app, ClientSecret: model.Ptr("x"), Folder: model.Ptr("home's/fw")},
+		{Name: "microsoft", Type: api.BackupPlaceTypeOnedrive, ClientId: app, ClientSecret: model.Ptr("x"), Folder: model.Ptr("hömé fw")},
+		{Name: "dropbox", Type: api.BackupPlaceTypeDropbox, ClientId: app, ClientSecret: model.Ptr("x"), Folder: model.Ptr("hömé fw")},
 	} {
 		p.Keep = model.Ptr(2)
+		if p.ClientId != nil {
+			p.Token = model.Ptr(model.SignInToken(p, "first"))
+		}
 		m, e := manager(t, p)
 		for v := 1; v <= 4; v++ {
 			e.v = api.Version{Version: v, Time: time.Now()}
@@ -153,6 +161,12 @@ func TestCopies(t *testing.T) {
 		m.look(t.Context(), time.Now().Add(25*time.Hour))
 		if len(names(t, files)) != 3 {
 			t.Errorf("%s: a lost copy did not come back", p.Name)
+		}
+		// A draft writes the same copy again, and keeps what is there.
+		draft := p
+		draft.Encrypt = model.Ptr(api.BackupPlaceEncryptEverything)
+		if _, err := m.Copy(t.Context(), draft); err != nil || len(names(t, files)) != 3 {
+			t.Errorf("%s: a draft left %v: %v", p.Name, names(t, files), err)
 		}
 		// Before the next place starts.
 		for _, n := range names(t, files) {

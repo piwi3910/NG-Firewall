@@ -1,5 +1,5 @@
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
-import { ArrowRight, Ban, Bell, Check, Filter, FilterX, Pause, Play, ShieldPlus, X } from "lucide-react";
+import { Ban, Bell, Check, Filter, FilterX, Pause, Play, ShieldPlus, X } from "lucide-react";
 import { type ReactNode, useEffect, useRef, useState } from "react";
 import { Link, useSearchParams } from "react-router";
 import { client, type Event, take, useDraft, useRights } from "../api";
@@ -7,8 +7,10 @@ import { colors, Legend, TimeChart } from "../charts";
 import { openAt } from "../policy";
 import { RuleDialog, type Seen, seenIn } from "../rule";
 import { live as onFirewall } from "../scope";
-import { toggle, word, words } from "../search";
-import { Button, bytes, Choice, IconButton, Notice, PageHead, Tag } from "../ui";
+import { ColumnFilter, FilterBar, type FilterField, type Filters } from "../filters";
+import { NearMenu } from "../near";
+import { asks, both, toggle, word } from "../search";
+import { Button, bytes, Choice, IconButton, Notice, PageHead, SortHead, Tag } from "../ui";
 
 const kinds = [
   { value: "", label: "Logged" },
@@ -38,7 +40,7 @@ const end = (address?: string, port?: number) => (address ? (port ? (address.inc
 
 export const Result = ({ e }: { e: Event }) => (e.action ? <Tag tone={tones[e.action]}>{e.action === "continue" ? "log only" : e.action}</Tag> : <Tag>system</Tag>);
 
-type Query = { kind?: Kind; search?: string; since?: string; until?: string };
+type Query = { kind?: Kind; search?: string; since?: string; until?: string; sort?: string };
 const page = 200;
 const most = 2000; // rows in the browser
 
@@ -57,15 +59,16 @@ function useEvents(query: Query, back: string, live: boolean) {
     const run = async () => {
       const old = now.current.key === key ? now.current : undefined;
       try {
-        const last = old?.list[0]?.id;
-        const list = await ask(last ? { after: last, limit: 1000 } : { limit: page });
+        // Sorted by something else, new entries can belong anywhere.
+        const last = query.sort ? undefined : old?.list[0]?.id;
+        const list = await ask(last ? { after: last, limit: 1000 } : { limit: query.sort ? Math.max(page, old?.list.length ?? 0) : page });
         if (over) return;
-        setState((s) => (last && s.key === key ? (list.length || s.error ? { key, list: [...list, ...s.list].slice(0, most), more: s.more || s.list.length + list.length > most } : s) : { key, list, more: list.length === page }));
+        setState((s) => (last && s.key === key ? (list.length || s.error ? { key, list: [...list, ...s.list].slice(0, most), more: s.more || s.list.length + list.length > most } : s) : { key, list, more: list.length >= page && !(query.sort && list.length >= 1000) }));
       } catch (e) {
         if (over) return;
         setState((s) => ({ ...(s.key === key ? s : { key, list: [], more: false }), error: (e as Error).message }));
       }
-      if (live) timer = setTimeout(run, 1500);
+      if (live) timer = setTimeout(run, query.sort ? 5000 : 1500);
     };
     // Paused, the first answer still has to come.
     if (live || now.current.key !== key) void run();
@@ -79,6 +82,13 @@ function useEvents(query: Query, back: string, live: boolean) {
     if (older || !last || !state.more || state.list.length >= most) return;
     setOlder(true);
     try {
+      if (query.sort) {
+        const limit = Math.min(1000, state.list.length + page);
+        const list = await ask({ limit });
+        setState((s) => (s.key === key ? { ...s, list, more: list.length === limit && limit < 1000 } : s));
+        setOlder(false);
+        return;
+      }
       const list = await ask({ before: last.id, limit: page });
       setState((s) => (s.key === key && s.list.at(-1)?.id === last.id ? { ...s, list: [...s.list, ...list], more: list.length === page } : s));
     } catch {
@@ -96,26 +106,63 @@ function moment(iso: string) {
   return d.toDateString() === new Date().toDateString() ? d.toLocaleTimeString(undefined, time) : d.toLocaleString(undefined, { month: "short", day: "numeric", ...time });
 }
 
-/** One line that says what an event is about. */
-function What({ e }: { e: Event }) {
-  if (e.kind === "system")
-    return (
-      <>
-        <span className="font-medium text-ink">{e.name ?? "Firewall"}</span> {e.text}
-      </>
-    );
-  return (
-    <>
-      {e.deviceName && e.direction !== "in" ? <span className="font-medium text-ink" title={e.source}>{e.deviceName}</span> : <span className="font-mono text-ink">{end(e.source, e.kind === "web" ? undefined : e.sourcePort)}</span>}
-      <ArrowRight size={12} aria-label="to" className="mx-1.5 inline text-soft" />
-      <span className="font-mono text-ink">{e.kind === "web" ? e.service : end(e.destination, e.destinationPort)}</span>
-      {e.kind === "malware" && <span className="ml-2.5 break-all">{e.url}</span>}
-      {(e.signature ?? e.serverName ?? e.list) && <span className="ml-2.5 text-ink-2">{e.signature ?? e.serverName ?? `on the list ${e.list}`}</span>}
-    </>
-  );
-}
+/** What an entry says beyond its columns. */
+const says = (e: Event) => e.signature ?? e.text ?? (e.url || e.serverName) ?? (e.list ? `on the list ${e.list}` : e.request);
 
-const facets: Record<string, string> = { action: "Result", keyword: "Keyword", device: "Device", user: "User", site: "Website", source: "Source", destination: "Destination", port: "Port", app: "App", policy: "Policy", signature: "Signature" };
+const shownAction = (v: string) => ({ continue: "log only", blocked: "any that is blocked" })[v] ?? v;
+const fields: FilterField[] = [
+  { field: "action", label: "Result", show: shownAction },
+  { field: "source", label: "Source", hint: "Address or network, such as 192.168.1.0/24" },
+  { field: "destination", label: "Destination", hint: "Address or network, such as 203.0.113.0/24" },
+  { field: "port", label: "Port", hint: "Such as 443 or >1023" },
+  { field: "app", label: "App" },
+  { field: "policy", label: "Policy", show: (v) => (v === "none" ? "no policy matched" : v) },
+  { field: "device", label: "Device" },
+  { field: "site", label: "Website", hint: "Such as example.com or exam*" },
+  { field: "user", label: "User" },
+  { field: "address", label: "Source or destination", hint: "Address or network" },
+  { field: "protocol", label: "Protocol" },
+  { field: "server", label: "Server" },
+  { field: "country", label: "Country" },
+  { field: "from", label: "From zone" },
+  { field: "to", label: "To zone" },
+  { field: "interface", label: "Interface" },
+  { field: "in", label: "Came in at" },
+  { field: "out", label: "Left at" },
+  { field: "keyword", label: "Keyword" },
+  { field: "severity", label: "Severity" },
+  { field: "category", label: "Category" },
+  { field: "signature", label: "Signature" },
+  { field: "service", label: "Published service" },
+  { field: "list", label: "List" },
+  { field: "webfilter", label: "Web filter" },
+  { field: "decryption", label: "SSL inspection", show: (v) => results[v as keyof typeof results] ?? v },
+  { field: "event", label: "Kind of event" },
+  { field: "name", label: "About" },
+  { field: "url", label: "File" },
+];
+
+/** A column. The value is what a filter on a cell asks for. */
+type Column = { head: string; field: string; down?: boolean; filter?: string; value?: (e: Event) => string | undefined; className?: string; cell: (e: Event) => ReactNode };
+const mono = "font-mono";
+const columns: Column[] = [
+  { head: "Result", field: "action", filter: "action", value: (e) => e.action, cell: (e) => <Result e={e} /> },
+  {
+    head: "Source", field: "source", filter: "source", value: (e) => e.source, className: "max-w-60 truncate",
+    cell: (e) => (e.source ? <>{e.deviceName && e.direction !== "in" && <span className="font-medium text-ink">{e.deviceName} </span>}<span className={mono}>{e.source}</span></> : null),
+  },
+  {
+    head: "Destination", field: "destination", filter: "destination", value: (e) => e.destination, className: "max-w-60 truncate",
+    cell: (e) => (e.kind === "web" ? e.service : <>{e.deviceName && e.direction === "in" && <span className="font-medium text-ink">{e.deviceName} </span>}<span className={mono}>{e.destination}</span></>),
+  },
+  { head: "Port", field: "port", filter: "port", value: (e) => e.destinationPort?.toString(), cell: (e) => <span className="tabular-nums">{[e.protocol, e.destinationPort].filter(Boolean).join(" ")}</span> },
+  { head: "App", field: "app", filter: "app", value: (e) => e.app, className: "max-w-36 truncate", cell: (e) => e.app ?? e.application },
+  { head: "Policy", field: "policy", filter: "policy", value: (e) => e.policy ?? (e.kind === "policy" || e.kind === "connection" ? "none" : undefined), className: "max-w-44 truncate", cell: (e) => e.policy ?? (e.kind === "policy" || e.kind === "connection" ? <span className="text-soft">none matched</span> : "") },
+  { head: "Keyword", field: "keyword", filter: "keyword", value: (e) => e.keyword, className: "max-w-32 truncate", cell: (e) => e.keyword },
+  { head: "Interfaces", field: "in", filter: "interface", value: (e) => e.in, className: mono, cell: (e) => [e.in, e.out].filter(Boolean).join(" → ") },
+];
+/** What the last column filters by depends on what the entries are about. */
+const details: Record<string, string> = { connection: "site", policy: "site", ips: "signature", malware: "url", threat: "list", web: "signature", system: "name" };
 
 export function Log() {
   const [params, setParams] = useSearchParams();
@@ -132,28 +179,15 @@ export function Log() {
       },
       { replace: true },
     );
-  // What is typed searches after a moment. A click on a value counts at once.
-  const [text, setText] = useState(search);
-  const sent = useRef(search);
-  if (sent.current !== search) {
-    sent.current = search;
-    if (text.trim() !== search) setText(search);
-  }
-  useEffect(() => {
-    if (text.trim() === search) return;
-    const t = setTimeout(() => {
-      sent.current = text.trim();
-      set({ search: text.trim(), event: "" });
-    }, 300);
-    return () => clearTimeout(t);
-  }, [text]);
-  const filter = (w: string) => set({ search: toggle(search, w) });
-
+  const sort = params.get("sort") ?? "";
+  const filter = (w: string) => set({ search: toggle(search, w), event: "" });
+  const ranged = (o: Query) => ({ ...o, since: back ? new Date(Date.now() - Number(back) * 60_000).toISOString() : o.since });
   const query: Query = { kind: kind || undefined, search: search || undefined, since: from || undefined, until: to || undefined };
-  const events = useEvents(query, back, live && !to);
+  const ordered = { ...query, sort: sort || undefined };
+  const events = useEvents(ordered, back, live && !to);
   const summary = useQuery({
     queryKey: ["event-summary", query, back],
-    queryFn: () => take(client.GET("/events/summary", { params: { query: { ...query, since: back ? new Date(Date.now() - Number(back) * 60_000).toISOString() : query.since } } })),
+    queryFn: () => take(client.GET("/events/summary", { params: { query: ranged(query) } })),
     refetchInterval: live && !to ? 5000 : false,
     placeholderData: keepPreviousData,
   });
@@ -164,20 +198,45 @@ export function Log() {
     { label: "Other", color: colors.send, values: bars.map((b) => b.other) },
   ];
 
+  const filters: Filters = {
+    fields,
+    search,
+    onChange: (v) => set({ search: v, event: "" }),
+    about: ["log", kind, back, from, to],
+    load: async (field, rest) => {
+      const s = await take(client.GET("/events/summary", { params: { query: { ...ranged(query), search: rest || undefined, values: 200 } } }));
+      const of = (k: string) => s.top.find((t) => t.field === k)?.values ?? [];
+      if (field === "action") return [...(of(field).some((v) => ["deny", "reject", "block"].includes(v.value)) ? [{ value: "blocked", count: 0 }] : []), ...of(field)];
+      if (field !== "interface" && field !== "address") return of(field);
+      const sums = new Map<string, number>();
+      for (const v of field === "address" ? [...of("source"), ...of("destination")] : [...of("in"), ...of("out")]) sums.set(v.value, (sums.get(v.value) ?? 0) + v.count);
+      return [...sums].map(([value, count]) => ({ value, count })).sort((a, b) => b.count - a.count);
+    },
+  };
+
   // While someone reads further down, new rows wait, so nothing moves away.
   const box = useRef<HTMLDivElement>(null);
   const [top, setTop] = useState<number | null>(null); // the newest event in sight
-  const listKey = JSON.stringify([query, back]);
+  const listKey = JSON.stringify([ordered, back]);
   useEffect(() => {
     setTop(null);
     box.current?.scrollTo(0, 0);
   }, [listKey]);
-  const waiting = top === null ? 0 : events.list.filter((e) => e.id > top).length;
+  const waiting = top === null || sort ? 0 : events.list.filter((e) => e.id > top).length;
   const rows = waiting ? events.list.slice(waiting) : events.list;
   const keywords = rows.some((e) => e.keyword);
   const picked = params.get("event");
   const event = events.list.find((e) => String(e.id) === picked);
-  const used = words(search);
+  const shown = columns.filter((c) => c.field !== "keyword" || keywords);
+  const by = sort || "-time";
+  const sortBy = (v: string) => set({ sort: v === "-time" ? "" : v });
+  const detail = details[kind] ?? "site";
+  const [near, setNear] = useState<{ at: { left: number; top: number; bottom: number }; label: string; w: string; value: string }>();
+  const offer = (ev: React.MouseEvent, label: string, field: string, value?: string) => {
+    if (!value) return;
+    ev.preventDefault();
+    setNear({ at: { left: ev.clientX, top: ev.clientY, bottom: ev.clientY }, label, w: word(field, value), value });
+  };
   return (
     <div className="flex flex-col md:h-[calc(100dvh-var(--bar)-34px)]">
       <PageHead title="Log">
@@ -194,7 +253,7 @@ export function Log() {
           {summary.data && <span className="tabular-nums">· {summary.data.total.toLocaleString()} entries</span>}
         </span>
         {operate && (
-          <Link className="az-btn az-btn--secondary" to={`/notifications?${new URLSearchParams({ log: [kind && `kind:${kind}`, search].filter(Boolean).join(" ") })}`} title="Make a rule that sends a message about entries like these">
+          <Link className="az-btn az-btn--secondary" to={`/notifications?${new URLSearchParams({ log: both(kind && `kind:${kind}`, search) })}`} title="Make a rule that sends a message about entries like these">
             <Bell size={16} /> Tell me about these
           </Link>
         )}
@@ -202,82 +261,28 @@ export function Log() {
           {live ? <Pause size={16} /> : <Play size={16} />} {live ? "Pause" : "Follow"}
         </Button>
       </PageHead>
-      <div className="mb-2.5 flex flex-wrap items-center gap-2.5">
+      <FilterBar f={filters} first={9} placeholder="Any words, or (device:tablet or site:example.com) not port:53">
         <Choice label="Show" value={kind} options={[...kinds]} onChange={(v) => set({ kind: v, event: "" })} />
-        <select aria-label="Time" className="field w-auto! max-md:w-full!" value={from || to ? "chosen" : back} onChange={(e) => set({ back: e.target.value, from: "", to: "" })}>
-          {(from || to) && (
-            <option value="chosen" hidden>
-              {[from, to].filter(Boolean).map((t) => new Date(t).toLocaleString(undefined, { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit", second: "2-digit" })).join(" to ")}
-            </option>
-          )}
+        <select aria-label="Time" className="field w-auto! max-md:w-full!" value={from || to ? "chosen" : back} onChange={(e) => (e.target.value === "chosen" ? set({ back: "", from: new Date(Date.now() - 3_600_000).toISOString(), to: new Date().toISOString() }) : set({ back: e.target.value, from: "", to: "" }))}>
           {times.map((t) => (
             <option key={t.value} value={t.value}>
               {t.label}
             </option>
           ))}
+          <option value="chosen">From and until</option>
         </select>
-        <input
-          aria-label="Search"
-          type="search"
-          spellCheck={false}
-          autoCapitalize="none"
-          className="field min-w-56 flex-1"
-          maxLength={1000}
-          placeholder="Any words, or device:tablet site:example.com -port:53"
-          title="Words can ask for one field: kind, action, policy, source, destination, address, port, protocol, app, in, out, interface, signature, severity, category, server, site, device, user, country, from, to, keyword, service, list or name. A minus in front leaves entries out, and a star at the end finds what begins like this."
-          value={text}
-          onChange={(e) => setText(e.target.value)}
-        />
-      </div>
-      {used.length > 0 && (
-        <ul aria-label="Filters" className="mb-2.5 flex flex-wrap items-center gap-1.5">
-          {used.map((w) => (
-            <li key={w}>
-              <button type="button" aria-label={`Remove the filter ${w}`} className="az-badge az-badge--neutral cursor-pointer gap-1.5 font-mono text-xs hover:text-ink" onClick={() => filter(w)}>
-                {w} <X size={11} aria-hidden />
-              </button>
-            </li>
-          ))}
-          <li>
-            <button type="button" className="px-1.5 text-xs text-link hover:underline" onClick={() => set({ search: "" })}>
-              Clear
-            </button>
-          </li>
-        </ul>
-      )}
+        {(from || to) && (
+          <span className="flex flex-wrap items-center gap-1.5 text-xs text-soft">
+            <Moment label="From" value={from} onChange={(v) => set({ from: v })} /> to <Moment label="Until" value={to} onChange={(v) => set({ to: v })} />
+          </span>
+        )}
+      </FilterBar>
       {events.error && (
         <div className="mb-2.5">
           <Notice tone="bad">{events.error}</Notice>
         </div>
       )}
       <div className="flex min-h-0 flex-1 gap-3">
-        <section aria-label="Most frequent" className={`az-card w-56 shrink-0 overflow-y-auto py-2 max-lg:hidden ${event ? "max-2xl:hidden" : ""}`}>
-          {(summary.data?.top ?? [])
-            .filter((t) => facets[t.field] && t.values.length > 0)
-            .map((t) => (
-              <div key={t.field} className="mb-2.5">
-                <h2 className="px-3 py-1 text-xs font-semibold text-soft">{facets[t.field]}</h2>
-                <ul>
-                  {t.values.slice(0, 5).map((v) => {
-                    const w = word(t.field, v.value);
-                    const on = used.includes(w);
-                    return (
-                      <li key={v.value} className="group flex items-center hover:bg-hover">
-                        <button type="button" aria-pressed={on} title={`Only ${v.label ?? v.value}`} className={`flex min-w-0 flex-1 items-center gap-2 py-[3px] pl-3 text-left text-xs ${on ? "font-semibold text-link" : "text-ink-2"}`} onClick={() => filter(w)}>
-                          <span className={`min-w-0 flex-1 truncate ${v.label ? "" : "font-mono"}`}>{v.label ?? (v.value === "none" ? "no policy matched" : v.value)}</span>
-                          <span className="text-soft tabular-nums">{v.count.toLocaleString()}</span>
-                        </button>
-                        <button type="button" aria-label={`Leave out ${v.label ?? v.value}`} title="Leave out" className="px-2 py-1 text-soft opacity-0 group-hover:opacity-100 hover:text-ink focus-visible:opacity-100" onClick={() => filter(word(t.field, v.value, true))}>
-                          <FilterX size={12} aria-hidden />
-                        </button>
-                      </li>
-                    );
-                  })}
-                </ul>
-              </div>
-            ))}
-          {summary.data?.total === 0 && <p className="px-3 py-2 text-xs text-soft">Nothing to count.</p>}
-        </section>
         <div className="flex min-w-0 flex-1 flex-col gap-3">
           <section className="az-card h-28 shrink-0 px-1 pt-1.5">
             <div className="flex justify-end px-3">
@@ -313,8 +318,19 @@ export function Log() {
               <table className="az-table log-table dense">
                 <thead>
                   <tr>
-                    {["Time", "Result", "What", "App", "Policy", ...(keywords ? ["Keyword"] : []), "Interfaces"].map((h) => (
-                      <th key={h}>{h}</th>
+                    <SortHead label="Time" field="time" by={by} down onSort={sortBy} />
+                    {shown.slice(0, -1).map((c) => (
+                      <SortHead key={c.field} label={c.head} field={c.field} by={by} down={c.down} onSort={sortBy}>
+                        {c.filter && <ColumnFilter f={filters} field={c.filter} />}
+                      </SortHead>
+                    ))}
+                    <SortHead label="Details" field={detail === "site" ? "server" : detail} by={by} onSort={sortBy}>
+                      <ColumnFilter f={filters} field={detail} />
+                    </SortHead>
+                    {shown.slice(-1).map((c) => (
+                      <SortHead key={c.field} label={c.head} field={c.field} by={by} onSort={sortBy}>
+                        <ColumnFilter f={filters} field={c.filter!} />
+                      </SortHead>
                     ))}
                   </tr>
                 </thead>
@@ -326,16 +342,32 @@ export function Log() {
                           {moment(e.time)}
                         </button>
                       </td>
-                      <td>
-                        <Result e={e} />
-                      </td>
-                      <td className="w-full max-w-0 min-w-72 truncate" title={e.text ?? e.signature}>
-                        <What e={e} />
-                      </td>
-                      <td className="max-w-40 truncate">{e.app ?? e.application ?? e.protocol}</td>
-                      <td className="max-w-44 truncate">{e.policy ?? (e.kind === "policy" || e.kind === "connection" ? <span className="text-soft">none matched</span> : "")}</td>
-                      {keywords && <td className="max-w-32 truncate">{e.keyword}</td>}
-                      <td className="font-mono whitespace-nowrap">{[e.in, e.out].filter(Boolean).join(" → ")}</td>
+                      {e.kind === "system" ? (
+                        <>
+                          <td>
+                            <Result e={e} />
+                          </td>
+                          <td colSpan={shown.length} className="w-full max-w-0 min-w-72 truncate" title={e.text} onContextMenu={(ev) => offer(ev, "About", "name", e.name)}>
+                            <span className="font-medium text-ink">{e.name ?? "Firewall"}</span> {e.text}
+                          </td>
+                        </>
+                      ) : (
+                        <>
+                          {shown.slice(0, -1).map((c) => (
+                            <td key={c.field} className={c.className} title={c.className?.includes("truncate") ? c.value?.(e) : undefined} onContextMenu={(ev) => offer(ev, c.head, c.filter!, c.value?.(e))}>
+                              {c.cell(e)}
+                            </td>
+                          ))}
+                          <td className="w-full max-w-0 min-w-52 truncate" title={says(e)} onContextMenu={(ev) => offer(ev, e.site ? "Website" : "Server", e.site ? "site" : "server", e.site ?? e.serverName)}>
+                            {says(e)}
+                          </td>
+                          {shown.slice(-1).map((c) => (
+                            <td key={c.field} className={c.className} onContextMenu={(ev) => offer(ev, c.head, c.filter!, c.value?.(e))}>
+                              {c.cell(e)}
+                            </td>
+                          ))}
+                        </>
+                      )}
                     </tr>
                   ))}
                 </tbody>
@@ -346,14 +378,37 @@ export function Log() {
             </div>
           </section>
         </div>
-        {event && <Details e={event} used={used} onFilter={filter} onClose={() => set({ event: "" })} />}
+        {event && <Details e={event} search={search} onFilter={filter} onClose={() => set({ event: "" })} />}
       </div>
+      {near && (
+        <NearMenu label={`${near.label} ${near.value}`} at={near.at} onClose={() => setNear(undefined)}>
+          <p className="truncate px-2 pt-1 pb-1.5 text-xs text-soft">
+            {near.label}: {near.value}
+          </p>
+          {[
+            { label: asks(search, near.w) ? "Remove this filter" : "Only this", to: toggle(search, near.w) },
+            { label: "Leave this out", to: toggle(search, `-${near.w}`) },
+            ...(search ? [{ label: "Or this, next to what shows now", to: `${search} or ${near.w}` }, { label: "Only this, and no other filter", to: near.w }] : []),
+          ].map((x) => (
+            <button key={x.label} type="button" className="w-full rounded-sm px-2 py-1.5 text-left text-sm hover:bg-hover focus-visible:bg-hover" onClick={() => set({ search: x.to, event: "" })}>
+              {x.label}
+            </button>
+          ))}
+        </NearMenu>
+      )}
     </div>
   );
 }
 
+/** A point in time, in the time of this computer. */
+function Moment({ label, value, onChange }: { label: string; value: string; onChange: (iso: string) => void }) {
+  const d = new Date(value);
+  const local = Number.isNaN(d.getTime()) ? "" : new Date(d.getTime() - d.getTimezoneOffset() * 60_000).toISOString().slice(0, 19);
+  return <input aria-label={label} type="datetime-local" step={1} className="field w-auto! py-1!" value={local} onChange={(e) => onChange(e.target.value && new Date(e.target.value).toISOString())} />;
+}
+
 /** Everything about one event. Each value can become a filter. */
-function Details({ e, used, onFilter, onClose }: { e: Event; used: string[]; onFilter: (w: string) => void; onClose: () => void }) {
+function Details({ e, search, onFilter, onClose }: { e: Event; search: string; onFilter: (w: string) => void; onClose: () => void }) {
   const row = (label: string, value: string | number | undefined, field?: string, shown?: ReactNode) => {
     if (value === undefined || value === "") return null;
     const w = field && word(field, String(value));
@@ -363,10 +418,10 @@ function Details({ e, used, onFilter, onClose }: { e: Event; used: string[]; onF
         <dd className="break-words text-ink">{shown ?? value}</dd>
         {w && (
           <span className="flex gap-0.5">
-            <button type="button" aria-label={`Only ${label.toLowerCase()} ${value}`} title="Only these" aria-pressed={used.includes(w)} className="rounded-sm p-0.5 text-soft hover:text-ink aria-pressed:text-link" onClick={() => onFilter(w)}>
+            <button type="button" aria-label={`Only ${label.toLowerCase()} ${value}`} title="Only these" aria-pressed={asks(search, w)} className="rounded-sm p-0.5 text-soft hover:text-ink aria-pressed:text-link" onClick={() => onFilter(w)}>
               <Filter size={13} aria-hidden />
             </button>
-            <button type="button" aria-label={`Leave out ${label.toLowerCase()} ${value}`} title="Leave these out" className="rounded-sm p-0.5 text-soft hover:text-ink" onClick={() => onFilter(`-${w}`)}>
+            <button type="button" aria-label={`Leave out ${label.toLowerCase()} ${value}`} title="Leave these out" className="rounded-sm p-0.5 text-soft hover:text-ink aria-pressed:text-link" aria-pressed={asks(search, `-${w}`)} onClick={() => onFilter(`-${w}`)}>
               <FilterX size={13} aria-hidden />
             </button>
           </span>

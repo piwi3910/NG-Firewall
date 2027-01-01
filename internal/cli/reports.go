@@ -43,7 +43,7 @@ func reportCommands() []command {
 			r := leaf(o.Word, o.Help)
 			if search {
 				r.args = func(*CLI, []string) []Option {
-					return []Option{{"<text>", "Only what has this in it, or in one field, such as device:tablet, category:video or -app:netflix"}}
+					return searchOptions
 				}
 			}
 			out = append(out, r)
@@ -85,10 +85,14 @@ func (c *CLI) showReport(ctx context.Context, ws []string) error {
 		return c.showSuggestions(ctx, past)
 	}
 	v := reportViews[slices.Index(words, what)-1]
-	search := strings.TrimSpace(v.search + " " + strings.Join(rest, " "))
+	typed, sort := searchText(rest)
+	search := v.search
+	if typed != nil {
+		search = strings.TrimSpace(search + " (" + *typed + ")")
+	}
 	limit := 30
 	var t api.TrafficReport
-	r, err := c.Client.GetTrafficReport(ctx, &api.GetTrafficReportParams{Range: &past, Kind: &v.kind, By: &[]api.ReportField{v.by}, Search: &search, Limit: &limit})
+	r, err := c.Client.GetTrafficReport(ctx, &api.GetTrafficReportParams{Range: &past, Kind: &v.kind, By: &[]api.ReportField{v.by}, Search: &search, Sort: sort, Limit: &limit})
 	if err := read(r, err, &t); err != nil {
 		return err
 	}
