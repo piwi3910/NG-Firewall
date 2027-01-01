@@ -1,6 +1,7 @@
 import { ArrowDown, ArrowUp, ArrowUpDown, Check as CheckIcon, CircleCheck, CircleX, Copy, Info, Sparkles, TriangleAlert, X } from "lucide-react";
 import { type ButtonHTMLAttributes, type InputHTMLAttributes, type ReactNode, Children, Fragment, isValidElement, useContext, useEffect, useId, useLayoutEffect, useRef, useState } from "react";
 import { Asking } from "./asking";
+import { SettingsAndLog } from "./logs";
 
 const looks = {
   main: "az-btn--primary",
@@ -84,7 +85,10 @@ export function PageHead({ title, about, children }: { title: string; about?: st
         <h1 className="text-xl leading-tight font-semibold tracking-[-0.02em] break-words">{title}</h1>
         {about && <p className="mt-1 max-w-4xl text-sm text-soft">{about}</p>}
       </div>
-      {children && <div className="flex flex-wrap gap-2">{children}</div>}
+      <div className="flex flex-wrap items-center gap-2 empty:hidden">
+        {children}
+        <SettingsAndLog />
+      </div>
     </header>
   );
 }
