@@ -176,7 +176,20 @@ tagging rules.
 
     ![A policy for guests](images/gui/policies/policies+guest-web.png)
 
+    Much can change in the list itself, without the dialog. All of it goes into the draft:
+
+    - The switch in front of a policy turns it off and on again.
+    - Point at the source, destination, service, action or checks and click the pencil to change only that.
+      When a new action makes other parts useless, it says which ones go.
+    - The three dots at the end, or a click with the right button, add a policy above or below, make a copy
+      that is turned off, show the policy in the log, or delete it.
+    - Click a row to choose it, and others with Ctrl, ⌘ or Shift, to turn them all off or delete them.
+    - Point at an object or a service to see what is in it.
+    - **In order** shows all policies in one numbered list, as the firewall checks them, instead of by zones.
+
     ![The list of policies](images/gui/policies/policies.png)
+
+    ![Changing the checks of a policy in the list](images/gui/policies/_in-list.png)
 
 === "Command line"
 

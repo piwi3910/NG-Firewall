@@ -1,5 +1,5 @@
 import { ArrowUpRight, Plus, X } from "lucide-react";
-import { type ReactNode, useContext, useRef, useState } from "react";
+import { type ReactNode, useContext, useLayoutEffect, useRef, useState } from "react";
 import { useNavigate } from "react-router";
 import { type Config, type Problem, samePath } from "./api";
 import { Uses } from "./collection";
@@ -343,6 +343,18 @@ function fitting(i: Item): Item {
   return without(i, (k) => k === "ruleSet" || unfit.some((p) => inPart(p, k)) || (k === "logKeyword" && !i.log));
 }
 
+/** A policy as the configuration keeps it. */
+const tidy = (i: Item): Item => ({ from: "", to: "", ...unflatten(Object.fromEntries(Object.entries(fitting(i)).filter(([k, v]) => filled(v) || k === "from" || k === "to")), every) });
+
+const sourcesField: Field = { key: "sources", label: "Sources", type: "list", only: true, options: names("addresses"), any: "Any address" };
+const usersField = (i: Item): Field => ({ key: "users", label: "Users and groups", type: "list", only: true, options: people, any: signsIn(i) ? "Everyone who can sign in" : "Anyone" });
+const destinationsField = (served: boolean): Field => ({ key: "destinations", label: served ? "Arrives at" : "Destinations", type: "list", only: true, options: names("addresses"), any: served ? "Any address of the firewall" : "Any address" });
+const servicesField = (served: boolean): Field => ({ key: "services", label: "Services", type: "list", only: true, options: serviceOptions, any: served ? "Choose what to publish" : "Any service" });
+const appsField = (apps: Parameters<typeof appChoices>[0]): Field => ({ key: "apps", label: "Apps", type: "list", only: true, options: making((c) => appChoices(apps, c), "apps"), any: "Any app" });
+const takesUsers = (i: Item) => !serves(i) || signsIn(i) || has(i, "users");
+const takesApps = (i: Item, served: boolean, limited: boolean) => has(i, "apps") || (!served && i.to !== "firewall" && (i.action !== "continue" || limited) && !has(i, "wayOut") && !has(i, "sender"));
+const withAction = (i: Item, action: string): Item => ({ ...i, action, ...(action === "continue" && !["bandwidth", "sendTo", "sender", "wayOut"].some((k) => has(i, k)) ? { log: true } : {}) });
+
 const actions = [
   { value: "allow", label: "Allow" },
   { value: "deny", label: "Deny" },
@@ -401,10 +413,9 @@ export function PolicyDialog({ title, initial, config, problems = [], path = [],
     const name = String(now.name ?? "").trim();
     if (!name) return setError("Enter a name");
     if (taken.includes(name)) return setError(`${name} already exists`);
-    const kept = Object.fromEntries(Object.entries(fitting({ ...now, name })).filter(([k, v]) => filled(v) || k === "from" || k === "to"));
     setSaving(true);
     try {
-      if (changed.current || !then) await onSave({ from: "", to: "", ...unflatten(kept, every) });
+      if (changed.current || !then) await onSave(tidy({ ...now, name }));
       onClose();
       if (then) void go(then, { state: { back: { to: back(name), label: `Policy ${name}` } } });
     } catch (e) {
@@ -459,8 +470,8 @@ export function PolicyDialog({ title, initial, config, problems = [], path = [],
             <legend className="sr-only">Which traffic</legend>
             <div className="min-w-0 space-y-3">
               {input({ key: "from", label: "From zone", type: "choice", options: zones, none: anyZone ? none : undefined })}
-              {!apply && input({ key: "sources", label: "Sources", type: "list", only: true, options: names("addresses"), any: "Any address" })}
-              {!apply && (!serves(item) || signsIn(item) || has(item, "users")) && input({ key: "users", label: "Users and groups", type: "list", only: true, options: people, any: signsIn(item) ? "Everyone who can sign in" : "Anyone" })}
+              {!apply && input(sourcesField)}
+              {!apply && takesUsers(item) && input(usersField(item))}
             </div>
             <div className="min-w-0 space-y-3">
               {input({
@@ -470,23 +481,21 @@ export function PolicyDialog({ title, initial, config, problems = [], path = [],
                 none: served ? "Found by their address" : anyZone ? none : undefined,
                 options: making((c, i) => [...zones(c, i), ...(served ? [] : [{ value: "firewall", label: "This firewall itself" }])], "zones"),
               })}
-              {!apply && input({ key: "destinations", label: served ? "Arrives at" : "Destinations", type: "list", only: true, options: names("addresses"), any: served ? "Any address of the firewall" : "Any address" })}
+              {!apply && input(destinationsField(served))}
             </div>
             <div className="min-w-0 space-y-3">
               {apply ? (
                 input({ key: "ruleSet", label: "Rule set", type: "choice", options: ruleSets })
               ) : (
                 <>
-                  {input({ key: "services", label: "Services", type: "list", only: true, options: serviceOptions, any: served ? "Choose what to publish" : "Any service" })}
-                  {(!served || has(item, "apps")) && item.to !== "firewall" && (item.action !== "continue" || limited) && !has(item, "wayOut") && !has(item, "sender")
-                    ? input({ key: "apps", label: "Apps", type: "list", only: true, options: making((c) => appChoices(apps.data, c), "apps"), any: "Any app" })
-                    : has(item, "apps") && input({ key: "apps", label: "Apps", type: "list", only: true, options: making((c) => appChoices(apps.data, c), "apps") })}
+                  {input(servicesField(served))}
+                  {takesApps(item, served, limited) && input(appsField(apps.data))}
                 </>
               )}
             </div>
           </fieldset>
           <div className="flex flex-wrap items-center gap-x-6 gap-y-3 border-t border-line pt-3.5">
-            <Choice label="Action" value={String(item.action)} options={actions.filter((a) => !inSet || a.value !== "apply")} onChange={(action) => set({ ...latest.current, action, ...(action === "continue" && !["bandwidth", "sendTo", "sender", "wayOut"].some((k) => has(latest.current, k)) ? { log: true } : {}) })} />
+            <Choice label="Action" value={String(item.action)} options={actions.filter((a) => !inSet || a.value !== "apply")} onChange={(action) => set(withAction(latest.current, action))} />
             {!apply && (
               <Check checked={item.log === true} onChange={(e) => set({ ...latest.current, log: e.target.checked || undefined })}>
                 Log new connections
@@ -562,6 +571,131 @@ export function PolicyDialog({ title, initial, config, problems = [], path = [],
         </div>
       </form>
     </Dialog>
+  );
+}
+
+export type Spot = "sources" | "destinations" | "services" | "action" | "checks";
+const spots: Record<Spot, string> = { sources: "Source", destinations: "Destination", services: "Service or app", action: "Action", checks: "Checks and log" };
+/** What the list changes itself. The other parts need more explanation than fits there. */
+const quick: [part: string, label: string, none?: string][] = [["ips", "Intrusion prevention"], ["antivirus", "Malware scanning", "Do not scan"], ["webFilter", "Web filter"], ["tls", "SSL inspection", "Leave them closed"], ["bandwidth", "Bandwidth"], ["during", "Only at these times"]];
+
+/** Changes one cell of the list, next to that cell, and not the rest of the policy. */
+export function QuickEdit({ spot, near, policy, config, onSave, onMore, onClose }: {
+  spot: Spot;
+  near: DOMRect;
+  policy: Item;
+  config: Config;
+  onSave: (item: Item) => Promise<unknown>;
+  /** Opens the dialog with everything. */
+  onMore: () => void;
+  onClose: () => void;
+}) {
+  const ref = useRef<HTMLDialogElement>(null);
+  const apps = useApps();
+  const before = useRef(flatten(policy, every));
+  const [item, setItem] = useState(before.current);
+  const latest = useRef(item);
+  const [error, setError] = useState("");
+  const [saving, setSaving] = useState(false);
+  const [place, setPlace] = useState({ left: near.left, top: near.bottom });
+  useLayoutEffect(() => {
+    const d = ref.current;
+    if (!d) return;
+    if (!d.open) d.showModal();
+    // Below the cell, or as far down as the screen goes.
+    const fit = () => setPlace({ left: Math.max(8, Math.min(near.left - 8, window.innerWidth - d.offsetWidth - 8)), top: Math.max(8, Math.min(near.top - 6, window.innerHeight - d.offsetHeight - 8)) });
+    fit();
+    const o = new ResizeObserver(fit);
+    o.observe(d);
+    window.addEventListener("resize", fit);
+    return () => {
+      o.disconnect();
+      window.removeEventListener("resize", fit);
+    };
+  }, []);
+  const set = (next: Item) => {
+    latest.current = next;
+    setItem(next);
+  };
+  const save = async () => {
+    (document.activeElement as HTMLElement | null)?.blur(); // a list takes what is typed
+    setSaving(true);
+    try {
+      if (latest.current !== before.current) await onSave(tidy(latest.current));
+      onClose();
+    } catch (e) {
+      setError((e as Error).message);
+      setSaving(false);
+    }
+  };
+  const served = has(item, "sendTo");
+  const fields: Field[] =
+    spot === "sources" ? [sourcesField, ...(takesUsers(item) ? [usersField(item)] : [])]
+    : spot === "destinations" ? [destinationsField(served)]
+    : spot === "services" ? [servicesField(served), ...(takesApps(item, served, has(item, "bandwidth")) ? [appsField(apps.data)] : [])]
+    : spot === "checks" ? quick.flatMap(([key, label, none]) => {
+        const p = parts.find((x) => x.key === key)!;
+        return p.fits(item) || has(item, key) ? p.fields.map((f) => ({ ...f, label, help: undefined, none: none ?? f.none })) : [];
+      })
+    : [];
+  const kept = fitting(item);
+  const lost = spot === "action" ? parts.filter((p) => has(item, p.key) && !has(kept, p.key)).map((p) => p.title) : [];
+  return (
+    <dialog
+      ref={ref}
+      aria-label={`${spots[spot]} of ${String(policy.name)}`}
+      className="az-modal fixed m-0 w-[min(340px,calc(100vw-16px))] overflow-visible! p-0 not-open:hidden backdrop:bg-transparent! backdrop:backdrop-filter-none!"
+      style={place}
+      onClose={(e) => e.target === ref.current && onClose()}
+      onCancel={(e) => e.target !== ref.current && e.stopPropagation()}
+      // A click next to it closes it, unless that would lose something.
+      onPointerDown={(e) => e.target === ref.current && latest.current === before.current && onClose()}
+    >
+      <form
+        className="space-y-3 p-4 [&_.field]:py-1.5"
+        onPointerDown={(e) => e.stopPropagation()}
+        onSubmit={(e) => {
+          e.preventDefault();
+          e.stopPropagation();
+          void save();
+        }}
+      >
+        {error && <Notice tone="bad">{error}</Notice>}
+        {spot === "action" && (
+          <div role="radiogroup" aria-label="Action" className="space-y-1">
+            {actions.filter((a) => a.value !== "apply").map((a) => (
+              <label key={a.value} className={`flex cursor-pointer items-start gap-2.5 rounded-md px-2.5 py-2 hover:bg-hover ${item.action === a.value ? "bg-[var(--az-selected-bg)]" : ""}`}>
+                <input type="radio" name="action" autoFocus={item.action === a.value} className="mt-1 accent-[var(--color-accent)]" checked={item.action === a.value} onChange={() => set(withAction(before.current, a.value))} />
+                <span>
+                  <span className="block text-sm font-medium text-ink">{a.label}</span>
+                  <span className="block text-xs text-soft">{meaning[a.value] || "Lets the traffic through."}</span>
+                </span>
+              </label>
+            ))}
+            {lost.length > 0 && <p className="px-2.5 pt-1 text-xs text-warn">This removes from the policy: {lost.join(", ")}</p>}
+          </div>
+        )}
+        {fields.map((f) => (
+          <div key={f.key} data-field={f.key}>
+            <Input field={f} item={item} config={config} onChange={(v) => set({ ...latest.current, [f.key]: v })} />
+          </div>
+        ))}
+        {spot === "checks" && (
+          <Check checked={item.log === true} onChange={(e) => set({ ...latest.current, log: e.target.checked || undefined })}>
+            Log new connections
+          </Check>
+        )}
+        <div className="flex items-center gap-2 border-t border-line pt-3">
+          <button type="button" className="mr-auto text-sm text-link hover:underline" onClick={onMore}>
+            Everything…
+          </button>
+          <Button className="py-1.5!" onClick={onClose}>Cancel</Button>
+          <Button look="main" className="py-1.5!" type="submit" disabled={saving} onMouseDown={(e) => e.preventDefault()}>
+            Save to draft
+          </Button>
+        </div>
+      </form>
+    </dialog>
   );
 }
 

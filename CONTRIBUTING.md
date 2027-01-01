@@ -206,6 +206,10 @@ chooses light. Pages get it from the shared parts and never import `src/azrty`:
 - `feature.tsx`: what can be off has a `Feature` at the top of its page. Each choice says what
   it does, and below them stands what to do next. `PolicyModes` lists the policies it applies
   to. `about` of a page says what it is, also in the words other firewalls use for it.
+- `near.tsx`: `NearMenu` for what one can do with a row, and `Hover` for a card with more about an object.
+  `Switch` in `ui.tsx` is for what changes at once. In a form, use `Check`.
+- `policy.tsx`: `PolicyDialog` has every part of a policy, `QuickEdit` changes one cell of the list. Both use the
+  same fields and `tidy`, so a new part that the list should change only needs an entry in `quick`.
 - `making.ts`: options that are names of other entries come from `names()`, `objects.ts` or
   `making()`, so the menu can also add a new one. A new kind goes into `nouns` there and
   into `makers` in `main.tsx`. Options can have a `group`, and long menus get a search.
