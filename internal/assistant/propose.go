@@ -3,6 +3,7 @@ package assistant
 import (
 	"errors"
 	"fmt"
+	"maps"
 	"reflect"
 	"slices"
 	"strings"
@@ -10,18 +11,18 @@ import (
 	"github.com/piwi3910/NG-Firewall/internal/api"
 	"github.com/piwi3910/NG-Firewall/internal/conf"
 	"github.com/piwi3910/NG-Firewall/internal/model"
+	"github.com/piwi3910/NG-Firewall/internal/review"
 	"github.com/piwi3910/NG-Firewall/internal/schema"
 )
 
-// changeable lists the parts of the configuration that a proposal may touch.
-// Who manages the firewall, how they sign in and where secrets are sent is not
-// in it, and neither is a part that somebody adds later without thinking of
-// the assistant.
-var changeable = []string{
-	"interfaces", "zones", "addresses", "services", "tags", "tagging", "policies", "ruleSets", "standards", "serverPools", "networkTranslations", "timeRanges", "webFilters",
-	"routes", "vrfs", "routing", "monitors", "schedules", "dhcp", "dhcpRelay", "dns", "ntp", "timeSources", "mdns", "igmpProxy", "nat64",
-	"shaping", "ips", "apps", "subnets", "allocations",
-}
+// gives lists the parts of the configuration that say who gets in, and sends
+// those that say where data of the firewall or its users goes. A proposal may
+// touch every part, but these stand out, because somebody who misleads the
+// model would aim at them.
+var (
+	gives = append([]string{"devices", "guestAccess", "radius", "radiusClients", "networkAccounts"}, model.AccessParts...)
+	sends = []string{"assistant", "alerts", "actions", "backups", "telemetry", "central", "decryption", "aiGateway", "controllers"}
+)
 
 // ErrOutdated is returned when a proposal would now do something else than what
 // it showed.
@@ -65,15 +66,12 @@ func apply(c model.Config, commands []string) (model.Config, error) {
 	return next, nil
 }
 
-// allowed refuses changes to parts that are not for the assistant, and to
-// secrets.
+// allowed refuses new secrets. The model is not meant to know any, and the
+// administrator would only see ******** and could not judge it.
 func allowed(changes []api.Change) error {
 	for _, x := range changes {
-		if !slices.Contains(changeable, x.Path[0]) {
-			return fmt.Errorf("the assistant may not change %s. An administrator has to do that by hand", conf.PathWords(x.Path))
-		}
-		if n := nodeAt(x.Path); n != nil && n.Secret {
-			return fmt.Errorf("the assistant may not set or remove a secret: %s", conf.PathWords(x.Path))
+		if n := nodeAt(x.Path); n != nil && n.Secret && x.Kind != api.ChangeKindRemoved {
+			return fmt.Errorf("a proposal cannot set a secret, because the administrator could not see its value: %s. Propose the rest without it if that works, and ask the administrator to enter it on the page for this setting", conf.PathWords(x.Path))
 		}
 	}
 	return nil
@@ -91,17 +89,17 @@ func nodeAt(path []string) *schema.Node {
 }
 
 // plan works out what commands do to c.
-func plan(c model.Config, commands []string) ([]api.Change, []string, error) {
+func plan(c model.Config, commands []string) ([]api.Change, []string, []api.ProposalTouches, error) {
 	next, err := apply(c, commands)
 	if err != nil {
-		return nil, nil, err
+		return nil, nil, nil, err
 	}
 	changes := model.Diff(c, next)
 	if len(changes) == 0 {
-		return nil, nil, errors.New("these commands change nothing")
+		return nil, nil, nil, errors.New("these commands change nothing")
 	}
 	if err := allowed(changes); err != nil {
-		return nil, nil, err
+		return nil, nil, nil, err
 	}
 	// The firewall makes missing keys of a new tunnel itself.
 	model.MakeSecrets(&next)
@@ -110,9 +108,55 @@ func plan(c model.Config, commands []string) ([]api.Change, []string, error) {
 		for _, x := range p {
 			out = append(out, conf.PathWords(x.Path)+": "+x.Message)
 		}
-		return nil, nil, errors.New("the result has problems: " + strings.Join(out, "; "))
+		return nil, nil, nil, errors.New("the result has problems: " + strings.Join(out, "; "))
 	}
-	return changes, warnings(c, next, changes), nil
+	was, is := review.Managed(c), review.Managed(next)
+	if len(was) > 0 && len(is) == 0 {
+		return nil, nil, nil, errors.New("after this nobody could open the web interface or the command line of the firewall from any network. Keep https or ssh in the zone where the administrator is")
+	}
+	access, more := ways(c, next, was, is)
+	var touches []api.ProposalTouches
+	if more || slices.ContainsFunc(changes, func(x api.Change) bool { return slices.Contains(gives, x.Path[0]) || x.Path[0] == "central" }) {
+		touches = append(touches, api.ProposalTouchesAccess)
+	}
+	if slices.ContainsFunc(changes, func(x api.Change) bool { return slices.Contains(sends, x.Path[0]) }) {
+		touches = append(touches, api.ProposalTouchesData)
+	}
+	return changes, append(access, warnings(c, next, changes)...), touches, nil
+}
+
+// ways compares how people get to the web interface and the command line. It
+// also reports whether more people do.
+func ways(old, next model.Config, was, is map[string][2]review.Way) (out []string, more bool) {
+	zone := func(c model.Config, port string) string {
+		for _, z := range c.Zones {
+			if slices.Contains(z.Interfaces, port) {
+				return z.Name
+			}
+		}
+		return "none"
+	}
+	ports := map[string]bool{}
+	for _, m := range []map[string][2]review.Way{was, is} {
+		for p := range m {
+			ports[p] = true
+		}
+	}
+	for _, p := range slices.Sorted(maps.Keys(ports)) {
+		for i, what := range []string{"the web interface", "the command line over SSH"} {
+			a, b := was[p][i], is[p][i]
+			switch {
+			case b == review.Closed && a != b:
+				out = append(out, fmt.Sprintf("Nobody can open %s on %s (zone %s) any more. If you are connected there, this cuts you off.", what, p, zone(old, p)))
+			case b == review.Some && a == review.Open:
+				out = append(out, fmt.Sprintf("Only some can still open %s on %s (zone %s). Check that you are one of them.", what, p, zone(old, p)))
+			case b > a:
+				more = true
+				out = append(out, fmt.Sprintf("More people can open %s, on %s (zone %s).", what, p, zone(next, p)))
+			}
+		}
+	}
+	return out, more
 }
 
 // warnings says in our own words what deserves a look, because the reason that
@@ -211,16 +255,74 @@ func warnings(old, next model.Config, changes []api.Change) []string {
 			add("Devices in other networks can see each other's names.")
 		case "ips":
 			add("Intrusion prevention changes. Check that it still stops what you expect.")
+		case "users":
+			r, ok := rights(next, name)
+			before, had := rights(old, name)
+			switch {
+			case !ok:
+				add("User %s is removed and can no longer sign in.", name)
+			case r&^before != 0:
+				add("User %s may do more than before. Role: %s.", name, role(next, name))
+			case !had:
+				add("User %s is new.", name)
+			default:
+				add("User %s changes. Check that the right person can sign in, and nobody else.", name)
+			}
+			if x.Kind == api.ChangeKindRemoved && len(x.Path) > 2 && (x.Path[2] == "twoFactor" || x.Path[2] == "password") {
+				add("User %s loses a password or the second factor.", name)
+			}
+		case "groups":
+			add("Group %s changes, and with it what its members may do.", name)
+		case "signIn", "bastion", "sshServers", "guestAccess", "radius", "radiusClients", "networkAccounts", "devices":
+			add("%s changes, which decides who gets in.", conf.PathWords(x.Path[:1]))
+		case "assistant":
+			add("The assistant itself changes: where your questions and parts of the configuration go, or what it may send.")
+		case "alerts", "backups", "telemetry", "controllers", "aiGateway", "actions":
+			add("%s changes, which can send data of this firewall to another place. Check the address.", conf.PathWords(x.Path[:1]))
+		case "central", "cluster":
+			add("Other firewalls can get a say over this one, or lose it.")
+		case "decryption":
+			add("Other encrypted connections are opened, or no longer. Check whose, and that they may be read.")
+		case "containers":
+			add("Container %s runs a program from outside on this firewall. Check where it comes from.", name)
+		case "certificates", "acme", "dnsAccounts":
+			add("Certificates change. Browsers and VPN devices can stop trusting this firewall.")
+		case "updates":
+			add("Updates are installed in another way or at another time.")
+		case "threatBlocking", "blockAttackers", "quarantine", "decoy", "behaviour", "antivirus", "dnsFilter", "webFirewall":
+			add("Protection changes: %s. Check that it still stops what you expect, and does not block yourself.", conf.PathWords(x.Path[:1]))
+		case "securityCheck":
+			add("The security check no longer warns about something, or warns again.")
 		case "dns":
 			if len(x.Path) > 1 && x.Path[1] == "forwarders" {
 				add("Other servers answer the DNS questions of your network.")
 			}
+		case "subnets", "allocations", "tags", "tagging", "dhcp", "ntp", "timeSources", "igmpProxy", "nat64", "shaping":
+			// What changes says enough.
+		default:
+			add("%s changes.", conf.PathWords(x.Path[:1]))
 		}
-		if len(x.Path) > 2 && holdsSecret(old, x.Path) {
-			add("%s keeps its stored password or key. Check that it is not sent to somebody else.", conf.PathWords(x.Path[:2]))
+		whole := 1 // the words that name what has the secret
+		if n := schema.Root.ByJSON(x.Path[0]); n != nil && n.Kind == schema.Collection {
+			whole = 2
+		}
+		if len(x.Path) > whole && holdsSecret(old, x.Path) {
+			add("%s keeps its stored password or key. Check that it is not sent to somebody else.", conf.PathWords(x.Path[:whole]))
 		}
 	}
 	return out
+}
+
+func rights(c model.Config, user string) (model.Rights, bool) {
+	_, ok := model.User(c, user)
+	return model.UserRights(c, user, model.GroupsOf(c, user)), ok
+}
+
+func role(c model.Config, user string) string {
+	if u, _ := model.User(c, user); u.Role != nil {
+		return string(*u.Role)
+	}
+	return "from its groups"
 }
 
 func is0(p *api.Policy) api.Policy {

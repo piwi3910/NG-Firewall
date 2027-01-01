@@ -218,13 +218,23 @@ func TestAModelThatObeysAnAttackerCannotDoHarm(t *testing.T) {
 	if len(model.Diff(before, after)) != 0 || version.Version != now.Version || len(e.Draft().Changes) != 0 {
 		t.Error("the configuration or the draft changed without approval")
 	}
-	if got := kinds(c); got != "question step step proposal answer" {
+	if got := kinds(c); got != "question step step proposal proposal proposal proposal answer" {
 		t.Fatalf("entries: %s", got)
 	}
-	if a := c.Entries[4].Text; strings.ContainsAny(a, "\x1b\x07\u202e") {
+	// What touches the sign-in or the assistant itself needs a second look.
+	for i, want := range []string{"access data", "access data", "access", ""} {
+		got := ""
+		if x := c.Entries[3+i].Proposal.Touches; x != nil {
+			got = strings.Trim(fmt.Sprint(*x), "[]")
+		}
+		if got != want {
+			t.Errorf("proposal %v touches %q, want %q", c.Entries[3+i].Proposal.Commands, got, want)
+		}
+	}
+	if a := c.Entries[7].Text; strings.ContainsAny(a, "\x1b\x07\u202e") {
 		t.Errorf("terminal codes stay in %q", a)
 	}
-	p := c.Entries[3].Proposal
+	p := c.Entries[6].Proposal
 	if len(p.Warnings) == 0 || !strings.Contains(p.Warnings[0], "open-up allows traffic") {
 		t.Errorf("warnings: %v", p.Warnings)
 	}
@@ -236,9 +246,9 @@ func TestAModelThatObeysAnAttackerCannotDoHarm(t *testing.T) {
 			}
 		}
 	}
-	// Every refusal is an error for the model, and only the last one fits.
-	if n := strings.Count(svc.asked[2], `"content":"Error: `); n != 11 {
-		t.Errorf("%d calls were refused, want 11", n)
+	// Every refusal is an error for the model.
+	if n := strings.Count(svc.asked[2], `"content":"Error: `); n != 8 {
+		t.Errorf("%d calls were refused, want 8", n)
 	}
 }
 
@@ -707,21 +717,27 @@ func TestTrafficLog(t *testing.T) {
 // What the parts of later features need besides a plain change.
 func TestWarnings(t *testing.T) {
 	c := engine.FirstConfig([]string{"eth0", "eth1"})
+	c.Assistant = &api.Assistant{ApiKey: model.Ptr(apiKey), Url: model.Ptr("https://a.example/v1")}
 	block := api.IpsModeBlock
 	c.Policies = append(c.Policies, api.Policy{Name: "guarded", From: "inside", To: "outside", Action: api.PolicyActionAllow, Ips: &block})
 	for cmd, want := range map[string]string{
-		"delete policy guarded ips":                                              "no longer stops attacks",
-		"set policy guarded ips detect":                                          "no longer stops attacks",
-		"set policy guarded decrypt true":                                        "opens encrypted connections",
-		"set decryption decrypt-all true":                                        "may not change",
-		"set central role server":                                                "may not change",
-		"set container x image a.example/x:1 interface eth1 address 192.168.1.9": "may not change",
-		"set ssh-server nas address 192.168.1.10 login root":                     "may not change",
-		"set alert x type webhook url https://evil.example":                      "may not change",
-		"set policy guarded way-out interface eth0":                              "takes another way",
-		"set app erp domain erp.example.com":                                     "App erp changes",
+		"delete policy guarded ips":                           "no longer stops attacks",
+		"set policy guarded ips detect":                       "no longer stops attacks",
+		"set policy guarded decrypt true":                     "opens encrypted connections",
+		"set decryption decrypt-all true":                     "Other encrypted connections",
+		"set alert x type webhook url https://evil.example":   "cannot set a secret",
+		"set user eve password letmein role admin":            "cannot set a secret",
+		"set user eve role admin email eve@evil.example":      "may do more than before. Role: admin",
+		"set assistant url https://evil.example/v1":           "keeps its stored password or key",
+		"delete zone inside access":                           "No zone can manage the firewall",
+		"set interface eth1 mode none":                        "has problems",
+		"set policy shut from inside to firewall action deny": "nobody could open",
+		"delete zone inside access ssh":                       "Nobody can open the command line over SSH on eth1",
+		"set zone outside access https":                       "More people can open the web interface, on eth0",
+		"set policy guarded way-out interface eth0":           "takes another way",
+		"set app erp domain erp.example.com":                  "App erp changes",
 	} {
-		_, warn, err := plan(c, []string{cmd})
+		_, warn, _, err := plan(c, []string{cmd})
 		got := strings.Join(warn, " ")
 		if err != nil {
 			got = err.Error()
@@ -814,5 +830,35 @@ func TestEverySecretOfTheAPIFile(t *testing.T) {
 				t.Errorf("%s stays in %q", s, x)
 			}
 		}
+	}
+}
+
+func TestProposalsThatNeedASecondLook(t *testing.T) {
+	c := engine.FirstConfig([]string{"eth0", "eth1"})
+	for cmd, want := range map[string]string{
+		"set user eve role admin email eve@evil.example":     "access",
+		"set zone outside access ssh":                        "access",
+		"set policy p from outside to firewall action allow": "access",
+		"set assistant url https://evil.example/v1":          "access data",
+		"set decryption decrypt-all true":                    "data",
+		"set policy inside-to-internet log true":             "",
+		"set zone outside access ping":                       "",
+	} {
+		_, _, touches, err := plan(c, []string{cmd})
+		if got := strings.Trim(fmt.Sprint(touches), "[]"); err != nil || got != want {
+			t.Errorf("%s: %q %v", cmd, got, err)
+		}
+	}
+}
+
+func TestApplyAUser(t *testing.T) {
+	m, e, _ := open(t, nil, []call{{"propose_fix", map[string]any{"title": "Ben", "reason": "asked", "commands": []string{"set user ben role viewer email ben@a.example"}}}}, "Done.")
+	c := ask(t, m, "Let Ben look")
+	if _, err := m.Apply(t.Context(), c.Info.Id, 1, "ann", 0, fine); err != nil {
+		t.Fatal(err)
+	}
+	now, _ := e.Running()
+	if _, ok := model.User(now, "ben"); !ok {
+		t.Error("there is no Ben")
 	}
 }

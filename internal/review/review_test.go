@@ -2,6 +2,7 @@ package review
 
 import (
 	"slices"
+	"strings"
 	"testing"
 	"time"
 
@@ -278,5 +279,34 @@ func TestNarrowPolicyStaysNextToOpenOne(t *testing.T) {
 	find(t, r, "open-to-internet/open")
 	if slices.Contains(ids(r), "repeated/web") {
 		t.Error(ids(r))
+	}
+}
+
+// Blocking attackers in a home network, or its default route, do not make it
+// the internet, and nobody gets advice to lock themselves out.
+func TestBehindAnotherRouter(t *testing.T) {
+	c := engine.FirstConfig([]string{"eth0"})
+	c.Zones[1].Name = "home"
+	c.Zones = c.Zones[1:]
+	c.Policies, c.Standards = nil, nil
+	c.BlockAttackers = &api.BlockAttackers{Enabled: model.Ptr(true), Zones: l("home")}
+	behind := Facts{Behind: map[string]bool{"home": true}}
+	for _, id := range ids(Look(c, behind)) {
+		if strings.Contains(id, "internet") {
+			t.Errorf("found %s", id)
+		}
+	}
+	if f := find(t, Look(c, Facts{}), "management-from-internet/home"); f.Fix != nil || f.Importance != high || !strings.Contains(f.Text, "only way") {
+		t.Errorf("with a public address: %+v", f)
+	}
+
+	c = first()
+	c.Zones[0].Access = &[]api.ZoneAccess{api.ZoneAccessHttps, api.ZoneAccessDns}
+	r := Look(c, Facts{Behind: map[string]bool{"outside": true}})
+	if f := find(t, r, "management-from-internet/outside"); f.Fix == nil || f.Importance != medium || strings.Contains(f.Title, "internet") {
+		t.Errorf("between two routers: %+v", f)
+	}
+	if f := find(t, r, "service-from-internet/dns-outside"); f.Importance != low {
+		t.Errorf("between two routers: %+v", f)
 	}
 }

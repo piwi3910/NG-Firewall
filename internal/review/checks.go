@@ -65,7 +65,7 @@ func (r *reviewer) reaches(zone string, protocol api.ServiceProtocol, port int, 
 		if p.From != zone || p.To != model.Firewall || !model.PortsOf(r.c, model.List(p.Services)).Has(protocol, port) {
 			continue
 		}
-		some := len(model.List(p.Sources))+len(model.List(p.Users))+len(model.List(p.Destinations))+len(model.List(p.Tags))+len(model.List(p.Apps)) > 0
+		some := narrowed(p)
 		switch p.Action {
 		case api.PolicyActionAllow:
 			if !some {
@@ -99,6 +99,16 @@ func closeAccess(zone string, services ...api.ZoneAccess) func(c *model.Config) 
 
 // opened reports the services of the firewall itself that zone gets to.
 func (r *reviewer) opened(zone, of string, importance api.Importance, title, text string, services []api.ZoneAccess, by []reach) {
+	if r.behind[zone] {
+		// Everybody in the network of the other router still gets there.
+		importance = low
+		if services[0] == api.ZoneAccessHttps || services[0] == api.ZoneAccessSsh {
+			importance = medium
+		}
+		title = strings.Replace(title, "Everyone on the internet", "Everyone in the network of the router before it", 1)
+		title = strings.Replace(title, "open to the internet", "open to the network of the router before it", 1)
+		text = "Zone " + zone + " has private addresses, so the internet gets here only if the router before this firewall passes it on. " + text
+	}
 	f := found{of: of, importance: importance, title: title, path: []string{"zones", zone, "access"}}
 	var policies []string
 	for _, b := range by {
@@ -116,6 +126,10 @@ func (r *reviewer) opened(zone, of string, importance api.Importance, title, tex
 		}
 		f.fix = fmt.Sprintf("Take %s away from zone %s", words(names), zone)
 		f.do = closeAccess(zone, services...)
+		if locksOut(r.c, f.do) {
+			f.fix, f.do = "", nil
+			text += " This is the only way to the web interface and the command line, so give another zone or a VPN access first."
+		}
 	}
 	f.text = text
 	r.add(f)

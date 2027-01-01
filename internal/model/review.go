@@ -12,6 +12,18 @@ import (
 	"github.com/piwi3910/NG-Firewall/internal/schema"
 )
 
+// Usable reports whether an interface can have traffic. Ports without a mode
+// have no address, but a bridge port or a Wi-Fi network can.
+func Usable(c Config, name string) bool {
+	for _, i := range c.Interfaces {
+		if i.Name == name {
+			ip6 := i.Ipv6Mode != nil && *i.Ipv6Mode != api.InterfaceIpv6ModeOff
+			return i.Type != api.InterfaceTypeEthernet || i.Mode != api.InterfaceModeNone || ip6
+		}
+	}
+	return true // made by a feature, such as a VPN
+}
+
 // This file answers questions about a configuration for the security check.
 
 // WithSets returns c with the policies of rule sets in place of the policies
@@ -81,6 +93,14 @@ func InternetZones(c Config) []string {
 		}
 	}
 	return out
+}
+
+// FromOutside reports whether the internet can reach an address by itself.
+// Private addresses and those that a provider shares between customers need
+// another router that passes the traffic on.
+func FromOutside(a netip.Addr) bool {
+	a = a.Unmap()
+	return a.IsGlobalUnicast() && !a.IsPrivate() && !sharedByCarrier.Contains(a)
 }
 
 var sharedByCarrier = netip.MustParsePrefix("100.64.0.0/10")

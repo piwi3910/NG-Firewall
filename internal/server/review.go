@@ -2,7 +2,9 @@ package server
 
 import (
 	"context"
+	"net"
 	"net/http"
+	"net/netip"
 	"slices"
 	"strings"
 	"time"
@@ -135,7 +137,7 @@ func (s *Server) securityUpdate() string {
 
 // facts gathers what the security check wants to know besides the configuration.
 func (s *Server) facts(now time.Time) review.Facts {
-	f := review.Facts{Now: now, SecurityUpdate: s.securityUpdate(), Empty: map[string]bool{}, Ports: map[string][]string{}}
+	f := review.Facts{Now: now, SecurityUpdate: s.securityUpdate(), Empty: map[string]bool{}, Ports: map[string][]string{}, Behind: s.behind()}
 	if s.Usage != nil {
 		f.Usage = s.Usage.Of()
 	}
@@ -170,6 +172,29 @@ func (s *Server) facts(now time.Time) review.Facts {
 		f.Ports[name] = l
 	}
 	return f
+}
+
+// behind lists the zones that have private addresses only.
+func (s *Server) behind() map[string]bool {
+	c, _ := s.engine.Running()
+	out := map[string]bool{}
+	for _, z := range c.Zones {
+		var all []netip.Addr
+		for _, name := range z.Interfaces {
+			i, err := net.InterfaceByName(name)
+			if err != nil {
+				continue
+			}
+			as, _ := i.Addrs()
+			for _, a := range as {
+				if p, err := netip.ParsePrefix(a.String()); err == nil && p.Addr().IsGlobalUnicast() {
+					all = append(all, p.Addr())
+				}
+			}
+		}
+		out[z.Name] = len(all) > 0 && !slices.ContainsFunc(all, model.FromOutside)
+	}
+	return out
 }
 
 func (s *Server) review(c model.Config) review.Report { return review.Look(c, s.facts(time.Now())) }
