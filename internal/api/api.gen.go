@@ -5988,7 +5988,7 @@ type Assistant struct {
 	// CheckHours Look for problems by itself every so many hours. Empty means only when asked
 	CheckHours *int `json:"checkHours,omitempty"`
 
-	// DailyTokens Stop for the day after this many tokens, which limits the cost. Empty means 1000000
+	// DailyTokens Stop for the day after this many tokens, which limits the cost. Empty means 1000000, or no limit for a service at a private IP address
 	DailyTokens *int `json:"dailyTokens,omitempty"`
 
 	// Enabled Use the assistant
@@ -6014,8 +6014,10 @@ type AssistantModels struct {
 // AssistantStatus defines model for AssistantStatus.
 type AssistantStatus struct {
 	Conversations []ConversationInfo `json:"conversations"`
-	DailyTokens   int                `json:"dailyTokens"`
-	Enabled       bool               `json:"enabled"`
+
+	// DailyTokens The limit for a day. Missing when there is none
+	DailyTokens *int `json:"dailyTokens,omitempty"`
+	Enabled     bool `json:"enabled"`
 
 	// LastCheck When the last regular check started
 	LastCheck   *time.Time `json:"lastCheck,omitempty"`
@@ -9133,13 +9135,18 @@ type InstallRequest struct {
 	// AcceptTerms The person accepts the terms that the app lists
 	AcceptTerms *bool `json:"acceptTerms,omitempty"`
 
-	// Address Address of the app. Empty means a free one
+	// Address Address of the app. Empty means a free one, which the firewall only knows where it has a fixed address itself
 	Address *string `json:"address,omitempty"`
 
-	// From Zones whose devices may open it. A policy is added for each
+	// FirewallAddress Open it at the addresses that the firewall has already. The app stays in its own network, and the firewall forwards its ports from the zones in from
+	FirewallAddress *bool `json:"firewallAddress,omitempty"`
+
+	// From Zones whose devices may open it. A policy is added for each. Empty means the zone of the interface where the firewall forwards
 	From *[]string `json:"from,omitempty"`
 
-	// Interface Bridge that connects it. Empty makes a new network for apps, or uses the one made before
+	// Interface Interface whose network it gets an address in. A bridge with a fixed address connects the app
+	// itself. On any other interface the firewall has the address and forwards the ports of the app,
+	// which stays in the network for apps. Empty makes a new network for apps, or uses the one made before
 	Interface *string `json:"interface,omitempty"`
 
 	// Name Name of the container. Empty means the name of the app
@@ -9180,7 +9187,7 @@ type InstalledSystemState string
 
 // Interface defines model for Interface.
 type Interface struct {
-	// Addresses IPv4 or IPv6 address with prefix length, such as 192.168.1.1/24, or the name of a subnet or allocation of the address plan
+	// Addresses IPv4 or IPv6 address with prefix length, such as 192.168.1.1/24, or the name of a subnet or allocation of the address plan. With the mode dhcp, more IPv4 addresses can stand next to the one of the server, with /32
 	Addresses *[]string `json:"addresses,omitempty"`
 
 	// AnySource Accept senders that are reached through another interface. Without this they count as forged and are dropped. Only for networks where answers take another way

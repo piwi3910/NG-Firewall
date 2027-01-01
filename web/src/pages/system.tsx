@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { type Config, client, samePath, take, useAction, useDraft, useEdit, useRights } from "../api";
-import { type Field, flatten, Input, type Item, unflatten } from "../form";
+import { type Field, flatten, Input, type Item, unflatten, same } from "../form";
+import { Lines } from "../lines";
 import { Button, Dialog, Notice, PageHead, Panel } from "../ui";
 import { certificates } from "../objects";
 
@@ -104,10 +105,11 @@ export function Section({ part, config, look = "main" }: { part: Part; config: C
   const edit = useEdit();
   const { operate } = useRights();
   const [item, setItem] = useState<Item | null>(null);
-  const now = item ?? flatten((config[part.key] ?? {}) as Item, part.fields);
+  const saved = flatten((config[part.key] ?? {}) as Item, part.fields);
+  const now = item ?? saved;
   const shown = part.fields.filter((f) => f.show?.(now) ?? true);
   return (
-    <Panel title={part.title}>
+    <Panel title={part.title} part={part.key}>
       <form
         className="@container space-y-5 p-5"
         onSubmit={async (e) => {
@@ -123,19 +125,20 @@ export function Section({ part, config, look = "main" }: { part: Part; config: C
       >
         {part.about && <p className="text-sm text-soft">{part.about}</p>}
         {edit.error && <Notice tone="bad">{edit.error.message}</Notice>}
-        <div className="grid gap-x-5 gap-y-5 @2xl:grid-cols-2 @5xl:grid-cols-3">
-          {shown.map((f) => (
-            <div key={f.key} className={f.type === "items" || f.type === "paragraphs" ? "col-span-full" : "min-w-0"}>
+        <Lines fields={shown} grid="grid gap-x-5 gap-y-5 @2xl:grid-cols-2 @5xl:grid-cols-3">
+          {(f) => (
+            <div key={f.key} data-field={f.key} className={f.type === "items" || f.type === "paragraphs" ? "col-span-full" : "min-w-0"}>
               <Input
                 field={f}
                 item={now}
                 config={config}
                 onChange={(v) => setItem({ ...now, [f.key]: v })}
-                problems={data?.problems.filter((p) => samePath(p.path, [part.key, ...f.key.split(".")])).map((p) => p.message)}
+                // They are about the draft, so not about a value that is not saved yet.
+                problems={data?.problems.filter((p) => same(now[f.key], saved[f.key]) && samePath(p.path, [part.key, ...f.key.split(".")])).map((p) => p.message)}
               />
             </div>
-          ))}
-        </div>
+          )}
+        </Lines>
         <div className="flex justify-end gap-2">
           {item && <Button onClick={() => setItem(null)}>Undo</Button>}
           <Button look={look} type="submit" disabled={!item || !operate || edit.isPending}>

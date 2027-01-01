@@ -37,3 +37,15 @@ func TestTellOnce(t *testing.T) {
 	s.Systems[0].Version = "0.3.0"
 	expect("an older one", &Manager{online: release("0.2.9")}, fixes)
 }
+
+func TestModuleVersion(t *testing.T) {
+	for _, x := range [][3]string{
+		{"9bba745f28e5", "0.2.3+m202701010604", "9bba745f28e5 (0.2.3+m202701010604)"},
+		{"", "0.2.3", "0.2.3"},
+		{"0.2.3", "0.2.3", "0.2.3"},
+	} {
+		if got := moduleVersion(x[0], x[1]); got != x[2] {
+			t.Errorf("%q and %q: %q", x[0], x[1], got)
+		}
+	}
+}

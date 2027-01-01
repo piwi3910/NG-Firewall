@@ -12,6 +12,7 @@ import { MainMenu, SearchButton, type Section } from "./menu";
 import { Account, TwoFactor } from "./pages/account";
 import { Audit, Devices, SignInSettings, Users } from "./pages/access";
 import { Asking } from "./asking";
+import { Fresh } from "./fresh";
 import { AssistantPanel } from "./assistant";
 import { AssistantSettings } from "./pages/assistant";
 import { Apps } from "./pages/apps";
@@ -38,7 +39,7 @@ import { Actions, Monitors, Schedules } from "./pages/monitoring";
 import { NetworkMap } from "./pages/map";
 import { Discovery, DynamicDns, Shaping } from "./pages/home";
 import { Overview } from "./pages/overview";
-import { Reports } from "./pages/reports";
+import { Reports, ReportSettings } from "./pages/reports";
 import { AddressPlan } from "./pages/plan";
 import { Policies } from "./pages/policies";
 import { RuleSets, TimeRanges } from "./pages/rulesets";
@@ -62,7 +63,7 @@ import { Drives } from "./pages/drives";
 import { HardwarePage } from "./pages/hardware";
 import { Time } from "./pages/time";
 import { Updates } from "./pages/updates";
-import { type Kind, Makers } from "./making";
+import { type Kind, Makers, type Place as Setting, Places } from "./making";
 import { scope } from "./scope";
 import { SecurityCheck } from "./pages/securitycheck";
 import { Ups } from "./pages/ups";
@@ -152,6 +153,32 @@ const makers: Record<Kind, string> = {
   devices: "/devices", tags: "/tags", apps: "/apps", monitors: "/monitors", actions: "/actions", alerts: "/notifications", certificates: "/certificates", timeKeys: "/time", dnsAccounts: "/certificates", serverPools: "/server-pools", timeRanges: "/time-ranges", webFilters: "/web-filters", ruleSets: "/rule-sets", bandwidths: "/shaping", "webFirewall.profiles": "/web-firewall", "sdwan.lines": "/sdwan", "sdwan.qualities": "/sdwan", "aiGateway.providers": "/ai", "aiGateway.models": "/ai",
 };
 
+/** The lists whose entries have a dialog of their own that other dialogs can open, by page. */
+const dialogs: Record<string, string> = {
+  ...makers,
+  policies: "/policies", standards: "/policies", "securityCheck.accepted": "/security-check", tagging: "/tags", networkTranslations: "/network-translation", routes: "/routes", allocations: "/address-plan", dhcp: "/dhcp", dhcpRelay: "/dhcp", timeSources: "/time", "sdwan.sites": "/sdwan", "aiGateway.profiles": "/ai",
+  shaping: "/shaping", deviceLimits: "/shaping", dynamicDns: "/dynamic-dns", notificationRules: "/notifications", internetLines: "/internet-lines", schedules: "/schedules", containers: "/containers", radiusClients: "/radius", networkAccounts: "/radius", sshServers: "/bastion", controllers: "/switches", backups: "/backups",
+};
+/** The pages of settings that the menu does not name, or that are on several pages. */
+const settingsOn: Record<string, string> = { system: "/dns", cluster: "/cluster", central: "/central", ups: "/ups" };
+const adminOnly = ["users", "groups", "signIn", "bastion", "sshServers", "assistant", "backups", "central", "cluster"];
+const tunnels = ["wireguard", "ipsec", "tailscale", "cloudflared"];
+
+/** The page with a setting, and what its dialog needs to know. */
+function pageOf(path: string[]): { to?: string; kind?: string; at?: string[]; from?: number } {
+  const [first = "", name, inside = ""] = path;
+  // These pages have several lists and settings, each with a dialog.
+  if (first === "routing" || (first === "vrfs" && inside === "routing")) return { to: "/routing", kind: "routing", at: path };
+  if (first === "sdwan") return { to: "/sdwan", kind: "sdwan", at: path.slice(1), from: 3 };
+  if (first === "interfaces" && tunnels.includes(inside)) return { to: "/vpn", kind: "interfaces", at: path.slice(1), from: path[3] === "peers" || path[3] === "clients" ? 5 : 3 };
+  if (first === "aiGateway" && path.length > 2) return { to: "/ai", kind: "aiGateway", at: path.slice(1), from: 3 };
+  for (const n of [1, 2]) {
+    const list = path.slice(0, n).join(".");
+    if (dialogs[list] && path.length > n) return { to: dialogs[list], kind: list, at: path.slice(n), from: list === "ruleSets" && path[2] === "policies" ? 4 : n + 1 };
+  }
+  return { to: first === "system" && name === "certificate" ? "/system" : (settingsOn[first] ?? menu.find((m) => m.of?.includes(first))?.to) };
+}
+
 /** Pages next to the sections in the menu, and not in one. */
 const alone = ["/", "/map", "/reports", "/log", "/live"];
 const groups: Record<string, LucideIcon> = { Firewall: Shield, Publishing: Globe, Network, Diagnosis: Stethoscope, Services: Container, Access: KeyRound, "Firewall itself": Settings };
@@ -188,6 +215,14 @@ function Shell({ user }: { user: string }) {
     if (scope.kind === "shared" && (kind === "sdwan.lines" || !menu.some((m) => m.of?.includes(kind.split(".")[0]!)))) return null;
     return shown.find((m) => m.to === makers[kind])?.page;
   };
+  const place = (path: string[]): Setting | undefined => {
+    const { to, kind, at, from } = pageOf(path);
+    const m = operate ? shown.find((m) => m.to === to) : undefined;
+    // Also where the page shows more to others, only an administrator can change these.
+    if (!manage && adminOnly.includes(path[0]!)) return undefined;
+    // The reports themselves are in front of their settings.
+    return m && { page: path[0] === "reporting" ? <ReportSettings /> : m.page, label: m.label, kind, at, from };
+  };
   const leave = async () => {
     await take(home.DELETE("/session")).catch(() => {});
     await cache.resetQueries();
@@ -217,8 +252,10 @@ function Shell({ user }: { user: string }) {
     <div className="min-h-dvh md:flex">
       <MainMenu sections={sections} name={name} user={user} leave={() => void leave()} />
       <Makers value={maker}>
+      <Places value={place}>
       <Asking value={manage && !asking ? openAssistant : null}>
       <div className="min-w-0 flex-1 xl:pr-[var(--assist)]">
+        <Fresh keep={asking} />
         <ScopeBanner />
         {look && (
           <div className="sticky top-0 z-20 flex min-h-[var(--bar)] flex-wrap items-center gap-x-4 gap-y-2 border-b border-line bg-panel px-4 py-1.5 md:px-6 lg:max-xl:pr-[calc(24px+var(--assist))]">
@@ -267,6 +304,7 @@ function Shell({ user }: { user: string }) {
       </div>
       {asking && manage && <AssistantPanel page={menu.find((m) => m.to === pathname)?.label ?? "Your account"} chosen={conversation} choose={setConversation} onClose={() => setAsking(false)} />}
       </Asking>
+      </Places>
       </Makers>
     </div>
   );

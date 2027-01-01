@@ -84,6 +84,24 @@
 }
 
 /* Every text input and select. */
+/* A field that holds several values, with the input for the next one behind them. */
+@utility field-several {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  column-gap: 6px;
+  padding-left: 6px;
+  background-color: var(--az-input-bg);
+  border: 1px solid var(--az-border-strong);
+  border-radius: var(--az-radius-md);
+
+  &:hover { border-color: color-mix(in oklch, var(--az-border-strong) 60%, var(--az-muted)); }
+  &:focus-within { border-color: var(--az-indicator); box-shadow: 0 0 0 3px color-mix(in oklch, var(--az-pillar) 28%, transparent); }
+  &[data-invalid] { border-color: var(--az-bad-strong); }
+  & > .field { flex: 1 1 5rem; width: auto; min-width: 5rem; padding-left: 6px; border-width: 0; background-color: transparent; }
+  & > .field:focus { box-shadow: none; }
+}
+
 @utility field {
   width: 100%;
   padding: 8px 12px;

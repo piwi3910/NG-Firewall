@@ -63,6 +63,10 @@ it does not work.
 Each night, the modules are built with the newest programs and libraries, tried on a firewall in a virtual
 machine, and published if they changed.
 
+The version of a module has two parts, such as `9bba745f28e5 (0.2.3+m202701010604)`: first that of the program in
+it, which for Nexora and Fast LLM Proxy is a commit, then that of its package. The package is from a release, here 0.2.3,
+and if the module was updated since, the time when that was built follows, here 1 January 2027, 06:04 UTC.
+
 ## Containers
 
 The firewall asks the registry of each image whether the same version was built again, for example with security
@@ -147,6 +151,7 @@ installs and restarts in the night to Sunday:
 An update goes into the running system when it changes nothing but our own programs. The kernel goes on
 with the rules, the connections, the routes and the tunnels, so traffic through the firewall does not
 stop. The control service starts again, and with it the web interface, which is away for some seconds.
+A page that was open during the update says so and loads the new version when you go to another page.
 Everybody stays signed in.
 Other services start again only if their own program changed:
 

@@ -1,14 +1,15 @@
 import { useQuery } from "@tanstack/react-query";
 import { ChevronDown, CornerDownRight, Pencil, Plus, Stethoscope, Trash2 } from "lucide-react";
-import { Fragment, type ReactNode, useEffect, useState } from "react";
+import { Fragment, type ReactNode, useContext, useEffect, useState } from "react";
+import { createPortal } from "react-dom";
 import { Link, useSearchParams } from "react-router";
-import { type Config, client, samePath, take, useDraft, useEdit, useRename, useRights } from "../api";
+import { type Config, client, drop, samePath, take, useDraft, useEdit, useRename, useRights } from "../api";
 import { Replaced, useGlobal } from "../central";
 import { CollectionPage, Handle, Removal, Words } from "../collection";
 import { Editor, type Field, type Item } from "../form";
 import { bandwidths, ipsField, keywordField, openAt, PolicyDialog, prefer, senderFields, wayOutFields } from "../policy";
 import { live as onFirewall, scope } from "../scope";
-import { making } from "../making";
+import { Making, making } from "../making";
 import { logPage, word } from "../search";
 import { Button, Cell, Check, Choice, IconButton, Notice, PageHead, Panel, Table, Tag, when } from "../ui";
 import { useSecurityCheck } from "./securitycheck";
@@ -230,9 +231,16 @@ export function Policies() {
   const [query, setQuery] = useSearchParams();
   const wanted = query.get("open");
   const loaded = !!draft.data;
+  // Another dialog asks for the one of a policy or a standard.
+  const asked = useContext(Making);
+  const visited = asked?.kind === "policies" ? draft.data?.config.policies.find((p) => p.name === asked.at?.[0]) : undefined;
+  const gone = asked?.kind === "policies" && loaded && !visited;
+  useEffect(() => {
+    if (gone) asked?.onDone();
+  }, [gone]);
   const managed = (name: string) => global.paths.some((p) => p.length === 2 && samePath(p, ["policies", name]));
   useEffect(() => {
-    if (!draft.data || !wanted?.startsWith("policies:")) return;
+    if (asked || !draft.data || !wanted?.startsWith("policies:")) return;
     const name = wanted.slice("policies:".length);
     const item = draft.data.config.policies.find((p) => p.name === name);
     if (item && operate && !managed(name)) setOpen({ item: item as unknown as Item, isNew: false });
@@ -358,6 +366,57 @@ export function Policies() {
     setStandard((mine as unknown as Item | undefined) ?? { name, from: a, to: b });
   };
   const newStandard = !config.standards?.some((s) => s.name === standard?.name);
+
+  const standards = (
+    <CollectionPage
+      part
+      name="standards"
+      noun="standard"
+      title="Standards between zones"
+      about="What holds for all policies between two zones that say nothing else, such as hiding inside addresses towards the internet (source NAT)."
+      ordered
+      empty="No standards. Traffic keeps its sender, follows the routing table and is not inspected."
+      fresh={() => ({ name: "", to: "" })}
+      columns={[
+        nameColumn,
+        { head: "Zones", cell: (i) => `${title(String(i.from ?? ""), "any zone")} → ${title(String(i.to), "?")}` },
+        { head: "Sender", cell: (i) => (i.sender ? senderWords(i.sender as NonNullable<Policy["sender"]>) : <span className="text-soft">unchanged</span>) },
+        { head: "Way out", cell: (i) => (i.wayOut ? wayWords(i.wayOut as NonNullable<Policy["wayOut"]>) : <span className="text-soft">routing table</span>) },
+        { head: "Intrusions", cell: (i) => (i.ips ? String(i.ips) : <span className="text-soft">not inspected</span>) },
+        { head: "Bandwidth", cell: (i) => (i.bandwidth ? String(i.bandwidth) : <span className="text-soft">not limited</span>) },
+        { head: "Default block", cell: (i) => (i.quiet ? "not logged" : i.logKeyword ? `logged: ${String(i.logKeyword)}` : <span className="text-soft">logged</span>) },
+      ]}
+      fields={standardFields}
+    />
+  );
+  const removal = leaving && <Removal collection="policies" name={leaving} noun="policy" onClose={() => setLeaving("")} onRemove={() => change((c) => drop(c.policies, (p) => p.name === leaving))} />;
+  const dialog = (item: Item, isNew: boolean, onClose: () => void, onDelete?: () => void) => (
+    <PolicyDialog
+      title={isNew ? "Add policy" : `Policy ${String(item.name)}`}
+      initial={item}
+      isNew={isNew}
+      config={config}
+      problems={problems}
+      path={isNew ? [] : ["policies", String(item.name)]}
+      taken={policies.map((p) => p.name).filter((n) => isNew || n !== item.name)}
+      onClose={onClose}
+      onDelete={onDelete}
+      onSave={(edited) => save(edited, isNew ? undefined : String(item.name))}
+      back={(name) => openAt("/policies", "policies", name)}
+    />
+  );
+  if (asked?.kind === "standards") return standards;
+  if (asked)
+    return (
+      visited &&
+      createPortal(
+        <>
+          {dialog(visited as unknown as Item, false, () => asked.onDone(), () => setLeaving(visited.name))}
+          {removal}
+        </>,
+        document.body,
+      )
+    );
 
   return (
     <>
@@ -579,41 +638,9 @@ export function Policies() {
         </p>
       </Panel>
       <p className="mt-3 text-xs text-soft">The block at the end of each pair cannot be changed or removed. Only its log can be turned off. Services that you turn on elsewhere, such as DHCP or a VPN, open what they need on this firewall by themselves.</p>
-      <CollectionPage
-        part
-        name="standards"
-        noun="standard"
-        title="Standards between zones"
-        about="What holds for all policies between two zones that say nothing else, such as hiding inside addresses towards the internet (source NAT)."
-        ordered
-        empty="No standards. Traffic keeps its sender, follows the routing table and is not inspected."
-        fresh={() => ({ name: "", to: "" })}
-        columns={[
-          nameColumn,
-          { head: "Zones", cell: (i) => `${title(String(i.from ?? ""), "any zone")} → ${title(String(i.to), "?")}` },
-          { head: "Sender", cell: (i) => (i.sender ? senderWords(i.sender as NonNullable<Policy["sender"]>) : <span className="text-soft">unchanged</span>) },
-          { head: "Way out", cell: (i) => (i.wayOut ? wayWords(i.wayOut as NonNullable<Policy["wayOut"]>) : <span className="text-soft">routing table</span>) },
-          { head: "Intrusions", cell: (i) => (i.ips ? String(i.ips) : <span className="text-soft">not inspected</span>) },
-          { head: "Bandwidth", cell: (i) => (i.bandwidth ? String(i.bandwidth) : <span className="text-soft">not limited</span>) },
-          { head: "Default block", cell: (i) => (i.quiet ? "not logged" : i.logKeyword ? `logged: ${String(i.logKeyword)}` : <span className="text-soft">logged</span>) },
-        ]}
-        fields={standardFields}
-      />
-      {leaving && <Removal collection="policies" name={leaving} noun="policy" onClose={() => setLeaving("")} onRemove={() => change((c) => void c.policies.splice(c.policies.findIndex((p) => p.name === leaving), 1))} />}
-      {open && (
-        <PolicyDialog
-          title={open.isNew ? "Add policy" : `Policy ${String(open.item.name)}`}
-          initial={open.item}
-          isNew={open.isNew}
-          config={config}
-          problems={problems}
-          path={open.isNew ? [] : ["policies", String(open.item.name)]}
-          taken={policies.filter((p) => (p as unknown as Item) !== open.item).map((p) => p.name)}
-          onClose={() => setOpen(null)}
-          onSave={(item) => save(item, open.isNew ? undefined : String(open.item.name))}
-          back={(name) => openAt("/policies", "policies", name)}
-        />
-      )}
+      {standards}
+      {removal}
+      {open && dialog(open.item, open.isNew, () => setOpen(null))}
       {standard && (
         <Editor
           title={`Standard: ${title(String(standard.from ?? ""), "any zone")} → ${String(standard.to)}`}

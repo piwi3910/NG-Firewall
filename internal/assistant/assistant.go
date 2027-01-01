@@ -245,7 +245,7 @@ func (m *Manager) spend(n int) bool {
 	defer m.mu.Unlock()
 	m.kept.Tokens, m.kept.Day = m.spent()+n, today()
 	m.save()
-	return m.kept.Tokens < *m.set.DailyTokens
+	return m.set.DailyTokens == nil || m.kept.Tokens < *m.set.DailyTokens
 }
 
 // Status describes the assistant and its conversations, newest first.
@@ -258,7 +258,7 @@ func (m *Manager) Status() api.AssistantStatus {
 	}
 	out := api.AssistantStatus{
 		Enabled: model.Bool(set.Enabled), Model: *set.Model, WithoutLogs: model.Bool(set.WithoutLogs),
-		TokensToday: m.spent(), DailyTokens: *set.DailyTokens, Conversations: []api.ConversationInfo{},
+		TokensToday: m.spent(), DailyTokens: set.DailyTokens, Conversations: []api.ConversationInfo{},
 	}
 	if !m.kept.LastCheck.IsZero() {
 		out.LastCheck = &m.kept.LastCheck
@@ -378,7 +378,7 @@ func (m *Manager) ready() error {
 	if !model.Bool(m.set.Enabled) || m.ctx == nil {
 		return ErrOff
 	}
-	if m.spent() >= *m.set.DailyTokens {
+	if m.set.DailyTokens != nil && m.spent() >= *m.set.DailyTokens {
 		return ErrSpent
 	}
 	busy := 0

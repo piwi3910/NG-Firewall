@@ -17,11 +17,13 @@ import (
 )
 
 // unifi uses the interface of the web pages of UniFi Network, with a local
-// account. The official API, in unifikey.go, lacks most of what we need.
+// account, or with an API key where UniFi OS takes one there. The official API,
+// in unifikey.go, lacks most of what we need.
 type unifi struct {
 	*caller
 	root string // before the paths, on a console with other programs
 	site string
+	key  *unifiKey // the official API, if we have a key instead of an account
 }
 
 func openUnifi(ctx context.Context, call *caller, c api.Controller) (Link, error) {
@@ -72,6 +74,10 @@ func openUnifi(ctx context.Context, call *caller, c api.Controller) (Link, error
 }
 
 func (u *unifi) Close() {
+	if u.key != nil {
+		u.close()
+		return
+	}
 	if u.root == "" {
 		_ = u.do(context.Background(), http.MethodPost, "/api/logout", map[string]any{}, nil)
 	} else {
@@ -89,19 +95,34 @@ func (u *unifi) data(ctx context.Context, method, path string, in, out any) erro
 	err := u.do(ctx, method, u.root+path, in, &a)
 	var r *refusal
 	if errors.As(err, &r) && json.Unmarshal(r.body, &a) == nil && a.Meta.Msg != "" {
-		if a.Meta.Msg == "api.err.NoPermission" {
-			return errors.New("the account on the controller may not do this. Give it the role of an administrator of the site")
+		s := "the controller refused: " + a.Meta.Msg
+		if a.Meta.Msg == "api.err.NoPermission" && u.key == nil {
+			s = "the account on the controller may not do this. Give it the role of an administrator of the site"
+		} else if a.Meta.Msg == "api.err.NoPermission" {
+			s = "the API key may not do this. A key has the rights of the person who made it, so make it as an administrator of the site"
 		}
-		return fmt.Errorf("the controller refused: %s", a.Meta.Msg)
+		return &unifiError{s, r}
+	}
+	if u.key != nil && refused(err, 401, 403) {
+		return &unifiError{"UniFi does not take the API key for this. Make the key as an administrator of the site, or enter a local account too", r}
 	}
 	if err != nil || out == nil {
 		return err
 	}
 	if json.Unmarshal(a.Data, out) != nil {
-		return errors.New("the answer is not from such a controller. Check the address and the type")
+		return errForeign
 	}
 	return nil
 }
+
+// unifiError says in words what the controller refused.
+type unifiError struct {
+	text string
+	*refusal
+}
+
+func (e *unifiError) Error() string { return e.text }
+func (e *unifiError) Unwrap() error { return e.refusal }
 
 func (u *unifi) of(path string) string { return "/api/s/" + url.PathEscape(u.site) + path }
 
@@ -395,7 +416,10 @@ func (u *unifi) Check(ctx context.Context, f Facts, w Want) ([]Finding, error) {
 	return out, nil
 }
 
-func (u *unifi) AddNetwork(ctx context.Context, _ Facts, _ Want, n Wanted) error {
+func (u *unifi) AddNetwork(ctx context.Context, f Facts, w Want, n Wanted) error {
+	if u.key != nil {
+		return u.key.AddNetwork(ctx, f, w, n) // official, so less likely to change
+	}
 	body := map[string]any{"name": n.Name, "purpose": "vlan-only", "vlan_enabled": true, "vlan": n.VLAN, "enabled": true}
 	if n.DHCP && n.Address.IsValid() {
 		body["dhcpguard_enabled"], body["dhcpd_ip_1"] = true, n.Address.Addr().String()

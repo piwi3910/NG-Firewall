@@ -4,12 +4,14 @@ import (
 	"net/netip"
 	"net/url"
 	"regexp"
+	"strconv"
 	"strings"
 
 	"github.com/piwi3910/NG-Firewall/internal/api"
 )
 
-// AssistantDailyTokens is the limit when none is set.
+// AssistantDailyTokens is the limit when none is set, except for a program on
+// the own network, which costs nothing.
 const AssistantDailyTokens = 1_000_000
 
 var modelRE = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9._:/@+-]{0,199}$`)
@@ -18,6 +20,7 @@ var modelRE = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9._:/@+-]{0,199}$`)
 func ModelName(s string) bool { return modelRE.MatchString(s) }
 
 // Assistant returns the settings of the assistant, with defaults filled in.
+// Without DailyTokens there is no limit.
 func Assistant(c Config) api.Assistant {
 	var a api.Assistant
 	if c.Assistant != nil {
@@ -26,10 +29,26 @@ func Assistant(c Config) api.Assistant {
 	if a.Model == nil {
 		a.Model = Ptr("")
 	}
-	if a.DailyTokens == nil {
+	if a.DailyTokens == nil && !ownMachine(c, Str(a.Url)) {
 		a.DailyTokens = Ptr(AssistantDailyTokens)
 	}
 	return a
+}
+
+// ownMachine reports whether the address is of another machine on an own
+// network. The AI gateway of the firewall does not count, because it can pass
+// questions on to services that cost money. Its port tells, as the firewall can
+// have addresses that the configuration does not know.
+func ownMachine(c Config, s string) bool {
+	u, err := url.Parse(s)
+	if err != nil {
+		return false
+	}
+	if g, on := AiGateway(c); on && strings.TrimLeft(u.Port(), "0") == strconv.Itoa(*g.Port) {
+		return false
+	}
+	ip, err := netip.ParseAddr(u.Hostname())
+	return err == nil && ip.IsPrivate()
 }
 
 // ServiceBase returns the address of a service without the part that people

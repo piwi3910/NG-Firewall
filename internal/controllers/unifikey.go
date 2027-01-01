@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"log/slog"
 	"net/http"
 	"net/url"
 	"slices"
@@ -19,9 +20,10 @@ import (
 type unifiKey struct {
 	*caller
 	root, site string
+	name       string // of the site, on the web pages
 }
 
-var errNeedsAccount = errors.New("the API key of UniFi does not allow this. Enter a local account of the controller too")
+var errNeedsAccount = errors.New("this version of UniFi does not let an API key do this. Update UniFi OS and UniFi Network, or enter a local account too")
 
 func openUnifiKey(ctx context.Context, call *caller, c api.Controller) (Link, error) {
 	call.header.Set("X-Api-Key", model.Str(c.Key))
@@ -41,16 +43,39 @@ func openUnifiKey(ctx context.Context, call *caller, c api.Controller) (Link, er
 	want := model.Str(c.Site)
 	for _, s := range sites {
 		if want == s.Name || want == s.InternalReference || want == "" && s.InternalReference == "default" {
-			u.site = s.ID
+			u.site, u.name = s.ID, s.InternalReference
 		}
 	}
 	if u.site == "" && want == "" && len(sites) > 0 {
-		u.site = sites[0].ID
+		u.site, u.name = sites[0].ID, sites[0].InternalReference
 	}
 	if u.site == "" {
 		return nil, fmt.Errorf("the controller has no site %q", want)
 	}
-	return u, nil
+	return u.more(ctx)
+}
+
+// more returns a link that can do everything, if the web pages of the console
+// take the key too. Newer versions do, which UniFi does not document. It only
+// reads, and all that the link reads later, so that it does not fail then.
+func (u *unifiKey) more(ctx context.Context) (Link, error) {
+	if u.root != "/proxy/network/integration/v1" || u.name == "" {
+		return u, nil
+	}
+	all := &unifi{caller: u.caller, root: "/proxy/network", site: u.name, key: u}
+	_, err := all.Facts(ctx)
+	if err == nil {
+		_, err = all.settings(ctx)
+	}
+	var no *refusal
+	switch {
+	case err == nil:
+		return all, nil
+	case errors.Is(err, errForeign), errors.As(err, &no) && no.code < 500 && no.code != http.StatusTooManyRequests:
+		slog.Info("UniFi takes the API key only for its official API", "reason", err)
+		return u, nil
+	}
+	return nil, err // it may work next time
 }
 
 func (u *unifiKey) Close() { u.close() }
@@ -150,8 +175,8 @@ func (u *unifiKey) Facts(ctx context.Context) (Facts, error) {
 }
 
 func (u *unifiKey) Check(_ context.Context, f Facts, w Want) ([]Finding, error) {
-	return append(missing(u, f, w), Finding{ID: "account", Title: "Local account", Now: "Only an API key", Wanted: "Also a local account of the controller, entered here",
-		Why: "The API key of UniFi does not show time servers, DHCP protection, ports and Wi-Fi, and cannot block a device"}), nil
+	return append(missing(u, f, w), Finding{ID: "account", Title: "This UniFi version lets an API key do too little", Now: "The firewall sees devices and creates VLANs, but can't do the rest", Wanted: "Update UniFi OS and UniFi Network, or make a local account there and enter it here",
+		Why: "The firewall can't make the account, because the key does not allow that either. After one of the two, it checks time servers, DHCP protection, ports and Wi-Fi, and makes the changes itself"}), nil
 }
 
 func (u *unifiKey) AddNetwork(ctx context.Context, _ Facts, _ Want, n Wanted) error {

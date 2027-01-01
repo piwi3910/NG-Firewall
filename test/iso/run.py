@@ -804,7 +804,7 @@ def one_module(con, token):
     assert next(x["version"] for x in s["systems"] if x["state"] == "running") == running, s
     code, out = con.run("dpkg-query -W ngfw ngfw-ips; ls /usr/sbin/policy-rc.d")
     assert "+m.ips" in out and "No such file" in out, out
-    assert part(token, "ips")["version"].endswith("-test") and "newer" not in part(token, "ips"), part(token, "ips")
+    assert part(token, "ips")["version"].endswith("+m.ips)") and "-test" in part(token, "ips")["version"] and "newer" not in part(token, "ips"), part(token, "ips")
 
 
 def base_os(con, token):
@@ -855,7 +855,7 @@ def real_modules(con, token):
             x = json.load(t.extractfile("manifest.json"))
         s = live_update(os.path.join(args.modules, f), token, con, "module", x["module"])
         assert not s["last"]["undone"], s
-        assert running() and part(token, x["module"])["version"] == x["program"], (states(), part(token, x["module"]))
+        assert running() and part(token, x["module"])["version"].split()[0] == x["program"], (states(), part(token, x["module"]))
         wait("an answer of the AI gateway", answer, 120)
     service.kill()
     return before

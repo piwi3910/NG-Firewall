@@ -125,6 +125,10 @@ an object with several addresses stays a host name.
 all other named entries, and the web interface does the same. What a dynamic object holds at the
 moment does not move to its new name.
 
+In the web interface, the dialog of an object, zone, interface and so on ends with **Used in**. Click a
+place there to change or delete what uses it. Afterwards you are back where you started, and what you
+typed there is still there. The same list appears when you delete something that is still in use.
+
 ## Services
 
 The firewall knows more than 200 services by name, from websites and mail to VPNs, calls, databases,
