@@ -139,7 +139,7 @@ write-kubeconfig: ` + PlatformDir + `/admin.yaml
 write-kubeconfig-mode: "0600"
 bind-address: ` + PlatformAddress + `
 node-ip: ` + PlatformAddress + `
-node-name: kvguard
+node-name: ngfw
 cluster-cidr: 198.18.2.0/24
 service-cidr: 198.18.1.0/24
 pause-image: ` + PauseImage + `
