@@ -18,7 +18,7 @@ const (
 	// holdMost is how long questions wait for a service that does not come back.
 	// Whoever asked gives up by then.
 	holdMost  = 4 * time.Second
-	holdTable = "table inet ngfw_hold"
+	holdTable = "table inet kvguard_hold"
 )
 
 // holdProbe is where our own questions come from, which never wait.
@@ -44,7 +44,7 @@ func holding(ctx context.Context, u render.Unit, restart func()) {
 		h.Release()
 		// Also when ctx has ended. The chain stays, because the kernel drops all
 		// that waits in any queue when one goes away.
-		if _, err := run(context.WithoutCancel(ctx), "flush chain inet ngfw_hold input\n", "nft", "-f", "-"); err != nil {
+		if _, err := run(context.WithoutCancel(ctx), "flush chain inet kvguard_hold input\n", "nft", "-f", "-"); err != nil {
 			slog.Warn("cannot remove the rules for a restart", "error", err)
 		}
 	}()
@@ -62,8 +62,8 @@ func holding(ctx context.Context, u render.Unit, restart func()) {
 // holdRules come after the rules of the firewall, so only what may ask waits.
 // If this program ends, the kernel lets everything pass again.
 func holdRules(u render.Unit) string {
-	s := "add " + holdTable + "\nadd chain inet ngfw_hold input { type filter hook input priority 10; }\nflush chain inet ngfw_hold input\n"
-	add := func(rule string) { s += "add rule inet ngfw_hold input " + rule + "\n" }
+	s := "add " + holdTable + "\nadd chain inet kvguard_hold input { type filter hook input priority 10; }\nflush chain inet kvguard_hold input\n"
+	add := func(rule string) { s += "add rule inet kvguard_hold input " + rule + "\n" }
 	wait := fmt.Sprintf("queue flags bypass to %d", classify.HoldQueue)
 	port := u.Answers.Port()
 	add("iif lo ip saddr " + holdProbe.String() + " accept")

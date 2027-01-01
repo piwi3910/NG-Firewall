@@ -113,7 +113,7 @@ func TestNoQuestionIsRefused(t *testing.T) {
 	}
 	close(over)
 	wg.Wait()
-	if out, err := run(t.Context(), "", "nft", "list", "chain", "inet", "ngfw_hold", "input"); err != nil || strings.Contains(out, "queue") {
+	if out, err := run(t.Context(), "", "nft", "list", "chain", "inet", "kvguard_hold", "input"); err != nil || strings.Contains(out, "queue") {
 		t.Errorf("questions still wait: %v %s", err, out)
 	}
 }
