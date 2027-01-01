@@ -351,6 +351,8 @@ function Shell({ user }: { user: string }) {
             ))}
             <Route path="/assistant-settings" element={<Navigate to="/assistant" replace />} />
             <Route path="/alerts" element={<Navigate to="/notifications" replace />} />
+            {/* The screens of Fast LLM Proxy were here. */}
+            <Route path="/ai-gateway/*" element={<Navigate to="/ai-usage" replace />} />
             <Route path="*" element={<PageHead title="Page not found" about="Choose a page from the menu." />} />
           </Pages>
         </main>
