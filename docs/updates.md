@@ -221,7 +221,7 @@ Pushing a tag such as `2.1.0` publishes a release, once its tests passed:
 | Minor | `2.1.0` | Update files | All, without the installation on arm64 |
 | Patch | `2.1.1` | Update files | The quick ones, and the update itself with the way back |
 
-A release that changes the installer has ISOs and images too.
+A change of the installer reaches new installations with the next major release, or with an ISO built by hand.
 
 Make the tag with a message, `git tag -a 2.1.4`, which says what is new and is shown on the firewall. A
 line that starts with `Security:`, such as `Security: a guest could sign in`, makes it a release with

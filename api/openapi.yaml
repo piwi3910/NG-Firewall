@@ -3833,6 +3833,7 @@ components:
         name: { type: string }
         mac: { type: string }
         up: { type: boolean, description: Link is connected }
+        kind: { $ref: '#/components/schemas/PortKind' }
         speedMbps: { type: integer }
         addresses:
           type: array
@@ -4705,6 +4706,12 @@ components:
         writtenBytes: { type: integer, format: int64, description: Written in its whole life }
         errors: { type: integer, format: int64, description: Places that could not be read or were replaced }
         checked: { type: string, format: date-time, description: When the drive was asked }
+    PortKind:
+      type: string
+      enum: [copper, sfp, wifi, mobile]
+      description: >-
+        What one connects to a network card: a copper cable (RJ45), an SFP or QSFP module or cable, Wi-Fi or a mobile
+        network. Left out when the card does not tell, and for interfaces that are not a card
     HardwarePort:
       type: object
       required: [name, up, queues, received, sent, damaged, missed, dropped, linkLosses]
@@ -4712,6 +4719,7 @@ components:
         name: { type: string }
         mac: { type: string }
         up: { type: boolean }
+        kind: { $ref: '#/components/schemas/PortKind' }
         megabits: { type: integer, description: Speed of the link in Mbit/s }
         halfDuplex: { type: boolean, description: 'It cannot send and receive at the same time, which is nearly always a fault' }
         vendor: { type: string }

@@ -4155,6 +4155,7 @@ export interface components {
             mac: string;
             /** @description Link is connected */
             up: boolean;
+            kind?: components["schemas"]["PortKind"];
             speedMbps?: number;
             addresses: string[];
             /** Format: int64 */
@@ -5224,10 +5225,16 @@ export interface components {
              */
             checked?: string;
         };
+        /**
+         * @description What one connects to a network card: a copper cable (RJ45), an SFP or QSFP module or cable, Wi-Fi or a mobile network. Left out when the card does not tell, and for interfaces that are not a card
+         * @enum {string}
+         */
+        PortKind: "copper" | "sfp" | "wifi" | "mobile";
         HardwarePort: {
             name: string;
             mac?: string;
             up: boolean;
+            kind?: components["schemas"]["PortKind"];
             /** @description Speed of the link in Mbit/s */
             megabits?: number;
             /** @description It cannot send and receive at the same time, which is nearly always a fault */

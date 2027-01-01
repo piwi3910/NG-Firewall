@@ -5,6 +5,7 @@ import { client, take, useDraft, useHardware, useInterfaces } from "../api";
 import { CollectionPage, type Column, Words } from "../collection";
 import { choices, type Field, type Item } from "../form";
 import { making } from "../making";
+import { PortIcon } from "../ports";
 import type { components } from "../schema";
 import { Cell, Dialog, Notice, Panel, Table, Tag, when } from "../ui";
 import { type DeviceKind, kindOptions, kinds, systemOptions, systems } from "./found";
@@ -77,6 +78,10 @@ export function Interfaces() {
   const evpn = (i: Item) => i.type === "vxlan" && Boolean(i["tunnel.evpn"] ?? (i.tunnel as Item | undefined)?.evpn);
   const dialsUp = is("pppoe", "mobile", ...carried);
   const hasIpv6 = (i: Item) => !is("mobile", ...carried, "tailscale", "cloudflared")(i);
+  const socket = (i: Item) => {
+    const s = live.data?.find((x) => x.name === i.name);
+    return s?.kind && { kind: s.kind, up: s.up };
+  };
   const onVpnPage = is("wireguard", "ipsec", "tailscale", "cloudflared");
   return (
     <CollectionPage
@@ -118,6 +123,7 @@ export function Interfaces() {
           head: "Type",
           cell: (i) => (
             <>
+              {socket(i) && <span className="mr-2 inline-block align-middle"><PortIcon {...socket(i)!} /></span>}
               {typeNames[String(i.type)]}
               {i.type === "vlan" && ` ${i.vlanId ?? "?"} on ${i.parent ?? "?"}`}
               {i.type === "wifi" && wifiWords(i)}

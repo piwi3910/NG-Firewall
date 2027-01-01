@@ -77,6 +77,7 @@ func (m *Monitor) ports(last, now *counters) []api.HardwarePort {
 		if x := m.modules[name]; x != nil {
 			p.Module = &x.HardwarePortModule
 		}
+		p.Kind = m.kind(&p, dir)
 		out = append(out, p)
 	}
 	return out
