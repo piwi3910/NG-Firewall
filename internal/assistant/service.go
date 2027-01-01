@@ -60,6 +60,7 @@ type answer struct {
 	reason  string // why it ended
 	used    int    // tokens to count
 	size    int    // tokens of the conversation
+	wrote   int    // tokens of this answer alone
 }
 
 // refused is an answer of the service that is an error.
@@ -221,10 +222,10 @@ func (s *service) chat(ctx context.Context, name string, history []message) (ans
 		return answer{}, errOther
 	}
 	c := x.Choices[0]
-	a := answer{text: words(c.Message.Content), reason: c.Reason, size: x.Usage.Prompt + x.Usage.Completion}
+	a := answer{text: words(c.Message.Content), reason: c.Reason, size: x.Usage.Prompt + x.Usage.Completion, wrote: x.Usage.Completion}
 	if a.size <= 0 {
 		// Without a count the daily limit would not work.
-		a.size = (len(body) + len(b)) / 4
+		a.size, a.wrote = (len(body)+len(b))/4, len(b)/4
 	}
 	// What the service still had in its cache costs little.
 	a.used = max(a.size-max(x.Usage.Details.Cached, 0), 0)
@@ -352,6 +353,8 @@ func (m *Manager) explain(err error) string {
 			text = "The service has too many requests from this account. Try again later."
 		case r.status >= 500:
 			text = fmt.Sprintf("The service has a problem of its own (%d). Try again later.", r.status)
+		case aboutRoom.MatchString(r.said):
+			text = "The conversation does not fit in what the service lets this model read. Raise that limit in the service, or start a new conversation and ask for less at once. In vLLM it is --max-model-len."
 		case aboutTools.MatchString(r.said):
 			text = "The service does not let this model call functions, which the assistant needs. Turn that on in the service, or choose another model. vLLM needs the options --enable-auto-tool-choice and --tool-call-parser."
 		default:
