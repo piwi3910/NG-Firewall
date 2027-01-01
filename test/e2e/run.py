@@ -2437,7 +2437,7 @@ for p in ports:
     assert reaches("lan", "203.0.113.1", 80), "all is as before"
 
 
-def serve_openvpn(name):
+def serve_openvpn(name, control="control"):
     """Runs OpenVPN as its unit does, with the file of now."""
     unit = open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "../../packaging/units/ngfw-openvpn@.service")).read()
     run = f"{tmp}/root/run/ngfw-openvpn-{name}"
@@ -2445,7 +2445,7 @@ def serve_openvpn(name):
     conf = f"{tmp}/openvpn-{name}.conf"
     open(conf, "w").write(generated(f"openvpn-{name}.conf"))
     command = next(l for l in unit.splitlines() if l.startswith("ExecStart=")).split("=", 1)[1]
-    command = command.replace("${CREDENTIALS_DIRECTORY}/conf", conf).replace("${RUNTIME_DIRECTORY}", run)
+    command = command.replace("${CREDENTIALS_DIRECTORY}/conf", conf).replace("${RUNTIME_DIRECTORY}/control", f"{run}/{control}")
     return spawn(command.split(), "fw", f"openvpn-{name}")
 
 
@@ -2497,7 +2497,10 @@ class OpenvpnPerson:
         return self
 
     def refused(self, words="AUTH_FAILED"):
-        wait(lambda: words in open(self.log).read(), f"the answer {words}", 30)
+        try:
+            wait(lambda: words in open(self.log).read(), f"the answer {words}", 30)
+        except RuntimeError as e:
+            raise RuntimeError(f"{e}:\n" + open(self.log).read()[-3000:] + "\n".join(self.said[-20:]))
         assert not self.connected()
         self.end()
 
@@ -2534,11 +2537,22 @@ def t_openvpn():
         box = api("POST", "/vpn/ovpn/clients", {"name": "box"})
         assert olga["address"] == "10.10.0.2, fd00:10::2", olga
         commit(lambda c: named(named(c["interfaces"], "ovpn")["openvpn"]["clients"], "box").update(networks=["10.60.0.0/24"]))
-        running.append(serve_openvpn("ovpn"))
+        running.append(serve_openvpn("ovpn", "later"))
         wait(lambda: sh("ip link show ovpn", "fw", check=False).returncode == 0, "the interface")
         # What networkd does.
         for x in "addr replace 10.10.0.1/24 dev ovpn", "addr replace fd00:10::1/64 dev ovpn nodad", "link set ovpn up", "route replace 10.60.0.0/24 dev ovpn":
             sh("ip " + x, "fw")
+
+        # Somebody who connects before ngfwd listens does not wait a minute for the answer.
+        login = ("olga", "a long password olga")
+        person = OpenvpnPerson(olga["config"], login, login)
+        wait(lambda: "VERIFY OK: depth=0" in open(f"{tmp}/openvpn-ovpn.log").read(), "the first question", 30)
+        time.sleep(1)
+        assert not person.connected()
+        control = f"{tmp}/root/run/ngfw-openvpn-ovpn/"
+        os.rename(control + "later", control + "control")
+        wait(person.connected, "the answer after the start", 20)
+        person.end()
 
         OpenvpnPerson(olga["config"], ("olga", "wrong")).refused()
         OpenvpnPerson(olga["config"], ("piet", "a long password piet")).refused()

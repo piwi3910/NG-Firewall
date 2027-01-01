@@ -54,6 +54,7 @@ type tunnel struct {
 	con     *control
 	peers   []peer            // of a server
 	given   map[string]string // settings by client ID
+	asked   map[string]bool   // client IDs with an answer on its way, until the first list of peers
 	here    map[string]bool   // who was connected last time
 	started bool              // here is known
 	line    line              // of a client
@@ -202,7 +203,7 @@ func (m *Manager) serve(ctx context.Context, t *tunnel) {
 		}
 		t.mu.Lock()
 		t.con, t.problem = con, ""
-		t.given = map[string]string{}
+		t.given, t.asked = map[string]string{}, map[string]bool{}
 		t.mu.Unlock()
 		m.watch(ctx, t, con)
 		con.conn.Close()
@@ -232,6 +233,12 @@ func (m *Manager) watch(ctx context.Context, t *tunnel, con *control) {
 			var l []string
 			if l, err = con.ask("status 3", true); err == nil {
 				peers := readPeers(l)
+				for _, id := range t.missed(peers) {
+					// It connects again at once, and then gets its answer.
+					if _, err := con.ask("client-kill "+id, false); err != nil {
+						slog.Debug("a waiting OpenVPN client is gone", "tunnel", t.name, "error", err)
+					}
+				}
 				m.check(c, i, t, con, peers)
 				m.note(i, t, peers)
 			}

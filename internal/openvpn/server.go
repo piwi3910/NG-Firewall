@@ -196,14 +196,11 @@ func mask(bits int) netip.Addr {
 // answer tells OpenVPN what was decided about a client.
 func (m *Manager) answer(t *tunnel, event, id, key string, env map[string]string) {
 	c, i, ok := m.find(t.name)
-	if !ok {
+	con := t.asking(id)
+	if !ok || con == nil {
 		return
 	}
 	cl, err := m.decide(c, i, env)
-	con := t.control()
-	if con == nil {
-		return
-	}
 	if err != nil {
 		r := refusal{err.Error(), ""}
 		errors.As(err, &r)
@@ -227,6 +224,31 @@ func (m *Manager) answer(t *tunnel, event, id, key string, env map[string]string
 	if err != nil {
 		slog.Warn("OpenVPN did not take the decision about a client", "tunnel", t.name, "client", cl.Name, "error", err)
 	}
+}
+
+// asking notes that an answer for a client is on its way.
+func (t *tunnel) asking(id string) *control {
+	t.mu.Lock()
+	defer t.mu.Unlock()
+	if t.con != nil && t.asked != nil {
+		t.asked[id] = true
+	}
+	return t.con
+}
+
+// missed returns the clients that wait for an answer to a question from before con.
+// OpenVPN asks only once and leaves them waiting for a minute.
+func (t *tunnel) missed(peers []peer) []string {
+	t.mu.Lock()
+	defer t.mu.Unlock()
+	var out []string
+	for _, p := range peers {
+		if t.asked != nil && !p.connected && p.certificate != "" && p.certificate != "UNDEF" && !t.asked[p.id] {
+			out = append(out, p.id)
+		}
+	}
+	t.asked = nil
+	return out
 }
 
 // check ends the connections of clients that may not connect any more, and of those

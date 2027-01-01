@@ -218,3 +218,23 @@ func TestAnswer(t *testing.T) {
 		t.Error(q)
 	}
 }
+
+func TestMissed(t *testing.T) {
+	peers := []peer{{id: "1", certificate: "a", connected: true}, {id: "2", certificate: "b"}, {id: "3", certificate: "UNDEF"}, {id: "4", certificate: "c"}}
+	x := &tunnel{asked: map[string]bool{}}
+	if x.asking("4") != nil {
+		t.Error("an answer without a service")
+	}
+	x.con = &control{}
+	if x.asking("2") == nil {
+		t.Error("no answer")
+	}
+	if got := x.missed(peers); !slices.Equal(got, []string{"4"}) {
+		t.Errorf("ended %v", got)
+	}
+	// Later lists have only clients whose question arrived.
+	x.asking("5")
+	if got := x.missed(peers); len(got) != 0 {
+		t.Errorf("ended %v", got)
+	}
+}
