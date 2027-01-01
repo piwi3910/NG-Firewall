@@ -20,10 +20,9 @@ func TestBackupMistakes(t *testing.T) {
 			Zones: []api.Zone{{Name: "in", Interfaces: []string{"eth1"}, Access: &[]api.ZoneAccess{"https"}}},
 			Monitors: &[]api.Monitor{{Name: "main", Type: api.MonitorTypePing, Target: "9.9.9.9", Interface: Ptr("eth0")},
 				{Name: "power", Type: api.MonitorTypeUps}, {Name: "any", Type: api.MonitorTypePing, Target: "9.9.9.9"}},
-			Ups:          &api.Ups{Connection: Ptr(api.UpsConnectionUsb)},
-			Actions:      &[]api.Action{{Name: "redial", Type: api.ActionTypeReconnect, Interface: Ptr("wwan0")}},
-			Devices:      []api.Device{{Name: "tv", Macs: &[]string{"02:00:00:00:00:01"}}},
-			DeviceLimits: &[]api.DeviceLimit{{Name: "slow", Devices: &[]string{"tv"}, With: &[]string{"in"}, DownloadMbit: Ptr(5)}},
+			Ups:     &api.Ups{Connection: Ptr(api.UpsConnectionUsb)},
+			Actions: &[]api.Action{{Name: "redial", Type: api.ActionTypeReconnect, Interface: Ptr("wwan0")}},
+			Devices: []api.Device{{Name: "tv", Macs: &[]string{"02:00:00:00:00:01"}}},
 		}
 		Normalize(&c)
 		return c
@@ -31,7 +30,6 @@ func TestBackupMistakes(t *testing.T) {
 	if p := Validate(good()); len(p) > 0 {
 		t.Fatalf("%+v", p)
 	}
-	limit := func(f func(*api.DeviceLimit)) func(*Config) { return func(c *Config) { f(&(*c.DeviceLimits)[0]) } }
 	for name, x := range map[string]struct {
 		change func(*Config)
 		path   string
@@ -56,11 +54,8 @@ func TestBackupMistakes(t *testing.T) {
 		"UPS password": {func(c *Config) {
 			c.Ups = &api.Ups{Connection: Ptr(api.UpsConnectionNetwork), Server: Ptr("nas"), Username: Ptr("u")}
 		}, "ups/username"},
-		"UPS percent":      {func(c *Config) { c.Ups.ShutdownPercent = Ptr(99) }, "ups/shutdownPercent"},
-		"UPS driver":       {func(c *Config) { c.Ups.Driver = Ptr(api.UpsDriver("x\n")) }, "ups/driver"},
-		"limit on nothing": {limit(func(l *api.DeviceLimit) { l.Devices = nil }), "deviceLimits/slow"},
-		"limit of nothing": {limit(func(l *api.DeviceLimit) { l.DownloadMbit = nil }), "deviceLimits/slow/downloadMbit"},
-		"limit zone":       {limit(func(l *api.DeviceLimit) { l.Zones = &[]string{"x"} }), "deviceLimits/slow/zones"},
+		"UPS percent": {func(c *Config) { c.Ups.ShutdownPercent = Ptr(99) }, "ups/shutdownPercent"},
+		"UPS driver":  {func(c *Config) { c.Ups.Driver = Ptr(api.UpsDriver("x\n")) }, "ups/driver"},
 	} {
 		c := good()
 		x.change(&c)

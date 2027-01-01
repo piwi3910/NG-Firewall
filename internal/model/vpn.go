@@ -156,7 +156,7 @@ func NewPassword() string {
 // MakeSecrets fills in the VPN keys and passwords that the firewall makes
 // itself. It reports whether there were any.
 func MakeSecrets(c *Config) bool {
-	made := false
+	made := makeAuthorities(c)
 	for n := range c.Interfaces {
 		i := &c.Interfaces[n]
 		if i.Type == api.InterfaceTypeWireguard && Str(Wireguard(*i).PrivateKey) == "" {
@@ -183,6 +183,7 @@ func MakeSecrets(c *Config) bool {
 // TakeSecrets fills in what MakeSecrets would make with what another
 // configuration has there.
 func TakeSecrets(c *Config, from Config) {
+	takeAuthorities(c, from)
 	for n := range c.Interfaces {
 		i := &c.Interfaces[n]
 		o, ok := FindInterface(from, i.Name)
@@ -471,7 +472,7 @@ func (v *checker) ipsecSite(i api.Interface, route func(netip.Prefix, api.Interf
 	}
 	v.unwanted(i, "site", map[string]bool{
 		"serverName": Str(s.ServerName) != "", "addressPool": Str(s.AddressPool) != "", "addressPoolIpv6": Str(s.AddressPoolIpv6) != "",
-		"clients": len(Clients(i)) > 0, "clientDns": len(List(s.ClientDns)) > 0,
+		"clients": len(Clients(i)) > 0, "clientDns": len(List(s.ClientDns)) > 0, "certificate": Str(s.Certificate) != "",
 	})
 }
 
@@ -490,6 +491,8 @@ func (v *checker) ipsecUsers(i api.Interface, route func(netip.Prefix, api.Inter
 	at := func(f ...string) []string { return append([]string{"interfaces", i.Name, "ipsec"}, f...) }
 	if !HostOrAddress(Str(s.ServerName)) {
 		v.add(at("serverName"), "Enter the name or address that users connect to")
+	} else {
+		v.certificateFor(Str(s.Certificate), Str(s.ServerName), at("certificate"))
 	}
 	free := func(pool netip.Prefix, f string) {
 		route(pool, i, at(f))

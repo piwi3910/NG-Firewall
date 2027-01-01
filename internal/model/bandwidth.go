@@ -18,26 +18,44 @@ const (
 	maxBandwidths  = 30
 )
 
-// BandwidthMark is what a connection with the bandwidth called name has in its
-// mark. It is zero for a name that does not exist.
-func BandwidthMark(c Config, name string) uint32 {
-	n := slices.IndexFunc(List(c.Bandwidths), func(b api.Bandwidth) bool { return b.Name == name }) + 1
-	if n > maxBandwidths {
-		return 0
-	}
-	var m uint32
-	for i, bit := range bandwidthBits {
-		if n&(1<<i) != 0 {
-			m |= bit
-		}
-	}
-	return m
+// A BandwidthClass is a bandwidth as some policies use it. Sender and receiver
+// share its speed, but see it from different sides.
+type BandwidthClass struct {
+	api.Bandwidth
+	Receiver bool   // the speed belongs to the side that the connection goes to
+	Mark     uint32 // what such a connection has in its mark
 }
 
-// BandwidthOfMark names the bandwidth of a connection with this mark, or is empty.
-func BandwidthOfMark(c Config, mark uint32) string {
+func forReceiver(p api.Policy) bool {
+	return p.BandwidthFor != nil && *p.BandwidthFor == api.PolicyBandwidthForReceiver
+}
+
+// bandwidthClasses numbers the bandwidths, and then those that are also used for
+// receivers.
+func bandwidthClasses(c Config) []BandwidthClass {
+	var out, receivers []BandwidthClass
 	for _, b := range List(c.Bandwidths) {
-		if m := mark & BandwidthMask; m != 0 && m == BandwidthMark(c, b.Name) {
+		out = append(out, BandwidthClass{Bandwidth: b})
+		if slices.ContainsFunc(c.Policies, func(p api.Policy) bool { return Str(p.Bandwidth) == b.Name && forReceiver(p) }) {
+			receivers = append(receivers, BandwidthClass{Bandwidth: b, Receiver: true})
+		}
+	}
+	out = append(out, receivers...)
+	for i := range out[:min(len(out), maxBandwidths)] {
+		for k, bit := range bandwidthBits {
+			if (i+1)&(1<<k) != 0 {
+				out[i].Mark |= bit
+			}
+		}
+	}
+	return out
+}
+
+// BandwidthOfMark names the bandwidth of a connection with this mark, or is
+// empty. Like all of these, it wants the effective configuration.
+func BandwidthOfMark(c Config, mark uint32) string {
+	for _, b := range bandwidthClasses(c) {
+		if b.Mark != 0 && b.Mark == mark&BandwidthMask {
 			return b.Name
 		}
 	}
@@ -50,27 +68,28 @@ func PolicyBandwidth(c Config, p api.Policy) uint32 {
 	if Bool(p.Disabled) || Str(p.Bandwidth) == "" || PolicyTls(c, p) == api.PolicyTlsOwnServers {
 		return 0
 	}
-	return BandwidthMark(c, *p.Bandwidth)
-}
-
-// UsedBandwidths lists the bandwidths that policies choose. It wants the
-// effective configuration.
-func UsedBandwidths(c Config) []api.Bandwidth {
-	var out []api.Bandwidth
-	for _, b := range List(c.Bandwidths) {
-		if slices.ContainsFunc(c.Policies, func(p api.Policy) bool { return Str(p.Bandwidth) == b.Name && PolicyBandwidth(c, p) != 0 }) {
-			out = append(out, b)
+	for _, b := range bandwidthClasses(c) {
+		if b.Name == *p.Bandwidth && b.Receiver == forReceiver(p) {
+			return b.Mark
 		}
 	}
-	return out
+	return 0
+}
+
+// UsedBandwidths lists the bandwidths that policies choose.
+func UsedBandwidths(c Config) []BandwidthClass {
+	return slices.DeleteFunc(bandwidthClasses(c), func(b BandwidthClass) bool {
+		return !slices.ContainsFunc(c.Policies, func(p api.Policy) bool { m := PolicyBandwidth(c, p); return m != 0 && m == b.Mark })
+	})
 }
 
 func (v *checker) bandwidths() {
 	keys(v, "bandwidths", List(v.c.Bandwidths), func(b api.Bandwidth) string { return b.Name }, nameRE, nameRule)
+	receivers := len(bandwidthClasses(v.c)) - len(List(v.c.Bandwidths))
 	for i, b := range List(v.c.Bandwidths) {
 		p := func(f string) []string { return at("bandwidths", b.Name, f) }
-		if i == maxBandwidths {
-			v.add(at("bandwidths", b.Name), "There can be %d bandwidths at most. Several policies can use the same one", maxBandwidths)
+		if i == maxBandwidths-receivers {
+			v.add(at("bandwidths", b.Name), "There can be %d bandwidths at most, and one for both the sender and the receiver counts twice. Several policies can use the same one", maxBandwidths)
 		}
 		within(v, p("downloadMbit"), b.DownloadMbit, 1, 100000)
 		within(v, p("uploadMbit"), b.UploadMbit, 1, 100000)
@@ -94,8 +113,14 @@ func (v *checker) marksAndBandwidth(c Config, p api.Policy, where func(...string
 			v.add(where("dscp"), "%q is not a priority", d)
 		}
 	}
+	if p.BandwidthFor != nil && *p.BandwidthFor != "" && !p.BandwidthFor.Valid() {
+		v.add(where("bandwidthFor"), "Choose sender or receiver")
+	}
 	n := Str(p.Bandwidth)
 	if n == "" {
+		if forReceiver(p) {
+			v.add(where("bandwidth"), "Choose the bandwidth for the receiver")
+		}
 		return
 	}
 	if !slices.ContainsFunc(List(c.Bandwidths), func(b api.Bandwidth) bool { return b.Name == n }) {

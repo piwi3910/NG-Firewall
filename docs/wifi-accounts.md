@@ -37,7 +37,8 @@ account can end without a change for the others. It is off until you turn it on.
 - Devices join with PEAP (MSCHAPv2) or TTLS. They must trust the certificate of the
   firewall, which `show vpn-certificate` prints, and may ask for its domain,
   `radius.ngfw.internal`. A device that does not check it can be tricked into
-  giving its password to a false access point.
+  giving its password to a false access point. `set radius certificate wifi` shows
+  another [certificate](certificates.md), and devices then ask for the name in it.
 - Policies for a user apply to devices that joined with an account of that user,
   on networks that the firewall itself routes.
 - `admit` lets a printer or camera in by its hardware address, when the access

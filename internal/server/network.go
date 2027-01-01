@@ -44,21 +44,21 @@ func (s *Server) GetDynamicDnsServices(context.Context, api.GetDynamicDnsService
 		if a == nil {
 			return nil
 		}
-		return &api.DynamicDnsNeed{Label: a.Label, Help: text(a.Help), Optional: yes(a.Optional)}
+		return &api.DynamicDnsNeed{Label: a.Label, Help: orNone(a.Help), Optional: yes(a.Optional)}
 	}
 	out := api.GetDynamicDnsServices200JSONResponse{}
 	for _, x := range services.All {
 		out = append(out, api.DynamicDnsService{
-			Code: x.Code, Name: x.Name, Url: text(x.URL), Popular: yes(x.Popular), Host: yes(x.Host), Other: yes(x.Generic()), Ipv4Only: yes(x.NoIPv6),
-			Account: text(x.Account), AccountOnly: yes(x.AccountOnly),
+			Code: x.Code, Name: x.Name, Url: orNone(x.URL), Popular: yes(x.Popular), Host: yes(x.Host), Other: yes(x.Generic()), Ipv4Only: yes(x.NoIPv6),
+			Account: orNone(x.Account), AccountOnly: yes(x.AccountOnly),
 			Username: need(x.Username), Password: need(x.Password), Record: need(x.Record), Server: need(x.Server), Address: need(x.Address),
 		})
 	}
 	return out, nil
 }
 
-// text and yes leave out what is empty.
-func text(s string) *string {
+// orNone and yes leave out what is empty.
+func orNone(s string) *string {
 	if s == "" {
 		return nil
 	}
@@ -172,11 +172,11 @@ func (s *Server) GetConnections(ctx context.Context, r api.GetConnectionsRequest
 	if !diag.Sorts(model.Str(r.Params.Sort)) {
 		return nil, fail(http.StatusBadRequest, "Connections cannot be sorted by %q", *r.Params.Sort)
 	}
-	c := s.engine.View()
+	c, effective := s.engine.View(), s.engine.Effective()
 	l, err := diag.Connections(ctx, diag.Filter{Search: model.Str(r.Params.Search), Sort: model.Str(r.Params.Sort), Values: values, NameOf: s.deviceNames(ctx, c),
 		Network: pre, Port: model.Int(r.Params.Port), Protocol: model.Str(r.Params.Protocol), Limit: limit, Tag: model.Str(r.Params.Tag),
 		TagOf:       func(mark uint32) string { return model.TagOfMark(c, mark) },
-		BandwidthOf: func(mark uint32) string { return model.BandwidthOfMark(c, mark) }})
+		BandwidthOf: func(mark uint32) string { return model.BandwidthOfMark(effective, mark) }})
 	return api.GetConnections200JSONResponse(l), err
 }
 

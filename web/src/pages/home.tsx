@@ -1,55 +1,15 @@
 import { useQuery } from "@tanstack/react-query";
+import { Link } from "react-router";
 import { client, take, useDraft } from "../api";
 import { CollectionPage, Words } from "../collection";
 import type { Field, Item } from "../form";
 import { making } from "../making";
 import type { components } from "../schema";
 import { bytes, PageHead, Tag, when } from "../ui";
-import { devices } from "../objects";
-import { descriptionField, disabledField, nameColumn, nameField, names, tagsField, tagWords } from "./collections";
+import { openAt } from "../policy";
+import { descriptionField, disabledField, nameColumn, nameField, names } from "./collections";
 import { type Part, Section } from "./system";
 import { live as onFirewall } from "../scope";
-
-const limits = (
-  <CollectionPage
-    part
-    ordered
-    name="deviceLimits"
-    noun="limit"
-    title="Speed limits per device"
-    about="The highest speed of each single device, also between zones. A device follows the first limit that names it."
-    empty="No device is limited."
-    fresh={() => ({ name: "" })}
-    columns={[
-      nameColumn,
-      {
-        head: "Applies to",
-        cell: (i) => (
-          <>
-            <Words of={i.devices} />
-            <Words of={i.addresses} />
-            <Words of={i.zones} />
-            {tagWords(i)}
-          </>
-        ),
-      },
-      { head: "Download", cell: (i) => (i.downloadMbit ? `${i.downloadMbit} Mbit/s` : "—") },
-      { head: "Upload", cell: (i) => (i.uploadMbit ? `${i.uploadMbit} Mbit/s` : "—") },
-    ]}
-    fields={[
-      nameField,
-      descriptionField,
-      { key: "devices", label: "Devices", type: "list", only: true, options: devices, help: "From the page Devices. All addresses of such a device share the limit" },
-      { key: "addresses", label: "Address objects", type: "list", only: true, options: names("addresses"), help: "Each address in them has the limit for itself" },
-      { key: "zones", label: "Zones", type: "list", only: true, options: names("zones"), help: "Each address in the zone has the limit for itself" },
-      { key: "with", label: "Only traffic with these zones", type: "list", only: true, options: names("zones"), help: "Such as the zone of the internet. Empty limits all traffic" },
-      tagsField,
-      { key: "downloadMbit", label: "Download speed (Mbit/s)", type: "number", placeholder: "No limit" },
-      { key: "uploadMbit", label: "Upload speed (Mbit/s)", type: "number", placeholder: "No limit" },
-      disabledField,
-    ]}
-  />
-);
 
 const first = { highest: "Highest, such as calls", high: "High, such as video", normal: "Normal", low: "Low, such as downloads" };
 
@@ -65,13 +25,33 @@ function Traffic({ name }: { name: string }) {
   );
 }
 
-const shared = (
+/** The policies and standards that choose a bandwidth. */
+function UsedBy({ name }: { name: string }) {
+  const c = useDraft().data?.config;
+  const all = [
+    ...(c?.policies ?? []).filter((p) => p.bandwidth === name).map((p) => ({ name: p.name, list: "policies" })),
+    ...(c?.ruleSets ?? []).filter((s) => s.policies?.some((p) => p.bandwidth === name)).map((s) => ({ name: s.name, list: "ruleSets" })),
+    ...(c?.standards ?? []).filter((s) => s.bandwidth === name).map((s) => ({ name: s.name, list: "standards" })),
+  ];
+  if (!all.length) return <span className="text-soft">no policy yet</span>;
+  return (
+    <span className="flex flex-wrap gap-x-2">
+      {all.map((u) => (
+        <Link key={u.list + u.name} className="text-link" to={openAt(u.list === "ruleSets" ? "/rule-sets" : "/policies", u.list, u.name)}>
+          {u.name}
+        </Link>
+      ))}
+    </span>
+  );
+}
+
+/** Only the objects. Policies and standards say what they hold for. */
+export const Shaping = () => (
   <CollectionPage
-    part
     name="bandwidths"
     noun="bandwidth"
-    title="Bandwidths"
-    about="A highest speed, a priority or both, for policies to use. A policy says for which addresses, zones, apps, marks and times it holds."
+    title="Traffic shaping"
+    about="Bandwidths: a highest speed, a priority or both. They do nothing by themselves. A policy chooses one, and says for which devices, zones, apps, marks and times it holds."
     empty="No bandwidth yet. Add one, then choose it in a policy."
     fresh={() => ({ name: "" })}
     columns={[
@@ -80,6 +60,7 @@ const shared = (
       { head: "Upload", cell: (i) => (i.uploadMbit ? `${i.uploadMbit} Mbit/s` : "—") },
       { head: "Shared by", cell: (i) => (!i.downloadMbit && !i.uploadMbit ? "—" : i.share === "each" ? "each address has it for itself" : "all together") },
       { head: "Priority", cell: (i) => (i.priority ? <Tag>{String(i.priority)}</Tag> : "by the marks in the packets") },
+      { head: "Used by", cell: (i) => <UsedBy name={String(i.name)} /> },
       { head: "Traffic", live: true, cell: (i) => <Traffic name={String(i.name)} /> },
     ]}
     fields={[
@@ -88,36 +69,9 @@ const shared = (
       { key: "downloadMbit", label: "Download speed (Mbit/s)", type: "number", placeholder: "No limit", help: "Towards the side that opened the connection" },
       { key: "uploadMbit", label: "Upload speed (Mbit/s)", type: "number", placeholder: "No limit", help: "From the side that opened the connection" },
       { key: "share", label: "The speed is for", type: "choice", none: "All connections together", options: () => [{ value: "each", label: "Each address that opens connections" }], show: (i) => !!i.downloadMbit || !!i.uploadMbit },
-      { key: "priority", label: "Priority while the line is full", type: "choice", none: "By the marks in the packets (DSCP)", options: () => Object.entries(first).map(([value, label]) => ({ value, label })), help: "Needs traffic shaping on the internet connection" },
+      { key: "priority", label: "Priority while the line is full", type: "choice", none: "By the marks in the packets (DSCP)", options: () => Object.entries(first).map(([value, label]) => ({ value, label })), help: "Needs the speed of the internet connection, see the page Internet lines" },
     ]}
   />
-);
-
-export const Shaping = () => (
-  <CollectionPage
-    name="shaping"
-    noun="connection"
-    keyField="interface"
-    title="Traffic shaping"
-    about="Quality of service (QoS): keeps calls and games smooth while the line is full, and shares it fairly between devices."
-    empty="No connection is shaped."
-    fresh={() => ({ interface: "" })}
-    columns={[
-      { head: "Interface", cell: (i) => <span className="font-mono">{String(i.interface)}</span> },
-      { head: "Download", cell: (i) => (i.downloadMbit ? `${i.downloadMbit} Mbit/s` : "—") },
-      { head: "Upload", cell: (i) => (i.uploadMbit ? `${i.uploadMbit} Mbit/s` : "—") },
-    ]}
-    fields={[
-      { key: "interface", label: "Internet connection", type: "choice", options: names("interfaces"), help: "A shaped connection does not use the fast path, so a fast line needs more processor power" },
-      { key: "downloadMbit", label: "Download speed (Mbit/s)", type: "number", help: "Use 90 to 95 percent of what the line reaches" },
-      { key: "uploadMbit", label: "Upload speed (Mbit/s)", type: "number", help: "Use 90 to 95 percent of what the line reaches" },
-      { key: "overhead", label: "Extra bytes per packet", type: "number", placeholder: "44", help: "What the line adds to each packet. 44 is safe for all common lines" },
-      disabledField,
-    ]}
-  >
-    {shared}
-    {limits}
-  </CollectionPage>
 );
 
 type Service = components["schemas"]["DynamicDnsService"];

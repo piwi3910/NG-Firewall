@@ -278,13 +278,13 @@ certificate and can look for attacks.
 
 ## Calls and games on a busy line
 
-Traffic shaping keeps delays short while somebody downloads:
+The firewall can hold the line just below its real speed. That keeps delays short while somebody downloads:
 
 === "Web interface"
 
-    **Policies and objects › Traffic shaping**: **Add connection**, choose the internet connection and enter both speeds.
+    **Traffic and logs › Internet lines**, part **Short delays on a full line**: **Add connection**, choose the internet connection and enter both speeds.
 
-    ![Traffic shaping for the internet connection](images/gui/home-network/shaping+dsl.png)
+    ![The speed of the internet connection](images/gui/home-network/internet-lines+dsl.png)
 
 === "Command line"
 

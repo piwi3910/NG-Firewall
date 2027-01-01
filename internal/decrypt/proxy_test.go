@@ -30,11 +30,7 @@ type world struct {
 
 func parse(t *testing.T, b []byte) *issuer {
 	t.Helper()
-	c, k, err := ParseAuthority(b)
-	if err != nil {
-		t.Fatal(err)
-	}
-	i, err := newIssuer(c, k)
+	i, err := newIssuer(b)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -61,7 +57,7 @@ func newWorld(t *testing.T, s Settings, maker func(w *world) *issuer, change fun
 	if err != nil {
 		t.Fatal(err)
 	}
-	w := &world{t: t, proxy: p, public: parse(t, pub), seen: make(chan string, 100), devices: pool(p.issuer)}
+	w := &world{t: t, proxy: p, public: parse(t, pub), seen: make(chan string, 100), devices: pool(p.issuer.Load())}
 	p.roots = pool(w.public)
 	from := w.public
 	if maker != nil {

@@ -312,7 +312,7 @@ func (m *Manager) Status(c model.Config) api.RadiusStatus {
 	if !out.Enabled {
 		return out
 	}
-	out.Running, out.Server = listens("/proc/net/udp", render.RadiusPort), model.Ptr(model.RadiusServer)
+	out.Running, out.Server = listens("/proc/net/udp", render.RadiusPort), model.Ptr(model.RadiusName(c))
 	m.mu.Lock()
 	defer m.mu.Unlock()
 	for mac, s := range m.sessions {

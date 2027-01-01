@@ -199,6 +199,13 @@ func (v *checker) decryption() {
 		known[a.Name] = a
 	}
 	refs(v, known, "address object", List(d.ExceptAddresses), at("decryption", "exceptAddresses"))
+	if n := Str(d.Authority); n != "" {
+		if a, ok := AuthorityNamed(v.c, n); !ok {
+			v.add(at("decryption", "authority"), "There is no authority named %q", n)
+		} else if a.Type != "own" {
+			v.add(at("decryption", "authority"), "%s issues certificates only for names that you prove. Choose an own authority", n)
+		}
+	}
 	v.portRanges(List(d.Ports), at("decryption", "ports"))
 }
 

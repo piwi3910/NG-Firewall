@@ -74,7 +74,10 @@ A tunnel is an interface. Put it in a zone, and policies decide what may pass.
   refused everywhere, as if turned off. They stay in the configuration, so a
   later end lets them in again.
 - IPsec devices must trust the certificate of the firewall:
-  `show vpn-certificate`, or the button on the VPN page. Windows only offers old
+  `show vpn-certificate`, or the button on the VPN page. They need nothing when you
+  choose a [certificate](certificates.md) that they trust already, such as with
+  `set interface ike0 ipsec certificate vpn`. It must have the server name, and an RSA key
+  for Windows. Windows only offers old
   algorithms by itself. Set strong ones with `Set-VpnConnectionIPsecConfiguration`.
 - IPsec protects against quantum computers when the other side can. See below.
 - `set interface ts0 type tailscale mode none` joins a Tailscale network, or one

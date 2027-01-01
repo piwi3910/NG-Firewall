@@ -9,7 +9,7 @@ import { Making, type Place, Places } from "./making";
 import { Button, Cell, Dialog, IconButton, Notice, PageHead, Panel, Table, Tag } from "./ui";
 import { live } from "./scope";
 
-type Name = { [K in keyof Config]-?: NonNullable<Config[K]> extends unknown[] ? K : never }[keyof Config] | "webFirewall.profiles" | "securityCheck.accepted" | "aiGateway.providers" | "aiGateway.models" | "aiGateway.profiles" | "dnsFilter.lists" | "dnsFilter.groups" | "dnsFilter.rewrites" | "dnsFilter.upstreams" | "dnsFilter.forwardZones";
+type Name = { [K in keyof Config]-?: NonNullable<Config[K]> extends unknown[] ? K : never }[keyof Config] | "webFirewall.profiles" | "securityCheck.accepted" | "aiGateway.providers" | "aiGateway.models" | "aiGateway.profiles" | "dnsFilter.lists" | "dnsFilter.groups" | "dnsFilter.rewrites" | "dnsFilter.upstreams" | "dnsFilter.forwardZones" | "watchdog.rules";
 
 /** The list with this name, which can be a part of something else. With make it is there to change. */
 export function listOf(config: Config, name: string, make = false): Item[] {
@@ -442,6 +442,35 @@ export function Uses({ collection, name }: { collection: string; name: string })
       <summary className="cursor-pointer text-soft">Used in {paths.length === 1 ? "one place" : `${paths.length} places`}</summary>
       <UseList paths={paths} open={open} setOpen={setOpen} />
     </details>
+  );
+}
+
+/** The same for a cell of a table, in words. Places with the same words stand there once. */
+export function UsedIn({ collection, name, say }: { collection: string; name: string; say: (path: string[]) => string }) {
+  const uses = useReferences(collection, name);
+  const find = useContext(Places);
+  const global = useGlobal();
+  const [open, setOpen] = useState<string[] | null>(null);
+  const places = new Map((uses.data ?? []).map((r) => [say(r.path), r.path]));
+  const place = open && find(open);
+  return (
+    <>
+      {places.size === 0 && <span className="text-soft">{uses.isSuccess ? "Nothing yet" : "—"}</span>}
+      <ul>
+        {[...places].map(([words, path]) => (
+          <li key={words}>
+            {find(path) && !global.paths.some((g) => samePath(path, g)) ? (
+              <button type="button" className="text-left text-link hover:underline" onClick={() => setOpen(path)}>
+                {words}
+              </button>
+            ) : (
+              words
+            )}
+          </li>
+        ))}
+      </ul>
+      {place && <Visit key={open.join("/")} place={place} path={open} onDone={() => setOpen(null)} />}
+    </>
   );
 }
 
