@@ -514,7 +514,8 @@ export function Editor({ title, fields, initial, stored, config, problems = [], 
     if (keyField && !key) return setError(`Enter: ${fields.find((f) => f.key === keyField)?.label.toLowerCase()}`);
     if (taken?.includes(key)) return setError(`${key} already exists`);
     // The same for the values of a list that has several inputs.
-    for (const f of fields.filter((f) => f.part && !shown.includes(f) && kept[f.key])) kept[f.key] = (kept[f.key] as string[]).filter((v) => !f.part!(v, config));
+    // A shown input without a part has all of them.
+    for (const f of fields.filter((f) => f.part && !shown.includes(f) && !shown.some((x) => x.key === f.key && !x.part) && kept[f.key])) kept[f.key] = (kept[f.key] as string[]).filter((v) => !f.part!(v, config));
     for (const f of shown) if (f.part && !given(kept[f.key])) delete kept[f.key];
     if (keyField) kept[keyField] = key;
     for (const f of shown) if (kept[f.key] === "" && (initial[f.key] === undefined || f.key.includes("."))) delete kept[f.key];

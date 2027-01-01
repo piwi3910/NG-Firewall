@@ -11,6 +11,7 @@ import { Select } from "../picker";
 import { offRow, setOff, Turn } from "../turn";
 import { Button, Cell, IconButton, Notice, PageHead, Panel, Table, Tag, when } from "../ui";
 import { fixedObjects, users } from "../objects";
+import { sentTo } from "../policy";
 import { live as onFirewall } from "../scope";
 import { DetectionSettings, type DeviceKind, Found, kindFields, kinds, systems } from "./found";
 
@@ -224,7 +225,7 @@ const settings: Field[] = [
   { key: "identifyDevices", label: "Treat a device as the user's while they are signed in here", type: "check", help: "Policies for that user then apply to the device" },
   { key: "sessionHours", label: "Hours until signing in again", type: "number", placeholder: "12" },
   { key: "url", label: "Address of this web interface", placeholder: "https://fw.example.com", help: "Outside services send people back there. Google and Microsoft need a real domain name, not an IP address" },
-  { key: "visitorHost", label: "Name where visitors of published servers sign in", placeholder: "Each server by itself", help: "Such as login.example.com. One sign-in then opens all servers. A certificate of a policy with Sign in first must have the name" },
+  { key: "visitorHost", label: "Name where visitors of published servers sign in", placeholder: "Each server by itself", help: "Such as login.example.com. One sign-in then opens all servers. A certificate of a policy with Pre-authentication must have the name" },
 ];
 
 export function SignInSettings() {
@@ -244,7 +245,7 @@ export function SignInSettings() {
   // Where outside services send visitors of published servers back to.
   const visited = config.signIn.visitorHost
     ? [config.signIn.visitorHost]
-    : [...new Set([...config.policies, ...(config.ruleSets ?? []).flatMap((s) => s.policies)].filter((p) => p.signIn?.enabled && !p.disabled).flatMap((p) => p.sendTo?.hostNames ?? []))];
+    : [...new Set([...config.policies, ...(config.ruleSets ?? []).flatMap((s) => s.policies)].filter((p) => p.signIn?.enabled && !p.disabled).flatMap((p) => sentTo(config, p)?.hostNames ?? []))];
   const end = (type: string) => (type === "saml" ? "metadata" : "callback");
   const base = (config.signIn.url ?? "").replace(/\/+$/, "") || "https://…";
   return (
@@ -362,7 +363,7 @@ function Visitors() {
     <div className="mt-5">
       {end.error && <Notice tone="bad">{end.error.message}</Notice>}
       <Panel title="Visitors of published servers">
-        <Table head={["User", "From", "Since", "Until", "May reach", ""]} empty="Nobody signed in. Add Sign in first to a policy that sends visitors to a server pool with HTTPS.">
+        <Table head={["User", "From", "Since", "Until", "May reach", ""]} empty="Nobody signed in. Add Pre-authentication to a policy that sends visitors to a load balancer with HTTPS.">
           {(now.data ?? []).map((v) => (
             <tr key={`${v.user} ${v.since}`}>
               <Cell>

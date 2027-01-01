@@ -81,9 +81,9 @@ const pages: Record<string, Page> = {
   "/antivirus": { label: "Malware scanning", ask: () => ({ kind: "malware" }), hint: "Files with malware show here, from policies whose downloads are scanned." },
   "/apps": { label: "Apps", ask: (c) => connections(c, "-app:none"), hint: logs },
   "/decryption": { label: "SSL inspection", ask: (c) => connections(c, "-decryption:none"), hint: logs },
-  "/web-firewall": { label: "Web firewall", ask: () => ({ kind: "web" }), hint: "Suspicious requests to your websites show here." },
+  "/web-firewall": { label: "WAF profiles", ask: () => ({ kind: "web" }), hint: "Suspicious requests to your websites show here." },
   "/company-accounts": {
-    label: "Company accounts",
+    label: "Tenant restrictions",
     // The service refuses private accounts, so the log only has the connections to it.
     ask: (c) => {
       const used = c.policies.filter((p) => p.companyAccounts).map((p) => p.name);
@@ -102,6 +102,10 @@ const pages: Record<string, Page> = {
 for (const [part, { label, to }] of Object.entries(parts) as [Part, (typeof parts)[Part]][])
   if (to) pages[to] ??= { label, ask: () => askFor(part), hint: `What ${label} does shows here, from the moment that it is in use.` };
 
+/** Other pages that share a part of the log with the page that the part names. */
+const sharing: Record<string, Part> = { "/vpn-clients": "vpn" };
+for (const [page, part] of Object.entries(sharing)) pages[page] = pages[parts[part].to!]!;
+
 /** DNS has a log of its own. */
 const dns: Record<string, string> = { "/dns-filtering": "DNS filtering", "/dns-groups": "Device groups" };
 const activity = "/dns-activity";
@@ -118,7 +122,7 @@ export function settingsOf(e: Event) {
 function settingsFor(params: URLSearchParams) {
   const from = params.get("of") ?? "";
   const part = params.get("part");
-  if (isPart(part)) return parts[part].to;
+  if (isPart(part)) return sharing[from] === part ? from : parts[part].to;
   return ofKind[params.get("kind") ?? ""] ?? (pages[from] ? from : undefined);
 }
 export const hintFor = (params: URLSearchParams) => pages[settingsFor(params) ?? ""]?.hint;

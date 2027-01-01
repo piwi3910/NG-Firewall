@@ -274,6 +274,9 @@ chooses light. Pages get it from the shared parts and never import `src/azrty`:
 
 The menu shows one section at a time, so keep a section at 14 pages or fewer. `groups` in `main.tsx` has the
 sections, and the first page of each says `group`. Documentation writes a page as **Section › Page**.
+Pages about one subject can share an item of the menu and show as tabs: give each the same `item`, add it to `items`, and say
+`tab` if the tab needs a shorter name. Each keeps its own address, and documentation writes **Section › Item › Tab**, or only
+**Section › Item** for the first one.
 
 A new page in `main.tsx` gets `words`: what people may call it, also in other firewalls, and the settings on it. The search
 (`find.tsx`) finds it by them, and the entries of the lists in `of` by their names. A page of 1440 by 780 pixels
