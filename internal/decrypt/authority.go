@@ -47,7 +47,7 @@ func NewAuthority(host string) ([]byte, error) {
 	t := &x509.Certificate{
 		SerialNumber: n,
 		// The number tells several firewalls, or several installations, apart.
-		Subject:               pkix.Name{Organization: []string{"NG Firewall"}, CommonName: fmt.Sprintf("NG Firewall %s inspection %x", host, n.Bytes()[:3])},
+		Subject:               pkix.Name{Organization: []string{"Kuvryn Guard"}, CommonName: fmt.Sprintf("Kuvryn Guard %s inspection %x", host, n.Bytes()[:3])},
 		NotBefore:             time.Now().Add(-24 * time.Hour),
 		NotAfter:              time.Now().AddDate(authorityYears, 0, 0),
 		KeyUsage:              x509.KeyUsageCertSign | x509.KeyUsageCRLSign,

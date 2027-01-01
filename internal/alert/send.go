@@ -157,7 +157,7 @@ func compose(a api.AlertTarget, subject, text string) ([]byte, error) {
 	_, domain, _ := strings.Cut(from, "@")
 	var m bytes.Buffer
 	for _, h := range [][2]string{
-		{"From", "NG Firewall <" + from + ">"}, {"To", strings.Join(model.List(a.Recipients), ", ")},
+		{"From", "Kuvryn Guard <" + from + ">"}, {"To", strings.Join(model.List(a.Recipients), ", ")},
 		{"Subject", mime.QEncoding.Encode("utf-8", oneLine(subject))},
 		{"Date", time.Now().Format(time.RFC1123Z)}, {"Message-ID", "<" + rand.Text() + "@" + domain + ">"},
 		{"MIME-Version", "1.0"}, {"Content-Type", "text/plain; charset=utf-8"},

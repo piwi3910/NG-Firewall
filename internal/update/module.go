@@ -29,7 +29,7 @@ func installedModules() (map[string]string, error) {
 // suits says why the update of a module cannot be used by a firewall of a version.
 func (m Manifest) suits(firewall string) error {
 	if m.For != firewall {
-		return fmt.Errorf("this update of the module %s is for version %s of NG Firewall, and this is version %s", m.Module, m.For, firewall)
+		return fmt.Errorf("this update of the module %s is for version %s of Kuvryn Guard, and this is version %s", m.Module, m.For, firewall)
 	}
 	return nil
 }

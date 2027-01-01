@@ -1,6 +1,6 @@
 # Small ARM boards
 
-Boards without UEFI get a disk image of their own, `ng-firewall-VERSION-BOARD.img.xz`.
+Boards without UEFI get a disk image of their own, `kuvryn-guard-VERSION-BOARD.img.xz`.
 They are meant for low power, not for inspecting a gigabit line. **So far they only ran
 on emulated machines, not on the boards themselves.** Please report how yours does.
 

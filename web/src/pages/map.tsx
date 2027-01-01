@@ -1,15 +1,17 @@
 import { useQuery } from "@tanstack/react-query";
-import { ArrowDown, ArrowUp, Globe, type LucideIcon, Network, Plus, Shield, X } from "lucide-react";
+import { ArrowDown, ArrowUp, ChevronDown, ChevronRight, CircleHelp, EthernetPort, Globe, type LucideIcon, Network, Plus, Router, Shield, Wifi, X } from "lucide-react";
 import { type ReactNode, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { Link, useSearchParams } from "react-router";
 import type { components } from "../schema";
-import { client, take, useInterfaces, useRights, useStatus } from "../api";
+import { client, take, useDraft, useEditWhole, useInterfaces, useRights, useStatus } from "../api";
 import { colors, Legend, Ranking, Spark } from "../charts";
+import { arrange, type Branch, plant, type Placed, prune, reached } from "../maptree";
 import { logPage, word } from "../search";
-import { Button, IconButton, Notice, PageHead, Panel, rate, Tag } from "../ui";
+import { Button, Choice, IconButton, Notice, PageHead, Panel, rate, Tag } from "../ui";
 import { AddToObject, Correct, type Device, keyOf, KindIcon, placeOf, titleOf, useFound, whatOf } from "./found";
 
 type Port = components["schemas"]["MapInterface"];
+type Equipment = components["schemas"]["MapEquipment"];
 type Flow = components["schemas"]["DeviceFlow"];
 type Speed = { receive: number; send: number };
 const none: Speed = { receive: 0, send: 0 };
@@ -96,7 +98,7 @@ type Point = [x: number, y: number];
 const curve = ([x1, y1]: Point, [x2, y2]: Point, by = 0) => `M${x1},${y1 + by}C${(x1 + x2) / 2},${y1 + by} ${(x1 + x2) / 2},${y2 + by} ${x2},${y2 + by}`;
 
 /** A connection between two places. Dots run along it, faster and thicker with more traffic. */
-function Wire({ from, to, speed, dim, chosen }: { from: Point; to: Point; speed: Speed; dim: boolean; chosen: boolean }) {
+function Wire({ from, to, speed, dim, chosen, dashed }: { from: Point; to: Point; speed: Speed; dim: boolean; chosen: boolean; dashed?: boolean }) {
   const part = (n: number, color: string, by: number, back: boolean) => {
     if (n < 500) return null;
     const strength = Math.min(1, Math.max(0, (Math.log10(n) - 3) / 6)); // from 1 kbit/s to 1 Gbit/s
@@ -104,7 +106,7 @@ function Wire({ from, to, speed, dim, chosen }: { from: Point; to: Point; speed:
   };
   return (
     <g opacity={dim ? 0.12 : 1} className="transition-opacity">
-      <path d={curve(from, to)} fill="none" stroke={chosen ? "var(--color-accent)" : "var(--color-line-strong)"} strokeWidth={chosen ? 2 : 1} />
+      <path d={curve(from, to)} fill="none" stroke={chosen ? "var(--color-accent)" : "var(--color-line-strong)"} strokeWidth={chosen ? 2 : 1} strokeDasharray={dashed ? "4 4" : undefined} />
       {part(speed.receive, colors.receive, -2.5, false)}
       {part(speed.send, colors.send, 2.5, true)}
     </g>
@@ -114,6 +116,7 @@ function Wire({ from, to, speed, dim, chosen }: { from: Point; to: Point; speed:
 const row = 40;
 const few = 8;
 const widths = { line: 168, firewall: 132, network: 178 };
+const tree = { port: 136, card: 168, device: 236, gap: 44, height: 70, row: 36 };
 
 function Card({ x, y, width, height, dim, chosen, children }: { x: number; y: number; width: number; height: number; dim: boolean; chosen?: boolean; children: ReactNode }) {
   return (
@@ -129,6 +132,97 @@ const Heading = ({ icon: Icon, children }: { icon: LucideIcon; children: ReactNo
     <span className="truncate">{children}</span>
   </span>
 );
+
+const icons: Record<Equipment["kind"], LucideIcon> = { switch: EthernetPort, "access-point": Wifi, gateway: Router, other: CircleHelp };
+const portName = (p?: string) => (p ? (/^port/i.test(p) ? p : `port ${p}`) : undefined);
+
+/** How the equipment is connected, in words. */
+const wayOf = (e: Equipment, above?: string) =>
+  e.above
+    ? [e.wireless ? `Over the air to ${above}` : `Connected to ${[above, portName(e.abovePort)].filter(Boolean).join(", ")}`, e.port && `its own ${portName(e.port)}`].filter(Boolean).join(", with ")
+    : e.sure
+      ? [`Connected to ${e.root} of this firewall`, e.port && `its own ${portName(e.port)}`].filter(Boolean).join(", with ")
+      : "Nobody told how it is connected";
+
+/** A port of the firewall or equipment. A click shows the devices that are connected there. */
+function BranchCard({ at, x, speed, dim, chosen, open, about, above, onToggle }: { at: Placed<Spot>; x: number; speed: Speed; dim: boolean; chosen: boolean; open: boolean; about: string; above?: string; onToggle: () => void }) {
+  const { port, equipment: e, devices } = at.branch;
+  const Icon = e ? icons[e.kind] : port ? EthernetPort : CircleHelp;
+  const name = e?.name ?? port?.port ?? "Place not known";
+  const up = e?.up ?? port?.up ?? true;
+  const count = devices.length;
+  const sum = speed.receive + speed.send;
+  const Chevron = open ? ChevronDown : ChevronRight;
+  return (
+    <button
+      type="button"
+      disabled={count === 0}
+      aria-expanded={count ? open : undefined}
+      onClick={onToggle}
+      title={e ? [name, e.model, e.address, wayOf(e, above), e.controller ? `Known from ${e.controller}` : "Known from LLDP"].filter(Boolean).join("\n") : about}
+      className={`az-card absolute flex min-w-0 flex-col justify-center overflow-hidden px-3 text-left transition-opacity ${count ? "hover:bg-hover" : "cursor-default"} ${chosen ? "border-accent!" : ""} ${dim ? "opacity-35" : ""}`}
+      style={{ left: x, top: at.middle - (tree.height - 8) / 2, width: e ? tree.card : tree.port, height: tree.height - 8 }}
+    >
+      <span className="flex w-full items-center gap-1.5 font-medium">
+        <Icon size={15} aria-hidden className="shrink-0 text-soft" />
+        <span className="min-w-0 flex-1 truncate">{name}</span>
+        {!up && <span className="text-xs text-bad">down</span>}
+      </span>
+      <span className="w-full truncate text-xs text-soft">{e ? (e.model && e.model !== name ? e.model : (e.address ?? "")) : about}</span>
+      <span className="flex w-full items-center justify-between gap-2 text-xs text-soft tabular-nums">
+        {count ? (
+          <span className="flex items-center whitespace-nowrap text-link">
+            <Chevron size={13} aria-hidden className="-ml-0.5" /> {!e && sum > 0 ? count : count === 1 ? "1 device" : `${count} devices`}
+          </span>
+        ) : (
+          <span />
+        )}
+        {sum > 0 && <span className="whitespace-nowrap">{rate(sum)}</span>}
+      </span>
+    </button>
+  );
+}
+
+/** What is still missing for a complete map, with the way to get it. */
+function Missing({ ports, linked }: { ports: components["schemas"]["MapPort"][]; linked: boolean }) {
+  const draft = useDraft();
+  const edit = useEditWhole();
+  const { operate } = useRights();
+  const silent = ports.filter((p) => p.up && !p.lldp).map((p) => p.port);
+  const drafted = silent.filter((p) => draft.data?.config.interfaces.find((i) => i.name === p)?.lldp);
+  const off = silent.filter((p) => !drafted.includes(p));
+  if (!silent.length && linked) return null;
+  return (
+    <div className="space-y-2 border-t border-line px-4 py-2.5 text-xs text-soft">
+      {off.length > 0 && (
+        <p className="flex flex-wrap items-center gap-x-3 gap-y-1.5">
+          <span>
+            LLDP is off on {off.join(", ")}. With it, switches and the firewall tell each other at which port they are, also those that are not linked.
+          </span>
+          {operate && (
+            <Button
+              disabled={edit.isPending}
+              onClick={() =>
+                edit.mutate((c) => {
+                  for (const i of c.interfaces) if (off.includes(i.name)) i.lldp = true;
+                })
+              }
+            >
+              Turn on LLDP
+            </Button>
+          )}
+        </p>
+      )}
+      {drafted.length > 0 && <p>LLDP on {drafted.join(", ")} starts with the next commit. Switches then appear within a minute.</p>}
+      {edit.error && <Notice tone="bad">{edit.error.message}</Notice>}
+      {!linked && (
+        <p>
+          <Link to="/switches">Link your switches and access points</Link> to see which device is at which port or Wi-Fi network.
+        </p>
+      )}
+    </div>
+  );
+}
 
 /** The other side of the traffic of a device, for people. */
 const purpose = (f: Flow) => f.app ?? (f.port ? `${f.protocol} ${f.port}` : f.protocol);
@@ -238,6 +332,11 @@ export function NetworkMap() {
     o.observe(frame.current);
     return () => o.disconnect();
   }, [ready]);
+  // The place of a device that somebody comes to follow can be far to the right.
+  const there = chosen?.key;
+  useEffect(() => {
+    if (there && width) frame.current?.querySelector("[aria-pressed=true]")?.scrollIntoView({ block: "nearest", inline: "nearest" });
+  }, [there, width > 0]);
   const follow = (key: string) =>
     setParams((old) => {
       const q = new URLSearchParams(old);
@@ -247,13 +346,15 @@ export function NetworkMap() {
     }, { replace: true });
 
   if (!map.data) return map.error ? <Notice tone="bad">{map.error.message}</Notice> : <p className="text-soft">Loading…</p>;
-  const { lines, networks } = map.data;
+  const { lines, networks, ports, equipment } = map.data;
+  const view = params.get("view") === "networks" || (!equipment.length && params.get("view") !== "connections") ? "networks" : "connections";
+  const byCable = view === "connections";
   const words = search.trim().toLowerCase();
   const matches = (s: Spot) => !words || [titleOf(s.device), s.device.maker, s.device.mac, s.device.user, placeOf(s.device), ...s.device.addresses].join(" ").toLowerCase().includes(words);
 
   // Where everything stands.
   const inner = Math.max(width, 760);
-  const gap = Math.min(110, Math.max(30, (inner - 760) / 4));
+  const gap = byCable ? tree.gap : Math.min(110, Math.max(30, (inner - 760) / 4));
   const x = { line: 0, firewall: widths.line + gap, network: widths.line + widths.firewall + 2 * gap, device: widths.line + widths.firewall + widths.network + 3 * gap };
   let y = 8;
   const groups = networks.map((n) => {
@@ -265,45 +366,101 @@ export function NetworkMap() {
     y += rows * row + 22;
     return { n, all, shown, whole, top, middle: top + (rows * row) / 2, speed: all.reduce<Speed>(plus, none) };
   });
-  const height = Math.max(y, lines.length * 92 + 16, 180);
-  const middle = height / 2;
-  const lineY = (i: number) => middle + (i - (lines.length - 1) / 2) * 92;
+
+  // The same devices below the switches and access points they are connected to.
+  const planted = plant(ports, equipment, ordered);
+  const nameOfBranch = (b: Branch<Spot>) => [b.equipment?.name, b.equipment?.model, b.equipment?.address, b.equipment?.id, b.port?.port].join(" ").toLowerCase();
+  const branches = words ? prune(planted.roots, matches, (b) => nameOfBranch(b).includes(words)) : planted.roots;
+  const withDevices = (list: Branch<Spot>[]): string[] => list.flatMap((b) => [...(b.devices.length ? [b.key] : []), ...withDevices(b.branches)]);
+  const small = spots.length <= 16;
+  const isOpen = (b: Branch<Spot>) => Boolean(words) || open.includes(b.key) !== small;
 
   // The way of the chosen device, from its own traffic alone.
   const known = (i?: string) => lines.some((l) => l.interface === i);
-  const lineOf = (f: Flow) => (known(f.interface) ? f.interface : f.peerMac || networks.some((n) => n.interface === f.interface) ? undefined : lines[0]?.interface);
+  const lineOf = (f: Flow) => (known(f.interface) && !f.peerMac ? f.interface : f.peerMac || networks.some((n) => n.interface === f.interface) ? undefined : lines[0]?.interface);
   const speedOf = (list: Flow[]) => list.reduce<Speed>((a, f) => plus(a, { receive: f.receiveBitsPerSecond, send: f.sendBitsPerSecond }), none);
   // What the chosen device receives, the other one sends.
   const turned = (s: Speed): Speed => ({ receive: s.send, send: s.receive });
   const withPeer = (s: Spot) => speedOf(flows.filter((f) => (f.peerMac ? f.peerMac === s.device.mac : s.device.addresses.includes(f.peer))));
   const active = (s: Speed) => s.receive + s.send > 0;
   const rightX = x.firewall + widths.firewall;
+  const lit = new Set<string>();
+  if (chosen) for (const s of spots) if (s !== chosen && active(withPeer(s))) lit.add(s.key);
+
+  // A closed one still shows the devices that the chosen one talks to.
+  const plan = arrange(branches, (b) => (isOpen(b) ? b.devices : b.devices.filter((s) => s === chosen || lit.has(s.key))), tree.height, tree.row, 8);
+  const height = Math.max(byCable ? plan.height : y, lines.length * 92 + 16, 180);
+  const firsts = plan.placed.filter((p) => p.depth === 0).map((p) => p.middle);
+  const middle = byCable && firsts.length ? Math.max((Math.min(...firsts) + Math.max(...firsts)) / 2, lines.length * 46 + 8) : height / 2;
+  const lineY = (i: number) => middle + (i - (lines.length - 1) / 2) * 92;
+  const branchX = (depth: number) => rightX + tree.gap + (depth ? tree.port + tree.gap + (depth - 1) * (tree.card + tree.gap) : 0);
+  const rightOf = (p: Placed<Spot>) => branchX(p.depth) + (p.branch.equipment ? tree.card : tree.port);
+  const across = byCable ? Math.max(inner, ...plan.placed.map((p) => rightOf(p) + (p.rows.length ? tree.gap / 2 + tree.device : 0))) : inner;
 
   const wires: ReactNode[] = [];
+  const deviceWire = (s: Spot, from: Point, to: Point) => {
+    const me = s === chosen;
+    const on = me || lit.has(s.key);
+    wires.push(<Wire key={`device ${s.key}`} from={from} to={to} speed={!chosen || me ? s : turned(withPeer(s))} dim={Boolean(chosen) && !on} chosen={on} dashed={Boolean(s.device.link?.wifi)} />);
+  };
   lines.forEach((l, i) => {
     const mine = speedOf(flows.filter((f) => lineOf(f) === l.interface));
     wires.push(<Wire key={`line ${l.interface}`} from={[widths.line, lineY(i)]} to={[x.firewall, middle]} speed={chosen ? mine : (lineRates.get(l.interface) ?? none)} dim={Boolean(chosen) && !active(mine)} chosen={Boolean(chosen) && active(mine)} />);
   });
-  const lit = new Set<string>();
-  for (const g of groups) {
+  if (!byCable) for (const g of groups) {
     const own = chosen?.interface === g.n.interface;
     let through = own ? { receive: chosen.receive, send: chosen.send } : none;
-    for (const s of g.shown) if (chosen && s !== chosen && active(withPeer(s))) lit.add(s.key);
     if (chosen && !own) through = turned(speedOf(flows.filter((f) => f.interface === g.n.interface || g.all.some((s) => s.device.mac && s.device.mac === f.peerMac))));
     const part = own || active(through);
     wires.push(<Wire key={`net ${g.n.interface}`} from={[rightX, middle]} to={[x.network, g.middle]} speed={chosen ? through : g.speed} dim={Boolean(chosen) && !part} chosen={Boolean(chosen) && part} />);
-    g.shown.forEach((s, i) => {
-      const me = s === chosen;
-      const speed = !chosen || me ? s : turned(withPeer(s));
-      wires.push(<Wire key={`device ${s.key}`} from={[x.network + widths.network, g.middle]} to={[x.device, g.top + i * row + row / 2]} speed={speed} dim={Boolean(chosen) && !me && !lit.has(s.key)} chosen={me || lit.has(s.key)} />);
-    });
+    g.shown.forEach((s, i) => deviceWire(s, [x.network + widths.network, g.middle], [x.device, g.top + i * row + row / 2]));
   }
+  const cards = !byCable
+    ? []
+    : plan.placed.map((p) => {
+        const all = reached(p.branch);
+        const mine = Boolean(chosen && all.includes(chosen));
+        const speed = !chosen ? all.reduce<Speed>(plus, none) : mine ? { receive: chosen.receive, send: chosen.send } : turned(all.reduce<Speed>((a, s) => plus(a, withPeer(s)), none));
+        const part = mine || (Boolean(chosen) && all.some((s) => lit.has(s.key)));
+        const e = p.branch.equipment;
+        const to: Point = [branchX(p.depth), p.middle];
+        if (e || p.branch.port) wires.push(<Wire key={p.branch.key} from={p.parent ? [rightOf(p.parent), p.parent.middle] : [rightX, middle]} to={to} speed={speed} dim={Boolean(chosen) && !part} chosen={part} dashed={e && (e.wireless || !e.sure)} />);
+        if (e && (e.wireless || e.abovePort))
+          wires.push(
+            <text key={`port ${p.branch.key}`} x={to[0] - 5} y={to[1] - 6} textAnchor="end" fontSize={10} fill="var(--color-soft)" opacity={chosen && !part ? 0.35 : 1}>
+              {e.wireless ? "Wi-Fi" : e.abovePort!.replace(/^port /i, "").slice(0, 7)}
+            </text>,
+          );
+        for (const r of p.rows) deviceWire(r.spot, [rightOf(p), p.middle], [rightOf(p) + tree.gap / 2, r.middle]);
+        return { p, speed, dim: Boolean(chosen) && !part, part };
+      });
   const about = (n: Port) => n.description || n.zone || n.interface;
+  const deviceRow = (s: Spot, left: number, at: number, wide: number, high: number) => (
+    <button
+      key={s.key}
+      type="button"
+      aria-pressed={s === chosen}
+      title={[titleOf(s.device), whatOf(s.device), s.device.maker, placeOf(s.device), ...s.device.addresses].filter(Boolean).join("\n")}
+      onClick={() => follow(s === chosen ? "" : s.key)}
+      className={`absolute flex items-center gap-2 rounded-md border bg-panel px-1.5 pr-2.5 text-left transition-opacity hover:bg-hover ${s === chosen || lit.has(s.key) ? "border-accent" : "border-line"} ${chosen && s !== chosen && !lit.has(s.key) ? "opacity-35 hover:opacity-100" : ""}`}
+      style={{ left, top: at - high / 2, width: wide, height: high }}
+    >
+      <KindIcon kind={s.device.kind} size={high - 8} />
+      <span className="min-w-0 flex-1 truncate">{titleOf(s.device)}</span>
+      {byCable && s.device.link && <span className="max-w-24 truncate text-xs text-soft">{s.device.link.wifi ?? portName(s.device.link.port)}</span>}
+      {s.receive + s.send > 0 && (byCable || wide < 290 ? <span className="text-xs whitespace-nowrap text-soft tabular-nums">{rate(s.receive + s.send)}</span> : <Rates of={s} />)}
+    </button>
+  );
   const busiest = [...spots].filter((s) => s.receive + s.send > 1000).sort((a, b) => b.receive + b.send - a.receive - a.send).slice(0, 10);
-  const elsewhere = spots.filter((s) => !networks.some((n) => n.interface === s.interface)).length;
+  const missing = byCable ? planted.elsewhere : spots.filter((s) => !networks.some((n) => n.interface === s.interface));
+  const foreign = missing.filter((s) => s.device.link).length;
+  const elsewhere = missing.length - foreign;
+  const openable = withDevices(planted.roots);
+  const allOpen = openable.every((k) => open.includes(k) !== small);
+  const networksOf = (names: string[]) => names.map((i) => networks.find((n) => n.interface === i)).flatMap((n) => (n ? [about(n)] : [])).join(", ");
   return (
     <>
-      <PageHead title="Network map" about="What is on your network and where its traffic goes now. Choose a device to follow its traffic.">
+      <PageHead title="Network map" about="What is on your network, how it is connected and where its traffic goes now. Choose a device to follow its traffic.">
         <input aria-label="Search the map" type="search" className="field w-64" placeholder="Name, maker or address" value={search} onChange={(e) => setSearch(e.target.value)} />
       </PageHead>
       <div className="mb-3 space-y-2 empty:hidden">
@@ -317,26 +474,50 @@ export function NetworkMap() {
           </Notice>
         )}
       </div>
-      <div className="grid gap-3 xl:grid-cols-[minmax(0,1fr)_340px]">
+      {/* Cables take more width than networks, so the list only stands beside them while it is about one device. */}
+      <div className={`grid gap-3 ${byCable && !chosen ? "" : "xl:grid-cols-[minmax(0,1fr)_340px]"}`}>
         <section aria-label="Map" className="az-card min-w-0 self-start">
           <div className="flex flex-wrap items-center justify-between gap-3 border-b border-line px-4 py-2">
             <Legend series={[{ label: "To the devices", color: colors.receive }, { label: "From the devices", color: colors.send }]} />
-            <Link to="/devices" className="text-xs">
-              All {spots.length} devices
-            </Link>
+            <div className="flex flex-wrap items-center gap-3">
+              {byCable && openable.length > 1 && !words && (
+                <button type="button" className="text-xs text-link hover:underline" onClick={() => setOpen(allOpen === small ? openable : [])}>
+                  {allOpen ? "Hide the devices" : "Show all devices"}
+                </button>
+              )}
+              {equipment.length > 0 && (
+                <Choice
+                  label="Arrange the map"
+                  value={view}
+                  onChange={(v) =>
+                    setParams((old) => {
+                      const q = new URLSearchParams(old);
+                      q.set("view", v);
+                      return q;
+                    }, { replace: true })
+                  }
+                  options={[{ value: "connections", label: "By connection" }, { value: "networks", label: "By network" }]}
+                />
+              )}
+              <Link to="/devices" className="text-xs">
+                All {spots.length} devices
+              </Link>
+            </div>
           </div>
           <div className="overflow-x-auto p-4">
             <div ref={frame} className="relative" style={{ height, minWidth: 760 }}>
+              {/* The frame is measured, so what is wider only makes it scroll. */}
+              <div aria-hidden style={{ width: across, height: 1 }} />
               {width > 0 && (
                 <>
-                  <svg aria-hidden width={inner} height={height} className="absolute inset-0">
+                  <svg aria-hidden width={across} height={height} className="absolute inset-0">
                     {wires}
                   </svg>
                   {lines.map((l, i) => (
                     <Card key={l.interface} x={x.line} y={lineY(i)} width={widths.line} height={78} dim={Boolean(chosen) && !flows.some((f) => lineOf(f) === l.interface)}>
                       <Heading icon={Globe}>{lines.length > 1 ? l.description || l.interface : "Internet"}</Heading>
                       <span className="flex items-center gap-1.5 truncate text-xs text-soft">
-                        <span className="font-mono">{l.interface}</span> {!l.up && <Tag tone="bad">down</Tag>}
+                        <span className="font-mono">{l.interface}</span> {networks.some((n) => n.interface === l.interface) && `through ${l.zone ?? "your network"}`} {!l.up && <Tag tone="bad">down</Tag>}
                       </span>
                       <Rates of={chosen ? speedOf(flows.filter((f) => lineOf(f) === l.interface)) : lineRates.get(l.interface)} className="mt-1" />
                     </Card>
@@ -350,7 +531,18 @@ export function NetworkMap() {
                     <Heading icon={Shield}>{status.data?.hostname ?? "Firewall"}</Heading>
                     <span className="text-xs text-soft">{status.data ? `${status.data.connections.toLocaleString()} connections` : "Firewall"}</span>
                   </Card>
-                  {groups.map(({ n, all, shown, whole, top, middle: at, speed }) => (
+                  {cards.map(({ p, speed, dim, part }) => (
+                    <div key={p.branch.key} role="group" aria-label={p.branch.equipment?.name ?? p.branch.port?.port ?? "Place not known"}>
+                      <BranchCard at={p} x={branchX(p.depth)} speed={speed} dim={dim} chosen={part} open={isOpen(p.branch)} about={p.branch.port ? networksOf(p.branch.port.interfaces) : "Nobody told its port"} above={p.parent?.branch.equipment?.name} onToggle={() => setOpen(open.includes(p.branch.key) ? open.filter((k) => k !== p.branch.key) : [...open, p.branch.key])} />
+                      {p.rows.map((r) => deviceRow(r.spot, rightOf(p) + tree.gap / 2, r.middle, tree.device, tree.row - 6))}
+                    </div>
+                  ))}
+                  {byCable && cards.length === 0 && (
+                    <p className="absolute text-xs text-soft" style={{ left: x.network, top: middle - 8 }}>
+                      Nothing matches
+                    </p>
+                  )}
+                  {!byCable && groups.map(({ n, all, shown, whole, top, middle: at, speed }) => (
                     <div key={n.interface} role="group" aria-label={`Network ${about(n)}`}>
                       <Card x={x.network} y={at} width={widths.network} height={78} dim={Boolean(chosen) && chosen?.interface !== n.interface && !shown.some((s) => lit.has(s.key))}>
                         <Heading icon={Network}>{about(n)}</Heading>
@@ -360,21 +552,7 @@ export function NetworkMap() {
                         </span>
                         <Rates of={speed} className="mt-1" />
                       </Card>
-                      {shown.map((s, i) => (
-                        <button
-                          key={s.key}
-                          type="button"
-                          aria-pressed={s === chosen}
-                          title={[titleOf(s.device), whatOf(s.device), s.device.maker, placeOf(s.device), ...s.device.addresses].filter(Boolean).join("\n")}
-                          onClick={() => follow(s === chosen ? "" : s.key)}
-                          className={`absolute flex items-center gap-2 rounded-md border bg-panel px-1.5 pr-2.5 text-left transition-opacity hover:bg-hover ${s === chosen || lit.has(s.key) ? "border-accent" : "border-line"} ${chosen && s !== chosen && !lit.has(s.key) ? "opacity-35 hover:opacity-100" : ""}`}
-                          style={{ left: x.device, top: top + i * row + 3, width: Math.min(420, inner - x.device), height: row - 6 }}
-                        >
-                          <KindIcon kind={s.device.kind} size={26} />
-                          <span className="min-w-0 flex-1 truncate">{titleOf(s.device)}</span>
-                          {s.receive + s.send > 0 && (inner - x.device < 290 ? <span className="text-xs whitespace-nowrap text-soft tabular-nums">{rate(s.receive + s.send)}</span> : <Rates of={s} />)}
-                        </button>
-                      ))}
+                      {shown.map((s, i) => deviceRow(s, x.device, top + i * row + row / 2, Math.min(420, inner - x.device), row - 6))}
                       {(!whole || (all.length > few + 1 && !words)) && (
                         <button type="button" className="absolute text-xs text-link hover:underline" style={{ left: x.device + 10, top: top + shown.length * row + 10 }} onClick={() => setOpen(whole ? open.filter((o) => o !== n.interface) : [...open, n.interface])}>
                           {whole ? "Show fewer" : `${all.length - shown.length} more devices`}
@@ -396,7 +574,13 @@ export function NetworkMap() {
               )}
             </div>
           </div>
-          {elsewhere > 0 && <p className="border-t border-line px-4 py-2 text-xs text-soft">{elsewhere === 1 ? "One device is" : `${elsewhere} devices are`} connected in another way, such as a VPN, and not on this map.</p>}
+          {(elsewhere > 0 || foreign > 0) && (
+            <p className="border-t border-line px-4 py-2 text-xs text-soft">
+              {elsewhere > 0 && <>{elsewhere === 1 ? "One device is" : `${elsewhere} devices are`} connected in another way, such as a VPN, and not on this map. </>}
+              {foreign > 0 && <>{foreign === 1 ? "One device is" : `${foreign} devices are`} only known to your switches and access points, in a network that this firewall is not in.{!byCable && " Arrange the map by connection to see where."}</>}
+            </p>
+          )}
+          <Missing ports={ports} linked={equipment.some((e) => e.controller)} />
         </section>
         {chosen ? (
           <Following key={chosen.key} spot={chosen} flows={flows} pending={following.isPending} onClose={() => follow("")} />

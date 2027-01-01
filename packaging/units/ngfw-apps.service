@@ -1,5 +1,5 @@
 [Unit]
-Description=Recognizes the app of new connections for NG Firewall
+Description=Recognizes the app of new connections for Kuvryn Guard
 ConditionPathExists=/etc/ngfw/generated/apps.json
 StartLimitIntervalSec=0
 

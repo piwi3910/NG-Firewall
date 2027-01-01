@@ -1,5 +1,5 @@
 [Unit]
-Description=Acceleration of connections between sites by NG Firewall
+Description=Acceleration of connections between sites by Kuvryn Guard
 After=network.target ngfw-rules.service
 ConditionPathExists=/etc/ngfw/generated/accelerate.json
 

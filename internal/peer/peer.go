@@ -77,7 +77,7 @@ func Load(path string) (*Identity, error) {
 	}
 	// The certificate only carries the key. Nobody looks at its dates.
 	t := &x509.Certificate{
-		SerialNumber: big.NewInt(1), Subject: pkix.Name{CommonName: "NG Firewall"},
+		SerialNumber: big.NewInt(1), Subject: pkix.Name{CommonName: "Kuvryn Guard"},
 		NotBefore: time.Unix(0, 0), NotAfter: time.Date(9999, 1, 1, 0, 0, 0, 0, time.UTC),
 	}
 	der, err := x509.CreateCertificate(rand.Reader, t, t, key.Public(), key)

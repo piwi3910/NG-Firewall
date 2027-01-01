@@ -44,6 +44,10 @@ func TestSnmp(t *testing.T) {
 	put(oidVlanHosts+".1.2.0.0.0.0.1", "integer", "1")
 	put(oidVlanHosts+".10.2.187.0.0.0.1", "integer", "2")
 	put(oidVlanHosts+".10.2.187.0.0.0.2", "integer", "0")
+	put(oidLldpPortID+".12", "octet_str", `"port2"`)
+	for column, v := range map[int][2]string{4: {"integer", "4"}, 5: {"octet_str", "0x02cc00000007"}, 6: {"integer", "5"}, 7: {"octet_str", `"g1"`}, 9: {"octet_str", `"attic"`}, 12: {"octet_str", "0x20"}} {
+		put(fmt.Sprintf("%s.%d.0.12.1", oidNear, column), v[0], v[1])
+	}
 	file := filepath.Join(d, "snmpd.conf")
 	if err := os.WriteFile(file, []byte(strings.Join(conf, "\n")+"\n"), 0o600); err != nil {
 		t.Fatal(err)
@@ -91,8 +95,11 @@ func TestSnmp(t *testing.T) {
 			t.Errorf("%s is at %s, not %s", c.MAC, c.Port, want)
 		}
 	}
+	if n := f.Neighbours; len(n) != 1 || n[0] != (Neighbour{Equipment: "02:cc:00:00:00:09", Port: "port2", MAC: "02:cc:00:00:00:07", Name: "attic", FarPort: "g1", Kind: "switch"}) {
+		t.Errorf("%+v", n)
+	}
 	found, err := link.Check(t.Context(), f, needs)
-	if err != nil || len(found) != 2 {
+	if err != nil || len(found) != 1 {
 		t.Errorf("%v %+v", err, found)
 	}
 	for _, y := range found {

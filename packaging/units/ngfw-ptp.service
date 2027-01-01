@@ -1,5 +1,5 @@
 [Unit]
-Description=Precise time (PTP) of NG Firewall
+Description=Precise time (PTP) of Kuvryn Guard
 After=systemd-networkd.service chrony.service
 ConditionPathExists=/etc/ngfw/generated/ptp.json
 StartLimitIntervalSec=0

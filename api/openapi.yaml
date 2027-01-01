@@ -1,9 +1,9 @@
 openapi: 3.1.0
 info:
-  title: NG Firewall API
+  title: Kuvryn Guard API
   version: 1.0.0
   description: |
-    Every NG Firewall interface, including the web interface and the command line, uses this API.
+    Every Kuvryn Guard interface, including the web interface and the command line, uses this API.
 
     Configuration changes go into a shared draft. Commit the draft to make it the running
     configuration. A commit can require confirmation: if it is not confirmed in time, the
@@ -3842,7 +3842,7 @@ components:
         wifi: { type: string, description: Name of the Wi-Fi network }
     NetworkMap:
       type: object
-      required: [lines, networks]
+      required: [lines, networks, ports, equipment]
       properties:
         lines:
           type: array
@@ -3850,8 +3850,48 @@ components:
           items: { $ref: '#/components/schemas/MapInterface' }
         networks:
           type: array
-          description: Networks with devices
+          description: Networks with devices. One that also leads to the internet is in both lists
           items: { $ref: '#/components/schemas/MapInterface' }
+        ports:
+          type: array
+          description: The ports of the firewall that lead to these networks
+          items: { $ref: '#/components/schemas/MapPort' }
+        equipment:
+          type: array
+          description: 'Switches, access points and routers, as linked controllers and LLDP tell. Each comes after the one it is connected to'
+          items: { $ref: '#/components/schemas/MapEquipment' }
+    MapPort:
+      type: object
+      required: [port, up, lldp, interfaces]
+      properties:
+        port: { type: string }
+        up: { type: boolean }
+        lldp: { type: boolean, description: 'It tells what is connected, and asks the other end' }
+        interfaces:
+          type: array
+          description: 'Interfaces with devices that use this port, such as VLANs'
+          items: { type: string }
+    MapEquipment:
+      type: object
+      required: [id, name, kind, up, sure, devices]
+      properties:
+        id: { type: string, description: 'Its hardware address, or its name if that is not known' }
+        name: { type: string }
+        kind: { type: string, enum: [switch, access-point, gateway, other] }
+        model: { type: string }
+        address: { type: string }
+        up: { type: boolean }
+        controller: { type: string, description: The linked controller that knows it. Without one only LLDP tells about it }
+        root: { type: string, description: The port of the firewall that leads here. Missing if that is not known }
+        sure: { type: boolean, description: 'False if only its address tells which port leads here, or nothing does' }
+        above: { type: string, description: The equipment on the way to the firewall }
+        abovePort: { type: string, description: Port there }
+        port: { type: string, description: Its own port on the way to the firewall }
+        wireless: { type: boolean, description: Connected over the air to the equipment above }
+        devices:
+          type: array
+          description: Hardware addresses of the devices connected to it
+          items: { type: string }
     MapInterface:
       type: object
       required: [interface, up, networks]
@@ -5942,7 +5982,7 @@ components:
           x-cli-name: install-day
           description: Days to install on. Empty means every day
           items: { type: string, enum: [monday, tuesday, wednesday, thursday, friday, saturday, sunday] }
-        url: { type: string, description: Web address of a list of versions, or of one update file. Empty means the releases of NG Firewall }
+        url: { type: string, description: Web address of a list of versions, or of one update file. Empty means the releases of Kuvryn Guard }
     Config:
       type: object
       required: [system, interfaces, zones, addresses, services, policies, sourceNat, destinationNat, routes, dhcp, dns, ntp, users, groups, devices, signIn]
@@ -9285,20 +9325,38 @@ components:
       properties:
         connection:
           type: string
-          enum: [usb, network]
-          description: Usb for a cable to this firewall. Network for a UPS at another machine that shares it with NUT, such as a NAS. Empty means no UPS
+          enum: [usb, network, snmp]
+          description: Usb for a cable to this firewall. Snmp for a UPS with its own network card. Network for a UPS at another machine that shares it with NUT, such as a NAS. Empty means no UPS
         driver:
           type: string
           enum: [usbhid-ups, nutdrv_qx]
           default: usbhid-ups
           description: Language of the UPS on the cable. Usbhid-ups fits APC, Eaton, CyberPower and most others, nutdrv_qx many cheap ones
-        server: { type: string, x-ref: [addresses], x-object: host, description: 'Machine that shares the UPS, with optional port, such as 192.168.1.5. The port is 3493 if left out' }
+        server: { type: string, x-ref: [addresses], x-object: host, description: 'Machine that shares the UPS, or the network card of the UPS, with optional port, such as 192.168.1.5. Without a port it is 3493 for a machine and 161 for a network card' }
         name: { type: string, description: Name of the UPS at that machine. Empty means ups }
-        username: { type: string, description: User name at that machine. Often not needed }
+        username: { type: string, description: 'User name at that machine, often not needed, or the user of SNMP version 3 on the network card' }
         password:
           type: string
           format: password
-          description: Password at that machine
+          description: 'Password at that machine, or the one for authentication with SNMP version 3, at least 8 characters'
+        snmpVersion:
+          type: string
+          enum: [v1, v2c, v3]
+          default: v3
+          x-cli-name: snmp-version
+          description: Version of SNMP that the network card of the UPS speaks. Only v3 encrypts. Many older cards have v1 and no v2c
+        community: { type: string, format: password, description: 'Password of SNMP version 1 or 2c, such as public. Reading is enough' }
+        authentication:
+          type: string
+          enum: [md5, sha, sha-256, sha-384, sha-512]
+          default: sha
+          description: How SNMP version 3 signs in, as set on the network card
+        encryption:
+          type: string
+          enum: [none, des, aes, aes-192, aes-256]
+          default: aes
+          description: How SNMP version 3 encrypts, as set on the network card
+        encryptionPassword: { type: string, format: password, x-cli-name: encryption-password, description: 'Password for encryption with SNMP version 3, at least 8 characters. Empty means the same password' }
         shutdownPercent: { type: integer, minimum: 0, maximum: 95, x-cli-name: shutdown-percent, description: Shut down when the battery has this much left or less. Empty means 20 }
         shutdownMinutes: { type: integer, minimum: 0, maximum: 1440, x-cli-name: shutdown-minutes, description: Shut down when the battery lasts this long or shorter. Empty means 5 }
         onlyWarn: { type: boolean, x-cli-name: only-warn, description: Never shut down, only warn }
@@ -9685,7 +9743,7 @@ components:
         url: { type: string, description: 'Address of the webdav folder, or of the s3 service, such as https://s3.eu-central-1.amazonaws.com' }
         bucket: { type: string, description: Bucket of the s3 service }
         region: { type: string, description: Region of the s3 service. Empty means us-east-1 }
-        folder: { type: string, description: 'Folder that exists already, for sftp and ftp seen from where the user starts, for smb and nfs in the share. For s3, google-drive, onedrive and dropbox it is made. Empty means the first one, and NG Firewall for google-drive' }
+        folder: { type: string, description: 'Folder that exists already, for sftp and ftp seen from where the user starts, for smb and nfs in the share. For s3, google-drive, onedrive and dropbox it is made. Empty means the first one, and Kuvryn Guard for google-drive' }
         username: { type: string, description: 'User name, or the access key of s3. For smb in a Windows domain write DOMAIN\user' }
         password:
           type: string

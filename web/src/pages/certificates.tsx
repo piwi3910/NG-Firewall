@@ -115,7 +115,7 @@ export function Trust({ config, certificate, brief }: { config: Config; certific
   if (own && !brief) return <TrustFiles name={own} />;
   if (x && !own) return brief ? null : <p className="text-sm text-soft">{x.challenge === "self-signed" ? "It is self-signed, so each device has to accept it." : "Devices that know its authority need nothing more."}</p>;
   return (
-    <a className="az-btn az-btn--secondary" href={own ? `${base}/authorities/${encodeURIComponent(own)}/crt` : `${base}/vpn/ca`} download={own ? true : "ng-firewall-ca.pem"}>
+    <a className="az-btn az-btn--secondary" href={own ? `${base}/authorities/${encodeURIComponent(own)}/crt` : `${base}/vpn/ca`} download={own ? true : "kuvryn-guard-ca.pem"}>
       <Download size={16} aria-hidden /> Certificate
     </a>
   );

@@ -1,5 +1,5 @@
 [Unit]
-Description=Cloudflare Tunnel of NG Firewall
+Description=Cloudflare Tunnel of Kuvryn Guard
 After=ngfw-cloudflared-net.service network.target
 Requires=ngfw-cloudflared-net.service
 

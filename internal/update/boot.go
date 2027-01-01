@@ -210,7 +210,7 @@ function remember {
 `
 
 // handOver starts the copy of the system on a mirror, while that is on trial.
-const handOver = `menuentry 'NG Firewall on mirrored drives' --unrestricted --id '` + mirrorEntry + `' {
+const handOver = `menuentry 'Kuvryn Guard on mirrored drives' --unrestricted --id '` + mirrorEntry + `' {
 	insmod mdraid1x
 	search --no-floppy --fs-uuid --set=root '%s'
 	set prefix=($root)/boot/grub
@@ -240,7 +240,7 @@ func menu(l layout, running, serial string, systems []System) string {
 		if s.Failed {
 			note = " (did not work)"
 		}
-		fmt.Fprintf(&b, "menuentry 'NG Firewall %s%s' --unrestricted --id '%s' {\n\tstart_system '%s' '%s'\n}\n", s.Version, note, s.Name, s.Name, l.Systems[s.Name].FS)
+		fmt.Fprintf(&b, "menuentry 'Kuvryn Guard %s%s' --unrestricted --id '%s' {\n\tstart_system '%s' '%s'\n}\n", s.Version, note, s.Name, s.Name, l.Systems[s.Name].FS)
 	}
 	if l.Next != "" {
 		fmt.Fprintf(&b, handOver, l.Next)

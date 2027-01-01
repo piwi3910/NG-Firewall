@@ -92,7 +92,7 @@ line. The firewall looks when it starts and again all the time, so a modem or UP
 | Left out | Unless there is |
 | --- | --- |
 | Interfaces of the type Mobile | A 4G or 5G modem |
-| A UPS on a USB cable | A UPS that the program NUT knows. One that another machine shares needs nothing |
+| A UPS on a USB cable | A UPS that the program NUT knows. One on the network, or that another machine shares, needs nothing |
 | PTP with time stamps in hardware. Without, [PTP](time.md#precise-time-with-ptp) uses software | A network card with a clock |
 | GPS receiver, pulse and hardware clock as time sources | A serial port or USB receiver, a PPS device, a PTP clock |
 | The page Drives | A second drive |

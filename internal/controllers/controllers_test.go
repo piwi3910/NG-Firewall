@@ -239,6 +239,7 @@ func TestMikrotik(t *testing.T) {
 
 func TestFollow(t *testing.T) {
 	r := newRouter()
+	r.lists["/ip/neighbor"] = []row{{"interface": "ether3,bridge", "mac-address": "02:AA:00:00:00:07", "identity": "closet", "interface-name": "g1", "system-caps-enabled": "bridge,router", "board": "CSS"}}
 	x := at(t, r, api.Controller{Type: "mikrotik", Username: model.Ptr("fw"), Password: model.Ptr("secret")})
 	path := filepath.Join(t.TempDir(), "blocked")
 	c := model.Config{Controllers: &[]api.Controller{x}, Interfaces: []api.Interface{{Name: "iot", Type: api.InterfaceTypeVlan, VlanId: model.Ptr(30), Controllers: &[]string{"c"}}, {Name: "other", Type: api.InterfaceTypeVlan, VlanId: model.Ptr(40)}}}
@@ -254,6 +255,9 @@ func TestFollow(t *testing.T) {
 	m.round(t.Context())
 	if len(r.lists["/interface/bridge/vlan"]) != 1 || len(r.lists["/interface/bridge/filter"]) != 0 {
 		t.Fatal("something was written before the commit was confirmed")
+	}
+	if n := m.All()[0].Neighbours; len(n) != 1 || n[0] != (Neighbour{Equipment: "02:aa:00:00:00:01", Port: "ether3", MAC: "02:aa:00:00:00:07", Name: "closet", FarPort: "g1", Model: "CSS", Kind: "switch"}) {
+		t.Errorf("%+v", n)
 	}
 	s := m.Status(c)[0]
 	if s.State != "connected" || s.Devices != 2 || model.Str(s.Version) != "7.22" || len(s.Equipment) != 1 || !model.Bool(s.Equipment[0].Ports[0].Uplink) || model.Bool(s.Equipment[0].Ports[1].Uplink) {
@@ -503,6 +507,10 @@ func TestUnifiKeyEverywhere(t *testing.T) {
 			for k, v := range in {
 				nets[0][k] = v
 			}
+		case p == "/stat/device":
+			out = json.RawMessage(`[{"mac":"02:cc:00:00:00:01","type":"usw","state":1,"uplink":{"type":"wire","uplink_mac":"02:cc:00:00:00:09","uplink_remote_port":3,"port_idx":1},
+				"lldp_table":[{"chassis_id":"02:CC:00:00:00:05","chassis_id_subtype":"mac","is_wired":true,"local_port_idx":7,"local_port_name":"Port 7","port_id":"g1"}]},
+				{"mac":"02:cc:00:00:00:02","type":"uap","state":1,"uplink":{"type":"wireless","uplink_mac":"02:cc:00:00:00:01"}}]`)
 		case p == "/get/setting":
 			out = []any{settings["ntp"], settings["locale"]}
 		case strings.HasPrefix(p, "/set/setting/"):
@@ -515,7 +523,15 @@ func TestUnifiKeyEverywhere(t *testing.T) {
 	same(t, "left", after, nil)
 	m := New(filepath.Join(t.TempDir(), "blocked"))
 	calls = nil
-	err := m.With(t.Context(), x, needs, func(ctx context.Context, l Link, f Facts) error { return l.Block(ctx, "02:bb:00:00:00:77", true) })
+	err := m.With(t.Context(), x, needs, func(ctx context.Context, l Link, f Facts) error {
+		if e := f.Equipment; len(e) != 2 || e[0].Port != "1" || e[0].AbovePort != "3" || e[0].Wireless || !e[1].Wireless || e[1].Above != "02:cc:00:00:00:01" {
+			t.Errorf("%+v", e)
+		}
+		if n := f.Neighbours; len(n) != 1 || n[0] != (Neighbour{Equipment: "02:cc:00:00:00:01", Port: "7", MAC: "02:cc:00:00:00:05", FarPort: "g1"}) {
+			t.Errorf("%+v", n)
+		}
+		return l.Block(ctx, "02:bb:00:00:00:77", true)
+	})
 	if err != nil {
 		t.Error(err)
 	}

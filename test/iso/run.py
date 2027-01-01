@@ -290,7 +290,7 @@ def modules(con, token):
         raise
     code, out = con.run("systemctl is-active ngfw-decrypt && ip rule | grep 'lookup 5310' && ip -6 rule | grep 'lookup 5310'")
     assert code == 0, out
-    assert api("GET", "/decryption/authority")["name"].startswith("NG Firewall"), "the certificate needs a sign-in"
+    assert api("GET", "/decryption/authority")["name"].startswith(("Kuvryn Guard", "NG Firewall")), "the certificate needs a sign-in"
     assert pings("192.168.50.10"), "decryption stops other traffic"
 
     # The engine alone goes on filtering. Without it, names still work.

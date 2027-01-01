@@ -2,6 +2,7 @@ package render
 
 import (
 	"slices"
+	"strings"
 	"testing"
 
 	"github.com/piwi3910/NG-Firewall/internal/api"
@@ -20,7 +21,7 @@ func units(r Rendered) []string {
 func TestBackup(t *testing.T) {
 	c := home()
 	before := Render(c, objects.Contents{})
-	for _, u := range []string{"ModemManager.service", "ngfw-ups.service", "ngfw-ups-driver.service"} {
+	for _, u := range []string{"ModemManager.service", "ngfw-ups.service", "ngfw-ups-driver.service", "ngfw-ups-snmp.service"} {
 		if slices.Contains(units(before), u) {
 			t.Errorf("%s runs without a need", u)
 		}
@@ -42,5 +43,34 @@ func TestBackup(t *testing.T) {
 	c.Ups = &api.Ups{Connection: model.Ptr(api.UpsConnectionNetwork), Server: model.Ptr("nas")}
 	if slices.Contains(units(Render(c, objects.Contents{})), "ngfw-ups.service") {
 		t.Error("ngfw-ups runs without a cable")
+	}
+}
+
+func TestUpsOnTheNetwork(t *testing.T) {
+	c := home()
+	c.Ups = &api.Ups{Connection: model.Ptr(api.UpsConnectionSnmp), Server: model.Ptr("192.168.1.6"), Username: model.Ptr("fw"), Password: model.Ptr("long-enough")}
+	r := Render(c, objects.Contents{})
+	if u := units(r); !slices.Contains(u, "ngfw-ups.service") || !slices.Contains(u, "ngfw-ups-snmp.service") || slices.Contains(u, "ngfw-ups-driver.service") {
+		t.Error("wrong services:", u)
+	}
+	f := r.Files[GeneratedDir+"/ups.conf"]
+	if f.Mode != 0o640 || f.Group != "nut" {
+		t.Errorf("who can read the passwords: %o %q", f.Mode, f.Group)
+	}
+	contains(t, f.Content, `driver = "snmp-ups"`, `port = "192.168.1.6:161"`, `snmp_version = "v3"`, `secLevel = "authPriv"`, `secName = "fw"`, `authProtocol = "SHA"`, `authPassword = "long-enough"`, `privProtocol = "AES"`, `privPassword = "long-enough"`)
+
+	c.Ups.Server = model.Ptr("[2001:db8::6]:1161")
+	c.Ups.Authentication, c.Ups.Encryption = model.Ptr(api.UpsAuthenticationSha256), model.Ptr(api.UpsEncryptionNone)
+	s := Render(c, objects.Contents{}).Files[GeneratedDir+"/ups.conf"].Content
+	contains(t, s, `port = "udp6:[2001:db8::6]:1161"`, `authProtocol = "SHA256"`, `secLevel = "authNoPriv"`)
+	if strings.Contains(s, "priv") {
+		t.Error("encrypts without a wish:", s)
+	}
+
+	c.Ups = &api.Ups{Connection: model.Ptr(api.UpsConnectionSnmp), Server: model.Ptr("ups.lan"), SnmpVersion: model.Ptr(api.UpsSnmpVersionV1), Community: model.Ptr("public")}
+	s = Render(c, objects.Contents{}).Files[GeneratedDir+"/ups.conf"].Content
+	contains(t, s, `snmp_version = "v1"`, `community = "public"`)
+	if strings.Contains(s, "sec") {
+		t.Error("a user of version 3 with version 1:", s)
 	}
 }

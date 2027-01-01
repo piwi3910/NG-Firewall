@@ -65,7 +65,7 @@ func openOpenwrt(ctx context.Context, call *caller, c api.Controller) (Link, err
 		if err := o.call(ctx, "session", "access", map[string]any{"scope": "ubus", "object": x[0], "function": x[1]}, &may); err != nil && !ubusRefused(err, 6) {
 			return nil, err
 		} else if !may.Access {
-			return nil, errors.New("this user may not use the API of the device. Put the file ng-firewall.json from the documentation of this firewall there first")
+			return nil, errors.New("this user may not use the API of the device. Put the file kuvryn-guard.json from the documentation of this firewall there first")
 		}
 	}
 	return o, nil

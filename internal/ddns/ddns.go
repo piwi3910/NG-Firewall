@@ -26,7 +26,7 @@ import (
 )
 
 const (
-	userAgent = "NG-Firewall/1.0"
+	userAgent = "Kuvryn-Guard/1.0"
 	// Services block clients that repeat a failing update too often.
 	firstRetry = time.Minute
 	lastRetry  = 2 * time.Hour

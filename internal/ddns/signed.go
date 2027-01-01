@@ -247,7 +247,7 @@ func transip(c *caller, x change) error {
 			return errors.New("the private key of the DNS account is not an RSA key")
 		}
 		body, err := json.Marshal(map[string]any{"login": c.settings["transip-account-name"], "nonce": rand.Text(), "read_only": false,
-			"expiration_time": "30 minutes", "label": "NG-Firewall " + rand.Text()[:8], "global_key": true})
+			"expiration_time": "30 minutes", "label": "Kuvryn-Guard " + rand.Text()[:8], "global_key": true})
 		if err != nil {
 			return err
 		}

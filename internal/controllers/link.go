@@ -21,6 +21,8 @@ type Equipment struct {
 	Kind                               api.ControllerEquipmentKind
 	Up                                 bool
 	Above, AbovePort                   string // what it is connected to
+	Port                               string // its own port there
+	Wireless                           bool   // connected to that over the air
 	Ports                              []Port
 }
 
@@ -37,6 +39,15 @@ type Client struct {
 	MAC, Name, Address    string
 	Equipment, Port, Wifi string // the hardware address, the port there and the name of the network
 	Blocked               bool
+}
+
+// Neighbour is what equipment sees at the other end of a port, as LLDP and
+// similar protocols tell.
+type Neighbour struct {
+	Equipment, Port    string // the hardware address, and the port there
+	MAC, Name, FarPort string // of the other end
+	Model              string
+	Kind               api.ControllerEquipmentKind // empty if it is not known
 }
 
 // Network is a network that the equipment knows. VLAN 0 has no number.
@@ -57,6 +68,7 @@ type Facts struct {
 	Product, Version string
 	Equipment        []Equipment
 	Clients          []Client
+	Neighbours       []Neighbour
 	Networks         []Network
 	Wifi             []Wifi
 	// Carried has lists of VLANs, such as 1,10-20 or all, that ports let

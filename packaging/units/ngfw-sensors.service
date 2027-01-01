@@ -1,5 +1,5 @@
 [Unit]
-Description=NG Firewall drivers for the fans and temperatures of the mainboard
+Description=Kuvryn Guard drivers for the fans and temperatures of the mainboard
 ConditionVirtualization=no
 ConditionArchitecture=x86-64
 

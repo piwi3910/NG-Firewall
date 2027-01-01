@@ -170,7 +170,7 @@ const menu: { to: string; label: string; icon: LucideIcon; page: ReactNode; grou
   { to: "/history", label: "History", icon: Clock, page: <History />, words: "versions undo rollback compare configuration backup restore" },
   { to: "/time", label: "Time", icon: Clock4, page: <Time />, share: true, of: ["ntp", "timeSources", "ptpServers", "timeKeys"], words: "ntp ptp ieee 1588 precision time protocol grandmaster hardware timestamp time server clock gps gnss pps nts chrony stratum" },
   { to: "/drives", label: "Drives", icon: HardDrive, page: <Drives />, needs: "mirror", words: "raid mirror disk ssd storage" },
-  { to: "/ups", label: "UPS", icon: BatteryCharging, page: <Ups />, words: "battery backup uninterruptible power supply nut" },
+  { to: "/ups", label: "UPS", icon: BatteryCharging, page: <Ups />, words: "battery backup uninterruptible power supply nut snmp network card apc eaton" },
   { to: "/assistant", label: "Assistant", icon: Sparkles, page: <AssistantSettings />, manage: true, share: true, of: ["assistant"], words: "ai chat help llm model api key openai compatible chatgpt claude ollama endpoint" },
 ];
 
@@ -274,7 +274,7 @@ function Shell({ user }: { user: string }) {
   const [typing, setTyping] = useState(false);
   const [finding, setFinding] = useState(false);
   const openFind = useCallback(() => setFinding(true), []);
-  const name = scope.kind === "own" ? (status.data?.hostname ?? "NG Firewall") : scope.name;
+  const name = scope.kind === "own" ? (status.data?.hostname ?? "Kuvryn Guard") : scope.name;
   const desk = useDesk();
   const go = useNavigate();
   const trail = useTrail();

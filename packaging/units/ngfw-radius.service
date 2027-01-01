@@ -1,5 +1,5 @@
 [Unit]
-Description=RADIUS server of NG Firewall
+Description=RADIUS server of Kuvryn Guard
 After=systemd-networkd.service ngfwd.service
 ConditionPathExists=/etc/ngfw/generated/radius.conf
 StartLimitIntervalSec=0

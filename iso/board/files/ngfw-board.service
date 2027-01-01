@@ -1,5 +1,5 @@
 [Unit]
-Description=NG Firewall preparation of the board
+Description=Kuvryn Guard preparation of the board
 After=local-fs.target
 Before=ngfwd.service ssh.service
 RequiresMountsFor=/boot/efi

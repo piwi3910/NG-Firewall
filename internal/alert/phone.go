@@ -107,7 +107,7 @@ func request(ctx context.Context, service, method, to, token string, v, out any)
 }
 
 func do(r *http.Request, service string, out any) error {
-	r.Header.Set("User-Agent", "NG-Firewall")
+	r.Header.Set("User-Agent", "Kuvryn-Guard")
 	resp, err := http.DefaultClient.Do(r)
 	if err != nil {
 		var ue *url.Error

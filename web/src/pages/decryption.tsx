@@ -359,7 +359,7 @@ const systems: { name: string; file: "crt" | "pem" | "mobileconfig"; steps: stri
     file: "pem",
     is: /Linux|CrOS/,
     steps: [
-      "Debian and Ubuntu: save the file as /usr/local/share/ca-certificates/ng-firewall.crt and run update-ca-certificates as root.",
+      "Debian and Ubuntu: save the file as /usr/local/share/ca-certificates/kuvryn-guard.crt and run update-ca-certificates as root.",
       "Fedora: save it in /etc/pki/ca-trust/source/anchors and run update-ca-trust as root.",
       "Chrome has a list of its own: open chrome://certificate-manager and import it there.",
     ],

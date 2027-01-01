@@ -1,4 +1,4 @@
-// Package cli is the command line of NG Firewall.
+// Package cli is the command line of Kuvryn Guard.
 package cli
 
 import (
@@ -416,6 +416,13 @@ func (c *CLI) show(ctx context.Context, ws []string) error {
 				fmt.Fprintf(w, "%s\t%s\t%s\t%s\t%s\n", n.Interface, model.Str(n.System), port, strings.Join(model.List(n.Kinds), ", "), model.Str(n.Address))
 			}
 		})
+	case "map":
+		var m api.NetworkMap
+		r, err := c.Client.GetNetworkMap(ctx)
+		if err := read(r, err, &m); err != nil {
+			return err
+		}
+		c.table(func(w io.Writer) { networkTree(w, m) })
 	case "mobile":
 		var s []api.MobileStatus
 		r, err := c.Client.GetMobileStatus(ctx)

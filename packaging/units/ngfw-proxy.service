@@ -1,5 +1,5 @@
 [Unit]
-Description=Reverse proxy and load balancer of NG Firewall
+Description=Reverse proxy and load balancer of Kuvryn Guard
 After=systemd-networkd.service
 ConditionPathExists=/etc/ngfw/generated/haproxy.cfg
 StartLimitIntervalSec=0

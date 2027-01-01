@@ -31,5 +31,5 @@ rm -rf "$work/packages/partial" "$work/packages/lock"
 (cd "$work/packages" && apt-ftparchive packages . >Packages)
 build/ngfw-update pack -key build/update.key -version "$version" -arch "$arch" -notes "$notes" \
 	-install "ngfw,ngfw-platform,ngfw-ips,ngfw-antivirus,ngfw-dns-filter,ngfw-ai-gateway,linux-image-$arch" \
-	"$work/packages" "build/ng-firewall-$version-$arch.update"
-ls -l "build/ng-firewall-$version-$arch.update"
+	"$work/packages" "build/kuvryn-guard-$version-$arch.update"
+ls -l "build/kuvryn-guard-$version-$arch.update"
