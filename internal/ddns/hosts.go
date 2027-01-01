@@ -57,7 +57,7 @@ func (u *Updater) viaHost(ctx context.Context, s services.Service, d api.Dynamic
 			}
 		}
 		if err != nil {
-			return errors.New(hide(s.Name+": "+err.Error(), l.password))
+			return fmt.Errorf("%s: %w", s.Name, err)
 		}
 	}
 	return nil
@@ -167,7 +167,7 @@ func (c *caller) do(method, to string, in, out any) error {
 func reason(b []byte) string {
 	var v any
 	if json.Unmarshal(b, &v) != nil {
-		return short(b)
+		return line(b)
 	}
 	var find func(v any) string
 	find = func(v any) string {
@@ -188,9 +188,9 @@ func reason(b []byte) string {
 		return ""
 	}
 	if s := find(v); s != "" {
-		return short([]byte(s))
+		return line([]byte(s))
 	}
-	return short(b)
+	return line(b)
 }
 
 // text is a string or number in JSON.

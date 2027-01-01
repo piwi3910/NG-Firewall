@@ -206,7 +206,8 @@ func (u *Updater) update(ctx context.Context, d api.DynamicDns, accounts []api.D
 	}
 	if err != nil {
 		if r.failure != err.Error() {
-			slog.Warn("dynamic DNS update failed", "name", d.Hostname, "error", err)
+			// The status tells why. It can have words of the service, which stay out of the log.
+			slog.Warn("dynamic DNS update failed, its status tells why", "name", d.Hostname)
 		}
 		r.failure = err.Error()
 		r.wait = min(max(r.wait*2, firstRetry), lastRetry)
@@ -259,13 +260,18 @@ func (u *Updater) publish(ctx context.Context, d api.DynamicDns, accounts []api.
 	if err != nil {
 		return err
 	}
-	if s.Code == services.URL {
-		return u.viaURL(ctx, d, ips)
+	switch {
+	case s.Code == services.URL:
+		err = u.viaURL(ctx, d, ips)
+	case s.Update != "":
+		err = u.viaAddress(ctx, s, d, l, ips)
+	default:
+		err = u.viaHost(ctx, s, d, l, ips)
 	}
-	if s.Update != "" {
-		return u.viaAddress(ctx, s, d, l, ips)
+	if err != nil {
+		return errors.New(cut(hide(err.Error(), l.secrets)))
 	}
-	return u.viaHost(ctx, s, d, l, ips)
+	return nil
 }
 
 // send makes a request. Errors never show its address, which can hold a
@@ -285,10 +291,15 @@ func (u *Updater) send(r *http.Request) (int, []byte, error) {
 	return resp.StatusCode, b, err
 }
 
-func short(b []byte) string {
-	s := strings.Join(strings.Fields(strings.ToValidUTF8(string(b), "")), " ")
-	if len(s) > 200 {
-		s = s[:200]
+// line returns an answer as one line.
+func line(b []byte) string {
+	return strings.Join(strings.Fields(strings.ToValidUTF8(string(b), "")), " ")
+}
+
+// cut shortens an error. It comes after hide, as half a password would stay.
+func cut(s string) string {
+	if len(s) > 250 {
+		s = strings.ToValidUTF8(s[:250], "")
 	}
 	return s
 }
@@ -315,8 +326,8 @@ func (u *Updater) viaURL(ctx context.Context, d api.DynamicDns, ips []netip.Addr
 		return err
 	}
 	// DuckDNS answers KO with the code for success.
-	if code/100 != 2 || short(b) == "KO" {
-		return fmt.Errorf("the service answered %d %s", code, short(b))
+	if code/100 != 2 || line(b) == "KO" {
+		return fmt.Errorf("the service answered %d %s", code, line(b))
 	}
 	return nil
 }

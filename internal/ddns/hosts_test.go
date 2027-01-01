@@ -9,6 +9,7 @@ import (
 	"encoding/pem"
 	"fmt"
 	"io"
+	"log/slog"
 	"net"
 	"net/http"
 	"net/http/httptest"
@@ -196,8 +197,8 @@ func TestVerdict(t *testing.T) {
 			t.Errorf("%s %d %q: %v", x.service, x.code, x.answer, err)
 		}
 	}
-	if err := verdict(services.Service{}, map[string]string{"password": "s&cret"}, 400, []byte("bad token s&cret or s%26cret")); strings.Contains(err.Error(), "cret") {
-		t.Errorf("the error shows the password: %v", err)
+	if s := hide("bad token s&cret or s%26cret", []string{"", "s&cret"}); strings.Contains(s, "cret") {
+		t.Errorf("the error shows the password: %s", s)
 	}
 }
 
@@ -261,5 +262,34 @@ func TestOwnServer(t *testing.T) {
 	d.Password = model.Ptr("b3RoZXI=")
 	if err := u.publish(context.Background(), d, nil, ips); err == nil {
 		t.Error("a wrong key works")
+	}
+}
+
+// A service can repeat a password in its answer. Neither the status nor the log may show it.
+func TestHiddenPassword(t *testing.T) {
+	var log strings.Builder
+	old := slog.Default()
+	slog.SetDefault(slog.New(slog.NewTextHandler(&log, nil)))
+	defer slog.SetDefault(old)
+	for _, d := range []api.DynamicDns{
+		{Provider: "duckdns", Hostname: "home.duckdns.org"},
+		{Provider: "digitalocean", Hostname: "home.example.com"},
+		{Provider: "url", Hostname: "home.example.com", Url: model.Ptr("https://dns.example/?key={password}")},
+	} {
+		// Near the end of what is shown, so that half of it must not stay either.
+		s := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+			w.WriteHeader(http.StatusInternalServerError)
+			fmt.Fprint(w, strings.Repeat("x", 205), " secret+word is wrong")
+		}))
+		u := updater(t, "203.0.113.9")
+		u.client = to(s)
+		d.Interface, d.Password = "dsl", model.Ptr("secret+word")
+		u.due(d, nil)
+		u.update(context.Background(), d, nil)
+		s.Close()
+		e := u.Status(model.Config{DynamicDns: &[]api.DynamicDns{d}})[0].Error
+		if e == nil || strings.Contains(*e+log.String(), "secr") {
+			t.Errorf("%s: %v %s", d.Provider, *e, log.String())
+		}
 	}
 }

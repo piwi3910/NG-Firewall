@@ -22,11 +22,13 @@ import (
 type login struct {
 	username, password, record, server, address, algorithm string
 	settings                                               map[string]string // of a DNS account
+	secrets                                                []string          // what no error may show
 }
 
 // signIn returns the login of d, from its DNS account if it uses one.
 func signIn(s services.Service, d api.DynamicDns, accounts []api.DnsAccount) (login, error) {
 	l := login{username: model.Str(d.Username), password: model.Str(d.Password), record: model.Str(d.Record), server: model.Str(d.Server), address: model.Str(d.Url)}
+	l.secrets = []string{l.password}
 	n := model.Str(d.Account)
 	if n == "" {
 		return l, nil
@@ -38,11 +40,13 @@ func signIn(s services.Service, d api.DynamicDns, accounts []api.DnsAccount) (lo
 	l.settings = map[string]string{}
 	for _, x := range model.Items(a.Settings) {
 		l.settings[x.Name] = strings.TrimSpace(cmp.Or(model.Str(x.Value), model.Str(x.Secret)))
+		l.secrets = append(l.secrets, strings.TrimSpace(model.Str(x.Secret)))
 	}
 	l.password = strings.TrimSpace(model.Str(a.Token))
 	if s.AccountPassword != "" {
 		l.password = l.settings[s.AccountPassword]
 	}
+	l.secrets = append(l.secrets, l.password)
 	l.username, l.address = l.settings[s.AccountUsername], l.settings[s.AccountAddress]
 	if s.Account == "rfc2136" {
 		l.username, l.server = model.Str(a.KeyName), model.Str(a.Server)
@@ -175,7 +179,7 @@ func (u *Updater) viaAddress(ctx context.Context, s services.Service, d api.Dyna
 
 // verdict tells from an answer whether the update worked.
 func verdict(s services.Service, values map[string]string, code int, b []byte) error {
-	text := short(b)
+	text := line(b)
 	low := strings.ToLower(text)
 	word, _, _ := strings.Cut(low, " ")
 	switch word = strings.TrimRight(word, ".,:"); word {
@@ -212,13 +216,15 @@ func verdict(s services.Service, values map[string]string, code int, b []byte) e
 			}
 		}
 	}
-	return fmt.Errorf("the service answered %d %s", code, hide(text, values["password"]))
+	return fmt.Errorf("the service answered %d %s", code, text)
 }
 
-// hide leaves a password out of an answer that repeats it.
-func hide(s, password string) string {
-	if password == "" {
-		return s
+// hide leaves secrets out of an answer that repeats them.
+func hide(s string, secrets []string) string {
+	for _, x := range secrets {
+		if x != "" {
+			s = strings.NewReplacer(x, "…", url.QueryEscape(x), "…").Replace(s)
+		}
 	}
-	return strings.NewReplacer(password, "…", url.QueryEscape(password), "…").Replace(s)
+	return s
 }
