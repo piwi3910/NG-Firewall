@@ -126,7 +126,13 @@ function Word({ wants, networks, bound, net, value, unchanged, config, name, mac
     const own = users.find((u) => u.kind === "interface" || u.kind === "gateway");
     return own ? note("This is the address of the firewall", true) : null;
   }
-  if (!users.length) return wants.free && !unchanged ? <InUse address={value} iface={around.interface} mac={mac} /> : null;
+  if (!users.length)
+    return wants.free && !unchanged ? (
+      <>
+        {around.learned && note("Another router gives out the addresses here. Choose one outside its DHCP range, or reserve it there")}
+        <InUse address={value} iface={around.interface} mac={mac} />
+      </>
+    ) : null;
   const words = [...new Set(users.map(useWords))].join(", ");
   if (!wants.free) return note(words);
   return unchanged ? null : note(`In use: ${words}`, true);
