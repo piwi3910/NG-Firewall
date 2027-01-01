@@ -116,7 +116,7 @@ const tunnelFields: Field[] = [
     none: "UDP",
     options: () => [{ value: "tcp", label: "TCP" }],
     help: "TCP is slower, but gets through networks that only let a few ports through",
-    show: (i) => is("ovpnServer", "ovpnClient")(i) && !i.fresh,
+    show: (i) => is("ovpnServer")(i) || (is("ovpnClient")(i) && !i.fresh),
     more: true,
   },
   { key: "port", label: "Port", type: "number", placeholder: "1194", help: "With TCP, not 22, 53, 80 or 443, which the firewall uses itself", show: is("ovpnServer"), more: true },
@@ -145,7 +145,7 @@ const tunnelFields: Field[] = [
     help: "Keeps traffic that somebody records today unreadable later",
     show: is("site", "users"),
   },
-  { key: "mtu", label: "MTU", type: "number", placeholder: "Automatic", show: (i) => !i.fresh, more: true },
+  { key: "mtu", label: "MTU", type: "number", placeholder: "Automatic", show: (i) => !is("ovpnClient")(i) || !i.fresh, more: true },
 ];
 
 const openvpnFile: Field = { key: "file", label: "File of the server", type: "file", placeholder: "client\nremote vpn.example.com 1194\n…", help: "The .ovpn file. Programs that it wants to run never run here" };
@@ -211,7 +211,7 @@ function store(c: Config, item: Item, before?: string) {
   const next = { ...others, ...own, ...(hidden("addresses") ? {} : { addresses }), mode, type: kind === "wireguard" ? kind : String(kind).startsWith("ovpn") ? "openvpn" : "ipsec" } as Interface;
   if (kind === "wireguard") next.wireguard = { ...settings, peers: old?.wireguard?.peers };
   else if (kind === "ovpnServer") next.openvpn = { ...settings, clients: old?.openvpn?.clients };
-  else if (kind === "ovpnClient") next.openvpn = { ...settings, role: "client" };
+  else if (kind === "ovpnClient") next.openvpn = { ...Object.fromEntries(Object.entries(old?.openvpn ?? {}).filter(([k]) => hidden(k))), ...settings, role: "client" };
   else next.ipsec = { ...settings, role: kind as "site" | "users", clients: kind === "users" ? old?.ipsec?.clients : undefined };
   if (old) c.interfaces[c.interfaces.indexOf(old)] = next;
   else c.interfaces.push(next);
@@ -421,7 +421,7 @@ export function Vpn({ side }: { side: Side }) {
         />
       )}
       {notes && (
-        <Dialog title={`${notes.name} is ready to commit`} onClose={() => setNotes(undefined)}>
+        <Dialog title={`What the firewall read for ${notes.name}`} onClose={() => setNotes(undefined)}>
           <div className="space-y-4">
             {notes.login && <Notice tone="warn">The server asks for a user name and a password. Edit the tunnel to enter them.</Notice>}
             {notes.notes.length > 0 && (
