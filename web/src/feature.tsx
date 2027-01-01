@@ -91,7 +91,7 @@ export const turn = (c: Config, part: "ips" | "antivirus" | "dnsFilter" | "threa
 type Policy = Config["policies"][number];
 
 /** Policies whose traffic goes through the firewall, so that a feature can look at it. */
-export const passing = (c: Config) => c.policies.filter((p) => p.action === "allow" && p.to !== "firewall" && !p.sendTo?.pool);
+export const passing = (c: Config) => c.policies.filter((p) => p.action === "allow" && p.to !== "firewall" && !p.sendTo?.pool && !p.sendTo?.reverseProxy);
 
 /** The policies that a feature can apply to, each with its own choice. */
 export function PolicyModes<T extends string>({ title, about, value, modes, onChange }: {
