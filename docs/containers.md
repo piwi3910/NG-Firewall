@@ -181,7 +181,7 @@ or a virtual machine.
 of the firewall, with a certificate if you choose one. This is separate from where devices find the app:
 only the web page is published, and its other ports are not.
 
-- It adds a server pool and a policy for each zone, which you can change like any other: more servers to
+- It adds a load balancer and a policy for each zone, which you can change like any other: more servers to
   balance the load, a sign-in, or the web application firewall.
 - **For zones inside**, the proxy answers at one more address in the network for apps, and the DNS of the firewall leads the
   name there. The other addresses of the firewall keep showing its own web interface.

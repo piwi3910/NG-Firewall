@@ -11,7 +11,7 @@ inside. IPv4 and IPv6 then work side by side, under the same policies.
        to **Part of the provider's prefix** and choose that connection.
     2. **Policies and objects › Address objects**: an object of the type **Interface** stands for a device whose network changes.
     3. **Policies and objects › Policies**: allow what outsiders may reach.
-    4. **Policies and objects › Policies**, view **Address translation**, part **IPv4 internet for devices with only IPv6**: for devices without IPv4.
+    4. **Policies and objects › Policies**, view **NAT**, part **IPv4 internet for devices with only IPv6**: for devices without IPv4.
 
     ![The inside takes its IPv6 network from the provider](images/gui/ipv6/interfaces=lan.png)
 
@@ -69,7 +69,7 @@ A configuration from before this setting has no `ipv6-mode`. It works as it did:
 - **Devices choose their own address** unless `ipv6` of the DHCP server is
   `assigned` or `both`. Android cannot use assigned addresses.
 - **NAT** is not needed for IPv6. For a line without a prefix, `sender ipv6` in
-  the [standard](policies.md#the-sender-that-others-see) to that zone shares the address of the firewall. A
+  the [standard](policies.md#source-nat) to that zone shares the address of the firewall. A
   [network translation](policies.md#swap-whole-networks) swaps a whole network one to one. Policies also send
   ports to servers with IPv6.
 - **NAT64 and DNS64** let devices without IPv4 reach IPv4 servers. Policies about

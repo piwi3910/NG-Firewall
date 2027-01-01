@@ -5,7 +5,7 @@ import { CollectionPage, type Column, Words } from "../collection";
 import type { Field, Item } from "../form";
 import { bytes, Tag } from "../ui";
 import { names } from "./collections";
-import { openAt } from "../policy";
+import { openAt, sentTo } from "../policy";
 import { live as onFirewall } from "../scope";
 
 export const nameField: Field = { key: "name", label: "Name", placeholder: "Letters, digits, - and _" };
@@ -21,8 +21,9 @@ export const nameColumn: Column = {
 };
 export const is = (key: string, ...values: string[]) => (i: Item) => values.includes(String(i[key]));
 
-/** Which policies send traffic to a pool, also those in rule sets. */
+/** Which policies and reverse proxies send traffic to a pool, also policies in rule sets. */
 const usersOf = (c: Config, pool: unknown) => [
+  ...(c.reverseProxies ?? []).filter((r) => r.pool === pool).map((r) => ({ name: r.name, to: openAt("/reverse-proxy", "reverseProxies", r.name) })),
   ...c.policies.filter((p) => p.sendTo?.pool === pool).map((p) => ({ name: p.name, to: openAt("/policies", "policies", p.name) })),
   ...(c.ruleSets ?? []).flatMap((s) => s.policies.filter((p) => p.sendTo?.pool === pool).map((p) => ({ name: `${s.name}: ${p.name}`, to: openAt("/rule-sets", "ruleSets", s.name) }))),
 ];
@@ -32,17 +33,17 @@ export function ServerPools() {
   return (
     <CollectionPage
       name="serverPools"
-      noun="server pool"
+      noun="load balancer"
       title="Load balancer"
-      about="Pools of servers inside that share the work. A policy sends traffic to a pool, also as a reverse proxy, and the firewall checks which servers work."
-      empty="No server pools yet. Add one here, or while you add a policy."
+      about="Each shares the work among servers inside, also called a server pool, and checks which of them work. A policy or the reverse proxy sends traffic to it."
+      empty="No load balancers yet. Add one here, or while you add a policy."
       fresh={() => ({ name: "", servers: [{ name: "server1", address: "", port: 80 }] })}
       columns={[
         nameColumn,
         {
           head: "Servers",
           cell: (i, c) => {
-            const uses = c.policies.filter((p) => p.sendTo?.pool === i.name).map((p) => p.name);
+            const uses = c.policies.filter((p) => sentTo(c, p)?.pool === i.name).map((p) => p.name);
             // An address object stands for several servers, so show what runs.
             const now = live.data?.find((x) => uses.includes(x.name))?.servers;
             if (now?.length)
@@ -80,7 +81,7 @@ export function ServerPools() {
         {
           head: "Traffic", live: true,
           cell: (i, c) => {
-            const uses = c.policies.filter((p) => p.sendTo?.pool === i.name).map((p) => p.name);
+            const uses = c.policies.filter((p) => sentTo(c, p)?.pool === i.name).map((p) => p.name);
             const now = (live.data ?? []).filter((x) => uses.includes(x.name));
             if (!now.length) return <span className="text-soft">—</span>;
             return (

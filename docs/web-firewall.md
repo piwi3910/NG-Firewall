@@ -2,13 +2,17 @@
 
 <!-- pictures: set acme email me@example.com accept-terms; set certificate shop domain shop.example.com challenge http zone outside; set server-pool shop server web1 address 192.168.1.10 port 8080; set policy shop from outside service https action allow send-to pool shop mode https certificate shop host-name shop.example.com -->
 
-Websites that a policy sends to a [server pool](published-services.md) can be protected against attacks in the
+Websites that a policy sends to a [load balancer](published-services.md) can be protected against attacks in the
 requests themselves, such as SQL injection, scripts, reading files and known holes like
 Log4Shell. It is a part of that policy, needs no module, and works for `https` and `http`:
 
 === "Web interface"
 
-    **Protection › Web firewall**: choose **Detect only** for the website. The page **Reverse proxy** next to it has the same choice for each website, and so has its policy.
+    **Policies and objects › Policies**: open the policy of the website, and add **Web firewall (WAF)**. It starts with **Detect only**. In a policy without a reverse proxy, this adds the reverse proxy too.
+
+    ![The policy of a website with its web firewall](images/gui/web-firewall/policies=shop.png)
+
+    The page **Policies and objects › WAF profiles** has the same choice for all websites together:
 
     ![Each website has its own choice](images/gui/web-firewall/web-firewall~look-for-attacks.png)
 
@@ -26,9 +30,9 @@ for each normal request that shows up, then change to `block`:
 
 === "Web interface"
 
-    **Protection › Web firewall** lists suspicious requests. **Allow** makes an exception from one. Then choose **Detect and block** for the website.
+    **Policies and objects › WAF profiles** lists suspicious requests. **Allow** makes an exception from one. Then choose **Detect and block** for the website.
 
-    ![The page Web firewall](images/gui/web-firewall/web-firewall.png)
+    ![The page WAF profiles](images/gui/web-firewall/web-firewall.png)
 
     How suspicious to be, the exceptions and which applications run there are in a profile, which several policies can share.
 
@@ -41,7 +45,7 @@ for each normal request that shows up, then change to `block`:
     fw# set policy shop web-firewall mode block profile shop
     ```
 
-- The page Web firewall lists what was found, with a button that fills in the exception.
+- The page WAF profiles lists what was found, with a button that fills in the exception.
   An exception can name a `rule`, a `field` and a `path`. The more it names, the smaller it is.
 - `app nextcloud` and `app wordpress` in a profile leave alone what is normal for them.
 - `level 2` to `4` finds more, and also stops more normal requests.

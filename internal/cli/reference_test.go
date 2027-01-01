@@ -84,11 +84,14 @@ func TestExamplesInTheDocumentation(t *testing.T) {
 var (
 	menuEntry = regexp.MustCompile(`(?m)^  \{ to: "/[^"]*", label: "([^"]+)"(.*)$`)
 	menuGroup = regexp.MustCompile(`\bgroup: "([^"]+)"`)
-	menuPath  = regexp.MustCompile(`\*\*([^*›]+) › ([^*›]+)(?: › [^*]+)?\*\*`)
+	menuItem  = regexp.MustCompile(`\bitem: "([^"]+)"`)
+	menuTab   = regexp.MustCompile(`\btab: "([^"]+)"`)
+	menuPath  = regexp.MustCompile(`\*\*([^*›]+) › ([^*›]+)(?: › ([^*]+))?\*\*`)
 )
 
 // The documentation says where a page is, such as **Network › DHCP**. That is
-// where the menu of the web interface has it.
+// where the menu of the web interface has it. Pages that share an item of the
+// menu are its tabs, such as **Network › DNS › DNS zones**.
 func TestMenuPathsInTheDocumentation(t *testing.T) {
 	b, err := os.ReadFile("../../web/src/main.tsx")
 	if err != nil {
@@ -96,13 +99,23 @@ func TestMenuPathsInTheDocumentation(t *testing.T) {
 	}
 	places := map[string]bool{}
 	known := map[string]bool{"Dashboards": true} // sections and pages
+	tabbed := map[string]bool{}                  // items with tabs
 	group := ""
 	for _, m := range menuEntry.FindAllStringSubmatch(string(b), -1) {
 		if g := menuGroup.FindStringSubmatch(m[2]); g != nil {
 			group = g[1]
 			known[group] = true
 		}
-		places[group+" › "+m[1]], known[m[1]] = true, true
+		known[m[1]] = true
+		if i := menuItem.FindStringSubmatch(m[2]); i != nil {
+			item, tab := group+" › "+i[1], m[1]
+			if x := menuTab.FindStringSubmatch(m[2]); x != nil {
+				tab = x[1]
+			}
+			places[item], places[item+" › "+tab], tabbed[item] = true, true, true
+			continue
+		}
+		places[group+" › "+m[1]] = true
 	}
 	if len(places) < 50 {
 		t.Fatalf("found only %d pages in the menu", len(places))
@@ -117,6 +130,9 @@ func TestMenuPathsInTheDocumentation(t *testing.T) {
 		for n, line := range strings.Split(string(b), "\n") {
 			for _, m := range menuPath.FindAllStringSubmatch(line, -1) {
 				place := m[1] + " › " + m[2]
+				if tabbed[place] && m[3] != "" {
+					place += " › " + m[3]
+				}
 				if places[place] {
 					found++
 				} else if known[m[1]] { // others are menus of other products

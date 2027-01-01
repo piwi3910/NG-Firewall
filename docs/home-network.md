@@ -192,7 +192,7 @@ between its ports.
 
     1. **Network › DHCP**: edit the server and add the device under **Reservations**. The list **Leases** on the same page
        shows the hardware address of each device.
-    2. **DNS and web filtering › DNS servers**: add the name under **Own names**.
+    2. **Network › DNS › DNS servers**: add the name under **Own names**.
 
     ![A reservation for a NAS](images/gui/home-network/dhcp=eth1--reservation.png)
 
@@ -234,7 +234,7 @@ The firewall answers DNS for zones with `dns` access, and asks 9.9.9.9 and 1.1.1
 
 === "Web interface"
 
-    **DNS and web filtering › DNS servers**: the page shows on top how a name is looked up, for your network and for the firewall itself. Under
+    **Network › DNS › DNS servers**: the page shows on top how a name is looked up, for your network and for the firewall itself. Under
     **DNS servers**, add the servers under **Ask these servers, encrypted** and the domain under **Other servers for some
     domains**. Then **Save to draft**.
 
@@ -258,7 +258,7 @@ every name below a domain, for example when one reverse proxy serves them all:
 
 === "Web interface"
 
-    **DNS and web filtering › DNS servers**, part **Own names**.
+    **Network › DNS › DNS servers**, part **Own names**.
 
     ![A name for everything below a domain](images/gui/home-network/dns~own-names.png)
 
@@ -275,7 +275,7 @@ updates, lists and time servers, but never asks the DNS filter. It can also have
 
 === "Web interface"
 
-    **DNS and web filtering › DNS servers**, under **DNS servers of the firewall itself**: add them under **Ask other servers**.
+    **Network › DNS › DNS servers**, under **DNS servers of the firewall itself**: add them under **Ask other servers**.
 
     ![DNS servers of the firewall itself](images/gui/home-network/dns~dns-servers-of-the-firewall-itself.png)
 
@@ -297,7 +297,7 @@ One policy opens a port and sends it to a device inside:
 === "Web interface"
 
     1. **Policies and objects › Services**: **Add service** with the protocol and port.
-    2. **Policies and objects › Policies**: **Add policy** from `outside` with this service, add the part **Send to servers** and enter the address of the device.
+    2. **Policies and objects › Policies**: **Add policy** from `outside` with this service, add the part **Port forward** and enter the address of the device.
 
     ![The policy that forwards the port](images/gui/home-network/policies+game.png)
 
@@ -312,7 +312,7 @@ One policy opens a port and sends it to a device inside:
 The port at the device can differ, with `send-to port`. The zone of the device can stay empty, because its address
 tells it.
 
-For websites, send the traffic to a [server pool](published-services.md) instead: then the firewall takes care of the
+For websites, send the traffic to a [load balancer](published-services.md) instead: then the firewall takes care of the
 certificate and can look for attacks.
 
 ## Calls and games on a busy line
@@ -339,7 +339,7 @@ downloads or let calls go first, see [Bandwidth and priority](bandwidth.md).
 
 === "Web interface"
 
-    **DNS and web filtering › Dynamic DNS**: **Add name**.
+    **Network › DNS › Dynamic DNS**: **Add name**.
 
     ![A name at Cloudflare](images/gui/home-network/dynamic-dns+home.example.com.png)
 
