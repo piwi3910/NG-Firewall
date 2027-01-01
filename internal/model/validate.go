@@ -460,7 +460,7 @@ func (v *checker) interfaces(ifaces map[string]api.Interface) {
 					}
 				}
 			}
-		case api.InterfaceTypeWireguard, api.InterfaceTypeIpsec, api.InterfaceTypeTailscale, api.InterfaceTypeCloudflared:
+		case api.InterfaceTypeWireguard, api.InterfaceTypeIpsec, api.InterfaceTypeTailscale, api.InterfaceTypeCloudflared, api.InterfaceTypeOpenvpn:
 			if i.Mode == api.InterfaceModeDhcp {
 				v.add(p("mode"), "A VPN tunnel has a fixed address or none")
 			}

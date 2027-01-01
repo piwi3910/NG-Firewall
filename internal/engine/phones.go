@@ -376,7 +376,9 @@ func FreeNetwork(c model.Config, live func(string) ([]netip.Addr, error)) (netip
 func freePort(c model.Config) int {
 	c = model.Effective(c)
 	for port := phonePort; port < 1<<16; port++ {
-		tunnel := slices.ContainsFunc(c.Interfaces, func(i api.Interface) bool { return model.Int(model.Wireguard(i).ListenPort) == port })
+		tunnel := slices.ContainsFunc(c.Interfaces, func(i api.Interface) bool {
+			return model.Int(model.Wireguard(i).ListenPort) == port || model.OpenvpnServes(i) && !model.OpenvpnTCP(model.Openvpn(i)) && model.OpenvpnListens(model.Openvpn(i)) == port
+		})
 		forward := slices.ContainsFunc(c.DestinationNat, func(n api.DestinationNat) bool {
 			return n.Protocol == api.DestinationNatProtocolUdp && model.Forwards(c, n, port)
 		})

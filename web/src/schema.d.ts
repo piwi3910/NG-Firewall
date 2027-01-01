@@ -1766,10 +1766,32 @@ export interface paths {
         /**
          * Add a client to a VPN interface in the draft
          * @description Picks a free address, makes the keys or the password, and returns what the device needs. The
-         *     firewall does not keep the private key of a WireGuard client, so this answer is the only copy.
+         *     firewall does not keep the private key of a WireGuard or OpenVPN client, so this answer is the only copy.
          *     The client can connect after the next commit.
          */
         post: operations["addVpnClient"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/vpn/{interface}/file": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Connect to an OpenVPN server with the .ovpn file it gave you
+         * @description Reads the settings from the file and puts them in an interface of the draft, which is made when
+         *     it is missing. Only settings that the firewall knows are taken. Commands and scripts in the file
+         *     never run. The answer says what was left out.
+         */
+        post: operations["importVpnFile"];
         delete?: never;
         options?: never;
         head?: never;
@@ -6518,10 +6540,12 @@ export interface components {
         };
         VpnStatus: {
             interface: string;
-            /** @description wireguard, ipsec, tailscale or cloudflared */
+            /** @description wireguard, ipsec, openvpn, tailscale or cloudflared */
             type: string;
-            /** @description Addresses that the Tailscale network gave this firewall */
+            /** @description Addresses that the Tailscale network or the OpenVPN server gave this firewall */
             addresses?: string[];
+            /** @description Networks that the OpenVPN server offers to its clients. They are not used unless they are set as remote networks */
+            offered?: string[];
             /** @description Open this address to add the firewall to the Tailscale network */
             loginUrl?: string;
             /** @description Key that WireGuard peers need for this firewall */
@@ -6540,7 +6564,7 @@ export interface components {
             addresses: string[];
             /**
              * Format: date-time
-             * @description Last handshake of WireGuard
+             * @description Last handshake of WireGuard, or start of the IPsec or OpenVPN connection
              */
             since?: string;
             /** @description The keys of this IPsec connection are safe from quantum computers. Only given while it is connected */
@@ -6556,6 +6580,26 @@ export interface components {
             user?: string;
             /** @description Last moment the client may connect, such as 2027-12-31T00:00:00Z. Empty means no end */
             expires?: string;
+        };
+        VpnFile: {
+            /** @description Text of the .ovpn file */
+            file: string;
+            /** @description Zone for a new interface. It is made when it is missing */
+            zone?: string;
+            /** @description User name for the server */
+            username?: string;
+            /**
+             * Format: password
+             * @description Password for the server
+             */
+            password?: string;
+        };
+        VpnFileResult: {
+            interface: string;
+            /** @description The server asks for a user name and password, and they are not set yet */
+            needsPassword: boolean;
+            /** @description What the firewall left out of the file or does in another way */
+            notes: string[];
         };
         PhoneVpn: {
             /** @description The tunnel for phones exists */
@@ -6584,9 +6628,9 @@ export interface components {
         };
         VpnClient: {
             name: string;
-            /** @description Address inside the tunnel */
+            /** @description Address inside the tunnel, for WireGuard and OpenVPN */
             address?: string;
-            /** @description Configuration file for the WireGuard app. It holds the private key */
+            /** @description Configuration file for the WireGuard or OpenVPN app. It holds the private key */
             config?: string;
             /** @description Server name to enter in the VPN client */
             server?: string;
@@ -7878,7 +7922,7 @@ export interface components {
              * @default ethernet
              * @enum {string}
              */
-            type: "ethernet" | "vlan" | "bridge" | "pppoe" | "bond" | "wifi" | "mobile" | "gre" | "ipip" | "sit" | "6rd" | "dslite" | "map-e" | "map-t" | "vxlan" | "geneve" | "l2tp" | "wireguard" | "ipsec" | "tailscale" | "cloudflared";
+            type: "ethernet" | "vlan" | "bridge" | "pppoe" | "bond" | "wifi" | "mobile" | "gre" | "ipip" | "sit" | "6rd" | "dslite" | "map-e" | "map-t" | "vxlan" | "geneve" | "l2tp" | "wireguard" | "ipsec" | "tailscale" | "cloudflared" | "openvpn";
             /** @description Interface that carries this VLAN or PPPoE connection. For wifi, the Wi-Fi card that sends this network as well as its own. Empty for the card itself */
             parent?: string;
             /** @description VLAN number */
@@ -7933,6 +7977,7 @@ export interface components {
             ipsec?: components["schemas"]["IpsecSettings"];
             tailscale?: components["schemas"]["TailscaleSettings"];
             cloudflared?: components["schemas"]["CloudflaredSettings"];
+            openvpn?: components["schemas"]["OpenvpnSettings"];
         };
         /** @description Far end and numbers of a gre, ipip, sit, 6rd, dslite, map-e, map-t, vxlan, geneve or l2tp interface */
         Tunnel: {
@@ -8103,6 +8148,106 @@ export interface components {
              * @description VPN password. Made by the firewall when empty. Not the password for signing in to the firewall
              */
             password?: string;
+        };
+        /**
+         * @description Settings of an OpenVPN tunnel. As a server, the interface address is the address of the
+         *     firewall inside the tunnel, and clients get theirs from the same network
+         */
+        OpenvpnSettings: {
+            /**
+             * @description Server lets people, devices and other firewalls connect to this one, and is the default. Client connects to a server elsewhere
+             * @enum {string}
+             */
+            role?: "server" | "client";
+            /**
+             * @description Udp is faster and the default. Tcp also gets through networks that block most other traffic, mainly on port 443
+             * @enum {string}
+             */
+            protocol?: "udp" | "tcp";
+            /** @description Server - port that clients connect to. It is open in every zone. Empty means 1194 */
+            port?: number;
+            /** @description Server - internet name or address of this firewall. Goes into the files of new clients */
+            publicAddress?: string;
+            /**
+             * @description Server - what a client that belongs to a user needs besides the certificate in its file. Password asks for the password of the user, and for the code of the second factor if the user has one. It is the default. Certificate asks for nothing more. Clients without a user only need the certificate
+             * @enum {string}
+             */
+            signIn?: "password" | "certificate";
+            /** @description Server - networks that clients reach through the tunnel. Empty means all their traffic */
+            clientNetworks?: string[];
+            /** @description Server - DNS servers for clients. Empty means this firewall, if the zone may use its DNS */
+            clientDns?: string[];
+            /** @description Server - who can connect. Add one with vpn-client, which makes its file */
+            clients?: components["schemas"]["OpenvpnClient"][];
+            /** @description Client - where to connect to, such as vpn.example.com:1194. With several, the next one is tried when one does not answer */
+            servers?: string[];
+            /** @description Client - networks behind the server. The firewall makes routes to them. What the server offers itself is only shown, never used */
+            remoteNetworks?: string[];
+            /** @description Client - user name for the server */
+            username?: string;
+            /**
+             * Format: password
+             * @description Client - password for the server
+             */
+            password?: string;
+            /** @description Client - certificate of the authority that signed the one of the server, as PEM text */
+            authority?: string;
+            /** @description Client - certificate of this firewall for the server, as PEM text */
+            certificate?: string;
+            /**
+             * Format: password
+             * @description Client - the private key of the certificate, as PEM text without a password
+             */
+            privateKey?: string;
+            /** @description Client - name that the certificate of the server must have. Empty accepts each server certificate of the authority */
+            serverName?: string;
+            /** @description Client - also accept a certificate that does not say that it is for a server. Another client of that VPN could then pretend to be the server. Only for old servers */
+            anyCertificate?: boolean;
+            /**
+             * @description Client - how the shared key protects the start of a connection. Empty means off
+             * @enum {string}
+             */
+            keyProtection?: "off" | "tls-auth" | "tls-crypt" | "tls-crypt-v2";
+            /**
+             * Format: password
+             * @description The shared key that keeps strangers out before anybody signs in. Server - made by the firewall when empty. Client - from the file of the server
+             */
+            sharedKey?: string;
+            /**
+             * @description Client - direction of the shared key with tls-auth. Empty means that both sides use all of it
+             * @enum {string}
+             */
+            keyDirection?: "0" | "1";
+            /** @description Client - encryption to offer, for servers that only know older ones. Empty means AES-GCM and ChaCha20-Poly1305 */
+            ciphers?: ("aes-256-gcm" | "aes-128-gcm" | "chacha20-poly1305" | "aes-256-cbc" | "aes-192-cbc" | "aes-128-cbc")[];
+            /**
+             * @description Client - checksum for tls-auth and for encryption with CBC. Empty means sha1
+             * @enum {string}
+             */
+            digest?: "sha1" | "sha256" | "sha384" | "sha512";
+            /** @description Client - the server has comp-lzo or compress in its settings. Packets get the extra byte for it, but are never compressed, because compression can leak what is inside */
+            framing?: boolean;
+        };
+        OpenvpnClient: {
+            uuid?: components["schemas"]["Uuid"];
+            name: components["schemas"]["Name"];
+            /** @description Free text */
+            description?: string;
+            /** @description Refuse this client without deleting it */
+            disabled?: boolean;
+            /** @description Last moment this client may connect, such as 2027-12-31T00:00:00Z. Empty means no end */
+            expires?: string;
+            /** @description User this client belongs to. A disabled user loses access */
+            user?: string;
+            /**
+             * @description Name in the certificate of this client. The firewall makes it together with the file. Another file for the same client has another one
+             * @default
+             */
+            certificate: string;
+            /** @description Address of this client inside the tunnel, such as 10.10.0.2, and one for IPv6 if the tunnel has it. The firewall chooses it */
+            addresses?: string[];
+            /** @description Networks behind this client, when it is another firewall or router. The firewall makes routes to them */
+            networks?: string[];
         };
         Zone: {
             uuid?: components["schemas"]["Uuid"];
@@ -14242,6 +14387,33 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["VpnClient"];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    importVpnFile: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                interface: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["VpnFile"];
+            };
+        };
+        responses: {
+            /** @description What came out of the file */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["VpnFileResult"];
                 };
             };
             default: components["responses"]["Error"];

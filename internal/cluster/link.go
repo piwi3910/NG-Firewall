@@ -292,7 +292,7 @@ const (
 
 // kept are the names of files in our directory that are shared.
 func kept() []string {
-	return append([]string{WebCertificate, "vpn-ca.pem", "vpn-server.pem", "radius-server.pem", BastionFile, TailscaleFile, DecryptFile, "decryption/" + decrypt.MadeFile}, central.Files...)
+	return append([]string{WebCertificate, "vpn-ca.pem", "vpn-server.pem", "radius-server.pem", "openvpn-server.pem", BastionFile, TailscaleFile, DecryptFile, "decryption/" + decrypt.MadeFile}, central.Files...)
 }
 
 func (m *Manager) files() map[string][]byte {

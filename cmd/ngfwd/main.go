@@ -54,6 +54,7 @@ import (
 	"github.com/piwi3910/NG-Firewall/internal/model"
 	"github.com/piwi3910/NG-Firewall/internal/monitor"
 	"github.com/piwi3910/NG-Firewall/internal/offsite"
+	"github.com/piwi3910/NG-Firewall/internal/openvpn"
 	"github.com/piwi3910/NG-Firewall/internal/platform"
 	"github.com/piwi3910/NG-Firewall/internal/quarantine"
 	"github.com/piwi3910/NG-Firewall/internal/radius"
@@ -436,6 +437,9 @@ func run(o options, sys *system.System, first func() model.Config) error {
 	}
 	s.VPN.Vici = sys.Root + "/run/charon.vici"
 	s.VPN.Tailscale = sys.Root + "/run/ngfw-tailscale/tailscaled.sock"
+	tunnels := openvpn.New(filepath.Join(o.state, "openvpn.json"), s.Auth(), e.Here, func(name string) string { return sys.Root + render.OpenvpnControl(name) })
+	tunnels.Tell = said.VPN
+	s.VPN.Openvpn = tunnels.Status
 	// Applying starts units that wait for this service, so it must count as
 	// started first. ngfw-rules has loaded the rules long before.
 	store.Notify("READY=1")
@@ -482,6 +486,7 @@ func run(o options, sys *system.System, first func() model.Config) error {
 	go habits.Run(ctx)
 	tele.Run(ctx)
 	if sys.Services || sys.Tunnels {
+		go tunnels.Run(ctx)
 		go followTunnels(ctx, e, s.VPN)
 		go carriers.Run(ctx)
 	}
@@ -574,7 +579,7 @@ func followTunnels(ctx context.Context, e *engine.Engine, m *vpn.Monitor) {
 		c := e.Effective()
 		e.Identities().Set("vpn", m.Users(ctx, c))
 		m.Follow(ctx, model.WithOverlay(c))
-		if time.Since(renewed) > 24*time.Hour && (slices.ContainsFunc(c.Interfaces, model.ForUsers) || model.RadiusOn(c)) {
+		if time.Since(renewed) > 24*time.Hour && (slices.ContainsFunc(c.Interfaces, model.ForUsers) || slices.ContainsFunc(c.Interfaces, model.OpenvpnServes) || model.RadiusOn(c)) {
 			e.Reapply(ctx)
 			renewed = time.Now()
 		}

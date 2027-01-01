@@ -3,6 +3,8 @@
 package vpn
 
 import (
+	"crypto/ecdsa"
+	"crypto/elliptic"
 	"crypto/rand"
 	"crypto/rsa"
 	"crypto/x509"
@@ -134,4 +136,38 @@ func ServerCertificate(dir, file, name string) (cert, key []byte, err error) {
 		}
 	}
 	return p.cPEM, p.keyBytes, nil
+}
+
+// ClientCertificate makes a certificate and key for a client of our OpenVPN
+// servers. Nobody keeps the key but the client. The name decides who it is, and the
+// configuration says which names count, so the certificate itself has no early end.
+func ClientCertificate(dir, name string) (ca, cert, key []byte, err error) {
+	p, err := authority(dir)
+	if err != nil {
+		return nil, nil, nil, err
+	}
+	k, err := ecdsa.GenerateKey(elliptic.P256(), rand.Reader)
+	if err != nil {
+		return nil, nil, nil, err
+	}
+	serial, err := rand.Int(rand.Reader, new(big.Int).Lsh(big.NewInt(1), 120))
+	if err != nil {
+		return nil, nil, nil, err
+	}
+	der, err := x509.CreateCertificate(rand.Reader, &x509.Certificate{
+		SerialNumber: serial,
+		Subject:      pkix.Name{CommonName: name},
+		NotBefore:    time.Now().Add(-time.Hour),
+		NotAfter:     p.cert.NotAfter,
+		KeyUsage:     x509.KeyUsageDigitalSignature,
+		ExtKeyUsage:  []x509.ExtKeyUsage{x509.ExtKeyUsageClientAuth},
+	}, p.cert, &k.PublicKey, p.key)
+	if err != nil {
+		return nil, nil, nil, err
+	}
+	b, err := x509.MarshalPKCS8PrivateKey(k)
+	if err != nil {
+		return nil, nil, nil, err
+	}
+	return p.cPEM, pem.EncodeToMemory(&pem.Block{Type: "CERTIFICATE", Bytes: der}), pem.EncodeToMemory(&pem.Block{Type: "PRIVATE KEY", Bytes: b}), nil
 }

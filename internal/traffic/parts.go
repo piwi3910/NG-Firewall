@@ -41,7 +41,7 @@ var ofUnit = map[string]api.LogPart{
 	"systemd-networkd": api.LogPartInterfaces, "frr": api.LogPartRouting,
 	"ngfw-nat64": api.LogPartIpv6, "ngfw-dns64": api.LogPartIpv6, "ngfw-map-t": api.LogPartIpv6, "ngfw-igmpproxy": api.LogPartMulticast,
 	"ngfw-wifi-ap": api.LogPartWifi, "ngfw-wifi-client": api.LogPartWifi, "ngfw-wifi-follow": api.LogPartWifi, "ngfw-radius": api.LogPartWifiAccounts,
-	"ngfw-ipsec": api.LogPartVpn, "ngfw-tailscale": api.LogPartVpn, "ngfw-cloudflared": api.LogPartVpn, "ngfw-cloudflared-net": api.LogPartVpn,
+	"ngfw-ipsec": api.LogPartVpn, "ngfw-openvpn": api.LogPartVpn, "ngfw-tailscale": api.LogPartVpn, "ngfw-cloudflared": api.LogPartVpn, "ngfw-cloudflared-net": api.LogPartVpn,
 	"ngfw-bastion": api.LogPartBastion, "ngfw-proxy": api.LogPartReverseProxy, "ngfw-webfirewall": api.LogPartWebFirewall,
 	"ngfw-forward": api.LogPartProxy, "ngfw-decrypt": api.LogPartDecryption, "ngfw-apps": api.LogPartApps, "ngfw-ai-gateway": api.LogPartAiGateway,
 	"ngfw-platform": api.LogPartModules, "ngfw-containers": api.LogPartContainers,

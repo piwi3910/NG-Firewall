@@ -19,7 +19,7 @@ import (
 // Tunnel reports whether t is a VPN tunnel. Such an interface has no link
 // layer, so routes lead into it without a gateway.
 func Tunnel(t api.InterfaceType) bool {
-	return t == api.InterfaceTypeWireguard || t == api.InterfaceTypeIpsec || t == api.InterfaceTypeTailscale
+	return t == api.InterfaceTypeWireguard || t == api.InterfaceTypeIpsec || t == api.InterfaceTypeTailscale || t == api.InterfaceTypeOpenvpn
 }
 
 // Wireguard returns the WireGuard settings of i, never nil.
@@ -172,6 +172,13 @@ func MakeSecrets(c *Config) bool {
 				made = true
 			}
 		}
+		if OpenvpnServes(*i) && Str(Openvpn(*i).SharedKey) == "" {
+			if i.Openvpn == nil {
+				i.Openvpn = &api.OpenvpnSettings{}
+			}
+			i.Openvpn.SharedKey = Ptr(NewOpenvpnKey())
+			made = true
+		}
 	}
 	if s := c.Sdwan; s != nil && Str(s.Name) != "" && Str(s.PrivateKey) == "" {
 		s.PrivateKey = Ptr(NewWireguardKey())
@@ -195,6 +202,12 @@ func TakeSecrets(c *Config, from Config) {
 				i.Wireguard = &api.WireguardSettings{}
 			}
 			i.Wireguard.PrivateKey = Ptr(*k)
+		}
+		if k := Openvpn(o).SharedKey; OpenvpnServes(*i) && OpenvpnServes(o) && Str(k) != "" && Str(Openvpn(*i).SharedKey) == "" {
+			if i.Openvpn == nil {
+				i.Openvpn = &api.OpenvpnSettings{}
+			}
+			i.Openvpn.SharedKey = Ptr(*k)
 		}
 		for k, cl := range Clients(*i) {
 			for _, x := range Clients(o) {
@@ -261,6 +274,7 @@ func (v *checker) servers(list []string, path []string) {
 
 func (v *checker) vpn() {
 	ports := map[int]string{53: "DNS", 67: "DHCP", 123: "NTP"}
+	tcp := map[int]string{22: "SSH", 53: "DNS", 80: "the web interface", 443: "the web interface"}
 	ids := map[uint32]string{}
 	users, tailscale, cloudflared := "", "", ""
 	for _, i := range v.c.Interfaces {
@@ -295,7 +309,12 @@ func (v *checker) vpn() {
 		if i.Cloudflared != nil && i.Type != api.InterfaceTypeCloudflared {
 			v.add(at("cloudflared"), "Only an interface of the type cloudflared has these settings")
 		}
+		if i.Openvpn != nil && i.Type != api.InterfaceTypeOpenvpn {
+			v.add(at("openvpn"), "Only an interface of the type openvpn has these settings")
+		}
 		switch i.Type {
+		case api.InterfaceTypeOpenvpn:
+			v.openvpn(i, ports, tcp, route)
 		case api.InterfaceTypeCloudflared:
 			if cloudflared != "" {
 				v.add(at(), "%s is already a Cloudflare Tunnel. Only one can be", cloudflared)
