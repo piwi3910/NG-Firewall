@@ -704,8 +704,29 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Routes in force */
+        /** Routes in force, and those that wait for a better one to go */
         get: operations["getRoutes"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/status/routes/lookup": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The route that an address takes
+         * @description Asks the system itself, so it is what a packet from the firewall does. Policy routing and SD-WAN can send
+         *     traffic of devices another way.
+         */
+        get: operations["findRoute"];
         put?: never;
         post?: never;
         delete?: never;
@@ -4657,10 +4678,28 @@ export interface components {
             since?: string;
         };
         RouteTable: {
-            /** @description Number of routes that match */
+            /** @description Number of routes that match, also beyond the limit */
             total: number;
-            /** @description The first 1000 routes */
             routes: components["schemas"]["RouteStatus"][];
+            /** @description Routing tables with how many routes each has, whatever was asked for */
+            tables: components["schemas"]["EventCount"][];
+            /**
+             * @description False with thousands of routes. Routes of routing protocols that are only candidates are not in the list then,
+             *     and searching or sorting by distance and age finds nothing. Looking up an address shows them.
+             */
+            complete: boolean;
+            /** @description What the routes have most in common. Only when asked for with values */
+            top?: components["schemas"]["EventTop"][];
+        };
+        RouteFound: {
+            /**
+             * @description A route leads there, it is the firewall itself, or nothing leads there
+             * @enum {string}
+             */
+            result: "route" | "local" | "none";
+            route?: components["schemas"]["RouteStatus"];
+            /** @description Other routes to the same network, which take over when this one goes */
+            candidates: components["schemas"]["RouteStatus"][];
         };
         RouteStatus: {
             /** @description Main, the name of a VRF, or the way out of a policy route */
@@ -4668,7 +4707,17 @@ export interface components {
             destination: string;
             /** @description Where the route comes from: connected, static, dhcp, bgp, ospf, isis, rip or another source */
             protocol: string;
+            /** @description Decides between routes to the same network from one source. The lower wins */
             metric?: number;
+            /** @description Decides between routes to the same network from several routing protocols. The lower wins */
+            distance?: number;
+            /**
+             * Format: int64
+             * @description How long a routing protocol has had it. Not known for other routes
+             */
+            ageSeconds?: number;
+            /** @description Traffic takes it. Otherwise it is a candidate, which waits for a better route to go */
+            used: boolean;
             /** @description Ways to the destination. More than one share the traffic */
             hops: components["schemas"]["RouteHop"][];
         };
@@ -13368,6 +13417,19 @@ export interface operations {
                 table?: string;
                 /** @description Only routes from this source, such as bgp */
                 protocol?: string;
+                /**
+                 * @description Only routes that fit these words, in the language of the search in the log. The fields are destination,
+                 *     gateway, interface, protocol, table, metric, distance, age, family and state. A network as destination
+                 *     finds all routes inside of it.
+                 */
+                search?: string;
+                /** @description Field to sort by, with - in front for the largest first. Networks in their order come first unless you say otherwise */
+                sort?: string;
+                /** @description Count this many values of each field, for choosing a filter */
+                values?: number;
+                /** @description Leave out this many routes from the start */
+                offset?: number;
+                limit?: number;
             };
             header?: never;
             path?: never;
@@ -13382,6 +13444,31 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["RouteTable"];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    findRoute: {
+        parameters: {
+            query: {
+                address: string;
+                /** @description The name of a VRF. Empty or main asks the main routing table */
+                table?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The route, if there is one */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RouteFound"];
                 };
             };
             default: components["responses"]["Error"];

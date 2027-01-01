@@ -169,6 +169,12 @@ def t_vrf():
     assert not pings("redb", "10.77.0.1"), "this zone has no access"
     assert not reaches("reda", "203.0.113.1") and not reaches("lan", "10.77.0.10")
     assert seen_as("lan", "203.0.113.1", 80) == "203.0.113.2", "the main table lost the same address"
+    to = lambda a, table: api("GET", f"/status/routes/lookup?address={a}&table={table}")
+    assert to("10.77.0.10", "red")["route"]["table"] == "red" and to("10.77.0.1", "red")["result"] == "local"
+    # Linux asks the main table when a VRF has no route, and the answer has to say so.
+    assert to("203.0.113.1", "red")["route"]["table"] == "main" and to("203.0.113.1", "main")["route"]["table"] == "main"
+    tables = {t["value"]: t["count"] for t in api("GET", "/status/routes?limit=1")["tables"]}
+    assert tables["red"] >= 2 and tables["main"] >= 2, tables
 
 
 def t_protocols():
@@ -218,6 +224,14 @@ def t_protocols():
     wait(lambda: "10.66.0.0/16" in conf(), "the added network in the settings of FRRouting")
     sync()
     wait(lambda: "10.66.0.0/16" in routes("bgp"), "the network added to the object", 30)
+    answers()
+    best = api("GET", "/status/routes?table=main&search=destination:10.91.0.0/16")["routes"][0]
+    assert best["used"] and best["distance"] == 20 and best["ageSeconds"] >= 0, best
+    # The own network is better than what OSPF tells about it, which waits.
+    waiting = api("GET", "/status/routes?search=state:candidate+protocol:ospf")["routes"]
+    assert "10.0.12.0/24" in {r["destination"] for r in waiting}, waiting
+    found = api("GET", "/status/routes/lookup?address=10.92.3.4")
+    assert found["result"] == "route" and found["route"]["protocol"] == "ospf" and found["route"]["destination"] == "10.92.0.0/16", found
 
 
 def t_neighbors():

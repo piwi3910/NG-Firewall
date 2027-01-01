@@ -2,11 +2,9 @@ package server
 
 import (
 	"context"
-	"encoding/json"
 	"errors"
 	"net"
 	"net/netip"
-	"os/exec"
 	"slices"
 	"strings"
 	"time"
@@ -16,6 +14,7 @@ import (
 	"github.com/piwi3910/NG-Firewall/internal/discover"
 	"github.com/piwi3910/NG-Firewall/internal/model"
 	"github.com/piwi3910/NG-Firewall/internal/quarantine"
+	"github.com/piwi3910/NG-Firewall/internal/routes"
 )
 
 // UseQuarantine connects quarantine to the network.
@@ -35,7 +34,7 @@ func (s *Server) UseQuarantine(m *quarantine.Manager) {
 		return out, err
 	}
 	m.Near = func(ctx context.Context, p netip.Prefix) bool {
-		for a := range gateways(ctx) {
+		for a := range routes.Gateways(ctx) {
 			if p.Contains(a) {
 				return true
 			}
@@ -57,7 +56,7 @@ func (s *Server) UseQuarantine(m *quarantine.Manager) {
 			if err != nil || i < 0 {
 				return quarantine.Place{}, false, err
 			}
-			return quarantine.Place{Interface: ns[i].Interface, MAC: ns[i].MAC, Gateway: gateways(ctx)[a]}, true, nil
+			return quarantine.Place{Interface: ns[i].Interface, MAC: ns[i].MAC, Gateway: routes.Gateways(ctx)[a]}, true, nil
 		}
 		if p, ok, err := known(); ok || err != nil {
 			return p, err
@@ -95,36 +94,6 @@ func connected(iface string, a netip.Addr) bool {
 		n, ok := x.(*net.IPNet)
 		return ok && n.Contains(a.AsSlice())
 	})
-}
-
-// gateways lists the routers that routes lead through.
-func gateways(ctx context.Context) map[netip.Addr]bool {
-	out := map[netip.Addr]bool{}
-	add := func(s string) {
-		if a, err := netip.ParseAddr(s); err == nil {
-			out[a] = true
-		}
-	}
-	for _, family := range []string{"-4", "-6"} {
-		b, err := exec.CommandContext(ctx, "ip", "-j", family, "route", "show", "table", "all").Output()
-		var rs []ipRoute
-		if err != nil || json.Unmarshal(b, &rs) != nil {
-			continue
-		}
-		for _, r := range rs {
-			add(r.Gateway)
-			if r.Via != nil {
-				add(r.Via.Host)
-			}
-			for _, h := range r.Nexthops {
-				add(h.Gateway)
-				if h.Via != nil {
-					add(h.Via.Host)
-				}
-			}
-		}
-	}
-	return out
 }
 
 func quarantineError(err error) error {
