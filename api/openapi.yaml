@@ -4164,6 +4164,7 @@ components:
         mac: { type: string }
         up: { type: boolean, description: Link is connected }
         kind: { $ref: '#/components/schemas/PortKind' }
+        card: { type: string, description: 'Maker and model of the network card in a few words, such as Intel I226-V. Its PCI or USB number when nobody knows the model. Left out for interfaces that are not a card' }
         speedMbps: { type: integer }
         addresses:
           type: array
@@ -5084,6 +5085,7 @@ components:
         mac: { type: string }
         up: { type: boolean }
         kind: { $ref: '#/components/schemas/PortKind' }
+        card: { type: string, description: 'Maker and model of the network card in a few words, such as Intel I226-V. Its PCI or USB number when nobody knows the model. Left out for interfaces that are not a card' }
         megabits: { type: integer, description: Speed of the link in Mbit/s }
         halfDuplex: { type: boolean, description: 'It cannot send and receive at the same time, which is nearly always a fault' }
         vendor: { type: string }

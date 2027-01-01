@@ -12,7 +12,7 @@ import (
 
 type portCounters struct{ rxBytes, txBytes, rxPackets, txPackets, damaged, missed float64 }
 
-var vendors = map[string]string{"0x8086": "Intel", "0x10ec": "Realtek", "0x14e4": "Broadcom", "0x15b3": "Mellanox", "0x1d6a": "Marvell", "0x1af4": "Virtual", "0x15ad": "VMware", "0x1425": "Chelsio", "0x8088": "Wangxun", "0x1969": "Qualcomm Atheros"}
+var vendors = map[string]string{"0x8086": "Intel", "0x10ec": "Realtek", "0x14e4": "Broadcom", "0x15b3": "Mellanox", "0x1d6a": "Marvell", "0x1af4": "Red Hat", "0x15ad": "VMware", "0x1425": "Chelsio", "0x8088": "Wangxun", "0x1969": "Qualcomm Atheros", "0x168c": "Qualcomm Atheros", "0x17cb": "Qualcomm", "0x14c3": "MediaTek", "0x0e8d": "MediaTek", "0x0bda": "Realtek", "0x0b95": "ASIX", "0x1ae0": "Google", "0x1d0f": "Amazon"}
 
 // ports looks at the network cards. Interfaces that only exist in Linux are left out.
 func (m *Monitor) ports(last, now *counters) []api.HardwarePort {
@@ -95,13 +95,21 @@ func (m *Monitor) describe(p *api.HardwarePort, dir string) {
 			p.Model = some(v)
 		}
 	}
-	id := text(dir + "/device/vendor")
+	id, model, bus := text(dir+"/device/vendor"), text(dir+"/device/device"), "PCI"
+	// A card on USB is one of the functions of a device, which has the numbers.
+	if at, err := filepath.EvalSymlinks(dir + "/device"); id == "" && err == nil {
+		at = filepath.Dir(at)
+		if v := text(at + "/idVendor"); v != "" {
+			id, model, bus = "0x"+v, text(at+"/idProduct"), "USB"
+		}
+	}
 	if p.Vendor == nil {
 		p.Vendor = some(vendors[id])
 	}
 	if p.Model == nil && strings.HasPrefix(id, "0x") {
-		p.Model = some("PCI " + strings.TrimPrefix(id, "0x") + ":" + strings.TrimPrefix(text(dir+"/device/device"), "0x"))
+		p.Model = some(bus + " " + strings.TrimPrefix(id, "0x") + ":" + strings.TrimPrefix(model, "0x"))
 	}
+	p.Card = card(p, id)
 }
 
 func firmware(name string) *string {
