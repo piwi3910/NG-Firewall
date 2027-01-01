@@ -323,6 +323,7 @@ const (
 	AlertKindThreat              AlertKind = "threat"
 	AlertKindTime                AlertKind = "time"
 	AlertKindUpdate              AlertKind = "update"
+	AlertKindWatchdog            AlertKind = "watchdog"
 )
 
 // Valid indicates whether the value is a known member of the AlertKind enum.
@@ -391,6 +392,8 @@ func (e AlertKind) Valid() bool {
 	case AlertKindTime:
 		return true
 	case AlertKindUpdate:
+		return true
+	case AlertKindWatchdog:
 		return true
 	default:
 		return false
@@ -2491,6 +2494,33 @@ func (e GuestDeviceMethod) Valid() bool {
 	case GuestDeviceMethodUser:
 		return true
 	case GuestDeviceMethodVoucher:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for HangStatusState.
+const (
+	HangStatusStateActive   HangStatusState = "active"
+	HangStatusStateFault    HangStatusState = "fault"
+	HangStatusStateOff      HangStatusState = "off"
+	HangStatusStatePaused   HangStatusState = "paused"
+	HangStatusStateStarting HangStatusState = "starting"
+)
+
+// Valid indicates whether the value is a known member of the HangStatusState enum.
+func (e HangStatusState) Valid() bool {
+	switch e {
+	case HangStatusStateActive:
+		return true
+	case HangStatusStateFault:
+		return true
+	case HangStatusStateOff:
+		return true
+	case HangStatusStatePaused:
+		return true
+	case HangStatusStateStarting:
 		return true
 	default:
 		return false
@@ -4948,6 +4978,168 @@ func (e VoucherState) Valid() bool {
 	}
 }
 
+// Defines values for WatchdogRuleAction.
+const (
+	WatchdogRuleActionRestartContainer WatchdogRuleAction = "restart-container"
+	WatchdogRuleActionRestartFirewall  WatchdogRuleAction = "restart-firewall"
+	WatchdogRuleActionRestartInterface WatchdogRuleAction = "restart-interface"
+	WatchdogRuleActionRestartModule    WatchdogRuleAction = "restart-module"
+	WatchdogRuleActionRunActions       WatchdogRuleAction = "run-actions"
+)
+
+// Valid indicates whether the value is a known member of the WatchdogRuleAction enum.
+func (e WatchdogRuleAction) Valid() bool {
+	switch e {
+	case WatchdogRuleActionRestartContainer:
+		return true
+	case WatchdogRuleActionRestartFirewall:
+		return true
+	case WatchdogRuleActionRestartInterface:
+		return true
+	case WatchdogRuleActionRestartModule:
+		return true
+	case WatchdogRuleActionRunActions:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for WatchdogRuleAtLast.
+const (
+	WatchdogRuleAtLastNothing         WatchdogRuleAtLast = "nothing"
+	WatchdogRuleAtLastRestartFirewall WatchdogRuleAtLast = "restart-firewall"
+)
+
+// Valid indicates whether the value is a known member of the WatchdogRuleAtLast enum.
+func (e WatchdogRuleAtLast) Valid() bool {
+	switch e {
+	case WatchdogRuleAtLastNothing:
+		return true
+	case WatchdogRuleAtLastRestartFirewall:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for WatchdogRuleCheck.
+const (
+	WatchdogRuleCheckContainer WatchdogRuleCheck = "container"
+	WatchdogRuleCheckDns       WatchdogRuleCheck = "dns"
+	WatchdogRuleCheckHttp      WatchdogRuleCheck = "http"
+	WatchdogRuleCheckModule    WatchdogRuleCheck = "module"
+	WatchdogRuleCheckMonitor   WatchdogRuleCheck = "monitor"
+	WatchdogRuleCheckPing      WatchdogRuleCheck = "ping"
+	WatchdogRuleCheckTcp       WatchdogRuleCheck = "tcp"
+)
+
+// Valid indicates whether the value is a known member of the WatchdogRuleCheck enum.
+func (e WatchdogRuleCheck) Valid() bool {
+	switch e {
+	case WatchdogRuleCheckContainer:
+		return true
+	case WatchdogRuleCheckDns:
+		return true
+	case WatchdogRuleCheckHttp:
+		return true
+	case WatchdogRuleCheckModule:
+		return true
+	case WatchdogRuleCheckMonitor:
+		return true
+	case WatchdogRuleCheckPing:
+		return true
+	case WatchdogRuleCheckTcp:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for WatchdogRuleModule.
+const (
+	WatchdogRuleModuleAiGateway WatchdogRuleModule = "ai-gateway"
+	WatchdogRuleModuleAntivirus WatchdogRuleModule = "antivirus"
+	WatchdogRuleModuleDnsFilter WatchdogRuleModule = "dns-filter"
+	WatchdogRuleModuleIps       WatchdogRuleModule = "ips"
+	WatchdogRuleModulePlatform  WatchdogRuleModule = "platform"
+)
+
+// Valid indicates whether the value is a known member of the WatchdogRuleModule enum.
+func (e WatchdogRuleModule) Valid() bool {
+	switch e {
+	case WatchdogRuleModuleAiGateway:
+		return true
+	case WatchdogRuleModuleAntivirus:
+		return true
+	case WatchdogRuleModuleDnsFilter:
+		return true
+	case WatchdogRuleModuleIps:
+		return true
+	case WatchdogRuleModulePlatform:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for WatchdogRuleRestartModule.
+const (
+	WatchdogRuleRestartModuleAiGateway WatchdogRuleRestartModule = "ai-gateway"
+	WatchdogRuleRestartModuleAntivirus WatchdogRuleRestartModule = "antivirus"
+	WatchdogRuleRestartModuleDnsFilter WatchdogRuleRestartModule = "dns-filter"
+	WatchdogRuleRestartModuleIps       WatchdogRuleRestartModule = "ips"
+	WatchdogRuleRestartModulePlatform  WatchdogRuleRestartModule = "platform"
+)
+
+// Valid indicates whether the value is a known member of the WatchdogRuleRestartModule enum.
+func (e WatchdogRuleRestartModule) Valid() bool {
+	switch e {
+	case WatchdogRuleRestartModuleAiGateway:
+		return true
+	case WatchdogRuleRestartModuleAntivirus:
+		return true
+	case WatchdogRuleRestartModuleDnsFilter:
+		return true
+	case WatchdogRuleRestartModuleIps:
+		return true
+	case WatchdogRuleRestartModulePlatform:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for WatchdogRuleStatusState.
+const (
+	WatchdogRuleStatusStateElsewhere WatchdogRuleStatusState = "elsewhere"
+	WatchdogRuleStatusStateFailing   WatchdogRuleStatusState = "failing"
+	WatchdogRuleStatusStateGaveUp    WatchdogRuleStatusState = "gave-up"
+	WatchdogRuleStatusStateGood      WatchdogRuleStatusState = "good"
+	WatchdogRuleStatusStateRepairing WatchdogRuleStatusState = "repairing"
+	WatchdogRuleStatusStateWaiting   WatchdogRuleStatusState = "waiting"
+)
+
+// Valid indicates whether the value is a known member of the WatchdogRuleStatusState enum.
+func (e WatchdogRuleStatusState) Valid() bool {
+	switch e {
+	case WatchdogRuleStatusStateElsewhere:
+		return true
+	case WatchdogRuleStatusStateFailing:
+		return true
+	case WatchdogRuleStatusStateGaveUp:
+		return true
+	case WatchdogRuleStatusStateGood:
+		return true
+	case WatchdogRuleStatusStateRepairing:
+		return true
+	case WatchdogRuleStatusStateWaiting:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for WebCategoryName.
 const (
 	WebCategoryNameAds           WebCategoryName = "ads"
@@ -5784,7 +5976,8 @@ type AlertEventImportance string
 // a configuration that could not be applied, service is a service that stopped, commit is a new
 // configuration, sign-in is repeated failed sign-ins, storage is a disk that
 // fills up or a mirrored drive that fails, hardware is heat, a fan, a drive, memory or a network card
-// that needs attention, monitor is a monitor that goes down or comes back, schedule is an alert sent by a schedule,
+// that needs attention, monitor is a monitor that goes down or comes back, watchdog is a
+// rule of the watchdog that repairs something, gives up or restarts the firewall, schedule is an alert sent by a schedule,
 // power is a power cut and other news of the UPS, time is a clock without a source or a receiver that fails, mobile is a mobile connection that takes over,
 // threat is a device inside that tries to reach a dangerous address, malware is a file with malware that a device downloads, attack is one that intrusion
 // prevention found in what a device inside sends or could not stop from outside, or a connection
@@ -7141,6 +7334,9 @@ type Config struct {
 
 	// Vrfs Separate routing tables. Interfaces in one do not see the routes of others, and may use the same addresses
 	Vrfs *[]Vrf `json:"vrfs,omitempty"`
+
+	// Watchdog Repairs by itself what stopped working
+	Watchdog *Watchdog `json:"watchdog,omitempty"`
 
 	// WebFilters Which websites may be visited. A policy that allows traffic can name one
 	WebFilters *[]WebFilter `json:"webFilters,omitempty"`
@@ -8965,6 +9161,30 @@ type GuestStatus struct {
 	// Error What keeps guests from signing in
 	Error *string `json:"error,omitempty"`
 }
+
+// HangStatus defines model for HangStatus.
+type HangStatus struct {
+	// Device Name of the watchdog, such as SP5100 TCO timer
+	Device *string `json:"device,omitempty"`
+
+	// Hardware False for a watchdog in software, which cannot help when Linux itself stops
+	Hardware *bool `json:"hardware,omitempty"`
+
+	// LastReason What was wrong before that start
+	LastReason *string `json:"lastReason,omitempty"`
+
+	// LastRestart When the firewall last started again after it hung or lost power
+	LastRestart *time.Time `json:"lastRestart,omitempty"`
+
+	// Message Why it is paused or does not work
+	Message *string `json:"message,omitempty"`
+
+	// State Paused after several restarts in a short time, or while an update proves itself
+	State HangStatusState `json:"state"`
+}
+
+// HangStatusState Paused after several restarts in a short time, or while an update proves itself
+type HangStatusState string
 
 // Hardware defines model for Hardware.
 type Hardware struct {
@@ -13857,6 +14077,149 @@ type Vrf struct {
 	Uuid *Uuid `json:"uuid,omitempty"`
 }
 
+// Watchdog Repairs by itself what stopped working
+type Watchdog struct {
+	// HangSeconds How long it may hang before it restarts. Empty means 60
+	HangSeconds *int `json:"hangSeconds,omitempty"`
+
+	// RestartOnHang Restart the firewall when it hangs, with the watchdog in its hardware if there is one
+	RestartOnHang *bool `json:"restartOnHang,omitempty"`
+
+	// RestartsPerDay How often rules may restart the whole firewall within 24 hours. Empty means 2
+	RestartsPerDay *int `json:"restartsPerDay,omitempty"`
+
+	// Rules What to look at, and what to do when it stops working
+	Rules *[]WatchdogRule `json:"rules,omitempty"`
+}
+
+// WatchdogRule defines model for WatchdogRule.
+type WatchdogRule struct {
+	// Action What to do. Restart-interface takes it down and up again, and dials again where it dials. Run-actions runs actions of the list action
+	Action WatchdogRuleAction `json:"action"`
+
+	// AtLast What to do when no attempt helped. Empty means nothing
+	AtLast *WatchdogRuleAtLast `json:"atLast,omitempty"`
+
+	// Attempts How often to try before giving up. Empty means 3
+	Attempts *int `json:"attempts,omitempty"`
+
+	// Check What to look at. Ping, tcp, http and dns test a target. Monitor follows one of the monitors.
+	// Container fails when a container does not run, or does not answer on its port. Module is the same for an
+	// optional feature of the firewall
+	Check WatchdogRuleCheck `json:"check"`
+
+	// Container Container to look at
+	Container *string `json:"container,omitempty"`
+
+	// Description Free text
+	Description *string `json:"description,omitempty"`
+
+	// Disabled Do not use this rule
+	Disabled *bool `json:"disabled,omitempty"`
+
+	// Failures Tests in a row that must fail before something is done. Empty means 3
+	Failures *int `json:"failures,omitempty"`
+
+	// Interface Send the test out of this interface. Empty follows the routes
+	Interface *string `json:"interface,omitempty"`
+
+	// IntervalSeconds Time between tests in seconds. Empty means 10
+	IntervalSeconds *int `json:"intervalSeconds,omitempty"`
+
+	// Module Feature to look at. Platform is Kubernetes, which the others and all containers run on
+	Module *WatchdogRuleModule `json:"module,omitempty"`
+
+	// Monitor Monitor to follow
+	Monitor *string `json:"monitor,omitempty"`
+
+	// Name Letters, digits, dash and underscore, starting with a letter
+	Name Name `json:"name"`
+
+	// Path For a container with a port: ask for this page, such as /. An answer below 500 is good. Without it, a connection is enough, which a program that hangs may still accept
+	Path *string `json:"path,omitempty"`
+
+	// Port Port for tcp, or the port on which a container has to answer
+	Port *int `json:"port,omitempty"`
+
+	// RestartContainer Container to restart. Empty means the one that the rule looks at
+	RestartContainer *string `json:"restartContainer,omitempty"`
+
+	// RestartInterface Interface to restart
+	RestartInterface *string `json:"restartInterface,omitempty"`
+
+	// RestartModule Feature to restart. Empty means the one that the rule looks at
+	RestartModule *WatchdogRuleRestartModule `json:"restartModule,omitempty"`
+
+	// Run Actions to run
+	Run *[]string `json:"run,omitempty"`
+
+	// Target Host to reach for ping and tcp, URL for http, or name to look up for dns
+	Target *string `json:"target,omitempty"`
+
+	// Uuid What an entry is recognised by, whatever its name is. The firewall gives it out. An entry that
+	// comes back with the same uuid and another name was renamed, and everything that names it follows.
+	// Leave it out for a new entry.
+	Uuid *Uuid `json:"uuid,omitempty"`
+
+	// WaitSeconds Time for a repair to help before the next attempt. It doubles with each one, up to an hour. Empty means 60
+	WaitSeconds *int `json:"waitSeconds,omitempty"`
+}
+
+// WatchdogRuleAction What to do. Restart-interface takes it down and up again, and dials again where it dials. Run-actions runs actions of the list action
+type WatchdogRuleAction string
+
+// WatchdogRuleAtLast What to do when no attempt helped. Empty means nothing
+type WatchdogRuleAtLast string
+
+// WatchdogRuleCheck What to look at. Ping, tcp, http and dns test a target. Monitor follows one of the monitors.
+// Container fails when a container does not run, or does not answer on its port. Module is the same for an
+// optional feature of the firewall
+type WatchdogRuleCheck string
+
+// WatchdogRuleModule Feature to look at. Platform is Kubernetes, which the others and all containers run on
+type WatchdogRuleModule string
+
+// WatchdogRuleRestartModule Feature to restart. Empty means the one that the rule looks at
+type WatchdogRuleRestartModule string
+
+// WatchdogRuleStatus defines model for WatchdogRuleStatus.
+type WatchdogRuleStatus struct {
+	// Attempts Attempts since it last worked for ten minutes
+	Attempts int `json:"attempts"`
+
+	// Error Why the last test failed
+	Error *string `json:"error,omitempty"`
+
+	// LastAction What it did last
+	LastAction   *string    `json:"lastAction,omitempty"`
+	LastActionAt *time.Time `json:"lastActionAt,omitempty"`
+
+	// LastActionError Why that did not work
+	LastActionError *string `json:"lastActionError,omitempty"`
+	Name            string  `json:"name"`
+
+	// Next When the next attempt is due
+	Next *time.Time `json:"next,omitempty"`
+
+	// Since When the state last changed
+	Since *time.Time `json:"since,omitempty"`
+
+	// State Waiting until the first result, failing until it counts, repairing while it tries, gave-up after the last attempt until it works again. Elsewhere means that the other member of a cluster looks
+	State WatchdogRuleStatusState `json:"state"`
+}
+
+// WatchdogRuleStatusState Waiting until the first result, failing until it counts, repairing while it tries, gave-up after the last attempt until it works again. Elsewhere means that the other member of a cluster looks
+type WatchdogRuleStatusState string
+
+// WatchdogStatus defines model for WatchdogStatus.
+type WatchdogStatus struct {
+	Hang HangStatus `json:"hang"`
+
+	// Restarts How often rules restarted the firewall in the last 24 hours
+	Restarts int                  `json:"restarts"`
+	Rules    []WatchdogRuleStatus `json:"rules"`
+}
+
 // WebCategories defines model for WebCategories.
 type WebCategories struct {
 	Categories []WebCategory `json:"categories"`
@@ -16160,6 +16523,11 @@ type ClientInterface interface {
 	//
 	// Corresponds with GET /status/vpn (the `GetVpnStatus` operationId).
 	GetVpnStatus(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// GetWatchdogStatus What the watchdog sees and what it did
+	//
+	// Corresponds with GET /status/watchdog (the `GetWatchdogStatus` operationId).
+	GetWatchdogStatus(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// GetWebFirewallStatus What the web application firewall inspected and stopped
 	//
@@ -19761,6 +20129,21 @@ func (c *Client) EndVisitor(ctx context.Context, user string, reqEditors ...Requ
 // Corresponds with GET /status/vpn (the `GetVpnStatus` operationId).
 func (c *Client) GetVpnStatus(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	req, err := NewGetVpnStatusRequest(c.Server)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// GetWatchdogStatus What the watchdog sees and what it did
+//
+// Corresponds with GET /status/watchdog (the `GetWatchdogStatus` operationId).
+func (c *Client) GetWatchdogStatus(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewGetWatchdogStatusRequest(c.Server)
 	if err != nil {
 		return nil, err
 	}
@@ -26203,6 +26586,33 @@ func NewGetVpnStatusRequest(server string) (*http.Request, error) {
 	return req, nil
 }
 
+// NewGetWatchdogStatusRequest constructs an http.Request for the GetWatchdogStatus method
+func NewGetWatchdogStatusRequest(server string) (*http.Request, error) {
+	var err error
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/status/watchdog"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
 // NewGetWebFirewallStatusRequest constructs an http.Request for the GetWebFirewallStatus method
 func NewGetWebFirewallStatusRequest(server string) (*http.Request, error) {
 	var err error
@@ -29048,6 +29458,13 @@ type ClientWithResponsesInterface interface {
 	//
 	// Corresponds with GET /status/vpn (the `GetVpnStatus` operationId).
 	GetVpnStatusWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*GetVpnStatusResponse, error)
+
+	// GetWatchdogStatusWithResponse What the watchdog sees and what it did
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with GET /status/watchdog (the `GetWatchdogStatus` operationId).
+	GetWatchdogStatusWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*GetWatchdogStatusResponse, error)
 
 	// GetWebFirewallStatusWithResponse What the web application firewall inspected and stopped
 	//
@@ -36701,6 +37118,54 @@ func (r GetVpnStatusResponse) ContentType() string {
 	return ""
 }
 
+type GetWatchdogStatusResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *WatchdogStatus
+	// JSONDefault the response for an HTTP default `application/json` response
+	JSONDefault *Error
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r GetWatchdogStatusResponse) GetJSON200() *WatchdogStatus {
+	return r.JSON200
+}
+
+// GetJSONDefault returns the response for an HTTP default `application/json` response
+func (r GetWatchdogStatusResponse) GetJSONDefault() *Error {
+	return r.JSONDefault
+}
+
+// GetBody returns the raw response body bytes
+func (r GetWatchdogStatusResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r GetWatchdogStatusResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r GetWatchdogStatusResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r GetWatchdogStatusResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
 type GetWebFirewallStatusResponse struct {
 	Body         []byte
 	HTTPResponse *http.Response
@@ -40845,6 +41310,19 @@ func (c *ClientWithResponses) GetVpnStatusWithResponse(ctx context.Context, reqE
 		return nil, err
 	}
 	return ParseGetVpnStatusResponse(rsp)
+}
+
+// GetWatchdogStatusWithResponse What the watchdog sees and what it did
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with GET /status/watchdog (the `GetWatchdogStatus` operationId).
+func (c *ClientWithResponses) GetWatchdogStatusWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*GetWatchdogStatusResponse, error) {
+	rsp, err := c.GetWatchdogStatus(ctx, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseGetWatchdogStatusResponse(rsp)
 }
 
 // GetWebFirewallStatusWithResponse What the web application firewall inspected and stopped
@@ -46560,6 +47038,39 @@ func ParseGetVpnStatusResponse(rsp *http.Response) (*GetVpnStatusResponse, error
 	return response, nil
 }
 
+// ParseGetWatchdogStatusResponse parses an HTTP response from a GetWatchdogStatusWithResponse call
+func ParseGetWatchdogStatusResponse(rsp *http.Response) (*GetWatchdogStatusResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &GetWatchdogStatusResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest WatchdogStatus
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSONDefault = &dest
+
+	}
+
+	return response, nil
+}
+
 // ParseGetWebFirewallStatusResponse parses an HTTP response from a GetWebFirewallStatusWithResponse call
 func ParseGetWebFirewallStatusResponse(rsp *http.Response) (*GetWebFirewallStatusResponse, error) {
 	bodyBytes, err := io.ReadAll(rsp.Body)
@@ -48028,6 +48539,9 @@ type ServerInterface interface {
 	// GetVpnStatus VPN tunnels and who is connected
 	// (GET /status/vpn)
 	GetVpnStatus(w http.ResponseWriter, r *http.Request)
+	// GetWatchdogStatus What the watchdog sees and what it did
+	// (GET /status/watchdog)
+	GetWatchdogStatus(w http.ResponseWriter, r *http.Request)
 	// GetWebFirewallStatus What the web application firewall inspected and stopped
 	// (GET /status/web-firewall)
 	GetWebFirewallStatus(w http.ResponseWriter, r *http.Request)
@@ -51320,6 +51834,20 @@ func (siw *ServerInterfaceWrapper) GetVpnStatus(w http.ResponseWriter, r *http.R
 	handler.ServeHTTP(w, r)
 }
 
+// GetWatchdogStatus operation middleware
+func (siw *ServerInterfaceWrapper) GetWatchdogStatus(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetWatchdogStatus(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // GetWebFirewallStatus operation middleware
 func (siw *ServerInterfaceWrapper) GetWebFirewallStatus(w http.ResponseWriter, r *http.Request) {
 
@@ -52133,6 +52661,7 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/status/evpn", wrapper.GetEvpnStatus)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/status/sdwan", wrapper.GetSdwanStatus)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/status/acceleration", wrapper.GetAccelerationStatus)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/status/watchdog", wrapper.GetWatchdogStatus)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/status/monitors", wrapper.GetMonitorStatus)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/objects", wrapper.GetObjects)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/objects/{name}/entries", wrapper.UpdateObject)
@@ -58173,6 +58702,44 @@ func (response GetVpnStatusdefaultJSONResponse) VisitGetVpnStatusResponse(w http
 	return err
 }
 
+type GetWatchdogStatusRequestObject struct {
+}
+
+type GetWatchdogStatusResponseObject interface {
+	VisitGetWatchdogStatusResponse(w http.ResponseWriter) error
+}
+
+type GetWatchdogStatus200JSONResponse WatchdogStatus
+
+func (response GetWatchdogStatus200JSONResponse) VisitGetWatchdogStatusResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetWatchdogStatusdefaultJSONResponse struct {
+	Body       Error
+	StatusCode int
+}
+
+func (response GetWatchdogStatusdefaultJSONResponse) VisitGetWatchdogStatusResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
 type GetWebFirewallStatusRequestObject struct {
 }
 
@@ -59842,6 +60409,9 @@ type StrictServerInterface interface {
 	// GetVpnStatus VPN tunnels and who is connected
 	// (GET /status/vpn)
 	GetVpnStatus(ctx context.Context, request GetVpnStatusRequestObject) (GetVpnStatusResponseObject, error)
+	// GetWatchdogStatus What the watchdog sees and what it did
+	// (GET /status/watchdog)
+	GetWatchdogStatus(ctx context.Context, request GetWatchdogStatusRequestObject) (GetWatchdogStatusResponseObject, error)
 	// GetWebFirewallStatus What the web application firewall inspected and stopped
 	// (GET /status/web-firewall)
 	GetWebFirewallStatus(ctx context.Context, request GetWebFirewallStatusRequestObject) (GetWebFirewallStatusResponseObject, error)
@@ -64056,6 +64626,30 @@ func (sh *strictHandler) GetVpnStatus(w http.ResponseWriter, r *http.Request) {
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(GetVpnStatusResponseObject); ok {
 		if err := validResponse.VisitGetVpnStatusResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// GetWatchdogStatus operation middleware
+func (sh *strictHandler) GetWatchdogStatus(w http.ResponseWriter, r *http.Request) {
+	var request GetWatchdogStatusRequestObject
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.GetWatchdogStatus(ctx, request.(GetWatchdogStatusRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "GetWatchdogStatus")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(GetWatchdogStatusResponseObject); ok {
+		if err := validResponse.VisitGetWatchdogStatusResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {

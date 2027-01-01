@@ -58,6 +58,7 @@ import (
 	"github.com/piwi3910/NG-Firewall/internal/ups"
 	"github.com/piwi3910/NG-Firewall/internal/visitors"
 	"github.com/piwi3910/NG-Firewall/internal/vpn"
+	"github.com/piwi3910/NG-Firewall/internal/watchdog"
 	"github.com/piwi3910/NG-Firewall/internal/webfirewall"
 	"github.com/piwi3910/NG-Firewall/internal/websites"
 )
@@ -79,7 +80,9 @@ type Server struct {
 	// VPN tells the state of the tunnels.
 	VPN *vpn.Monitor
 	// Monitors gives the results of the monitors.
-	Monitors  *monitor.Manager
+	Monitors *monitor.Manager
+	// Watchdog repairs what stopped working.
+	Watchdog  *watchdog.Manager
 	assistant *assistant.Manager
 	// Sdwan measures the internet lines and chooses between them.
 	Sdwan *sdwan.Manager

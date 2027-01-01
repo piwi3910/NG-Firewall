@@ -37,48 +37,7 @@ func (v *checker) monitoring() {
 
 	for _, m := range List(v.c.Monitors) {
 		p := func(f string) []string { return at("monitors", m.Name, f) }
-		host := func() bool {
-			_, err := netip.ParseAddr(m.Target)
-			return err == nil || HostName(m.Target)
-		}
-		switch m.Type {
-		case api.MonitorTypePing, api.MonitorTypeTcp:
-			if !host() {
-				v.add(p("target"), "%q is not a host name or IP address", m.Target)
-			}
-			if m.Type == api.MonitorTypeTcp && m.Port == nil {
-				v.add(p("port"), "A tcp test needs a port")
-			}
-		case api.MonitorTypeHttp:
-			if !httpURL(m.Target) {
-				v.add(p("target"), "Give a full address, such as https://example.com/")
-			}
-		case api.MonitorTypeUps:
-			if !HasUps(v.c) {
-				v.add(p("type"), "Set up the UPS first")
-			}
-			if m.Target != "" || Str(m.Interface) != "" {
-				v.add(p("target"), "A ups test has no target and no interface. It is down while the power is out")
-			}
-		case api.MonitorTypeDns:
-			if !HostName(m.Target) {
-				v.add(p("target"), "%q is not a name to look up", m.Target)
-			}
-		default:
-			v.add(p("type"), "%q is not a kind of test", m.Type)
-		}
-		if m.Port != nil && m.Type != api.MonitorTypeTcp {
-			v.add(p("port"), "Only a tcp test has a port")
-		}
-		within(v, p("port"), m.Port, 1, 65535)
-		within(v, p("intervalSeconds"), m.IntervalSeconds, 2, 86400)
-		within(v, p("failures"), m.Failures, 1, 100)
-		if i := Str(m.Interface); i != "" {
-			ref(v, ifaces, "interface", i, p("interface"))
-			if m.Type == api.MonitorTypeDns {
-				v.add(p("interface"), "A dns test uses the DNS settings of the firewall and cannot choose an interface")
-			}
-		}
+		v.test(p, m, ifaces)
 		refs(v, actions, "action", List(m.OnDown), p("onDown"))
 		refs(v, actions, "action", List(m.OnUp), p("onUp"))
 	}
@@ -128,6 +87,52 @@ func (v *checker) monitoring() {
 	for _, t := range RoutingTables(v.c) {
 		for _, r := range t.Routes {
 			v.backup(t.Vrf, r, monitors)
+		}
+	}
+}
+
+// test checks what a monitor tests. p gives the path of a field.
+func (v *checker) test(p func(string) []string, m api.Monitor, ifaces map[string]api.Interface) {
+	host := func() bool {
+		_, err := netip.ParseAddr(m.Target)
+		return err == nil || HostName(m.Target)
+	}
+	switch m.Type {
+	case api.MonitorTypePing, api.MonitorTypeTcp:
+		if !host() {
+			v.add(p("target"), "%q is not a host name or IP address", m.Target)
+		}
+		if m.Type == api.MonitorTypeTcp && m.Port == nil {
+			v.add(p("port"), "A tcp test needs a port")
+		}
+	case api.MonitorTypeHttp:
+		if !httpURL(m.Target) {
+			v.add(p("target"), "Give a full address, such as https://example.com/")
+		}
+	case api.MonitorTypeUps:
+		if !HasUps(v.c) {
+			v.add(p("type"), "Set up the UPS first")
+		}
+		if m.Target != "" || Str(m.Interface) != "" {
+			v.add(p("target"), "A ups test has no target and no interface. It is down while the power is out")
+		}
+	case api.MonitorTypeDns:
+		if !HostName(m.Target) {
+			v.add(p("target"), "%q is not a name to look up", m.Target)
+		}
+	default:
+		v.add(p("type"), "%q is not a kind of test", m.Type)
+	}
+	if m.Port != nil && m.Type != api.MonitorTypeTcp {
+		v.add(p("port"), "Only a tcp test has a port")
+	}
+	within(v, p("port"), m.Port, 1, 65535)
+	within(v, p("intervalSeconds"), m.IntervalSeconds, 2, 86400)
+	within(v, p("failures"), m.Failures, 1, 100)
+	if i := Str(m.Interface); i != "" {
+		ref(v, ifaces, "interface", i, p("interface"))
+		if m.Type == api.MonitorTypeDns {
+			v.add(p("interface"), "A dns test uses the DNS settings of the firewall and cannot choose an interface")
 		}
 	}
 }

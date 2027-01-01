@@ -660,6 +660,33 @@ def t_monitor():
     commit(undo)
 
 
+def t_watchdog():
+    "a rule of the watchdog repairs what stopped, gives up after its attempts, and sees when it works again"
+    def f(c):
+        c["addresses"].append({"name": "stopped", "type": "dynamic"})
+        c["actions"] = [{"name": "raise", "type": "add-address", "object": "stopped", "address": "198.51.100.8"}]
+        c["watchdog"] = {"rules": [{"name": "service", "check": "tcp", "target": "203.0.113.1", "port": 8114, "interface": "wan0", "intervalSeconds": 2, "failures": 2,
+                                    "action": "run-actions", "run": ["raise"], "attempts": 2, "waitSeconds": 10}]}
+        c["policies"].insert(0, {"name": "stopped", "from": "inside", "to": "outside", "destinations": ["stopped"], "action": "reject"})
+    listen("wan", 8114, "watched")
+    service = procs[-1]
+    rule = lambda: api("GET", "/status/watchdog")["rules"][0]
+    commit(f)
+    wait(lambda: rule()["state"] == "good", "the first test", 30)
+    assert reaches("lan", "198.51.100.8") and rule()["attempts"] == 0
+    service.terminate(); service.wait()
+    wait(lambda: rule()["attempts"] == 1, "the repair", 30)
+    wait(lambda: not reaches("lan", "198.51.100.8", timeout=1), "what the repair does", 20)
+    wait(lambda: rule()["state"] == "gave-up", "the end of the attempts", 70)
+    assert rule()["attempts"] == 2 and api("GET", "/status/watchdog")["hang"]["state"] == "off"
+    listen("wan", 8114, "watched")
+    wait(lambda: rule()["state"] == "good", "the service to work again", 30)
+    def undo(c):
+        c["policies"] = [p for p in c["policies"] if p["name"] != "stopped"]
+        c["watchdog"] = c["actions"] = None
+    commit(undo)
+
+
 def t_feed():
     "a downloaded list is used in policies"
     d = tempfile.mkdtemp(dir=tmp)

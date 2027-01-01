@@ -433,6 +433,14 @@ export const more = {
     subnets: [["home", "192.168.1.0/24", 254, 61], ["guest", "192.168.20.0/24", 254, 18], ["cameras", "192.168.30.0/28", 14, 12], ["servers", "192.168.40.0/26", 62, 9]].map(([name, prefix, total, used]) => ({ name, prefix, depth: 0, firewalls: [], available: true, total, used, usedPercent: Math.round((used / total) * 100), uses: [] })),
     warnings: [],
   }),
+  "/status/watchdog": () => ({
+    hang: { state: "active", device: "SP5100 TCO timer", hardware: true },
+    restarts: 0,
+    rules: [
+      { name: "line", state: "good", since: ago(300), attempts: 1, lastAction: "restart the interface dsl", lastActionAt: ago(302) },
+      { name: "home-assistant", state: "good", since: ago(9000), attempts: 0 },
+    ],
+  }),
   "/status/monitors": () => [
     { name: "internet", up: true, tested: true, since: ago(6 * day), lastTest: ago(0), milliseconds: 6.2 },
     { name: "nas", up: true, tested: true, since: ago(12 * day), lastTest: ago(0), milliseconds: 0.4 },

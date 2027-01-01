@@ -20,6 +20,7 @@ const kinds: Option[] = Object.entries({
   line: "an internet line does not work or is slow",
   mobile: "the mobile connection takes over",
   monitor: "a monitor goes down or comes back",
+  watchdog: "the watchdog repaired something, gave up or restarts the firewall",
   "sign-in": "repeated failed sign-ins",
   threat: "a device inside tries to reach a dangerous address",
   malware: "a device downloads a file with malware",

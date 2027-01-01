@@ -23,6 +23,7 @@ var features = []func(r *Rendered, c model.Config, contents objects.Contents){
 	ups,
 	modem,
 	snmp,
+	watchdog,
 }
 
 // inputRules give nftables rules that let traffic reach a service on the

@@ -9,7 +9,7 @@ import { Making, type Place, Places } from "./making";
 import { Button, Cell, Dialog, IconButton, Notice, PageHead, Panel, Table, Tag } from "./ui";
 import { live } from "./scope";
 
-type Name = { [K in keyof Config]-?: NonNullable<Config[K]> extends unknown[] ? K : never }[keyof Config] | "webFirewall.profiles" | "securityCheck.accepted";
+type Name = { [K in keyof Config]-?: NonNullable<Config[K]> extends unknown[] ? K : never }[keyof Config] | "webFirewall.profiles" | "securityCheck.accepted" | "watchdog.rules";
 
 /** The list with this name, which can be a part of something else. With make it is there to change. */
 export function listOf(config: Config, name: string, make = false): Item[] {
