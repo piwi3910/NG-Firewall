@@ -3,6 +3,7 @@ package server
 
 import (
 	"context"
+	"crypto/sha256"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -354,6 +355,13 @@ func (s *Server) static() http.Handler {
 			if st, err := fs.Stat(s.web, p); err != nil || st.IsDir() {
 				r = r.Clone(r.Context())
 				r.URL.Path = "/"
+				p = "index.html"
+			}
+			// The time of the file would not do: it is older after going back
+			// to an earlier version, and browsers would keep the newer page.
+			if b, err := fs.ReadFile(s.web, p); err == nil {
+				w.Header().Set("ETag", fmt.Sprintf(`"%x"`, sha256.Sum256(b)))
+				r.Header.Del("If-Modified-Since")
 			}
 		}
 		files.ServeHTTP(w, r)
