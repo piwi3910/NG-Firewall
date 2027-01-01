@@ -206,9 +206,9 @@ export function PageTabs({ item, tabs, favourites, onFavourite }: { item?: strin
   useEffect(() => {
     const tab = ref.current?.querySelector('[aria-current="page"]');
     if (!tab) return;
-    // Also once their fonts are there, which changes how much room the names take.
+    // Also once the fonts and the star are there, which change how much room there is.
     const sized = new ResizeObserver(() => void tab.scrollIntoView({ block: "nearest", inline: "center" }));
-    for (const t of ref.current!.children) sized.observe(t);
+    for (const t of [ref.current!, ...ref.current!.children]) sized.observe(t);
     return () => sized.disconnect();
   }, [pathname]);
   const here = tabs.find((t) => t.to === pathname);
