@@ -5382,8 +5382,8 @@ def t_backup_shares():
         state = lambda: api("GET", "/status/backups")["places"]
         try:
             wait(lambda: all(p["current"] for p in state()), "the copies", 60)
-        except AssertionError:
-            raise AssertionError(state())
+        except RuntimeError as e:
+            raise RuntimeError(f"{e}: {state()}")
         for p in places:
             files = os.listdir(f"{d}/{p['name']}")
             assert len(files) == 1 and files[0].endswith(".conf") and os.path.getsize(f"{d}/{p['name']}/{files[0]}") > 1000, (p["name"], files)
