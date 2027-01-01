@@ -195,7 +195,7 @@ func (c *client) step() time.Duration {
 	}
 	digest := ""
 	if c.saved.Candidate != nil {
-		digest = c.candB.digest()
+		digest = c.candB.whole()
 	}
 	proven := trying == 0 && digest != "" && c.at(v.Version).Digest == digest && v.ConfirmBy == nil
 	refused, attempts := c.saved.Refused, c.saved.Attempts
@@ -286,7 +286,7 @@ func (c *client) apply(v api.Version) {
 		return nil
 	})
 	note := func(n int) {
-		c.saved.Records = append(slices.DeleteFunc(c.saved.Records, func(r record) bool { return r.Version >= n }), record{n, b.digest(), placed})
+		c.saved.Records = append(slices.DeleteFunc(c.saved.Records, func(r record) bool { return r.Version >= n }), record{n, b.whole(), placed})
 		c.save()
 	}
 	switch {
@@ -360,7 +360,7 @@ func (c *client) repair(cfg model.Config, v api.Version) {
 	}
 	c.mu.Lock()
 	defer c.mu.Unlock()
-	c.saved.Records = append(c.saved.Records, record{next.Version, b.digest(), now})
+	c.saved.Records = append(c.saved.Records, record{next.Version, b.whole(), now})
 	c.save()
 }
 
@@ -517,7 +517,7 @@ func (c *client) state() state {
 	defer c.mu.Unlock()
 	s := state{Zones: zones, Hostname: cfg.System.Hostname, Software: c.m.software, Version: v.Version, Fault: fault, Refused: c.saved.Refused}
 	if c.saved.Held != nil {
-		s.Digest, s.Issued = c.heldB.digest(), c.heldB.Issued
+		s.Digest, s.IDs, s.Issued = c.heldB.digest(), c.heldB.ids(), c.heldB.Issued
 	}
 	if c.saved.Candidate != nil {
 		s.Candidate = c.candB.digest()

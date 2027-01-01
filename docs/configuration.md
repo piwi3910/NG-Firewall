@@ -238,6 +238,20 @@ In an emergency, root can change `/etc/ngfw/ngfw.conf` itself and run `systemctl
 with a mistake is set aside as `ngfw.conf.rejected`, and the last good configuration stays in force. A new
 password can be typed into the file as it is, and is encrypted at the start.
 
+### Names and uuids
+
+In the file, settings refer to each other by name, so that it stays readable. Each entry of a list also has a
+`uuid`, which says that it is still the same entry when its name changes. The firewall writes these itself, also
+into a configuration from before they existed.
+
+- To rename something in the file, change its name and leave its `uuid`. Everything that uses the old name follows
+  when the firewall reads the file.
+- If another entry gets the old name at the same time, such as when two exchange their names, settings in the file
+  mean what they say there: they name the one that has the name now.
+- Leave the `uuid` out of a new entry. The firewall gives it one.
+- `show` and `show | compare` leave them out. The API has them, and a program can rename an entry by sending it back
+  with the same `uuid` and another name.
+
 Interfaces have the names of the machine they were made on. On other hardware, change them first.
 
 ## From another program

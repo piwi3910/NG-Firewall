@@ -785,7 +785,18 @@ def patches(con, token, first):
     assert volumes(con), "a directory is not on the data partition"
     code, out = con.run("umount /var/lib/ngfw-ai && sed -i '/ngfw-ai /d' /etc/fstab")
     assert code == 0 and not volumes(con), out
+    # The other system gets the configuration of now, unless it cannot read that.
+    other = next(x["name"] for x in s["systems"] if x["state"] == "previous")
+    saved = f"/var/lib/ngfw-updates/saved/{other}"
+    code, out = con.run("cat /var/lib/ngfw/boot/disk.json")
+    fs = json.loads(out[out.index("{"):out.rindex("}") + 1])["systems"][other]["fileSystem"]
+    code, out = con.run(f"mkdir -p {saved} && touch {saved}/older && mount --mkdir -o ro UUID={fs} /run/other")
+    assert code == 0, out
+    reads = con.run("/run/other/usr/sbin/ngfwd -check -state /var/lib/ngfw")[0] == 0
+    assert con.run("umount /run/other")[0] == 0
     s = live_update("b.live", token, con)
+    code, out = con.run(f"ls {saved}")
+    assert "ngfw.conf" in out and ("older" not in out) == reads, f"the other system reads the configuration: {reads}. Its copy: {out}"
     assert volumes(con), "the update did not add the new directory: " + con.run("grep ngfw-ai /etc/fstab; findmnt /var/lib/ngfw-ai; ls -A /var/lib/ngfw-ai; journalctl -b -u ngfw-volumes --no-pager | cat")[1]
     assert not s["last"]["undone"] and state(s)["running"] == first + "+b.live" and "previous" in state(s), s
     code, out = con.run("dpkg-query -W ngfw; findmnt -no OPTIONS /usr | cat; ls /usr/sbin/policy-rc.d; dpkg --audit")
@@ -1077,15 +1088,23 @@ def upgrade(con, token, vm):
     apart = ("sourceNat", "destinationNat", "policyRoutes", "publishedServices")
     older = lambda c: any(c.get(k) for k in apart)
 
+    # Versions up to 0.2 had no uuids. A newer one adds them, and that is no change.
+    # The older one cannot read them and goes back in the same way.
+    linked = lambda c: any("uuid" in z for z in c["zones"])
+    def plain(x):
+        if isinstance(x, dict):
+            return {k: plain(v) for k, v in x.items() if k != "uuid"}
+        return [plain(v) for v in x] if isinstance(x, list) else x
+
     def kept(t):
         nonlocal before
         now = config(t)
-        if older(now) and not older(before):
+        if older(now) and not older(before) or linked(before) and not linked(now):
             before = first
         elif older(before) and not older(now):
             assert [x["to"] for x in now.get("standards") or [] if x.get("sender")] == [x["to"] for x in before["sourceNat"]], now
             before = {k: v for k, v in before.items() if k not in apart}
-        lost = [f"{k}: {x}" for k, v in before.items() if isinstance(v, list) for x in v if x not in (now.get(k) or [])]
+        lost = [f"{k}: {x}" for k, v in before.items() if isinstance(v, list) for x in plain(v) if x not in plain(now.get(k) or [])]
         assert not lost, "the update changed the configuration: " + "; ".join(lost)
         st = api("GET", "/status", token=t)
         assert not st.get("fault"), st

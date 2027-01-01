@@ -118,6 +118,13 @@ func AccessChanged(changes []api.Change) bool {
 // CopyCredentials gives the users in to the passwords, second factors, tokens
 // and SSH keys they have in from.
 func CopyCredentials(to *Config, from Config) {
+	// Somebody who has another name now is still the same user.
+	for _, r := range Renames(from, *to) {
+		if r.Collection == "users" && r.Shared == "" {
+			from = Link(from, to)
+			break
+		}
+	}
 	for i := range to.Users {
 		if u, ok := User(from, to.Users[i].Name); ok {
 			t := &to.Users[i]

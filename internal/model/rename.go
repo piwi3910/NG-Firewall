@@ -50,66 +50,50 @@ func entryOf(n *schema.Node, l []any, name string) map[string]any {
 	return nil
 }
 
-// references calls f for every value in t that names the entry of collection.
+// use is a part of a configuration with names of its own, where an entry can be named.
+type use struct {
+	root    *schema.Node
+	t       map[string]any
+	path    []string
+	objects map[string]api.Address
+}
+
+// usesOf returns where entries of collection, which is in t, can be named. Shared
+// configurations use the address plan of the server that has them. It remembers the
+// objects, so it still knows what a name means after the entry is gone.
+func usesOf(root *schema.Node, t map[string]any, collection string) []use {
+	out := []use{{root: root, t: t, objects: objectsOf(configOf(t))}}
+	if root != schema.Root || collection != "subnets" && collection != "allocations" {
+		return out
+	}
+	plan := configOf(t)
+	for _, s := range objectsIn(partOf(t, "central", "shared")) {
+		if c, _ := s["config"].(map[string]any); c != nil {
+			own := configOf(c)
+			own.Subnets, own.Allocations = plan.Subnets, plan.Allocations
+			out = append(out, use{schema.Root.At(sharedList + ".config"), c, []string{"central", "shared", text(s, "name"), "config"}, objectsOf(own)})
+		}
+	}
+	return out
+}
+
+// references calls f for every value in u that names the entry of collection.
 // f returns what to put there. Others are the collections besides it where the
 // value can come from.
-func references(root *schema.Node, t map[string]any, collection, name string, f func(path, others []string) string) {
-	// A host name can be the same as the name of an object that does not fit.
-	var c Config
-	if b, err := json.Marshal(t); err == nil {
-		_ = json.Unmarshal(b, &c)
-	}
-	objects := objectsOf(c)
-	means := func(n *schema.Node) bool {
-		if !slices.Contains(n.Refs, collection) {
-			return false
+func (u use) references(collection, name string, f func(path, others []string) string) {
+	eachReference(u.root, u.t, func(path []string, n *schema.Node, v string) string {
+		if v != name && (n.Name != logWord || !strings.EqualFold(v, name)) || n.Name == findings.Name || !slices.Contains(n.Refs, collection) {
+			return v // an accepted finding is about the entry and does not need it
 		}
-		if n.Object != "host" {
-			return true
-		}
-		_, err := stands(objects, n, name)
-		return err == nil
-	}
-	others := func(n *schema.Node) []string {
-		return slices.DeleteFunc(slices.Clone(n.Refs), func(s string) bool { return s == collection })
-	}
-	var walk func(n *schema.Node, at map[string]any, path []string)
-	walk = func(n *schema.Node, at map[string]any, path []string) {
-		for _, x := range n.Children {
-			here := join(path, x.JSON)
-			switch v := at[x.JSON].(type) {
-			case string:
-				if v == name && means(x) {
-					at[x.JSON] = f(here, others(x))
-				}
-			case map[string]any:
-				walk(x, v, here)
-			case []any:
-				for i, e := range v {
-					switch e := e.(type) {
-					case string:
-						if e == name && means(x) {
-							v[i] = f(here, others(x))
-						}
-						// A target starts with the name of its provider.
-						if collection == "aiGateway.providers" && here[0] == "aiGateway" && x.JSON == "targets" {
-							if p, model, ok := AiTarget(e); ok && p == name {
-								v[i] = f(here, nil) + "/" + model
-							}
-						}
-					case map[string]any:
-						// A shared configuration has names of its own.
-						if n == schema.Root.At("central") && x.JSON == "shared" {
-							e = map[string]any{x.Key: e[x.Key], "firewalls": e["firewalls"]}
-						}
-						key, _ := e[x.Key].(string)
-						walk(x, e, join(here, key))
-					}
-				}
+		if n.Object == "host" {
+			// A host name can be the same as the name of an object that does not fit.
+			if _, err := stands(u.objects, n, name); err != nil {
+				return v
 			}
 		}
-	}
-	walk(root, t, nil)
+		others := slices.DeleteFunc(slices.Clone(n.Refs), func(s string) bool { return s == collection })
+		return f(join(u.path, path...), others)
+	})
 }
 
 // References lists the settings of c that name an entry of collection, such as
@@ -123,16 +107,60 @@ func References(c Config, shared, collection, name string) ([]api.Reference, err
 		return nil, fmt.Errorf("%q is not a list of named entries", collection)
 	}
 	out := []api.Reference{}
-	references(root, t, collection, name, func(path, _ []string) string {
-		out = append(out, api.Reference{Path: path})
-		return name
-	})
+	for _, u := range usesOf(root, t, collection) {
+		u.references(collection, name, func(path, _ []string) string {
+			out = append(out, api.Reference{Path: path})
+			return name
+		})
+	}
 	return out, nil
 }
 
-// Rename returns c with another name for an entry of collection, also in all
+// RenameEntry returns c with another name for an entry of collection, also in all
 // settings that name it.
-func Rename(c Config, shared, collection, from, to string) (Config, error) {
+func RenameEntry(c Config, shared, collection, from, to string) (Config, error) {
+	return inList(c, shared, collection, from, func(root *schema.Node, t map[string]any, n *schema.Node, l []any) error {
+		if to = strings.TrimSpace(to); to == "" {
+			return fmt.Errorf("Enter the new name")
+		}
+		if to == from {
+			return nil
+		}
+		if entryOf(n, l, to) != nil {
+			return fmt.Errorf("There is a %s named %q already", n.Name, to)
+		}
+		if err := point(usesOf(root, t, collection), collection, from, to); err != nil {
+			return err
+		}
+		entryOf(n, l, from)[n.Key] = to
+		return nil
+	})
+}
+
+// ReplaceEntry returns c without an entry of collection. What named it names
+// another entry of that list instead.
+func ReplaceEntry(c Config, shared, collection, name, with string) (Config, error) {
+	return inList(c, shared, collection, name, func(root *schema.Node, t map[string]any, n *schema.Node, l []any) error {
+		if with == name || entryOf(n, l, with) == nil {
+			return fmt.Errorf("Choose another %s to use instead", n.Name)
+		}
+		uses := usesOf(root, t, collection)
+		// Gone first, so that it does not count as a place that uses the other.
+		parts := strings.Split(collection, ".")
+		at := t
+		for _, p := range parts[:len(parts)-1] {
+			at, _ = at[p].(map[string]any)
+		}
+		at[n.JSON] = slices.DeleteFunc(l, func(x any) bool {
+			m, _ := x.(map[string]any)
+			return m[n.Key] == name
+		})
+		return point(uses, collection, name, with)
+	})
+}
+
+// inList runs change on the generic form of c. An entry of collection has the name.
+func inList(c Config, shared, collection, name string, change func(root *schema.Node, t map[string]any, n *schema.Node, l []any) error) (Config, error) {
 	whole := toMap(c)
 	root, t, err := scope(whole, shared)
 	if err != nil {
@@ -142,36 +170,37 @@ func Rename(c Config, shared, collection, from, to string) (Config, error) {
 	if n == nil {
 		return c, fmt.Errorf("%q is not a list of named entries", collection)
 	}
-	e := entryOf(n, l, from)
-	if e == nil {
-		return c, fmt.Errorf("There is no %s named %q", n.Name, from)
+	if entryOf(n, l, name) == nil {
+		return c, fmt.Errorf("There is no %s named %q", n.Name, name)
 	}
-	if to = strings.TrimSpace(to); to == "" {
-		return c, fmt.Errorf("Enter the new name")
+	if err := change(root, t, n, l); err != nil {
+		return c, err
 	}
-	if to == from {
-		return c, nil
-	}
-	if entryOf(n, l, to) != nil {
-		return c, fmt.Errorf("There is a %s named %q already", n.Name, to)
-	}
-	unclear := ""
-	references(root, t, collection, from, func(path, others []string) string {
-		for _, o := range others {
-			if x, l := listOf(root, t, o); x != nil && entryOf(x, l, from) != nil {
-				unclear = fmt.Sprintf("There is also a %s named %q, so it is not clear which of the two %s means. Change it there first", x.Name, from, strings.Join(path, " "))
-			}
-		}
-		return to
-	})
-	if unclear != "" {
-		return c, fmt.Errorf("%s", unclear)
-	}
-	e[n.Key] = to
 	b, err := json.Marshal(whole)
 	if err != nil {
 		return c, err
 	}
 	var out Config
 	return out, json.Unmarshal(b, &out)
+}
+
+// point lets everything that names the entry from of collection name to.
+func point(uses []use, collection, from, to string) error {
+	self := append(strings.Split(collection, "."), to)
+	var unclear error
+	for _, u := range uses {
+		u.references(collection, from, func(path, others []string) string {
+			for _, o := range others {
+				if x, l := listOf(u.root, u.t, o); x != nil && entryOf(x, l, from) != nil {
+					unclear = fmt.Errorf("There is also a %s named %q, so it is not clear which of the two %s means. Change it there first", x.Name, from, strings.Join(path, " "))
+				}
+			}
+			// A group can't be a member of itself.
+			if len(path) > len(self) && slices.Equal(path[:len(self)], self) {
+				return ""
+			}
+			return to
+		})
+	}
+	return unclear
 }

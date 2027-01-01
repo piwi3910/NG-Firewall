@@ -520,6 +520,28 @@ def t_object_names():
     commit(back)
 
 
+def t_rename():
+    "a zone and an object with new names keep working everywhere, without touching what uses them"
+    before = json.loads(json.dumps(api("GET", "/config/running")))
+    def f(c):
+        c["addresses"].append({"name": "inner", "type": "static", "values": ["192.168.1.10"]})
+        c["policies"] = [p for p in c["policies"] if p["name"] not in ("web", "alt")]
+        c["policies"].append({"name": "named", "from": "outside", "services": ["alt-https"], "action": "allow", "sendTo": {"address": "inner"}})
+    commit(f)
+    assert reaches("wan", "203.0.113.2", 8443), "the port forward to the object"
+    def g(c):
+        next(a for a in c["addresses"] if a["name"] == "inner")["name"] = "nas-box"
+        next(z for z in c["zones"] if z["name"] == "outside")["name"] = "internet"
+    commit(g)
+    p = api("GET", "/config/running")["policies"][-1]
+    assert (p["from"], p["sendTo"]["address"]) == ("internet", "nas-box"), p
+    assert reaches("wan", "203.0.113.2", 8443), "the port forward after the new names"
+    assert reaches("lan", "203.0.113.1", 80), "the way out after the new name of the zone"
+    def back(c): c.clear(); c.update(before)
+    commit(back)
+    assert any(z["name"] == "outside" for z in api("GET", "/config/running")["zones"]), "the old name is not back"
+
+
 def t_objects():
     "groups, ranges and exclusion order decide by address"
     def f(c):

@@ -388,12 +388,21 @@ func (s *Server) PutDraft(ctx context.Context, r api.PutDraftRequestObject) (api
 
 func (s *Server) RenameEntry(ctx context.Context, r api.RenameEntryRequestObject) (api.RenameEntryResponseObject, error) {
 	// The draft is read here, with its secrets, which belong to names.
-	c, err := model.Rename(s.engine.RawDraft(), model.Str(r.Body.Shared), r.Body.Collection, r.Body.From, r.Body.To)
+	c, err := model.RenameEntry(s.engine.RawDraft(), model.Str(r.Body.Shared), r.Body.Collection, r.Body.From, r.Body.To)
 	if err != nil {
 		return nil, fail(http.StatusUnprocessableEntity, "%v", err)
 	}
 	d, err := s.engine.SetDraft(r.Body.Revision, c, s.guards(ctx)...)
 	return api.RenameEntry200JSONResponse(d), err
+}
+
+func (s *Server) ReplaceEntry(ctx context.Context, r api.ReplaceEntryRequestObject) (api.ReplaceEntryResponseObject, error) {
+	c, err := model.ReplaceEntry(s.engine.RawDraft(), model.Str(r.Body.Shared), r.Body.Collection, r.Body.Name, r.Body.With)
+	if err != nil {
+		return nil, fail(http.StatusUnprocessableEntity, "%v", err)
+	}
+	d, err := s.engine.SetDraft(r.Body.Revision, c, s.guards(ctx)...)
+	return api.ReplaceEntry200JSONResponse(d), err
 }
 
 func (s *Server) GetReferences(_ context.Context, r api.GetReferencesRequestObject) (api.GetReferencesResponseObject, error) {

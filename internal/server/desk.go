@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"log/slog"
 	"net/http"
 	"os"
 	"path/filepath"
@@ -67,6 +68,39 @@ func (d *desks) set(name string, desk api.Desk, now time.Time) error {
 		delete(all, oldest)
 	}
 	return store.WriteJSON(d.path, all)
+}
+
+// RenamedDesks follows new names of the users and of the interfaces on their cards.
+func (s *Server) RenamedDesks(names []model.Renamed) {
+	d := s.desks
+	d.mu.Lock()
+	defer d.mu.Unlock()
+	all, err := d.read()
+	if err != nil {
+		return // the next one who saves starts anew
+	}
+	changed := model.Move(all, "users", names)
+	for _, x := range all {
+		for _, board := range model.List(x.Desk.Dashboards) {
+			for _, c := range board.Cards {
+				if c.Options == nil {
+					continue
+				}
+				for _, r := range names {
+					if r.Collection == "interfaces" && r.Shared == "" && (*c.Options)["interface"] == r.From {
+						(*c.Options)["interface"] = r.To
+						changed = true
+						break // names can swap
+					}
+				}
+			}
+		}
+	}
+	if changed {
+		if err := store.WriteJSON(d.path, all); err != nil {
+			slog.Error("the dashboards do not follow the new names", "error", err)
+		}
+	}
 }
 
 func newDesks(dir string) *desks { return &desks{path: filepath.Join(dir, "desks.json")} }

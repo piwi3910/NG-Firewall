@@ -10,6 +10,7 @@ package central
 
 import (
 	"cmp"
+	"encoding/json"
 	"reflect"
 	"slices"
 
@@ -196,7 +197,7 @@ func take(t conf.Tree, placed []Placed) {
 		}
 		list, _ := at[n.JSON].([]any)
 		i := index(n, list, p.Path[len(p.Path)-1])
-		if i >= 0 && !p.Enforced && !reflect.DeepEqual(list[i], p.Value) {
+		if i >= 0 && !p.Enforced && !alike(n, list[i], p.Value) {
 			continue
 		}
 		if i >= 0 {
@@ -216,6 +217,25 @@ func take(t conf.Tree, placed []Placed) {
 		}
 		b.at[b.node.JSON] = slices.Insert(slices.Clone(list), i, b.Old)
 	}
+}
+
+// alike reports whether two entries of n say the same. Records from before entries
+// had a uuid do not have it.
+func alike(n *schema.Node, a, b any) bool {
+	plain := func(v any) any {
+		b, err := json.Marshal(v)
+		if err != nil {
+			return v
+		}
+		var out conf.Tree
+		if json.Unmarshal(b, &out) != nil || out == nil {
+			return v
+		}
+		delete(out, schema.ID)
+		schema.TakeIDs(n, out)
+		return out
+	}
+	return reflect.DeepEqual(plain(a), plain(b))
 }
 
 // follow finds the part that path names, and what holds it. A path to an entry

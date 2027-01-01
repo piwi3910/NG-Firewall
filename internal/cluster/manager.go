@@ -31,6 +31,7 @@ import (
 	"github.com/piwi3910/NG-Firewall/internal/quarantine"
 	"github.com/piwi3910/NG-Firewall/internal/render"
 	"github.com/piwi3910/NG-Firewall/internal/review"
+	"github.com/piwi3910/NG-Firewall/internal/schema"
 	"github.com/piwi3910/NG-Firewall/internal/store"
 )
 
@@ -403,6 +404,8 @@ func digest(c model.Config) string {
 	if err != nil {
 		panic(err)
 	}
+	// A member with earlier software does not have them.
+	schema.TakeIDs(schema.Root, t)
 	j, err := json.Marshal(t)
 	if err != nil {
 		panic(err)

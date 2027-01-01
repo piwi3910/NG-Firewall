@@ -111,6 +111,15 @@ func New(path string, e Engine) *Manager {
 	return m
 }
 
+// Renamed keeps what is known about a place when it gets another name.
+func (m *Manager) Renamed(entries []model.Renamed) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	if model.Move(m.state.Records, "backups", entries) {
+		m.save()
+	}
+}
+
 func (m *Manager) save() {
 	if err := store.WriteJSON(m.path, m.state); err != nil {
 		slog.Error("remembering the backups", "error", err)
@@ -138,8 +147,15 @@ func (m *Manager) identity() (ssh.Signer, error) {
 	return ssh.ParsePrivateKey([]byte(m.state.Key))
 }
 
+// hash tells whether the settings of a place are others. Its name does not matter.
 func hash(p api.BackupPlace) string {
-	p.Keep = nil
+	p.Name = ""
+	return hashNamed(p)
+}
+
+// hashNamed is what versions before uuids remembered.
+func hashNamed(p api.BackupPlace) string {
+	p.Keep, p.Uuid = nil, nil
 	b, err := json.Marshal(p)
 	if err != nil {
 		panic(err)
@@ -174,6 +190,11 @@ func (m *Manager) look(ctx context.Context, now time.Time) {
 		if !slices.ContainsFunc(model.List(c.Backups), func(p api.BackupPlace) bool { return p.Name == n }) {
 			delete(m.state.Records, n)
 			forgot = true
+		}
+	}
+	for _, p := range active(model.Effective(c)) {
+		if r := m.state.Records[p.Name]; r != nil && r.Settings == hashNamed(p) {
+			r.Settings, forgot = hash(p), true
 		}
 	}
 	if forgot {

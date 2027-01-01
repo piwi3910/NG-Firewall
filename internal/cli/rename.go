@@ -56,6 +56,28 @@ func (c *CLI) rename(ctx context.Context, ws []string) error {
 	return c.keep(d)
 }
 
+func (c *CLI) replace(ctx context.Context, ws []string) error {
+	coll, name, rest, err := named(ws)
+	if err != nil {
+		return err
+	}
+	if len(rest) == 2 && rest[0] == "with" {
+		rest = rest[1:]
+	}
+	if len(rest) != 1 {
+		return errors.New("use: replace address <name> with <another one>")
+	}
+	if err := c.load(ctx); err != nil {
+		return err
+	}
+	var d api.Draft
+	r, err := c.Client.ReplaceEntry(ctx, api.ReplaceRequest{Revision: c.draft.Revision, Collection: coll, Name: name, With: rest[0]})
+	if err := read(r, err, &d); err != nil {
+		return err
+	}
+	return c.keep(d)
+}
+
 func (c *CLI) references(ctx context.Context, ws []string) error {
 	coll, name, rest, err := named(ws)
 	if err != nil {
