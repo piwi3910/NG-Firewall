@@ -13,7 +13,8 @@ permissions:
 # installed as an update, on a disk that has an earlier version.
 #   Patch release (2.1.1), nightly build and main: that update test.
 #   Minor release (2.1.0): also traffic, and a whole installation.
-#   Major release (2.0.0), or a changed installer: also ISOs.
+#   Major release (2.0.0): also ISOs.
+# A pull request that changes the installer also installs it as a whole.
 # A run by hand does everything.
 jobs:
   plan:
@@ -44,11 +45,7 @@ jobs:
             [ "$last" != "$GITHUB_SHA" ] || build=false packages=false
           elif [ -n "$TAG" ]; then
             [[ "$TAG" == *.0 ]] && traffic=true install=true
-            # Releases since the last one with ISOs have the same installer.
-            last=$(git tag --merged "HEAD^" --sort=-v:refname | grep -E '^[0-9]+\.[0-9]+\.[0-9]+$' | head -1 || true)
-            if [[ "$TAG" == *.0.0 ]]; then iso=true emulated=true
-            elif [ -n "$last" ] && grep -q installer=true <<<"$(iso/changed.sh "$last")"; then iso=true; fi
-            if [ "$iso" = true ]; then install=true boards=true; fi
+            if [[ "$TAG" == *.0.0 ]]; then iso=true emulated=true install=true boards=true; fi
           else
             changed=$(iso/changed.sh HEAD^1)
             if [ "$EVENT" = pull_request ]; then
