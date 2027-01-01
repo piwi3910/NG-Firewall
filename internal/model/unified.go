@@ -204,7 +204,7 @@ func (v *checker) sendTo(c Config, p api.Policy, pools map[string]api.ServerPool
 		v.add(where("from"), "Choose the zone where the traffic comes in")
 	}
 	if pool != "" {
-		ref(v, pools, "server pool", pool, where("sendTo", "pool"))
+		ref(v, pools, "load balancer", pool, where("sendTo", "pool"))
 		if Str(s.Port) != "" {
 			v.add(where("sendTo", "port"), "The servers of the pool have their own ports")
 		}

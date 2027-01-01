@@ -2,7 +2,7 @@
 
 <!-- pictures: set acme email me@example.com accept-terms; set certificate shop domain shop.example.com challenge http zone outside; set server-pool shop server web1 address 192.168.1.10 port 8080; set policy shop from outside service https action allow send-to pool shop mode https certificate shop host-name shop.example.com -->
 
-Websites that a policy sends to a [server pool](published-services.md) can be protected against attacks in the
+Websites that a policy sends to a [load balancer](published-services.md) can be protected against attacks in the
 requests themselves, such as SQL injection, scripts, reading files and known holes like
 Log4Shell. It is a part of that policy, needs no module, and works for `https` and `http`:
 

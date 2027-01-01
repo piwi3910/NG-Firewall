@@ -217,7 +217,7 @@ const special = {
   /** One cell of the list of policies while it changes. */
   async "_in-list"(file) {
     await open("policies");
-    await page.getByRole("button", { name: "Change the checks and log of guest-web" }).click();
+    await page.getByRole("button", { name: "Change the security profiles and log of guest-web" }).click();
     await dialog().waitFor();
     await page.setViewportSize({ width: 1280, height: 720 });
     await page.waitForTimeout(150);

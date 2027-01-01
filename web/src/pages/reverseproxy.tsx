@@ -50,7 +50,7 @@ export function ReverseProxy() {
   const sites = sitesOf(config);
   const save = async (item: Item, old?: string) => {
     if (!item.from) throw new Error("Choose the zone of the visitors");
-    if (!(item.sendTo as Policy["sendTo"])?.pool) throw new Error("Choose the server pool");
+    if (!(item.sendTo as Policy["sendTo"])?.pool) throw new Error("Choose the load balancer");
     await edit.mutateAsync((c) => place(c, item, old));
     if (old !== undefined && item.name !== old) await rename.mutateAsync({ collection: "policies", from: old, to: String(item.name) });
   };

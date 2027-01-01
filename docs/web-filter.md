@@ -41,7 +41,7 @@ reach only the websites for school until the lessons are over, and more after th
     1. **DNS and web filtering › Web filters**: add `school`, turn on **Block every website that is not allowed below**, and
        enter the websites. Add a second filter, `leisure`, for the free time.
     2. **Policies and objects › Time ranges**: add the free time.
-    3. **Policies and objects › Policies**: add a policy with the filter `leisure` and the part **Only at certain times**.
+    3. **Policies and objects › Policies**: add a policy with the filter `leisure` and the part **Schedule**.
        Below it, add one with the filter `school`.
 
     ![Only websites for school](images/gui/web-filter/web-filters+school.png)

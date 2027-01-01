@@ -2,7 +2,7 @@
 
 The firewall can offer servers inside to the internet or to other zones, through a reverse proxy and
 load balancer. It shows a [certificate](certificates.md), chooses a server by host name, checks whether the servers
-work, and can [look for attacks](web-firewall.md). It runs only while a policy sends traffic to a server pool.
+work, and can [look for attacks](web-firewall.md). It runs only while a policy sends traffic to a load balancer.
 
 In the web interface, the page **Protection › Reverse proxy** lists each website with its servers, its certificate and its
 web firewall. The pages for the web firewall and the servers are next to it. Every line there is a policy, so the page
@@ -10,12 +10,12 @@ web firewall. The pages for the web firewall and the servers are next to it. Eve
 
 ## A website
 
-You need a [certificate](certificates.md) for its name. Then one policy says who may come in, and which servers get the requests. The servers are in a pool:
+You need a [certificate](certificates.md) for its name. Then one policy says who may come in, and which servers get the requests. The servers are in a load balancer, called `server-pool` on the command line:
 
 === "Web interface"
 
     1. **Protection › Reverse proxy**: **Add website**.
-    2. Choose the zone of the visitors, such as `outside`, the pool of servers, the certificate and the host name. The menus of the pool and the certificate can also add a new one.
+    2. Choose the zone of the visitors, such as `outside`, the load balancer with the servers, the certificate and the host name. The menus of the load balancer and the certificate can also add a new one.
     3. The web firewall starts with only writing attacks to the log.
 
     ![The website](images/gui/published-services/reverse-proxy+shop.png)
@@ -38,7 +38,7 @@ You need a [certificate](certificates.md) for its name. Then one policy says who
 
 The policy can narrow who may come in, such as with `source` or `during`, and look for attacks with
 `web-firewall`. Several policies can share port 443 when they have different host names or paths. To offer a
-website inside as well, add a policy from that zone with the same pool.
+website inside as well, add a policy from that zone with the same load balancer.
 
 | `mode` | What it does |
 | --- | --- |
@@ -51,9 +51,9 @@ website inside as well, add a policy from that zone with the same pool.
 
 === "Web interface"
 
-    **Protection › Load balancer**: edit the pool. Add the servers, and choose how to **Share the work** and the **Health check**.
+    **Protection › Load balancer**: edit the load balancer. Add the servers, and choose how to **Share the work** and the **Health check**.
 
-    ![A pool with three servers](images/gui/published-services/server-pools=shop.png)
+    ![A load balancer with three servers](images/gui/published-services/server-pools=shop.png)
 
 === "Command line"
 

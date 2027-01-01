@@ -364,7 +364,7 @@ func (r *reviewer) unusedObjects() {
 		{"timeRanges", "Time ranges that nothing uses", func(c *model.Config, unused func(string) bool) {
 			dropFrom(&c.TimeRanges, func(a api.TimeRange) bool { return unused(a.Name) })
 		}},
-		{"serverPools", "Server pools that nothing uses", func(c *model.Config, unused func(string) bool) {
+		{"serverPools", "Load balancers that nothing uses", func(c *model.Config, unused func(string) bool) {
 			dropFrom(&c.ServerPools, func(a api.ServerPool) bool { return unused(a.Name) })
 		}},
 	} {

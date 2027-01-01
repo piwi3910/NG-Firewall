@@ -7,12 +7,12 @@ the only thing in the way. The firewall can ask first: visitors sign in on a pag
 firewall, and only then does the server see their requests. Until then nobody can try passwords or
 known holes on the server itself. Other firewalls call this pre-authentication or zero trust access.
 
-It works for policies that send visitors to a [server pool](published-services.md) with HTTPS:
+It works for policies that send visitors to a [load balancer](published-services.md) with HTTPS:
 
 === "Web interface"
 
     1. **Protection › Reverse proxy**: add or edit the website.
-    2. **Add › Sign in first**.
+    2. **Add › Pre-authentication**.
     3. **Users and groups** says who may enter. Empty means everyone who can sign in here.
 
     ![A policy that asks visitors to sign in](images/gui/visitor-sign-in/reverse-proxy=wiki.png)
@@ -34,7 +34,7 @@ factor, with LDAP, Active Directory or RADIUS, or through Google and other outsi
 A sign-in lasts 12 hours, or as long as **Users and devices › Sign-in** says.
 
 To let your own network in without a sign-in, add a second policy from that zone
-without **Sign in first**.
+without **Pre-authentication**.
 
 ## One sign-in for all servers
 
@@ -54,7 +54,7 @@ one sign-in opens all servers that the visitor may use:
     ```
 
 The name must lead to the same address as the servers, and be in the certificate of a policy
-with **Sign in first** on port 443.
+with **Pre-authentication** on port 443.
 
 Google and other outside services only send people back to addresses they know. The page Sign-in shows
 those to enter there. With one name for all servers there is one address, otherwise one for each server.
@@ -66,7 +66,7 @@ server checks such requests itself, open their paths:
 
 === "Web interface"
 
-    **Protection › Reverse proxy**: edit the website, and enter the path under **Sign in first** as **Open without signing in**.
+    **Protection › Reverse proxy**: edit the website, and enter the path under **Pre-authentication** as **Open without signing in**.
 
     ![A path that is open](images/gui/visitor-sign-in/reverse-proxy=wiki--open-path.png)
 

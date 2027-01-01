@@ -297,7 +297,7 @@ One policy opens a port and sends it to a device inside:
 === "Web interface"
 
     1. **Policies and objects › Services**: **Add service** with the protocol and port.
-    2. **Policies and objects › Policies**: **Add policy** from `outside` with this service, add the part **Send to servers** and enter the address of the device.
+    2. **Policies and objects › Policies**: **Add policy** from `outside` with this service, add the part **Port forward** and enter the address of the device.
 
     ![The policy that forwards the port](images/gui/home-network/policies+game.png)
 
@@ -312,7 +312,7 @@ One policy opens a port and sends it to a device inside:
 The port at the device can differ, with `send-to port`. The zone of the device can stay empty, because its address
 tells it.
 
-For websites, send the traffic to a [server pool](published-services.md) instead: then the firewall takes care of the
+For websites, send the traffic to a [load balancer](published-services.md) instead: then the firewall takes care of the
 certificate and can look for attacks.
 
 ## Calls and games on a busy line

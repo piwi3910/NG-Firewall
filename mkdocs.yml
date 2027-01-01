@@ -69,7 +69,7 @@ nav:
       - Malware scanning: malware-scanning.md
       - Proxy: proxy.md
       - SSL inspection: decryption.md
-      - Company accounts only: company-accounts.md
+      - Tenant restrictions: company-accounts.md
       - Threat blocking: threat-blocking.md
       - Quarantine: quarantine.md
       - Decoy: decoy.md

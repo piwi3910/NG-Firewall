@@ -82,7 +82,7 @@ const pages: Record<string, Page> = {
   "/decryption": { label: "SSL inspection", ask: (c) => connections(c, "-decryption:none"), hint: logs },
   "/web-firewall": { label: "Web firewall", ask: () => ({ kind: "web" }), hint: "Suspicious requests to your websites show here." },
   "/company-accounts": {
-    label: "Company accounts",
+    label: "Tenant restrictions",
     // The service refuses private accounts, so the log only has the connections to it.
     ask: (c) => {
       const used = c.policies.filter((p) => p.companyAccounts).map((p) => p.name);

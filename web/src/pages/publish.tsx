@@ -32,10 +32,10 @@ export function ServerPools() {
   return (
     <CollectionPage
       name="serverPools"
-      noun="server pool"
+      noun="load balancer"
       title="Load balancer"
-      about="Pools of servers inside that share the work. A policy sends traffic to a pool, also as a reverse proxy, and the firewall checks which servers work."
-      empty="No server pools yet. Add one here, or while you add a policy."
+      about="Each shares the work among servers inside, also called a server pool, and checks which of them work. A policy or the reverse proxy sends traffic to it."
+      empty="No load balancers yet. Add one here, or while you add a policy."
       fresh={() => ({ name: "", servers: [{ name: "server1", address: "", port: 80 }] })}
       columns={[
         nameColumn,
