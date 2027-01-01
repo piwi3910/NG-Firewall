@@ -21,7 +21,7 @@ const results = { passed: { tone: "good", label: "passed" }, failed: { tone: "wa
 /** Where a part of the configuration is set, and whether its entries can be opened. */
 const pages: Record<string, [page: string, entries?: boolean]> = {
   policies: ["/policies", true], ruleSets: ["/rule-sets", true], zones: ["/zones", true], addresses: ["/addresses", true], services: ["/services", true], serverPools: ["/server-pools", true], timeRanges: ["/time-ranges", true],
-  users: ["/users", true], signIn: ["/sign-in"], radius: ["/radius"], system: ["/system"], telemetry: ["/telemetry"], ips: ["/ips"], threatBlocking: ["/threats"], blockAttackers: ["/blocked"], dns: ["/dns"], dnsFilter: ["/dns"],
+  users: ["/users", true], signIn: ["/sign-in"], radius: ["/radius"], system: ["/system"], telemetry: ["/telemetry"], ips: ["/ips"], threatBlocking: ["/threats"], blockAttackers: ["/blocked"], dns: ["/dns"], dnsFilter: ["/dns-filtering"],
   routing: ["/routing"], updates: ["/updates"], alerts: ["/notifications"], backups: ["/backups"],
 };
 

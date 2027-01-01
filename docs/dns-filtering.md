@@ -6,11 +6,12 @@ it on, and uses nothing until then.
 
 === "Web interface"
 
-    1. **Network › DNS**: choose **On** under **Nexora: block advertising, malware and other names** and commit. The page shows when it runs, usually after one to two minutes.
-    2. When the filter runs, its own screens appear below on the same page, under **All settings of Nexora**. Choose there what to
-       block for whom, and add lists and groups of devices. A change in them works at once, without a commit.
+    1. **DNS and web filtering › DNS filtering**: choose **On**.
+    2. Under **What to block**, choose **Everyone** for each kind of sites that nobody should reach. **Groups** means
+       only the device groups that name it.
+    3. Commit. The page shows when the filter runs, usually after one to two minutes.
 
-    ![The switch of DNS filtering](images/gui/dns-filtering/dns~nexora-block-advertising-malware-and-other-names.png)
+    ![The page DNS filtering](images/gui/dns-filtering/dns-filtering.png)
 
 === "Command line"
 
@@ -25,6 +26,55 @@ it on, and uses nothing until then.
     fw# exit
     fw> show dns-filter
     ```
+
+Each kind of sites has several lists behind it. Click the number of names, or **Lists**, to see how many names each list has and
+when it was downloaded, and to choose others. Some lists are only free for non-commercial use, also one of those against malware.
+The page asks before it uses them. On the command line, this is `accept-terms`.
+
+## See what devices ask for
+
+=== "Web interface"
+
+    **DNS and web filtering › DNS activity** shows how many names devices asked for, what was blocked and why, and each
+    question. Click a name, a category or a device to see only its questions. **Never block** next to a blocked name adds it to the
+    exceptions in the draft.
+
+    ![The page DNS activity](images/gui/dns-filtering/dns-activity.png)
+
+    The cards **Names asked for** and **Blocked names** show the same on a [dashboard](dashboards.md).
+
+=== "Command line"
+
+    ```
+    fw> show dns-activity
+    fw> show dns-questions
+    fw> show dns-lists
+    ```
+
+The filter keeps the last 50,000 questions in memory, not on disk. So they are gone after a restart.
+
+## Other rules for some devices
+
+For a device in a group, only the categories and lists of the group count, and not those for everyone.
+
+=== "Web interface"
+
+    1. **DNS and web filtering › DNS filtering**: choose **Groups** for the kinds of sites that only some devices must not reach.
+    2. **DNS and web filtering › Device groups**: press **Add device group**. Enter its addresses, and what to block for it.
+
+    ![A device group](images/gui/dns-filtering/dns-groups+kids.png)
+
+=== "Command line"
+
+    ```
+    fw# set dns-filter category games for groups
+    fw# set dns-filter group kids network 192.168.1.32/28
+    fw# set dns-filter group kids category adult
+    fw# set dns-filter group kids category games
+    fw# set dns-filter group kids safe-search google
+    ```
+
+To block names for a person or a zone, use a [web filter](web-filter.md) in a policy.
 
 ## Suspicious questions
 
@@ -41,10 +91,10 @@ device off as well, add the reason `dns` to [quarantine](quarantine.md):
 
 === "Web interface"
 
-    **Network › DNS**, part **Suspicious questions**: choose what happens, then **Save to draft** and commit. The devices that were
+    **DNS and web filtering › DNS filtering**, part **Suspicious questions**: choose what happens, then **Save to draft** and commit. The devices that were
     found are listed below it. **Never suspicious** is for a program that you know.
 
-    ![Suspicious questions](images/gui/dns-filtering/dns~suspicious-questions.png)
+    ![Suspicious questions](images/gui/dns-filtering/dns-filtering~suspicious-questions.png)
 
 === "Command line"
 
@@ -67,7 +117,7 @@ device off as well, add the reason `dns` to [quarantine](quarantine.md):
 
 ### New domains
 
-Many attacks use a domain that was registered days ago. **Block new domains** on the same page adds a list with all of them
+Many attacks use a domain that was registered days ago. **New domains** under **What to block** adds a list with all of them
 from the last seven days. It also stops new websites that are harmless, and has over two million names. By
 Nexora's own measurements, that takes roughly 60 MB of memory, and about 150 MB more while the list is updated:
 
@@ -79,11 +129,33 @@ The list is made by [HaGeZi](https://github.com/hagezi/dns-blocklists) without a
 
 ## Zones of your own
 
-Nexora can also be the DNS server for whole domains, for your devices or for the internet. Its screens **Zones**, **Catalog zones**
-and **RPZ** are on the page DNS, and transfer keys and trust anchors are under **Zones** and **DNSSEC**. For a few names inside,
-`dns host` is easier, and it also works while Nexora is off.
+The filter can also be the DNS server for whole domains, for your devices or for the internet. For a few names inside,
+own names on the page **DNS servers and names** are easier, and they also work while the filter is off.
 
-What you make there is saved in the configuration as `dns-filter hosted`, so going back to an earlier version also brings
+=== "Web interface"
+
+    1. **DNS and web filtering › DNS zones**: press **Add zone**. Enter the domain and the address of this firewall.
+    2. **Records** next to the zone opens its records.
+    3. To sign the zone, turn on **Sign it (DNSSEC)**. After the commit, **DS record** shows what your registrar needs.
+
+    The same page has other answers for some networks (views), copies from and for other servers, their keys, catalogs, response
+    policy zones (RPZ) and trusted DNSSEC keys.
+
+    ![The page DNS zones](images/gui/dns-filtering/dns-zones.png)
+
+=== "Command line"
+
+    ```
+    fw# set dns-filter hosted zone/house.example settings '{"kind":"primary","soa":{"mname":"ns.house.example.","rname":"hostmaster.house.example."}}'
+    fw# set dns-filter hosted zone/house.example record "house.example. 3600 NS ns.house.example."
+    fw# set dns-filter hosted zone/house.example record "ns.house.example. 3600 A 192.168.1.1"
+    fw# set dns-filter hosted zone/house.example record "www.house.example. 300 A 192.168.1.10"
+    fw# commit
+    fw# exit
+    fw> show dns-zones
+    ```
+
+The configuration has all of this as `dns-filter hosted`, so going back to an earlier version also brings
 back your zones. The name says what an item is:
 
 | Name | What it is |
@@ -97,16 +169,11 @@ back your zones. The name says what an item is:
 | `no-validation/example.com` | A domain whose signatures are not checked for a while |
 | `odoh` | Oblivious DNS over HTTPS |
 
-The settings are those of [Nexora's API](https://github.com/azrtydxb/nexora/blob/main/docs/operations.md), as JSON. Records can be
-changed without the screens:
-
-```
-fw# set dns-filter hosted zone/house.example record "www.house.example. 300 A 192.0.2.10"
-```
+The settings are those of [Nexora's API](https://github.com/azrtydxb/nexora/blob/main/docs/operations.md), as JSON.
 
 - Zones answer only while Nexora runs, and the firewall itself does not see them.
-- Everybody who may ask the firewall gets answers from your zones, unless the zone or **Access control** says otherwise. For questions
-  from the internet, the zone `outside` needs `dns` access. Limit **Access control** to your own networks first, so
+- Everybody who may ask the firewall gets answers from your zones, unless the zone or **Networks that may ask** says otherwise. For questions
+  from the internet, the zone `outside` needs `dns` access. Limit **Networks that may ask about anything** under **How the filter works** to your own networks first, so
   that strangers get only answers from your zones.
 - Secrets of keys are encrypted in the configuration file. The private keys of a signed zone are not in it. If Nexora loses its
   database, the zone gets new ones, and you must give the new DS record to your registrar.
@@ -115,11 +182,10 @@ fw# set dns-filter hosted zone/house.example record "www.house.example. 300 A 19
 
 ## Good to know
 
-- It is [Nexora](https://github.com/azrtydxb/nexora) in a container. Its screens
-  are on the page DNS, with the questions of each device. They need no
-  sign-in of their own.
-- A change in those screens works at once and is saved in the configuration as
-  its own version. A draft that somebody works on keeps its other changes. The
+- It is [Nexora](https://github.com/azrtydxb/nexora) in a container. Everything here is part of the configuration, so it counts
+  after a commit and comes back when you go back to an earlier version.
+- Nexora's own screens are still there, behind a link at the end of the page DNS filtering. A change in them works at once and
+  is saved in the configuration as its own version. A draft that somebody works on keeps its other changes. The
   screens wait while a commit is not confirmed. What a central server manages
   goes back at once when somebody changes it there.
 - While the filter does not answer, devices get answers without it within a few
@@ -128,11 +194,12 @@ fw# set dns-filter hosted zone/house.example record "www.house.example. 300 A 19
 - The firewall's own DNS server always runs, and Nexora stands in front of it for your devices. Names of your
   own belong to that server (`dns host`), so they also work while Nexora is off. Only an answer for one group of
   devices, or another name as the answer, needs `dns-filter rewrite`.
-- The screens of Nexora also set where it looks names up (servers with DNS over TLS or HTTPS, or by itself), DNSSEC,
-  who may ask, and its cache. Once you change something there, Nexora asks the firewall only for your own names,
+- **DNS and web filtering › DNS servers and names** has a part **For the DNS filter**: servers that only the filter asks, with DNS over TLS
+  or HTTPS, looking names up without a provider, DNSSEC, who may ask, and its memory. With servers of its own, the filter asks the
+  firewall only for your own names,
   devices and domains with other servers. Then the DNS servers of your network, their encryption and the protection against
-  outside names with inside addresses no longer count for your devices. Nexora has a switch of its own for the last, under
-  **Settings**. The command line has the same as `dns-filter upstream`, `dns-filter forward-zone` and `dns-filter option`:
+  outside names with inside addresses no longer count for your devices. The filter has a switch of its own for the last, under
+  **How the filter works**. On the command line:
 
     ```
     fw# set dns-filter upstream quad9 protocol dot address 9.9.9.9:853 tls-name dns.quad9.net
@@ -140,9 +207,5 @@ fw# set dns-filter hosted zone/house.example record "www.house.example. 300 A 19
     fw# set dns-filter forward-zone corp.example address 10.0.0.53:53
     ```
 
-- Users, API tokens and engines of Nexora have no screen here, because the firewall takes care of them.
 - `set dns-filter intercept` also catches devices that ask another DNS server.
   It cannot catch encrypted DNS, such as in some browsers.
-- Some lists are only free for non-commercial use, also one of those against malware. Categories that
-  use them need `accept-terms`.
-- It keeps the last 50,000 questions in memory, not on disk.
