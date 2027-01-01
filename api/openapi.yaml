@@ -1934,6 +1934,21 @@ paths:
             text/plain:
               schema: { type: string }
         default: { $ref: '#/components/responses/Error' }
+  /terminal:
+    get:
+      operationId: openTerminal
+      tags: [access]
+      summary: Open a terminal
+      description: |
+        The command line of the firewall over a WebSocket, as the web interface shows it. Every command has the
+        rights of the session or token that opened the terminal, and the terminal closes when that ends. Binary
+        messages are what is typed and shown. The client sends the size of its window as a text message, such as
+        `{"cols":120,"rows":30}`, and gets `{"changed":true}` after a command that changed something.
+      parameters:
+        - { name: firewall, in: query, schema: { type: string, minLength: 1 }, description: A firewall that this one manages, to work on that one }
+      responses:
+        '101': { description: The terminal is open }
+        default: { $ref: '#/components/responses/Error' }
   /status/updates:
     get:
       operationId: getUpdates

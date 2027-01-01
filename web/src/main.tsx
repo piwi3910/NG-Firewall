@@ -73,6 +73,7 @@ import { Vpn } from "./pages/vpn";
 import { WebFilters } from "./pages/webfilters";
 import { WebFirewall } from "./pages/webfirewall";
 import { Switcher } from "./switcher";
+import { TerminalPanel, TerminalWindow, terminalPage } from "./terminal";
 import { applyTheme } from "./theme";
 import { Trail, useTrail } from "./trail";
 import { Button, PageHead } from "./ui";
@@ -234,6 +235,7 @@ function Shell({ user }: { user: string }) {
   const [conversation, setConversation] = useState("");
   const { pathname } = useLocation();
   const openAssistant = useCallback(() => setAsking(true), []);
+  const [typing, setTyping] = useState(false);
   const [finding, setFinding] = useState(false);
   const openFind = useCallback(() => setFinding(true), []);
   const name = scope.kind === "own" ? (status.data?.hostname ?? "NG Firewall") : scope.name;
@@ -268,6 +270,8 @@ function Shell({ user }: { user: string }) {
     });
   const labelOf = (path: string) => places.find((p) => p.to === path)?.label ?? menu.find((m) => m.to === path)?.label ?? (path === "/account" ? "Your account" : "the page before");
   const stays = (to: Scope["kind"]) => pathname !== "/account" && (to === "shared" ? menu.some((m) => m.to === pathname && m.share) : true);
+  // Only the search has it. In the bar it is a button.
+  if (look) places.push({ to: terminalPage, label: "Terminal", icon: SquareTerminal, group: "Opens below the page", words: "cli console command line shell ssh commands", run: () => setTyping(true) });
   return (
     <div className="min-h-dvh md:flex">
       <MainMenu
@@ -278,8 +282,8 @@ function Shell({ user }: { user: string }) {
       <Makers value={maker}>
       <Places value={place}>
       <Asking value={manage && !asking ? openAssistant : null}>
-      <div className="min-w-0 flex-1 xl:pr-[var(--assist)]">
-        <Fresh keep={asking} />
+      <div className="flex min-w-0 flex-1 flex-col md:min-h-dvh xl:pr-[var(--assist)]">
+        <Fresh keep={asking || typing} />
         <ScopeBanner />
         {look && (
           <div className="sticky top-0 z-20 flex min-h-[var(--bar)] flex-wrap items-center gap-x-4 gap-y-2 border-b border-line bg-panel px-4 py-1.5 md:px-6 lg:max-xl:pr-[calc(24px+var(--assist))]">
@@ -291,6 +295,9 @@ function Shell({ user }: { user: string }) {
                   <Sparkles size={15} aria-hidden /> <span className="max-md:hidden">Assistant</span>
                 </Button>
               )}
+              <Button className="py-2!" aria-label="Terminal" aria-expanded={typing} onClick={() => setTyping(!typing)}>
+                <SquareTerminal size={15} aria-hidden /> <span className="max-md:hidden">Terminal</span>
+              </Button>
             </div>
             <CommitBar />
           </div>
@@ -307,7 +314,7 @@ function Shell({ user }: { user: string }) {
             }}
           />
         )}
-        <main className="mx-auto max-w-[1920px] p-4 md:px-6 md:py-4">
+        <main className="mx-auto w-full max-w-[1920px] p-4 md:px-6 md:py-4">
           <WayBack />
           <Pages>
             {shown.map((m) => (
@@ -335,6 +342,7 @@ function Shell({ user }: { user: string }) {
             <Route path="*" element={<PageHead title="Page not found" about="Choose a page from the menu." />} />
           </Pages>
         </main>
+        {typing && look && <TerminalPanel onClose={() => setTyping(false)} />}
       </div>
       {asking && manage && <AssistantPanel page={labelOf(pathname)} chosen={conversation} choose={setConversation} onClose={() => setAsking(false)} />}
       </Asking>
@@ -346,6 +354,8 @@ function Shell({ user }: { user: string }) {
 
 function App() {
   const session = useSession();
+  const { look } = useRights();
+  const { pathname } = useLocation();
   if (session.isPending) return null;
   if (!session.data) return <SignIn />;
   if (session.data.needsTwoFactor) {
@@ -359,6 +369,7 @@ function App() {
       </main>
     );
   }
+  if (pathname === terminalPage && look) return <TerminalWindow />;
   return <Shell user={session.data.username} />;
 }
 

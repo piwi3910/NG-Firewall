@@ -2138,6 +2138,29 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/terminal": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Open a terminal
+         * @description The command line of the firewall over a WebSocket, as the web interface shows it. Every command has the
+         *     rights of the session or token that opened the terminal, and the terminal closes when that ends. Binary
+         *     messages are what is typed and shown. The client sends the size of its window as a text message, such as
+         *     `{"cols":120,"rows":30}`, and gets `{"changed":true}` after a command that changed something.
+         */
+        get: operations["openTerminal"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/status/updates": {
         parameters: {
             query?: never;
@@ -12880,6 +12903,28 @@ export interface operations {
                     "application/vnd.tcpdump.pcap": string;
                     "text/plain": string;
                 };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    openTerminal: {
+        parameters: {
+            query?: {
+                /** @description A firewall that this one manages */
+                firewall?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The terminal is open */
+            101: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
             default: components["responses"]["Error"];
         };
