@@ -32,6 +32,8 @@ export const nouns = {
   "sdwan.qualities": "quality",
   "aiGateway.providers": "provider",
   "aiGateway.models": "model",
+  "dnsFilter.lists": "list",
+  "dnsFilter.groups": "device group",
 };
 export type Kind = keyof typeof nouns;
 

@@ -24,12 +24,16 @@ type filter struct {
 	config document
 	pushed int
 	seen   *http.Request
+	last   string // what our pages asked last
 }
 
 func (f *filter) digest() string { b, _ := json.Marshal(f.config); return fmt.Sprintf("%x", b) }
 
 func (f *filter) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	f.seen = r
+	if f.page(w, r) {
+		return
+	}
 	switch strings.TrimPrefix(r.URL.Path, "/dns-filter") {
 	case "/api/v1/dns-config":
 		if r.Method == http.MethodPut {

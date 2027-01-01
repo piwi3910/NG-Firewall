@@ -608,6 +608,16 @@ func (c *CLI) show(ctx context.Context, ws []string) error {
 		return c.showIps(ctx)
 	case "ai-gateway":
 		return c.showAiGateway(ctx)
+	case "ai-usage":
+		return c.showAiUsage(ctx, arg(ws, 1))
+	case "dns-activity":
+		return c.showDnsActivity(ctx, arg(ws, 1))
+	case "dns-questions":
+		return c.showDnsQuestions(ctx, arg(ws, 1))
+	case "dns-lists":
+		return c.showDnsLists(ctx)
+	case "dns-zones":
+		return c.showDnsZones(ctx)
 	case "dns-finds":
 		return c.showDnsFinds(ctx)
 	case "dns-filter":
