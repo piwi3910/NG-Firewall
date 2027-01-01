@@ -4576,6 +4576,8 @@ export interface components {
             /** @description Link is connected */
             up: boolean;
             kind?: components["schemas"]["PortKind"];
+            /** @description Maker and model of the network card in a few words, such as Intel I226-V. Its PCI or USB number when nobody knows the model. Left out for interfaces that are not a card */
+            card?: string;
             speedMbps?: number;
             addresses: string[];
             /** Format: int64 */
@@ -5694,6 +5696,8 @@ export interface components {
             mac?: string;
             up: boolean;
             kind?: components["schemas"]["PortKind"];
+            /** @description Maker and model of the network card in a few words, such as Intel I226-V. Its PCI or USB number when nobody knows the model. Left out for interfaces that are not a card */
+            card?: string;
             /** @description Speed of the link in Mbit/s */
             megabits?: number;
             /** @description It cannot send and receive at the same time, which is nearly always a fault */

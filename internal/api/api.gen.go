@@ -11167,6 +11167,9 @@ type HardwareMemoryModule struct {
 
 // HardwarePort defines model for HardwarePort.
 type HardwarePort struct {
+	// Card Maker and model of the network card in a few words, such as Intel I226-V. Its PCI or USB number when nobody knows the model. Left out for interfaces that are not a card
+	Card *string `json:"card,omitempty"`
+
 	// Damaged Packets with errors since the start, received or sent
 	Damaged int64   `json:"damaged"`
 	Driver  *string `json:"driver,omitempty"`
@@ -11562,6 +11565,9 @@ type InterfaceMeasurements struct {
 // InterfaceStatus defines model for InterfaceStatus.
 type InterfaceStatus struct {
 	Addresses []string `json:"addresses"`
+
+	// Card Maker and model of the network card in a few words, such as Intel I226-V. Its PCI or USB number when nobody knows the model. Left out for interfaces that are not a card
+	Card *string `json:"card,omitempty"`
 
 	// Kind What one connects to a network card: a copper cable (RJ45), an SFP or QSFP module or cable, Wi-Fi or a mobile network. Left out when the card does not tell, and for interfaces that are not a card
 	Kind *PortKind `json:"kind,omitempty"`

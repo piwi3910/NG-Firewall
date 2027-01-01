@@ -1,6 +1,6 @@
 import { Check, ChevronDown, Plus } from "lucide-react";
 import { Fragment, type InputHTMLAttributes, type KeyboardEvent, type ReactNode, useEffect, useId, useLayoutEffect, useRef, useState } from "react";
-import { useInterfaces } from "./api";
+import { useCards, useInterfaces } from "./api";
 import type { Option } from "./making";
 import { live } from "./scope";
 
@@ -37,6 +37,14 @@ function LiveState({ port, zone, brief, aligned }: { port: string; zone?: string
 
 const textOf = (o: Option) => `${o.value} ${o.label ?? ""} ${o.zone ?? ""}`;
 
+/** What an entry says, with the network card that it stands for. */
+const Title = ({ of: o, card }: { of: Option; card?: string }) => (
+  <span className="min-w-0">
+    <span className="block truncate">{o.label ?? o.value}</span>
+    {card && <span className="block truncate font-sans text-xs text-soft">{card}</span>}
+  </span>
+);
+
 /** Puts a list below its field, or above it where there is more room. */
 function place(box: HTMLElement, field: HTMLElement) {
   const from = (field.closest("[data-box]") ?? field).getBoundingClientRect();
@@ -70,7 +78,8 @@ export function Suggest({ options, value, onText, onPick = onText, onKeyDown, on
   const [typed, setTyped] = useState(false); // until then, all entries show
   const [at, setAt] = useState(-1);
   const words = typed ? value.trim().toLowerCase() : "";
-  const fit = options.filter((o) => (o.find ?? textOf(o)).toLowerCase().includes(words)).slice(0, 200);
+  const cardOf = useCards(options.some((o) => o.port));
+  const fit = options.filter((o) => `${o.find ?? textOf(o)} ${(o.port && cardOf(o.port)) ?? ""}`.toLowerCase().includes(words)).slice(0, 200);
   // Those of one group stand together, in the order of the first of each.
   const found = [...new Set(fit.map((o) => o.group))].flatMap((g) => fit.filter((o) => o.group === g));
   const shows = open && found.length > 0;
@@ -155,7 +164,7 @@ export function Suggest({ options, value, onText, onPick = onText, onKeyDown, on
                 onClick={() => pick(o)}
               >
                 <Mark on={o.value === value} />
-                <span className="min-w-0 truncate">{o.label ?? o.value}</span>
+                <Title of={o} card={o.port && cardOf(o.port)} />
                 <PortState of={o} aligned />
                 {o.note && <span className="ml-auto shrink-0 pl-4 font-sans text-xs text-soft tabular-nums">{o.note}</span>}
               </li>
@@ -200,7 +209,8 @@ export function Picker({ id, value, options, onPick, text, several = false, more
   const typed = useRef({ text: "", at: 0 });
   const [at, setAt] = useState(0);
   const words = search.trim().toLowerCase();
-  const found = options.filter((o) => `${o.find ?? textOf(o)} ${o.group ?? ""}`.toLowerCase().includes(words));
+  const cardOf = useCards(options.some((o) => o.port));
+  const found = options.filter((o) => `${o.find ?? textOf(o)} ${o.group ?? ""} ${(o.port && cardOf(o.port)) ?? ""}`.toLowerCase().includes(words));
   // Those of one group stand together, in the order of the first of each.
   const groups = [...new Set(found.map((o) => o.group))];
   const shown = groups.flatMap((g) => found.filter((o) => o.group === g));
@@ -366,7 +376,7 @@ export function Picker({ id, value, options, onPick, text, several = false, more
                     return (
                       <li key={o.value} {...entry(n)} aria-selected={on}>
                         <Mark on={on} />
-                        <span className="min-w-0 truncate">{o.label ?? o.value}</span>
+                        <Title of={o} card={o.port && cardOf(o.port)} />
                         <PortState of={o} aligned />
                         {o.note && <span className="ml-auto shrink-0 pl-4 font-sans text-xs text-soft tabular-nums">{o.note}</span>}
                       </li>

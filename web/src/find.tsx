@@ -2,7 +2,7 @@ import { useQuery } from "@tanstack/react-query";
 import { List, type LucideIcon, Search, Smartphone } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { useNavigate } from "react-router";
-import { client, take, textOf, useDraft } from "./api";
+import { client, take, textOf, useCards, useDraft } from "./api";
 import { live } from "./scope";
 import { mapPage } from "./pages/found";
 import { logPage, word } from "./search";
@@ -36,6 +36,7 @@ export function Find({ places, recent, onClose }: { places: Place[]; /** Where o
   const go = useNavigate();
   const draft = useDraft();
   const devices = useQuery({ queryKey: ["devices"], queryFn: () => take(client.GET("/status/devices")), enabled: live });
+  const cardOf = useCards();
   const [text, setText] = useState("");
   const [at, setAt] = useState(0);
   useEffect(() => {
@@ -52,13 +53,15 @@ export function Find({ places, recent, onClose }: { places: Place[]; /** Where o
   if (words.length && draft.data) {
     const config = draft.data.config as unknown as Record<string, unknown>;
     for (const p of places)
-      for (const section of p.of ?? []) {
+      // Interfaces belong to one firewall, so their page does not say `of`, which offers them in shared settings.
+      for (const section of p.to === "/interfaces" ? ["interfaces"] : (p.of ?? [])) {
         const list = config[section];
         if (!listed(list)) continue;
         for (const x of list) {
           const name = nameOf(x);
-          const n = name && rank(words, name, textOf(x));
-          if (n) found.push({ n, key: `${section}:${name}`, icon: p.icon, label: name, about: [p.label, x.description].filter(Boolean).join(" · "), to: `${p.to}?${new URLSearchParams({ open: `${section}:${name}` })}` });
+          const card = section === "interfaces" ? cardOf(name) : undefined;
+          const n = name && rank(words, name, `${textOf(x)} ${card ?? ""}`);
+          if (n) found.push({ n, key: `${section}:${name}`, icon: p.icon, label: name, about: [p.label, card, x.description].filter(Boolean).join(" · "), to: `${p.to}?${new URLSearchParams({ open: `${section}:${name}` })}` });
         }
       }
     for (const d of devices.data ?? []) {
