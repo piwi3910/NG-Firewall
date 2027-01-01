@@ -16,7 +16,7 @@ import (
 
 const askEvery = time.Second
 
-// Manager is the part of the acceleration in ngfwd. It knows which sites can
+// Manager is the part of the acceleration in kvguardd. It knows which sites can
 // take part.
 type Manager struct {
 	// Leads tells whether this member of a cluster has the lines.

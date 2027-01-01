@@ -12,7 +12,7 @@ import (
 	"github.com/piwi3910/NG-Firewall/internal/model"
 )
 
-// Manager is the part of the web application firewall in ngfwd. It collects
+// Manager is the part of the web application firewall in kvguardd. It collects
 // the reports of the program that inspects.
 type Manager struct {
 	client *http.Client

@@ -1,4 +1,4 @@
-// The code of all DNS providers, kept apart so that its many dependencies stay out of ngfwd.
+// The code of all DNS providers, kept apart so that its many dependencies stay out of kvguardd.
 module github.com/piwi3910/NG-Firewall/dnsproof
 
 go 1.27.4

@@ -41,7 +41,7 @@ const (
 // another number in the file.
 const (
 	trialSeconds     = 900
-	trialSecondsFile = "/etc/ngfw/trial-seconds"
+	trialSecondsFile = "/etc/kvguard/trial-seconds"
 )
 
 func secondsForTrial() int {
@@ -127,7 +127,7 @@ func settle(path string) error {
 	return unix.IoctlSetInt(int(f.Fd()), thaw, 0)
 }
 
-const menuHead = `# Written by ngfw-update. Each system has its kernel in /boot/ngfw.cfg.
+const menuHead = `# Written by kvguard-update. Each system has its kernel in /boot/ngfw.cfg.
 # Nobody may change an entry or use the command line here. To rescue a system,
 # start the installation medium.
 set superusers=""
@@ -271,7 +271,7 @@ func writeMenuIn(dir string, r root, systems []System) error {
 }
 
 // cmdlineFile has the kernel arguments of this machine.
-const cmdlineFile = "/etc/ngfw/cmdline"
+const cmdlineFile = "/etc/kvguard/cmdline"
 
 // Entry writes how the boot loader starts the system it runs in. The kernel
 // arguments that name the disk come from /etc/fstab, because this also runs
@@ -325,7 +325,7 @@ func hardening() string {
 
 func entry(id, kernel, cmdline string, deviceTree bool) string {
 	var b strings.Builder
-	b.WriteString("# Written by ngfw-update, for the boot loader. Kernel arguments: " + cmdlineFile + "\n")
+	b.WriteString("# Written by kvguard-update, for the boot loader. Kernel arguments: " + cmdlineFile + "\n")
 	fmt.Fprintf(&b, "linux ($disk)/boot/vmlinuz-%s root=UUID=%s ro %s %s $extra\n", kernel, id, hardening(), strings.Join(strings.Fields(cmdline), " "))
 	fmt.Fprintf(&b, "initrd ($disk)/boot/initrd.img-%s\n", kernel)
 	if deviceTree {

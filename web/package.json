@@ -1,5 +1,5 @@
 {
-  "name": "ngfw-web",
+  "name": "kvguard-web",
   "private": true,
   "type": "module",
   "scripts": {

@@ -226,7 +226,7 @@ func partitionTable(sizes map[string]int64) string {
 	var b strings.Builder
 	fmt.Fprintf(&b, "label: gpt\nsize=%dMiB, type=C12A7328-F81F-11D2-BA4B-00A0C93EC93B\nsize=1MiB, type=21686148-6449-6E6F-744E-656564454649\n", espMiB)
 	for _, a := range arrays {
-		fmt.Fprintf(&b, "size=%dMiB, type=A19D880F-05FC-4D3B-A006-743F0F84911E, name=ngfw-%s\n", sizes[a]+overheadMiB, a)
+		fmt.Fprintf(&b, "size=%dMiB, type=A19D880F-05FC-4D3B-A006-743F0F84911E, name=kvguard-%s\n", sizes[a]+overheadMiB, a)
 	}
 	return b.String()
 }
@@ -417,7 +417,7 @@ func (r root) makeMirror(disk string, sizes map[string]int64, progress func(int)
 	for i, name := range arrays {
 		part := partOf(disk, firstArray+i)
 		if _, err := run("mdadm", "--create", "/dev/md/ngfw-"+name, "--run", "--level=1", "--raid-devices=2", "--metadata=1.2", "--bitmap=internal",
-			"--homehost=any", "--name=ngfw-"+name, fmt.Sprintf("--size=%d", sizes[name]<<10), part, "missing"); err != nil {
+			"--homehost=any", "--name=kvguard-"+name, fmt.Sprintf("--size=%d", sizes[name]<<10), part, "missing"); err != nil {
 			return nil, err
 		}
 		out, err := run("mdadm", "--examine", "--export", part)
@@ -545,7 +545,7 @@ func (n *newMirror) start(r root, s State, trial bool) error {
 	if trial {
 		env[envTrial] = r.system
 	}
-	err = fill(device, "ngfw-config", n.config, configDir, func(dir string) error {
+	err = fill(device, "kvguard-config", n.config, configDir, func(dir string) error {
 		grub := filepath.Join(dir, "boot/grub")
 		return errors.Join(store.WriteJSON(filepath.Join(dir, "boot/disk.json"), n.layout), writeMenuIn(grub, n.root, s.Systems))
 	})

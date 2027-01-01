@@ -10,7 +10,7 @@ import (
 
 const (
 	OwnDNSFile = GeneratedDir + "/own-dns.conf"
-	OwnDNSUnit = "ngfw-own-dns.service"
+	OwnDNSUnit = "kvguard-own-dns.service"
 )
 
 // ownDNS serves the programs of the firewall when they use other servers than

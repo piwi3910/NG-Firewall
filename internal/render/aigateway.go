@@ -16,14 +16,14 @@ const (
 	AiGatewayAdmin = 5305
 	// AiGatewayDir has the state of the gateway: how much was used, and the
 	// secrets that its parts know each other by.
-	AiGatewayDir     = "/var/lib/ngfw-ai"
+	AiGatewayDir     = "/var/lib/kvguard-ai"
 	AiGatewaySecrets = AiGatewayDir + "/secrets.json"
 	AiGatewayFile    = GeneratedDir + "/ai-gateway.env"
-	AiGatewayUnit    = "ngfw-ai-gateway.service"
-	AiGatewaySocket  = "/run/ngfw-ai-gateway/control.sock"
+	AiGatewayUnit    = "kvguard-ai-gateway.service"
+	AiGatewaySocket  = "/run/kvguard-ai-gateway/control.sock"
 	// AiGatewayTaken is where the proxy that opens connections brings requests
 	// that were on their way to a service.
-	AiGatewayTaken = "/run/ngfw-ai-gateway/taken.sock"
+	AiGatewayTaken = "/run/kvguard-ai-gateway/taken.sock"
 )
 
 func init() {

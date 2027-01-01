@@ -35,22 +35,22 @@ RUN CGO_ENABLED=0 go build -trimpath -ldflags "-s -w" -o /database /src/main.go
 FROM debian:trixie AS build
 COPY distroless /usr/local/bin/
 RUN apt-get update -q && apt-get install -y -q --no-install-recommends ca-certificates postgresql-17 tzdata
-COPY --from=database /database /usr/lib/ngfw/database
+COPY --from=database /database /usr/lib/kvguard/database
 COPY --from=fastllm fastllm-proxy /usr/bin/
 COPY --from=fastllm classifier /classifier
 COPY --from=fastllm LICENSE /usr/share/doc/fastllm-proxy/copyright
 # The files of its own database are in English and need no other time zones.
-RUN set -e; pg=/usr/lib/postgresql/17; share=/usr/share/postgresql/17; own="/usr/bin/fastllm-proxy /usr/lib/ngfw/database /usr/share/doc/fastllm-proxy/copyright /etc/ssl/certs/ca-certificates.crt"; \
+RUN set -e; pg=/usr/lib/postgresql/17; share=/usr/share/postgresql/17; own="/usr/bin/fastllm-proxy /usr/lib/kvguard/database /usr/share/doc/fastllm-proxy/copyright /etc/ssl/certs/ca-certificates.crt"; \
     chmod 755 /usr/bin/fastllm-proxy; \
     OWN="$own" distroless /out $own $pg/bin/postgres $pg/bin/pg_isready $pg/lib/plpgsql.so $pg/lib/pgcrypto.so \
       $(find $share/timezonesets $share/tsearch_data /usr/lib/locale/C.utf8 -type f) $share/extension/plpgsql.control $(find $share/extension -name "pgcrypto*") /usr/share/zoneinfo/Etc/UTC /usr/share/zoneinfo/UTC; \
     printf 'root:x:0:0::/:/bin/false\ngateway:x:65532:65532::/:/bin/false\n' >/out/etc/passwd; \
     printf 'root:x:0:\ngateway:x:65532:\n' >/out/etc/group; \
-    mkdir -p /out/usr/share/ngfw; \
+    mkdir -p /out/usr/share/kvguard; \
     runuser -u postgres -- $pg/bin/initdb -D /tmp/data -U fastllm -A trust --locale=C.UTF-8 -E UTF8 --wal-segsize=4 >/dev/null; \
     echo 'create database fastllm' | runuser -u postgres -- $pg/bin/postgres --single -D /tmp/data postgres >/dev/null; \
-    cp -r /classifier /out/usr/share/ngfw/classifier; chmod -R a+rX /out/usr/share/ngfw/classifier; \
-    cp -r /tmp/data /out/usr/share/ngfw/database; chmod -R a+rX /out/usr/share/ngfw/database
+    cp -r /classifier /out/usr/share/kvguard/classifier; chmod -R a+rX /out/usr/share/kvguard/classifier; \
+    cp -r /tmp/data /out/usr/share/kvguard/database; chmod -R a+rX /out/usr/share/kvguard/database
 
 FROM scratch AS gateway
 COPY --from=build /out /

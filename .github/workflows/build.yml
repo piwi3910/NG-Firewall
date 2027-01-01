@@ -100,25 +100,25 @@ jobs:
       - uses: actions/setup-go@v7
         with: { go-version-file: go.mod }
       - run: |
-          CGO_ENABLED=0 go build -o build/ ./cmd/ngfwd ./cmd/ngfw-cni ./cmd/ngfw-apps ./cmd/ngfw-bastion ./cmd/ngfw-decrypt ./cmd/ngfw-accelerate ./cmd/ngfw-forward ./cmd/ngfw-webfirewall ./cmd/ngfw-ai-gateway ./cmd/ngfw-wifi ./cmd/ngfw-ptp
+          CGO_ENABLED=0 go build -o build/ ./cmd/kvguardd ./cmd/ngfw-cni ./cmd/kvguard-apps ./cmd/kvguard-bastion ./cmd/kvguard-decrypt ./cmd/kvguard-accelerate ./cmd/kvguard-forward ./cmd/kvguard-webfirewall ./cmd/kvguard-ai-gateway ./cmd/kvguard-wifi ./cmd/kvguard-ptp
           gcc -O2 -Wall -Werror -shared -fPIC -o build/large-packets.so packaging/modules/large-packets.c
-          packaging/build-mlkem.sh build/ngfw-mlkem.so
-          CGO_ENABLED=0 go build -C dnsproof -o ../build/ngfw-dnsproof .
+          packaging/build-mlkem.sh build/kvguard-mlkem.so
+          CGO_ENABLED=0 go build -C dnsproof -o ../build/kvguard-dnsproof .
           CGO_ENABLED=0 go build -o build/pebble github.com/letsencrypt/pebble/v2/cmd/pebble
           CGO_ENABLED=0 go build -C tailscale -o ../build/ tailscale.com/cmd/tailscaled ./testcontrol
           CGO_ENABLED=0 go build -C cloudflared -o ../build/ github.com/cloudflare/cloudflared/cmd/cloudflared
           CGO_ENABLED=0 go build -o build/fakemodem ./test/e2e/fakemodem
       - run: |
           sudo chmod 666 /dev/kvm
-          docker build -q -t ngfw-test test/e2e
+          docker build -q -t kvguard-test test/e2e
       - if: matrix.part != 'speed'
-        run: docker run --rm --privileged -v "$PWD:$PWD" -w "$PWD" ngfw-test test/e2e/vm.sh --require-all --part ${{ matrix.part }}
+        run: docker run --rm --privileged -v "$PWD:$PWD" -w "$PWD" kvguard-test test/e2e/vm.sh --require-all --part ${{ matrix.part }}
       - name: Speed, as a comparison only because everything shares one machine
         if: matrix.part == 'speed'
         shell: bash
         run: |
           set -o pipefail
-          docker run --rm --privileged -v "$PWD:$PWD" -w "$PWD" ngfw-test test/e2e/vm.sh --speed | tee speed.md
+          docker run --rm --privileged -v "$PWD:$PWD" -w "$PWD" kvguard-test test/e2e/vm.sh --speed | tee speed.md
           grep '^|' speed.md >> "$GITHUB_STEP_SUMMARY"
 
   # The Kubernetes operator with a real cluster and a real firewall.
@@ -134,17 +134,17 @@ jobs:
       - uses: actions/setup-go@v7
         with: { go-version-file: go.mod }
       - run: sudo apt-get update -q && sudo apt-get install -y -q dnsmasq-base nftables
-      - run: CGO_ENABLED=0 go build -o build/ngfwd ./cmd/ngfwd
+      - run: CGO_ENABLED=0 go build -o build/kvguardd ./cmd/kvguardd
       - name: Build the images
         run: |
           for arch in amd64 arm64; do
-            docker build -q --platform linux/$arch -f operator/Dockerfile --build-arg VERSION="$VERSION" -t ngfw-operator:$arch .
-            docker save ngfw-operator:$arch | gzip > build/ngfw-operator-$arch.tar.gz
+            docker build -q --platform linux/$arch -f operator/Dockerfile --build-arg VERSION="$VERSION" -t kvguard-operator:$arch .
+            docker save kvguard-operator:$arch | gzip > build/kvguard-operator-$arch.tar.gz
           done
       # It takes a minute. When something hangs, this shows what, before the job is over and its log is lost.
-      - run: sudo timeout -s INT -k 30 480 python3 -u test/operator/run.py --ngfwd build/ngfwd --image ngfw-operator:amd64
+      - run: sudo timeout -s INT -k 30 480 python3 -u test/operator/run.py --kvguardd build/kvguardd --image kvguard-operator:amd64
       - uses: actions/upload-artifact@v7
-        with: { name: ngfw-operator, path: build/ngfw-operator-*.tar.gz, compression-level: 0, retention-days: 14 }
+        with: { name: kvguard-operator, path: build/kvguard-operator-*.tar.gz, compression-level: 0, retention-days: 14 }
 
   # The packages, and the signed update with them.
   packages:
@@ -175,8 +175,8 @@ jobs:
           KEY: ${{ github.event_name != 'pull_request' && secrets.UPDATE_KEY || '' }}
         run: |
           mkdir -p build
-          CGO_ENABLED=0 go build -o build/ngfw-update ./cmd/ngfw-update
-          if [ -n "$KEY" ]; then (umask 077; echo "$KEY" > build/update.key); else build/ngfw-update key build/update.key >/dev/null; build/ngfw-update public build/update.key >build/update.pub; fi
+          CGO_ENABLED=0 go build -o build/kvguard-update ./cmd/kvguard-update
+          if [ -n "$KEY" ]; then (umask 077; echo "$KEY" > build/update.key); else build/kvguard-update key build/update.key >/dev/null; build/kvguard-update public build/update.key >build/update.pub; fi
       # The message of an annotated tag says what is new. A line that starts with
       # "Security:" makes it a release with security fixes.
       - name: What is new

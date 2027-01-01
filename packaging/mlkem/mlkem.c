@@ -186,7 +186,7 @@ static key_exchange_t *mlkem_create(key_exchange_method_t method)
 
 METHOD(plugin_t, get_name, char*, plugin_t *this)
 {
-	return "ngfw-mlkem";
+	return "kvguard-mlkem";
 }
 
 METHOD(plugin_t, get_features, int, plugin_t *this, plugin_feature_t *features[])

@@ -138,7 +138,7 @@ def questions(vm):
 def install(name, secure):
     """Installs from the stick. The answers replace the menu, so this has no Secure Boot."""
     subprocess.run(["qemu-img", "create", "-q", "-f", "qcow2", W("disk.qcow2"), "16G"], check=True)
-    answers = ["file=/cdrom/ngfw/preseed.cfg", "auto=true", "priority=critical", "DEBIAN_FRONTEND=text", "keyboard-configuration/xkb-keymap=be",
+    answers = ["file=/cdrom/kvguard/preseed.cfg", "auto=true", "priority=critical", "DEBIAN_FRONTEND=text", "keyboard-configuration/xkb-keymap=be",
                "passwd/root-password=install-test-root", "passwd/root-password-again=install-test-root", "partman-auto/disk=/dev/" + ("vda" if secure is None else "nvme0n1"),
                "partman-partitioning/confirm_write_new_label=true", "partman/choose_partition=finish",
                "partman/confirm=true", "partman/confirm_nooverwrite=true", "---", "console=tty0", "console=ttyS0,115200"]
@@ -153,7 +153,7 @@ def install(name, secure):
 def works(vm):
     """The installed firewall started, and its screen shows it."""
     vm.wait("setup code on the login screen", r"first sign-in: (\w+)", 300)
-    out = vm.root("cat /proc/cmdline /proc/fb; lsmod | grep -E '^(drm|bochs)'; dmesg | grep -i 'secure boot'; efibootmgr 2>/dev/null; grep XKBLAYOUT /etc/default/keyboard; dumpkeys -C /dev/tty1 | grep -E 'keycode +16 ='; grep keyboard /etc/ngfw/ngfw.conf; dpkg -l | grep -E 'shim|grub' | cut -c1-70")
+    out = vm.root("cat /proc/cmdline /proc/fb; lsmod | grep -E '^(drm|bochs)'; dmesg | grep -i 'secure boot'; efibootmgr 2>/dev/null; grep XKBLAYOUT /etc/default/keyboard; dumpkeys -C /dev/tty1 | grep -E 'keycode +16 ='; grep keyboard /etc/kvguard/kvguard.conf; dpkg -l | grep -E 'shim|grub' | cut -c1-70")
     print(out, flush=True)
     assert "bochs" not in out and "nomodeset" in out, "a graphics driver runs"
     assert vm.lit() > 0.002, "the screen is black"

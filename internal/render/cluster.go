@@ -16,7 +16,7 @@ import (
 // The failover service of a cluster. It reads ClusterFile again by itself, so
 // that a change does not move addresses.
 const (
-	ClusterUnit = "ngfw-cluster.service"
+	ClusterUnit = "kvguard-cluster.service"
 	ClusterFile = GeneratedDir + "/cluster.json"
 )
 

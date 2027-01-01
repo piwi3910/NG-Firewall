@@ -26,8 +26,8 @@ RUN echo 'deb http://deb.debian.org/debian trixie-backports main' >/etc/apt/sour
 
 FROM scratch AS ips
 COPY --from=ips-build /out /
-COPY --from=large-packets-build /large-packets.so /usr/lib/ngfw/large-packets.so
-ENV LD_PRELOAD=/usr/lib/ngfw/large-packets.so
+COPY --from=large-packets-build /large-packets.so /usr/lib/kvguard/large-packets.so
+ENV LD_PRELOAD=/usr/lib/kvguard/large-packets.so
 ENTRYPOINT ["/usr/bin/suricata"]
 
 FROM golang:1.27-trixie AS first-signatures-build
@@ -44,7 +44,7 @@ RUN apt-get update -q && apt-get install -y -q --no-install-recommends clamav-da
 
 FROM scratch AS antivirus
 COPY --from=antivirus-build /out /
-COPY --from=first-signatures-build /first-signatures /usr/lib/ngfw/first-signatures
+COPY --from=first-signatures-build /first-signatures /usr/lib/kvguard/first-signatures
 ENTRYPOINT ["/usr/sbin/clamd"]
 
 # The makers of Velero publish no image on Debian, so this compiles it. Its definitions of

@@ -6,7 +6,7 @@ set -euo pipefail
 cd "$(dirname "$0")/../.."
 kernel=${KERNEL:-$(basename "$(find /lib/modules -mindepth 1 -maxdepth 1 -name '*[0-9]*' | sort -V | tail -1)")}
 mkdir -p build
-CGO_ENABLED=0 go build -o build/ ./cmd/ngfw-watchdog
+CGO_ENABLED=0 go build -o build/ ./cmd/kvguard-watchdog
 work=$(mktemp -d "$PWD/build/hang.XXXXXX")
 trap 'rm -rf "$work"' EXIT
 cat >"$work/inside" <<INSIDE
@@ -15,7 +15,7 @@ exec >"$work/\$1.log" 2>&1
 mount -t tmpfs tmpfs /run; mount -t tmpfs tmpfs /tmp
 mkdir -p /tmp/state /run/w; truncate -s 64M /tmp/disk; mkfs.ext4 -q /tmp/disk; modprobe loop; mount -o loop /tmp/disk /tmp/state
 echo '{"seconds": 30}' >/tmp/settings
-"$PWD/build/ngfw-watchdog" -settings /tmp/settings -state /tmp/state -run /run/w & p=\$!
+"$PWD/build/kvguard-watchdog" -settings /tmp/settings -state /tmp/state -run /run/w & p=\$!
 sleep 5; grep '"state":"active"' /run/w/status.json || exit
 case \$1 in
 stopped) kill \$p; wait \$p ;;

@@ -141,7 +141,7 @@ The packages also install on Debian 13. This hands the whole network of the mach
 firewall, and updates with two partitions are not available, so it is meant for trying things out:
 
 ```
-apt install ./ngfw_*_amd64.deb
-/usr/lib/ngfw/take-over --yes
+apt install ./kvguard_*_amd64.deb
+/usr/lib/kvguard/take-over --yes
 reboot
 ```

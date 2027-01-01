@@ -25,7 +25,7 @@ const (
 	Back = "proxy-back"
 )
 
-// Settings come from ngfwd in a file.
+// Settings come from kvguardd in a file.
 type Settings struct {
 	Zones []ZoneSettings `json:"zones"`
 	// DataPorts are where clients of the FTP proxy fetch files, from and to.

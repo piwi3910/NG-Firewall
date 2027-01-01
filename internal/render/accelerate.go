@@ -12,9 +12,9 @@ import (
 )
 
 const (
-	AccelerateUnit   = "ngfw-accelerate.service"
+	AccelerateUnit   = "kvguard-accelerate.service"
 	AccelerateFile   = GeneratedDir + "/accelerate.json"
-	AccelerateSocket = "/run/ngfw-accelerate/control.sock"
+	AccelerateSocket = "/run/kvguard-accelerate/control.sock"
 
 	acceleratedChain = "accelerated_sites"
 )

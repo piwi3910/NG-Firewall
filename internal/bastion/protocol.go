@@ -144,7 +144,7 @@ func (c *client) ask(path string, question, answer any) error {
 	if err != nil {
 		return err
 	}
-	r, err := c.http.Post("http://ngfw"+path, "application/json", bytes.NewReader(b))
+	r, err := c.http.Post("http://kvguard"+path, "application/json", bytes.NewReader(b))
 	if err != nil {
 		return errors.Join(errNoAnswer, err)
 	}

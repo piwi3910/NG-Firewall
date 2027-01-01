@@ -113,10 +113,10 @@ def raspberry_pi():
 
 def whole_system():
     # What a person writes in the file on the card, from Windows for instance.
-    subprocess.run(["mcopy", "-n", "-i", FAT, "::/ngfw-setup.txt", W("setup.txt")], check=True)
+    subprocess.run(["mcopy", "-n", "-i", FAT, "::/kvguard-setup.txt", W("setup.txt")], check=True)
     text = open(W("setup.txt")).read().replace("admin-password=", "admin-password=" + ADMIN).replace("root-password=", "root-password=" + ROOT)
     open(W("setup.txt"), "w", newline="\r\n").write(text)
-    subprocess.run(["mcopy", "-o", "-i", FAT, W("setup.txt"), "::/ngfw-setup.txt"], check=True)
+    subprocess.run(["mcopy", "-o", "-i", FAT, W("setup.txt"), "::/kvguard-setup.txt"], check=True)
 
     machine = ["-M", "virt", "-cpu", "cortex-a72", "-smp", "4", "-m", "2048", "-bios", args.uboot,
                "-drive", f"if=virtio,format=raw,file={W('card.img')}", "-serial", "chardev:ser",
@@ -136,29 +136,29 @@ def whole_system():
     s = api("GET", "/status/updates", token=token)
     assert s["supported"] and [x["name"] for x in s["systems"]] == ["a"], s
     con.check("test -s /etc/ssh/ssh_host_ed25519_key && test $(wc -c </etc/machine-id) = 33")
-    setup = con.check("cat /boot/efi/ngfw-setup.txt")
+    setup = con.check("cat /boot/efi/kvguard-setup.txt")
     assert "board-test" not in setup and "admin-password: set" in setup and "root-password: set" in setup, setup
-    assert "ext4" in con.check("findmnt -no FSTYPE /") and "ext4" in con.check("findmnt -no FSTYPE /var/lib/ngfw")
-    con.check("ngfw show configuration | grep inside")
-    con.check("systemctl is-active ngfw-rules ngfwd ssh systemd-networkd fake-hwclock-save.timer || true; systemctl is-active ngfwd ssh")
+    assert "ext4" in con.check("findmnt -no FSTYPE /") and "ext4" in con.check("findmnt -no FSTYPE /var/lib/kvguard")
+    con.check("kvguard show configuration | grep inside")
+    con.check("systemctl is-active kvguard-rules kvguardd ssh systemd-networkd fake-hwclock-save.timer || true; systemctl is-active kvguardd ssh")
     failed = con.run("systemctl --failed --no-legend --plain")[1]
     assert not re.search(r"\.(service|mount|timer)\s", failed), "failed units: " + failed
     # A new kernel brings its device trees along.
     con.check("mkdir -p /boot/efi/dtb/x && t=$(find /usr/lib/linux-image-$(uname -r) -name bcm2711-rpi-4-b.dtb) && echo old >/boot/efi/dtb/x/bcm2711-rpi-4-b.dtb && "
-              "/usr/lib/ngfw/update-confirmed.d/board && cmp $t /boot/efi/dtb/x/bcm2711-rpi-4-b.dtb && rm -r /boot/efi/dtb/x")
+              "/usr/lib/kvguard/update-confirmed.d/board && cmp $t /boot/efi/dtb/x/bcm2711-rpi-4-b.dtb && rm -r /boot/efi/dtb/x")
     keys = con.check("cat /etc/ssh/ssh_host_ed25519_key.pub /etc/machine-id")
 
     # The boot loader must be able to note a trial on this kind of disk, or an
     # update could not be undone. A system that does not exist counts as failed.
-    con.check("grub-editenv /var/lib/ngfw/boot/grub/grubenv set trial=none")
+    con.check("grub-editenv /var/lib/kvguard/boot/grub/grubenv set trial=none")
     con.s.sendall(b"systemctl reboot\n")
     time.sleep(15)
     os.truncate(W("serial.log"), 0)
     wait("the restart", lambda: " login:" in log())
     wait("the web interface after the restart", lambda: api("GET", "/setup")["required"] is False)
     con.login()
-    con.check("systemctl is-active ngfw-rules ngfwd")
-    con.check("journalctl -b -u ngfw-boot | grep 'stopped or hung'")
+    con.check("systemctl is-active kvguard-rules kvguardd")
+    con.check("journalctl -b -u kvguard-boot | grep 'stopped or hung'")
     assert con.check("cat /etc/ssh/ssh_host_ed25519_key.pub /etc/machine-id") == keys
 
 

@@ -15,12 +15,12 @@ fw> token add backup script viewer
 ```
 
 Send it as `Authorization: Bearer <token>`. The certificate of a new firewall is self-made. Copy it
-from `/var/lib/ngfw/web.pem` as root, or give the web interface a
+from `/var/lib/kvguard/web.pem` as root, or give the web interface a
 [certificate](../certificates.md) that computers trust.
 
 ```
-curl --cacert fw.pem --resolve ngfw:443:192.168.1.1 \
-  -H "Authorization: Bearer $TOKEN" https://ngfw/api/v1/status
+curl --cacert fw.pem --resolve kvguard:443:192.168.1.1 \
+  -H "Authorization: Bearer $TOKEN" https://kvguard/api/v1/status
 ```
 
 ## Change the configuration

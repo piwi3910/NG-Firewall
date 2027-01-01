@@ -14,6 +14,7 @@ ap.add_argument("--updates", help="directory with the files of updates.sh")
 ap.add_argument("--mirror", action="store_true", help="only install on two drives, and start from either")
 ap.add_argument("--upgrade", help="only install the ISO, of an earlier version, and update it with this file")
 ap.add_argument("--installed", help="directory that keeps the disk after the installation, or has it from before, which saves the installation")
+ap.add_argument("--between", help="an update that --upgrade installs first, so that it starts from that version")
 ap.add_argument("--patches", help="directory with the files of updates.sh, of which --upgrade takes those that need no restart")
 ap.add_argument("--modules", help="directory with updates of modules, which --upgrade installs while the modules run")
 ap.add_argument("--trust", help="file with a public key that the firewall takes updates from, for builds without the real one")
@@ -47,7 +48,7 @@ def qemu(*extra, wan=True, drives=("disk.qcow2",)):
            "-drive", f"if=pflash,format=raw,readonly=on,file={code}", "-drive", f"if=pflash,format=raw,file={W('vars.fd')}",
            *(x for i, d in enumerate(drives) for x in ("-drive", f"file={W(d)},if=none,id=d{i}", "-device", f"virtio-blk-pci,drive=d{i},serial={d.split('.')[0]},addr={5 + i}")),
            "-netdev", "user,id=wan" + ("" if wan else ",restrict=on"), "-device", "virtio-net-pci,netdev=wan,addr=10",
-           "-netdev", "tap,id=lan,ifname=ngfwlan,script=no,downscript=no", "-device", "virtio-net-pci,netdev=lan,addr=11",
+           "-netdev", "tap,id=lan,ifname=kvguardlan,script=no,downscript=no", "-device", "virtio-net-pci,netdev=lan,addr=11",
            "-chardev", f"socket,id=ser,path={W('serial')},server=on,wait=off,logfile={W('serial.log')},logappend=on",
            "-serial", "chardev:ser", *extra]
     if kvm:
@@ -175,7 +176,7 @@ def catalogue(con, token):
     print(f"app downloaded and ready in {time.time() - start:.0f} seconds", flush=True)
     assert states()["ntfy"]["web"] == f"http://{address}", states()
     assert "kept" in fetch("/test", "-d", "kept")
-    code, out = con.run("ls -ln /var/lib/ngfw-volumes/ntfy/var_cache_ntfy; ps -o uid= -C ntfy")
+    code, out = con.run("ls -ln /var/lib/kvguard-volumes/ntfy/var_cache_ntfy; ps -o uid= -C ntfy")
     print("files and user of the app:", out, flush=True)
     api("DELETE", "/installed-apps/ntfy", token=token)
     change(token, lambda c: c.update(containers=[x for x in c["containers"] if x["name"] != "late"]))
@@ -241,7 +242,7 @@ def modules(con, token):
     name = lambda n: subprocess.run(["dig", "+short", "+time=2", "+tries=1", "@192.168.1.1", n], capture_output=True, text=True).stdout.strip()
     took = change(token, on)
     print(f"commit took {took:.1f} seconds", flush=True)
-    code, out = con.run("systemctl is-active ngfw-apps && cat /proc/net/netfilter/nfnetlink_queue")
+    code, out = con.run("systemctl is-active kvguard-apps && cat /proc/net/netfilter/nfnetlink_queue")
     assert code == 0 and " 300 " in out, "the apps are not recognized: " + out
     sh("ip", "route", "replace", "192.168.50.0/24", "via", "192.168.1.1")
     start = time.time()
@@ -261,11 +262,11 @@ def modules(con, token):
         assert "<title>" in page, page[:300]
         wait("the signatures", lambda: api("GET", "/status/ips", token=token)["engines"][0]["signatures"] > 10000, 240)
         # So the next start does not prepare them again.
-        wait("the signatures on the disk", lambda: con.run("ls /var/lib/ngfw-platform/signatures/*/*.hs >/dev/null && du -sh /var/lib/ngfw-platform/signatures")[0] == 0, 120)
+        wait("the signatures on the disk", lambda: con.run("ls /var/lib/kvguard-platform/signatures/*/*.hs >/dev/null && du -sh /var/lib/kvguard-platform/signatures")[0] == 0, 120)
     except RuntimeError:
         print(state(), api("GET", "/status/containers", token=token), api("GET", "/status/ips", token=token), api("GET", "/status/dns-filter", token=token), api("GET", "/status/ai-gateway", token=token), ask_ai()[:300])
-        con.run("/usr/lib/ngfw/platform/kubectl --kubeconfig /var/lib/ngfw-platform/admin.yaml get pods -A; /usr/lib/ngfw/platform/kubectl --kubeconfig /var/lib/ngfw-platform/admin.yaml describe pods -A | tail -40")
-        con.run("journalctl -u ngfw-platform -u ngfwd -n 40 --no-pager -o cat | cut -c1-300")
+        con.run("/usr/lib/kvguard/platform/kubectl --kubeconfig /var/lib/kvguard-platform/admin.yaml get pods -A; /usr/lib/kvguard/platform/kubectl --kubeconfig /var/lib/kvguard-platform/admin.yaml describe pods -A | tail -40")
+        con.run("journalctl -u kvguard-platform -u kvguardd -n 40 --no-pager -o cat | cut -c1-300")
         raise
     _, after = con.run("nft list ruleset | grep -c '^table'; iptables-save 2>/dev/null | wc -l")
     assert before.split() == after.split(), f"Kubernetes changed the firewall rules: {before} {after}"
@@ -280,7 +281,7 @@ def modules(con, token):
     for m in state().values():
         print(f"{m['name']}: {m.get('memoryBytes', 0) / 1e6:.0f} MB, {m.get('cpuPercent', 0):.1f} % of a processor", flush=True)
     # What stays in memory whatever happens, and files that can leave it.
-    print(con.run("grep -E '^(anon|file) ' $(find /sys/fs/cgroup -path '*ngfw-platform.service/memory.stat')")[1], flush=True)
+    print(con.run("grep -E '^(anon|file) ' $(find /sys/fs/cgroup -path '*kvguard-platform.service/memory.stat')")[1], flush=True)
 
     def decrypt(c):
         c["policies"][0]["tls"] = "open"
@@ -289,9 +290,9 @@ def modules(con, token):
     try:
         wait("decryption", lambda: api("GET", "/status/decryption", token=token)["running"], 60)
     except RuntimeError:
-        con.run("systemctl status ngfw-decrypt --no-pager; journalctl -u ngfw-decrypt -n 20 --no-pager -o cat")
+        con.run("systemctl status kvguard-decrypt --no-pager; journalctl -u kvguard-decrypt -n 20 --no-pager -o cat")
         raise
-    code, out = con.run("systemctl is-active ngfw-decrypt && ip rule | grep 'lookup 5310' && ip -6 rule | grep 'lookup 5310'")
+    code, out = con.run("systemctl is-active kvguard-decrypt && ip rule | grep 'lookup 5310' && ip -6 rule | grep 'lookup 5310'")
     assert code == 0, out
     assert api("GET", "/decryption/authority")["name"].startswith(("Kuvryn Guard", "NG Firewall")), "the certificate needs a sign-in"
     assert pings("192.168.50.10"), "decryption stops other traffic"
@@ -299,13 +300,13 @@ def modules(con, token):
     # The engine alone goes on filtering. Without it, names still work.
     lists.terminate()
     answers.terminate()
-    con.run("systemctl stop ngfw-platform")
+    con.run("systemctl stop kvguard-platform")
     assert name("ads.example") == "0.0.0.0", "the filter stops together with Kubernetes"
     con.run("pkill -9 nexora-engine")
     wait("answers without the filter", lambda: not api("GET", "/status/dns-filter", token=token)["filtering"], 20)
     assert name("ads.example") != "0.0.0.0" and name("dns-filter.ngfw.internal"), "no answers without the filter"
     assert pings("192.168.50.10"), "containers stop together with Kubernetes"
-    con.run("systemctl start ngfw-platform")
+    con.run("systemctl start kvguard-platform")
 
     def off(c):
         c["containers"] = c["ips"] = c["decryption"] = c["dnsFilter"] = c["aiGateway"] = c["workloadBackup"] = None
@@ -317,20 +318,20 @@ def modules(con, token):
     took = change(token, off)
     start = time.time()
     # The commit does not wait for Kubernetes to end.
-    wait("the end of the modules", lambda: con.run("pgrep -af 'k3s|containerd|/pause|suricata|ngfw-decrypt|nexora|fastllm|ngfw-ai-gateway|postgres|velero|[s]tubborn'; systemctl is-active ngfw-containers")[1].split() == ["inactive"], 90)
+    wait("the end of the modules", lambda: con.run("pgrep -af 'k3s|containerd|/pause|suricata|kvguard-decrypt|nexora|fastllm|kvguard-ai-gateway|postgres|velero|[s]tubborn'; systemctl is-active kvguard-containers")[1].split() == ["inactive"], 90)
     print(f"switching off: commit {took:.1f} seconds, all gone {time.time() - start:.0f} seconds later", flush=True)
     assert took < 5 * SLOW, "the commit waits for the modules to end"
     assert not pings("192.168.50.10")
-    code, out = con.run("grep -E 'k3s|ngfw-platform' /proc/mounts; ip -o link show type veth")
+    code, out = con.run("grep -E 'k3s|kvguard-platform' /proc/mounts; ip -o link show type veth")
     assert "k3s" not in out and "ctr-" not in out, out
 
     scanner(con, token, state)
 
     # Switch it on again, broken. That must not keep anybody from changing the
     # configuration. The checks after the restart use this too.
-    code, out = con.run("chmod -x /usr/lib/ngfw/platform/k3s")
+    code, out = con.run("chmod -x /usr/lib/kvguard/platform/k3s")
     assert code != 0, "programs can be changed"
-    code, out = con.run("mount -o remount,rw,bind /usr && chmod -x /usr/lib/ngfw/platform/k3s; mount -o remount,ro,bind /usr")
+    code, out = con.run("mount -o remount,rw,bind /usr && chmod -x /usr/lib/kvguard/platform/k3s; mount -o remount,ro,bind /usr")
     assert code == 0, out
     change(token, on_again)
     change(token, lambda c: c["zones"].append({"name": "after-fault"}))
@@ -346,7 +347,7 @@ def scanner(con, token, state):
     def off(c):
         c["antivirus"] = None
         for p in c["policies"]: p["antivirus"] = None
-    kubectl = "/usr/lib/ngfw/platform/kubectl --kubeconfig /var/lib/ngfw-platform/admin.yaml -n ngfw-system "
+    kubectl = "/usr/lib/kvguard/platform/kubectl --kubeconfig /var/lib/kvguard-platform/admin.yaml -n ngfw-system "
     said = lambda container: con.run(kubectl + f"logs deploy/antivirus -c {container} --tail=60")[1]
     wait("the module to be off", lambda: state()["antivirus"]["state"] == "off", 60)
     # Notes when the internet is away, for the firewall and for this machine.
@@ -378,7 +379,7 @@ def scanner(con, token, state):
             wait("the module", lambda: state()["antivirus"]["state"] == "running", 60)
             time.sleep(20)
             print(f"antivirus: {state()['antivirus'].get('memoryBytes', 0) / 1e6:.0f} MB", flush=True)
-        assert con.run("systemctl is-active ngfw-decrypt")[0] == 0, "nothing gives files to the scanner"
+        assert con.run("systemctl is-active kvguard-decrypt")[0] == 0, "nothing gives files to the scanner"
         print(network(), flush=True)
     except (RuntimeError, AssertionError):
         print(network(), flush=True)
@@ -388,13 +389,13 @@ def scanner(con, token, state):
             print("internet of this machine:", f.read(), sep="\n", flush=True)
         print("internet of the firewall:", con.run("cat /run/line-test; ip rule; ip route get 1.1.1.1; free -m")[1], sep="\n", flush=True)
         # Whether the firewall finds names at all.
-        print(con.run("cat /etc/resolv.conf; getent ahosts database.clamav.net; systemctl status ngfw-own-dns ngfw-unbound ngfw-dnsmasq --no-pager -n 5; timeout 5 openssl s_client -brief -connect 9.9.9.9:853 </dev/null 2>&1 | head -5")[1], flush=True)
+        print(con.run("cat /etc/resolv.conf; getent ahosts database.clamav.net; systemctl status kvguard-own-dns kvguard-unbound kvguard-dnsmasq --no-pager -n 5; timeout 5 openssl s_client -brief -connect 9.9.9.9:853 </dev/null 2>&1 | head -5")[1], flush=True)
         raise
     finally:
         os.killpg(beside.pid, signal.SIGTERM)
         con.run("systemctl stop line-test")
     change(token, off)
-    wait("the end of the malware scanner", lambda: con.run("pgrep -af 'k3s|containerd|/pause|[c]lamd|[f]reshclam|[f]irst-signatures|ngfw-decrypt'; systemctl is-active ngfw-containers")[1].split() == ["inactive"], 90)
+    wait("the end of the malware scanner", lambda: con.run("pgrep -af 'k3s|containerd|/pause|[c]lamd|[f]reshclam|[f]irst-signatures|kvguard-decrypt'; systemctl is-active kvguard-containers")[1].split() == ["inactive"], 90)
 
 
 def acceleration(con, token):
@@ -416,28 +417,28 @@ def acceleration(con, token):
     try:
         wait("the accelerator", lambda: status()["running"], 60)
     except RuntimeError:
-        con.run("systemctl status ngfw-accelerate --no-pager; journalctl -u ngfw-accelerate -n 20 --no-pager -o cat")
+        con.run("systemctl status kvguard-accelerate --no-pager; journalctl -u kvguard-accelerate -n 20 --no-pager -o cat")
         raise
     assert status()["sites"] == [{"name": "there", "ready": False}], status()
-    code, out = con.run("systemctl is-active ngfw-accelerate && ip rule | grep 'lookup 531[12]' && ip -o link show sdw0-fast && grep CapEff /proc/$(pidof ngfw-accelerate)/status && sysctl net.ipv4.ip_early_demux net.ipv4.tcp_autocorking && sysctl net.ipv4.tcp_available_congestion_control")
+    code, out = con.run("systemctl is-active kvguard-accelerate && ip rule | grep 'lookup 531[12]' && ip -o link show sdw0-fast && grep CapEff /proc/$(pidof kvguard-accelerate)/status && sysctl net.ipv4.ip_early_demux net.ipv4.tcp_autocorking && sysctl net.ipv4.tcp_available_congestion_control")
     print(out, flush=True)
     assert code == 0 and "CapEff:\t0000000000001000" in out and "early_demux = 0" in out and "autocorking = 0" in out and "bbr" in out, out
     def off(c):
         c["sdwan"] = None
         c["zones"] = [z for z in c["zones"] if z["name"] != "sites"]
     change(token, off)
-    left = lambda: con.run("pidof ngfw-accelerate; ip rule | grep 'lookup 531[12]'; ip -o link show sdw0-fast 2>/dev/null; true")[1].strip()
+    left = lambda: con.run("pidof kvguard-accelerate; ip rule | grep 'lookup 531[12]'; ip -o link show sdw0-fast 2>/dev/null; true")[1].strip()
     try:
         wait("its end", lambda: left() == "", 30)
     except RuntimeError:
         print("still there:", left(), flush=True)
-        con.run("systemctl status ngfw-accelerate --no-pager; journalctl -u ngfw-accelerate -n 20 --no-pager -o cat")
+        con.run("systemctl status kvguard-accelerate --no-pager; journalctl -u kvguard-accelerate -n 20 --no-pager -o cat")
         raise
 
 
 def backup(con, token):
     """The programs for a modem and a UPS run only while something uses them."""
-    units = "ngfw-ups.service", "ngfw-ups-driver.service", "ModemManager.service"
+    units = "kvguard-ups.service", "kvguard-ups-driver.service", "ModemManager.service"
     def on(c):
         c["ups"] = {"connection": "usb"}
         c["interfaces"].append({"name": "wwan0", "type": "mobile", "mode": "none", "mobile": {"onDemand": True}})
@@ -464,7 +465,7 @@ def backup(con, token):
     assert not d["problems"] and len(d["missing"]) == 2, d
     api("POST", "/config/commit", {"revision": d["revision"], "confirmMinutes": 0}, token)
     try:
-        for cmd in ("systemctl is-active ngfw-ups ModemManager", "journalctl -b -u ngfw-ups-driver | grep -i 'no matching HID UPS found'", "ss -Hltn sport = :3493 | grep 127.0.0.1"):
+        for cmd in ("systemctl is-active kvguard-ups ModemManager", "journalctl -b -u kvguard-ups-driver | grep -i 'no matching HID UPS found'", "ss -Hltn sport = :3493 | grep 127.0.0.1"):
             wait(cmd, lambda: con.run(cmd)[0] == 0, 60)
         wait("the state of the UPS", lambda: "error" in api("GET", "/status/ups", token=token), 30)
         wait("the modem service", lambda: "no modem with" in api("GET", "/status/mobile", token=token)[0].get("error", ""), 60)
@@ -490,19 +491,19 @@ def hardened(con):
         return out
     check("! find / -xdev -type f -perm /6000 | grep -v -e /dbus-daemon-launch-helper -e /unix_chkpwd", "programs that give their user more rights")
     check("! touch /usr/x 2>/dev/null && ! touch /boot/x 2>/dev/null && ! touch /usr/bin/x 2>/dev/null", "programs and the kernel can be changed")
-    check("for d in /var/log /var/lib/ngfw /var/lib/ngfw-bastion /var/lib/ngfw-updates; do findmnt -no OPTIONS --mountpoint $d | grep noexec | grep nosuid | grep nodev || exit 1; done", "data can be run")
+    check("for d in /var/log /var/lib/kvguard /var/lib/kvguard-bastion /var/lib/kvguard-updates; do findmnt -no OPTIONS --mountpoint $d | grep noexec | grep nosuid | grep nodev || exit 1; done", "data can be run")
     check("grep -F '[integrity]' /sys/kernel/security/lockdown", "the running kernel can be changed")
     check("test $(sysctl -n kernel.kptr_restrict kernel.unprivileged_bpf_disabled kernel.yama.ptrace_scope kernel.kexec_load_disabled kernel.unprivileged_userns_clone | tr -d '\\n') = 21210", "settings of the kernel")
     check("! dpkg -l cron ifupdown dhcpcd-base tasksel vim-tiny vim-common os-prober installation-report 2>/dev/null | grep ^ii", "packages that nothing needs")
     check("! modprobe -q dccp && ! modprobe -q sctp && ! modprobe -q tipc", "protocols that nothing needs")
     check("sshd -t && sshd -T | grep -x 'allowtcpforwarding no' && sshd -T | grep -x 'permitrootlogin prohibit-password\\|permitrootlogin without-password'", "settings of SSH")
     check("aa-status --enabled", "AppArmor is off")
-    check("test $(grep -c 'superusers=\"\"' /var/lib/ngfw/boot/grub/grub.cfg) = 1", "the boot menu can be changed")
+    check("test $(grep -c 'superusers=\"\"' /var/lib/kvguard/boot/grub/grub.cfg) = 1", "the boot menu can be changed")
     # Whatever listens for others is known.
     out = check("ss -Hltnp | grep -v -e '127.0.0' -e '\\[::1\\]'", "nothing listens")
     print(out, flush=True)
     who = set(re.findall(r'users:\(\("([^"]+)"', out))
-    assert who <= {"ngfwd", "sshd", "systemd", "dnsmasq", "haproxy", "charon-systemd", "bgpd", "ospfd", "zebra", "k3s", "tailscaled", "unbound"}, who
+    assert who <= {"kvguardd", "sshd", "systemd", "dnsmasq", "haproxy", "charon-systemd", "bgpd", "ospfd", "zebra", "k3s", "tailscaled", "unbound"}, who
     # DNS64 listens everywhere, because questions are redirected to it. Nobody
     # reaches it another way, and unbound listens for nothing else.
     ports = {l.split()[3].rsplit(":", 1)[1] for l in out.splitlines() if '"unbound"' in l}
@@ -513,17 +514,17 @@ def hardened(con):
         except OSError:
             continue
         raise AssertionError(f"port {port} of unbound can be reached")
-    print(con.run("df -h / /var/log /var/lib/ngfw; dpkg-query -W | wc -l; dpkg-query -W -f '${Installed-Size} ${Package}\\n' | sort -rn | head -25 | paste -sd' '; systemd-analyze security --no-pager | grep -e ngfw -e ssh -e snmp | cut -c1-60")[1], flush=True)
+    print(con.run("df -h / /var/log /var/lib/kvguard; dpkg-query -W | wc -l; dpkg-query -W -f '${Installed-Size} ${Package}\\n' | sort -rn | head -25 | paste -sd' '; systemd-analyze security --no-pager | grep -e kvguard -e ssh -e snmp | cut -c1-60")[1], flush=True)
 
 
 def attacked(con):
     """Tries known kinds of attacks on the web interface and API, from an address
     of its own, because the firewall blocks it."""
-    memory = lambda: int(con.run("ps -o rss= -p $(systemctl show -p MainPID --value ngfwd)")[1].split()[-1]) // 1024
+    memory = lambda: int(con.run("ps -o rss= -p $(systemctl show -p MainPID --value kvguardd)")[1].split()[-1]) // 1024
     before = memory()
-    sh("ip", "addr", "replace", "192.168.1.66/24", "dev", "ngfwlan")
+    sh("ip", "addr", "replace", "192.168.1.66/24", "dev", "kvguardlan")
     sh(sys.executable, os.path.join(os.path.dirname(os.path.abspath(__file__)), "../security/attack.py"), "192.168.1.1", ADMIN, "--from", "192.168.1.66")
-    sh("ip", "addr", "del", "192.168.1.66/24", "dev", "ngfwlan")
+    sh("ip", "addr", "del", "192.168.1.66/24", "dev", "kvguardlan")
     after = memory()
     assert after < before + 150, f"strangers use up the memory: {before} MB before, {after} MB after"
 
@@ -583,7 +584,7 @@ def shells(con, token):
     con.run("rm /root/.ssh/authorized_keys")
     # The numbers of users exist only while they may do something.
     code, out = con.run("getent passwd admin && systemctl is-active user@50000.service")
-    assert "/usr/lib/ngfw/ngfw-shell" in out and code != 0, out
+    assert "/usr/lib/kvguard/kvguard-shell" in out and code != 0, out
     # Somebody without rights is nobody on this machine.
     change(token, lambda c: c["users"].append({"name": "bob", "password": "a-long-password-1"}))
     assert con.run("getent passwd bob")[0] != 0, "a user without a role can sign in"
@@ -632,11 +633,11 @@ class Traffic:
         self.listener = socket.create_server(("0.0.0.0", 8097))
         threading.Thread(target=self.serve, daemon=True).start()
         self.client = socket.socket()
-        self.client.setsockopt(socket.SOL_SOCKET, socket.SO_BINDTODEVICE, b"ngfwlan")
+        self.client.setsockopt(socket.SOL_SOCKET, socket.SO_BINDTODEVICE, b"kvguardlan")
         self.client.settimeout(20)
         self.client.connect(("10.0.2.2", 8097))
         threading.Thread(target=self.read, daemon=True).start()
-        self.ping = subprocess.Popen(["ping", "-i", "0.2", "-W", "2", "-I", "ngfwlan", "10.0.2.2"], stdout=subprocess.PIPE, text=True)
+        self.ping = subprocess.Popen(["ping", "-i", "0.2", "-W", "2", "-I", "kvguardlan", "10.0.2.2"], stdout=subprocess.PIPE, text=True)
 
     def serve(self):
         c, _ = self.listener.accept()
@@ -733,7 +734,7 @@ def installed(last, token):
     lost = 0
     while True:
         # Traffic goes on during the installation.
-        lost += not subprocess.run(["ping", "-c", "1", "-W", "2", "-I", "ngfwlan", "10.0.2.2"], capture_output=True).returncode == 0
+        lost += not subprocess.run(["ping", "-c", "1", "-W", "2", "-I", "kvguardlan", "10.0.2.2"], capture_output=True).returncode == 0
         try:
             job = api("GET", "/status/updates", token=token).get("job") or {}
         except (OSError, http.client.HTTPException):
@@ -760,10 +761,10 @@ def settled(last):
     return t, s
 
 
-def trust(con, file):
+def trust(con, file, name="kvguard"):
     """Makes this firewall take the updates of updates.sh, which no other takes."""
     key = open(file).read().strip()
-    at = "/usr/share/ngfw/update-keys/" + os.path.basename(file)
+    at = f"/usr/share/{name}/update-keys/" + os.path.basename(file)
     code, out = con.run(f"mount -o remount,rw,bind /usr && echo {key} >{at} && chmod 644 {at}; r=$?; mount -o remount,ro,bind /usr; (exit $r)")
     assert code == 0, out
 
@@ -771,8 +772,8 @@ def trust(con, file):
 def volumes(con):
     """Whether what each system has for itself is on the data partition, now and
     after the next start."""
-    system = re.search(r"@platform-([ab])", con.run("findmnt -no SOURCE /var/lib/ngfw-platform | cat")[1])[1]
-    now, later = con.run("findmnt -rno SOURCE /var/lib/ngfw-ai | cat")[1], con.run("grep ngfw-ai /etc/fstab")[1]
+    system = re.search(r"@platform-([ab])", con.run("findmnt -no SOURCE /var/lib/kvguard-platform | cat")[1])[1]
+    now, later = con.run("findmnt -rno SOURCE /var/lib/kvguard-ai | cat")[1], con.run("grep kvguard-ai /etc/fstab")[1]
     return f"[/@ai-{system}]" in now and f"subvol=@ai-{system}," in later
 
 
@@ -782,27 +783,27 @@ def patches(con, token, first):
     state = lambda s: {x["state"]: x["version"] for x in s["systems"]}
     s = live_update("a.broken", token, con)
     assert s["last"]["undone"] and "control service" in s["last"]["reason"] and state(s)["running"] == first and "previous" in state(s), s
-    code, out = con.run("dpkg-query -W ngfw; ngfwd -version; systemctl --failed --no-legend --plain")
-    assert "+a.broken" not in out and not re.search(r"ngfw\S*\.service", out), out
+    code, out = con.run("dpkg-query -W kvguard; kvguardd -version; systemctl --failed --no-legend --plain")
+    assert "+a.broken" not in out and not re.search(r"kvguard\S*\.service", out), out
     # A version before the AI gateway did not have its directory on the data partition.
     assert volumes(con), "a directory is not on the data partition"
-    code, out = con.run("umount /var/lib/ngfw-ai && sed -i '/ngfw-ai /d' /etc/fstab")
+    code, out = con.run("umount /var/lib/kvguard-ai && sed -i '/kvguard-ai /d' /etc/fstab")
     assert code == 0 and not volumes(con), out
     # The other system gets the configuration of now, unless it cannot read that.
     other = next(x["name"] for x in s["systems"] if x["state"] == "previous")
-    saved = f"/var/lib/ngfw-updates/saved/{other}"
-    code, out = con.run("cat /var/lib/ngfw/boot/disk.json")
+    saved = f"/var/lib/kvguard-updates/saved/{other}"
+    code, out = con.run("cat /var/lib/kvguard/boot/disk.json")
     fs = json.loads(out[out.index("{"):out.rindex("}") + 1])["systems"][other]["fileSystem"]
     code, out = con.run(f"mkdir -p {saved} && touch {saved}/older && mount --mkdir -o ro UUID={fs} /run/other")
     assert code == 0, out
-    reads = con.run("/run/other/usr/sbin/ngfwd -check -state /var/lib/ngfw")[0] == 0
+    reads = con.run("p=/run/other/usr/sbin/kvguardd; [ -e $p ] || p=/run/other/usr/sbin/ngfwd; $p -check -state /var/lib/kvguard")[0] == 0
     assert con.run("umount /run/other")[0] == 0
     s = live_update("b.live", token, con)
     code, out = con.run(f"ls {saved}")
     assert "ngfw.conf" in out and ("older" not in out) == reads, f"the other system reads the configuration: {reads}. Its copy: {out}"
-    assert volumes(con), "the update did not add the new directory: " + con.run("grep ngfw-ai /etc/fstab; findmnt /var/lib/ngfw-ai; ls -A /var/lib/ngfw-ai; journalctl -b -u ngfw-volumes --no-pager | cat")[1]
+    assert volumes(con), "the update did not add the new directory: " + con.run("grep kvguard-ai /etc/fstab; findmnt /var/lib/kvguard-ai; ls -A /var/lib/kvguard-ai; journalctl -b -u kvguard-volumes --no-pager | cat")[1]
     assert not s["last"]["undone"] and state(s)["running"] == first + "+b.live" and "previous" in state(s), s
-    code, out = con.run("dpkg-query -W ngfw; findmnt -no OPTIONS /usr | cat; ls /usr/sbin/policy-rc.d; dpkg --audit")
+    code, out = con.run("dpkg-query -W kvguard; findmnt -no OPTIONS /usr | cat; ls /usr/sbin/policy-rc.d; dpkg --audit")
     assert "+b.live" in out and re.search(r"\bro\b", out) and "No such file" in out, out
 
 
@@ -816,7 +817,7 @@ def one_module(con, token):
     s = live_update("m.ips", token, con, "module", "ips")
     assert s["last"]["module"] == "ips" and not s["last"]["undone"], s
     assert next(x["version"] for x in s["systems"] if x["state"] == "running") == running, s
-    code, out = con.run("dpkg-query -W ngfw ngfw-ips; ls /usr/sbin/policy-rc.d")
+    code, out = con.run("dpkg-query -W kvguard kvguard-ips; ls /usr/sbin/policy-rc.d")
     assert "+m.ips" in out and "No such file" in out, out
     assert part(token, "ips")["version"].endswith("+m.ips)") and "-test" in part(token, "ips")["version"] and "newer" not in part(token, "ips"), part(token, "ips")
 
@@ -883,7 +884,7 @@ def updates(con, token):
     assert s["supported"] and [x["state"] for x in s["systems"]] == ["running"], s
     first = state(s)["running"]
     trust(con, os.path.join(args.updates, "test.pub"))
-    con.run(f"echo {240 if SLOW == 1 else 3600} >/etc/ngfw/trial-seconds")
+    con.run(f"echo {240 if SLOW == 1 else 3600} >/etc/kvguard/trial-seconds")
     if SLOW == 1:
         change(token, lambda c: c["zones"].append({"name": "before-update"}))
         patches(con, token, first)
@@ -902,9 +903,9 @@ def updates(con, token):
     print(out, flush=True)
     assert "subvol=/@log" in out, out
     root = re.search(r"root=UUID=(\S+)", out)[1]
-    code, out = con.run("findmnt -no SOURCE /var/lib/ngfw-platform | cat")
+    code, out = con.run("findmnt -no SOURCE /var/lib/kvguard-platform | cat")
     assert "@platform-b" in out, out
-    code, out = con.run("cat /var/lib/ngfw/boot/disk.json")
+    code, out = con.run("cat /var/lib/kvguard/boot/disk.json")
     assert json.loads(out[out.index("{"):out.rindex("}") + 1])["systems"]["b"]["fileSystem"] == root, f"{root} is not the second system: {out}"
     if SLOW > 1:
         return token
@@ -948,7 +949,7 @@ def drives(con, token, vm):
         try:
             wait(f"the drives {want}", there, seconds)
         except RuntimeError:
-            print(st(), con.run("cat /proc/mdstat /var/log/ngfw/update.log; lsblk")[1], flush=True)
+            print(st(), con.run("cat /proc/mdstat /var/log/kvguard/update.log; lsblk")[1], flush=True)
             raise
     s = st()
     assert s["supported"] and s["state"] == "single" and states() == {"disk": "system", "second": "free"}, s
@@ -960,8 +961,8 @@ def drives(con, token, vm):
         assert "in use" in str(e), e
     if args.updates and SLOW == 1:
         # The version that did not work stays on the other partition.
-        wait("the way to the internet", lambda: subprocess.run(["ping", "-c", "1", "-W", "2", "-I", "ngfwlan", "10.0.2.2"], capture_output=True).returncode == 0, 60)
-        con.run("echo 240 >/etc/ngfw/trial-seconds")
+        wait("the way to the internet", lambda: subprocess.run(["ping", "-c", "1", "-W", "2", "-I", "kvguardlan", "10.0.2.2"], capture_output=True).returncode == 0, 60)
+        con.run("echo 240 >/etc/kvguard/trial-seconds")
         trust(con, os.path.join(args.updates, "test.pub"))
         token, s = install_update("b.broken", token)
         assert s["last"]["undone"], s
@@ -1024,13 +1025,13 @@ def mirrored(con, token, vm):
     """The installer put everything on two drives. Each starts alone."""
     code, out = con.run("dmesg | grep -i 'secure boot enabled'")
     assert code == 0, "no Secure Boot, so this does not test it"
-    print(con.run("tail -n 60 /var/log/ngfw-install.log; cat /etc/fstab")[1], flush=True)
+    print(con.run("tail -n 60 /var/log/kvguard-install.log; cat /etc/fstab")[1], flush=True)
     for left in ("second", "disk"):
         state = lambda: {d.get("serial"): d["state"] for d in api("GET", "/status/drives", token=token)["drives"]}
         try:
             wait("the mirror", lambda: state() == {"disk": "good", "second": "good"}, 600)
         except RuntimeError:
-            print(api("GET", "/status/drives", token=token), con.run("cat /proc/mdstat /var/log/ngfw/update.log")[1], flush=True)
+            print(api("GET", "/status/drives", token=token), con.run("cat /proc/mdstat /var/log/kvguard/update.log")[1], flush=True)
             raise
         off(vm, con)
         if left == "disk":
@@ -1082,8 +1083,6 @@ def upgrade(con, token, vm):
         inside["addresses"].append("10.99.0.1/24")
     change(token, mine)
     first = before = config(token)
-    if args.trust:
-        trust(con, args.trust)
 
     # Versions up to 0.1 kept these apart from the policies. A newer one turns
     # them into policies and standards, which the older one cannot read. It then
@@ -1114,16 +1113,25 @@ def upgrade(con, token, vm):
         con.login()
         code, out = con.run("systemctl --failed --no-legend --plain")
         assert not re.search(r"\.(service|mount|timer)\s", out), "failed units: " + out
-        assert subprocess.run(["ping", "-c", "3", "-W", "2", "-I", "ngfwlan", "10.0.2.2"], capture_output=True).returncode == 0, "no forwarding"
+        assert subprocess.run(["ping", "-c", "3", "-W", "2", "-I", "kvguardlan", "10.0.2.2"], capture_output=True).returncode == 0, "no forwarding"
         code, out = con.run("cat /etc/resolv.conf; getent ahosts github.com")
         assert code == 0, "the firewall itself finds no names: " + out
         print(out, flush=True)
         return st["softwareVersion"]
+    if args.between:
+        token, s = install_update(args.between, token)
+        assert not s["last"]["undone"], s
+        print("starts from", kept(token), flush=True)
+        first = before = config(token)
     old = kept(token)
+    if args.trust:
+        trust(con, args.trust, "ngfw")
     token, s = install_update(args.upgrade, token)
     assert not s["last"]["undone"], s
     new = kept(token)
     assert new != old and state(s) == {"running": new, "previous": old}, s
+    code, out = con.run("grep -c nomodeset /etc/kvguard/cmdline; findmnt -no SOURCE /var/lib/kvguard /var/lib/kvguard-dns /var/lib/kvguard-volumes; ! grep -E ' /var/lib/ngfw' /etc/fstab && ! systemctl list-units --plain --no-legend 'ngfw*' | grep . && ! ls -d /var/lib/ngfw-*.old 2>/dev/null && ls /var/log/kvguard/")
+    assert code == 0, "the firewall did not move to the new names: " + out
     print(f"updated from {old} to {new}", con.run("cat /proc/cmdline; efibootmgr; ls -l /boot/efi/EFI/*")[1], flush=True)
 
     def start(t, s, version):
@@ -1158,7 +1166,7 @@ def upgrade(con, token, vm):
 
 def arguments(con):
     """Root can give the kernel arguments, although /boot is read-only."""
-    code, out = con.run("cp /etc/ngfw/cmdline /tmp/cmdline && echo ngfw.test=1 >>/etc/ngfw/cmdline && /usr/lib/ngfw/ngfw-update entry && grep -c ngfw.test=1 /boot/ngfw.cfg && ! touch /boot/x && cp /tmp/cmdline /etc/ngfw/cmdline && /usr/lib/ngfw/ngfw-update entry && ! grep ngfw.test /boot/ngfw.cfg")
+    code, out = con.run("cp /etc/kvguard/cmdline /tmp/cmdline && echo kvguard.test=1 >>/etc/kvguard/cmdline && /usr/lib/kvguard/kvguard-update entry && grep -c kvguard.test=1 /boot/ngfw.cfg && ! touch /boot/x && cp /tmp/cmdline /etc/kvguard/cmdline && /usr/lib/kvguard/kvguard-update entry && ! grep kvguard.test /boot/ngfw.cfg")
     assert code == 0, out
 
 
@@ -1180,10 +1188,10 @@ def install(drives):
     d = "/install.a64" if arm else "/install.amd"
     sh("xorriso", "-osirrox", "on", "-indev", args.iso, "-extract", d + "/vmlinuz", W("vmlinuz"), "-extract", d + "/initrd.gz", W("initrd.gz"))
     # The answers a person gives, plus the ones from the ISO.
-    answers = ["file=/cdrom/ngfw/preseed.cfg", "auto=true", "priority=critical", "DEBIAN_FRONTEND=text", "keyboard-configuration/xkb-keymap=us",
+    answers = ["file=/cdrom/kvguard/preseed.cfg", "auto=true", "priority=critical", "DEBIAN_FRONTEND=text", "keyboard-configuration/xkb-keymap=us",
                f"passwd/root-password={PASSWORD}", f"passwd/root-password-again={PASSWORD}", "partman-auto/disk=/dev/vda",
                "partman-partitioning/confirm_write_new_label=true", "partman/choose_partition=finish",
-               *(["ngfw.mirror=vdb"] if args.mirror else []), "partman/confirm=true", "partman/confirm_nooverwrite=true", "---", f"console={tty},115200"]
+               *(["kvguard.mirror=vdb"] if args.mirror else []), "partman/confirm=true", "partman/confirm_nooverwrite=true", "---", f"console={tty},115200"]
     # A virtual ARM machine has no IDE: its CD is one more virtio drive, which must come after the disk to leave it /dev/vda.
     cd = ("-drive", f"file={args.iso},if=none,id=cd,media=cdrom,readonly=on", "-device", "virtio-blk-pci,drive=cd,addr=12") if arm else ("-cdrom", args.iso)
     return qemu(*cd, "-kernel", W("vmlinuz"), "-initrd", W("initrd.gz"), "-append", " ".join(answers), "-no-reboot", wan=False, drives=drives)
@@ -1203,13 +1211,13 @@ def finish(vm):
 
 
 def main():
-    sh("ip", "link", "del", "ngfwlan", check=False)
-    sh("ip", "tuntap", "add", "ngfwlan", "mode", "tap")
-    sh("ip", "addr", "add", "192.168.1.2/24", "dev", "ngfwlan")
+    sh("ip", "link", "del", "kvguardlan", check=False)
+    sh("ip", "tuntap", "add", "kvguardlan", "mode", "tap")
+    sh("ip", "addr", "add", "192.168.1.2/24", "dev", "kvguardlan")
     # The firewall announces itself as the way out for IPv6. Through it, what it
     # sends to the internet would come back to it for ever.
-    sh("sysctl", "-qw", "net.ipv6.conf.ngfwlan.accept_ra_defrtr=0")
-    sh("ip", "link", "set", "ngfwlan", "up")
+    sh("sysctl", "-qw", "net.ipv6.conf.kvguardlan.accept_ra_defrtr=0")
+    sh("ip", "link", "set", "kvguardlan", "up")
     # What the tests ping on the other side of the firewall.
     sh("ip", "route", "replace", "10.0.2.0/24", "via", "192.168.1.1")
     for n in ("vars.fd", "serial.log"):
@@ -1275,7 +1283,7 @@ def main():
         code, out = con.run("kvguard show configuration")
         assert code == 0 and "from-api" in out, out
         # And the reverse.
-        code, out = con.run("printf 'configure\\nset zone from-cli\\ncommit permanent\\n' | ngfw")
+        code, out = con.run("printf 'configure\\nset zone from-cli\\ncommit permanent\\n' | kvguard")
         assert code == 0, out
         assert "from-cli" in [z["name"] for z in api("GET", "/config/running", token=token)["zones"]]
 
@@ -1314,7 +1322,7 @@ def main():
             raise
         commit(lambda c: c.update(interfaces=c["interfaces"][:-3]))
         con.run("ip link del spare")
-        code, out = con.run("systemctl is-failed ngfw-pppoe@dsl")
+        code, out = con.run("systemctl is-failed kvguard-pppoe@dsl")
         assert code != 0, "a stopped connection counts as broken: " + out
 
         # The proxy answers for a published service, here that its server is away.
@@ -1329,23 +1337,23 @@ def main():
         try:
             wait("the web application firewall", lambda: web("?file=../../etc/passwd") == "403", 60)
         except RuntimeError:
-            con.run("systemctl status ngfw-webfirewall --no-pager; journalctl -u ngfw-webfirewall -n 20 --no-pager -o cat")
+            con.run("systemctl status kvguard-webfirewall --no-pager; journalctl -u kvguard-webfirewall -n 20 --no-pager -o cat")
             raise
-        print(con.run("systemctl show -p MemoryCurrent ngfw-webfirewall")[1], flush=True)
+        print(con.run("systemctl show -p MemoryCurrent kvguard-webfirewall")[1], flush=True)
         code, out = con.run("systemctl is-enabled haproxy")
         assert code != 0, "Debian's own haproxy.service would start too: " + out
 
         code, out = con.run("systemctl --failed --no-legend --plain")
         assert not re.search(r"\.(service|mount|timer)\s", out), "failed units: " + out
-        for unit in ("ngfw-dnsmasq", "ngfw-proxy", "ngfw-webfirewall", "chrony", "systemd-networkd", "ssh"):
+        for unit in ("kvguard-dnsmasq", "kvguard-proxy", "kvguard-webfirewall", "chrony", "systemd-networkd", "ssh"):
             code, out = con.run(f"systemctl is-active {unit}")
             assert code == 0, unit + ": " + out
         for part in ("dns", "reverse-proxy", "time"):  # what they write to the journal is in the log of the firewall
-            code, out = con.run(f"ngfw show log service part:{part}")
+            code, out = con.run(f"kvguard show log service part:{part}")
             assert code == 0 and f" {part} " in out, f"the log has nothing of {part}: " + out
         code, out = con.run("nft list flowtables | grep -c devices")
         assert code == 0, "no fast path: " + out
-        code, out = con.run("findmnt -no FSTYPE /; findmnt -no FSTYPE /var/lib/ngfw")
+        code, out = con.run("findmnt -no FSTYPE /; findmnt -no FSTYPE /var/lib/kvguard")
         assert out.split() == ["ext4", "ext4"], out
 
         hardened(con)
@@ -1369,7 +1377,7 @@ def main():
         rev = api("PUT", "/config/draft", {"revision": draft["revision"], "config": c}, token)["revision"]
         api("POST", "/config/commit", {"revision": rev, "confirmMinutes": 0}, token)
         time.sleep(10)
-        for unit in ("ngfw-unbound", "ngfw-own-dns", "ngfw-igmpproxy", "ngfw-dnsmasq", "ngfw-nat64", "ngfw-dns64", "ngfw-radius"):
+        for unit in ("kvguard-unbound", "kvguard-own-dns", "kvguard-igmpproxy", "kvguard-dnsmasq", "kvguard-nat64", "kvguard-dns64", "kvguard-radius"):
             code, out = con.run(f"systemctl is-active {unit} && test $(systemctl show -P NRestarts {unit}) = 0")
             assert code == 0, unit + ": " + con.run(f"journalctl -b -u {unit} -n 20 --no-pager")[1]
         # An access point asks about a device that nobody knows.
@@ -1420,11 +1428,11 @@ def main():
         assert code == 0, "FRRouting restarted: " + out
 
         def tunnels():
-            for cmd in ("wg show vpn0 allowed-ips | grep 10.20.0.0/16", "systemctl is-active ngfw-ipsec",
+            for cmd in ("wg show vpn0 allowed-ips | grep 10.20.0.0/16", "systemctl is-active kvguard-ipsec",
                         "swanctl --list-conns | grep -E '^(site0|users0):' | wc -l | grep -x 2", "swanctl --list-certs | grep vpn.example.com", "swanctl --list-algs | grep ML_KEM_768",
                         "networkctl list vpn0 site0 users0 --no-legend --no-pager | grep -vc unmanaged | grep -x 3",
-                        "systemctl is-active ngfw-tailscale && ip link show ts0", "systemctl restart systemd-networkd; sleep 3; ip rule | grep 'lookup 52'",
-                        "ip netns exec ngfw-cloudflared ping -c 1 -W 2 10.255.77.1 || ping -c 1 -W 2 10.255.77.2", "journalctl -b -u ngfw-cloudflared | grep 'Starting tunnel'",
+                        "systemctl is-active kvguard-tailscale && ip link show ts0", "systemctl restart systemd-networkd; sleep 3; ip rule | grep 'lookup 52'",
+                        "ip netns exec kvguard-cloudflared ping -c 1 -W 2 10.255.77.1 || ping -c 1 -W 2 10.255.77.2", "journalctl -b -u kvguard-cloudflared | grep 'Starting tunnel'",
                         "ip -d link show site1 | grep 'gre remote 192.168.1.2'", "ip -d link show vx0 | grep 'master lab'", "ip link show l2tp0",
                         "ip rule | grep 'fwmark.*blackhole'", "ip rule | grep -c 'fwmark.*lookup' | grep -vx 0", "systemctl is-active frr",
                         "vtysh -c 'show bgp summary json' | grep -c '10.40.0.[23]\"' | grep -x 2", "vtysh -c 'show ip ospf interface site1' | grep -i 'is up'",
@@ -1432,7 +1440,7 @@ def main():
                 deadline = time.time() + 60 * SLOW
                 while (got := con.run(cmd))[0] != 0:
                     if time.time() > deadline:
-                        raise RuntimeError(f"tunnels: {cmd}: {got[1]}\n" + con.run("ip -br link; ip route; journalctl -b --no-pager -n 40 -u ngfwd -u ngfw-ipsec -u systemd-networkd")[1])
+                        raise RuntimeError(f"tunnels: {cmd}: {got[1]}\n" + con.run("ip -br link; ip route; journalctl -b --no-pager -n 40 -u kvguardd -u kvguard-ipsec -u systemd-networkd")[1])
                     time.sleep(3)
             # At its start FRRouting complains a lot. That has to end.
             code, out = con.run("sleep 8; test $(journalctl -b -u frr --since -5s -q | wc -l) -lt 10")
@@ -1458,16 +1466,16 @@ def main():
         wait("the web interface after the restart", lambda: api("GET", "/setup")["required"] is False, 120)
         wait("the proxy after the restart", lambda: web() == "503", 60)
         con.login()
-        code, out = con.run("systemctl is-active ngfw-rules")
+        code, out = con.run("systemctl is-active kvguard-rules")
         assert code == 0, out
         token = api("POST", "/session", {"username": "admin", "password": ADMIN})["token"]
         tunnels()
 
         # modules() broke Kubernetes. The firewall must not care.
-        code, out = con.run("systemctl is-active ngfw-platform")
+        code, out = con.run("systemctl is-active kvguard-platform")
         assert code != 0, "Kubernetes still works, so this tests nothing"
         assert not api("GET", "/status", token=token).get("fault")
-        assert subprocess.run(["ping", "-c", "3", "-W", "2", "-I", "ngfwlan", "10.0.2.2"]).returncode == 0, "no forwarding without Kubernetes"
+        assert subprocess.run(["ping", "-c", "3", "-W", "2", "-I", "kvguardlan", "10.0.2.2"]).returncode == 0, "no forwarding without Kubernetes"
         if args.updates:
             updates(con, token)
             con.login()
@@ -1479,7 +1487,7 @@ def main():
     except Exception:
         if Console.last and qemu.vm.poll() is None:
             try:
-                for c in ("systemctl --failed --no-pager", "journalctl -b -p warning -n 60 --no-pager", "journalctl -b -u ngfwd -n 30 --no-pager"):
+                for c in ("systemctl --failed --no-pager", "journalctl -b -p warning -n 60 --no-pager", "journalctl -b -u kvguardd -n 30 --no-pager"):
                     print("----", c, Console.last.run(c, 30)[1], flush=True)
             except Exception as e:
                 print("no details:", e)
@@ -1487,7 +1495,7 @@ def main():
     finally:
         if qemu.vm.poll() is None:
             qemu.vm.terminate()
-        sh("ip", "link", "del", "ngfwlan", check=False)
+        sh("ip", "link", "del", "kvguardlan", check=False)
 
 
 try:

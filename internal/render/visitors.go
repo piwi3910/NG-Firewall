@@ -15,7 +15,7 @@ const (
 	// are open. A line has VisitorKey, a space, the end as a Unix time, a | and
 	// the user, written for a URL. The proxy reads it when it starts. Changes
 	// after that go to it through ProxySocket.
-	VisitorFile = "/var/lib/ngfw/visitors.map"
+	VisitorFile = "/var/lib/kvguard/visitors.map"
 	// VisitorCookie has the token of a visitor. With this prefix, browsers only
 	// take it from the very host, over https.
 	VisitorCookie = "__Host-ngfw-visitor"
@@ -64,7 +64,7 @@ func asksVisitors(l model.Listener) bool {
 
 // askVisitors lets only those through who signed in, for the services that want
 // it. The proxy decides this by itself, so it costs no time and goes on while
-// ngfwd starts again.
+// kvguardd starts again.
 func (h *proxyConf) askVisitors(l model.Listener) {
 	if !asksVisitors(l) {
 		return
@@ -94,7 +94,7 @@ func (h *proxyConf) askVisitors(l model.Listener) {
 	h.line(`    http-request return status 401 content-type text/plain string "Sign in first. Open this address in a browser." if %s`, need)
 }
 
-// visitorPage passes requests for the sign-in page to ngfwd.
+// visitorPage passes requests for the sign-in page to kvguardd.
 func (h *proxyConf) visitorPage() {
 	if len(model.ForVisitors(h.c)) == 0 {
 		return

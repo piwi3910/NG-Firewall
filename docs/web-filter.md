@@ -86,7 +86,7 @@ fw> show log webfilter:office
 - The website is known only after the way out and the server were chosen. So a policy with a filter cannot
   choose these, as with [apps](apps.md). A policy with the action `continue` above it can.
 - With [SSL inspection](decryption.md) and [malware scanning](malware-scanning.md), the filter works the same way.
-- When `ngfw-apps` does not run, no connection has a name. Then all pass, or none with `unnamed block`.
+- When `kvguard-apps` does not run, no connection has a name. Then all pass, or none with `unnamed block`.
 - [DNS filtering](dns-filtering.md) blocks names for a whole network or device before a connection starts. It
   has many more lists, but knows nothing of policies. Both work together.
 

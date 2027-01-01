@@ -24,7 +24,7 @@ import (
 
 const (
 	// CutFile tells the last step of the shutdown to switch the UPS off.
-	CutFile = "/run/ngfw/ups-cut"
+	CutFile = "/run/kvguard/ups-cut"
 
 	defaultPercent = 20
 	defaultMinutes = 5

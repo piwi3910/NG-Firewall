@@ -1,0 +1,41 @@
+[Unit]
+Description=RADIUS server of Kuvryn Guard
+After=systemd-networkd.service kvguardd.service
+ConditionPathExists=/etc/kvguard/generated/radius.conf
+StartLimitIntervalSec=0
+
+[Service]
+LoadCredential=radius.conf:/etc/kvguard/generated/radius.conf
+LoadCredential=accounts:/etc/kvguard/generated/radius-accounts
+LoadCredential=devices:/etc/kvguard/generated/radius-devices
+LoadCredential=certificate:/etc/kvguard/generated/radius-certificate.pem
+LoadCredential=key:/etc/kvguard/generated/radius-key.pem
+ExecStart=/usr/sbin/freeradius -f -l stdout -d ${CREDENTIALS_DIRECTORY} -n radius
+Restart=always
+RestartSec=2
+DynamicUser=yes
+# kvguardd reads there who joined.
+RuntimeDirectory=kvguard-radius
+RuntimeDirectoryMode=0700
+RuntimeDirectoryPreserve=yes
+CapabilityBoundingSet=
+NoNewPrivileges=yes
+ProtectSystem=strict
+ProtectHome=yes
+ProtectProc=invisible
+ProtectClock=yes
+ProtectHostname=yes
+ProtectControlGroups=yes
+ProtectKernelLogs=yes
+ProtectKernelModules=yes
+ProtectKernelTunables=yes
+PrivateDevices=yes
+RestrictAddressFamilies=AF_UNIX AF_INET AF_INET6
+RestrictNamespaces=yes
+RestrictRealtime=yes
+LockPersonality=yes
+SystemCallArchitectures=native
+SystemCallFilter=@system-service
+# It looks for a debugger at the start, which may fail.
+SystemCallErrorNumber=EPERM
+UMask=0077

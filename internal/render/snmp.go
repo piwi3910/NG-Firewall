@@ -10,7 +10,7 @@ import (
 )
 
 const (
-	SnmpUnit = "ngfw-snmp.service"
+	SnmpUnit = "kvguard-snmp.service"
 	SnmpFile = GeneratedDir + "/snmpd.conf"
 )
 

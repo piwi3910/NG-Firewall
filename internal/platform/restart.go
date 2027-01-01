@@ -24,7 +24,7 @@ func (m *Manager) RestartModule(ctx context.Context, name string) error {
 		return nil
 	}
 	if name == "platform" {
-		if out, err := exec.CommandContext(ctx, "systemctl", "restart", "ngfw-platform.service").CombinedOutput(); err != nil {
+		if out, err := exec.CommandContext(ctx, "systemctl", "restart", "kvguard-platform.service").CombinedOutput(); err != nil {
 			return fmt.Errorf("%w: %s", err, strings.TrimSpace(string(out)))
 		}
 		return nil

@@ -356,7 +356,7 @@ var configuration = []command{
 	{word: "app", help: "Add, update or remove a ready-made app from the catalogue", next: appCommands},
 	{word: "rollback", help: "Go back to an earlier version, through the draft or at once", args: rollbackArgs},
 	{word: "load", help: "Replace the draft with a configuration file", args: func(*CLI, []string) []Option {
-		return []Option{{"<file>", "Such as a copy of /etc/ngfw/ngfw.conf"}}
+		return []Option{{"<file>", "Such as a copy of /etc/kvguard/kvguard.conf"}}
 	}},
 	{word: "update", help: "Bring in new software or signatures", next: updateCommands},
 	leaf("confirm", "Keep a commit that waits for confirmation"),

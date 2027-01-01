@@ -1,0 +1,40 @@
+[Unit]
+Description=AI gateway of Kuvryn Guard
+After=systemd-networkd.service kvguardd.service
+ConditionPathExists=/etc/kvguard/generated/ai-gateway.env
+StartLimitIntervalSec=0
+
+[Service]
+Type=notify
+EnvironmentFile=/etc/kvguard/generated/ai-gateway.env
+ExecStart=/usr/lib/kvguard/kvguard-ai-gateway -listen ${LISTEN} -upstream ${UPSTREAM}
+Restart=always
+RestartSec=1
+RuntimeDirectory=kvguard-ai-gateway
+RuntimeDirectoryMode=0700
+LimitNOFILE=65536
+# Long answers must not slow down the rest of the firewall.
+CPUWeight=20
+MemoryHigh=384M
+MemoryMax=512M
+DynamicUser=yes
+CapabilityBoundingSet=
+RestrictAddressFamilies=AF_INET AF_INET6 AF_UNIX
+NoNewPrivileges=yes
+ProtectSystem=strict
+ProtectHome=yes
+ProtectProc=invisible
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectKernelLogs=yes
+ProtectControlGroups=yes
+ProtectClock=yes
+ProtectHostname=yes
+PrivateDevices=yes
+MemoryDenyWriteExecute=yes
+RestrictNamespaces=yes
+RestrictRealtime=yes
+LockPersonality=yes
+SystemCallArchitectures=native
+SystemCallFilter=@system-service
+UMask=0077

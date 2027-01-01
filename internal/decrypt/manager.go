@@ -33,7 +33,7 @@ const MadeFile = "made.pem"
 // ErrNoAuthority means that nobody asked for the authority yet.
 var ErrNoAuthority = errors.New("this firewall has made no certificate to trust yet")
 
-// Manager is the part of decryption in ngfwd. It keeps the authority and
+// Manager is the part of decryption in kvguardd. It keeps the authority and
 // collects the reports of the proxy.
 type Manager struct {
 	dir    string

@@ -27,7 +27,7 @@ import (
 type plug struct{ Link, MAC string }
 
 // wireTable begins the names of the tables with the rules of a port.
-const wireTable = "ngfw-plugs-"
+const wireTable = "kvguard-plugs-"
 
 // wiring returns the rules that connect plugs to port, which has the hardware address
 // mac: those for nft, and the arguments of each call of tc.
@@ -118,7 +118,7 @@ func plugsAt(all map[string]render.Attachment) map[string][]plug {
 // before, to do only what changed; nil does everything.
 func Wire(ctx context.Context, all map[string]render.Attachment, done map[string]string) error {
 	// The plugin for Kubernetes and the manager can come at the same time.
-	lock, err := os.OpenFile("/run/ngfw-plugs.lock", os.O_CREATE|os.O_RDWR, 0o600)
+	lock, err := os.OpenFile("/run/kvguard-plugs.lock", os.O_CREATE|os.O_RDWR, 0o600)
 	if err != nil {
 		return err
 	}

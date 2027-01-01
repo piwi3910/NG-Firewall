@@ -3,28 +3,28 @@
 | Part | Where |
 | --- | --- |
 | API specification, the source of the server, client and command line syntax | [`api/openapi.yaml`](https://github.com/piwi3910/NG-Firewall/blob/main/api/openapi.yaml) |
-| Control service: draft, checks, commit, rollback | `cmd/ngfwd`, `internal/engine` |
+| Control service: draft, checks, commit, rollback | `cmd/kvguardd`, `internal/engine` |
 | nftables rules and service configuration | `internal/render`, `internal/system` |
 | RADIUS server for Wi-Fi accounts: settings, and who joined | `internal/render/radius.go`, `internal/radius` |
-| SSH bastion, and its side in the control service | `cmd/ngfw-bastion`, `internal/bastion` |
+| SSH bastion, and its side in the control service | `cmd/kvguard-bastion`, `internal/bastion` |
 | Guest Wi-Fi: the page, vouchers and who is signed in | `internal/guests` |
 | Modules and containers | `internal/platform`, `cmd/ngfw-cni`, `packaging/modules` |
 | App catalogue | `internal/catalog`, `test/apps` |
 | SD-WAN: measuring lines and choosing between them | `internal/sdwan` |
-| Acceleration of connections between sites | `internal/accelerate`, `cmd/ngfw-accelerate` |
-| Proxy that devices can be set to use | `internal/forward`, `cmd/ngfw-forward` |
+| Acceleration of connections between sites | `internal/accelerate`, `cmd/kvguard-accelerate` |
+| Proxy that devices can be set to use | `internal/forward`, `cmd/kvguard-forward` |
 | Signatures of intrusion prevention | `internal/ips` |
 | DNS filter: its settings, zones, what it did, and the screens of Nexora | `internal/dnsfilter` |
 | Malware scanning | `internal/malware`, in the proxy of SSL inspection |
-| AI gateway: its settings, usage, and who asks | `internal/aigateway`, `cmd/ngfw-ai-gateway` |
+| AI gateway: its settings, usage, and who asks | `internal/aigateway`, `cmd/kvguard-ai-gateway` |
 | Clock: receivers, pulses and how chrony is doing | `internal/clock` |
-| SSL inspection (decryption) | `internal/decrypt`, `cmd/ngfw-decrypt` |
+| SSL inspection (decryption) | `internal/decrypt`, `cmd/kvguard-decrypt` |
 | Ready-made threat lists, early drop and what was blocked | `internal/feeds`, `internal/threats` |
-| Apps and how to recognize them | `internal/apps`, `internal/classify`, `cmd/ngfw-apps` |
-| Web filters and their lists | `internal/websites`, `internal/render/apps.go`, judged in `cmd/ngfw-apps` and `cmd/ngfw-decrypt` |
+| Apps and how to recognize them | `internal/apps`, `internal/classify`, `cmd/kvguard-apps` |
+| Web filters and their lists | `internal/websites`, `internal/render/apps.go`, judged in `cmd/kvguard-apps` and `cmd/kvguard-decrypt` |
 | Log of decisions and alerts | `internal/traffic` |
 | Command line | `cmd/kvguard`, `internal/cli` |
-| Updates, and which system starts | `internal/update`, `cmd/ngfw-update` |
+| Updates, and which system starts | `internal/update`, `cmd/kvguard-update` |
 | Web interface | `web` |
 | Kubernetes operator | `operator` |
 | Debian package and ISO | `packaging`, `iso` |
@@ -44,7 +44,7 @@ versions all follow the API specification, so they cannot drift apart.
 - **In containers**, only when used: intrusion prevention, malware scanning, DNS filtering, the AI gateway, your own
   programs and virtual machines. See [Modules](modules.md).
 
-Packets go through one nftables table, `inet ngfw`. Policies decide there about the first packets of a
+Packets go through one nftables table, `inet kvguard`. Policies decide there about the first packets of a
 connection, together with the classifier for apps, the inspection and the decrypting proxy when a policy
 asks for them. After that, the flow table of the kernel carries the connection.
 

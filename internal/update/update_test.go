@@ -22,7 +22,7 @@ func made(t *testing.T) (file []byte, key ed25519.PublicKey) {
 		t.Fatal(err)
 	}
 	dir := t.TempDir()
-	for name, text := range map[string]string{"Packages": "Package: ngfw\n", "ngfw_1%3a2.0~rc1_amd64.deb": "the package"} {
+	for name, text := range map[string]string{"Packages": "Package: kvguard\n", "ngfw_1%3a2.0~rc1_amd64.deb": "the package"} {
 		if err := os.WriteFile(filepath.Join(dir, name), []byte(text), 0o600); err != nil {
 			t.Fatal(err)
 		}
@@ -157,7 +157,7 @@ func TestGrubEnvironment(t *testing.T) {
 var testLayout = layout{Systems: map[string]partition{"a": {Part: "p-a", FS: "ab-cd"}, "b": {Part: "p-b", FS: "ef-01"}}, Data: partition{Part: "p-d", FS: "da-7a"}}
 
 func TestMoveRoot(t *testing.T) {
-	const fstab = "# / was on /dev/vda3\nUUID=ab-cd /               ext4   errors=remount-ro 0       1\nUUID=da-7a /var/log btrfs subvol=@log,nodev 0 0\nUUID=da-7a /var/lib/ngfw-platform btrfs subvol=@platform-a,nodev 0 0\n"
+	const fstab = "# / was on /dev/vda3\nUUID=ab-cd /               ext4   errors=remount-ro 0       1\nUUID=da-7a /var/log btrfs subvol=@log,nodev 0 0\nUUID=da-7a /var/lib/kvguard-platform btrfs subvol=@platform-a,nodev 0 0\n"
 	got := moveRoot(fstab, "a", "b", testLayout)
 	if !strings.Contains(got, "UUID=ef-01 / ") || !strings.Contains(got, "subvol=@log,") || !strings.Contains(got, "subvol=@platform-b,") || !strings.HasPrefix(got, "# / was") {
 		t.Error(got)
@@ -178,7 +178,7 @@ func TestNewVolumes(t *testing.T) {
 			fstab += v.line(testLayout)
 		}
 	}
-	const line = "UUID=da-7a /var/lib/ngfw-ai btrfs subvol=@ai-b,nosuid,nodev,noexec 0 0\n"
+	const line = "UUID=da-7a /var/lib/kvguard-ai btrfs subvol=@ai-b,nosuid,nodev,noexec 0 0\n"
 	got, missing := lacking(fstab, "b", testLayout)
 	if len(missing) != 1 || got != fstab+line {
 		t.Error(missing, got)
@@ -193,8 +193,8 @@ func TestNewVolumes(t *testing.T) {
 }
 
 func TestInstallerFstab(t *testing.T) {
-	got := restrict("# / was on /dev/vda3 during installation\nUUID=1 / ext4 errors=remount-ro 0 1\n# /mnt/b was on /dev/vda4 during installation\nUUID=2 /mnt/b ext4 defaults 0 2\n# /mnt/data was on /dev/vda6 during installation\nUUID=3 /mnt/data btrfs defaults 0 0\nUUID=4 /var/lib/ngfw ext4 defaults 0 2\n")
-	want := "# / was on /dev/vda3 during installation\nUUID=1 / ext4 errors=remount-ro 0 1\nUUID=4 /var/lib/ngfw ext4 defaults,nosuid,nodev,noexec 0 2\n"
+	got := restrict("# / was on /dev/vda3 during installation\nUUID=1 / ext4 errors=remount-ro 0 1\n# /mnt/b was on /dev/vda4 during installation\nUUID=2 /mnt/b ext4 defaults 0 2\n# /mnt/data was on /dev/vda6 during installation\nUUID=3 /mnt/data btrfs defaults 0 0\nUUID=4 /var/lib/kvguard ext4 defaults 0 2\n")
+	want := "# / was on /dev/vda3 during installation\nUUID=1 / ext4 errors=remount-ro 0 1\nUUID=4 /var/lib/kvguard ext4 defaults,nosuid,nodev,noexec 0 2\n"
 	if got != want || restrict(got) != want {
 		t.Error(got)
 	}
@@ -252,7 +252,7 @@ func TestNewestKernel(t *testing.T) {
 }
 
 func TestCompare(t *testing.T) {
-	before := Before{Interfaces: []string{"lan", "wan"}, Modules: []string{"platform"}, Failed: []string{"ngfw-old.service"}}
+	before := Before{Interfaces: []string{"lan", "wan"}, Modules: []string{"platform"}, Failed: []string{"kvguard-old.service"}}
 	for _, x := range []struct {
 		now  Before
 		want string
@@ -261,7 +261,7 @@ func TestCompare(t *testing.T) {
 		{Before{Interfaces: []string{"wan", "lan", "new"}, Modules: []string{"ips", "platform"}}, ""},
 		{Before{Interfaces: []string{"lan"}, Modules: before.Modules}, "No connection or address on wan"},
 		{Before{Interfaces: before.Interfaces}, "Modules do not run: platform"},
-		{Before{Interfaces: before.Interfaces, Modules: before.Modules, Failed: []string{"ngfw-old.service", "frr.service"}}, "Services do not run: frr.service"},
+		{Before{Interfaces: before.Interfaces, Modules: before.Modules, Failed: []string{"kvguard-old.service", "frr.service"}}, "Services do not run: frr.service"},
 		{Before{Interfaces: before.Interfaces, Modules: before.Modules, Fault: true}, "The configuration could not be applied"},
 	} {
 		if got := compare(before, x.now); got != x.want {
@@ -271,14 +271,14 @@ func TestCompare(t *testing.T) {
 }
 
 func TestBrokenUnits(t *testing.T) {
-	got := brokenUnits(`ngfwd.service loaded active running Kuvryn Guard control service
-ngfw-proxy.service loaded activating auto-restart Proxy
+	got := brokenUnits(`kvguardd.service loaded active running Kuvryn Guard control service
+kvguard-proxy.service loaded activating auto-restart Proxy
 frr.service loaded failed failed FRRouting
-ngfw-platform.service loaded failed failed Kubernetes
-ngfw-cloudflared.service loaded activating auto-restart Cloudflare Tunnel
+kvguard-platform.service loaded failed failed Kubernetes
+kvguard-cloudflared.service loaded activating auto-restart Cloudflare Tunnel
 apt-daily.service loaded failed failed Daily
 `)
-	if !slices.Equal(got, []string{"ngfw-proxy.service", "frr.service"}) {
+	if !slices.Equal(got, []string{"kvguard-proxy.service", "frr.service"}) {
 		t.Error(got)
 	}
 }

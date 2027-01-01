@@ -3,11 +3,11 @@
 # reason, the UPS switches its outlets off and on again once the power is back,
 # so the firewall starts by itself.
 [ "$1" = poweroff ] || exit 0
-driver=$(cat /run/ngfw/ups-cut 2>/dev/null) || exit 0
+driver=$(cat /run/kvguard/ups-cut 2>/dev/null) || exit 0
 case $driver in
 usbhid-ups | nutdrv_qx) ;;
 *) exit 0 ;;
 esac
-export NUT_CONFPATH=/etc/ngfw/generated NUT_STATEPATH=/run/ngfw-ups NUT_ALTPIDPATH=/run/ngfw-ups
-mkdir -p /run/ngfw-ups
+export NUT_CONFPATH=/etc/kvguard/generated NUT_STATEPATH=/run/kvguard-ups NUT_ALTPIDPATH=/run/kvguard-ups
+mkdir -p /run/kvguard-ups
 exec timeout 60 "/usr/lib/nut/$driver" -a ups -u root -k

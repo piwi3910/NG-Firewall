@@ -165,7 +165,7 @@ routing router-id 10.0.0.1
 routing isis area 49.0001
 routing isis interface eth2
 `)
-	has(t, r.Files[render.FrrFile].Content, "ip router isis ngfw", "ipv6 router isis ngfw")
+	has(t, r.Files[render.FrrFile].Content, "ip router isis kvguard", "ipv6 router isis kvguard")
 }
 
 // The kernel shows a VRF as the source of packets that leave, and knows its

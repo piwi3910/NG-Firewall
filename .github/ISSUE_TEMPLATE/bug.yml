@@ -33,5 +33,5 @@ body:
     id: log
     attributes:
       label: Messages
-      description: From "show alerts", or "journalctl -u ngfwd" as root
+      description: From "show alerts", or "journalctl -u kvguardd" as root
       render: text

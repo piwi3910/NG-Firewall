@@ -262,7 +262,7 @@ func (r *Reader) event(e entry) (api.Event, bool) {
 	}
 	if e.About == "" {
 		switch strings.TrimSuffix(unit, ".service") {
-		case "ngfwd":
+		case "kvguardd":
 			// The log has these from where they happen. The setup code is for the screen of the machine.
 			if strings.HasPrefix(text, "event ") || strings.HasPrefix(text, "audit ") || strings.HasPrefix(text, "setup code") {
 				return api.Event{}, false
@@ -273,7 +273,7 @@ func (r *Reader) event(e entry) (api.Event, bool) {
 					break
 				}
 			}
-		case "ngfw-platform":
+		case "kvguard-platform":
 			// Kubernetes writes all day about what nobody needs to know.
 			if kube.MatchString(text) {
 				how = api.EventLevelError
@@ -281,7 +281,7 @@ func (r *Reader) event(e entry) (api.Event, bool) {
 			if how != api.EventLevelError {
 				return api.Event{}, false
 			}
-		case "ngfw-dnsmasq":
+		case "kvguard-dnsmasq":
 			if e.Program == "dnsmasq-dhcp" {
 				part = api.LogPartDhcp
 			}

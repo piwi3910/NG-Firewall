@@ -1,0 +1,13 @@
+[Unit]
+Description=Kuvryn Guard preparation of the board
+After=local-fs.target
+Before=kvguardd.service ssh.service
+RequiresMountsFor=/boot/efi
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+ExecStart=/usr/lib/kvguard/board start
+
+[Install]
+WantedBy=multi-user.target

@@ -178,7 +178,7 @@ func (r root) within(system string, f func(at string) error) (err error) {
 	if err != nil {
 		return err
 	}
-	at, err := os.MkdirTemp("/run", "ngfw-new.")
+	at, err := os.MkdirTemp("/run", "kvguard-new.")
 	if err != nil {
 		return err
 	}
@@ -306,7 +306,7 @@ func completeAt(at string, in inside, apt func(...string) error) (string, error)
 	if err := in.run(Command, "finish"); err != nil {
 		return "", err
 	}
-	if err := in.run("/usr/sbin/ngfwd", "-check", "-state", "/run/configuration"); err != nil {
+	if err := in.run("/usr/sbin/kvguardd", "-check", "-state", "/run/configuration"); err != nil {
 		return "", fmt.Errorf("the new version cannot use the configuration of this firewall: %w", err)
 	}
 	return versionOf(at)
@@ -340,7 +340,7 @@ func (n inside) run(args ...string) error {
 	_ = w.Close()
 	sc := bufio.NewScanner(status)
 	for sc.Scan() {
-		// Such as pmstatus:ngfw:45.5:Installing ngfw, or dlstatus while downloading.
+		// Such as pmstatus:kvguard:45.5:Installing kvguard, or dlstatus while downloading.
 		if f := strings.SplitN(sc.Text(), ":", 4); len(f) == 4 && (f[0] == "pmstatus" || f[0] == "dlstatus") {
 			if p, err := strconv.ParseFloat(f[2], 64); err == nil {
 				n.progress(int(p))
@@ -382,18 +382,21 @@ func (t *tail) last() string {
 // Finish completes a new system from the inside. It is the first program of the
 // new version that runs.
 func Finish() error {
+	if err := adopt("/"); err != nil {
+		return fmt.Errorf("moving to the names of now: %w", err)
+	}
 	// Debian enables the services of new packages. Ours run under names of
 	// their own.
-	if out, err := exec.Command("/usr/lib/ngfw/take-over", "--services").CombinedOutput(); err != nil {
+	if out, err := exec.Command("/usr/lib/kvguard/take-over", "--services").CombinedOutput(); err != nil {
 		return fmt.Errorf("%w: %s", err, out)
 	}
 	// Also takes away what a new or changed package brought back.
-	c := exec.Command("/usr/lib/ngfw/harden")
+	c := exec.Command("/usr/lib/kvguard/harden")
 	c.Stdout, c.Stderr = os.Stdout, os.Stderr
 	if err := c.Run(); err != nil {
 		return fmt.Errorf("hardening: %w", err)
 	}
-	if os.Getenv("NGFW_LIVE") == "1" {
+	if os.Getenv("KVGUARD_LIVE") == "1" {
 		// The control service of the version before still runs, so the
 		// configuration is as that one wrote it. This runs here and not before the
 		// installation, so that it also helps with the update that brings it.

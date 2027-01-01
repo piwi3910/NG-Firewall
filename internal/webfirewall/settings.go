@@ -1,6 +1,6 @@
 // Package webfirewall looks for attacks in requests to published services. The
 // inspection itself is in the package engine and runs in a program of its own,
-// ngfw-webfirewall, between the two halves of the reverse proxy.
+// kvguard-webfirewall, between the two halves of the reverse proxy.
 package webfirewall
 
 import (

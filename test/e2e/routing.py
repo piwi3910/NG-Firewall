@@ -1,6 +1,6 @@
 """Tests of routing protocols, VRFs, policy routes and tunnels, for run.py.
 
-systemd-networkd and FRRouting run with the files that ngfwd writes. The
+systemd-networkd and FRRouting run with the files that kvguardd writes. The
 firewall gets three more networks:
   peer   a router that speaks all routing protocols, on core0
   line2  a second internet line, on wan1
@@ -51,7 +51,7 @@ def frr(ns, *config):
 
 
 def answers():
-    """Lets ngfwd ask the FRRouting of this test, which it finds where the one of a real firewall is."""
+    """Lets kvguardd ask the FRRouting of this test, which it finds where the one of a real firewall is."""
     for d in ("zebra", "bgpd"):
         if not os.path.exists(f"/run/frr/{d}.vty"):
             os.symlink(f"fw/{d}.vty", f"/run/frr/{d}.vty")
@@ -72,9 +72,9 @@ def reload(ns):
 
 
 def sync():
-    """Puts the files of ngfwd in force, which the service does on a real firewall."""
+    """Puts the files of kvguardd in force, which the service does on a real firewall."""
     d = f"{tmp}/root/etc/systemd/network/"
-    now = {os.path.basename(f): open(f).read() for f in glob.glob(d + "10-ngfw-*")}
+    now = {os.path.basename(f): open(f).read() for f in glob.glob(d + "10-kvguard-*")}
     old = state["files"]
     if now != old:
         if state["networkd"]:
@@ -309,10 +309,10 @@ def t_policy_routes():
                 if p["from"] == "inside" and p["to"] in ("outside", "second"):
                     p.update(ips="detect" if on else None, tls="open" if on else None)
         apply(f)
-    os.makedirs(f"{tmp}/root/run/ngfw-decrypt", exist_ok=True)
+    os.makedirs(f"{tmp}/root/run/kvguard-decrypt", exist_ok=True)
     decrypted(True)
-    proxy = spawn([f"{bins}/ngfw-decrypt", "-config", f"{tmp}/root/etc/ngfw/generated/decrypt.json",
-                   "-authority", f"{tmp}/state/decryption/authority.pem", "-socket", f"{tmp}/root/run/ngfw-decrypt/control.sock"], "fw", "decrypt")
+    proxy = spawn([f"{bins}/kvguard-decrypt", "-config", f"{tmp}/root/etc/kvguard/generated/decrypt.json",
+                   "-authority", f"{tmp}/state/decryption/authority.pem", "-socket", f"{tmp}/root/run/kvguard-decrypt/control.sock"], "fw", "decrypt")
     try:
         wait(lambda: api("GET", "/status/decryption")["running"], "the proxy", 30)
         through = lambda to: sh(f"nc -w 6 {to} 8443", "lan", check=False).stdout.replace("::ffff:", "").strip()
@@ -329,7 +329,7 @@ def t_policy_routes():
     wait(lambda: line() == "198.18.0.2", "the second line again", 20)
     # The same while the app is looked for, which uses other bits of the marks.
     apply(lambda c: c["system"].update(identifyApps=True))
-    p = spawn([f"{bins}/ngfw-apps", "-apps", f"{tmp}/root/etc/ngfw/generated/apps.json"], "fw", "ngfw-apps")
+    p = spawn([f"{bins}/kvguard-apps", "-apps", f"{tmp}/root/etc/kvguard/generated/apps.json"], "fw", "kvguard-apps")
     wait(lambda: len(sh("cat /proc/net/netfilter/nfnetlink_queue", "fw", check=False).stdout.splitlines()) == 3, "the classifier")
     try:
         assert line() == "198.18.0.2" and line("198.51.100.8") == "203.0.113.2", "looking for the app changes the way"
@@ -553,7 +553,7 @@ def t_evpn():
         assert sh("sh -c 'head -c 3000000 /dev/zero | nc -N -w 5 10.50.0.3 81'", "lan", check=False).returncode == 0, "large packets do not fit"
     except Exception as e:
         raise RuntimeError(f"{e}\n" + "".join(f"--- {ns} {w}\n" + show(ns, w) for ns in ("fw", "peer", "line2") for w in ("bgp l2vpn evpn summary", "evpn vni detail", "bgp l2vpn evpn", "evpn mac vni all json", "evpn arp-cache vni all json", "evpn next-hops vni all json", "ip route vrf red"))
-                           + sh("ip -d link", "fw").stdout + sh("bridge fdb", "fw").stdout + sh("nft list chain inet ngfw input", "fw", check=False).stdout)
+                           + sh("ip -d link", "fw").stdout + sh("bridge fdb", "fw").stdout + sh("nft list chain inet kvguard input", "fw", check=False).stdout)
     assert forged("peer", "02:00:00:00:00:77"), "the test of forged packets proves nothing"
     assert not forged("wan", "02:00:00:00:00:78"), "anyone can send into the tunnel"
     # A site that is gone is forgotten, and nothing stays when the feature is off.

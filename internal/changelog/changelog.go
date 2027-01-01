@@ -11,7 +11,7 @@ import (
 )
 
 // File is where the package puts it.
-const File = "/usr/share/ngfw/CHANGELOG.md"
+const File = "/usr/share/kvguard/CHANGELOG.md"
 
 // Release is what one version brought.
 type Release struct {

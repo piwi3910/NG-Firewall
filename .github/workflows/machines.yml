@@ -47,15 +47,15 @@ jobs:
           case ${{ matrix.what }} in
             systems) export SYSTEMS=ubuntu,debian,fedora,almalinux,rocky test=RealSystems ;;
             *-os) export SYSTEMS=${{ matrix.what }} test=RealSystems ;;
-            backup) export test=RealBackup NGFW_PLACE='{"name":"nas","type":"smb","server":"127.0.0.1","share":"b","username":"nas","password":"only for this test"}' ;;
+            backup) export test=RealBackup KVGUARD_PLACE='{"name":"nas","type":"smb","server":"127.0.0.1","share":"b","username":"nas","password":"only for this test"}' ;;
             *) export test=RealMachine ;;
           esac
-          sudo env "SYSTEMS=$SYSTEMS" "NGFW_PLACE=$NGFW_PLACE" MACHINE_IMAGE=https://cloud.debian.org/images/cloud/trixie/latest/debian-13-genericcloud-amd64.qcow2 \
+          sudo env "SYSTEMS=$SYSTEMS" "KVGUARD_PLACE=$KVGUARD_PLACE" MACHINE_IMAGE=https://cloud.debian.org/images/cloud/trixie/latest/debian-13-genericcloud-amd64.qcow2 \
             build/platform.test -test.v -test.run "$test" -test.timeout 40m
       - name: What Kubernetes says
         if: failure() || cancelled()
         run: |
-          k() { sudo /usr/lib/ngfw/platform/kubectl --kubeconfig /var/lib/ngfw-platform/admin.yaml "$@"; }
+          k() { sudo /usr/lib/kvguard/platform/kubectl --kubeconfig /var/lib/kvguard-platform/admin.yaml "$@"; }
           k get pods,vm,vmi,deploy,ds,apiservices -A -o wide || true
           k describe node || true
           k get kubevirt -A -o yaml | head -150 || true
@@ -66,5 +66,5 @@ jobs:
           for d in deploy/velero ds/node-agent; do echo "== $d"; k logs -n ngfw-system "$d" --tail 80 || true; done
           k get vm,vmi -A -o yaml | head -250 || true
           for p in $(k get pods -n containers -o name); do echo "== $p"; k logs -n containers "$p" --all-containers --tail 120 | grep -v ephemeral-disks || true; done
-          sudo journalctl -u ngfw-containers --no-pager | tail -30
-          sudo journalctl -u ngfw-platform --no-pager | tail -60
+          sudo journalctl -u kvguard-containers --no-pager | tail -30
+          sudo journalctl -u kvguard-platform --no-pager | tail -60

@@ -15,7 +15,7 @@ for m in nft_fwd_netdev nft_dup_netdev cls_flower sch_ingress nf_flow_table nf_f
 # The test adds a PPPoE account. It must not reach the machine around.
 cp -a /etc/ppp /tmp/ppp && mount --bind /tmp/ppp /etc/ppp
 mkdir -p /tmp/log && mount --bind /tmp/log /var/log
-cd "$dir" && python3 test/e2e/run.py --ngfwd "$dir/build/ngfwd" $*
+cd "$dir" && python3 test/e2e/run.py --kvguardd "$dir/build/kvguardd" $*
 echo "\$?" >"$work/code"
 INSIDE
 chmod +x "$work/inside"

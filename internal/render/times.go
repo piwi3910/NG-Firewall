@@ -9,7 +9,7 @@ import (
 )
 
 // Time ranges are sets of moments in the kernel, worked out for some days ahead.
-// ngfwd writes them again long before they run out. Days and hours in the rules
+// kvguardd writes them again long before they run out. Days and hours in the rules
 // themselves would be wrong after a change to summer time.
 const timesAhead = 15
 

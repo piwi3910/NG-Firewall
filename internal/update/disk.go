@@ -31,8 +31,8 @@ type volume struct {
 // system must not take away logs or data of the user.
 var shared = []volume{
 	{"@log", "/var/log", 0o755, "nosuid,nodev,noexec"},
-	{"@volumes", "/var/lib/ngfw-volumes", 0o700, "nosuid,nodev"},
-	{"@bastion", "/var/lib/ngfw-bastion", 0o700, "nosuid,nodev,noexec"},
+	{"@volumes", "/var/lib/kvguard-volumes", 0o700, "nosuid,nodev"},
+	{"@bastion", "/var/lib/kvguard-bastion", 0o700, "nosuid,nodev,noexec"},
 	{"@updates", Dir, 0o700, "nosuid,nodev,noexec"},
 }
 
@@ -41,9 +41,9 @@ var shared = []volume{
 // snapshot instead of copying files that are in use. The name of the system is
 // added to that of the subvolume.
 var own = []volume{
-	{"@platform-", "/var/lib/ngfw-platform", 0o700, "nodev"},
-	{"@dns-", "/var/lib/ngfw-dns", 0o755, "nosuid,nodev,noexec"},
-	{"@ai-", "/var/lib/ngfw-ai", 0o755, "nosuid,nodev,noexec"},
+	{"@platform-", "/var/lib/kvguard-platform", 0o700, "nodev"},
+	{"@dns-", "/var/lib/kvguard-dns", 0o755, "nosuid,nodev,noexec"},
+	{"@ai-", "/var/lib/kvguard-ai", 0o755, "nosuid,nodev,noexec"},
 }
 
 // volumesOf returns everything that a system mounts from the data partition.
@@ -182,7 +182,7 @@ func findRoot() (root, error) {
 
 // mountTemporarily mounts a file system where nobody else looks.
 func mountTemporarily(device, kind string, readOnly bool) (dir string, unmount func() error, err error) {
-	if dir, err = os.MkdirTemp("/run", "ngfw-disk."); err != nil {
+	if dir, err = os.MkdirTemp("/run", "kvguard-disk."); err != nil {
 		return "", nil, err
 	}
 	options := "rw"
@@ -245,7 +245,7 @@ func fill(device, label, fs, from string, change func(dir string) error) (err er
 }
 
 func bindTemporarily(source string) (dir string, unmount func() error, err error) {
-	if dir, err = os.MkdirTemp("/run", "ngfw-disk."); err != nil {
+	if dir, err = os.MkdirTemp("/run", "kvguard-disk."); err != nil {
 		return "", nil, err
 	}
 	if err := unix.Mount(source, dir, "", unix.MS_BIND, ""); err != nil {
@@ -406,7 +406,11 @@ func restoreFrom(from, dir string) (bool, error) {
 
 // understands says whether the version at root can use the configuration in dir.
 func understands(root, dir string) error {
-	out, err := exec.Command(filepath.Join(root, "usr/sbin/ngfwd"), "-check", "-state", dir).CombinedOutput()
+	program := filepath.Join(root, "usr/sbin/kvguardd")
+	if _, err := os.Stat(program); errors.Is(err, os.ErrNotExist) {
+		program = filepath.Join(root, "usr/sbin/ngfwd") // a version from before the product had its name
+	}
+	out, err := exec.Command(program, "-check", "-state", dir).CombinedOutput()
 	if err != nil {
 		return fmt.Errorf("%w: %s", err, bytes.TrimSpace(out))
 	}

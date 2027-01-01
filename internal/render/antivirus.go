@@ -14,7 +14,7 @@ const (
 	// AntivirusDir has the signatures of the malware scanner. It can be
 	// deleted: they are downloaded again.
 	AntivirusDir    = PlatformDir + "/antivirus"
-	AntivirusRunDir = "/run/ngfw-antivirus"
+	AntivirusRunDir = "/run/kvguard-antivirus"
 	AntivirusSocket = AntivirusRunDir + "/scan.sock"
 	ScannerFile     = GeneratedDir + "/clamd.conf"
 	SignaturesFile  = GeneratedDir + "/freshclam.conf"

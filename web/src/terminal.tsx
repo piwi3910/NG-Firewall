@@ -8,7 +8,7 @@ import { Button, IconButton, Notice } from "./ui";
 /** The page with nothing but a terminal. */
 export const terminalPage = "/terminal";
 
-const key = "ngfw-terminal-height";
+const key = "kvguard-terminal-height";
 const least = 140;
 const tallest = () => Math.max(least, window.innerHeight - 120);
 

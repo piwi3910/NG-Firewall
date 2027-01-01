@@ -1,6 +1,6 @@
 apiVersion: kubelet.config.k8s.io/v1beta1
 kind: KubeletConfiguration
-# The firewall rules are written by ngfwd alone.
+# The firewall rules are written by kvguardd alone.
 makeIPTablesUtilChains: false
 crashLoopBackOff:
   maxContainerRestartPeriod: 30s

@@ -4,7 +4,7 @@ import { NavigationType, useLocation, useNavigate, useNavigationType } from "rea
 import { IconButton } from "./ui";
 
 // Only for this tab, like the history of the browser that it follows.
-const key = "ngfw-trail";
+const key = "kvguard-trail";
 type Trail = { at: number; paths: string[] };
 
 function load(): Trail {

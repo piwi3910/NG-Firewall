@@ -99,7 +99,7 @@ func (a ACME) dnsProvider(ctx context.Context, account api.DnsAccount) (_ *dnsPr
 		return nil, fmt.Errorf("%q is not a supported provider", account.Provider)
 	}
 	d := &dnsProof{}
-	if d.dir, err = os.MkdirTemp("", "ngfw-dnsproof-"); err != nil {
+	if d.dir, err = os.MkdirTemp("", "kvguard-dnsproof-"); err != nil {
 		return nil, err
 	}
 	defer func() {

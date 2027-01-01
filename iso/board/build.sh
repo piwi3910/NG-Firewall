@@ -54,8 +54,8 @@ system() {
 		loops+=("$l")
 	done
 	local boot=${loops[0]} conf=${loops[1]} sys=${loops[2]}
-	mkfs.vfat -F 32 -n NGFW "$boot" >/dev/null
-	mkfs.ext4 -q -L ngfw-config "$conf"
+	mkfs.vfat -F 32 -n KVGUARD "$boot" >/dev/null
+	mkfs.ext4 -q -L kvguard-config "$conf"
 	mkfs.ext4 -q -L ngfw-a "$sys"
 
 	mkdir -p "$root"
@@ -67,34 +67,34 @@ system() {
 		"deb http://deb.debian.org/debian trixie-updates main non-free-firmware" \
 		"deb http://security.debian.org/debian-security trixie-security main non-free-firmware"
 
-	mkdir -p "$root/boot/efi" "$root/var/lib/ngfw"
+	mkdir -p "$root/boot/efi" "$root/var/lib/kvguard"
 	mount "$boot" "$root/boot/efi"
-	mount "$conf" "$root/var/lib/ngfw"
+	mount "$conf" "$root/var/lib/kvguard"
 	for d in dev dev/pts proc sys; do mount --bind "/$d" "$root/$d"; done
 	uuid() { blkid -s UUID -o value "$1"; }
 	cat >"$root/etc/fstab" <<-FSTAB
 		UUID=$(uuid "$sys") / ext4 noatime,errors=remount-ro 0 1
-		UUID=$(uuid "$conf") /var/lib/ngfw ext4 noatime 0 2
+		UUID=$(uuid "$conf") /var/lib/kvguard ext4 noatime 0 2
 		UUID=$(uuid "$boot") /boot/efi vfat umask=0077,nofail 0 2
 	FSTAB
-	echo ngfw >"$root/etc/hostname"
-	printf '127.0.0.1 localhost\n127.0.1.1 ngfw.home.arpa ngfw\n::1 localhost ip6-localhost ip6-loopback\n' >"$root/etc/hosts"
+	echo kvguard >"$root/etc/hostname"
+	printf '127.0.0.1 localhost\n127.0.1.1 kvguard.home.arpa kvguard\n::1 localhost ip6-localhost ip6-loopback\n' >"$root/etc/hosts"
 
-	mkdir "$root/opt/ngfw-packages"
-	cp build/{ngfw,ngfw-platform,ngfw-ips,ngfw-antivirus,ngfw-dns-filter,ngfw-ai-gateway,ngfw-backup}_"${version}"_arm64.deb "$root/opt/ngfw-packages/"
+	mkdir "$root/opt/kvguard-packages"
+	cp build/{kvguard,kvguard-platform,kvguard-ips,kvguard-antivirus,kvguard-dns-filter,kvguard-ai-gateway,kvguard-backup}_"${version}"_arm64.deb "$root/opt/kvguard-packages/"
 	in_system apt-get update -q
-	in_system sh -c "apt-get install -y -q --no-install-recommends /opt/ngfw-packages/*.deb"
-	rm -r "$root/opt/ngfw-packages"
+	in_system sh -c "apt-get install -y -q --no-install-recommends /opt/kvguard-packages/*.deb"
+	rm -r "$root/opt/kvguard-packages"
 	in_system apt-get clean
 	rm -rf "$root"/var/lib/apt/lists/*
 
-	install -m755 $here/files/board "$root/usr/lib/ngfw/board"
+	install -m755 $here/files/board "$root/usr/lib/kvguard/board"
 	install -m644 -t "$root/etc/systemd/system" $here/files/*.service
-	install -Dm755 /dev/stdin "$root/usr/lib/ngfw/update-confirmed.d/board" <<-'HOOK'
+	install -Dm755 /dev/stdin "$root/usr/lib/kvguard/update-confirmed.d/board" <<-'HOOK'
 		#!/bin/sh
-		exec /usr/lib/ngfw/board device-trees
+		exec /usr/lib/kvguard/board device-trees
 	HOOK
-	in_system systemctl enable ngfw-board.service ngfw-board-admin.service
+	in_system systemctl enable kvguard-board.service kvguard-board-admin.service
 
 	# Later versions of Debian's package install themselves the same way.
 	in_system debconf-set-selections <<-'ANSWERS'
@@ -106,13 +106,13 @@ system() {
 	rm -f "$root"/etc/ssh/ssh_host_* "$root/var/lib/dbus/machine-id" "$root/var/lib/systemd/random-seed"
 	: >"$root/etc/machine-id"
 	in_system passwd -l root
-	cp $here/files/ngfw-setup.txt "$root/boot/efi/"
-	in_system /usr/lib/ngfw/take-over --yes
-	in_system /usr/lib/ngfw/harden
+	cp $here/files/kvguard-setup.txt "$root/boot/efi/"
+	in_system /usr/lib/kvguard/take-over --yes
+	in_system /usr/lib/kvguard/harden
 	# A boot menu that undoes an update that does not work. The partitions for the
 	# other system and for data are made on the card, by files/board.
-	in_system /usr/lib/ngfw/ngfw-update setup -grub=false
-	in_system grub-install --target=arm64-efi --efi-directory=/boot/efi --boot-directory=/var/lib/ngfw/boot \
+	in_system /usr/lib/kvguard/kvguard-update setup -grub=false
+	in_system grub-install --target=arm64-efi --efi-directory=/boot/efi --boot-directory=/var/lib/kvguard/boot \
 		--removable --no-nvram --modules="part_msdos part_gpt fat ext2 search_fs_uuid"
 	# For the boards, after the system is unmounted.
 	rm -rf "$work/trees" "$work/kernel-config"

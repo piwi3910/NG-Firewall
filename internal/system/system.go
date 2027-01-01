@@ -95,7 +95,7 @@ func (s *System) Check(ctx context.Context, r render.Rendered) error {
 	if _, err := run(ctx, s.ruleset(r), "nft", "-c", "-f", "-"); err != nil {
 		return err
 	}
-	dir, err := os.MkdirTemp("", "ngfw-check-")
+	dir, err := os.MkdirTemp("", "kvguard-check-")
 	if err != nil {
 		return err
 	}
@@ -466,7 +466,7 @@ func stops(old []render.Unit, now []render.Unit) [][]string {
 // lastUnits returns the units of the previous call and remembers now. The list
 // is gone after a restart of the machine, like the units.
 func (s *System) lastUnits(now []render.Unit) []render.Unit {
-	const list = "/run/ngfw/units"
+	const list = "/run/kvguard/units"
 	old, _ := os.ReadFile(list)
 	if err := errors.Join(os.MkdirAll(filepath.Dir(list), 0o755), store.Write(list, []byte(listUnits(now)), 0o644)); err != nil {
 		slog.Warn("cannot remember the running units", "error", err)

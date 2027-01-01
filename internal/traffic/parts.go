@@ -37,19 +37,19 @@ var ofModule = map[string]api.LogPart{"dns-filter": api.LogPartDnsFilter, "ai-ga
 
 // ofUnit tells the part for a systemd unit, without what comes after an @.
 var ofUnit = map[string]api.LogPart{
-	"ngfw-dnsmasq": api.LogPartDns, "ngfw-own-dns": api.LogPartDns, "ngfw-unbound": api.LogPartDns,
-	"ngfw-pppoe": api.LogPartInternet, "ModemManager": api.LogPartInternet, "ngfw-accelerate": api.LogPartSdwan,
+	"kvguard-dnsmasq": api.LogPartDns, "kvguard-own-dns": api.LogPartDns, "kvguard-unbound": api.LogPartDns,
+	"kvguard-pppoe": api.LogPartInternet, "ModemManager": api.LogPartInternet, "kvguard-accelerate": api.LogPartSdwan,
 	"systemd-networkd": api.LogPartInterfaces, "frr": api.LogPartRouting,
-	"ngfw-nat64": api.LogPartIpv6, "ngfw-dns64": api.LogPartIpv6, "ngfw-map-t": api.LogPartIpv6, "ngfw-igmpproxy": api.LogPartMulticast,
-	"ngfw-wifi-ap": api.LogPartWifi, "ngfw-wifi-client": api.LogPartWifi, "ngfw-wifi-follow": api.LogPartWifi, "ngfw-radius": api.LogPartWifiAccounts,
-	"ngfw-ipsec": api.LogPartVpn, "ngfw-tailscale": api.LogPartVpn, "ngfw-cloudflared": api.LogPartVpn, "ngfw-cloudflared-net": api.LogPartVpn,
-	"ngfw-bastion": api.LogPartBastion, "ngfw-proxy": api.LogPartReverseProxy, "ngfw-webfirewall": api.LogPartWebFirewall,
-	"ngfw-forward": api.LogPartProxy, "ngfw-decrypt": api.LogPartDecryption, "ngfw-apps": api.LogPartApps, "ngfw-ai-gateway": api.LogPartAiGateway,
-	"ngfw-platform": api.LogPartModules, "ngfw-containers": api.LogPartContainers,
-	"chrony": api.LogPartTime, "ngfw-ptp": api.LogPartTime, "ngfw-ups": api.LogPartUps, "ngfw-ups-driver": api.LogPartUps, "ngfw-ups-snmp": api.LogPartUps,
-	"ngfw-sensors": api.LogPartHardware, "ngfw-drive-health": api.LogPartHardware,
-	"ngfw-watchdog": api.LogPartWatchdog, "ngfw-cluster": api.LogPartCluster, "ngfw-snmp": api.LogPartTelemetry,
-	"ngfw-boot": api.LogPartUpdates, "ngfw-trial": api.LogPartUpdates, "ngfw-rules": api.LogPartFirewall, "ngfwd": api.LogPartFirewall,
+	"kvguard-nat64": api.LogPartIpv6, "kvguard-dns64": api.LogPartIpv6, "kvguard-map-t": api.LogPartIpv6, "kvguard-igmpproxy": api.LogPartMulticast,
+	"kvguard-wifi-ap": api.LogPartWifi, "kvguard-wifi-client": api.LogPartWifi, "kvguard-wifi-follow": api.LogPartWifi, "kvguard-radius": api.LogPartWifiAccounts,
+	"kvguard-ipsec": api.LogPartVpn, "kvguard-tailscale": api.LogPartVpn, "kvguard-cloudflared": api.LogPartVpn, "kvguard-cloudflared-net": api.LogPartVpn,
+	"kvguard-bastion": api.LogPartBastion, "kvguard-proxy": api.LogPartReverseProxy, "kvguard-webfirewall": api.LogPartWebFirewall,
+	"kvguard-forward": api.LogPartProxy, "kvguard-decrypt": api.LogPartDecryption, "kvguard-apps": api.LogPartApps, "kvguard-ai-gateway": api.LogPartAiGateway,
+	"kvguard-platform": api.LogPartModules, "kvguard-containers": api.LogPartContainers,
+	"chrony": api.LogPartTime, "kvguard-ptp": api.LogPartTime, "kvguard-ups": api.LogPartUps, "kvguard-ups-driver": api.LogPartUps, "kvguard-ups-snmp": api.LogPartUps,
+	"kvguard-sensors": api.LogPartHardware, "kvguard-drive-health": api.LogPartHardware,
+	"kvguard-watchdog": api.LogPartWatchdog, "kvguard-cluster": api.LogPartCluster, "kvguard-snmp": api.LogPartTelemetry,
+	"kvguard-boot": api.LogPartUpdates, "kvguard-trial": api.LogPartUpdates, "kvguard-rules": api.LogPartFirewall, "kvguardd": api.LogPartFirewall,
 }
 
 // PartOfUnit tells which part of the firewall a systemd unit does the work of.

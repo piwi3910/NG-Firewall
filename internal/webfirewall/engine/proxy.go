@@ -333,7 +333,7 @@ func (p *Proxy) Run(ctx context.Context, listen, socket string, ready func()) er
 	return nil
 }
 
-// control answers ngfwd, which is the only one that can open the socket.
+// control answers kvguardd, which is the only one that can open the socket.
 func (p *Proxy) control() http.Handler {
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET /status", func(w http.ResponseWriter, _ *http.Request) { _ = json.NewEncoder(w).Encode(p.Status()) })

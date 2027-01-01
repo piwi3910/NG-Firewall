@@ -16,17 +16,17 @@ import (
 )
 
 const (
-	ProxyUnit = "ngfw-proxy.service"
+	ProxyUnit = "kvguard-proxy.service"
 	ProxyFile = GeneratedDir + "/haproxy.cfg"
 	// ProxySources starts the names of files with the contents of objects.
 	ProxySources = GeneratedDir + "/haproxy-sources-"
-	ProxySocket  = "/run/ngfw-proxy/stats.sock"
+	ProxySocket  = "/run/kvguard-proxy/stats.sock"
 	// ProxyRing has every request for the reports, also those that are not logged.
 	ProxyRing = "requests"
 	// ProxyBackend starts the names of published services in the proxy.
 	ProxyBackend = "svc_"
 	// CertificateDir has a certificate with its key in each .pem file.
-	CertificateDir = "/var/lib/ngfw/certificates"
+	CertificateDir = "/var/lib/kvguard/certificates"
 
 	challengePath = "/.well-known/acme-challenge/"
 	acmeProtocol  = "acme-tls/1"
@@ -574,7 +574,7 @@ func (h *proxyConf) backend(s api.PublishedService) {
 		if s.Mode == "https" {
 			secure = " secure"
 		}
-		h.line("    cookie ngfw-%s insert indirect nocache httponly%s", strings.ReplaceAll(s.Name, "/", "-"), secure)
+		h.line("    cookie kvguard-%s insert indirect nocache httponly%s", strings.ReplaceAll(s.Name, "/", "-"), secure)
 	}
 	// Names to use where a health check has no visitor to take one from.
 	checkName := ""

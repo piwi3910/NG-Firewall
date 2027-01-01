@@ -19,7 +19,7 @@ fw# confirm
   second factor is lost too, type `two-factor reset admin`.
 - **Of root:** start the machine from the USB stick with the ISO, choose **Rescue an installed
   system**, and open a shell in the system on the disk. There, type `passwd`. On a small ARM board,
-  write a new one into [`ngfw-setup.txt`](boards.md) on the card.
+  write a new one into [`kvguard-setup.txt`](boards.md) on the card.
 
 ## The web interface does not open
 
@@ -36,7 +36,7 @@ Work from the line inwards, at the machine or with SSH:
     - It also names the problem below the list, such as a password the provider refuses, or the same
       network on the internet port and the inside.
     - PPPoE without an address: check the name, the password and the VLAN number of the provider. As
-      root, `journalctl -u 'ngfw-pppoe@*'` shows what the provider answers.
+      root, `journalctl -u 'kvguard-pppoe@*'` shows what the provider answers.
     - Some providers accept a new router only after their modem was off for a few minutes.
 2. `show routes`: is there a route to `0.0.0.0/0`?
 3. `test policy from 192.168.1.10 to 1.1.1.1 protocol tcp port 443`: does a policy allow it? After
@@ -65,7 +65,7 @@ Work from the line inwards, at the machine or with SSH:
 
 ## A service does not run
 
-`show status` and `show alerts` name it. As root, `systemctl status 'ngfw*'` and `journalctl -u ngfwd`
+`show status` and `show alerts` name it. As root, `systemctl status 'kvguard*'` and `journalctl -u kvguardd`
 tell more.
 
 ## An update did not work

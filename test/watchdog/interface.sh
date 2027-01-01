@@ -4,9 +4,9 @@
 #   test/watchdog/interface.sh
 set -euo pipefail
 cd "$(dirname "$0")/../.."
-docker build -q ${DOCKER_BUILD:-} -t ngfw-watchdog-test test/watchdog >/dev/null
+docker build -q ${DOCKER_BUILD:-} -t kvguard-watchdog-test test/watchdog >/dev/null
 CGO_ENABLED=0 go test -c -o build/restart.test ./internal/system
-c=$(docker run -d --privileged --cgroupns=private --tmpfs /run --tmpfs /tmp -v "$PWD/build:/build:ro" ngfw-watchdog-test)
+c=$(docker run -d --privileged --cgroupns=private --tmpfs /run --tmpfs /tmp -v "$PWD/build:/build:ro" kvguard-watchdog-test)
 trap 'docker rm -f "$c" >/dev/null' EXIT
 docker exec -i "$c" bash -eu <<'INSIDE'
 for _ in $(seq 30); do systemctl start dbus systemd-networkd 2>/dev/null && break; sleep 1; done
@@ -29,7 +29,7 @@ all() {
 ready() { for _ in $(seq 20); do all && return; sleep 0.5; done; ip addr; ip route; echo "$1" >&2; exit 1; }
 ready "The network did not come up"
 cp /sys/class/net/lan0/carrier_down_count /tmp/before
-NGFW_RESTART_INTERFACE=lan0 /build/restart.test -test.run TestRestartInterfaceLive -test.v
+KVGUARD_RESTART_INTERFACE=lan0 /build/restart.test -test.run TestRestartInterfaceLive -test.v
 ready "Not everything came back"
 [ "$(cat /sys/class/net/lan0/carrier_down_count)" -gt "$(cat /tmp/before)" ] || { echo "It was never down" >&2; exit 1; }
 echo "PASS"

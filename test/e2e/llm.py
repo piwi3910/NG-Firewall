@@ -4,7 +4,7 @@ chat requests. Usage: llm.py SECRETS-FILE [ADDRESS CERTIFICATES]
 
 The address is where all services are that requests were on their way to.
 
-It is used when the real one is not next to ngfwd."""
+It is used when the real one is not next to kvguardd."""
 import hashlib, hmac, http.client, http.server, json, socket, ssl, sys, threading, time, urllib.request
 
 secrets = json.load(open(sys.argv[1]))

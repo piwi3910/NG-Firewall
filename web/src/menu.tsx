@@ -8,7 +8,7 @@ import { IconButton } from "./ui";
 export type Page = { to: string; label: string; icon: LucideIcon };
 export type Section = { title: string; icon: LucideIcon; pages: Page[]; /** Adds a page to this section. */ add?: { label: string; run: () => void } };
 
-const slimKey = "ngfw-menu-slim";
+const slimKey = "kvguard-menu-slim";
 const storedSlim = () => {
   try {
     return localStorage.getItem(slimKey) === "1";

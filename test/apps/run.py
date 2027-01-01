@@ -13,7 +13,7 @@ from concurrent.futures import ThreadPoolExecutor
 import yaml
 
 ROOT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "../..")
-WORK = "/var/lib/ngfw-test-apps"
+WORK = "/var/lib/kvguard-test-apps"
 SOCKET = f"unix://{WORK}/docker.sock"
 FIRST = 100000  # root of the containers
 SECONDS = 180

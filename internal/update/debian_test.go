@@ -15,7 +15,7 @@ Remv linux-image-6.12.57+deb13-amd64 [6.12.57-1]
 Inst libssl3t64 [3.5.4-1~deb13u1] (3.5.4-1~deb13u2 Debian-Security:13/stable-security [amd64])
 Inst linux-image-6.12.63+deb13-amd64 (6.12.63-1 Debian:13.3/stable [amd64])
 Inst base-files [13.8+deb13u2] (13.8+deb13u3 Debian:13.3/stable [amd64]) []
-Inst ngfw [1] (2 localhost [amd64])
+Inst kvguard [1] (2 localhost [amd64])
 Conf libssl3t64 (3.5.4-1~deb13u2 Debian-Security:13/stable-security [amd64])
 `)
 	want := []Package{
@@ -26,7 +26,7 @@ Conf libssl3t64 (3.5.4-1~deb13u2 Debian-Security:13/stable-security [amd64])
 	if err != nil || !slices.Equal(got, want) {
 		t.Errorf("%+v, %v", got, err)
 	}
-	if _, err := readUpgrade("Remv ngfw-ips [1.0]\n"); err == nil {
+	if _, err := readUpgrade("Remv kvguard-ips [1.0]\n"); err == nil {
 		t.Error("Debian can take away a module")
 	}
 }
@@ -69,12 +69,12 @@ func TestBesides(t *testing.T) {
 }
 
 func TestModuleManifest(t *testing.T) {
-	good := Manifest{Format: format, Product: moduleProduct, Version: "1.0.0+m1", Install: []string{"ngfw-ips"}, Module: "ips", For: "1.0.0"}
+	good := Manifest{Format: format, Product: moduleProduct, Version: "1.0.0+m1", Install: []string{"kvguard-ips"}, Module: "ips", For: "1.0.0"}
 	if err := good.check(); err != nil {
 		t.Error(err)
 	}
 	for name, change := range map[string]func(*Manifest){
-		"other package": func(m *Manifest) { m.Install = []string{"ngfw"} },
+		"other package": func(m *Manifest) { m.Install = []string{"kvguard"} },
 		"no module":     func(m *Manifest) { m.Module = "" },
 		"as firewall":   func(m *Manifest) { m.Product = product },
 		"for nothing":   func(m *Manifest) { m.For = "" },
@@ -99,7 +99,7 @@ func TestLastPackage(t *testing.T) {
 	for name, at := range map[string]time.Time{
 		"zstd.list": day, "locales.list": day.AddDate(0, -1, 0),
 		// Our own packages say nothing about Debian, and neither do other files.
-		"ngfw.list": day.AddDate(0, 0, 1), "ngfw-ips.list": day.AddDate(0, 0, 1), "zstd.md5sums": day.AddDate(0, 0, 1),
+		"kvguard.list": day.AddDate(0, 0, 1), "kvguard-ips.list": day.AddDate(0, 0, 1), "zstd.md5sums": day.AddDate(0, 0, 1),
 	} {
 		f := filepath.Join(dir, name)
 		if err := errors.Join(os.WriteFile(f, nil, 0o600), os.Chtimes(f, at, at)); err != nil {

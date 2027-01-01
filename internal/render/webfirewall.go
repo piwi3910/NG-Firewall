@@ -12,9 +12,9 @@ import (
 )
 
 const (
-	WebFirewallUnit   = "ngfw-webfirewall.service"
+	WebFirewallUnit   = "kvguard-webfirewall.service"
 	WebFirewallFile   = GeneratedDir + "/webfirewall.json"
-	WebFirewallSocket = "/run/ngfw-webfirewall/control.sock"
+	WebFirewallSocket = "/run/kvguard-webfirewall/control.sock"
 
 	inspectBackend = "inspect"
 )

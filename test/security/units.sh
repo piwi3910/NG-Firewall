@@ -5,7 +5,7 @@
 set -euo pipefail
 cd "$(dirname "$0")/../.."
 # These start or change the system itself, so they keep the rights of root.
-all=" ngfw-boot ngfw-rules ngfw-trial ngfw-platform ngfw-containers ngfw-cloudflared-net ngfw-pppoe@ ngfwd "
+all=" kvguard-boot kvguard-rules kvguard-trial kvguard-platform kvguard-containers kvguard-cloudflared-net kvguard-pppoe@ kvguardd "
 bad=0
 for f in packaging/units/*.service packaging/modules/platform/*.service; do
 	name=$(basename "$f" .service)

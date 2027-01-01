@@ -3,7 +3,7 @@
 # firewall, so that its traffic passes the policies like that of any machine.
 # Usage: cloudflared-net up|down, with INTERFACE, OWN and PROGRAM set.
 set -eu
-ns=ngfw-cloudflared
+ns=kvguard-cloudflared
 down() {
 	ip -n $ns link del eth0 2>/dev/null || true # takes the other end along
 	ip netns del $ns 2>/dev/null || true
@@ -19,7 +19,7 @@ ip link set "$INTERFACE" up
 ip -n $ns route add default via "${OWN%/*}"
 # Only the firewall may ask for its state.
 ip netns exec $ns nft -f - <<RULES
-table inet ngfw {
+table inet kvguard {
   chain input {
     type filter hook input priority filter; policy drop;
     iifname "lo" accept

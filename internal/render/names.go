@@ -84,7 +84,7 @@ forward-zone:
 		}
 	}
 	r.Files[unboundFile] = File{Content: b.String(), Mode: 0o644}
-	r.Units = append(r.Units, Unit{Name: "ngfw-unbound.service", Files: []string{unboundFile}, Check: []string{"unbound-checkconf"}})
+	r.Units = append(r.Units, Unit{Name: "kvguard-unbound.service", Files: []string{unboundFile}, Check: []string{"unbound-checkconf"}})
 }
 
 func hasOption(d api.DhcpServer, code string) bool {
@@ -180,7 +180,7 @@ func igmpProxy(r *Rendered, c model.Config, _ objects.Contents) {
 		}
 	}
 	r.Files[igmpFile] = File{Content: b.String(), Mode: 0o644}
-	r.Units = append(r.Units, Unit{Name: "ngfw-igmpproxy.service", Files: []string{igmpFile}, Interface: up})
+	r.Units = append(r.Units, Unit{Name: "kvguard-igmpproxy.service", Files: []string{igmpFile}, Interface: up})
 }
 
 // DiscoveryPorts returns the interfaces whose devices find each other.

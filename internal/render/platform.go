@@ -15,11 +15,11 @@ import (
 const (
 	// PlatformDir is where Kubernetes keeps its state. It can be deleted:
 	// everything in it is made from the configuration again.
-	PlatformDir = "/var/lib/ngfw-platform"
+	PlatformDir = "/var/lib/kvguard-platform"
 	// VolumesDir has the data of the user's containers.
-	VolumesDir = "/var/lib/ngfw-volumes"
+	VolumesDir = "/var/lib/kvguard-volumes"
 	// PlatformBin has Kubernetes and what it calls.
-	PlatformBin = "/usr/lib/ngfw/platform"
+	PlatformBin = "/usr/lib/kvguard/platform"
 	// PlatformFile is the configuration of Kubernetes.
 	PlatformFile = GeneratedDir + "/k3s.yaml"
 	// NetworksFile tells which bridge and address each container has.
@@ -119,7 +119,7 @@ func platform(r *Rendered, c model.Config, _ objects.Contents) {
 	r.Files[base+".network"] = File{Content: header + "[Match]\nName=" + model.PlatformInterface + "\n\n[Link]\nRequiredForOnline=no\n\n[Network]\nLinkLocalAddressing=no\nIPv6AcceptRA=no\nAddress=" + PlatformAddress + "/32\n", Mode: 0o644}
 	// The second unit removes the containers when it stops, so the order
 	// matters: Kubernetes would start them again.
-	r.Units = append(r.Units, Unit{Name: "ngfw-platform.service", Files: []string{PlatformFile}, Optional: true}, Unit{Name: "ngfw-containers.service", Optional: true})
+	r.Units = append(r.Units, Unit{Name: "kvguard-platform.service", Files: []string{PlatformFile}, Optional: true}, Unit{Name: "kvguard-containers.service", Optional: true})
 }
 
 // volumeControllers are for volumes as objects of Kubernetes. Only Velero uses those.
@@ -139,7 +139,7 @@ write-kubeconfig: ` + PlatformDir + `/admin.yaml
 write-kubeconfig-mode: "0600"
 bind-address: ` + PlatformAddress + `
 node-ip: ` + PlatformAddress + `
-node-name: ngfw
+node-name: kvguard
 cluster-cidr: 198.18.2.0/24
 service-cidr: 198.18.1.0/24
 pause-image: ` + PauseImage + `

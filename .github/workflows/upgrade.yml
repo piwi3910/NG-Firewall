@@ -21,9 +21,14 @@ env:
   GH_TOKEN: ${{ github.token }}
 jobs:
   upgrade:
-    concurrency: { group: "upgrade-${{ github.workflow }}-${{ inputs.to }}-${{ github.ref }}", cancel-in-progress: true }
+    concurrency: { group: "upgrade-${{ matrix.between }}-${{ github.workflow }}-${{ inputs.to }}-${{ github.ref }}", cancel-in-progress: true }
+    # Firewalls come from both: the last ISO, and the last version before the
+    # folders, services and packages got the name of the product.
+    strategy:
+      fail-fast: false
+      matrix: { between: ['', '0.2.14'] }
     runs-on: ubuntu-24.04
-    timeout-minutes: 60
+    timeout-minutes: 75
     steps:
       - uses: actions/checkout@v7
       - uses: actions/cache@v5
@@ -51,14 +56,17 @@ jobs:
       - uses: actions/download-artifact@v8
         if: inputs.modules != ''
         with: { name: "${{ inputs.modules }}", path: modules }
+      - if: matrix.between != ''
+        run: gh release download "${{ matrix.between }}" --repo "$GITHUB_REPOSITORY" --pattern '*-amd64.update' --dir between
       - run: |
-          ls -l old new installed || true
+          ls -l old new between installed || true
           sudo apt-get update -q
           sudo apt-get install -y -q qemu-system-x86 ovmf qemu-utils xorriso
           sudo chmod 666 /dev/kvm
           # Builds that main did not make have a key of their own.
           trust=(); if [ -f new/update.pub ]; then trust=(--trust new/update.pub); fi
           if [ -d patches ]; then trust+=(--patches patches); fi
+          if [ -d between ]; then trust+=(--between "$(ls between/*.update | head -1)"); fi
           if [ -d modules ]; then trust+=(--modules modules); fi
           sudo python3 -u test/iso/run.py old/*.iso --installed installed --upgrade new/*-amd64.update "${trust[@]}" --install-minutes 12 --quiet-minutes 3
           sudo chown -R "$USER" installed

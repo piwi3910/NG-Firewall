@@ -33,7 +33,7 @@ func aiGateway(c model.Config, image, secrets string) []object {
 			"volumeMounts": []object{{"name": "state", "mountPath": "/state"}, {"name": "tmp", "mountPath": "/tmp"}},
 		}
 	}
-	database := container("database", []string{"/usr/lib/ngfw/database"}, []string{"/usr/share/ngfw/database", "/state/database", "/state/run"})
+	database := container("database", []string{"/usr/lib/kvguard/database"}, []string{"/usr/share/kvguard/database", "/state/database", "/state/run"})
 	database["restartPolicy"] = "Always" // it runs next to the gateway, and starts first
 	database["startupProbe"] = object{"exec": object{"command": []string{render.PostgresBin + "/pg_isready", "-q", "-h", "/state/run"}}, "periodSeconds": 1, "failureThreshold": 120, "timeoutSeconds": 5}
 	gateway := container("gateway", []string{"/usr/bin/fastllm-proxy"}, []string{
@@ -41,7 +41,7 @@ func aiGateway(c model.Config, image, secrets string) []object {
 	})
 	classifier := ""
 	if len(model.Items(g.PromptClasses)) > 0 {
-		classifier = "/usr/share/ngfw/classifier" // takes memory, so only when somebody uses it
+		classifier = "/usr/share/kvguard/classifier" // takes memory, so only when somebody uses it
 	}
 	var env []object
 	for _, e := range [][2]string{
@@ -63,7 +63,7 @@ func aiGateway(c model.Config, image, secrets string) []object {
 		"strategy": object{"type": "Recreate"}, // both copies would want the same ports
 	}, object{
 		"hostNetwork": true, "automountServiceAccountToken": false, "enableServiceLinks": false,
-		"priorityClassName": "ngfw-module", "tolerations": always, "terminationGracePeriodSeconds": 30,
+		"priorityClassName": "kvguard-module", "tolerations": always, "terminationGracePeriodSeconds": 30,
 		"securityContext": object{"runAsNonRoot": true, "runAsUser": aigateway.User, "runAsGroup": aigateway.User},
 		"dnsPolicy":       "None", "dnsConfig": object{"nameservers": []string{model.OwnDNS, "127.0.0.1"}},
 		"initContainers": []object{database},

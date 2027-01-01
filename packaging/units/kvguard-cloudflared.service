@@ -1,0 +1,36 @@
+[Unit]
+Description=Cloudflare Tunnel of Kuvryn Guard
+After=kvguard-cloudflared-net.service network.target
+Requires=kvguard-cloudflared-net.service
+
+[Service]
+Type=exec
+# Everything the program does passes the policies.
+NetworkNamespacePath=/run/netns/kvguard-cloudflared
+BindReadOnlyPaths=/etc/kvguard/generated/cloudflared.resolv:/etc/resolv.conf
+EnvironmentFile=/etc/kvguard/generated/cloudflared.env
+LoadCredential=token:/etc/kvguard/generated/cloudflared.token
+ExecStart=/usr/lib/kvguard/cloudflared tunnel --no-autoupdate --metrics ${STATE} run --token-file %d/token
+Restart=always
+RestartSec=5
+DynamicUser=yes
+CapabilityBoundingSet=
+NoNewPrivileges=yes
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+PrivateDevices=yes
+ProtectKernelTunables=yes
+RestrictAddressFamilies=AF_INET AF_INET6 AF_UNIX AF_NETLINK
+ProtectClock=yes
+ProtectHostname=yes
+ProtectKernelLogs=yes
+ProtectKernelModules=yes
+ProtectControlGroups=yes
+RestrictNamespaces=yes
+RestrictRealtime=yes
+RestrictSUIDSGID=yes
+LockPersonality=yes
+SystemCallArchitectures=native
+MemoryDenyWriteExecute=yes
+SystemCallFilter=~@clock @cpu-emulation @debug @module @obsolete @raw-io @reboot @swap

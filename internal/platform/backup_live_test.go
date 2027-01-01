@@ -19,11 +19,11 @@ import (
 type noEngine struct{ offsite.Engine }
 
 // TestBackupLive backs up and restores with a real Velero, but without our own parts of
-// Kubernetes, so any K3s with the address 198.18.0.1 will do. NGFW_KUBECONFIG is its file,
-// NGFW_BACKUP_IMAGE the image of the module there, and NGFW_PLACE the destination. It uses
-// /var/lib/ngfw-volumes. TestRealBackup does the same with everything, and a machine.
+// Kubernetes, so any K3s with the address 198.18.0.1 will do. KVGUARD_KUBECONFIG is its file,
+// KVGUARD_BACKUP_IMAGE the image of the module there, and KVGUARD_PLACE the destination. It uses
+// /var/lib/kvguard-volumes. TestRealBackup does the same with everything, and a machine.
 func TestBackupLive(t *testing.T) {
-	file, image := os.Getenv("NGFW_KUBECONFIG"), os.Getenv("NGFW_BACKUP_IMAGE")
+	file, image := os.Getenv("KVGUARD_KUBECONFIG"), os.Getenv("KVGUARD_BACKUP_IMAGE")
 	if file == "" || image == "" {
 		t.Skip("needs Kubernetes and the image of the module")
 	}
@@ -40,7 +40,7 @@ func TestBackupLive(t *testing.T) {
 		}
 	}
 	var place api.BackupPlace
-	must(json.Unmarshal([]byte(os.Getenv("NGFW_PLACE")), &place))
+	must(json.Unmarshal([]byte(os.Getenv("KVGUARD_PLACE")), &place))
 	schedule := api.WorkloadBackupSchedule{Name: "Nightly", Uuid: model.Ptr("5b0f5c3e-0000-4000-8000-000000000001"), Destination: place.Name, Time: model.Ptr("02:00"), Keep: model.Ptr(2)}
 	c := model.Config{
 		WorkloadBackup:  &api.WorkloadBackup{Password: model.Ptr("a long password"), Destinations: &[]api.BackupPlace{place}, Schedules: &[]api.WorkloadBackupSchedule{schedule}},

@@ -1,4 +1,4 @@
-// Command ngfw-operator runs in a Kubernetes cluster and keeps dynamic address
+// Command kvguard-operator runs in a Kubernetes cluster and keeps dynamic address
 // objects on the firewall equal to addresses in that cluster.
 package main
 
@@ -22,7 +22,7 @@ import (
 var version = "development"
 
 func main() {
-	dir := flag.String("firewall", "/etc/ngfw-operator", "directory with url, token and optionally ca.crt and server-name")
+	dir := flag.String("firewall", "/etc/kvguard-operator", "directory with url, token and optionally ca.crt and server-name")
 	health := flag.String("health", ":8081", "address of the health checks")
 	flag.Parse()
 	logger := slog.New(slog.NewTextHandler(os.Stderr, nil))

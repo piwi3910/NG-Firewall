@@ -453,7 +453,7 @@ func (m *Manager) Reconnect(ctx context.Context, i string) error {
 	}
 	args := []string{"networkctl", "renew", i}
 	if pppoe {
-		args = []string{"systemctl", "restart", "ngfw-pppoe@" + i + ".service"}
+		args = []string{"systemctl", "restart", "kvguard-pppoe@" + i + ".service"}
 	}
 	if out, err := exec.CommandContext(ctx, args[0], args[1:]...).CombinedOutput(); err != nil {
 		return fmt.Errorf("%w: %s", err, bytes.TrimSpace(out))

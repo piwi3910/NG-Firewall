@@ -10,12 +10,12 @@ import (
 	"github.com/piwi3910/NG-Firewall/internal/ptp"
 )
 
-// PTPFile tells ngfw-ptp what to do on which interface.
+// PTPFile tells kvguard-ptp what to do on which interface.
 const PTPFile = GeneratedDir + "/ptp.json"
 
 // PTPUnit runs on both members of a cluster. Each keeps its own clock right, and devices
 // choose one of two servers themselves, as they do with any two.
-const PTPUnit = "ngfw-ptp.service"
+const PTPUnit = "kvguard-ptp.service"
 
 func ptpPorts(c model.Config) []ptp.Port {
 	var out []ptp.Port

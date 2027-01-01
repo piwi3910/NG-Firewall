@@ -55,7 +55,7 @@ func New(socket, recordings string) (*Service, error) {
 		return nil, err
 	}
 	s.config = &ssh.ServerConfig{
-		ServerVersion:               "SSH-2.0-NGFW",
+		ServerVersion:               "SSH-2.0-KVGUARD",
 		KeyboardInteractiveCallback: s.password,
 		PublicKeyCallback:           s.offered,
 		VerifiedPublicKeyCallback:   s.proven,
@@ -391,7 +391,7 @@ func (v *visit) link(t Target) (*ssh.Client, error) {
 	}
 	var wrong error
 	config := &ssh.ClientConfig{
-		User: t.Login, Auth: auth, ClientVersion: "SSH-2.0-NGFW",
+		User: t.Login, Auth: auth, ClientVersion: "SSH-2.0-KVGUARD",
 		HostKeyCallback: func(_ string, _ net.Addr, key ssh.PublicKey) error {
 			var ok struct{}
 			wrong = v.s.control.ask("/host-key", HostKey{v.Ticket, t.Server, key.Marshal()}, &ok)

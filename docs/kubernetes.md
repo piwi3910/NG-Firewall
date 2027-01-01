@@ -43,21 +43,21 @@ cluster can fetch it, and set that place in `operator/deploy/kustomization.yaml`
 [repository](https://github.com/piwi3910/NG-Firewall).
 
 ```
-docker build -f operator/Dockerfile -t registry.example.com/ngfw-operator:0.1 .
-docker push registry.example.com/ngfw-operator:0.1
+docker build -f operator/Dockerfile -t registry.example.com/kvguard-operator:0.1 .
+docker push registry.example.com/kvguard-operator:0.1
 ```
 
 Then say where the firewall is. It starts with a certificate it made itself, for
-the name `ngfw`. Copy it as `ca.crt` with this command on the firewall:
-`openssl x509 -in /var/lib/ngfw/web.pem`. With a certificate that computers
+the name `kvguard`. Copy it as `ca.crt` with this command on the firewall:
+`openssl x509 -in /var/lib/kvguard/web.pem`. With a certificate that computers
 trust already, leave out `ca.crt` and `server-name`.
 
 ```
 kubectl apply -f operator/deploy/namespace.yaml
-kubectl -n ngfw-operator create secret generic firewall \
+kubectl -n kvguard-operator create secret generic firewall \
   --from-literal=url=https://192.168.1.1 \
   --from-literal=token=... \
-  --from-file=ca.crt=ca.crt --from-literal=server-name=ngfw
+  --from-file=ca.crt=ca.crt --from-literal=server-name=kvguard
 kubectl apply -k operator/deploy
 ```
 

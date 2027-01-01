@@ -267,7 +267,7 @@ func write(path string, content func(io.Writer) error) error {
 	return os.Rename(f.Name(), path)
 }
 
-// in looks into the file of a category. ngfwd is asked rarely, so it does not
+// in looks into the file of a category. kvguardd is asked rarely, so it does not
 // keep the lists in memory.
 func (m *Manager) in(category, host string) bool {
 	f, err := os.Open(filepath.Join(m.dir, category))

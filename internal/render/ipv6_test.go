@@ -233,7 +233,7 @@ func TestIPv6OfPPPoE(t *testing.T) {
 		c := config(t, "interface dsl type pppoe mode none parent eth3 username u password p "+more)
 		c.Interfaces[3].Mode, c.Interfaces[3].Addresses = "none", nil
 		r := render.Render(c, objects.Contents{})
-		return r.Files[render.PeerDir+"/ngfw-dsl"].Content, net(r, "dsl")
+		return r.Files[render.PeerDir+"/kvguard-dsl"].Content, net(r, "dsl")
 	}
 	peer, network := dial("ipv6-mode off")
 	has(t, peer, "noipv6\n")

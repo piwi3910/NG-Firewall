@@ -79,7 +79,7 @@ func TestBlockedSenders(t *testing.T) {
 			t.Errorf("no %q in\n%s", want, rules)
 		}
 	}
-	if up := QuarantineUpdate(c, in); strings.Contains(up, isolatedMACs) || !strings.Contains(up, "add element inet ngfw blocked_ip4 { 203.0.113.9/32 timeout") {
+	if up := QuarantineUpdate(c, in); strings.Contains(up, isolatedMACs) || !strings.Contains(up, "add element inet kvguard blocked_ip4 { 203.0.113.9/32 timeout") {
 		t.Errorf("wrong update\n%s", up)
 	}
 	c.BlockAttackers.Enabled = nil

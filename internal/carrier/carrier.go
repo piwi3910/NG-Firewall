@@ -34,7 +34,7 @@ const (
 	metric = "2048"
 	// table has the rules that keep to the ports of this customer.
 	table = "ngfw_carrier"
-	unit  = "ngfw-map-t.service"
+	unit  = "kvguard-map-t.service"
 )
 
 // Manager runs the interfaces of the running configuration.

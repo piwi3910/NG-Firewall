@@ -1,0 +1,35 @@
+[Unit]
+Description=Kuvryn Guard control service
+Documentation=https://github.com/piwi3910/NG-Firewall
+After=systemd-networkd.service kvguard-rules.service dbus.service
+Wants=systemd-networkd.service
+RequiresMountsFor=/var/lib/kvguard
+
+[Service]
+Type=notify
+# The first start makes a configuration from the ports it finds.
+ExecStartPre=/usr/bin/udevadm settle --timeout=30
+ExecStart=/usr/sbin/kvguardd
+Restart=always
+RestartSec=2
+# It tells every half minute that it does not hang. A commit may take minutes.
+WatchdogSec=600
+StateDirectory=kvguard
+StateDirectoryMode=0700
+LogsDirectory=kvguard
+LogsDirectoryMode=0750
+CacheDirectory=kvguard
+CacheDirectoryMode=0700
+ProtectHome=yes
+PrivateTmp=yes
+LockPersonality=yes
+RestrictRealtime=yes
+SystemCallArchitectures=native
+ProtectControlGroups=yes
+ProtectKernelModules=yes
+ProtectKernelLogs=yes
+RestrictSUIDSGID=yes
+CapabilityBoundingSet=~CAP_SYS_RAWIO CAP_MAC_ADMIN CAP_MAC_OVERRIDE CAP_SYS_PACCT CAP_SYS_TTY_CONFIG
+
+[Install]
+WantedBy=multi-user.target
