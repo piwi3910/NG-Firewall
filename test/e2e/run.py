@@ -391,6 +391,52 @@ def t_port_forward():
     assert reaches("wan", "203.0.113.2", 9000)
 
 
+def t_app_addresses():
+    "an app is at the address of the firewall, or at one of its own in a network, for the zones that may open it"
+    before = api("GET", "/config/running")
+    def install(name, **how):
+        a = api("POST", "/container-apps/ntfy/install", {"name": name, **how})
+        assert not a["draft"]["problems"], a["draft"]["problems"]
+        return a
+    a = install("here", firewallAddress=True, **{"from": ["inside"]})
+    b = install("there", interface="lan0", address="192.168.1.50")
+    c = install("again", firewallAddress=True, **{"from": ["inside"]})
+    assert [x.get("web") for x in (a, b, c)] == ["http://192.168.1.1", "http://192.168.1.50", "http://192.168.1.1:8081"], (a, b, c)
+    config = c["draft"]["config"]
+    # Nothing starts containers here, so an address and a listener stand for each.
+    bridge = next(i for i in config["interfaces"] if i["name"] == "apps")
+    sh("ip netns del app", check=False)
+    sh("ip netns add app")
+    listener = None
+    try:
+        for x in ("ip link add apps type bridge", "ip link set apps up", "ip link add a0 type veth peer name eth0 netns app", "ip link set a0 master apps up"):
+            sh(x, "fw")
+        sh(f"ip addr add {bridge['addresses'][0]} dev apps", "fw")
+        for x in config["containers"]:
+            sh(f"ip addr add {x['address']}/24 dev eth0", "app")
+        sh("ip link set eth0 up", "app")
+        sh(f"ip route add default via {bridge['addresses'][0].split('/')[0]}", "app")
+        sh("ip addr add 192.168.1.50/32 dev lan0", "fw")
+        listener = listen("app", 80, "listen-app")
+        api("POST", "/config/commit", {"revision": c["draft"]["revision"], "confirmMinutes": 0})
+        for address, port in (("192.168.1.1", 80), ("192.168.1.50", 80), ("192.168.1.1", 8081)):
+            wait(lambda: seen_as("lan", address, port) == "192.168.1.10", f"the app at {address}:{port}", 5)
+            assert not reaches("guest", address, port), "open for a zone that was not chosen"
+        assert seen_as("app", "203.0.113.1", 80) == "203.0.113.2", "the app does not reach the internet"
+        assert seen_as("fw", "192.168.1.10", 80) == "192.168.1.1", "the address of the app became that of the firewall"
+        for n in ("here", "there", "again"):
+            d = api("DELETE", f"/installed-apps/{n}")
+        api("POST", "/config/commit", {"revision": d["revision"], "confirmMinutes": 0})
+        assert not reaches("lan", "192.168.1.1", 8081) and not reaches("lan", "192.168.1.50", 80)
+        assert "192.168.1.50/32" not in json.dumps(api("GET", "/config/running"))
+    finally:
+        sh("ip addr del 192.168.1.50/32 dev lan0; ip netns exec fw ip link del apps", "fw", check=False)
+        if listener:
+            listener.terminate()
+        sh("ip netns del app", check=False)
+        commit(lambda c: (c.clear(), c.update(before)))
+
+
 def t_nat_conditions():
     "NAT asks for the source, the destination and the service, with objects"
     before = json.loads(json.dumps(api("GET", "/config/running")))
@@ -5173,6 +5219,7 @@ def t_ipv6_modes():
             ("fixed IPv4, DHCPv6", {**fixed, "ipv6Mode": "dhcpv6"}, lambda: four() == ["192.0.2.2/24"] and any(map(leased, six())) and router(), lambda: not all(map(leased, six()))),
             ("DHCP, fixed IPv6", {"mode": "dhcp", "ipv6Mode": "static", "addresses": ["2001:db8:66::2/64"]}, lambda: four() and six() == ["2001:db8:66::2"], lambda: len(six()) != 1 or router()),
             ("DHCP without IPv6", {"mode": "dhcp", "ipv6Mode": "off"}, lambda: four() and not local(), lambda: local() or six()),
+            ("DHCP, and an address for an app", {"mode": "dhcp", "ipv6Mode": "off", "addresses": ["192.0.2.50/32"]}, lambda: len(four()) == 2 and "192.0.2.50/32" in four(), lambda: "src 192.0.2.50" in sh("ip route get 192.0.2.1", "fw").stdout),
             ("DHCP, link-local", {"mode": "dhcp", "ipv6Mode": "link-local"}, lambda: four() and local(), lambda: bool(six())),
             ("no IPv4, all IPv6 on offer", {"mode": "none", "ipv6Mode": "auto"}, lambda: len(six()) > 1 and router(), lambda: bool(four())),
         ):

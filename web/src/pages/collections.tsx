@@ -226,7 +226,7 @@ export function Interfaces() {
           show: (i) => i.type === "pppoe" || !dialsUp(i),
           help: "Members of a bridge or of joined ports need None",
         },
-        { key: "addresses", label: "Fixed IPv4 addresses", at: "IPv4", type: "list", part: (v, c) => !isIpv6(v, c), placeholder: "192.168.1.1/24", options: plannedOf(false), show: (i) => !dialsUp(i) && i.mode === "static", help: "Or the name of a subnet or address of the address plan" },
+        { key: "addresses", label: "Fixed IPv4 addresses", at: "IPv4", type: "list", part: (v, c) => !isIpv6(v, c), placeholder: "192.168.1.1/24", options: plannedOf(false), show: (i) => !dialsUp(i) && (i.mode === "static" || (i.mode === "dhcp" && ((i.addresses as string[] | undefined) ?? []).some((a) => /^[0-9.]+\/32$/.test(a)))), help: "Or the name of a subnet or address of the address plan. Next to one from a DHCP server they end with /32" },
         {
           key: "ipv6Mode",
           label: "IPv6 address",

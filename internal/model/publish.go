@@ -212,6 +212,44 @@ func Manages(z api.Zone, port int) bool {
 	return z.Access != nil && slices.ContainsFunc(*z.Access, func(a api.ZoneAccess) bool { return managementPorts[a] == port })
 }
 
+// Occupied says what already gets the traffic from zone to a port of the firewall,
+// or nothing. Without a valid addr that is any address of the firewall. c is an
+// effective configuration.
+func Occupied(c Config, zone string, addr netip.Addr, protocol string, port int) string {
+	same := func(s string) bool {
+		a, _ := netip.ParseAddr(s)
+		return !a.IsValid() || !addr.IsValid() || a == addr
+	}
+	for _, d := range c.DestinationNat {
+		if !Bool(d.Disabled) && d.From == zone && string(d.Protocol) == protocol && Forwards(c, d, port) && same(Str(d.Address)) {
+			return "the policy " + PolicyOf(d.Name)
+		}
+	}
+	tcp := protocol == "tcp"
+	if tcp {
+		for _, l := range Listeners(c) {
+			if l.Zone == zone && l.Port == port && (!l.Address.IsValid() || !addr.IsValid() || l.Address == addr) {
+				return "a policy with a server pool"
+			}
+		}
+		if slices.Contains(authorityZones(c, port), zone) && (port == 80 || port == 443) {
+			return "the certificate authority"
+		}
+	}
+	if addr.IsValid() {
+		return "" // an address just for this
+	}
+	for _, z := range c.Zones {
+		if z.Name == zone && (tcp || port == 53) && Manages(z, port) {
+			return "the firewall itself"
+		}
+	}
+	if g, on := AiGateway(c); tcp && on && port == *g.Port && slices.Contains(List(g.From), zone) {
+		return "the AI gateway"
+	}
+	return ""
+}
+
 var pathRE = regexp.MustCompile(`^/[A-Za-z0-9._~/@:+=-]*$`)
 var healthRE = regexp.MustCompile(`^/[A-Za-z0-9._~/@:+=?&,-]*$`)
 
