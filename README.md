@@ -1,4 +1,4 @@
-<img src="docs/images/logo.png" alt="" width="300">
+<img src="docs/images/logo.webp" alt="" width="300">
 
 # Kuvryn Guard
 

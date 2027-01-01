@@ -61,7 +61,7 @@ export function Switcher({ name, look: mayLook, stays, slim = false }: { name: s
   return (
     <div ref={ref} className={slim ? "self-center" : "relative"}>
       <button type="button" aria-label={`${about} ${name}. Choose another`} title={slim ? name : undefined} aria-expanded={open} disabled={!mayLook} className={`flex items-center rounded-md hover:bg-hover ${slim ? "p-1.5" : "w-full gap-2.5 px-2 py-1.5 text-left"}`} onClick={() => setOpen(!open)}>
-        <img src="/icon.svg" alt="" className="size-7 shrink-0" />
+        <img src="/icon.png" alt="" className="size-7 shrink-0" />
         {!slim && (
           <>
             <span className="min-w-0 flex-1">
