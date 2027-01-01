@@ -79,6 +79,7 @@ func (m *Manager) Usage(ctx context.Context, r api.HistoryRange) (api.AiUsage, e
 		NotAllowed   int64     `json:"refused_authorisation"`
 		TooFast      int64     `json:"refused_rate_limit"`
 		OverBudget   int64     `json:"refused_budget"`
+		Unknown      int64     `json:"refused_unattributed"` // without a profile or for an unknown model, not in requests
 		NoBackend    int64     `json:"refused_no_backend"`
 		Input        int64     `json:"prompt_tokens"`
 		Output       int64     `json:"completion_tokens"`
@@ -106,9 +107,9 @@ func (m *Manager) Usage(ctx context.Context, r api.HistoryRange) (api.AiUsage, e
 		out.Total.OutputTokens += p.Output
 		cost += p.Cost
 		out.TotalFailed += failed
-		out.TotalRefused += refused
+		out.TotalRefused += refused + p.Unknown
 		out.Unpriced += max(0, min(served, p.Unpriced-refused-failed))
-		out.Requests, out.Failed, out.Refused = append(out.Requests, float64(served)), append(out.Failed, float64(failed)), append(out.Refused, float64(refused))
+		out.Requests, out.Failed, out.Refused = append(out.Requests, float64(served)), append(out.Failed, float64(failed)), append(out.Refused, float64(refused+p.Unknown))
 		out.Tokens, out.Dollars = append(out.Tokens, float64(p.Input+p.Output)), append(out.Dollars, float64(p.Cost)/micros)
 		half := -1.0
 		if p.Milliseconds != nil {
