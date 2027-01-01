@@ -4,6 +4,13 @@ What is new in each version, newest first. A firewall shows this after an update
 Before a release, `packaging/changelog.py VERSION` adds its part; make the text better by hand. The build adds
 what is missing.
 
+## [0.2.11](https://github.com/piwi3910/NG-Firewall/releases/tag/0.2.11), 2027-01-01
+
+All dropdowns look the same and can be searched, and those with interfaces show the zone and whether a cable is connected. New policies, objects and other entries get a suggested name.
+
+- Give all dropdowns the same look, and show zone and link of interfaces in them ([#167](https://github.com/piwi3910/NG-Firewall/pull/167))
+- Suggest a name for new policies and objects ([#168](https://github.com/piwi3910/NG-Firewall/pull/168))
+
 ## [0.2.10](https://github.com/piwi3910/NG-Firewall/releases/tag/0.2.10), 2027-01-01
 
 After an update, everybody who signs in sees once what is new, with links to the changes. That includes our own programs for DNS filtering and AI services. The command line shows what modules, containers and virtual machines use at the first look too.
