@@ -66,7 +66,7 @@ export function SignIn() {
         }}
       >
         <div className="grid justify-items-center gap-4 text-center">
-          <img src="/logo.webp" alt="" className="h-56 w-auto" />
+          <img src="/logo.webp" alt="" className="size-60" />
           {/* The logo says the name. */}
           <h1 className={first ? "font-display text-2xl leading-tight font-semibold tracking-[-0.035em]" : "sr-only"}>{first ? "Set up Kuvryn Guard" : "Kuvryn Guard"}</h1>
         </div>

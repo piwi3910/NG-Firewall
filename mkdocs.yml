@@ -9,7 +9,7 @@ docs_dir: docs
 site_dir: build/docs
 theme:
   name: material
-  logo: images/icon.png
+  logo: images/logo.webp
   favicon: images/favicon.png
   # Loads no fonts from outside.
   font: false
