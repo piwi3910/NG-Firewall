@@ -2,7 +2,7 @@ import { ChevronDown, GripVertical, Pencil, Plus, Trash2 } from "lucide-react";
 import { Fragment, type PointerEvent, type ReactNode, useContext, useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { useSearchParams } from "react-router";
-import { type Config, samePath, useDraft, useEdit, useReferences, useRename, useRights } from "./api";
+import { type Config, drop, samePath, useDraft, useEdit, useReferences, useRename, useRights } from "./api";
 import { Replaced, useGlobal } from "./central";
 import { Editor, type Field, type Item } from "./form";
 import { Making, type Place, Places } from "./making";
@@ -105,7 +105,7 @@ export function CollectionPage({ name, title, about, noun, keyField = "name", or
     setSaid(`${String(items[from]?.[keyField])} is now ${same.indexOf(to) + 1} of ${same.length}`);
     void change((l) => void l.splice(to, 0, ...l.splice(from, 1))).catch(() => {}); // the page shows why
   };
-  const remove = (key: string) => change((l) => void l.splice(l.findIndex((x) => String(x[keyField]) === key), 1));
+  const remove = (key: string) => change((l) => drop(l, (x) => String(x[keyField]) === key));
   const add = operate && (
     <Button look={part || minor ? "plain" : "main"} onClick={() => setOpen({ item: fresh(), at: -1 })}>
       <Plus size={16} /> Add {noun}
@@ -370,11 +370,22 @@ export function Handle({ name, at, of, busy, onMove }: { name: string; at: numbe
  */
 function Visit({ place, path, onDone }: { place: Place; path: string[]; onDone: () => void }) {
   const box = useRef<HTMLDivElement>(null);
+  const shown = useRef(true);
+  useEffect(() => {
+    shown.current = true;
+    return () => void (shown.current = false);
+  }, []);
+  // A save that ends after somebody left must not close what is open by then.
+  const done = () => {
+    if (shown.current) onDone();
+  };
   useEffect(() => {
     // Leads to the setting itself.
     const at = (box.current ?? [...document.querySelectorAll("dialog[open]")].at(-1)) as HTMLElement | undefined;
     const part = place.kind ? "" : `[data-part="${CSS.escape(path[0]!)}"] `;
-    const spans = path.flatMap((_, n) => path.slice(n + 1).map((_, m) => path.slice(n + 1, path.length - m).join(".")));
+    // The name of the entry can be the same as that of a setting.
+    const rest = path.slice(Math.min(place.from ?? 1, path.length - 1));
+    const spans = rest.flatMap((_, n) => rest.slice(n).map((_, m) => rest.slice(n, rest.length - m).join(".")));
     const field = spans.map((f) => at?.querySelector(`${part}[data-field="${CSS.escape(f)}"]`)).find(Boolean);
     if (!field) return;
     field.closest("details")?.setAttribute("open", "");
@@ -386,10 +397,10 @@ function Visit({ place, path, onDone }: { place: Place; path: string[]; onDone: 
     <div onSubmit={(e) => e.stopPropagation()}>
       {place.kind ? (
         <div hidden>
-          <Making value={{ kind: place.kind, at: place.at, onDone }}>{place.page}</Making>
+          <Making value={{ kind: place.kind, at: place.at, onDone: done }}>{place.page}</Making>
         </div>
       ) : (
-        <Dialog wide title={place.label} onClose={onDone}>
+        <Dialog wide title={place.label} onClose={done}>
           <div
             ref={box}
             onClickCapture={(e) => {
@@ -398,7 +409,8 @@ function Visit({ place, path, onDone }: { place: Place; path: string[]; onDone: 
               if (!link || link.target || link.download || link.origin !== window.location.origin) return;
               e.preventDefault();
               e.stopPropagation();
-              window.open(link.href, "_blank", "noopener");
+              // The new tab takes over which firewall this one shows. With noopener it would not.
+              window.open(link.href, "_blank");
             }}
           >
             <Making value={null}>{place.page}</Making>
@@ -462,31 +474,58 @@ function UseList({ paths, open, setOpen }: { paths: string[][]; open: string[] |
 export function Removal({ collection, name, noun, onRemove, onClose }: { collection: string; name: string; noun: string; onRemove: () => Promise<unknown>; onClose: () => void }) {
   const uses = useReferences(collection, name);
   const started = useRef(false);
+  const [error, setError] = useState("");
+  const [busy, setBusy] = useState(false);
   const [open, setOpen] = useState<string[] | null>(null);
   // Somebody who was asked decides, also when nothing uses it any more.
   const asked = useRef(false);
-  if (uses.data?.length) asked.current = true;
-  const remove = () => {
+  if (uses.data?.length || (uses.isError && !started.current)) asked.current = true;
+  const shown = useRef(true);
+  useEffect(() => {
+    shown.current = true;
+    return () => void (shown.current = false);
+  }, []);
+  const remove = async () => {
     if (started.current) return;
     started.current = true;
-    // The page shows what went wrong.
-    void onRemove().catch(() => {});
-    onClose();
+    setBusy(true);
+    try {
+      await onRemove();
+      // Somebody can have closed this meanwhile, and opened the question about another entry.
+      if (shown.current) onClose();
+    } catch (e) {
+      started.current = false;
+      asked.current = true;
+      setError((e as Error).message);
+      setBusy(false);
+    }
   };
-  const free = !asked.current && (uses.isError || uses.data?.length === 0);
+  const known = uses.isSuccess && !uses.isPlaceholderData;
+  const free = !asked.current && known && uses.data.length === 0;
   useEffect(() => {
-    if (free) remove();
+    if (free) void remove();
   });
   if (!asked.current) return null;
   const left = uses.data ?? [];
   return (
     <Dialog title={`Delete ${noun} ${name}?`} onClose={onClose}>
-      <p className="text-sm">{left.length ? "These settings still use it. You cannot commit until they name something else. Click one to change it:" : "Nothing uses it any more."}</p>
+      {error && (
+        <div className="mb-4">
+          <Notice tone="bad">{error}</Notice>
+        </div>
+      )}
+      {left.length > 0 ? (
+        <p className="text-sm">These settings still use it. You cannot commit until they name something else. Click one to change it:</p>
+      ) : uses.isError ? (
+        <p className="text-sm">The firewall did not say what uses it: {uses.error.message}</p>
+      ) : (
+        <p className="text-sm">{known ? "Nothing uses it any more." : "Looking for what uses it…"}</p>
+      )}
       <UseList paths={left.map((r) => r.path)} open={open} setOpen={setOpen} />
       <div className="mt-5 flex justify-end gap-2 border-t border-line pt-5">
         <Button onClick={onClose}>Cancel</Button>
-        <Button look="main" onClick={remove}>
-          {left.length ? "Delete anyway" : "Delete"}
+        <Button look="main" disabled={busy || (!known && !uses.isError)} onClick={() => void remove()}>
+          {left.length || uses.isError ? "Delete anyway" : "Delete"}
         </Button>
       </div>
     </Dialog>

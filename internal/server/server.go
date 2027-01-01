@@ -303,7 +303,6 @@ func (s *Server) Handler(local bool) http.Handler {
 	mux.HandleFunc("/api/", func(w http.ResponseWriter, _ *http.Request) {
 		writeError(w, fail(http.StatusNotFound, "There is no such address in the API"))
 	})
-	mux.Handle(aigateway.ScreensPath, s.identify(local, http.HandlerFunc(s.aiScreens)))
 	mux.Handle(dnsfilter.ScreensPath, s.identify(local, http.HandlerFunc(s.filterScreens)))
 	if s.web != nil {
 		mux.Handle("/", s.static())

@@ -2,9 +2,9 @@ import { useQuery } from "@tanstack/react-query";
 import { LogOut, Map as MapIcon, Pencil, Plus, Trash2 } from "lucide-react";
 import { useContext, useState } from "react";
 import { Link } from "react-router";
-import { type Config, client, samePath, take, useAction, useDraft, useEdit } from "../api";
+import { type Config, client, drop, samePath, take, useAction, useDraft, useEdit } from "../api";
 import { CollectionPage, type Column, Words } from "../collection";
-import { Editor, ended, expiresField, type Field, Input, type Item } from "../form";
+import { Editor, ended, expiresField, type Field, Input, type Item, same } from "../form";
 import { making, Making } from "../making";
 import { Button, Cell, IconButton, Notice, PageHead, Panel, Table, Tag, when } from "../ui";
 import { fixedObjects, users } from "../objects";
@@ -259,7 +259,7 @@ export function SignInSettings() {
             }}
           >
             {settings.map((f) => (
-              <Input key={f.key} field={f} item={now} config={config} onChange={(v) => setItem({ ...now, [f.key]: v })} problems={problems.filter((p) => samePath(p.path, ["signIn", f.key])).map((p) => p.message)} />
+              <Input key={f.key} field={f} item={now} config={config} onChange={(v) => setItem({ ...now, [f.key]: v })} problems={problems.filter((p) => same(now[f.key], (config.signIn as Item)[f.key]) && samePath(p.path, ["signIn", f.key])).map((p) => p.message)} />
             ))}
             <div className="flex justify-end gap-2">
               {item && <Button onClick={() => setItem(null)}>Undo</Button>}
@@ -301,7 +301,7 @@ export function SignInSettings() {
                     <IconButton label={`Edit ${p.name}`} onClick={() => setOpen({ item: p, at: i })}>
                       <Pencil size={16} />
                     </IconButton>
-                    <IconButton label={`Delete ${p.name}`} disabled={edit.isPending} onClick={() => void change((l) => void l.splice(l.findIndex((x) => x.name === p.name), 1)).catch(() => {})}>
+                    <IconButton label={`Delete ${p.name}`} disabled={edit.isPending} onClick={() => void change((l) => drop(l, (x) => x.name === p.name)).catch(() => {})}>
                       <Trash2 size={16} />
                     </IconButton>
                   </div>
