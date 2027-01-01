@@ -19,6 +19,7 @@ export const nouns = {
   actions: "action",
   alerts: "channel",
   certificates: "certificate",
+  authorities: "authority",
   timeKeys: "key",
   dnsAccounts: "DNS account",
   serverPools: "server pool",

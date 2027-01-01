@@ -25,13 +25,13 @@ func TestBandwidthMarks(t *testing.T) {
 	c.Bandwidths = &all
 	seen := map[uint32]bool{0: true, BandwidthAgain: true}
 	for _, b := range all[:maxBandwidths] {
-		m := BandwidthMark(c, b.Name)
+		m := PolicyBandwidth(c, api.Policy{Bandwidth: &b.Name})
 		if seen[m] || m&^BandwidthMask != 0 || BandwidthOfMark(c, m|0x12000abc) != b.Name {
 			t.Errorf("%s has the mark %#x", b.Name, m)
 		}
 		seen[m] = true
 	}
-	if m := BandwidthMark(c, "b30"); m != 0 {
+	if m := PolicyBandwidth(c, api.Policy{Bandwidth: ptr("b30")}); m != 0 {
 		t.Errorf("one too many has the mark %#x", m)
 	}
 	if p := Validate(c); len(p) != 1 || !strings.Contains(p[0].Message, "30") {

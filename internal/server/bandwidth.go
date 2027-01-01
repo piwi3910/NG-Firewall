@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"log/slog"
 	"net/http"
+	"slices"
 	"time"
 
 	"github.com/piwi3910/NG-Firewall/internal/api"
@@ -22,7 +23,7 @@ type Bandwidths struct {
 	now  func() time.Time
 
 	state string            // what decided last time
-	names map[uint32]string // the bandwidth behind each mark, then
+	names map[uint32]string // the bandwidth and side behind each mark, then
 	apps  map[string]bool   // those that policies about apps gave, then
 	knew  bool              // whether apps counted, then
 }
@@ -47,17 +48,21 @@ func (b *Bandwidths) Follow(ctx context.Context, c model.Config) {
 		return
 	}
 	state := ""
-	names, apps := map[uint32]string{}, map[string]bool{}
+	names, marks, apps := map[uint32]string{}, map[string]uint32{}, map[string]bool{}
+	for _, x := range used {
+		n := x.Name
+		if x.Receiver {
+			n += " receiver"
+		}
+		names[x.Mark], marks[n] = n, x.Mark
+	}
 	if len(used) > 0 {
 		now, holds := b.now(), []bool{}
 		for _, p := range c.Policies {
 			holds = append(holds, model.Holds(c, p.During, now))
-			if model.PolicyBandwidth(c, p) != 0 && len(model.List(p.Apps)) > 0 && holds[len(holds)-1] {
-				apps[*p.Bandwidth] = true
+			if m := model.PolicyBandwidth(c, p); m != 0 && len(model.List(p.Apps)) > 0 && holds[len(holds)-1] {
+				apps[names[m]] = true
 			}
-		}
-		for _, x := range used {
-			names[model.BandwidthMark(c, x.Name)] = x.Name
 		}
 		text, _ := json.Marshal([]any{c.Policies, names, holds})
 		state = string(text)
@@ -75,7 +80,7 @@ func (b *Bandwidths) Follow(ctx context.Context, c model.Config) {
 		}
 		// The app of a connection shows only once, so what it led to stays.
 		if n := was[mark&model.BandwidthMask]; n != "" && byApp[n] && apps[n] {
-			return model.BandwidthMark(c, n)
+			return marks[n]
 		}
 		// It started after the change, before this looked.
 		if !knew && render.AppDecided(mark) && apps[names[mark&model.BandwidthMask]] {
@@ -96,6 +101,9 @@ func (s *Server) GetBandwidthStatus(ctx context.Context, _ api.GetBandwidthStatu
 	}
 	out := api.GetBandwidthStatus200JSONResponse{}
 	for _, b := range model.UsedBandwidths(s.engine.Effective()) {
+		if slices.ContainsFunc(out, func(o api.BandwidthStatus) bool { return o.Name == b.Name }) {
+			continue // used for senders and receivers
+		}
 		of := func(what string) system.Count { return counts[render.BandwidthCounter(b.Name, what)] }
 		out = append(out, api.BandwidthStatus{Name: b.Name, UploadBytes: of("up").Bytes, DownloadBytes: of("down").Bytes, DroppedPackets: of("lost").Packets})
 	}

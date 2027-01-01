@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"net/http"
 	"strings"
 
 	"github.com/piwi3910/NG-Firewall/internal/api"
@@ -101,6 +102,11 @@ func (c *CLI) showVPN(ctx context.Context) error {
 
 func (c *CLI) showVPNCertificate(ctx context.Context) error {
 	r, err := c.Client.GetVpnCa(ctx)
+	return c.text(r, err)
+}
+
+// text shows an answer that is a file.
+func (c *CLI) text(r *http.Response, err error) error {
 	if err != nil || r.StatusCode >= 300 {
 		return read(r, err, nil)
 	}

@@ -19,10 +19,11 @@ type Change struct {
 	From, To netip.AddrPort // as the sender wrote them
 	Mark     uint32
 	Mask     uint32 // the bits to change
+	Zone     uint16 // of the direction from the sender
 }
 
 func (c Change) message() []byte {
-	b := ask(ctOriginal, c.Protocol, c.From, c.To)
+	b := ask(ctOriginal, c.Protocol, c.From, c.To, c.Zone)
 	binary.NativeEndian.PutUint16(b[4:], ctNew)
 	binary.NativeEndian.PutUint16(b[6:], unix.NLM_F_REQUEST|unix.NLM_F_ACK)
 	b = append(b, attribute(ctMark, binary.BigEndian.AppendUint32(nil, c.Mark))...)

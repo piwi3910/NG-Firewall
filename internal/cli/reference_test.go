@@ -26,7 +26,7 @@ func TestExamplesInTheDocumentation(t *testing.T) {
 	}
 	// Guides offer these instead of what comes before, so they start afresh.
 	instead := []string{"## Internet with a fixed address", "## Change the inside network", "## Put it in one network with a cable", "## Join a Wi-Fi network", "## Both on one card"}
-	whole := []string{"address-plan.md", "home-network.md", "policies.md", "monitoring.md", "published-services.md", "wifi.md"}
+	whole := []string{"address-plan.md", "home-network.md", "policies.md", "monitoring.md", "published-services.md", "certificates.md", "wifi.md", "watchdog.md"}
 	for _, page := range pages {
 		name := filepath.Base(page)
 		t.Run(name, func(t *testing.T) {
@@ -35,8 +35,12 @@ func TestExamplesInTheDocumentation(t *testing.T) {
 				t.Fatal(err)
 			}
 			x := tree(t)
-			if name == "monitoring.md" {
+			if name == "monitoring.md" || name == "watchdog.md" {
 				do(t, x, "set interface dsl type pppoe parent eth0 mode none username u password p")
+			}
+			if name == "watchdog.md" {
+				do(t, x, "set interface br0 type bridge mode static address 192.168.70.1/24")
+				do(t, x, "set container home-assistant image example.com/app:1 interface br0 address 192.168.70.10")
 			}
 			usual := x
 			for n, line := range strings.Split(string(b), "\n") {

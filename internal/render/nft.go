@@ -213,8 +213,8 @@ func ruleset(c model.Config, contents objects.Contents, steer Steering, guests [
 	n.tagging(zones)
 	n.policyRoutes(zones)
 	n.accelerate()
+	n.proxied()
 	n.input(zones)
-	n.limits(zones)
 	n.bandwidths(zones)
 	n.forward(zones, len(fastPath) > 0)
 	n.nat(zones)
@@ -328,6 +328,10 @@ func (n *nft) antiSpoof() {
 		// The firewall that sent it here has checked it, and so have we when
 		// it came through the tunnel.
 		n.line(`    iifname "%s" accept`, model.AccelerationInterface)
+	}
+	if ports := proxyInterfaces(n.c); len(ports) > 0 {
+		// Only the proxy can send there, and it knows the sender for sure.
+		n.line("    iifname %s accept", quoted(ports))
 	}
 	n.line("    icmpv6 type { nd-router-advert, nd-neighbor-solicit } accept")
 	if ways := n.waysBack(); len(ways) == 0 {
@@ -509,11 +513,6 @@ func (n *nft) forward(zones map[string]api.Zone, fastPath bool) {
 	n.endStopped()
 	n.translated(zones)
 	n.mapT()
-	limited := len(model.ActiveLimits(n.c)) > 0
-	if limited {
-		n.line("    jump limit_up")
-		n.line("    jump limit_down")
-	}
 	n.useBandwidth()
 	modes := model.IpsModes(n.c)
 	identify := model.IdentifiesApps(n.c)
@@ -524,10 +523,7 @@ func (n *nft) forward(zones map[string]api.Zone, fastPath bool) {
 	if len(modes) > 0 {
 		offload += notInspected
 	}
-	offload += notAccelerated(n.c) + notPrioritized(n.c)
-	if limited {
-		offload += unlimited
-	}
+	offload += notAccelerated(n.c) + notProxied(n.c) + notPrioritized(n.c)
 	offload += n.noBandwidth()
 	offload += "meta l4proto { tcp, udp } "
 	if fastPath && len(n.paths) == 0 {

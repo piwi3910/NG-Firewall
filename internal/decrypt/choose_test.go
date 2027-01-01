@@ -2,49 +2,44 @@ package decrypt
 
 import (
 	"bytes"
-	"net"
+	"os"
+	"path/filepath"
 	"testing"
 
 	"github.com/piwi3910/NG-Firewall/internal/api"
-	"github.com/piwi3910/NG-Firewall/internal/apps"
-	"github.com/piwi3910/NG-Firewall/internal/ctmark"
+	"github.com/piwi3910/NG-Firewall/internal/model"
 )
 
-func TestChoosesByApp(t *testing.T) {
-	c := newChooser(Settings{Apps: []apps.App{{Name: "erp", Domains: []string{"erp.test"}}}, Policies: []Policy{
-		{Label: 0, Name: "no-erp", Apps: []string{"erp"}, Action: api.PolicyActionDeny},
-		{Label: 1, Name: "ssh", Apps: []string{"ssh", "file-sharing"}, Action: api.PolicyActionAllow},
-		{Label: 9, Name: "rest", Action: api.PolicyActionAllow},
-	}})
-	all := ctmark.Marks{Labels: []byte{3, 2}}
-	for _, x := range []struct {
-		m         ctmark.Marks
-		app, want string
-	}{
-		{all, "erp", "no-erp"}, {all, "ssh", "ssh"}, {all, "bittorrent", "ssh"}, {all, "web", "rest"},
-		{ctmark.Marks{Labels: []byte{2, 2}}, "erp", "rest"}, {ctmark.Marks{Labels: []byte{3, 0}}, "web", ""},
-	} {
-		if p := choose(c, c.candidates(x.m), x.app); p.Name != x.want || x.want == "" && p.Action != api.PolicyActionDeny {
-			t.Errorf("%s with %v: got %+v", x.app, x.m, p)
+func TestChosenAuthorityAndBack(t *testing.T) {
+	m := NewManager(t.TempDir(), "")
+	if err := m.Make("fw"); err != nil {
+		t.Fatal(err)
+	}
+	read := func() []byte {
+		b, err := os.ReadFile(filepath.Join(m.dir, AuthorityFile))
+		if err != nil {
+			t.Fatal(err)
+		}
+		return b
+	}
+	ours := read()
+	c := model.Config{Authorities: &[]api.CertificateAuthority{{Name: "a", Type: "own"}, {Name: "b", Type: "own"}}, Decryption: &api.Decryption{}}
+	model.MakeSecrets(&c)
+	var p Proxy
+	for _, name := range []string{"a", "b"} {
+		c.Decryption.Authority = &name
+		m.Running(c)
+		want, _ := model.Authority((*c.Authorities)[map[string]int{"a": 0, "b": 1}[name]])
+		if got, _, err := m.Authority(); err != nil || got.Name != want.Leaf.Subject.CommonName {
+			t.Fatal(name, got.Name, err)
+		}
+		if err := p.Sign(read()); err != nil || !p.issuer.Load().ca.Equal(want.Leaf) {
+			t.Error("the proxy did not take it", err)
 		}
 	}
-	if newChooser(Settings{}).catalog != nil {
-		t.Error("looks for apps without a policy about them")
-	}
-}
-
-func TestFindsAppInPieces(t *testing.T) {
-	c := newChooser(Settings{Apps: []apps.App{}})
-	if app, all := c.app(bytes.NewReader([]byte("H-2.0-x\r\n")), []byte("SS"), 443, true); app.App != "ssh" || string(all) != "SSH-2.0-x\r\n" {
-		t.Errorf("got %v, %q", app, all)
-	}
-	if app, _ := c.app(bytes.NewReader(nil), []byte("SS"), 443, true); app.App != apps.Unknown {
-		t.Errorf("got %v", app)
-	}
-	one, two := net.Pipe()
-	defer one.Close()
-	defer two.Close()
-	if app, _ := c.app(one, []byte("SS"), 443, false); app.App != apps.Unknown {
-		t.Errorf("got %v", app) // and it did not wait
+	c.Decryption.Authority = nil
+	m.Running(c)
+	if !bytes.Equal(read(), ours) {
+		t.Error("devices that trust ours have to start again")
 	}
 }

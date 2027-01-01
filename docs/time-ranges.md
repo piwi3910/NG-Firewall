@@ -60,6 +60,7 @@ firewall, `set system time-zone`.
 | [Speed tests](internet-lines.md), `internet-line ... during` | Tests when the range begins, and then as often as chosen while it holds |
 | [Report by email](reports.md#get-it-by-email), `reporting during` | Sends the report each time the range begins |
 | [Notifications](notifications.md), `notification-rule ... during` and `alert ... during` | Messages only go out then |
+| [Watchdog](watchdog.md#it-does-not-go-on-forever), `watchdog rule ... during` | Repairs only then. What fails before waits until the range begins |
 
 For updates in the night after every third Friday:
 
