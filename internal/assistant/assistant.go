@@ -41,7 +41,7 @@ var (
 	// ErrOff is returned while the assistant is not enabled.
 	ErrOff = errors.New("the assistant is off. Turn it on and commit first")
 	// ErrNotFound is returned for a conversation or proposal that is gone.
-	ErrNotFound = errors.New("there is no such conversation or proposal. Conversations are lost when the firewall restarts")
+	ErrNotFound = errors.New("there is no such conversation or proposal. The oldest are removed after a while")
 	// ErrBusy is returned while an answer is on its way.
 	ErrBusy = errors.New("the assistant is still working. Wait for its answer")
 	// ErrApplied is returned for a proposal that somebody applied already.
@@ -74,9 +74,11 @@ type conversation struct {
 	info      api.ConversationInfo
 	entries   []api.ConversationEntry
 	proposals []*proposal
-	model     string // stays the same, as does everything already said
-	screen    string // what was sent of it last
-	history   []message
+	model     string    // stays the same, as does everything already said
+	screen    string    // what was sent of it last
+	history   []message // only for the goroutine that answers
+	saved     []message // history as of the last complete step
+	complete  bool      // the answer is, and the file already says so
 	cancel    context.CancelFunc
 }
 
@@ -90,6 +92,7 @@ type kept struct {
 // Manager holds the conversations. It is an engine.Follower.
 type Manager struct {
 	path   string
+	dir    string // has the conversations
 	engine *engine.Engine
 	// Sources are what the model can ask for by name. Set them before Run.
 	Sources map[string]Source
@@ -98,6 +101,11 @@ type Manager struct {
 	Decisions func(text string, limit int) []api.Event
 	logs      func(ctx context.Context, q logQuery) ([]string, error)
 
+	// files guards dir. Take it before mu, and never call the engine with it.
+	files sync.Mutex
+	// secrets are all that this process has seen, guarded by old.
+	old     sync.Mutex
+	secrets map[string]bool
 	// The engine calls Running while it is locked, so never call the engine
 	// while holding mu.
 	mu    sync.Mutex
@@ -109,13 +117,14 @@ type Manager struct {
 	since time.Time // when regular checks were turned on
 }
 
-// New returns a manager that keeps its counters in dir.
+// New returns a manager that keeps its counters and conversations in dir.
 func New(dir string) *Manager {
-	m := &Manager{path: filepath.Join(dir, "assistant.json"), wake: make(chan struct{}, 1)}
+	m := &Manager{path: filepath.Join(dir, "assistant.json"), dir: filepath.Join(dir, "assistant"), wake: make(chan struct{}, 1), secrets: map[string]bool{}}
 	m.logs = m.readLogs
 	if err := store.ReadJSON(m.path, &m.kept); err != nil {
 		m.kept = kept{}
 	}
+	m.load()
 	return m
 }
 
@@ -128,6 +137,8 @@ func (m *Manager) Prepare(model.Config) error { return nil }
 // Running follows the configuration. Turning the assistant off ends and
 // forgets all conversations.
 func (m *Manager) Running(c model.Config) {
+	var gone []string
+	defer func() { m.forget(gone) }() // after mu is free
 	m.mu.Lock()
 	defer m.mu.Unlock()
 	next := model.Assistant(c)
@@ -138,6 +149,7 @@ func (m *Manager) Running(c model.Config) {
 	if !model.Bool(next.Enabled) {
 		for _, x := range m.all {
 			x.cancel()
+			gone = append(gone, x.info.Id)
 		}
 		m.all = nil
 	}
@@ -157,6 +169,7 @@ func (m *Manager) Entered(c model.Config) {
 			// it can be applied again.
 			if p.Applied != nil && p.fits(c) {
 				p.Applied = nil
+				go m.keep(x) // it asks the engine, which waits for this
 			}
 		}
 	}
@@ -167,6 +180,8 @@ func (m *Manager) Run(ctx context.Context) {
 	m.mu.Lock()
 	m.ctx = ctx
 	m.mu.Unlock()
+	hourly := time.NewTicker(time.Hour)
+	defer hourly.Stop()
 	for {
 		var due <-chan time.Time
 		if next, ok := m.next(); ok {
@@ -178,6 +193,11 @@ func (m *Manager) Run(ctx context.Context) {
 		case <-ctx.Done():
 			return
 		case <-m.wake:
+		case <-hourly.C:
+			m.mu.Lock()
+			old := m.expire(time.Now())
+			m.mu.Unlock()
+			m.forget(old)
 		case <-due:
 			m.regular()
 		}
@@ -311,13 +331,15 @@ func (m *Manager) Get(id string) (api.Conversation, error) {
 // Delete stops and forgets a conversation.
 func (m *Manager) Delete(id string) error {
 	m.mu.Lock()
-	defer m.mu.Unlock()
 	c := m.find(id)
 	if c == nil {
+		m.mu.Unlock()
 		return ErrNotFound
 	}
 	c.cancel()
 	m.all = slices.DeleteFunc(m.all, func(x *conversation) bool { return x == c })
+	m.mu.Unlock()
+	m.forget([]string{id})
 	return nil
 }
 
@@ -336,6 +358,8 @@ func (m *Manager) Check(user string) (api.Conversation, error) {
 }
 
 func (m *Manager) start(user, title, text string, screen *api.Screen, done func(api.ConversationInfo, error)) (api.Conversation, error) {
+	var old []string
+	defer func() { m.forget(old) }() // after mu is free
 	m.mu.Lock()
 	defer m.mu.Unlock()
 	if err := m.ready(); err != nil {
@@ -349,6 +373,7 @@ func (m *Manager) start(user, title, text string, screen *api.Screen, done func(
 	if len(m.all) >= maxConversations {
 		// At most maxBusy are busy, so there is always another one.
 		i := slices.IndexFunc(m.all, func(c *conversation) bool { return !c.info.Busy })
+		old = append(old, m.all[i].info.Id)
 		m.all = slices.Delete(m.all, i, i+1)
 	}
 	m.all = append(m.all, c)
@@ -398,7 +423,7 @@ func (m *Manager) ready() error {
 // mu.
 func (m *Manager) turn(c *conversation, text string, screen *api.Screen, done func(api.ConversationInfo, error)) {
 	ctx, cancel := context.WithCancel(m.ctx)
-	c.cancel, c.info.Busy = cancel, true
+	c.cancel, c.info.Busy, c.complete = cancel, true, false
 	shown := text
 	if text == checkQuestion {
 		shown = "Look for problems in the configuration and the logs."
@@ -417,6 +442,15 @@ func (m *Manager) turn(c *conversation, text string, screen *api.Screen, done fu
 			slog.Warn("the assistant stopped", "error", m.cleaner().clean(err.Error()))
 			c.add(api.ConversationEntryKindError, m.explain(err))
 		}
+		c.saved = slices.Clone(c.history)
+		// When the service ends, the file tells that the answer is missing.
+		c.complete = m.ctx.Err() == nil
+		m.mu.Unlock()
+		// Save it before anybody sees that it is complete.
+		if c.complete {
+			m.keep(c)
+		}
+		m.mu.Lock()
 		c.info.Busy = false
 		info := c.describe()
 		m.mu.Unlock()
@@ -473,6 +507,9 @@ func (m *Manager) Apply(ctx context.Context, id string, number int, user string,
 	if applied != nil {
 		return api.Version{}, ErrApplied
 	}
+	if slices.ContainsFunc(commands, func(s string) bool { return strings.Contains(s, model.SecretMask) }) {
+		return api.Version{}, ErrOutdated // something in it became a secret, see keep
+	}
 	first := true
 	var made model.Config
 	v, err := m.engine.Change(ctx, user, "Assistant: "+title, confirm, func(now *model.Config) error {
@@ -516,5 +553,6 @@ func (m *Manager) Apply(ctx context.Context, id string, number int, user string,
 	m.mu.Lock()
 	p.Applied = &v.Version
 	m.mu.Unlock()
+	m.keep(c)
 	return v, nil
 }

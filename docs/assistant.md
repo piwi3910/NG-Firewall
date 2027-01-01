@@ -77,8 +77,14 @@ everywhere. **Review and apply** shows what a proposed fix changes.
   what it read earlier if the conversation is full. If that does not help, it tells
   you which limit was reached.
 
-Only administrators can use it. Conversations are kept in memory and are gone
-after a restart.
+Only administrators can use it. Conversations and their proposals stay on the
+firewall over a restart and an update. It keeps the last 30, each until 30 days after
+its last message, in files that only root can read and with secrets replaced. They are
+not in backups and do not go to a central server or the other member of a cluster.
+Deleting a conversation removes its file, and turning the assistant off removes all. If
+the firewall restarts while the assistant works, the conversation says so and you can
+ask again. A proposal from before a restart is checked against the configuration of now
+before it applies, like any other.
 
 Before, it worked only with the Claude API. Those settings keep working: a key of
 Anthropic without an address gets `https://api.anthropic.com/v1`, the
