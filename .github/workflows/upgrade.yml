@@ -21,7 +21,7 @@ env:
   GH_TOKEN: ${{ github.token }}
 jobs:
   upgrade:
-    concurrency: { group: "upgrade-${{ inputs.to }}-${{ github.ref }}", cancel-in-progress: true }
+    concurrency: { group: "upgrade-${{ github.workflow }}-${{ inputs.to }}-${{ github.ref }}", cancel-in-progress: true }
     runs-on: ubuntu-24.04
     timeout-minutes: 60
     steps:
