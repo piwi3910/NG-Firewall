@@ -323,7 +323,7 @@ func giveGroup(file, name string) error {
 func (s *System) stale(r render.Rendered) ([]string, error) {
 	var out []string
 	for dir, prefix := range map[string]string{render.NetworkDir: render.FilePrefix, render.PeerDir: render.PeerPrefix, render.GeneratedDir: "", render.ChronyDir: render.ChronyPrefix,
-		render.IPsecDir: render.IPsecPrefix, path.Dir(render.IPsecCert): render.IPsecPrefix, path.Dir(render.IPsecKey): render.IPsecPrefix} {
+		render.IPsecDir: render.IPsecPrefix, path.Dir(render.IPsecCert): render.IPsecPrefix, path.Dir(render.IPsecKey): render.IPsecPrefix, render.IPsecIssuers: render.IPsecPrefix} {
 		es, err := os.ReadDir(s.Root + dir)
 		if err != nil && !errors.Is(err, fs.ErrNotExist) {
 			return nil, err

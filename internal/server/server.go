@@ -37,6 +37,7 @@ import (
 	"github.com/piwi3910/NG-Firewall/internal/dnsfilter"
 	"github.com/piwi3910/NG-Firewall/internal/engine"
 	"github.com/piwi3910/NG-Firewall/internal/events"
+	"github.com/piwi3910/NG-Firewall/internal/forward"
 	"github.com/piwi3910/NG-Firewall/internal/guests"
 	hw "github.com/piwi3910/NG-Firewall/internal/hardware"
 	"github.com/piwi3910/NG-Firewall/internal/ips"
@@ -59,6 +60,7 @@ import (
 	"github.com/piwi3910/NG-Firewall/internal/ups"
 	"github.com/piwi3910/NG-Firewall/internal/visitors"
 	"github.com/piwi3910/NG-Firewall/internal/vpn"
+	"github.com/piwi3910/NG-Firewall/internal/watchdog"
 	"github.com/piwi3910/NG-Firewall/internal/webfirewall"
 	"github.com/piwi3910/NG-Firewall/internal/websites"
 )
@@ -77,10 +79,14 @@ type Server struct {
 	audit   *audit.Log
 	web     fs.FS
 	version string
+	// Dir has the certificates that the firewall made for itself.
+	Dir string
 	// VPN tells the state of the tunnels.
 	VPN *vpn.Monitor
 	// Monitors gives the results of the monitors.
-	Monitors  *monitor.Manager
+	Monitors *monitor.Manager
+	// Watchdog repairs what stopped working.
+	Watchdog  *watchdog.Manager
 	assistant *assistant.Manager
 	// Sdwan measures the internet lines and chooses between them.
 	Sdwan *sdwan.Manager
@@ -136,6 +142,8 @@ type Server struct {
 	Clock *clocks.Manager
 	// Decryption knows the authority and the proxy that decrypts.
 	Decryption *decrypt.Manager
+	// Forward knows the proxy that devices can be set to use.
+	Forward *forward.Manager
 	// Scanner is the engine that looks for malware.
 	Scanner   *malware.Engine
 	telemetry *telemetry.Manager

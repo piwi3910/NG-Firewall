@@ -127,9 +127,6 @@ func (v *checker) tags() {
 	for _, r := range c.DestinationNat {
 		use(r.Tags, "destinationNat", r.Name, "tags")
 	}
-	for _, l := range List(c.DeviceLimits) {
-		use(l.Tags, "deviceLimits", l.Name, "tags")
-	}
 	for _, t := range RoutingTables(c) {
 		var base []string
 		if t.Vrf != "" {

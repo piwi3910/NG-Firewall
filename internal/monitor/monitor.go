@@ -405,32 +405,7 @@ func (m *Manager) do(ctx context.Context, a api.Action, host, kind, name, text s
 			return fmt.Errorf("the service answered %s", resp.Status)
 		}
 	case api.ActionTypeReconnect:
-		m.mu.Lock()
-		dial := slices.ContainsFunc(m.c.Interfaces, func(x api.Interface) bool {
-			return x.Name == model.Str(a.Interface) && x.Type == api.InterfaceTypeMobile
-		})
-		m.mu.Unlock()
-		if dial {
-			m.Redial(model.Str(a.Interface))
-			return nil
-		}
-		if !m.services {
-			return nil
-		}
-		i := model.Str(a.Interface)
-		if !m.Active(i) {
-			return fmt.Errorf("the other member of the cluster has %s", i)
-		}
-		args := []string{"networkctl", "renew", i}
-		m.mu.Lock()
-		pppoe := slices.ContainsFunc(m.c.Interfaces, func(x api.Interface) bool { return x.Name == i && x.Type == api.InterfaceTypePppoe })
-		m.mu.Unlock()
-		if pppoe {
-			args = []string{"systemctl", "restart", "ngfw-pppoe@" + i + ".service"}
-		}
-		if out, err := exec.CommandContext(ctx, args[0], args[1:]...).CombinedOutput(); err != nil {
-			return fmt.Errorf("%w: %s", err, bytes.TrimSpace(out))
-		}
+		return m.Reconnect(ctx, model.Str(a.Interface))
 	case api.ActionTypeAddAddress:
 		return m.objects.Update(model.Str(a.Object), []string{model.Str(a.Address)}, nil, 0)
 	case api.ActionTypeRemoveAddress:
@@ -438,6 +413,54 @@ func (m *Manager) do(ctx context.Context, a api.Action, host, kind, name, text s
 	}
 	return nil
 }
+
+// Reconnect asks for a new connection on an interface that dials or gets its address
+// from a provider.
+func (m *Manager) Reconnect(ctx context.Context, i string) error {
+	m.mu.Lock()
+	is := func(t api.InterfaceType) bool {
+		return slices.ContainsFunc(m.c.Interfaces, func(x api.Interface) bool { return x.Name == i && x.Type == t })
+	}
+	dial, pppoe := is(api.InterfaceTypeMobile), is(api.InterfaceTypePppoe)
+	m.mu.Unlock()
+	if dial {
+		m.Redial(i)
+		return nil
+	}
+	if !m.services {
+		return nil
+	}
+	if !m.Active(i) {
+		return fmt.Errorf("the other member of the cluster has %s", i)
+	}
+	args := []string{"networkctl", "renew", i}
+	if pppoe {
+		args = []string{"systemctl", "restart", "ngfw-pppoe@" + i + ".service"}
+	}
+	if out, err := exec.CommandContext(ctx, args[0], args[1:]...).CombinedOutput(); err != nil {
+		return fmt.Errorf("%w: %s", err, bytes.TrimSpace(out))
+	}
+	return nil
+}
+
+// Result tells whether a monitor is down. Its error is why the last test failed,
+// and tested is false until the first result.
+func (m *Manager) Result(name string) (down, tested bool, err error) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	s := m.states[name]
+	if s == nil {
+		return false, false, nil
+	}
+	return s.down, !s.tested.IsZero(), s.err
+}
+
+// Act runs actions of the configuration for something else than a monitor. The
+// caller does not wait for them.
+func (m *Manager) Act(names []string, kind, name, text string) { m.act(names, kind, name, text) }
+
+// Test tries a target once, as a monitor does.
+func Test(ctx context.Context, d api.Monitor) error { return test(ctx, d) }
 
 // test tries one monitor. It returns nil when the target works.
 func test(ctx context.Context, m api.Monitor) error {

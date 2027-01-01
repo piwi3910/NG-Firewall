@@ -137,11 +137,11 @@ func (s *Server) GetConnections(ctx context.Context, r api.GetConnectionsRequest
 	if !diag.Sorts(model.Str(r.Params.Sort)) {
 		return nil, fail(http.StatusBadRequest, "Connections cannot be sorted by %q", *r.Params.Sort)
 	}
-	c := s.engine.View()
+	c, effective := s.engine.View(), s.engine.Effective()
 	l, err := diag.Connections(ctx, diag.Filter{Search: model.Str(r.Params.Search), Sort: model.Str(r.Params.Sort), Values: values, NameOf: s.deviceNames(ctx, c),
 		Network: pre, Port: model.Int(r.Params.Port), Protocol: model.Str(r.Params.Protocol), Limit: limit, Tag: model.Str(r.Params.Tag),
 		TagOf:       func(mark uint32) string { return model.TagOfMark(c, mark) },
-		BandwidthOf: func(mark uint32) string { return model.BandwidthOfMark(c, mark) }})
+		BandwidthOf: func(mark uint32) string { return model.BandwidthOfMark(effective, mark) }})
 	return api.GetConnections200JSONResponse(l), err
 }
 

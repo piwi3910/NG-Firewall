@@ -1,0 +1,32 @@
+[Unit]
+Description=NG Firewall restart when the machine hangs
+Documentation=https://github.com/piwi3910/NG-Firewall
+ConditionPathExists=/etc/ngfw/generated/watchdog.json
+
+[Service]
+ExecStart=/usr/lib/ngfw/ngfw-watchdog
+# When it crashes, it has to be back before the watchdog runs out.
+Restart=always
+RestartSec=1
+StateDirectory=ngfw-watchdog
+StateDirectoryMode=0700
+RuntimeDirectory=ngfw-watchdog
+RuntimeDirectoryPreserve=restart
+OOMScoreAdjust=-1000
+Nice=-10
+# The module of the watchdog in software, restarting, and the settings of the kernel for a panic.
+CapabilityBoundingSet=CAP_SYS_MODULE CAP_SYS_BOOT
+NoNewPrivileges=yes
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+PrivateNetwork=yes
+RestrictAddressFamilies=AF_UNIX
+ProtectControlGroups=yes
+ProtectHostname=yes
+ProtectClock=yes
+RestrictNamespaces=yes
+RestrictSUIDSGID=yes
+LockPersonality=yes
+MemoryDenyWriteExecute=yes
+SystemCallArchitectures=native

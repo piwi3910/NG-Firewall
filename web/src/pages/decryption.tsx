@@ -6,6 +6,7 @@ import { renderSVG } from "uqr";
 import { client, type Config, home, take, useAction, useDraft, useRights } from "../api";
 import { Feature, type Mode, passing, PolicyModes, turn } from "../feature";
 import type { Field } from "../form";
+import { making } from "../making";
 import { scope, live as onFirewall } from "../scope";
 import { Button, Cell, Notice, PageHead, Panel, Table, Tag, when } from "../ui";
 import { names } from "./collections";
@@ -22,6 +23,15 @@ const settings: Field[] = [
   },
   { key: "ports", label: "Ports with encrypted connections", type: "list", placeholder: "443", help: "Empty means 443 and 8443" },
 ];
+
+const authority: Field = {
+  key: "authority",
+  label: "Authority that signs for opened connections",
+  type: "choice",
+  none: "One that the firewall makes",
+  options: making((c: Config) => (c.authorities ?? []).filter((a) => a.type === "own").map((a) => ({ value: a.name })), { kind: "authorities", with: { type: "own" } }),
+  help: "Such as one of your company that your devices trust already. After a change, devices need the new certificate",
+};
 
 const exceptions: Field[] = [
   { key: "exceptHosts", label: "Sites", type: "list", placeholder: "example.com", help: "Includes every name below it" },
@@ -281,7 +291,7 @@ export function Decryption() {
       )}
       <div className="mt-6 grid items-start gap-5 xl:grid-cols-2">
         <Section part={{ key: "decryption", title: "Never open or check", fields: exceptions }} config={config} />
-        <Section part={{ key: "decryption", title: "Settings", fields: settings }} config={config} look="plain" />
+        <Section part={{ key: "decryption", title: "Settings", fields: [authority, ...settings] }} config={config} look="plain" />
       </div>
     </>
   );

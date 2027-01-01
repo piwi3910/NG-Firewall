@@ -1,6 +1,5 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useState } from "react";
-import { useNavigate } from "react-router";
 import { client, take, useAction, useDraft, useEdit, useRights } from "../api";
 import { colors, Legend, TimeChart } from "../charts";
 import { CollectionPage } from "../collection";
@@ -82,7 +81,6 @@ function Results({ line, tests }: { line: string; tests: Test[] }) {
   const { operate } = useRights();
   const draft = useDraft();
   const edit = useEdit();
-  const go = useNavigate();
   const last = tests.find((t) => !t.error);
   const { from, step, of } = graph(tests, range);
   const speeds = [{ label: "Download", color: colors.receive, values: of((t) => t.downloadMbit) }, { label: "Upload", color: colors.send, values: of((t) => t.uploadMbit) }];
@@ -95,7 +93,7 @@ function Results({ line, tests }: { line: string; tests: Test[] }) {
   const shaped = draft.data?.config.shaping?.some((s) => s.interface === line);
   const limit = (v: number) => Math.max(1, Math.floor(v * 0.95));
   const shape = () =>
-    edit.mutate((c) => void (c.shaping = [...(c.shaping ?? []), { interface: line, downloadMbit: limit(last!.downloadMbit), uploadMbit: limit(last!.uploadMbit) }]), { onSuccess: () => void go("/shaping") });
+    edit.mutate((c) => void (c.shaping = [...(c.shaping ?? []), { interface: line, downloadMbit: limit(last!.downloadMbit), uploadMbit: limit(last!.uploadMbit) }]));
   return (
     <>
       {last && !shaped && !last.shaped && full > last.milliseconds + 30 && (
@@ -135,6 +133,31 @@ function Results({ line, tests }: { line: string; tests: Test[] }) {
     </>
   );
 }
+
+const limits = (
+  <CollectionPage
+    part
+    name="shaping"
+    noun="connection"
+    keyField="interface"
+    title="Short delays on a full line"
+    about="The firewall holds the line just below its real speed, so calls and games stay smooth while somebody downloads. Priorities in policies need this."
+    empty="No connection is held below its speed."
+    fresh={() => ({ interface: "" })}
+    columns={[
+      { head: "Interface", cell: (i) => <span className="font-mono">{String(i.interface)}</span> },
+      { head: "Download", cell: (i) => (i.downloadMbit ? `${i.downloadMbit} Mbit/s` : "—") },
+      { head: "Upload", cell: (i) => (i.uploadMbit ? `${i.uploadMbit} Mbit/s` : "—") },
+    ]}
+    fields={[
+      { key: "interface", label: "Internet connection", type: "choice", options: names("interfaces"), help: "It does not use the fast path then, so a fast line needs more processor power" },
+      { key: "downloadMbit", label: "Download speed (Mbit/s)", type: "number", help: "Use 90 to 95 percent of what the line reaches" },
+      { key: "uploadMbit", label: "Upload speed (Mbit/s)", type: "number", help: "Use 90 to 95 percent of what the line reaches" },
+      { key: "overhead", label: "Extra bytes per packet", type: "number", placeholder: "44", help: "What the line adds to each packet. 44 is safe for all common lines" },
+      disabledField,
+    ]}
+  />
+);
 
 export function InternetLines() {
   const { operate } = useRights();
@@ -196,6 +219,7 @@ export function InternetLines() {
       ]}
       fields={fields}
     >
+      {limits}
       {onFirewall && (
         <>
           {(start.error ?? status.error) && (

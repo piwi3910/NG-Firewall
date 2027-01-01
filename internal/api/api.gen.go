@@ -323,6 +323,7 @@ const (
 	AlertKindThreat              AlertKind = "threat"
 	AlertKindTime                AlertKind = "time"
 	AlertKindUpdate              AlertKind = "update"
+	AlertKindWatchdog            AlertKind = "watchdog"
 )
 
 // Valid indicates whether the value is a known member of the AlertKind enum.
@@ -391,6 +392,8 @@ func (e AlertKind) Valid() bool {
 	case AlertKindTime:
 		return true
 	case AlertKindUpdate:
+		return true
+	case AlertKindWatchdog:
 		return true
 	default:
 		return false
@@ -822,10 +825,13 @@ func (e CentralStatusRole) Valid() bool {
 
 // Defines values for CertificateChallenge.
 const (
-	CertificateChallengeDns     CertificateChallenge = "dns"
-	CertificateChallengeHttp    CertificateChallenge = "http"
-	CertificateChallengeTlsAlpn CertificateChallenge = "tls-alpn"
-	CertificateChallengeUpload  CertificateChallenge = "upload"
+	CertificateChallengeDns          CertificateChallenge = "dns"
+	CertificateChallengeHttp         CertificateChallenge = "http"
+	CertificateChallengeOwnAuthority CertificateChallenge = "own-authority"
+	CertificateChallengeRequest      CertificateChallenge = "request"
+	CertificateChallengeSelfSigned   CertificateChallenge = "self-signed"
+	CertificateChallengeTlsAlpn      CertificateChallenge = "tls-alpn"
+	CertificateChallengeUpload       CertificateChallenge = "upload"
 )
 
 // Valid indicates whether the value is a known member of the CertificateChallenge enum.
@@ -835,9 +841,33 @@ func (e CertificateChallenge) Valid() bool {
 		return true
 	case CertificateChallengeHttp:
 		return true
+	case CertificateChallengeOwnAuthority:
+		return true
+	case CertificateChallengeRequest:
+		return true
+	case CertificateChallengeSelfSigned:
+		return true
 	case CertificateChallengeTlsAlpn:
 		return true
 	case CertificateChallengeUpload:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for CertificateAuthorityType.
+const (
+	CertificateAuthorityTypeAcme CertificateAuthorityType = "acme"
+	CertificateAuthorityTypeOwn  CertificateAuthorityType = "own"
+)
+
+// Valid indicates whether the value is a known member of the CertificateAuthorityType enum.
+func (e CertificateAuthorityType) Valid() bool {
+	switch e {
+	case CertificateAuthorityTypeAcme:
+		return true
+	case CertificateAuthorityTypeOwn:
 		return true
 	default:
 		return false
@@ -2587,6 +2617,33 @@ func (e GuestDeviceMethod) Valid() bool {
 	}
 }
 
+// Defines values for HangStatusState.
+const (
+	HangStatusStateActive   HangStatusState = "active"
+	HangStatusStateFault    HangStatusState = "fault"
+	HangStatusStateOff      HangStatusState = "off"
+	HangStatusStatePaused   HangStatusState = "paused"
+	HangStatusStateStarting HangStatusState = "starting"
+)
+
+// Valid indicates whether the value is a known member of the HangStatusState enum.
+func (e HangStatusState) Valid() bool {
+	switch e {
+	case HangStatusStateActive:
+		return true
+	case HangStatusStateFault:
+		return true
+	case HangStatusStateOff:
+		return true
+	case HangStatusStatePaused:
+		return true
+	case HangStatusStateStarting:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for HardwareDriveHealth.
 const (
 	HardwareDriveHealthFailing HardwareDriveHealth = "failing"
@@ -3208,6 +3265,30 @@ func (e IsisRedistribute) Valid() bool {
 	}
 }
 
+// Defines values for KeyType.
+const (
+	KeyTypeEc256   KeyType = "ec256"
+	KeyTypeEc384   KeyType = "ec384"
+	KeyTypeRsa2048 KeyType = "rsa2048"
+	KeyTypeRsa4096 KeyType = "rsa4096"
+)
+
+// Valid indicates whether the value is a known member of the KeyType enum.
+func (e KeyType) Valid() bool {
+	switch e {
+	case KeyTypeEc256:
+		return true
+	case KeyTypeEc384:
+		return true
+	case KeyTypeRsa2048:
+		return true
+	case KeyTypeRsa4096:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for LogKind.
 const (
 	LogKindAudit      LogKind = "audit"
@@ -3328,6 +3409,33 @@ func (e LogServerProtocol) Valid() bool {
 	case LogServerProtocolTls:
 		return true
 	case LogServerProtocolUdp:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for MadeCertificateUse.
+const (
+	MadeCertificateUseInspection   MadeCertificateUse = "inspection"
+	MadeCertificateUseRadius       MadeCertificateUse = "radius"
+	MadeCertificateUseVpn          MadeCertificateUse = "vpn"
+	MadeCertificateUseVpnAuthority MadeCertificateUse = "vpn-authority"
+	MadeCertificateUseWeb          MadeCertificateUse = "web"
+)
+
+// Valid indicates whether the value is a known member of the MadeCertificateUse enum.
+func (e MadeCertificateUse) Valid() bool {
+	switch e {
+	case MadeCertificateUseInspection:
+		return true
+	case MadeCertificateUseRadius:
+		return true
+	case MadeCertificateUseVpn:
+		return true
+	case MadeCertificateUseVpnAuthority:
+		return true
+	case MadeCertificateUseWeb:
 		return true
 	default:
 		return false
@@ -3511,6 +3619,24 @@ func (e PolicyAi) Valid() bool {
 	case PolicyAiGateway:
 		return true
 	case PolicyAiGatewayOnly:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for PolicyBandwidthFor.
+const (
+	PolicyBandwidthForReceiver PolicyBandwidthFor = "receiver"
+	PolicyBandwidthForSender   PolicyBandwidthFor = "sender"
+)
+
+// Valid indicates whether the value is a known member of the PolicyBandwidthFor enum.
+func (e PolicyBandwidthFor) Valid() bool {
+	switch e {
+	case PolicyBandwidthForReceiver:
+		return true
+	case PolicyBandwidthForSender:
 		return true
 	default:
 		return false
@@ -3730,6 +3856,27 @@ func (e ProviderType) Valid() bool {
 	case ProviderTypeRadius:
 		return true
 	case ProviderTypeSaml:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for ProxyProtocol.
+const (
+	ProxyProtocolFtp   ProxyProtocol = "ftp"
+	ProxyProtocolHttp  ProxyProtocol = "http"
+	ProxyProtocolSocks ProxyProtocol = "socks"
+)
+
+// Valid indicates whether the value is a known member of the ProxyProtocol enum.
+func (e ProxyProtocol) Valid() bool {
+	switch e {
+	case ProxyProtocolFtp:
+		return true
+	case ProxyProtocolHttp:
+		return true
+	case ProxyProtocolSocks:
 		return true
 	default:
 		return false
@@ -5155,6 +5302,168 @@ func (e VoucherState) Valid() bool {
 	}
 }
 
+// Defines values for WatchdogRuleAction.
+const (
+	WatchdogRuleActionRestartContainer WatchdogRuleAction = "restart-container"
+	WatchdogRuleActionRestartFirewall  WatchdogRuleAction = "restart-firewall"
+	WatchdogRuleActionRestartInterface WatchdogRuleAction = "restart-interface"
+	WatchdogRuleActionRestartModule    WatchdogRuleAction = "restart-module"
+	WatchdogRuleActionRunActions       WatchdogRuleAction = "run-actions"
+)
+
+// Valid indicates whether the value is a known member of the WatchdogRuleAction enum.
+func (e WatchdogRuleAction) Valid() bool {
+	switch e {
+	case WatchdogRuleActionRestartContainer:
+		return true
+	case WatchdogRuleActionRestartFirewall:
+		return true
+	case WatchdogRuleActionRestartInterface:
+		return true
+	case WatchdogRuleActionRestartModule:
+		return true
+	case WatchdogRuleActionRunActions:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for WatchdogRuleAtLast.
+const (
+	WatchdogRuleAtLastNothing         WatchdogRuleAtLast = "nothing"
+	WatchdogRuleAtLastRestartFirewall WatchdogRuleAtLast = "restart-firewall"
+)
+
+// Valid indicates whether the value is a known member of the WatchdogRuleAtLast enum.
+func (e WatchdogRuleAtLast) Valid() bool {
+	switch e {
+	case WatchdogRuleAtLastNothing:
+		return true
+	case WatchdogRuleAtLastRestartFirewall:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for WatchdogRuleCheck.
+const (
+	WatchdogRuleCheckContainer WatchdogRuleCheck = "container"
+	WatchdogRuleCheckDns       WatchdogRuleCheck = "dns"
+	WatchdogRuleCheckHttp      WatchdogRuleCheck = "http"
+	WatchdogRuleCheckModule    WatchdogRuleCheck = "module"
+	WatchdogRuleCheckMonitor   WatchdogRuleCheck = "monitor"
+	WatchdogRuleCheckPing      WatchdogRuleCheck = "ping"
+	WatchdogRuleCheckTcp       WatchdogRuleCheck = "tcp"
+)
+
+// Valid indicates whether the value is a known member of the WatchdogRuleCheck enum.
+func (e WatchdogRuleCheck) Valid() bool {
+	switch e {
+	case WatchdogRuleCheckContainer:
+		return true
+	case WatchdogRuleCheckDns:
+		return true
+	case WatchdogRuleCheckHttp:
+		return true
+	case WatchdogRuleCheckModule:
+		return true
+	case WatchdogRuleCheckMonitor:
+		return true
+	case WatchdogRuleCheckPing:
+		return true
+	case WatchdogRuleCheckTcp:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for WatchdogRuleModule.
+const (
+	WatchdogRuleModuleAiGateway WatchdogRuleModule = "ai-gateway"
+	WatchdogRuleModuleAntivirus WatchdogRuleModule = "antivirus"
+	WatchdogRuleModuleDnsFilter WatchdogRuleModule = "dns-filter"
+	WatchdogRuleModuleIps       WatchdogRuleModule = "ips"
+	WatchdogRuleModulePlatform  WatchdogRuleModule = "platform"
+)
+
+// Valid indicates whether the value is a known member of the WatchdogRuleModule enum.
+func (e WatchdogRuleModule) Valid() bool {
+	switch e {
+	case WatchdogRuleModuleAiGateway:
+		return true
+	case WatchdogRuleModuleAntivirus:
+		return true
+	case WatchdogRuleModuleDnsFilter:
+		return true
+	case WatchdogRuleModuleIps:
+		return true
+	case WatchdogRuleModulePlatform:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for WatchdogRuleRestartModule.
+const (
+	WatchdogRuleRestartModuleAiGateway WatchdogRuleRestartModule = "ai-gateway"
+	WatchdogRuleRestartModuleAntivirus WatchdogRuleRestartModule = "antivirus"
+	WatchdogRuleRestartModuleDnsFilter WatchdogRuleRestartModule = "dns-filter"
+	WatchdogRuleRestartModuleIps       WatchdogRuleRestartModule = "ips"
+	WatchdogRuleRestartModulePlatform  WatchdogRuleRestartModule = "platform"
+)
+
+// Valid indicates whether the value is a known member of the WatchdogRuleRestartModule enum.
+func (e WatchdogRuleRestartModule) Valid() bool {
+	switch e {
+	case WatchdogRuleRestartModuleAiGateway:
+		return true
+	case WatchdogRuleRestartModuleAntivirus:
+		return true
+	case WatchdogRuleRestartModuleDnsFilter:
+		return true
+	case WatchdogRuleRestartModuleIps:
+		return true
+	case WatchdogRuleRestartModulePlatform:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for WatchdogRuleStatusState.
+const (
+	WatchdogRuleStatusStateElsewhere WatchdogRuleStatusState = "elsewhere"
+	WatchdogRuleStatusStateFailing   WatchdogRuleStatusState = "failing"
+	WatchdogRuleStatusStateGaveUp    WatchdogRuleStatusState = "gave-up"
+	WatchdogRuleStatusStateGood      WatchdogRuleStatusState = "good"
+	WatchdogRuleStatusStateRepairing WatchdogRuleStatusState = "repairing"
+	WatchdogRuleStatusStateWaiting   WatchdogRuleStatusState = "waiting"
+)
+
+// Valid indicates whether the value is a known member of the WatchdogRuleStatusState enum.
+func (e WatchdogRuleStatusState) Valid() bool {
+	switch e {
+	case WatchdogRuleStatusStateElsewhere:
+		return true
+	case WatchdogRuleStatusStateFailing:
+		return true
+	case WatchdogRuleStatusStateGaveUp:
+		return true
+	case WatchdogRuleStatusStateGood:
+		return true
+	case WatchdogRuleStatusStateRepairing:
+		return true
+	case WatchdogRuleStatusStateWaiting:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for WebCategoryName.
 const (
 	WebCategoryNameAds           WebCategoryName = "ads"
@@ -5500,6 +5809,27 @@ func (e ZoneAccess) Valid() bool {
 	}
 }
 
+// Defines values for DownloadAuthorityParamsFormat.
+const (
+	DownloadAuthorityParamsFormatCrt          DownloadAuthorityParamsFormat = "crt"
+	DownloadAuthorityParamsFormatMobileconfig DownloadAuthorityParamsFormat = "mobileconfig"
+	DownloadAuthorityParamsFormatPem          DownloadAuthorityParamsFormat = "pem"
+)
+
+// Valid indicates whether the value is a known member of the DownloadAuthorityParamsFormat enum.
+func (e DownloadAuthorityParamsFormat) Valid() bool {
+	switch e {
+	case DownloadAuthorityParamsFormatCrt:
+		return true
+	case DownloadAuthorityParamsFormatMobileconfig:
+		return true
+	case DownloadAuthorityParamsFormatPem:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for DownloadDecryptionAuthorityParamsFormat.
 const (
 	DownloadDecryptionAuthorityParamsFormatCrt          DownloadDecryptionAuthorityParamsFormat = "crt"
@@ -5683,7 +6013,7 @@ type AcceptedFinding struct {
 	Uuid *Uuid `json:"uuid,omitempty"`
 }
 
-// Acme Account at the authority that issues certificates
+// Acme Account at the authority that issues certificates which name no other
 type Acme struct {
 	// AcceptTerms You accept the terms of the authority, for Let's Encrypt see https://letsencrypt.org/repository/
 	AcceptTerms *bool `json:"acceptTerms,omitempty"`
@@ -6074,7 +6404,8 @@ type AlertEventImportance string
 // a configuration that could not be applied, service is a service that stopped, commit is a new
 // configuration, sign-in is repeated failed sign-ins, storage is a disk that
 // fills up or a mirrored drive that fails, hardware is heat, a fan, a drive, memory or a network card
-// that needs attention, monitor is a monitor that goes down or comes back, schedule is an alert sent by a schedule,
+// that needs attention, monitor is a monitor that goes down or comes back, watchdog is a
+// rule of the watchdog that repairs something, gives up or restarts the firewall, schedule is an alert sent by a schedule,
 // power is a power cut and other news of the UPS, time is a clock without a source or a receiver that fails, mobile is a mobile connection that takes over,
 // threat is a device inside that tries to reach a dangerous address, malware is a file with malware that a device downloads, attack is one that intrusion
 // prevention found in what a device inside sends or could not stop from outside, or a connection
@@ -6382,6 +6713,21 @@ type AuditEntry struct {
 	// Token Name of the API token that was used
 	Token *string `json:"token,omitempty"`
 	User  string  `json:"user"`
+}
+
+// AuthorityStatus An authority of this firewall itself
+type AuthorityStatus struct {
+	Expires time.Time `json:"expires"`
+
+	// Fingerprint SHA-256 fingerprint
+	Fingerprint string `json:"fingerprint"`
+
+	// Issuer Who signed it, if that is another authority
+	Issuer *string `json:"issuer,omitempty"`
+	Name   string  `json:"name"`
+
+	// Subject The name that devices show
+	Subject string `json:"subject"`
 }
 
 // BackupPlace defines model for BackupPlace.
@@ -6982,12 +7328,19 @@ type CentralStatusRole string
 
 // Certificate defines model for Certificate.
 type Certificate struct {
-	// Chain Upload - the certificate and those of its issuers, as PEM text
+	// Authority Who issues it. Empty means the settings under acme, and not for upload, request and self-signed
+	Authority *string `json:"authority,omitempty"`
+
+	// Chain Upload and request - the certificate and those of its issuers, as PEM text
 	Chain *string `json:"chain,omitempty"`
 
-	// Challenge How you prove that the names are yours. For http, the authority connects to port 80 of this
-	// firewall, for tls-alpn to port 443. For dns, the firewall adds a DNS record; a name with *
-	// needs this. upload means that you bring a certificate yourself, and renew it yourself
+	// Challenge Where the certificate comes from. With http, tls-alpn and dns, an ACME authority such as Let's
+	// Encrypt issues it after you proved that the names are yours. For http, it connects to port 80 of
+	// this firewall, for tls-alpn to port 443. For dns, the firewall adds a DNS record; a name with *
+	// needs this. upload means that you bring a certificate yourself, and renew it yourself.
+	// own-authority lets an authority of this firewall sign it. request makes a signing request for
+	// the authority of your company, whose answer you enter as chain. self-signed makes one that
+	// nobody vouches for
 	Challenge CertificateChallenge `json:"challenge"`
 
 	// Description Free text
@@ -6996,14 +7349,23 @@ type Certificate struct {
 	// DnsAccount Dns - account to add the record with
 	DnsAccount *string `json:"dnsAccount,omitempty"`
 
-	// Domains Names in the certificate, such as www.example.com or *.example.com. Upload - leave this empty
+	// Domains Names or IP addresses in the certificate, such as www.example.com or *.example.com. Upload - leave this empty
 	Domains []string `json:"domains"`
 
-	// Key Upload - the private key, as PEM text without a password. Reads return ********
+	// Key Upload - the private key, as PEM text without a password. Request - made by the firewall. Reads return ********
 	Key *string `json:"key,omitempty"`
+
+	// KeyType Kind of key. Empty means ec256, which is fast and works almost everywhere. Old devices, and Windows as a VPN client, need rsa2048
+	KeyType *KeyType `json:"keyType,omitempty"`
 
 	// Name Letters, digits, dash and underscore, starting with a letter
 	Name Name `json:"name"`
+
+	// PreferredChain Http, tls-alpn and dns - name of the root certificate to lead to, if the authority offers several
+	PreferredChain *string `json:"preferredChain,omitempty"`
+
+	// Profile Http, tls-alpn and dns - kind of certificate, if the authority offers several, such as shortlived at Let's Encrypt
+	Profile *string `json:"profile,omitempty"`
 
 	// Uuid What an entry is recognised by, whatever its name is. The firewall gives it out. An entry that
 	// comes back with the same uuid and another name was renamed, and everything that names it follows.
@@ -7014,10 +7376,77 @@ type Certificate struct {
 	Zone *string `json:"zone,omitempty"`
 }
 
-// CertificateChallenge How you prove that the names are yours. For http, the authority connects to port 80 of this
-// firewall, for tls-alpn to port 443. For dns, the firewall adds a DNS record; a name with *
-// needs this. upload means that you bring a certificate yourself, and renew it yourself
+// CertificateChallenge Where the certificate comes from. With http, tls-alpn and dns, an ACME authority such as Let's
+// Encrypt issues it after you proved that the names are yours. For http, it connects to port 80 of
+// this firewall, for tls-alpn to port 443. For dns, the firewall adds a DNS record; a name with *
+// needs this. upload means that you bring a certificate yourself, and renew it yourself.
+// own-authority lets an authority of this firewall sign it. request makes a signing request for
+// the authority of your company, whose answer you enter as chain. self-signed makes one that
+// nobody vouches for
 type CertificateChallenge string
+
+// CertificateAuthority defines model for CertificateAuthority.
+type CertificateAuthority struct {
+	// AcceptTerms Acme - you accept its terms
+	AcceptTerms *bool `json:"acceptTerms,omitempty"`
+
+	// Chain Own - its certificate and those of its issuers, as PEM text. Empty means that the firewall makes one
+	Chain *string `json:"chain,omitempty"`
+
+	// Description Free text
+	Description *string `json:"description,omitempty"`
+
+	// Directory Acme - its address. Empty means Let's Encrypt
+	Directory *string `json:"directory,omitempty"`
+
+	// Email Acme - address for messages about your certificates
+	Email *string `json:"email,omitempty"`
+
+	// ExternalKey Acme - the HMAC key that goes with the key ID. Reads return ********
+	ExternalKey *string `json:"externalKey,omitempty"`
+
+	// ExternalKeyId Acme - key ID that ZeroSSL, Google and some others give you for external account binding
+	ExternalKeyId *string `json:"externalKeyId,omitempty"`
+
+	// Key Own - the private key, as PEM text without a password. Empty means that the firewall makes one. Reads return ********
+	Key *string `json:"key,omitempty"`
+
+	// KeyType Kind of key. Empty means ec256, which is fast and works almost everywhere. Old devices, and Windows as a VPN client, need rsa2048
+	KeyType *KeyType `json:"keyType,omitempty"`
+
+	// Name Letters, digits, dash and underscore, starting with a letter
+	Name Name `json:"name"`
+
+	// Type acme is a service that issues certificates by itself, such as Let's Encrypt or a server in your
+	// company. own means that this firewall signs certificates itself, which devices trust after you
+	// installed the certificate of this authority on them
+	Type CertificateAuthorityType `json:"type"`
+
+	// Uuid What an entry is recognised by, whatever its name is. The firewall gives it out. An entry that
+	// comes back with the same uuid and another name was renamed, and everything that names it follows.
+	// Leave it out for a new entry.
+	Uuid *Uuid `json:"uuid,omitempty"`
+}
+
+// CertificateAuthorityType acme is a service that issues certificates by itself, such as Let's Encrypt or a server in your
+// company. own means that this firewall signs certificates itself, which devices trust after you
+// installed the certificate of this authority on them
+type CertificateAuthorityType string
+
+// CertificateFile defines model for CertificateFile.
+type CertificateFile struct {
+	// File A .pfx or .p12 file, or one with PEM text
+	File     []byte  `json:"file"`
+	Password *string `json:"password,omitempty"`
+}
+
+// CertificateParts defines model for CertificateParts.
+type CertificateParts struct {
+	Chain   string    `json:"chain"`
+	Expires time.Time `json:"expires"`
+	Key     string    `json:"key"`
+	Names   []string  `json:"names"`
+}
 
 // CertificateStatus defines model for CertificateStatus.
 type CertificateStatus struct {
@@ -7043,6 +7472,9 @@ type CertificateStatus struct {
 
 	// Uploaded You brought it yourself, so the firewall cannot renew it
 	Uploaded *bool `json:"uploaded,omitempty"`
+
+	// UsedIn Settings that use it, such as `interfaces vpn certificate`
+	UsedIn *[]string `json:"usedIn,omitempty"`
 }
 
 // CertificateStatusState waiting means that no request was made yet, failed that the last one did not work.
@@ -7232,7 +7664,7 @@ type CompanyAccounts struct {
 
 // Config defines model for Config.
 type Config struct {
-	// Acme Account at the authority that issues certificates
+	// Acme Account at the authority that issues certificates which name no other
 	Acme *Acme `json:"acme,omitempty"`
 
 	// Actions What monitors and schedules can do
@@ -7262,6 +7694,9 @@ type Config struct {
 	// and keys do not
 	Assistant *Assistant `json:"assistant,omitempty"`
 
+	// Authorities More authorities that issue certificates, next to the one under acme
+	Authorities *[]CertificateAuthority `json:"authorities,omitempty"`
+
 	// Backups Places outside the firewall that get a copy of the configuration after each change
 	Backups *[]BackupPlace `json:"backups,omitempty"`
 
@@ -7283,7 +7718,7 @@ type Config struct {
 	// Central Central management. A server gives shared configurations to other firewalls, a client follows a server
 	Central *Central `json:"central,omitempty"`
 
-	// Certificates Certificates the firewall requests and renews
+	// Certificates Certificates for the services of the firewall, and where they come from
 	Certificates *[]Certificate `json:"certificates,omitempty"`
 
 	// Cluster Two firewalls that act as one. Both have this same configuration, and each address of the
@@ -7384,6 +7819,11 @@ type Config struct {
 	// PolicyRoutes Send chosen traffic another way than the routing table says. The first match decides
 	PolicyRoutes *[]PolicyRoute `json:"policyRoutes,omitempty"`
 
+	// Proxy A proxy that devices are set to use, for web pages, FTP and everything that speaks SOCKS.
+	// Connections through it meet the same policies as direct ones, with their web filters, apps,
+	// inspection and users, as if the device had made them itself
+	Proxy *ProxyServer `json:"proxy,omitempty"`
+
 	// PublishedServices Inside servers offered to other zones through the reverse proxy and load balancer
 	PublishedServices *[]PublishedService `json:"publishedServices,omitempty"`
 
@@ -7480,6 +7920,9 @@ type Config struct {
 
 	// Vrfs Separate routing tables. Interfaces in one do not see the routes of others, and may use the same addresses
 	Vrfs *[]Vrf `json:"vrfs,omitempty"`
+
+	// Watchdog Repairs by itself what stopped working
+	Watchdog *Watchdog `json:"watchdog,omitempty"`
 
 	// WebFilters Which websites may be visited. A policy that allows traffic can name one
 	WebFilters *[]WebFilter `json:"webFilters,omitempty"`
@@ -7989,6 +8432,9 @@ type Decoy struct {
 
 // Decryption Checks or opens encrypted (TLS, SSL) connections. The tls setting of each policy chooses which
 type Decryption struct {
+	// Authority Own authority that signs for opened connections, such as one of your company that devices trust already. Empty means one that the firewall makes
+	Authority *string `json:"authority,omitempty"`
+
 	// DecryptAll Also decrypt what is otherwise left alone: services known to refuse it, and sites with an extended validation certificate, as many banks have
 	DecryptAll *bool `json:"decryptAll,omitempty"`
 
@@ -9536,6 +9982,30 @@ type GuestStatus struct {
 	Error *string `json:"error,omitempty"`
 }
 
+// HangStatus defines model for HangStatus.
+type HangStatus struct {
+	// Device Name of the watchdog, such as SP5100 TCO timer
+	Device *string `json:"device,omitempty"`
+
+	// Hardware False for a watchdog in software, which cannot help when Linux itself stops
+	Hardware *bool `json:"hardware,omitempty"`
+
+	// LastReason What was wrong before that start
+	LastReason *string `json:"lastReason,omitempty"`
+
+	// LastRestart When the firewall last started again after it hung or lost power
+	LastRestart *time.Time `json:"lastRestart,omitempty"`
+
+	// Message Why it is paused or does not work
+	Message *string `json:"message,omitempty"`
+
+	// State Paused after several restarts in a short time, or while an update proves itself
+	State HangStatusState `json:"state"`
+}
+
+// HangStatusState Paused after several restarts in a short time, or while an update proves itself
+type HangStatusState string
+
 // Hardware defines model for Hardware.
 type Hardware struct {
 	Drives      []HardwareDrive      `json:"drives"`
@@ -10305,6 +10775,9 @@ type IpsecSettings struct {
 	// AddressPoolIpv6 IPv6 network that users get a second address from, a /64 such as fd00:9::/64
 	AddressPoolIpv6 *string `json:"addressPoolIpv6,omitempty"`
 
+	// Certificate Certificate that users see. It must have the server name. Empty means one that the firewall makes, which devices only trust after they got the certificate of its authority
+	Certificate *string `json:"certificate,omitempty"`
+
 	// ClientDns DNS servers for users. Empty means they keep their own
 	ClientDns *[]string `json:"clientDns,omitempty"`
 
@@ -10406,6 +10879,9 @@ type IsisInterface struct {
 	// Leave it out for a new entry.
 	Uuid *Uuid `json:"uuid,omitempty"`
 }
+
+// KeyType Kind of key. Empty means ec256, which is fast and works almost everywhere. Old devices, and Windows as a VPN client, need rsa2048
+type KeyType string
 
 // KnownNetwork defines model for KnownNetwork.
 type KnownNetwork struct {
@@ -10647,6 +11123,18 @@ type MachineMeasurements struct {
 	// Temperature Degrees Celsius of the processor
 	Temperature Values `json:"temperature"`
 }
+
+// MadeCertificate A certificate that the firewall made for a service, because none was chosen
+type MadeCertificate struct {
+	Expires time.Time `json:"expires"`
+
+	// Name The main name in it
+	Name string             `json:"name"`
+	Use  MadeCertificateUse `json:"use"`
+}
+
+// MadeCertificateUse defines model for MadeCertificate.Use.
+type MadeCertificateUse string
 
 // ManagedFirewall defines model for ManagedFirewall.
 type ManagedFirewall struct {
@@ -11235,6 +11723,9 @@ type Policy struct {
 	// Bandwidth Speed limit and priority for the connections that match. The first matching policy that has one decides. With the action continue it counts for whatever policy below allows them
 	Bandwidth *string `json:"bandwidth,omitempty"`
 
+	// BandwidthFor Whose speed the bandwidth is. Sender: download is towards the side that opens the connection. Receiver: download is towards the side it goes to, and with share each, every address there has the speed for itself. Empty means sender
+	BandwidthFor *PolicyBandwidthFor `json:"bandwidthFor,omitempty"`
+
 	// CompanyAccounts Only let people sign in to Google, Microsoft, ChatGPT, Claude and Slack with the accounts under company-accounts. Devices have to trust the certificate of this firewall
 	CompanyAccounts *bool `json:"companyAccounts,omitempty"`
 
@@ -11332,6 +11823,9 @@ type PolicyAction string
 
 // PolicyAi What happens to requests that programs send to known AI services. With gateway, they go through the AI gateway, with the key of the program. With gateway-only, all other AI services and websites are refused as well. Devices have to trust the certificate of this firewall. Empty means nothing special
 type PolicyAi string
+
+// PolicyBandwidthFor Whose speed the bandwidth is. Sender: download is towards the side that opens the connection. Receiver: download is towards the side it goes to, and with share each, every address there has the speed for itself. Empty means sender
+type PolicyBandwidthFor string
 
 // PolicyGuard Limits for each sender, against floods and scans. With the action continue they also hold where no
 // policy allows the traffic. Senders on the internet count by their /64 network with IPv6
@@ -11692,6 +12186,94 @@ type ProviderRule struct {
 	PsidOffset *int `json:"psidOffset,omitempty"`
 }
 
+// ProxyClient defines model for ProxyClient.
+type ProxyClient struct {
+	Address string    `json:"address"`
+	Open    int       `json:"open"`
+	Seen    time.Time `json:"seen"`
+	Total   int64     `json:"total"`
+
+	// User Who signed in there
+	User *string `json:"user,omitempty"`
+}
+
+// ProxyProtocol defines model for ProxyProtocol.
+type ProxyProtocol string
+
+// ProxyProtocolStatus defines model for ProxyProtocolStatus.
+type ProxyProtocolStatus struct {
+	// Open Connections from devices now
+	Open     int           `json:"open"`
+	Port     int           `json:"port"`
+	Protocol ProxyProtocol `json:"protocol"`
+
+	// Total Connections since the proxy started
+	Total int64 `json:"total"`
+}
+
+// ProxyServer A proxy that devices are set to use, for web pages, FTP and everything that speaks SOCKS.
+// Connections through it meet the same policies as direct ones, with their web filters, apps,
+// inspection and users, as if the device had made them itself
+type ProxyServer struct {
+	// Announce Tell devices where the proxy is, with a script at /proxy.pac and with DHCP. Only devices that look for a proxy by themselves follow it
+	Announce *bool `json:"announce,omitempty"`
+
+	// BlockFiles Endings of files that the proxy does not fetch, such as exe. Works for FTP and for web pages without encryption
+	BlockFiles *[]string `json:"blockFiles,omitempty"`
+
+	// BlockSites Sites that the proxy refuses to everybody. example.com includes every name below it, example.com/games only that part, and */ads/ a part of all sites. Parts only work without encryption
+	BlockSites *[]string `json:"blockSites,omitempty"`
+
+	// Enabled Run the proxy
+	Enabled *bool `json:"enabled,omitempty"`
+
+	// From Zones whose devices may use the proxy. Never one where the internet comes in
+	From *[]string `json:"from,omitempty"`
+
+	// FtpPort Port for FTP programs. Empty means 2121
+	FtpPort *int `json:"ftpPort,omitempty"`
+
+	// FtpReadOnly Let people only read files with FTP
+	FtpReadOnly *bool `json:"ftpReadOnly,omitempty"`
+
+	// HttpPort Port for web browsers and programs. Empty means 3128
+	HttpPort *int `json:"httpPort,omitempty"`
+
+	// Protocols What the proxy answers to. Http is for web pages, also encrypted ones. Empty means all three
+	Protocols *[]ProxyProtocol `json:"protocols,omitempty"`
+
+	// SignIn Ask for a name and password. Policies for users then know who uses the device
+	SignIn *bool `json:"signIn,omitempty"`
+
+	// SocksPort Port for SOCKS, version 4 and 5. Empty means 1080
+	SocksPort *int `json:"socksPort,omitempty"`
+
+	// Sources Address objects that may use the proxy. Empty means every device in those zones
+	Sources *[]string `json:"sources,omitempty"`
+
+	// Tag Tag for connections through the proxy, so that policies can tell them from direct ones
+	Tag *string `json:"tag,omitempty"`
+}
+
+// ProxyServerStatus defines model for ProxyServerStatus.
+type ProxyServerStatus struct {
+	// Active The configuration asks for the proxy
+	Active bool `json:"active"`
+
+	// Clients Devices that used the proxy in the last hour, the latest first
+	Clients []ProxyClient `json:"clients"`
+
+	// Failed Servers that a policy refused or that did not answer
+	Failed    int64                 `json:"failed"`
+	Protocols []ProxyProtocolStatus `json:"protocols"`
+
+	// Refused Requests that the settings of the proxy refused
+	Refused int64 `json:"refused"`
+
+	// Running The proxy answers
+	Running bool `json:"running"`
+}
+
 // PublishRequest Offer the web page of the app through the reverse proxy of the firewall. That adds a server pool, a policy for each zone and, for zones inside, an address and a name in DNS
 type PublishRequest struct {
 	// Certificate Certificate to show. Empty means http, without encryption
@@ -11951,6 +12533,9 @@ type Question struct {
 // Radius A server that access points and switches ask who may join the network. People join with
 // their own name and password instead of one that everybody knows, and get their own VLAN
 type Radius struct {
+	// Certificate Certificate that devices see before they send a password. Empty means one that the firewall makes
+	Certificate *string `json:"certificate,omitempty"`
+
 	// Enabled Run the RADIUS server
 	Enabled *bool `json:"enabled,omitempty"`
 
@@ -14569,6 +15154,152 @@ type Vrf struct {
 	Uuid *Uuid `json:"uuid,omitempty"`
 }
 
+// Watchdog Repairs by itself what stopped working
+type Watchdog struct {
+	// HangSeconds How long it may hang before it restarts. Empty means 60
+	HangSeconds *int `json:"hangSeconds,omitempty"`
+
+	// RestartOnHang Restart the firewall when it hangs, with the watchdog in its hardware if there is one
+	RestartOnHang *bool `json:"restartOnHang,omitempty"`
+
+	// RestartsPerDay How often rules may restart the whole firewall within 24 hours. Empty means 2
+	RestartsPerDay *int `json:"restartsPerDay,omitempty"`
+
+	// Rules What to look at, and what to do when it stops working
+	Rules *[]WatchdogRule `json:"rules,omitempty"`
+}
+
+// WatchdogRule defines model for WatchdogRule.
+type WatchdogRule struct {
+	// Action What to do. Restart-interface takes it down and up again, and dials again where it dials. Run-actions runs actions of the list action
+	Action WatchdogRuleAction `json:"action"`
+
+	// AtLast What to do when no attempt helped. Empty means nothing
+	AtLast *WatchdogRuleAtLast `json:"atLast,omitempty"`
+
+	// Attempts How often to try before giving up. Empty means 3
+	Attempts *int `json:"attempts,omitempty"`
+
+	// Check What to look at. Ping, tcp, http and dns test a target. Monitor follows one of the monitors.
+	// Container fails when a container does not run, or does not answer on its port. Module is the same for an
+	// optional feature of the firewall
+	Check WatchdogRuleCheck `json:"check"`
+
+	// Container Container to look at
+	Container *string `json:"container,omitempty"`
+
+	// Description Free text
+	Description *string `json:"description,omitempty"`
+
+	// Disabled Do not use this rule
+	Disabled *bool `json:"disabled,omitempty"`
+
+	// During Time ranges in which the rule may repair, such as a maintenance window. Outside those it still looks, and waits with the repair. Empty means always
+	During *[]string `json:"during,omitempty"`
+
+	// Failures Tests in a row that must fail before something is done. Empty means 3
+	Failures *int `json:"failures,omitempty"`
+
+	// Interface Send the test out of this interface. Empty follows the routes
+	Interface *string `json:"interface,omitempty"`
+
+	// IntervalSeconds Time between tests in seconds. Empty means 10
+	IntervalSeconds *int `json:"intervalSeconds,omitempty"`
+
+	// Module Feature to look at. Platform is Kubernetes, which the others and all containers run on
+	Module *WatchdogRuleModule `json:"module,omitempty"`
+
+	// Monitor Monitor to follow
+	Monitor *string `json:"monitor,omitempty"`
+
+	// Name Letters, digits, dash and underscore, starting with a letter
+	Name Name `json:"name"`
+
+	// Path For a container with a port: ask for this page, such as /. An answer below 500 is good. Without it, a connection is enough, which a program that hangs may still accept
+	Path *string `json:"path,omitempty"`
+
+	// Port Port for tcp, or the port on which a container has to answer
+	Port *int `json:"port,omitempty"`
+
+	// RestartContainer Container to restart. Empty means the one that the rule looks at
+	RestartContainer *string `json:"restartContainer,omitempty"`
+
+	// RestartInterface Interface to restart
+	RestartInterface *string `json:"restartInterface,omitempty"`
+
+	// RestartModule Feature to restart. Empty means the one that the rule looks at
+	RestartModule *WatchdogRuleRestartModule `json:"restartModule,omitempty"`
+
+	// Run Actions to run
+	Run *[]string `json:"run,omitempty"`
+
+	// Target Host to reach for ping and tcp, URL for http, or name to look up for dns
+	Target *string `json:"target,omitempty"`
+
+	// Uuid What an entry is recognised by, whatever its name is. The firewall gives it out. An entry that
+	// comes back with the same uuid and another name was renamed, and everything that names it follows.
+	// Leave it out for a new entry.
+	Uuid *Uuid `json:"uuid,omitempty"`
+
+	// WaitSeconds Time for a repair to help before the next attempt. It doubles with each one, up to an hour. Empty means 60
+	WaitSeconds *int `json:"waitSeconds,omitempty"`
+}
+
+// WatchdogRuleAction What to do. Restart-interface takes it down and up again, and dials again where it dials. Run-actions runs actions of the list action
+type WatchdogRuleAction string
+
+// WatchdogRuleAtLast What to do when no attempt helped. Empty means nothing
+type WatchdogRuleAtLast string
+
+// WatchdogRuleCheck What to look at. Ping, tcp, http and dns test a target. Monitor follows one of the monitors.
+// Container fails when a container does not run, or does not answer on its port. Module is the same for an
+// optional feature of the firewall
+type WatchdogRuleCheck string
+
+// WatchdogRuleModule Feature to look at. Platform is Kubernetes, which the others and all containers run on
+type WatchdogRuleModule string
+
+// WatchdogRuleRestartModule Feature to restart. Empty means the one that the rule looks at
+type WatchdogRuleRestartModule string
+
+// WatchdogRuleStatus defines model for WatchdogRuleStatus.
+type WatchdogRuleStatus struct {
+	// Attempts Attempts since it last worked for ten minutes
+	Attempts int `json:"attempts"`
+
+	// Error Why the last test failed
+	Error *string `json:"error,omitempty"`
+
+	// LastAction What it did last
+	LastAction   *string    `json:"lastAction,omitempty"`
+	LastActionAt *time.Time `json:"lastActionAt,omitempty"`
+
+	// LastActionError Why that did not work
+	LastActionError *string `json:"lastActionError,omitempty"`
+	Name            string  `json:"name"`
+
+	// Next When the next attempt is due, or when the next time range for it begins
+	Next *time.Time `json:"next,omitempty"`
+
+	// Since When the state last changed
+	Since *time.Time `json:"since,omitempty"`
+
+	// State Waiting until the first result, failing until it counts or while its time ranges do not let it repair, repairing while it tries, gave-up after the last attempt until it works again. Elsewhere means that the other member of a cluster looks
+	State WatchdogRuleStatusState `json:"state"`
+}
+
+// WatchdogRuleStatusState Waiting until the first result, failing until it counts or while its time ranges do not let it repair, repairing while it tries, gave-up after the last attempt until it works again. Elsewhere means that the other member of a cluster looks
+type WatchdogRuleStatusState string
+
+// WatchdogStatus defines model for WatchdogStatus.
+type WatchdogStatus struct {
+	Hang HangStatus `json:"hang"`
+
+	// Restarts How often rules restarted the firewall in the last 24 hours
+	Restarts int                  `json:"restarts"`
+	Rules    []WatchdogRuleStatus `json:"rules"`
+}
+
 // WebCategories defines model for WebCategories.
 type WebCategories struct {
 	Categories []WebCategory `json:"categories"`
@@ -15082,6 +15813,9 @@ type GetAuditParams struct {
 	Search *string `form:"search,omitempty" json:"search,omitempty"`
 }
 
+// DownloadAuthorityParamsFormat defines parameters for DownloadAuthority.
+type DownloadAuthorityParamsFormat string
+
 // ApplyAdviceJSONBody defines body for ApplyAdvice for application/json ContentType.
 type ApplyAdviceJSONBody struct {
 	// Finding Finding of the security check, such as unused/old-camera
@@ -15439,6 +16173,9 @@ type InviteFirewallJSONRequestBody = CentralInvitation
 // JoinCentralJSONRequestBody defines body for JoinCentral for application/json ContentType.
 type JoinCentralJSONRequestBody = CentralJoin
 
+// ReadCertificateFileJSONRequestBody defines body for ReadCertificateFile for application/json ContentType.
+type ReadCertificateFileJSONRequestBody = CertificateFile
+
 // CreateClusterJSONRequestBody defines body for CreateCluster for application/json ContentType.
 type CreateClusterJSONRequestBody = ClusterCreate
 
@@ -15750,6 +16487,16 @@ type ClientInterface interface {
 	// Corresponds with GET /audit (the `GetAudit` operationId).
 	GetAudit(ctx context.Context, params *GetAuditParams, reqEditors ...RequestEditorFn) (*http.Response, error)
 
+	// GetAuthorities Own authorities in the draft
+	//
+	// Corresponds with GET /authorities (the `GetAuthorities` operationId).
+	GetAuthorities(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// DownloadAuthority The certificate of an own authority, as a file for a device that has to trust it
+	//
+	// Corresponds with GET /authorities/{name}/{format} (the `DownloadAuthority` operationId).
+	DownloadAuthority(ctx context.Context, name string, format DownloadAuthorityParamsFormat, reqEditors ...RequestEditorFn) (*http.Response, error)
+
 	// InviteFirewallWithBody Make a code with which a firewall joins this server
 	//
 	// The code works once, for 24 hours. The firewall is added when it joins, without a commit.
@@ -15804,6 +16551,29 @@ type ClientInterface interface {
 	// Corresponds with GET /certificates (the `GetCertificates` operationId).
 	GetCertificates(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error)
 
+	// GetMadeCertificates Certificates that the firewall made for its own services, because none was chosen
+	//
+	// Corresponds with GET /certificates/made (the `GetMadeCertificates` operationId).
+	GetMadeCertificates(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// ReadCertificateFileWithBody Read a certificate and its key from a file
+	//
+	// For files with a password, as Windows makes them. Nothing is stored.
+	//
+	// Takes any type of body and a specified content type.
+	//
+	// Corresponds with POST /certificates/read (the `ReadCertificateFile` operationId).
+	ReadCertificateFileWithBody(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// ReadCertificateFile Read a certificate and its key from a file
+	//
+	// For files with a password, as Windows makes them. Nothing is stored.
+	//
+	// Takes a body of the `application/json` content type.
+	//
+	// Corresponds with POST /certificates/read (the `ReadCertificateFile` operationId).
+	ReadCertificateFile(ctx context.Context, body ReadCertificateFileJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+
 	// RenewCertificate Request a certificate again now
 	//
 	// Certificates renew by themselves. Use this after solving what made a request fail.
@@ -15811,6 +16581,21 @@ type ClientInterface interface {
 	//
 	// Corresponds with POST /certificates/{name}/renew (the `RenewCertificate` operationId).
 	RenewCertificate(ctx context.Context, name string, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// GetSigningRequest Signing request for the authority of your company
+	//
+	// For a certificate in the draft with the challenge request. Enter the answer as its chain.
+	//
+	// Corresponds with GET /certificates/{name}/request (the `GetSigningRequest` operationId).
+	GetSigningRequest(ctx context.Context, name string, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// RevokeCertificate Tell the ACME authority that a certificate must not be trusted any more
+	//
+	// For when somebody else may have its private key. The firewall then requests a new one with a new
+	// key. This cannot be undone.
+	//
+	// Corresponds with POST /certificates/{name}/revoke (the `RevokeCertificate` operationId).
+	RevokeCertificate(ctx context.Context, name string, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// CreateClusterWithBody Make this firewall the first member of a cluster
 	//
@@ -16915,6 +17700,11 @@ type ClientInterface interface {
 	// Corresponds with GET /status/policies (the `GetPolicyStatus` operationId).
 	GetPolicyStatus(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error)
 
+	// GetProxyStatus Who uses the proxy for web, FTP and SOCKS
+	//
+	// Corresponds with GET /status/proxy (the `GetProxyStatus` operationId).
+	GetProxyStatus(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error)
+
 	// GetPublishedStatus Health and traffic of the published services in force
 	//
 	// Corresponds with GET /status/published (the `GetPublishedStatus` operationId).
@@ -17048,6 +17838,11 @@ type ClientInterface interface {
 	//
 	// Corresponds with GET /status/vpn (the `GetVpnStatus` operationId).
 	GetVpnStatus(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// GetWatchdogStatus What the watchdog sees and what it did
+	//
+	// Corresponds with GET /status/watchdog (the `GetWatchdogStatus` operationId).
+	GetWatchdogStatus(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// GetWebFirewallStatus What the web application firewall inspected and stopped
 	//
@@ -17711,6 +18506,36 @@ func (c *Client) GetAudit(ctx context.Context, params *GetAuditParams, reqEditor
 	return c.Client.Do(req)
 }
 
+// GetAuthorities Own authorities in the draft
+//
+// Corresponds with GET /authorities (the `GetAuthorities` operationId).
+func (c *Client) GetAuthorities(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewGetAuthoritiesRequest(c.Server)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// DownloadAuthority The certificate of an own authority, as a file for a device that has to trust it
+//
+// Corresponds with GET /authorities/{name}/{format} (the `DownloadAuthority` operationId).
+func (c *Client) DownloadAuthority(ctx context.Context, name string, format DownloadAuthorityParamsFormat, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewDownloadAuthorityRequest(c.Server, name, format)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
 // InviteFirewallWithBody Make a code with which a firewall joins this server
 //
 // The code works once, for 24 hours. The firewall is added when it joins, without a commit.
@@ -17835,6 +18660,59 @@ func (c *Client) GetCertificates(ctx context.Context, reqEditors ...RequestEdito
 	return c.Client.Do(req)
 }
 
+// GetMadeCertificates Certificates that the firewall made for its own services, because none was chosen
+//
+// Corresponds with GET /certificates/made (the `GetMadeCertificates` operationId).
+func (c *Client) GetMadeCertificates(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewGetMadeCertificatesRequest(c.Server)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// ReadCertificateFileWithBody Read a certificate and its key from a file
+//
+// For files with a password, as Windows makes them. Nothing is stored.
+//
+// Takes any type of body and a specified content type.
+//
+// Corresponds with POST /certificates/read (the `ReadCertificateFile` operationId).
+func (c *Client) ReadCertificateFileWithBody(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewReadCertificateFileRequestWithBody(c.Server, contentType, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// ReadCertificateFile Read a certificate and its key from a file
+//
+// For files with a password, as Windows makes them. Nothing is stored.
+//
+// Takes a body of the `application/json` content type.
+//
+// Corresponds with POST /certificates/read (the `ReadCertificateFile` operationId).
+func (c *Client) ReadCertificateFile(ctx context.Context, body ReadCertificateFileJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewReadCertificateFileRequest(c.Server, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
 // RenewCertificate Request a certificate again now
 //
 // Certificates renew by themselves. Use this after solving what made a request fail.
@@ -17843,6 +18721,41 @@ func (c *Client) GetCertificates(ctx context.Context, reqEditors ...RequestEdito
 // Corresponds with POST /certificates/{name}/renew (the `RenewCertificate` operationId).
 func (c *Client) RenewCertificate(ctx context.Context, name string, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	req, err := NewRenewCertificateRequest(c.Server, name)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// GetSigningRequest Signing request for the authority of your company
+//
+// For a certificate in the draft with the challenge request. Enter the answer as its chain.
+//
+// Corresponds with GET /certificates/{name}/request (the `GetSigningRequest` operationId).
+func (c *Client) GetSigningRequest(ctx context.Context, name string, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewGetSigningRequestRequest(c.Server, name)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// RevokeCertificate Tell the ACME authority that a certificate must not be trusted any more
+//
+// For when somebody else may have its private key. The firewall then requests a new one with a new
+// key. This cannot be undone.
+//
+// Corresponds with POST /certificates/{name}/revoke (the `RevokeCertificate` operationId).
+func (c *Client) RevokeCertificate(ctx context.Context, name string, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewRevokeCertificateRequest(c.Server, name)
 	if err != nil {
 		return nil, err
 	}
@@ -20536,6 +21449,21 @@ func (c *Client) GetPolicyStatus(ctx context.Context, reqEditors ...RequestEdito
 	return c.Client.Do(req)
 }
 
+// GetProxyStatus Who uses the proxy for web, FTP and SOCKS
+//
+// Corresponds with GET /status/proxy (the `GetProxyStatus` operationId).
+func (c *Client) GetProxyStatus(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewGetProxyStatusRequest(c.Server)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
 // GetPublishedStatus Health and traffic of the published services in force
 //
 // Corresponds with GET /status/published (the `GetPublishedStatus` operationId).
@@ -20880,6 +21808,21 @@ func (c *Client) EndVisitor(ctx context.Context, user string, reqEditors ...Requ
 // Corresponds with GET /status/vpn (the `GetVpnStatus` operationId).
 func (c *Client) GetVpnStatus(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	req, err := NewGetVpnStatusRequest(c.Server)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// GetWatchdogStatus What the watchdog sees and what it did
+//
+// Corresponds with GET /status/watchdog (the `GetWatchdogStatus` operationId).
+func (c *Client) GetWatchdogStatus(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewGetWatchdogStatusRequest(c.Server)
 	if err != nil {
 		return nil, err
 	}
@@ -22277,6 +23220,74 @@ func NewGetAuditRequest(server string, params *GetAuditParams) (*http.Request, e
 	return req, nil
 }
 
+// NewGetAuthoritiesRequest constructs an http.Request for the GetAuthorities method
+func NewGetAuthoritiesRequest(server string) (*http.Request, error) {
+	var err error
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/authorities"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewDownloadAuthorityRequest constructs an http.Request for the DownloadAuthority method
+func NewDownloadAuthorityRequest(server string, name string, format DownloadAuthorityParamsFormat) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "name", name, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	var pathParam1 string
+
+	pathParam1, err = runtime.StyleParamWithOptions("simple", false, "format", format, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/authorities/" + pathParam0 + "/" + pathParam1
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
 // NewInviteFirewallRequest calls the generic InviteFirewall builder with application/json body
 func NewInviteFirewallRequest(server string, body InviteFirewallJSONRequestBody) (*http.Request, error) {
 	var bodyReader io.Reader
@@ -22438,6 +23449,73 @@ func NewGetCertificatesRequest(server string) (*http.Request, error) {
 	return req, nil
 }
 
+// NewGetMadeCertificatesRequest constructs an http.Request for the GetMadeCertificates method
+func NewGetMadeCertificatesRequest(server string) (*http.Request, error) {
+	var err error
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/certificates/made"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewReadCertificateFileRequest calls the generic ReadCertificateFile builder with application/json body
+func NewReadCertificateFileRequest(server string, body ReadCertificateFileJSONRequestBody) (*http.Request, error) {
+	var bodyReader io.Reader
+	buf, err := runtime.JSONMarshal(body)
+	if err != nil {
+		return nil, err
+	}
+	bodyReader = bytes.NewReader(buf)
+	return NewReadCertificateFileRequestWithBody(server, "application/json", bodyReader)
+}
+
+// NewReadCertificateFileRequestWithBody constructs an http.Request for the ReadCertificateFile method, with any body, and a specified content type
+func NewReadCertificateFileRequestWithBody(server string, contentType string, body io.Reader) (*http.Request, error) {
+	var err error
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/certificates/read"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPost, queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
+
+	return req, nil
+}
+
 // NewRenewCertificateRequest constructs an http.Request for the RenewCertificate method
 func NewRenewCertificateRequest(server string, name string) (*http.Request, error) {
 	var err error
@@ -22455,6 +23533,74 @@ func NewRenewCertificateRequest(server string, name string) (*http.Request, erro
 	}
 
 	operationPath := "/certificates/" + pathParam0 + "/renew"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPost, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewGetSigningRequestRequest constructs an http.Request for the GetSigningRequest method
+func NewGetSigningRequestRequest(server string, name string) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "name", name, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/certificates/" + pathParam0 + "/request"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewRevokeCertificateRequest constructs an http.Request for the RevokeCertificate method
+func NewRevokeCertificateRequest(server string, name string) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "name", name, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/certificates/" + pathParam0 + "/revoke"
 	if operationPath[0] == '/' {
 		operationPath = "." + operationPath
 	}
@@ -27291,6 +28437,33 @@ func NewGetPolicyStatusRequest(server string) (*http.Request, error) {
 	return req, nil
 }
 
+// NewGetProxyStatusRequest constructs an http.Request for the GetProxyStatus method
+func NewGetProxyStatusRequest(server string) (*http.Request, error) {
+	var err error
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/status/proxy"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
 // NewGetPublishedStatusRequest constructs an http.Request for the GetPublishedStatus method
 func NewGetPublishedStatusRequest(server string) (*http.Request, error) {
 	var err error
@@ -27961,6 +29134,33 @@ func NewGetVpnStatusRequest(server string) (*http.Request, error) {
 	}
 
 	operationPath := "/status/vpn"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewGetWatchdogStatusRequest constructs an http.Request for the GetWatchdogStatus method
+func NewGetWatchdogStatusRequest(server string) (*http.Request, error) {
+	var err error
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/status/watchdog"
 	if operationPath[0] == '/' {
 		operationPath = "." + operationPath
 	}
@@ -29504,6 +30704,20 @@ type ClientWithResponsesInterface interface {
 	// Corresponds with GET /audit (the `GetAudit` operationId).
 	GetAuditWithResponse(ctx context.Context, params *GetAuditParams, reqEditors ...RequestEditorFn) (*GetAuditResponse, error)
 
+	// GetAuthoritiesWithResponse Own authorities in the draft
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with GET /authorities (the `GetAuthorities` operationId).
+	GetAuthoritiesWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*GetAuthoritiesResponse, error)
+
+	// DownloadAuthorityWithResponse The certificate of an own authority, as a file for a device that has to trust it
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with GET /authorities/{name}/{format} (the `DownloadAuthority` operationId).
+	DownloadAuthorityWithResponse(ctx context.Context, name string, format DownloadAuthorityParamsFormat, reqEditors ...RequestEditorFn) (*DownloadAuthorityResponse, error)
+
 	// InviteFirewallWithBodyWithResponse Make a code with which a firewall joins this server
 	//
 	// The code works once, for 24 hours. The firewall is added when it joins, without a commit.
@@ -29564,6 +30778,31 @@ type ClientWithResponsesInterface interface {
 	// Corresponds with GET /certificates (the `GetCertificates` operationId).
 	GetCertificatesWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*GetCertificatesResponse, error)
 
+	// GetMadeCertificatesWithResponse Certificates that the firewall made for its own services, because none was chosen
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with GET /certificates/made (the `GetMadeCertificates` operationId).
+	GetMadeCertificatesWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*GetMadeCertificatesResponse, error)
+
+	// ReadCertificateFileWithBodyWithResponse Read a certificate and its key from a file
+	//
+	// For files with a password, as Windows makes them. Nothing is stored.
+	//
+	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /certificates/read (the `ReadCertificateFile` operationId).
+	ReadCertificateFileWithBodyWithResponse(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*ReadCertificateFileResponse, error)
+
+	// ReadCertificateFileWithResponse Read a certificate and its key from a file
+	//
+	// For files with a password, as Windows makes them. Nothing is stored.
+	//
+	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /certificates/read (the `ReadCertificateFile` operationId).
+	ReadCertificateFileWithResponse(ctx context.Context, body ReadCertificateFileJSONRequestBody, reqEditors ...RequestEditorFn) (*ReadCertificateFileResponse, error)
+
 	// RenewCertificateWithResponse Request a certificate again now
 	//
 	// Certificates renew by themselves. Use this after solving what made a request fail.
@@ -29573,6 +30812,25 @@ type ClientWithResponsesInterface interface {
 	//
 	// Corresponds with POST /certificates/{name}/renew (the `RenewCertificate` operationId).
 	RenewCertificateWithResponse(ctx context.Context, name string, reqEditors ...RequestEditorFn) (*RenewCertificateResponse, error)
+
+	// GetSigningRequestWithResponse Signing request for the authority of your company
+	//
+	// For a certificate in the draft with the challenge request. Enter the answer as its chain.
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with GET /certificates/{name}/request (the `GetSigningRequest` operationId).
+	GetSigningRequestWithResponse(ctx context.Context, name string, reqEditors ...RequestEditorFn) (*GetSigningRequestResponse, error)
+
+	// RevokeCertificateWithResponse Tell the ACME authority that a certificate must not be trusted any more
+	//
+	// For when somebody else may have its private key. The firewall then requests a new one with a new
+	// key. This cannot be undone.
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /certificates/{name}/revoke (the `RevokeCertificate` operationId).
+	RevokeCertificateWithResponse(ctx context.Context, name string, reqEditors ...RequestEditorFn) (*RevokeCertificateResponse, error)
 
 	// CreateClusterWithBodyWithResponse Make this firewall the first member of a cluster
 	//
@@ -30877,6 +32135,13 @@ type ClientWithResponsesInterface interface {
 	// Corresponds with GET /status/policies (the `GetPolicyStatus` operationId).
 	GetPolicyStatusWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*GetPolicyStatusResponse, error)
 
+	// GetProxyStatusWithResponse Who uses the proxy for web, FTP and SOCKS
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with GET /status/proxy (the `GetProxyStatus` operationId).
+	GetProxyStatusWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*GetProxyStatusResponse, error)
+
 	// GetPublishedStatusWithResponse Health and traffic of the published services in force
 	//
 	// Returns a wrapper object for the known response body format(s).
@@ -31050,6 +32315,13 @@ type ClientWithResponsesInterface interface {
 	//
 	// Corresponds with GET /status/vpn (the `GetVpnStatus` operationId).
 	GetVpnStatusWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*GetVpnStatusResponse, error)
+
+	// GetWatchdogStatusWithResponse What the watchdog sees and what it did
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with GET /status/watchdog (the `GetWatchdogStatus` operationId).
+	GetWatchdogStatusWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*GetWatchdogStatusResponse, error)
 
 	// GetWebFirewallStatusWithResponse What the web application firewall inspected and stopped
 	//
@@ -31995,6 +33267,102 @@ func (r GetAuditResponse) ContentType() string {
 	return ""
 }
 
+type GetAuthoritiesResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *[]AuthorityStatus
+	// JSONDefault the response for an HTTP default `application/json` response
+	JSONDefault *Error
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r GetAuthoritiesResponse) GetJSON200() *[]AuthorityStatus {
+	return r.JSON200
+}
+
+// GetJSONDefault returns the response for an HTTP default `application/json` response
+func (r GetAuthoritiesResponse) GetJSONDefault() *Error {
+	return r.JSONDefault
+}
+
+// GetBody returns the raw response body bytes
+func (r GetAuthoritiesResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r GetAuthoritiesResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r GetAuthoritiesResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r GetAuthoritiesResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+// DownloadAuthorityResponse200Headers the declared response headers of an HTTP 200 response for DownloadAuthority
+type DownloadAuthorityResponse200Headers struct {
+	ContentDisposition *string
+}
+
+type DownloadAuthorityResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSONDefault the response for an HTTP default `application/json` response
+	JSONDefault *Error
+	// Headers200 the parsed response headers for an HTTP 200 response
+	Headers200 *DownloadAuthorityResponse200Headers
+}
+
+// GetJSONDefault returns the response for an HTTP default `application/json` response
+func (r DownloadAuthorityResponse) GetJSONDefault() *Error {
+	return r.JSONDefault
+}
+
+// GetBody returns the raw response body bytes
+func (r DownloadAuthorityResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r DownloadAuthorityResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r DownloadAuthorityResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r DownloadAuthorityResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
 type InviteFirewallResponse struct {
 	Body         []byte
 	HTTPResponse *http.Response
@@ -32221,6 +33589,102 @@ func (r GetCertificatesResponse) ContentType() string {
 	return ""
 }
 
+type GetMadeCertificatesResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *[]MadeCertificate
+	// JSONDefault the response for an HTTP default `application/json` response
+	JSONDefault *Error
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r GetMadeCertificatesResponse) GetJSON200() *[]MadeCertificate {
+	return r.JSON200
+}
+
+// GetJSONDefault returns the response for an HTTP default `application/json` response
+func (r GetMadeCertificatesResponse) GetJSONDefault() *Error {
+	return r.JSONDefault
+}
+
+// GetBody returns the raw response body bytes
+func (r GetMadeCertificatesResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r GetMadeCertificatesResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r GetMadeCertificatesResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r GetMadeCertificatesResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type ReadCertificateFileResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *CertificateParts
+	// JSONDefault the response for an HTTP default `application/json` response
+	JSONDefault *Error
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r ReadCertificateFileResponse) GetJSON200() *CertificateParts {
+	return r.JSON200
+}
+
+// GetJSONDefault returns the response for an HTTP default `application/json` response
+func (r ReadCertificateFileResponse) GetJSONDefault() *Error {
+	return r.JSONDefault
+}
+
+// GetBody returns the raw response body bytes
+func (r ReadCertificateFileResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r ReadCertificateFileResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r ReadCertificateFileResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r ReadCertificateFileResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
 type RenewCertificateResponse struct {
 	Body         []byte
 	HTTPResponse *http.Response
@@ -32263,6 +33727,102 @@ func (r RenewCertificateResponse) StatusCode() int {
 
 // ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
 func (r RenewCertificateResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+// GetSigningRequestResponse200Headers the declared response headers of an HTTP 200 response for GetSigningRequest
+type GetSigningRequestResponse200Headers struct {
+	ContentDisposition *string
+}
+
+type GetSigningRequestResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSONDefault the response for an HTTP default `application/json` response
+	JSONDefault *Error
+	// Headers200 the parsed response headers for an HTTP 200 response
+	Headers200 *GetSigningRequestResponse200Headers
+}
+
+// GetJSONDefault returns the response for an HTTP default `application/json` response
+func (r GetSigningRequestResponse) GetJSONDefault() *Error {
+	return r.JSONDefault
+}
+
+// GetBody returns the raw response body bytes
+func (r GetSigningRequestResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r GetSigningRequestResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r GetSigningRequestResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r GetSigningRequestResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type RevokeCertificateResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON202 the response for an HTTP 202 `application/json` response
+	JSON202 *CertificateStatus
+	// JSONDefault the response for an HTTP default `application/json` response
+	JSONDefault *Error
+}
+
+// GetJSON202 returns the response for an HTTP 202 `application/json` response
+func (r RevokeCertificateResponse) GetJSON202() *CertificateStatus {
+	return r.JSON202
+}
+
+// GetJSONDefault returns the response for an HTTP default `application/json` response
+func (r RevokeCertificateResponse) GetJSONDefault() *Error {
+	return r.JSONDefault
+}
+
+// GetBody returns the raw response body bytes
+func (r RevokeCertificateResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r RevokeCertificateResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r RevokeCertificateResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r RevokeCertificateResponse) ContentType() string {
 	if r.HTTPResponse != nil {
 		return r.HTTPResponse.Header.Get("Content-Type")
 	}
@@ -38223,6 +39783,54 @@ func (r GetPolicyStatusResponse) ContentType() string {
 	return ""
 }
 
+type GetProxyStatusResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *ProxyServerStatus
+	// JSONDefault the response for an HTTP default `application/json` response
+	JSONDefault *Error
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r GetProxyStatusResponse) GetJSON200() *ProxyServerStatus {
+	return r.JSON200
+}
+
+// GetJSONDefault returns the response for an HTTP default `application/json` response
+func (r GetProxyStatusResponse) GetJSONDefault() *Error {
+	return r.JSONDefault
+}
+
+// GetBody returns the raw response body bytes
+func (r GetProxyStatusResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r GetProxyStatusResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r GetProxyStatusResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r GetProxyStatusResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
 type GetPublishedStatusResponse struct {
 	Body         []byte
 	HTTPResponse *http.Response
@@ -39211,6 +40819,54 @@ func (r GetVpnStatusResponse) StatusCode() int {
 
 // ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
 func (r GetVpnStatusResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type GetWatchdogStatusResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *WatchdogStatus
+	// JSONDefault the response for an HTTP default `application/json` response
+	JSONDefault *Error
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r GetWatchdogStatusResponse) GetJSON200() *WatchdogStatus {
+	return r.JSON200
+}
+
+// GetJSONDefault returns the response for an HTTP default `application/json` response
+func (r GetWatchdogStatusResponse) GetJSONDefault() *Error {
+	return r.JSONDefault
+}
+
+// GetBody returns the raw response body bytes
+func (r GetWatchdogStatusResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r GetWatchdogStatusResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r GetWatchdogStatusResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r GetWatchdogStatusResponse) ContentType() string {
 	if r.HTTPResponse != nil {
 		return r.HTTPResponse.Header.Get("Content-Type")
 	}
@@ -40988,6 +42644,32 @@ func (c *ClientWithResponses) GetAuditWithResponse(ctx context.Context, params *
 	return ParseGetAuditResponse(rsp)
 }
 
+// GetAuthoritiesWithResponse Own authorities in the draft
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with GET /authorities (the `GetAuthorities` operationId).
+func (c *ClientWithResponses) GetAuthoritiesWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*GetAuthoritiesResponse, error) {
+	rsp, err := c.GetAuthorities(ctx, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseGetAuthoritiesResponse(rsp)
+}
+
+// DownloadAuthorityWithResponse The certificate of an own authority, as a file for a device that has to trust it
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with GET /authorities/{name}/{format} (the `DownloadAuthority` operationId).
+func (c *ClientWithResponses) DownloadAuthorityWithResponse(ctx context.Context, name string, format DownloadAuthorityParamsFormat, reqEditors ...RequestEditorFn) (*DownloadAuthorityResponse, error) {
+	rsp, err := c.DownloadAuthority(ctx, name, format, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseDownloadAuthorityResponse(rsp)
+}
+
 // InviteFirewallWithBodyWithResponse Make a code with which a firewall joins this server
 //
 // The code works once, for 24 hours. The firewall is added when it joins, without a commit.
@@ -41090,6 +42772,49 @@ func (c *ClientWithResponses) GetCertificatesWithResponse(ctx context.Context, r
 	return ParseGetCertificatesResponse(rsp)
 }
 
+// GetMadeCertificatesWithResponse Certificates that the firewall made for its own services, because none was chosen
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with GET /certificates/made (the `GetMadeCertificates` operationId).
+func (c *ClientWithResponses) GetMadeCertificatesWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*GetMadeCertificatesResponse, error) {
+	rsp, err := c.GetMadeCertificates(ctx, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseGetMadeCertificatesResponse(rsp)
+}
+
+// ReadCertificateFileWithBodyWithResponse Read a certificate and its key from a file
+//
+// For files with a password, as Windows makes them. Nothing is stored.
+//
+// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /certificates/read (the `ReadCertificateFile` operationId).
+func (c *ClientWithResponses) ReadCertificateFileWithBodyWithResponse(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*ReadCertificateFileResponse, error) {
+	rsp, err := c.ReadCertificateFileWithBody(ctx, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseReadCertificateFileResponse(rsp)
+}
+
+// ReadCertificateFileWithResponse Read a certificate and its key from a file
+//
+// For files with a password, as Windows makes them. Nothing is stored.
+//
+// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /certificates/read (the `ReadCertificateFile` operationId).
+func (c *ClientWithResponses) ReadCertificateFileWithResponse(ctx context.Context, body ReadCertificateFileJSONRequestBody, reqEditors ...RequestEditorFn) (*ReadCertificateFileResponse, error) {
+	rsp, err := c.ReadCertificateFile(ctx, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseReadCertificateFileResponse(rsp)
+}
+
 // RenewCertificateWithResponse Request a certificate again now
 //
 // Certificates renew by themselves. Use this after solving what made a request fail.
@@ -41104,6 +42829,37 @@ func (c *ClientWithResponses) RenewCertificateWithResponse(ctx context.Context, 
 		return nil, err
 	}
 	return ParseRenewCertificateResponse(rsp)
+}
+
+// GetSigningRequestWithResponse Signing request for the authority of your company
+//
+// For a certificate in the draft with the challenge request. Enter the answer as its chain.
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with GET /certificates/{name}/request (the `GetSigningRequest` operationId).
+func (c *ClientWithResponses) GetSigningRequestWithResponse(ctx context.Context, name string, reqEditors ...RequestEditorFn) (*GetSigningRequestResponse, error) {
+	rsp, err := c.GetSigningRequest(ctx, name, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseGetSigningRequestResponse(rsp)
+}
+
+// RevokeCertificateWithResponse Tell the ACME authority that a certificate must not be trusted any more
+//
+// For when somebody else may have its private key. The firewall then requests a new one with a new
+// key. This cannot be undone.
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /certificates/{name}/revoke (the `RevokeCertificate` operationId).
+func (c *ClientWithResponses) RevokeCertificateWithResponse(ctx context.Context, name string, reqEditors ...RequestEditorFn) (*RevokeCertificateResponse, error) {
+	rsp, err := c.RevokeCertificate(ctx, name, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseRevokeCertificateResponse(rsp)
 }
 
 // CreateClusterWithBodyWithResponse Make this firewall the first member of a cluster
@@ -43357,6 +45113,19 @@ func (c *ClientWithResponses) GetPolicyStatusWithResponse(ctx context.Context, r
 	return ParseGetPolicyStatusResponse(rsp)
 }
 
+// GetProxyStatusWithResponse Who uses the proxy for web, FTP and SOCKS
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with GET /status/proxy (the `GetProxyStatus` operationId).
+func (c *ClientWithResponses) GetProxyStatusWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*GetProxyStatusResponse, error) {
+	rsp, err := c.GetProxyStatus(ctx, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseGetProxyStatusResponse(rsp)
+}
+
 // GetPublishedStatusWithResponse Health and traffic of the published services in force
 //
 // Returns a wrapper object for the known response body format(s).
@@ -43661,6 +45430,19 @@ func (c *ClientWithResponses) GetVpnStatusWithResponse(ctx context.Context, reqE
 		return nil, err
 	}
 	return ParseGetVpnStatusResponse(rsp)
+}
+
+// GetWatchdogStatusWithResponse What the watchdog sees and what it did
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with GET /status/watchdog (the `GetWatchdogStatus` operationId).
+func (c *ClientWithResponses) GetWatchdogStatusWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*GetWatchdogStatusResponse, error) {
+	rsp, err := c.GetWatchdogStatus(ctx, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseGetWatchdogStatusResponse(rsp)
 }
 
 // GetWebFirewallStatusWithResponse What the web application firewall inspected and stopped
@@ -44777,6 +46559,78 @@ func ParseGetAuditResponse(rsp *http.Response) (*GetAuditResponse, error) {
 	return response, nil
 }
 
+// ParseGetAuthoritiesResponse parses an HTTP response from a GetAuthoritiesWithResponse call
+func ParseGetAuthoritiesResponse(rsp *http.Response) (*GetAuthoritiesResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &GetAuthoritiesResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest []AuthorityStatus
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSONDefault = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseDownloadAuthorityResponse parses an HTTP response from a DownloadAuthorityWithResponse call
+func ParseDownloadAuthorityResponse(rsp *http.Response) (*DownloadAuthorityResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &DownloadAuthorityResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSONDefault = &dest
+
+	}
+
+	switch {
+	case rsp.StatusCode == 200:
+		var headers DownloadAuthorityResponse200Headers
+		if values := rsp.Header.Values("Content-Disposition"); len(values) > 0 {
+			var value string
+			if err := runtime.BindStyledParameterWithOptions("simple", "Content-Disposition", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.ContentDisposition = &value
+		}
+		response.Headers200 = &headers
+	}
+
+	return response, nil
+}
+
 // ParseInviteFirewallResponse parses an HTTP response from a InviteFirewallWithResponse call
 func ParseInviteFirewallResponse(rsp *http.Response) (*InviteFirewallResponse, error) {
 	bodyBytes, err := io.ReadAll(rsp.Body)
@@ -44934,6 +46788,72 @@ func ParseGetCertificatesResponse(rsp *http.Response) (*GetCertificatesResponse,
 	return response, nil
 }
 
+// ParseGetMadeCertificatesResponse parses an HTTP response from a GetMadeCertificatesWithResponse call
+func ParseGetMadeCertificatesResponse(rsp *http.Response) (*GetMadeCertificatesResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &GetMadeCertificatesResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest []MadeCertificate
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSONDefault = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseReadCertificateFileResponse parses an HTTP response from a ReadCertificateFileWithResponse call
+func ParseReadCertificateFileResponse(rsp *http.Response) (*ReadCertificateFileResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &ReadCertificateFileResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest CertificateParts
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSONDefault = &dest
+
+	}
+
+	return response, nil
+}
+
 // ParseRenewCertificateResponse parses an HTTP response from a RenewCertificateWithResponse call
 func ParseRenewCertificateResponse(rsp *http.Response) (*RenewCertificateResponse, error) {
 	bodyBytes, err := io.ReadAll(rsp.Body)
@@ -44943,6 +46863,78 @@ func ParseRenewCertificateResponse(rsp *http.Response) (*RenewCertificateRespons
 	}
 
 	response := &RenewCertificateResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 202:
+		var dest CertificateStatus
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON202 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSONDefault = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseGetSigningRequestResponse parses an HTTP response from a GetSigningRequestWithResponse call
+func ParseGetSigningRequestResponse(rsp *http.Response) (*GetSigningRequestResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &GetSigningRequestResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSONDefault = &dest
+
+	}
+
+	switch {
+	case rsp.StatusCode == 200:
+		var headers GetSigningRequestResponse200Headers
+		if values := rsp.Header.Values("Content-Disposition"); len(values) > 0 {
+			var value string
+			if err := runtime.BindStyledParameterWithOptions("simple", "Content-Disposition", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.ContentDisposition = &value
+		}
+		response.Headers200 = &headers
+	}
+
+	return response, nil
+}
+
+// ParseRevokeCertificateResponse parses an HTTP response from a RevokeCertificateWithResponse call
+func ParseRevokeCertificateResponse(rsp *http.Response) (*RevokeCertificateResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &RevokeCertificateResponse{
 		Body:         bodyBytes,
 		HTTPResponse: rsp,
 	}
@@ -49091,6 +51083,39 @@ func ParseGetPolicyStatusResponse(rsp *http.Response) (*GetPolicyStatusResponse,
 	return response, nil
 }
 
+// ParseGetProxyStatusResponse parses an HTTP response from a GetProxyStatusWithResponse call
+func ParseGetProxyStatusResponse(rsp *http.Response) (*GetProxyStatusResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &GetProxyStatusResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest ProxyServerStatus
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSONDefault = &dest
+
+	}
+
+	return response, nil
+}
+
 // ParseGetPublishedStatusResponse parses an HTTP response from a GetPublishedStatusWithResponse call
 func ParseGetPublishedStatusResponse(rsp *http.Response) (*GetPublishedStatusResponse, error) {
 	bodyBytes, err := io.ReadAll(rsp.Body)
@@ -49759,6 +51784,39 @@ func ParseGetVpnStatusResponse(rsp *http.Response) (*GetVpnStatusResponse, error
 	switch {
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
 		var dest []VpnStatus
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSONDefault = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseGetWatchdogStatusResponse parses an HTTP response from a GetWatchdogStatusWithResponse call
+func ParseGetWatchdogStatusResponse(rsp *http.Response) (*GetWatchdogStatusResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &GetWatchdogStatusResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest WatchdogStatus
 		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}
@@ -50903,6 +52961,12 @@ type ServerInterface interface {
 	// GetAudit Who did what, newest first
 	// (GET /audit)
 	GetAudit(w http.ResponseWriter, r *http.Request, params GetAuditParams)
+	// GetAuthorities Own authorities in the draft
+	// (GET /authorities)
+	GetAuthorities(w http.ResponseWriter, r *http.Request)
+	// DownloadAuthority The certificate of an own authority, as a file for a device that has to trust it
+	// (GET /authorities/{name}/{format})
+	DownloadAuthority(w http.ResponseWriter, r *http.Request, name string, format DownloadAuthorityParamsFormat)
 	// InviteFirewall Make a code with which a firewall joins this server
 	// (POST /central/invitations)
 	InviteFirewall(w http.ResponseWriter, r *http.Request)
@@ -50918,9 +52982,21 @@ type ServerInterface interface {
 	// GetCertificates State of the certificates in force
 	// (GET /certificates)
 	GetCertificates(w http.ResponseWriter, r *http.Request)
+	// GetMadeCertificates Certificates that the firewall made for its own services, because none was chosen
+	// (GET /certificates/made)
+	GetMadeCertificates(w http.ResponseWriter, r *http.Request)
+	// ReadCertificateFile Read a certificate and its key from a file
+	// (POST /certificates/read)
+	ReadCertificateFile(w http.ResponseWriter, r *http.Request)
 	// RenewCertificate Request a certificate again now
 	// (POST /certificates/{name}/renew)
 	RenewCertificate(w http.ResponseWriter, r *http.Request, name string)
+	// GetSigningRequest Signing request for the authority of your company
+	// (GET /certificates/{name}/request)
+	GetSigningRequest(w http.ResponseWriter, r *http.Request, name string)
+	// RevokeCertificate Tell the ACME authority that a certificate must not be trusted any more
+	// (POST /certificates/{name}/revoke)
+	RevokeCertificate(w http.ResponseWriter, r *http.Request, name string)
 	// CreateCluster Make this firewall the first member of a cluster
 	// (POST /cluster)
 	CreateCluster(w http.ResponseWriter, r *http.Request)
@@ -51308,6 +53384,9 @@ type ServerInterface interface {
 	// GetPolicyStatus Matches per policy since the last commit
 	// (GET /status/policies)
 	GetPolicyStatus(w http.ResponseWriter, r *http.Request)
+	// GetProxyStatus Who uses the proxy for web, FTP and SOCKS
+	// (GET /status/proxy)
+	GetProxyStatus(w http.ResponseWriter, r *http.Request)
 	// GetPublishedStatus Health and traffic of the published services in force
 	// (GET /status/published)
 	GetPublishedStatus(w http.ResponseWriter, r *http.Request)
@@ -51371,6 +53450,9 @@ type ServerInterface interface {
 	// GetVpnStatus VPN tunnels and who is connected
 	// (GET /status/vpn)
 	GetVpnStatus(w http.ResponseWriter, r *http.Request)
+	// GetWatchdogStatus What the watchdog sees and what it did
+	// (GET /status/watchdog)
+	GetWatchdogStatus(w http.ResponseWriter, r *http.Request)
 	// GetWebFirewallStatus What the web application firewall inspected and stopped
 	// (GET /status/web-firewall)
 	GetWebFirewallStatus(w http.ResponseWriter, r *http.Request)
@@ -51755,6 +53837,55 @@ func (siw *ServerInterfaceWrapper) GetAudit(w http.ResponseWriter, r *http.Reque
 	handler.ServeHTTP(w, r)
 }
 
+// GetAuthorities operation middleware
+func (siw *ServerInterfaceWrapper) GetAuthorities(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetAuthorities(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// DownloadAuthority operation middleware
+func (siw *ServerInterfaceWrapper) DownloadAuthority(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "name" -------------
+	var name string
+
+	err = runtime.BindStyledParameterWithOptions("simple", "name", r.PathValue("name"), &name, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "name", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "format" -------------
+	var format DownloadAuthorityParamsFormat
+
+	err = runtime.BindStyledParameterWithOptions("simple", "format", r.PathValue("format"), &format, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "format", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.DownloadAuthority(w, r, name, format)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // InviteFirewall operation middleware
 func (siw *ServerInterfaceWrapper) InviteFirewall(w http.ResponseWriter, r *http.Request) {
 
@@ -51825,6 +53956,34 @@ func (siw *ServerInterfaceWrapper) GetCertificates(w http.ResponseWriter, r *htt
 	handler.ServeHTTP(w, r)
 }
 
+// GetMadeCertificates operation middleware
+func (siw *ServerInterfaceWrapper) GetMadeCertificates(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetMadeCertificates(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ReadCertificateFile operation middleware
+func (siw *ServerInterfaceWrapper) ReadCertificateFile(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ReadCertificateFile(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // RenewCertificate operation middleware
 func (siw *ServerInterfaceWrapper) RenewCertificate(w http.ResponseWriter, r *http.Request) {
 
@@ -51842,6 +54001,58 @@ func (siw *ServerInterfaceWrapper) RenewCertificate(w http.ResponseWriter, r *ht
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.RenewCertificate(w, r, name)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// GetSigningRequest operation middleware
+func (siw *ServerInterfaceWrapper) GetSigningRequest(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "name" -------------
+	var name string
+
+	err = runtime.BindStyledParameterWithOptions("simple", "name", r.PathValue("name"), &name, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "name", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetSigningRequest(w, r, name)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// RevokeCertificate operation middleware
+func (siw *ServerInterfaceWrapper) RevokeCertificate(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "name" -------------
+	var name string
+
+	err = runtime.BindStyledParameterWithOptions("simple", "name", r.PathValue("name"), &name, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "name", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.RevokeCertificate(w, r, name)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -54708,6 +56919,20 @@ func (siw *ServerInterfaceWrapper) GetPolicyStatus(w http.ResponseWriter, r *htt
 	handler.ServeHTTP(w, r)
 }
 
+// GetProxyStatus operation middleware
+func (siw *ServerInterfaceWrapper) GetProxyStatus(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetProxyStatus(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // GetPublishedStatus operation middleware
 func (siw *ServerInterfaceWrapper) GetPublishedStatus(w http.ResponseWriter, r *http.Request) {
 
@@ -55087,6 +57312,20 @@ func (siw *ServerInterfaceWrapper) GetVpnStatus(w http.ResponseWriter, r *http.R
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.GetVpnStatus(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// GetWatchdogStatus operation middleware
+func (siw *ServerInterfaceWrapper) GetWatchdogStatus(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetWatchdogStatus(w, r)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -55970,6 +58209,7 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/status/evpn", wrapper.GetEvpnStatus)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/status/sdwan", wrapper.GetSdwanStatus)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/status/acceleration", wrapper.GetAccelerationStatus)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/status/watchdog", wrapper.GetWatchdogStatus)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/status/monitors", wrapper.GetMonitorStatus)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/objects", wrapper.GetObjects)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/objects/{name}/entries", wrapper.UpdateObject)
@@ -55979,6 +58219,12 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/certificates", wrapper.GetCertificates)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/dns-providers", wrapper.GetDnsProviders)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/certificates/{name}/renew", wrapper.RenewCertificate)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/certificates/{name}/revoke", wrapper.RevokeCertificate)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/certificates/{name}/request", wrapper.GetSigningRequest)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/certificates/made", wrapper.GetMadeCertificates)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/certificates/read", wrapper.ReadCertificateFile)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/authorities", wrapper.GetAuthorities)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/authorities/{name}/{format}", wrapper.DownloadAuthority)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/status/devices", wrapper.GetDevices)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/status/controllers", wrapper.GetControllers)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/controllers/{name}/scan", wrapper.ScanController)
@@ -56119,6 +58365,7 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/status/web-firewall", wrapper.GetWebFirewallStatus)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/status/decryption", wrapper.GetDecryptionStatus)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/status/antivirus", wrapper.GetAntivirusStatus)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/status/proxy", wrapper.GetProxyStatus)
 	m.HandleFunc(http.MethodDelete+" "+options.BaseURL+"/status/decryption/learned", wrapper.ForgetRefusals)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/decryption/authority", wrapper.GetDecryptionAuthority)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/decryption/authority", wrapper.MakeDecryptionAuthority)
@@ -56512,6 +58759,164 @@ func (response GetAuditdefaultJSONResponse) VisitGetAuditResponse(w http.Respons
 	return err
 }
 
+type GetAuthoritiesRequestObject struct {
+}
+
+type GetAuthoritiesResponseObject interface {
+	VisitGetAuthoritiesResponse(w http.ResponseWriter) error
+}
+
+type GetAuthorities200JSONResponse []AuthorityStatus
+
+func (response GetAuthorities200JSONResponse) VisitGetAuthoritiesResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetAuthoritiesdefaultJSONResponse struct {
+	Body       Error
+	StatusCode int
+}
+
+func (response GetAuthoritiesdefaultJSONResponse) VisitGetAuthoritiesResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type DownloadAuthorityRequestObject struct {
+	Name   string                        `json:"name"`
+	Format DownloadAuthorityParamsFormat `json:"format"`
+}
+
+type DownloadAuthorityResponseObject interface {
+	VisitDownloadAuthorityResponse(w http.ResponseWriter) error
+}
+
+type DownloadAuthority200ResponseHeaders struct {
+	ContentDisposition *string
+}
+
+type DownloadAuthority200ApplicationxAppleAspenConfigResponse struct {
+	Body          io.Reader
+	Headers       DownloadAuthority200ResponseHeaders
+	ContentLength int64
+}
+
+func (response DownloadAuthority200ApplicationxAppleAspenConfigResponse) VisitDownloadAuthorityResponse(w http.ResponseWriter) error {
+
+	w.Header().Set("Content-Type", "application/x-apple-aspen-config")
+	if response.ContentLength != 0 {
+		w.Header().Set("Content-Length", fmt.Sprint(response.ContentLength))
+	}
+	if response.Headers.ContentDisposition != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "Content-Disposition", *response.Headers.ContentDisposition, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header Content-Disposition: %w", err)
+			}
+			w.Header().Set("Content-Disposition", v)
+		}
+	}
+	w.WriteHeader(200)
+
+	if closer, ok := response.Body.(io.ReadCloser); ok {
+		defer closer.Close()
+	}
+	_, err := io.Copy(w, response.Body)
+	return err
+}
+
+type DownloadAuthority200ApplicationxPemFileResponse struct {
+	Body          io.Reader
+	Headers       DownloadAuthority200ResponseHeaders
+	ContentLength int64
+}
+
+func (response DownloadAuthority200ApplicationxPemFileResponse) VisitDownloadAuthorityResponse(w http.ResponseWriter) error {
+
+	w.Header().Set("Content-Type", "application/x-pem-file")
+	if response.ContentLength != 0 {
+		w.Header().Set("Content-Length", fmt.Sprint(response.ContentLength))
+	}
+	if response.Headers.ContentDisposition != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "Content-Disposition", *response.Headers.ContentDisposition, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header Content-Disposition: %w", err)
+			}
+			w.Header().Set("Content-Disposition", v)
+		}
+	}
+	w.WriteHeader(200)
+
+	if closer, ok := response.Body.(io.ReadCloser); ok {
+		defer closer.Close()
+	}
+	_, err := io.Copy(w, response.Body)
+	return err
+}
+
+type DownloadAuthority200ApplicationxX509CaCertResponse struct {
+	Body          io.Reader
+	Headers       DownloadAuthority200ResponseHeaders
+	ContentLength int64
+}
+
+func (response DownloadAuthority200ApplicationxX509CaCertResponse) VisitDownloadAuthorityResponse(w http.ResponseWriter) error {
+
+	w.Header().Set("Content-Type", "application/x-x509-ca-cert")
+	if response.ContentLength != 0 {
+		w.Header().Set("Content-Length", fmt.Sprint(response.ContentLength))
+	}
+	if response.Headers.ContentDisposition != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "Content-Disposition", *response.Headers.ContentDisposition, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header Content-Disposition: %w", err)
+			}
+			w.Header().Set("Content-Disposition", v)
+		}
+	}
+	w.WriteHeader(200)
+
+	if closer, ok := response.Body.(io.ReadCloser); ok {
+		defer closer.Close()
+	}
+	_, err := io.Copy(w, response.Body)
+	return err
+}
+
+type DownloadAuthoritydefaultJSONResponse struct {
+	Body       Error
+	StatusCode int
+}
+
+func (response DownloadAuthoritydefaultJSONResponse) VisitDownloadAuthorityResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
 type InviteFirewallRequestObject struct {
 	Body *InviteFirewallJSONRequestBody
 }
@@ -56692,6 +59097,83 @@ func (response GetCertificatesdefaultJSONResponse) VisitGetCertificatesResponse(
 	return err
 }
 
+type GetMadeCertificatesRequestObject struct {
+}
+
+type GetMadeCertificatesResponseObject interface {
+	VisitGetMadeCertificatesResponse(w http.ResponseWriter) error
+}
+
+type GetMadeCertificates200JSONResponse []MadeCertificate
+
+func (response GetMadeCertificates200JSONResponse) VisitGetMadeCertificatesResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetMadeCertificatesdefaultJSONResponse struct {
+	Body       Error
+	StatusCode int
+}
+
+func (response GetMadeCertificatesdefaultJSONResponse) VisitGetMadeCertificatesResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ReadCertificateFileRequestObject struct {
+	Body *ReadCertificateFileJSONRequestBody
+}
+
+type ReadCertificateFileResponseObject interface {
+	VisitReadCertificateFileResponse(w http.ResponseWriter) error
+}
+
+type ReadCertificateFile200JSONResponse CertificateParts
+
+func (response ReadCertificateFile200JSONResponse) VisitReadCertificateFileResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ReadCertificateFiledefaultJSONResponse struct {
+	Body       Error
+	StatusCode int
+}
+
+func (response ReadCertificateFiledefaultJSONResponse) VisitReadCertificateFileResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
 type RenewCertificateRequestObject struct {
 	Name string `json:"name"`
 }
@@ -56720,6 +59202,104 @@ type RenewCertificatedefaultJSONResponse struct {
 }
 
 func (response RenewCertificatedefaultJSONResponse) VisitRenewCertificateResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetSigningRequestRequestObject struct {
+	Name string `json:"name"`
+}
+
+type GetSigningRequestResponseObject interface {
+	VisitGetSigningRequestResponse(w http.ResponseWriter) error
+}
+
+type GetSigningRequest200ResponseHeaders struct {
+	ContentDisposition *string
+}
+
+type GetSigningRequest200ApplicationxPemFileResponse struct {
+	Body          io.Reader
+	Headers       GetSigningRequest200ResponseHeaders
+	ContentLength int64
+}
+
+func (response GetSigningRequest200ApplicationxPemFileResponse) VisitGetSigningRequestResponse(w http.ResponseWriter) error {
+
+	w.Header().Set("Content-Type", "application/x-pem-file")
+	if response.ContentLength != 0 {
+		w.Header().Set("Content-Length", fmt.Sprint(response.ContentLength))
+	}
+	if response.Headers.ContentDisposition != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "Content-Disposition", *response.Headers.ContentDisposition, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header Content-Disposition: %w", err)
+			}
+			w.Header().Set("Content-Disposition", v)
+		}
+	}
+	w.WriteHeader(200)
+
+	if closer, ok := response.Body.(io.ReadCloser); ok {
+		defer closer.Close()
+	}
+	_, err := io.Copy(w, response.Body)
+	return err
+}
+
+type GetSigningRequestdefaultJSONResponse struct {
+	Body       Error
+	StatusCode int
+}
+
+func (response GetSigningRequestdefaultJSONResponse) VisitGetSigningRequestResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type RevokeCertificateRequestObject struct {
+	Name string `json:"name"`
+}
+
+type RevokeCertificateResponseObject interface {
+	VisitRevokeCertificateResponse(w http.ResponseWriter) error
+}
+
+type RevokeCertificate202JSONResponse CertificateStatus
+
+func (response RevokeCertificate202JSONResponse) VisitRevokeCertificateResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(202)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type RevokeCertificatedefaultJSONResponse struct {
+	Body       Error
+	StatusCode int
+}
+
+func (response RevokeCertificatedefaultJSONResponse) VisitRevokeCertificateResponse(w http.ResponseWriter) error {
 
 	var buf bytes.Buffer
 	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
@@ -61607,6 +64187,44 @@ func (response GetPolicyStatusdefaultJSONResponse) VisitGetPolicyStatusResponse(
 	return err
 }
 
+type GetProxyStatusRequestObject struct {
+}
+
+type GetProxyStatusResponseObject interface {
+	VisitGetProxyStatusResponse(w http.ResponseWriter) error
+}
+
+type GetProxyStatus200JSONResponse ProxyServerStatus
+
+func (response GetProxyStatus200JSONResponse) VisitGetProxyStatusResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetProxyStatusdefaultJSONResponse struct {
+	Body       Error
+	StatusCode int
+}
+
+func (response GetProxyStatusdefaultJSONResponse) VisitGetProxyStatusResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
 type GetPublishedStatusRequestObject struct {
 }
 
@@ -62388,6 +65006,44 @@ type GetVpnStatusdefaultJSONResponse struct {
 }
 
 func (response GetVpnStatusdefaultJSONResponse) VisitGetVpnStatusResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetWatchdogStatusRequestObject struct {
+}
+
+type GetWatchdogStatusResponseObject interface {
+	VisitGetWatchdogStatusResponse(w http.ResponseWriter) error
+}
+
+type GetWatchdogStatus200JSONResponse WatchdogStatus
+
+func (response GetWatchdogStatus200JSONResponse) VisitGetWatchdogStatusResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetWatchdogStatusdefaultJSONResponse struct {
+	Body       Error
+	StatusCode int
+}
+
+func (response GetWatchdogStatusdefaultJSONResponse) VisitGetWatchdogStatusResponse(w http.ResponseWriter) error {
 
 	var buf bytes.Buffer
 	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
@@ -63743,6 +66399,12 @@ type StrictServerInterface interface {
 	// GetAudit Who did what, newest first
 	// (GET /audit)
 	GetAudit(ctx context.Context, request GetAuditRequestObject) (GetAuditResponseObject, error)
+	// GetAuthorities Own authorities in the draft
+	// (GET /authorities)
+	GetAuthorities(ctx context.Context, request GetAuthoritiesRequestObject) (GetAuthoritiesResponseObject, error)
+	// DownloadAuthority The certificate of an own authority, as a file for a device that has to trust it
+	// (GET /authorities/{name}/{format})
+	DownloadAuthority(ctx context.Context, request DownloadAuthorityRequestObject) (DownloadAuthorityResponseObject, error)
 	// InviteFirewall Make a code with which a firewall joins this server
 	// (POST /central/invitations)
 	InviteFirewall(ctx context.Context, request InviteFirewallRequestObject) (InviteFirewallResponseObject, error)
@@ -63758,9 +66420,21 @@ type StrictServerInterface interface {
 	// GetCertificates State of the certificates in force
 	// (GET /certificates)
 	GetCertificates(ctx context.Context, request GetCertificatesRequestObject) (GetCertificatesResponseObject, error)
+	// GetMadeCertificates Certificates that the firewall made for its own services, because none was chosen
+	// (GET /certificates/made)
+	GetMadeCertificates(ctx context.Context, request GetMadeCertificatesRequestObject) (GetMadeCertificatesResponseObject, error)
+	// ReadCertificateFile Read a certificate and its key from a file
+	// (POST /certificates/read)
+	ReadCertificateFile(ctx context.Context, request ReadCertificateFileRequestObject) (ReadCertificateFileResponseObject, error)
 	// RenewCertificate Request a certificate again now
 	// (POST /certificates/{name}/renew)
 	RenewCertificate(ctx context.Context, request RenewCertificateRequestObject) (RenewCertificateResponseObject, error)
+	// GetSigningRequest Signing request for the authority of your company
+	// (GET /certificates/{name}/request)
+	GetSigningRequest(ctx context.Context, request GetSigningRequestRequestObject) (GetSigningRequestResponseObject, error)
+	// RevokeCertificate Tell the ACME authority that a certificate must not be trusted any more
+	// (POST /certificates/{name}/revoke)
+	RevokeCertificate(ctx context.Context, request RevokeCertificateRequestObject) (RevokeCertificateResponseObject, error)
 	// CreateCluster Make this firewall the first member of a cluster
 	// (POST /cluster)
 	CreateCluster(ctx context.Context, request CreateClusterRequestObject) (CreateClusterResponseObject, error)
@@ -64148,6 +66822,9 @@ type StrictServerInterface interface {
 	// GetPolicyStatus Matches per policy since the last commit
 	// (GET /status/policies)
 	GetPolicyStatus(ctx context.Context, request GetPolicyStatusRequestObject) (GetPolicyStatusResponseObject, error)
+	// GetProxyStatus Who uses the proxy for web, FTP and SOCKS
+	// (GET /status/proxy)
+	GetProxyStatus(ctx context.Context, request GetProxyStatusRequestObject) (GetProxyStatusResponseObject, error)
 	// GetPublishedStatus Health and traffic of the published services in force
 	// (GET /status/published)
 	GetPublishedStatus(ctx context.Context, request GetPublishedStatusRequestObject) (GetPublishedStatusResponseObject, error)
@@ -64211,6 +66888,9 @@ type StrictServerInterface interface {
 	// GetVpnStatus VPN tunnels and who is connected
 	// (GET /status/vpn)
 	GetVpnStatus(ctx context.Context, request GetVpnStatusRequestObject) (GetVpnStatusResponseObject, error)
+	// GetWatchdogStatus What the watchdog sees and what it did
+	// (GET /status/watchdog)
+	GetWatchdogStatus(ctx context.Context, request GetWatchdogStatusRequestObject) (GetWatchdogStatusResponseObject, error)
 	// GetWebFirewallStatus What the web application firewall inspected and stopped
 	// (GET /status/web-firewall)
 	GetWebFirewallStatus(ctx context.Context, request GetWebFirewallStatusRequestObject) (GetWebFirewallStatusResponseObject, error)
@@ -64632,6 +67312,57 @@ func (sh *strictHandler) GetAudit(w http.ResponseWriter, r *http.Request, params
 	}
 }
 
+// GetAuthorities operation middleware
+func (sh *strictHandler) GetAuthorities(w http.ResponseWriter, r *http.Request) {
+	var request GetAuthoritiesRequestObject
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.GetAuthorities(ctx, request.(GetAuthoritiesRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "GetAuthorities")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(GetAuthoritiesResponseObject); ok {
+		if err := validResponse.VisitGetAuthoritiesResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// DownloadAuthority operation middleware
+func (sh *strictHandler) DownloadAuthority(w http.ResponseWriter, r *http.Request, name string, format DownloadAuthorityParamsFormat) {
+	var request DownloadAuthorityRequestObject
+
+	request.Name = name
+	request.Format = format
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.DownloadAuthority(ctx, request.(DownloadAuthorityRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "DownloadAuthority")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(DownloadAuthorityResponseObject); ok {
+		if err := validResponse.VisitDownloadAuthorityResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
 // InviteFirewall operation middleware
 func (sh *strictHandler) InviteFirewall(w http.ResponseWriter, r *http.Request) {
 	var request InviteFirewallRequestObject
@@ -64766,6 +67497,61 @@ func (sh *strictHandler) GetCertificates(w http.ResponseWriter, r *http.Request)
 	}
 }
 
+// GetMadeCertificates operation middleware
+func (sh *strictHandler) GetMadeCertificates(w http.ResponseWriter, r *http.Request) {
+	var request GetMadeCertificatesRequestObject
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.GetMadeCertificates(ctx, request.(GetMadeCertificatesRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "GetMadeCertificates")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(GetMadeCertificatesResponseObject); ok {
+		if err := validResponse.VisitGetMadeCertificatesResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// ReadCertificateFile operation middleware
+func (sh *strictHandler) ReadCertificateFile(w http.ResponseWriter, r *http.Request) {
+	var request ReadCertificateFileRequestObject
+
+	var body ReadCertificateFileJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.ReadCertificateFile(ctx, request.(ReadCertificateFileRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "ReadCertificateFile")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(ReadCertificateFileResponseObject); ok {
+		if err := validResponse.VisitReadCertificateFileResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
 // RenewCertificate operation middleware
 func (sh *strictHandler) RenewCertificate(w http.ResponseWriter, r *http.Request, name string) {
 	var request RenewCertificateRequestObject
@@ -64785,6 +67571,58 @@ func (sh *strictHandler) RenewCertificate(w http.ResponseWriter, r *http.Request
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(RenewCertificateResponseObject); ok {
 		if err := validResponse.VisitRenewCertificateResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// GetSigningRequest operation middleware
+func (sh *strictHandler) GetSigningRequest(w http.ResponseWriter, r *http.Request, name string) {
+	var request GetSigningRequestRequestObject
+
+	request.Name = name
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.GetSigningRequest(ctx, request.(GetSigningRequestRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "GetSigningRequest")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(GetSigningRequestResponseObject); ok {
+		if err := validResponse.VisitGetSigningRequestResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// RevokeCertificate operation middleware
+func (sh *strictHandler) RevokeCertificate(w http.ResponseWriter, r *http.Request, name string) {
+	var request RevokeCertificateRequestObject
+
+	request.Name = name
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.RevokeCertificate(ctx, request.(RevokeCertificateRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "RevokeCertificate")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(RevokeCertificateResponseObject); ok {
+		if err := validResponse.VisitRevokeCertificateResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {
@@ -68180,6 +71018,30 @@ func (sh *strictHandler) GetPolicyStatus(w http.ResponseWriter, r *http.Request)
 	}
 }
 
+// GetProxyStatus operation middleware
+func (sh *strictHandler) GetProxyStatus(w http.ResponseWriter, r *http.Request) {
+	var request GetProxyStatusRequestObject
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.GetProxyStatus(ctx, request.(GetProxyStatusRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "GetProxyStatus")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(GetProxyStatusResponseObject); ok {
+		if err := validResponse.VisitGetProxyStatusResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
 // GetPublishedStatus operation middleware
 func (sh *strictHandler) GetPublishedStatus(w http.ResponseWriter, r *http.Request) {
 	var request GetPublishedStatusRequestObject
@@ -68694,6 +71556,30 @@ func (sh *strictHandler) GetVpnStatus(w http.ResponseWriter, r *http.Request) {
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(GetVpnStatusResponseObject); ok {
 		if err := validResponse.VisitGetVpnStatusResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// GetWatchdogStatus operation middleware
+func (sh *strictHandler) GetWatchdogStatus(w http.ResponseWriter, r *http.Request) {
+	var request GetWatchdogStatusRequestObject
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.GetWatchdogStatus(ctx, request.(GetWatchdogStatusRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "GetWatchdogStatus")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(GetWatchdogStatusResponseObject); ok {
+		if err := validResponse.VisitGetWatchdogStatusResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {

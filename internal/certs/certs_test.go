@@ -21,10 +21,11 @@ func later() {
 }
 
 type fake struct {
-	mu    sync.Mutex
-	calls []Request
-	err   error
-	takes time.Duration
+	revoked int
+	mu      sync.Mutex
+	calls   []Request
+	err     error
+	takes   time.Duration
 }
 
 func (f *fake) Obtain(_ context.Context, r Request) ([]byte, error) {
@@ -37,6 +38,8 @@ func (f *fake) Obtain(_ context.Context, r Request) ([]byte, error) {
 	}
 	return SelfSigned("Test Authority", r.Cert.Domains)
 }
+func (f *fake) Revoke(context.Context, Request, []byte) error { f.revoked++; return nil }
+
 func (f *fake) RenewNow(context.Context, Request, *x509.Certificate) bool { return false }
 
 func (f *fake) count() int {

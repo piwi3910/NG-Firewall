@@ -21,6 +21,7 @@ func TestOpenConnectionsFollowTheBandwidth(t *testing.T) {
 		TimeRanges: &[]api.TimeRange{{Name: "day", Periods: []api.TimePeriod{{Name: "x", Start: model.Ptr("08:00"), End: model.Ptr("16:00")}}}},
 	}
 	c.System.Timezone = model.Ptr("UTC")
+	of := func(name string) uint32 { return model.PolicyBandwidth(c, api.Policy{Bandwidth: &name}) }
 	step := func(want bool, what string) {
 		t.Helper()
 		change = nil
@@ -38,15 +39,15 @@ func TestOpenConnectionsFollowTheBandwidth(t *testing.T) {
 	step(false, "the same again")
 	now = now.Add(2 * time.Hour)
 	step(true, "the time starts")
-	video := model.BandwidthMark(c, "video")
-	if change(model.BandwidthMark(c, "one")) != model.BandwidthAgain || change(video|0x7) != video || change(0) != model.BandwidthAgain {
+	video := of("video")
+	if change(of("one")) != model.BandwidthAgain || change(video|0x7) != video || change(0) != model.BandwidthAgain {
 		t.Error("wrong marks")
 	}
 	// Another number for the same bandwidth.
 	bs := *c.Bandwidths
 	c.Bandwidths = &[]api.Bandwidth{bs[1], bs[0]}
 	step(true, "another order")
-	if to := change(video); to != model.BandwidthMark(c, "video") || to == video {
+	if to := change(video); to != of("video") || to == video {
 		t.Errorf("the app has %#x", to)
 	}
 	// Only a new connection can have an app when none counted before.
@@ -54,7 +55,7 @@ func TestOpenConnectionsFollowTheBandwidth(t *testing.T) {
 	step(true, "for everything")
 	c.Policies = []api.Policy{{Name: "b", Action: "continue", Apps: &[]string{"youtube"}, Bandwidth: model.Ptr("video")}}
 	step(true, "for an app")
-	video = model.BandwidthMark(c, "video")
+	video = of("video")
 	if change(video|0x00300000) != video || change(video) != model.BandwidthAgain {
 		t.Error("connections from before and after the commit are mixed up")
 	}

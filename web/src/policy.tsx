@@ -247,10 +247,17 @@ const parts: Part[] = [
   },
   {
     key: "bandwidth",
+    also: ["bandwidthFor"],
     title: "Bandwidth and priority",
     about: "The first matching policy with a bandwidth counts, also when a policy further down makes the decision.",
     fits: (i) => (i.action === "allow" || i.action === "continue") && i.to !== "firewall" && !pooled(i) && i.tls !== "own-servers",
-    fields: [{ key: "bandwidth", label: "Bandwidth", type: "choice", none: "As between these zones", options: bandwidths }],
+    fields: [
+      { key: "bandwidth", label: "Bandwidth", type: "choice", none: "As between these zones", options: bandwidths },
+      {
+        key: "bandwidthFor", label: "Whose speed it is", type: "choice", none: "Of the side that opens the connection", show: (i) => has(i, "bandwidth"),
+        options: () => [{ value: "receiver", label: "Of the side it goes to" }], help: "Download is towards this side. With a speed for each address, its addresses count",
+      },
+    ],
     links: (i) => (i.bandwidth ? [{ label: `Open ${String(i.bandwidth)}`, to: openAt("/shaping", "bandwidths", i.bandwidth) }] : []),
   },
   {

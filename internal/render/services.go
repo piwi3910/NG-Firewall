@@ -83,7 +83,7 @@ type Rendered struct {
 
 // Render produces the files and rules for c.
 func Render(c model.Config, contents objects.Contents) Rendered {
-	c = model.WithOverlay(c)
+	c = model.WithProxy(model.WithOverlay(c))
 	steer, guests, isolated := &Steering{}, &[]SignedIn{}, &[]Isolated{}
 	r := Rendered{
 		Ruleset:    func(fp []string) string { return ruleset(c, contents, *steer, *guests, *isolated, fp) },
@@ -510,6 +510,9 @@ func dnsmasq(c model.Config) string {
 		}
 		if u := GuestURL(c); u != "" && slices.Contains(guests, d.Interface) && !hasOption(d, "114") {
 			p("dhcp-option=tag:%s,114,%s/api", tag, u)
+		}
+		if u := ProxyScript(c, d.Interface, pre.Addr()); u != "" && !hasOption(d, "252") {
+			p("dhcp-option=tag:%s,252,%s", tag, u)
 		}
 		for _, o := range model.List(d.Options) {
 			kind := "dhcp-option"

@@ -6,6 +6,7 @@ import (
 	"crypto/sha256"
 	"encoding/base64"
 	"encoding/pem"
+	"encoding/xml"
 	"errors"
 	"fmt"
 	"net/http"
@@ -59,7 +60,7 @@ func (s *Server) DownloadDecryptionAuthority(_ context.Context, r api.DownloadDe
 		b := pem.EncodeToMemory(&pem.Block{Type: "CERTIFICATE", Bytes: der})
 		return api.DownloadDecryptionAuthority200ApplicationxPemFileResponse{Body: bytes.NewReader(b), Headers: h, ContentLength: int64(len(b))}, nil
 	case api.DownloadDecryptionAuthorityParamsFormatMobileconfig:
-		b := []byte(profile(a.Name, der))
+		b := []byte(profile(a.Name, "Lets the firewall of your network look for attacks in encrypted traffic.", der))
 		return api.DownloadDecryptionAuthority200ApplicationxAppleAspenConfigResponse{Body: bytes.NewReader(b), Headers: h, ContentLength: int64(len(b))}, nil
 	case api.DownloadDecryptionAuthorityParamsFormatCrt:
 		return api.DownloadDecryptionAuthority200ApplicationxX509CaCertResponse{Body: bytes.NewReader(der), Headers: h, ContentLength: int64(len(der))}, nil
@@ -70,7 +71,7 @@ func (s *Server) DownloadDecryptionAuthority(_ context.Context, r api.DownloadDe
 // profile is a configuration profile for Apple devices with one certificate.
 // Its identifiers follow from the certificate, so installing it again replaces
 // it.
-func profile(name string, der []byte) string {
+func profile(name, about string, der []byte) string {
 	sum := sha256.Sum256(der)
 	id := func(b []byte) string { return fmt.Sprintf("%X-%X-%X-%X-%X", b[:4], b[4:6], b[6:8], b[8:10], b[10:16]) }
 	return fmt.Sprintf(`<?xml version="1.0" encoding="UTF-8"?>
@@ -82,7 +83,7 @@ func profile(name string, der []byte) string {
 	<key>PayloadIdentifier</key><string>ng-firewall.%[1]x</string>
 	<key>PayloadUUID</key><string>%[2]s</string>
 	<key>PayloadDisplayName</key><string>%[4]s</string>
-	<key>PayloadDescription</key><string>Lets the firewall of your network look for attacks in encrypted traffic.</string>
+	<key>PayloadDescription</key><string>%[6]s</string>
 	<key>PayloadContent</key>
 	<array>
 		<dict>
@@ -97,5 +98,12 @@ func profile(name string, der []byte) string {
 	</array>
 </dict>
 </plist>
-`, sum[:4], id(sum[:16]), id(sum[16:]), name, base64.StdEncoding.EncodeToString(der))
+`, sum[:4], id(sum[:16]), id(sum[16:]), text(name), base64.StdEncoding.EncodeToString(der), about)
+}
+
+// text is s for use in XML. The name of an uploaded authority can have any character.
+func text(s string) string {
+	var b bytes.Buffer
+	_ = xml.EscapeText(&b, []byte(s))
+	return b.String()
 }
