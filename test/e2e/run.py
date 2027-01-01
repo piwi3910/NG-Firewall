@@ -435,7 +435,9 @@ def t_app_addresses():
         if listener:
             listener.terminate()
         sh("ip netns del app", check=False)
-        commit(lambda c: (c.clear(), c.update(before)))
+        # Taking the last app away leaves everything as it was.
+        if api("GET", "/config/running") != before:
+            commit(lambda c: (c.clear(), c.update(before)))
 
 
 def t_machine_at_port():
