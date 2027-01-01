@@ -357,3 +357,26 @@ func TestUuidsFromBeforeAgree(t *testing.T) {
 		t.Errorf("%s at the server and %s at the firewall", a, b)
 	}
 }
+
+// Names that the server exchanges are still the same entries for what a firewall has itself.
+func TestExchangedNames(t *testing.T) {
+	c := written(t, shared+"address a value 10.0.0.1", shared+"address b value 10.0.0.2")
+	model.Link(model.Config{}, &c)
+	b, err := build(c, 1, "dubai")
+	if err != nil {
+		t.Fatal(err)
+	}
+	edge, placed := put(t, b, written(t, "address mine type group member a"), nil)
+	l := *(*c.Central.Shared)[0].Config
+	l.Addresses[0].Name, l.Addresses[1].Name = "b", "a"
+	if b, err = build(c, 2, "dubai"); err != nil {
+		t.Fatal(err)
+	}
+	got, _ := put(t, b, edge, placed)
+	model.Link(edge, &got) // as the engine does
+	for _, x := range got.Addresses {
+		if x.Name == "mine" && (*x.Members)[0] != "b" {
+			t.Errorf("members %v", *x.Members)
+		}
+	}
+}

@@ -532,3 +532,33 @@ func TestNewNameOnTheServer(t *testing.T) {
 	}
 	eventually(t, "in sync", func() bool { return hub.Status().Firewalls[0].InSync })
 }
+
+// A firewall can have got an entry while its software did not know uuids, and then
+// made one of its own. It takes the one of the server before a new name comes.
+func TestFirewallTakesTheUuidsOfTheServer(t *testing.T) {
+	hub, _ := newHub(t)
+	a := start(t, t.TempDir(), &machine{})
+	a.join(hub, "a")
+	hub.set("central shared all all config address nas value 10.0.0.1")
+	eventually(t, "the address", func() bool { return len(a.config().Addresses) == 1 })
+	a.kept()
+	want := *a.config().Addresses[0].Uuid
+	// As if an update had just given it another one.
+	m := a.Manager
+	_, err := a.engine.Change(t.Context(), "test", "", 0, func(c *model.Config) error {
+		c.Addresses[0].Uuid, c.System.Hostname = model.Ptr("11111111-1111-4111-8111-111111111111"), "other"
+		return nil
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	cl := m.client
+	cl.mu.Lock()
+	cl.heldB.EnforcedIDs = nil
+	for i := range cl.saved.Records {
+		cl.saved.Records[i].Digest = cl.heldB.digest() // as earlier software wrote it
+	}
+	cl.mu.Unlock()
+	hub.set("system hostname hub2") // it asks again
+	eventually(t, "the uuid", func() bool { return *a.config().Addresses[0].Uuid == want })
+}

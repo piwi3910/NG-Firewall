@@ -92,6 +92,27 @@ func (b Bundle) digest() string {
 	return hex.EncodeToString(h[:])
 }
 
+// ids is the same for bundles whose entries have the same uuids.
+func (b Bundle) ids() string {
+	all := map[string]string{} // not nil, which would differ after the bundle was sent
+	for k, v := range b.EnforcedIDs {
+		all["enforced "+k] = v
+	}
+	for k, v := range b.DefaultIDs {
+		all["default "+k] = v
+	}
+	j, err := json.Marshal(all)
+	if err != nil {
+		panic(err)
+	}
+	h := sha256.Sum256(j)
+	return hex.EncodeToString(h[:])
+}
+
+// whole is the same for bundles that do the same here. It is not for the other side,
+// which can have software from before entries had a uuid.
+func (b Bundle) whole() string { return b.digest() + b.ids() }
+
 func (b Bundle) sign(key ed25519.PrivateKey) (Signed, error) {
 	p, err := json.Marshal(b)
 	if err != nil {
@@ -130,11 +151,7 @@ func (b Bundle) known() error {
 
 // put mixes the bundle into c, from which placed is taken first.
 func (b Bundle) put(c model.Config, placed []Placed) (model.Config, []Placed, error) {
-	t, err := conf.ToTree(c)
-	if err != nil {
-		return c, nil, err
-	}
-	take(t, placed)
+	var err error
 	if b.Enforced, b.Defaults, err = modern(b.Enforced, b.Defaults); err != nil {
 		return c, nil, err
 	}
@@ -145,13 +162,31 @@ func (b Bundle) put(c model.Config, placed []Placed) (model.Config, []Placed, er
 	if b.Defaults, err = identified(b.Defaults, b.DefaultIDs); err != nil {
 		return c, nil, err
 	}
-	var now []Placed
-	mix(shareable, t, b.Enforced, true, nil, &now)
-	mix(shareable, t, b.Defaults, false, nil, &now)
-	tidy(shareable, t)
-	out, err := conf.FromTree(t)
-	model.Modernize(&out)
-	return out, now, err
+	with := func(given []model.Renamed) (model.Config, []Placed, error) {
+		t, err := conf.ToTree(c)
+		if err != nil {
+			return c, nil, err
+		}
+		take(t, placed)
+		model.Follow(c, t, given)
+		var now []Placed
+		mix(shareable, t, b.Enforced, true, nil, &now)
+		mix(shareable, t, b.Defaults, false, nil, &now)
+		tidy(shareable, t)
+		out, err := conf.FromTree(t)
+		model.Modernize(&out)
+		return out, now, err
+	}
+	out, now, err := with(nil)
+	if err != nil {
+		return out, now, err
+	}
+	// What this firewall has itself goes on naming the same entries, even if the server
+	// gave their old names to others.
+	if given := model.Renames(c, out); len(given) > 0 {
+		return with(given)
+	}
+	return out, now, nil
 }
 
 // identified returns a copy of t with the uuids of its entries.

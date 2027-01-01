@@ -167,6 +167,8 @@ into a configuration from before they existed.
 
 - To rename something in the file, change its name and leave its `uuid`. Everything that uses the old name follows
   when the firewall reads the file.
+- If another entry gets the old name at the same time, such as when two exchange their names, settings in the file
+  mean what they say there: they name the one that has the name now.
 - Leave the `uuid` out of a new entry. The firewall gives it one.
 - `show` and `show | compare` leave them out. The API has them, and a program can rename an entry by sending it back
   with the same `uuid` and another name.

@@ -251,3 +251,40 @@ func TestMove(t *testing.T) {
 		}
 	}
 }
+
+func TestWordsOfASearch(t *testing.T) {
+	for in, want := range map[string]string{
+		`-From:"Inside" x`:          `-From:"lan" x`,
+		`"from:inside" to:outside`:  `from:"lan" to:outside`,
+		`keyword:"x from:inside"`:   `keyword:"x from:inside"`,
+		`FROM:INSIDE  "a b" name:"`: `FROM:lan  "a b" name:"`,
+		`from:inside-2`:             `from:inside-2`,
+	} {
+		old := linked(t)
+		(*old.NotificationRules)[0].Log = &in
+		c := Clone(old)
+		c.Zones[0].Name = "lan"
+		Link(old, &c)
+		if got := Str((*c.NotificationRules)[0].Log); got != want {
+			t.Errorf("%s became %s, want %s", in, got, want)
+		}
+	}
+}
+
+func TestMeanwhile(t *testing.T) {
+	run := linked(t)
+	d := Clone(run)
+	d.Zones[0].Name = "lan"
+	Link(run, &d)
+	c := Clone(d)
+	c.Zones = append(c.Zones, api.Zone{Name: "inside"})
+	Link(d, &c)
+	to, back := Meanwhile(c, Renames(run, c))
+	known, ok := Rename(c, to)
+	if !ok || known.Zones[0].Name != "inside" || known.Policies[0].From != "inside" || known.Zones[len(known.Zones)-1].Name != "~inside" {
+		t.Fatalf("%v %+v", ok, known.Zones)
+	}
+	if got, ok := Rename(known, back); !ok || !reflect.DeepEqual(toMap(got), toMap(c)) {
+		t.Errorf("%v %+v", ok, got.Zones)
+	}
+}

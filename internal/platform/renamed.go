@@ -2,8 +2,8 @@ package platform
 
 import (
 	"errors"
+	"fmt"
 	"io/fs"
-	"log/slog"
 	"os"
 	"path/filepath"
 	"strings"
@@ -77,9 +77,11 @@ func moveAll(moves []move) error {
 	return errors.Join(errs...)
 }
 
-// Renamed keeps the data of a container that gets another name.
-func (m *Manager) Renamed(entries []model.Renamed) {
+// Renamed keeps the data of a container that gets another name. Without its data the
+// container must not start, so an error refuses the new name.
+func (m *Manager) Renamed(entries []model.Renamed) error {
 	if err := moveVolumes(render.VolumesDir, entries); err != nil {
-		slog.Error("the data of a container did not move to its new name", "error", err)
+		return fmt.Errorf("the data of a container did not move to its new name: %w", err)
 	}
+	return nil
 }
