@@ -24,7 +24,9 @@ func Decoys(c Config) []netip.Addr {
 	return out
 }
 
-// decoyInterface finds the interface with the network of a.
+// decoyInterface finds the interface with the network of a. Where the address of the
+// firewall comes from another router, only people know the network, so it can be
+// named, and the network is missing in the answer.
 func decoyInterface(c Config, a netip.Addr) (int, netip.Prefix) {
 	for n, i := range c.Interfaces {
 		if !CarriesEthernet(i.Type) || i.Mode != api.InterfaceModeStatic {
@@ -35,6 +37,11 @@ func decoyInterface(c Config, a netip.Addr) (int, netip.Prefix) {
 				return n, p
 			}
 		}
+	}
+	if c.Decoy != nil && Str(c.Decoy.Interface) != "" {
+		return slices.IndexFunc(c.Interfaces, func(i api.Interface) bool {
+			return i.Name == *c.Decoy.Interface && i.Mode == api.InterfaceModeDhcp && CarriesEthernet(i.Type)
+		}), netip.Prefix{}
 	}
 	return -1, netip.Prefix{}
 }
@@ -52,7 +59,7 @@ func withDecoys(c Config) Config {
 		if !cloned {
 			c.Interfaces, cloned = slices.Clone(c.Interfaces), true
 		}
-		as := append(slices.Clone(*c.Interfaces[n].Addresses), own)
+		as := append(slices.Clone(List(c.Interfaces[n].Addresses)), own)
 		c.Interfaces[n].Addresses = &as
 	}
 	return c
@@ -65,6 +72,11 @@ func (v *checker) decoy() {
 	p := at("decoy", "addresses")
 	c := effective(v.c)
 	list := List(v.c.Decoy.Addresses)
+	if name := Str(v.c.Decoy.Interface); name != "" {
+		if i, ok := FindInterface(c, name); !ok || i.Mode != api.InterfaceModeDhcp || !CarriesEthernet(i.Type) {
+			v.add(at("decoy", "interface"), "%q is not an interface that gets its address with DHCP. Decoys on other networks need no interface", name)
+		}
+	}
 	if Bool(v.c.Decoy.Enabled) && len(list) == 0 {
 		v.add(p, "Add a free address on one of your networks")
 	}
@@ -80,14 +92,14 @@ func (v *checker) decoy() {
 		}
 		n, network := decoyInterface(c, a)
 		if n < 0 {
-			v.add(p, "%s is not on a network of an interface with a fixed address", s)
+			v.add(p, "%s is not on a network of an interface with a fixed address. If another router gives the firewall its address there, choose that interface too", s)
 			continue
 		}
 		i := c.Interfaces[n]
 		if VrfOf(c)[i.Name] != "" {
 			v.add(p, "%s is on %s, which is in a VRF. Decoys work only in the main routing table", s, i.Name)
 		}
-		if a == network.Masked().Addr() || !network.Contains(a.Next()) {
+		if network.IsValid() && (a == network.Masked().Addr() || !network.Contains(a.Next())) {
 			v.add(p, "%s is the first or last address of its network, which no computer can have", s)
 		}
 		for _, x := range c.Interfaces {

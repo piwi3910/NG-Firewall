@@ -39,9 +39,11 @@ export function useNetworks(enabled = true) {
   const quick = useQuery({ ...query(false), enabled });
   // Asking the devices takes a second. What is free is only offered after that.
   const asked = useQuery({ ...query(true), enabled: enabled && scope.kind !== "shared" });
-  const data = asked.data ?? quick.data;
+  // An answer about an older draft can have networks that are gone by now.
+  const current = asked.data && !asked.isPlaceholderData;
+  const data = current ? asked.data : quick.data;
   const all = (data?.networks ?? []).flatMap((given): Net[] => {
-    const n = asked.data || asked.isError || scope.kind === "shared" ? given : { ...given, free: undefined };
+    const n = current || asked.isError || scope.kind === "shared" ? given : { ...given, free: undefined };
     const range = parseNetwork(n.prefix);
     // A shared configuration is for other firewalls. They have the address plan in common, but not the interfaces.
     if (!range || (scope.kind === "shared" && !n.subnet)) return [];
@@ -115,7 +117,7 @@ export function offers(wants: Wants, networks: Net[], unused: string | undefined
         if (n.dhcp) out.push({ value: n.dhcp[wants.end], label: `${n.dhcp[wants.end]}  ${n.dhcp.planned ?? "proposed"}`, group: n.dhcp.planned ? "Address plan" : "Free" });
         continue;
       }
-      if (wants.free && n.free) out.push({ value: n.free, label: `${n.free}  lowest free address${usable.length > 1 ? ` in ${networkName(n)}` : ""}`, group: "Free" });
+      if (wants.free && n.free) out.push({ value: n.free, label: n.learned ? `${n.free}  free now${usable.length > 1 ? ` in ${networkName(n)}` : ""}, but the router there can give it away` : `${n.free}  lowest free address${usable.length > 1 ? ` in ${networkName(n)}` : ""}`, group: "Free" });
       out.push(...planned(n));
       if (!wants.free) out.push(...devices(n));
     }
