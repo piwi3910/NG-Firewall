@@ -98,7 +98,6 @@ Connection and packet marks are shared, so always set them with a mask:
 | `0x00808000` | Acceleration between sites, on connections and packets, with rule priorities 401 and 410 and conntrack zone 2 |
 | `0x7f000000` | Within the bits of policy routing: packets that answer the proxy for devices, with rule priority 402 and conntrack zone 3. No way out gets this number |
 | `0x00004000` | Packets between two accelerating firewalls |
-| `0x00200000` | Packets of devices with a speed limit, which skip the fast path |
 | `0x00080000` | Packets of the Tailscale service itself, with rule priorities 5200 to 5299 |
 
 SD-WAN changes the chains `steer_...`, `route_moved` and `route_dead` and the routes with protocol

@@ -215,7 +215,6 @@ func ruleset(c model.Config, contents objects.Contents, steer Steering, guests [
 	n.accelerate()
 	n.proxied()
 	n.input(zones)
-	n.limits(zones)
 	n.bandwidths(zones)
 	n.forward(zones, len(fastPath) > 0)
 	n.nat(zones)
@@ -514,11 +513,6 @@ func (n *nft) forward(zones map[string]api.Zone, fastPath bool) {
 	n.endStopped()
 	n.translated(zones)
 	n.mapT()
-	limited := len(model.ActiveLimits(n.c)) > 0
-	if limited {
-		n.line("    jump limit_up")
-		n.line("    jump limit_down")
-	}
 	n.useBandwidth()
 	modes := model.IpsModes(n.c)
 	identify := model.IdentifiesApps(n.c)
@@ -530,9 +524,6 @@ func (n *nft) forward(zones map[string]api.Zone, fastPath bool) {
 		offload += notInspected
 	}
 	offload += notAccelerated(n.c) + notProxied(n.c) + notPrioritized(n.c)
-	if limited {
-		offload += unlimited
-	}
 	offload += n.noBandwidth()
 	offload += "meta l4proto { tcp, udp } "
 	if fastPath && len(n.paths) == 0 {

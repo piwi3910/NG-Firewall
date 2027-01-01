@@ -3595,6 +3595,24 @@ func (e PolicyAi) Valid() bool {
 	}
 }
 
+// Defines values for PolicyBandwidthFor.
+const (
+	PolicyBandwidthForReceiver PolicyBandwidthFor = "receiver"
+	PolicyBandwidthForSender   PolicyBandwidthFor = "sender"
+)
+
+// Valid indicates whether the value is a known member of the PolicyBandwidthFor enum.
+func (e PolicyBandwidthFor) Valid() bool {
+	switch e {
+	case PolicyBandwidthForReceiver:
+		return true
+	case PolicyBandwidthForSender:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for PolicyGuardThen.
 const (
 	PolicyGuardThenBlock PolicyGuardThen = "block"
@@ -11455,6 +11473,9 @@ type Policy struct {
 	// Bandwidth Speed limit and priority for the connections that match. The first matching policy that has one decides. With the action continue it counts for whatever policy below allows them
 	Bandwidth *string `json:"bandwidth,omitempty"`
 
+	// BandwidthFor Whose speed the bandwidth is. Sender: download is towards the side that opens the connection. Receiver: download is towards the side it goes to, and with share each, every address there has the speed for itself. Empty means sender
+	BandwidthFor *PolicyBandwidthFor `json:"bandwidthFor,omitempty"`
+
 	// CompanyAccounts Only let people sign in to Google, Microsoft, ChatGPT, Claude and Slack with the accounts under company-accounts. Devices have to trust the certificate of this firewall
 	CompanyAccounts *bool `json:"companyAccounts,omitempty"`
 
@@ -11552,6 +11573,9 @@ type PolicyAction string
 
 // PolicyAi What happens to requests that programs send to known AI services. With gateway, they go through the AI gateway, with the key of the program. With gateway-only, all other AI services and websites are refused as well. Devices have to trust the certificate of this firewall. Empty means nothing special
 type PolicyAi string
+
+// PolicyBandwidthFor Whose speed the bandwidth is. Sender: download is towards the side that opens the connection. Receiver: download is towards the side it goes to, and with share each, every address there has the speed for itself. Empty means sender
+type PolicyBandwidthFor string
 
 // PolicyGuard Limits for each sender, against floods and scans. With the action continue they also hold where no
 // policy allows the traffic. Senders on the internet count by their /64 network with IPv6
