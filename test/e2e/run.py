@@ -3330,6 +3330,15 @@ def t_proxy():
         s = api("GET", "/status/proxy")
         assert s["running"] and s["refused"] == 0 and any(x.get("user") == "ann" and x["address"] == "192.168.1.10" for x in s["clients"]), s
 
+        # A zone with a new name keeps its proxy. The service manager starts it again at once.
+        commit(lambda c: next(z for z in c["zones"] if z["name"] == "inside").update(name="home"))
+        assert api("GET", "/config/running")["proxy"]["from"] == ["home"], "the proxy lost its zone"
+        p.send_signal(signal.SIGHUP)
+        p.wait(10)
+        p = proxy()
+        got = curl("http://web.test:8081/", more="-U 'ann:correct horse battery'")
+        assert got.startswith("203.0.113.2"), f"after the new name of the zone: {got}"
+
         # Who loses the account loses open connections as well.
         echo()
         long = spawn([sys.executable, "-c", "import socket,time\ns=socket.create_connection(('192.168.1.1',1080),5); s.settimeout(5)\n"
