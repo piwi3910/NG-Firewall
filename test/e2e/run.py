@@ -6443,8 +6443,8 @@ def t_portal():
     password = "correct horse battery"
     site = {"address": "192.168.1.10", "port": 8081}
     def publish(c):
-        c["users"] += [{"name": "ann", "password": password}, {"name": "bob", "password": password, "access": ["vpn"]}]
-        c["groups"] = (c.get("groups") or []) + [{"name": "staff", "members": ["ann", "bob"]}]
+        c["users"] += [{"name": "pia", "password": password}, {"name": "paul", "password": password, "access": ["vpn"]}]
+        c["groups"] = (c.get("groups") or []) + [{"name": "staff", "members": ["pia", "paul"]}]
         c["certificates"] = [{"name": "portal", "domains": ["vpn.example.test", "wiki.vpn.example.test", "secret.vpn.example.test"], "challenge": "http", "zone": "outside"}]
         c["acme"] = {"directory": "https://203.0.113.1:14000/dir", "acceptTerms": True}
         c["portal"] = {"enabled": True, "hostName": "vpn.example.test", "certificate": "portal", "from": ["outside"], "title": "Example"}
@@ -6478,30 +6478,30 @@ def t_portal():
         assert page("nobody")[0] == 401
         assert curl("nobody", "https://wiki.vpn.example.test/", "-H", "Accept: application/json")[0] == 401
         # A password alone only leads to setting up the second factor.
-        status, at, body = sign_in("ann", "https://wiki.vpn.example.test/page?x=1")
+        status, at, body = sign_in("pia", "https://wiki.vpn.example.test/page?x=1")
         secret = re.search(r"\b[A-Z2-7]{32}\b", body)
         assert status == 200 and secret, (status, at, body[-500:])
-        assert page("ann")[0] == 401
-        status, at, body = curl("ann", home + ".ngfw/second-factor", "--data-urlencode", "code=" + code(secret[0]))
+        assert page("pia")[0] == 401
+        status, at, body = curl("pia", home + ".ngfw/second-factor", "--data-urlencode", "code=" + code(secret[0]))
         assert status == 200, (status, at, body[-500:])
-        got = page("ann")
+        got = page("pia")
         assert got[0] == 200, got
         got = json.loads(got[2])
-        assert got["user"] == "ann" and got["title"] == "Example" and [(a["label"], a["link"]) for a in got["apps"]] == [("Our wiki", "https://wiki.vpn.example.test/")], got
+        assert got["user"] == "pia" and got["title"] == "Example" and [(a["label"], a["link"]) for a in got["apps"]] == [("Our wiki", "https://wiki.vpn.example.test/")], got
         # The same sign-in opens the website, which learns who it is and sees no cookie.
-        status, at, body = curl("ann", "https://wiki.vpn.example.test/page?x=1")
+        status, at, body = curl("pia", "https://wiki.vpn.example.test/page?x=1")
         assert status == 200 and at == "https://wiki.vpn.example.test/page?x=1", (status, at, body[-300:])
         h = {k.lower(): v for k, v in json.loads(body)["headers"].items()}
-        assert h["x-forwarded-user"] == "ann" and "ngfw" not in body and "x-portal-token" not in h, body
+        assert h["x-forwarded-user"] == "pia" and "ngfw" not in body and "x-portal-token" not in h, body
         # Not what is for others, and not a kind of access that the user lacks.
-        assert curl("ann", "https://secret.vpn.example.test/")[0] == 403
-        status, _, body = sign_in("bob", home)
-        assert status == 422 and "nothing here is for you" in body.lower() and page("bob")[0] == 401, (status, body[-500:])
+        assert curl("pia", "https://secret.vpn.example.test/")[0] == 403
+        status, _, body = sign_in("paul", home)
+        assert status == 422 and "nothing here is for you" in body.lower() and page("paul")[0] == 401, (status, body[-500:])
         # The name of the portal never shows the API of the firewall, and the service
         # behind it is not open.
-        assert curl("ann", home + "api/v1/status/system", "-H", "Accept: application/json")[0] == 404
+        assert curl("pia", home + "api/v1/status/system", "-H", "Accept: application/json")[0] == 404
         assert not reaches("wan", "203.0.113.2", 28019, timeout=1), "the service is open without the proxy"
-        assert [(u["user"], u["apps"]) for u in api("GET", "/status/portal")["users"]] == [("ann", 1)]
+        assert [(u["user"], u["apps"]) for u in api("GET", "/status/portal")["users"]] == [("pia", 1)]
         # An address of the firewall is refused.
         d = api("GET", "/config/draft")
         own = json.loads(json.dumps(d["config"])); own["portalApps"][0]["address"] = "192.168.1.1"
@@ -6514,13 +6514,13 @@ def t_portal():
         # Losing access counts at once.
         d = api("GET", "/config/draft")
         api("PUT", "/config/draft", {"revision": d["revision"], "config": api("GET", "/config/running")})
-        commit(lambda c: next(g for g in c["groups"] if g["name"] == "staff").update(members=["bob"]))
-        wait(lambda: curl("ann", "https://wiki.vpn.example.test/")[0] == 403, "the change of the group")
-        assert page("ann")[0] in (401, 403)
-        commit(lambda c: next(g for g in c["groups"] if g["name"] == "staff").update(members=["ann"]))
-        wait(lambda: page("ann")[0] == 200, "the return to the group")
-        api("DELETE", "/status/visitors/ann")
-        wait(lambda: page("ann")[0] == 401, "the sign-out")
+        commit(lambda c: next(g for g in c["groups"] if g["name"] == "staff").update(members=["paul"]))
+        wait(lambda: curl("pia", "https://wiki.vpn.example.test/")[0] == 403, "the change of the group")
+        assert page("pia")[0] in (401, 403)
+        commit(lambda c: next(g for g in c["groups"] if g["name"] == "staff").update(members=["pia"]))
+        wait(lambda: page("pia")[0] == 200, "the return to the group")
+        api("DELETE", "/status/visitors/pia")
+        wait(lambda: page("pia")[0] == 401, "the sign-out")
     finally:
         proxy.terminate(); proxy.wait(); portal.terminate(); web.terminate()
         d = api("GET", "/config/draft")
