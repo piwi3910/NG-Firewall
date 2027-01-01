@@ -6411,7 +6411,7 @@ export interface components {
             withoutLogs?: boolean;
             /** @description Look for problems by itself every so many hours. Empty means only when asked */
             checkHours?: number;
-            /** @description Stop for the day after this many tokens, which limits the cost. Empty means 1000000 */
+            /** @description Stop for the day after this many tokens, which limits the cost. Empty means 1000000, or no limit for a service at a private IP address */
             dailyTokens?: number;
         };
         AssistantStatus: {
@@ -6420,7 +6420,8 @@ export interface components {
             /** @description Log lines stay here, and so does the text of pages */
             withoutLogs: boolean;
             tokensToday: number;
-            dailyTokens: number;
+            /** @description The limit for a day. Missing when there is none */
+            dailyTokens?: number;
             /**
              * Format: date-time
              * @description When the last regular check started

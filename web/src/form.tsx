@@ -1,4 +1,5 @@
 import { Plus, Upload, X } from "lucide-react";
+import { Lines } from "./lines";
 import { createContext, type ReactNode, useContext, useEffect, useId, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import type { Config, Problem } from "./api";
@@ -489,7 +490,7 @@ export function Editor({ title, fields, initial, stored, config, problems = [], 
         <InEntry value={Boolean(keyField)}>
           <div className={wide ? "space-y-4 [&_.field]:py-2" : "space-y-5"}>
             {error && <Notice tone="bad">{error}</Notice>}
-            <div className={grid}>{(first < 0 ? usual : usual.slice(0, first)).map(input)}</div>
+            <Lines grid={grid} fields={first < 0 ? usual : usual.slice(0, first)}>{input}</Lines>
             {columns.length > 0 && (
               <div className={`${grid} border-y border-line py-3.5`}>
                 {columns.map((c) => (
@@ -500,14 +501,14 @@ export function Editor({ title, fields, initial, stored, config, problems = [], 
                 ))}
               </div>
             )}
-            {first >= 0 && <div className={grid}>{usual.slice(first).filter((f) => !f.at).map(input)}</div>}
+            {first >= 0 && <Lines grid={grid} fields={usual.slice(first).filter((f) => !f.at)}>{input}</Lines>}
             {more.length > 0 && (
               <details open={expanded || more.some((f) => problemsOf(f).length)} onToggle={(e) => setExpanded(e.currentTarget.open)}>
                 <summary className="cursor-pointer text-sm">
                   <span className="font-medium">More settings</span>
                   {!expanded && <span className="text-soft">: {more.map((f) => f.label.toLowerCase()).join(", ")}</span>}
                 </summary>
-                <div className={`mt-4 ${grid}`}>{more.map(input)}</div>
+                <div className="mt-4"><Lines grid={grid} fields={more}>{input}</Lines></div>
               </details>
             )}
           </div>

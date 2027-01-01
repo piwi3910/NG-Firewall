@@ -314,7 +314,9 @@ func (s *Server) extras(ctx context.Context, m *measures, c model.Config) {
 	if s.assistant != nil {
 		if x := s.assistant.Status(); x.Enabled {
 			m.gauge("ngfw_assistant_tokens_today", "Tokens that the AI assistant used today", float64(x.TokensToday))
-			m.gauge("ngfw_assistant_tokens_limit", "Tokens that the AI assistant may use each day", float64(x.DailyTokens))
+			if x.DailyTokens != nil {
+				m.gauge("ngfw_assistant_tokens_limit", "Tokens that the AI assistant may use each day", float64(*x.DailyTokens))
+			}
 		}
 	}
 	if s.network.ddns != nil {

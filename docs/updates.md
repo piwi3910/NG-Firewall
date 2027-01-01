@@ -151,6 +151,7 @@ installs and restarts in the night to Sunday:
 An update goes into the running system when it changes nothing but our own programs. The kernel goes on
 with the rules, the connections, the routes and the tunnels, so traffic through the firewall does not
 stop. The control service starts again, and with it the web interface, which is away for some seconds.
+A page that was open during the update says so and loads the new version when you go to another page.
 Everybody stays signed in.
 Other services start again only if their own program changed:
 
