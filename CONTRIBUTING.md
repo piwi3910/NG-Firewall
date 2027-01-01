@@ -238,6 +238,13 @@ Look at the page in both themes and at 390 pixels wide.
   after `t_basic` alone and undo what it changed. New packages go in
   `test/e2e/Dockerfile`.
 
+- Security: what the firewall writes into files of other programs has to be checked with a
+  pattern, or quoted. `internal/cli/hostile_test.go` tries hostile text in every setting that the
+  documentation shows. A new operation of the API needs a sign-in unless `openPath` in
+  `internal/server/access.go` names it. A new service gets limits in its unit, and
+  `test/security/units.sh` checks them. `test/security/attack.py` attacks a running test
+  firewall, so add new kinds of attacks there. The workflow Security looks for known weaknesses.
+
 `make test` must pass. `test/e2e/vm.sh --only basic,<name>` runs traffic tests in
 a virtual machine when your own kernel lacks something. Do not skip a failing
 test.

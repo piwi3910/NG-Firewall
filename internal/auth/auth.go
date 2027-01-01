@@ -84,6 +84,12 @@ type session struct {
 	addr     netip.Addr
 }
 
+// attempts are those of one address that are not decided yet.
+type attempts struct {
+	now, waiting int
+	free         *sync.Cond
+}
+
 type failures struct {
 	count int
 	until time.Time
@@ -98,6 +104,7 @@ type Auth struct {
 	mu        sync.Mutex
 	sessions  map[[32]byte]session
 	failed    map[string]failures
+	trying    map[string]*attempts // by address, like failed
 	setupCode string
 	enrolling map[string]string    // user to new authenticator secret
 	usedStep  map[string]int64     // user to last used code
@@ -165,7 +172,7 @@ func (a *Auth) save() {
 // New returns the sign-in service for the users of e.
 func New(e *engine.Engine) *Auth {
 	return &Auth{
-		engine: e, OnBlocked: func(string) {}, sessions: map[[32]byte]session{}, failed: map[string]failures{},
+		engine: e, OnBlocked: func(string) {}, sessions: map[[32]byte]session{}, failed: map[string]failures{}, trying: map[string]*attempts{},
 		enrolling: map[string]string{}, usedStep: map[string]int64{}, tokenUsed: map[string]time.Time{},
 		signedIn: map[string]time.Time{}, flows: map[string]flow{},
 	}
@@ -195,16 +202,50 @@ func where(addr string) string {
 	return p.String()
 }
 
-func (a *Auth) blocked(addr string) error {
+// try begins an attempt from an address, which lasts until done runs. Checking a
+// password takes a moment, so an address never has more attempts at once than it
+// has failures left. Otherwise somebody who sends a thousand guesses together would
+// get an answer to each. The others wait for their turn.
+func (a *Auth) try(addr string) (done func(), err error) {
+	k := where(addr)
 	a.mu.Lock()
 	defer a.mu.Unlock()
+	t := a.trying[k]
+	if t == nil {
+		t = &attempts{free: sync.NewCond(&a.mu)}
+		a.trying[k] = t
+	}
+	t.waiting++
+	for err = a.blocked(k); err == nil && t.now >= maxFailures-a.failed[k].count; err = a.blocked(k) {
+		t.free.Wait()
+	}
+	t.waiting--
+	if err != nil {
+		if t.now == 0 && t.waiting == 0 {
+			delete(a.trying, k)
+		}
+		return nil, err
+	}
+	t.now++
+	return func() {
+		a.mu.Lock()
+		defer a.mu.Unlock()
+		if t.now--; t.now == 0 && t.waiting == 0 {
+			delete(a.trying, k)
+		}
+		t.free.Broadcast()
+	}, nil
+}
+
+// blocked needs mu, and an address from where.
+func (a *Auth) blocked(k string) error {
 	now := time.Now()
-	for k, f := range a.failed {
+	for other, f := range a.failed {
 		if now.After(f.until) {
-			delete(a.failed, k)
+			delete(a.failed, other)
 		}
 	}
-	if a.failed[where(addr)].count >= maxFailures {
+	if a.failed[k].count >= maxFailures {
 		return ErrBlocked
 	}
 	return nil
@@ -223,9 +264,11 @@ func (a *Auth) failure(addr string) {
 
 // Setup sets the password of the first administrator.
 func (a *Auth) Setup(addr, code, password string) error {
-	if err := a.blocked(addr); err != nil {
+	done, err := a.try(addr)
+	if err != nil {
 		return err
 	}
+	defer done()
 	want := a.SetupCode()
 	if want == "" {
 		return ErrSetupDone
@@ -270,16 +313,18 @@ func (a *Auth) SetPassword(name, password string) error {
 // can use it as well.
 func (a *Auth) Check(addr, name, password, code string) (Login, error) {
 	l := Login{User: name}
+	done, err := a.try(addr)
+	if err != nil {
+		return l, err
+	}
+	defer done()
 	c := a.engine.View()
 	u, _ := model.User(c, name)
 	if model.Str(u.Password) != "" || !slices.ContainsFunc(model.Providers(c), model.Directory) {
-		if err := a.CheckPassword(addr, name, password); err != nil {
+		if err := a.checkPassword(addr, name, password); err != nil {
 			return l, err
 		}
 	} else {
-		if err := a.blocked(addr); err != nil {
-			return l, err
-		}
 		who, wrong, err := a.directories(name, password)
 		if wrong {
 			a.failure(addr)
@@ -296,9 +341,11 @@ func (a *Auth) Check(addr, name, password, code string) (Login, error) {
 // CheckSecond is the rest of Check for a user whose password or key was seen
 // before.
 func (a *Auth) CheckSecond(addr, name, code string) error {
-	if err := a.blocked(addr); err != nil {
+	done, err := a.try(addr)
+	if err != nil {
 		return err
 	}
+	defer done()
 	u, ok := model.User(a.engine.View(), name)
 	if !ok {
 		return ErrWrong
@@ -332,9 +379,11 @@ func (a *Auth) second(addr string, u api.User, code string) error {
 // password. The caller must have seen the user prove to have the private key.
 func (a *Auth) CheckKey(addr, name string, key ssh.PublicKey, code string) (Login, error) {
 	l := Login{User: name}
-	if err := a.blocked(addr); err != nil {
+	done, err := a.try(addr)
+	if err != nil {
 		return l, err
 	}
+	defer done()
 	u, _ := model.User(a.engine.View(), name)
 	if !slices.ContainsFunc(model.SSHKeys(u), func(k api.SshKey) bool {
 		known := model.PublicKey(k.Key)
@@ -347,9 +396,15 @@ func (a *Auth) CheckKey(addr, name string, key ssh.PublicKey, code string) (Logi
 
 // CheckPassword verifies only the password.
 func (a *Auth) CheckPassword(addr, name, password string) error {
-	if err := a.blocked(addr); err != nil {
+	done, err := a.try(addr)
+	if err != nil {
 		return err
 	}
+	defer done()
+	return a.checkPassword(addr, name, password)
+}
+
+func (a *Auth) checkPassword(addr, name, password string) error {
 	u, _ := model.User(a.engine.View(), name)
 	if !passwd.Check(model.Str(u.Password), password) {
 		a.failure(addr)
@@ -584,9 +639,11 @@ func (a *Auth) BeginTwoFactor(name string) (secret string, err error) {
 
 // EnableTwoFactor turns the second factor on and returns recovery codes.
 func (a *Auth) EnableTwoFactor(addr, name, code string) ([]string, error) {
-	if err := a.blocked(addr); err != nil {
+	done, err := a.try(addr)
+	if err != nil {
 		return nil, err
 	}
+	defer done()
 	a.mu.Lock()
 	secret := a.enrolling[name]
 	n, ok := passwd.CheckCode(secret, code, time.Now(), 0)
@@ -614,9 +671,11 @@ func (a *Auth) EnableTwoFactor(addr, name, code string) ([]string, error) {
 
 // DisableTwoFactor turns the second factor off. The user proves to have it.
 func (a *Auth) DisableTwoFactor(addr, name, code string) error {
-	if err := a.blocked(addr); err != nil {
+	done, err := a.try(addr)
+	if err != nil {
 		return err
 	}
+	defer done()
 	u, _ := model.User(a.engine.View(), name)
 	if model.Str(u.TwoFactor) == "" {
 		return ErrNoTwoFactor

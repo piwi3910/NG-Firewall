@@ -23,3 +23,7 @@ fixes.
 Anything that lets traffic pass against the policies, gives somebody more rights than their role, reveals
 secrets, or lets somebody stop the firewall from outside. Known limits are written in the
 [documentation](https://piwi3910.github.io/NG-Firewall/) of each feature.
+
+## How we look for weaknesses ourselves
+
+See [Hardening](https://piwi3910.github.io/NG-Firewall/hardening/).
