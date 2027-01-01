@@ -11,11 +11,11 @@ It works for policies that send visitors to a [server pool](published-services.m
 
 === "Web interface"
 
-    1. **Policies and objects › Policies**: add or open the policy that sends visitors to the pool.
+    1. **Reverse proxy and WAF › Reverse proxy**: add or edit the website.
     2. **Add › Sign in first**.
     3. **Users and groups** says who may enter. Empty means everyone who can sign in here.
 
-    ![A policy that asks visitors to sign in](images/gui/visitor-sign-in/policies+wiki.png)
+    ![A policy that asks visitors to sign in](images/gui/visitor-sign-in/reverse-proxy=wiki.png)
 
 === "Command line"
 

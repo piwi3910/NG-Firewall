@@ -226,7 +226,8 @@ chooses light. Pages get it from the shared parts and never import `src/azrty`:
 - `near.tsx`: `NearMenu` for what one can do with a row, and `Hover` for a card with more about an object.
   `Switch` in `ui.tsx` is for what changes at once. In a form, use `Check`.
 - `policy.tsx`: `PolicyDialog` has every part of a policy, `QuickEdit` changes one cell of the list. Both use the
-  same fields and `tidy`, so a new part that the list should change only needs an entry in `quick`.
+  same fields and `tidy`, so a new part that the list should change only needs an entry in `quick`. With `website` it
+  leaves out what does not fit a policy for a server pool, for the page Reverse proxy.
 - `picker.tsx`: every menu to choose from a list. Use `Select` outside of `Field`s, and never a `<select>` of the
   browser, which looks different on each system. `Suggest` is for text with suggestions.
 - `ports()` in `objects.ts`: options that are interfaces. Their menus show the zone and whether it is connected. Give

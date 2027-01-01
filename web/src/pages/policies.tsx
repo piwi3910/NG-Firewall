@@ -8,7 +8,7 @@ import { Replaced, useGlobal } from "../central";
 import { CollectionPage, Handle, Removal, Words } from "../collection";
 import { Editor, type Field, type Item } from "../form";
 import { Select } from "../picker";
-import { bandwidths, ipsField, keywordField, openAt, PolicyDialog, prefer, QuickEdit, senderFields, type Spot, wayOutFields } from "../policy";
+import { bandwidths, ipsField, keywordField, openAt, place, PolicyDialog, prefer, QuickEdit, senderFields, type Spot, wayOutFields } from "../policy";
 import { live as onFirewall, scope } from "../scope";
 import { Making, making } from "../making";
 import { Hover, NearMenu } from "../near";
@@ -395,18 +395,7 @@ export function Policies() {
     quietly((c) => void c.policies.splice(to, 0, ...c.policies.splice(at, 1)));
   };
   const save = async (item: Item, old?: string, next?: { to: string; below: boolean }) => {
-    await change((c) => {
-      const i = old === undefined ? -1 : c.policies.findIndex((p) => p.name === old);
-      if (old !== undefined && i < 0) throw new Error("This policy does not exist any more. Close this and add it again if you still need it.");
-      const p = { ...item, name: old ?? item.name } as unknown as Policy;
-      if (i >= 0) c.policies[i] = p;
-      else if (next && c.policies.some((x) => x.name === next.to)) c.policies.splice(c.policies.findIndex((x) => x.name === next.to) + (next.below ? 1 : 0), 0, p);
-      // One for any zone stands above the groups on this page, so it also has to come first.
-      else if (!p.from || (!p.to && !p.sendTo)) c.policies.splice(c.policies.findIndex((x) => x.from && (x.to || x.sendTo)) >>> 0, 0, p);
-      // One that decides nothing would never be asked below one that allows everything.
-      else if (p.action === "continue") c.policies.splice(c.policies.findIndex((x) => x.action !== "continue" && x.from === p.from && x.to === p.to) >>> 0, 0, p);
-      else c.policies.push(p);
-    });
+    await change((c) => place(c, item, old, next));
     if (old !== undefined && item.name !== old) await rename.mutateAsync({ collection: "policies", from: old, to: String(item.name) });
   };
   const turn = (names: string[], on: boolean) =>

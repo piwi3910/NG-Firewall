@@ -4,18 +4,25 @@ The firewall can offer servers inside to the internet or to other zones, through
 load balancer. It shows a [certificate](certificates.md), chooses a server by host name, checks whether the servers
 work, and can [look for attacks](web-firewall.md). It runs only while a policy sends traffic to a server pool.
 
+In the web interface, all of this is in the menu section **Reverse proxy and WAF**. Its page **Reverse proxy** lists
+each website with its servers, its certificate and its web firewall. Every line there is a policy, so the page
+**Policies** shows it too, and a change in one place is a change in both.
+
 ## A website
 
 You need a [certificate](certificates.md) for its name. Then one policy says who may come in, and which servers get the requests. The servers are in a pool:
 
 === "Web interface"
 
-    1. **Policies and objects › Server pools**: **Add server pool** with your servers.
-    2. **Policies and objects › Policies**: **Add policy** from `outside` with the service `https`, and add the part **Send to servers** with the pool, the certificate and the host name.
+    1. **Reverse proxy and WAF › Reverse proxy**: **Add website**.
+    2. Choose the zone of the visitors, such as `outside`, the pool of servers, the certificate and the host name. The menus of the pool and the certificate can also add a new one.
+    3. The web firewall starts with only writing attacks to the log.
 
-    ![The servers](images/gui/published-services/server-pools+shop.png)
+    ![The website](images/gui/published-services/reverse-proxy+shop.png)
 
-    ![The policy for the website](images/gui/published-services/policies+shop.png)
+    The list then shows whether the servers work, and turns the web firewall off and on:
+
+    ![All websites with their servers, certificate and web firewall](images/gui/published-services/reverse-proxy.png)
 
 === "Command line"
 
@@ -24,6 +31,7 @@ You need a [certificate](certificates.md) for its name. Then one policy says who
     fw# set certificate shop domain shop.example.com challenge http zone outside
     fw# set server-pool shop server web1 address 192.168.1.10 port 8080
     fw# set policy shop from outside service https action allow send-to pool shop mode https certificate shop host-name shop.example.com redirect-http
+    fw# set policy shop web-firewall mode detect
     fw# commit
     fw> show published-services
     ```
@@ -43,7 +51,7 @@ website inside as well, add a policy from that zone with the same pool.
 
 === "Web interface"
 
-    **Policies and objects › Server pools**: edit the pool. Add the servers, and choose how to **Share the work** and the **Health check**.
+    **Reverse proxy and WAF › Server pools**: edit the pool. Add the servers, and choose how to **Share the work** and the **Health check**.
 
     ![A pool with three servers](images/gui/published-services/server-pools=shop.png)
 

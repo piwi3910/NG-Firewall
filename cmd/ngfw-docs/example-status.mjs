@@ -397,6 +397,9 @@ export const status = {
       ],
     };
   },
+  "/status/published": [
+    { name: "shop", up: true, connections: 3, totalConnections: 18230, bytesIn: 41e6, bytesOut: 2.6e9, servers: [{ name: "web1", address: "192.168.1.10:8080", state: "up", connections: 3, totalConnections: 18230 }] },
+  ],
   "/status/web-firewall": { running: true, services: [{ name: "shop", mode: "detect", inspected: 18230, suspicious: 6, blocked: 0 }] },
   "/status/antivirus": () => ({ active: true, ready: true, version: "1.4.3", signatures: "27860", signaturesFrom: ago(400), scanned: 48210, found: 2, stopped: 2, skipped: 14, failed: 0 }),
   "/status/proxy": () => ({

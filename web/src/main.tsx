@@ -53,6 +53,7 @@ import { Policies } from "./pages/policies";
 import { RuleSets, TimeRanges } from "./pages/rulesets";
 import { Certificates } from "./pages/certificates";
 import { ServerPools } from "./pages/publish";
+import { ReverseProxy } from "./pages/reverseproxy";
 import { Services } from "./pages/services";
 import { useServices } from "./services";
 import { useKnownAddresses } from "./known";
@@ -101,15 +102,16 @@ const menu: { to: string; label: string; icon: LucideIcon; page: ReactNode; grou
   { to: "/time-ranges", label: "Time ranges", icon: CalendarRange, page: <TimeRanges />, share: true, of: ["timeRanges"], words: "time window maintenance window schedule calendar dates every third friday month school days weekend office hours parental" },
   { to: "/tags", label: "Traffic tags", icon: Tag, page: <TrafficTags />, share: true, of: ["tags", "tagging"], words: "mark label" },
   { to: "/shaping", label: "Traffic shaping", icon: Gauge, page: <Shaping />, share: true, of: ["bandwidths"], words: "qos quality of service bandwidth limit speed shaper priority dscp device" },
-  { to: "/server-pools", label: "Server pools", icon: Server, page: <ServerPools />, share: true, of: ["serverPools"], words: "published services reverse proxy load balancer balancing health check website" },
   { to: "/proxy", label: "Proxy for devices", icon: Share2, page: <ProxyServer />, share: true, of: ["proxy"], words: "forward proxy explicit squid http https connect socks socks5 ftp wpad pac web gateway browser filter" },
   { to: "/certificates", label: "Certificates", icon: BadgeCheck, page: <Certificates />, share: true, of: ["certificates", "acme", "authorities", "dnsAccounts"], words: "acme lets encrypt tls ssl dns accounts authority ca signing request csr pfx self-signed" },
+  { to: "/reverse-proxy", label: "Reverse proxy", icon: Globe, page: <ReverseProxy />, share: true, group: "Reverse proxy and WAF", words: "published websites services publish host names virtual host web server haproxy nginx traefik inbound https ssl offloading waf web application firewall load balancer certificate" },
+  { to: "/web-firewall", label: "Web firewall", icon: ShieldAlert, page: <WebFirewall />, share: true, of: ["webFirewall"], words: "waf web application firewall reverse proxy owasp coraza sql injection" },
+  { to: "/server-pools", label: "Server pools", icon: Server, page: <ServerPools />, share: true, of: ["serverPools"], words: "published services reverse proxy load balancer balancing health check website" },
   { to: "/security-check", label: "Security check", icon: ShieldCheck, page: <SecurityCheck />, share: true, of: ["securityCheck"], group: "Protection", words: "score rating audit best practice assessment advice unused policies shadowed hygiene optimizer hardening compliance" },
   { to: "/ips", label: "Intrusion prevention", icon: Bug, page: <Ips />, share: true, of: ["ips"], needs: "modules", words: "ids suricata signatures attacks threat prevention inspection" },
   { to: "/antivirus", label: "Malware scanning", icon: FileSearch, page: <Antivirus />, share: true, of: ["antivirus"], needs: "modules", words: "antivirus gateway virus clamav downloads files" },
   { to: "/apps", label: "Apps", icon: AppWindow, page: <Apps />, share: true, of: ["apps", "system"], words: "application control layer 7 categories youtube facebook" },
   { to: "/decryption", label: "SSL inspection", icon: LockOpen, page: <Decryption />, share: true, of: ["decryption"], words: "ssl tls decryption interception https certificate authority" },
-  { to: "/web-firewall", label: "Web firewall", icon: ShieldAlert, page: <WebFirewall />, share: true, of: ["webFirewall"], words: "waf owasp sql injection" },
   { to: "/company-accounts", label: "Company accounts", icon: Building2, page: <Company />, share: true, of: ["companyAccounts"], words: "tenant restrictions google workspace microsoft 365 chatgpt claude slack personal private accounts" },
   { to: "/threats", label: "Threat blocking", icon: ShieldBan, page: <Threats />, share: true, of: ["threatBlocking"], words: "blocklist reputation feeds botnet malicious addresses" },
   { to: "/quarantine", label: "Quarantine", icon: OctagonX, page: <Quarantine />, share: true, of: ["quarantine"], words: "isolate infected device cut off attack compromised" },
@@ -208,7 +210,7 @@ function pageOf(path: string[]): { to?: string; kind?: string; at?: string[]; fr
 }
 
 const groups: Record<string, LucideIcon> = {
-  "Traffic and logs": ChartNoAxesColumn, "Policies and objects": Shield, Protection: ShieldCheck, "DNS and web filtering": Funnel, "AI gateway": BrainCircuit, Network, "Remote access": Globe, "Users and devices": UsersIcon,
+  "Traffic and logs": ChartNoAxesColumn, "Policies and objects": Shield, "Reverse proxy and WAF": Server, Protection: ShieldCheck, "DNS and web filtering": Funnel, "AI gateway": BrainCircuit, Network, "Remote access": Globe, "Users and devices": UsersIcon,
   "Apps and modules": Container, "Alerts and automation": Bell, "Several firewalls": Building2, System: Settings,
 };
 
