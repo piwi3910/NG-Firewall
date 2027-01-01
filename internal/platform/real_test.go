@@ -194,9 +194,17 @@ func TestRealSystems(t *testing.T) {
 				t.Log(s)
 			}()
 			web := http.Client{Timeout: 5 * time.Second, Transport: &http.Transport{TLSClientConfig: &tls.Config{InsecureSkipVerify: true}}} //nolint:gosec // its own certificate
-			l.wait("its web page opens at "+out.Web, 25*time.Minute, func() bool {
+			said, next := "", time.Now()
+			l.wait("its web page opens at "+out.Web, 20*time.Minute, func() bool {
 				r, err := web.Get(out.Web)
 				if err != nil {
+					if time.Now().After(next) {
+						next = time.Now().Add(20 * time.Second)
+						if s, err := l.inside(out.Address, "sudo journalctl -u install-unifi-os --no-pager -o cat | tail -4"); err == nil && s != said {
+							t.Logf("%4.0f s  %s", time.Since(l.began).Seconds(), s)
+							said = s
+						}
+					}
 					return false
 				}
 				_ = r.Body.Close()
