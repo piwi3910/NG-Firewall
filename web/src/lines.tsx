@@ -16,12 +16,12 @@ export function Lines({ fields, grid, children }: { fields: Field[]; grid: strin
   }
   return (
     <div className={grid}>
-      {runs.map((r) => (r.check ? (
-        <div key={r.fields[0]!.key} className={`col-span-full ${grid}`}>
+      {runs.map((r, i) => (r.check ? (
+        <div key={i} className={`col-span-full ${grid}`}>
           {r.fields.map(children)}
         </div>
       ) : (
-        <Fragment key={r.fields[0]!.key}>{r.fields.map(children)}</Fragment>
+        <Fragment key={i}>{r.fields.map(children)}</Fragment>
       )))}
     </div>
   );

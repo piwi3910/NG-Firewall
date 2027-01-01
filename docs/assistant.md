@@ -63,6 +63,11 @@ everywhere. **Review and apply** shows what a proposed fix changes.
   cross that network unencrypted.
 - `check-hours 24` looks for problems every day and reports an event when it finds
   some. `daily-tokens` limits the cost.
+- **How much fits** is up to the service, not the firewall. It can give a model less
+  room than the model can use, such as with `--max-model-len` in vLLM. When the
+  service cuts off an answer, the assistant goes on in smaller steps, and leaves out
+  what it read earlier if the conversation is full. If that does not help, it tells
+  you which limit was reached.
 
 Only administrators can use it. Conversations are kept in memory and are gone
 after a restart.

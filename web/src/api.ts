@@ -173,6 +173,7 @@ export const useReferences = (collection: string, name: string) => {
   return useQuery({
     queryKey: ["references", collection, name, revision],
     queryFn: () => take(client.GET("/config/draft/references", { params: { query: { collection, name, shared: sharedName } } })),
+    placeholderData: (before, query) => (query?.queryKey[1] === collection && query.queryKey[2] === name ? before : undefined),
   });
 };
 

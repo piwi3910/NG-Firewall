@@ -108,7 +108,7 @@ export function Section({ part, config, look = "main" }: { part: Part; config: C
   const now = item ?? flatten((config[part.key] ?? {}) as Item, part.fields);
   const shown = part.fields.filter((f) => f.show?.(now) ?? true);
   return (
-    <Panel title={part.title}>
+    <Panel title={part.title} part={part.key}>
       <form
         className="@container space-y-5 p-5"
         onSubmit={async (e) => {

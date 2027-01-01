@@ -135,14 +135,23 @@ const shownSettings = settings.filter((f) => !shared || (f.key !== "defaultLines
 
 type Open = { title: string; list?: List; acceleration?: boolean; item: Item; old?: string };
 
+/** The dialog that has the setting with this path in the settings of SD-WAN. */
+function dialogOf(now: Item, [key, old]: string[]): Open | null {
+  if (key === "acceleration") return { title: "Acceleration between sites", acceleration: true, item: (now.acceleration ?? {}) as Item };
+  const list = shownLists.find((l) => l.key === key);
+  if (!list) return { title: "SD-WAN settings", item: now };
+  const item = (now[list.key] as Item[] | undefined)?.find((x) => x.name === old);
+  return item ? { title: `Edit ${list.noun} ${old}`, list, item, old } : null;
+}
+
 export function Sdwan() {
   const draft = useDraft();
   const edit = useEdit();
   const live = useQuery({ queryKey: ["sdwan"], queryFn: () => take(client.GET("/status/sdwan")), refetchInterval: 2000, enabled: !shared });
   const rename = useRename();
-  const [open, setOpen] = useState<Open | null>(null);
-  const [leaving, setLeaving] = useState<{ list: List; name: string } | null>(null);
   const asked = useContext(Making);
+  const [open, setOpen] = useState<Open | null>(() => (asked?.at && draft.data ? dialogOf((draft.data.config.sdwan ?? {}) as Item, asked.at) : null));
+  const [leaving, setLeaving] = useState<{ list: List; name: string } | null>(null);
   if (!draft.data) return <p className="text-soft">{draft.error?.message ?? "Loading…"}</p>;
   const { config, problems } = draft.data;
   const now = (config.sdwan ?? {}) as Item;
@@ -172,8 +181,8 @@ export function Sdwan() {
     if (old !== undefined && item.name !== old) await rename.mutateAsync({ collection: `sdwan.${list.key}`, from: old, to: String(item.name) });
   };
   // A menu of another page asks for a new entry.
-  const wanted = asked && lists.find((l) => `sdwan.${l.key}` === asked.kind);
-  if (asked)
+  const wanted = asked && !asked.at && lists.find((l) => `sdwan.${l.key}` === asked.kind);
+  if (asked && !asked.at)
     return wanted
       ? createPortal(
           <Editor
@@ -209,6 +218,38 @@ export function Sdwan() {
     networks: [],
     lines: (config.sdwan?.lines ?? []).filter((l) => l.number).map((l) => ({ number: String(l.number), address: "" })),
   });
+  const close = () => (asked ? asked.onDone() : setOpen(null));
+  const dialogs = (
+    <>
+      {open && (
+        <Editor
+          title={open.title}
+          fields={open.acceleration ? acceleration : (open.list?.fields ?? shownSettings)}
+          initial={open.item}
+          config={config}
+          problems={problems}
+          path={open.list ? (open.old === undefined ? [] : ["sdwan", open.list.key, open.old]) : open.acceleration ? ["sdwan", "acceleration"] : ["sdwan"]}
+          keyField={open.list && "name"}
+          taken={open.list && itemsOf(open.list).map((x) => String(x.name)).filter((k) => k !== open.old)}
+          onClose={close}
+          onDelete={asked && open.list ? () => setLeaving({ list: open.list!, name: open.old! }) : undefined}
+          onSave={save}
+        >
+          {open.list && open.old !== undefined && <Uses collection={`sdwan.${open.list.key}`} name={open.old} />}
+        </Editor>
+      )}
+      {leaving && (
+        <Removal
+          collection={`sdwan.${leaving.list.key}`}
+          name={leaving.name}
+          noun={leaving.list.noun}
+          onClose={() => setLeaving(null)}
+          onRemove={() => changeList(leaving.list, (l) => l.filter((x) => x.name !== leaving.name)).then(() => asked?.onDone())}
+        />
+      )}
+    </>
+  );
+  if (asked) return createPortal(dialogs, document.body);
   return (
     <>
       <PageHead title="SD-WAN" about="Use several internet lines as one, and connect your sites over whichever line works best. The way out of a policy says which traffic needs which quality.">
@@ -283,31 +324,7 @@ export function Sdwan() {
           {!shared && <Accelerated />}
         </Panel>
       </div>
-      {open && (
-        <Editor
-          title={open.title}
-          fields={open.acceleration ? acceleration : (open.list?.fields ?? shownSettings)}
-          initial={open.item}
-          config={config}
-          problems={problems}
-          path={open.list ? (open.old === undefined ? [] : ["sdwan", open.list.key, open.old]) : open.acceleration ? ["sdwan", "acceleration"] : ["sdwan"]}
-          keyField={open.list && "name"}
-          taken={open.list && itemsOf(open.list).map((x) => String(x.name)).filter((k) => k !== open.old)}
-          onClose={() => setOpen(null)}
-          onSave={save}
-        >
-          {open.list && open.old !== undefined && <Uses collection={`sdwan.${open.list.key}`} name={open.old} />}
-        </Editor>
-      )}
-      {leaving && (
-        <Removal
-          collection={`sdwan.${leaving.list.key}`}
-          name={leaving.name}
-          noun={leaving.list.noun}
-          onClose={() => setLeaving(null)}
-          onRemove={() => changeList(leaving.list, (l) => l.filter((x) => x.name !== leaving.name))}
-        />
-      )}
+      {dialogs}
     </>
   );
 }
