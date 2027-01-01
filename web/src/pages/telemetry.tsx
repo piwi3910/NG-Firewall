@@ -289,6 +289,7 @@ export function TelemetryPage() {
           problems={problems}
           path={open.at < 0 ? [] : ["telemetry", open.list, String(open.item.name)]}
           keyField="name"
+          of={`telemetry.${open.list}`}
           taken={((config.telemetry?.[open.list] ?? []) as Item[]).filter((_, i) => i !== open.at).map((x) => String(x.name))}
           onClose={() => setOpen(null)}
           onSave={(item) =>

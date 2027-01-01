@@ -123,6 +123,7 @@ export function Containers() {
           more: true,
           help: "More containers in the same pod, such as the database of an app. They share its address and reach each other at 127.0.0.1",
           fresh: { name: "", image: "" },
+          entry: "companion",
           fields: [
             { key: "name", label: "Name", placeholder: "db" },
             { key: "image", label: "Image", placeholder: "docker.io/library/mongo:8.0.40" },

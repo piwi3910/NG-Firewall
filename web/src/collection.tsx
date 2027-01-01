@@ -171,6 +171,7 @@ export function CollectionPage({ name, title, about, noun, keyField = "name", or
         initial={convert.in({ ...fresh(), ...making.with })}
         config={config}
         keyField={keyField}
+        of={name}
         taken={items.map((x) => String(x[keyField]))}
         onClose={() => making.onDone()}
         onSave={async (item) => {
@@ -300,7 +301,7 @@ export function CollectionPage({ name, title, about, noun, keyField = "name", or
       {leaving && <Removal collection={name} name={leaving} noun={noun} onClose={() => setLeaving("")} onRemove={() => remove(leaving)} />}
       {open && open.at < 0 && adder && adder({ config, onClose: () => setOpen(null), onDone: () => setOpen(null) })}
       {open && open.at < 0 && !adder && (
-        <Editor title={`Add ${noun}`} fields={fields} initial={convert.in(open.item)} config={config} problems={problems} keyField={keyField} taken={items.map((x) => String(x[keyField]))} onClose={() => setOpen(null)} onSave={(edited) => change((l) => void l.push(convert.out(edited)))}>
+        <Editor title={`Add ${noun}`} fields={fields} initial={convert.in(open.item)} config={config} problems={problems} keyField={keyField} of={name} taken={items.map((x) => String(x[keyField]))} onClose={() => setOpen(null)} onSave={(edited) => change((l) => void l.push(convert.out(edited)))}>
           {note?.(open.item)}
         </Editor>
       )}

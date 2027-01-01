@@ -203,6 +203,7 @@ function Add({ config, onClose, onDone }: { config: Config; onClose: () => void;
       initial={{ name: "", type: "unifi", address: "" }}
       config={config}
       keyField="name"
+      of="controllers"
       taken={(config.controllers ?? []).map((c) => c.name)}
       onClose={onClose}
       onSave={async (i) => {

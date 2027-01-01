@@ -3,7 +3,7 @@ import { type ReactNode, useContext, useLayoutEffect, useRef, useState } from "r
 import { useNavigate } from "react-router";
 import { type Config, type Problem, samePath } from "./api";
 import { Uses } from "./collection";
-import { type Field, flatten, Input, type Item, unflatten, same } from "./form";
+import { type Field, flatten, Input, type Item, unflatten, same, useNaming } from "./form";
 import { Making, making } from "./making";
 import { certificates, dynamicObjects, fixedObjects, people } from "./objects";
 import { descriptionField, disabledField, nameField, names, priorities, tagOptions } from "./pages/collections";
@@ -423,10 +423,11 @@ export function PolicyDialog({ title, initial, config, problems = [], path = [],
     }
     setSaving(false);
   };
+  const naming = useNaming({ of: isNew && !initial.name ? "policies" : undefined, config, taken });
   const save = async (then?: string) => {
     (document.activeElement as HTMLElement | null)?.blur(); // a list takes what is typed
     const now = latest.current;
-    const name = String(now.name ?? "").trim();
+    const name = naming.name(fitting(now));
     if (!name) return setError("Enter a name");
     if (taken.includes(name)) return setError(`${name} already exists`);
     setSaving(true);
@@ -440,18 +441,18 @@ export function PolicyDialog({ title, initial, config, problems = [], path = [],
     }
   };
   const before = flatten(initial, every);
-  const input = (f: Field) => (
+  const input = (f: Field, shown = item) => (
     <div key={`${f.key} ${f.label}`} data-field={f.key} className="min-w-0">
       <Input
         field={f}
-        item={item}
+        item={shown}
         config={config}
         onChange={(v) => set({ ...latest.current, [f.key]: v })}
         problems={path.length && same(item[f.key], before[f.key]) ? problems.filter((p) => samePath(p.path, [...path, ...f.key.split(".")])).map((p) => p.message) : []}
       />
     </div>
   );
-  const fields = (of: Field[]) => of.filter((f) => f.show?.(item) ?? true).map(input);
+  const fields = (of: Field[]) => of.filter((f) => f.show?.(item) ?? true).map((f) => input(f));
   const apply = item.action === "apply";
   const mine = parts.filter((p) => !apply && (added.includes(p.key) || Object.keys(item).some((k) => inPart(p, k) && filled(item[k]))) && !(refuses(item) && !p.fits(item)));
   const more = apply ? [] : parts.filter((p) => !mine.includes(p) && p.fits(item));
@@ -480,7 +481,7 @@ export function PolicyDialog({ title, initial, config, problems = [], path = [],
             </Notice>
           ))}
           <div className={grid}>
-            {input(isNew ? nameField : { ...nameField, help: undefined })}
+            {naming.wrap(isNew ? nameField : { ...nameField, help: undefined }, fitting(item), input)}
             <div className="md:col-span-2">{input(descriptionField)}</div>
           </div>
           <fieldset className={`${grid} border-t border-line pt-3.5`}>
