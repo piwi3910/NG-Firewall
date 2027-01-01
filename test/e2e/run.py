@@ -365,7 +365,7 @@ def t_manage():
 
 def t_dhcp_dns():
     "devices get an address and names from the firewall"
-    conf = open(f"{tmp}/root/etc/ngfw/generated/dnsmasq.conf").read().replace("/var/lib/ngfw/", f"{tmp}/")
+    conf = open(f"{tmp}/root/etc/ngfw/generated/dnsmasq.conf").read().replace("/var/lib/ngfw/", f"{tmp}/").replace("=/etc/ngfw/", f"={tmp}/root/etc/ngfw/")
     open(f"{tmp}/dnsmasq.conf", "w").write(conf + "user=root\n")
     p = spawn(["dnsmasq", "-k", f"--conf-file={tmp}/dnsmasq.conf", f"--pid-file={tmp}/dnsmasq.pid", "--log-facility=-"], "fw", "dnsmasq")
     try:
@@ -4649,7 +4649,7 @@ def t_television():
 
 
 def dnsmasq(ns, conf, name):
-    open(f"{tmp}/{name}.conf", "w").write(conf.replace("/var/lib/ngfw/", f"{tmp}/") + "\nuser=root\n")
+    open(f"{tmp}/{name}.conf", "w").write(conf.replace("/var/lib/ngfw/", f"{tmp}/").replace("=/etc/ngfw/", f"={tmp}/root/etc/ngfw/") + "\nuser=root\n")
     return spawn(["dnsmasq", "-k", f"--conf-file={tmp}/{name}.conf", f"--pid-file={tmp}/{name}.pid", "--log-facility=-"], ns, name)
 
 
@@ -5120,7 +5120,7 @@ def t_dns_filter():
     latest = lambda: api("GET", "/config/history")[0]
     try:
         commit(f)
-        conf = open(f"{tmp}/root/etc/ngfw/generated/dnsmasq.conf").read().replace("/var/lib/ngfw/", f"{tmp}/").replace("/var/lib/ngfw-dns/", f"{state}/")
+        conf = open(f"{tmp}/root/etc/ngfw/generated/dnsmasq.conf").read().replace("/var/lib/ngfw/", f"{tmp}/").replace("=/etc/ngfw/", f"={tmp}/root/etc/ngfw/").replace("/var/lib/ngfw-dns/", f"{state}/")
         open(f"{tmp}/dnsmasq-filter.conf", "w").write(conf + "user=root\n")
         names = spawn(["dnsmasq", "-k", f"--conf-file={tmp}/dnsmasq-filter.conf", f"--pid-file={tmp}/dnsmasq.pid", "--log-facility=-"], "fw", "dnsmasq")
         running.append(names)
@@ -5316,7 +5316,7 @@ def t_dns_zones():
             c["dnsFilter"] = {"enabled": True, "hosted": [{"name": "zone/first.example", "settings": json.dumps({"kind": "primary", "default_ttl": 60, "soa": soa}),
                                                            "records": ["first.example. 60 NS ns.house.example.", "www.first.example. 60 A 10.9.9.1"]}]}
         commit(f)
-        conf = open(f"{tmp}/root/etc/ngfw/generated/dnsmasq.conf").read().replace("/var/lib/ngfw/", f"{tmp}/").replace("/var/lib/ngfw-dns/", f"{state}/")
+        conf = open(f"{tmp}/root/etc/ngfw/generated/dnsmasq.conf").read().replace("/var/lib/ngfw/", f"{tmp}/").replace("=/etc/ngfw/", f"={tmp}/root/etc/ngfw/").replace("/var/lib/ngfw-dns/", f"{state}/")
         open(f"{tmp}/dnsmasq-filter.conf", "w").write(conf + "user=root\n")
         running.append(spawn(["dnsmasq", "-k", f"--conf-file={tmp}/dnsmasq-filter.conf", f"--pid-file={tmp}/dnsmasq.pid", "--log-facility=-"], "fw", "dnsmasq"))
         wait(lambda: os.path.exists(f"{state}/keys/proxy.pub"), "the key of the firewall")

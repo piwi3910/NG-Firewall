@@ -395,9 +395,7 @@ func run(o options, sys *system.System, first func() model.Config) error {
 		own.Store(&c)
 	}
 	if sys.Services {
-		clu.Restart = func(ctx context.Context) error {
-			return exec.CommandContext(ctx, "systemctl", "try-restart", "ngfw-dnsmasq.service").Run()
-		}
+		clu.Restart = sys.RestartNames
 	}
 	path := filepath.Join(o.run, "api.sock")
 	if err := os.Remove(path); err != nil && !errors.Is(err, fs.ErrNotExist) {

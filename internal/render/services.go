@@ -23,7 +23,15 @@ const (
 	GeneratedDir = "/etc/ngfw/generated"
 	DnsmasqFile  = GeneratedDir + "/dnsmasq.conf"
 	LeaseFile    = "/var/lib/ngfw/dhcp.leases"
+	// DhcpHostsFile has the devices with an address of their own.
+	DhcpHostsFile = GeneratedDir + "/dhcp-hosts"
+	// DnsHostsFile has the names of the configuration and the address plan.
+	DnsHostsFile = GeneratedDir + "/dns-hosts"
 )
+
+// Dnsmasq is the DHCP and DNS server.
+var Dnsmasq = Unit{Name: "ngfw-dnsmasq.service", Files: []string{DnsmasqFile}, Check: []string{"dnsmasq", "--test", "-C"},
+	Reread: map[string]string{DhcpHostsFile: "dhcp-host=", DnsHostsFile: ""}, Answers: netip.MustParseAddrPort("127.0.0.1:53"), Dhcp: true}
 
 // File is a generated file.
 type File struct {
@@ -42,6 +50,14 @@ type Unit struct {
 	Check []string
 	// Reload lets the unit read a changed file without a restart.
 	Reload bool
+	// Reread are more files that it reads. When only they change it reloads,
+	// which interrupts nothing. With a prefix, each line means the same as one in
+	// the first file that starts with it, and is checked as that.
+	Reread map[string]string
+	// Answers is where the unit answers DNS. Questions, and with Dhcp also
+	// requests for an address, wait while it restarts.
+	Answers netip.AddrPort
+	Dhcp    bool
 	// First units start before the rules that need them. Otherwise the rules
 	// would decide without them until everything else is in force.
 	First bool
@@ -125,8 +141,9 @@ func Render(c model.Config, contents objects.Contents) Rendered {
 		}
 	}
 	r.Files[DnsmasqFile] = File{Content: dnsmasq(c), Mode: 0o644}
-	r.Units = append(r.Units,
-		Unit{Name: "ngfw-dnsmasq.service", Files: []string{DnsmasqFile}, Check: []string{"dnsmasq", "--test", "-C"}})
+	r.Files[DhcpHostsFile] = File{Content: dhcpHosts(c), Mode: 0o644}
+	r.Files[DnsHostsFile] = File{Content: dnsHosts(c), Mode: 0o644}
+	r.Units = append(r.Units, Dnsmasq)
 	for _, f := range features {
 		f(&r, c, contents)
 	}
@@ -467,24 +484,14 @@ func dnsmasq(c model.Config) string {
 	if domain != "" {
 		p("domain=%s\nlocal=/%s/\nexpand-hosts\nrebind-domain-ok=/%s/", domain, domain, domain)
 	}
-	if c.Dns.Hosts != nil {
-		for _, h := range *c.Dns.Hosts {
-			names := strings.TrimSuffix(h.Name, ".")
-			if strings.HasPrefix(names, "*.") {
-				p("address=/%s/%s", names, h.Address)
-				if v6 := model.Str(h.Ipv6); v6 != "" {
-					p("address=/%s/%s", names, v6)
-				}
-				p("local=/%s/", names) // or others are asked for the kinds of address that are not here
-				continue
-			}
-			if domain != "" && !strings.Contains(names, ".") {
-				names += "," + names + "." + domain
-			}
+	p("addn-hosts=%s", DnsHostsFile)
+	for _, h := range model.List(c.Dns.Hosts) {
+		if names := strings.TrimSuffix(h.Name, "."); strings.HasPrefix(names, "*.") {
+			p("address=/%s/%s", names, h.Address)
 			if v6 := model.Str(h.Ipv6); v6 != "" {
-				names += "," + v6
+				p("address=/%s/%s", names, v6)
 			}
-			p("host-record=%s,%s", names, h.Address)
+			p("local=/%s/", names) // or others are asked for the kinds of address that are not here
 		}
 	}
 	if model.DnsFiltering(c) {
@@ -496,22 +503,8 @@ func dnsmasq(c model.Config) string {
 	if len(c.Dhcp) > 0 {
 		p("dhcp-authoritative\ndhcp-leasefile=%s", LeaseFile)
 	}
-	// A virtual machine gets its address from Kubernetes, which asks on the same cable.
-	// The first answer would win.
-	for _, x := range model.Machines(c) {
-		p("dhcp-host=%s,ignore", model.MachineAddress(x))
-	}
+	p("dhcp-hostsfile=%s", DhcpHostsFile)
 	for _, d := range c.Dhcp {
-		for _, r := range model.List(d.Reservations) {
-			who := []string{strings.ToLower(strings.ReplaceAll(r.Mac, "-", ":"))}
-			if r.Address != "" {
-				who = append(who, r.Address)
-			}
-			if h := model.Str(r.HostPart); h != "" {
-				who = append(who, "["+h+"]")
-			}
-			p("dhcp-host=%s,%s", strings.Join(who, ","), r.Name)
-		}
 		start, _ := netip.ParseAddr(d.Start)
 		idx := slices.IndexFunc(c.Interfaces, func(i api.Interface) bool { return i.Name == d.Interface })
 		if idx < 0 {
@@ -556,6 +549,54 @@ func dnsmasq(c model.Config) string {
 		}
 	}
 	b.WriteString(announcements(c, announce, dns))
+	return b.String()
+}
+
+// dnsHosts is apart from the rest of the settings for the same reason as
+// dhcpHosts: what gets an address in the plan also gets a name.
+func dnsHosts(c model.Config) string {
+	var b strings.Builder
+	b.WriteString(header)
+	domain := strings.TrimSuffix(model.Str(c.Dns.Domain), ".")
+	for _, h := range model.List(c.Dns.Hosts) {
+		names := strings.TrimSuffix(h.Name, ".")
+		if strings.HasPrefix(names, "*.") {
+			continue // only the main file can have these
+		}
+		if domain != "" && !strings.Contains(names, ".") {
+			names += "." + domain + " " + names
+		}
+		for _, a := range []string{h.Address, model.Str(h.Ipv6)} {
+			if a != "" {
+				fmt.Fprintf(&b, "%s %s\n", a, names)
+			}
+		}
+	}
+	return b.String()
+}
+
+// dhcpHosts is apart from the rest of the settings, because a new machine or
+// reservation must not restart the DNS server.
+func dhcpHosts(c model.Config) string {
+	var b strings.Builder
+	b.WriteString(header)
+	// A virtual machine gets its address from Kubernetes, which asks on the same cable.
+	// The first answer would win.
+	for _, x := range model.Machines(c) {
+		fmt.Fprintf(&b, "%s,ignore\n", model.MachineAddress(x))
+	}
+	for _, d := range c.Dhcp {
+		for _, r := range model.List(d.Reservations) {
+			who := []string{strings.ToLower(strings.ReplaceAll(r.Mac, "-", ":"))}
+			if r.Address != "" {
+				who = append(who, r.Address)
+			}
+			if h := model.Str(r.HostPart); h != "" {
+				who = append(who, "["+h+"]")
+			}
+			fmt.Fprintf(&b, "%s,%s\n", strings.Join(who, ","), r.Name)
+		}
+	}
 	return b.String()
 }
 
