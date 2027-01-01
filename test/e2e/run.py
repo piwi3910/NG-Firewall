@@ -3277,6 +3277,7 @@ def t_proxy():
     mine = [spawn([sys.executable, "-c", web], "wan", "proxied-web"), spawn([sys.executable, "-c", web], "guest", "proxied-guest"), spawn([sys.executable, "-c", ftp], "wan", "proxied-ftp")]
     wait(lambda: reaches("fw", seven, 8081) and reaches("fw", seven, 21), "the servers", 30)
     def f(c):
+        c["reporting"] = {"enabled": True}  # puts people and zones in the log
         c["proxy"] = {"enabled": True, "from": ["inside"], "announce": True, "blockSites": ["bad.test"], "blockFiles": ["exe"], "tag": "proxied"}
         c["tags"] = (c.get("tags") or []) + [{"name": "proxied", "number": 77}]
         c["dns"]["hosts"] += [{"name": "web.test", "address": seven}, {"name": "bad.test", "address": seven}, {"name": "eight.test", "address": eight}, {"name": "casino.test", "address": seven}]
