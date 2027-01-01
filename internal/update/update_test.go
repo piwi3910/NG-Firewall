@@ -4,6 +4,7 @@ import (
 	"archive/tar"
 	"bytes"
 	"crypto/ed25519"
+	"encoding/base64"
 	"errors"
 	"io"
 	"os"
@@ -103,9 +104,37 @@ func TestUpdateFile(t *testing.T) {
 			return "", nil
 		})...), same), keys},
 	}
+	bad["new name without a signature for it"] = struct {
+		file []byte
+		keys []ed25519.PublicKey
+	}{rewrite(t, file, func(n string, b []byte) (string, []byte) {
+		return n, bytes.Replace(b, []byte(product), []byte(nextProduct), 1)
+	}), keys}
 	for name, x := range bad {
 		if _, err := Unpack(bytes.NewReader(x.file), x.keys, t.TempDir(), nil); err == nil {
 			t.Errorf("%s: accepted", name)
+		}
+	}
+}
+
+// Once the product has its next name, updates have it too.
+func TestUpdateFileOfNextName(t *testing.T) {
+	file, _ := made(t)
+	public, private, _ := ed25519.GenerateKey(nil)
+	for name, want := range map[string]bool{nextProduct: true, nextModuleProduct: false, "another-firewall": false} {
+		var manifest []byte
+		x := rewrite(t, file, func(n string, b []byte) (string, []byte) {
+			switch n {
+			case manifestName:
+				manifest = bytes.Replace(b, []byte(`"`+product+`"`), []byte(`"`+name+`"`), 1)
+				return n, manifest
+			case signatureName:
+				return n, []byte(base64.StdEncoding.EncodeToString(ed25519.Sign(private, append([]byte(nextSignedAs), manifest...))))
+			}
+			return n, b
+		})
+		if m, err := Unpack(bytes.NewReader(x), []ed25519.PublicKey{public}, t.TempDir(), nil); (err == nil) != want || want && m.Product != name {
+			t.Errorf("%s: %q, %v", name, m.Product, err)
 		}
 	}
 }

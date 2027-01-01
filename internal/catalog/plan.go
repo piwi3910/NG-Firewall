@@ -137,7 +137,7 @@ func mayGive(c model.Config, i api.Interface, s Surroundings) error {
 // one. Those without a network yet keep the word, and Validate asks for what is missing.
 func Assign(c *model.Config, s Surroundings) error {
 	for i, x := range model.Containers(*c) {
-		a, err := assign(c, s, "container", x.Name, x.Interface, x.Address)
+		a, err := assign(c, s, false, x.Name, x.Interface, x.Address)
 		if err != nil {
 			return err
 		}
@@ -146,7 +146,7 @@ func Assign(c *model.Config, s Surroundings) error {
 		c.Containers = &list
 	}
 	for i, x := range model.Machines(*c) {
-		a, err := assign(c, s, "virtual machine", x.Name, x.Interface, x.Address)
+		a, err := assign(c, s, true, x.Name, x.Interface, x.Address)
 		if err != nil {
 			return err
 		}
@@ -157,15 +157,19 @@ func Assign(c *model.Config, s Surroundings) error {
 	return nil
 }
 
-// assign returns what to enter as the address of a kind of thing called name on iface,
+// assign returns what to enter as the address of a container or machine called name on iface,
 // which is address itself when it asks for nothing.
-func assign(c *model.Config, s Surroundings, kind, name, iface, address string) (string, error) {
+func assign(c *model.Config, s Surroundings, machine bool, name, iface, address string) (string, error) {
+	kind := "container"
+	if machine {
+		kind = "virtual machine"
+	}
 	if address != Auto || iface == "" || !model.ContainerName(name) {
 		return address, nil
 	}
 	e := model.Effective(*c)
 	f, ok := model.FindInterface(e, iface)
-	if !ok || f.Type != api.InterfaceTypeBridge || len(networks(f)) == 0 {
+	if !ok || !joins(f, machine) || len(networks(f)) == 0 {
 		return address, nil
 	}
 	planNetwork(c, iface)
@@ -174,7 +178,7 @@ func assign(c *model.Config, s Surroundings, kind, name, iface, address string) 
 	if err := mayGive(e, f, s); err != nil {
 		return "", fmt.Errorf("%s %s: %w", kind, name, err)
 	}
-	a, err := free(e, f, "", 1, s.Seen)
+	a, err := free(e, f, "", 1, s)
 	if err != nil {
 		return "", fmt.Errorf("%s %s: %w", kind, name, err)
 	}

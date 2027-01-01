@@ -1,18 +1,34 @@
 import type { Config } from "./api";
+import { knownOptions } from "./known";
 import { making, type Option } from "./making";
 
 /** Interfaces for a menu, which shows their zone and whether they are connected. Every menu of interfaces uses it. */
 export const ports = (c: Config, those: { name: string }[] = c.interfaces): Option[] => those.map((i) => ({ value: i.name, port: i.name, zone: zoneOf(c, i.name) }));
 export const zoneOf = (c: Config, port: string) => c.zones.find((z) => z.interfaces.includes(port))?.name;
 
-/** Names that can stand for a typed address: address objects with fixed contents, and the address plan. */
+/** Names that can stand for a typed address: address objects with fixed contents, also ready-made ones, and the address plan. */
 export const fixedObjects = making(
   (c) => [
     ...[...(c.subnets ?? []).map((s) => ({ name: s.name, is: s.prefix })), ...(c.allocations ?? []).map((a) => ({ name: a.name, is: a.address }))].map((x) => ({ value: x.name, label: `${x.is}  ${x.name}`, group: "Address plan" })),
     ...c.addresses.filter((a) => (a.type ?? "static") === "static" || a.type === "group").map((a) => ({ value: a.name, label: a.values?.length === 1 ? `${a.values[0]}  ${a.name}` : a.name, group: "Address objects" })),
+    ...knownOptions(c),
   ],
   { kind: "addresses", with: { type: "static" } },
 );
+
+/** The address that a name stands for, or the address itself. */
+export const ipOf = (c: Config, value: unknown): string => {
+  const planned = c.allocations?.find((a) => a.name === value)?.address;
+  const values = c.addresses.find((a) => a.name === value)?.values;
+  return planned ?? (values?.length === 1 ? values[0]! : String(value ?? ""));
+};
+
+/** The IPv4 network of an interface, unless a router gives it one. */
+export const hasNetwork = (i: Config["interfaces"][number]) => !!i.addresses?.some((a) => !a.includes(":") && !a.endsWith("/32"));
+
+/** Interfaces whose network a virtual machine can join: cables of all kinds, but not a Wi-Fi client, whose access point knows only the client. */
+export const holdsMachines = (i: Config["interfaces"][number]) =>
+  ["ethernet", "vlan", "bridge", "bond", "wifi", "vxlan", "geneve", "l2tp"].includes(i.type) && (i.mode === "dhcp" || hasNetwork(i)) && !(i.type === "wifi" && i.wifi?.role === "client" && !i.wifi.fourAddress);
 
 /** Zones where inside senders get another address, which is where the internet is. */
 export const outsideZones = (c: Config) => new Set([...(c.standards ?? []), ...c.policies].filter((x) => !x.disabled && x.to && (x.sender?.use === "outgoing" || x.sender?.use === "address")).map((x) => x.to));

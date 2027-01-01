@@ -1,23 +1,20 @@
 # Virtual machines
 
 Whole systems such as Ubuntu, Debian or Windows can run on the firewall next to your
-[containers](containers.md). Each machine is a device with its own address on a bridge, and the zone of the bridge
-decides what it may do:
+[containers](containers.md). Each machine is a device in the network you choose, such as the one of your own devices.
+It has a whole address of its own there: every port is that of the machine, and the firewall forwards and translates
+nothing. The zone of the network decides what it may do:
 
 === "Web interface"
 
-    1. **Network › Interfaces**: **Add interface** with the type **Bridge** and a fixed address, and put it in a
-       zone of its own.
-    2. **Apps and modules › Virtual machines**: **Add virtual machine**.
+    **Apps and modules › Virtual machines**: **Add virtual machine**. Choose the **Network** and the **Address**.
 
     ![A virtual machine](images/gui/virtual-machines/virtual-machines+debian.png)
 
 === "Command line"
 
     ```
-    fw# set interface machines type bridge mode static address 192.168.60.1/24
-    fw# set zone machines interface machines
-    fw# set virtual-machine debian interface machines address auto cpus 2 memory-mb 2048 disk-gb 20
+    fw# set virtual-machine debian interface eth1 address 192.168.1.14 cpus 2 memory-mb 2048 disk-gb 20
     fw# set virtual-machine debian image https://cloud.debian.org/images/cloud/trixie/latest/debian-13-generic-amd64.qcow2
     fw# set virtual-machine debian login admin password "a long password"
     ```
@@ -26,9 +23,31 @@ The first machine takes a few minutes, because the firewall first fetches
 [KubeVirt](https://kubevirt.io/), which runs the machines on Kubernetes, and then the disk image. The page shows how
 far it is. Without virtual machines nothing of KubeVirt is on the firewall, and deleting the last one removes it.
 
-`auto` takes a free address in the network of the bridge. The machine gets it with DHCP, so the system in it
-needs no settings. As for containers, the address is noted in the [address plan](address-plan.md), and a bridge
-without members keeps the machine apart from your other devices.
+## Network and address
+
+- **Network** is any port, VLAN, bond or bridge of the firewall with an IPv4 network. The machine joins it like one more
+  device on the cable. Devices there reach it directly, without a policy, and find it with a search (broadcast).
+- **Address** `auto` takes a free one. Choose your own outside the range of the DHCP server. The machine gets it with DHCP, so
+  the system in it needs no settings. The address is noted in the [address plan](address-plan.md) if the plan knows the network.
+- Where a router gives the firewall its address, only you know which are free: enter one that the router gives to
+  nobody else. Gateway and DNS are then those that the router names.
+- **To keep a machine apart** from your other devices, add an interface with the type **Bridge**, a fixed address and no members, put
+  it in a zone of its own, and choose it as the network. Policies then decide who reaches the machine.
+- A Wi-Fi network that the firewall itself joins as a client can't hold machines, unless it uses four addresses.
+
+**Change the network or the address** at any time. The machine restarts at the commit and keeps its disks. The address plan, address objects
+and policies for the machine follow:
+
+=== "Web interface"
+
+    **Apps and modules › Virtual machines**: choose the machine, and another **Network** or **Address**.
+
+=== "Command line"
+
+    ```
+    fw# set virtual-machine debian address 192.168.1.15
+    fw# commit
+    ```
 
 ## Ready-made systems
 
@@ -39,7 +58,7 @@ runs on a whole system.
 === "Web interface"
 
     **Apps and modules › App catalogue**: choose **Install** at a system, give its user a password or an SSH key,
-    choose who may reach it with SSH, and **Add to draft**.
+    choose its **Network** and **Address**, and **Add to draft**.
 
     ![Install Debian](images/gui/virtual-machines/catalog!install-debian.png)
 
@@ -47,17 +66,18 @@ runs on a whole system.
 
     ```
     fw> show app-catalog debian
-    fw# app install debian from inside set "PASSWORD=a long password" set MEMORY_MB=4096 set DISK_GB=40
-    fw# app install unifi-os firewall-address from inside accept-terms
+    fw# app install debian interface eth1 set "PASSWORD=a long password" set MEMORY_MB=4096 set DISK_GB=40
+    fw# app install unifi-os interface eth1 address 192.168.1.16 accept-terms
     fw# commit
     ```
 
-- Installing adds an ordinary virtual machine with its policies to the draft, in the network `apps` unless you choose
-  another.
+- Installing adds an ordinary virtual machine to the draft. On the command line it is in the network `apps` unless you name an
+  interface. **Who may open it** adds policies for zones other than that of its network.
 - The systems come from their makers, with the newest updates of that version. Afterwards they update themselves, or you
   do it in them. The firewall does not.
-- **UniFi OS Server** installs itself at the first start, which takes a few minutes, and then opens at port 11443. Its
-  virtual machine has Ubuntu in it. It takes 4 GB of memory, which Ubiquiti advises for up to 100 UniFi devices. By
+- **UniFi OS Server** installs itself at the first start, which takes a few minutes, and then opens at
+  `https://` and its address, as a UniFi console does. Port 11443, which Ubiquiti gives the server, works as well. Its
+  virtual machine has Ubuntu in it. Put it into the network of your UniFi devices, so that they find it. It takes 4 GB of memory, which Ubiquiti advises for up to 100 UniFi devices. By
   installing it you agree to Ubiquiti's terms. **UniFi Network**, also in the catalogue, is the older one and needs less
   memory. To move, make a backup there and restore it in the new one.
 - **Home Assistant OS** has the add-ons that the smaller app **Home Assistant** lacks. It asks for no user here: open
@@ -94,7 +114,7 @@ SHA-256.
 === "Command line"
 
     ```
-    fw# set virtual-machine desk interface machines address auto cpus 4 memory-mb 4096 disk-gb 40
+    fw# set virtual-machine desk interface eth1 address auto cpus 4 memory-mb 4096 disk-gb 40
     fw# set virtual-machine desk installer https://cdimage.debian.org/debian-cd/current/amd64/iso-cd/debian-13.2.0-amd64-netinst.iso
     ```
 
@@ -129,9 +149,31 @@ for disk and network card. We have not tried Windows.
 - **Deleting** a machine keeps its disks. **Apps and modules › App catalogue** lists them under data that is
   left, and deletes them for good.
 
+## Delete one
+
+Deleting a machine also deletes the policies, addresses, objects and services that are only there for it, also those that
+you made yourself. What serves something else as well stays. Nothing is gone before the commit.
+
+<!-- pictures: set zone guests interface eth2; set address debian value 192.168.1.15; set policy guests-to-debian from guests to inside destination debian service ssh action allow -->
+
+=== "Web interface"
+
+    Choose the bin next to the machine. The page lists what goes with it, and deletes it when you agree. The same goes for
+    [containers](containers.md) and in the app catalogue.
+
+    ![What goes with a virtual machine](images/gui/virtual-machines/virtual-machines!delete-debian.png)
+
+=== "Command line"
+
+    The list comes after the command. `discard` brings everything back.
+
+    ```
+    fw# delete virtual-machine desk
+    ```
+
 ## What to know
 
-- A machine has one network card, with IPv4 from the firewall. With an IPv6 network on the bridge it makes its
+- A machine has one network card, with IPv4 from the firewall. With IPv6 in its network it makes its
   own IPv6 address.
 - The [backup](configuration.md) holds the settings of a machine, not its disks. The same goes for
   [clusters](cluster.md): the other member starts the machine with disks of its own. Back up what is in the machine from inside it.

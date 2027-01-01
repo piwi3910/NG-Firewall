@@ -179,7 +179,7 @@ func TestMachinesFollowTheConfiguration(t *testing.T) {
 func TestMachineObject(t *testing.T) {
 	x := api.VirtualMachine{Name: "win", Interface: "vms", Address: "192.168.50.10", Installer: model.Ptr("https://example.com/win.iso"), Tpm: model.Ptr(true),
 		Firmware: model.Ptr(api.VirtualMachineFirmwareSecureBoot), Devices: model.Ptr(api.VirtualMachineDevicesCommon), Disks: &[]api.VirtualDisk{{Name: "data", SizeGb: 5}}}
-	l := machine(machinesOn(x), x, "/v")
+	l := machine(machinesOn(x), x, "/v", []string{"192.168.50.1"})
 	b, _ := json.Marshal(l)
 	s := string(b)
 	// Without an image or a user there is nothing to tell at the first start.

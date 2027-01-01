@@ -302,6 +302,15 @@ func TestUpdate(t *testing.T) {
 	}
 }
 
+func device(iface, address string) func(string, netip.Addr) string {
+	return func(i string, a netip.Addr) string {
+		if i == iface && a.String() == address {
+			return "cc:7b:00:00:00:09"
+		}
+		return ""
+	}
+}
+
 func TestInstallRefuses(t *testing.T) {
 	for want, f := range map[string]func(*model.Config, *api.InstallRequest, *Surroundings){
 		"accept the terms": func(_ *model.Config, r *api.InstallRequest, _ *Surroundings) { r.AcceptTerms = nil },
@@ -318,6 +327,10 @@ func TestInstallRefuses(t *testing.T) {
 		"192.168.1.60 is already in use": func(_ *model.Config, r *api.InstallRequest, s *Surroundings) {
 			r.Interface, r.Address = model.Ptr("eth1"), model.Ptr("192.168.1.60")
 			s.Seen = func(a netip.Addr) bool { return a.String() == "192.168.1.60" }
+		},
+		"by the device with the hardware address cc:7b:00:00:00:09": func(_ *model.Config, r *api.InstallRequest, s *Surroundings) {
+			r.Interface, r.Address = model.Ptr("eth1"), model.Ptr("192.168.1.60")
+			s.Device = device("eth1", "192.168.1.60")
 		},
 		"zones that may open it": func(_ *model.Config, r *api.InstallRequest, _ *Surroundings) { r.FirewallAddress = model.Ptr(true) },
 		"not both": func(_ *model.Config, r *api.InstallRequest, _ *Surroundings) {
@@ -356,9 +369,10 @@ func TestAddressesInUseAreLeftAlone(t *testing.T) {
 	c.Dhcp = []api.DhcpServer{{Interface: "lan", Start: "192.168.1.11", End: "192.168.1.249"}}
 	s := around()
 	s.Seen = func(a netip.Addr) bool { return a.String() == "192.168.1.10" }
+	s.Device = device("lan", "192.168.1.250")
 	a, _ := Find("ntfy")
 	out, err := Install(&c, a, api.InstallRequest{Interface: model.Ptr("lan"), From: &[]string{"inside"}}, s)
-	if err != nil || out.Address != "192.168.1.250" {
+	if err != nil || out.Address != "192.168.1.251" {
 		t.Errorf("%+v %v", out, err)
 	}
 	// Its zone is that of the devices, so nothing has to be allowed.
@@ -606,12 +620,23 @@ func TestSystems(t *testing.T) {
 		t.Errorf("left: %+v", model.Diff(before, c))
 	}
 
-	// UniFi is at the address of the firewall, and its web page is found there.
-	out = mustInstall(t, &c, "unifi-os", api.InstallRequest{FirewallAddress: model.Ptr(true), From: &[]string{"inside"}, AcceptTerms: model.Ptr(true)})
+	// UniFi is a device in the network of a port, with its whole address and no policy.
+	a, _ = Find("unifi-os")
+	if _, err := Install(&c, a, api.InstallRequest{FirewallAddress: model.Ptr(true), From: &[]string{"inside"}, AcceptTerms: model.Ptr(true)}, around()); err == nil {
+		t.Error("a machine is at the address of the firewall")
+	}
+	if _, err := Install(&c, a, api.InstallRequest{Interface: model.Ptr("eth0"), AcceptTerms: model.Ptr(true)}, around()); err == nil || !strings.Contains(err.Error(), "from a router") {
+		t.Errorf("an address that the router may give to others: %v", err)
+	}
+	policies := len(c.Policies)
+	out = mustInstall(t, &c, "unifi-os", api.InstallRequest{Interface: model.Ptr("eth1"), Address: model.Ptr("192.168.1.14"), From: &[]string{"inside"}, AcceptTerms: model.Ptr(true)})
+	if len(c.Policies) != policies || len(model.List(c.Interfaces[1].Addresses)) != 1 {
+		t.Errorf("the firewall forwards to it: %+v", c.Policies)
+	}
 	x := model.Machines(model.Effective(c))[0]
 	s := api.VirtualMachineStatus{}
 	DescribeMachine(&s, x, model.Effective(c), nil)
-	if out.Web != "https://192.168.1.1:11443" || model.Str(s.Web) != out.Web || x.Login != nil {
+	if out.Web != "https://192.168.1.14" || model.Str(s.Web) != out.Web || x.Login != nil {
 		t.Errorf("it opens at %q and %q", out.Web, model.Str(s.Web))
 	}
 	if !strings.Contains(*x.Setup, "${") && !strings.Contains(*x.Setup, "$url") || strings.Contains(*x.Setup, "{address}") {

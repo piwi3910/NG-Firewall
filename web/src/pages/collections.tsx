@@ -12,7 +12,8 @@ import { type DeviceKind, kindOptions, kinds, systemOptions, systems } from "./f
 import { LiveRoutes } from "./live";
 import { type Part, Section } from "./system";
 import { useNetworks, useWifi, wifiWords, wifiFields, WifiPanels, WifiState } from "./wifi";
-import { devices, fixedObjects, ipv6Mode, ipv6Modes, learnsIpv6, monitors, people, ports } from "../objects";
+import { knownAddresses, knownOptions, useKnownAddresses } from "../known";
+import { devices, fixedObjects, ipOf, ipv6Mode, ipv6Modes, learnsIpv6, monitors, people, ports } from "../objects";
 import { ofInterface, useNetworks as useNetworksHere } from "../networks";
 import { live as onFirewall } from "../scope";
 
@@ -22,7 +23,9 @@ const readOnlyMakers = ["snmp", "aruba", "ruckus"];
 export const names = (key: "interfaces" | "zones" | "addresses" | "subnets") =>
   making((c, item) => {
     const those = (key === "addresses" ? objects(c) : (c[key] ?? [])).filter((x) => x.name !== item.name);
-    return key === "interfaces" ? ports(c, those) : those.map((x) => ({ value: x.name }));
+    if (key === "interfaces") return ports(c, those);
+    const own = those.map((x) => ({ value: x.name }));
+    return key === "addresses" ? [...own, ...knownOptions(c).filter((o) => o.value !== item.name)] : own;
   }, key);
 
 /** What a policy can name: address objects, and the subnets and addresses of the plan. */
@@ -49,6 +52,22 @@ export const tagWords = (i: Item) => ((i.tags as string[] | undefined)?.length ?
 export const nameField: Field = { key: "name", label: "Name", placeholder: "Letters, digits, - and _" };
 export const descriptionField: Field = { key: "description", label: "Description" };
 export const disabledField: Field = { key: "disabled", label: "Turn off without deleting", type: "check" };
+/** The address of a container or virtual machine, also when it is entered as a name. */
+export const addressColumn: Column = {
+  head: "Address",
+  cell: (i, config) => {
+    if (!i.address) return null;
+    const ip = ipOf(config, i.address);
+    return (
+      <>
+        <Tag mono>{ip}</Tag>
+        {ip !== i.address && i.address !== i.name && <p className="text-xs text-soft">{String(i.address)}</p>}
+      </>
+    );
+  },
+};
+/** Shows that address in the form too. The firewall finds its name again when it stores the draft, unlike that of a shared configuration. */
+export const addressAsIp = { in: (i: Item, config: Config) => (onFirewall && i.address ? { ...i, address: ipOf(config, i.address) } : i), out: (i: Item) => i };
 export const nameColumn: Column = {
   head: "Name",
   cell: (i) => (
@@ -386,6 +405,7 @@ function Contents({ of: s, onClose }: { of: components["schemas"]["ObjectStatus"
 export function Addresses() {
   const feeds = useQuery({ queryKey: ["threat-feeds"], queryFn: () => take(client.GET("/threat-feeds")), staleTime: Number.POSITIVE_INFINITY });
   const live = useQuery({ queryKey: ["objects"], queryFn: () => take(client.GET("/objects")), refetchInterval: 10000, enabled: onFirewall });
+  useKnownAddresses();
   const is = (...t: string[]) => (i: Item) => t.includes(String(i.type));
   const [looking, setLooking] = useState("");
   const shown = live.data?.find((x) => x.name === looking);
@@ -394,8 +414,9 @@ export function Addresses() {
       name="addresses"
       noun="address object"
       title="Address objects"
-      about="Named addresses for policies, NAT and routes. You type the contents of static objects. The firewall fills dynamic ones, and you only say what they follow."
+      about="Named addresses for policies, NAT and routes. You type the contents of static objects. The firewall fills dynamic ones, and you only say what they follow. Ready-made ones hold well-known networks."
       empty="No address objects yet."
+      ready={{ title: "Ready-made", about: "Every firewall has these, and they work in every menu. To change one, add an object of your own with its name", of: (c) => knownAddresses(c) as unknown as Item[] }}
       note={(i) => {
         // Nobody types in what these stand for, so show it without an input.
         const now = live.data?.find((x) => x.name === i.name);

@@ -271,6 +271,16 @@ const special = {
     await page.getByRole("button", { name: "Block", exact: true }).click();
     await shoot(dialog(), file);
   },
+  /** From intrusion prevention to what it found. */
+  async "_ips-log"(file) {
+    await open("ips");
+    await page.getByRole("navigation", { name: /^Settings and log/ }).getByRole("link", { name: "Log" }).click();
+    await page.getByRole("link", { name: "Intrusion prevention settings" }).waitFor();
+    await page.getByText("Known botnet check-in").first().waitFor();
+    await page.setViewportSize({ width: 1440, height: 520 });
+    await page.waitForTimeout(150);
+    await page.screenshot({ path: file });
+  },
   /** Two groups of filters in the log, and the values of one. */
   async _filters(file) {
     await open("log?search=user%3Aben+app%3Ayoutube+or+action%3Adeny%2Creject");

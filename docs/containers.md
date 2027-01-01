@@ -144,6 +144,9 @@ systems such as Ubuntu and Debian are there too, as [virtual machines](virtual-m
   page [Updates](updates.md#containers) shows newer ones from the registry. Going
   back to an earlier configuration brings the earlier image back, but not earlier data. Make a
   backup in the app before you update it.
+- Deleting an app or a container, on any page or with `app remove` or `delete container`, also deletes the policies,
+  addresses, objects and services that are only there for it. The web interface lists them first. What also serves something else stays.
+  The network `apps` goes with the last app or machine in it.
 - `app remove` keeps the data. `show container-data` lists it, and `clear container-data`
   deletes it.
 - An app has no more rights than your own containers: no USB, no Bluetooth, no Wi-Fi.
@@ -158,6 +161,7 @@ systems such as Ubuntu and Debian are there too, as [virtual machines](virtual-m
 | The same, on a bridge with a fixed address | `interface lan address 192.168.1.50` | The app itself joins the network. Devices there also find it with a search (broadcast), but reach it without a policy |
 | **Only in the network for apps** | none | Devices use the address of the app itself. They need a route there, which they have when this firewall is their router |
 
+- This is for containers. A [virtual machine](virtual-machines.md#network-and-address) always has a whole address of its own, and nothing is forwarded.
 - The firewall forwards only from the zones that may open the app, with a policy for each. What
   else policies can do, such as intrusion prevention, works there too.
 - When the firewall already uses the port itself or for another app, an app with a single

@@ -59,15 +59,17 @@ func TestEffective(t *testing.T) {
 	if d.Start != "10.1.1.100" || d.End != "10.1.1.199" || len(List(d.Reservations)) != 1 || (*d.Reservations)[0].Address != "10.1.1.10" {
 		t.Errorf("dhcp: %+v", d)
 	}
-	if len(e.Addresses) != 8 || len(List(e.Dns.Hosts)) != 3 {
+	if len(e.Addresses) != 8+len(KnownAddresses()) || len(List(e.Dns.Hosts)) != 3 {
 		t.Errorf("%d objects, %d names", len(e.Addresses), len(List(e.Dns.Hosts)))
 	}
 	if again := Effective(e); !reflect.DeepEqual(again, e) {
 		t.Error("a second time changes something")
 	}
 	c.Subnets, c.Allocations, c.Interfaces, c.Policies, c.Routes = nil, nil, nil, nil, nil
-	if !reflect.DeepEqual(Effective(c), withServices(c)) {
-		t.Error("more than the known services changed without a plan")
+	want := withServices(c)
+	want.Addresses = withKnown(want.Addresses)
+	if !reflect.DeepEqual(Effective(c), want) {
+		t.Error("more than the known services and objects changed without a plan")
 	}
 }
 

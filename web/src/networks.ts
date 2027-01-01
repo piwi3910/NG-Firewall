@@ -1,7 +1,9 @@
 import { useQuery } from "@tanstack/react-query";
+import { useEffect, useState } from "react";
 import { client, type Config, take, useWholeDraft } from "./api";
 import { inNetwork, type Network, parseIp, parseNetwork } from "./addr";
 import type { Item } from "./form";
+import { addressNamed, readyMade, singles } from "./known";
 import type { Option } from "./making";
 import type { components } from "./schema";
 import { scope } from "./scope";
@@ -33,14 +35,39 @@ export const ofInterface = (n: Net, item: Item, around: Item) => n.interface !==
 /** The networks of the interfaces and of the address plan, with who uses them. */
 export function useNetworks(enabled = true) {
   const revision = useWholeDraft().data?.revision;
-  const { data } = useQuery({ queryKey: ["networks", revision], queryFn: () => take(client.GET("/status/networks")), enabled, staleTime: 10000, placeholderData: (old) => old });
-  const all = (data?.networks ?? []).flatMap((n): Net[] => {
+  const query = (ask: boolean) => ({ queryKey: ["networks", revision, ask], queryFn: () => take(client.GET("/status/networks", { params: { query: { ask } } })), staleTime: 10000, placeholderData: <T,>(old: T) => old });
+  const quick = useQuery({ ...query(false), enabled });
+  // Asking the devices takes a second. What is free is only offered after that.
+  const asked = useQuery({ ...query(true), enabled: enabled && scope.kind !== "shared" });
+  // An answer about an older draft can have networks that are gone by now.
+  const current = asked.data && !asked.isPlaceholderData;
+  const data = current ? asked.data : quick.data;
+  const all = (data?.networks ?? []).flatMap((given): Net[] => {
+    const n = current || asked.isError || scope.kind === "shared" ? given : { ...given, free: undefined };
     const range = parseNetwork(n.prefix);
     // A shared configuration is for other firewalls. They have the address plan in common, but not the interfaces.
     if (!range || (scope.kind === "shared" && !n.subnet)) return [];
     return [scope.kind === "shared" ? { ...n, range, interface: undefined, address: undefined, uses: [] } : { ...n, range }];
   });
   return { networks: all, unused: scope.kind === "shared" ? undefined : data?.unused };
+}
+
+/** The device that has an IPv4 address now. The network itself is asked, once the typing stops. */
+export function useDevice(address?: string, iface?: string) {
+  const [settled, setSettled] = useState<string>();
+  useEffect(() => {
+    const t = setTimeout(() => setSettled(address), 400);
+    return () => clearTimeout(t);
+  }, [address]);
+  const ip = parseIp(settled ?? "");
+  const { data } = useQuery({
+    queryKey: ["address-user", settled, iface],
+    queryFn: () => take(client.GET("/status/address-user", { params: { query: { address: settled!, interface: iface } } })),
+    enabled: settled === address && ip !== undefined && ip !== null && !ip.six && scope.kind !== "shared",
+    staleTime: 10000,
+    retry: false,
+  });
+  return settled === address && data?.mac ? { mac: data.mac, name: data.name } : undefined;
 }
 
 const kinds: Partial<Record<Use["kind"], string>> = {
@@ -90,7 +117,7 @@ export function offers(wants: Wants, networks: Net[], unused: string | undefined
         if (n.dhcp) out.push({ value: n.dhcp[wants.end], label: `${n.dhcp[wants.end]}  ${n.dhcp.planned ?? "proposed"}`, group: n.dhcp.planned ? "Address plan" : "Free" });
         continue;
       }
-      if (wants.free && n.free) out.push({ value: n.free, label: `${n.free}  lowest free address${usable.length > 1 ? ` in ${networkName(n)}` : ""}`, group: "Free" });
+      if (wants.free && n.free) out.push({ value: n.free, label: n.learned ? `${n.free}  free now${usable.length > 1 ? ` in ${networkName(n)}` : ""}, but the router there can give it away` : `${n.free}  lowest free address${usable.length > 1 ? ` in ${networkName(n)}` : ""}`, group: "Free" });
       out.push(...planned(n));
       if (!wants.free) out.push(...devices(n));
     }
@@ -110,6 +137,8 @@ export function offers(wants: Wants, networks: Net[], unused: string | undefined
   const fits = (o: Option) => {
     if (way !== "address") return true;
     if (o.group === "Address plan") return false; // those that fit are there already
+    // Of the ready-made ones, only servers on the internet can stand for an address.
+    if (o.group === readyMade && (wants.free || wants.from || !singles(config, addressNamed(config, o.value)))) return false;
     const values = config.addresses.find((a) => a.name === o.value)?.values;
     return !wants.from || !values || (values.length === 1 && networks.some((n) => inNetwork(n.range, parseIp(values[0]!))));
   };

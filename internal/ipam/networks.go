@@ -59,6 +59,22 @@ func WithNetworks(c model.Config, live func(name string) []netip.Prefix) (model.
 	return c, learned
 }
 
+// Interfaces returns the networks of each interface of c, with the address of the
+// firewall there. live returns the addresses that an interface has now.
+func Interfaces(c model.Config, live func(name string) []netip.Prefix) map[string][]netip.Prefix {
+	out := map[string][]netip.Prefix{}
+	_, learned := WithNetworks(c, live)
+	for _, i := range c.Interfaces {
+		if l := networksOf(i); len(l) > 0 {
+			out[i.Name] = l
+		}
+	}
+	for _, l := range learned {
+		out[l.Interface] = append(out[l.Interface], l.Address)
+	}
+	return out
+}
+
 // network reports whether other machines can have an address next to p.
 func network(p netip.Prefix) bool {
 	return p.Bits() > 0 && !p.IsSingleIP() && !p.Addr().IsLinkLocalUnicast()
@@ -121,14 +137,15 @@ func (p *Plan) network(n int, learned bool) api.KnownNetwork {
 	if !strings.HasPrefix(s.Name, unnamed) {
 		x.Subnet = &s.Name
 	}
-	if learned || p.parent(n) || p.allowed(n) != nil {
+	// The network of a provider is not ours to take addresses from.
+	if learned && !s.Net.Addr().IsPrivate() || p.parent(n) || p.allowed(n) != nil {
 		return x
 	}
 	free := ipset.Subtract([]ipset.Range{ipset.FromPrefix(s.Net)}, append(p.taken(n, p.known(n)), ends(s.Net)...))
 	if len(free) > 0 {
 		x.Free = model.Ptr(free[0].From.String())
 	}
-	if s.Net.Addr().Is4() {
+	if s.Net.Addr().Is4() && !learned {
 		x.Dhcp = p.dhcp(s, free)
 	}
 	return x

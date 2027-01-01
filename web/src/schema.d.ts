@@ -2322,6 +2322,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/status/address-user": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Device that uses an address
+         * @description Asks the network, as the firewall does not know a device that never talked to it. Takes about a second.
+         */
+        get: operations["getAddressUser"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/tools/free-address": {
         parameters: {
             query?: never;
@@ -2681,6 +2701,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/known-addresses": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Address objects that every firewall has, besides those of the configuration */
+        get: operations["getKnownAddresses"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/services": {
         parameters: {
             query?: never;
@@ -2904,10 +2941,31 @@ export interface paths {
         post?: never;
         /**
          * Take an app out of the draft
-         * @description Removes its containers, and the policies, services and address object that installing it
-         *     made, unless something else uses them. Its data stays until it is deleted.
+         * @description Removes its containers or virtual machine, and the policies, services, addresses and objects that are
+         *     only there for it. GET /containers/{name}/removal lists them. Its data stays until it is deleted.
          */
         delete: operations["removeInstalledApp"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/containers/{name}/removal": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * What goes when a container or virtual machine is deleted from the draft
+         * @description Deleting one also takes away the policies, addresses, objects and services that are only there for
+         *     it, whether installing an app made them or a person.
+         */
+        get: operations["getContainerRemoval"];
+        put?: never;
+        post?: never;
+        delete?: never;
         options?: never;
         head?: never;
         patch?: never;
@@ -4223,6 +4281,12 @@ export interface components {
             with: string;
             /** @description Do it in this configuration for several firewalls */
             shared?: string;
+        };
+        Removal: {
+            /** @description What goes or changes with it */
+            changes: components["schemas"]["Change"][];
+            /** @description Settings that still name its address afterwards */
+            uses: components["schemas"]["Reference"][];
         };
         Reference: {
             /** @description Property names and entry names, such as policies, guests, sources */
@@ -5859,11 +5923,11 @@ export interface components {
         InstallRequest: {
             /** @description Name of the container. Empty means the name of the app */
             name?: string;
-            /** @description Open it at the addresses that the firewall has already. The app stays in its own network, and the firewall forwards its ports from the zones in from */
+            /** @description Open it at the addresses that the firewall has already. The app stays in its own network, and the firewall forwards its ports from the zones in from. Not for virtual machines */
             firewallAddress?: boolean;
             /**
-             * @description Interface whose network it gets an address in. A bridge with a fixed address connects the app
-             *     itself. On any other interface the firewall has the address and forwards the ports of the app,
+             * @description Interface whose network it gets an address in. A virtual machine joins that network itself, and a
+             *     bridge with a fixed address connects a container too. For a container on any other interface the firewall has the address and forwards the ports of the app,
              *     which stays in the network for apps. Empty makes a new network for apps, or uses the one made before
              */
             interface?: string;
@@ -9180,6 +9244,12 @@ export interface components {
             /** @description IPv4 network that nothing here uses, with the address the firewall could have in it, such as 10.48.86.1/24 */
             unused?: string;
         };
+        AddressUser: {
+            /** @description Hardware address */
+            mac?: string;
+            name?: string;
+            interface?: string;
+        };
         KnownNetwork: {
             /** @description Such as 192.168.1.0/24 */
             prefix: string;
@@ -9192,7 +9262,7 @@ export interface components {
             subnet?: string;
             /** @description A DHCP server gave the address of the firewall */
             learned: boolean;
-            /** @description Lowest free address. Missing if there is none, or if somebody else hands out the addresses */
+            /** @description Lowest free address. Missing if there is none, or if another firewall hands out the addresses. In a learned network, the DHCP server there can still give it away */
             free?: string;
             dhcp?: components["schemas"]["KnownRange"];
             /** @description What is known about its addresses, in their order. At most 1000 */
@@ -10379,6 +10449,8 @@ export interface components {
             enabled?: boolean;
             /** @description Free IPv4 addresses on networks of the firewall, outside the DHCP range, such as 192.168.1.250 */
             addresses?: string[];
+            /** @description Interface that gets its own address from another router, for addresses in its network. Those of networks with a fixed address need none */
+            interface?: string;
         };
         /**
          * @description Learns what each device inside usually does, and raises an alert when it does something else. It
@@ -11054,12 +11126,12 @@ export interface components {
             /** @description App of the catalogue that this machine was made for. Set by installing the app */
             app?: string;
             /**
-             * @description Bridge that connects the machine. A bridge without members keeps it apart from other devices
+             * @description Interface whose network the machine joins, as a device with an address of its own: a port, a VLAN, a bond or a bridge. A bridge without members keeps it apart from other devices
              * @default
              */
             interface: string;
             /**
-             * @description IPv4 address in the network of the bridge, or the name of one in the address plan. The machine gets it with DHCP. With auto, the firewall puts a free one in its place at once, and notes it in the address plan
+             * @description IPv4 address in the network of the interface, or the name of one in the address plan. The machine gets it with DHCP. With auto, the firewall puts a free one in its place at once, and notes it in the address plan. Where a router gives the firewall its address, only you know which are free, so auto does not work
              * @default
              */
             address: string;
@@ -14617,7 +14689,10 @@ export interface operations {
     };
     getNetworks: {
         parameters: {
-            query?: never;
+            query?: {
+                /** @description Ask the devices on the IPv4 networks of interfaces first which addresses they have. Takes about a second. Of a large network it asks the first 256 addresses */
+                ask?: boolean;
+            };
             header?: never;
             path?: never;
             cookie?: never;
@@ -14631,6 +14706,32 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["KnownNetworks"];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    getAddressUser: {
+        parameters: {
+            query: {
+                /** @description IPv4 address */
+                address: string;
+                /** @description Where to ask. Without it */
+                interface?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The device. Empty if nobody answers */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AddressUser"];
                 };
             };
             default: components["responses"]["Error"];
@@ -15135,6 +15236,27 @@ export interface operations {
             default: components["responses"]["Error"];
         };
     };
+    getKnownAddresses: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Answer */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Address"][];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
     getServices: {
         parameters: {
             query?: never;
@@ -15398,6 +15520,30 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Draft"];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    getContainerRemoval: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Name of the container or virtual machine */
+                name: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Answer */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Removal"];
                 };
             };
             default: components["responses"]["Error"];

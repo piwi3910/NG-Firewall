@@ -660,7 +660,7 @@ func Apply(c *model.Config, r api.KubernetesFile, s Surroundings) (Offered, erro
 	iface := model.Str(r.Interface)
 	if iface == "" {
 		iface = network(c, s)
-	} else if i, ok := model.FindInterface(model.Effective(*c), iface); !ok || !connects(i) {
+	} else if i, ok := model.FindInterface(model.Effective(*c), iface); !ok || !joins(i, false) {
 		return out, fmt.Errorf("%s is not a bridge with a fixed address", iface)
 	}
 	k.containers(c, iface)

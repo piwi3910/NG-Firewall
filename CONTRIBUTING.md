@@ -221,6 +221,8 @@ chooses light. Pages get it from the shared parts and never import `src/azrty`:
   to. `about` of a page says what it is, also in the words other firewalls use for it.
 - `ports.tsx`: `PortIcon` for a port of the machine, drawn as copper, SFP, Wi-Fi or mobile. Its `kind` comes with the
   status of interfaces and of the hardware.
+- `logs.tsx`: the switch between settings and their log, which `PageHead` shows. Add a page that writes to the log to
+  `pages` there, with the search for its entries.
 - `near.tsx`: `NearMenu` for what one can do with a row, and `Hover` for a card with more about an object.
   `Switch` in `ui.tsx` is for what changes at once. In a form, use `Check`.
 - `policy.tsx`: `PolicyDialog` has every part of a policy, `QuickEdit` changes one cell of the list. Both use the
@@ -229,6 +231,8 @@ chooses light. Pages get it from the shared parts and never import `src/azrty`:
   browser, which looks different on each system. `Suggest` is for text with suggestions.
 - `ports()` in `objects.ts`: options that are interfaces. Their menus show the zone and whether it is connected. Give
   an option that uses an interface, such as an SD-WAN line, its `port` and `zone`.
+- `known.ts`: the ready-made address objects of `internal/model/addresses.txt`. Look up an object by name with
+  `addressNamed`, which also finds those.
 - `making.ts`: options that are names of other entries come from `names()`, `objects.ts` or
   `making()`, so the menu can also add a new one. A new kind goes into `nouns` there and
   into `makers` in `main.tsx`. Options can have a `group`. Menus get a search, except for a few fixed choices.
@@ -237,7 +241,8 @@ chooses light. Pages get it from the shared parts and never import `src/azrty`:
   Add each new list whose entries have a name, and leave out secrets, also those in web addresses.
 - `net` on a field that takes an address or a network (`networks.ts` lists what it can say). The input then shows the
   part of the address that the network decides, takes only the rest, and offers free and planned addresses and known
-  devices. `from` says which networks are possible, such as `ofInterface`. Give it to every new field for an address.
+  devices. `from` says which networks are possible, such as `ofInterface`. Give it to every new field for an address, with
+  `free: true` if nobody may have it yet: the network is then asked, and the form warns about an address in use.
 - "Used in" lists open the dialog of each place, through `dialogs` and `pageOf` in `main.tsx`.
   Add a new list with `CollectionPage` to `dialogs`. A page with editors of its own reads `at`
   from `Making`, as `vpn.tsx` does. Settings without a dialog open their page, if the menu

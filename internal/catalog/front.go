@@ -30,11 +30,6 @@ type front struct {
 	note string
 }
 
-// connects reports whether the app itself can join the network of i.
-func connects(i api.Interface) bool {
-	return i.Type == api.InterfaceTypeBridge && i.Mode != api.InterfaceModeDhcp && len(networks(i)) > 0
-}
-
 // newFront plans how devices reach a, or returns nil when they use the address of
 // the app itself. It changes nothing.
 func newFront(c model.Config, a App, r api.InstallRequest, s Surroundings) (*front, error) {
@@ -44,11 +39,17 @@ func newFront(c model.Config, a App, r api.InstallRequest, s Surroundings) (*fro
 	if iface != "" && !ok {
 		return nil, fmt.Errorf("there is no interface %q", iface)
 	}
-	if !all && (iface == "" || connects(i)) {
+	if !all && (iface == "" || joins(i, a.System != nil)) {
 		return nil, nil
 	}
 	if all && iface != "" {
 		return nil, errors.New("choose the address of the firewall or an interface for an address of its own, not both")
+	}
+	if a.System != nil {
+		if all {
+			return nil, errors.New("a virtual machine has a whole address of its own. Choose the interface whose network it joins instead of the address of the firewall")
+		}
+		return nil, fmt.Errorf("%s has no IPv4 network where a virtual machine could get an address", iface)
 	}
 	f := &front{iface: iface, from: model.List(r.From)}
 	if all {
@@ -143,7 +144,7 @@ func own(i api.Interface, live func(string) netip.Addr) netip.Addr {
 // firewall its own, only people know which are free.
 func spare(c model.Config, i api.Interface, want string, s Surroundings) (netip.Addr, error) {
 	if i.Mode != api.InterfaceModeDhcp {
-		a, err := free(c, i, want, 1, s.Seen)
+		a, err := free(c, i, want, 1, s)
 		if err != nil {
 			return netip.Addr{}, err
 		}
@@ -166,6 +167,9 @@ func spare(c model.Config, i api.Interface, want string, s Surroundings) (netip.
 	}
 	if s.Seen(a) || own(i, s.Own) == a || slices.Contains(model.List(i.Addresses), a.String()+"/32") {
 		return netip.Addr{}, fmt.Errorf("%s is already in use", a)
+	}
+	if err := s.unused(i.Name, a); err != nil {
+		return netip.Addr{}, err
 	}
 	return a, nil
 }

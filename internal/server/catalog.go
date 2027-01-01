@@ -1,8 +1,10 @@
 package server
 
 import (
+	"bytes"
 	"cmp"
 	"context"
+	"encoding/json"
 	"errors"
 	"io/fs"
 	"net"
@@ -66,12 +68,41 @@ func (s *Server) thisMachine() catalog.Machine {
 func (s *Server) around(ctx context.Context) catalog.Surroundings {
 	// Addresses that devices use without telling the DHCP server.
 	seen := hardware(ctx)
+	// An app that is to be replaced still answers, until the draft is committed.
+	ours := map[string]bool{}
+	c := s.engine.Effective()
+	for _, x := range model.Containers(c) {
+		ours[x.Address] = true
+	}
+	for _, x := range model.Machines(c) {
+		ours[x.Address] = true
+	}
 	return catalog.Surroundings{Machine: s.thisMachine(), HasData: platform.HasData, Own: leased,
 		Seen: func(a netip.Addr) bool { return seen[a.String()] != "" },
+		Device: func(iface string, a netip.Addr) string {
+			if ours[a.String()] {
+				return ""
+			}
+			return s.deviceAt(ctx, iface, a)
+		},
 		Plan: func(c model.Config) *ipam.Plan {
 			p, _ := s.plan(ctx, c, ipam.Join(ipam.Own(c, s.live(ctx)), ipam.Own(s.engine.Effective(), ipam.Live{})), true)
 			return p
 		}}
+}
+
+// follow lets policies and addresses follow containers and machines that somebody moved
+// or deleted, before a draft is stored.
+func (s *Server) follow(ctx context.Context, u *api.PutDraftJSONRequestBody) {
+	d := s.engine.Draft()
+	places := func(c model.Config) []byte {
+		b, _ := json.Marshal([]any{c.Containers, c.VirtualMachines})
+		return b
+	}
+	// A draft that is no longer the newest is refused later.
+	if d.Revision == u.Revision && !bytes.Equal(places(d.Config), places(u.Config)) {
+		catalog.Follow(&u.Config, d.Config, s.around(ctx))
+	}
 }
 
 // assign gives containers and machines that ask for it an address, before a draft is stored.
@@ -144,6 +175,14 @@ func (s *Server) RemoveInstalledApp(ctx context.Context, r api.RemoveInstalledAp
 		return nil
 	})
 	return api.RemoveInstalledApp200JSONResponse(d), err
+}
+
+func (s *Server) GetContainerRemoval(_ context.Context, r api.GetContainerRemovalRequestObject) (api.GetContainerRemovalResponseObject, error) {
+	changes, uses, err := catalog.Goes(s.engine.Draft().Config, r.Name)
+	if err != nil {
+		return nil, fail(http.StatusNotFound, "There is no container or virtual machine %q", r.Name)
+	}
+	return api.GetContainerRemoval200JSONResponse{Changes: changes, Uses: uses}, nil
 }
 
 // hasContainer reports whether the running configuration or the draft has a

@@ -78,3 +78,32 @@ func TestContainersMadeByHand(t *testing.T) {
 		t.Errorf("%v", a)
 	}
 }
+
+// The pages store the whole draft. What belongs to a container follows it there too.
+func TestContainersTakeTheirPoliciesAlong(t *testing.T) {
+	s, net, _, admin := ready(t)
+	empty := s.engine.RawDraft()
+	net.do("POST", "/container-apps/ntfy/install", admin, `{"from":["inside"]}`, 200)
+	set := func(change func(map[string]any)) {
+		t.Helper()
+		net.change(admin, 200, func(c map[string]any) {
+			for _, x := range c["containers"].([]any) {
+				change(x.(map[string]any))
+			}
+		})
+	}
+	set(func(x map[string]any) { x["address"] = "192.168.50.99" })
+	c := s.engine.RawDraft()
+	if x := model.Containers(c)[0]; x.Address != "ntfy" || model.Containers(model.Effective(c))[0].Address != "192.168.50.99" {
+		t.Errorf("address %s, %s", x.Address, model.Containers(model.Effective(c))[0].Address)
+	}
+	a := jsonOf(t, net.do("GET", "/containers/ntfy/removal", admin, "", 200))
+	if !strings.Contains(a, "inside-to-ntfy") || strings.Contains(a, `"containers"`) {
+		t.Errorf("it goes with %s", a)
+	}
+	net.do("GET", "/containers/nothing/removal", admin, "", 404)
+	net.change(admin, 200, func(c map[string]any) { delete(c, "containers") })
+	if d := model.Diff(empty, s.engine.RawDraft()); len(d) > 0 {
+		t.Errorf("left: %+v", d)
+	}
+}

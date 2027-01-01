@@ -438,6 +438,97 @@ def t_app_addresses():
         commit(lambda c: (c.clear(), c.update(before)))
 
 
+def t_machine_at_port():
+    "a virtual machine at an ordinary port is a device there with its whole address"
+    before = api("GET", "/config/running")
+    place = "/etc/ngfw/generated/container-networks.json"
+    lease = "/run/systemd/netif/leases/" + sh("cat /sys/class/net/wan0/ifindex", "fw").stdout.strip()
+    there = [d for d in ("/etc/ngfw", "/run/systemd/netif") if os.path.exists(d)]
+    assert not os.path.exists(place), "this machine is a firewall itself"
+    machines, mine = {"one": "192.168.1.61", "two": "192.168.1.62"}, []
+
+    def plugin(command, name):
+        # As containerd calls it.
+        env = f"env CNI_COMMAND={command} CNI_IFNAME=eth0 CNI_CONTAINERID={name}-id CNI_NETNS=/run/netns/vm-{name} CNI_ARGS='K8S_POD_NAME=virt-launcher-{name}-abcde'"
+        r = sh(f"{env} {bins}/ngfw-cni", "fw", check=False)
+        assert not r.returncode, r.stdout + r.stderr
+        return r.stdout
+
+    try:
+        commit(lambda c: c.update(virtualMachines=[{"name": n, "interface": "lan0", "address": a} for n, a in machines.items()]))
+        os.makedirs(os.path.dirname(place), exist_ok=True)
+        shutil.copy(f"{tmp}/root{place}", place)
+        places = json.load(open(place))
+        for n in machines:
+            sh(f"ip netns del vm-{n}", check=False)
+            sh(f"ip netns add vm-{n}")
+            sh("ip link set lo up", f"vm-{n}")
+            plugin("ADD", n)
+            # KubeVirt gives the machine an address of its own behind this cable.
+            sh(f"ip link set eth0 address {places[f'virt-launcher-{n}']['mac']}", f"vm-{n}")
+            mine.append(listen(f"vm-{n}", 80, f"listen-vm-{n}"))
+        assert seen_as("lan", machines["one"], 80) == "192.168.1.10", "a device there does not reach it"
+        assert seen_as("vm-one", "192.168.1.10", 80) == machines["one"], "it does not reach a device there"
+        assert seen_as("fw", machines["one"], 80) == "192.168.1.1", "the firewall does not reach it"
+        assert seen_as("vm-one", machines["two"], 80) == machines["one"], "the machines do not reach each other"
+        assert seen_as("vm-one", "203.0.113.1", 80) == "203.0.113.2", "it does not reach the internet"
+        assert seen_as("lan", "203.0.113.1", 80) == "203.0.113.2", "the others lost the internet"
+        assert reaches("guest", "203.0.113.1") and not reaches("guest", machines["one"]), "the guest network"
+
+        # Each broadcast comes without copies, and none from a VLAN on the same port.
+        dump = subprocess.Popen(["ip", "netns", "exec", "vm-two", "tcpdump", "-Z", "root", "-Uleni", "eth0", "-Qin", "arp"], stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, text=True)
+        mine.append(dump)
+        time.sleep(1.5)
+        for ns, a in (("lan", "192.168.1.201"), ("vm-one", "192.168.1.202"), ("fw", "192.168.1.203"), ("guest", "192.168.20.204")):
+            sh(f"ping -c 1 -W 1 {a}", ns, check=False)
+        time.sleep(0.5)
+        dump.terminate()
+        heard = dump.stdout.read()
+        # The kernel asks up to three times, a second apart. More are copies.
+        assert all(1 <= heard.count(f"who-has 192.168.1.20{n} ") <= 3 for n in (1, 2, 3)) and "192.168.20." not in heard, heard
+
+        # It does not get an address from the server of the network, nor speak for others.
+        counts = lambda: "".join(sh(f"tc -s filter show dev {l['ifname']} ingress", "fw").stdout for l in json.loads(sh("ip -j link", "fw").stdout) if l["ifname"].startswith("ctr-"))
+        sh("bash -c 'echo hello >/dev/udp/192.168.1.10/67'", "vm-one")
+        assert re.search(r"dst_port 67.*?Sent [1-9]", counts(), re.S), counts()
+        sh("ip link set eth0 address 02:00:00:00:00:99", "vm-one")
+        assert not pings("vm-one", "192.168.1.10"), "it took the hardware address of somebody else"
+
+        # The second one stays when the first leaves, and the first comes back.
+        plugin("DEL", "one")
+        assert seen_as("lan", machines["two"], 80) == "192.168.1.10"
+        plugin("ADD", "one")
+        sh(f"ip link set eth0 address {places['virt-launcher-one']['mac']}", "vm-one")
+        wait(lambda: seen_as("lan", machines["one"], 80) == "192.168.1.10", "the machine after a restart")
+
+        # Where a router gives the firewall its address, it says what the network is like.
+        plugin("DEL", "one")
+        places["virt-launcher-one"].update(port="wan0", address="203.0.113.61", gateway="")
+        json.dump(places, open(place, "w"))
+        os.makedirs(os.path.dirname(lease), exist_ok=True)
+        with open(lease, "w") as f:
+            f.write("# a lease\nADDRESS=203.0.113.2\nNETMASK=255.255.255.0\nROUTER=203.0.113.1\nDNS=203.0.113.1\n")
+        plugin("ADD", "one")
+        sh(f"ip link set eth0 address {places['virt-launcher-one']['mac']}", "vm-one")
+        wait(lambda: seen_as("wan", "203.0.113.61", 80) == "203.0.113.1", "the machine at the other port")
+        assert "default via 203.0.113.1 " in sh("ip route", "vm-one").stdout
+        assert seen_as("lan", "203.0.113.1", 80) == "203.0.113.2", "the others lost the internet"
+    finally:
+        for p in mine:
+            p.terminate()
+        for n in machines:
+            sh(f"ip netns del vm-{n}", check=False)
+        for port in ("lan0", "wan0"):
+            sh(f"nft delete table netdev ngfw-plugs-{port}", "fw", check=False)
+        for f in (place, lease):
+            if os.path.exists(f):
+                os.remove(f)
+        for d in ("/etc/ngfw", "/run/systemd/netif"):
+            if d not in there:
+                shutil.rmtree(d, ignore_errors=True)
+        commit(lambda c: (c.clear(), c.update(before)))
+
+
 def t_published_app():
     "an app takes its addresses from the plan, and the reverse proxy offers it under a name"
     before = api("GET", "/config/running")
@@ -661,6 +752,11 @@ def t_objects():
         c["policies"].insert(0, {"name": "block", "from": "inside", "to": "outside", "destinations": ["blocked"], "action": "reject"})
     commit(f)
     assert not reaches("lan", "198.51.100.7") and reaches("lan", "198.51.100.8") and reaches("lan", "203.0.113.1")
+    # Both servers are in networks for documentation, which every firewall knows.
+    for known, open in ("private-networks", True), ("documentation", False):
+        commit(lambda c: c["policies"][0].update(destinations=[known]))
+        assert reaches("lan", "203.0.113.1") == open, known
+    commit(lambda c: c["policies"][0].update(destinations=["blocked"]))
 
 
 def t_address_plan():
@@ -687,9 +783,17 @@ def t_address_plan():
         wait(lambda: sh("dig +short +time=1 +tries=1 @192.168.20.1 shop", "guest", check=False).stdout.strip() == "198.51.100.9", "the name of the planned address")
         got = lease("guest", "v20")
         assert "bound to 192.168.20.15" in got, got[-300:]
+        # The guest at .10 and the one at .13 are not in the plan. The second never talked to
+        # the firewall, so only asking the network finds it.
+        sh("ip addr add 192.168.20.13/32 dev v20", "guest")
+        assert "192.168.20.13 " not in sh("ip neigh", "fw").stdout
+        user = api("GET", "/status/address-user?address=192.168.20.13")
+        assert user.get("mac") and user["interface"] == "guest20", user
+        assert not api("GET", "/status/address-user?address=192.168.20.14"), "nobody has this address"
         free = api("POST", "/tools/free-address", {"subnet": "guests", "count": 80})["address"]
-        assert free == "192.168.20.11-192.168.20.90", free  # behind the guest at .10, which nobody planned
+        assert free == "192.168.20.14-192.168.20.93", free
     finally:
+        sh("ip addr del 192.168.20.13/32 dev v20", "guest", check=False)
         if p:
             p.terminate()
         edit(lambda c: (c.clear(), c.update(before)))

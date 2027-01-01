@@ -124,7 +124,7 @@ func publish(c *model.Config, a App, name, iface string, r api.PublishRequest, s
 func webAddress(c *model.Config, a App, name, iface, host string, s Surroundings) (string, error) {
 	e := model.Effective(*c)
 	i, _ := model.FindInterface(e, iface)
-	f, err := free(e, i, "", 1, s.Seen)
+	f, err := free(e, i, "", 1, s)
 	if err != nil {
 		return "", err
 	}

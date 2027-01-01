@@ -2,8 +2,9 @@ import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import { Ban, Bell, Check, Filter, FilterX, Pause, Play, ShieldPlus, X } from "lucide-react";
 import { type ReactNode, useEffect, useRef, useState } from "react";
 import { Link, useSearchParams } from "react-router";
-import { client, type Event, take, useDraft, useRights } from "../api";
+import { client, type Event, take, useDraft, useRights, useStatus } from "../api";
 import { colors, Legend, TimeChart } from "../charts";
+import { hintFor, keepLog, settingsOf } from "../logs";
 import { Select } from "../picker";
 import { openAt } from "../policy";
 import { RuleDialog, type Seen, seenIn } from "../rule";
@@ -27,6 +28,7 @@ type Kind = Exclude<(typeof kinds)[number]["value"], "">;
 
 const times = [
   { value: "", label: "Any time" },
+  { value: "commit", label: "Since the last commit" },
   { value: "15", label: "Last 15 minutes" },
   { value: "60", label: "Last hour" },
   { value: "360", label: "Last 6 hours" },
@@ -169,7 +171,12 @@ export function Log() {
   const [params, setParams] = useSearchParams();
   const { operate } = useRights();
   const [live, setLive] = useState(true);
-  const [search, back, from, to] = ["search", "back", "from", "to"].map((k) => params.get(k) ?? "") as [string, string, string, string];
+  const [search, range, chosen, to] = ["search", "back", "from", "to"].map((k) => params.get(k) ?? "") as [string, string, string, string];
+  // It moves on with each commit, so that one sees what the newest change does.
+  const committed = useStatus().data?.version.time ?? "";
+  const since = range === "commit";
+  const [back, from] = since ? ["", committed] : [range, chosen];
+  useEffect(() => keepLog(params), [params]);
   const kind = kinds.find((k) => k.value === params.get("kind"))?.value ?? "";
   const set = (change: Record<string, string>) =>
     setParams(
@@ -264,8 +271,8 @@ export function Log() {
       </PageHead>
       <FilterBar f={filters} first={9} placeholder="Any words, or (device:tablet or site:example.com) not port:53">
         <Choice label="Show" value={kind} options={[...kinds]} onChange={(v) => set({ kind: v, event: "" })} />
-        <Select label="Time" className="w-auto! max-md:w-full!" value={from || to ? "chosen" : back} onChange={(v) => (v === "chosen" ? set({ back: "", from: new Date(Date.now() - 3_600_000).toISOString(), to: new Date().toISOString() }) : set({ back: v, from: "", to: "" }))} options={[...times, { value: "chosen", label: "From and until" }]} />
-        {(from || to) && (
+        <Select label="Time" className="w-auto! max-md:w-full!" value={chosen || to ? "chosen" : range} onChange={(v) => (v === "chosen" ? set({ back: "", from: new Date(Date.now() - 3_600_000).toISOString(), to: new Date().toISOString() }) : set({ back: v, from: "", to: "" }))} options={[...times, { value: "chosen", label: "From and until" }]} />
+        {(chosen || to) && (
           <span className="flex flex-wrap items-center gap-1.5 text-xs text-soft">
             <Moment label="From" value={from} onChange={(v) => set({ from: v })} /> to <Moment label="Until" value={to} onChange={(v) => set({ to: v })} />
           </span>
@@ -367,7 +374,7 @@ export function Log() {
                 </tbody>
               </table>
               {rows.length === 0 && (
-                <p className="px-4 py-12 text-center text-sm text-soft">{events.pending ? "Loading…" : search || kind || back || from ? kind === "connection" ? "No connections. They only show here while reporting is on, which is a switch on the page Reports." : "Nothing matches." : "Nothing has been logged yet. Policies only write here when their log setting is on."}</p>
+                <p className="px-4 py-12 text-center text-sm text-soft">{events.pending ? "Loading…" : search || kind || back || from ? kind === "connection" ? "No connections. They only show here while reporting is on, which is a switch on the page Reports." : (hintFor(params) ? `Nothing matches yet. ${hintFor(params)}` : "Nothing matches.") : "Nothing has been logged yet. Policies only write here when their log setting is on."}</p>
               )}
             </div>
           </section>
@@ -508,26 +515,11 @@ function Details({ e, search, onFilter, onClose }: { e: Event; search: string; o
               <Link to={`/live?${new URLSearchParams({ address: inside })}`}>Connections of {inside} now</Link>
             </li>
           )}
-          {e.kind === "ips" && (
-            <li>
-              <Link to="/ips">Intrusion prevention</Link>
+          {settingsOf(e).map((p) => (
+            <li key={p.to}>
+              <Link to={p.to}>{p.label}</Link>
             </li>
-          )}
-          {e.kind === "web" && (
-            <li>
-              <Link to="/web-firewall">Web firewall</Link>
-            </li>
-          )}
-          {e.kind === "malware" && (
-            <li>
-              <Link to="/antivirus">Malware scanning</Link>
-            </li>
-          )}
-          {e.kind === "threat" && (
-            <li>
-              <Link to="/threats">Threat blocking</Link>
-            </li>
-          )}
+          ))}
         </ul>
       </div>
     </aside>

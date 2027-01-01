@@ -221,12 +221,12 @@
     - { title: License agreement of Ubiquiti, url: 'https://www.ui.com/legal/eula/' }
     - { title: Terms of service of Ubiquiti, url: 'https://www.ui.com/legal/termsofservice/' }
   after: >-
-    The first start takes a few minutes, because the machine installs the server itself. Devices in
-    another network do not find it by themselves. Set the inform host in it to the address where devices
-    open this app, and give it to each device, or hand it out with DHCP option 43. To move from UniFi Network,
+    The first start takes a few minutes, because the machine installs the server itself. UniFi devices in
+    another network do not find it by themselves. Set the inform host in it to the address
+    of this machine, and give it to each device, or hand it out with DHCP option 43. To move from UniFi Network,
     make a backup there and restore it here. Ubiquiti's server updates itself, also Ubuntu does.
-  web: https://{address}:11443
-  ports: [tcp/11443, tcp/8080, tcp/6789, tcp/8444, tcp/8880-8882, udp/3478, udp/5514, udp/10001]
+  web: https://{address}
+  ports: [tcp/443, tcp/11443, tcp/8080, tcp/6789, tcp/8444, tcp/8880-8882, udp/3478, udp/5514, udp/10001]
   system:
     version: newest
     images:
@@ -247,7 +247,8 @@
       set -euxo pipefail
       export DEBIAN_FRONTEND=noninteractive
       apt-get -o DPkg::Lock::Timeout=300 update
-      apt-get -o DPkg::Lock::Timeout=300 install -y podman slirp4netns uidmap curl jq
+      apt-get -o DPkg::Lock::Timeout=300 install -y podman slirp4netns uidmap curl jq nftables
+      systemctl enable --now unifi-os-https
       case $(uname -m) in x86_64) for=linux-x64 ;; *) for=linux-arm64 ;; esac
       cd /var/tmp
       curl -fsS "https://fw-update.ubnt.com/api/firmware-latest?filter=eq~~product~~unifi-os-server&filter=eq~~platform~~$for" | jq -e '._embedded.firmware[0]' >unifi-os.json
@@ -275,6 +276,32 @@
       ExecStart=/usr/local/sbin/install-unifi-os
       Restart=on-failure
       RestartSec=60
+      [Install]
+      WantedBy=multi-user.target
+      EOF
+      # As on a UniFi console, its web page is at the usual port. The server itself only knows 11443.
+      cat >/etc/unifi-os-https.nft <<'EOF'
+      table inet unifi-os-https
+      delete table inet unifi-os-https
+      table inet unifi-os-https {
+        chain arriving {
+          type nat hook prerouting priority dstnat; policy accept;
+          fib daddr type local tcp dport 443 redirect to :11443
+        }
+        chain own {
+          type nat hook output priority -100; policy accept;
+          fib daddr type local tcp dport 443 redirect to :11443
+        }
+      }
+      EOF
+      cat >/etc/systemd/system/unifi-os-https.service <<'EOF'
+      [Unit]
+      Description=Open UniFi OS Server at port 443
+      After=nftables.service ufw.service
+      [Service]
+      Type=oneshot
+      RemainAfterExit=yes
+      ExecStart=/usr/sbin/nft -f /etc/unifi-os-https.nft
       [Install]
       WantedBy=multi-user.target
       EOF
