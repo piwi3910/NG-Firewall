@@ -54,6 +54,48 @@ Some programs need a second one, such as a database. Put it in the same pod as a
   from that of the main container, and follows when you rename either.
 - A change of one part restarts the whole pod.
 
+## Kubernetes files
+
+Many programs come with a file for Kubernetes. The firewall makes its own settings of it: containers, server
+pools, policies and DNS names, which you see in the draft and can change like all others.
+
+=== "Web interface"
+
+    **Services › Containers**: choose **Use a Kubernetes file**, paste the file, and say who may use what it offers.
+
+    ![A Kubernetes file](images/gui/containers/containers!use-a-kubernetes-file.png)
+
+=== "Command line"
+
+    On your own computer, with `ngfw -connect`:
+
+    ```
+    fw# app apply wiki.yaml from inside certificate home
+    fw# commit
+    ```
+
+| In the file | On the firewall |
+| --- | --- |
+| Deployment, StatefulSet, DaemonSet, Pod | A container with its companions. Its address comes from the [address plan](address-plan.md). It runs once, whatever `replicas` says |
+| Service | A DNS name, so programs find each other. That includes names such as `db.default.svc.cluster.local` |
+| Service of the type `LoadBalancer` | The load balancer of the firewall answers at an address from the plan, or at `loadBalancerIP` in any of your networks |
+| Ingress | The [reverse proxy](published-services.md) answers for its host names and paths |
+| ConfigMap, Secret | Environment variables |
+| PersistentVolumeClaim, `emptyDir` | A directory that is kept on the firewall. The size is not limited |
+
+- **From the internet**, both answer at the internet address of the firewall, if you choose that zone.
+- **The same file again** changes what it made before: a newer image, another port. What you added to its
+  policies stays, such as a sign-in. `app apply wiki.yaml remove` takes all of it away, but not the data.
+- **An Ingress with `tls`** needs a certificate on the firewall first. The one with the name of its host or its
+  `secretName` is used, or the one you choose.
+- **Ports.** A service with another port than its program has that port only at the load balancer and the reverse proxy.
+  Other containers use the port of the program, and the firewall says so.
+- UDP goes to one program directly, without the load balancer.
+- Nothing is changed when the file asks for something that is not possible here, and the firewall lists all of it: jobs, `command`,
+  setup containers that run once, files from a ConfigMap or Secret, directories and the network of the
+  firewall itself, more rights, data that two containers share, and everything that talks to Kubernetes itself, such as
+  operators. Helm charts work after `helm template`, if what comes out is in the table.
+
 ## App catalogue
 
 Ready-made apps need no image name or settings to look up: UniFi Network, Omada

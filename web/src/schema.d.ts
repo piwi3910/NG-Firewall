@@ -2517,6 +2517,30 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/kubernetes-files": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Put what a Kubernetes file describes in the draft
+         * @description Translates Deployment, StatefulSet, DaemonSet, Pod, Service, Ingress, ConfigMap, Secret and
+         *     PersistentVolumeClaim into containers, server pools, policies and DNS names. A Service of the
+         *     type LoadBalancer uses the load balancer of the firewall, and an Ingress its reverse proxy.
+         *     The same file again changes what it made before. Nothing is changed when the file asks for
+         *     something that is not possible here.
+         */
+        post: operations["applyKubernetesFile"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/installed-apps/{name}": {
         parameters: {
             query?: never;
@@ -5181,6 +5205,26 @@ export interface components {
             certificate?: string;
             /** @description Zones whose devices may open it */
             from: string[];
+        };
+        KubernetesFile: {
+            /** @description The file, in YAML. It can have several parts with --- between them */
+            text: string;
+            /** @description Bridge for its containers. Empty means the network for apps */
+            interface?: string;
+            /** @description Zones whose devices may use what it offers, which is each Service of the type LoadBalancer and each Ingress */
+            from?: string[];
+            /** @description Certificate for every Ingress. Empty means the one with its name, if there is one */
+            certificate?: string;
+            /** @description Take what the file made out of the draft instead. The data of its containers stays */
+            remove?: boolean;
+        };
+        KubernetesResult: {
+            draft: components["schemas"]["Draft"];
+            containers: string[];
+            /** @description Where to reach it, such as https://wiki.example.com or 192.168.50.12:5432 (tcp) */
+            offered: string[];
+            /** @description What is different from other Kubernetes systems, and what to do next */
+            notes: string[];
         };
         InstalledApp: {
             draft: components["schemas"]["Draft"];
@@ -13363,6 +13407,31 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["InstalledApp"];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    applyKubernetesFile: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["KubernetesFile"];
+            };
+        };
+        responses: {
+            /** @description The draft with what the file describes */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["KubernetesResult"];
                 };
             };
             default: components["responses"]["Error"];

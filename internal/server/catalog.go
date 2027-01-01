@@ -164,3 +164,20 @@ func (s *Server) DeleteContainerData(ctx context.Context, r api.DeleteContainerD
 	}
 	return api.DeleteContainerData204Response{}, err
 }
+
+func (s *Server) ApplyKubernetesFile(ctx context.Context, r api.ApplyKubernetesFileRequestObject) (api.ApplyKubernetesFileResponseObject, error) {
+	around := s.around(ctx)
+	var done catalog.Offered
+	d, err := s.editDraft(ctx, func(c *model.Config) error {
+		var err error
+		if done, err = catalog.Apply(c, *r.Body, around); err != nil {
+			return fail(http.StatusUnprocessableEntity, "%s", err)
+		}
+		return nil
+	})
+	if err != nil {
+		return nil, err
+	}
+	all := func(l []string) []string { return append([]string{}, l...) }
+	return api.ApplyKubernetesFile200JSONResponse{Draft: d, Containers: all(done.Containers), Offered: all(done.Offered), Notes: all(done.Notes)}, nil
+}

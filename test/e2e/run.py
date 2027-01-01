@@ -482,6 +482,71 @@ def t_published_app():
         commit(lambda c: (c.clear(), c.update(before)))
 
 
+def t_kubernetes_file():
+    "services and ingresses of a Kubernetes file use the load balancer and the reverse proxy"
+    before = api("GET", "/config/running")
+    text = """
+kind: Deployment
+metadata: { name: shop }
+spec: { template: { metadata: { labels: { app: shop } }, spec: { containers: [{ name: shop, image: docker.io/library/nginx:1.29, ports: [{ name: web, containerPort: 8000 }] }] } } }
+---
+kind: Deployment
+metadata: { name: shop-old }
+spec: { template: { metadata: { labels: { app: shop } }, spec: { containers: [{ name: shop-old, image: docker.io/library/nginx:1.28, ports: [{ name: web, containerPort: 8000 }] }] } } }
+---
+kind: Service
+metadata: { name: front }
+spec: { type: LoadBalancer, selector: { app: shop }, ports: [{ port: 81, targetPort: web }] }
+---
+kind: Service
+metadata: { name: names }
+spec: { type: LoadBalancer, loadBalancerIP: 192.168.1.61, selector: { app: shop }, ports: [{ port: 82, targetPort: web }] }
+---
+kind: Ingress
+metadata: { name: shop }
+spec: { rules: [{ host: shop.example.test, http: { paths: [{ path: /, backend: { service: { name: front, port: { number: 81 } } } }] } }] }
+"""
+    a = api("POST", "/kubernetes-files", {"text": text, "from": ["inside"]})
+    config = a["draft"]["config"]
+    assert not a["draft"]["problems"], a["draft"]["problems"]
+    planned = {x["name"]: x["address"] for x in config["allocations"]}
+    bridge = next(x for x in config["subnets"] if x["name"] == "apps")["prefix"].replace(".0/", ".1/")
+    mine = []
+    sh("ip netns del app", check=False)
+    sh("ip netns add app")
+    try:
+        for x in ("ip link add apps type bridge", "ip link set apps up", "ip link add a0 type veth peer name eth0 netns app", "ip link set a0 master apps up", f"ip addr add {bridge} dev apps", f"ip addr add {planned['front-lb']}/32 dev apps", f"ip addr add {planned['shop-web']}/32 dev apps", "ip addr add 192.168.1.61/32 dev lan0"):
+            sh(x, "fw")
+        for n in ("shop", "shop-old"):
+            sh(f"ip addr add {planned[n]}/24 dev eth0", "app")
+        for x in ("ip link set eth0 up", f"ip route add default via {bridge.split('/')[0]}"):
+            sh(x, "app")
+        # Both programs are in one place, so each answers with the address it was asked at.
+        mine.append(spawn([sys.executable, "-c", "import http.server as h\nclass H(h.BaseHTTPRequestHandler):\n def do_GET(s):\n  b=s.connection.getsockname()[0].encode(); s.send_response(200); s.send_header('Content-Length',str(len(b))); s.end_headers(); s.wfile.write(b)\nh.ThreadingHTTPServer(('',8000),H).serve_forever()"], "app", "web-shop"))
+        api("POST", "/config/commit", {"revision": a["draft"]["revision"], "confirmMinutes": 0})
+        mine.append(start_proxy()[0])
+        get = lambda ns, url, more="": sh(f"curl -s -m 4 {more} {url}", ns, check=False).stdout
+        both = {planned["shop"], planned["shop-old"]}
+        for at in (f"http://{planned['front-lb']}:81", "http://192.168.1.61:82"):
+            wait(lambda: get("lan", at) in both, f"the service at {at}", 20)
+            assert {get("lan", at) for _ in range(6)} == both, f"{at} does not share the work"
+            assert not get("guest", at), f"guests reach {at}"
+        name = f"--resolve shop.example.test:80:{planned['shop-web']}"
+        assert get("lan", "http://shop.example.test/", name) in both, "the ingress"
+        assert get("lan", f"http://{planned['shop-web']}/") not in both, "another name"
+        d = api("POST", "/kubernetes-files", {"text": text, "remove": True})["draft"]
+        left = json.dumps([d["config"].get(k) for k in ("containers", "policies", "serverPools", "allocations", "addresses", "dns", "services")])
+        assert "shop" not in left and "front" not in left, left
+    finally:
+        for p in mine:
+            p.terminate()
+        sh("ip link del apps", "fw", check=False)
+        sh("ip addr del 192.168.1.61/32 dev lan0", "fw", check=False)
+        sh("ip netns del app", check=False)
+        edit(lambda c: (c.clear(), c.update(before)))
+        api("POST", "/config/commit", {"revision": api("GET", "/config/draft")["revision"]}, want=(200, 409))
+
+
 def t_nat_conditions():
     "NAT asks for the source, the destination and the service, with objects"
     before = json.loads(json.dumps(api("GET", "/config/running")))

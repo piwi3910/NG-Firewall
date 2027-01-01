@@ -2245,6 +2245,29 @@ paths:
             application/json:
               schema: { $ref: '#/components/schemas/InstalledApp' }
         default: { $ref: '#/components/responses/Error' }
+  /kubernetes-files:
+    post:
+      operationId: applyKubernetesFile
+      tags: [configuration]
+      summary: Put what a Kubernetes file describes in the draft
+      description: |
+        Translates Deployment, StatefulSet, DaemonSet, Pod, Service, Ingress, ConfigMap, Secret and
+        PersistentVolumeClaim into containers, server pools, policies and DNS names. A Service of the
+        type LoadBalancer uses the load balancer of the firewall, and an Ingress its reverse proxy.
+        The same file again changes what it made before. Nothing is changed when the file asks for
+        something that is not possible here.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/KubernetesFile' }
+      responses:
+        '200':
+          description: The draft with what the file describes
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/KubernetesResult' }
+        default: { $ref: '#/components/responses/Error' }
   /installed-apps/{name}:
     delete:
       operationId: removeInstalledApp
@@ -4609,6 +4632,26 @@ components:
           type: array
           description: Zones whose devices may open it
           items: { type: string }
+    KubernetesFile:
+      type: object
+      required: [text]
+      properties:
+        text: { type: string, maxLength: 1000000, description: 'The file, in YAML. It can have several parts with --- between them' }
+        interface: { type: string, description: Bridge for its containers. Empty means the network for apps }
+        from:
+          type: array
+          description: 'Zones whose devices may use what it offers, which is each Service of the type LoadBalancer and each Ingress'
+          items: { type: string }
+        certificate: { type: string, description: 'Certificate for every Ingress. Empty means the one with its name, if there is one' }
+        remove: { type: boolean, description: Take what the file made out of the draft instead. The data of its containers stays }
+    KubernetesResult:
+      type: object
+      required: [draft, containers, offered, notes]
+      properties:
+        draft: { $ref: '#/components/schemas/Draft' }
+        containers: { type: array, items: { type: string } }
+        offered: { type: array, items: { type: string }, description: 'Where to reach it, such as https://wiki.example.com or 192.168.50.12:5432 (tcp)' }
+        notes: { type: array, items: { type: string }, description: 'What is different from other Kubernetes systems, and what to do next' }
     InstalledApp:
       type: object
       required: [draft, name, address, notes]

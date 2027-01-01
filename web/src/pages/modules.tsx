@@ -5,6 +5,7 @@ import type { Field } from "../form";
 import { making } from "../making";
 import type { components } from "../schema";
 import { CollectionPage } from "../collection";
+import { KubernetesFile } from "./kubernetes";
 import { moduleNames, State } from "../feature";
 import { bytes, Cell, Notice, PageHead, Panel, Table, Tag } from "../ui";
 import { descriptionField, disabledField, nameColumn, nameField, text } from "./collections";
@@ -133,6 +134,8 @@ export function Containers() {
         },
         { ...disabledField, label: "Stop without deleting" },
       ]}
-    />
+    >
+      {onFirewall && <KubernetesFile />}
+    </CollectionPage>
   );
 }

@@ -67,6 +67,12 @@ func TestContainersMadeByHand(t *testing.T) {
 	}
 	// The name of a companion arrives whole.
 	s.Updates = &update.Manager{}
+	file := "kind: Secret\\nmetadata: { name: s }\\nstringData: { k: not for everyone }\\n---\\nkind: Pod\\nmetadata: { name: shop }\\nspec: { containers: [{ name: shop, image: y, envFrom: [{ secretRef: { name: s } }] }] }"
+	if a := net.do("POST", "/kubernetes-files", admin, `{"text":"`+file+`"}`, 200); strings.Contains(jsonOf(t, a), "not for everyone") || !strings.Contains(jsonOf(t, a), `"containers":["shop"]`) {
+		t.Errorf("%v", a)
+	}
+	net.do("POST", "/kubernetes-files", admin, `{"text":"kind: CronJob"}`, 422)
+
 	if a := net.do("POST", "/containers/wiki%2Fdb/update", admin, "", 409); !strings.Contains(jsonOf(t, a), "container wiki/db") {
 		t.Errorf("%v", a)
 	}
