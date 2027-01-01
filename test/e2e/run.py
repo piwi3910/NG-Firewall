@@ -3379,7 +3379,10 @@ def t_proxy():
         assert got.startswith("203.0.113.2"), got
         assert curl("http://web.test:8081/", "socks5h://192.168.1.1:1080", more="-U 'ann:correct horse battery'").startswith("203.0.113.2")
         # The names in the log follow within 20 seconds.
-        wait(lambda: curl("http://web.test:8081/", more="-H 'Connection: close' -U 'ann:correct horse battery'") and any(e.get("user") == "ann" and e.get("in") == "lan0" and e.get("from") == "inside" for e in log("policy:p-ann")), "the entry of the person", 60)
+        try:
+            wait(lambda: curl("http://web.test:8081/", more="-H 'Connection: close' -U 'ann:correct horse battery'") and any(e.get("user") == "ann" and e.get("in") == "lan0" and e.get("from") == "inside" for e in log("policy:p-ann")), "the entry of the person", 60)
+        except RuntimeError as e:
+            raise RuntimeError(f"{e}: {log('policy:p-ann')[:4]} {api('GET', '/status/proxy')}")
         s = api("GET", "/status/proxy")
         assert s["running"] and s["refused"] == 0 and any(x.get("user") == "ann" and x["address"] == "192.168.1.10" for x in s["clients"]), s
 
