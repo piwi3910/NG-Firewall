@@ -28,6 +28,9 @@ const keyFile = "central.key"
 const (
 	protoJoin = "ngfw-central-join/1"
 	protoLink = "ngfw-central-link/1"
+	// Firewalls with the next name of the product may ask for these.
+	nextProtoJoin = "kuvryn-guard-central-join/1"
+	nextProtoLink = "kuvryn-guard-central-link/1"
 )
 
 // timings can be shortened by tests.

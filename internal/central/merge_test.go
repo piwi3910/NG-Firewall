@@ -1,6 +1,7 @@
 package central
 
 import (
+	"crypto/ed25519"
 	"encoding/json"
 	"path/filepath"
 	"reflect"
@@ -316,6 +317,11 @@ func TestSignature(t *testing.T) {
 	}
 	if _, err := s.open(id.Fingerprint, "paris"); err == nil {
 		t.Error("the bundle of another firewall was accepted")
+	}
+	next := s
+	next.Signature = ed25519.Sign(id.Key, append([]byte(nextSignedAs), s.Payload...))
+	if _, err := next.open(id.Fingerprint, "dubai"); err != nil {
+		t.Error("from a server with the next name of the product:", err)
 	}
 	s.Payload = []byte(strings.Replace(string(s.Payload), "x.example", "y.example", 1))
 	if _, err := s.open(id.Fingerprint, "dubai"); err == nil {

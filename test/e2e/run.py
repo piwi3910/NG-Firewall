@@ -752,6 +752,11 @@ def t_objects():
         c["policies"].insert(0, {"name": "block", "from": "inside", "to": "outside", "destinations": ["blocked"], "action": "reject"})
     commit(f)
     assert not reaches("lan", "198.51.100.7") and reaches("lan", "198.51.100.8") and reaches("lan", "203.0.113.1")
+    # Both servers are in networks for documentation, which every firewall knows.
+    for known, open in ("private-networks", True), ("documentation", False):
+        commit(lambda c: c["policies"][0].update(destinations=[known]))
+        assert reaches("lan", "203.0.113.1") == open, known
+    commit(lambda c: c["policies"][0].update(destinations=["blocked"]))
 
 
 def t_address_plan():

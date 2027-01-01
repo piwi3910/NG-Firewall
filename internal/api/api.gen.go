@@ -8646,6 +8646,9 @@ type Decoy struct {
 
 	// Enabled Answer on these addresses
 	Enabled *bool `json:"enabled,omitempty"`
+
+	// Interface Interface that gets its own address from another router, for addresses in its network. Those of networks with a fixed address need none
+	Interface *string `json:"interface,omitempty"`
 }
 
 // Decryption Checks or opens encrypted (TLS, SSL) connections. The tls setting of each policy chooses which
@@ -11148,7 +11151,7 @@ type KnownNetwork struct {
 	// Dhcp Addresses that the DHCP server could hand out
 	Dhcp *KnownRange `json:"dhcp,omitempty"`
 
-	// Free Lowest free address. Missing if there is none, or if somebody else hands out the addresses
+	// Free Lowest free address. Missing if there is none, or if another firewall hands out the addresses. In a learned network, the DHCP server there can still give it away
 	Free *string `json:"free,omitempty"`
 
 	// Interface Interface in this network. Missing if only the address plan has it
@@ -17584,6 +17587,11 @@ type ClientInterface interface {
 	// Corresponds with POST /ips/update (the `UpdateSignatures` operationId).
 	UpdateSignatures(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error)
 
+	// GetKnownAddresses Address objects that every firewall has, besides those of the configuration
+	//
+	// Corresponds with GET /known-addresses (the `GetKnownAddresses` operationId).
+	GetKnownAddresses(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error)
+
 	// ApplyKubernetesFileWithBody Put what a Kubernetes file describes in the draft
 	//
 	// Translates Deployment, StatefulSet, DaemonSet, Pod, Service, Ingress, ConfigMap, Secret and
@@ -20474,6 +20482,21 @@ func (c *Client) UpdateInstalledApp(ctx context.Context, name string, reqEditors
 // Corresponds with POST /ips/update (the `UpdateSignatures` operationId).
 func (c *Client) UpdateSignatures(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	req, err := NewUpdateSignaturesRequest(c.Server)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// GetKnownAddresses Address objects that every firewall has, besides those of the configuration
+//
+// Corresponds with GET /known-addresses (the `GetKnownAddresses` operationId).
+func (c *Client) GetKnownAddresses(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewGetKnownAddressesRequest(c.Server)
 	if err != nil {
 		return nil, err
 	}
@@ -26145,6 +26168,33 @@ func NewUpdateSignaturesRequest(server string) (*http.Request, error) {
 	}
 
 	req, err := http.NewRequest(http.MethodPost, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewGetKnownAddressesRequest constructs an http.Request for the GetKnownAddresses method
+func NewGetKnownAddressesRequest(server string) (*http.Request, error) {
+	var err error
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/known-addresses"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
 	if err != nil {
 		return nil, err
 	}
@@ -32438,6 +32488,13 @@ type ClientWithResponsesInterface interface {
 	// Corresponds with POST /ips/update (the `UpdateSignatures` operationId).
 	UpdateSignaturesWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*UpdateSignaturesResponse, error)
 
+	// GetKnownAddressesWithResponse Address objects that every firewall has, besides those of the configuration
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with GET /known-addresses (the `GetKnownAddresses` operationId).
+	GetKnownAddressesWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*GetKnownAddressesResponse, error)
+
 	// ApplyKubernetesFileWithBodyWithResponse Put what a Kubernetes file describes in the draft
 	//
 	// Translates Deployment, StatefulSet, DaemonSet, Pod, Service, Ingress, ConfigMap, Secret and
@@ -37105,6 +37162,54 @@ func (r UpdateSignaturesResponse) StatusCode() int {
 
 // ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
 func (r UpdateSignaturesResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type GetKnownAddressesResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *[]Address
+	// JSONDefault the response for an HTTP default `application/json` response
+	JSONDefault *Error
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r GetKnownAddressesResponse) GetJSON200() *[]Address {
+	return r.JSON200
+}
+
+// GetJSONDefault returns the response for an HTTP default `application/json` response
+func (r GetKnownAddressesResponse) GetJSONDefault() *Error {
+	return r.JSONDefault
+}
+
+// GetBody returns the raw response body bytes
+func (r GetKnownAddressesResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r GetKnownAddressesResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r GetKnownAddressesResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r GetKnownAddressesResponse) ContentType() string {
 	if r.HTTPResponse != nil {
 		return r.HTTPResponse.Header.Get("Content-Type")
 	}
@@ -45360,6 +45465,19 @@ func (c *ClientWithResponses) UpdateSignaturesWithResponse(ctx context.Context, 
 	return ParseUpdateSignaturesResponse(rsp)
 }
 
+// GetKnownAddressesWithResponse Address objects that every firewall has, besides those of the configuration
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with GET /known-addresses (the `GetKnownAddresses` operationId).
+func (c *ClientWithResponses) GetKnownAddressesWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*GetKnownAddressesResponse, error) {
+	rsp, err := c.GetKnownAddresses(ctx, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseGetKnownAddressesResponse(rsp)
+}
+
 // ApplyKubernetesFileWithBodyWithResponse Put what a Kubernetes file describes in the draft
 //
 // Translates Deployment, StatefulSet, DaemonSet, Pod, Service, Ingress, ConfigMap, Secret and
@@ -50109,6 +50227,39 @@ func ParseUpdateSignaturesResponse(rsp *http.Response) (*UpdateSignaturesRespons
 	switch {
 	case rsp.StatusCode == 202:
 		break // No content-type
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSONDefault = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseGetKnownAddressesResponse parses an HTTP response from a GetKnownAddressesWithResponse call
+func ParseGetKnownAddressesResponse(rsp *http.Response) (*GetKnownAddressesResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &GetKnownAddressesResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest []Address
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
 		var dest Error
@@ -55077,6 +55228,9 @@ type ServerInterface interface {
 	// UpdateSignatures Download new signatures now
 	// (POST /ips/update)
 	UpdateSignatures(w http.ResponseWriter, r *http.Request)
+	// GetKnownAddresses Address objects that every firewall has, besides those of the configuration
+	// (GET /known-addresses)
+	GetKnownAddresses(w http.ResponseWriter, r *http.Request)
 	// ApplyKubernetesFile Put what a Kubernetes file describes in the draft
 	// (POST /kubernetes-files)
 	ApplyKubernetesFile(w http.ResponseWriter, r *http.Request)
@@ -57071,6 +57225,20 @@ func (siw *ServerInterfaceWrapper) UpdateSignatures(w http.ResponseWriter, r *ht
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.UpdateSignatures(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// GetKnownAddresses operation middleware
+func (siw *ServerInterfaceWrapper) GetKnownAddresses(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetKnownAddresses(w, r)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -60510,6 +60678,7 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/apps", wrapper.GetApps)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/web-filter/categories", wrapper.GetWebCategories)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/web-filter/check", wrapper.CheckWebsite)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/known-addresses", wrapper.GetKnownAddresses)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/services", wrapper.GetServices)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/status/modules", wrapper.GetModules)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/status/containers", wrapper.GetContainers)
@@ -63335,6 +63504,44 @@ type UpdateSignaturesdefaultJSONResponse struct {
 }
 
 func (response UpdateSignaturesdefaultJSONResponse) VisitUpdateSignaturesResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetKnownAddressesRequestObject struct {
+}
+
+type GetKnownAddressesResponseObject interface {
+	VisitGetKnownAddressesResponse(w http.ResponseWriter) error
+}
+
+type GetKnownAddresses200JSONResponse []Address
+
+func (response GetKnownAddresses200JSONResponse) VisitGetKnownAddressesResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetKnownAddressesdefaultJSONResponse struct {
+	Body       Error
+	StatusCode int
+}
+
+func (response GetKnownAddressesdefaultJSONResponse) VisitGetKnownAddressesResponse(w http.ResponseWriter) error {
 
 	var buf bytes.Buffer
 	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
@@ -69110,6 +69317,9 @@ type StrictServerInterface interface {
 	// UpdateSignatures Download new signatures now
 	// (POST /ips/update)
 	UpdateSignatures(ctx context.Context, request UpdateSignaturesRequestObject) (UpdateSignaturesResponseObject, error)
+	// GetKnownAddresses Address objects that every firewall has, besides those of the configuration
+	// (GET /known-addresses)
+	GetKnownAddresses(ctx context.Context, request GetKnownAddressesRequestObject) (GetKnownAddressesResponseObject, error)
 	// ApplyKubernetesFile Put what a Kubernetes file describes in the draft
 	// (POST /kubernetes-files)
 	ApplyKubernetesFile(ctx context.Context, request ApplyKubernetesFileRequestObject) (ApplyKubernetesFileResponseObject, error)
@@ -71486,6 +71696,30 @@ func (sh *strictHandler) UpdateSignatures(w http.ResponseWriter, r *http.Request
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(UpdateSignaturesResponseObject); ok {
 		if err := validResponse.VisitUpdateSignaturesResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// GetKnownAddresses operation middleware
+func (sh *strictHandler) GetKnownAddresses(w http.ResponseWriter, r *http.Request) {
+	var request GetKnownAddressesRequestObject
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.GetKnownAddresses(ctx, request.(GetKnownAddressesRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "GetKnownAddresses")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(GetKnownAddressesResponseObject); ok {
+		if err := validResponse.VisitGetKnownAddressesResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {

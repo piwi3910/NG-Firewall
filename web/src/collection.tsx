@@ -7,6 +7,7 @@ import { client, type Config, drop, samePath, take, useDraft, textOf, useEdit, u
 import { Replaced, useGlobal } from "./central";
 import { Changes } from "./commit";
 import { Editor, type Field, type Item } from "./form";
+import { knownAddresses } from "./known";
 import { Making, type Place, Places } from "./making";
 import { Select } from "./picker";
 import { Button, Cell, Dialog, IconButton, Notice, PageHead, Panel, Table, Tag } from "./ui";
@@ -39,6 +40,8 @@ export type CollectionProps = {
   group?: (item: Item) => string;
   /** The groups there can be, by what group returns. They show even without entries, each with a button to add one. */
   groups?: Record<string, { title: string; about: string; fresh: Item }>;
+  /** Entries that the firewall has by itself. They come first, and nobody can change them. */
+  ready?: { title: string; about: string; of: (config: Config) => Item[] };
   columns: Column[];
   fields: Field[];
   fresh: () => Item;
@@ -62,7 +65,7 @@ export type CollectionProps = {
 const asIs = { in: (i: Item) => i, out: (i: Item) => i };
 
 /** A page that lists and edits one collection of the draft. */
-export function CollectionPage({ name, title, about, noun, keyField = "name", ordered, group, groups: kinds, columns: all, fields, fresh, empty, part, children, minor, note, prefill, onPrefilled, adder, convert = asIs }: CollectionProps) {
+export function CollectionPage({ name, title, about, noun, keyField = "name", ordered, group, groups: kinds, ready, columns: all, fields, fresh, empty, part, children, minor, note, prefill, onPrefilled, adder, convert = asIs }: CollectionProps) {
   const draft = useDraft();
   const edit = useEdit();
   const { operate } = useRights();
@@ -190,6 +193,9 @@ export function CollectionPage({ name, title, about, noun, keyField = "name", or
   const found = items.flatMap((x, i) => (!words || textOf(x).toLowerCase().includes(words) ? i : []));
   const titles = [...new Set([...Object.keys((!words && kinds) || {}), ...found.map((i) => group?.(items[i]!) ?? "")])];
   const groups = titles.map((title) => ({ title, of: found.filter((i) => (group?.(items[i]!) ?? "") === title) }));
+  const standing = (ready?.of(config) ?? []).filter((x) => !words || textOf(x).toLowerCase().includes(words));
+  // Open while there is nothing else to see, and when the search finds something in it.
+  const readyOpen = Boolean(words) || (items.length === 0) !== folded.includes("ready");
   const plural = noun.endsWith("y") ? `${noun.slice(0, -1)}ies` : `${noun}s`;
   const general = problems.filter((p) => p.path.length === path.length && samePath(p.path, path));
   return (
@@ -215,12 +221,33 @@ export function CollectionPage({ name, title, about, noun, keyField = "name", or
           </Notice>
         ))}
       </div>
-      {(items.length > 8 || search) && (
+      {(items.length > 8 || ready || search) && (
         <input aria-label={`Search ${plural}`} type="search" className="field mb-3 max-w-md" placeholder="Search" value={search} onChange={(e) => setSearch(e.target.value)} />
       )}
       <Panel>
         <Table filtered head={[...(ordered ? ["Order"] : []), ...columns.map((c) => c.head), ""]} empty={words ? "Nothing matches." : empty}>
-          {groups.map(({ title, of }) => (
+          {[...(ready && standing.length > 0 ? [
+            <Fragment key="ready">
+              <tr>
+                <td colSpan={columns.length + (ordered ? 2 : 1)} className="bg-raised py-1!">
+                  <button type="button" aria-expanded={readyOpen} className="flex min-w-0 flex-wrap items-center gap-x-2 py-1.5 text-left font-medium text-ink" onClick={() => setFolded(folded.includes("ready") ? folded.filter((f) => f !== "ready") : [...folded, "ready"])}>
+                    <ChevronDown size={16} aria-hidden className={readyOpen ? "" : "-rotate-90"} />
+                    {ready.title}
+                    <span className="text-xs font-normal text-soft">{standing.length}</span>
+                    <span className="text-xs font-normal text-soft">{ready.about}</span>
+                  </button>
+                </td>
+              </tr>
+              {readyOpen && standing.map((item) => (
+                <tr key={String(item[keyField])}>
+                  {ordered && <Cell> </Cell>}
+                  {columns.map((c) => <Cell key={c.head}>{c.cell(item, config)}</Cell>)}
+                  <Cell> </Cell>
+                </tr>
+              ))}
+            </Fragment>,
+          ] : []),
+          ...groups.map(({ title, of }) => (
             <Fragment key={title}>
               {group && (
                 <tr data-group={title}>
@@ -295,7 +322,7 @@ export function CollectionPage({ name, title, about, noun, keyField = "name", or
             );
               })}
             </Fragment>
-          ))}
+          ))]}
         </Table>
         <p role="status" className="sr-only">
           {said}
@@ -581,7 +608,7 @@ export function Removal({ collection, name, noun, onRemove, onReplaced, onClose 
   const draft = useDraft().data;
   const replace = useReplace();
   const [other, setOther] = useState("");
-  const others = draft ? listOf(draft.config, collection).map((x) => String(x.name ?? "")).filter((n) => n && n !== name) : [];
+  const others = draft ? [...listOf(draft.config, collection), ...(collection === "addresses" ? knownAddresses(draft.config) : [])].map((x) => String(x.name ?? "")).filter((n) => n && n !== name) : [];
   // Somebody who was asked decides, also when nothing uses it any more.
   const asked = useRef(false);
   if (uses.data?.length || (uses.isError && !started.current)) asked.current = true;

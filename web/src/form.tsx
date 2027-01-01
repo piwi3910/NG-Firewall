@@ -57,7 +57,7 @@ export type Field = {
   at?: string;
   /** In an Editor: what the input starts with when the property has no value yet. */
   start?: (item: Item) => unknown;
-  /** In an Editor, or in an entry of type items: what else changes with a new value. */
+  /** In an Editor, a Section or an entry of type items: what else changes with a new value. */
   then?: (value: unknown, item: Item, around: Item) => Item;
   /** In an Editor: this list shows only these values of the property. Another field with the same key has the rest. */
   part?: (value: string, config: Config) => boolean;

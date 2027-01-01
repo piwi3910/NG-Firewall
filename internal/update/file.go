@@ -35,6 +35,12 @@ const (
 	maxManifest   = 4 << 20
 	// The signature is only valid for this purpose.
 	signedAs = "NG Firewall update\n"
+
+	// What the same things are called once the product is renamed. This version
+	// accepts both and still makes files that earlier versions accept.
+	nextProduct       = "kuvryn-guard"
+	nextModuleProduct = "kuvryn-guard-module"
+	nextSignedAs      = "Kuvryn Guard update\n"
 )
 
 // MaxSize is the largest update that is accepted.
@@ -98,12 +104,13 @@ var (
 )
 
 func (m Manifest) check() error {
+	module := m.Product == moduleProduct || m.Product == nextModuleProduct
 	switch {
-	case m.Product != product && m.Product != moduleProduct:
+	case !module && m.Product != product && m.Product != nextProduct:
 		return errors.New("this file is not an update of NG Firewall")
 	case m.Format != format:
 		return errors.New("this update needs a newer version first")
-	case !versionRE.MatchString(m.Version) || len(m.Install) == 0 || (m.Product == moduleProduct) != (m.Module != ""):
+	case !versionRE.MatchString(m.Version) || len(m.Install) == 0 || module != (m.Module != ""):
 		return errors.New("the update is damaged")
 	case m.Module != "" && (!nameRE.MatchString(m.Module) || !versionRE.MatchString(m.For) || !slices.Equal(m.Install, []string{modulePackage(m.Module)})):
 		return errors.New("the update is damaged")
@@ -170,8 +177,9 @@ func open(r io.Reader, keys []ed25519.PublicKey) (Manifest, *tar.Reader, error) 
 		return m, nil, err
 	}
 	sig, err := base64.StdEncoding.DecodeString(strings.TrimSpace(string(s)))
-	signed := append([]byte(signedAs), b...)
-	if err != nil || !slices.ContainsFunc(keys, func(k ed25519.PublicKey) bool { return ed25519.Verify(k, signed, sig) }) {
+	if err != nil || !slices.ContainsFunc(keys, func(k ed25519.PublicKey) bool {
+		return ed25519.Verify(k, append([]byte(signedAs), b...), sig) || ed25519.Verify(k, append([]byte(nextSignedAs), b...), sig)
+	}) {
 		return m, nil, errors.New("the signature of the update is not from the makers of this firewall")
 	}
 	if err := json.Unmarshal(b, &m); err != nil {

@@ -161,10 +161,11 @@ func stands(objects map[string]api.Address, n *schema.Node, name string) ([]stri
 	return out, nil
 }
 
-// objectsOf returns the address objects of c by name, with those of the plan.
+// objectsOf returns the address objects of c by name, with those of the plan and
+// those that every firewall knows.
 func objectsOf(c Config) map[string]api.Address {
 	out := map[string]api.Address{}
-	for _, a := range planObjects(c) {
+	for _, a := range withKnown(planObjects(c)) {
 		out[a.Name] = a
 	}
 	return out

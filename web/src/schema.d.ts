@@ -2701,6 +2701,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/known-addresses": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Address objects that every firewall has, besides those of the configuration */
+        get: operations["getKnownAddresses"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/services": {
         parameters: {
             query?: never;
@@ -9245,7 +9262,7 @@ export interface components {
             subnet?: string;
             /** @description A DHCP server gave the address of the firewall */
             learned: boolean;
-            /** @description Lowest free address. Missing if there is none, or if somebody else hands out the addresses */
+            /** @description Lowest free address. Missing if there is none, or if another firewall hands out the addresses. In a learned network, the DHCP server there can still give it away */
             free?: string;
             dhcp?: components["schemas"]["KnownRange"];
             /** @description What is known about its addresses, in their order. At most 1000 */
@@ -10432,6 +10449,8 @@ export interface components {
             enabled?: boolean;
             /** @description Free IPv4 addresses on networks of the firewall, outside the DHCP range, such as 192.168.1.250 */
             addresses?: string[];
+            /** @description Interface that gets its own address from another router, for addresses in its network. Those of networks with a fixed address need none */
+            interface?: string;
         };
         /**
          * @description Learns what each device inside usually does, and raises an alert when it does something else. It
@@ -15212,6 +15231,27 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["WebsiteCheck"];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    getKnownAddresses: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Answer */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Address"][];
                 };
             };
             default: components["responses"]["Error"];

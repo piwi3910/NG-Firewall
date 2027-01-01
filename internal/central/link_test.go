@@ -6,6 +6,7 @@ import (
 	"errors"
 	"net"
 	"net/http"
+	"os"
 	"path/filepath"
 	"slices"
 	"strings"
@@ -309,11 +310,22 @@ func TestStrangers(t *testing.T) {
 	hub, port := newHub(t)
 	id, _ := peer.Load(filepath.Join(t.TempDir(), "key"))
 	s, _ := hub.parts()
-	c, err := peer.Dial(context.Background(), id, "127.0.0.1:"+port, s.id.Fingerprint, protoLink)
-	if err == nil {
-		// With TLS 1.3 the refusal arrives with the first read.
-		if _, err = c.Read(make([]byte, 1)); err == nil {
-			t.Error("a firewall that did not join was served")
+	for _, proto := range []string{protoLink, nextProtoLink} {
+		c, err := peer.Dial(context.Background(), id, "127.0.0.1:"+port, s.id.Fingerprint, proto)
+		if err == nil {
+			// With TLS 1.3 the refusal arrives with the first read.
+			if _, err = c.Read(make([]byte, 1)); err == nil {
+				t.Errorf("%s: a firewall that did not join was served", proto)
+			}
+		}
+	}
+	// To join, the next name of the product works too.
+	if c, err := peer.Dial(context.Background(), id, "127.0.0.1:"+port, s.id.Fingerprint, nextProtoJoin); err != nil {
+		t.Error(err)
+	} else {
+		_ = c.SetDeadline(time.Now().Add(100 * time.Millisecond))
+		if _, err := c.Read(make([]byte, 1)); !errors.Is(err, os.ErrDeadlineExceeded) {
+			t.Errorf("joining with the next name: %v", err)
 		}
 	}
 	if _, err := peer.Dial(context.Background(), id, "127.0.0.1:"+port, id.Fingerprint, protoLink); err == nil {
