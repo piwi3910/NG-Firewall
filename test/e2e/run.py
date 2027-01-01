@@ -117,11 +117,16 @@ def wait(cond, what, seconds=10):
 
 
 def listen(ns, port, name):
-    # Answers with the address the connection came from.
+    # Answers with the address the connection came from. It reads what the client says after
+    # that, because closing with something unread sends a reset, which can overtake the answer.
     code = (
         "import socketserver\n"
         "class H(socketserver.BaseRequestHandler):\n"
-        " def handle(self): self.request.sendall(self.client_address[0].encode())\n"
+        " def handle(self):\n"
+        "  self.request.sendall(self.client_address[0].encode()); self.request.shutdown(1); self.request.settimeout(2)\n"
+        "  try:\n"
+        "   while self.request.recv(65536): pass\n"
+        "  except OSError: pass\n"
         "class S(socketserver.ThreadingTCPServer):\n"
         " address_family=10; allow_reuse_address=True; daemon_threads=True\n"
         f"S(('::',{port}),H).serve_forever()\n"
