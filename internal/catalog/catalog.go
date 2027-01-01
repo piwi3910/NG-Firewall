@@ -361,8 +361,10 @@ func freeName(c model.Config, a App, want string) (string, error) {
 				return fmt.Sprintf("there is already a container %s", n)
 			}
 		}
-		if slices.ContainsFunc(c.Addresses, func(x api.Address) bool { return x.Name == name }) {
-			return fmt.Sprintf("there is already an address object %s", name)
+		for _, x := range c.Addresses {
+			if x.Name == name || x.Name == name+frontSuffix {
+				return fmt.Sprintf("there is already an address object %s", x.Name)
+			}
 		}
 		for _, x := range c.Services {
 			if x.Name == name+"-tcp" || x.Name == name+"-udp" {
@@ -561,6 +563,9 @@ func freeNetwork(c model.Config) netip.Prefix {
 func open(c *model.Config, a App, name string, to netip.Addr, zone string, from []string, front *front) error {
 	if front != nil {
 		from = front.from
+		if slices.Contains(from, zone) {
+			return fmt.Errorf("devices in zone %s are in the network of the app and use its own address, so leave this zone out", zone)
+		}
 	}
 	from = slices.DeleteFunc(slices.Clone(from), func(z string) bool { return z == zone })
 	if len(from) == 0 {
@@ -710,6 +715,9 @@ func Remove(c *model.Config, name string) error {
 	list := model.Containers(*c)
 	address := list[slices.IndexFunc(list, func(x api.Container) bool { return x.Name == name })].Address
 	c.Containers = model.Ptr(slices.DeleteFunc(slices.Clone(list), func(x api.Container) bool { _, ok := ps[x.Name]; return ok }))
+	fronted := slices.ContainsFunc(c.Policies, func(p api.Policy) bool {
+		return p.SendTo != nil && model.Str(p.SendTo.Address) == name && slices.Equal(model.List(p.Destinations), []string{name + frontSuffix})
+	})
 	c.Policies = slices.DeleteFunc(slices.Clone(c.Policies), func(p api.Policy) bool {
 		return p.Name == p.From+"-to-"+name && (slices.Equal(model.List(p.Destinations), []string{name}) || p.SendTo != nil && model.Str(p.SendTo.Address) == name)
 	})
@@ -721,7 +729,9 @@ func Remove(c *model.Config, name string) error {
 			*c = next
 		}
 	}
-	try(func(n *model.Config) { takeFront(n, name) })
+	if fronted {
+		try(func(n *model.Config) { takeFront(n, name) })
+	}
 	try(func(n *model.Config) {
 		n.Addresses = slices.DeleteFunc(slices.Clone(n.Addresses), func(x api.Address) bool {
 			return x.Name == name && slices.Equal(model.List(x.Values), []string{address})
@@ -761,7 +771,7 @@ func Describe(s *api.ContainerStatus, x api.Container, c model.Config, live func
 	if host, moved := forwardedAt(c, a, x, live); host != "" {
 		values["address"] = host
 		if moved {
-			web = strings.ReplaceAll(web, "{address}:"+onlyPort(a), "{address}")
+			web = strings.ReplaceAll(web, "{address}:"+strconv.Itoa(webPort(a)), "{address}")
 		}
 	}
 	if w := fill(web, values); strings.HasPrefix(w, "http://") || strings.HasPrefix(w, "https://") {

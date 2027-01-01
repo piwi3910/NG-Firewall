@@ -175,8 +175,16 @@ func TestInstallRefuses(t *testing.T) {
 		"another password": func(_ *model.Config, _ *api.InstallRequest, s *Surroundings) {
 			s.HasData = func(n string) bool { return n == "unifi-db" }
 		},
-		"no interface \"eth9\"":  func(_ *model.Config, r *api.InstallRequest, _ *Surroundings) { r.Interface = model.Ptr("eth9") },
-		"from a router":          func(_ *model.Config, r *api.InstallRequest, _ *Surroundings) { r.Interface = model.Ptr("eth0") },
+		"no interface \"eth9\"": func(_ *model.Config, r *api.InstallRequest, _ *Surroundings) { r.Interface = model.Ptr("eth9") },
+		"from a router":         func(_ *model.Config, r *api.InstallRequest, _ *Surroundings) { r.Interface = model.Ptr("eth0") },
+		"leave this zone out": func(c *model.Config, r *api.InstallRequest, _ *Surroundings) {
+			network(c)
+			r.FirewallAddress, r.From = model.Ptr(true), &[]string{"apps"}
+		},
+		"192.168.1.60 is already in use": func(_ *model.Config, r *api.InstallRequest, s *Surroundings) {
+			r.Interface, r.Address = model.Ptr("eth1"), model.Ptr("192.168.1.60")
+			s.Seen = func(a netip.Addr) bool { return a.String() == "192.168.1.60" }
+		},
 		"zones that may open it": func(_ *model.Config, r *api.InstallRequest, _ *Surroundings) { r.FirewallAddress = model.Ptr(true) },
 		"not both": func(_ *model.Config, r *api.InstallRequest, _ *Surroundings) {
 			r.FirewallAddress, r.Interface, r.From = model.Ptr(true), model.Ptr("eth1"), &[]string{"inside"}
@@ -353,5 +361,46 @@ func TestAtAnAddressOfItsOwn(t *testing.T) {
 	}
 	if d := model.Diff(before, c); len(d) > 0 {
 		t.Errorf("left: %+v", d)
+	}
+}
+
+func TestFrontLeavesOthersAlone(t *testing.T) {
+	c := engine.FirstConfig([]string{"eth0", "eth1"})
+	mustInstall(t, &c, "ntfy", api.InstallRequest{})
+	// Somebody's own object, whose name only looks like ours.
+	c.Addresses = append(c.Addresses, api.Address{Name: "ntfy-front", Type: api.AddressTypeStatic, Values: &[]string{"192.168.1.70"}})
+	c.Interfaces[1].Addresses = model.Ptr(append(slices.Clone(*c.Interfaces[1].Addresses), "192.168.1.70/32"))
+	if err := Remove(&c, "ntfy"); err != nil {
+		t.Fatal(err)
+	}
+	if len(c.Addresses) != 1 || !slices.Contains(*c.Interfaces[1].Addresses, "192.168.1.70/32") {
+		t.Errorf("gone: %+v %v", c.Addresses, *c.Interfaces[1].Addresses)
+	}
+	if out := mustInstall(t, &c, "ntfy", api.InstallRequest{Interface: model.Ptr("eth1")}); out.Name != "ntfy-2" {
+		t.Error(out.Name)
+	}
+
+	// A forward of another port, or of IPv6, says nothing about the web page.
+	c = engine.FirstConfig([]string{"eth0", "eth1"})
+	mustInstall(t, &c, "unifi", api.InstallRequest{AcceptTerms: model.Ptr(true)})
+	x := model.Containers(c)[0]
+	c.Services = append(c.Services, api.Service{Name: "inform", Protocol: api.ServiceProtocolTcp, Ports: &[]string{"8080"}})
+	c.Policies = append(c.Policies, api.Policy{Name: "inform", From: "inside", To: "apps", Action: api.PolicyActionAllow, Services: &[]string{"inform"}, SendTo: &api.SendTo{Address: &x.Address}},
+		api.Policy{Name: "six", From: "inside", To: "apps", Action: api.PolicyActionAllow, Services: &[]string{"http"}, SendTo: &api.SendTo{Address: model.Ptr("fd00::5")}})
+	if w := webOf(c, "unifi", nil); w != "https://"+x.Address+":8443" {
+		t.Error(w)
+	}
+	if out := mustInstall(t, &c, "ntfy", api.InstallRequest{FirewallAddress: model.Ptr(true), From: &[]string{"inside"}}); out.Web != "http://192.168.1.1" {
+		t.Error(out.Web)
+	}
+}
+
+func TestBridgeWithAPlannedAddress(t *testing.T) {
+	c := engine.FirstConfig([]string{"eth0", "eth1"})
+	c.Subnets = &[]api.Subnet{{Name: "home", Prefix: "192.168.60.0/24"}}
+	c.Interfaces = append(c.Interfaces, api.Interface{Name: "lan", Type: api.InterfaceTypeBridge, Mode: api.InterfaceModeStatic, Members: &[]string{}, Addresses: &[]string{"home"}})
+	mustInstall(t, &c, "ntfy", api.InstallRequest{Interface: model.Ptr("lan")})
+	if x := model.Containers(c)[0]; x.Interface != "lan" || len(forwards(c)) != 0 {
+		t.Errorf("%+v %q", x, forwards(c))
 	}
 }

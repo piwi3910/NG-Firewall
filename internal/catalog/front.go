@@ -4,6 +4,7 @@ import (
 	"errors"
 	"fmt"
 	"net/netip"
+	"regexp"
 	"slices"
 	"strconv"
 	"strings"
@@ -38,7 +39,8 @@ func connects(i api.Interface) bool {
 // the app itself. It changes nothing.
 func newFront(c model.Config, a App, r api.InstallRequest, s Surroundings) (*front, error) {
 	iface, all := model.Str(r.Interface), model.Bool(r.FirewallAddress)
-	i, ok := model.FindInterface(c, iface)
+	e := model.Effective(c) // has addresses in place of names of the address plan
+	i, ok := model.FindInterface(e, iface)
 	if iface != "" && !ok {
 		return nil, fmt.Errorf("there is no interface %q", iface)
 	}
@@ -49,7 +51,6 @@ func newFront(c model.Config, a App, r api.InstallRequest, s Surroundings) (*fro
 		return nil, errors.New("choose the address of the firewall or an interface for an address of its own, not both")
 	}
 	f := &front{iface: iface, from: model.List(r.From)}
-	e := model.Effective(c)
 	if all {
 		if model.Str(r.Address) != "" {
 			return nil, errors.New("the app is at the addresses that the firewall has, so leave the address out")
@@ -59,7 +60,6 @@ func newFront(c model.Config, a App, r api.InstallRequest, s Surroundings) (*fro
 		}
 	} else {
 		zone := zoneOf(c, iface)
-		i, _ = model.FindInterface(e, iface)
 		switch {
 		case !model.CarriesEthernet(i.Type) || i.Mode == api.InterfaceModeNone || i.Mode != api.InterfaceModeDhcp && len(networks(i)) == 0:
 			return nil, fmt.Errorf("%s has no IPv4 network where the app could get an address", iface)
@@ -146,6 +146,9 @@ func spare(c model.Config, i api.Interface, want string, s Surroundings) (netip.
 		a, err := free(c, i, want, 1, s.Seen)
 		if err != nil {
 			return netip.Addr{}, err
+		}
+		if s.Seen(a[0]) {
+			return netip.Addr{}, fmt.Errorf("%s is already in use", a[0])
 		}
 		if !slices.ContainsFunc(networks(i), func(p netip.Prefix) bool {
 			return p.Contains(a[0]) && p.Addr() != a[0] && ipset.FromPrefix(p).To != a[0] && p.Masked().Addr() != a[0]
@@ -246,11 +249,36 @@ func takeFront(c *model.Config, name string) {
 	}
 }
 
+var webPortRE = regexp.MustCompile(`^(https?)://\{address\}(?::(\d+))?`)
+
+// webPort is the port of the web page of a, or 0.
+func webPort(a App) int {
+	m := webPortRE.FindStringSubmatch(a.Web)
+	if m == nil {
+		return 0
+	}
+	if n, err := strconv.Atoi(m[2]); err == nil {
+		return n
+	}
+	return map[string]int{"http": 80, "https": 443}[m[1]]
+}
+
 // forwardedAt finds where the firewall forwards the web page of a container from,
 // as a host with the port if that is another one. c is an effective configuration.
 func forwardedAt(c model.Config, a App, x api.Container, live func(string) netip.Addr) (host string, moved bool) {
+	web := webPort(a)
 	for _, d := range c.DestinationNat {
-		if model.Bool(d.Disabled) || d.Target != x.Address || d.Protocol != api.DestinationNatProtocolTcp {
+		if web == 0 || model.Bool(d.Disabled) || d.Target != x.Address || d.Protocol != api.DestinationNatProtocolTcp {
+			continue
+		}
+		port := strconv.Itoa(web)
+		if t := model.Str(d.TargetPort); t != "" {
+			ports, err := model.ForwardPorts(c, d)
+			if t != port || err != nil || len(ports) != 1 {
+				continue
+			}
+			port = ports[0]
+		} else if !model.Forwards(c, d, web) {
 			continue
 		}
 		at, _ := netip.ParseAddr(model.Str(d.Address))
@@ -262,10 +290,8 @@ func forwardedAt(c model.Config, a App, x api.Container, live func(string) netip
 		if !at.IsValid() {
 			continue
 		}
-		if t := model.Str(d.TargetPort); t != "" && len(a.Ports) == 1 && t == onlyPort(a) {
-			if ports, err := model.ForwardPorts(c, d); err == nil && len(ports) == 1 && ports[0] != t {
-				return at.String() + ":" + ports[0], true
-			}
+		if port != strconv.Itoa(web) {
+			return at.String() + ":" + port, true
 		}
 		return at.String(), false
 	}
