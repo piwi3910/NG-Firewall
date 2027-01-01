@@ -49,6 +49,8 @@ type Do struct {
 	RestartPod    func(ctx context.Context, container string) error
 	RestartModule func(ctx context.Context, name string) error
 	Actions       func(names []string, kind, name, text string)
+	// Switched reports whether something is still on or off because of a rule.
+	Switched func(rule string) bool
 	// Firewall restarts the machine.
 	Firewall func() error
 	// Hold gives a reason not to restart the machine now, such as an update.
@@ -285,6 +287,7 @@ func (m *Manager) result(r *rule, err error) bool {
 	r.err = err
 	if err == nil {
 		tell := r.state == api.WatchdogRuleStatusStateRepairing || r.state == api.WatchdogRuleStatusStateGaveUp
+		first := r.state == api.WatchdogRuleStatusStateWaiting
 		if r.good.IsZero() {
 			r.good = now
 		}
@@ -293,10 +296,15 @@ func (m *Manager) result(r *rule, err error) bool {
 		if now.Sub(r.good) >= steady {
 			r.attempts, r.next = 0, time.Time{}
 		}
-		name, attempts := r.def.Name, r.attempts
+		name, attempts, after := r.def.Name, r.attempts, model.List(r.def.Afterwards)
 		m.mu.Unlock()
+		text := fmt.Sprintf("Watchdog %s: it works again, after %s", name, times(attempts))
 		if tell {
-			m.publish("watchdog-good", name, fmt.Sprintf("Watchdog %s: it works again, after %s", name, times(attempts)))
+			m.publish("watchdog-good", name, text)
+		}
+		// It can also have come back while the firewall restarted.
+		if len(after) > 0 && (tell || first && m.do.Switched(name)) {
+			m.do.Actions(after, "watchdog-good", name, text)
 		}
 		return false
 	}

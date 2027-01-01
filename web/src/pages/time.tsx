@@ -216,7 +216,7 @@ export function Time() {
           { head: "Kind", cell: (i) => kinds[String(i.type)] },
           { head: "Server or device", cell: (i) => <span className="font-mono text-xs break-all">{String((local(i) ? i.device : i.address) ?? "—")}</span> },
           { head: "Checked", cell: (i) => (i.nts ? "NTS" : i.key ? `key ${i.key}` : "—") },
-          { head: "", cell: (i) => (i.disabled ? <Tag>off</Tag> : i.prefer ? <Tag>preferred</Tag> : null) },
+          { head: "", cell: (i) => (i.prefer ? <Tag>preferred</Tag> : null) },
         ]}
         fields={sourceFields(devices.data ?? [], can)}
       />

@@ -98,7 +98,7 @@ func isDevice(a api.Allocation) bool { return a.Use == nil || *a.Use == api.Allo
 func isDhcp(a api.Allocation) bool   { return a.Use != nil && *a.Use == api.AllocationUseDhcp }
 
 // Effective returns c as the features see it, with what the address plan says
-// filled in. Subnets and allocations become address objects, interfaces get the
+// filled in and without what is turned off. Subnets and allocations become address objects, interfaces get the
 // addresses that they name, and DHCP and DNS learn about the planned devices.
 // The services and address objects that every firewall knows join those of c.
 // Policies that do more than allow and deny are taken apart, see withPolicies.
@@ -107,7 +107,10 @@ func isDhcp(a api.Allocation) bool   { return a.Use != nil && *a.Use == api.Allo
 // configuration that is stored and shown never went through it.
 func Effective(c Config) Config { return withDecoys(effective(c)) }
 
-func effective(c Config) Config {
+func effective(c Config) Config { return complete(withoutOff(c)) }
+
+// complete is effective with what is turned off.
+func complete(c Config) Config {
 	c = withPolicies(withSets(withServices(withAddresses(c))))
 	if len(List(c.Subnets)) == 0 && len(List(c.Allocations)) == 0 {
 		c.Addresses = withKnown(c.Addresses)

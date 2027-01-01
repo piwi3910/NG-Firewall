@@ -8,6 +8,7 @@ import { Editor, ended, expiresField, type Field, Input, type Item, same } from 
 import { FilterBar, type FilterField, type Filters } from "../filters";
 import { making, Making } from "../making";
 import { Select } from "../picker";
+import { offRow, setOff, Turn } from "../turn";
 import { Button, Cell, IconButton, Notice, PageHead, Panel, Table, Tag, when } from "../ui";
 import { fixedObjects, users } from "../objects";
 import { live as onFirewall } from "../scope";
@@ -274,9 +275,11 @@ export function SignInSettings() {
         <Panel title="Outside services">
           <Table head={["Name", "Type", "Address", ""]} empty="None. People sign in with a password on this firewall.">
             {list.map((p, i) => (
-              <tr key={p.name} className={p.disabled ? "opacity-55" : ""}>
+              <tr key={p.name} className={offRow(p.disabled)}>
                 <Cell>
-                  <span className="font-medium">{p.label || p.name}</span>
+                  <Turn name={p.name} off={!!p.disabled} path={["signIn", "providers", p.name]} disabled={edit.isPending} onTurn={(off) => void change((l) => l.filter((x) => x.name === p.name).forEach((x) => setOff(x, off))).catch(() => {})}>
+                    <span className="font-medium">{p.label || p.name}</span>
+                  </Turn>
                   {problems
                     .filter((x) => samePath(x.path, ["signIn", "providers", p.name]))
                     .map((x) => (

@@ -531,6 +531,9 @@ const list = (name, title, entries, license, more = {}) => ({ name, title, used:
 
 /** What only the pages of one document show. Elsewhere these parts are off, as in the configuration. */
 export const inDoc = {
+  "turning-off": {
+    "/status/switched": () => [{ path: ["interfaces", "guest"], on: false, by: "schedule night", time: new Date().toISOString() }],
+  },
   "dns-filtering": {
     "/status/modules": [
       { name: "platform", description: "Runs the modules and your own containers", state: "running", version: "0.1.0" },

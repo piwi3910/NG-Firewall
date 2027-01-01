@@ -489,6 +489,26 @@ func (c *CLI) show(ctx context.Context, ws []string) error {
 		return c.telemetry(ctx)
 	case "watchdog":
 		return c.showWatchdog(ctx)
+	case "switched":
+		var s []api.Switched
+		r, err := c.Client.GetSwitched(ctx)
+		if err := read(r, err, &s); err != nil {
+			return err
+		}
+		if len(s) == 0 {
+			fmt.Fprintln(c.Out, "No monitor, schedule or watchdog rule turned anything on or off.")
+			return nil
+		}
+		c.table(func(w io.Writer) {
+			fmt.Fprintln(w, "ENTRY\tIS NOW\tBY\tSINCE")
+			for _, x := range s {
+				state := "off"
+				if x.On {
+					state = "on"
+				}
+				fmt.Fprintf(w, "%s\t%s\t%s\t%s\n", strings.Join(x.Path, " "), state, x.By, x.Time.Local().Format(time.DateTime))
+			}
+		})
 	case "monitors":
 		var s []api.MonitorStatus
 		r, err := c.Client.GetMonitorStatus(ctx)

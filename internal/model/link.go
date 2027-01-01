@@ -633,6 +633,8 @@ var providers = &schema.Node{Refs: []string{"aiGateway.providers"}}
 func eachReference(root *schema.Node, t map[string]any, f func(path []string, n *schema.Node, v string) string) {
 	value := func(x *schema.Node, here []string, v string) string {
 		switch {
+		case here[0] == "actions" && x.JSON == "item":
+			return v // names an entry of one of its lists, see walk
 		case len(x.Refs) > 0:
 			return f(here, x, v)
 		case here[0] == "aiGateway" && x.JSON == "targets":
@@ -653,6 +655,14 @@ func eachReference(root *schema.Node, t map[string]any, f func(path []string, n 
 	walk = func(n *schema.Node, at map[string]any, path []string) {
 		for _, x := range n.Children {
 			here := join(path, x.JSON)
+			if kind, _ := at["kind"].(string); path != nil && path[0] == "actions" && x.JSON == "item" && SwitchList(kind) != "" {
+				if v, ok := at[x.JSON].(string); ok {
+					one := *x
+					one.Refs = []string{SwitchList(kind)}
+					at[x.JSON] = f(here, &one, v)
+				}
+				continue
+			}
 			switch v := at[x.JSON].(type) {
 			case string:
 				at[x.JSON] = value(x, here, v)

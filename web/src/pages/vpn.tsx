@@ -7,7 +7,8 @@ import { type Config, type Problem, client, drop, samePath, take, useAction, use
 import { Words } from "../collection";
 import { Editor, ended, expiresField, type Field, Input, type Item, useNaming } from "../form";
 import { Making } from "../making";
-import { Button, Cell, CopyButton, Dialog, IconButton, Notice, PageHead, Panel, Table, Tag, bytes, when } from "../ui";
+import { OffNote, offRow, setOff, Turn } from "../turn";
+import { Button, Cell, CopyButton, Dialog, IconButton, Notice, PageHead, Panel, Switch, Table, Tag, bytes, when } from "../ui";
 import { PhonePanel } from "./phones";
 import { isIpv6, names } from "./collections";
 import { certificates, fixedObjects, users } from "../objects";
@@ -354,12 +355,13 @@ export function Vpn() {
               <div className="flex flex-wrap items-center justify-between gap-4 border-b border-line px-5 py-4">
                 <div className="min-w-0">
                   <h2 className="flex flex-wrap items-center gap-2 font-semibold">
+                    <Switch on={!t.disabled} label={`${t.name} is used`} title={t.disabled ? "Turned off. Click to use it" : "In use. Click to turn it off"} disabled={!operate || edit.isPending} onClick={() => edit.mutate((c) => c.interfaces.filter((x) => x.name === t.name).forEach((x) => setOff(x, !t.disabled)))} />
                     {t.name} <Tag>{titles[kind]}</Tag>
                     {changes.some((c) => samePath(c.path, path)) && <Tag tone="warn">edited</Tag>}
                   </h2>
                   <p className="mt-1 text-sm text-soft">
                     {t.description ? `${t.description}. ` : ""}
-                    {zone ? `Zone ${zone}` : "In no zone, so nothing passes"}
+                    {zone ? `Zone ${zone}` : "In no zone, so nothing passes"} <OffNote off={!!t.disabled} path={path} className="ml-2" />
                   </p>
                 </div>
                 <div className="flex flex-wrap items-center gap-2">
@@ -413,12 +415,29 @@ export function Vpn() {
                 {(entries ?? []).map((e, n) => {
                   const name = String(e.name);
                   const s = kind === "site" ? now?.peers[0] : now?.peers.find((p) => p.name === name);
+                  const about = (
+                    <>
+                      <span className="font-medium">{name}</span>
+                      {e.expires && !ended(e.expires) ? <p className="text-xs text-soft">until {when(String(e.expires))}</p> : null}
+                      {e.description ? <p className="text-xs text-soft">{String(e.description)}</p> : null}
+                    </>
+                  );
                   return (
-                    <tr key={`${name}-${n}`} className={e.disabled ? "opacity-55" : ""}>
+                    <tr key={`${name}-${n}`} className={offRow(e.disabled)}>
                       <Cell>
-                        <span className="font-medium">{name}</span>
-                        {e.expires && !ended(e.expires) ? <p className="text-xs text-soft">until {when(String(e.expires))}</p> : null}
-                        {e.description ? <p className="text-xs text-soft">{String(e.description)}</p> : null}
+                        {row ? (
+                          <Turn
+                            name={name}
+                            off={!!e.disabled}
+                            path={[...path, settings, inner, name]}
+                            disabled={edit.isPending}
+                            onTurn={(off) => edit.mutate((c) => list(c, t).filter((x) => x.name === name).forEach((x) => setOff(x, off)))}
+                          >
+                            {about}
+                          </Turn>
+                        ) : (
+                          about
+                        )}
                         {kind !== "site" &&
                           problems
                             .filter((p) => samePath(p.path, [...path, settings, inner, name]))

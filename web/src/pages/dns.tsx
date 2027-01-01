@@ -7,8 +7,9 @@ import { Editor, type Field, flatten, type Item } from "../form";
 import { Making, making } from "../making";
 import { fixedObjects } from "../objects";
 import { live as onFirewall, scope } from "../scope";
-import { Button, PageHead, Panel, Tag } from "../ui";
+import { Button, PageHead, Panel } from "../ui";
 import { FilterNotice } from "./dnsfilter";
+import { disabledField, offField } from "./collections";
 import { Section } from "./system";
 
 const servers: Field[] = [
@@ -21,6 +22,7 @@ const servers: Field[] = [
     fields: [
       { key: "name", label: "Name", placeholder: "dns.quad9.net" },
       { key: "addresses", label: "Addresses", type: "list", options: fixedObjects, placeholder: "9.9.9.9" },
+      offField,
     ],
   },
   {
@@ -31,6 +33,7 @@ const servers: Field[] = [
     fields: [
       { key: "name", label: "Domain", placeholder: "corp.example" },
       { key: "servers", label: "Servers", net: {}, type: "list", options: fixedObjects, placeholder: "10.0.0.53" },
+      offField,
     ],
   },
 ];
@@ -46,6 +49,7 @@ const ownNames: Field[] = [
       { key: "name", label: "Name", placeholder: "nas" },
       { key: "address", label: "Address", net: {}, options: fixedObjects },
       { key: "ipv6", label: "IPv6 address as well", net: { only: "ipv6" }, options: fixedObjects },
+      offField,
     ],
   },
 ];
@@ -81,7 +85,7 @@ function Way({ from, children }: { from: string; children: ReactNode }) {
 /** Who answers a question, for the devices and for the firewall. It follows the draft. */
 function Path({ config }: { config: Config }) {
   const { dns } = config;
-  const encrypted = (dns.encryptedForwarders ?? []).map((f) => f.name);
+  const encrypted = (dns.encryptedForwarders ?? []).filter((f) => !f.disabled).map((f) => f.name);
   const outside = encrypted.length ? `${encrypted.join(", ")}, encrypted` : dns.forwarders.join(", ") || "none set";
   const own = config.system.dnsServers ?? [];
   const names = "Knows your own names and devices";
@@ -161,7 +165,7 @@ const Upstreams = () => (
     empty="None, so the filter asks the DNS servers of your network."
     fresh={() => ({ name: "", protocol: "udp" })}
     columns={[
-      { head: "Name", cell: (i) => <span className="flex items-center gap-2 font-medium">{String(i.name)} {i.disabled ? <Tag>off</Tag> : null}</span> },
+      { head: "Name", cell: (i) => <span className="flex items-center gap-2 font-medium">{String(i.name)}</span> },
       { head: "Address", cell: (i) => <span className="font-mono break-all">{String((i.protocol === "doh" ? i.url : i.address) ?? "")}</span> },
       { head: "How", cell: (i) => ways[String(i.protocol)] },
     ]}
@@ -188,6 +192,7 @@ const ForwardZones = () => (
       { key: "domain", label: "Domain", placeholder: "corp.example" },
       { key: "addresses", label: "Addresses and ports of its servers", type: "list", placeholder: "10.0.0.53:53" },
       { key: "validate", label: "Check the signatures of its answers (DNSSEC)", type: "check" },
+      disabledField,
     ]}
   />
 );
@@ -214,6 +219,7 @@ const Rewrites = () => (
       { key: "value", label: "Answer", placeholder: "192.168.1.10" },
       { key: "group", label: "Only for", type: "choice", none: "Everyone", options: groups },
       { key: "ttl", label: "Seconds that devices may remember it", type: "number", placeholder: "300" },
+      disabledField,
     ]}
   />
 );

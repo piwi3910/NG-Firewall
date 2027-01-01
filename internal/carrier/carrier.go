@@ -137,14 +137,14 @@ func (m *Manager) step(ctx context.Context) {
 	defer cancel()
 	c := m.Config()
 	for name, l := range m.links {
-		if i, ok := model.FindInterface(c, name); !ok || i.Type != l.kind {
+		if i, ok := model.FindInterface(c, name); !ok || i.Type != l.kind || model.InterfaceOff(c, name) {
 			m.remove(ctx, name, l)
 			delete(m.links, name)
 		}
 	}
 	problems := map[string]string{}
 	for _, i := range c.Interfaces {
-		if !model.ByCarrier(i.Type) {
+		if !model.ByCarrier(i.Type) || model.InterfaceOff(c, i.Name) {
 			continue
 		}
 		l := m.links[i.Name]
