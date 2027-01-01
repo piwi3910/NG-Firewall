@@ -376,22 +376,35 @@ func usable(a netip.Addr) bool {
 	return a.IsValid() && a.Zone() == "" && !a.IsUnspecified() && !a.IsLoopback() && !a.IsMulticast() && !a.IsLinkLocalUnicast() && a != netip.AddrFrom4([4]byte{255, 255, 255, 255})
 }
 
+// leftTime and leftBytes limit what happens after one direction of a connection broke.
+const (
+	leftTime  = 10 * time.Second
+	leftBytes = 1 << 20
+)
+
 // join passes everything on between two connections until both are done.
 func join(a, b net.Conn) {
-	done := make(chan struct{}, 2)
 	pass := func(to, from net.Conn) {
-		_, err := io.Copy(plain(to), plain(from))
-		if w, ok := plain(to).(interface{ CloseWrite() error }); err == nil && ok {
+		to, from = plain(to), plain(from)
+		_, err := io.Copy(to, from)
+		if w, ok := to.(interface{ CloseWrite() error }); ok {
 			_ = w.CloseWrite()
 		} else {
-			// The other direction cannot go on without this one.
 			_, _ = a.Close(), b.Close()
 		}
-		done <- struct{}{}
+		if err != nil {
+			// A server can answer and close before it has read everything, and then
+			// nothing more can be sent to it. Its answer still has to arrive.
+			// Closing with something unread would make Linux throw that away.
+			end := time.Now().Add(leftTime)
+			_, _ = a.SetDeadline(end), b.SetDeadline(end)
+			_, _ = io.CopyN(io.Discard, from, leftBytes)
+		}
 	}
-	go pass(a, b)
+	var other sync.WaitGroup
+	other.Go(func() { pass(a, b) })
 	pass(b, a)
-	<-done
+	other.Wait()
 	_, _ = a.Close(), b.Close()
 }
 

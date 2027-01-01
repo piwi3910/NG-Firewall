@@ -1,5 +1,5 @@
 [Unit]
-Description=Kuvryn Guard check of which system started
+Description=NG Firewall check of which system started
 DefaultDependencies=no
 Before=ngfw-rules.service ngfwd.service network-pre.target shutdown.target
 Conflicts=shutdown.target

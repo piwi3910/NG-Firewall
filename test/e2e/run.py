@@ -447,7 +447,7 @@ def t_machine_at_port():
     lease = "/run/systemd/netif/leases/" + sh("cat /sys/class/net/wan0/ifindex", "fw").stdout.strip()
     there = [d for d in ("/etc/ngfw", "/run/systemd/netif") if os.path.exists(d)]
     assert not os.path.exists(place), "this machine is a firewall itself"
-    machines, mine = {"one": "192.168.1.61", "two": "192.168.1.62"}, []
+    machines, mine = {"one": "192.168.1.63", "two": "192.168.1.64"}, []
 
     def plugin(command, name):
         # As containerd calls it.
