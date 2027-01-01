@@ -8452,6 +8452,8 @@ export interface components {
              * @enum {string}
              */
             atLast?: "nothing" | "restart-firewall";
+            /** @description Time ranges in which the rule may repair, such as a maintenance window. Outside those it still looks, and waits with the repair. Empty means always */
+            during?: string[];
         };
         WatchdogStatus: {
             hang: components["schemas"]["HangStatus"];
@@ -8482,7 +8484,7 @@ export interface components {
         WatchdogRuleStatus: {
             name: string;
             /**
-             * @description Waiting until the first result, failing until it counts, repairing while it tries, gave-up after the last attempt until it works again. Elsewhere means that the other member of a cluster looks
+             * @description Waiting until the first result, failing until it counts or while its time ranges do not let it repair, repairing while it tries, gave-up after the last attempt until it works again. Elsewhere means that the other member of a cluster looks
              * @enum {string}
              */
             state: "elsewhere" | "waiting" | "good" | "failing" | "repairing" | "gave-up";
@@ -8497,7 +8499,7 @@ export interface components {
             attempts: number;
             /**
              * Format: date-time
-             * @description When the next attempt is due
+             * @description When the next attempt is due, or when the next time range for it begins
              */
             next?: string;
             /** @description What it did last */

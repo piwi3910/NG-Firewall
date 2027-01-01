@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 	"io"
+	"strings"
 	"time"
 
 	"github.com/piwi3910/NG-Firewall/internal/api"
@@ -53,6 +54,9 @@ func (c *CLI) showWatchdog(ctx context.Context) error {
 			}
 			if x.LastActionError != nil {
 				did += ": " + *x.LastActionError
+			}
+			if x.Next != nil {
+				did = strings.TrimPrefix(did+". Next at "+at(x.Next), ". ")
 			}
 			fmt.Fprintf(w, "%s\t%s\t%s\t%d\t%s\t%s\n", x.Name, x.State, at(x.Since), x.Attempts, model.Str(x.Error), did)
 		}

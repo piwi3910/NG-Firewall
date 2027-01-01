@@ -312,6 +312,12 @@ func (m *Manager) result(r *rule, err error) bool {
 		}
 		return false
 	}
+	if !model.Holds(m.c, r.def.During, now) { // the repair waits for its time
+		if r.state != api.WatchdogRuleStatusStateRepairing {
+			r.become(api.WatchdogRuleStatusStateFailing, now)
+		}
+		return false
+	}
 	r.become(api.WatchdogRuleStatusStateRepairing, now)
 	return !now.Before(r.next)
 }
@@ -461,6 +467,28 @@ func (m *Manager) restartFirewall(r *rule, why error) {
 // leave is the time that messages get before the firewall restarts.
 var leave = 10 * time.Second
 
+// due is when a rule repairs next, or zero when that is now or not known. The caller holds mu.
+func (m *Manager) due(r *rule) time.Time {
+	now := m.now()
+	if r.state == api.WatchdogRuleStatusStateFailing || r.state == api.WatchdogRuleStatusStateRepairing {
+		if at := later(now, r.next); model.Holds(m.c, r.def.During, at) {
+			if at.After(now) {
+				return at
+			}
+		} else if _, w := model.Around(m.c, *r.def.During, at); !w.From.IsZero() {
+			return w.From
+		}
+	}
+	return time.Time{}
+}
+
+func later(a, b time.Time) time.Time {
+	if b.After(a) {
+		return b
+	}
+	return a
+}
+
 // Status tells what the rules see and did, and whether a hang is noticed.
 func (m *Manager) Status() api.WatchdogStatus {
 	m.mu.Lock()
@@ -476,8 +504,8 @@ func (m *Manager) Status() api.WatchdogStatus {
 		if r.err != nil {
 			s.Error = model.Ptr(r.err.Error())
 		}
-		if r.state == api.WatchdogRuleStatusStateRepairing && r.next.After(m.now()) {
-			s.Next = model.Ptr(r.next)
+		if next := m.due(r); !next.IsZero() {
+			s.Next = &next
 		}
 		if r.did != "" {
 			s.LastAction, s.LastActionAt = model.Ptr(r.did), model.Ptr(r.didAt)

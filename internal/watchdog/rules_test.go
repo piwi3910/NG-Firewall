@@ -175,6 +175,29 @@ func TestRestartOfFirewall(t *testing.T) {
 	}
 }
 
+func TestRepairWaitsForItsTime(t *testing.T) {
+	w := bounce(func(r *api.WatchdogRule) { r.During = &[]string{"maintenance"} })
+	b := newBench(t, w)
+	b.Running(model.Config{Watchdog: &w, System: api.System{Timezone: model.Ptr("UTC")}, TimeRanges: &[]api.TimeRange{{Name: "maintenance", Periods: []api.TimePeriod{{Name: "night", Start: model.Ptr("13:00"), End: model.Ptr("13:02")}}}}})
+	b.pass(time.Hour, errDown) // from 12:00
+	b.want()
+	b.state(api.WatchdogRuleStatusStateFailing)
+	b.clock = b.clock.Add(-time.Minute)
+	if n := b.Status().Rules[0].Next; n == nil || n.Format("15:04") != "13:00" {
+		t.Errorf("the next repair is at %v", n)
+	}
+	b.clock = b.clock.Add(time.Minute)
+	b.pass(20*time.Minute, errDown) // the third attempt would come after the end
+	b.want("interface eth1", "interface eth1")
+	if n := b.Status().Rules[0].Next; n == nil || n.Format("02 15:04") != "02 13:00" {
+		t.Errorf("the next repair is at %v", n)
+	}
+	b.pass(time.Minute, nil)
+	if b.told[len(b.told)-1] != "watchdog-good" {
+		t.Errorf("it told %q", b.told)
+	}
+}
+
 func TestChangedRuleStartsAfresh(t *testing.T) {
 	w := bounce(nil)
 	b := newBench(t, w)

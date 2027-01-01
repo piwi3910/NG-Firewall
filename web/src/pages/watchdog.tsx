@@ -5,6 +5,7 @@ import { CollectionPage } from "../collection";
 import type { Field, Item } from "../form";
 import { Making, making } from "../making";
 import { fixedObjects, monitors } from "../objects";
+import { timeRanges } from "../policy";
 import { live as onFirewall } from "../scope";
 import { Notice, PageHead, Panel, Tag, when } from "../ui";
 import { descriptionField, disabledField, nameColumn, nameField, names } from "./collections";
@@ -76,6 +77,7 @@ const fields: Field[] = [
   { key: "attempts", label: "Attempts before it gives up", at: "If that does not help", type: "number", placeholder: "3", show: (i) => i.action !== "restart-firewall" },
   { key: "waitSeconds", label: "Seconds to wait for the repair to help", at: "If that does not help", type: "number", placeholder: "60", show: (i) => i.action !== "restart-firewall", help: "Doubles with each attempt" },
   { key: "atLast", label: "When no attempt helped", at: "If that does not help", type: "choice", none: "Stop trying, and tell me", options: () => [{ value: "restart-firewall", label: "Restart the whole firewall" }], show: (i) => i.action !== "restart-firewall" },
+  { key: "during", label: "Repair only in time ranges", at: "Then do this", type: "list", only: true, options: timeRanges, any: "Always", help: "Such as a maintenance window. It still looks at other times, and waits with the repair" },
   { key: "interface", label: "Send the test out of", type: "choice", none: "Follow the routes", options: names("interfaces"), show: on("ping", "tcp", "http"), more: true },
   disabledField,
 ];
@@ -110,12 +112,13 @@ function Rules() {
               <>
                 <Tag tone={tone}>{word}</Tag>
                 {s.error && s.state !== "good" && <p className="mt-1 max-w-xs text-xs break-words text-soft">{s.error}</p>}
+                {s.next && <p className="mt-1 text-xs text-soft">next repair {when(s.next)}</p>}
               </>
             );
           },
         },
         { head: "What has to work", cell: (i) => (<>{label(checks, i.check)}<p className="text-xs text-soft">{looksAt(i)}</p></>) },
-        { head: "Otherwise", cell: (i) => (<>{repairOf(i)}{i.atLast === "restart-firewall" && <p className="text-xs text-soft">and at last the firewall</p>}</>) },
+        { head: "Otherwise", cell: (i) => (<>{repairOf(i)}{!!(i.during as string[] | undefined)?.length && <p className="text-xs text-soft">only in {(i.during as string[]).join(", ")}</p>}{i.atLast === "restart-firewall" && <p className="text-xs text-soft">and at last the firewall</p>}</>) },
         {
           head: "Last repair", live: true,
           cell: (i) => {

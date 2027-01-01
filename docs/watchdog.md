@@ -75,6 +75,15 @@ A target can be away for good, and a restart then only does harm. So each rule h
 - Rules restart the firewall at most twice within 24 hours, all together (`restarts-per-day`). They never do
   so in its first ten minutes, during an update, or while a commit waits for your confirmation.
 
+- With `during`, it repairs only in some [time ranges](time-ranges.md), such as a maintenance window. At other
+  times it still looks and shows what is wrong, and repairs when the next range begins. Attempts are counted
+  over all ranges together.
+
+    ```
+    fw# set time-range maintenance period night start 02:00 end 04:00
+    fw# set watchdog rule home-assistant during maintenance
+    ```
+
 !!! warning
     Do not restart the firewall because one address on the internet does not answer. When your
     provider has an outage, a restart does not help, and your networks inside go down as well.

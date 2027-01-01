@@ -8028,6 +8028,7 @@ components:
           x-cli-name: at-last
           enum: [nothing, restart-firewall]
           description: What to do when no attempt helped. Empty means nothing
+        during: { type: array, x-ref: [timeRanges], description: 'Time ranges in which the rule may repair, such as a maintenance window. Outside those it still looks, and waits with the repair. Empty means always', items: { type: string } }
     WatchdogStatus:
       type: object
       required: [hang, rules, restarts]
@@ -8056,11 +8057,11 @@ components:
         state:
           type: string
           enum: [elsewhere, waiting, good, failing, repairing, gave-up]
-          description: 'Waiting until the first result, failing until it counts, repairing while it tries, gave-up after the last attempt until it works again. Elsewhere means that the other member of a cluster looks'
+          description: 'Waiting until the first result, failing until it counts or while its time ranges do not let it repair, repairing while it tries, gave-up after the last attempt until it works again. Elsewhere means that the other member of a cluster looks'
         since: { type: string, format: date-time, description: When the state last changed }
         error: { type: string, description: Why the last test failed }
         attempts: { type: integer, description: Attempts since it last worked for ten minutes }
-        next: { type: string, format: date-time, description: When the next attempt is due }
+        next: { type: string, format: date-time, description: 'When the next attempt is due, or when the next time range for it begins' }
         lastAction: { type: string, description: What it did last }
         lastActionAt: { type: string, format: date-time }
         lastActionError: { type: string, description: Why that did not work }

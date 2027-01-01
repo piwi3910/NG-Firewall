@@ -14796,6 +14796,9 @@ type WatchdogRule struct {
 	// Disabled Do not use this rule
 	Disabled *bool `json:"disabled,omitempty"`
 
+	// During Time ranges in which the rule may repair, such as a maintenance window. Outside those it still looks, and waits with the repair. Empty means always
+	During *[]string `json:"during,omitempty"`
+
 	// Failures Tests in a row that must fail before something is done. Empty means 3
 	Failures *int `json:"failures,omitempty"`
 
@@ -14877,17 +14880,17 @@ type WatchdogRuleStatus struct {
 	LastActionError *string `json:"lastActionError,omitempty"`
 	Name            string  `json:"name"`
 
-	// Next When the next attempt is due
+	// Next When the next attempt is due, or when the next time range for it begins
 	Next *time.Time `json:"next,omitempty"`
 
 	// Since When the state last changed
 	Since *time.Time `json:"since,omitempty"`
 
-	// State Waiting until the first result, failing until it counts, repairing while it tries, gave-up after the last attempt until it works again. Elsewhere means that the other member of a cluster looks
+	// State Waiting until the first result, failing until it counts or while its time ranges do not let it repair, repairing while it tries, gave-up after the last attempt until it works again. Elsewhere means that the other member of a cluster looks
 	State WatchdogRuleStatusState `json:"state"`
 }
 
-// WatchdogRuleStatusState Waiting until the first result, failing until it counts, repairing while it tries, gave-up after the last attempt until it works again. Elsewhere means that the other member of a cluster looks
+// WatchdogRuleStatusState Waiting until the first result, failing until it counts or while its time ranges do not let it repair, repairing while it tries, gave-up after the last attempt until it works again. Elsewhere means that the other member of a cluster looks
 type WatchdogRuleStatusState string
 
 // WatchdogStatus defines model for WatchdogStatus.
