@@ -1076,6 +1076,9 @@ def t_switches():
         link = wait(lambda: next((x.get("link") for x in api("GET", "/status/devices") if x.get("mac") == guest), None), "the place of the device", 20)
         assert (link["equipment"], link["port"]) == ("office-switch", "ether3"), link
         box = state()["equipment"][0]
+        m = api("GET", "/status/network-map")
+        e = next((e for e in m["equipment"] if e["name"] == "office-switch"), {})
+        assert e.get("root") == "lan0" and e.get("port") == "ether1" and e["sure"] and guest in e["devices"] and any(p["port"] == "lan0" and p["lldp"] for p in m["ports"]), m
         assert box["ports"][0].get("uplink"), "the port to the firewall can be changed"
         api("POST", "/controllers/office/port", {"equipment": box["mac"], "port": "ether3", "vlan": 20})
         assert there()["interface/bridge/port"][2]["pvid"] == "20"

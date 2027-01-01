@@ -38,7 +38,8 @@
   monitor of the type `ups` runs actions during a power cut.
 - **Speed limits** for single devices are part of the policies, see
   [Limit each device](bandwidth.md#limit-each-device).
-- **LLDP** shows which switch and port each interface is connected to. Leave it
+- **LLDP** shows which switch and port each interface is connected to, also on the
+  [network map](devices.md#complete-the-map). Leave it
   off towards the internet, because it also tells the name of this firewall.
 
 `show mobile`, `show ups` and `show lldp` tell the state.

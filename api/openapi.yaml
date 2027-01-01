@@ -3813,7 +3813,7 @@ components:
         wifi: { type: string, description: Name of the Wi-Fi network }
     NetworkMap:
       type: object
-      required: [lines, networks]
+      required: [lines, networks, ports, equipment]
       properties:
         lines:
           type: array
@@ -3821,8 +3821,48 @@ components:
           items: { $ref: '#/components/schemas/MapInterface' }
         networks:
           type: array
-          description: Networks with devices
+          description: Networks with devices. One that also leads to the internet is in both lists
           items: { $ref: '#/components/schemas/MapInterface' }
+        ports:
+          type: array
+          description: The ports of the firewall that lead to these networks
+          items: { $ref: '#/components/schemas/MapPort' }
+        equipment:
+          type: array
+          description: 'Switches, access points and routers, as linked controllers and LLDP tell. Each comes after the one it is connected to'
+          items: { $ref: '#/components/schemas/MapEquipment' }
+    MapPort:
+      type: object
+      required: [port, up, lldp, interfaces]
+      properties:
+        port: { type: string }
+        up: { type: boolean }
+        lldp: { type: boolean, description: 'It tells what is connected, and asks the other end' }
+        interfaces:
+          type: array
+          description: 'Interfaces with devices that use this port, such as VLANs'
+          items: { type: string }
+    MapEquipment:
+      type: object
+      required: [id, name, kind, up, sure, devices]
+      properties:
+        id: { type: string, description: 'Its hardware address, or its name if that is not known' }
+        name: { type: string }
+        kind: { type: string, enum: [switch, access-point, gateway, other] }
+        model: { type: string }
+        address: { type: string }
+        up: { type: boolean }
+        controller: { type: string, description: The linked controller that knows it. Without one only LLDP tells about it }
+        root: { type: string, description: The port of the firewall that leads here. Missing if that is not known }
+        sure: { type: boolean, description: 'False if only its address tells which port leads here, or nothing does' }
+        above: { type: string, description: The equipment on the way to the firewall }
+        abovePort: { type: string, description: Port there }
+        port: { type: string, description: Its own port on the way to the firewall }
+        wireless: { type: boolean, description: Connected over the air to the equipment above }
+        devices:
+          type: array
+          description: Hardware addresses of the devices connected to it
+          items: { type: string }
     MapInterface:
       type: object
       required: [interface, up, networks]

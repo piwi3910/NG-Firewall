@@ -3451,6 +3451,30 @@ func (e MadeCertificateUse) Valid() bool {
 	}
 }
 
+// Defines values for MapEquipmentKind.
+const (
+	MapEquipmentKindAccessPoint MapEquipmentKind = "access-point"
+	MapEquipmentKindGateway     MapEquipmentKind = "gateway"
+	MapEquipmentKindOther       MapEquipmentKind = "other"
+	MapEquipmentKindSwitch      MapEquipmentKind = "switch"
+)
+
+// Valid indicates whether the value is a known member of the MapEquipmentKind enum.
+func (e MapEquipmentKind) Valid() bool {
+	switch e {
+	case MapEquipmentKindAccessPoint:
+		return true
+	case MapEquipmentKindGateway:
+		return true
+	case MapEquipmentKindOther:
+		return true
+	case MapEquipmentKindSwitch:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for ModuleState.
 const (
 	ModuleStateFault    ModuleState = "fault"
@@ -11444,6 +11468,44 @@ type ManagedFirewallStatus struct {
 	Zones *[]string `json:"zones,omitempty"`
 }
 
+// MapEquipment defines model for MapEquipment.
+type MapEquipment struct {
+	// Above The equipment on the way to the firewall
+	Above *string `json:"above,omitempty"`
+
+	// AbovePort Port there
+	AbovePort *string `json:"abovePort,omitempty"`
+	Address   *string `json:"address,omitempty"`
+
+	// Controller The linked controller that knows it. Without one only LLDP tells about it
+	Controller *string `json:"controller,omitempty"`
+
+	// Devices Hardware addresses of the devices connected to it
+	Devices []string `json:"devices"`
+
+	// Id Its hardware address, or its name if that is not known
+	Id    string           `json:"id"`
+	Kind  MapEquipmentKind `json:"kind"`
+	Model *string          `json:"model,omitempty"`
+	Name  string           `json:"name"`
+
+	// Port Its own port on the way to the firewall
+	Port *string `json:"port,omitempty"`
+
+	// Root The port of the firewall that leads here. Missing if that is not known
+	Root *string `json:"root,omitempty"`
+
+	// Sure False if only its address tells which port leads here, or nothing does
+	Sure bool `json:"sure"`
+	Up   bool `json:"up"`
+
+	// Wireless Connected over the air to the equipment above
+	Wireless *bool `json:"wireless,omitempty"`
+}
+
+// MapEquipmentKind defines model for MapEquipment.Kind.
+type MapEquipmentKind string
+
 // MapInterface defines model for MapInterface.
 type MapInterface struct {
 	Description *string `json:"description,omitempty"`
@@ -11460,6 +11522,17 @@ type MapInterface struct {
 	Up     bool    `json:"up"`
 	VlanId *int    `json:"vlanId,omitempty"`
 	Zone   *string `json:"zone,omitempty"`
+}
+
+// MapPort defines model for MapPort.
+type MapPort struct {
+	// Interfaces Interfaces with devices that use this port, such as VLANs
+	Interfaces []string `json:"interfaces"`
+
+	// Lldp It tells what is connected, and asks the other end
+	Lldp bool   `json:"lldp"`
+	Port string `json:"port"`
+	Up   bool   `json:"up"`
 }
 
 // Mdns Device discovery (mDNS, Bonjour) between networks, such as for printers, AirPlay and Chromecast
@@ -11693,11 +11766,17 @@ type NetworkAccount struct {
 
 // NetworkMap defines model for NetworkMap.
 type NetworkMap struct {
+	// Equipment Switches, access points and routers, as linked controllers and LLDP tell. Each comes after the one it is connected to
+	Equipment []MapEquipment `json:"equipment"`
+
 	// Lines Ways to the internet
 	Lines []MapInterface `json:"lines"`
 
-	// Networks Networks with devices
+	// Networks Networks with devices. One that also leads to the internet is in both lists
 	Networks []MapInterface `json:"networks"`
+
+	// Ports The ports of the firewall that lead to these networks
+	Ports []MapPort `json:"ports"`
 }
 
 // NetworkTranslation defines model for NetworkTranslation.
