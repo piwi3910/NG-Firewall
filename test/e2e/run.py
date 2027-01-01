@@ -401,7 +401,7 @@ def t_app_addresses():
     a = install("here", firewallAddress=True, **{"from": ["inside"]})
     b = install("there", interface="lan0", address="192.168.1.50")
     c = install("again", firewallAddress=True, **{"from": ["inside"]})
-    assert [x.get("web") for x in (a, b, c)] == ["http://192.168.1.1", "http://192.168.1.50", "http://192.168.1.1:8081"], (a, b, c)
+    assert [x.get("web") for x in (a, b, c)] == ["http://192.168.1.1", "http://192.168.1.50", "http://192.168.1.1:8080"], [x.get("web") for x in (a, b, c)]
     config = c["draft"]["config"]
     # Nothing starts containers here, so an address and a listener stand for each.
     bridge = next(i for i in config["interfaces"] if i["name"] == "apps")
@@ -419,7 +419,7 @@ def t_app_addresses():
         sh("ip addr add 192.168.1.50/32 dev lan0", "fw")
         listener = listen("app", 80, "listen-app")
         api("POST", "/config/commit", {"revision": c["draft"]["revision"], "confirmMinutes": 0})
-        for address, port in (("192.168.1.1", 80), ("192.168.1.50", 80), ("192.168.1.1", 8081)):
+        for address, port in (("192.168.1.1", 80), ("192.168.1.50", 80), ("192.168.1.1", 8080)):
             wait(lambda: seen_as("lan", address, port) == "192.168.1.10", f"the app at {address}:{port}", 5)
             assert not reaches("guest", address, port), "open for a zone that was not chosen"
         assert seen_as("app", "203.0.113.1", 80) == "203.0.113.2", "the app does not reach the internet"
@@ -427,7 +427,7 @@ def t_app_addresses():
         for n in ("here", "there", "again"):
             d = api("DELETE", f"/installed-apps/{n}")
         api("POST", "/config/commit", {"revision": d["revision"], "confirmMinutes": 0})
-        assert not reaches("lan", "192.168.1.1", 8081) and not reaches("lan", "192.168.1.50", 80)
+        assert not reaches("lan", "192.168.1.1", 8080) and not reaches("lan", "192.168.1.50", 80)
         assert "192.168.1.50/32" not in json.dumps(api("GET", "/config/running"))
     finally:
         sh("ip addr del 192.168.1.50/32 dev lan0; ip netns exec fw ip link del apps", "fw", check=False)

@@ -319,6 +319,24 @@ func TestAtAnAddressOfItsOwn(t *testing.T) {
 	if got := forwards(c); len(got) != 3 || !strings.HasPrefix(got[1], "outside 192.168.10.50 tcp 80 > ") || !strings.HasPrefix(got[2], "inside 192.168.10.50 tcp 80 > ") {
 		t.Errorf("%q", got)
 	}
+	// Apps at the address of the firewall leave such an address alone, whichever came first.
+	for _, r := range []api.InstallRequest{{Name: model.Ptr("all"), FirewallAddress: model.Ptr(true), From: &[]string{"inside"}}, {Name: model.Ptr("late"), Interface: model.Ptr("eth1")}} {
+		d := model.Clone(c)
+		if first := mustInstall(t, &d, "ntfy", r); strings.Count(first.Web, ":") != 1 {
+			t.Errorf("another port without need: %s", first.Web)
+		}
+		if *r.Name == "all" {
+			r = api.InstallRequest{Name: model.Ptr("late"), Interface: model.Ptr("eth1")}
+			late := mustInstall(t, &d, "ntfy", r)
+			got := forwards(d)
+			at := func(part string) int {
+				return slices.IndexFunc(got, func(s string) bool { return strings.HasPrefix(s, part) })
+			}
+			if late.Web != "http://192.168.1.11" || at("inside 192.168.1.11 tcp 80") > at("inside  tcp 80") {
+				t.Errorf("%s %q", late.Web, got)
+			}
+		}
+	}
 	// It can also be reached at the address that came from the router.
 	live := func(string) netip.Addr { return netip.MustParseAddr("192.168.10.212") }
 	s := around()

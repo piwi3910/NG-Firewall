@@ -213,12 +213,16 @@ func Manages(z api.Zone, port int) bool {
 }
 
 // Occupied says what already gets the traffic from zone to a port of the firewall,
-// or nothing. Without a valid addr that is any address of the firewall. c is an
-// effective configuration.
+// or nothing. Without a valid addr that is any address of the firewall. An address
+// just for something, with /32, does not stand in the way of the others, nor they
+// in its way, as long as its policy comes first. c is an effective configuration.
 func Occupied(c Config, zone string, addr netip.Addr, protocol string, port int) string {
 	same := func(s string) bool {
 		a, _ := netip.ParseAddr(s)
-		return !a.IsValid() || !addr.IsValid() || a == addr
+		if a == addr || addr.IsValid() {
+			return a == addr
+		}
+		return !slices.ContainsFunc(c.Interfaces, func(i api.Interface) bool { return slices.Contains(List(i.Addresses), s+"/32") })
 	}
 	for _, d := range c.DestinationNat {
 		if !Bool(d.Disabled) && d.From == zone && string(d.Protocol) == protocol && Forwards(c, d, port) && same(Str(d.Address)) {

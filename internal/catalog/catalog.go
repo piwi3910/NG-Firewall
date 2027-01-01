@@ -611,6 +611,14 @@ func open(c *model.Config, a App, name string, to netip.Addr, zone string, from 
 		if at < 0 {
 			at = len(c.Policies)
 		}
+		if front != nil && front.extra.IsValid() {
+			// Before what is forwarded from all addresses, which takes this one too.
+			if all := slices.IndexFunc(c.Policies, func(x api.Policy) bool {
+				return x.From == z && x.SendTo != nil && len(model.List(x.Destinations)) == 0
+			}); all >= 0 {
+				at = min(at, all)
+			}
+		}
 		c.Policies = slices.Insert(c.Policies, at, p)
 	}
 	return nil
