@@ -10,6 +10,7 @@ import (
 	"fmt"
 	"io"
 	"log/slog"
+	"maps"
 	"net"
 	"net/http"
 	"net/netip"
@@ -186,6 +187,27 @@ func every(a api.Address) time.Duration {
 
 func refreshed(a api.Address) bool {
 	return !slices.Contains([]api.AddressType{api.AddressTypeStatic, api.AddressTypeGroup, api.AddressTypeDynamic}, a.Type)
+}
+
+// Rename gives the contents of objects to those that have another name now. Define
+// has to follow.
+func (m *Manager) Rename(entries []model.Renamed) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	model.Move(m.objects, "addresses", entries)
+}
+
+// Keep remembers the contents of all objects. The function it returns brings them back,
+// also what Rename and Define dropped. Define has to follow.
+func (m *Manager) Keep() func() {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	old := maps.Clone(m.objects)
+	return func() {
+		m.mu.Lock()
+		defer m.mu.Unlock()
+		m.objects = old
+	}
 }
 
 // Define sets the objects of the running configuration.

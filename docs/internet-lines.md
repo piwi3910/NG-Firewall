@@ -26,7 +26,8 @@ complain.
 
 - A test takes about 20 seconds and fills the line meanwhile. On a line of 1 Gbit/s it moves about 1 GB. On a
   mobile connection that you pay by volume, set **Test the speed** to **Only when somebody asks**.
-- It runs once a day in the night by itself, every 6 hours, every hour or never, as you choose.
+- It runs once a day in the night by itself, every 6 hours, every hour or never, as you choose. A
+  [time range](time-ranges.md) limits that to times of your choice.
 - The other side is Cloudflare, which sees the public address of the line as with any website. For a server of
   your own, install [LibreSpeed](https://github.com/librespeed/speedtest) somewhere and enter its address. The
   result can't be better than the connection of that server. Cloudflare refuses tests that come too often.

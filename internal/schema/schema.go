@@ -13,6 +13,10 @@ import (
 	apispec "github.com/piwi3910/NG-Firewall/api"
 )
 
+// ID is the property that an entry of a collection is recognised by, whatever its
+// name is. People meet it only in the configuration file.
+const ID = "uuid"
+
 // Kind is the shape of a node.
 type Kind int
 
@@ -59,7 +63,7 @@ func (n *Node) Child(name string) *Node {
 
 // Shown lists the children that people see and enter.
 func (n *Node) Shown() []*Node {
-	return slices.DeleteFunc(slices.Clone(n.Children), func(c *Node) bool { return c.Legacy })
+	return slices.DeleteFunc(slices.Clone(n.Children), func(c *Node) bool { return c.Legacy || n.Kind == Collection && c.JSON == ID })
 }
 
 // ByJSON finds a child by its property name.

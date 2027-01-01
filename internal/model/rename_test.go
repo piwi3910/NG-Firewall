@@ -35,7 +35,7 @@ func TestRename(t *testing.T) {
 		t.Errorf("used in %s", s)
 	}
 	before := toMap(c)
-	got, err := Rename(c, "", "addresses", "gw", "router")
+	got, err := RenameEntry(c, "", "addresses", "gw", "router")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -52,11 +52,11 @@ func TestRename(t *testing.T) {
 		t.Error("Rename changed its input")
 	}
 	// An SSH server that is called like an object with several addresses is a host name.
-	if got, _ = Rename(c, "", "addresses", "branch", "office"); (*got.SshServers)[1].Address != "branch" || (*got.Policies[0].Sources)[0] != "office" {
+	if got, _ = RenameEntry(c, "", "addresses", "branch", "office"); (*got.SshServers)[1].Address != "branch" || (*got.Policies[0].Sources)[0] != "office" {
 		t.Error("a host name changed, or the policy did not")
 	}
 	for _, x := range [][3]string{{"addresses", "nobody", "x"}, {"addresses", "gw", "branch"}, {"addresses", "gw", " "}, {"system", "gw", "x"}, {"nothing", "gw", "x"}} {
-		if _, err := Rename(c, "", x[0], x[1], x[2]); err == nil {
+		if _, err := RenameEntry(c, "", x[0], x[1], x[2]); err == nil {
 			t.Errorf("%v was accepted", x)
 		}
 	}
@@ -65,11 +65,11 @@ func TestRename(t *testing.T) {
 func TestRenameUnclear(t *testing.T) {
 	c := Config{Users: []api.User{{Name: "team"}}, Groups: []api.Group{{Name: "team"}},
 		Policies: []api.Policy{{Name: "p", Users: &[]string{"team"}}}}
-	if _, err := Rename(c, "", "groups", "team", "staff"); err == nil {
+	if _, err := RenameEntry(c, "", "groups", "team", "staff"); err == nil {
 		t.Error("a policy that can mean a user and a group was changed")
 	}
 	c.Users = nil
-	if got, err := Rename(c, "", "groups", "team", "staff"); err != nil || (*got.Policies[0].Users)[0] != "staff" {
+	if got, err := RenameEntry(c, "", "groups", "team", "staff"); err != nil || (*got.Policies[0].Users)[0] != "staff" {
 		t.Error("the group kept its name", err)
 	}
 }
@@ -85,7 +85,7 @@ func TestRenameShared(t *testing.T) {
 	if s := used(t, c, "", "addresses", "nas"); s != "" {
 		t.Errorf("this firewall uses it in %s", s)
 	}
-	got, err := Rename(c, "sites", "addresses", "nas", "store")
+	got, err := RenameEntry(c, "sites", "addresses", "nas", "store")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -111,7 +111,7 @@ func TestRenameInAiGateway(t *testing.T) {
 		t.Fatal(uses, err)
 	}
 	for _, x := range [][3]string{{"aiGateway.providers", "claude", "anthro"}, {"aiGateway.models", "fast", "quick"}, {"groups", "kids", "children"}} {
-		if c, err = Rename(c, "", x[0], x[1], x[2]); err != nil {
+		if c, err = RenameEntry(c, "", x[0], x[1], x[2]); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -121,5 +121,65 @@ func TestRenameInAiGateway(t *testing.T) {
 	}
 	if List(p.Models)[0] != "quick" || List(p.Users)[0] != "children" {
 		t.Error(List(p.Models), List(p.Users))
+	}
+}
+
+func TestReplace(t *testing.T) {
+	c := Config{
+		Addresses: []api.Address{
+			{Name: "old", Type: api.AddressTypeStatic, Values: &[]string{"10.0.0.1"}},
+			{Name: "new", Type: api.AddressTypeStatic, Values: &[]string{"10.0.0.2"}},
+			{Name: "all", Type: api.AddressTypeGroup, Members: &[]string{"old", "new"}},
+			{Name: "team", Type: api.AddressTypeGroup, Members: &[]string{"all"}},
+		},
+		Zones:    []api.Zone{{Name: "inside"}, {Name: "lan"}},
+		Policies: []api.Policy{{Name: "web", From: "inside", To: "lan", Sources: &[]string{"old"}}},
+	}
+	got, err := ReplaceEntry(c, "", "addresses", "old", "new")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(got.Addresses) != 3 || strings.Join(*got.Addresses[1].Members, " ") != "new" || (*got.Policies[0].Sources)[0] != "new" {
+		t.Errorf("%+v", got)
+	}
+	// The group that takes the place of its own member does not hold itself.
+	if got, err = ReplaceEntry(got, "", "addresses", "all", "team"); err != nil || len(List(got.Addresses[1].Members)) != 0 {
+		t.Errorf("%v: %+v", err, got.Addresses)
+	}
+	if got, err = ReplaceEntry(c, "", "zones", "inside", "lan"); err != nil || len(got.Zones) != 1 || got.Policies[0].From != "lan" {
+		t.Errorf("%v: %+v", err, got)
+	}
+	for _, x := range [][3]string{{"zones", "inside", "inside"}, {"zones", "inside", "dmz"}, {"zones", "dmz", "lan"}, {"nothing", "a", "b"}} {
+		if _, err := ReplaceEntry(c, "", x[0], x[1], x[2]); err == nil {
+			t.Errorf("%v was fine", x)
+		}
+	}
+}
+
+func TestReplaceWhereAHostStands(t *testing.T) {
+	c := namedConfig()
+	c.Addresses = append(c.Addresses, api.Address{Name: "new", Type: api.AddressTypeStatic, Values: &[]string{"10.9.9.9"}})
+	c.SshServers = &[]api.SshServer{{Name: "s", Address: "gw"}, {Name: "t", Address: "branch"}}
+	got, err := ReplaceEntry(c, "", "addresses", "gw", "new")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if s := *got.SshServers; s[0].Address != "new" || s[1].Address != "branch" {
+		t.Errorf("%+v", s)
+	}
+}
+
+func TestReplaceInSharedConfigurations(t *testing.T) {
+	c := linked(t)
+	*c.Subnets = append(*c.Subnets, api.Subnet{Name: "desk", Prefix: "10.2.0.0/16"})
+	if s := used(t, c, "", "subnets", "lab"); s != "central shared sites config policies p sources" {
+		t.Errorf("used in %s", s)
+	}
+	got, err := ReplaceEntry(c, "", "subnets", "lab", "desk")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if s := List((*got.Central.Shared)[0].Config.Policies[0].Sources); strings.Join(s, " ") != "nas desk" {
+		t.Errorf("sources %v", s)
 	}
 }

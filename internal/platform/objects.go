@@ -128,20 +128,20 @@ func volumeDir(all []string, d string) string {
 	return name(d)
 }
 
-// userContainer runs a container of the user. Its root is an unprivileged user
-// on the firewall, and it has no way to reach Kubernetes.
-func userContainer(c model.Config, x api.Container) object {
-	env := []object{}
-	if x.Environment != nil {
-		for _, e := range *x.Environment {
-			env = append(env, object{"name": e.Name, "value": e.Value})
-		}
+// companionDir is where a companion keeps its volumes, in the directory of its
+// container. No volume has a colon in its name.
+func companionDir(name string) string { return "companion:" + name }
+
+// program describes one container of a pod. Its volumes are in dir, and are added
+// to volumes.
+func program(x api.ContainerCompanion, dir string, volumes *[]object) object {
+	env, mounts := []object{}, []object{}
+	for _, e := range model.List(x.Environment) {
+		env = append(env, object{"name": e.Name, "value": e.Value})
 	}
-	volumes, mounts := []object{}, []object{}
-	for i, d := range model.List(x.Volumes) {
-		name := fmt.Sprintf("volume-%d", i)
-		dir := path.Join(render.VolumesDir, x.Name, volumeDir(model.List(x.Volumes), d))
-		volumes = append(volumes, object{"name": name, "hostPath": object{"path": dir, "type": "DirectoryOrCreate"}})
+	for _, d := range model.List(x.Volumes) {
+		name := fmt.Sprintf("volume-%d", len(*volumes))
+		*volumes = append(*volumes, object{"name": name, "hostPath": object{"path": path.Join(dir, volumeDir(model.List(x.Volumes), d)), "type": "DirectoryOrCreate"}})
 		mounts = append(mounts, object{"name": name, "mountPath": d})
 	}
 	security := object{
@@ -172,6 +172,16 @@ func userContainer(c model.Config, x api.Container) object {
 		m := fmt.Sprintf("%dMi", *x.MemoryMb)
 		container["resources"] = object{"limits": object{"memory": m}, "requests": object{"memory": "16Mi"}}
 	}
+	return container
+}
+
+// userContainer runs a container of the user and its companions, which make one
+// pod. Its root is an unprivileged user on the firewall, and it has no way to reach
+// Kubernetes.
+func userContainer(c model.Config, x api.Container) object {
+	volumes := []object{}
+	dir := path.Join(render.VolumesDir, x.Name)
+	container := program(api.ContainerCompanion{Name: x.Name, Image: x.Image, User: x.User, Environment: x.Environment, Volumes: x.Volumes, Arguments: x.Arguments, MemoryMb: x.MemoryMb}, dir, &volumes)
 	gateway := ""
 	where := ""
 	if n, ok := model.ContainerNetwork(c, x); ok {
@@ -182,10 +192,18 @@ func userContainer(c model.Config, x api.Container) object {
 			where += " " + h
 		}
 	}
+	// Kubernetes starts these one after the other before the container, and keeps
+	// those running that always start again. So a companion is there when something
+	// waits for it, and stops after the container that uses it.
 	first := []object{}
+	for _, y := range model.Companions(x) {
+		p := program(y, path.Join(dir, companionDir(y.Name)), &volumes)
+		p["restartPolicy"] = "Always"
+		first = append(first, p)
+	}
 	if a, err := netip.ParseAddrPort(model.Str(x.WaitFor)); err == nil {
 		first = append(first, object{
-			"name": "wait", "image": render.PauseImage, "imagePullPolicy": "Never", "args": []string{"wait", a.Addr().String(), fmt.Sprint(a.Port())},
+			"name": model.WaitName, "image": render.PauseImage, "imagePullPolicy": "Never", "args": []string{"wait", a.Addr().String(), fmt.Sprint(a.Port())},
 			"securityContext": object{"allowPrivilegeEscalation": false, "readOnlyRootFilesystem": true, "capabilities": object{"drop": []string{"ALL"}}},
 		})
 	}

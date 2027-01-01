@@ -159,7 +159,7 @@ func (m *Manager) Run(ctx context.Context, objs *objects.Manager, routes func())
 		c := m.c
 		m.mu.Unlock()
 		for _, s := range model.List(c.Schedules) {
-			if due(s, next.In(model.Location(c))) && m.Active("") {
+			if due(c, s, next.In(model.Location(c))) && m.Active("") {
 				m.act(s.Actions, "schedule", s.Name, "Schedule "+s.Name+" ran")
 			}
 		}
@@ -167,13 +167,22 @@ func (m *Manager) Run(ctx context.Context, objs *objects.Manager, routes func())
 }
 
 // due tells whether s runs in the minute that starts at t.
-func due(s api.Schedule, t time.Time) bool {
+func due(c model.Config, s api.Schedule, t time.Time) bool {
 	if model.Bool(s.Disabled) {
 		return false
 	}
 	day := api.ScheduleDays(strings.ToLower(t.Weekday().String()))
 	if d := model.List(s.Days); len(d) > 0 && !slices.Contains(d, day) {
 		return false
+	}
+	if l := model.List(s.During); len(l) > 0 {
+		w, _ := model.Around(c, l, t)
+		if !w.Within(t) {
+			return false
+		}
+		if s.EveryMinutes == nil && model.Str(s.Time) == "" {
+			return w.From.Equal(t)
+		}
 	}
 	if n := model.Int(s.EveryMinutes); n > 0 {
 		return (t.Hour()*60+t.Minute())%n == 0

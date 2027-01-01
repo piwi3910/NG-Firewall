@@ -6,6 +6,7 @@ import { client, take, useDraft, useRights } from "../api";
 import { CollectionPage, Words } from "../collection";
 import type { Field, Item } from "../form";
 import { making, type Option } from "../making";
+import { timeRanges } from "../policy";
 import { live as onFirewall, scope } from "../scope";
 import { logPage } from "../search";
 import { Button, Cell, CopyButton, Notice, PageHead, Panel, Table, Tag, when } from "../ui";
@@ -203,6 +204,7 @@ const channelFields: Field[] = [
   },
   { key: "username", label: "User name", show: is("email") },
   { key: "password", label: "Password", type: "password", show: is("email"), help: "For Gmail, an app password" },
+  { key: "during", label: "Only in time ranges", type: "list", only: true, options: timeRanges, any: "Always", help: "What happens at other times is not sent later. It stays in the list of events" },
   { key: "rulesOnly", label: "Only what rules send", type: "check", help: "Without this, it also gets the events below by itself" },
   { key: "events", label: "Events", type: "list", only: true, any: "Every event", options: () => kinds, show: (i) => i.rulesOnly !== true },
   disabledField,
@@ -229,6 +231,7 @@ const ruleFields: Field[] = [
   { key: "count", label: "Only after this many", type: "number", placeholder: "1" },
   { key: "minutes", label: "Within minutes", type: "number", placeholder: "10", show: (i) => Number(i.count ?? 1) > 1 },
   { key: "quietMinutes", label: "Then stay quiet for minutes", type: "number", placeholder: "10 for the log, 0 for events", help: "The next message tells how many there were meanwhile" },
+  { key: "during", label: "Only in time ranges", type: "list", only: true, options: timeRanges, any: "Always" },
   {
     key: "importance", label: "Importance", type: "choice", none: "What fits the event",
     options: () => [

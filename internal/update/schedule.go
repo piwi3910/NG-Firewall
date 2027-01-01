@@ -21,12 +21,17 @@ const (
 	lookAgain = 10 * time.Minute
 )
 
-// clock is a time of day on some days.
+// clock is a time of day on some days, or a choice of time ranges.
 type clock struct {
 	at   string // such as 03:30, or empty for never
 	days []string
 	zone *time.Location
+
+	during []string
+	c      model.Config // has the time ranges
 }
+
+func (c clock) set() bool { return c.at != "" || len(c.during) > 0 }
 
 func newClock[T ~string](at *string, days *[]T, zone *time.Location) clock {
 	c := clock{at: model.Str(at), zone: zone}
@@ -38,6 +43,10 @@ func newClock[T ~string](at *string, days *[]T, zone *time.Location) clock {
 
 // around returns the last time that is not after now, and the next one.
 func (c clock) around(now time.Time) (last, next time.Time) {
+	if len(c.during) > 0 {
+		w, after := model.Around(c.c, c.during, now)
+		return w.From, after.From
+	}
 	t, err := time.Parse("15:04", c.at)
 	if err != nil {
 		return last, next
@@ -57,7 +66,19 @@ func (c clock) around(now time.Time) (last, next time.Time) {
 }
 
 // open returns when the window began that now is in, or zero.
+// In a time range that lasts for days, one begins every day.
 func (c clock) open(now time.Time) time.Time {
+	if len(c.during) > 0 {
+		w, _ := model.Around(c.c, c.during, now)
+		if !w.Within(now) {
+			return time.Time{}
+		}
+		began := w.From
+		for next := began; !next.After(now); next = next.AddDate(0, 0, 1) {
+			began = next
+		}
+		return began
+	}
 	if last, _ := c.around(now); !last.IsZero() && now.Sub(last) < window {
 		return last
 	}
@@ -138,7 +159,7 @@ func (m *Manager) due(now time.Time) bool {
 		return false
 	}
 	ago := now.Sub(m.checked)
-	if m.checkAt.at != "" {
+	if m.checkAt.set() {
 		began := m.checkAt.open(now)
 		return !began.IsZero() && (m.checked.Before(began) || m.checkError != "" && ago > lookAgain)
 	}

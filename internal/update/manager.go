@@ -127,6 +127,7 @@ func (m *Manager) Running(c model.Config) {
 	}
 	zone := model.Location(c)
 	m.checkAt, m.installAt = newClock(u.CheckTime, u.CheckDays, zone), newClock(u.InstallTime, u.InstallDays, zone)
+	m.checkAt.during, m.installAt.during, m.checkAt.c, m.installAt.c = model.List(u.CheckDuring), model.List(u.InstallDuring), c, c
 	select {
 	case m.wake <- struct{}{}:
 	default:

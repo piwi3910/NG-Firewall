@@ -27,6 +27,13 @@ The command line and the configuration file follow from the schema:
 Refer to addresses through address objects, so dynamic objects work everywhere.
 Use zones, not interface names, to say who may do something.
 
+Every entry of a list needs `uuid: { $ref: '#/components/schemas/Uuid' }`. Settings hold names, and the uuid says
+which entry is still the same one under a new name: `model.Link` then changes everything that names it, for every
+way a configuration comes in. A test fails when a list lacks it, or a setting lacks its `x-ref`. A reference inside a
+longer text, such as `provider/model`, goes into `eachReference` in `internal/model/link.go`. A feature that keeps
+files or state under a name registers with `engine.OnRename` in `cmd/ngfwd/main.go` and moves them. Leave uuids out
+of generated files and of digests with `schema.TakeIDs`, so a new one does not restart a service.
+
 Run `make generate`. **Never merge `internal/api/api.gen.go` or
 `web/src/schema.d.ts` by hand:** resolve `api/openapi.yaml`, then generate again.
 
@@ -42,6 +49,10 @@ Subnets and allocations of the address plan are names that stand for addresses.
 follows from them. The checks, `internal/render` and the followers of the engine get
 the result. Code that reads the configuration for a status page calls
 `engine.Effective()`, and code that changes it works on the stored one.
+
+What happens at set times takes time ranges: a list `during` with `x-ref: [timeRanges]`, checked in `times()` in
+`internal/model/times.go`. `model.Holds` tells whether one holds now, and `model.Around` when the last one began and the next
+one begins. In the web interface, take the options `timeRanges` from `policy.tsx`. Do not add days or dates of your own.
 
 What needs hardware that not every machine has gets a name in `Capability`, a look at the machine in
 `Capabilities` and a check in `Lacks`, both in `internal/hardware/abilities.go`. What a Wi-Fi card can do is in

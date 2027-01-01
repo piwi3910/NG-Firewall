@@ -110,6 +110,12 @@ func (c *CLI) showContainers(ctx context.Context) error {
 		for _, m := range s {
 			image, _, _ := strings.Cut(m.Image, "@")
 			fmt.Fprintf(w, "%s\t%s\t%s\t%s\t%s\n", m.Name, or(m.Address, "-"), image, used(m.MemoryBytes, m.CpuPercent), state(m.State, m.Message))
+			if m.Companions != nil {
+				for _, x := range *m.Companions {
+					image, _, _ := strings.Cut(x.Image, "@")
+					fmt.Fprintf(w, "  with %s\tsame\t%s\t\t\t%s\n", x.Name, image, state(x.State, x.Message))
+				}
+			}
 		}
 	})
 	for _, m := range s {

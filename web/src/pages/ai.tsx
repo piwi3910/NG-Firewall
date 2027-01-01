@@ -1,19 +1,23 @@
-import { useQuery } from "@tanstack/react-query";
-import { Pencil, Plus, Trash2 } from "lucide-react";
+import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import { useContext, useState } from "react";
-import { createPortal } from "react-dom";
 import { Link } from "react-router";
-import { type Config, client, samePath, take, useDraft, useEdit, useRename, useRights } from "../api";
-import { type Column, Handle, Removal, Uses, Words } from "../collection";
+import { client, type Config, take, useDraft } from "../api";
+import { Part, type Range, ranges, storedRange, storeRange, Tile } from "../card";
+import { Bar, colors, Legend, Ranking, Spark, TimeChart } from "../charts";
+import { CollectionPage, Words } from "../collection";
 import { Feature, PolicyModes, turn } from "../feature";
-import { Editor, type Field, type Item } from "../form";
+import type { Field, Item } from "../form";
 import { Making, making } from "../making";
 import { people } from "../objects";
-import { live as onFirewall, scope } from "../scope";
-import { Button, Cell, IconButton, Notice, PageHead, Panel, Table, Tag } from "../ui";
+import { openAt } from "../policy";
+import type { components } from "../schema";
+import { live as onFirewall } from "../scope";
+import { Choice, CopyButton, Notice, PageHead, Panel, Tag } from "../ui";
 import { descriptionField, nameField, names } from "./collections";
 import { mono } from "./live";
 import { Section } from "./system";
+
+type Used = components["schemas"]["AiUsed"];
 
 const services: Record<string, string> = {
   anthropic: "Anthropic (Claude)",
@@ -52,93 +56,314 @@ function limits(i: Item): string[] {
   ];
 }
 
-type List = {
-  key: "providers" | "models" | "profiles";
-  title: string;
-  about: string;
-  noun: string;
-  empty: string;
-  ordered?: boolean;
-  columns: Column[];
-  fields: Field[];
-  /** The form has other fields than the entry. */
-  convert?: { in: (i: Item) => Item; out: (i: Item) => Item };
-};
-
-const lists: List[] = [
+const settings: Field[] = [
+  { key: "from", label: "Zones that may use it", type: "list", only: true, options: names("zones"), help: "No policy is needed for it" },
+  { key: "port", label: "Port", type: "number", placeholder: "4000" },
   {
-    key: "providers",
-    title: "Providers",
-    about: "Services that answer, each with the key of your account there. Programs on your network never see these keys",
-    noun: "provider",
-    empty: "No providers. Add the service where you have an account, or a server of your own such as Ollama.",
-    columns: [
+    key: "onFailure",
+    label: "While it does not run, requests that policies send here",
+    type: "choice",
+    none: "Go straight to the service",
+    options: () => [{ value: "deny", label: "Are refused" }],
+  },
+];
+
+
+export const useGateway = () => useQuery({ queryKey: ["ai-gateway"], queryFn: () => take(client.GET("/status/ai-gateway")), refetchInterval: 5000, enabled: onFirewall });
+export const useAiUsage = (range: Range, on = true) =>
+  useQuery({ queryKey: ["ai-usage", range], queryFn: () => take(client.GET("/status/ai-gateway/usage", { params: { query: { range } } })), refetchInterval: 15_000, placeholderData: keepPreviousData, enabled: on, retry: false });
+
+export function GatewayState() {
+  const s = useGateway().data;
+  if (!s) return null;
+  return (
+    <>
+      <Tag tone={s.working ? "good" : s.enabled ? (s.error ? "bad" : "warn") : "plain"}>{s.working ? "working" : !s.enabled ? "off" : s.error ? "not working" : "starting"}</Tag>
+      {s.working && s.settled === false && <Tag tone="warn">taking over new settings</Tag>}
+    </>
+  );
+}
+
+/** What a page about the gateway says while it is off or has a problem. */
+function GatewayNotice({ off }: { off?: string }) {
+  const g = useGateway();
+  if (g.error) return <Notice tone="bad">{g.error.message}</Notice>;
+  if (g.data?.error) return <Notice tone={g.data.working ? "warn" : "bad"}>{g.data.error}</Notice>;
+  if (g.data && !g.data.enabled && off)
+    return (
+      <Notice tone="info">
+        {off} <Link to="/ai">Turn on the AI gateway</Link>
+      </Notice>
+    );
+  return null;
+}
+
+// ---- usage ----
+
+export const dollars = (v: number) => `$${v.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: v > 0 && v < 0.1 ? 4 : 2 })}`;
+export const many = (v: number) => (v >= 1e6 ? `${(v / 1e6).toFixed(v >= 1e7 ? 0 : 1)} M` : v >= 10_000 ? `${Math.round(v / 1000)} k` : Math.round(v).toLocaleString());
+const nobody = { models: "Not known", profiles: "No profile", people: "Not known" };
+
+const measures = [
+  { value: "dollars", label: "Cost", of: (u: Used) => u.dollars, text: dollars },
+  { value: "tokens", label: "Tokens", of: (u: Used) => u.inputTokens + u.outputTokens, text: many },
+  { value: "requests", label: "Requests", of: (u: Used) => u.requests, text: many },
+] as const;
+type Measure = (typeof measures)[number]["value"];
+
+/** How much of each budget is used. */
+function Budgets({ of }: { of: components["schemas"]["AiBudgetStatus"][] }) {
+  if (!of.length) return <p className="px-4 py-6 text-center text-sm text-soft">No profile has a budget.</p>;
+  return (
+    <ul className="divide-y divide-line">
+      {of.map((b) => {
+        const parts = [
+          ...(b.dollars ? [{ used: b.dollarsUsed / b.dollars, text: `${dollars(b.dollarsUsed)} of ${dollars(b.dollars)}` }] : []),
+          ...(b.tokens ? [{ used: b.tokensUsed / b.tokens, text: `${many(b.tokensUsed)} of ${many(b.tokens)} tokens` }] : []),
+        ];
+        return (
+          <li key={b.profile} className="px-4 py-2.5 text-sm">
+            <p className="flex items-baseline justify-between gap-3">
+              <Link to={openAt("/ai-profiles", "aiGateway.profiles", b.profile)}>{b.profile}</Link>
+              <span className="text-xs text-soft">since {new Date(b.since).toLocaleDateString(undefined, { day: "numeric", month: "short" })}</span>
+            </p>
+            {parts.map((p) => (
+              <div key={p.text} className="mt-1.5">
+                <p className="mb-1 flex justify-between gap-3 text-xs">
+                  <span>{p.text}</span>
+                  <span className={p.used >= 1 ? "text-bad" : "text-soft"}>{p.used >= 1 ? "used up" : `${Math.round(p.used * 100)}%`}</span>
+                </p>
+                <Bar share={p.used} label={`Budget of ${b.profile}`} color={p.used >= 0.9 ? colors.stopped : colors.plain} />
+              </div>
+            ))}
+          </li>
+        );
+      })}
+    </ul>
+  );
+}
+
+/** What the gateway was used for, by whom, and what it cost. */
+export function AiUsage() {
+  const [range, setRange] = useState<Range>(storedRange);
+  const [by, setBy] = useState<Measure>("dollars");
+  const on = Boolean(useGateway().data?.working);
+  const q = useAiUsage(range, on);
+  const u = q.data;
+  const from = Date.parse(u?.from ?? "") || 0;
+  const step = (u?.stepSeconds ?? 60) * 1000;
+  const empty = !on ? "The gateway is not running." : q.isPending ? "Loading…" : "Nobody used it in this time.";
+  const measure = measures.find((m) => m.value === by)!;
+  const values = { dollars: u?.dollars, tokens: u?.tokens, requests: u?.requests }[by] ?? [];
+  const series = [{ label: measure.label, color: colors.plain, values }];
+  const results = [
+    { label: "Answered", color: colors.plain, values: u?.requests ?? [] },
+    { label: "Refused here", color: colors.stopped, values: u?.refused ?? [] },
+    { label: "Failed at the service", color: colors.send, values: u?.failed ?? [] },
+  ];
+  const list = (l: Used[] | undefined, none: string) =>
+    [...(l ?? [])]
+      .sort((a, b) => measure.of(b) - measure.of(a) || b.requests - a.requests)
+      .slice(0, 10)
+      .map((x) => ({ key: x.key, label: x.key || none, value: measure.of(x), text: measure.text(measure.of(x)), title: `${many(x.requests)} requests, ${many(x.inputTokens)} tokens in and ${many(x.outputTokens)} out, ${dollars(x.dollars)}` }));
+  return (
+    <>
+      <PageHead title="AI usage" about="What programs on your network asked AI services through the gateway, who did, and what it cost. Questions and answers are never stored.">
+        <GatewayState />
+        <Choice
+          label="Time"
+          value={range}
+          options={ranges}
+          onChange={(v) => {
+            setRange(v);
+            storeRange(v);
+          }}
+        />
+      </PageHead>
+      <div className="mb-4 space-y-2 empty:hidden">
+        <GatewayNotice off="Nothing is counted while the gateway is off." />
+        {on && q.error && <Notice tone="bad">{q.error.message}</Notice>}
+      </div>
+      <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+        <Tile label="Cost" value={u ? dollars(u.total.dollars) : "—"} about={u?.unpriced ? `without ${many(u.unpriced)} requests with no known price` : undefined}>
+          <Spark values={u?.dollars ?? []} />
+        </Tile>
+        <Tile label="Tokens" value={u ? many(u.total.inputTokens + u.total.outputTokens) : "—"} about={u && `${many(u.total.inputTokens)} in, ${many(u.total.outputTokens)} out`}>
+          <Spark values={u?.tokens ?? []} />
+        </Tile>
+        <Tile label="Requests" value={u ? many(u.total.requests) : "—"}>
+          <Spark values={u?.requests ?? []} />
+        </Tile>
+        <Tile label="Refused or failed" value={u ? many(u.totalRefused + u.totalFailed) : "—"} about={u && `${many(u.totalRefused)} over a limit or not allowed`}>
+          <Spark values={(u?.refused ?? []).map((v, i) => v + (u?.failed[i] ?? 0))} color={colors.stopped} />
+        </Tile>
+      </div>
+      <div className="mt-3 flex flex-wrap items-center gap-2">
+        <span className="text-sm text-soft">Compare by</span>
+        <Choice label="Compare by" value={by} options={measures.map(({ value, label }) => ({ value, label }))} onChange={setBy} />
+      </div>
+      <div className="mt-3 grid gap-3 xl:grid-cols-2">
+        <Part title={`${measure.label} over time`}>
+          <div className="h-52">
+            <TimeChart label={`${measure.label} over time`} bars series={series} from={from} step={step} format={measure.text} empty={empty} />
+          </div>
+        </Part>
+        <Part title="What became of the requests" more={<Legend series={results} />}>
+          <div className="h-52">
+            <TimeChart label="What became of the requests" bars series={results} from={from} step={step} format={many} empty={empty} />
+          </div>
+        </Part>
+      </div>
+      <div className="mt-3 grid gap-3 md:grid-cols-2 2xl:grid-cols-4">
+        <Part title="People and devices">
+          <Ranking rows={list(u?.people, nobody.people)} empty={empty} />
+        </Part>
+        <Part title="Models">
+          <Ranking rows={list(u?.models, nobody.models)} empty={empty} />
+        </Part>
+        <Part title="Profiles">
+          <Ranking rows={list(u?.profiles, nobody.profiles)} empty={empty} />
+        </Part>
+        <Part title="Budgets">{u ? <Budgets of={u.budgets} /> : <p className="px-4 py-6 text-center text-sm text-soft">{empty}</p>}</Part>
+      </div>
+    </>
+  );
+}
+
+// ---- the lists ----
+
+const perform = (i: Item) => (i.type === "other" ? mono(i.address) : services[String(i.type)]);
+
+export const AiProviders = () => (
+  <CollectionPage
+    name="aiGateway.providers"
+    title="AI providers"
+    about="Services that answer, each with the key of your account there, and servers of your own. Programs on your network never see these keys."
+    noun="provider"
+    empty="No providers. Add the service where you have an account, or a server of your own such as Ollama."
+    fresh={() => ({ name: "", type: "anthropic" })}
+    columns={[
       { head: "Name", cell: described },
-      { head: "Service", cell: (i) => (i.type === "other" ? mono(i.address) : services[String(i.type)]) },
-    ],
-    fields: [
+      { head: "Service", cell: perform },
+      { head: "Key", cell: (i) => (i.key ? <Tag tone="good">saved</Tag> : <span className="text-soft">none</span>) },
+      {
+        head: "Models it answers",
+        cell: (i, c) => <Words of={(c.aiGateway?.models ?? []).filter((m) => m.targets?.some((t) => t.startsWith(`${String(i.name)}/`))).map((m) => m.name)} any="none yet" />,
+      },
+    ]}
+    fields={[
       { ...nameField, placeholder: "anthropic" },
       descriptionField,
       { key: "type", label: "Service", type: "choice", options: () => Object.entries(services).map(([value, label]) => ({ value, label })), help: "Another one must understand the OpenAI format, as Ollama and vLLM do" },
       { key: "address", label: "Address", placeholder: "http://192.168.1.20:11434/v1", show: (i) => i.type === "other" },
       { key: "key", label: "API key", help: "You make it on the website of the service. It is not shown again after saving. A server of your own often needs none" },
-    ],
-  },
-  {
-    key: "models",
-    title: "Models",
-    about: "Names that programs can ask for, and who answers",
-    noun: "model",
-    empty: "No models. Add the ones that programs may ask for.",
-    columns: [
-      { head: "Name", cell: described },
-      { head: "Answered by", cell: (i) => <Words of={i.targets} any="nobody" /> },
-    ],
-    fields: [
-      { key: "name", label: "Name", placeholder: "claude-sonnet-5-6", help: "What programs ask for. This can be the real name of a model, or your own, such as fast" },
-      descriptionField,
-      {
-        key: "targets",
-        label: "Answered by",
-        type: "items",
-        fields: [
-          { key: "provider", label: "Provider", type: "choice", options: providers },
-          { key: "model", label: "Its name there", placeholder: "claude-sonnet-5-6" },
-        ],
-        help: "The next one is used when the one before it fails",
-      },
-    ],
-    convert: {
-      in: (i) => ({
-        ...i,
-        targets: ((i.targets as string[] | undefined) ?? []).map((t) => {
-          const at = t.indexOf("/");
-          return at < 0 ? { provider: "", model: t } : { provider: t.slice(0, at), model: t.slice(at + 1) };
-        }),
-      }),
-      out: (i) => ({
-        ...i,
-        targets: ((i.targets as { provider?: string; model?: string }[] | undefined) ?? [])
-          .filter((t) => t.provider || t.model)
-          .map((t) => `${t.provider ?? ""}/${(t.model || String(i.name ?? "")).trim()}`),
-      }),
-    },
-  },
-  {
-    key: "profiles",
-    title: "Who may use it",
-    about: "The first profile that fits decides. Without one that fits, the gateway refuses",
-    noun: "profile",
-    empty: "No profiles, so nobody can use the gateway yet.",
-    ordered: true,
-    columns: [
+    ]}
+  />
+);
+
+type Target = { provider?: string; model?: string };
+const targetsIn = (i: Item): Item => ({
+  ...i,
+  targets: ((i.targets as string[] | undefined) ?? []).map((t) => {
+    const at = t.indexOf("/");
+    return at < 0 ? { provider: "", model: t } : { provider: t.slice(0, at), model: t.slice(at + 1) };
+  }),
+});
+const targetsOut = (i: Item): Item => ({
+  ...i,
+  targets: ((i.targets as Target[] | undefined) ?? []).filter((t) => t.provider || t.model).map((t) => `${t.provider ?? ""}/${(t.model || String(i.name ?? "")).trim()}`),
+});
+
+export function AiModels() {
+  const config = useDraft().data?.config;
+  const working = useGateway().data?.working;
+  // Only servers that need no key say what they have.
+  const open = (config?.aiGateway?.providers ?? []).filter((p) => p.type === "other" && !p.key).map((p) => p.name);
+  const offered = useQuery({
+    queryKey: ["ai-offered", open],
+    queryFn: async () => Object.fromEntries(await Promise.all(open.map(async (name) => [name, await take(client.GET("/status/ai-gateway/providers/{name}/models", { params: { path: { name } } })).catch(() => [])] as const))),
+    enabled: Boolean(working && open.length),
+    staleTime: 60_000,
+  }).data;
+  return (
+    <CollectionPage
+      name="aiGateway.models"
+      title="AI models"
+      about="Names that programs can ask for, and who answers. With several, the next one answers when the one before it fails."
+      noun="model"
+      empty="No models. Add the ones that programs may ask for."
+      fresh={() => ({ name: "", targets: ["/"] })}
+      convert={{ in: targetsIn, out: targetsOut }}
+      columns={[
+        { head: "Name", cell: described },
+        {
+          head: "Answered by",
+          cell: (i) => {
+            const all = (i.targets as string[] | undefined) ?? [];
+            if (!all.length) return <span className="text-soft">nobody</span>;
+            return (
+              <ol className="space-y-1">
+                {all.map((t, n) => (
+                  <li key={t} className="flex items-baseline gap-2">
+                    {all.length > 1 && <span className="text-xs text-soft">{n === 0 ? "first" : "then"}</span>}
+                    <span className="font-mono text-sm whitespace-nowrap">{t.slice(t.indexOf("/") + 1)}</span>
+                    <span className="text-xs whitespace-nowrap text-soft">at {t.slice(0, t.indexOf("/"))}</span>
+                  </li>
+                ))}
+              </ol>
+            );
+          },
+        },
+        {
+          head: "Who may use it",
+          cell: (i, c) => <Words of={(c.aiGateway?.profiles ?? []).filter((p) => !p.disabled && (!p.models?.length || p.models.includes(String(i.name)))).map((p) => p.name)} any="nobody" />,
+        },
+      ]}
+      fields={[
+        { key: "name", label: "Name", placeholder: "claude-sonnet-5-6", help: "What programs ask for. This can be the real name of a model, or your own, such as fast" },
+        descriptionField,
+        {
+          key: "targets",
+          label: "Answered by",
+          type: "items",
+          fields: [
+            { key: "provider", label: "Provider", type: "choice", options: providers },
+            { key: "model", label: "Its name there", placeholder: "The same name", options: (_, i) => (offered?.[String(i.provider)] ?? []).map((value) => ({ value })) },
+          ],
+          help: "The next one is used when the one before it fails",
+        },
+      ]}
+    />
+  );
+}
+
+/** How much of its budget a profile used. */
+function Spent({ name }: { name: string }) {
+  const b = useAiUsage("day", Boolean(useGateway().data?.working)).data?.budgets.find((x) => x.profile === name);
+  if (!b || (!b.dollars && !b.tokens)) return <span className="text-soft">—</span>;
+  const used = Math.max(b.dollars ? b.dollarsUsed / b.dollars : 0, b.tokens ? b.tokensUsed / b.tokens : 0);
+  return <Tag tone={used >= 1 ? "bad" : used >= 0.9 ? "warn" : "plain"}>{used >= 1 ? "used up" : `${Math.round(used * 100)}%`}</Tag>;
+}
+
+export const AiProfiles = () => (
+  <CollectionPage
+    name="aiGateway.profiles"
+    title="Who may use AI"
+    about="The first profile that fits decides which models somebody gets, and how much. Without one that fits, the gateway refuses."
+    noun="profile"
+    empty="No profiles, so nobody can use the gateway yet."
+    ordered
+    fresh={() => ({ name: "" })}
+    columns={[
       { head: "Name", cell: described },
       { head: "Who", cell: (i) => <Words of={i.users} any="anybody" /> },
       { head: "Devices", cell: (i) => <Words of={i.sources} any="any" /> },
       { head: "Models", cell: (i) => <Words of={i.models} any="all" /> },
       { head: "Together at most", cell: (i) => <Words of={limits(i)} any="no limit" /> },
-    ],
-    fields: [
+      { head: "Used", live: true, cell: (i) => <Spent name={String(i.name)} /> },
+      { head: "Removes", cell: (i) => <Words of={((i.mask as string[] | undefined) ?? []).map((m) => masks[m] ?? m)} any="nothing" /> },
+    ]}
+    fields={[
       { ...nameField, placeholder: "family" },
       descriptionField,
       { key: "users", label: "Users and groups", type: "list", only: true, any: "Anybody", options: people, help: "The firewall knows people by their devices or their sign-in" },
@@ -152,173 +377,77 @@ const lists: List[] = [
       { key: "requestsPerMinute", label: "Most requests in a minute", type: "number", placeholder: "No limit", more: true },
       { key: "tokensPerMinute", label: "Most tokens in a minute", type: "number", placeholder: "No limit", more: true },
       { key: "disabled", label: "Turn off without deleting", type: "check", more: true },
-    ],
-  },
-];
+    ]}
+  />
+);
 
-const settings: Field[] = [
-  { key: "from", label: "Zones that may use it", type: "list", only: true, options: names("zones"), help: "No policy is needed for it" },
-  { key: "port", label: "Port", type: "number", placeholder: "4000" },
-  {
-    key: "onFailure",
-    label: "While it does not run, requests that policies send here",
-    type: "choice",
-    none: "Go straight to the service",
-    options: () => [{ value: "deny", label: "Are refused" }],
-  },
-];
+// ---- the gateway ----
 
-type Open = { list: List; item: Item; old?: string };
-
-/** What to enter in programs, and how the gateway is doing. */
-function Live({ config }: { config: Config }) {
-  const s = useQuery({ queryKey: ["ai-gateway"], queryFn: () => take(client.GET("/status/ai-gateway")), refetchInterval: 5000 });
-  if (s.error) return <Notice tone="bad">{s.error.message}</Notice>;
-  if (!s.data?.enabled) return null;
+/** What to enter in programs. */
+function Programs({ config }: { config: Config }) {
+  if (!useGateway().data?.enabled) return null;
   const address = `http://${window.location.hostname}:${config.aiGateway?.port ?? 4000}`;
+  const lines = [
+    { title: "Claude Code and others that speak to Anthropic", text: `ANTHROPIC_BASE_URL=${address}` },
+    { title: "Programs that speak to OpenAI", text: `OPENAI_BASE_URL=${address}/v1` },
+  ];
   return (
-    <>
-      <Panel title="Set up your programs">
-        <div className="space-y-4 p-5 text-sm">
+    <Panel title="Set up your programs">
+      <div className="space-y-4 p-5 text-sm">
+        <dl className="grid gap-x-8 gap-y-4 sm:grid-cols-2">
+          {lines.map((l) => (
+            <div key={l.title} className="min-w-0">
+              <dt className="text-soft">{l.title}</dt>
+              <dd className="mt-1 flex items-center gap-2 font-mono break-all">
+                {l.text} <CopyButton text={l.text} />
+              </dd>
+            </div>
+          ))}
+        </dl>
+        <p className="text-soft">If a program insists on a key, enter any text. The firewall knows who asks by the device. From another network, use the address of the firewall there.</p>
+      </div>
+    </Panel>
+  );
+}
+
+/** What is still missing before somebody gets an answer. */
+function Steps({ config }: { config: Config }) {
+  const g = config.aiGateway;
+  const steps = [
+    { done: Boolean(g?.providers?.length), to: "/ai-providers", label: "Add a provider", about: "A service with your key, or a server of your own" },
+    { done: Boolean(g?.models?.length), to: "/ai-models", label: "Add a model", about: "The name that programs ask for" },
+    { done: Boolean(g?.profiles?.some((p) => !p.disabled)), to: "/ai-profiles", label: "Say who may use it", about: "A profile without limits lets everybody in" },
+  ];
+  if (steps.every((s) => s.done)) return <p className="text-sm text-soft">Questions and answers are never stored, only how much was used. The firewall downloads the prices of models from openrouter.ai and GitHub.</p>;
+  return (
+    <ol className="grid gap-3 sm:grid-cols-3" aria-label="What is missing">
+      {steps.map((s, i) => (
+        <li key={s.to} className="rounded-lg border border-line px-3.5 py-2.5 text-sm">
           <p className="flex flex-wrap items-center gap-2">
-            <Tag tone={s.data.working ? "good" : s.data.error ? "bad" : "warn"}>{s.data.working ? "working" : s.data.error ? "not working" : "starting"}</Tag>
-            {s.data.working && s.data.settled === false && <Tag tone="warn">taking over new settings</Tag>}
+            <span className="text-soft">{i + 1}.</span> <Link to={s.to}>{s.label}</Link> {s.done && <Tag tone="good">done</Tag>}
           </p>
-          {s.data.error && <Notice tone={s.data.working ? "warn" : "bad"}>{s.data.error}</Notice>}
-          <dl className="grid gap-x-8 gap-y-4 sm:grid-cols-2">
-            <div className="min-w-0">
-              <dt className="text-soft">Claude Code and others that speak to Anthropic</dt>
-              <dd className="mt-1 font-mono break-all">ANTHROPIC_BASE_URL={address}</dd>
-            </div>
-            <div className="min-w-0">
-              <dt className="text-soft">Programs that speak to OpenAI</dt>
-              <dd className="mt-1 font-mono break-all">OPENAI_BASE_URL={address}/v1</dd>
-            </div>
-          </dl>
-          <p className="text-soft">If a program insists on a key, enter any text. The firewall knows who asks by the device. From another network, use the address of the firewall there.</p>
-        </div>
-      </Panel>
-      <Panel title="Usage">
-        {s.data.screens ? (
-          <iframe src="/ai-gateway/?embed=usage" title="Usage of the AI gateway" className="block h-[max(40rem,calc(100dvh-12rem))] w-full" />
-        ) : (
-          <p className="px-5 py-12 text-center text-sm text-soft">Loading…</p>
-        )}
-      </Panel>
-    </>
+          <p className="mt-0.5 text-xs text-soft">{s.about}</p>
+        </li>
+      ))}
+    </ol>
   );
 }
 
 export function Ai() {
   const draft = useDraft();
-  const edit = useEdit();
-  const rename = useRename();
-  const { operate } = useRights();
   const asked = useContext(Making);
-  // Another dialog asks for the one of an entry.
-  const [open, setOpen] = useState<Open | null>(() => {
-    const list = asked?.at && lists.find((l) => l.key === asked.at![0]);
-    const item = list && ((draft.data?.config.aiGateway?.[list.key] ?? []) as unknown as Item[]).find((x) => x.name === asked.at![1]);
-    return item ? { list, item, old: asked.at![1] } : null;
-  });
-  const [leaving, setLeaving] = useState<{ list: List; name: string } | null>(null);
-  const [said, setSaid] = useState("");
+  if (asked?.kind) return null;
   if (!draft.data) return <p className="text-soft">{draft.error?.message ?? "Loading…"}</p>;
-  const { config, problems } = draft.data;
-  const itemsOf = (list: List) => (config.aiGateway?.[list.key] ?? []) as unknown as Item[];
-  const change = (list: List, f: (l: Item[]) => Item[]) =>
-    edit.mutateAsync((c) => {
-      const l = f([...((c.aiGateway?.[list.key] ?? []) as unknown as Item[])]);
-      c.aiGateway = { ...c.aiGateway, [list.key]: l.length ? l : undefined } as Config["aiGateway"];
-    });
-  const form = (list: List, item: Item) => list.convert?.in(item) ?? item;
-  const entry = (list: List, item: Item) => {
-    const out = { ...(list.convert?.out(item) ?? item) };
-    for (const k of Object.keys(out)) if (out[k] === "" || out[k] === undefined || (Array.isArray(out[k]) && !(out[k] as unknown[]).length)) delete out[k];
-    return out;
-  };
-  const fresh = (list: List): Item => (list.key === "providers" ? { name: "", type: "anthropic" } : list.key === "models" ? { name: "", targets: ["/"] } : { name: "" });
-
-  // A menu of another page asks for a new entry.
-  const wanted = asked && !asked.at && lists.find((l) => `aiGateway.${l.key}` === asked.kind);
-  if (asked && !asked.at)
-    return wanted
-      ? createPortal(
-          <Editor
-            title={`Add ${wanted.noun}`}
-            fields={wanted.fields}
-            initial={form(wanted, fresh(wanted))}
-            config={config}
-            keyField="name"
-            taken={itemsOf(wanted).map((x) => String(x.name))}
-            onClose={() => asked.onDone()}
-            onSave={async (item) => {
-              await change(wanted, (l) => [...l, entry(wanted, item)]);
-              asked.onDone(String(item.name));
-            }}
-          />,
-          document.body,
-        )
-      : null;
-
-  const save = async (item: Item) => {
-    const { list, old } = open as Open;
-    const made = entry(list, item);
-    await change(list, (l) => {
-      const i = l.findIndex((x) => x.name === old);
-      if (i < 0) l.push(made);
-      else l[i] = { ...made, name: old };
-      return l;
-    });
-    if (old !== undefined && made.name !== old) await rename.mutateAsync({ collection: `aiGateway.${list.key}`, from: old, to: String(made.name) });
-  };
-  const move = (list: List, from: number, to: number) => {
-    setSaid(`${String(itemsOf(list)[from]?.name)} is now ${to + 1} of ${itemsOf(list).length}`);
-    void change(list, (l) => (l.splice(to, 0, ...l.splice(from, 1)), l)).catch(() => {}); // the page shows why
-  };
-  const wrong = (path: string[]) =>
-    problems
-      .filter((p) => (path.length > 1 ? samePath(p.path, ["aiGateway", ...path]) : p.path.length === 2 && p.path[0] === "aiGateway" && p.path[1] === path[0]))
-      .map((p) => (
-        <p key={p.path.join("/") + p.message} className="mt-1 max-w-sm text-xs text-bad">
-          {p.message}
-        </p>
-      ));
+  const { config } = draft.data;
   const on = Boolean(config.aiGateway?.enabled);
-  const dialogs = (
-    <>
-      {open && (
-        <Editor
-          title={open.old === undefined ? `Add ${open.list.noun}` : `Edit ${open.list.noun} ${open.old}`}
-          fields={open.list.fields}
-          initial={form(open.list, open.item)}
-          config={config}
-          problems={problems}
-          path={open.old === undefined ? [] : ["aiGateway", open.list.key, open.old]}
-          keyField="name"
-          taken={itemsOf(open.list).map((x) => String(x.name)).filter((k) => k !== open.old)}
-          onClose={() => (asked ? asked.onDone() : setOpen(null))}
-          onDelete={asked ? () => setLeaving({ list: open.list, name: open.old! }) : undefined}
-          onSave={save}
-        >
-          {open.old !== undefined && <Uses collection={`aiGateway.${open.list.key}`} name={open.old} />}
-        </Editor>
-      )}
-      {leaving && (
-        <Removal
-          collection={`aiGateway.${leaving.list.key}`}
-          name={leaving.name}
-          noun={leaving.list.noun}
-          onClose={() => setLeaving(null)}
-          onRemove={() => change(leaving.list, (l) => l.filter((x) => x.name !== leaving.name)).then(() => asked?.onDone())}
-        />
-      )}
-    </>
-  );
-  if (asked) return createPortal(dialogs, document.body);
   return (
     <>
-      <PageHead title="AI gateway" about="One address on your network for AI services. You decide who may use which models and how much, and the keys stay on the firewall. It is for programs that use an API, not for chat websites." />
+      <PageHead title="AI gateway" about="One address on your network for AI services. You decide who may use which models and how much, and the keys stay on the firewall. It is for programs that use an API, not for chat websites. Fast LLM Proxy does the work.">
+        <GatewayState />
+      </PageHead>
+      <div className="mb-4 space-y-2 empty:hidden">
+        <GatewayNotice />
+      </div>
       <Feature
         title="AI gateway"
         part="aiGateway"
@@ -330,100 +459,43 @@ export function Ai() {
         modules={["platform", "ai-gateway"]}
         onChange={(c, v) => turn(c, "aiGateway", v === "on")}
       >
-        {on && <p className="text-sm text-soft">Questions and answers are never stored, only how much was used. The firewall downloads the prices of models from openrouter.ai and GitHub.</p>}
+        {on && <Steps config={config} />}
       </Feature>
       <div className="space-y-6">
-        {edit.error && <Notice tone="bad">{edit.error.message}</Notice>}
-        <Section part={{ key: "aiGateway", title: "Where it is", fields: settings }} config={config} look="plain" />
-        {lists.map((list) => {
-          const items = itemsOf(list);
-          return (
-            <Panel key={list.key}>
-              <div className="flex flex-wrap items-center justify-between gap-3 border-b border-line px-5 py-4">
-                <div className="min-w-0">
-                  <h2 className="font-semibold">{list.title}</h2>
-                  <p className="text-sm text-soft">{list.about}</p>
-                  {wrong([list.key])}
-                </div>
-                {operate && (
-                  <Button onClick={() => setOpen({ list, item: fresh(list) })}>
-                    <Plus size={16} /> Add {list.noun}
-                  </Button>
-                )}
-              </div>
-              <Table head={[...(list.ordered ? ["Order"] : []), ...list.columns.map((c) => c.head), ""]} empty={list.empty}>
-                {items.map((item, n) => {
-                  const key = String(item.name);
-                  return (
-                    <tr key={key} data-order={n} className={item.disabled ? "opacity-55" : ""}>
-                      {list.ordered && (
-                        <Cell className="w-0 pr-0!">
-                          <span className="flex items-center gap-1">
-                            {operate && items.length > 1 && <Handle name={key} at={n} of={items.map((_, i) => i)} busy={edit.isPending} onMove={(to) => move(list, n, to)} />}
-                            <span className="text-xs text-soft tabular-nums">{n + 1}</span>
-                          </span>
-                        </Cell>
-                      )}
-                      {list.columns.map((c, i) => (
-                        <Cell key={c.head}>
-                          {c.cell(item, config)}
-                          {i === 0 && wrong([list.key, key])}
-                        </Cell>
-                      ))}
-                      <Cell className="w-0 py-1">
-                        <div className={operate ? "flex justify-end" : "hidden"}>
-                          <IconButton label={`Edit ${key}`} onClick={() => setOpen({ list, item, old: key })}>
-                            <Pencil size={16} />
-                          </IconButton>
-                          <IconButton label={`Delete ${key}`} disabled={edit.isPending} onClick={() => setLeaving({ list, name: key })}>
-                            <Trash2 size={16} />
-                          </IconButton>
-                        </div>
-                      </Cell>
-                    </tr>
-                  );
-                })}
-              </Table>
-            </Panel>
-          );
-        })}
+        <Section part={{ key: "aiGateway", title: "Where it is", fields: settings }} config={config} />
+        <Programs config={config} />
         {on && (
           <div>
-            <PolicyModes
-              title="Programs that are not set up"
-              about="Policies can send requests here that programs make straight to Anthropic, OpenAI, Gemini, OpenRouter, Mistral, Groq, DeepSeek or xAI. The profiles above then count for them. Each program pays with its own key."
-              value={(p) => p.ai ?? "none"}
-              modes={[
-                { value: "none", label: "Leave them" },
-                { value: "gateway", label: "Through the gateway" },
-                { value: "gateway-only", label: "And refuse other AI" },
-              ]}
-              onChange={(p, v) => {
-                if (v === "none") delete p.ai;
-                else p.ai = v;
-              }}
-            />
-            {config.policies.some((p) => p.ai && !p.disabled) && (
-              <Notice tone={config.decryption?.enabled ? "info" : "warn"}>
-                {config.decryption?.enabled ? (
-                  <p>
-                    The devices need the <Link to="/certificate">certificate of this firewall</Link>, because it opens these connections.
-                  </p>
-                ) : (
-                  <p>
-                    Turn on <Link to="/decryption">SSL inspection</Link> too, because the firewall has to open these connections.
-                  </p>
-                )}
-              </Notice>
-            )}
+          <PolicyModes
+            title="Programs that are not set up"
+            about="Policies can send requests here that programs make straight to Anthropic, OpenAI, Gemini, OpenRouter, Mistral, Groq, DeepSeek or xAI. The profiles then count for them. Each program pays with its own key."
+            value={(p) => p.ai ?? "none"}
+            modes={[
+              { value: "none", label: "Leave them" },
+              { value: "gateway", label: "Through the gateway" },
+              { value: "gateway-only", label: "And refuse other AI" },
+            ]}
+            onChange={(p, v) => {
+              if (v === "none") delete p.ai;
+              else p.ai = v;
+            }}
+          />
+          {config.policies.some((p) => p.ai && !p.disabled) && (
+            <Notice tone={config.decryption?.enabled ? "info" : "warn"}>
+              {config.decryption?.enabled ? (
+                <p>
+                  The devices need the <Link to="/certificate">certificate of this firewall</Link>, because it opens these connections.
+                </p>
+              ) : (
+                <p>
+                  Turn on <Link to="/decryption">SSL inspection</Link> too, because the firewall has to open these connections.
+                </p>
+              )}
+            </Notice>
+          )}
           </div>
         )}
-        <p role="status" className="sr-only">
-          {said}
-        </p>
-        {onFirewall && scope.kind === "own" && <Live config={config} />}
       </div>
-      {dialogs}
     </>
   );
 }

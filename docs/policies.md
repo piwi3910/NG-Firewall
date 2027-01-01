@@ -120,14 +120,22 @@ an object with several addresses stays a host name.
 
 ### Renaming, and where something is used
 
-`rename address nas to store` gives an entry another name, also everywhere it is used, and
-`references address nas` lists those places. Both work for zones, services, interfaces, users, tags and
-all other named entries, and the web interface does the same. What a dynamic object holds at the
-moment does not move to its new name.
+Give a zone, an interface, an object, a user or anything else another name, and everything that uses it
+follows by itself: in the web interface by typing the new name in its dialog, and on the command line with
+`rename address nas to store`. **Review and commit** shows it as one change, `nas → store`. Behind each name is
+a [fixed number](configuration.md#names-and-uuids) that never changes, so nothing is lost on the way. What a
+dynamic object holds at the moment moves too.
+
+The name of a network port is the one that Linux gives it, such as `enp3s0`, so the settings of a port only
+work under that name. Use the description for a name of your own.
+
+`references address nas` lists where something is used.
 
 In the web interface, the dialog of an object, zone, interface and so on ends with **Used in**. Click a
 place there to change or delete what uses it. Afterwards you are back where you started, and what you
-typed there is still there. The same list appears when you delete something that is still in use.
+typed there is still there. The same list appears when you delete something that is still in use. Under **Use instead**, choose what takes
+its place everywhere. On the command line, `replace zone inside with lan` deletes the zone `inside` and puts
+`lan` wherever it was used.
 
 ## Services
 
@@ -271,7 +279,7 @@ A keyword works on every policy that logs. Remove the policy when you are done, 
 
 ## Policies with hours
 
-A time range is a list of times in the week, in the time zone of the firewall. A policy with `during` holds
+A [time range](time-ranges.md) is a list of times in the week or month, or of dates. A policy with `during` holds
 only then, and is skipped at other times. With this, children reach the sites for school at any time, and
 everything else only after lessons and on weekends:
 

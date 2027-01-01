@@ -3,7 +3,7 @@ import { ArrowDownToLine, ArrowUpToLine, ChevronDown, Copy, CornerDownRight, Ell
 import { Fragment, type ReactNode, useContext, useEffect, useState } from "react";
 import { createPortal } from "react-dom";
 import { Link, useNavigate, useSearchParams } from "react-router";
-import { type Config, client, drop, samePath, take, useDraft, useEdit, useRename, useRights } from "../api";
+import { type Config, client, drop, samePath, take, textOf, useDraft, useEdit, useRename, useRights } from "../api";
 import { Replaced, useGlobal } from "../central";
 import { CollectionPage, Handle, Removal, Words } from "../collection";
 import { Editor, type Field, type Item } from "../form";
@@ -379,7 +379,7 @@ export function Policies() {
   const narrowed = words.length > 0 || kind !== "all";
   const matches = (p: Policy) => {
     const set = p.action === "apply" ? config.ruleSets?.find((s) => s.name === p.ruleSet)?.policies : undefined;
-    const text = JSON.stringify([Object.values(p), set]).toLowerCase();
+    const text = (textOf(p) + (set ? set.map(textOf).join() : "")).toLowerCase();
     return words.every((w) => text.includes(w)) && (kinds[kind](p) || !!set?.some(kinds[kind]));
   };
   const groups = [...pairs]
@@ -422,7 +422,7 @@ export function Policies() {
       if (i < 0) throw new Error(`The policy ${name} does not exist any more.`);
       let as = `${name}-copy`;
       for (let n = 2; c.policies.some((p) => p.name === as); n++) as = `${name}-copy-${n}`;
-      c.policies.splice(i + 1, 0, { ...structuredClone(c.policies[i]!), name: as, disabled: true });
+      c.policies.splice(i + 1, 0, { ...structuredClone(c.policies[i]!), uuid: undefined, name: as, disabled: true });
     });
   /** Turns the log of what is blocked by default on or off, for one pair of zones. */
   const setQuiet = (a: string, b: string, quiet: boolean) =>

@@ -32,6 +32,12 @@ func Containers(c Config) []api.Container {
 	return *c.Containers
 }
 
+// WaitName is the container in a pod that waits for WaitFor.
+const WaitName = "wait"
+
+// Companions lists what runs together with x.
+func Companions(x api.Container) []api.ContainerCompanion { return List(x.Companions) }
+
 // ContainerNetwork finds the network that a container is in.
 func ContainerNetwork(c Config, x api.Container) (netip.Prefix, bool) {
 	a, err := netip.ParseAddr(x.Address)
@@ -60,8 +66,20 @@ func (v *checker) containers() {
 	used := map[string]string{}
 	for _, x := range list {
 		p := func(f ...string) []string { return append(at("containers", x.Name), f...) }
-		if len(x.Image) > 255 || !imageRE.MatchString(x.Image) {
-			v.add(p("image"), "%q is not the name of an image, such as docker.io/library/nginx:1.29", x.Image)
+		v.program(api.ContainerCompanion{Image: x.Image, User: x.User, Environment: x.Environment, Volumes: x.Volumes, MemoryMb: x.MemoryMb}, p)
+		seen := map[string]bool{}
+		for _, y := range Companions(x) {
+			p := func(f ...string) []string { return append(at("containers", x.Name, "companions", y.Name), f...) }
+			switch {
+			case !containerRE.MatchString(y.Name):
+				v.add(p("name"), "Use up to 31 small letters, digits and dashes, starting with a letter")
+			case y.Name == x.Name || y.Name == WaitName:
+				v.add(p("name"), "A companion cannot be called %s here. Use another name, such as db", y.Name)
+			case seen[y.Name]:
+				v.add(p("name"), "%q is used twice", y.Name)
+			}
+			seen[y.Name] = true
+			v.program(y, p)
 		}
 		i, ok := ifaces[x.Interface]
 		if ref(v, ifaces, "bridge", x.Interface, p("interface")); ok && i.Type != api.InterfaceTypeBridge {
@@ -70,6 +88,8 @@ func (v *checker) containers() {
 		net, inNet := ContainerNetwork(v.c, x)
 		a, err := netip.ParseAddr(x.Address)
 		switch {
+		case x.Address == "auto":
+			v.add(p("address"), "Choose a bridge with a fixed IPv4 address, so that the firewall can find a free address there")
 		case err != nil || !a.Is4():
 			v.add(p("address"), "%q is not an IPv4 address", x.Address)
 		case !ok:
@@ -106,24 +126,6 @@ func (v *checker) containers() {
 				v.add(p("address"), "The DHCP server hands out %s. Choose an address outside %s to %s", a, from, to)
 			}
 		}
-		if x.Environment != nil {
-			seen := map[string]bool{}
-			for _, e := range *x.Environment {
-				if !settingRE.MatchString(e.Name) || seen[e.Name] {
-					v.add(p("environment", e.Name), "%q is not a valid name or is used twice", e.Name)
-				}
-				seen[e.Name] = true
-			}
-		}
-		for n, d := range List(x.Volumes) {
-			first, _, _ := strings.Cut(strings.TrimPrefix(d, "/"), "/")
-			if !path.IsAbs(d) || path.Clean(d) != d || d == "/" || strings.Contains(d, ":") || len(d) > 200 || slices.Contains([]string{"proc", "sys", "dev"}, first) {
-				v.add(p("volumes"), "%q cannot be a volume. Use a full path, such as /data", d)
-			}
-			if slices.Contains(List(x.Volumes)[:n], d) {
-				v.add(p("volumes"), "%q is listed twice", d)
-			}
-		}
 		if x.App != nil && (len(*x.App) > 63 || !appRE.MatchString(*x.App)) {
 			v.add(p("app"), "%q is not the name of an app", *x.App)
 		}
@@ -132,11 +134,34 @@ func (v *checker) containers() {
 				v.add(p("waitFor"), "%q is not an IPv4 address with a port, such as 192.168.50.11:5432", w)
 			}
 		}
-		if x.User != nil && (*x.User < 0 || *x.User > 65535) {
-			v.add(p("user"), "Use a number between 0 and 65535")
+	}
+}
+
+// program checks what a container and its companions have in common.
+func (v *checker) program(x api.ContainerCompanion, p func(f ...string) []string) {
+	if len(x.Image) > 255 || !imageRE.MatchString(x.Image) {
+		v.add(p("image"), "%q is not the name of an image, such as docker.io/library/nginx:1.29", x.Image)
+	}
+	seen := map[string]bool{}
+	for _, e := range List(x.Environment) {
+		if !settingRE.MatchString(e.Name) || seen[e.Name] {
+			v.add(p("environment", e.Name), "%q is not a valid name or is used twice", e.Name)
 		}
-		if x.MemoryMb != nil && (*x.MemoryMb < 16 || *x.MemoryMb > 1<<20) {
-			v.add(p("memoryMb"), "Use at least 16 MB")
+		seen[e.Name] = true
+	}
+	for n, d := range List(x.Volumes) {
+		first, _, _ := strings.Cut(strings.TrimPrefix(d, "/"), "/")
+		if !path.IsAbs(d) || path.Clean(d) != d || d == "/" || strings.Contains(d, ":") || len(d) > 200 || slices.Contains([]string{"proc", "sys", "dev"}, first) {
+			v.add(p("volumes"), "%q cannot be a volume. Use a full path, such as /data", d)
 		}
+		if slices.Contains(List(x.Volumes)[:n], d) {
+			v.add(p("volumes"), "%q is listed twice", d)
+		}
+	}
+	if x.User != nil && (*x.User < 0 || *x.User > 65535) {
+		v.add(p("user"), "Use a number between 0 and 65535")
+	}
+	if x.MemoryMb != nil && (*x.MemoryMb < 16 || *x.MemoryMb > 1<<20) {
+		v.add(p("memoryMb"), "Use at least 16 MB")
 	}
 }

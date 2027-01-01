@@ -36,8 +36,11 @@ def opens(url):
         return False
 
 
-def answers(place):
+def answers(place, pod):
     host, port = place.rsplit(":", 1)
+    if host == "127.0.0.1":
+        pid = docker("inspect", "-f", "{{.State.Pid}}", pod)
+        return subprocess.run(["nsenter", "-t", pid, "-n", "bash", "-c", f"exec 3<>/dev/tcp/{host}/{port}"], capture_output=True).returncode == 0
     try:
         socket.create_connection((host, int(port)), 2).close()
         return True
@@ -47,19 +50,26 @@ def answers(place):
 
 def run(app, number):
     values = {"secret": secrets.token_hex(16)}
-    for i, p in enumerate(app["parts"]):
+    for i, p in enumerate(p for p in app["parts"] if not p.get("companion")):
         values["address" + ("/" + p["name"] if p.get("name") else "")] = f"10.213.{number}.{10 + i}"
     for s in app.get("settings", []):
         values[s["name"]] = "http://" + values["address"] if s["name"] == "DOMAIN" else "test-" + secrets.token_hex(8)
     fill = lambda t: re.sub(r"\{([\w/]+)\}", lambda m: values[m[1]], str(t))
-    names = []
+    names, pod = [], ""
     # Parts first, because the main one can wait for them.
     for p in reversed(app["parts"]):
         part = p.get("name", "")
         name = app["name"] + ("-" + part if part else "")
         names.append(name)
-        cmd = ["run", "-d", "--name", name, "--network", "apps", "--ip", values["address" + ("/" + part if part else "")],
-               "--cap-drop", "NET_RAW", "--sysctl", "net.ipv4.ping_group_range=0 65535", "--memory", f"{p['memoryMb']}m", "--restart", "always"]
+        # The first one of a pod makes its network, and the others join it.
+        shared = p.get("companion") or not part
+        if shared and pod:
+            network = ["--network", "container:" + pod]
+        else:
+            network = ["--network", "apps", "--ip", values["address" if shared else "address/" + part], "--sysctl", "net.ipv4.ping_group_range=0 65535"]
+        if shared:
+            pod = pod or name
+        cmd = ["run", "-d", "--name", name, *network, "--cap-drop", "NET_RAW", "--memory", f"{p['memoryMb']}m", "--restart", "always"]
         for v in p.get("volumes", []):
             d = os.path.join(WORK, "volumes", name, v.strip("/").replace("/", "_"))
             os.makedirs(d)
@@ -70,7 +80,7 @@ def run(app, number):
         if "user" in p:
             cmd += ["--user", str(p["user"])]
         start = time.time()
-        while "waitFor" in p and not answers(fill(p["waitFor"])):
+        while "waitFor" in p and not answers(fill(p["waitFor"]), pod):
             if time.time() - start > SECONDS:
                 raise RuntimeError("nothing answers at " + fill(p["waitFor"]))
             time.sleep(1)

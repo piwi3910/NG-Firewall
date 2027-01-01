@@ -5,6 +5,7 @@ import (
 	"errors"
 	"os"
 	"path/filepath"
+	"regexp"
 	"strings"
 	"testing"
 
@@ -143,5 +144,54 @@ func TestFileOnAnotherFirewall(t *testing.T) {
 	}
 	if e := open(t, other, &fakeSystem{}); !strings.Contains(e.Notice(), "another firewall") {
 		t.Errorf("notice %q", e.Notice())
+	}
+}
+
+// In the worst case somebody edits the file, and a new name has to be typed once.
+func TestNewNameInTheFile(t *testing.T) {
+	dir := t.TempDir()
+	open(t, dir, &fakeSystem{})
+	change(t, dir, "zone inside {", "zone lan {")
+	e := open(t, dir, &fakeSystem{})
+	c := e.View()
+	if n := e.Notice(); n != "" || c.Zones[1].Name != "lan" || c.Policies[0].From != "lan" {
+		t.Errorf("zone %s, policy from %s. %s", c.Zones[1].Name, c.Policies[0].From, n)
+	}
+}
+
+// Files and versions from before entries had a uuid count as the same.
+func TestFromBeforeEntriesHadAUuid(t *testing.T) {
+	dir := t.TempDir()
+	e := open(t, dir, &fakeSystem{})
+	rename(t, e, "edge")
+	strip := regexp.MustCompile(`(?m)^ *uuid .*\n|"uuid": *"[^"]*",|,\s*"uuid": *"[^"]*"`)
+	for _, f := range []string{ConfigFile, "draft.json", "versions/000001.json"} {
+		p := filepath.Join(dir, f)
+		b := must(os.ReadFile(p))
+		if !strings.Contains(string(b), "uuid") {
+			t.Fatalf("%s has no uuid", f)
+		}
+		if err := os.WriteFile(p, strip.ReplaceAll(b, nil), 0o600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	e = open(t, dir, &fakeSystem{})
+	// Whoever edits the file next finds them there, and it is not written again without a reason.
+	p := filepath.Join(dir, ConfigFile)
+	b := must(os.ReadFile(p))
+	if !strings.Contains(string(b), "uuid "+*e.View().Zones[0].Uuid) {
+		t.Error("the file got no uuids")
+	}
+	b = append([]byte("# mine\n"), b...)
+	if err := os.WriteFile(p, b, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	e = open(t, dir, &fakeSystem{})
+	if got := must(os.ReadFile(p)); string(got) != string(b) {
+		t.Error("the file was written again")
+	}
+	d := e.Draft()
+	if h := must(e.History()); len(h) != 1 || len(d.Changes) != 1 || *d.Config.Zones[0].Uuid != *e.View().Zones[0].Uuid {
+		t.Errorf("%d versions, changes %+v", len(h), d.Changes)
 	}
 }

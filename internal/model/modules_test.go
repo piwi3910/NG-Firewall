@@ -42,6 +42,18 @@ func TestContainers(t *testing.T) {
 		"containers.unifi.volumes: \"/proc/x\" cannot be a volume":                   func(_ *model.Config, x *api.Container) { x.Volumes = &[]string{"/proc/x"} },
 		"containers.unifi.image: \"nginx --privileged\" is not the name of an image": func(_ *model.Config, x *api.Container) { x.Image = "nginx --privileged" },
 		"interfaces.ctr-x: \"ctr-x\" is reserved":                                    func(c *model.Config, _ *api.Container) { c.Interfaces[1].Name = "ctr-x" },
+		"containers.unifi.companions.unifi.name: A companion cannot be called unifi": func(_ *model.Config, x *api.Container) {
+			x.Companions = &[]api.ContainerCompanion{{Name: "unifi", Image: "mongo:8"}}
+		},
+		"containers.unifi.companions.wait.name: A companion cannot be called wait": func(_ *model.Config, x *api.Container) {
+			x.Companions = &[]api.ContainerCompanion{{Name: "wait", Image: "mongo:8"}}
+		},
+		"containers.unifi.companions.db.name: \"db\" is used twice": func(_ *model.Config, x *api.Container) {
+			x.Companions = &[]api.ContainerCompanion{{Name: "db", Image: "mongo:8"}, {Name: "db", Image: "mongo:8"}}
+		},
+		"containers.unifi.companions.db.volumes: \"/proc/x\" cannot be a volume": func(_ *model.Config, x *api.Container) {
+			x.Companions = &[]api.ContainerCompanion{{Name: "db", Image: "mongo:8", Volumes: &[]string{"/proc/x"}}}
+		},
 		"The DHCP server hands out 192.168.50.10": func(c *model.Config, _ *api.Container) {
 			c.Dhcp = append(c.Dhcp, api.DhcpServer{Interface: "apps", Start: "192.168.50.5", End: "192.168.50.20"})
 		},
