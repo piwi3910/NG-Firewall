@@ -31,10 +31,32 @@ func used(memory *int64, cpu *float64) string {
 	return fmt.Sprintf("%s\t%.1f%%", size(*memory), *cpu)
 }
 
+// pause is how long measured waits before it asks again.
+var pause = 700 * time.Millisecond
+
+// measured asks with get until everything that runs has its memory. The firewall
+// measures only while somebody looks, so the first answer can lack it.
+func measured[T any](ctx context.Context, get func() ([]T, error), lacks func(T) bool) ([]T, error) {
+	for n := 0; ; n++ {
+		s, err := get()
+		if err != nil || n == 5 || !slices.ContainsFunc(s, lacks) {
+			return s, err
+		}
+		select {
+		case <-ctx.Done():
+			return s, nil
+		case <-time.After(pause):
+		}
+	}
+}
+
 func (c *CLI) showModules(ctx context.Context) error {
-	var s []api.ModuleStatus
-	r, err := c.Client.GetModules(ctx)
-	if err := read(r, err, &s); err != nil {
+	s, err := measured(ctx, func() (s []api.ModuleStatus, err error) {
+		r, err := c.Client.GetModules(ctx)
+		err = read(r, err, &s)
+		return s, err
+	}, func(m api.ModuleStatus) bool { return m.State == api.ModuleStateRunning && m.MemoryBytes == nil })
+	if err != nil {
 		return err
 	}
 	c.table(func(w io.Writer) {
@@ -100,9 +122,12 @@ func (c *CLI) showServices(ctx context.Context, search string) error {
 }
 
 func (c *CLI) showContainers(ctx context.Context) error {
-	var s []api.ContainerStatus
-	r, err := c.Client.GetContainers(ctx)
-	if err := read(r, err, &s); err != nil {
+	s, err := measured(ctx, func() (s []api.ContainerStatus, err error) {
+		r, err := c.Client.GetContainers(ctx)
+		err = read(r, err, &s)
+		return s, err
+	}, func(m api.ContainerStatus) bool { return m.State == api.ModuleStateRunning && m.MemoryBytes == nil })
+	if err != nil {
 		return err
 	}
 	c.table(func(w io.Writer) {
