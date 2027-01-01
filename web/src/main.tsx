@@ -5,6 +5,7 @@ import { createRoot } from "react-dom/client";
 import { BrowserRouter, Link, Navigate, Route, Routes as Pages, useLocation, useNavigate } from "react-router";
 import { ApiError, type Capability, home, take, useHardware, useRights, useSession, useStatus } from "./api";
 import { Global, ScopeBanner } from "./central";
+import { News } from "./changelog";
 import { CommitBar } from "./commit";
 import { dashboardPage, fresh, useDesk } from "./desk";
 import { Find, type Place } from "./find";
@@ -325,6 +326,7 @@ function Shell({ user }: { user: string }) {
             <CommitBar />
           </div>
         )}
+        {look && <News />}
         {finding && <Find places={places} recent={trail.recent} onClose={() => setFinding(false)} />}
         {adding && (
           <NameDashboard

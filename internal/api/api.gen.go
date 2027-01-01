@@ -7683,6 +7683,19 @@ type Change struct {
 // ChangeKind With renamed, before and after are the names, and what follows from the new name is not listed
 type ChangeKind string
 
+// Changelog defines model for Changelog.
+type Changelog struct {
+	// Modules Our own programs that modules run, such as Nexora
+	Modules  []ModuleChanges `json:"modules"`
+	Releases []Release       `json:"releases"`
+
+	// Seen The newest version whose changes you have seen. Missing before the first time
+	Seen *string `json:"seen,omitempty"`
+
+	// Version The version that runs
+	Version string `json:"version"`
+}
+
 // CloudflaredSettings Settings of a Cloudflare Tunnel, which publishes services without an open port. Its program lives behind this interface, so policies from the zone decide what it reaches. It gets the address after the one of the interface
 type CloudflaredSettings struct {
 	// Token Token of the tunnel from the Cloudflare dashboard
@@ -11504,6 +11517,39 @@ type MobileStatus struct {
 	Technology *string `json:"technology,omitempty"`
 }
 
+// ModuleChange defines model for ModuleChange.
+type ModuleChange struct {
+	// New An update brought it since you last looked
+	New  bool      `json:"new"`
+	Text string    `json:"text"`
+	Time time.Time `json:"time"`
+
+	// Url The pull request on GitHub
+	Url string `json:"url"`
+}
+
+// ModuleChanges defines model for ModuleChanges.
+type ModuleChanges struct {
+	// Changes Newest first
+	Changes []ModuleChange `json:"changes"`
+
+	// Name The module, such as dns-filter
+	Name string `json:"name"`
+
+	// Seen You know this version
+	Seen bool `json:"seen"`
+
+	// Time When this version was made
+	Time  time.Time `json:"time"`
+	Title string    `json:"title"`
+
+	// Url Its history on GitHub
+	Url string `json:"url"`
+
+	// Version The commit of the program
+	Version string `json:"version"`
+}
+
 // ModuleState defines model for ModuleState.
 type ModuleState string
 
@@ -12858,6 +12904,32 @@ type RecoveryCodes struct {
 type Reference struct {
 	// Path Property names and entry names, such as policies, guests, sources
 	Path []string `json:"path"`
+}
+
+// Release defines model for Release.
+type Release struct {
+	Changes []ReleaseChange `json:"changes"`
+
+	// Date Such as 2027-01-31
+	Date string `json:"date"`
+
+	// New An update brought it since you last looked
+	New bool `json:"new"`
+
+	// Text The most important in a few sentences. It can be empty
+	Text string `json:"text"`
+
+	// Url Its page on GitHub
+	Url     string `json:"url"`
+	Version string `json:"version"`
+}
+
+// ReleaseChange defines model for ReleaseChange.
+type ReleaseChange struct {
+	Text string `json:"text"`
+
+	// Url The pull request on GitHub
+	Url *string `json:"url,omitempty"`
 }
 
 // RenameRequest defines model for RenameRequest.
@@ -16958,6 +17030,20 @@ type ClientInterface interface {
 	// Corresponds with POST /certificates/{name}/revoke (the `RevokeCertificate` operationId).
 	RevokeCertificate(ctx context.Context, name string, reqEditors ...RequestEditorFn) (*http.Response, error)
 
+	// GetChangelog What is new in each version
+	//
+	// Up to the version that runs, and the same for our own programs in modules. It comes with the version, so this works without internet.
+	//
+	// Corresponds with GET /changelog (the `GetChangelog` operationId).
+	GetChangelog(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// SetChangelogSeen Remember that you know what is new
+	//
+	// The web interface then does not show it to you again until the next update. Each person has their own.
+	//
+	// Corresponds with PUT /changelog/seen (the `SetChangelogSeen` operationId).
+	SetChangelogSeen(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error)
+
 	// CreateClusterWithBody Make this firewall the first member of a cluster
 	//
 	// Works at once, without a commit. The firewall keeps its configuration.
@@ -19149,6 +19235,40 @@ func (c *Client) GetSigningRequest(ctx context.Context, name string, reqEditors 
 // Corresponds with POST /certificates/{name}/revoke (the `RevokeCertificate` operationId).
 func (c *Client) RevokeCertificate(ctx context.Context, name string, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	req, err := NewRevokeCertificateRequest(c.Server, name)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// GetChangelog What is new in each version
+//
+// Up to the version that runs, and the same for our own programs in modules. It comes with the version, so this works without internet.
+//
+// Corresponds with GET /changelog (the `GetChangelog` operationId).
+func (c *Client) GetChangelog(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewGetChangelogRequest(c.Server)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// SetChangelogSeen Remember that you know what is new
+//
+// The web interface then does not show it to you again until the next update. Each person has their own.
+//
+// Corresponds with PUT /changelog/seen (the `SetChangelogSeen` operationId).
+func (c *Client) SetChangelogSeen(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewSetChangelogSeenRequest(c.Server)
 	if err != nil {
 		return nil, err
 	}
@@ -24086,6 +24206,60 @@ func NewRevokeCertificateRequest(server string, name string) (*http.Request, err
 	}
 
 	req, err := http.NewRequest(http.MethodPost, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewGetChangelogRequest constructs an http.Request for the GetChangelog method
+func NewGetChangelogRequest(server string) (*http.Request, error) {
+	var err error
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/changelog"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewSetChangelogSeenRequest constructs an http.Request for the SetChangelogSeen method
+func NewSetChangelogSeenRequest(server string) (*http.Request, error) {
+	var err error
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/changelog/seen"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPut, queryURL.String(), nil)
 	if err != nil {
 		return nil, err
 	}
@@ -31483,6 +31657,24 @@ type ClientWithResponsesInterface interface {
 	// Corresponds with POST /certificates/{name}/revoke (the `RevokeCertificate` operationId).
 	RevokeCertificateWithResponse(ctx context.Context, name string, reqEditors ...RequestEditorFn) (*RevokeCertificateResponse, error)
 
+	// GetChangelogWithResponse What is new in each version
+	//
+	// Up to the version that runs, and the same for our own programs in modules. It comes with the version, so this works without internet.
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with GET /changelog (the `GetChangelog` operationId).
+	GetChangelogWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*GetChangelogResponse, error)
+
+	// SetChangelogSeenWithResponse Remember that you know what is new
+	//
+	// The web interface then does not show it to you again until the next update. Each person has their own.
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with PUT /changelog/seen (the `SetChangelogSeen` operationId).
+	SetChangelogSeenWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*SetChangelogSeenResponse, error)
+
 	// CreateClusterWithBodyWithResponse Make this firewall the first member of a cluster
 	//
 	// Works at once, without a commit. The firewall keeps its configuration.
@@ -34516,6 +34708,95 @@ func (r RevokeCertificateResponse) StatusCode() int {
 
 // ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
 func (r RevokeCertificateResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type GetChangelogResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *Changelog
+	// JSONDefault the response for an HTTP default `application/json` response
+	JSONDefault *Error
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r GetChangelogResponse) GetJSON200() *Changelog {
+	return r.JSON200
+}
+
+// GetJSONDefault returns the response for an HTTP default `application/json` response
+func (r GetChangelogResponse) GetJSONDefault() *Error {
+	return r.JSONDefault
+}
+
+// GetBody returns the raw response body bytes
+func (r GetChangelogResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r GetChangelogResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r GetChangelogResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r GetChangelogResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type SetChangelogSeenResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSONDefault the response for an HTTP default `application/json` response
+	JSONDefault *Error
+}
+
+// GetJSONDefault returns the response for an HTTP default `application/json` response
+func (r SetChangelogSeenResponse) GetJSONDefault() *Error {
+	return r.JSONDefault
+}
+
+// GetBody returns the raw response body bytes
+func (r SetChangelogSeenResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r SetChangelogSeenResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r SetChangelogSeenResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r SetChangelogSeenResponse) ContentType() string {
 	if r.HTTPResponse != nil {
 		return r.HTTPResponse.Header.Get("Content-Type")
 	}
@@ -43781,6 +44062,36 @@ func (c *ClientWithResponses) RevokeCertificateWithResponse(ctx context.Context,
 	return ParseRevokeCertificateResponse(rsp)
 }
 
+// GetChangelogWithResponse What is new in each version
+//
+// Up to the version that runs, and the same for our own programs in modules. It comes with the version, so this works without internet.
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with GET /changelog (the `GetChangelog` operationId).
+func (c *ClientWithResponses) GetChangelogWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*GetChangelogResponse, error) {
+	rsp, err := c.GetChangelog(ctx, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseGetChangelogResponse(rsp)
+}
+
+// SetChangelogSeenWithResponse Remember that you know what is new
+//
+// The web interface then does not show it to you again until the next update. Each person has their own.
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with PUT /changelog/seen (the `SetChangelogSeen` operationId).
+func (c *ClientWithResponses) SetChangelogSeenWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*SetChangelogSeenResponse, error) {
+	rsp, err := c.SetChangelogSeen(ctx, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseSetChangelogSeenResponse(rsp)
+}
+
 // CreateClusterWithBodyWithResponse Make this firewall the first member of a cluster
 //
 // Works at once, without a commit. The firewall keeps its configuration.
@@ -47937,6 +48248,68 @@ func ParseRevokeCertificateResponse(rsp *http.Response) (*RevokeCertificateRespo
 			return nil, err
 		}
 		response.JSON202 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSONDefault = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseGetChangelogResponse parses an HTTP response from a GetChangelogWithResponse call
+func ParseGetChangelogResponse(rsp *http.Response) (*GetChangelogResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &GetChangelogResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest Changelog
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSONDefault = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseSetChangelogSeenResponse parses an HTTP response from a SetChangelogSeenWithResponse call
+func ParseSetChangelogSeenResponse(rsp *http.Response) (*SetChangelogSeenResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &SetChangelogSeenResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case rsp.StatusCode == 204:
+		break // No content-type
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
 		var dest Error
@@ -54145,6 +54518,12 @@ type ServerInterface interface {
 	// RevokeCertificate Tell the ACME authority that a certificate must not be trusted any more
 	// (POST /certificates/{name}/revoke)
 	RevokeCertificate(w http.ResponseWriter, r *http.Request, name string)
+	// GetChangelog What is new in each version
+	// (GET /changelog)
+	GetChangelog(w http.ResponseWriter, r *http.Request)
+	// SetChangelogSeen Remember that you know what is new
+	// (PUT /changelog/seen)
+	SetChangelogSeen(w http.ResponseWriter, r *http.Request)
 	// CreateCluster Make this firewall the first member of a cluster
 	// (POST /cluster)
 	CreateCluster(w http.ResponseWriter, r *http.Request)
@@ -55216,6 +55595,34 @@ func (siw *ServerInterfaceWrapper) RevokeCertificate(w http.ResponseWriter, r *h
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.RevokeCertificate(w, r, name)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// GetChangelog operation middleware
+func (siw *ServerInterfaceWrapper) GetChangelog(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetChangelog(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// SetChangelogSeen operation middleware
+func (siw *ServerInterfaceWrapper) SetChangelogSeen(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.SetChangelogSeen(w, r)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -59451,6 +59858,8 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 	m.HandleFunc(http.MethodDelete+" "+options.BaseURL+"/users/{name}/tokens/{token}", wrapper.DeleteToken)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/desk", wrapper.GetDesk)
 	m.HandleFunc(http.MethodPut+" "+options.BaseURL+"/desk", wrapper.SetDesk)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/changelog", wrapper.GetChangelog)
+	m.HandleFunc(http.MethodPut+" "+options.BaseURL+"/changelog/seen", wrapper.SetChangelogSeen)
 	m.HandleFunc(http.MethodDelete+" "+options.BaseURL+"/two-factor", wrapper.DisableTwoFactor)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/two-factor", wrapper.BeginTwoFactor)
 	m.HandleFunc(http.MethodPut+" "+options.BaseURL+"/two-factor", wrapper.EnableTwoFactor)
@@ -60578,6 +60987,76 @@ type RevokeCertificatedefaultJSONResponse struct {
 }
 
 func (response RevokeCertificatedefaultJSONResponse) VisitRevokeCertificateResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetChangelogRequestObject struct {
+}
+
+type GetChangelogResponseObject interface {
+	VisitGetChangelogResponse(w http.ResponseWriter) error
+}
+
+type GetChangelog200JSONResponse Changelog
+
+func (response GetChangelog200JSONResponse) VisitGetChangelogResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetChangelogdefaultJSONResponse struct {
+	Body       Error
+	StatusCode int
+}
+
+func (response GetChangelogdefaultJSONResponse) VisitGetChangelogResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type SetChangelogSeenRequestObject struct {
+}
+
+type SetChangelogSeenResponseObject interface {
+	VisitSetChangelogSeenResponse(w http.ResponseWriter) error
+}
+
+type SetChangelogSeen204Response struct {
+}
+
+func (response SetChangelogSeen204Response) VisitSetChangelogSeenResponse(w http.ResponseWriter) error {
+	w.WriteHeader(204)
+	return nil
+}
+
+type SetChangelogSeendefaultJSONResponse struct {
+	Body       Error
+	StatusCode int
+}
+
+func (response SetChangelogSeendefaultJSONResponse) VisitSetChangelogSeenResponse(w http.ResponseWriter) error {
 
 	var buf bytes.Buffer
 	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
@@ -67894,6 +68373,12 @@ type StrictServerInterface interface {
 	// RevokeCertificate Tell the ACME authority that a certificate must not be trusted any more
 	// (POST /certificates/{name}/revoke)
 	RevokeCertificate(ctx context.Context, request RevokeCertificateRequestObject) (RevokeCertificateResponseObject, error)
+	// GetChangelog What is new in each version
+	// (GET /changelog)
+	GetChangelog(ctx context.Context, request GetChangelogRequestObject) (GetChangelogResponseObject, error)
+	// SetChangelogSeen Remember that you know what is new
+	// (PUT /changelog/seen)
+	SetChangelogSeen(ctx context.Context, request SetChangelogSeenRequestObject) (SetChangelogSeenResponseObject, error)
 	// CreateCluster Make this firewall the first member of a cluster
 	// (POST /cluster)
 	CreateCluster(ctx context.Context, request CreateClusterRequestObject) (CreateClusterResponseObject, error)
@@ -69097,6 +69582,54 @@ func (sh *strictHandler) RevokeCertificate(w http.ResponseWriter, r *http.Reques
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(RevokeCertificateResponseObject); ok {
 		if err := validResponse.VisitRevokeCertificateResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// GetChangelog operation middleware
+func (sh *strictHandler) GetChangelog(w http.ResponseWriter, r *http.Request) {
+	var request GetChangelogRequestObject
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.GetChangelog(ctx, request.(GetChangelogRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "GetChangelog")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(GetChangelogResponseObject); ok {
+		if err := validResponse.VisitGetChangelogResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// SetChangelogSeen operation middleware
+func (sh *strictHandler) SetChangelogSeen(w http.ResponseWriter, r *http.Request) {
+	var request SetChangelogSeenRequestObject
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.SetChangelogSeen(ctx, request.(SetChangelogSeenRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "SetChangelogSeen")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(SetChangelogSeenResponseObject); ok {
+		if err := validResponse.VisitSetChangelogSeenResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {

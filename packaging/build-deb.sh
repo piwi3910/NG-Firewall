@@ -52,6 +52,7 @@ install -Dm644 packaging/files/strongswan-mlkem.conf "$root/etc/strongswan.d/cha
 install -Dm644 packaging/mlkem/mlkem.c "$root/usr/share/doc/ngfw/mlkem.c" # its license and source
 install -d "$root/usr/share/ngfw" "$root/etc/ngfw" "$root/etc/ppp/peers"
 cp -r web/dist "$root/usr/share/ngfw/web"
+install -Dm644 CHANGELOG.md "$root/usr/share/ngfw/CHANGELOG.md" # shown after an update
 install -Dm644 -t "$root/usr/lib/systemd/system" packaging/units/*
 install -Dm644 packaging/files/chrony-dropin.conf "$root/usr/lib/systemd/system/chrony.service.d/ngfw.conf"
 install -Dm644 packaging/files/chrony.env "$root/usr/lib/ngfw/chrony.env"

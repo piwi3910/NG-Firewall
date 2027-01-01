@@ -254,6 +254,46 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/changelog": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * What is new in each version
+         * @description Up to the version that runs, and the same for our own programs in modules. It comes with the version, so this works without internet.
+         */
+        get: operations["getChangelog"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/changelog/seen": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Remember that you know what is new
+         * @description The web interface then does not show it to you again until the next update. Each person has their own.
+         */
+        put: operations["setChangelogSeen"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/two-factor": {
         parameters: {
             query?: never;
@@ -3716,6 +3756,59 @@ export interface components {
             dashboards?: components["schemas"]["Dashboard"][];
             /** @description Pages, such as /policies */
             favourites?: string[];
+        };
+        Changelog: {
+            /** @description The version that runs */
+            version: string;
+            /** @description The newest version whose changes you have seen. Missing before the first time */
+            seen?: string;
+            releases: components["schemas"]["Release"][];
+            /** @description Our own programs that modules run, such as Nexora */
+            modules: components["schemas"]["ModuleChanges"][];
+        };
+        ModuleChanges: {
+            /** @description The module, such as dns-filter */
+            name: string;
+            title: string;
+            /** @description The commit of the program */
+            version: string;
+            /** @description Its history on GitHub */
+            url: string;
+            /**
+             * Format: date-time
+             * @description When this version was made
+             */
+            time: string;
+            /** @description You know this version */
+            seen: boolean;
+            /** @description Newest first */
+            changes: components["schemas"]["ModuleChange"][];
+        };
+        ModuleChange: {
+            text: string;
+            /** @description The pull request on GitHub */
+            url: string;
+            /** Format: date-time */
+            time: string;
+            /** @description An update brought it since you last looked */
+            new: boolean;
+        };
+        Release: {
+            version: string;
+            /** @description Its page on GitHub */
+            url: string;
+            /** @description Such as 2027-01-31 */
+            date: string;
+            /** @description The most important in a few sentences. It can be empty */
+            text: string;
+            /** @description An update brought it since you last looked */
+            new: boolean;
+            changes: components["schemas"]["ReleaseChange"][];
+        };
+        ReleaseChange: {
+            text: string;
+            /** @description The pull request on GitHub */
+            url?: string;
         };
         Dashboard: {
             /** @description Part of its address */
@@ -11827,6 +11920,46 @@ export interface operations {
         };
         responses: {
             /** @description Saved */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    getChangelog: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The versions, newest first */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Changelog"];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    setChangelogSeen: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Remembered */
             204: {
                 headers: {
                     [name: string]: unknown;

@@ -317,6 +317,9 @@ feature. A new page goes into `nav` in `mkdocs.yml`, and a new feature into the 
 
 `main` publishes the website, https://piwi3910.github.io/NG-Firewall/.
 
+`CHANGELOG.md` is shown on the firewall after an update. Do not edit it in the pull request of a feature: the title
+of the pull request goes into it when a release is made. So write a title that a user understands.
+
 ## Pull requests
 
 GitHub runs the quick checks on each pull request, which take a few minutes. So run the traffic tests

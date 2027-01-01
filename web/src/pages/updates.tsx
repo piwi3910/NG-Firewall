@@ -1,8 +1,9 @@
 import { useQuery } from "@tanstack/react-query";
-import { RefreshCw, Upload } from "lucide-react";
+import { Megaphone, RefreshCw, Upload } from "lucide-react";
 import { type ReactNode, useRef, useState } from "react";
 import { ApiError, base, client, take, useAction, useDraft, useRights } from "../api";
 import type { components } from "../schema";
+import { ChangelogDialog } from "../changelog";
 import { choices, type Item } from "../form";
 import { timeRanges } from "../policy";
 import { scope } from "../scope";
@@ -156,6 +157,7 @@ export function Updates() {
   const container = useAction((name: string) => take(client.POST("/containers/{name}/update", { params: { path: { name } } })));
   const rest = useAction(() => take(client.POST("/updates/install", { body: { source: "uploaded", complete: true } })));
   const start = useAction((system: string) => take(client.POST("/updates/start", { body: { system } })));
+  const [reading, setReading] = useState(false);
   const [percent, setPercent] = useState(0);
   const upload = useAction((f: Blob) => send(f, setPercent));
   const [chosen, setChosen] = useState<System | null>(null);
@@ -202,6 +204,9 @@ export function Updates() {
   return (
     <>
       <PageHead title="Updates" about="The firewall, its base OS, its modules and your containers each have updates of their own. If the firewall does not work with an update, what was there before returns by itself.">
+        <Button onClick={() => setReading(true)}>
+          <Megaphone size={16} /> What is new
+        </Button>
         <Button disabled={!s?.supported || !operate || check.isPending || s.checking} onClick={() => check.mutate()}>
           <RefreshCw size={16} /> {check.isPending || s?.checking ? "Looking…" : "Look for updates"}
         </Button>
@@ -342,6 +347,7 @@ export function Updates() {
         )}
         {settings}
       </div>
+      {reading && <ChangelogDialog onClose={() => setReading(false)} />}
       {chosen && (
         <Dialog title={`Switch to partition ${chosen.name.toUpperCase()} with version ${chosen.version}?`} onClose={() => setChosen(null)}>
           <div className="space-y-4 text-sm">

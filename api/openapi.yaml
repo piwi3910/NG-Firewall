@@ -265,6 +265,28 @@ paths:
       responses:
         '204': { description: Saved }
         default: { $ref: '#/components/responses/Error' }
+  /changelog:
+    get:
+      operationId: getChangelog
+      tags: [updates]
+      summary: What is new in each version
+      description: Up to the version that runs, and the same for our own programs in modules. It comes with the version, so this works without internet.
+      responses:
+        '200':
+          description: The versions, newest first
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Changelog' }
+        default: { $ref: '#/components/responses/Error' }
+  /changelog/seen:
+    put:
+      operationId: setChangelogSeen
+      tags: [updates]
+      summary: Remember that you know what is new
+      description: The web interface then does not show it to you again until the next update. Each person has their own.
+      responses:
+        '204': { description: Remembered }
+        default: { $ref: '#/components/responses/Error' }
   /two-factor:
     post:
       operationId: beginTwoFactor
@@ -3348,6 +3370,59 @@ components:
           type: array
           description: Pages, such as /policies
           items: { type: string }
+    Changelog:
+      type: object
+      required: [version, releases, modules]
+      properties:
+        version: { type: string, description: The version that runs }
+        seen: { type: string, description: 'The newest version whose changes you have seen. Missing before the first time' }
+        releases:
+          type: array
+          items: { $ref: '#/components/schemas/Release' }
+        modules:
+          type: array
+          description: Our own programs that modules run, such as Nexora
+          items: { $ref: '#/components/schemas/ModuleChanges' }
+    ModuleChanges:
+      type: object
+      required: [name, title, version, url, time, seen, changes]
+      properties:
+        name: { type: string, description: 'The module, such as dns-filter' }
+        title: { type: string }
+        version: { type: string, description: The commit of the program }
+        url: { type: string, description: Its history on GitHub }
+        time: { type: string, format: date-time, description: When this version was made }
+        seen: { type: boolean, description: You know this version }
+        changes:
+          type: array
+          description: Newest first
+          items: { $ref: '#/components/schemas/ModuleChange' }
+    ModuleChange:
+      type: object
+      required: [text, url, time, new]
+      properties:
+        text: { type: string }
+        url: { type: string, description: The pull request on GitHub }
+        time: { type: string, format: date-time }
+        new: { type: boolean, description: An update brought it since you last looked }
+    Release:
+      type: object
+      required: [version, url, date, text, changes, new]
+      properties:
+        version: { type: string }
+        url: { type: string, description: Its page on GitHub }
+        date: { type: string, description: 'Such as 2027-01-31' }
+        text: { type: string, description: The most important in a few sentences. It can be empty }
+        new: { type: boolean, description: An update brought it since you last looked }
+        changes:
+          type: array
+          items: { $ref: '#/components/schemas/ReleaseChange' }
+    ReleaseChange:
+      type: object
+      required: [text]
+      properties:
+        text: { type: string }
+        url: { type: string, description: The pull request on GitHub }
     Dashboard:
       type: object
       required: [id, name, cards]

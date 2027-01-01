@@ -77,7 +77,8 @@ func openPath(p string) bool {
 // everything else needs Operate. Zero is for everyone who signed in.
 var needs = map[string]model.Rights{
 	"GetSession": 0, "DeleteSession": 0, "ChangePassword": 0, "GetDesk": 0, "SetDesk": 0,
-	"GetUsers": 0, "CreateToken": 0, "DeleteToken": 0,
+	"SetChangelogSeen": model.Read,
+	"GetUsers":         0, "CreateToken": 0, "DeleteToken": 0,
 	"BeginTwoFactor": 0, "EnableTwoFactor": 0, "DisableTwoFactor": 0,
 	"SetUserPassword": model.Manage, "ResetTwoFactor": model.Manage, "GetAudit": model.Manage,
 	"GetAssistant": model.Manage, "GetAssistantModels": model.Manage, "AskAssistant": model.Manage, "CheckWithAssistant": model.Manage, "GetConversation": model.Manage,
@@ -169,7 +170,7 @@ func (s *Server) guard(f api.StrictHandlerFunc, op string) api.StrictHandlerFunc
 		if err == nil {
 			out, err = f(ctx, w, r, request)
 		}
-		if (r.Method != http.MethodGet || op == "FinishSignIn" || op == "CapturePackets" || op == "GetSshRecording" || op == "OpenTerminal" || op == "OpenVirtualMachineScreen") && op != "TestPolicy" && op != "FindFreeAddress" && op != "SetDesk" && c.Name != "" {
+		if (r.Method != http.MethodGet || op == "FinishSignIn" || op == "CapturePackets" || op == "GetSshRecording" || op == "OpenTerminal" || op == "OpenVirtualMachineScreen") && op != "TestPolicy" && op != "FindFreeAddress" && op != "SetDesk" && op != "SetChangelogSeen" && c.Name != "" {
 			action := schema.Summary(op)
 			if op == "FinishSignIn" || op == "FinishSamlSignIn" {
 				action = "Sign in" // as in refusal
