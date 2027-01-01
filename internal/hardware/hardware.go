@@ -44,6 +44,7 @@ type Monitor struct {
 	units   bool   // ask the drives, load drivers for sensors, and judge what the machine can do
 	publish func(kind, name, text string)
 	module  func(port string) (*module, error)
+	socket  func(port string) (socket, error)
 	largest func() (map[string]int, error)
 	drop    func() (map[int]bool, error)
 
@@ -67,7 +68,7 @@ type fixed struct {
 
 // New makes a monitor. Without units it starts nothing on the system.
 func New(units bool) *Monitor {
-	return &Monitor{units: units, publish: events.Publish, module: readModule, largest: largest, drop: droppers, turned: map[string]bool{}, modules: map[string]*module{}, watch: watcher{}}
+	return &Monitor{units: units, publish: events.Publish, module: readModule, socket: readSocket, largest: largest, drop: droppers, turned: map[string]bool{}, modules: map[string]*module{}, watch: watcher{}}
 }
 
 // Run looks at the machine until ctx ends.
