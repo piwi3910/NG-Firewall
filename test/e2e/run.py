@@ -1643,7 +1643,8 @@ def drop_tunnel(c, name):
 
 
 def t_assistant():
-    "a fix from the assistant changes traffic only after somebody applies it"
+    "a fix from the assistant survives a restart and changes traffic only after somebody applies it"
+    global fwd
     topics = ["policies", "routes", "neighbors", "connections", "modules", "containers", "ips", "antivirus", "decryption", "telemetry", "central", "events", "dynamic-dns"]
     turns = [
         [("show_configuration", {"path": "policy"}), ("read_logs", {"source": "system", "contains": "ngfwd"}), ("read_logs", {"source": "traffic", "contains": "guest-web"}),
@@ -1694,6 +1695,14 @@ def t_assistant():
         assert len(failed) == 1 and "user" in str(failed), failed  # only the hostile proposal
         assert "/zones" in asked[0] and "guest-web" in asked[1] and "key-of-the-service" not in "".join(asked)
         assert api("GET", "/status")["version"]["version"] == version and not reaches("guest", "203.0.113.1", 8080)
+        # An update restarts the service, and the open fix is still there.
+        fwd.terminate(); fwd.wait()
+        fwd = start(fast)
+        wait(ready, "ngfwd", 60)
+        kept = api("GET", f"/assistant/conversations/{id}")
+        assert [e["text"] for e in kept["entries"]] == [e["text"] for e in talk["entries"]] and kept["info"]["proposals"] == 1, kept
+        file = f"{tmp}/state/assistant/{id}.json"
+        assert os.stat(file).st_mode & 0o777 == 0o600 and "key-of-the-service" not in open(file).read()
         api("POST", f"/assistant/conversations/{id}/proposals/1/apply", {"confirmMinutes": 1})
         assert reaches("guest", "203.0.113.1", 8080)
         api("DELETE", "/config/confirm")
@@ -1703,6 +1712,7 @@ def t_assistant():
         web.server_close()
         os.close(here); os.close(there)
         commit(lambda c: c.pop("assistant", None))
+    assert not os.listdir(f"{tmp}/state/assistant"), "conversations stay while it is off"
 
 
 def t_wireguard():

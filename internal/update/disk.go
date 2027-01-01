@@ -333,8 +333,9 @@ func freeSpace(dir string) (int64, error) {
 	return int64(s.Bavail) * s.Bsize, nil
 }
 
-// kept is what stays in configDir when the configuration is replaced.
-var kept = map[string]bool{"boot": true, "lost+found": true}
+// kept is what stays in configDir when the configuration is replaced. The
+// conversations with the assistant are in no copy, so that deleting one is enough.
+var kept = map[string]bool{"boot": true, "lost+found": true, "assistant": true}
 
 // saveConfig keeps a copy of the configuration for a system, as it was when that
 // system stopped using it.
