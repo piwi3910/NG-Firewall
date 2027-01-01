@@ -19,6 +19,8 @@ renews.
     Each service has a menu **Certificate** in its own settings, which can also add a new one. Under
     **Policies and objects › Certificates**, the column **Used in** leads there.
 
+    ![The certificate of the web interface](images/gui/certificates/system~firewall.png)
+
 === "Command line"
 
     ```
@@ -162,6 +164,8 @@ settings**, or as `chain` and `key`. Devices that trust the company then need no
     **Add certificate**, then **Upload one that you have**. Choose the file with the certificate and the file
     with its key, or one `.pfx` or `.p12` file with its password.
 
+    ![Uploading a certificate](images/gui/certificates/_upload.png)
+
 === "Command line"
 
     Files with several lines are easier in the web interface. In the
@@ -185,6 +189,8 @@ certificate from that.
     1. **Add certificate**, then **Ask the authority of your company**.
     2. Click **Download the signing request** in the list, and send them the file.
     3. Edit the certificate, and choose the file that they send back as **Answer of your company**.
+
+    ![Asking the authority of your company](images/gui/certificates/_request.png)
 
 === "Command line"
 

@@ -14,11 +14,18 @@ import (
 	"github.com/piwi3910/NG-Firewall/internal/model"
 	"github.com/piwi3910/NG-Firewall/internal/review"
 	"github.com/piwi3910/NG-Firewall/internal/telemetry"
+	"github.com/piwi3910/NG-Firewall/internal/traffic"
 )
 
 // UseTelemetry sends the audit record to t, and shows what t does.
 func (s *Server) UseTelemetry(t *telemetry.Manager) {
-	s.telemetry, s.audit.OnAdd = t, t.Audit
+	s.telemetry = t
+	s.audit.OnAdd = func(e api.AuditEntry) {
+		t.Audit(e)
+		if s.Traffic != nil && s.Traffic.Services != nil {
+			s.Traffic.Services.Add(traffic.Did(e))
+		}
+	}
 }
 
 func (s *Server) GetMetrics(ctx context.Context, _ api.GetMetricsRequestObject) (api.GetMetricsResponseObject, error) {

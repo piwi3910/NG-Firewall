@@ -28,6 +28,10 @@ const (
 
 // Monitor knows the state of the tunnels.
 type Monitor struct {
+	// Tell hears when a WireGuard peer comes or goes.
+	Tell func(name, text string)
+	here map[string]bool // whether a peer is connected, only used by Users
+
 	// Vici is the control socket of strongSwan.
 	Vici string
 	// Tailscale is the control socket of tailscaled.
@@ -143,6 +147,9 @@ func (m *Monitor) Users(ctx context.Context, c model.Config) []identity.Entry {
 	}
 	for _, t := range m.Status(ctx, c) {
 		for _, p := range t.Peers {
+			if t.Type == string(api.InterfaceTypeWireguard) && t.Error == nil {
+				m.follow(t.Interface, p)
+			}
 			if model.Str(p.User) == "" {
 				continue
 			}
@@ -154,6 +161,27 @@ func (m *Monitor) Users(ctx context.Context, c model.Config) []identity.Entry {
 		}
 	}
 	return out
+}
+
+// follow tells when a WireGuard peer comes or goes, because the kernel does not.
+func (m *Monitor) follow(tunnel string, p api.VpnPeerStatus) {
+	k := tunnel + " " + p.Name
+	before, known := m.here[k]
+	if m.here == nil {
+		m.here = map[string]bool{}
+	}
+	m.here[k] = p.Connected
+	if m.Tell == nil || before == p.Connected || !known && !p.Connected {
+		return
+	}
+	text := p.Name + " is no longer connected to " + tunnel
+	if p.Connected {
+		text = p.Name + " is connected to " + tunnel
+		if p.Endpoint != nil {
+			text += " from " + *p.Endpoint
+		}
+	}
+	m.Tell(p.Name, text)
 }
 
 // single reads an address, or a network that has only one.

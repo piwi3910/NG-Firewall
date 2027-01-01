@@ -281,6 +281,17 @@ const special = {
     await page.waitForTimeout(150);
     await page.screenshot({ path: file });
   },
+  /** What the services say, with the menu to choose one. */
+  async _services(file) {
+    await open("log?kind=service");
+    await page.setViewportSize({ width: 1440, height: 620 });
+    await page.getByText("ann-phone is connected").waitFor();
+    await page.getByText("All services", { exact: true }).first().click();
+    await page.getByRole("combobox", { name: "Search" }).fill("network");
+    await page.getByText("1,840").waitFor();
+    await page.waitForTimeout(150);
+    await page.screenshot({ path: file });
+  },
   /** Two groups of filters in the log, and the values of one. */
   async _filters(file) {
     await open("log?search=user%3Aben+app%3Ayoutube+or+action%3Adeny%2Creject");
@@ -334,6 +345,16 @@ const special = {
     await dialog().getByRole("button", { name: /^Change \d/ }).waitFor();
     await shoot(dialog(), file);
   },
+  /** The first picture of the website and of README.md. */
+  async _front(file) {
+    await open("policies");
+    await page.setViewportSize({ width: 1440, height: 860 });
+    await page.waitForTimeout(150);
+    await page.screenshot({ path: file });
+  },
+  /** Two other ways to add a certificate. */
+  _upload: (file) => certificate("Upload one that you have", file),
+  _request: (file) => certificate("Ask the authority of your company", file),
   /** The dialog that shows what an earlier version changes. */
   async "_go-back"(file) {
     await open("history");
@@ -351,6 +372,13 @@ const special = {
     calm = true;
   },
 };
+
+async function certificate(way, file) {
+  await open("certificates");
+  await page.getByRole("button", { name: "Add certificate", exact: true }).click();
+  await dialog().getByText(way, { exact: true }).click();
+  await shoot(dialog(), file);
+}
 
 for (const part of ["processor", "sensors", "drives", "ports", "capabilities"])
   special[`_${part}`] = async (file) => {
@@ -462,7 +490,12 @@ try {
   }
 } finally {
   await browser?.close();
-  ngfwd.kill();
+  // It still writes while it stops, and then its directory can't be removed.
+  if (ngfwd.exitCode === null) {
+    const over = new Promise((done) => ngfwd.on("exit", done));
+    ngfwd.kill();
+    await over;
+  }
 }
 console.log(`${doc}: ${taken} pictures`);
 if (failed.length) {

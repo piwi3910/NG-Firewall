@@ -1,0 +1,114 @@
+package traffic
+
+import (
+	"strings"
+
+	"github.com/piwi3910/NG-Firewall/internal/api"
+	"github.com/piwi3910/NG-Firewall/internal/model"
+)
+
+// keepServices is how many entries of services are kept. A busy service cannot
+// write more than internal/servicelog lets it.
+const keepServices = 10_000
+
+// ofKind tells the part of the firewall that an entry about traffic is from.
+var ofKind = map[api.EventKind]api.LogPart{
+	api.EventKindIps: api.LogPartIps, api.EventKindThreat: api.LogPartThreats,
+	api.EventKindWeb: api.LogPartWebFirewall, api.EventKindMalware: api.LogPartMalware,
+}
+
+// ofEvent tells the part for the first word of a system event, or for all of it.
+var ofEvent = map[string]api.LogPart{
+	"link": api.LogPartInterfaces, "line": api.LogPartInternet, "mobile": api.LogPartInternet, "sdwan": api.LogPartSdwan,
+	"monitor": api.LogPartMonitors, "watchdog": api.LogPartWatchdog, "schedule": api.LogPartSchedules,
+	"power": api.LogPartUps, "time": api.LogPartTime, "storage": api.LogPartHardware, "hardware": api.LogPartHardware,
+	"threat": api.LogPartThreats, "malware": api.LogPartMalware, "attack": api.LogPartIps, "signatures": api.LogPartIps,
+	"behaviour": api.LogPartBehaviour, "quarantine": api.LogPartQuarantine, "sender": api.LogPartBlocks, "sign-in": api.LogPartBlocks,
+	"proxy-blocked": api.LogPartProxy, "guest": api.LogPartGuests, "device": api.LogPartDevices, "controller": api.LogPartSwitches,
+	"commit": api.LogPartConfiguration, "fault": api.LogPartConfiguration, "access": api.LogPartConfiguration,
+	"update": api.LogPartUpdates, "backup": api.LogPartBackups, "certificate": api.LogPartCertificates, "ssh-host-key": api.LogPartBastion,
+	"module": api.LogPartModules, "container": api.LogPartContainers, "machine": api.LogPartContainers,
+	"cluster": api.LogPartCluster, "firewall": api.LogPartCentral, "shared": api.LogPartCentral, "assistant": api.LogPartAssistant,
+}
+
+// ofModule tells the part for an optional module.
+var ofModule = map[string]api.LogPart{"dns-filter": api.LogPartDnsFilter, "ai-gateway": api.LogPartAiGateway, "ips": api.LogPartIps, "antivirus": api.LogPartMalware, "virtual-machines": api.LogPartContainers}
+
+// ofUnit tells the part for a systemd unit, without what comes after an @.
+var ofUnit = map[string]api.LogPart{
+	"ngfw-dnsmasq": api.LogPartDns, "ngfw-own-dns": api.LogPartDns, "ngfw-unbound": api.LogPartDns,
+	"ngfw-pppoe": api.LogPartInternet, "ModemManager": api.LogPartInternet, "ngfw-accelerate": api.LogPartSdwan,
+	"systemd-networkd": api.LogPartInterfaces, "frr": api.LogPartRouting,
+	"ngfw-nat64": api.LogPartIpv6, "ngfw-dns64": api.LogPartIpv6, "ngfw-map-t": api.LogPartIpv6, "ngfw-igmpproxy": api.LogPartMulticast,
+	"ngfw-wifi-ap": api.LogPartWifi, "ngfw-wifi-client": api.LogPartWifi, "ngfw-wifi-follow": api.LogPartWifi, "ngfw-radius": api.LogPartWifiAccounts,
+	"ngfw-ipsec": api.LogPartVpn, "ngfw-tailscale": api.LogPartVpn, "ngfw-cloudflared": api.LogPartVpn, "ngfw-cloudflared-net": api.LogPartVpn,
+	"ngfw-bastion": api.LogPartBastion, "ngfw-proxy": api.LogPartReverseProxy, "ngfw-webfirewall": api.LogPartWebFirewall,
+	"ngfw-forward": api.LogPartProxy, "ngfw-decrypt": api.LogPartDecryption, "ngfw-apps": api.LogPartApps, "ngfw-ai-gateway": api.LogPartAiGateway,
+	"ngfw-platform": api.LogPartModules, "ngfw-containers": api.LogPartContainers,
+	"chrony": api.LogPartTime, "ngfw-ptp": api.LogPartTime, "ngfw-ups": api.LogPartUps, "ngfw-ups-driver": api.LogPartUps, "ngfw-ups-snmp": api.LogPartUps,
+	"ngfw-sensors": api.LogPartHardware, "ngfw-drive-health": api.LogPartHardware,
+	"ngfw-watchdog": api.LogPartWatchdog, "ngfw-cluster": api.LogPartCluster, "ngfw-snmp": api.LogPartTelemetry,
+	"ngfw-boot": api.LogPartUpdates, "ngfw-trial": api.LogPartUpdates, "ngfw-rules": api.LogPartFirewall, "ngfwd": api.LogPartFirewall,
+}
+
+// PartOfUnit tells which part of the firewall a systemd unit does the work of.
+func PartOfUnit(unit string) (api.LogPart, bool) {
+	name, _, _ := strings.Cut(strings.TrimSuffix(unit, ".service"), "@")
+	p, ok := ofUnit[name]
+	return p, ok
+}
+
+// Units are the systemd units whose messages belong in the log, as patterns.
+func Units() []string {
+	var out []string
+	for name := range ofUnit {
+		out = append(out, name+".service", name+"@*.service")
+	}
+	return out
+}
+
+// partOf tells which service or feature an entry comes from. Entries of
+// earlier versions do not say it themselves.
+func partOf(e api.Event) api.LogPart {
+	if e.Part != nil {
+		return *e.Part
+	}
+	if e.Kind != api.EventKindSystem {
+		return ofKind[e.Kind]
+	}
+	kind, name := model.Str(e.Event), model.Str(e.Name)
+	first, _, _ := strings.Cut(kind, "-")
+	switch {
+	case kind == "": // what guests did, in earlier versions
+		if strings.HasPrefix(model.Str(e.Text), "The guest device") {
+			return api.LogPartGuests
+		}
+	case first == "service":
+		if p, ok := PartOfUnit(name); ok {
+			return p
+		}
+	case first == "module" && ofModule[name] != "":
+		return ofModule[name]
+	case kind == "attack" && strings.Contains(model.Str(e.Text), "to the decoy"):
+		return api.LogPartDecoy
+	}
+	for _, k := range []string{kind, first} {
+		if p, ok := ofEvent[k]; ok {
+			return p
+		}
+	}
+	return api.LogPartFirewall
+}
+
+// Did is the entry for something that somebody did.
+func Did(a api.AuditEntry) api.Event {
+	text := a.Action
+	if d := model.Str(a.Detail); d != "" {
+		text += ": " + d
+	}
+	level := api.EventLevelInfo
+	if !a.Ok {
+		text, level = text+" (refused)", api.EventLevelWarning
+	}
+	return api.Event{Time: a.Time, Kind: api.EventKindService, Part: model.Ptr(api.LogPartChanges), Level: &level, Name: optional(a.User), User: optional(a.User), Source: a.Address, Text: &text}
+}

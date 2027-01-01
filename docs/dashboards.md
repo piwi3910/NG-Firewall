@@ -38,6 +38,7 @@ the firewall came with.
 
 - The menu on the left has one section open at a time. Looking into another one does not leave the page.
   The button at its bottom makes it slim, with only icons.
+- The sun or moon next to it changes between light and dark.
 - The star next to a page adds it to **Favourites** at the top of the menu.
 - The arrows at the top go back and forward between pages, and say which page that is.
 - Ctrl K, or ⌘ K on a Mac, searches pages, settings, objects and devices. Before you type, it lists the

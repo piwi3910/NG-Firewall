@@ -8,12 +8,14 @@ line in the style of Cisco and Juniper both use one API.
 [Install it](install.md){ .md-button .md-button--primary }
 [Set up a home network](home-network.md){ .md-button }
 
-![The policies of a firewall in the web interface](images/policies.png)
+<!-- pictures: set zone guest interface eth2 access dns access ping; set address nas value 192.168.1.10; set address servers value 192.168.1.10 value 192.168.1.20-192.168.1.30; set policy web from outside service https action allow send-to address nas; set policy guest-web from guest to outside service web action allow log; set policy no-servers from guest to inside destination servers action reject -->
+
+![The policies of a firewall in the web interface](images/gui/index/_front.png)
 
 !!! warning "Early version"
     Everything described here is built and tested on virtual machines with real traffic, on the kernel
-    of Debian 13. It has not run on real hardware for longer yet. Do not rely on it alone to protect a
-    network.
+    of Debian 13. On real hardware it is new, and few machines have been tried. Do not rely on it alone to
+    protect a network.
 
 ## What it does
 
@@ -28,7 +30,7 @@ line in the style of Cisco and Juniper both use one API.
 - **Changes that cannot lock you out**
 
     Edit a draft, look at the difference, commit all of it at once. Unless you confirm, it goes back by
-    itself. [Configuration](configuration.md)
+    itself. [Configuration](configuration.md), [turning things off](turning-off.md)
 
 - **Internet lines of all kinds**
 
@@ -47,7 +49,19 @@ line in the style of Cisco and Juniper both use one API.
 - **Protection for the whole house**
 
     DNS filtering, threat lists, guest Wi-Fi, accounts for Wi-Fi and speed limits per device.
-    [Web filter](web-filter.md), [DNS filtering](dns-filtering.md), [threat blocking](threat-blocking.md), [quarantine](quarantine.md), [decoys](decoy.md), [unusual behaviour](unusual-behaviour.md), [automatic blocks](automatic-blocks.md), [limits against floods and port scans](limits.md), [security check](security-check.md), [guests](guest-wifi.md)
+    [Web filter](web-filter.md), [DNS filtering](dns-filtering.md), [threat blocking](threat-blocking.md), [quarantine](quarantine.md), [decoys](decoy.md), [unusual behaviour](unusual-behaviour.md), [automatic blocks](automatic-blocks.md), [limits against floods and port scans](limits.md), [security check](security-check.md), [guests](guest-wifi.md), [proxy](proxy.md)
+
+- **See what happens**
+
+    Dashboards that you arrange, a map of every device with its traffic, reports, and a log with filters. Messages
+    to your phone, and a watchdog that repairs.
+    [Dashboards](dashboards.md), [devices](devices.md), [reports](reports.md), [monitoring](monitoring.md),
+    [notifications](notifications.md), [watchdog](watchdog.md), [hardware](hardware.md), [assistant](assistant.md)
+
+- **Apps and virtual machines**
+
+    Home Assistant, UniFi and others from a catalogue, containers of your own, and whole systems such as Debian, kept
+    apart from the firewall itself. [Containers](containers.md), [virtual machines](virtual-machines.md), [Kubernetes](kubernetes.md)
 
 - **AI services under control**
 

@@ -7,17 +7,18 @@
 | Command | Page | Shows |
 | --- | --- | --- |
 | `show status` | Dashboard Status | Health, load, memory, problems |
-| `show hardware` | Hardware | Temperatures, fans, drives, memory and network cards. See [Hardware](hardware.md) |
+| `show hardware` | System › Hardware | Temperatures, fans, drives, memory and network cards. See [Hardware](hardware.md) |
 | `show interfaces` | Dashboard Network | Links, addresses and traffic |
-| `show report apps week` | Reports | [Websites, apps, devices and more](reports.md) on record |
+| `show report apps week` | Traffic and logs › Reports | [Websites, apps, devices and more](reports.md) on record |
 | `show usage day` | Dashboard Status | Devices, apps and destinations with the most traffic |
-| `show devices` | Network map | [Devices](devices.md) on your networks and where their traffic goes |
-| `show traffic` | Live traffic | Who uses the line now |
-| `show connections` | Live traffic | What is open, the largest first, with [filters](#filter-and-sort) |
-| `show log follow` | Log | Decisions of policies, attacks, threats |
-| `show alerts` | Alerts | Recent events |
-| `show time` | Time | Whether the clock is right, and who asks for it |
-| `show audit` | Audit record | Who signed in and changed what |
+| `show devices` | Traffic and logs › Network map | [Devices](devices.md) on your networks and where their traffic goes |
+| `show traffic` | Traffic and logs › Live traffic | Who uses the line now |
+| `show connections` | Traffic and logs › Live traffic | What is open, the largest first, with [filters](#filter-and-sort) |
+| `show log follow` | Traffic and logs › Log | Decisions of policies, attacks, threats |
+| `show log service` | Traffic and logs › Log, All services | [What DHCP, VPN and every other service did](#what-the-services-did) |
+| `show alerts` | Alerts and automation › Notifications, and the card **Alerts** of a dashboard | Recent events |
+| `show time` | System › Time | Whether the clock is right, and who asks for it |
+| `show audit` | Traffic and logs › Audit record | [Who signed in and changed what](#who-changed-what) |
 
 [The dashboards](dashboards.md) have graphs of the last hour, day, week or month: traffic of each
 interface, decisions in the log, processor, memory, connections and temperature. Click a device, an
@@ -27,7 +28,24 @@ in a zone but have no link.
 
 ![The dashboard Status](images/gui/monitoring/overview.png)
 
-![Live traffic](images/gui/monitoring/live.png)
+## Live traffic
+
+=== "Web interface"
+
+    **Traffic and logs › Live traffic** lists the devices that use the line now, and every open connection. Choose a
+    device to see only its connections. **Pause** holds the picture still, and **Log** at the end of a row shows what the
+    log says about it. **End all connections** makes everything pass the policies again, such as after a commit that
+    forbids something. Calls and downloads stop then.
+
+    ![Live traffic](images/gui/monitoring/live.png)
+
+=== "Command line"
+
+    ```
+    fw> show traffic
+    fw> show connections device:tablet
+    fw> clear connections
+    ```
 
 The firewall itself keeps what the graphs show, for 31 days and never more than a few megabytes: the
 longer ago, the coarser. Who uses the line is read from the open connections twice a minute, so very
@@ -37,7 +55,7 @@ short ones are missing. An app that is not known shows as its protocol and port,
 
 === "Web interface"
 
-    **Log** follows what happens now. Choose a kind and a time, then add filters with the buttons
+    **Traffic and logs › Log** follows what happens now. Choose what to show in the menu at the left and a time, then add filters with the buttons
     above the log or in the heading of a column. Right-click a value to see only it, or all but it.
     Click a bar for its time, and an entry for its details and its policy. **All connections** also has what no policy logs,
     and from there you can [block it at once](reports.md#block-something-you-see).
@@ -63,12 +81,43 @@ short ones are missing. An app that is not known shows as its protocol and port,
 | `port:443`, `protocol:udp`, `app:youtube` | What the traffic was |
 | `in:eth1`, `out:eth0`, `interface:eth0` | Where it came in or left |
 | `signature:…`, `severity:critical`, `category:…`, `list:…` | Attacks and threats |
+| `part:dhcp`, `level:error` | What a service did, and how serious it is |
 | `kind:malware`, `url:http://example.com/*` | Files with malware, and where they came from |
+
+### What the services did
+
+=== "Web interface"
+
+    1. Open **Log** and the menu at the left, which says **What is logged** at first.
+    2. Choose a service, such as **DHCP**, **VPN** or **Reverse proxy**, or type a part of its name. The
+       number behind it tells how many entries there are. **All services** has them all.
+    3. Filter by **Level** to see only warnings and errors.
+
+    ![What the services did, with the menu to choose one](images/gui/monitoring/_services.png)
+
+=== "Command line"
+
+    ```
+    fw> show log service part:dhcp
+    fw> show log service follow part:vpn,wifi
+    fw> show log service level:error,warning
+    ```
+
+The entries are what each service writes itself: which device got an address, who connected to the VPN, which
+neighbour of a routing protocol came or went. What the firewall did is between them, such as a new configuration
+or an interface without a link. Only administrators see **Sign-ins and changes**.
+
+- The latest 10,000 entries are kept in memory, and read again from the system journal after a restart. One
+  service can add 300 in a minute. Passwords and keys from the configuration are replaced.
+- Names that devices ask for are on **DNS activity**, and requests to AI models on **AI usage**.
+- Kubernetes itself only shows its errors. What a container writes is not here.
+- These messages do not go to [log servers](telemetry.md). Important events do.
+- A [notification rule](notifications.md) gets them when its search has `part:`, such as `part:vpn connected`.
 
 ### From settings to their log and back
 
-The pages under **Protection**, and the pages **Apps** and **Web filters**, have a switch
-**Settings | Log** at the top right. **Log** shows only what that page did, such as the attacks that intrusion prevention
+Every page whose feature writes to the log has a switch **Settings | Log** at the top right, such as **DHCP**,
+**VPN** and all under **Protection**. **Log** shows only what that page did, such as the attacks that intrusion prevention
 found. The first half of the switch then leads back to the settings. Filters that you add in the log are
 still there when you come back to it. For **DNS filtering**, the log is the page **DNS activity**.
 
@@ -76,15 +125,15 @@ Choose the time **Since the last commit** to see only what your newest change do
 
 ![Attacks in the log, with the way back to the settings](images/gui/monitoring/_ips-log.png)
 
-On the command line, `show log ips` or a search such as `show log event:quarantine` finds the same.
+On the command line, `show log ips` or a search such as `show log part:quarantine` finds the same.
 
 | Page | Search |
 | --- | --- |
 | Intrusion prevention, Malware scanning, Threat blocking, Web firewall | `kind:ips`, `kind:malware`, `kind:threat`, `kind:web` |
 | SSL inspection, Apps, Web filters | `-decryption:none`, `-app:none`, `-webfilter:none` |
-| Quarantine, Automatic blocks | `event:quarantine,quarantine-over`, `event:sign-in,sender-blocked,sender-over` |
-| Unusual behaviour, Decoy | `event:behaviour`, `event:attack "to the decoy"` |
-| Proxy | `event:proxy-blocked` |
+| Quarantine, Automatic blocks | `part:quarantine`, `part:blocks` |
+| Unusual behaviour, Decoy | `part:behaviour`, `part:decoy` |
+| Any other service | `show log service part:dhcp`, with its name after `part:` |
 
 The search looks at the latest 20,000 entries or more. To keep all of them,
 [send them to a log server](telemetry.md).
@@ -135,6 +184,22 @@ Live traffic has the fields `device`, `source`, `destination`, `address`, `port`
 
 Sorting covers all that matches, not only what is on the screen. A sorted log is read again
 every five seconds while you follow it.
+
+## Who changed what
+
+=== "Web interface"
+
+    **Traffic and logs › Audit record** lists every sign-in, commit and other action of a person or a program, with the
+    address it came from. Only administrators see it.
+
+    ![The audit record](images/gui/monitoring/audit.png)
+
+=== "Command line"
+
+    ```
+    fw> show audit
+    fw> show audit 100 user:ann
+    ```
 
 To send logs, flows and measurements elsewhere, see [Telemetry](telemetry.md).
 
@@ -195,8 +260,26 @@ time-zone Europe/Brussels`.
 
 ## Look closer
 
-- `test policy from 192.168.1.10 to 1.1.1.1 protocol tcp port 443` says which policy decides, without
-  sending anything. The page Troubleshoot does the same.
-- `capture eth1 address 192.168.1.10 port 443 seconds 20` shows packets. In the web interface, the
-  recording downloads as a file for Wireshark. While it runs on a VLAN, bridge, bond or PPPoE
-  interface, traffic does not take the fast path.
+Ask which policy decides about a connection, without sending anything, or record the packets of an interface:
+
+=== "Web interface"
+
+    **Alerts and automation › Troubleshoot**:
+
+    - **Which policy decides?** Enter the addresses, the protocol and the port, and click **Check**. It names the policy
+      and each step on the way there. It can also try the draft before you commit.
+    - **Record packets**: choose the interface and **Record**. The packets show on the page, or download as a
+      **File for Wireshark**. Only administrators can do this.
+
+    ![Which policy decides](images/gui/monitoring/troubleshoot~which-policy-decides.png)
+
+    ![Record packets](images/gui/monitoring/troubleshoot~record-packets.png)
+
+=== "Command line"
+
+    ```
+    fw> test policy from 192.168.1.10 to 1.1.1.1 protocol tcp port 443
+    fw> capture eth1 address 192.168.1.10 port 443 seconds 20
+    ```
+
+While a recording runs on a VLAN, bridge, bond or PPPoE interface, traffic does not take the fast path.
