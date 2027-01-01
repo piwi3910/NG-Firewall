@@ -2550,8 +2550,7 @@ def t_openvpn():
         since = p["since"]
         piet = api("POST", "/vpn/ovpn/clients", {"name": "piet-laptop", "user": "piet"}); commit(lambda c: None)
         # A short break of the connection asks for nothing again.
-        person.send("signal SIGUSR1"); time.sleep(1)
-        person.said.append(">STATE:0,RECONNECTING")
+        person.said.append(">STATE:0,RECONNECTING"); person.send("signal SIGUSR1")
         person.up()
         assert len(person.answers) == 0 and reaches("road", "192.168.1.10")
         # Turned off means out, soon.
@@ -2575,7 +2574,7 @@ def t_openvpn():
         person = OpenvpnPerson(box["config"]).up()
         assert seen_as("lan", "10.60.0.1", 80) == "192.168.1.10", "the network behind a client"
         # Renewed keys need no person either.
-        person.send("signal SIGUSR1"); time.sleep(1); person.said.append(">STATE:0,RECONNECTING")
+        person.said.append(">STATE:0,RECONNECTING"); person.send("signal SIGUSR1")
         person.up()
         # Added again means that the old file is worth nothing.
         def drop(c):
@@ -2586,7 +2585,7 @@ def t_openvpn():
         person.end()
         OpenvpnPerson(box["config"]).refused()
         person = OpenvpnPerson(again["config"]).up(); person.end()
-        seen = [e["text"] for e in api("GET", "/events?limit=200") if "ovpn" in (e.get("text") or "")]
+        seen = [e["text"] for e in api("GET", "/events?part=vpn&limit=200") if "ovpn" in (e.get("text") or "")]
         assert any("olga-laptop is connected to ovpn from 198.51.100.66" in t for t in seen), seen[:20]
     finally:
         for p in running + ([person.p] if person else []):
