@@ -119,7 +119,7 @@ export function WebFirewall() {
         </p>
         {services.length === 0 ? (
           <p className="px-5 py-8 text-center text-sm text-soft">
-            It protects websites that a <Link to="/policies">policy</Link> sends to a server pool, with a certificate or as HTTP. Add one first.
+            It protects websites that a <Link to="/policies">policy</Link> sends to a load balancer, with a certificate or as HTTP. Add one first.
           </p>
         ) : (
           <Table head={["Policy", "Names", ""]} empty="">

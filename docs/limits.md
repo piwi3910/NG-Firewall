@@ -11,9 +11,9 @@ only watches:
 
 === "Web interface"
 
-    1. **Policies and objects › Policies**: **Add policy** from the zone of the internet, with any zone as **To zone** and the action **Log or adjust only**.
+    1. **Policies and objects › Policies**: **Add policy** from the zone of the internet, with any zone as **To zone** and the action **Continue**.
     2. Turn **Log new connections** off, unless you want an entry for each.
-    3. Under **Add**, choose **Limit each sender**. Enter the number of different targets, and choose **Block the sender for a while**.
+    3. Under **Add**, choose **DoS protection**. Enter the number of different targets, and choose **Block the source for a while**.
     4. Drag it to the top of its group.
 
     ![A policy against port scans](images/gui/limits/policies+no-scans.png)
@@ -40,7 +40,7 @@ For example, a mail server that nobody may flood, and devices inside that may no
 
 === "Web interface"
 
-    Under **Limit each sender** in the policy, fill in one limit or several, and choose what happens **Above a limit**.
+    Under **DoS protection** in the policy, fill in one limit or several, and choose what happens **Above a limit**.
 
     ![A mail server with limits](images/gui/limits/policies+mail.png)
 

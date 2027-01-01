@@ -136,7 +136,7 @@ The policy cannot name apps, and has to come before policies between the same zo
 
 Two settings of a policy open connections to a few services, and leave all others as `tls` says. They need the
 certificate on the devices, but no intrusion prevention: requests to AI services through the
-[AI gateway](ai-gateway.md#programs-that-you-dont-set-up), and [company accounts only](company-accounts.md).
+[AI gateway](ai-gateway.md#programs-that-you-dont-set-up), and [tenant restrictions](company-accounts.md).
 
 ## Good to know
 

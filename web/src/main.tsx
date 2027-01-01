@@ -96,7 +96,7 @@ const menu: { to: string; label: string; icon: LucideIcon; page: ReactNode; grou
   { to: "/reports", label: "Reports", icon: ChartPie, page: <Reports />, share: true, of: ["reporting"], words: "reporting websites visited sites apps usage users devices statistics analytics top countries suggestions advice csv telemetry insight" },
   { to: "/internet-lines", label: "Speedtest", icon: Gauge, page: <InternetLines />, share: true, of: ["internetLines", "shaping"], words: "internet lines traffic shaping line speed busy full calls games qos speed test speedtest bandwidth wan latency ping packet loss outage uptime provider isp bufferbloat history" },
   { to: "/audit", label: "Audit record", icon: ScrollText, page: <Audit />, manage: true, words: "who changed what" },
-  { to: "/policies", label: "Policies", icon: Shield, page: <Policies />, share: true, of: ["policies", "standards", "networkTranslations", "nat64"], group: "Policies and objects", words: "nat snat dnat masquerade source destination port forward published services publish policy based routing pbr way out rules acl allow deny block access security policy zone inspection logging schedule" },
+  { to: "/policies", label: "Policies", icon: Shield, page: <Policies />, share: true, of: ["policies", "standards", "networkTranslations", "nat64"], group: "Policies and objects", words: "send to servers load balancer change the sender source nat way out policy routing pbr schedule dos protection limit each sender nat snat dnat masquerade source destination port forward published services publish policy based routing pbr way out rules acl allow deny block access security policy zone inspection logging schedule" },
   { to: "/rule-sets", label: "Rule sets", icon: ListChecks, page: <RuleSets />, share: true, of: ["ruleSets"], words: "groups of policies jump chain baseline template" },
   { to: "/zones", label: "Zones", icon: Boxes, page: <Zones />, words: "segments management access ping" },
   { to: "/addresses", label: "Address objects", icon: Tags, page: <Addresses />, share: true, of: ["addresses"], words: "networks ranges groups hosts geo ip country fqdn dns names dynamic lists ready-made private rfc1918 bogons multicast" },
@@ -114,7 +114,7 @@ const menu: { to: string; label: string; icon: LucideIcon; page: ReactNode; grou
   { to: "/web-firewall", label: "Web firewall", icon: ShieldAlert, page: <WebFirewall />, share: true, of: ["webFirewall"], words: "waf web application firewall reverse proxy owasp coraza sql injection" },
   { to: "/server-pools", label: "Load balancer", icon: Server, page: <ServerPools />, share: true, of: ["serverPools"], words: "server pools published services reverse proxy loadbalancer balancing health check website" },
   { to: "/proxy", label: "Proxy", icon: Share2, page: <ProxyServer />, share: true, of: ["proxy"], words: "proxy for devices forward explicit squid http https connect socks socks5 ftp wpad pac web gateway browser filter" },
-  { to: "/company-accounts", label: "Company accounts", icon: Building2, page: <Company />, share: true, of: ["companyAccounts"], words: "tenant restrictions google workspace microsoft 365 chatgpt claude slack personal private accounts" },
+  { to: "/company-accounts", label: "Tenant restrictions", icon: Building2, page: <Company />, share: true, of: ["companyAccounts"], words: "only company accounts google workspace microsoft 365 chatgpt claude slack personal private accounts" },
   { to: "/threats", label: "Threat blocking", icon: ShieldBan, page: <Threats />, share: true, of: ["threatBlocking"], words: "blocklist reputation feeds botnet malicious addresses" },
   { to: "/quarantine", label: "Quarantine", icon: OctagonX, page: <Quarantine />, share: true, of: ["quarantine"], words: "isolate infected device cut off attack compromised" },
   { to: "/blocked", label: "Automatic blocks", icon: Ban, page: <Blocked />, share: true, of: ["blockAttackers"], words: "fail2ban brute force ban black hole block sender failed sign-ins flood port scan limit" },
@@ -309,7 +309,7 @@ function Shell({ user }: { user: string }) {
   const labelOf = (path: string) => places.find((p) => p.to === path)?.label ?? menu.find((m) => m.to === path)?.label ?? (path === "/account" ? "Your account" : "the page before");
   const stays = (to: Scope["kind"]) => pathname !== "/account" && (to === "shared" ? menu.some((m) => m.to === pathname && m.share) : true);
   // A view of a page, which the search finds by its own name.
-  if (look) places.push({ to: "/policies?view=addresses", label: "Address translation", icon: ArrowLeftRight, group: "Policies and objects", words: "nat snat dnat masquerade network translation nat64 dns64 nptv6 netmap prefix ipv6" });
+  if (look) places.push({ to: "/policies?view=addresses", label: "NAT", icon: ArrowLeftRight, group: "Policies and objects", words: "address translation nat snat dnat masquerade network translation nat64 dns64 nptv6 netmap prefix ipv6" });
   // Only the search has it. In the bar it is a button.
   if (look) places.push({ to: terminalPage, label: "Terminal", icon: SquareTerminal, group: "Opens below the page", words: "cli console command line shell ssh commands", run: () => setTyping(true) });
   return (

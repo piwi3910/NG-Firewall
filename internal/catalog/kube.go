@@ -945,7 +945,7 @@ func (m *maker) pool(s kubeService, p kubePort, web, encrypted bool) string {
 	case i < 0:
 		l = append(l, x)
 	case ownerOf(l[i].Description) != owner:
-		m.problem("There is already a server pool %s", name)
+		m.problem("There is already a load balancer %s", name)
 	default:
 		l[i].Servers, l[i].ServerTls = x.Servers, x.ServerTls
 		// A page that somebody chose by hand stays.

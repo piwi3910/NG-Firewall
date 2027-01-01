@@ -153,11 +153,11 @@ const Chip = ({ to, state, tone, title, children }: { to: string; state?: unknow
   </Link>
 );
 
-const senderWords = (s: NonNullable<Policy["sender"]>) => (s.use === "keep" ? "sender unchanged" : s.use === "address" ? `sender ${s.address ?? "?"}` : "sender: address of the way out");
+const senderWords = (s: NonNullable<Policy["sender"]>) => (s.use === "keep" ? "no source NAT" : s.use === "address" ? `source NAT: ${s.address ?? "?"}` : "source NAT: outgoing interface");
 const guardWords = (g: NonNullable<Policy["guard"]>) =>
-  `each sender: ${[g.newPerMinute && `${g.newPerMinute} new a minute`, g.open && `${g.open} open`, g.scans && `${g.scans} targets a minute`].filter(Boolean).join(", ")}${g.then === "block" ? `, or blocked for ${g.minutes ?? 10} min` : ""}`;
+  `DoS protection, each source: ${[g.newPerMinute && `${g.newPerMinute} new a minute`, g.open && `${g.open} open`, g.scans && `${g.scans} targets a minute`].filter(Boolean).join(", ")}${g.then === "block" ? `, or blocked for ${g.minutes ?? 10} min` : ""}`;
 const wayWords = (w: NonNullable<Policy["wayOut"]>) =>
-  w.normal ? "way out: routing table" : `way out: ${[w.lines?.join(", ") || w.interface || w.gateway || "any line", w.site && `through ${w.site}`, w.prefer && w.prefer !== "order" && prefer[w.prefer], w.quality].filter(Boolean).join(", ")}${w.strict ? ", or drop" : ""}`;
+  w.normal ? "policy routing: routing table" : `policy routing: ${[w.lines?.join(", ") || w.interface || w.gateway || "any line", w.site && `through ${w.site}`, w.prefer && w.prefer !== "order" && prefer[w.prefer], w.quality].filter(Boolean).join(", ")}${w.strict ? ", or drop" : ""}`;
 
 /** What a policy does besides its decision. Each part leads to its own settings. */
 function Then({ p, config, servers }: { p: Policy; config: Config; servers?: { up: number; all: number } }) {
@@ -190,7 +190,7 @@ function Then({ p, config, servers }: { p: Policy; config: Config; servers?: { u
       )}
       {p.signIn?.enabled && (
         <Chip to="/sign-in" state={state} tone="good">
-          sign in first
+          pre-authentication
         </Chip>
       )}
       {looks && (
@@ -221,29 +221,29 @@ function Then({ p, config, servers }: { p: Policy; config: Config; servers?: { u
       )}
       {p.companyAccounts && (
         <Chip to="/company-accounts" state={state} tone={config.decryption?.enabled ? "good" : "warn"}>
-          only company accounts
+          tenant restrictions
         </Chip>
       )}
-      {p.bandwidth && <Chip to={openAt("/shaping", "bandwidths", p.bandwidth)} state={state}>bandwidth {p.bandwidth}{p.bandwidthFor === "receiver" && " of the receiver"}</Chip>}
+      {p.bandwidth && <Chip to={openAt("/shaping", "bandwidths", p.bandwidth)} state={state}>shaping: {p.bandwidth}{p.bandwidthFor === "receiver" && " of the receiver"}</Chip>}
       {p.wayOut && (p.wayOut.lines?.length || p.wayOut.site ? <Chip to="/sdwan" state={state}>{wayWords(p.wayOut)}</Chip> : <Tag>{wayWords(p.wayOut)}</Tag>)}
       {p.sender && <Tag>{senderWords(p.sender)}</Tag>}
       {p.guard && (p.guard.then === "block" ? <Chip to="/blocked" state={state} tone="good" title="Show who is blocked">{guardWords(p.guard)}</Chip> : <Tag>{guardWords(p.guard)}</Tag>)}
       {(p.during ?? []).map((t) => (
         <Chip key={t} to={openAt("/time-ranges", "timeRanges", t)} state={state}>
-          only {t}
+          schedule: {t}
         </Chip>
       ))}
       {p.setTag && <Chip to="/tags" state={state}>sets tag {p.setTag}</Chip>}
-      {p.addSourceTo && <Chip to={openAt("/addresses", "addresses", p.addSourceTo)} state={state}>remembers in {p.addSourceTo}</Chip>}
+      {p.addSourceTo && <Chip to={openAt("/addresses", "addresses", p.addSourceTo)} state={state}>adds source to {p.addSourceTo}</Chip>}
       {p.log && (onFirewall ? <Chip to={logPage(p.logKeyword ? word("keyword", p.logKeyword) : word("policy", p.name))} state={state} title="Show its entries">log{p.logKeyword ? `: ${p.logKeyword}` : ""}</Chip> : <Tag>log</Tag>)}
     </span>
   );
 }
 
-const acts = { allow: { tone: "good", label: "allow" }, deny: { tone: "bad", label: "deny" }, reject: { tone: "bad", label: "reject" }, continue: { tone: "plain", label: "log only" }, apply: { tone: "plain", label: "rule set" } } as const;
+const acts = { allow: { tone: "good", label: "allow" }, deny: { tone: "bad", label: "deny" }, reject: { tone: "bad", label: "reject" }, continue: { tone: "plain", label: "continue" }, apply: { tone: "plain", label: "rule set" } } as const;
 const Decision = ({ p }: { p: Policy }) => {
   const { tone, label } = acts[p.action];
-  return <Tag tone={tone}>{p.action === "continue" && (p.sendTo || p.sender || p.wayOut || p.bandwidth || p.guard) ? "goes on" : label}</Tag>;
+  return <Tag tone={tone}>{label}</Tag>;
 };
 
 /** The columns that rows of policies share, after the name. */
@@ -257,7 +257,7 @@ export function PolicyCells({ p, config, servers, onChange }: { p: Policy; confi
           <Objects of={p.sources} config={config} policy={i} />
           {!!p.users?.length && <span className="mt-1 flex items-center gap-1.5 text-xs text-soft">by <Words of={p.users} /></span>}
           {!!p.tags?.length && <span className="mt-1 flex items-center gap-1.5 text-xs text-soft">tag <Words of={p.tags} /></span>}
-          {!!p.dscp?.length && <span className="mt-1 flex items-center gap-1.5 text-xs text-soft">priority mark <Words of={p.dscp} /></span>}
+          {!!p.dscp?.length && <span className="mt-1 flex items-center gap-1.5 text-xs text-soft">DSCP <Words of={p.dscp} /></span>}
         </Changeable>
       </Cell>
       <Cell>
@@ -277,7 +277,7 @@ export function PolicyCells({ p, config, servers, onChange }: { p: Policy; confi
         </Changeable>
       </Cell>
       <Cell>
-        <Changeable what={`the checks and log of ${p.name}`} onChange={at("checks")}>
+        <Changeable what={`the security profiles and log of ${p.name}`} onChange={at("checks")}>
           <Then p={p} config={config} servers={servers} />
         </Changeable>
       </Cell>
@@ -298,9 +298,9 @@ export const standardFields: Field[] = [
   descriptionField,
   { key: "from", label: "From zone", type: "choice", none: "Any zone", options: names("zones") },
   { key: "to", label: "To zone", type: "choice", options: making((c, i) => [...names("zones")(c, i), { value: "firewall", label: "This firewall itself" }], "zones") },
-  ...senderFields.map((f) => (f.key === "sender.use" ? { ...f, none: "The sender itself, unchanged" } : f)).map((f) => ({ ...f, show: (i: Item) => i.to !== "firewall" && (f.show?.(i) ?? true) })),
+  ...senderFields.map((f) => (f.key === "sender.use" ? { ...f, none: "Unchanged, no source NAT" } : f)).map((f) => ({ ...f, show: (i: Item) => i.to !== "firewall" && (f.show?.(i) ?? true) })),
   { ...ipsField, label: "Attacks in this traffic", none: "Do not look for them", show: (i) => i.to !== "firewall" },
-  { key: "bandwidth", label: "Bandwidth", type: "choice", none: "Not limited", options: bandwidths, help: "For policies without a bandwidth of their own", show: (i) => i.to !== "firewall" },
+  { key: "bandwidth", label: "Traffic shaping", type: "choice", none: "Not limited", options: bandwidths, help: "For policies without a bandwidth of their own", show: (i) => i.to !== "firewall" },
   ...wayOutFields.map((f) => ({ ...f, more: true, show: (i: Item) => i.to !== "firewall" && (f.show?.(i) ?? true) })),
   { key: "quiet", label: "Do not log what is blocked by default", type: "check", more: true },
   { ...keywordField, help: "For what is blocked by default", more: true },
@@ -505,15 +505,15 @@ export function Policies() {
       title="Standards between zones"
       about="What holds for all policies between two zones that say nothing else, such as hiding inside addresses towards the internet (source NAT)."
       ordered
-      empty="No standards. Traffic keeps its sender, follows the routing table and is not inspected."
+      empty="No standards. Traffic keeps its source address, follows the routing table and is not inspected."
       fresh={() => ({ name: "", to: "" })}
       columns={[
         nameColumn,
         { head: "Zones", cell: (i) => `${title(String(i.from ?? ""), "any zone")} → ${title(String(i.to), "?")}` },
-        { head: "Sender", cell: (i) => (i.sender ? senderWords(i.sender as NonNullable<Policy["sender"]>) : <span className="text-soft">unchanged</span>) },
-        { head: "Way out", cell: (i) => (i.wayOut ? wayWords(i.wayOut as NonNullable<Policy["wayOut"]>) : <span className="text-soft">routing table</span>) },
+        { head: "Source NAT", cell: (i) => (i.sender ? senderWords(i.sender as NonNullable<Policy["sender"]>) : <span className="text-soft">none</span>) },
+        { head: "Policy routing", cell: (i) => (i.wayOut ? wayWords(i.wayOut as NonNullable<Policy["wayOut"]>) : <span className="text-soft">routing table</span>) },
         { head: "Intrusions", cell: (i) => (i.ips ? String(i.ips) : <span className="text-soft">not inspected</span>) },
-        { head: "Bandwidth", cell: (i) => (i.bandwidth ? String(i.bandwidth) : <span className="text-soft">not limited</span>) },
+        { head: "Traffic shaping", cell: (i) => (i.bandwidth ? String(i.bandwidth) : <span className="text-soft">not limited</span>) },
         { head: "Default block", cell: (i) => (i.quiet ? "not logged" : i.logKeyword ? `logged: ${String(i.logKeyword)}` : <span className="text-soft">logged</span>) },
       ]}
       fields={standardFields}
@@ -702,10 +702,10 @@ export function Policies() {
           onChange={setKind}
           options={[
             { value: "all", label: "Everything" },
-            { value: "servers", label: "Servers" },
-            { value: "addresses", label: "Address translation" },
-            { value: "way", label: "Way out" },
-            { value: "checks", label: "Checks" },
+            { value: "servers", label: "Port forwards and load balancers" },
+            { value: "addresses", label: "NAT" },
+            { value: "way", label: "Policy routing" },
+            { value: "checks", label: "Security profiles" },
           ]}
         />
         <Choice

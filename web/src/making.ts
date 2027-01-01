@@ -22,7 +22,7 @@ export const nouns = {
   authorities: "authority",
   timeKeys: "key",
   dnsAccounts: "DNS account",
-  serverPools: "server pool",
+  serverPools: "load balancer",
   timeRanges: "time range",
   webFilters: "web filter",
   ruleSets: "rule set",
