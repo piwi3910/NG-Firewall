@@ -629,12 +629,13 @@ func loginScreen(ctx context.Context, e *engine.Engine, code string) {
 }
 
 // certificate loads the certificate of the web interface, or makes a
-// self-signed one on the first start.
+// self-signed one on the first start. It also has the old name, because clients
+// that were set up for it, such as the operator, check that name.
 func certificate(dir string) (tls.Certificate, error) {
 	path := filepath.Join(dir, cluster.WebCertificate)
 	b, err := os.ReadFile(path)
 	if errors.Is(err, fs.ErrNotExist) {
-		if b, err = certs.SelfSigned("Kuvryn Guard", []string{"ngfw", "ngfw.home.arpa"}); err == nil {
+		if b, err = certs.SelfSigned("Kuvryn Guard", []string{"kvguard", "kvguard.home.arpa", "ngfw", "ngfw.home.arpa"}); err == nil {
 			err = store.Write(path, b, 0o600)
 		}
 	}

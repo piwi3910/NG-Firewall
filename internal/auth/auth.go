@@ -31,7 +31,8 @@ import (
 
 const (
 	defaultHours = 12
-	tokenPrefix  = "ngfw_"
+	tokenPrefix  = "kvguard_"
+	oldPrefix    = "ngfw_" // tokens from before the product had its name stay valid
 	// After this many failures an address has to wait.
 	maxFailures   = 5
 	failureWindow = 5 * time.Minute
@@ -529,7 +530,7 @@ func (s session) caller(c model.Config) (Caller, bool) {
 // Lookup finds out who sends a session or API token.
 func (a *Auth) Lookup(token string) (Caller, bool) {
 	c := a.engine.View()
-	if strings.HasPrefix(token, tokenPrefix) {
+	if strings.HasPrefix(token, tokenPrefix) || strings.HasPrefix(token, oldPrefix) {
 		return a.lookupToken(c, passwd.Digest(token))
 	}
 	a.mu.Lock()

@@ -291,7 +291,7 @@ func (c *CLI) operational(ctx context.Context, ws []string) error {
 // files says whether commands may read and write files.
 func (c *CLI) files() error {
 	if c.OnFirewall {
-		return errors.New("files are not available here. Use ngfw -connect on your own computer, or the web interface")
+		return errors.New("files are not available here. Use kvguard -connect on your own computer, or the web interface")
 	}
 	return nil
 }

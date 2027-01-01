@@ -1,7 +1,8 @@
-# Set up a home network
+# Set up internet and networks
 
-From a fresh installation to a firewall that replaces the router at home. Each part stands
-alone, so skip what you do not need.
+From a fresh installation to a firewall that serves your networks, in an office, a homelab or at
+home. Each part stands alone, so skip what you do not need. [Where to start](index.md#where-to-start)
+has what comes after this.
 
 The examples use `eth0` for the internet port and `eth1` for the inside. Yours have other names,
 which the page Interfaces and `show interfaces` list.
@@ -253,7 +254,7 @@ domain, such as the one of a company behind a VPN. Blocking advertising and malw
 [DNS filtering](dns-filtering.md).
 
 `dns host` answers names of your own, with an IPv6 address as well if you like. `*.` in front stands for
-every name below a domain, for example when a proxy at home serves them all:
+every name below a domain, for example when one reverse proxy serves them all:
 
 === "Web interface"
 

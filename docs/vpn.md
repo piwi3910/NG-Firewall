@@ -21,7 +21,7 @@ somebody works on stays as it is.
 
 - The first phone makes what is missing: the tunnel `phones` with a zone of the
   same name, and a copy of each policy for your own devices, so a phone may do
-  the same as at home, with the same inspection. Policies for certain addresses
+  the same as inside your network, with the same inspection. Policies for certain addresses
   are not copied. The copies are ordinary policies: later changes of the
   originals do not reach them. The web interface and SSH of the firewall stay
   closed to phones until you give the zone access.

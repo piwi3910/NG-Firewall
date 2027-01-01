@@ -66,7 +66,7 @@ sees what the last update of the firewall brought.
 
 A release is one signed file with our packages, the modules, the kernel and everything else of Debian that a
 firewall has, as they were when it was made. Upload it on the page Updates, or use `update install <file>` in the
-shell of root, after typing `ngfw`, because other users have no files on the firewall. The update of a module is
+shell of root, after typing `kvguard`, because other users have no files on the firewall. The update of a module is
 such a file too.
 
 ## Base OS

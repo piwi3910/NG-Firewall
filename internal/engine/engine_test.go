@@ -88,7 +88,7 @@ func TestCommitAndHistory(t *testing.T) {
 	if _, err := e.Load(1); err != nil {
 		t.Fatal(err)
 	}
-	if got := e.Draft().Config.System.Hostname; got != "ngfw" {
+	if got := e.Draft().Config.System.Hostname; got != "kvguard" {
 		t.Errorf("loaded %q", got)
 	}
 	h, _ := e.History()
@@ -109,7 +109,7 @@ func TestRestore(t *testing.T) {
 		t.Errorf("the running version: %+v, %v", x.Restore, err)
 	}
 	x, err := e.Version(1)
-	if err != nil || x.Restore == nil || len(x.Restore.Changes) != 1 || *x.Restore.Changes[0].After != "ngfw" || len(x.Restore.Problems) != 0 {
+	if err != nil || x.Restore == nil || len(x.Restore.Changes) != 1 || *x.Restore.Changes[0].After != "kvguard" || len(x.Restore.Problems) != 0 {
 		t.Fatalf("preview: %+v, %v", x.Restore, err)
 	}
 	seen := e.Draft().Revision
@@ -131,7 +131,7 @@ func TestRestore(t *testing.T) {
 	if err != nil || v.Version != 3 || v.ConfirmBy == nil || *v.Comment != "Back to version 1" {
 		t.Fatalf("restore: %+v, %v", v, err)
 	}
-	if c, _ := e.Running(); c.System.Hostname != "ngfw" || len(e.Draft().Changes) != 0 {
+	if c, _ := e.Running(); c.System.Hostname != "kvguard" || len(e.Draft().Changes) != 0 {
 		t.Errorf("running %q, draft %+v", c.System.Hostname, e.Draft().Changes)
 	}
 	if _, err := e.Restore(t.Context(), "admin", 2, e.Draft().Revision, "", 0); !errors.Is(err, ErrPending) {
@@ -146,7 +146,7 @@ func TestRestore(t *testing.T) {
 	if v, err = e.Restore(t.Context(), "admin", 1, e.Draft().Revision, "mine", 0); err != nil || *v.Comment != "mine" {
 		t.Fatalf("restore for good: %+v, %v", v, err)
 	}
-	if c, _ := open(t, dir, sys).Running(); c.System.Hostname != "ngfw" {
+	if c, _ := open(t, dir, sys).Running(); c.System.Hostname != "kvguard" {
 		t.Errorf("after a restart: %q", c.System.Hostname)
 	}
 }
@@ -188,7 +188,7 @@ func TestFailedApplyReturns(t *testing.T) {
 	if _, err := e.Commit(t.Context(), "admin", d.Revision, "", 0); err == nil {
 		t.Fatal("no error")
 	}
-	if c, v := e.Running(); c.System.Hostname != "ngfw" || v.Version != 1 || sys.last() != "ngfw" {
+	if c, v := e.Running(); c.System.Hostname != "kvguard" || v.Version != 1 || sys.last() != "kvguard" {
 		t.Errorf("running %q version %d, applied %v", c.System.Hostname, v.Version, sys.applied)
 	}
 }
@@ -206,7 +206,7 @@ func TestTimedConfirm(t *testing.T) {
 		}
 		time.Sleep(2 * time.Minute)
 		synctest.Wait()
-		if sys.last() != "ngfw" {
+		if sys.last() != "kvguard" {
 			t.Errorf("not undone: %v", sys.applied)
 		}
 		d = e.Draft()
@@ -250,7 +250,7 @@ func TestExpiry(t *testing.T) {
 		if !allowed() {
 			t.Error("refused too early")
 		}
-		sys.failApply = "ngfw"
+		sys.failApply = "kvguard"
 		time.Sleep(time.Minute + 2*expireEvery + time.Second)
 		synctest.Wait()
 		tries := len(sys.applied) - before
@@ -276,7 +276,7 @@ func TestRestartUndoesUnconfirmed(t *testing.T) {
 		t.Fatal(err)
 	}
 	e = open(t, dir, &fakeSystem{})
-	if c, _ := e.Running(); c.System.Hostname != "ngfw" {
+	if c, _ := e.Running(); c.System.Hostname != "kvguard" {
 		t.Errorf("running %q", c.System.Hostname)
 	}
 }
@@ -336,10 +336,10 @@ func TestFollowersSeeWhatIsInForce(t *testing.T) {
 	if _, err := e.Cancel(t.Context()); err != nil {
 		t.Fatal(err)
 	}
-	if want := []string{"ngfw", "edge", "ngfw"}; !slices.Equal(f.running, want) {
+	if want := []string{"kvguard", "edge", "kvguard"}; !slices.Equal(f.running, want) {
 		t.Errorf("running: %v, want %v", f.running, want)
 	}
-	if want := []string{"ngfw", "broken", "edge"}; !slices.Equal(f.prepared, want) {
+	if want := []string{"kvguard", "broken", "edge"}; !slices.Equal(f.prepared, want) {
 		t.Errorf("prepared: %v, want %v", f.prepared, want)
 	}
 	f.err = errors.New("no")

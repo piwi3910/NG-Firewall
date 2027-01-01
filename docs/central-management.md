@@ -1,6 +1,6 @@
 # Central management
 
-One firewall can manage others, at home, in other locations or in a cloud. Make
+One firewall can manage others, in other offices, at home or in a cloud. Make
 it a server and let the zone they come from in:
 
 === "Web interface"
@@ -26,7 +26,7 @@ so it can be behind any router. Only this service is open there, not the web
 interface. Both sides remember the key of the other.
 
 - **Work on any of them** from the web interface of the server, with the choice
-  above the menu, or with `ngfw -firewall dubai`. On the firewall, `set central
+  above the menu, or with `kvguard -firewall dubai`. On the firewall, `set central
   server-role viewer`, or **Limit the server** on that page, limits what people at
   the server may do.
 - **Share configuration.** What is in `central shared <name> config` goes to the

@@ -1313,7 +1313,7 @@ def main():
         draft["config"]["zones"].append({"name": "from-api", "interfaces": []})
         rev = api("PUT", "/config/draft", {"revision": draft["revision"], "config": draft["config"]}, token)["revision"]
         api("POST", "/config/commit", {"revision": rev, "confirmMinutes": 0}, token)
-        code, out = con.run("ngfw show configuration")
+        code, out = con.run("kvguard show configuration")
         assert code == 0 and "from-api" in out, out
         # And the reverse.
         code, out = con.run("printf 'configure\\nset zone from-cli\\ncommit permanent\\n' | ngfw")
@@ -1484,7 +1484,7 @@ def main():
         tunnels()
 
         # DHCP and DNS from the inside.
-        answer = subprocess.run(["dig", "+short", "+time=5", "@192.168.1.1", "ngfw.home.arpa"], capture_output=True, text=True)
+        answer = subprocess.run(["dig", "+short", "+time=5", "@192.168.1.1", "kvguard.home.arpa"], capture_output=True, text=True)
         assert answer.returncode == 0, answer.stdout + answer.stderr
 
         names_stay(con, token)
