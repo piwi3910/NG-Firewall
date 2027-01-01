@@ -5,7 +5,7 @@ any policy looks at it. It is off until you turn it on:
 
 === "Web interface"
 
-    1. **Firewall › Threat blocking**: choose **On**. This picks the recommended lists and the zones where the firewall hides inside addresses.
+    1. **Protection › Threat blocking**: choose **On**. This picks the recommended lists and the zones where the firewall hides inside addresses.
     2. Change the lists under **Ready-made lists**, and the zones where the internet comes in under **Settings**. Each list becomes an address object.
 
     ![The page Threat blocking](images/gui/threat-blocking/threats.png)

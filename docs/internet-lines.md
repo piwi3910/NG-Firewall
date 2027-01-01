@@ -6,7 +6,7 @@ complain.
 
 === "Web interface"
 
-    1. **Diagnosis › Internet lines**: choose **Add line** and the interface of the connection, such as `eth0`.
+    1. **Traffic and logs › Internet lines**: choose **Add line** and the interface of the connection, such as `eth0`.
     2. Enter the speeds that the provider promises. Without them nobody is told when the line is slow.
     3. Commit. **Test now** starts a test, and the graphs fill from then on.
 

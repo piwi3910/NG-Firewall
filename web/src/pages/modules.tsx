@@ -9,6 +9,7 @@ import { KubernetesFile } from "./kubernetes";
 import { moduleNames, State } from "../feature";
 import { bytes, Cell, Notice, PageHead, Panel, Table, Tag } from "../ui";
 import { descriptionField, disabledField, nameColumn, nameField, text } from "./collections";
+import { ofInterface } from "../networks";
 import { fixedObjects } from "../objects";
 import { live as onFirewall } from "../scope";
 
@@ -107,7 +108,7 @@ export function Containers() {
           options: making((c) => c.interfaces.filter((i) => i.type === "bridge" && i.mode === "static").map((i) => ({ value: i.name })), { kind: "interfaces", with: { type: "bridge", mode: "static" } }),
           help: "A bridge with a fixed address. One without members keeps containers apart from your other devices",
         },
-        { key: "address", label: "Address", options: fixedObjects, placeholder: "192.168.50.10", help: "auto takes a free one in the network of the bridge" },
+        { key: "address", label: "Address", net: { from: ofInterface, free: true, only: "ipv4" }, options: fixedObjects, placeholder: "192.168.50.10", help: "auto takes a free one in the network of the bridge" },
         { key: "hostPart", label: "End of IPv6 address", placeholder: "::10", help: "The beginning is the IPv6 network of the bridge. Empty means an address of its own choice" },
         environment,
         { key: "volumes", label: "Directories to keep", type: "list", placeholder: "/data", help: "Where the program stores its data. It stays on this firewall when the container is replaced" },

@@ -21,7 +21,7 @@ middle of the house usually reaches further than a card in a cupboard.
     2. Under **What the card does**, choose **Access point**. Enter a name and a password, and choose your country.
     3. Give it a fixed IPv4 address. **Save to draft**.
     4. **Network › Zones**: add a zone with this interface. **Network › DHCP**: give its devices addresses.
-    5. **Firewall › Policies**: allow the zone to the internet. Then commit.
+    5. **Policies and objects › Policies**: allow the zone to the internet. Then commit.
 
     ![The Wi-Fi card as an access point](images/gui/wifi/interfaces=wlan0.png)
 
@@ -52,7 +52,7 @@ which networks are around.
 - **Channel** and its width are chosen for you: 6, 36 or 37. When the neighbors use the same,
   choose another one. After the commit with your country, the list has only the channels
   that it allows.
-  Before a country is chosen, only the rules that hold everywhere count, and the overview
+  Before a country is chosen, only the rules that hold everywhere count, and the dashboards
   of the cards says **choose a country first** next to most bands. That is no limit of the card.
 - **Another network on the same card**, such as for guests, is one more interface of the
   type Wi-Fi, with the card under **Card**. Many cards can send only one, and then this is

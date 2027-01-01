@@ -4,6 +4,7 @@ import { type ReactNode, useState } from "react";
 import { client, take, useAction, useDraft, useRights } from "../api";
 import { type Field, Input, type Item } from "../form";
 import { making } from "../making";
+import type { Net } from "../networks";
 import { certificates } from "../objects";
 import type { components } from "../schema";
 import { bytes, Button, Cell, Check, Dialog, IconButton, Notice, PageHead, Panel, Table, Tag } from "../ui";
@@ -87,6 +88,7 @@ function Install({ app, onClose }: { app: App; onClose: () => void }) {
           {
             key: "address",
             label: "Address",
+            net: { from: (n: Net) => n.interface === place, free: true, only: "ipv4" as const },
             placeholder: chosen?.mode === "dhcp" ? "192.168.1.50" : "A free one",
             help: chosen?.mode === "dhcp" ? "A free address in that network. Choose one that the router there does not hand out, or reserve it there" : undefined,
           },

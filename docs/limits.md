@@ -11,7 +11,7 @@ only watches:
 
 === "Web interface"
 
-    1. **Firewall › Policies**: **Add policy** from the zone of the internet, with any zone as **To zone** and **Log only**.
+    1. **Policies and objects › Policies**: **Add policy** from the zone of the internet, with any zone as **To zone** and **Log only**.
     2. Turn **Log new connections** off, unless you want an entry for each.
     3. **Add to this policy**: **Limit each sender**. Enter the number of different targets, and choose **Block the sender for a while**.
     4. Drag it to the top of its group.
@@ -26,7 +26,7 @@ only watches:
     fw> show blocked
     ```
 
-**Firewall › Automatic blocks** shows who is blocked, and lets somebody back. `unblock 203.0.113.5` does the same.
+**Protection › Automatic blocks** shows who is blocked, and lets somebody back. `unblock 203.0.113.5` does the same.
 
 ## The limits
 

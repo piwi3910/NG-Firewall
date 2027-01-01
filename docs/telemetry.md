@@ -5,7 +5,7 @@ until you set it:
 
 === "Web interface"
 
-    **Firewall itself › Telemetry**: under **Destinations**, add log servers and flow collectors. OpenTelemetry and SNMP have their own parts on the page.
+    **Alerts and automation › Telemetry**: under **Destinations**, add log servers and flow collectors. OpenTelemetry and SNMP have their own parts on the page.
     **Save to draft** at each part.
 
     ![The page Telemetry](images/gui/telemetry/telemetry.png)

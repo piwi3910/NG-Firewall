@@ -428,6 +428,9 @@ func (c *CLI) log(ctx context.Context, ws []string) error {
 	var last int64
 	for {
 		newest, err := c.events(ctx, &q)
+		if ctx.Err() != nil {
+			return nil
+		}
 		if err != nil {
 			// Such as while the service restarts. Keep trying.
 			fmt.Fprintln(c.Out, err)

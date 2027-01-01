@@ -5,7 +5,7 @@ it a server and let the zone they come from in:
 
 === "Web interface"
 
-    1. **Firewall itself › Central management**, part **Manage other firewalls from here**: enter the address where the others reach this one.
+    1. **Several firewalls › Central management**, part **Manage other firewalls from here**: enter the address where the others reach this one.
     2. **Network › Zones**: edit the zone they come from and add `central`.
     3. After the commit, **Add firewall** on the page Central management makes the code for the other one.
 
@@ -56,7 +56,7 @@ interface. Both sides remember the key of the other.
 
 === "Web interface"
 
-    1. **Firewall itself › Central management**: **Add shared configuration** and choose which firewalls get it.
+    1. **Several firewalls › Central management**: **Add shared configuration** and choose which firewalls get it.
     2. **Open** it. The menu then shows the pages of the shared configuration, where you add entries as usual.
 
     ![A shared configuration](images/gui/central-management/central!settings.png)

@@ -412,3 +412,52 @@ export const status = {
     { name: "ntop", type: "flow-collector", state: "working", sent: 90377, lost: 0, lastSent: ago(0) },
   ],
 };
+
+// Only for the pictures of the dashboards, which show a bit of everything. The pages
+// about these features show what the service itself says.
+const quarters = Array.from({ length: 24 }, (_, i) => i);
+export const more = {
+  "/status/routes": () => ({
+    total: 8,
+    routes: [
+      ["0.0.0.0/0", "static", "198.51.100.1", "eth0"], ["198.51.100.0/24", "connected", "", "eth0"], ["192.168.1.0/24", "connected", "", "eth1"], ["192.168.20.0/24", "connected", "", "eth2"],
+      ["10.20.0.0/24", "bgp", "10.255.0.2", "wg0"], ["10.20.1.0/24", "bgp", "10.255.0.2", "wg0"], ["10.30.0.0/24", "bgp", "10.255.0.3", "wg0"], ["10.9.0.0/24", "ospf", "192.168.1.2", "eth1"],
+    ].map(([destination, protocol, gateway, name]) => ({ table: "main", destination, protocol, hops: [{ ...(gateway && { gateway }), interface: name, active: true }] })),
+  }),
+  "/status/internet-lines": () => ({
+    lines: [{ interface: "eth0", measured: true, up: true, milliseconds: 6.2, lossPercent: 0, availablePercent: 99.98, outages: 1 }],
+    outages: [{ interface: "eth0", start: ago(6 * day), end: ago(6 * day - 9) }],
+    tests: [0, 1, 2, 3].map((d, i) => ({ interface: "eth0", time: ago(d * day + 300), downloadMbit: 934 - i * 3, uploadMbit: 918 + i * 2, milliseconds: 6.1, server: "Example", scheduled: true, shaped: false, busy: false })),
+  }),
+  "/status/address-plan": () => ({
+    subnets: [["home", "192.168.1.0/24", 254, 61], ["guest", "192.168.20.0/24", 254, 18], ["cameras", "192.168.30.0/28", 14, 12], ["servers", "192.168.40.0/26", 62, 9]].map(([name, prefix, total, used]) => ({ name, prefix, depth: 0, firewalls: [], available: true, total, used, usedPercent: Math.round((used / total) * 100), uses: [] })),
+    warnings: [],
+  }),
+  "/status/monitors": () => [
+    { name: "internet", up: true, tested: true, since: ago(6 * day), lastTest: ago(0), milliseconds: 6.2 },
+    { name: "nas", up: true, tested: true, since: ago(12 * day), lastTest: ago(0), milliseconds: 0.4 },
+    { name: "web-shop", up: false, tested: true, since: ago(12), lastTest: ago(0), error: "The server answers with 503" },
+  ],
+  "/status/threats": () => ({
+    active: true,
+    lists: [{ name: "spamhaus-drop", entries: 1580, updated: ago(200), packetsIn: 1284, packetsOut: 3 }, { name: "feodo", entries: 412, updated: ago(200), packetsIn: 12, packetsOut: 1 }],
+    hours: wave(24, 20, 130).map((n, i) => ({ time: ago((23 - i) * 60), packetsIn: Math.round(n), packetsOut: i === 15 ? 4 : 0 })),
+    devices: [{ address: "192.168.1.52", destination: "203.0.113.66", list: "feodo", attempts: 4, last: ago(500) }],
+    ports: [{ name: "eth0", early: true }],
+  }),
+  "/status/security-check": () => ({
+    score: 86,
+    checks: quarters.map((i) => ({ name: `check-${i}`, area: ["access", "traffic", "protection", "upkeep"][i % 4], title: `Check ${i}`, importance: ["high", "medium", "low"][i % 3], state: [5, 10, 17].includes(i) ? "failed" : "passed" })),
+    findings: [
+      ["two-factor", "high", "Administrators sign in without a second factor", ""], ["old-policy", "medium", "The policy camera was never used in 40 days", ""], ["backup", "low", "There is no backup outside of this firewall", ""],
+    ].map(([id, importance, title, text]) => ({ id, check: id, kind: id === "old-policy" ? "policy" : "security", importance, title, text })),
+  }),
+  "/status/central": () => ({
+    role: "server", managed: [],
+    firewalls: [["antwerp", true, "192.0.2.10"], ["ghent", true, "192.0.2.20"], ["warehouse", false, "192.0.2.30"]].map(([name, connected, address], i) => ({ name, connected, address, hostname: `fw-${name}`, softwareVersion: "0.1.0", inSync: i !== 1, lastContact: ago(connected ? 0 : 95), version: 12, zones: ["inside", "internet"] })),
+  }),
+  "/status/cluster": () => ({
+    self: "ngfw",
+    members: [{ name: "ngfw", online: true, inSync: true, standby: false, active: ["inside"], failedPorts: [], softwareVersion: "0.1.0" }, { name: "ngfw-2", online: true, inSync: true, standby: true, active: [], failedPorts: [], softwareVersion: "0.1.0", lastContact: ago(0) }],
+  }),
+};

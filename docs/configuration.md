@@ -43,7 +43,7 @@ version 12` tells what one changed, and `show audit` who did what.
 
 === "Web interface"
 
-    **Firewall itself › History** lists the versions. **View** shows what one changed. **Go back to this
+    **System › History** lists the versions. **View** shows what one changed. **Go back to this
     version** first shows what changes on the firewall, and then uses that version. Like any commit, it
     undoes itself unless you choose **Keep the change** in time.
 
@@ -68,9 +68,16 @@ the web interface warns if that has uncommitted changes, and the command line re
 
 ## The command line
 
-Sign in as `admin` or another [user of the firewall](users.md), at the machine or with `ssh`. `?` lists
-what can come next, Tab completes, and words can be shortened as long as they are clear. `run` uses a
-command from outside while configuring.
+In the web interface, **Terminal** at the top opens the command line below the page, without a second
+sign-in. It stays open while you look at other pages, and they show what you change in it. Drag its
+upper edge to make it larger, or open it in a window of its own.
+
+![The terminal below a page](images/gui/configuration/_terminal.png)
+
+Or sign in as `admin` or another [user of the firewall](users.md), at the machine or with `ssh`.
+
+`?` lists what can come next, Tab completes, Ctrl C stops a command, and words can be shortened as long
+as they are clear. `run` uses a command from outside while configuring.
 
 | Settings | Example |
 | --- | --- |
@@ -81,6 +88,10 @@ command from outside while configuring.
 | Look | `show policy web`, or `show \| set` for the commands that make the draft |
 
 SSH takes a single command too: `ssh admin@192.168.1.1 "show status"`.
+
+The terminal in the web interface can do what your role allows and closes when you sign out. It cannot
+read or write files, such as for `backup` and `load`: use the page **History** for those. To work on a
+firewall that this one [manages](central-management.md), choose it at the top first.
 
 All of it is listed in [Commands](reference/commands.md) and [Settings](reference/settings.md).
 
@@ -111,7 +122,7 @@ an event for [notifications](notifications.md).
 
 === "Web interface"
 
-    **Firewall itself › Backups**: **Add place**. **Store a copy now** tries it, also before the commit.
+    **System › Backups**: **Add place**. **Store a copy now** tries it, also before the commit.
 
     ![A place for copies](images/gui/configuration/backups+nas.png)
 

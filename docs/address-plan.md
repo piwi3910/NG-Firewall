@@ -8,6 +8,8 @@ Plan your networks and addresses once and use their names everywhere:
     2. **Get addresses** finds free ones in a subnet: for a device, a DHCP range or a new subnet. **Add address** takes one you type.
     3. Use the names elsewhere, such as in the address of an interface.
 
+    Networks that your interfaces have already are listed there too. **Add** puts one in the plan under the name of its zone, and changes nothing else.
+
     ![The address plan](images/gui/address-plan/address-plan.png)
 
     ![Get addresses or a network that nobody uses](images/gui/address-plan/address-plan!get-addresses.png)
@@ -27,6 +29,12 @@ Plan your networks and addresses once and use their names everywhere:
     fw# free-address lan
     fw# run show address-plan
     ```
+
+**Forms know your networks**, planned or not. Choose an interface, and only the digits that can change are left to
+type. The list below the input offers free addresses, planned ones and devices that the firewall has seen. It warns
+when somebody has the address already. Type or paste a whole address or a name to use another one.
+
+![The DHCP server of an interface](images/gui/address-plan/dhcp=eth1.png)
 
 - **Subnets** lie inside each other by their addresses. The firewall takes the
   first address of a subnet, unless `gateway` says another. An address belongs
