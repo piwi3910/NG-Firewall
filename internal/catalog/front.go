@@ -30,11 +30,6 @@ type front struct {
 	note string
 }
 
-// connects reports whether the app itself can join the network of i.
-func connects(i api.Interface) bool {
-	return i.Type == api.InterfaceTypeBridge && i.Mode != api.InterfaceModeDhcp && len(networks(i)) > 0
-}
-
 // newFront plans how devices reach a, or returns nil when they use the address of
 // the app itself. It changes nothing.
 func newFront(c model.Config, a App, r api.InstallRequest, s Surroundings) (*front, error) {
@@ -44,11 +39,17 @@ func newFront(c model.Config, a App, r api.InstallRequest, s Surroundings) (*fro
 	if iface != "" && !ok {
 		return nil, fmt.Errorf("there is no interface %q", iface)
 	}
-	if !all && (iface == "" || connects(i)) {
+	if !all && (iface == "" || joins(i, a.System != nil)) {
 		return nil, nil
 	}
 	if all && iface != "" {
 		return nil, errors.New("choose the address of the firewall or an interface for an address of its own, not both")
+	}
+	if a.System != nil {
+		if all {
+			return nil, errors.New("a virtual machine has a whole address of its own. Choose the interface whose network it joins instead of the address of the firewall")
+		}
+		return nil, fmt.Errorf("%s has no IPv4 network where a virtual machine could get an address", iface)
 	}
 	f := &front{iface: iface, from: model.List(r.From)}
 	if all {

@@ -430,6 +430,8 @@ export const status = {
       },
       { id: 5, time: ago(6), kind: "policy", action: "reject", policy: "no-servers", protocol: "tcp", source: "192.168.20.14", sourcePort: 40110, destination: "192.168.1.10", destinationPort: 445, in: "eth2", out: "eth1" },
       { id: 4, time: ago(12), kind: "policy", action: "deny", protocol: "tcp", source: "203.0.113.9", sourcePort: 51515, destination: "198.51.100.10", destinationPort: 23, in: "eth0" },
+      { id: 3, time: ago(15), kind: "ips", action: "block", policy: "inside-to-internet", protocol: "tcp", source: "192.168.1.52", sourcePort: 50231, destination: "203.0.113.66", destinationPort: 80, application: "http", signature: "ET MALWARE Known botnet check-in", signatureId: "2019401", severity: "critical", category: "Malware command and control", in: "eth1", out: "eth0" },
+      { id: 2, time: ago(31), kind: "ips", action: "alert", policy: "inside-to-internet", protocol: "tcp", source: "192.168.1.20", sourcePort: 49822, destination: "203.0.113.90", destinationPort: 443, application: "tls", signature: "ET POLICY Self-signed certificate of a remote desktop tool", signatureId: "2027865", severity: "minor", category: "Policy", in: "eth1", out: "eth0" },
     ]
       .filter((e) => !query.get("kind") || e.kind === query.get("kind"))
       .filter((e) => fits(query.get("search"), (f) => [String({ port: e.destinationPort, device: e.deviceName, action: e.action }[f] ?? e[f] ?? "none"), ...(f === "action" && blocked.includes(e.action) ? ["blocked"] : [])])),

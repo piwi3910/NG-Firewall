@@ -35,7 +35,7 @@ func TestRealMachine(t *testing.T) {
 		MemoryMb: model.Ptr(1024), Cpus: model.Ptr(1), DiskGb: model.Ptr(8), Image: &image, Disks: &[]api.VirtualDisk{{Name: "data", SizeGb: 2}},
 		Login: model.Ptr("me"), Password: model.Ptr(`a "b" $c`), SshKeys: &[]string{strings.TrimSpace(string(public))}, Setup: model.Ptr("#!/bin/sh\necho done >/var/lib/first-start\n")}
 	c := func(l ...api.VirtualMachine) model.Config {
-		return model.Config{Interfaces: []api.Interface{{Name: "vms", Type: api.InterfaceTypeBridge, Mode: api.InterfaceModeStatic, Addresses: &[]string{"192.168.50.1/24"}}}, VirtualMachines: &l}
+		return model.Config{Interfaces: labPorts(), VirtualMachines: &l}
 	}
 	l := newLab(t, key)
 	m, ctx, use, wait := l.m, t.Context(), l.use, l.wait
@@ -138,6 +138,19 @@ func TestRealMachine(t *testing.T) {
 	use(c(x))
 	wait("it has another name", 8*time.Minute, func() bool { return m.Machines()[0].Name == "server" && state(api.ModuleStateRunning)() && another() })
 
+	// To the network of a port that is no bridge, with its whole address and the same disk.
+	boot, _ = inside("cat /proc/sys/kernel/random/boot_id")
+	x.Interface, x.Address = "lan0", "192.168.60.10"
+	use(c(x))
+	inside = func(command string) (string, error) { return l.inside("192.168.60.10", command) }
+	wait("it is at another port", 8*time.Minute, another)
+	if s, _ := inside("ip -br address; ip route; ping -c 2 192.168.60.20; getent hosts deb.debian.org && echo it finds names"); !strings.Contains(s, "192.168.60.10/24") || !strings.Contains(s, "default via 192.168.60.1") || !strings.Contains(s, " 2 received") || !strings.Contains(s, "it finds names") {
+		t.Errorf("there it has:\n%s", s)
+	}
+	if b, err := exec.Command("ip", "netns", "exec", "device", "ping", "-c", "2", "192.168.60.10").CombinedOutput(); err != nil {
+		t.Errorf("a device on the cable does not reach it: %s", b)
+	}
+
 	// With the last machine everything goes. The platform stays, as with another module.
 	use(model.Config{Interfaces: c().Interfaces, Containers: &[]api.Container{{Name: "pause", Image: "ngfw.local/pause:2", Interface: "vms", Address: "192.168.50.11"}}})
 	wait("KubeVirt is gone", 5*time.Minute, func() bool {
@@ -160,7 +173,7 @@ func TestRealSystems(t *testing.T) {
 		t.Fatal(err)
 	}
 	l := newLab(t, key)
-	base := model.Config{Interfaces: []api.Interface{{Name: "vms", Type: api.InterfaceTypeBridge, Mode: api.InterfaceModeStatic, Addresses: &[]string{"192.168.50.1/24"}}}}
+	base := model.Config{Interfaces: labPorts()}
 	for i, name := range strings.Split(apps, ",") {
 		t.Run(name, func(t *testing.T) {
 			l.t = t
@@ -176,7 +189,7 @@ func TestRealSystems(t *testing.T) {
 			if a.System.Login != "none" {
 				settings = append(settings, api.ContainerSetting{Name: "USER", Value: "me"}, api.ContainerSetting{Name: "SSH_KEY", Value: string(public)})
 			}
-			out, err := catalog.Install(&c, a, api.InstallRequest{Interface: model.Ptr("vms"), AcceptTerms: model.Ptr(true), Settings: &settings}, catalog.Surroundings{
+			out, err := catalog.Install(&c, a, api.InstallRequest{Interface: model.Ptr("lan0"), AcceptTerms: model.Ptr(true), Settings: &settings}, catalog.Surroundings{
 				Machine: catalog.ThisMachine(), Seen: func(netip.Addr) bool { return false }, HasData: func(string) bool { return false }})
 			if err != nil {
 				t.Fatal(err)
@@ -221,9 +234,26 @@ func TestRealSystems(t *testing.T) {
 				_ = r.Body.Close()
 				return r.StatusCode < 400
 			})
+			// A device on the same cable opens it too, and the port that the program has itself.
+			for _, u := range []string{out.Web, out.Web + ":11443"} {
+				if name != "unifi-os" {
+					break
+				}
+				if b, err := exec.Command("ip", "netns", "exec", "device", "curl", "-ksSfL", "-m", "20", "-o", "/dev/null", "-w", "%{http_code} %{url_effective}", u).CombinedOutput(); err != nil {
+					t.Errorf("a device does not open %s: %v %s", u, err, b)
+				} else {
+					t.Logf("a device opens %s: %s", u, b)
+				}
+			}
 		})
 		_ = os.RemoveAll(render.VolumesDir + "/" + name)
 	}
+}
+
+// labPorts are the interfaces that test/machines/prepare.sh makes.
+func labPorts() []api.Interface {
+	return []api.Interface{{Name: "vms", Type: api.InterfaceTypeBridge, Mode: api.InterfaceModeStatic, Addresses: &[]string{"192.168.50.1/24"}},
+		{Name: "lan0", Type: api.InterfaceTypeEthernet, Mode: api.InterfaceModeStatic, Addresses: &[]string{"192.168.60.1/24"}}}
 }
 
 // lab is Kubernetes on this computer, with what runs on it.

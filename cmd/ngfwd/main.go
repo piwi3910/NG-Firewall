@@ -344,6 +344,9 @@ func run(o options, sys *system.System, first func() model.Config) error {
 	s.UseVisitors(visit)
 	s.UseQuarantine(isolated)
 	isolated.Leads = clu.Leads
+	isolated.Note = func(kind, name, text string) {
+		decisions.System(events.Event{Time: time.Now(), Kind: kind, Name: name, Text: text})
+	}
 	guest.Log = func(name, text string) { decisions.System(events.Event{Time: time.Now(), Name: name, Text: text}) }
 	s.Threats = threats.New(filepath.Join(o.state, "threats.json"), e.Objects())
 	defer s.Threats.Save()

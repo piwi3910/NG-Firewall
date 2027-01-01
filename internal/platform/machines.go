@@ -127,7 +127,12 @@ func (m *Manager) keepMachines(ctx context.Context, c model.Config, can []api.Vi
 			v.disk[x.Name] = "Waiting for another machine to shut down"
 			continue
 		}
-		l := machine(c, x, render.VolumesDir)
+		dns, err := nameservers(c, x)
+		if err != nil {
+			v.disk[x.Name] = sentence(err.Error())
+			continue
+		}
+		l := machine(c, x, render.VolumesDir, dns)
 		want = append(want, l...)
 		hashes[x.Name] = l[len(l)-1]["spec"].(object)["template"].(object)["metadata"].(object)["annotations"].(object)[hashNote]
 	}

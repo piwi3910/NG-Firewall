@@ -132,7 +132,7 @@ export function Section({ part, config, look = "main" }: { part: Part; config: C
                 field={f}
                 item={now}
                 config={config}
-                onChange={(v) => setItem({ ...now, [f.key]: v })}
+                onChange={(v) => setItem({ ...now, [f.key]: v, ...f.then?.(v, now, {}) })}
                 // They are about the draft, so not about a value that is not saved yet.
                 problems={data?.problems.filter((p) => same(now[f.key], saved[f.key]) && samePath(p.path, [part.key, ...f.key.split(".")])).map((p) => p.message)}
               />

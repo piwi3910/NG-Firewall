@@ -36,7 +36,8 @@ Type or paste a whole address or a name to use another one.
 
 **Addresses in use.** Before the firewall offers an IPv4 address it asks the network whether a device has it, and it warns
 when one has the address that you type. That takes about a second, and also finds devices that another router gave
-their address. Apps are not installed on an address in use. Devices that are switched off or asleep can't answer,
+their address. Apps are not installed on an address in use. In a network where another
+router gives the firewall its address, choose one that this router gives to nobody else. Devices that are switched off or asleep can't answer,
 IPv6 addresses are not checked, and the command line only checks in `free-address`.
 
 ![The DHCP server of an interface](images/gui/address-plan/dhcp=eth1.png)

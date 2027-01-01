@@ -412,5 +412,12 @@ jobs:
           latest=$({ gh api "repos/$GITHUB_REPOSITORY/releases?per_page=100" --jq '.[] | select(.draft or .prerelease | not) | .tag_name'; echo "$GITHUB_REF_NAME"; } |
             { grep -E '^[0-9]+\.[0-9]+\.[0-9]+$' || true; } | sort -V | tail -1)
           packaging/changelog.py --print "$GITHUB_REF_NAME" >notes.md
-          gh release create "$GITHUB_REF_NAME" --latest="$([ "$latest" = "$GITHUB_REF_NAME" ] && echo true || echo false)" --repo "$GITHUB_REPOSITORY" --notes-file notes.md "${media[@]}" files/ng-firewall-amd64.update files/ng-firewall-arm64.update
+          # GitHub answered with an error 500 at the end twice. gh takes back what it began then.
+          for try in 1 2 3; do
+            if gh release create "$GITHUB_REF_NAME" --latest="$([ "$latest" = "$GITHUB_REF_NAME" ] && echo true || echo false)" --repo "$GITHUB_REPOSITORY" --notes-file notes.md "${media[@]}" files/ng-firewall-amd64.update files/ng-firewall-arm64.update; then break; fi
+            # The error can also come after the release is there.
+            if gh release view "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" --json isDraft,assets --jq 'if .isDraft or (.assets | length) < 2 then error("not complete") else "published" end'; then break; fi
+            [ "$try" -lt 3 ] || exit 1
+            sleep 30
+          done
       - run: iso/publish.sh "$GITHUB_REF_NAME" "$GITHUB_REF_NAME" "$GITHUB_SHA" files

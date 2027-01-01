@@ -221,6 +221,8 @@ chooses light. Pages get it from the shared parts and never import `src/azrty`:
   to. `about` of a page says what it is, also in the words other firewalls use for it.
 - `ports.tsx`: `PortIcon` for a port of the machine, drawn as copper, SFP, Wi-Fi or mobile. Its `kind` comes with the
   status of interfaces and of the hardware.
+- `logs.tsx`: the switch between settings and their log, which `PageHead` shows. Add a page that writes to the log to
+  `pages` there, with the search for its entries.
 - `near.tsx`: `NearMenu` for what one can do with a row, and `Hover` for a card with more about an object.
   `Switch` in `ui.tsx` is for what changes at once. In a form, use `Check`.
 - `policy.tsx`: `PolicyDialog` has every part of a policy, `QuickEdit` changes one cell of the list. Both use the
@@ -229,6 +231,8 @@ chooses light. Pages get it from the shared parts and never import `src/azrty`:
   browser, which looks different on each system. `Suggest` is for text with suggestions.
 - `ports()` in `objects.ts`: options that are interfaces. Their menus show the zone and whether it is connected. Give
   an option that uses an interface, such as an SD-WAN line, its `port` and `zone`.
+- `known.ts`: the ready-made address objects of `internal/model/addresses.txt`. Look up an object by name with
+  `addressNamed`, which also finds those.
 - `making.ts`: options that are names of other entries come from `names()`, `objects.ts` or
   `making()`, so the menu can also add a new one. A new kind goes into `nouns` there and
   into `makers` in `main.tsx`. Options can have a `group`. Menus get a search, except for a few fixed choices.

@@ -2,9 +2,12 @@ import { ChevronDown, GripVertical, Pencil, Plus, Trash2 } from "lucide-react";
 import { Fragment, type PointerEvent, type ReactNode, useContext, useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { useSearchParams } from "react-router";
-import { type Config, drop, samePath, useDraft, textOf, useEdit, useReferences, useRename, useReplace, useRights } from "./api";
+import { useQuery } from "@tanstack/react-query";
+import { client, type Config, drop, samePath, take, useDraft, textOf, useEdit, useReferences, useRename, useReplace, useRights } from "./api";
 import { Replaced, useGlobal } from "./central";
+import { Changes } from "./commit";
 import { Editor, type Field, type Item } from "./form";
+import { knownAddresses } from "./known";
 import { Making, type Place, Places } from "./making";
 import { Select } from "./picker";
 import { Button, Cell, Dialog, IconButton, Notice, PageHead, Panel, Table, Tag } from "./ui";
@@ -38,6 +41,8 @@ export type CollectionProps = {
   group?: (item: Item) => string;
   /** The groups there can be, by what group returns. They show even without entries, each with a button to add one. */
   groups?: Record<string, { title: string; about: string; fresh: Item }>;
+  /** Entries that the firewall has by itself. They come first, and nobody can change them. */
+  ready?: { title: string; about: string; of: (config: Config) => Item[] };
   columns: Column[];
   fields: Field[];
   fresh: () => Item;
@@ -55,13 +60,13 @@ export type CollectionProps = {
   /** Another dialog for adding, instead of the form with all fields. It saves by itself. */
   adder?: (x: { config: Config; onClose: () => void; onDone: (name: string) => void }) => ReactNode;
   /** For fields that are not settings of the entry as they are. */
-  convert?: { in: (item: Item) => Item; out: (item: Item) => Item };
+  convert?: { in: (item: Item, config: Config) => Item; out: (item: Item) => Item };
 };
 
 const asIs = { in: (i: Item) => i, out: (i: Item) => i };
 
 /** A page that lists and edits one collection of the draft. */
-export function CollectionPage({ name, title, about, noun, keyField = "name", ordered, group, groups: kinds, columns: all, fields, fresh, empty, part, children, minor, note, prefill, onPrefilled, adder, convert = asIs }: CollectionProps) {
+export function CollectionPage({ name, title, about, noun, keyField = "name", ordered, group, groups: kinds, ready, columns: all, fields, fresh, empty, part, children, minor, note, prefill, onPrefilled, adder, convert = asIs }: CollectionProps) {
   const draft = useDraft();
   const edit = useEdit();
   const { operate } = useRights();
@@ -109,6 +114,8 @@ export function CollectionPage({ name, title, about, noun, keyField = "name", or
     void change((l) => void l.splice(to, 0, ...l.splice(from, 1))).catch(() => {}); // the page shows why
   };
   const remove = (key: string) => change((l) => drop(l, (x) => String(x[keyField]) === key));
+  // A shared configuration has nothing that the firewall could follow.
+  const Gone = live && (name === "containers" || name === "virtualMachines") ? Leaving : Removal;
   const add = operate && (
     <Button look={part || minor ? "plain" : "main"} onClick={() => setOpen({ item: fresh(), at: -1 })}>
       <Plus size={16} /> Add {noun}
@@ -136,8 +143,8 @@ export function CollectionPage({ name, title, about, noun, keyField = "name", or
       <Editor
         title={`Edit ${noun} ${key}`}
         fields={renaming(item)}
-        initial={convert.in(item)}
-        stored={now && convert.in(now)}
+        initial={convert.in(item, config)}
+        stored={now && convert.in(now, config)}
         config={config}
         problems={problems}
         path={[...path, key]}
@@ -158,7 +165,7 @@ export function CollectionPage({ name, title, about, noun, keyField = "name", or
     return createPortal(
       <>
         {entry(item, () => making.onDone(), () => setLeaving(visited))}
-        {leaving && <Removal collection={name} name={leaving} noun={noun} onClose={() => setLeaving("")} onRemove={() => remove(leaving)} />}
+        {leaving && <Gone collection={name} name={leaving} noun={noun} onClose={() => setLeaving("")} onRemove={() => remove(leaving)} />}
       </>,
       document.body,
     );
@@ -170,7 +177,7 @@ export function CollectionPage({ name, title, about, noun, keyField = "name", or
       <Editor
         title={`Add ${noun}`}
         fields={fields}
-        initial={convert.in({ ...fresh(), ...making.with })}
+        initial={convert.in({ ...fresh(), ...making.with }, config)}
         config={config}
         keyField={keyField}
         of={name}
@@ -188,6 +195,9 @@ export function CollectionPage({ name, title, about, noun, keyField = "name", or
   const found = items.flatMap((x, i) => (!words || textOf(x).toLowerCase().includes(words) ? i : []));
   const titles = [...new Set([...Object.keys((!words && kinds) || {}), ...found.map((i) => group?.(items[i]!) ?? "")])];
   const groups = titles.map((title) => ({ title, of: found.filter((i) => (group?.(items[i]!) ?? "") === title) }));
+  const standing = (ready?.of(config) ?? []).filter((x) => !words || textOf(x).toLowerCase().includes(words));
+  // Open while there is nothing else to see, and when the search finds something in it.
+  const readyOpen = Boolean(words) || (items.length === 0) !== folded.includes("ready");
   const plural = noun.endsWith("y") ? `${noun.slice(0, -1)}ies` : `${noun}s`;
   const general = problems.filter((p) => p.path.length === path.length && samePath(p.path, path));
   return (
@@ -213,12 +223,33 @@ export function CollectionPage({ name, title, about, noun, keyField = "name", or
           </Notice>
         ))}
       </div>
-      {(items.length > 8 || search) && (
+      {(items.length > 8 || ready || search) && (
         <input aria-label={`Search ${plural}`} type="search" className="field mb-3 max-w-md" placeholder="Search" value={search} onChange={(e) => setSearch(e.target.value)} />
       )}
       <Panel>
         <Table filtered head={[...(ordered ? ["Order"] : []), ...columns.map((c) => c.head), ""]} empty={words ? "Nothing matches." : empty}>
-          {groups.map(({ title, of }) => (
+          {[...(ready && standing.length > 0 ? [
+            <Fragment key="ready">
+              <tr>
+                <td colSpan={columns.length + (ordered ? 2 : 1)} className="bg-raised py-1!">
+                  <button type="button" aria-expanded={readyOpen} className="flex min-w-0 flex-wrap items-center gap-x-2 py-1.5 text-left font-medium text-ink" onClick={() => setFolded(folded.includes("ready") ? folded.filter((f) => f !== "ready") : [...folded, "ready"])}>
+                    <ChevronDown size={16} aria-hidden className={readyOpen ? "" : "-rotate-90"} />
+                    {ready.title}
+                    <span className="text-xs font-normal text-soft">{standing.length}</span>
+                    <span className="text-xs font-normal text-soft">{ready.about}</span>
+                  </button>
+                </td>
+              </tr>
+              {readyOpen && standing.map((item) => (
+                <tr key={String(item[keyField])}>
+                  {ordered && <Cell> </Cell>}
+                  {columns.map((c) => <Cell key={c.head}>{c.cell(item, config)}</Cell>)}
+                  <Cell> </Cell>
+                </tr>
+              ))}
+            </Fragment>,
+          ] : []),
+          ...groups.map(({ title, of }) => (
             <Fragment key={title}>
               {group && (
                 <tr data-group={title}>
@@ -302,17 +333,17 @@ export function CollectionPage({ name, title, about, noun, keyField = "name", or
             );
               })}
             </Fragment>
-          ))}
+          ))]}
         </Table>
         <p role="status" className="sr-only">
           {said}
         </p>
       </Panel>
       {children}
-      {leaving && <Removal collection={name} name={leaving} noun={noun} onClose={() => setLeaving("")} onRemove={() => remove(leaving)} />}
+      {leaving && <Gone collection={name} name={leaving} noun={noun} onClose={() => setLeaving("")} onRemove={() => remove(leaving)} />}
       {open && open.at < 0 && adder && adder({ config, onClose: () => setOpen(null), onDone: () => setOpen(null) })}
       {open && open.at < 0 && !adder && (
-        <Editor title={`Add ${noun}`} fields={fields} initial={convert.in(open.item)} config={config} problems={problems} keyField={keyField} of={name} taken={items.map((x) => String(x[keyField]))} onClose={() => setOpen(null)} onSave={(edited) => change((l) => void l.push(convert.out(edited)))}>
+        <Editor title={`Add ${noun}`} fields={fields} initial={convert.in(open.item, config)} config={config} problems={problems} keyField={keyField} of={name} taken={items.map((x) => String(x[keyField]))} onClose={() => setOpen(null)} onSave={(edited) => change((l) => void l.push(convert.out(edited)))}>
           {note?.(open.item)}
         </Editor>
       )}
@@ -516,6 +547,68 @@ function UseList({ paths, open, setOpen }: { paths: string[][]; open: string[] |
   );
 }
 
+/** What goes with a container or virtual machine, and what still names its address afterwards. */
+export function Along({ name }: { name: string }) {
+  const revision = useDraft().data?.revision;
+  const { data, error } = useQuery({ queryKey: ["removal", name, revision], queryFn: () => take(client.GET("/containers/{name}/removal", { params: { path: { name } } })) });
+  const [open, setOpen] = useState<string[] | null>(null);
+  if (error) return <Notice tone="bad">{error.message}</Notice>;
+  if (!data) return <p className="text-soft">Looking for what belongs to it…</p>;
+  return (
+    <div className="space-y-4 text-sm">
+      {data.changes.length > 0 ? (
+        <>
+          <p>This goes with it, also if you made it yourself:</p>
+          <div className="max-h-72 overflow-y-auto">
+            <Changes list={data.changes} none="" />
+          </div>
+        </>
+      ) : (
+        <p>Nothing else in the configuration belongs to it.</p>
+      )}
+      {data.uses.length > 0 && (
+        <div>
+          <p>These settings name its address and stay. Change them if you no longer need that:</p>
+          <UseList paths={data.uses.map((r) => r.path)} open={open} setOpen={setOpen} />
+        </div>
+      )}
+      <p className="text-soft">It stops with the next commit. Its data stays on this firewall until you delete it in the app catalogue.</p>
+    </div>
+  );
+}
+
+/** Asks before a container or virtual machine is deleted, because more goes with it. */
+function Leaving({ name, noun, onRemove, onClose }: { collection: string; name: string; noun: string; onRemove: () => Promise<unknown>; onClose: () => void }) {
+  const [error, setError] = useState("");
+  const [busy, setBusy] = useState(false);
+  const remove = async () => {
+    setBusy(true);
+    try {
+      await onRemove();
+      onClose();
+    } catch (e) {
+      setError((e as Error).message);
+      setBusy(false);
+    }
+  };
+  return (
+    <Dialog title={`Delete ${noun} ${name}?`} onClose={onClose}>
+      {error && (
+        <div className="mb-4">
+          <Notice tone="bad">{error}</Notice>
+        </div>
+      )}
+      <Along name={name} />
+      <div className="mt-5 flex justify-end gap-2 border-t border-line pt-5">
+        <Button onClick={onClose}>Cancel</Button>
+        <Button look="danger" disabled={busy} onClick={() => void remove()}>
+          Delete
+        </Button>
+      </div>
+    </Dialog>
+  );
+}
+
 /** Deletes an entry at once when nothing uses it, and asks otherwise. */
 export function Removal({ collection, name, noun, onRemove, onReplaced, onClose }: { collection: string; name: string; noun: string; onRemove: () => Promise<unknown>; /** Another entry took its place. */ onReplaced?: () => void; onClose: () => void }) {
   const uses = useReferences(collection, name);
@@ -526,7 +619,7 @@ export function Removal({ collection, name, noun, onRemove, onReplaced, onClose 
   const draft = useDraft().data;
   const replace = useReplace();
   const [other, setOther] = useState("");
-  const others = draft ? listOf(draft.config, collection).map((x) => String(x.name ?? "")).filter((n) => n && n !== name) : [];
+  const others = draft ? [...listOf(draft.config, collection), ...(collection === "addresses" ? knownAddresses(draft.config) : [])].map((x) => String(x.name ?? "")).filter((n) => n && n !== name) : [];
   // Somebody who was asked decides, also when nothing uses it any more.
   const asked = useRef(false);
   if (uses.data?.length || (uses.isError && !started.current)) asked.current = true;

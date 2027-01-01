@@ -3,10 +3,11 @@ import { ArrowUp, Download, ExternalLink, Trash2 } from "lucide-react";
 import { type ReactNode, useState } from "react";
 import { Link } from "react-router";
 import { client, take, useAction, useDraft, useRights } from "../api";
+import { Along } from "../collection";
 import { type Field, Input, type Item } from "../form";
 import { making } from "../making";
 import type { Net } from "../networks";
-import { certificates } from "../objects";
+import { certificates, holdsMachines, outsideZones } from "../objects";
 import type { components } from "../schema";
 import { bytes, Button, Cell, Check, Dialog, IconButton, Notice, PageHead, Panel, Table, Tag } from "../ui";
 import { names } from "./collections";
@@ -26,8 +27,8 @@ type Interface = NonNullable<ReturnType<typeof useDraft>["data"]>["config"]["int
 /** Where an app can be when it gets no address in the network of an interface. No interface has such a name. */
 const inside = "/inside";
 const ethernet = ["ethernet", "vlan", "bridge", "bond", "wifi"];
-/** The app itself joins a bridge. On other interfaces the firewall forwards to it. */
-const joins = (i?: Interface) => i?.type === "bridge" && i.mode === "static";
+/** A machine joins every network, a container that of a bridge. On other interfaces the firewall forwards to it. */
+const joins = (i: Interface | undefined, machine: boolean) => !!i && (machine ? holdsMachines(i) : i.type === "bridge" && i.mode === "static");
 
 const memory = (mb: number) => (mb < 1024 ? `${mb} MB` : `${(mb / 1024).toFixed(1)} GB`);
 
@@ -36,9 +37,14 @@ const about = (a: App) => (a.machine ? `Virtual machine, ${a.version === "newest
 
 function Install({ app, onClose }: { app: App; onClose: () => void }) {
   const draft = useDraft();
-  // One reaches a plain system by its address, as any other computer.
-  const [item, setItem] = useState<Item>({ from: [], place: app.hasWeb ? undefined : inside });
-  const place = (item.place as string) || undefined;
+  const [item, setItem] = useState<Item>({ from: [] });
+  // A machine is a device like others, so the first offer is a network inside.
+  const usual = () => {
+    const c = draft.data?.config;
+    const out = c && outsideZones(c);
+    return c?.interfaces.find((i) => i.name !== "apps" && i.mode === "static" && holdsMachines(i) && c.zones.some((z) => z.interfaces.includes(i.name) && !out!.has(z.name)))?.name ?? inside;
+  };
+  const place = (item.place as string) || (app.machine ? usual() : undefined);
   const network = place === inside ? undefined : place;
   const [accepted, setAccepted] = useState(false);
   const [done, setDone] = useState<Installed | null>(null);
@@ -65,18 +71,18 @@ function Install({ app, onClose }: { app: App; onClose: () => void }) {
   const zoneOf = (name: string) => config.zones.find((z) => z.interfaces.includes(name))?.name;
   const fields: Field[] = [
     ...app.settings.map((s): Field => ({ key: `setting ${s.name}`, label: s.title, type: s.secret ? "password" : "text", placeholder: s.placeholder, help: s.help })),
-    { key: "from", label: "Who may open it", type: "list", only: true, options: names("zones"), help: joins(chosen) ? "Zones whose devices reach the app. A policy is added for each. Devices in the network of the app always do" : "Zones whose devices reach the app. A policy is added for each" },
+    { key: "from", label: "Who may open it", type: "list", only: true, options: names("zones"), help: joins(chosen, app.machine) ? "Zones whose devices reach the app. A policy is added for each. Devices in the network of the app always do" : "Zones whose devices reach the app. A policy is added for each" },
     {
       key: "place",
-      label: "Where devices find it",
+      label: app.machine ? "Network" : "Where devices find it",
       type: "choice",
-      none: "At the address of the firewall",
+      none: app.machine ? undefined : "At the address of the firewall",
       options: making(
         (c) => [
           ...c.interfaces
-            .filter((i) => ethernet.includes(i.type) && i.mode !== "none" && i.name !== "apps" && (zoneOf(i.name) || joins(i)) && !c.vrfs?.some((v) => v.interfaces.includes(i.name)))
-            .map((i) => ({ value: i.name, label: `At an address of its own on ${i.name}`, port: i.name, zone: zoneOf(i.name) })),
-          { value: inside, label: "Only in the network for apps" },
+            .filter((i) => i.name !== "apps" && (app.machine ? holdsMachines(i) : ethernet.includes(i.type) && i.mode !== "none" && (zoneOf(i.name) || joins(i, false)) && !c.vrfs?.some((v) => v.interfaces.includes(i.name))))
+            .map((i) => ({ value: i.name, label: app.machine ? undefined : `At an address of its own on ${i.name}`, port: i.name, zone: zoneOf(i.name) })),
+          { value: inside, label: app.machine ? "The network for apps, apart from your devices" : "Only in the network for apps" },
         ],
         { kind: "interfaces", with: { type: "bridge", mode: "static" } },
       ),
@@ -84,8 +90,10 @@ function Install({ app, onClose }: { app: App; onClose: () => void }) {
         ? "The app runs in a network of its own, and the firewall forwards its ports"
         : place === inside
           ? "Devices need a route to that network, which they have when this firewall is their router"
-          : joins(chosen)
-            ? "The app joins this bridge, so devices there also find it by themselves"
+          : joins(chosen, app.machine)
+            ? app.machine
+              ? "The machine joins this network as a device of its own, with the whole address. Nothing is forwarded or translated"
+              : "The app joins this bridge, so devices there also find it by themselves"
             : "The app runs in a network of its own. The firewall answers for it at this address and forwards its ports",
     },
     ...(place
@@ -148,7 +156,7 @@ function Install({ app, onClose }: { app: App; onClose: () => void }) {
         </p>
         <div className={app.machine ? "grid items-start gap-5 sm:grid-cols-2 lg:grid-cols-3" : "space-y-5"}>
           {fields.map((f) => (
-            <Input key={f.key} field={f} item={item} config={config} onChange={(v) => setItem((i) => ({ ...i, ...(f.key === "place" && { address: undefined }), [f.key]: v }))} />
+            <Input key={f.key} field={f} item={{ ...item, place }} config={config} onChange={(v) => setItem((i) => ({ ...i, ...(f.key === "place" && { address: undefined }), [f.key]: v }))} />
           ))}
         </div>
         {app.terms.length > 0 && (
@@ -182,7 +190,7 @@ function Confirm({ title, action, busy, error, onConfirm, onClose, children }: {
     <Dialog title={title} onClose={onClose}>
       <div className="space-y-5 text-sm">
         {error && <Notice tone="bad">{error.message}</Notice>}
-        <p>{children}</p>
+        <div>{children}</div>
         <div className="flex justify-end gap-2 border-t border-line pt-5">
           <Button onClick={onClose}>Cancel</Button>
           <Button look="danger" disabled={busy} onClick={onConfirm}>
@@ -382,7 +390,7 @@ export function Catalog() {
       {chosen && <Install app={chosen} onClose={() => setChosen(null)} />}
       {asked?.kind === "remove" && (
         <Confirm title={`Remove ${asked.name}`} action="Remove from draft" busy={remove.isPending} error={remove.error} onClose={() => setAsked(null)} onConfirm={() => remove.mutate(asked.name, { onSuccess: () => setAsked(null) })}>
-          It stops with the next commit, and the policies that were made for it go too. Its data stays on this firewall until you delete it.
+          <Along name={asked.name} />
         </Confirm>
       )}
       {asked?.kind === "erase" && (

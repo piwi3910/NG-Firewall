@@ -30,6 +30,11 @@ func (r row) list(key string) []string {
 // ours marks what the firewall made on the device.
 const ours = "NG Firewall"
 
+// isOurs also knows the marks of a version with the next name of the product.
+func isOurs(comment string) bool {
+	return strings.HasPrefix(comment, ours) || strings.HasPrefix(comment, "Kuvryn Guard")
+}
+
 func openMikrotik(ctx context.Context, call *caller, c api.Controller) (Link, error) {
 	r, _ := http.NewRequest(http.MethodGet, call.base, nil)
 	r.SetBasicAuth(model.Str(c.Username), model.Str(c.Password))
@@ -250,7 +255,7 @@ func (m *mikrotik) Facts(ctx context.Context) (Facts, error) {
 	}
 	blocked := map[string]bool{}
 	for _, x := range filters {
-		if strings.HasPrefix(x["comment"], ours) {
+		if isOurs(x["comment"]) {
 			from, _, _ := strings.Cut(x["src-mac-address"], "/")
 			blocked[mac(from)] = true
 		}
@@ -470,6 +475,7 @@ func (m *mikrotik) SetWifi(ctx context.Context, f Facts, id string, vlan int) er
 // which also stop what it forwards without its processor.
 func (m *mikrotik) Block(ctx context.Context, addr string, on bool) error {
 	comment := ours + " blocks " + mac(addr)
+	marked := func(r row) bool { return isOurs(r["comment"]) && strings.HasSuffix(r["comment"], " blocks "+mac(addr)) }
 	chips, err := m.maybe(ctx, "/interface/ethernet/switch")
 	if err != nil {
 		return err
@@ -489,13 +495,13 @@ func (m *mikrotik) Block(ctx context.Context, addr string, on bool) error {
 			return err
 		}
 		for _, r := range now {
-			if r["comment"] == comment && !on {
+			if marked(r) && !on {
 				if err := m.do(ctx, http.MethodDelete, "/rest"+menu+"/"+r[".id"], nil, nil); err != nil {
 					return err
 				}
 			}
 		}
-		if !on || slices.ContainsFunc(now, func(r row) bool { return r["comment"] == comment }) {
+		if !on || slices.ContainsFunc(now, marked) {
 			worked = true
 			continue
 		}

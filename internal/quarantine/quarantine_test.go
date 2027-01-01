@@ -243,6 +243,8 @@ func TestBlock(t *testing.T) {
 		return Place{Interface: "wan0", Outside: true}, nil
 	}
 	w.Near = func(_ context.Context, p netip.Prefix) bool { return p.Contains(netip.MustParseAddr("2001:db8:7::1")) }
+	var noted []string
+	w.Note = func(kind, name, _ string) { noted = append(noted, kind+" "+name) }
 	w.Failed("2001:db8:66:1::/64")
 	w.Failed("2001:db8:7::/64")
 	w.Failed(first.String())
@@ -271,6 +273,11 @@ func TestBlock(t *testing.T) {
 	w.see(t, api.EventKindIps, outside, api.IpsSeverityMajor, api.EventActionBlock)
 	if n := len(w.Blocked().Senders); n != 1 {
 		t.Errorf("%d blocked after one was let back", n)
+	}
+	// Each one is in the log once, however often it tries.
+	slices.Sort(noted)
+	if want := []string{"sender-blocked 198.51.100.1", "sender-blocked 2001:db8:66:1::/64", "sender-over 2001:db8:66:1::/64"}; !slices.Equal(noted, want) {
+		t.Errorf("the log has %q", noted)
 	}
 	if err := w.Unblock(t.Context(), "192.0.2.77"); !errors.Is(err, ErrNotBlocked) {
 		t.Error(err)

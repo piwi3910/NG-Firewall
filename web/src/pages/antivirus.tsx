@@ -3,6 +3,7 @@ import { Link } from "react-router";
 import { client, type Config, take, useDraft } from "../api";
 import { Feature, type Mode, passing, PolicyModes, turn } from "../feature";
 import type { Field } from "../form";
+import { LogLink } from "../logs";
 import { live as onFirewall } from "../scope";
 import { Cell, Notice, PageHead, Panel, Table, Tag, when } from "../ui";
 import { Section } from "./system";
@@ -67,7 +68,7 @@ export function Antivirus() {
           </Notice>
         ) : (
           <p className="text-sm text-soft">
-            What it finds is in the <Link to="/log">log</Link>.
+            What it finds is in the <LogLink>log</LogLink>.
           </p>
         )}
       </Feature>

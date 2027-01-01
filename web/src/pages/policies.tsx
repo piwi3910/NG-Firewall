@@ -13,6 +13,7 @@ import { live as onFirewall, scope } from "../scope";
 import { Making, making } from "../making";
 import { Hover, NearMenu } from "../near";
 import { logPage, word } from "../search";
+import { addressNamed } from "../known";
 import { aboutService } from "../services";
 import { OffNote } from "../turn";
 import { Button, Cell, Check, Choice, Dialog, IconButton, Notice, PageHead, Panel, Switch, Table, Tag, when } from "../ui";
@@ -130,7 +131,7 @@ function Objects({ of, config, policy }: { of: unknown; config: Config; policy: 
   return (
     <span className="flex max-w-xs flex-wrap gap-1.5">
       {list(of).map((name) => {
-        const o = config.addresses.find((a) => a.name === name);
+        const o = addressNamed(config, name);
         const by = filledBy[o?.type ?? ""];
         const label = <Tag mono>{by ? `${name} ↻` : name}</Tag>;
         if (!o) return <Fragment key={name}>{label}</Fragment>;

@@ -124,7 +124,7 @@ func (b *box) join(o *box, name string) {
 	b.invite.secret = hash([]byte(secret))
 	id, _ := o.id()
 	bid, _ := b.id()
-	c, err := o.client(0, bid.Fingerprint, protoJoin)
+	c, err := o.client(0, bid.Fingerprint, nextProtoJoin)
 	if err != nil {
 		b.t.Fatal(err)
 	}

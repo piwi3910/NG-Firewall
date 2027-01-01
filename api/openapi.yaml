@@ -2453,6 +2453,20 @@ paths:
             application/json:
               schema: { $ref: '#/components/schemas/WebsiteCheck' }
         default: { $ref: '#/components/responses/Error' }
+  /known-addresses:
+    get:
+      operationId: getKnownAddresses
+      tags: [status]
+      summary: Address objects that every firewall has, besides those of the configuration
+      responses:
+        '200':
+          description: Answer
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: '#/components/schemas/Address' }
+        default: { $ref: '#/components/responses/Error' }
   /services:
     get:
       operationId: getServices
@@ -2623,8 +2637,8 @@ paths:
       tags: [configuration]
       summary: Take an app out of the draft
       description: |
-        Removes its containers, and the policies, services and address object that installing it
-        made, unless something else uses them. Its data stays until it is deleted.
+        Removes its containers or virtual machine, and the policies, services, addresses and objects that are
+        only there for it. GET /containers/{name}/removal lists them. Its data stays until it is deleted.
       parameters:
         - { name: name, in: path, required: true, schema: { type: string }, description: Name of its main container }
       responses:
@@ -2633,6 +2647,23 @@ paths:
           content:
             application/json:
               schema: { $ref: '#/components/schemas/Draft' }
+        default: { $ref: '#/components/responses/Error' }
+  /containers/{name}/removal:
+    get:
+      operationId: getContainerRemoval
+      tags: [configuration]
+      summary: What goes when a container or virtual machine is deleted from the draft
+      description: |
+        Deleting one also takes away the policies, addresses, objects and services that are only there for
+        it, whether installing an app made them or a person.
+      parameters:
+        - { name: name, in: path, required: true, schema: { type: string }, description: Name of the container or virtual machine }
+      responses:
+        '200':
+          description: Answer
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Removal' }
         default: { $ref: '#/components/responses/Error' }
   /containers/{name}/update:
     post:
@@ -3872,6 +3903,12 @@ components:
         name: { type: string, description: The entry to delete }
         with: { type: string, description: The entry to use instead }
         shared: { type: string, description: Do it in this configuration for several firewalls }
+    Removal:
+      type: object
+      required: [changes, uses]
+      properties:
+        changes: { type: array, items: { $ref: '#/components/schemas/Change' }, description: What goes or changes with it }
+        uses: { type: array, items: { $ref: '#/components/schemas/Reference' }, description: Settings that still name its address afterwards }
     Reference:
       type: object
       required: [path]
@@ -5239,12 +5276,12 @@ components:
       type: object
       properties:
         name: { type: string, description: Name of the container. Empty means the name of the app }
-        firewallAddress: { type: boolean, description: 'Open it at the addresses that the firewall has already. The app stays in its own network, and the firewall forwards its ports from the zones in from' }
+        firewallAddress: { type: boolean, description: 'Open it at the addresses that the firewall has already. The app stays in its own network, and the firewall forwards its ports from the zones in from. Not for virtual machines' }
         interface:
           type: string
           description: |
-            Interface whose network it gets an address in. A bridge with a fixed address connects the app
-            itself. On any other interface the firewall has the address and forwards the ports of the app,
+            Interface whose network it gets an address in. A virtual machine joins that network itself, and a
+            bridge with a fixed address connects a container too. For a container on any other interface the firewall has the address and forwards the ports of the app,
             which stays in the network for apps. Empty makes a new network for apps, or uses the one made before
         address: { type: string, description: 'Address of the app. Empty means a free one, which the firewall only knows where it has a fixed address itself' }
         from:
@@ -8775,7 +8812,7 @@ components:
         vrf: { type: string }
         subnet: { type: string, description: Its name in the address plan }
         learned: { type: boolean, description: A DHCP server gave the address of the firewall, so the network can change }
-        free: { type: string, description: 'Lowest free address. Missing if there is none, or if somebody else hands out the addresses' }
+        free: { type: string, description: 'Lowest free address. Missing if there is none, or if another firewall hands out the addresses. In a learned network, the DHCP server there can still give it away' }
         dhcp: { $ref: '#/components/schemas/KnownRange' }
         uses:
           type: array
@@ -9824,6 +9861,7 @@ components:
           x-cli-name: address
           description: 'Free IPv4 addresses on networks of the firewall, outside the DHCP range, such as 192.168.1.250'
           items: { type: string }
+        interface: { type: string, x-ref: [interfaces], description: 'Interface that gets its own address from another router, for addresses in its network. Those of networks with a fixed address need none' }
     Behaviour:
       type: object
       description: |
@@ -10548,8 +10586,8 @@ components:
         description: { type: string, description: Free text }
         disabled: { type: boolean, description: Shut this machine down and leave it off. Its disks are kept }
         app: { type: string, description: App of the catalogue that this machine was made for. Set by installing the app }
-        interface: { type: string, x-ref: [interfaces], default: '', description: Bridge that connects the machine. A bridge without members keeps it apart from other devices }
-        address: { type: string, x-ref: [addresses], x-object: address, x-cli-values: [auto], default: '', description: 'IPv4 address in the network of the bridge, or the name of one in the address plan. The machine gets it with DHCP. With auto, the firewall puts a free one in its place at once, and notes it in the address plan' }
+        interface: { type: string, x-ref: [interfaces], default: '', description: 'Interface whose network the machine joins, as a device with an address of its own: a port, a VLAN, a bond or a bridge. A bridge without members keeps it apart from other devices' }
+        address: { type: string, x-ref: [addresses], x-object: address, x-cli-values: [auto], default: '', description: 'IPv4 address in the network of the interface, or the name of one in the address plan. The machine gets it with DHCP. With auto, the firewall puts a free one in its place at once, and notes it in the address plan. Where a router gives the firewall its address, only you know which are free, so auto does not work' }
         cpus: { type: integer, minimum: 1, maximum: 64, default: 2, description: Processors }
         memoryMb: { type: integer, minimum: 256, maximum: 1048576, default: 2048, x-cli-name: memory-mb, description: 'Memory. It is taken from the firewall while the machine runs, and about 250 MB more' }
         diskGb: { type: integer, minimum: 1, maximum: 65536, default: 20, x-cli-name: disk-gb, description: 'Size of its disk. It can become larger later, but not smaller' }

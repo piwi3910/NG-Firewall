@@ -1,0 +1,32 @@
+import { useQuery } from "@tanstack/react-query";
+import { client, type Config, take } from "./api";
+import type { Option } from "./making";
+
+type Address = Config["addresses"][number];
+
+let known: Address[] = [];
+
+/** The address objects that every firewall has. main.tsx loads them, so the menus of all pages have them. */
+export const useKnownAddresses = () =>
+  useQuery({
+    queryKey: ["known-addresses"],
+    queryFn: async () => (known = await take(client.GET("/known-addresses"))),
+    staleTime: Infinity,
+  });
+
+/** Those whose name the configuration does not use for something of its own, which takes the place. */
+export const knownAddresses = (c: Config): Address[] => {
+  const own = new Set([...c.addresses, ...(c.subnets ?? []), ...(c.allocations ?? [])].map((x) => x.name));
+  return known.filter((a) => !own.has(a.name));
+};
+
+/** An address object by name, also one that every firewall has. */
+export const addressNamed = (c: Config, name: string): Address | undefined => c.addresses.find((a) => a.name === name) ?? knownAddresses(c).find((a) => a.name === name);
+
+/** Whether an object is made of single addresses, and not of networks. */
+export const singles = (c: Config, a: Address | undefined): boolean => Boolean(a && (a.type === "group" ? a.members?.every((m) => singles(c, addressNamed(c, m))) : a.values?.every((v) => !/[/-]/.test(v))));
+
+export const readyMade = "Ready-made";
+
+/** Ready-made objects for a menu. */
+export const knownOptions = (c: Config): Option[] => knownAddresses(c).map((a) => ({ value: a.name, label: `${a.name} · ${a.description}`, group: readyMade, find: `${a.name} ${a.description} ${[...(a.values ?? []), ...(a.members ?? [])].join(" ")}` }));

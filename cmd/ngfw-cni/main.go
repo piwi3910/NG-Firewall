@@ -5,6 +5,7 @@
 package main
 
 import (
+	"context"
 	"crypto/sha256"
 	"encoding/json"
 	"errors"
@@ -124,18 +125,34 @@ func loopback(version string) error {
 	})
 }
 
-func add(version, pod, link string) error {
-	b, err := os.ReadFile(render.NetworksFile)
-	if err != nil {
-		return err
+// at are those of all at port.
+func at(all map[string]render.Attachment, port string) map[string]render.Attachment {
+	out := map[string]render.Attachment{}
+	for pod, a := range all {
+		if a.Port == port {
+			out[pod] = a
+		}
 	}
-	var all map[string]render.Attachment
-	if err := json.Unmarshal(b, &all); err != nil {
+	return out
+}
+
+func add(version, pod, link string) error {
+	all, err := platform.Places()
+	if err != nil {
 		return err
 	}
 	a, ok := all[pod]
 	if !ok {
 		return fmt.Errorf("%q is not a container in the configuration", pod)
+	}
+	if a.Gateway == "" {
+		l, err := platform.Learned(a.Bridge + a.Port)
+		if err != nil {
+			return err
+		}
+		if a, err = a.In(l.Network, l.Router); err != nil {
+			return err
+		}
 	}
 	ns, err := namespace()
 	if err != nil {
@@ -155,10 +172,13 @@ func add(version, pod, link string) error {
 		// The network comes from the announcements of the firewall.
 		err = ip("-n", ns, "token", "set", a.HostPart, "dev", inside)
 	}
+	plug := []string{"link", "set", link, "up"}
+	if a.Bridge != "" {
+		plug = append(plug, "master", a.Bridge)
+	}
 	for _, args := range [][]string{
 		{"link", "set", link, "alias", os.Getenv("CNI_CONTAINERID")},
-		{"link", "set", link, "master", a.Bridge},
-		{"link", "set", link, "up"},
+		plug,
 		{"-n", ns, "addr", "add", a.Address, "dev", inside},
 		{"-n", ns, "link", "set", inside, "up"},
 		{"-n", ns, "route", "add", "default", "via", a.Gateway},
@@ -166,6 +186,9 @@ func add(version, pod, link string) error {
 		if err == nil {
 			err = ip(args...)
 		}
+	}
+	if err == nil && a.Port != "" {
+		err = platform.Wire(context.Background(), at(all, a.Port), nil)
 	}
 	if err != nil {
 		return errors.Join(err, ip("link", "del", link))
