@@ -102,7 +102,8 @@ type Manager struct {
 	logs      func(ctx context.Context, q logQuery) ([]string, error)
 
 	// files guards dir. Take it before mu, and never call the engine with it.
-	files sync.Mutex
+	files   sync.Mutex
+	writing sync.WaitGroup // files that are written in the background
 	// secrets are all that this process has seen, guarded by old.
 	old     sync.Mutex
 	secrets map[string]bool
@@ -169,7 +170,7 @@ func (m *Manager) Entered(c model.Config) {
 			// it can be applied again.
 			if p.Applied != nil && p.fits(c) {
 				p.Applied = nil
-				go m.keep(x) // it asks the engine, which waits for this
+				m.writing.Go(func() { m.keep(x) }) // it asks the engine, which waits for this
 			}
 		}
 	}
