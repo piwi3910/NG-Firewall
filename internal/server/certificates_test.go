@@ -23,6 +23,7 @@ func TestWhereCertificatesAreUsed(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	s.certs.Running(s.engine.Effective())
 	r, err := s.GetCertificates(context.Background(), api.GetCertificatesRequestObject{})
 	if err != nil {
 		t.Fatal(err)
