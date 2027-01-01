@@ -8,6 +8,7 @@ import (
 	"os"
 	"strconv"
 	"strings"
+	"time"
 
 	"github.com/piwi3910/NG-Firewall/internal/api"
 	"github.com/piwi3910/NG-Firewall/internal/conf"
@@ -305,6 +306,48 @@ func (c *CLI) testBackup(ctx context.Context, ws []string) error {
 	}
 	fmt.Fprintln(c.Out, "Stored as", model.Str(s.File))
 	return nil
+}
+
+// signIn lets somebody sign in with a cloud service, in a browser anywhere.
+func (c *CLI) signIn(ctx context.Context, ws []string) error {
+	if _, err := conf.Pick(arg(ws, 0), []string{"backup"}); err != nil || len(ws) != 2 {
+		return errors.New("use: sign-in backup <name>")
+	}
+	name := ws[1]
+	var s api.BackupSignIn
+	r, err := c.Client.StartBackupSignIn(ctx, api.StartBackupSignInJSONRequestBody{Name: name})
+	if err := read(r, err, &s); err != nil {
+		return err
+	}
+	body := api.FinishBackupSignInJSONRequestBody{Name: name, Id: s.Id}
+	if model.Bool(s.ReturnsCode) {
+		fmt.Fprintf(c.Out, "Open this page in a browser on any device and allow the access:\n\n  %s\n\n", s.Address)
+		code, err := c.ReadPassword("Code the page shows at the end: ")
+		if err != nil {
+			return err
+		}
+		body.Code = &code
+	} else {
+		fmt.Fprintf(c.Out, "Open %s in a browser on any device and enter this code:\n\n  %s\n\nWaiting until you are done there. Ctrl-C stops.\n", s.Address, model.Str(s.Code))
+	}
+	for {
+		var done struct {
+			Done bool `json:"done"`
+		}
+		r, err := c.Client.FinishBackupSignIn(ctx, body)
+		if err := read(r, err, &done); err != nil {
+			return err
+		}
+		if done.Done {
+			fmt.Fprintf(c.Out, "Signed in. Try it with: test backup %s. Then commit in configuration mode\n", name)
+			return nil
+		}
+		select {
+		case <-ctx.Done():
+			return ctx.Err()
+		case <-time.After(5 * time.Second):
+		}
+	}
 }
 
 func (c *CLI) test(ctx context.Context, ws []string) error {

@@ -231,6 +231,8 @@ func (c *CLI) operational(ctx context.Context, ws []string) error {
 		return c.renew(ctx, ws[2])
 	case "assistant":
 		return c.assistant(ctx, ws[1:])
+	case "sign-in":
+		return c.signIn(ctx, ws[1:])
 	case "backup":
 		return c.backup(ctx, ws[1:])
 	case "restart", "shut-down":
