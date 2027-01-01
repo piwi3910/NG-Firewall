@@ -2,7 +2,8 @@ import { useQuery } from "@tanstack/react-query";
 import { Pencil, Plus, Trash2 } from "lucide-react";
 import { useState } from "react";
 import { type Config, client, drop, samePath, take, useDraft, useEdit, useRights } from "../api";
-import { choices, Editor, type Field, Input, type Item } from "../form";
+import { choices, Editor, type Field, Input, type Item, same } from "../form";
+import { Lines } from "../lines";
 import { scope } from "../scope";
 import { Button, Cell, IconButton, Notice, PageHead, Panel, Table, Tag, when } from "../ui";
 import { descriptionField, disabledField, nameField, names } from "./collections";
@@ -132,14 +133,15 @@ function Settings({ name, title, fields, config }: { name: "openTelemetry" | "sn
   const edit = useEdit();
   const { operate } = useRights();
   const [item, setItem] = useState<Item | null>(null);
-  const now = item ?? ((config.telemetry?.[name] ?? {}) as Item);
+  const saved = (config.telemetry?.[name] ?? {}) as Item;
+  const now = item ?? saved;
   const own = (draft.data?.problems ?? []).filter((p) => samePath(p.path, ["telemetry", name]));
   const shown = fields.filter((f) => f.show?.(now) ?? true);
   const hidden = own.filter((p) => !shown.some((f) => f.key === p.path[2]));
   return (
     <Panel title={title}>
       <form
-        className="space-y-5 p-5"
+        className="@container space-y-5 p-5"
         onSubmit={(e) => {
           e.preventDefault();
           void edit.mutateAsync((c) => void (c.telemetry = { ...c.telemetry, [name]: clean(now) })).then(() => setItem(null), () => {});
@@ -151,9 +153,9 @@ function Settings({ name, title, fields, config }: { name: "openTelemetry" | "sn
             {p.message}
           </Notice>
         ))}
-        {shown.map((f) => (
-          <Input key={f.key} field={f} item={now} config={config} disabled={!operate} onChange={(v) => setItem({ ...now, [f.key]: v })} problems={own.filter((p) => p.path[2] === f.key).map((p) => (p.path.length > 4 ? `${p.path[3]}: ${p.message}` : p.message))} />
-        ))}
+        <Lines fields={shown} grid="grid gap-x-5 gap-y-5 @2xl:grid-cols-2 @5xl:grid-cols-3">{(f) => (
+          <div key={f.key} className={f.type === "items" ? "col-span-full" : "min-w-0"}><Input field={f} item={now} config={config} disabled={!operate} onChange={(v) => setItem({ ...now, [f.key]: v })} problems={own.filter((p) => same(now[f.key], saved[f.key]) && p.path[2] === f.key).map((p) => (p.path.length > 4 ? `${p.path[3]}: ${p.message}` : p.message))} /></div>
+        )}</Lines>
         <div className="flex justify-end gap-2">
           {item && <Button onClick={() => setItem(null)}>Undo</Button>}
           <Button type="submit" disabled={!item || !operate || edit.isPending}>
