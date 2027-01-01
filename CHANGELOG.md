@@ -4,6 +4,12 @@ What is new in each version, newest first. A firewall shows this after an update
 Before a release, `packaging/changelog.py VERSION` adds its part; make the text better by hand. The build adds
 what is missing.
 
+## [0.2.10](https://github.com/piwi3910/NG-Firewall/releases/tag/0.2.10), 2027-01-01
+
+After an update, everybody who signs in sees once what is new, with links to the changes. That includes our own programs for DNS filtering and AI services. The command line shows what modules, containers and virtual machines use at the first look too.
+
+- Show what is new after an update, with links to the changes ([#165](https://github.com/piwi3910/NG-Firewall/pull/165))
+
 ## [0.2.9](https://github.com/piwi3910/NG-Firewall/releases/tag/0.2.9), 2027-01-01
 
 Virtual machines run on the firewall, and Ubuntu, Debian, Home Assistant OS, UniFi OS Server and others are in the list of apps. Dynamic DNS knows 97 services by name. The AI gateway has routing rules, classes of prompts and tool servers.
