@@ -5,7 +5,9 @@ import (
 	"fmt"
 	"net"
 	"net/http"
+	"net/http/httptest"
 	"path/filepath"
+	"strings"
 	"testing"
 	"time"
 
@@ -82,6 +84,18 @@ func TestWorkingOnAManagedFirewall(t *testing.T) {
 	hub.do("GET", api+"/audit", op, "", 403)
 	hub.do("GET", api+"/audit", admin, "", 200)
 	hub.do("GET", api+"/config/running", "", "", 401)
+	// A token must not make another one, here or there.
+	key := hub.do("POST", "/users/admin/tokens", admin, `{"name":"script"}`, 200)["token"].(string)
+	hub.do("GET", api+"/config/running", key, "", 200)
+	hub.do("POST", api+"/users/admin/tokens", key, `{"name":"more"}`, 403)
+	// What the other firewall answers cannot run in a browser as a part of ours.
+	page := httptest.NewRequest("GET", "https://fw/api/v1"+api+"/session", nil)
+	page.Header.Set("Authorization", "Bearer "+admin)
+	w := httptest.NewRecorder()
+	hub.h.ServeHTTP(w, page)
+	if p := w.Header().Values("Content-Security-Policy"); len(p) != 1 || !strings.HasPrefix(p[0], "default-src 'none'") {
+		t.Errorf("policy for scripts: %q", p)
+	}
 	hub.do("GET", "/central/firewalls/other/api/status", admin, "", 404)
 
 	// The firewall decides how far this goes.

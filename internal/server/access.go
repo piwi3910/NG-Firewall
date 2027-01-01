@@ -65,6 +65,13 @@ func tokenOf(r *http.Request) string {
 var open = []string{"GetSetup", "CompleteSetup", "CreateSession", "GetSignInOptions", "StartSignIn", "FinishSignIn", "FinishSamlSignIn", "GetSamlMetadata",
 	"GetDecryptionAuthority", "DownloadDecryptionAuthority"}
 
+// openPath reports whether a path can belong to one of these. The guard still
+// looks at the operation itself.
+func openPath(p string) bool {
+	p = strings.TrimPrefix(p, "/api/v1")
+	return p == "/setup" || p == "/session" || p == "/sign-in" || strings.HasPrefix(p, "/sign-in/") || p == "/decryption/authority" || strings.HasPrefix(p, "/decryption/authority/")
+}
+
 // needs lists the operations with other rules than: reading needs Read, and
 // everything else needs Operate. Zero is for everyone who signed in.
 var needs = map[string]model.Rights{

@@ -21,6 +21,7 @@ import (
 const (
 	userHeader   = "Ngfw-Central-User"
 	rightsHeader = "Ngfw-Central-Rights"
+	tokenHeader  = "Ngfw-Central-Token" // which API token the user came with, if any
 	firewallAPI  = "/api/v1/central/firewalls/{name}/api/"
 )
 
@@ -86,9 +87,11 @@ func (s *Server) passOn(w http.ResponseWriter, r *http.Request) {
 			p.Out.Header.Del("Cookie")
 			p.Out.Header.Set(userHeader, c.Name)
 			p.Out.Header.Set(rightsHeader, strconv.Itoa(int(c.Rights)))
+			p.Out.Header.Set(tokenHeader, c.Token)
 		},
 		ModifyResponse: func(a *http.Response) error {
 			a.Header.Del("Set-Cookie")
+			a.Header.Del("Content-Security-Policy") // ours, above
 			// The page must not take this for the end of its own session.
 			if a.StatusCode == http.StatusUnauthorized {
 				a.StatusCode = http.StatusForbidden
@@ -103,6 +106,9 @@ func (s *Server) passOn(w http.ResponseWriter, r *http.Request) {
 		c.detail = name + ": " + r.Method + " /" + rest
 		s.record(c, "Change a managed firewall", nil)
 	}
+	// The answer comes from the address of this firewall. If somebody broke into
+	// the other one, it must not be able to run a script here.
+	w.Header().Set("Content-Security-Policy", "default-src 'none'; form-action 'none'; base-uri 'none'; frame-ancestors 'none'")
 	p.ServeHTTP(w, r)
 }
 
@@ -114,6 +120,7 @@ func (s *Server) CentralHandler() http.Handler {
 		n, _ := strconv.Atoi(r.Header.Get(rightsHeader))
 		// The brackets keep this apart from users of this firewall.
 		c.Name = r.Header.Get(userHeader) + " (central)"
+		c.Token = r.Header.Get(tokenHeader)
 		c.Rights = model.Rights(n) & s.Central.Rights()
 		r = r.WithContext(context.WithValue(r.Context(), callerKey{}, c))
 		c.request = r

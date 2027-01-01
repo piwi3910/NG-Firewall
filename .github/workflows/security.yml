@@ -1,0 +1,64 @@
+# Looks for weaknesses in our code and in the code of others that it uses. What
+# CodeQL finds is on the page Security of the repository, which only the
+# maintainers can read. Weaknesses in packages and images are looked for in
+# build.yml, where those are made, and attacks are tried on an installed firewall
+# in test/iso/run.py.
+name: Security
+on:
+  pull_request:
+    # New weaknesses turn up without a change here. So only pull requests that
+    # change what these checks are about wait for them.
+    paths: ['**/go.mod', '**/go.sum', 'web/package-lock.json', 'packaging/**/*.service', 'test/security/**', .github/workflows/security.yml]
+  schedule: [{ cron: '37 0 * * *' }] # before the nightly build
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency: { group: "security-${{ github.ref }}", cancel-in-progress: true }
+jobs:
+  known:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-go@v7
+        with: { go-version-file: go.mod }
+      - uses: actions/setup-node@v7
+        with: { node-version: 26 }
+      - name: Services are confined
+        run: test/security/units.sh
+      - name: Known weaknesses in what the web interface uses
+        if: always()
+        run: cd web && npm audit --audit-level=moderate
+      # Only counts what our code can reach.
+      - name: Known weaknesses in what the programs use
+        if: always()
+        run: |
+          go install golang.org/x/vuln/cmd/govulncheck@v1.11.0
+          bad=0
+          look() { echo "== $1"; (cd "$1" && "$(go env GOPATH)/bin/govulncheck" "${@:2}") || bad=1; }
+          for d in . dnsproof operator; do look $d ./...; done
+          look tailscale tailscale.com/cmd/tailscaled
+          look cloudflared github.com/cloudflare/cloudflared/cmd/cloudflared
+          exit $bad
+
+  code:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    permissions: { contents: read, security-events: write }
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { language: go, build: autobuild }
+          - { language: javascript-typescript, build: none }
+          - { language: python, build: none }
+          - { language: actions, build: none }
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-go@v7
+        if: matrix.language == 'go'
+        with: { go-version-file: go.mod }
+      - uses: github/codeql-action/init@v4
+        with: { languages: "${{ matrix.language }}", build-mode: "${{ matrix.build }}", queries: security-extended }
+      - uses: github/codeql-action/analyze@v4
+        with: { category: "${{ matrix.language }}" }
