@@ -228,6 +228,8 @@ def modules(con, token):
         c["ips"] = {"enabled": True}
         c["dnsFilter"] = {"enabled": True, "lists": [{"name": "Test", "kind": "block", "url": "http://192.168.1.2:8099/list.txt"}]}
         c["aiGateway"] = AI_GATEWAY
+        # Nothing answers there. Only whether Velero starts from our package counts.
+        c["workloadBackup"] = {"password": "only for this test", "destinations": [{"name": "nas", "type": "smb", "server": "192.168.1.2", "share": "b", "username": "nas", "password": "only for this test"}]}
         c["system"]["identifyApps"] = True
         # An image that is on the firewall anyway, so this needs no download.
         c["containers"] = [{"name": "device", "image": "ngfw.local/pause:2", "interface": "ctr0", "address": "192.168.50.10", "hostPart": "::10", "volumes": ["/data"]}]
@@ -306,7 +308,7 @@ def modules(con, token):
     con.run("systemctl start ngfw-platform")
 
     def off(c):
-        c["containers"] = c["ips"] = c["decryption"] = c["dnsFilter"] = c["aiGateway"] = None
+        c["containers"] = c["ips"] = c["decryption"] = c["dnsFilter"] = c["aiGateway"] = c["workloadBackup"] = None
         c["policies"][0].update(ips=None, tls=None)
         c["system"]["identifyApps"] = None
     # One process of a container does not stop when asked.
@@ -315,7 +317,7 @@ def modules(con, token):
     took = change(token, off)
     start = time.time()
     # The commit does not wait for Kubernetes to end.
-    wait("the end of the modules", lambda: con.run("pgrep -af 'k3s|containerd|/pause|suricata|ngfw-decrypt|nexora|fastllm|ngfw-ai-gateway|postgres|[s]tubborn'; systemctl is-active ngfw-containers")[1].split() == ["inactive"], 90)
+    wait("the end of the modules", lambda: con.run("pgrep -af 'k3s|containerd|/pause|suricata|ngfw-decrypt|nexora|fastllm|ngfw-ai-gateway|postgres|velero|[s]tubborn'; systemctl is-active ngfw-containers")[1].split() == ["inactive"], 90)
     print(f"switching off: commit {took:.1f} seconds, all gone {time.time() - start:.0f} seconds later", flush=True)
     assert took < 5 * SLOW, "the commit waits for the modules to end"
     assert not pings("192.168.50.10")

@@ -232,6 +232,9 @@ const makers: Record<string, (i: Item, c: Config) => string> = {
   // The address of a channel can be a secret, so it stays out of the name.
   alerts: (i) => word(i.type),
   notificationRules: (i) => (i.look === "log" || (i.log && !i.look) ? i.log ? join(["log", i.log]) : "" : list(i.events).length ? join([few(i.events), "to", few(i.to)]) : ""),
+  "workloadBackup.destinations": (i, c) => makers.backups!(i, c),
+  // Two schedules with the same choice differ in when they run.
+  "workloadBackup.schedules": (i) => join([few([...list(i.containers), ...list(i.virtualMachines)]) || "all", few(i.during) || daysIn(i.days) || "daily", clock(i.time)]),
   backups: (i, c) => join([i.type, i.bucket || (i.server || i.url ? server(i.server || i.url, c) : "")]),
   "ips.sources": (i) => (i.url ? word(host(some(i.url))) : ""),
   "dnsFilter.lists": (i) => (i.url ? join([i.kind, host(some(i.url))]) : ""),

@@ -2,14 +2,12 @@ package platform
 
 import (
 	"bytes"
-	"compress/gzip"
 	"context"
 	_ "embed"
 	"encoding/base64"
 	"encoding/json"
 	"errors"
 	"fmt"
-	"io"
 	"mime/multipart"
 	"net/http"
 	"net/textproto"
@@ -19,7 +17,6 @@ import (
 	"time"
 
 	"github.com/coder/websocket"
-	"gopkg.in/yaml.v3"
 
 	"github.com/piwi3910/NG-Firewall/internal/api"
 	"github.com/piwi3910/NG-Firewall/internal/machines"
@@ -73,26 +70,14 @@ func kubevirtImage(name string) string { return kubevirtRegistry + name + "@" + 
 // kubevirt are the objects that install KubeVirt. emulate lets machines run without
 // help from the processor, for tests.
 func kubevirt(emulate bool) ([]object, error) {
-	z, err := gzip.NewReader(bytes.NewReader(kubevirtManifest))
+	out, err := documents(kubevirtManifest)
 	if err != nil {
 		return nil, err
 	}
-	var out []object
-	for d := yaml.NewDecoder(z); ; {
-		var o object
-		if err := d.Decode(&o); errors.Is(err, io.EOF) {
-			break
-		} else if err != nil {
-			return nil, err
-		}
-		if o == nil {
-			continue
-		}
-		delete(o, "status")
+	for _, o := range out {
 		if kind, _, name := place(o); kind == "Deployment" && name == kubevirtOperator {
 			operatorHere(o)
 		}
-		out = append(out, o)
 	}
 	return append(out, kubevirtSettings(emulate)), nil
 }

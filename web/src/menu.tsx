@@ -142,7 +142,7 @@ export function MainMenu({ sections, name, user, leave, favourites, onFavourite,
   return (
     <div ref={ref} className="z-30 border-line bg-panel max-md:border-b md:sticky md:top-0 md:flex md:h-dvh md:border-r">
       <div className="flex items-center gap-3 px-4 py-2.5 md:hidden">
-        <img src="/icon.svg" alt="" className="size-7" />
+        <img src="/logo.webp" alt="Kuvryn Guard" className="size-11" />
         <span className="min-w-0 flex-1 truncate font-semibold">{name}</span>
         <IconButton label={open ? "Close the menu" : "Open the menu"} aria-expanded={open} aria-controls="menu" onClick={() => setOpen(!open)}>
           {open ? <X size={18} /> : <Menu size={18} />}
@@ -176,6 +176,7 @@ export function MainMenu({ sections, name, user, leave, favourites, onFavourite,
         </nav>
       ) : (
         <nav aria-label="Main" className="flex w-[220px] flex-col px-2 py-2 max-md:hidden">
+          <img src="/logo.webp" alt="Kuvryn Guard" className="mx-auto mt-1 mb-2 size-32" />
           {switcher(false)}
           <div className="mt-2 min-h-0 flex-1 overflow-y-auto [scrollbar-width:thin]">{list}</div>
           <div className="flex items-center gap-1 border-t border-line pt-2">

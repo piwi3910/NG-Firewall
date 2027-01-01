@@ -316,6 +316,7 @@ func run(o options, sys *system.System, first func() model.Config) error {
 	s.Alerts().Device = s.DeviceName
 	s.Offsite = offsite.New(filepath.Join(o.state, "backups.json"), e)
 	s.Offsite.Leads = clu.Leads
+	s.Workloads = mods.UseBackups(filepath.Join(o.state, "workload-backups.json"), s.Offsite)
 	s.Lines = linetest.New(filepath.Join(o.state, "lines.json"), e.Effective)
 	for _, f := range []func([]model.Renamed){s.Offsite.Renamed, s.Lines.Renamed, ssh.Renamed, s.RenamedDesks} {
 		e.OnRename(f)
@@ -471,6 +472,7 @@ func run(o options, sys *system.System, first func() model.Config) error {
 	go decryption.ServeTrust(ctx)
 	go web.Run(ctx, decisions.Web)
 	go mods.Run(ctx)
+	go s.Workloads.Run(ctx)
 	go filter.Run(ctx)
 	go ai.Run(ctx)
 	go s.Offsite.Run(ctx)

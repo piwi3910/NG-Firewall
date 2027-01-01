@@ -54,6 +54,7 @@ var packages = []struct{ module, name, purpose string }{
 	{"antivirus", "ngfw-antivirus", "Scans downloads for malware, for policies that ask for it"},
 	{"dns-filter", "ngfw-dns-filter", "Blocks unwanted names for the zones with dns access"},
 	{"ai-gateway", "ngfw-ai-gateway", "Gives programs in your network one address for AI services, with limits"},
+	{backupModule, "ngfw-backup", "Backs up containers and virtual machines with Velero"},
 	{virtualModule, "", "Runs your virtual machines. It is downloaded when you add the first one"},
 }
 
@@ -74,7 +75,11 @@ type Manager struct {
 	digests    map[string]string // of the images that containers run
 	refused    []model.Renamed   // what would take back new names that failed
 	machines   map[string]api.VirtualMachineStatus
-	reach      *client // the same as client, for those who do not wait for Run
+	reach      *client      // the same as client, for those who do not wait for Run
+	entered    model.Config // as people see it
+	held       map[string]bool
+	steps      int // that Run took
+	backups    *Backups
 
 	// Only Run uses these.
 	client  *client
@@ -91,6 +96,8 @@ type Manager struct {
 	// plugged is what Wire did at each port, and unplugged why it failed last.
 	plugged   map[string]string
 	unplugged string
+	// velero is also set while it is not known whether it is there.
+	velero bool
 }
 
 // New creates a manager. When enabled is false, it only remembers what it was
@@ -98,7 +105,7 @@ type Manager struct {
 func New(enabled bool) *Manager {
 	m := &Manager{enabled: enabled, plugged: map[string]string{}, wake: make(chan struct{}, 1), Ready: map[string]func(context.Context) (bool, error){},
 		modules: map[string]api.ModuleStatus{}, containers: map[string]api.ContainerStatus{}, images: map[string]bool{},
-		waiting: map[string]time.Time{}, told: map[string]bool{}, publish: events.Publish, machines: map[string]api.VirtualMachineStatus{}, virtual: virtual{disks: machines.New(render.VolumesDir), installed: true}}
+		waiting: map[string]time.Time{}, told: map[string]bool{}, publish: events.Publish, machines: map[string]api.VirtualMachineStatus{}, velero: true, virtual: virtual{disks: machines.New(render.VolumesDir), installed: true}}
 	m.virtual.disks.Done = m.poke
 	return m
 }
@@ -130,6 +137,9 @@ func needs(c model.Config) []string {
 	if _, on := model.AiGateway(c); on {
 		out = append(out, "ai-gateway")
 	}
+	if model.BacksUpWorkloads(c) {
+		out = append(out, backupModule)
+	}
 	return out
 }
 
@@ -142,7 +152,7 @@ func (m *Manager) Prepare(c model.Config) error {
 	for _, n := range needs(c) {
 		if _, err := readModule(n); err != nil {
 			i := slices.IndexFunc(packages, func(p struct{ module, name, purpose string }) bool { return p.module == n })
-			path := map[string]string{"ips": "ips", "antivirus": "antivirus", "dns-filter": "dnsFilter", "ai-gateway": "aiGateway"}[n]
+			path := map[string]string{"ips": "ips", "antivirus": "antivirus", "dns-filter": "dnsFilter", "ai-gateway": "aiGateway", backupModule: "workloadBackup"}[n]
 			if n == "platform" {
 				switch {
 				case len(model.IpsModes(c)) > 0:
@@ -153,6 +163,8 @@ func (m *Manager) Prepare(c model.Config) error {
 					path = "dnsFilter"
 				case slices.Contains(needs(c), "ai-gateway"):
 					path = "aiGateway"
+				case model.BacksUpWorkloads(c):
+					path = "workloadBackup"
 				default:
 					path = "containers"
 				}
@@ -177,6 +189,13 @@ func (m *Manager) Running(c model.Config) {
 	m.poke()
 }
 
+// Entered is part of engine.Entered.
+func (m *Manager) Entered(c model.Config) {
+	m.mu.Lock()
+	m.entered = c
+	m.mu.Unlock()
+}
+
 // Again looks at once whether containers have to be replaced, because files
 // that they read changed.
 func (m *Manager) Again() { m.poke() }
@@ -199,7 +218,10 @@ func (m *Manager) Run(ctx context.Context) {
 		m.mu.Lock()
 		c := m.config
 		m.mu.Unlock()
-		m.step(ctx, c)
+		m.step(ctx, m.without(c))
+		m.mu.Lock()
+		m.steps++
+		m.mu.Unlock()
 		select {
 		case <-ctx.Done():
 			return
@@ -216,7 +238,7 @@ func (m *Manager) step(ctx context.Context, c model.Config) {
 		}
 		m.client, m.applied, m.used, m.images = nil, "", nil, map[string]bool{}
 		m.virtual.disks.Keep(nil)
-		m.virtual.installed, m.virtual.applied = true, ""
+		m.virtual.installed, m.virtual.applied, m.velero = true, "", true
 		m.mu.Lock()
 		m.machines, m.reach = map[string]api.VirtualMachineStatus{}, nil
 		m.mu.Unlock()
@@ -304,6 +326,9 @@ func (m *Manager) reconcile(ctx context.Context, c model.Config) (map[string][]p
 		}
 	}
 	want := workloads(c, func(n string) string { return images[n] })
+	if b := m.backups; model.BacksUpWorkloads(c) && b != nil {
+		want = append(want, velero(c, images[backupModule], b.state.Key)...)
+	}
 	b, err := json.Marshal(want)
 	if err != nil {
 		return nil, err
@@ -339,8 +364,21 @@ func (m *Manager) reconcile(ctx context.Context, c model.Config) (map[string][]p
 }
 
 func (m *Manager) apply(ctx context.Context, want []object) error {
+	first := base()
+	if slices.ContainsFunc(want, func(o object) bool { return o["kind"] == "DaemonSet" }) {
+		more, err := veleroBase()
+		if err != nil {
+			return err
+		}
+		first, m.velero = append(first, more...), true
+	} else if m.velero {
+		if err := m.removeVelero(ctx); err != nil {
+			return err
+		}
+		m.velero = false
+	}
 	keep := map[string]bool{}
-	for _, o := range append(base(), want...) {
+	for _, o := range append(first, want...) {
 		if err := m.client.apply(ctx, o); err != nil {
 			return err
 		}
@@ -653,6 +691,9 @@ func (m *Manager) judge(ctx context.Context, c model.Config, pods map[string][]p
 	}
 	if _, on := model.AiGateway(c); on {
 		feature("ai-gateway", "Loading settings", aiGatewayApp)
+	}
+	if model.BacksUpWorkloads(c) {
+		feature(backupModule, "", veleroApp, nodeAgentApp)
 	}
 
 	for _, x := range model.Containers(c) {
