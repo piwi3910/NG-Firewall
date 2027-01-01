@@ -3839,6 +3839,18 @@ def nut(ns, state):
     return [spawn(["/lib/nut/dummy-ups", "-a", "ups", "-F", "-u", "root"], ns, "ups-driver"), spawn(["/lib/nut/upsd", "-F", "-u", "root"], ns, "upsd")]
 
 
+def ups_card(values):
+    """A UPS with a network card of APC in the home network, as far as the driver looks. Returns the agent and a way to change a value."""
+    d, base = f"{tmp}/ups-card", ".1.3.6.1.4.1.318.1.1.1."
+    os.makedirs(d, exist_ok=True)
+    open(f"{d}/agent.conf", "w").write("".join(l + "\n" for l in (
+        "agentaddress udp:192.168.1.10:161", 'createUser fw SHA-256 "auth-password" AES "priv-password"', "rouser fw priv", "rwcommunity change 192.168.1.10",
+        *(f"override -rw {base}{oid} {kind} {v}" for oid, (kind, v) in values.items()))))
+    env = ["env", f"SNMP_PERSISTENT_DIR={d}", f"SNMPCONFPATH={d}", "MIBS="]
+    agent = spawn([*env, "snmpd", "-f", "-Le", "-C", "-c", f"{d}/agent.conf", "-I", "-smux,mteTrigger,mteTriggerConf"], "lan", "ups-card")
+    return agent, lambda oid, kind, v: sh(f"snmpset -v2c -c change -On 192.168.1.10 {base}{oid} {kind} {v}", "lan")
+
+
 def serve_radius(server):
     """Runs the server as its unit does, with the files of now."""
     while server:
@@ -3997,6 +4009,35 @@ def t_ups():
             p.terminate()
         commit(lambda c: (c.pop("ups", None), c.update(monitors=[])))
     wait(lambda: not ups()["configured"], "the end of watching")
+
+
+def t_ups_network():
+    "a UPS with its own network card tells about a power cut over encrypted SNMP"
+    commit(lambda c: c.update(ups={"connection": "snmp", "server": "192.168.1.10", "username": "fw", "password": "auth-password", "authentication": "sha-256", "encryptionPassword": "priv-password"}))
+    ups, d, ps = lambda: api("GET", "/status/ups"), f"{tmp}/nut-card", []
+    shutil.copytree(f"{tmp}/root/etc/ngfw/generated", d)
+    # As the unit does, but not as the user nut.
+    env = ["env", f"NUT_CONFPATH={d}", f"NUT_STATEPATH={d}", f"NUT_ALTPIDPATH={d}", f"SNMP_PERSISTENT_DIR={d}", f"SNMPCONFPATH={d}", "MIBS="]
+    try:
+        card, change = ups_card({"1.1.1.0": ("octet_str", '"Smart-UPS 1500"'), "2.1.1.0": ("integer", 2), "2.2.1.0": ("uinteger", 90), "2.2.3.0": ("timeticks", 180000), "2.2.4.0": ("integer", 1), "4.1.1.0": ("integer", 2), "4.2.3.0": ("uinteger", 25)})
+        ps.append(card)
+        time.sleep(1)
+        ps += [spawn([*env, "/lib/nut/snmp-ups", "-a", "ups", "-F", "-u", "root"], "fw", "ups-driver"), spawn([*env, "/lib/nut/upsd", "-F", "-u", "root"], "fw", "upsd")]
+        s = wait(lambda: ups().get("batteryPercent") and ups().get("loadPercent") and ups(), "the UPS", 60)
+        assert s["batteryPercent"] == 90 and s["loadPercent"] == 25 and s["runtimeSeconds"] == 1800 and s["model"] == "APC Smart-UPS 1500" and not s["onBattery"], s
+        change("4.1.1.0", "i", 3)
+        wait(lambda: ups().get("onBattery"), "the power cut", 30)
+        assert not ups().get("shuttingDown"), ups()
+        change("2.2.1.0", "u", 15)
+        wait(lambda: ups().get("shuttingDown"), "the shutdown", 40)
+        change("4.1.1.0", "i", 2)
+        wait(lambda: not ups().get("onBattery") and not ups().get("shuttingDown"), "the return of the power", 30)
+        card.terminate(); card.wait()
+        wait(lambda: "network card of the UPS does not answer" in ups().get("error", ""), "the silence", 90)
+    finally:
+        for p in ps:
+            p.terminate()
+        commit(lambda c: c.pop("ups", None))
 
 
 def chrony(ns, conf, name):
@@ -6425,7 +6466,7 @@ def speed():
 
 # Seconds that the long tests take, to give each part about the same.
 LONG = {"wifi": 140, "wificlient": 107, "wifiboth": 100, "wifichannels": 60, "cluster": 184, "share": 135, "mobile": 114, "acceleration": 96, "policy_routes": 76, "phones": 66, "going_back": 61, "evpn": 49, "wireguard": 49, "mobile_line": 49,
-        "bandwidth": 80, "dns_zones": 60, "ips": 46, "bandwidth_priority": 25, "protocols": 45, "published": 45, "decrypt": 44, "acceleration_speed": 36, "map_e": 35, "map_t": 35, "ups": 34, "capture_vlan": 32, "tunnels": 30, "dns_filter": 30, "ai_gateway": 30, "ai_on_the_way": 20, "time": 70, "behaviour": 60}
+        "bandwidth": 80, "dns_zones": 60, "ips": 46, "bandwidth_priority": 25, "protocols": 45, "published": 45, "decrypt": 44, "acceleration_speed": 36, "map_e": 35, "map_t": 35, "ups": 34, "ups_network": 80, "capture_vlan": 32, "tunnels": 30, "dns_filter": 30, "ai_gateway": 30, "ai_on_the_way": 20, "time": 70, "behaviour": 60}
 
 
 # These build on what the one before left behind, so they stay together.
@@ -6522,7 +6563,7 @@ finally:
             p.terminate()
     time.sleep(0.5)
     if failed:
-        for n in ("ngfwd", "ngfwd-branch", "ngfwd-m1", "failover-m1", "ngfwd-m2", "failover-m2", "apps-m1", "apps-m2", "ngfwd-hub", "bastion", "sshd", "sshd-copies", "pebble", "haproxy", "charon-fw", "charon-road", "tailscaled-fw", "tailscaled-road", "testcontrol", "cloudflared", "pppd", "pppoe-server", "networkd", "pd-server", "unbound", "own-dns", "dot", "tayga", "tayga-fw", "tayga-wan", "dns64", "four-dns", "igmpproxy", "dnsmasq", "filter", "nexora-mgmt", "nexora-engine", "suricata-block", "suricata-detect", "ngfw-apps", "decrypt", "webfirewall", "echo", "ngfwd-west", "ngfwd-hq", "networkd-west", "nfcapd", "snmpd", "syslog", "iperf-client", "iperf-server", "fakemodem", "ups-driver", "upsd", "dbus", "accelerate-west", "accelerate-hq", "ngfwd-far", "accelerate-far", "accelerate-m1", "accelerate-m2", "radius", "dnszone", "wifi-fw", "wifi-wifi0", "wifi-up0", "wifi-follow", "wifi-other", "wifi-air1", "wifi-air2"):
+        for n in ("ngfwd", "ngfwd-branch", "ngfwd-m1", "failover-m1", "ngfwd-m2", "failover-m2", "apps-m1", "apps-m2", "ngfwd-hub", "bastion", "sshd", "sshd-copies", "pebble", "haproxy", "charon-fw", "charon-road", "tailscaled-fw", "tailscaled-road", "testcontrol", "cloudflared", "pppd", "pppoe-server", "networkd", "pd-server", "unbound", "own-dns", "dot", "tayga", "tayga-fw", "tayga-wan", "dns64", "four-dns", "igmpproxy", "dnsmasq", "filter", "nexora-mgmt", "nexora-engine", "suricata-block", "suricata-detect", "ngfw-apps", "decrypt", "webfirewall", "echo", "ngfwd-west", "ngfwd-hq", "networkd-west", "nfcapd", "snmpd", "syslog", "iperf-client", "iperf-server", "fakemodem", "ups-driver", "upsd", "ups-card", "dbus", "accelerate-west", "accelerate-hq", "ngfwd-far", "accelerate-far", "accelerate-m1", "accelerate-m2", "radius", "dnszone", "wifi-fw", "wifi-wifi0", "wifi-up0", "wifi-follow", "wifi-other", "wifi-air1", "wifi-air2"):
             if os.path.exists(f"{tmp}/{n}.log"):
                 print(f"---- {n}\n" + "".join(open(f"{tmp}/{n}.log", errors="replace").readlines()[-25:]))
     for n in NS:

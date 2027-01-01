@@ -4,6 +4,19 @@ What is new in each version, newest first. A firewall shows this after an update
 Before a release, `packaging/changelog.py VERSION` adds its part; make the text better by hand. The build adds
 what is missing.
 
+## [0.2.13](https://github.com/piwi3910/NG-Firewall/releases/tag/0.2.13), 2027-01-01
+
+The firewall is called Kuvryn Guard now. Interfaces, routes, DHCP servers and most other entries can be turned off without deleting them, also by schedules, monitors and the watchdog. The network map shows switches, access points and the cables between them. The menu is clearer: IPAM, Speedtest, Load balancer, Proxy, UPS and Network integrations have new names, the reverse proxy stands next to its web application firewall, and all address translation is under Policies. A UPS with its own network card works too.
+
+- Rename the page Switches and Wi-Fi to Network integrations ([#176](https://github.com/piwi3910/NG-Firewall/pull/176))
+- Find the reverse proxy and its web application firewall in one place ([#178](https://github.com/piwi3910/NG-Firewall/pull/178))
+- Bring all address translation under Policies ([#179](https://github.com/piwi3910/NG-Firewall/pull/179))
+- Clearer names and places in the menu, such as IPAM, Speedtest, Load balancer and UPS ([#180](https://github.com/piwi3910/NG-Firewall/pull/180))
+- Turn interfaces, routes and everything else off without deleting them ([#181](https://github.com/piwi3910/NG-Firewall/pull/181))
+- Watch a UPS with its own network card over SNMP ([#182](https://github.com/piwi3910/NG-Firewall/pull/182))
+- Call the product Kuvryn Guard, with its logo ([#183](https://github.com/piwi3910/NG-Firewall/pull/183))
+- Show the whole network on the map, from LLDP and linked controllers ([#184](https://github.com/piwi3910/NG-Firewall/pull/184))
+
 ## [0.2.12](https://github.com/piwi3910/NG-Firewall/releases/tag/0.2.12), 2027-01-01
 
 Virtual machines join any network as a device of their own, and UniFi OS Server opens at its plain address. Deleting a machine, container or app also takes away what was only there for it. Before you use an address, the firewall asks the network whether a device already has it, and it offers free addresses behind another router too. Well-known networks such as private-networks and public-dns are ready to use in policies. Each protection page has a link to its log, and the log one back.

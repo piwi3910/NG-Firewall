@@ -1,6 +1,6 @@
 [Unit]
 Description=State of the UPS of Kuvryn Guard
-After=ngfw-ups-driver.service
+After=ngfw-ups-driver.service ngfw-ups-snmp.service
 ConditionPathExists=/etc/ngfw/generated/upsd.conf
 StartLimitIntervalSec=0
 

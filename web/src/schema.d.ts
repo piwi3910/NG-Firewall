@@ -9809,27 +9809,55 @@ export interface components {
         /** @description Battery backup (UPS) that the firewall watches. It warns when the power is out and shuts down before the battery is empty */
         Ups: {
             /**
-             * @description Usb for a cable to this firewall. Network for a UPS at another machine that shares it with NUT, such as a NAS. Empty means no UPS
+             * @description Usb for a cable to this firewall. Snmp for a UPS with its own network card. Network for a UPS at another machine that shares it with NUT, such as a NAS. Empty means no UPS
              * @enum {string}
              */
-            connection?: "usb" | "network";
+            connection?: "usb" | "network" | "snmp";
             /**
              * @description Language of the UPS on the cable. Usbhid-ups fits APC, Eaton, CyberPower and most others, nutdrv_qx many cheap ones
              * @default usbhid-ups
              * @enum {string}
              */
             driver: "usbhid-ups" | "nutdrv_qx";
-            /** @description Machine that shares the UPS, with optional port, such as 192.168.1.5. The port is 3493 if left out */
+            /** @description Machine that shares the UPS, or the network card of the UPS, with optional port, such as 192.168.1.5. Without a port it is 3493 for a machine and 161 for a network card */
             server?: string;
             /** @description Name of the UPS at that machine. Empty means ups */
             name?: string;
-            /** @description User name at that machine. Often not needed */
+            /** @description User name at that machine, often not needed, or the user of SNMP version 3 on the network card */
             username?: string;
             /**
              * Format: password
-             * @description Password at that machine
+             * @description Password at that machine, or the one for authentication with SNMP version 3, at least 8 characters
              */
             password?: string;
+            /**
+             * @description Version of SNMP that the network card of the UPS speaks. Only v3 encrypts. Many older cards have v1 and no v2c
+             * @default v3
+             * @enum {string}
+             */
+            snmpVersion: "v1" | "v2c" | "v3";
+            /**
+             * Format: password
+             * @description Password of SNMP version 1 or 2c, such as public. Reading is enough
+             */
+            community?: string;
+            /**
+             * @description How SNMP version 3 signs in, as set on the network card
+             * @default sha
+             * @enum {string}
+             */
+            authentication: "md5" | "sha" | "sha-256" | "sha-384" | "sha-512";
+            /**
+             * @description How SNMP version 3 encrypts, as set on the network card
+             * @default aes
+             * @enum {string}
+             */
+            encryption: "none" | "des" | "aes" | "aes-192" | "aes-256";
+            /**
+             * Format: password
+             * @description Password for encryption with SNMP version 3, at least 8 characters. Empty means the same password
+             */
+            encryptionPassword?: string;
             /** @description Shut down when the battery has this much left or less. Empty means 20 */
             shutdownPercent?: number;
             /** @description Shut down when the battery lasts this long or shorter. Empty means 5 */
