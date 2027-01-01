@@ -207,7 +207,7 @@ func (v *checker) proxyServer() {
 	for _, x := range Published(c) {
 		for _, k := range List(p.Protocols) {
 			if k.Valid() && ProxyPort(p, k) == x.Port && slices.ContainsFunc(x.From, func(z string) bool { return slices.Contains(from, z) }) {
-				v.add(where(string(k)+"Port"), "The published service %s uses this port", x.Name)
+				v.add(where(string(k)+"Port"), "%s uses this port", serviceNamed(x))
 			}
 		}
 	}

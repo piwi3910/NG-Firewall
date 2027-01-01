@@ -100,6 +100,10 @@ func open(t *testing.T, visitorHost string, change ...func(*model.Config)) *fire
 		t.Skip("haproxy is not installed")
 	}
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path == "/move" {
+			http.Redirect(w, r, r.URL.Query().Get("to"), http.StatusFound)
+			return
+		}
 		fmt.Fprintf(w, "path=%s user=%s spoofed=%s cookie=%s", r.URL.RequestURI(), r.Header.Get("X-Forwarded-User"), r.Header["X_forwarded_user"], r.Header.Get("Cookie"))
 	}))
 	t.Cleanup(server.Close)
@@ -136,7 +140,7 @@ func open(t *testing.T, visitorHost string, change ...func(*model.Config)) *fire
 		t.Fatal(err)
 	}
 	text := render.Render(eff, nil).Files[render.ProxyFile].Content
-	text = strings.NewReplacer(render.ProxySocket, m.socket, render.VisitorFile, file, render.CertificateDir, dir, "maxconn 10000", "maxconn 100").Replace(text)
+	text = strings.NewReplacer(render.ProxySocket, m.socket, render.VisitorFile, file, render.CertificateDir, dir, "maxconn 10000", "maxconn 100", " "+away+":", " 127.0.0.1:").Replace(text)
 	// The machine that builds this may have no IPv6.
 	text = regexp.MustCompile(`(?m)^    (user|group|chroot|bind :::).*$`).ReplaceAllString(text, "")
 	if err := os.WriteFile(filepath.Join(dir, "cfg"), []byte(text), 0o600); err != nil {

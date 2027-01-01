@@ -142,6 +142,9 @@ func offeredBy(l model.Listener) string {
 	name := ""
 	for _, s := range l.All() {
 		p := model.PolicyOf(s.Name)
+		if model.OfPortal(s.Name) {
+			return "" // no policy decides about it
+		}
 		if name != "" && p != name {
 			return ""
 		}
@@ -603,9 +606,16 @@ func (h *proxyConf) backend(s api.PublishedService) {
 	if s.HealthSeconds != nil {
 		every = *s.HealthSeconds
 	}
+	opened := h.portalBackend(s)
 	for _, x := range s.Servers {
 		for _, t := range h.targets(x) {
+			if opened && !h.portalServer(s, x, &t) {
+				continue
+			}
 			line := fmt.Sprintf("    server %s %s check inter %ds fall 3 rise 2 weight %d", t.name, t.address, every, cmp.Or(model.Int(x.Weight), 1))
+			if t.address == anyAddress {
+				line = "    server " + t.name + " " + anyAddress // found for each request, so there is nothing to check
+			}
 			if model.Bool(x.Backup) {
 				line += " backup"
 			}

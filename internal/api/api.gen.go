@@ -19,6 +19,33 @@ import (
 	"github.com/oapi-codegen/runtime"
 )
 
+// Defines values for Access.
+const (
+	AccessBastion  Access = "bastion"
+	AccessNone     Access = "none"
+	AccessPortal   Access = "portal"
+	AccessVpn      Access = "vpn"
+	AccessWebsites Access = "websites"
+)
+
+// Valid indicates whether the value is a known member of the Access enum.
+func (e Access) Valid() bool {
+	switch e {
+	case AccessBastion:
+		return true
+	case AccessNone:
+		return true
+	case AccessPortal:
+		return true
+	case AccessVpn:
+		return true
+	case AccessWebsites:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for ActionKind.
 const (
 	ActionKindAiModel            ActionKind = "ai-model"
@@ -3487,6 +3514,7 @@ const (
 	LogPartModules        LogPart = "modules"
 	LogPartMonitors       LogPart = "monitors"
 	LogPartMulticast      LogPart = "multicast"
+	LogPartPortal         LogPart = "portal"
 	LogPartProxy          LogPart = "proxy"
 	LogPartQuarantine     LogPart = "quarantine"
 	LogPartReverseProxy   LogPart = "reverse-proxy"
@@ -3571,6 +3599,8 @@ func (e LogPart) Valid() bool {
 	case LogPartMonitors:
 		return true
 	case LogPartMulticast:
+		return true
+	case LogPartPortal:
 		return true
 	case LogPartProxy:
 		return true
@@ -4108,6 +4138,63 @@ func (e PortKind) Valid() bool {
 	case PortKindSfp:
 		return true
 	case PortKindWifi:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for PortalAppKind.
+const (
+	PortalAppKindVnc     PortalAppKind = "vnc"
+	PortalAppKindWebsite PortalAppKind = "website"
+)
+
+// Valid indicates whether the value is a known member of the PortalAppKind enum.
+func (e PortalAppKind) Valid() bool {
+	switch e {
+	case PortalAppKindVnc:
+		return true
+	case PortalAppKindWebsite:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for PortalAppServerTls.
+const (
+	PortalAppServerTlsNoVerify PortalAppServerTls = "no-verify"
+	PortalAppServerTlsNone     PortalAppServerTls = "none"
+	PortalAppServerTlsVerify   PortalAppServerTls = "verify"
+)
+
+// Valid indicates whether the value is a known member of the PortalAppServerTls enum.
+func (e PortalAppServerTls) Valid() bool {
+	switch e {
+	case PortalAppServerTlsNoVerify:
+		return true
+	case PortalAppServerTlsNone:
+		return true
+	case PortalAppServerTlsVerify:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for PortalSessionKind.
+const (
+	PortalSessionKindSsh PortalSessionKind = "ssh"
+	PortalSessionKindVnc PortalSessionKind = "vnc"
+)
+
+// Valid indicates whether the value is a known member of the PortalSessionKind enum.
+func (e PortalSessionKind) Valid() bool {
+	switch e {
+	case PortalSessionKindSsh:
+		return true
+	case PortalSessionKindVnc:
 		return true
 	default:
 		return false
@@ -6652,6 +6739,12 @@ type AcceptedFinding struct {
 	Uuid *Uuid `json:"uuid,omitempty"`
 }
 
+// Access A kind of remote access. portal is the SSL VPN portal with what it opens, vpn is every VPN into
+// the firewall, bastion is the SSH bastion, websites are published websites that ask for a
+// sign-in first, none is none of these. It only takes away: what somebody may open is still decided
+// by the users of each app, server, device and policy. Managing the firewall needs a role instead
+type Access string
+
 // Acme Account at the authority that issues certificates which name no other
 type Acme struct {
 	// AcceptTerms You accept the terms of the authority, for Let's Encrypt see https://letsencrypt.org/repository/
@@ -8636,6 +8729,13 @@ type Config struct {
 
 	// PolicyRoutes Send chosen traffic another way than the routing table says. The first match decides
 	PolicyRoutes *[]PolicyRoute `json:"policyRoutes,omitempty"`
+
+	// Portal SSL VPN without a program on the device. Users sign in on a website of their own, away from the web
+	// interface of the firewall, and open inside websites, screens and SSH servers from there in the browser
+	Portal *Portal `json:"portal,omitempty"`
+
+	// PortalApps Websites and screens that users open from the SSL VPN portal
+	PortalApps *[]PortalApp `json:"portalApps,omitempty"`
 
 	// Proxy A proxy that devices are set to use, for web pages, FTP and everything that speaks SOCKS.
 	// Connections through it meet the same policies as direct ones, with their web filters, apps,
@@ -10786,6 +10886,9 @@ type FreeAddressRequest struct {
 
 // Group defines model for Group.
 type Group struct {
+	// Access Kinds of remote access the members may use. Who is in several groups may use what any of them has. Empty adds nothing and takes nothing away
+	Access *[]Access `json:"access,omitempty"`
+
 	// Description Free text
 	Description *string `json:"description,omitempty"`
 
@@ -13071,6 +13174,123 @@ type PolicyWebFirewall struct {
 // PortKind What one connects to a network card: a copper cable (RJ45), an SFP or QSFP module or cable, Wi-Fi or a mobile network. Left out when the card does not tell, and for interfaces that are not a card
 type PortKind string
 
+// Portal SSL VPN without a program on the device. Users sign in on a website of their own, away from the web
+// interface of the firewall, and open inside websites, screens and SSH servers from there in the browser
+type Portal struct {
+	// Certificate Certificate to show. It needs the name of the portal and those of its websites, so one for *.vpn.example.com and vpn.example.com is easiest
+	Certificate *string `json:"certificate,omitempty"`
+
+	// Enabled Run the portal
+	Enabled *bool `json:"enabled,omitempty"`
+
+	// From Zones that may reach the portal. No policy is needed
+	From *[]string `json:"from,omitempty"`
+
+	// HostName Name of the portal, such as vpn.example.com. It must lead to this firewall, and so must the names of its websites
+	HostName *string `json:"hostName,omitempty"`
+
+	// Port Port of the portal. Published websites can share it. Empty means 443
+	Port *int `json:"port,omitempty"`
+
+	// Sources Address objects that may connect. Empty means any
+	Sources *[]string `json:"sources,omitempty"`
+
+	// Title What the portal calls itself, such as the name of your company. Empty means its host name
+	Title *string `json:"title,omitempty"`
+
+	// WithoutTwoFactor Let in users who only have a password. Otherwise they set up an authenticator app when they sign in for the first time. The sign-in services of Google, Microsoft and others decide this themselves
+	WithoutTwoFactor *bool `json:"withoutTwoFactor,omitempty"`
+}
+
+// PortalApp defines model for PortalApp.
+type PortalApp struct {
+	// Address Host name or IP address of the inside server
+	Address string `json:"address"`
+
+	// Description Free text. Users see it below the label
+	Description *string `json:"description,omitempty"`
+
+	// Disabled Take it off the portal without deleting it
+	Disabled *bool `json:"disabled,omitempty"`
+
+	// HostName Website - name it has on the portal. Empty means its own name in front of that of the portal, such as nas.vpn.example.com
+	HostName *string `json:"hostName,omitempty"`
+
+	// Kind Website opens a web server under a name of its own. VNC shows the screen of a computer. Empty means website
+	Kind *PortalAppKind `json:"kind,omitempty"`
+
+	// Label What users see. Empty means the name
+	Label *string `json:"label,omitempty"`
+
+	// Name Letters, digits, dash and underscore, starting with a letter
+	Name Name `json:"name"`
+
+	// Path Website - page to open first, such as /admin. Users can go to the other pages too
+	Path *string `json:"path,omitempty"`
+
+	// Port Port of the server. Empty means 80 for a website, 443 for one with https and 5900 for VNC
+	Port *int `json:"port,omitempty"`
+
+	// ServerTls Website - whether the server itself uses https. Verify only accepts a certificate of a public authority for its host name, no-verify accepts any. Empty means none
+	ServerTls *PortalAppServerTls `json:"serverTls,omitempty"`
+
+	// Users Users and groups that see and open it. Empty means nobody
+	Users *[]string `json:"users,omitempty"`
+
+	// Uuid What an entry is recognised by, whatever its name is. The firewall gives it out. An entry that
+	// comes back with the same uuid and another name was renamed, and everything that names it follows.
+	// Leave it out for a new entry.
+	Uuid *Uuid `json:"uuid,omitempty"`
+}
+
+// PortalAppKind Website opens a web server under a name of its own. VNC shows the screen of a computer. Empty means website
+type PortalAppKind string
+
+// PortalAppServerTls Website - whether the server itself uses https. Verify only accepts a certificate of a public authority for its host name, no-verify accepts any. Empty means none
+type PortalAppServerTls string
+
+// PortalSession defines model for PortalSession.
+type PortalSession struct {
+	App     string            `json:"app"`
+	Kind    PortalSessionKind `json:"kind"`
+	Started time.Time         `json:"started"`
+	User    string            `json:"user"`
+}
+
+// PortalSessionKind defines model for PortalSession.Kind.
+type PortalSessionKind string
+
+// PortalStatus defines model for PortalStatus.
+type PortalStatus struct {
+	// Address Address for users
+	Address *string `json:"address,omitempty"`
+	Enabled bool    `json:"enabled"`
+
+	// Running The service behind the portal answers
+	Running bool `json:"running"`
+
+	// Sessions Open terminals and screens. Websites are in the log
+	Sessions []PortalSession `json:"sessions"`
+
+	// Users Who is signed in, the newest first. End it with DELETE /status/visitors/{user}
+	Users []PortalUser `json:"users"`
+}
+
+// PortalUser defines model for PortalUser.
+type PortalUser struct {
+	// Address Where the user signed in from
+	Address string `json:"address"`
+
+	// Apps How many apps the user can open
+	Apps  int       `json:"apps"`
+	Since time.Time `json:"since"`
+
+	// Source Outside sign-in service. Missing for a password on this firewall
+	Source *string   `json:"source,omitempty"`
+	Until  time.Time `json:"until"`
+	User   string    `json:"user"`
+}
+
 // PowerRequest defines model for PowerRequest.
 type PowerRequest struct {
 	Action PowerRequestAction `json:"action"`
@@ -14937,6 +15157,9 @@ type SshServer struct {
 	// Port SSH port of the server. Empty means 22
 	Port *int `json:"port,omitempty"`
 
+	// Portal Also offer this server on the SSL VPN portal, as a terminal in the browser. This works without the bastion
+	Portal *bool `json:"portal,omitempty"`
+
 	// Record Record what appears on the screen. Commands without a screen are recorded up to 1 MB. The contents of files are not
 	Record *bool `json:"record,omitempty"`
 
@@ -16174,6 +16397,9 @@ type UsageEntry struct {
 
 // User defines model for User.
 type User struct {
+	// Access Kinds of remote access this user may use, together with those of the groups of the user. Empty here and in all those groups means every kind, wherever something names the user
+	Access *[]Access `json:"access,omitempty"`
+
 	// Description Free text
 	Description *string `json:"description,omitempty"`
 
@@ -16412,6 +16638,9 @@ type VisitorSignIn struct {
 
 	// OpenPaths Paths that work without signing in, with everything below them, such as /api/webhook. For apps and services that cannot show a sign-in page
 	OpenPaths *[]string `json:"openPaths,omitempty"`
+
+	// Portal Also show these servers on the SSL VPN portal, to those who may enter. Visitors then sign in there
+	Portal *bool `json:"portal,omitempty"`
 }
 
 // Voucher defines model for Voucher.
@@ -19326,6 +19555,11 @@ type ClientInterface interface {
 	//
 	// Corresponds with GET /status/policies (the `GetPolicyStatus` operationId).
 	GetPolicyStatus(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// GetPortalStatus The SSL VPN portal, who is signed in and what is open
+	//
+	// Corresponds with GET /status/portal (the `GetPortalStatus` operationId).
+	GetPortalStatus(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// GetProxyStatus Who uses the proxy for web, FTP and SOCKS
 	//
@@ -23262,6 +23496,21 @@ func (c *Client) GetNetworks(ctx context.Context, params *GetNetworksParams, req
 // Corresponds with GET /status/policies (the `GetPolicyStatus` operationId).
 func (c *Client) GetPolicyStatus(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	req, err := NewGetPolicyStatusRequest(c.Server)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// GetPortalStatus The SSL VPN portal, who is signed in and what is open
+//
+// Corresponds with GET /status/portal (the `GetPortalStatus` operationId).
+func (c *Client) GetPortalStatus(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewGetPortalStatusRequest(c.Server)
 	if err != nil {
 		return nil, err
 	}
@@ -30732,6 +30981,33 @@ func NewGetPolicyStatusRequest(server string) (*http.Request, error) {
 	return req, nil
 }
 
+// NewGetPortalStatusRequest constructs an http.Request for the GetPortalStatus method
+func NewGetPortalStatusRequest(server string) (*http.Request, error) {
+	var err error
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/status/portal"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
 // NewGetProxyStatusRequest constructs an http.Request for the GetProxyStatus method
 func NewGetProxyStatusRequest(server string) (*http.Request, error) {
 	var err error
@@ -34840,6 +35116,13 @@ type ClientWithResponsesInterface interface {
 	//
 	// Corresponds with GET /status/policies (the `GetPolicyStatus` operationId).
 	GetPolicyStatusWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*GetPolicyStatusResponse, error)
+
+	// GetPortalStatusWithResponse The SSL VPN portal, who is signed in and what is open
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with GET /status/portal (the `GetPortalStatus` operationId).
+	GetPortalStatusWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*GetPortalStatusResponse, error)
 
 	// GetProxyStatusWithResponse Who uses the proxy for web, FTP and SOCKS
 	//
@@ -42912,6 +43195,54 @@ func (r GetPolicyStatusResponse) ContentType() string {
 	return ""
 }
 
+type GetPortalStatusResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *PortalStatus
+	// JSONDefault the response for an HTTP default `application/json` response
+	JSONDefault *Error
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r GetPortalStatusResponse) GetJSON200() *PortalStatus {
+	return r.JSON200
+}
+
+// GetJSONDefault returns the response for an HTTP default `application/json` response
+func (r GetPortalStatusResponse) GetJSONDefault() *Error {
+	return r.JSONDefault
+}
+
+// GetBody returns the raw response body bytes
+func (r GetPortalStatusResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r GetPortalStatusResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r GetPortalStatusResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r GetPortalStatusResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
 type GetProxyStatusResponse struct {
 	Body         []byte
 	HTTPResponse *http.Response
@@ -48754,6 +49085,19 @@ func (c *ClientWithResponses) GetPolicyStatusWithResponse(ctx context.Context, r
 		return nil, err
 	}
 	return ParseGetPolicyStatusResponse(rsp)
+}
+
+// GetPortalStatusWithResponse The SSL VPN portal, who is signed in and what is open
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with GET /status/portal (the `GetPortalStatus` operationId).
+func (c *ClientWithResponses) GetPortalStatusWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*GetPortalStatusResponse, error) {
+	rsp, err := c.GetPortalStatus(ctx, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseGetPortalStatusResponse(rsp)
 }
 
 // GetProxyStatusWithResponse Who uses the proxy for web, FTP and SOCKS
@@ -55113,6 +55457,39 @@ func ParseGetPolicyStatusResponse(rsp *http.Response) (*GetPolicyStatusResponse,
 	return response, nil
 }
 
+// ParseGetPortalStatusResponse parses an HTTP response from a GetPortalStatusWithResponse call
+func ParseGetPortalStatusResponse(rsp *http.Response) (*GetPortalStatusResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &GetPortalStatusResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest PortalStatus
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSONDefault = &dest
+
+	}
+
+	return response, nil
+}
+
 // ParseGetProxyStatusResponse parses an HTTP response from a GetProxyStatusWithResponse call
 func ParseGetProxyStatusResponse(rsp *http.Response) (*GetProxyStatusResponse, error) {
 	bodyBytes, err := io.ReadAll(rsp.Body)
@@ -57720,6 +58097,9 @@ type ServerInterface interface {
 	// GetPolicyStatus Matches per policy since the last commit
 	// (GET /status/policies)
 	GetPolicyStatus(w http.ResponseWriter, r *http.Request)
+	// GetPortalStatus The SSL VPN portal, who is signed in and what is open
+	// (GET /status/portal)
+	GetPortalStatus(w http.ResponseWriter, r *http.Request)
 	// GetProxyStatus Who uses the proxy for web, FTP and SOCKS
 	// (GET /status/proxy)
 	GetProxyStatus(w http.ResponseWriter, r *http.Request)
@@ -61469,6 +61849,20 @@ func (siw *ServerInterfaceWrapper) GetPolicyStatus(w http.ResponseWriter, r *htt
 	handler.ServeHTTP(w, r)
 }
 
+// GetPortalStatus operation middleware
+func (siw *ServerInterfaceWrapper) GetPortalStatus(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetPortalStatus(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // GetProxyStatus operation middleware
 func (siw *ServerInterfaceWrapper) GetProxyStatus(w http.ResponseWriter, r *http.Request) {
 
@@ -63019,6 +63413,7 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 	m.HandleFunc(http.MethodDelete+" "+options.BaseURL+"/status/bastion/host-keys/{name}", wrapper.ForgetSshHostKey)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/status/bastion/recordings", wrapper.GetSshRecordings)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/status/bastion/recordings/{id}", wrapper.GetSshRecording)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/status/portal", wrapper.GetPortalStatus)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/status/vpn", wrapper.GetVpnStatus)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/vpn/{interface}/clients", wrapper.AddVpnClient)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/vpn/phones", wrapper.GetPhoneVpn)
@@ -69222,6 +69617,44 @@ func (response GetPolicyStatusdefaultJSONResponse) VisitGetPolicyStatusResponse(
 	return err
 }
 
+type GetPortalStatusRequestObject struct {
+}
+
+type GetPortalStatusResponseObject interface {
+	VisitGetPortalStatusResponse(w http.ResponseWriter) error
+}
+
+type GetPortalStatus200JSONResponse PortalStatus
+
+func (response GetPortalStatus200JSONResponse) VisitGetPortalStatusResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetPortalStatusdefaultJSONResponse struct {
+	Body       Error
+	StatusCode int
+}
+
+func (response GetPortalStatusdefaultJSONResponse) VisitGetPortalStatusResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
 type GetProxyStatusRequestObject struct {
 }
 
@@ -72208,6 +72641,9 @@ type StrictServerInterface interface {
 	// GetPolicyStatus Matches per policy since the last commit
 	// (GET /status/policies)
 	GetPolicyStatus(ctx context.Context, request GetPolicyStatusRequestObject) (GetPolicyStatusResponseObject, error)
+	// GetPortalStatus The SSL VPN portal, who is signed in and what is open
+	// (GET /status/portal)
+	GetPortalStatus(ctx context.Context, request GetPortalStatusRequestObject) (GetPortalStatusResponseObject, error)
 	// GetProxyStatus Who uses the proxy for web, FTP and SOCKS
 	// (GET /status/proxy)
 	GetProxyStatus(ctx context.Context, request GetProxyStatusRequestObject) (GetProxyStatusResponseObject, error)
@@ -76598,6 +77034,30 @@ func (sh *strictHandler) GetPolicyStatus(w http.ResponseWriter, r *http.Request)
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(GetPolicyStatusResponseObject); ok {
 		if err := validResponse.VisitGetPolicyStatusResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// GetPortalStatus operation middleware
+func (sh *strictHandler) GetPortalStatus(w http.ResponseWriter, r *http.Request) {
+	var request GetPortalStatusRequestObject
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.GetPortalStatus(ctx, request.(GetPortalStatusRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "GetPortalStatus")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(GetPortalStatusResponseObject); ok {
+		if err := validResponse.VisitGetPortalStatusResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {

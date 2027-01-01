@@ -315,6 +315,9 @@ func entered(c Config, path []string) []string {
 	if len(path) < 2 {
 		return path
 	}
+	if path[0] == "publishedServices" && OfPortal(path[1]) {
+		return portalEntered(path)
+	}
 	legacy := func(in Config) bool {
 		switch path[0] {
 		case "sourceNat":

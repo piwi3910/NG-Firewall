@@ -239,6 +239,9 @@ func Occupied(c Config, zone string, addr netip.Addr, protocol string, port int)
 	if tcp {
 		for _, l := range Listeners(c) {
 			if l.Zone == zone && l.Port == port && !l.Address.Is6() && (!l.Address.IsValid() || !addr.IsValid() || l.Address == addr) {
+				if slices.ContainsFunc(l.Services, func(s api.PublishedService) bool { return OfPortal(s.Name) }) {
+					return "the SSL VPN portal"
+				}
 				return "a policy with a server pool"
 			}
 		}
@@ -624,7 +627,7 @@ func (v *checker) listener(l Listener, add func(s api.PublishedService, field, f
 				continue
 			}
 			if mode == "tcp" || mode == "tls" {
-				add(s, "port", "Port %d from zone %s is already used by %s", l.Port, l.Zone, first.Name)
+				add(s, "port", "Port %d from zone %s is already used by %s", l.Port, l.Zone, shortName(first.Name))
 				continue
 			}
 		}
@@ -635,7 +638,7 @@ func (v *checker) listener(l Listener, add func(s api.PublishedService, field, f
 		for _, h := range hosts {
 			k := strings.ToLower(h) + strings.TrimRight(Str(s.Path), "/")
 			if o, dup := seen[k]; dup && o != s.Name {
-				add(s, "hostNames", "%s already answers to the same name and path on port %d", o, l.Port)
+				add(s, "hostNames", "%s already answers to the same name and path on port %d", shortName(o), l.Port)
 			}
 			seen[k] = s.Name
 		}

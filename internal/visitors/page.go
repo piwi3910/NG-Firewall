@@ -13,6 +13,7 @@ import (
 	"net"
 	"net/http"
 	"net/url"
+	"slices"
 	"strconv"
 	"strings"
 	"syscall"
@@ -20,6 +21,7 @@ import (
 
 	"golang.org/x/net/netutil"
 
+	"github.com/piwi3910/NG-Firewall/internal/api"
 	"github.com/piwi3910/NG-Firewall/internal/auth"
 	"github.com/piwi3910/NG-Firewall/internal/model"
 	"github.com/piwi3910/NG-Firewall/internal/page"
@@ -36,6 +38,7 @@ var errRefused = syscall.ECONNREFUSED
 const (
 	startCookie    = "__Host-ngfw-start"
 	flowCookie     = "__Host-ngfw-flow"
+	enrolCookie    = "__Host-ngfw-enrol"
 	signIn         = model.VisitorPath + "sign-in"
 	maxForm        = 8 << 10
 	maxAnswer      = 256 << 10 // of a SAML service
@@ -95,6 +98,13 @@ type view struct {
 	Name         string
 	NeedCode     bool
 	Services     []option
+	Note         string // why a second factor is needed
+	Secret       string // for an authenticator app
+	QR           template.URL
+	Codes        []string // recovery codes
+	Next         string   // where to go after these
+	Account      bool     // show what the visitor can change
+	Done         string
 	Query        string // the target, for links
 }
 
@@ -167,7 +177,7 @@ type visit struct {
 	w http.ResponseWriter
 	r *http.Request
 	// at is the name where people sign in, which is this host unless all sign
-	// in at one place.
+	// in at one place, or on the SSL VPN portal.
 	at string
 }
 
@@ -181,12 +191,11 @@ func (m *Manager) Handler() http.Handler {
 			h.Set("X-Content-Type-Options", "nosniff")
 			h.Set("Referrer-Policy", "no-referrer")
 			// Browsers also ask this for where the answer to a form leads.
-			h.Set("Content-Security-Policy", "default-src 'none'; style-src 'unsafe-inline'; form-action 'self' https:; frame-ancestors 'none'; base-uri 'none'")
+			h.Set("Content-Security-Policy", "default-src 'none'; img-src data:; style-src 'unsafe-inline'; form-action 'self' https:; frame-ancestors 'none'; base-uri 'none'")
 			v := &visit{m: m, c: m.config(), w: w, r: r}
-			v.at = model.Str(v.c.SignIn.VisitorHost)
-			if v.at == "" {
-				v.at = r.Host
-			} else if hostName(r.Host) != strings.ToLower(v.at) && !known(v.c, r.Host) {
+			shared := false
+			v.at, shared = model.SignInAt(v.c, strings.ToLower(r.Host))
+			if shared && hostName(r.Host) != hostName(v.at) && !known(v.c, r.Host) {
 				http.NotFound(w, r)
 				return
 			}
@@ -210,6 +219,9 @@ func (m *Manager) Handler() http.Handler {
 	on("GET "+signIn, (*visit).ask)
 	on("POST "+signIn, form((*visit).password))
 	on("POST "+model.VisitorPath+"sign-out", form((*visit).out))
+	on("POST "+model.VisitorPath+"second-factor", form((*visit).enrol))
+	on("GET "+model.VisitorPath+"account", (*visit).account)
+	on("POST "+model.VisitorPath+"account", form((*visit).change))
 	on("GET "+model.VisitorPath+"enter", (*visit).enter)
 	on("GET "+signIn+"/{service}/start", (*visit).start)
 	on("GET "+signIn+"/{service}/callback", (*visit).finish)
@@ -255,7 +267,11 @@ func (v *visit) home() {
 func (v *visit) target(q url.Values) (target, bool) {
 	t := target{Host: q.Get("host"), To: inside(q.Get("to")), For: q.Get("for"), State: q.Get("state")}
 	// A link must not lead visitors elsewhere, nor bring them a session there.
-	return t, t.Host == "" || strings.EqualFold(t.Host, v.r.Host) || model.Str(v.c.SignIn.VisitorHost) != "" && known(v.c, t.Host) && t.State != ""
+	if t.Host == "" || strings.EqualFold(t.Host, v.r.Host) {
+		return t, true
+	}
+	place, shared := model.SignInAt(v.c, strings.ToLower(t.Host))
+	return t, shared && strings.EqualFold(place, v.at) && known(v.c, t.Host) && t.State != ""
 }
 
 // ask shows the page, or sends the visitor on if that is not needed.
@@ -276,7 +292,10 @@ func (v *visit) ask() {
 		return
 	}
 	if token := cookieOf(v.r, render.VisitorCookie); token != "" {
-		if who, groups, ok := v.m.find(token); ok {
+		if who, groups, ok := v.m.find(token); ok && v.lacks(t, who) {
+			v.show(http.StatusOK, view{target: t, Name: who.Name, Note: "This page needs a second factor. Sign in again to set it up."})
+			return
+		} else if ok {
 			v.arrive(t, token, who, groups)
 			return
 		}
@@ -332,19 +351,37 @@ func (v *visit) enter() {
 	v.redirect(inside(q.Get("to")))
 }
 
-// begin starts the session of a visitor who proved who they are.
+// lacks reports whether somebody needs a second factor first to go to t.
+func (v *visit) lacks(t target, who auth.Caller) bool {
+	return slices.ContainsFunc(model.ForVisitors(v.c), func(s api.PublishedService) bool {
+		return render.VisitorService(s.Name) == t.For && lacks(v.c, s, who)
+	})
+}
+
+// begin starts the session of a visitor who proved who they are. Somebody who
+// has to set up a second factor first gets a page for that, and errEnrol.
 func (v *visit) begin(t target, l auth.Login) error {
 	p := v.m.Auth.Prove(l)
 	who, ok := p.Caller(v.c)
 	if !ok {
 		return auth.ErrDisabled
 	}
-	if who.NeedsTwoFactor {
-		return errors.New("this account needs a second factor. Set it up in the web interface of the firewall first")
+	if who.NeedsTwoFactor || v.lacks(t, who) {
+		return v.askEnrol(t, l)
 	}
+	token, err := v.open(p, who)
+	if err != nil {
+		return err
+	}
+	v.arrive(t, token, who, l.Groups)
+	return nil
+}
+
+// open starts a session in this browser.
+func (v *visit) open(p auth.Proof, who auth.Caller) (string, error) {
 	token := rand.Text() + rand.Text()
 	if err := v.m.add(token, address(v.r), p); err != nil {
-		return err
+		return "", err
 	}
 	// A new sign-in replaces the one before.
 	if old := cookieOf(v.r, render.VisitorCookie); old != "" {
@@ -353,8 +390,7 @@ func (v *visit) begin(t target, l auth.Login) error {
 		v.m.mu.Unlock()
 	}
 	http.SetCookie(v.w, cookie(render.VisitorCookie, token, who.Expires))
-	v.arrive(t, token, who, l.Groups)
-	return nil
+	return token, nil
 }
 
 func (v *visit) log(t target, user string, err error) {
@@ -393,6 +429,8 @@ func (v *visit) password() {
 		name = l.User
 		if err = v.begin(t, l); err == nil {
 			v.log(t, name, nil)
+			return
+		} else if errors.Is(err, errEnrol) {
 			return
 		}
 	}
@@ -476,6 +514,8 @@ func (v *visit) finish() {
 	if err == nil {
 		if err = v.begin(t, l); err == nil {
 			v.log(t, l.User, nil)
+			return
+		} else if errors.Is(err, errEnrol) {
 			return
 		}
 	}
