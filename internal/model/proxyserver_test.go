@@ -52,6 +52,20 @@ func TestProxyServer(t *testing.T) {
 	}
 }
 
+func TestBeforeProxy(t *testing.T) {
+	c := engine.FirstConfig([]string{"a0", "b0", "b1"})
+	c.Interfaces = append(c.Interfaces, api.Interface{Name: "b9", Addresses: &[]string{"192.0.2.1/24"}})
+	i := slices.IndexFunc(c.Zones, func(z api.Zone) bool { return z.Name == "inside" })
+	c.Zones[i].Interfaces = append(c.Zones[i].Interfaces, "b9")
+	c.Proxy = &api.ProxyServer{Enabled: model.Ptr(true), From: &[]string{"inside"}}
+	px := model.ProxyInterface("inside")
+	for _, x := range [][3]string{{"a0", "192.0.2.5", "a0"}, {px, "192.0.2.5", "b9"}, {px, "198.51.100.1", c.Zones[i].Interfaces[0]}} {
+		if got := model.BeforeProxy(c, x[0], x[1]); got != x[2] {
+			t.Errorf("%v: %s", x, got)
+		}
+	}
+}
+
 func bastionAt(port int) *api.Bastion {
 	return &api.Bastion{Enabled: model.Ptr(true), From: &[]string{"inside"}, Port: &port}
 }

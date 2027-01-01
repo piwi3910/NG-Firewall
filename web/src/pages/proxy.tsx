@@ -54,7 +54,7 @@ function Connect({ config }: { config: Config }) {
         {rows.map((r) => (
           <tr key={r.what}>
             <Cell>{r.what}</Cell>
-            <Cell className="font-mono break-all">{r.how}</Cell>
+            <Cell className="font-mono whitespace-nowrap">{r.how}</Cell>
             <Cell className="text-soft">{r.more}</Cell>
           </tr>
         ))}

@@ -3111,7 +3111,7 @@ def t_proxy():
         got = curl(f"http://[{six}]:8081/d")
         assert got.startswith("2001:db8:2::10 "), f"from IPv4 to IPv6: {got}"
         e = wait(lambda: next((e for e in log("policy:p-web") if e.get("destination") == seven and e.get("destinationPort") == 8081), None), "the log entry")
-        assert e["source"] == "192.168.1.10" and e["action"] == "allow", e
+        assert (e["source"], e["action"], e["in"], e["out"]) == ("192.168.1.10", "allow", "lan0", "wan0"), e
         assert "192.168.1.10" in open(f"{tmp}/proxied-names.log").read(), "names are not asked for the device"
         assert any(int(m) & 0xfff == 77 for m in re.findall(r"mark=(\d+)", sh(f"conntrack -L -p tcp --dst {seven}", "fw").stdout)), "no tag"
         # Many at once, next to direct ones.
@@ -3175,8 +3175,8 @@ def t_proxy():
         got = curl("http://web.test:8081/", more="-U 'ann:correct horse battery'")
         assert got.startswith("203.0.113.2"), got
         assert curl("http://web.test:8081/", "socks5h://192.168.1.1:1080", more="-U 'ann:correct horse battery'").startswith("203.0.113.2")
-        e = wait(lambda: next(iter(log("policy:p-ann")), None), "the entry of the person")
-        assert e.get("user") == "ann", e
+        # The names in the log follow within 20 seconds.
+        wait(lambda: curl("http://web.test:8081/", more="-H 'Connection: close' -U 'ann:correct horse battery'") and any(e.get("user") == "ann" and e.get("in") == "lan0" and e.get("from") == "inside" for e in log("policy:p-ann")), "the entry of the person", 60)
         s = api("GET", "/status/proxy")
         assert s["running"] and s["refused"] == 0 and any(x.get("user") == "ann" and x["address"] == "192.168.1.10" for x in s["clients"]), s
 

@@ -3,6 +3,7 @@ package model
 import (
 	"fmt"
 	"hash/fnv"
+	"net/netip"
 	"regexp"
 	"slices"
 	"strings"
@@ -85,9 +86,34 @@ func WithProxy(c Config) Config {
 	return c
 }
 
+// BeforeProxy returns the interface that a device is on, when in is where the
+// proxy lets its connections in. It returns others as they are.
+func BeforeProxy(c Config, in, source string) string {
+	if !IsProxyInterface(in) {
+		return in
+	}
+	for _, z := range ProxyZones(c) {
+		if ProxyInterface(z.Name) != in {
+			continue
+		}
+		if a, err := netip.ParseAddr(source); err == nil {
+			if i := GatewayInterface(c, a); slices.Contains(z.Interfaces, i) {
+				return i
+			}
+		}
+		return z.Interfaces[0]
+	}
+	return in
+}
+
+// IsProxyInterface tells the interfaces of the proxy by their name.
+func IsProxyInterface(i string) bool {
+	return strings.HasPrefix(i, proxyPrefix) && len(i) == len(proxyPrefix)+8
+}
+
 // WithoutProxy returns the interfaces that devices are on.
 func WithoutProxy(interfaces []string) []string {
-	return slices.DeleteFunc(slices.Clone(interfaces), func(i string) bool { return strings.HasPrefix(i, proxyPrefix) && len(i) == len(proxyPrefix)+8 })
+	return slices.DeleteFunc(slices.Clone(interfaces), IsProxyInterface)
 }
 
 var (
