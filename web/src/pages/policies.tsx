@@ -3,7 +3,7 @@ import { ChevronDown, CornerDownRight, Pencil, Plus, Stethoscope, Trash2 } from 
 import { Fragment, type ReactNode, useContext, useEffect, useState } from "react";
 import { createPortal } from "react-dom";
 import { Link, useSearchParams } from "react-router";
-import { type Config, client, samePath, take, useDraft, useEdit, useRename, useRights } from "../api";
+import { type Config, client, drop, samePath, take, useDraft, useEdit, useRename, useRights } from "../api";
 import { Replaced, useGlobal } from "../central";
 import { CollectionPage, Handle, Removal, Words } from "../collection";
 import { Editor, type Field, type Item } from "../form";
@@ -389,7 +389,7 @@ export function Policies() {
       fields={standardFields}
     />
   );
-  const removal = leaving && <Removal collection="policies" name={leaving} noun="policy" onClose={() => setLeaving("")} onRemove={() => change((c) => void c.policies.splice(c.policies.findIndex((p) => p.name === leaving), 1))} />;
+  const removal = leaving && <Removal collection="policies" name={leaving} noun="policy" onClose={() => setLeaving("")} onRemove={() => change((c) => drop(c.policies, (p) => p.name === leaving))} />;
   const dialog = (item: Item, isNew: boolean, onClose: () => void, onDelete?: () => void) => (
     <PolicyDialog
       title={isNew ? "Add policy" : `Policy ${String(item.name)}`}

@@ -2,7 +2,7 @@ import { Pencil, Plus, Trash2 } from "lucide-react";
 import { Fragment, useContext, useEffect, useState } from "react";
 import { createPortal } from "react-dom";
 import { Link, useSearchParams } from "react-router";
-import { type Config, samePath, useDraft, useEdit, useRights } from "../api";
+import { type Config, drop, samePath, useDraft, useEdit, useRights } from "../api";
 import { CollectionPage, Handle, Words } from "../collection";
 import { choices, type Item } from "../form";
 import { Making } from "../making";
@@ -115,10 +115,11 @@ export function RuleSets() {
       path={open.isNew ? [] : ["ruleSets", open.set, "policies", String(open.item.name)]}
       taken={current.policies.filter((p) => (p as unknown as Item) !== open.item).map((p) => p.name)}
       onClose={close}
-      onDelete={visited ? () => quietly(open.set, (s) => void s.policies.splice(s.policies.findIndex((p) => p.name === open.item.name), 1)) : undefined}
+      onDelete={visited ? () => change(open.set, (s) => drop(s.policies, (p) => p.name === open.item.name)) : undefined}
       onSave={(item) =>
         change(open.set, (s) => {
           const i = open.isNew ? -1 : s.policies.findIndex((p) => p.name === open.item.name);
+          if (!open.isNew && i < 0) throw new Error("This policy does not exist any more. Close this and add it again if you still need it.");
           if (i < 0) s.policies.push(item as unknown as Policy);
           else s.policies[i] = item as unknown as Policy;
         })
