@@ -213,7 +213,7 @@ func (c *CLI) installUpdate(ctx context.Context, ws []string) error {
 		if err := c.files(); err != nil {
 			return err
 		}
-		f, err := os.Open(ws[0])
+		f, err := c.openFile(ws[0], os.O_RDONLY)
 		if err != nil {
 			return err
 		}

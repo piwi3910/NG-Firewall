@@ -24,7 +24,7 @@ const lists: Record<List, { noun: string; type: "log-server" | "flow-collector";
     fields: [
       nameField,
       descriptionField,
-      { key: "host", label: "Server", options: fixedObjects, placeholder: "logs.example.com", help: "Host name or address of a syslog server" },
+      { key: "host", label: "Server", net: {}, options: fixedObjects, placeholder: "logs.example.com", help: "Host name or address of a syslog server" },
       {
         key: "protocol",
         label: "How to send",
@@ -86,7 +86,7 @@ const lists: Record<List, { noun: string; type: "log-server" | "flow-collector";
     fields: [
       nameField,
       descriptionField,
-      { key: "host", label: "Collector", options: fixedObjects, placeholder: "flows.example.com", help: "Host name or address of a program that reads IPFIX" },
+      { key: "host", label: "Collector", net: {}, options: fixedObjects, placeholder: "flows.example.com", help: "Host name or address of a program that reads IPFIX" },
       { key: "port", label: "UDP port", type: "number", placeholder: "4739" },
       disabledField,
     ],

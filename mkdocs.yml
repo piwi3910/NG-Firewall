@@ -53,6 +53,7 @@ nav:
       - Install: install.md
       - Small ARM boards: boards.md
       - Set up a home network: home-network.md
+      - Dashboards and finding your way: dashboards.md
       - Changing the configuration: configuration.md
       - When something is wrong: troubleshooting.md
   - Firewall:

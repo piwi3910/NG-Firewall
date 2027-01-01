@@ -22,7 +22,7 @@ Traffic is inspected on its way instead.
 
 === "Web interface"
 
-    1. **Firewall › SSL inspection**: choose **Check certificates only**. The policies to the internet follow. Change single ones under **Traffic to look at**.
+    1. **Protection › SSL inspection**: choose **Check certificates only**. The policies to the internet follow. Change single ones under **Traffic to look at**.
     2. Commit.
 
     ![Certificates are checked](images/gui/decryption/decryption.png)
@@ -48,7 +48,7 @@ first, because a device without the certificate shows a warning for every site.
 
 === "Web interface"
 
-    1. **Firewall › SSL inspection**: click **Make the certificate**.
+    1. **Protection › SSL inspection**: click **Make the certificate**.
     2. Open the address that step 2 shows on each device, such as `https://192.168.1.1/certificate`. Follow the steps for the device, and click **Check this device** at the end.
     3. Turn on [intrusion prevention](intrusion-prevention.md) or [malware scanning](malware-scanning.md), which read what is opened.
     4. Choose **Open connections**, and commit.
@@ -108,8 +108,8 @@ application firewall. For other servers behind a port forward:
 
 === "Web interface"
 
-    1. **Publishing › Certificates**: add the certificate of the server with **Upload one that you have**, and choose the files of the certificate and its private key.
-    2. **Firewall › SSL inspection**: under **Traffic to look at**, choose **Own servers** for the policy that lets visitors in.
+    1. **Policies and objects › Certificates**: add the certificate of the server with **Upload one that you have**, and choose the files of the certificate and its private key.
+    2. **Protection › SSL inspection**: under **Traffic to look at**, choose **Own servers** for the policy that lets visitors in.
     3. Commit.
 
 === "Command line"

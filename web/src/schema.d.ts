@@ -230,6 +230,30 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/desk": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Your dashboards and favourite pages of the web interface
+         * @description Each person has their own. Nothing is there until one is changed.
+         */
+        get: operations["getDesk"];
+        /**
+         * Save your dashboards and favourite pages
+         * @description This is not part of the configuration, so it needs no commit.
+         */
+        put: operations["setDesk"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/two-factor": {
         parameters: {
             query?: never;
@@ -2144,6 +2168,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/status/networks": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Networks that the firewall knows, who has which address there and what is free
+         * @description The networks of interfaces, in the draft or learned from a DHCP server, and those of the address plan. To fill in addresses without typing them in full.
+         */
+        get: operations["getNetworks"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/tools/free-address": {
         parameters: {
             query?: never;
@@ -2198,6 +2242,29 @@ export interface paths {
          *     meanwhile, because packets on the fast path are not visible there.
          */
         get: operations["capturePackets"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/terminal": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Open a terminal
+         * @description The command line of the firewall over a WebSocket, as the web interface shows it. Every command has the
+         *     rights of the session or token that opened the terminal, and the terminal closes when that ends. Binary
+         *     messages are what is typed and shown. The client sends the size of its window as a text message, such as
+         *     `{"cols":120,"rows":30}`, and gets `{"changed":true}` after a command that changed something.
+         */
+        get: operations["openTerminal"];
         put?: never;
         post?: never;
         delete?: never;
@@ -3290,6 +3357,34 @@ export interface components {
         PasswordChange: {
             current: string;
             new: string;
+        };
+        /** @description How one person arranged the web interface */
+        Desk: {
+            /** @description Missing means those that the web interface brings */
+            dashboards?: components["schemas"]["Dashboard"][];
+            /** @description Pages, such as /policies */
+            favourites?: string[];
+        };
+        Dashboard: {
+            /** @description Part of its address */
+            id: string;
+            name: string;
+            cards: components["schemas"]["DashboardCard"][];
+        };
+        DashboardCard: {
+            id: string;
+            /** @description What it shows, such as traffic */
+            kind: string;
+            /** @description Empty means the usual one */
+            title?: string;
+            /** @description In twelfths of the page */
+            width: number;
+            /** @description In rows */
+            height: number;
+            /** @description Settings of the card, such as the interface */
+            options?: {
+                [key: string]: string;
+            };
         };
         Session: {
             username: string;
@@ -7911,6 +8006,37 @@ export interface components {
             /** @description What does not fit together, such as a network that two firewalls use */
             warnings: string[];
         };
+        KnownNetworks: {
+            /** @description First those of interfaces, in the order of the interfaces, then those that only the address plan has */
+            networks: components["schemas"]["KnownNetwork"][];
+            /** @description IPv4 network that nothing here uses, with the address the firewall could have in it, such as 10.48.86.1/24 */
+            unused?: string;
+        };
+        KnownNetwork: {
+            /** @description Such as 192.168.1.0/24 */
+            prefix: string;
+            /** @description Interface in this network. Missing if only the address plan has it */
+            interface?: string;
+            /** @description Address of this firewall there */
+            address?: string;
+            vrf?: string;
+            /** @description Its name in the address plan */
+            subnet?: string;
+            /** @description A DHCP server gave the address of the firewall */
+            learned: boolean;
+            /** @description Lowest free address. Missing if there is none, or if somebody else hands out the addresses */
+            free?: string;
+            dhcp?: components["schemas"]["KnownRange"];
+            /** @description What is known about its addresses, in their order. At most 1000 */
+            uses: components["schemas"]["AddressUse"][];
+        };
+        /** @description Addresses that the DHCP server could hand out */
+        KnownRange: {
+            start: string;
+            end: string;
+            /** @description Name in the address plan. The DHCP server takes this range by itself when it has none. Missing means the range is a proposal */
+            planned?: string;
+        };
         SubnetStatus: {
             name: string;
             description?: string;
@@ -10390,6 +10516,50 @@ export interface operations {
         requestBody?: never;
         responses: {
             /** @description Withdrawn */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    getDesk: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description What the web interface saved */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Desk"];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    setDesk: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["Desk"];
+            };
+        };
+        responses: {
+            /** @description Saved */
             204: {
                 headers: {
                     [name: string]: unknown;
@@ -12899,6 +13069,27 @@ export interface operations {
             default: components["responses"]["Error"];
         };
     };
+    getNetworks: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Networks */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["KnownNetworks"];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
     findFreeAddress: {
         parameters: {
             query?: never;
@@ -12978,6 +13169,28 @@ export interface operations {
                     "application/vnd.tcpdump.pcap": string;
                     "text/plain": string;
                 };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    openTerminal: {
+        parameters: {
+            query?: {
+                /** @description A firewall that this one manages */
+                firewall?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The terminal is open */
+            101: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
             default: components["responses"]["Error"];
         };

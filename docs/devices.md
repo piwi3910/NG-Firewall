@@ -26,7 +26,7 @@ made it and where its traffic goes, and you can use every device in policies.
 
     `all` also lists devices that are away. A device can be named by its name, IP address or hardware address.
 
-**Access › Devices** lists the same devices, with filters for zone, kind and operating system.
+**Users and devices › Devices** lists the same devices, with filters for zone, kind and operating system.
 
 ![The devices on the network](images/gui/devices/devices~on-your-network.png)
 
@@ -37,7 +37,7 @@ other goes through your switch or access point, so the firewall does not see it.
 
 === "Web interface"
 
-    **Access › Devices**: **Add to object** next to the device, or the same button on the map. Give the
+    **Users and devices › Devices**: **Add to object** next to the device, or the same button on the map. Give the
     device a name, and choose an address object or make one. Then name that object in a policy.
 
     ![Adding a device to an object](images/gui/devices/_add-to-object.png)
@@ -60,8 +60,8 @@ devices that join later. A device must fit both when you choose kinds and system
 
 === "Web interface"
 
-    1. **Firewall › Address objects**: **Add** next to **Devices**. Choose **Phone** as the kind and **Android** as the system.
-    2. **Firewall › Policies**: choose the object as the source.
+    1. **Policies and objects › Address objects**: **Add** next to **Devices**. Choose **Phone** as the kind and **Android** as the system.
+    2. **Policies and objects › Policies**: choose the object as the source.
 
     ![An object with all Android phones](images/gui/devices/addresses+android-phones.png)
 
@@ -87,7 +87,7 @@ object.
 
 === "Web interface"
 
-    **Access › Devices**: the pencil next to the device, or **Correct what it is** on the map. Choose the first entry of
+    **Users and devices › Devices**: the pencil next to the device, or **Correct what it is** on the map. Choose the first entry of
     each menu to go back to what the firewall finds out.
 
     ![The kind of a named device](images/gui/devices/devices+kitchen-screen.png)
@@ -116,7 +116,7 @@ that were away for 30 days are forgotten.
 
 === "Web interface"
 
-    **Access › Devices › Detection settings**
+    **Users and devices › Devices › Detection settings**
 
     ![Settings for finding devices](images/gui/devices/devices!detection-settings.png)
 

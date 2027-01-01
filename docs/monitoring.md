@@ -6,11 +6,11 @@
 
 | Command | Page | Shows |
 | --- | --- | --- |
-| `show status` | Overview | Health, load, memory, problems |
+| `show status` | Dashboard Status | Health, load, memory, problems |
 | `show hardware` | Hardware | Temperatures, fans, drives, memory and network cards. See [Hardware](hardware.md) |
-| `show interfaces` | Overview | Links, addresses and traffic |
+| `show interfaces` | Dashboard Network | Links, addresses and traffic |
 | `show report apps week` | Reports | [Websites, apps, devices and more](reports.md) on record |
-| `show usage day` | Overview | Devices, apps and destinations with the most traffic |
+| `show usage day` | Dashboard Status | Devices, apps and destinations with the most traffic |
 | `show devices` | Network map | [Devices](devices.md) on your networks and where their traffic goes |
 | `show traffic` | Live traffic | Who uses the line now |
 | `show connections` | Live traffic | What is open, the largest first |
@@ -19,12 +19,13 @@
 | `show time` | Time | Whether the clock is right, and who asks for it |
 | `show audit` | Audit record | Who signed in and changed what |
 
-The overview has graphs of the last hour, day, week or month: traffic of each interface, decisions in
-the log, processor, memory, connections and temperature. Click a device, an app, a destination or a
-bar to see it in the log. Below them, it lists the interfaces with a link. **Not connected** and **All** show the others, and a line
-below the list names those that are in a zone but have no link.
+[The dashboards](dashboards.md) have graphs of the last hour, day, week or month: traffic of each
+interface, decisions in the log, processor, memory, connections and temperature. Click a device, an
+app, a destination or a bar to see it in the log. The dashboard **Network** lists the interfaces with
+a link. **Not connected** and **All** show the others, and a line below the list names those that are
+in a zone but have no link.
 
-![The overview](images/gui/monitoring/overview.png)
+![The dashboard Status](images/gui/monitoring/overview.png)
 
 ![Live traffic](images/gui/monitoring/live.png)
 
@@ -80,8 +81,8 @@ A monitor tests something again and again. It can switch routes and run actions:
 
 === "Web interface"
 
-    1. **Diagnosis › Actions**: **Add action** for what shall happen.
-    2. **Diagnosis › Monitors**: **Add monitor** with its actions.
+    1. **Alerts and automation › Actions**: **Add action** for what shall happen.
+    2. **Alerts and automation › Monitors**: **Add monitor** with its actions.
     3. **Network › Static routes**: a route can use another gateway while the monitor is down.
 
     ![An action](images/gui/monitoring/actions+redial.png)
@@ -110,7 +111,7 @@ Several internet lines are better served by [SD-WAN](sd-wan.md).
 
 === "Web interface"
 
-    **Diagnosis › Schedules**: **Add schedule**.
+    **Alerts and automation › Schedules**: **Add schedule**.
 
     ![A schedule](images/gui/monitoring/schedules+nightly.png)
 

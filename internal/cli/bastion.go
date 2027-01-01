@@ -81,7 +81,7 @@ func (c *CLI) saveRecording(ctx context.Context, ws []string) error {
 		return read(r, err, nil)
 	}
 	defer r.Body.Close()
-	f, err := os.OpenFile(ws[1], os.O_CREATE|os.O_EXCL|os.O_WRONLY, 0o600)
+	f, err := c.openFile(ws[1], os.O_CREATE|os.O_EXCL|os.O_WRONLY)
 	if err != nil {
 		return err
 	}

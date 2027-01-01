@@ -5,6 +5,8 @@ import { client, take, useDraft, useEdit, useRights } from "../api";
 import { CollectionPage, Words } from "../collection";
 import { type Field, Input, type Item } from "../form";
 import { making } from "../making";
+import { type Net, useNetworks } from "../networks";
+import { formatIp } from "../addr";
 import { Button, Cell, Dialog, Notice, PageHead, Panel, Table, Tag } from "../ui";
 import { descriptionField, nameColumn, nameField, names, text } from "./collections";
 
@@ -75,6 +77,7 @@ export function AddressPlan() {
           </Table>
         </Panel>
       )}
+      <Unplanned />
       <CollectionPage
         part
         minor
@@ -94,7 +97,7 @@ export function AddressPlan() {
           nameField,
           descriptionField,
           { key: "prefix", label: "Network", placeholder: "10.1.0.0/16" },
-          { key: "gateway", label: "Address of the firewall", placeholder: "The first one" },
+          { key: "gateway", label: "Address of the firewall", placeholder: "The first one", net: { from: (n, i) => n.prefix === i.prefix } },
           {
             key: "firewalls",
             label: "Used by these firewalls",
@@ -127,7 +130,7 @@ export function AddressPlan() {
           descriptionField,
           { key: "subnet", label: "Subnet", type: "choice", options: names("subnets") },
           { key: "use", label: "For", type: "choice", options: () => uses.slice(1), none: uses[0]!.label },
-          { key: "address", label: "Address or range", placeholder: "10.1.2.10 or 10.1.2.100-10.1.2.199" },
+          { key: "address", label: "Address or range", net: { from: (n, i) => n.subnet !== undefined && n.subnet === i.subnet, free: true }, placeholder: "10.1.2.10 or 10.1.2.100-10.1.2.199" },
           macField,
         ]}
       />
@@ -156,6 +159,58 @@ export function AddressPlan() {
       )}
       {taking && <Take subnet={taking} block={blocks.has(taking.name)} onClose={() => setTaking(null)} />}
     </>
+  );
+}
+
+/** Networks of interfaces that the plan does not have. Adding them gives them a name to use everywhere. */
+function Unplanned() {
+  const draft = useDraft();
+  const edit = useEdit();
+  const { operate } = useRights();
+  const { networks } = useNetworks();
+  const left = networks.filter((n) => n.interface && !n.subnet && !n.learned);
+  if (!draft.data || !left.length) return null;
+  const add = (of: Net[]) =>
+    edit.mutate((c) => {
+      for (const n of of) {
+        const taken = new Set([...c.addresses, ...(c.subnets ?? []), ...(c.allocations ?? [])].map((x) => x.name));
+        // People know a network by its zone, unless that has several.
+        const zone = c.zones.find((z) => z.interfaces.includes(n.interface!));
+        const base = `${zone?.interfaces.length === 1 ? zone.name : n.interface!.replace(/[^A-Za-z0-9_-]/g, "-")}${n.range.six ? "-ipv6" : ""}`;
+        let name = base;
+        for (let i = 2; taken.has(name); i++) name = `${base}-${i}`;
+        const first = formatIp({ six: n.range.six, n: n.range.first + 1n });
+        (c.subnets ??= []).push({ name, prefix: n.prefix, ...(n.address !== first && { gateway: n.address }), ...(n.vrf && { vrf: n.vrf }) });
+      }
+    });
+  return (
+    <Panel title="Networks of your interfaces that are not in the plan" className="mt-6">
+      {edit.error && <Notice tone="bad">{edit.error.message}</Notice>}
+      <Table head={["Network", "Interface", "Address of the firewall", ""]} empty="">
+        {left.map((n) => (
+          <tr key={`${n.interface} ${n.prefix}`}>
+            <Cell className="font-mono">{n.prefix}</Cell>
+            <Cell className="font-mono">{n.interface}</Cell>
+            <Cell className="font-mono">{n.address}</Cell>
+            <Cell className="w-0">
+              {operate && (
+                <Button disabled={edit.isPending} aria-label={`Add ${n.prefix} to the plan`} onClick={() => add([n])}>
+                  Add
+                </Button>
+              )}
+            </Cell>
+          </tr>
+        ))}
+      </Table>
+      <div className="flex items-center justify-between gap-4 border-t border-line px-4 py-3">
+        <p className="text-xs text-soft">In the plan, a network has a name for policies and everything else, and you see who uses which address. Its interface stays as it is.</p>
+        {operate && left.length > 1 && (
+          <Button disabled={edit.isPending} onClick={() => add(left)}>
+            Add all
+          </Button>
+        )}
+      </div>
+    </Panel>
   );
 }
 

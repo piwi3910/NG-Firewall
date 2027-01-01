@@ -8,10 +8,10 @@ account can end without a change for the others. It is off until you turn it on.
 
 === "Web interface"
 
-    1. **Access › Wi-Fi accounts**: choose **On**. Under **Settings**, choose the zone of the access points. **Save to draft**.
+    1. **Users and devices › Wi-Fi accounts**: choose **On**. Under **Settings**, choose the zone of the access points. **Save to draft**.
     2. **Add access point or switch** with its address and a secret.
     3. **Add account** for each person.
-    4. **Access › Devices**: a device can join without a password, with a VLAN of its own.
+    4. **Users and devices › Devices**: a device can join without a password, with a VLAN of its own.
 
     ![The page Wi-Fi accounts](images/gui/wifi-accounts/radius.png)
 

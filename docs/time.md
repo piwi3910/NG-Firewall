@@ -9,7 +9,7 @@ A new firewall follows the time servers of Debian. Nobody may ask it for the tim
 
 === "Web interface"
 
-    **Network › Time**, part **Who may ask this firewall**: choose the zones, here `inside`.
+    **System › Time**, part **Who may ask this firewall**: choose the zones, here `inside`.
 
     ![The zones that may ask](images/gui/time/time~who-may-ask-this-firewall.png)
 
@@ -26,7 +26,7 @@ Some devices ask a fixed server on the internet and cannot be changed. The firew
 
 === "Web interface"
 
-    **Network › Time**, part **How the network gets it**: turn on **Also answer devices that ask another time server**, then
+    **System › Time**, part **How the network gets it**: turn on **Also answer devices that ask another time server**, then
     **Save to draft**.
 
     ![How the network gets the time](images/gui/time/time~how-the-network-gets-it.png)
@@ -48,7 +48,7 @@ The plain time servers need only a name or address. A time server that signs or 
 
 === "Web interface"
 
-    1. **Network › Time**, part **Keys**: **Add key** with the number, the method and the secret that the other side gave you.
+    1. **System › Time**, part **Keys**: **Add key** with the number, the method and the secret that the other side gave you.
     2. **Other time sources**: **Add time source** of the kind **Time server**, and choose the key.
     3. For a server with NTS, turn on **Encrypt and check the answers** instead. It needs no key.
 
@@ -74,7 +74,7 @@ stratum 1.
 === "Web interface"
 
     1. Plug the receiver into a USB or serial port. The antenna needs a view of the sky.
-    2. **Network › Time**, part **Other time sources**: **Add time source** and choose the receiver from the list.
+    2. **System › Time**, part **Other time sources**: **Add time source** and choose the receiver from the list.
     3. After the commit, **Receivers and clocks** shows the satellites. The first time takes some minutes.
 
     ![A GPS receiver](images/gui/time/time+roof.png)
@@ -111,7 +111,7 @@ Devices that know NTS can check that the time comes from this firewall. They nee
 
 === "Web interface"
 
-    **Network › Time**, part **How the network gets it**: choose the certificate under **Certificate for encrypted requests**.
+    **System › Time**, part **How the network gets it**: choose the certificate under **Certificate for encrypted requests**.
 
 === "Command line"
 
@@ -125,7 +125,7 @@ Devices that check a key instead use one of the keys above. The firewall also go
 
 ## See that it works
 
-`show time` and **Network › Time** tell which source the clock follows, how far it can be off, how each source does and
+`show time` and **System › Time** tell which source the clock follows, how far it can be off, how each source does and
 which devices asked:
 
 | State | Meaning |

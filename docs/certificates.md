@@ -17,7 +17,7 @@ renews.
 === "Web interface"
 
     Each service has a menu **Certificate** in its own settings, which can also add a new one. Under
-    **Publishing › Certificates**, the column **Used in** leads there.
+    **Policies and objects › Certificates**, the column **Used in** leads there.
 
 === "Command line"
 
@@ -50,7 +50,7 @@ For names on the internet. Every browser trusts it, and it costs nothing.
 
 === "Web interface"
 
-    **Publishing › Certificates**: **Add certificate**. It asks for the names, how to prove that they are
+    **Policies and objects › Certificates**: **Add certificate**. It asks for the names, how to prove that they are
     yours, and what that way needs. The first time, you also accept the terms of the authority.
 
     ![Adding a certificate](images/gui/certificates/certificates!add-certificate.png)
@@ -103,7 +103,7 @@ For a provider that is not in the list, use `acmedns` or `httpreq` with a server
 
 === "Web interface"
 
-    **Publishing › Certificates**, part **More authorities**: **Add authority**, and choose **A service with ACME**.
+    **Policies and objects › Certificates**, part **More authorities**: **Add authority**, and choose **A service with ACME**.
     ZeroSSL, Google Trust Services and others are in the list, and **Another one, or a server in your company**
     takes any address. A certificate then has a menu **Authority**.
 

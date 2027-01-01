@@ -23,7 +23,7 @@ import { request } from "node:http";
 import { createRequire } from "node:module";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
-import { status } from "./example-status.mjs";
+import { more, status } from "./example-status.mjs";
 
 // make docs installs it there. CHROME names a browser other than the one of the system.
 const { chromium } = createRequire(resolve("build/playwright/x.js"))("playwright-core");
@@ -118,7 +118,7 @@ async function signIn() {
     await page.getByLabel("New password for admin").fill(password);
     await page.getByLabel("Repeat the password").fill(password);
     await page.keyboard.press("Enter");
-    await page.getByRole("link", { name: "Overview" }).first().waitFor();
+    await page.getByRole("link", { name: "Status", exact: true }).first().waitFor();
   }
   // What a firewall in use would say. Everything else is the real answer.
   await page.route("**/api/v1/**", async (route) => {
@@ -126,7 +126,7 @@ async function signIn() {
     const path = url.pathname.replace("/api/v1", "");
     if (route.request().method() !== "GET") return route.continue();
     if (path === "/config/draft" && calm) return route.fulfill({ json: { ...(await api("GET", path)), changes: [] } });
-    const example = status[path];
+    const example = status[path] ?? (doc === "dashboards" ? more[path] : undefined);
     if (example) return route.fulfill({ json: typeof example === "function" ? example(url.searchParams) : example });
     return route.continue();
   });
@@ -194,6 +194,51 @@ const special = {
     await page.setViewportSize({ width: 1440, height: 860 });
     await page.waitForTimeout(150);
     await page.screenshot({ path: file });
+  },
+  /** The terminal below a page, with a few commands. */
+  async _terminal(file) {
+    await open("policies");
+    await page.setViewportSize({ width: 1280, height: 800 });
+    await page.getByRole("button", { name: "Terminal", exact: true }).click();
+    const lines = page.locator(".xterm-rows");
+    await lines.getByText("> ").first().waitFor();
+    for (const c of ["configure", "set policy guest-web from guest to outside service https action allow", "show | compare"]) {
+      await page.keyboard.type(`${c}\n`);
+      await page.waitForTimeout(300);
+    }
+    await lines.getByText("guest-web").nth(1).waitFor();
+    await page.screenshot({ path: file });
+  },
+  /** The dashboard with the diagram of sites. */
+  async _network(file) {
+    await open("dashboards/network");
+    await whole(file, true);
+  },
+  /** One cell of the list of policies while it changes. */
+  async "_in-list"(file) {
+    await open("policies");
+    await page.getByRole("button", { name: "Change the checks and log of guest-web" }).click();
+    await dialog().waitFor();
+    await page.setViewportSize({ width: 1280, height: 720 });
+    await page.waitForTimeout(150);
+    await page.screenshot({ path: file });
+  },
+  /** The list of cards, as it looks on a screen. */
+  async "_add-cards"(file) {
+    await open("overview");
+    await page.getByRole("button", { name: "Add cards" }).click();
+    await dialog().waitFor();
+    await page.setViewportSize({ width: 1280, height: 720 });
+    await page.waitForTimeout(150);
+    await page.screenshot({ path: file });
+  },
+  /** The list of firewalls above the menu. */
+  async _firewalls(file) {
+    await open("overview");
+    await page.getByRole("button", { name: /Choose another$/ }).first().click();
+    await page.setViewportSize({ width: 1280, height: 560 });
+    await page.waitForTimeout(150);
+    await page.screenshot({ path: file, clip: { x: 0, y: 0, width: 760, height: 400 } });
   },
   /** What the log offers to do about a connection. */
   async _block(file) {

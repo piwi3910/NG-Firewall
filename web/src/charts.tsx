@@ -5,7 +5,7 @@ export const colors = { receive: "var(--color-receive)", send: "var(--color-send
 
 export type Series = { label: string; color: string; /** -1 where nothing was measured. */ values: number[] };
 
-function useSize() {
+export function useSize() {
   const ref = useRef<HTMLDivElement>(null);
   const [size, setSize] = useState({ width: 0, height: 0 });
   useEffect(() => {
@@ -247,5 +247,110 @@ export function Ranking({ rows, empty }: { rows: { key: string; label: ReactNode
         );
       })}
     </ul>
+  );
+}
+
+/** Parts of a whole get these colours in this order. What does not fit becomes "Others". */
+const parts = ["var(--color-part-1)", "var(--color-part-2)", "var(--color-part-3)", "var(--color-part-4)", "var(--color-part-5)"];
+
+export type Share = { key: string; label: string; value: number; text?: string; /** Only for a part that means good or bad. */ color?: string; to?: () => void };
+
+/** A ring that shows how something is divided, with its parts named and counted next to it. */
+export function Ring({ shares, total, unit, empty }: { shares: Share[]; /** What stands in the middle. */ total: string; unit?: string; empty: string }) {
+  const { ref, width, height } = useSize();
+  const [at, setAt] = useState("");
+  const known = shares.filter((s) => s.value > 0);
+  const shown = known.length > parts.length + 1 ? known.slice(0, parts.length) : known;
+  const rest = known.slice(shown.length).reduce((a, s) => a + s.value, 0);
+  const all: Share[] = rest ? [...shown, { key: "\n", label: "Others", value: rest, color: "var(--color-line-strong)" }] : shown;
+  const sum = all.reduce((a, s) => a + s.value, 0);
+  const beside = width > height * 1.35;
+  const size = Math.max(60, Math.min(190, beside ? Math.min(height - 16, width * 0.45) : Math.min(width - 24, height * 0.55)));
+  const r = 50 - 9;
+  const around = 2 * Math.PI * r;
+  let before = 0;
+  return (
+    <div ref={ref} className="h-full min-h-0 w-full">
+      {!sum ? (
+        <p className="grid h-full place-items-center px-4 text-center text-sm text-soft">{empty}</p>
+      ) : (
+        <div className={`flex h-full items-center gap-4 px-4 ${beside ? "" : "flex-col justify-center py-2"}`}>
+          <svg viewBox="0 0 100 100" width={size} height={size} role="img" aria-label={`${total} ${unit ?? ""}: ${all.map((s) => `${s.label} ${s.text ?? s.value}`).join(", ")}`} className="shrink-0">
+            {all.map((s, i) => {
+              const long = (s.value / sum) * around;
+              const room = all.length > 1 ? 1.2 : 0; // between two parts
+              const from = before;
+              before += long;
+              return (
+                <circle
+                  key={s.key}
+                  cx={50}
+                  cy={50}
+                  r={r}
+                  fill="none"
+                  stroke={s.color ?? parts[i] ?? parts.at(-1)}
+                  strokeWidth={at === s.key ? 17 : 14}
+                  strokeDasharray={`${Math.max(0.6, long - room)} ${around}`}
+                  strokeDashoffset={-from}
+                  transform="rotate(-90 50 50)"
+                  onPointerEnter={() => setAt(s.key)}
+                  onPointerLeave={() => setAt("")}
+                >
+                  <title>{`${s.label}: ${s.text ?? s.value} (${Math.round((100 * s.value) / sum)}%)`}</title>
+                </circle>
+              );
+            })}
+            <text x={50} y={unit ? 50 : 54} textAnchor="middle" fontSize={total.length > 6 ? 11 : 17} fontWeight={600} fill="var(--color-ink)">
+              {total}
+            </text>
+            {unit && (
+              <text x={50} y={61} textAnchor="middle" fontSize={7.5} fill="var(--color-soft)">
+                {unit}
+              </text>
+            )}
+          </svg>
+          <ul className={`min-h-0 min-w-0 overflow-y-auto text-xs ${beside ? "max-h-full flex-1" : "w-full"}`}>
+            {all.map((s, i) => {
+              const inner = (
+                <>
+                  <span aria-hidden className="size-2 shrink-0 rounded-[2px]" style={{ background: s.color ?? parts[i] ?? parts.at(-1) }} />
+                  <span className="min-w-0 flex-1 truncate text-left text-ink-2">{s.label}</span>
+                  <span className="text-ink tabular-nums">{s.text ?? s.value.toLocaleString()}</span>
+                </>
+              );
+              const look = `flex w-full items-center gap-2 rounded-sm px-1.5 py-[3px] ${at === s.key ? "bg-hover" : ""}`;
+              return (
+                <li key={s.key} onPointerEnter={() => setAt(s.key)} onPointerLeave={() => setAt("")}>
+                  {s.to ? (
+                    <button type="button" className={`${look} hover:bg-hover`} onClick={s.to}>
+                      {inner}
+                    </button>
+                  ) : (
+                    <span className={look}>{inner}</span>
+                  )}
+                </li>
+              );
+            })}
+          </ul>
+        </div>
+      )}
+    </div>
+  );
+}
+
+/** A number from 0 to 100 on half a circle. */
+export function Meter({ value, label, color }: { value: number; label: string; color: string }) {
+  const long = Math.PI * 40;
+  return (
+    <svg viewBox="0 0 100 58" role="img" aria-label={`${label}: ${value} of 100`} className="h-full max-h-[130px] w-full min-w-0">
+      <path d="M10,50A40,40 0 0 1 90,50" fill="none" stroke="var(--color-line)" strokeWidth={9} strokeLinecap="round" />
+      {value > 0 && <path d="M10,50A40,40 0 0 1 90,50" fill="none" stroke={color} strokeWidth={9} strokeLinecap="round" strokeDasharray={`${(long * Math.min(100, value)) / 100} ${long * 2}`} />}
+      <text x={50} y={46} textAnchor="middle" fontSize={22} fontWeight={600} fill="var(--color-ink)">
+        {value}
+      </text>
+      <text x={50} y={56} textAnchor="middle" fontSize={6.5} fill="var(--color-soft)">
+        of 100
+      </text>
+    </svg>
   );
 }
