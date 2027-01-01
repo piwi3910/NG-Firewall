@@ -1,0 +1,220 @@
+# Changelog
+
+What is new in each version, newest first. A firewall shows this after an update, and `show changelog` prints it.
+Before a release, `packaging/changelog.py VERSION` adds its part; make the text better by hand. The build adds
+what is missing.
+
+## [0.2.10](https://github.com/piwi3910/NG-Firewall/releases/tag/0.2.10), 2027-01-01
+
+After an update, everybody who signs in sees once what is new, with links to the changes. That includes our own programs for DNS filtering and AI services. The command line shows what modules, containers and virtual machines use at the first look too.
+
+- Show what is new after an update, with links to the changes ([#165](https://github.com/piwi3910/NG-Firewall/pull/165))
+
+## [0.2.9](https://github.com/piwi3910/NG-Firewall/releases/tag/0.2.9), 2027-01-01
+
+Virtual machines run on the firewall, and Ubuntu, Debian, Home Assistant OS, UniFi OS Server and others are in the list of apps. Dynamic DNS knows 97 services by name. The AI gateway has routing rules, classes of prompts and tool servers.
+
+- Run virtual machines with KubeVirt ([#157](https://github.com/piwi3910/NG-Firewall/pull/157))
+- AI gateway: routing rules, prompt classes and tool servers ([#158](https://github.com/piwi3910/NG-Firewall/pull/158))
+- List every common dynamic DNS service by its own name ([#160](https://github.com/piwi3910/NG-Firewall/pull/160))
+
+## [0.2.8](https://github.com/piwi3910/NG-Firewall/releases/tag/0.2.8), 2027-01-01
+
+All certificates are in one place, and each service chooses its own. Devices can use a proxy for web, SOCKS and FTP with the same policies. Traffic shaping defines bandwidths, and policies apply them; speed limits per device become such policies by themselves. A watchdog with your own rules restarts an interface, a container, a module or the firewall when something stops answering. Ports show whether they are copper, SFP or Wi-Fi. All connections of a device end when it goes into quarantine.
+
+- Add a watchdog with rules that repair what stopped ([#148](https://github.com/piwi3910/NG-Firewall/pull/148))
+- One place for all certificates, and each service chooses its own ([#149](https://github.com/piwi3910/NG-Firewall/pull/149))
+- Filtering proxy for devices: HTTP, HTTPS, SOCKS and FTP ([#150](https://github.com/piwi3910/NG-Firewall/pull/150))
+- Traffic shaping has only objects, and policies apply them ([#159](https://github.com/piwi3910/NG-Firewall/pull/159))
+- Show copper, SFP and Wi-Fi ports with their own icons ([#162](https://github.com/piwi3910/NG-Firewall/pull/162))
+
+## [0.2.7](https://github.com/piwi3910/NG-Firewall/releases/tag/0.2.7), 2027-01-01
+
+DNS filtering and the AI gateway have pages of their own. Names can be changed everywhere, also where they are used. Apps and containers can use the address plan, the load balancer and the proxy. Time ranges know days of the month and dates, and everything with times can use them. Conversations with the assistant survive a restart.
+
+Versions before this one cannot read its configuration once something was committed. Going back to one of them brings back the configuration from before that.
+
+- Link everything by uuid, so a new name works everywhere ([#133](https://github.com/piwi3910/NG-Firewall/pull/133))
+- Pods, addresses from the plan, our load balancer and proxy for apps and Kubernetes files ([#142](https://github.com/piwi3910/NG-Firewall/pull/142))
+- Pages of our own for DNS filtering and the AI gateway ([#143](https://github.com/piwi3910/NG-Firewall/pull/143))
+- Keep conversations with the assistant over a restart ([#151](https://github.com/piwi3910/NG-Firewall/pull/151))
+- Time ranges by month and by date, for updates and everything else with times ([#153](https://github.com/piwi3910/NG-Firewall/pull/153))
+
+## [0.2.6](https://github.com/piwi3910/NG-Firewall/releases/tag/0.2.6), 2027-01-01
+
+Copies of the configuration can go to FTP, FTPS, SMB, NFS, Google Drive, OneDrive and Dropbox. Searches in the log, reports, live traffic and the audit record take and, or, not and brackets, and every list can be sorted.
+
+- Store backups on FTP, SMB, NFS and in cloud drives ([#144](https://github.com/piwi3910/NG-Firewall/pull/144))
+- Filter and sort every log, report and live traffic ([#152](https://github.com/piwi3910/NG-Firewall/pull/152))
+
+## [0.2.5](https://github.com/piwi3910/NG-Firewall/releases/tag/0.2.5), 2027-01-01
+
+Dashboards of your own, a new menu, a switcher between firewalls, and changes right in the policy list. A terminal with the command line in the web interface. Address fields know your networks and the address plan. The assistant can propose every setting. The security check knows a firewall behind another router.
+
+- Dashboards, a new menu, a firewall switcher and changes in the policy list ([#136](https://github.com/piwi3910/NG-Firewall/pull/136))
+- Open the command line in a terminal of the web interface ([#137](https://github.com/piwi3910/NG-Firewall/pull/137))
+- Address fields that know the networks and the address plan ([#145](https://github.com/piwi3910/NG-Firewall/pull/145))
+- Assistant proposes any change, and the security check knows a firewall behind a router ([#146](https://github.com/piwi3910/NG-Firewall/pull/146))
+
+## [0.2.4](https://github.com/piwi3910/NG-Firewall/releases/tag/0.2.4), 2027-01-01
+
+The assistant goes on when a model server cuts off an answer. A model on the own network has no daily limit. Open pages notice an update. Fields and checkboxes line up, and "Used in" opens each place. Apps can be at the address of the firewall. A UniFi API key is enough.
+
+- Show which version of a module is newer ([#130](https://github.com/piwi3910/NG-Firewall/pull/130))
+- Assistant goes on after a cut-off answer, open pages notice updates, settings line up ([#131](https://github.com/piwi3910/NG-Firewall/pull/131))
+- Open the places where something is used, and return ([#132](https://github.com/piwi3910/NG-Firewall/pull/132))
+- No daily limit by default for a model on the own network ([#135](https://github.com/piwi3910/NG-Firewall/pull/135))
+- Let an app be at the address of the firewall, or at one of its own ([#138](https://github.com/piwi3910/NG-Firewall/pull/138))
+- Web interface: fields that line up, and delete and save only what is still there ([#139](https://github.com/piwi3910/NG-Firewall/pull/139))
+- Keep the daily limit of the assistant for the AI gateway ([#140](https://github.com/piwi3910/NG-Firewall/pull/140))
+- UniFi: let the API key do everything where the console allows it ([#141](https://github.com/piwi3910/NG-Firewall/pull/141))
+
+## [0.2.3](https://github.com/piwi3910/NG-Firewall/releases/tag/0.2.3), 2027-01-01
+
+Harden sign-in, requests, names and services
+
+Security: guesses of a password sent at the same time count towards the limit, requests of strangers are refused before they take memory, and names from the network can't control the terminal of the command line.
+
+Thirteen services have tighter limits on what they may do, and libraries of others are newer. Names of zones, devices and time ranges allow only letters, digits, dashes and underscores. Kubernetes no longer changes the connection limit of the firewall. The version of the base OS shows the day of its newest package. The Wi-Fi page asks for a country first, when the card waits for one.
+
+- Harden the firewall and look for weaknesses automatically ([#119](https://github.com/piwi3910/NG-Firewall/pull/119))
+- Keep the connection limit, show Debian's updates, ask for a Wi-Fi country ([#120](https://github.com/piwi3910/NG-Firewall/pull/120))
+- Tell when a Wi-Fi card only waits for a country ([#121](https://github.com/piwi3910/NG-Firewall/pull/121))
+- Harden sign-in, requests, names and services ([#122](https://github.com/piwi3910/NG-Firewall/pull/122))
+- Use the newer SFTP library for copies elsewhere ([#123](https://github.com/piwi3910/NG-Firewall/pull/123))
+
+## [0.2.2](https://github.com/piwi3910/NG-Firewall/releases/tag/0.2.2), 2027-01-01
+
+Web filters, malware scanning, Wi-Fi, and an assistant for any AI service
+
+Policies can choose which kinds of websites they allow, and have downloads scanned for malware. A Wi-Fi card can be an access point, a client, or both. The assistant works with any OpenAI-compatible service, also in your own network, and opens as a panel on every page. All screens of the DNS filter Nexora are there, with zones, response policies, transfer keys and trust anchors. The firewall offers only what its hardware can do. Log entries about malware name their policy, and answers after large uploads are no longer cut off in opened connections.
+
+- Scan downloads for malware ([#88](https://github.com/piwi3910/NG-Firewall/pull/88))
+- Web filters in policies: which websites they allow ([#107](https://github.com/piwi3910/NG-Firewall/pull/107))
+- Use a Wi-Fi card as an access point, a client, or both ([#109](https://github.com/piwi3910/NG-Firewall/pull/109))
+- Open all of Nexora's settings on the DNS page ([#110](https://github.com/piwi3910/NG-Firewall/pull/110))
+- Offer only what the hardware can do ([#111](https://github.com/piwi3910/NG-Firewall/pull/111))
+- Assistant: any OpenAI-compatible service, in a panel on every page ([#113](https://github.com/piwi3910/NG-Firewall/pull/113))
+- Tell about a new version only once ([#115](https://github.com/piwi3910/NG-Firewall/pull/115))
+- Call the sensor of a Wi-Fi card by its name ([#116](https://github.com/piwi3910/NG-Firewall/pull/116))
+- Name the policy also for malware in small files ([#117](https://github.com/piwi3910/NG-Firewall/pull/117))
+- Do not cut off answers to uploads ([#118](https://github.com/piwi3910/NG-Firewall/pull/118))
+
+## [0.2.1](https://github.com/piwi3910/NG-Firewall/releases/tag/0.2.1), 2027-01-01
+
+One list for all policies, sign-in for visitors, an AI gateway
+
+Access, address translation, routing, publishing and checks are now parts of one policy, on one page. The configuration file changes its format once, by itself; going back to an earlier version brings the old file back. Visitors can sign in at the firewall before they reach a published service. Requests to AI services can go through a gateway of the firewall. Policies can limit bandwidth, set priority, and stop floods and port scans of single senders. A security check gives a score and advice. Debian, modules and containers can be updated apart from the firewall. A PPPoE line gets its IPv6 route in all setups. The hardware page says why fans are missing. This version includes everything of 0.2.0, which was not published.
+
+- One list of policies for NAT, routes and published services ([#74](https://github.com/piwi3910/NG-Firewall/pull/74))
+- Ask visitors to sign in before a published service ([#84](https://github.com/piwi3910/NG-Firewall/pull/84))
+- Limit bandwidth and set priority in policies ([#86](https://github.com/piwi3910/NG-Firewall/pull/86))
+- Add an AI gateway, take API calls to it on their way, and allow only company accounts ([#89](https://github.com/piwi3910/NG-Firewall/pull/89))
+- Update the base OS, modules and containers separately ([#99](https://github.com/piwi3910/NG-Firewall/pull/99))
+- Update Fast LLM Proxy as a module of its own ([#103](https://github.com/piwi3910/NG-Firewall/pull/103))
+- Choose the AI gateway and company accounts in the policy dialog ([#104](https://github.com/piwi3910/NG-Firewall/pull/104))
+- Limit each sender in a policy, against floods and port scans ([#105](https://github.com/piwi3910/NG-Firewall/pull/105))
+- Add a security check with a score, and advice on policies ([#106](https://github.com/piwi3910/NG-Firewall/pull/106))
+- Say why fans are missing, and show the right temperature of a drive ([#108](https://github.com/piwi3910/NG-Firewall/pull/108))
+
+## [0.1.5](https://github.com/piwi3910/NG-Firewall/releases/tag/0.1.5), 2026-12-31
+
+Updates without a restart, switches and access points
+
+An update that changes only the firewall's own programs now goes into the running system: traffic, connections and tunnels go on. If something does not work afterwards, the version before comes back by itself. Switches and access points of UniFi, Omada, MikroTik and others appear with their ports and the devices behind them. The list of recent alerts stays when the firewall starts again. This version includes everything of 0.1.4, which was not published.
+
+- Connect switches and access points: UniFi, Omada, MikroTik, OpenWrt, SONiC, Meraki, Nebula and others ([#90](https://github.com/piwi3910/NG-Firewall/pull/90))
+- Install updates without a restart when only our own programs change ([#92](https://github.com/piwi3910/NG-Firewall/pull/92))
+- Notice unusual behaviour of devices ([#95](https://github.com/piwi3910/NG-Firewall/pull/95))
+- Keep recent alerts after a restart ([#101](https://github.com/piwi3910/NG-Firewall/pull/101))
+
+## [0.1.3](https://github.com/piwi3910/NG-Firewall/releases/tag/0.1.3), 2026-12-31
+
+Speed test, history of the internet line and hardware health
+
+Speed test and outages of internet lines, sensors, drive health and network cards, alerts on suspicious DNS and on unusual behaviour of a device.
+
+- Find devices that hide data in DNS or try random names ([#83](https://github.com/piwi3910/NG-Firewall/pull/83))
+- Add a speed test with history, and watch the delay and outages of internet lines ([#93](https://github.com/piwi3910/NG-Firewall/pull/93))
+- Show the health of the hardware: sensors, drives, memory and network cards ([#94](https://github.com/piwi3910/NG-Firewall/pull/94))
+- Notice at once that a time receiver was unplugged ([#96](https://github.com/piwi3910/NG-Firewall/pull/96))
+
+## [0.1.2](https://github.com/piwi3910/NG-Firewall/releases/tag/0.1.2), 2026-12-31
+
+Reports, notifications, quarantine and a map of your devices
+
+Reports and policies made from the live log, notification rules with many channels, copies of the configuration elsewhere, quarantine and decoys, SSL inspection in more modes, devices recognised by themselves with a network map, update channels and set times, a time server, post-quantum VPN, and log formats for SIEM products.
+
+- Explain SSL inspection, and add its other modes ([#68](https://github.com/piwi3910/NG-Firewall/pull/68))
+- Find devices, recognise what they are and show them on a network map ([#73](https://github.com/piwi3910/NG-Firewall/pull/73))
+- React to attacks: alerts, quarantine, decoys and automatic blocks ([#75](https://github.com/piwi3910/NG-Firewall/pull/75))
+- Protect IPsec tunnels from quantum computers ([#76](https://github.com/piwi3910/NG-Firewall/pull/76))
+- Add update channels, set times and nightly builds ([#79](https://github.com/piwi3910/NG-Firewall/pull/79))
+- Write the log for Splunk, Sentinel, Elastic, QRadar and OCSF ([#80](https://github.com/piwi3910/NG-Firewall/pull/80))
+- Report on all traffic, and turn what the log shows into rules ([#81](https://github.com/piwi3910/NG-Firewall/pull/81))
+- Serve time to the network, from time servers, GPS receivers and clocks ([#85](https://github.com/piwi3910/NG-Firewall/pull/85))
+- Add notification rules, more channels, Microsoft 365 sign-in and backups elsewhere ([#87](https://github.com/piwi3910/NG-Firewall/pull/87))
+
+## [0.1.1](https://github.com/piwi3910/NG-Firewall/releases/tag/0.1.1), 2026-12-31
+
+The first update of an installed firewall: graphs, a live log, certificates and mirrored drives.
+
+- Add users, sign-in and policies by user ([#1](https://github.com/piwi3910/NG-Firewall/pull/1))
+- Use the Azrty Design System in the web interface ([#2](https://github.com/piwi3910/NG-Firewall/pull/2))
+- Add VPN: WireGuard, IPsec, Tailscale and Cloudflare Tunnel ([#3](https://github.com/piwi3910/NG-Firewall/pull/3))
+- Publish services through a reverse proxy with automatic certificates ([#4](https://github.com/piwi3910/NG-Firewall/pull/4))
+- Routing protocols, VRFs, policy routing and tunnels ([#5](https://github.com/piwi3910/NG-Firewall/pull/5))
+- Add the network services a home needs ([#6](https://github.com/piwi3910/NG-Firewall/pull/6))
+- Add intrusion prevention, service modules and containers ([#7](https://github.com/piwi3910/NG-Firewall/pull/7))
+- Add a Kubernetes operator that fills dynamic objects ([#9](https://github.com/piwi3910/NG-Firewall/pull/9))
+- Add an SSH bastion with recording ([#10](https://github.com/piwi3910/NG-Firewall/pull/10))
+- Add central management of many firewalls ([#11](https://github.com/piwi3910/NG-Firewall/pull/11))
+- Add an assistant that reads, explains and proposes fixes ([#13](https://github.com/piwi3910/NG-Firewall/pull/13))
+- Export logs, flows and measurements to monitoring tools ([#14](https://github.com/piwi3910/NG-Firewall/pull/14))
+- Make idle Kubernetes smaller, and do not wait for it to stop ([#16](https://github.com/piwi3910/NG-Firewall/pull/16))
+- Add clusters of two firewalls ([#17](https://github.com/piwi3910/NG-Firewall/pull/17))
+- Decrypt chosen connections for intrusion prevention ([#18](https://github.com/piwi3910/NG-Firewall/pull/18))
+- Recognize apps, and let policies decide by them ([#19](https://github.com/piwi3910/NG-Firewall/pull/19))
+- Filter DNS with Nexora, as a module ([#21](https://github.com/piwi3910/NG-Firewall/pull/21))
+- Inspect faster: whole packets, and all processors ([#23](https://github.com/piwi3910/NG-Firewall/pull/23))
+- Add SD-WAN ([#24](https://github.com/piwi3910/NG-Firewall/pull/24))
+- Build disk images for small ARM boards ([#26](https://github.com/piwi3910/NG-Firewall/pull/26))
+- Block addresses on lists of threats ([#27](https://github.com/piwi3910/NG-Firewall/pull/27))
+- Update the firewall, and undo updates that do not work ([#28](https://github.com/piwi3910/NG-Firewall/pull/28))
+- Remember servers that cannot be decrypted by their address too ([#29](https://github.com/piwi3910/NG-Firewall/pull/29))
+- Add 4G and 5G backup, UPS support, LLDP and speed limits per device ([#30](https://github.com/piwi3910/NG-Firewall/pull/30))
+- Send blocked threats to log servers and OpenTelemetry ([#33](https://github.com/piwi3910/NG-Firewall/pull/33))
+- Never try a new version without a watchdog ([#34](https://github.com/piwi3910/NG-Firewall/pull/34))
+- Add WAN acceleration between sites ([#35](https://github.com/piwi3910/NG-Firewall/pull/35))
+- Add an easy phone VPN and a RADIUS server for Wi-Fi accounts ([#37](https://github.com/piwi3910/NG-Firewall/pull/37))
+- Let SD-WAN and mobile connections work in a cluster ([#38](https://github.com/piwi3910/NG-Firewall/pull/38))
+- Add an app catalogue for containers ([#39](https://github.com/piwi3910/NG-Firewall/pull/39))
+- Add EVPN: networks over several sites ([#40](https://github.com/piwi3910/NG-Firewall/pull/40))
+- Let mobile connections be SD-WAN lines, and keep strict traffic off them ([#41](https://github.com/piwi3910/NG-Firewall/pull/41))
+- Install on partitions A and B, harden the system, and give shells only to root ([#42](https://github.com/piwi3910/NG-Firewall/pull/42))
+- Add guest Wi-Fi login ([#43](https://github.com/piwi3910/NG-Firewall/pull/43))
+- Complete IPv6 support, alone and beside IPv4 ([#44](https://github.com/piwi3910/NG-Firewall/pull/44))
+- Accelerate connections between sites in a cluster, and keep connections when both members restart sharing ([#45](https://github.com/piwi3910/NG-Firewall/pull/45))
+- Give VPN users IPv6 ([#47](https://github.com/piwi3910/NG-Firewall/pull/47))
+- Start intrusion prevention faster and fix module, container and alert problems ([#49](https://github.com/piwi3910/NG-Firewall/pull/49))
+- Give the documentation a website, and fill what was missing ([#50](https://github.com/piwi3910/NG-Firewall/pull/50))
+- Fixes for the first real installation ([#51](https://github.com/piwi3910/NG-Firewall/pull/51))
+- Fix routing, SD-WAN and central management problems ([#52](https://github.com/piwi3910/NG-Firewall/pull/52))
+- Fix the dead ends of a home installation ([#53](https://github.com/piwi3910/NG-Firewall/pull/53))
+- Plan and allocate IP addresses across all firewalls ([#54](https://github.com/piwi3910/NG-Firewall/pull/54))
+- Fix security and access problems ([#55](https://github.com/piwi3910/NG-Firewall/pull/55))
+- Tag traffic and routes, and let objects follow zones, devices, users and tags ([#56](https://github.com/piwi3910/NG-Firewall/pull/56))
+- Edit every shared part in the web interface ([#57](https://github.com/piwi3910/NG-Firewall/pull/57))
+- Use objects everywhere, by country too, and rename them in one step ([#59](https://github.com/piwi3910/NG-Firewall/pull/59))
+- Tell the network again who has the shared addresses of a cluster ([#61](https://github.com/piwi3910/NG-Firewall/pull/61))
+- Show every action in the web interface too, with pictures ([#63](https://github.com/piwi3910/NG-Firewall/pull/63))
+- Mirror the firewall on two or more drives ([#64](https://github.com/piwi3910/NG-Firewall/pull/64))
+- Make the web interface easier to work with ([#65](https://github.com/piwi3910/NG-Firewall/pull/65))
+- Know over 200 common services ([#66](https://github.com/piwi3910/NG-Firewall/pull/66))
+- Recognize over 1,400 apps in policies ([#67](https://github.com/piwi3910/NG-Firewall/pull/67))
+- Show graphs, a live log and a search over everything ([#69](https://github.com/piwi3910/NG-Firewall/pull/69))
+- Give IPv4 and IPv6 each their own address settings ([#70](https://github.com/piwi3910/NG-Firewall/pull/70))
+- Prove domains with any DNS provider, upload certificates, and redesign the page ([#71](https://github.com/piwi3910/NG-Firewall/pull/71))
+- One DNS page: what is for the network, and what for the firewall itself ([#72](https://github.com/piwi3910/NG-Firewall/pull/72))
+- Start recognizing apps before the rules that depend on it ([#77](https://github.com/piwi3910/NG-Firewall/pull/77))
+- Go back to an earlier version in one step ([#78](https://github.com/piwi3910/NG-Firewall/pull/78))

@@ -150,6 +150,7 @@ jobs:
   packages:
     needs: [plan, check]
     if: needs.plan.outputs.packages == 'true'
+    permissions: { contents: read, pull-requests: read }
     env: { VERSION: "${{ needs.plan.outputs.version }}" }
     concurrency: { group: "packages-${{ matrix.arch }}-${{ github.event_name }}-${{ github.ref }}", cancel-in-progress: true }
     strategy:
@@ -162,6 +163,7 @@ jobs:
     timeout-minutes: 60
     steps:
       - uses: actions/checkout@v7
+        with: { fetch-depth: 0 } # the changelog looks at what came in since the last version
       - uses: actions/setup-go@v7
         with: { go-version-file: go.mod }
       - uses: actions/download-artifact@v8
@@ -185,6 +187,12 @@ jobs:
             [ "$(git cat-file -t "$GITHUB_REF_NAME")" != tag ] || git tag -l --format='%(contents:subject)%0a%0a%(contents:body)' "$GITHUB_REF_NAME" > build/notes
             cat build/notes
           fi
+      # Only adds something when nobody wrote about this version.
+      - name: Changelog
+        env: { GH_TOKEN: "${{ github.token }}" }
+        run: |
+          packaging/changelog.py "$VERSION"
+          git diff CHANGELOG.md
       - run: packaging/build-deb.sh ${{ matrix.arch }} "$VERSION"
       # Pull requests build what was tried last by hand.
       - if: github.event_name != 'pull_request'
@@ -195,7 +203,8 @@ jobs:
         with: { path: "build/nexora-${{ matrix.arch }}", key: "nexora-${{ matrix.arch }}-${{ hashFiles('packaging/modules/dnsfilter/Dockerfile') }}" }
       - uses: actions/cache@v5
         with: { path: "build/fastllm-${{ matrix.arch }}", key: "fastllm-${{ matrix.arch }}-${{ hashFiles('packaging/modules/aigateway/Dockerfile') }}" }
-      - run: packaging/build-modules.sh ${{ matrix.arch }} "$VERSION"
+      - env: { GH_TOKEN: "${{ github.token }}" }
+        run: packaging/build-modules.sh ${{ matrix.arch }} "$VERSION"
       - name: Build the ISO
         if: needs.plan.outputs.install == 'true'
         run: |
@@ -383,7 +392,7 @@ jobs:
     needs: [plan, check, traffic, operator, packages, upgrade, install, emulated, stick, boards]
     concurrency: { group: versions }
     runs-on: ubuntu-24.04
-    permissions: { contents: write }
+    permissions: { contents: write, pull-requests: read }
     env:
       GH_TOKEN: ${{ github.token }}
       ISO: ${{ needs.plan.outputs.iso }}
@@ -402,5 +411,6 @@ jobs:
           # Tags whose release is still being built do not count.
           latest=$({ gh api "repos/$GITHUB_REPOSITORY/releases?per_page=100" --jq '.[] | select(.draft or .prerelease | not) | .tag_name'; echo "$GITHUB_REF_NAME"; } |
             { grep -E '^[0-9]+\.[0-9]+\.[0-9]+$' || true; } | sort -V | tail -1)
-          gh release create "$GITHUB_REF_NAME" --latest="$([ "$latest" = "$GITHUB_REF_NAME" ] && echo true || echo false)" --repo "$GITHUB_REPOSITORY" --generate-notes "${media[@]}" files/ng-firewall-amd64.update files/ng-firewall-arm64.update
+          packaging/changelog.py --print "$GITHUB_REF_NAME" >notes.md
+          gh release create "$GITHUB_REF_NAME" --latest="$([ "$latest" = "$GITHUB_REF_NAME" ] && echo true || echo false)" --repo "$GITHUB_REPOSITORY" --notes-file notes.md "${media[@]}" files/ng-firewall-amd64.update files/ng-firewall-arm64.update
       - run: iso/publish.sh "$GITHUB_REF_NAME" "$GITHUB_REF_NAME" "$GITHUB_SHA" files

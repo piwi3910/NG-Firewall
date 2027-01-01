@@ -57,6 +57,13 @@ module() { # package module version image
 	printf '{ "image": "%s", "version": "%s", "archive": "%s.tar" }\n' "$4" "$3" "$2" >"$dir/$2.json"
 }
 
+changes() { # package module repository; what is new in a program of our own
+	local file=$work/$1/usr/share/ngfw/modules/$2.changes
+	packaging/changes.py "$3" "$commit" >"$file"
+	chmod 644 "$file"
+	[ -s "$file" ] || rm "$file"
+}
+
 # ---- Kubernetes ----
 root=$work/ngfw-platform
 bin=$root/usr/lib/ngfw/platform
@@ -165,6 +172,7 @@ commit=$(sed -n 's/.*nexora\.git#\([0-9a-f]\{12\}\).*/\1/p' packaging/modules/dn
 tag=ngfw.local/dns-filter:$commit-$(content ngfw-dns-filter)
 docker tag ngfw-dns-filter "$tag"
 module ngfw-dns-filter dns-filter "$commit" "$tag"
+changes ngfw-dns-filter dns-filter azrtydxb/nexora
 package ngfw-dns-filter "ngfw-platform" "DNS filtering for NG Firewall" <<'TEXT'
  Nexora in a container, which blocks names of advertising, malware and other
  sites. It only runs while DNS filtering is on.
@@ -189,6 +197,7 @@ commit=$(sed -n 's/.*Fastllm-proxy\.git#\([0-9a-f]\{12\}\).*/\1/p' packaging/mod
 tag=ngfw.local/ai-gateway:$commit-$(content ngfw-ai-gateway)
 docker tag ngfw-ai-gateway "$tag"
 module ngfw-ai-gateway ai-gateway "$commit" "$tag"
+changes ngfw-ai-gateway ai-gateway azrtydxb/Fastllm-proxy
 package ngfw-ai-gateway "ngfw-platform" "AI gateway for NG Firewall" <<'TEXT'
  Fast LLM Proxy in a container: one address for AI services, with limits and
  budgets for each person and device. It only runs while the AI gateway is on.

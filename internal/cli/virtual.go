@@ -14,11 +14,15 @@ import (
 func (c *CLI) machines(ctx context.Context) ([]api.VirtualMachineStatus, error) {
 	var s []api.VirtualMachineStatus
 	r, err := c.Client.GetVirtualMachines(ctx)
-	return s, read(r, err, &s)
+	err = read(r, err, &s)
+	return s, err
 }
 
 func (c *CLI) showMachines(ctx context.Context) error {
-	s, err := c.machines(ctx)
+	s, err := measured(ctx, func() ([]api.VirtualMachineStatus, error) { return c.machines(ctx) },
+		func(m api.VirtualMachineStatus) bool {
+			return m.State == api.ModuleStateRunning && m.MemoryBytes == nil
+		})
 	if err != nil {
 		return err
 	}

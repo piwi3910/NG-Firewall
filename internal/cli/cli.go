@@ -644,6 +644,8 @@ func (c *CLI) show(ctx context.Context, ws []string) error {
 		return c.showDrives(ctx)
 	case "updates":
 		return c.showUpdates(ctx)
+	case "changelog":
+		return c.showChangelog(ctx, arg(ws, 1))
 	case "modules":
 		return c.showModules(ctx)
 	case "containers":

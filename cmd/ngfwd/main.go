@@ -31,6 +31,7 @@ import (
 	"github.com/piwi3910/NG-Firewall/internal/carrier"
 	"github.com/piwi3910/NG-Firewall/internal/central"
 	"github.com/piwi3910/NG-Firewall/internal/certs"
+	"github.com/piwi3910/NG-Firewall/internal/changelog"
 	"github.com/piwi3910/NG-Firewall/internal/classify"
 	"github.com/piwi3910/NG-Firewall/internal/clock"
 	"github.com/piwi3910/NG-Firewall/internal/cluster"
@@ -98,6 +99,7 @@ func main() {
 	logDir := flag.String("log", "/var/log/ngfw", "directory for the log of traffic decisions")
 	listen := flag.String("listen", ":443", "address of the web interface and API")
 	web := flag.String("web", "/usr/share/ngfw/web", "directory of the web interface")
+	news := flag.String("changelog", changelog.File, "file that says what is new in each version")
 	root := flag.String("root", "", "write generated files below this directory instead of the system")
 	services := flag.Bool("services", true, "manage network interfaces and services")
 	fastPath := flag.Bool("fast-path", true, "use the kernel flow table for allowed connections")
@@ -141,7 +143,7 @@ func main() {
 		}
 		return c
 	}
-	err := run(options{*stateDir, *runDir, *logDir, *listen, *web, *lists, *rulesOnly}, &system.System{Root: *root, Services: *services, NoFastPath: !*fastPath, Tunnels: *tunnels}, first)
+	err := run(options{*stateDir, *runDir, *logDir, *listen, *web, *lists, *news, *rulesOnly}, &system.System{Root: *root, Services: *services, NoFastPath: !*fastPath, Tunnels: *tunnels}, first)
 	if err != nil {
 		slog.Error("stopped", "error", err)
 		os.Exit(1)
@@ -149,8 +151,8 @@ func main() {
 }
 
 type options struct {
-	state, run, log, listen, web, lists string
-	rulesOnly                           bool
+	state, run, log, listen, web, lists, news string
+	rulesOnly                                 bool
 }
 
 func run(o options, sys *system.System, first func() model.Config) error {
@@ -264,7 +266,7 @@ func run(o options, sys *system.System, first func() model.Config) error {
 	if err != nil {
 		return err
 	}
-	s.Dir = o.state
+	s.Dir, s.Changelog, s.Modules = o.state, o.news, filepath.Join(filepath.Dir(o.news), "modules")
 	s.Auth().Keep(filepath.Join(o.run, "sessions.json"))
 	visit.Keep(filepath.Join(o.run, "visitors.json"))
 	s.Central, s.Cluster = cen, clu
