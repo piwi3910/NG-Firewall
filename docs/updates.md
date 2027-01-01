@@ -178,6 +178,10 @@ They are installed on the other partition, and nothing changes until you restart
 An update without a restart leaves Debian and the kernel as they are. Update the [base OS](#base-os) when a
 restart suits you.
 
+Services whose settings changed restart once, each for a moment. Internet lines over PPPoE, IPsec tunnels and
+Wi-Fi go on without one, because a restart would cut them. They take new settings of the service, such as tighter
+limits on what it may do, at the next restart of the firewall.
+
 ## How an update with a restart works
 
 The disk has two partitions for the system, A and B. The page Updates and `show updates` tell which one runs and
