@@ -48,7 +48,7 @@ func TestRealMachine(t *testing.T) {
 	answers := func(command, want string) func() bool {
 		return func() bool { s, err := inside(command); return err == nil && strings.Contains(s, want) }
 	}
-	wait("it runs", 15*time.Minute, state(api.ModuleStateRunning))
+	wait("it runs", 9*time.Minute, state(api.ModuleStateRunning))
 	wait("it lets me in", 5*time.Minute, answers("hostname", "debian"))
 	wait("the first start is over", 3*time.Minute, answers("cat /var/lib/first-start", "done"))
 	all, _ := inside("ip -br address; ip route; cat /etc/resolv.conf; lsblk -b; df -h /; sudo id -u; ls /dev/disk/by-id")
@@ -171,7 +171,7 @@ func TestRealSystems(t *testing.T) {
 			if i == 0 {
 				l.start()
 			}
-			l.wait("it runs", 15*time.Minute, func() bool {
+			l.wait("it runs", 9*time.Minute, func() bool {
 				s := l.m.Machines()
 				return len(s) == 1 && s[0].Name == name && s[0].State == api.ModuleStateRunning
 			})

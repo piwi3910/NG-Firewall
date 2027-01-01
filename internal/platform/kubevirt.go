@@ -44,7 +44,11 @@ const (
 
 // kubevirtImages are the digests of kubevirtVersion, for all processors.
 var kubevirtImages = map[string]string{
-	"virt-operator": "", "virt-api": "", "virt-controller": "", "virt-handler": "", "virt-launcher": "",
+	"virt-operator":   "sha256:37c1287ad094eed25c4c6cc78744c06dd9bf340f7301eb0d26bdf3c4c230b738",
+	"virt-api":        "sha256:876171a8625f7f20c337aba14d4ee4275923d612674c776fa25db5bf75901d5b",
+	"virt-controller": "sha256:a3e588b9b88662153c29bc0c32f429b871880ff2a1aef6c01d83e69fc3d584ab",
+	"virt-handler":    "sha256:1cc169b352ea09ad25824f633b955b2692a5a284c15e9689bf393992b1c6d199",
+	"virt-launcher":   "sha256:e8ac130526a7ca76c93127cbe005e0c9d155361dfe3a16eaf8d3bb6fc8d659d1",
 }
 
 // kubevirtManifest is kubevirt-operator.yaml of that version, as its makers publish it.
@@ -62,13 +66,9 @@ const (
 	statsPort   = 18449
 )
 
-func kubevirtImage(name string) string {
-	s := kubevirtRegistry + name + ":" + kubevirtVersion
-	if d := kubevirtImages[name]; d != "" {
-		s += "@" + d
-	}
-	return s
-}
+// kubevirtImage has no version next to the digest, because the operator would take both
+// for its version.
+func kubevirtImage(name string) string { return kubevirtRegistry + name + "@" + kubevirtImages[name] }
 
 // kubevirt are the objects that install KubeVirt. emulate lets machines run without
 // help from the processor, for tests.
@@ -165,6 +165,8 @@ func kubevirtSettings(emulate bool) object {
 	patch("DaemonSet", "virt-handler", both, []object{{"name": "vmstats", "containerPort": statsPort, "protocol": "TCP"}},
 		"--hostname-override", "$(NODE_NAME)", "--pod-ip-address", "$(MY_POD_IP)", "--max-metric-requests", "3",
 		"--console-server-port", fmt.Sprint(screenPort), "--vmstats-server-port", fmt.Sprint(statsPort), "--graceful-shutdown-seconds", "30", "--migration-cn-types", "migration")
+	// This runs once, and tells the operator what to install.
+	add("Job", "virt-operator-install-strategy", object{"op": "add", "path": "/spec/template/spec/hostNetwork", "value": true})
 	m := meta("kubevirt", kubevirtNamespace)
 	return object{"apiVersion": "kubevirt.io/v1", "kind": "KubeVirt", "metadata": m, "spec": object{
 		"imagePullPolicy":     "IfNotPresent",

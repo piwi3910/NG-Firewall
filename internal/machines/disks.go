@@ -166,6 +166,9 @@ func (d *Disks) Keep(names map[string]bool) {
 // fits refuses a disk of size at file for which there is no room. Disks grow with what is
 // written to them, so this counts what all of them can still take.
 func (d *Disks) fits(file string, size int64) error {
+	if err := os.MkdirAll(d.root, 0o700); err != nil {
+		return err
+	}
 	free, err := d.free(d.root)
 	if err != nil {
 		return err

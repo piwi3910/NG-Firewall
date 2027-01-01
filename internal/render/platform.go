@@ -146,7 +146,7 @@ kube-scheduler-arg:
 kube-controller-manager-arg:
   - leader-elect=false
   - profiling=false
-  - controllers=statefulset-controller,deployment-controller,replicaset-controller,daemonset-controller,endpointslice-controller,namespace-controller,serviceaccount-controller,garbage-collector-controller,pod-garbage-collector-controller,node-lifecycle-controller,taint-eviction-controller,root-ca-certificate-publisher-controller,clusterrole-aggregation-controller
+  - controllers=statefulset-controller,deployment-controller,replicaset-controller,daemonset-controller,job-controller,endpointslice-controller,namespace-controller,serviceaccount-controller,garbage-collector-controller,pod-garbage-collector-controller,node-lifecycle-controller,taint-eviction-controller,root-ca-certificate-publisher-controller,clusterrole-aggregation-controller
   - node-monitor-period=1m
   - node-monitor-grace-period=10m
 `
