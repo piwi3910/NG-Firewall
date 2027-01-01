@@ -1118,6 +1118,7 @@ def upgrade(con, token, vm):
         token = base_os(con, token)
     if args.modules:
         real_modules(con, token)
+        before = config(token)  # it turned the modules on
 
     off(vm, con)
     os.remove(W("vars.fd"))
