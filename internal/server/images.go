@@ -17,50 +17,64 @@ import (
 // atOnce is how many registries are asked at the same time.
 const atOnce = 4
 
-// ContainerUpdates looks for newer images of the containers that run. Nothing is
-// downloaded.
+// ContainerUpdates fetches the app catalogue and looks for newer images of the containers
+// that run. No image is downloaded.
 func (s *Server) ContainerUpdates(ctx context.Context) []api.UpdatePart {
 	var out []api.UpdatePart
 	type image struct {
 		name, image string
-		allows      func(tag string) bool
+		part        int
 	}
 	var all []image
-	add := func(x image) {
-		all = append(all, x)
-		out = append(out, api.UpdatePart{Kind: api.UpdatePartKindContainer, Name: x.name, Title: "Container " + x.name, Version: x.image})
+	// The catalogue only has versions that were tried, so for its apps nobody else is asked.
+	add := func(c api.Container, companion, name, at string) {
+		p := api.UpdatePart{Kind: api.UpdatePartKindContainer, Name: name, Title: "Container " + name, Version: at}
+		if next, known := catalog.Newest(c, companion, at); known {
+			p.Checked = s.Catalog.Status().Checked
+			if next != "" {
+				p.Newer = &next
+			}
+		} else {
+			all = append(all, image{name, at, len(out)})
+		}
+		out = append(out, p)
+	}
+	if s.offersApps() {
+		_ = s.Catalog.Refresh(ctx) // its status has the error
+		c := s.Catalog.Status()
+		out = append(out, api.UpdatePart{Kind: api.UpdatePartKindCatalog, Name: "app-catalog", Title: "App catalogue", Version: c.Built.Format(time.DateOnly), Checked: c.Checked, Error: c.Error})
 	}
 	for _, x := range model.Containers(s.engine.View()) {
 		if model.Bool(x.Disabled) {
 			continue
 		}
-		add(image{x.Name, x.Image, catalog.Allows(x, "")})
+		add(x, "", x.Name, x.Image)
 		for _, y := range model.Companions(x) {
-			add(image{x.Name + "/" + y.Name, y.Image, catalog.Allows(x, y.Name)})
+			add(x, y.Name, x.Name+"/"+y.Name, y.Image)
 		}
 	}
 	client, limit := registry.New(), make(chan struct{}, atOnce)
 	var wait sync.WaitGroup
-	for i, x := range all {
+	for _, x := range all {
 		wait.Go(func() {
 			limit <- struct{}{}
 			defer func() { <-limit }()
-			newer, err := newerImage(ctx, client, x.image, x.allows, s.Platform.Digest(x.name))
+			newer, err := newerImage(ctx, client, x.image, s.Platform.Digest(x.name))
 			if err != nil {
-				out[i].Error = model.Ptr(err.Error())
+				out[x.part].Error = model.Ptr(err.Error())
 			} else if newer != "" {
-				out[i].Newer = &newer
+				out[x.part].Newer = &newer
 			}
-			out[i].Checked = model.Ptr(time.Now())
+			out[x.part].Checked = model.Ptr(time.Now())
 		})
 	}
 	wait.Wait()
 	return out
 }
 
-// newerImage returns the one that should replace image, or nothing. allows is nil or
-// says which tags are fine, and running is the digest of what runs, if it is known.
-func newerImage(ctx context.Context, c *registry.Client, image string, allows func(string) bool, running string) (string, error) {
+// newerImage returns the one that should replace image, or nothing.
+// running is the digest of what runs, if it is known.
+func newerImage(ctx context.Context, c *registry.Client, image, running string) (string, error) {
 	now, err := registry.Parse(image)
 	if err != nil {
 		return "", err
@@ -68,7 +82,7 @@ func newerImage(ctx context.Context, c *registry.Client, image string, allows fu
 	if now.Tag == "" {
 		return "", nil // somebody wants exactly this one
 	}
-	next, err := c.Newer(ctx, now, allows)
+	next, err := c.Newer(ctx, now)
 	if err != nil {
 		return "", err
 	}

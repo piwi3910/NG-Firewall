@@ -5548,6 +5548,7 @@ func (e TrafficRuleAction) Valid() bool {
 // Defines values for UpdatePartKind.
 const (
 	UpdatePartKindBaseOs    UpdatePartKind = "base-os"
+	UpdatePartKindCatalog   UpdatePartKind = "catalog"
 	UpdatePartKindContainer UpdatePartKind = "container"
 	UpdatePartKindFirewall  UpdatePartKind = "firewall"
 	UpdatePartKindModule    UpdatePartKind = "module"
@@ -5557,6 +5558,8 @@ const (
 func (e UpdatePartKind) Valid() bool {
 	switch e {
 	case UpdatePartKindBaseOs:
+		return true
+	case UpdatePartKindCatalog:
 		return true
 	case UpdatePartKindContainer:
 		return true
@@ -7414,6 +7417,21 @@ type AppCatalog struct {
 	Categories []AppCategory `json:"categories"`
 }
 
+// AppCatalogStatus defines model for AppCatalogStatus.
+type AppCatalogStatus struct {
+	// Built When this catalogue was made
+	Built time.Time `json:"built"`
+
+	// Checked When the firewall last asked for a newer one
+	Checked *time.Time `json:"checked,omitempty"`
+
+	// Error Why that did not work. The catalogue from before stays in use
+	Error *string `json:"error,omitempty"`
+
+	// LeftOut Apps that need a newer version of the firewall
+	LeftOut []string `json:"leftOut"`
+}
+
 // AppCategory defines model for AppCategory.
 type AppCategory struct {
 	Name  string `json:"name"`
@@ -7447,6 +7465,19 @@ type AppSetting struct {
 type AppTerms struct {
 	Title string `json:"title"`
 	Url   string `json:"url"`
+}
+
+// AppVersion defines model for AppVersion.
+type AppVersion struct {
+	// Added Day the catalogue got it, such as 2027-01-01
+	Added *string `json:"added,omitempty"`
+
+	// Notes Web address of what is new in it
+	Notes *string `json:"notes,omitempty"`
+
+	// Tested For an app that installs its newest version itself, the one that was tried
+	Tested  *string `json:"tested,omitempty"`
+	Version string  `json:"version"`
 }
 
 // ApplyRequest defines model for ApplyRequest.
@@ -8874,9 +8905,18 @@ type ContainerApp struct {
 	After    string `json:"after"`
 	Category string `json:"category"`
 
+	// Code Web address of its source code
+	Code *string `json:"code,omitempty"`
+
+	// Docs Web address of its documentation
+	Docs *string `json:"docs,omitempty"`
+
 	// HasWeb It has a web page that can be published
 	HasWeb  bool   `json:"hasWeb"`
 	License string `json:"license"`
+
+	// Logo Logo as a data address. Missing if its makers do not allow that we use it
+	Logo *string `json:"logo,omitempty"`
 
 	// Machine It is a virtual machine and not a container
 	Machine bool `json:"machine"`
@@ -8899,6 +8939,9 @@ type ContainerApp struct {
 	Terms   []AppTerms `json:"terms"`
 	Title   string     `json:"title"`
 	Version string     `json:"version"`
+
+	// Versions Versions to choose from, newest first
+	Versions []AppVersion `json:"versions"`
 
 	// Warning What could go wrong on this firewall
 	Warning *string `json:"warning,omitempty"`
@@ -11344,6 +11387,9 @@ type InstallRequest struct {
 	// Publish Offer the web page of the app through the reverse proxy of the firewall. That adds a server pool, a policy for each zone and, for zones inside, an address and a name in DNS
 	Publish  *PublishRequest     `json:"publish,omitempty"`
 	Settings *[]ContainerSetting `json:"settings,omitempty"`
+
+	// Version One of the versions in the catalogue. Empty means the newest
+	Version *string `json:"version,omitempty"`
 }
 
 // InstalledApp defines model for InstalledApp.
@@ -15895,7 +15941,7 @@ type UpdatePart struct {
 	// Error Why looking for something newer did not work
 	Error *string `json:"error,omitempty"`
 
-	// Kind The firewall itself, Debian with the kernel, a module such as the DNS filter, or a container of the user
+	// Kind The firewall itself, Debian with the kernel, a module such as the DNS filter, the app catalogue, which is renewed by itself, or a container of the user
 	Kind UpdatePartKind `json:"kind"`
 
 	// Name Such as dns-filter, or the name of a container
@@ -15927,7 +15973,7 @@ type UpdatePart struct {
 	Version string `json:"version"`
 }
 
-// UpdatePartKind The firewall itself, Debian with the kernel, a module such as the DNS filter, or a container of the user
+// UpdatePartKind The firewall itself, Debian with the kernel, a module such as the DNS filter, the app catalogue, which is renewed by itself, or a container of the user
 type UpdatePartKind string
 
 // UpdateStatus defines model for UpdateStatus.
@@ -18494,6 +18540,13 @@ type ClientInterface interface {
 	// Corresponds with GET /container-apps (the `GetContainerApps` operationId).
 	GetContainerApps(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error)
 
+	// RefreshAppCatalog Fetch the newest app catalogue now
+	//
+	// The firewall also does this by itself when it looks for updates. What is installed stays as it is
+	//
+	// Corresponds with POST /container-apps/refresh (the `RefreshAppCatalog` operationId).
+	RefreshAppCatalog(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error)
+
 	// InstallContainerAppWithBody Add an app to the draft
 	//
 	// Adds the containers of the app, and what else was asked for, to the draft. The app is
@@ -18965,6 +19018,11 @@ type ClientInterface interface {
 	//
 	// Corresponds with GET /status/antivirus (the `GetAntivirusStatus` operationId).
 	GetAntivirusStatus(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// GetAppCatalogStatus How new the app catalogue is
+	//
+	// Corresponds with GET /status/app-catalog (the `GetAppCatalogStatus` operationId).
+	GetAppCatalogStatus(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// GetBackups Copies of the configuration outside the firewall
 	//
@@ -19756,7 +19814,7 @@ type ClientInterface interface {
 
 	// CheckUpdates Look for newer versions now
 	//
-	// Asks for releases of the firewall and its modules, packages of Debian, and images of containers. If that takes long, the answer says that it goes on
+	// Asks for releases of the firewall and its modules, packages of Debian, the app catalogue, and images of containers. If that takes long, the answer says that it goes on
 	//
 	// Corresponds with POST /updates/check (the `CheckUpdates` operationId).
 	CheckUpdates(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error)
@@ -21179,6 +21237,23 @@ func (c *Client) GetContainerApps(ctx context.Context, reqEditors ...RequestEdit
 	return c.Client.Do(req)
 }
 
+// RefreshAppCatalog Fetch the newest app catalogue now
+//
+// The firewall also does this by itself when it looks for updates. What is installed stays as it is
+//
+// Corresponds with POST /container-apps/refresh (the `RefreshAppCatalog` operationId).
+func (c *Client) RefreshAppCatalog(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewRefreshAppCatalogRequest(c.Server)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
 // InstallContainerAppWithBody Add an app to the draft
 //
 // Adds the containers of the app, and what else was asked for, to the draft. The app is
@@ -22301,6 +22376,21 @@ func (c *Client) GetAlerts(ctx context.Context, reqEditors ...RequestEditorFn) (
 // Corresponds with GET /status/antivirus (the `GetAntivirusStatus` operationId).
 func (c *Client) GetAntivirusStatus(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	req, err := NewGetAntivirusStatusRequest(c.Server)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// GetAppCatalogStatus How new the app catalogue is
+//
+// Corresponds with GET /status/app-catalog (the `GetAppCatalogStatus` operationId).
+func (c *Client) GetAppCatalogStatus(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewGetAppCatalogStatusRequest(c.Server)
 	if err != nil {
 		return nil, err
 	}
@@ -24301,7 +24391,7 @@ func (c *Client) EnableTwoFactor(ctx context.Context, body EnableTwoFactorJSONRe
 
 // CheckUpdates Look for newer versions now
 //
-// Asks for releases of the firewall and its modules, packages of Debian, and images of containers. If that takes long, the answer says that it goes on
+// Asks for releases of the firewall and its modules, packages of Debian, the app catalogue, and images of containers. If that takes long, the answer says that it goes on
 //
 // Corresponds with POST /updates/check (the `CheckUpdates` operationId).
 func (c *Client) CheckUpdates(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error) {
@@ -26573,6 +26663,33 @@ func NewGetContainerAppsRequest(server string) (*http.Request, error) {
 	return req, nil
 }
 
+// NewRefreshAppCatalogRequest constructs an http.Request for the RefreshAppCatalog method
+func NewRefreshAppCatalogRequest(server string) (*http.Request, error) {
+	var err error
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/container-apps/refresh"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPost, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
 // NewInstallContainerAppRequest calls the generic InstallContainerApp builder with application/json body
 func NewInstallContainerAppRequest(server string, app string, body InstallContainerAppJSONRequestBody) (*http.Request, error) {
 	var bodyReader io.Reader
@@ -28647,6 +28764,33 @@ func NewGetAntivirusStatusRequest(server string) (*http.Request, error) {
 	}
 
 	operationPath := "/status/antivirus"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewGetAppCatalogStatusRequest constructs an http.Request for the GetAppCatalogStatus method
+func NewGetAppCatalogStatusRequest(server string) (*http.Request, error) {
+	var err error
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/status/app-catalog"
 	if operationPath[0] == '/' {
 		operationPath = "." + operationPath
 	}
@@ -33820,6 +33964,15 @@ type ClientWithResponsesInterface interface {
 	// Corresponds with GET /container-apps (the `GetContainerApps` operationId).
 	GetContainerAppsWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*GetContainerAppsResponse, error)
 
+	// RefreshAppCatalogWithResponse Fetch the newest app catalogue now
+	//
+	// The firewall also does this by itself when it looks for updates. What is installed stays as it is
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /container-apps/refresh (the `RefreshAppCatalog` operationId).
+	RefreshAppCatalogWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*RefreshAppCatalogResponse, error)
+
 	// InstallContainerAppWithBodyWithResponse Add an app to the draft
 	//
 	// Adds the containers of the app, and what else was asked for, to the draft. The app is
@@ -34367,6 +34520,13 @@ type ClientWithResponsesInterface interface {
 	//
 	// Corresponds with GET /status/antivirus (the `GetAntivirusStatus` operationId).
 	GetAntivirusStatusWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*GetAntivirusStatusResponse, error)
+
+	// GetAppCatalogStatusWithResponse How new the app catalogue is
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with GET /status/app-catalog (the `GetAppCatalogStatus` operationId).
+	GetAppCatalogStatusWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*GetAppCatalogStatusResponse, error)
 
 	// GetBackupsWithResponse Copies of the configuration outside the firewall
 	//
@@ -35338,7 +35498,7 @@ type ClientWithResponsesInterface interface {
 
 	// CheckUpdatesWithResponse Look for newer versions now
 	//
-	// Asks for releases of the firewall and its modules, packages of Debian, and images of containers. If that takes long, the answer says that it goes on
+	// Asks for releases of the firewall and its modules, packages of Debian, the app catalogue, and images of containers. If that takes long, the answer says that it goes on
 	//
 	// Returns a wrapper object for the known response body format(s).
 	//
@@ -37835,6 +37995,54 @@ func (r GetContainerAppsResponse) ContentType() string {
 	return ""
 }
 
+type RefreshAppCatalogResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *AppCatalogStatus
+	// JSONDefault the response for an HTTP default `application/json` response
+	JSONDefault *Error
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r RefreshAppCatalogResponse) GetJSON200() *AppCatalogStatus {
+	return r.JSON200
+}
+
+// GetJSONDefault returns the response for an HTTP default `application/json` response
+func (r RefreshAppCatalogResponse) GetJSONDefault() *Error {
+	return r.JSONDefault
+}
+
+// GetBody returns the raw response body bytes
+func (r RefreshAppCatalogResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r RefreshAppCatalogResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r RefreshAppCatalogResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r RefreshAppCatalogResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
 type InstallContainerAppResponse struct {
 	Body         []byte
 	HTTPResponse *http.Response
@@ -40227,6 +40435,54 @@ func (r GetAntivirusStatusResponse) StatusCode() int {
 
 // ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
 func (r GetAntivirusStatusResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type GetAppCatalogStatusResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *AppCatalogStatus
+	// JSONDefault the response for an HTTP default `application/json` response
+	JSONDefault *Error
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r GetAppCatalogStatusResponse) GetJSON200() *AppCatalogStatus {
+	return r.JSON200
+}
+
+// GetJSONDefault returns the response for an HTTP default `application/json` response
+func (r GetAppCatalogStatusResponse) GetJSONDefault() *Error {
+	return r.JSONDefault
+}
+
+// GetBody returns the raw response body bytes
+func (r GetAppCatalogStatusResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r GetAppCatalogStatusResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r GetAppCatalogStatusResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r GetAppCatalogStatusResponse) ContentType() string {
 	if r.HTTPResponse != nil {
 		return r.HTTPResponse.Header.Get("Content-Type")
 	}
@@ -46979,6 +47235,21 @@ func (c *ClientWithResponses) GetContainerAppsWithResponse(ctx context.Context, 
 	return ParseGetContainerAppsResponse(rsp)
 }
 
+// RefreshAppCatalogWithResponse Fetch the newest app catalogue now
+//
+// The firewall also does this by itself when it looks for updates. What is installed stays as it is
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /container-apps/refresh (the `RefreshAppCatalog` operationId).
+func (c *ClientWithResponses) RefreshAppCatalogWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*RefreshAppCatalogResponse, error) {
+	rsp, err := c.RefreshAppCatalog(ctx, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseRefreshAppCatalogResponse(rsp)
+}
+
 // InstallContainerAppWithBodyWithResponse Add an app to the draft
 //
 // Adds the containers of the app, and what else was asked for, to the draft. The app is
@@ -47921,6 +48192,19 @@ func (c *ClientWithResponses) GetAntivirusStatusWithResponse(ctx context.Context
 		return nil, err
 	}
 	return ParseGetAntivirusStatusResponse(rsp)
+}
+
+// GetAppCatalogStatusWithResponse How new the app catalogue is
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with GET /status/app-catalog (the `GetAppCatalogStatus` operationId).
+func (c *ClientWithResponses) GetAppCatalogStatusWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*GetAppCatalogStatusResponse, error) {
+	rsp, err := c.GetAppCatalogStatus(ctx, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseGetAppCatalogStatusResponse(rsp)
 }
 
 // GetBackupsWithResponse Copies of the configuration outside the firewall
@@ -49613,7 +49897,7 @@ func (c *ClientWithResponses) EnableTwoFactorWithResponse(ctx context.Context, b
 
 // CheckUpdatesWithResponse Look for newer versions now
 //
-// Asks for releases of the firewall and its modules, packages of Debian, and images of containers. If that takes long, the answer says that it goes on
+// Asks for releases of the firewall and its modules, packages of Debian, the app catalogue, and images of containers. If that takes long, the answer says that it goes on
 //
 // Returns a wrapper object for the known response body format(s).
 //
@@ -51596,6 +51880,39 @@ func ParseGetContainerAppsResponse(rsp *http.Response) (*GetContainerAppsRespons
 	return response, nil
 }
 
+// ParseRefreshAppCatalogResponse parses an HTTP response from a RefreshAppCatalogWithResponse call
+func ParseRefreshAppCatalogResponse(rsp *http.Response) (*RefreshAppCatalogResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &RefreshAppCatalogResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest AppCatalogStatus
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSONDefault = &dest
+
+	}
+
+	return response, nil
+}
+
 // ParseInstallContainerAppResponse parses an HTTP response from a InstallContainerAppWithResponse call
 func ParseInstallContainerAppResponse(rsp *http.Response) (*InstallContainerAppResponse, error) {
 	bodyBytes, err := io.ReadAll(rsp.Body)
@@ -53245,6 +53562,39 @@ func ParseGetAntivirusStatusResponse(rsp *http.Response) (*GetAntivirusStatusRes
 	switch {
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
 		var dest AntivirusStatus
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSONDefault = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseGetAppCatalogStatusResponse parses an HTTP response from a GetAppCatalogStatusWithResponse call
+func ParseGetAppCatalogStatusResponse(rsp *http.Response) (*GetAppCatalogStatusResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &GetAppCatalogStatusResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest AppCatalogStatus
 		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}
@@ -57390,6 +57740,9 @@ type ServerInterface interface {
 	// GetContainerApps Ready-made apps that can run as containers
 	// (GET /container-apps)
 	GetContainerApps(w http.ResponseWriter, r *http.Request)
+	// RefreshAppCatalog Fetch the newest app catalogue now
+	// (POST /container-apps/refresh)
+	RefreshAppCatalog(w http.ResponseWriter, r *http.Request)
 	// InstallContainerApp Add an app to the draft
 	// (POST /container-apps/{app}/install)
 	InstallContainerApp(w http.ResponseWriter, r *http.Request, app string)
@@ -57546,6 +57899,9 @@ type ServerInterface interface {
 	// GetAntivirusStatus What the malware scanner does now, and what it found
 	// (GET /status/antivirus)
 	GetAntivirusStatus(w http.ResponseWriter, r *http.Request)
+	// GetAppCatalogStatus How new the app catalogue is
+	// (GET /status/app-catalog)
+	GetAppCatalogStatus(w http.ResponseWriter, r *http.Request)
 	// GetBackups Copies of the configuration outside the firewall
 	// (GET /status/backups)
 	GetBackups(w http.ResponseWriter, r *http.Request)
@@ -58882,6 +59238,20 @@ func (siw *ServerInterfaceWrapper) GetContainerApps(w http.ResponseWriter, r *ht
 	handler.ServeHTTP(w, r)
 }
 
+// RefreshAppCatalog operation middleware
+func (siw *ServerInterfaceWrapper) RefreshAppCatalog(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.RefreshAppCatalog(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // InstallContainerApp operation middleware
 func (siw *ServerInterfaceWrapper) InstallContainerApp(w http.ResponseWriter, r *http.Request) {
 
@@ -60166,6 +60536,20 @@ func (siw *ServerInterfaceWrapper) GetAntivirusStatus(w http.ResponseWriter, r *
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.GetAntivirusStatus(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// GetAppCatalogStatus operation middleware
+func (siw *ServerInterfaceWrapper) GetAppCatalogStatus(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetAppCatalogStatus(w, r)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -63087,6 +63471,8 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/status/container-data", wrapper.GetContainerData)
 	m.HandleFunc(http.MethodDelete+" "+options.BaseURL+"/status/container-data/{name}", wrapper.DeleteContainerData)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/container-apps", wrapper.GetContainerApps)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/container-apps/refresh", wrapper.RefreshAppCatalog)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/status/app-catalog", wrapper.GetAppCatalogStatus)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/container-apps/{app}/install", wrapper.InstallContainerApp)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/kubernetes-files", wrapper.ApplyKubernetesFile)
 	m.HandleFunc(http.MethodDelete+" "+options.BaseURL+"/installed-apps/{name}", wrapper.RemoveInstalledApp)
@@ -65042,6 +65428,44 @@ type GetContainerAppsdefaultJSONResponse struct {
 }
 
 func (response GetContainerAppsdefaultJSONResponse) VisitGetContainerAppsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type RefreshAppCatalogRequestObject struct {
+}
+
+type RefreshAppCatalogResponseObject interface {
+	VisitRefreshAppCatalogResponse(w http.ResponseWriter) error
+}
+
+type RefreshAppCatalog200JSONResponse AppCatalogStatus
+
+func (response RefreshAppCatalog200JSONResponse) VisitRefreshAppCatalogResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type RefreshAppCatalogdefaultJSONResponse struct {
+	Body       Error
+	StatusCode int
+}
+
+func (response RefreshAppCatalogdefaultJSONResponse) VisitRefreshAppCatalogResponse(w http.ResponseWriter) error {
 
 	var buf bytes.Buffer
 	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
@@ -67063,6 +67487,44 @@ type GetAntivirusStatusdefaultJSONResponse struct {
 }
 
 func (response GetAntivirusStatusdefaultJSONResponse) VisitGetAntivirusStatusResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetAppCatalogStatusRequestObject struct {
+}
+
+type GetAppCatalogStatusResponseObject interface {
+	VisitGetAppCatalogStatusResponse(w http.ResponseWriter) error
+}
+
+type GetAppCatalogStatus200JSONResponse AppCatalogStatus
+
+func (response GetAppCatalogStatus200JSONResponse) VisitGetAppCatalogStatusResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetAppCatalogStatusdefaultJSONResponse struct {
+	Body       Error
+	StatusCode int
+}
+
+func (response GetAppCatalogStatusdefaultJSONResponse) VisitGetAppCatalogStatusResponse(w http.ResponseWriter) error {
 
 	var buf bytes.Buffer
 	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
@@ -71878,6 +72340,9 @@ type StrictServerInterface interface {
 	// GetContainerApps Ready-made apps that can run as containers
 	// (GET /container-apps)
 	GetContainerApps(ctx context.Context, request GetContainerAppsRequestObject) (GetContainerAppsResponseObject, error)
+	// RefreshAppCatalog Fetch the newest app catalogue now
+	// (POST /container-apps/refresh)
+	RefreshAppCatalog(ctx context.Context, request RefreshAppCatalogRequestObject) (RefreshAppCatalogResponseObject, error)
 	// InstallContainerApp Add an app to the draft
 	// (POST /container-apps/{app}/install)
 	InstallContainerApp(ctx context.Context, request InstallContainerAppRequestObject) (InstallContainerAppResponseObject, error)
@@ -72034,6 +72499,9 @@ type StrictServerInterface interface {
 	// GetAntivirusStatus What the malware scanner does now, and what it found
 	// (GET /status/antivirus)
 	GetAntivirusStatus(ctx context.Context, request GetAntivirusStatusRequestObject) (GetAntivirusStatusResponseObject, error)
+	// GetAppCatalogStatus How new the app catalogue is
+	// (GET /status/app-catalog)
+	GetAppCatalogStatus(ctx context.Context, request GetAppCatalogStatusRequestObject) (GetAppCatalogStatusResponseObject, error)
 	// GetBackups Copies of the configuration outside the firewall
 	// (GET /status/backups)
 	GetBackups(ctx context.Context, request GetBackupsRequestObject) (GetBackupsResponseObject, error)
@@ -73768,6 +74236,30 @@ func (sh *strictHandler) GetContainerApps(w http.ResponseWriter, r *http.Request
 	}
 }
 
+// RefreshAppCatalog operation middleware
+func (sh *strictHandler) RefreshAppCatalog(w http.ResponseWriter, r *http.Request) {
+	var request RefreshAppCatalogRequestObject
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.RefreshAppCatalog(ctx, request.(RefreshAppCatalogRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "RefreshAppCatalog")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(RefreshAppCatalogResponseObject); ok {
+		if err := validResponse.VisitRefreshAppCatalogResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
 // InstallContainerApp operation middleware
 func (sh *strictHandler) InstallContainerApp(w http.ResponseWriter, r *http.Request, app string) {
 	var request InstallContainerAppRequestObject
@@ -75153,6 +75645,30 @@ func (sh *strictHandler) GetAntivirusStatus(w http.ResponseWriter, r *http.Reque
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(GetAntivirusStatusResponseObject); ok {
 		if err := validResponse.VisitGetAntivirusStatusResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// GetAppCatalogStatus operation middleware
+func (sh *strictHandler) GetAppCatalogStatus(w http.ResponseWriter, r *http.Request) {
+	var request GetAppCatalogStatusRequestObject
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.GetAppCatalogStatus(ctx, request.(GetAppCatalogStatusRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "GetAppCatalogStatus")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(GetAppCatalogStatusResponseObject); ok {
+		if err := validResponse.VisitGetAppCatalogStatusResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {

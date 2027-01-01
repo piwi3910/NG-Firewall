@@ -108,7 +108,7 @@ pools, policies and DNS names, which you see in the draft and can change like al
 Ready-made apps need no image name or settings to look up: UniFi Network, Omada
 Controller, Home Assistant, Uptime Kuma, Grafana, ntfy, Vaultwarden and LibreSpeed. UniFi OS Server and
 systems such as Ubuntu and Debian are there too, as [virtual machines](virtual-machines.md#ready-made-systems). Each entry says whether it is a container
-or a virtual machine.
+or a virtual machine, which versions there are, and where its website, documentation and source code are.
 
 === "Web interface"
 
@@ -125,6 +125,7 @@ or a virtual machine.
     fw> show app-catalog
     fw> show app-catalog unifi
     fw# app install unifi firewall-address from inside accept-terms
+    fw# app install ntfy from inside
     fw# app install grafana publish charts.example.com certificate home publish-to inside set PASSWORD=...
     fw# commit
     fw> show containers
@@ -142,8 +143,7 @@ or a virtual machine.
 - The firewall names the exact image, and downloads it from Docker Hub at the commit. It is
   not part of Kuvryn Guard and has its own license. UniFi, Omada and the MongoDB they use
   are not open source, so `accept-terms` says that you agree to their terms.
-- New versions of apps that we tried come with new versions of the firewall and wait for `app update`. The
-  page [Updates](updates.md#containers) shows newer ones from the registry. Going
+- Newer versions wait for `app update`, or for **Update** in the web interface. See below. Going
   back to an earlier configuration brings the earlier image back, but not earlier data. Make a
   [backup](vm-backup.md) before you update it.
 - Deleting an app or a container, on any page or with `app remove` or `delete container`, also deletes the policies,
@@ -189,4 +189,20 @@ only the web page is published, and its other ports are not.
   your DNS provider.
 - `app remove` takes all of this away again.
 
-`internal/catalog/apps.yaml` describes the apps, and says what to check before adding one.
+### Newer apps and versions
+
+The catalogue has a repository of its own, [Kuvryn-Guard-Apps](https://github.com/azrtydxb/Kuvryn-Guard-Apps), so new apps and
+versions do not wait for an update of the firewall. Every night, a program there looks for newer versions at the makers, starts
+each one, also with the data of the version before, and publishes those that work.
+
+- The firewall fetches the catalogue once a day, when it looks for [updates](updates.md). **Look now** above the list, or
+  `update check`, does it at once. `show app-catalog` and the page say how old it is.
+- It is signed, and the firewall refuses one from somebody else or an older one. An app in it can't ask for more rights than
+  your own containers have: the firewall leaves such an app out.
+- What is installed stays as it is. A newer version waits until you take it, and you can go on with an app that is
+  no longer in the catalogue.
+- **Version** in the form, or `version` on the command line, installs the one before the newest, if there is trouble with that.
+- Without internet, the firewall uses the catalogue that it came with.
+- A firewall that does not [look for updates](updates.md) does not fetch the catalogue by itself either.
+
+To add an app, or correct one, open a pull request in that repository. It says what to check first.
