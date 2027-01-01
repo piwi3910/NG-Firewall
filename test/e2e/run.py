@@ -874,6 +874,48 @@ def t_monitor():
     commit(undo)
 
 
+def t_switch():
+    "what is turned off has no effect, and a monitor turns it on and off again without touching the draft"
+    policy = lambda c: next(p for p in c["policies"] if p["name"] == "backup")
+    route = lambda c: next(r for r in c["routes"] if r["destination"] == "198.51.100.200/32")
+    def f(c):
+        c["policies"].insert(0, {"name": "backup", "from": "inside", "to": "outside", "destinations": ["spare"], "action": "reject", "disabled": True})
+        c["addresses"].append({"name": "spare", "type": "static", "values": ["198.51.100.8"]})
+        c["routes"].append({"destination": "198.51.100.200/32", "gateway": "203.0.113.1", "disabled": True})
+        c["actions"] = [{"name": "backup-on", "type": "turn-on", "kind": "policy", "item": "backup"},
+                        {"name": "backup-off", "type": "turn-off", "kind": "policy", "item": "backup"}]
+        c["monitors"] = [{"name": "service", "type": "tcp", "target": "203.0.113.1", "port": 8115, "interface": "wan0", "intervalSeconds": 2,
+                          "failures": 2, "onDown": ["backup-on"], "onUp": ["backup-off"]}]
+    network = lambda: open(f"{tmp}/root/etc/systemd/network/10-ngfw-wan0.network").read()
+    listen("wan", 8115, "switching")
+    service = procs[-1]
+    commit(f)
+    wait(lambda: api("GET", "/status/monitors")[0]["tested"], "the first test", 30)
+    assert reaches("lan", "198.51.100.8") and "198.51.100.200" not in network() and api("GET", "/status/switched") == []
+    commit(lambda c: route(c).update(disabled=None))
+    assert "198.51.100.200" in network()
+    # Somebody works on something else meanwhile.
+    edit(lambda c: c["addresses"].append({"name": "unfinished", "type": "static", "values": ["192.0.2.77"]}))
+    unfinished = lambda c: any(a["name"] == "unfinished" for a in c["addresses"])
+    before = api("GET", "/config/history")[0]["version"]
+    service.terminate(); service.wait()
+    wait(lambda: not reaches("lan", "198.51.100.8", timeout=1), "the policy to be turned on", 60)
+    st = wait(lambda: api("GET", "/status/switched"), "what was switched", 10)
+    assert [(s["path"], s["on"], s["by"]) for s in st] == [(["policies", "backup"], True, "monitor service")], st
+    d, last = api("GET", "/config/draft")["config"], api("GET", "/config/history")[0]
+    assert unfinished(d) and not policy(d).get("disabled"), policy(d)
+    assert last["version"] == before + 1 and last["user"] == "monitor service" and last["comment"] == "Turned on policy backup", last
+    assert not unfinished(api("GET", "/config/running"))
+    listen("wan", 8115, "switching")
+    wait(lambda: reaches("lan", "198.51.100.8", timeout=1), "the policy to be turned off", 60)
+    wait(lambda: api("GET", "/status/switched") == [], "nothing to be switched", 10)
+    def undo(c):
+        c["policies"].remove(policy(c)); c["routes"].remove(route(c))
+        c["addresses"] = [a for a in c["addresses"] if a["name"] not in ("spare", "unfinished")]
+        c["monitors"] = c["actions"] = None
+    commit(undo)
+
+
 def t_watchdog():
     "a rule of the watchdog repairs what stopped, gives up after its attempts, and sees when it works again"
     def f(c):
@@ -1076,6 +1118,9 @@ def t_switches():
         link = wait(lambda: next((x.get("link") for x in api("GET", "/status/devices") if x.get("mac") == guest), None), "the place of the device", 20)
         assert (link["equipment"], link["port"]) == ("office-switch", "ether3"), link
         box = state()["equipment"][0]
+        m = api("GET", "/status/network-map")
+        e = next((e for e in m["equipment"] if e["name"] == "office-switch"), {})
+        assert e.get("root") == "lan0" and e.get("port") == "ether1" and e["sure"] and guest in e["devices"] and any(p["port"] == "lan0" and p["lldp"] for p in m["ports"]), m
         assert box["ports"][0].get("uplink"), "the port to the firewall can be changed"
         api("POST", "/controllers/office/port", {"equipment": box["mac"], "port": "ether3", "vlan": 20})
         assert there()["interface/bridge/port"][2]["pvid"] == "20"
@@ -3794,6 +3839,18 @@ def nut(ns, state):
     return [spawn(["/lib/nut/dummy-ups", "-a", "ups", "-F", "-u", "root"], ns, "ups-driver"), spawn(["/lib/nut/upsd", "-F", "-u", "root"], ns, "upsd")]
 
 
+def ups_card(values):
+    """A UPS with a network card of APC in the home network, as far as the driver looks. Returns the agent and a way to change a value."""
+    d, base = f"{tmp}/ups-card", ".1.3.6.1.4.1.318.1.1.1."
+    os.makedirs(d, exist_ok=True)
+    open(f"{d}/agent.conf", "w").write("".join(l + "\n" for l in (
+        "agentaddress udp:192.168.1.10:161", 'createUser fw SHA-256 "auth-password" AES "priv-password"', "rouser fw priv", "rwcommunity change 192.168.1.10",
+        *(f"override -rw {base}{oid} {kind} {v}" for oid, (kind, v) in values.items()))))
+    env = ["env", f"SNMP_PERSISTENT_DIR={d}", f"SNMPCONFPATH={d}", "MIBS="]
+    agent = spawn([*env, "snmpd", "-f", "-Le", "-C", "-c", f"{d}/agent.conf", "-I", "-smux,mteTrigger,mteTriggerConf"], "lan", "ups-card")
+    return agent, lambda oid, kind, v: sh(f"snmpset -v2c -c change -On 192.168.1.10 {base}{oid} {kind} {v}", "lan")
+
+
 def serve_radius(server):
     """Runs the server as its unit does, with the files of now."""
     while server:
@@ -3952,6 +4009,35 @@ def t_ups():
             p.terminate()
         commit(lambda c: (c.pop("ups", None), c.update(monitors=[])))
     wait(lambda: not ups()["configured"], "the end of watching")
+
+
+def t_ups_network():
+    "a UPS with its own network card tells about a power cut over encrypted SNMP"
+    commit(lambda c: c.update(ups={"connection": "snmp", "server": "192.168.1.10", "username": "fw", "password": "auth-password", "authentication": "sha-256", "encryptionPassword": "priv-password"}))
+    ups, d, ps = lambda: api("GET", "/status/ups"), f"{tmp}/nut-card", []
+    shutil.copytree(f"{tmp}/root/etc/ngfw/generated", d)
+    # As the unit does, but not as the user nut.
+    env = ["env", f"NUT_CONFPATH={d}", f"NUT_STATEPATH={d}", f"NUT_ALTPIDPATH={d}", f"SNMP_PERSISTENT_DIR={d}", f"SNMPCONFPATH={d}", "MIBS="]
+    try:
+        card, change = ups_card({"1.1.1.0": ("octet_str", '"Smart-UPS 1500"'), "2.1.1.0": ("integer", 2), "2.2.1.0": ("uinteger", 90), "2.2.3.0": ("timeticks", 180000), "2.2.4.0": ("integer", 1), "4.1.1.0": ("integer", 2), "4.2.3.0": ("uinteger", 25)})
+        ps.append(card)
+        time.sleep(1)
+        ps += [spawn([*env, "/lib/nut/snmp-ups", "-a", "ups", "-F", "-u", "root"], "fw", "ups-driver"), spawn([*env, "/lib/nut/upsd", "-F", "-u", "root"], "fw", "upsd")]
+        s = wait(lambda: ups().get("batteryPercent") and ups().get("loadPercent") and ups(), "the UPS", 60)
+        assert s["batteryPercent"] == 90 and s["loadPercent"] == 25 and s["runtimeSeconds"] == 1800 and s["model"] == "APC Smart-UPS 1500" and not s["onBattery"], s
+        change("4.1.1.0", "i", 3)
+        wait(lambda: ups().get("onBattery"), "the power cut", 30)
+        assert not ups().get("shuttingDown"), ups()
+        change("2.2.1.0", "u", 15)
+        wait(lambda: ups().get("shuttingDown"), "the shutdown", 40)
+        change("4.1.1.0", "i", 2)
+        wait(lambda: not ups().get("onBattery") and not ups().get("shuttingDown"), "the return of the power", 30)
+        card.terminate(); card.wait()
+        wait(lambda: "network card of the UPS does not answer" in ups().get("error", ""), "the silence", 90)
+    finally:
+        for p in ps:
+            p.terminate()
+        commit(lambda c: c.pop("ups", None))
 
 
 def chrony(ns, conf, name):
@@ -6380,7 +6466,7 @@ def speed():
 
 # Seconds that the long tests take, to give each part about the same.
 LONG = {"wifi": 140, "wificlient": 107, "wifiboth": 100, "wifichannels": 60, "cluster": 184, "share": 135, "mobile": 114, "acceleration": 96, "policy_routes": 76, "phones": 66, "going_back": 61, "evpn": 49, "wireguard": 49, "mobile_line": 49,
-        "bandwidth": 80, "dns_zones": 60, "ips": 46, "bandwidth_priority": 25, "protocols": 45, "published": 45, "decrypt": 44, "acceleration_speed": 36, "map_e": 35, "map_t": 35, "ups": 34, "capture_vlan": 32, "tunnels": 30, "dns_filter": 30, "ai_gateway": 30, "ai_on_the_way": 20, "time": 70, "behaviour": 60}
+        "bandwidth": 80, "dns_zones": 60, "ips": 46, "bandwidth_priority": 25, "protocols": 45, "published": 45, "decrypt": 44, "acceleration_speed": 36, "map_e": 35, "map_t": 35, "ups": 34, "ups_network": 80, "capture_vlan": 32, "tunnels": 30, "dns_filter": 30, "ai_gateway": 30, "ai_on_the_way": 20, "time": 70, "behaviour": 60}
 
 
 # These build on what the one before left behind, so they stay together.
@@ -6477,7 +6563,7 @@ finally:
             p.terminate()
     time.sleep(0.5)
     if failed:
-        for n in ("ngfwd", "ngfwd-branch", "ngfwd-m1", "failover-m1", "ngfwd-m2", "failover-m2", "apps-m1", "apps-m2", "ngfwd-hub", "bastion", "sshd", "sshd-copies", "pebble", "haproxy", "charon-fw", "charon-road", "tailscaled-fw", "tailscaled-road", "testcontrol", "cloudflared", "pppd", "pppoe-server", "networkd", "pd-server", "unbound", "own-dns", "dot", "tayga", "tayga-fw", "tayga-wan", "dns64", "four-dns", "igmpproxy", "dnsmasq", "filter", "nexora-mgmt", "nexora-engine", "suricata-block", "suricata-detect", "ngfw-apps", "decrypt", "webfirewall", "echo", "ngfwd-west", "ngfwd-hq", "networkd-west", "nfcapd", "snmpd", "syslog", "iperf-client", "iperf-server", "fakemodem", "ups-driver", "upsd", "dbus", "accelerate-west", "accelerate-hq", "ngfwd-far", "accelerate-far", "accelerate-m1", "accelerate-m2", "radius", "dnszone", "wifi-fw", "wifi-wifi0", "wifi-up0", "wifi-follow", "wifi-other", "wifi-air1", "wifi-air2"):
+        for n in ("ngfwd", "ngfwd-branch", "ngfwd-m1", "failover-m1", "ngfwd-m2", "failover-m2", "apps-m1", "apps-m2", "ngfwd-hub", "bastion", "sshd", "sshd-copies", "pebble", "haproxy", "charon-fw", "charon-road", "tailscaled-fw", "tailscaled-road", "testcontrol", "cloudflared", "pppd", "pppoe-server", "networkd", "pd-server", "unbound", "own-dns", "dot", "tayga", "tayga-fw", "tayga-wan", "dns64", "four-dns", "igmpproxy", "dnsmasq", "filter", "nexora-mgmt", "nexora-engine", "suricata-block", "suricata-detect", "ngfw-apps", "decrypt", "webfirewall", "echo", "ngfwd-west", "ngfwd-hq", "networkd-west", "nfcapd", "snmpd", "syslog", "iperf-client", "iperf-server", "fakemodem", "ups-driver", "upsd", "ups-card", "dbus", "accelerate-west", "accelerate-hq", "ngfwd-far", "accelerate-far", "accelerate-m1", "accelerate-m2", "radius", "dnszone", "wifi-fw", "wifi-wifi0", "wifi-up0", "wifi-follow", "wifi-other", "wifi-air1", "wifi-air2"):
             if os.path.exists(f"{tmp}/{n}.log"):
                 print(f"---- {n}\n" + "".join(open(f"{tmp}/{n}.log", errors="replace").readlines()[-25:]))
     for n in NS:

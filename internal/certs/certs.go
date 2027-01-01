@@ -36,7 +36,11 @@ import (
 // LetsEncrypt is used when the configuration names no other authority.
 const LetsEncrypt = "https://acme-v02.api.letsencrypt.org/directory"
 
-const standInName = "NG Firewall"
+const (
+	standInName = "Kuvryn Guard"
+	// What they were called before the product had its name.
+	oldStandInName = "NG Firewall"
+)
 
 // ErrNotFound is returned for a certificate that is not in the running
 // configuration.
@@ -142,7 +146,7 @@ type item struct {
 func (i *item) brought() bool { return model.Brought(i.req.Cert) }
 
 func (i *item) standIn() bool {
-	return i.req.Cert.Challenge != model.FromUpload && i.leaf.Issuer.CommonName == standInName && i.leaf.Subject.CommonName == standInName
+	return i.req.Cert.Challenge != model.FromUpload && i.leaf.Issuer.CommonName == i.leaf.Subject.CommonName && (i.leaf.Subject.CommonName == standInName || i.leaf.Subject.CommonName == oldStandInName)
 }
 
 // last says whether it ends with its own authority, so that a new one would too.

@@ -260,9 +260,17 @@ func inside(c model.Config) []diag.Inside {
 			outward[l.Interface] = true
 		}
 	}
+	return addressed(c, func(i api.Interface) bool {
+		return !model.FromProvider(i) && !model.Unaddressed(i) && !outward[i.Name]
+	})
+}
+
+// addressed finds the networks of the interfaces that fit, from the addresses
+// in force.
+func addressed(c model.Config, fits func(api.Interface) bool) []diag.Inside {
 	var out []diag.Inside
 	for _, i := range c.Interfaces {
-		if model.FromProvider(i) || model.Unaddressed(i) || outward[i.Name] {
+		if !fits(i) {
 			continue
 		}
 		dev, err := net.InterfaceByName(i.Name)

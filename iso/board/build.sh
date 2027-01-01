@@ -182,7 +182,7 @@ image() { # board
 	for option in $needs SOFT_WATCHDOG; do
 		grep -q "^CONFIG_$option=[ym]" "$work/kernel-config" || { echo "$1: Debian's kernel has no CONFIG_$option" >&2; return 1; }
 	done
-	local out=build/ng-firewall-$version-$1.img
+	local out=build/kuvryn-guard-$version-$1.img
 	local fat=$out@@$BOOT_START
 	rm -f "$out" "$out".*
 	cp --sparse=always "$disk" "$out"

@@ -147,7 +147,7 @@ func readUpgrade(out string) ([]Package, error) {
 	for l := range strings.Lines(out) {
 		if name, ok := strings.CutPrefix(l, "Remv "); ok {
 			if name, _, _ = strings.Cut(strings.TrimSpace(name), " "); isOurs(name) {
-				return nil, fmt.Errorf("the newer parts of Debian do not go together with %s. A later version of NG Firewall will bring them", name)
+				return nil, fmt.Errorf("the newer parts of Debian do not go together with %s. A later version of Kuvryn Guard will bring them", name)
 			}
 		}
 		x := installRE.FindStringSubmatch(l)

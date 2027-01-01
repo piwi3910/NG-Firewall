@@ -1,5 +1,5 @@
 [Unit]
-Description=DNS for NG Firewall itself
+Description=DNS for Kuvryn Guard itself
 After=systemd-networkd.service ngfwd.service
 ConditionPathExists=/etc/ngfw/generated/own-dns.conf
 StartLimitIntervalSec=0

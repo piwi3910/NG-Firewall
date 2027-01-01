@@ -21,11 +21,13 @@ type client struct {
 	conn net.Conn
 	r    *bufio.Reader
 	name string
+	// card tells that the UPS has its own network card.
+	card bool
 }
 
 // server returns where the UPS of u is offered, and its name there.
 func server(u api.Ups) (addr, name string) {
-	if u.Connection == nil || *u.Connection == api.UpsConnectionUsb {
+	if u.Connection == nil || *u.Connection != api.UpsConnectionNetwork {
 		return "127.0.0.1:3493", "ups"
 	}
 	name = model.Str(u.Name)
@@ -46,10 +48,11 @@ func dial(ctx context.Context, u api.Ups) (*client, error) {
 		}
 		return nil, fmt.Errorf("cannot connect to %s: %w", addr, err)
 	}
-	c := &client{conn: conn, r: bufio.NewReader(conn), name: name}
+	c := &client{conn: conn, r: bufio.NewReader(conn), name: name, card: u.Connection != nil && *u.Connection == api.UpsConnectionSnmp}
 	// Signed in, the other machine waits for the firewall before it lets the
-	// UPS switch off.
-	if user := model.Str(u.Username); user != "" {
+	// UPS switch off. A user for SNMP is the driver's business, not that of the
+	// server on this firewall.
+	if user := model.Str(u.Username); user != "" && u.Connection != nil && *u.Connection == api.UpsConnectionNetwork {
 		for _, l := range []string{"USERNAME " + quote(user), "PASSWORD " + quote(model.Str(u.Password)), "LOGIN " + quote(name)} {
 			if _, err := c.ask(l); err != nil {
 				c.conn.Close()
@@ -79,6 +82,10 @@ func (c *client) line() (string, error) {
 	l = strings.TrimSpace(l)
 	if e, ok := strings.CutPrefix(l, "ERR "); ok {
 		code, _, _ := strings.Cut(e, " ")
+		if c.card && (code == "DRIVER-NOT-CONNECTED" || code == "DATA-STALE") {
+			// The driver does not say which of these it is.
+			return "", errors.New("The network card of the UPS does not answer. Check its address, that SNMP is on there, and the user or community")
+		}
 		if text := refusals[code]; text != "" {
 			return "", errors.New(text)
 		}

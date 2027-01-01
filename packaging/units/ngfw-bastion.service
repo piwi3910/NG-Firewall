@@ -1,5 +1,5 @@
 [Unit]
-Description=SSH bastion of NG Firewall
+Description=SSH bastion of Kuvryn Guard
 After=systemd-networkd.service ngfwd.service
 ConditionPathExists=/etc/ngfw/generated/bastion.env
 StartLimitIntervalSec=0

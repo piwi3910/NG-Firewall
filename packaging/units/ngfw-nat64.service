@@ -1,5 +1,5 @@
 [Unit]
-Description=Translation between IPv6 and IPv4 (NAT64) of NG Firewall
+Description=Translation between IPv6 and IPv4 (NAT64) of Kuvryn Guard
 After=systemd-networkd.service
 ConditionPathExists=/etc/ngfw/generated/tayga.conf
 StartLimitIntervalSec=0

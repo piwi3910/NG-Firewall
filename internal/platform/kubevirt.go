@@ -316,7 +316,7 @@ func firstStart(x api.VirtualMachine) string {
 	w := multipart.NewWriter(&out)
 	// The same text has to come out each time, or the object would change. The parts are
 	// base64, which has no dashes, so this cannot be in them.
-	_ = w.SetBoundary("-ng-firewall-")
+	_ = w.SetBoundary("-kuvryn-guard-")
 	fmt.Fprintf(&out, "Content-Type: multipart/mixed; boundary=%q\nMIME-Version: 1.0\n\n", w.Boundary())
 	for _, p := range []string{own, more} {
 		kind := "text/cloud-config"

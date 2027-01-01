@@ -130,6 +130,13 @@ func Render(c model.Config, contents objects.Contents) Rendered {
 	for _, f := range features {
 		f(&r, c, contents)
 	}
+	// What works for an interface that is off has nothing to do.
+	for _, i := range c.Interfaces {
+		if model.InterfaceOff(c, i.Name) {
+			r.Without(i.Name)
+			r.Units = slices.DeleteFunc(r.Units, func(u Unit) bool { return u.Interface == i.Name })
+		}
+	}
 	return r
 }
 
@@ -200,6 +207,10 @@ func networkd(r *Rendered, c model.Config, contents objects.Contents) {
 		if i.Type == api.InterfaceTypeTailscale || model.ByCarrier(i.Type) {
 			// Without a file, networkd could apply one that is not ours.
 			r.Files[base+".network"] = File{Content: header + "[Match]\nName=" + i.Name + "\n\n[Link]\nUnmanaged=yes\n", Mode: 0o644}
+			continue
+		}
+		if model.InterfaceOff(c, i.Name) {
+			r.Files[base+".network"] = File{Content: down(i.Name, bridgeOf[i.Name], bondOf[i.Name], vrfOf[i.Name], vlansOn[i.Name]), Mode: 0o644}
 			continue
 		}
 		var b strings.Builder
@@ -296,6 +307,23 @@ func networkd(r *Rendered, c model.Config, contents objects.Contents) {
 		}
 		r.Files[base+".network"] = File{Content: b.String(), Mode: 0o644}
 	}
+}
+
+// down keeps an interface that is off down and without addresses. It stays in its bridge or
+// bond, because networkd does not notice that a port left, and then never puts it back. The
+// VLANs on it stay too, and are down with it.
+func down(name, bridge, bond, vrf string, vlans []string) string {
+	s := header + "[Match]\nName=" + name + "\n\n[Link]\nRequiredForOnline=no\nActivationPolicy=always-down\n" +
+		"\n[Network]\nDHCP=no\nIPv6AcceptRA=no\nLinkLocalAddressing=no\nLLDP=no\n"
+	for _, m := range [][2]string{{"Bridge", bridge}, {"Bond", bond}, {"VRF", vrf}} {
+		if m[1] != "" {
+			s += m[0] + "=" + m[1] + "\n"
+		}
+	}
+	for _, v := range vlans {
+		s += "VLAN=" + v + "\n"
+	}
+	return s
 }
 
 // backupMetric is added to the metric of a gateway that is not in use.

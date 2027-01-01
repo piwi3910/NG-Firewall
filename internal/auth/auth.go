@@ -547,7 +547,7 @@ func (a *Auth) lookupToken(c model.Config, digest string) (Caller, bool) {
 			continue
 		}
 		for _, t := range *u.Tokens {
-			if subtle.ConstantTimeCompare([]byte(model.Str(t.Hash)), []byte(digest)) != 1 {
+			if subtle.ConstantTimeCompare([]byte(model.Str(t.Hash)), []byte(digest)) != 1 || model.Bool(t.Disabled) {
 				continue
 			}
 			out := Caller{Name: u.Name, Token: t.Name, Rights: model.UserRights(c, u.Name, model.GroupsOf(c, u.Name))}

@@ -7,24 +7,30 @@ made it and where its traffic goes, and you can use every device in policies.
 
 === "Web interface"
 
-    **Network map** shows your internet lines, your networks and the devices on them. Dots run along the
+    **Network map** shows your internet lines, the ports of the firewall, the switches and access points behind
+    them, and the devices at each. The number on a line is the port of the switch it comes from, and a line of
+    dashes goes over the air or is not certain. Choose a switch or access point to show or hide its devices.
+    **By network** sorts the same devices by network instead.
+
+    Dots run along the
     lines where there is traffic, faster where there is more. Choose a device to follow it: the map keeps
     only the way of its traffic, and the panel beside it lists the apps and destinations, with
     the policy that allowed each.
 
-    ![The network map](images/gui/devices/map.png)
+    ![The network map](images/gui/devices/_map.png)
 
     ![Following the traffic of a television](images/gui/devices/_follow.png)
 
 === "Command line"
 
     ```
+    fw> show map
     fw> show devices
     fw> show devices all
     fw> show device-traffic 192.168.1.31
     ```
 
-    `all` also lists devices that are away. A device can be named by its name, IP address or hardware address.
+    `show map` prints the switches and access points, and how they are connected. `all` also lists devices that are away. A device can be named by its name, IP address or hardware address.
 
 **Users and devices › Devices** lists the same devices, with filters for zone, kind and operating system.
 
@@ -32,6 +38,44 @@ made it and where its traffic goes, and you can use every device in policies.
 
 The numbers are about traffic that passes the firewall. What two devices on the same network send each
 other goes through your switch or access point, so the firewall does not see it.
+
+## Complete the map
+
+The map starts at the firewall, and puts together everything that tells it how things are connected:
+
+- **Linked equipment.** [Link your switches and access points](switches.md), such as UniFi or MikroTik. They tell
+  which device is at which port or Wi-Fi network, and how they are connected to each other.
+- **LLDP.** With it, equipment tells its neighbours who it is. It is off at first. The map says at which ports, and
+  **Turn on LLDP** below it turns it on with the next commit. Switches that are not linked then appear too.
+
+=== "Web interface"
+
+    **Traffic and logs › Network map**: **Turn on LLDP**, then **Review and commit**.
+
+=== "Command line"
+
+    ```
+    fw# set interface eth1 lldp
+    fw# commit
+    fw> show map
+    ```
+
+| What tells it | Links between switches | Port of each device | Wi-Fi network |
+| --- | --- | --- | --- |
+| UniFi | yes, also over the air | yes | yes |
+| UniFi, older with only an API key | yes, without ports | only the switch | no |
+| Omada | yes | yes | yes |
+| MikroTik, SONiC, SNMP | with LLDP, or from the devices at their ports | yes | MikroTik |
+| Meraki | with LLDP | yes | yes |
+| OpenWrt, Nebula, Aruba Central, RUCKUS One | from the devices at their ports, where they tell | where they tell | yes |
+| Only LLDP | to the port of the firewall or of a linked switch | no | no |
+
+Without any of these, a device is at the port that leads to its network. Equipment that nobody can place stands
+under **Place not known**.
+
+While you try the firewall out behind another router, its port leads to the internet and to your devices at once.
+The map then shows that network in both places. It looks for devices there only if the address is a
+private one and the zone may manage the firewall, so it never searches the network of a provider.
 
 ## Add a device to an object
 

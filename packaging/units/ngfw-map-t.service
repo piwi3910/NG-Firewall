@@ -1,5 +1,5 @@
 [Unit]
-Description=Translation of IPv4 for a provider with only IPv6 (MAP-T) of NG Firewall
+Description=Translation of IPv4 for a provider with only IPv6 (MAP-T) of Kuvryn Guard
 ConditionPathExists=/run/ngfw/map-t.conf
 StartLimitIntervalSec=0
 

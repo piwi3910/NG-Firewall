@@ -23,7 +23,7 @@ import (
 // with: a change made in it by hand is loaded at the next start.
 const ConfigFile = "ngfw.conf"
 
-const fileHeader = `# Configuration of NG Firewall.
+const fileHeader = `# Configuration of Kuvryn Guard.
 #
 # Every commit writes this file again, without comments added by hand. After
 # changing it, run: systemctl restart ngfwd

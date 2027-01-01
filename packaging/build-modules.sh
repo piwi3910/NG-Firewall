@@ -36,7 +36,7 @@ package() { # name depends description; stdin continues the description
 Package: $1
 Version: $version
 Architecture: $arch
-Maintainer: NG Firewall <noreply@github.com>
+Maintainer: Kuvryn Guard <noreply@github.com>
 Section: net
 Priority: optional
 Installed-Size: $(du -sk "$root" | cut -f1)
@@ -110,7 +110,7 @@ if [ "$1" = purge ]; then rm -rf /var/lib/ngfw-platform /etc/rancher/node; fi
 if [ -d /run/systemd/system ]; then systemctl daemon-reload; fi
 POSTRM
 chmod 755 "$root"/DEBIAN/*
-package ngfw-platform "ngfw, iproute2, procps, mount" "Kubernetes for modules and containers of NG Firewall" <<'TEXT'
+package ngfw-platform "ngfw, iproute2, procps, mount" "Kubernetes for modules and containers of Kuvryn Guard" <<'TEXT'
  K3s without any network function of its own: it gets no say in addresses,
  routes or firewall rules. It only runs while a module or a container of the
  user needs it.
@@ -128,7 +128,7 @@ echo "Suricata $suricata for $arch has a fast pattern matcher"
 tag=ngfw.local/ips:$suricata-$(content ngfw-ips)
 docker tag ngfw-ips "$tag"
 module ngfw-ips ips "$suricata" "$tag"
-package ngfw-ips "ngfw-platform" "intrusion prevention for NG Firewall" <<'TEXT'
+package ngfw-ips "ngfw-platform" "intrusion prevention for Kuvryn Guard" <<'TEXT'
  Suricata in a container, for policies that look for attacks in the traffic
  they allow. It only runs while a policy uses it.
 TEXT
@@ -143,7 +143,7 @@ docker run --rm --platform "linux/$arch" --entrypoint /usr/bin/freshclam ngfw-an
 tag=ngfw.local/antivirus:$clamav-$(content ngfw-antivirus)
 docker tag ngfw-antivirus "$tag"
 module ngfw-antivirus antivirus "$clamav" "$tag"
-package ngfw-antivirus "ngfw-platform" "malware scanner for NG Firewall" <<'TEXT'
+package ngfw-antivirus "ngfw-platform" "malware scanner for Kuvryn Guard" <<'TEXT'
  ClamAV in a container, for policies that scan downloads. It only runs while a
  policy uses it, and downloads its signatures then.
 TEXT
@@ -173,7 +173,7 @@ tag=ngfw.local/dns-filter:$commit-$(content ngfw-dns-filter)
 docker tag ngfw-dns-filter "$tag"
 module ngfw-dns-filter dns-filter "$commit" "$tag"
 changes ngfw-dns-filter dns-filter azrtydxb/nexora
-package ngfw-dns-filter "ngfw-platform" "DNS filtering for NG Firewall" <<'TEXT'
+package ngfw-dns-filter "ngfw-platform" "DNS filtering for Kuvryn Guard" <<'TEXT'
  Nexora in a container, which blocks names of advertising, malware and other
  sites. It only runs while DNS filtering is on.
 TEXT
@@ -198,7 +198,7 @@ tag=ngfw.local/ai-gateway:$commit-$(content ngfw-ai-gateway)
 docker tag ngfw-ai-gateway "$tag"
 module ngfw-ai-gateway ai-gateway "$commit" "$tag"
 changes ngfw-ai-gateway ai-gateway azrtydxb/Fastllm-proxy
-package ngfw-ai-gateway "ngfw-platform" "AI gateway for NG Firewall" <<'TEXT'
+package ngfw-ai-gateway "ngfw-platform" "AI gateway for Kuvryn Guard" <<'TEXT'
  Fast LLM Proxy in a container: one address for AI services, with limits and
  budgets for each person and device. It only runs while the AI gateway is on.
 TEXT

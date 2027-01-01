@@ -5,6 +5,7 @@ import (
 	"testing"
 
 	"github.com/piwi3910/NG-Firewall/internal/api"
+	"github.com/piwi3910/NG-Firewall/internal/controllers"
 	"github.com/piwi3910/NG-Firewall/internal/diag"
 	"github.com/piwi3910/NG-Firewall/internal/discover"
 	"github.com/piwi3910/NG-Firewall/internal/identity"
@@ -91,5 +92,37 @@ func TestDeviceFlows(t *testing.T) {
 	}
 	if f := fs[2]; f.Peer != "192.168.2.10" || *f.PeerMac != "00:11:22:33:44:66" {
 		t.Errorf("%+v", f)
+	}
+}
+
+// A device that only a controller knows is on the network that its address is in.
+func TestPlacedOnNetwork(t *testing.T) {
+	places := map[string]controllers.Place{"02:00:00:00:00:0a": {Controller: "home", Equipment: "sw", Address: "127.0.0.9"}, "02:00:00:00:00:0b": {Controller: "home", Equipment: "sw"}}
+	c := model.Config{Interfaces: []api.Interface{{Name: "lo", Type: api.InterfaceTypeEthernet, Mode: api.InterfaceModeDhcp}}, Zones: []api.Zone{{Name: "Lan", Interfaces: []string{"lo"}}}}
+	l := placed(nil, places, nil, located(c))
+	if len(l) != 2 || model.Str(l[0].Interface) != "lo" || model.Str(l[0].Zone) != "Lan" || l[1].Interface != nil {
+		t.Errorf("%+v", l)
+	}
+}
+
+// The only port of a firewall that is tried out at home leads to the internet
+// and to everything else.
+func TestMapOfSharedNetwork(t *testing.T) {
+	c := model.Config{Interfaces: []api.Interface{{Name: "lo", Type: api.InterfaceTypeEthernet, Mode: api.InterfaceModeDhcp}}, Zones: []api.Zone{{Name: "Lan", Interfaces: []string{"lo"}}}}
+	all := []controllers.Named{{Controller: "home", Facts: controllers.Facts{
+		Equipment: []controllers.Equipment{{MAC: "02:00:00:00:00:01", Name: "sw", Kind: api.ControllerEquipmentKindSwitch, Address: "127.0.0.2", Up: true}},
+		Clients:   []controllers.Client{{MAC: "02:00:00:00:00:0a", Equipment: "02:00:00:00:00:01", Port: "3"}},
+	}}}
+	m := networkMap(c, searched(c), known(c, all), nil, []string{"lo"})
+	if len(m.Lines) != 1 || len(m.Networks) != 1 {
+		t.Fatalf("%+v", m)
+	}
+	ports, equipment := wired(c, m.Networks, nil, all)
+	if len(ports) != 1 || ports[0].Port != "lo" || ports[0].Interfaces[0] != "lo" || len(equipment) != 1 || model.Str(equipment[0].Root) != "lo" || equipment[0].Sure || len(equipment[0].Devices) != 1 {
+		t.Errorf("%+v %+v", ports, equipment)
+	}
+	// Without a controller, the network of a provider shows no devices.
+	if m := networkMap(c, searched(c), nil, nil, []string{"lo"}); len(m.Networks) != 0 {
+		t.Errorf("%+v", m.Networks)
 	}
 }

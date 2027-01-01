@@ -10,7 +10,7 @@
  * Copyright (C) 2024 Gerardo Ravago
  * Copyright (C) secunet Security Networks AG
  *
- * Unlike the rest of NG Firewall, this file is under the GNU General Public
+ * Unlike the rest of Kuvryn Guard, this file is under the GNU General Public
  * License, version 2 or (at your option) any later version, because it becomes
  * part of strongSwan. See <https://www.gnu.org/licenses/>. It comes WITHOUT ANY
  * WARRANTY, without even the implied warranty of MERCHANTABILITY or FITNESS FOR A

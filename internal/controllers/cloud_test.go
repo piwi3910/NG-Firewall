@@ -65,6 +65,8 @@ func TestMeraki(t *testing.T) {
 			"/devices/Q1/switch/ports/statuses":       []any{map[string]any{"portId": "1", "status": "Connected"}},
 			"/networks/N1/wireless/ssids":             []any{ssid, map[string]any{"number": 1, "name": "Unconfigured SSID 2"}},
 			"/networks/N1/switch/dhcpServerPolicy":    policy,
+			"/networks/N1/topology/linkLayer": json.RawMessage(`{"nodes":[{"derivedId":"1","mac":"02:cc:00:00:00:01","type":"device"},{"derivedId":"2","mac":"02:cc:00:00:00:07","type":"discovered","discovered":{"lldp":{"systemName":"closet","systemCapabilities":["S-VLAN Component of a VLAN Bridge"]}}}],
+				"links":[{"ends":[{"node":{"derivedId":"2","type":"discovered"},"discovered":{"lldp":{"portId":"g1"}}},{"node":{"derivedId":"1","type":"device"},"discovered":{"lldp":{"portId":"2"},"cdp":{"portId":"Port 2"}}}]}]}`),
 			"/networks/N1/clients": []any{map[string]any{"mac": fwMAC, "recentDeviceMac": "02:cc:00:00:00:01", "switchport": "1", "status": "Online"},
 				map[string]any{"mac": "02:bb:00:00:00:01", "description": "Phone", "recentDeviceMac": "02:cc:00:00:00:02", "ssid": "Home", "status": "Online", "switchport": nil}, map[string]any{"mac": "02:bb:00:00:00:02", "status": "Offline"}},
 		}[path]
@@ -89,6 +91,9 @@ func TestMeraki(t *testing.T) {
 		t.Fatal(err)
 	}
 	f.mark(needs)
+	if n := f.Neighbours; len(n) != 1 || n[0] != (Neighbour{Equipment: "02:cc:00:00:00:01", Port: "2", MAC: "02:cc:00:00:00:07", Name: "closet", FarPort: "g1", Kind: "switch"}) {
+		t.Errorf("%+v", n)
+	}
 	if len(f.Clients) != 2 || f.Clients[1].Wifi != "Home" || len(f.Wifi) != 1 || !f.Equipment[0].Up || f.Equipment[1].Up || f.network(30) == nil || f.network(30).Name != "iot" || f.network(99) != nil {
 		t.Errorf("%+v", f)
 	}

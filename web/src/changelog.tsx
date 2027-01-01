@@ -95,7 +95,7 @@ export function ChangelogDialog({ onClose }: { onClose: () => void }) {
       )}
       {log.data && log.data.releases.length > 0 && (
         <section>
-          <h3 className="mb-3 text-sm font-semibold text-soft">NG Firewall</h3>
+          <h3 className="mb-3 text-sm font-semibold text-soft">Kuvryn Guard</h3>
           <Releases releases={log.data.releases} />
         </section>
       )}

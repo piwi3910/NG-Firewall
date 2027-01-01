@@ -62,10 +62,11 @@ Sentinel gets CEF through a Linux machine with the Azure Monitor Agent.
 fw# set telemetry log-server sentinel host 192.168.1.30 port 514 protocol tcp format cef
 ```
 
-The entries are in the table `CommonSecurityLog`:
+The entries are in the table `CommonSecurityLog`. Up to version 0.2.12 the product in them was `NG Firewall`, so
+searches that somebody saved need the new name:
 
 ```
-CommonSecurityLog | where DeviceProduct == "NG Firewall" and DeviceAction == "deny"
+CommonSecurityLog | where DeviceProduct == "Kuvryn Guard" and DeviceAction == "deny"
 ```
 
 The policy is in `DeviceCustomString1`, the zones are in `DeviceCustomString2` and `DeviceCustomString3`, and

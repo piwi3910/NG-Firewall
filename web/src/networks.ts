@@ -71,7 +71,7 @@ export function useDevice(address?: string, iface?: string) {
 }
 
 const kinds: Partial<Record<Use["kind"], string>> = {
-  allocation: "address plan", gateway: "the firewall", interface: "this firewall", reservation: "DHCP reservation", container: "container", "virtual-machine": "virtual machine", vpn: "VPN", device: "device", lease: "DHCP lease", seen: "seen on the network",
+  allocation: "IPAM", gateway: "the firewall", interface: "this firewall", reservation: "DHCP reservation", container: "container", "virtual-machine": "virtual machine", vpn: "VPN", device: "device", lease: "DHCP lease", seen: "seen on the network",
 };
 
 /** Words for a network in a menu. */
@@ -110,11 +110,11 @@ export function offers(wants: Wants, networks: Net[], unused: string | undefined
   const planned = (n: Net): Option[] =>
     (config.allocations ?? [])
       .filter((a) => inNetwork(n.range, parseIp(a.address)) && (names.has(a.name) || !wants.free)) // a planned one is taken, except under its name
-      .map((a) => ({ value: names.has(a.name) ? a.name : a.address, label: `${a.address}  ${a.name}`, group: "Address plan" }));
+      .map((a) => ({ value: names.has(a.name) ? a.name : a.address, label: `${a.address}  ${a.name}`, group: "IPAM" }));
   if (way === "address") {
     for (const n of usable) {
       if (wants.end) {
-        if (n.dhcp) out.push({ value: n.dhcp[wants.end], label: `${n.dhcp[wants.end]}  ${n.dhcp.planned ?? "proposed"}`, group: n.dhcp.planned ? "Address plan" : "Free" });
+        if (n.dhcp) out.push({ value: n.dhcp[wants.end], label: `${n.dhcp[wants.end]}  ${n.dhcp.planned ?? "proposed"}`, group: n.dhcp.planned ? "IPAM" : "Free" });
         continue;
       }
       if (wants.free && n.free) out.push({ value: n.free, label: n.learned ? `${n.free}  free now${usable.length > 1 ? ` in ${networkName(n)}` : ""}, but the router there can give it away` : `${n.free}  lowest free address${usable.length > 1 ? ` in ${networkName(n)}` : ""}`, group: "Free" });
@@ -127,7 +127,7 @@ export function offers(wants: Wants, networks: Net[], unused: string | undefined
   } else if (way === "own") {
     for (const n of usable) if (n.address && !n.learned) out.push({ value: n.address, label: `${n.address}  ${n.interface}`, group: "This firewall" });
   } else {
-    for (const n of usable) if (way === "pool" && n.subnet && !n.interface) out.push({ value: n.prefix, label: `${n.prefix}  ${n.subnet}`, group: "Address plan" });
+    for (const n of usable) if (way === "pool" && n.subnet && !n.interface) out.push({ value: n.prefix, label: `${n.prefix}  ${n.subnet}`, group: "IPAM" });
     if (unused && wants.only !== "ipv6") {
       const net = parseNetwork(unused);
       out.push({ value: way === "pool" && net ? `${net.fixed}0/${net.bits}` : unused, label: `${way === "pool" && net ? `${net.fixed}0/${net.bits}` : unused}  nothing uses this network`, group: "Free" });
@@ -136,7 +136,7 @@ export function offers(wants: Wants, networks: Net[], unused: string | undefined
   // Of the names, those that cannot be one address in these networks would only be in the way.
   const fits = (o: Option) => {
     if (way !== "address") return true;
-    if (o.group === "Address plan") return false; // those that fit are there already
+    if (o.group === "IPAM") return false; // those that fit are there already
     // Of the ready-made ones, only servers on the internet can stand for an address.
     if (o.group === readyMade && (wants.free || wants.from || !singles(config, addressNamed(config, o.value)))) return false;
     const values = config.addresses.find((a) => a.name === o.value)?.values;

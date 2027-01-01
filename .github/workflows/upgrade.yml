@@ -33,19 +33,19 @@ jobs:
         if: steps.disk.outputs.cache-hit != 'true'
         run: |
           # Later builds have the ISO as an artifact of its own.
-          gh run download "$FROM" -D old -n ng-firewall-amd64
+          gh run download "$FROM" -D old -n kuvryn-guard-amd64 || gh run download "$FROM" -D old -n ng-firewall-amd64
           if ! ls old/*.iso; then
             gh api "repos/$GITHUB_REPOSITORY/actions/runs/$FROM/artifacts" --jq '.artifacts[]|select(.name|endswith("amd64.iso"))|.id' |
-              xargs -I{} gh api "repos/$GITHUB_REPOSITORY/actions/artifacts/{}/zip" >old/ng-firewall.iso
+              xargs -I{} gh api "repos/$GITHUB_REPOSITORY/actions/artifacts/{}/zip" >old/kuvryn-guard.iso
           fi
       - uses: actions/download-artifact@v8
         if: env.TO == '' && env.RELEASE == ''
-        with: { name: ng-firewall-amd64, path: new }
+        with: { name: kuvryn-guard-amd64, path: new }
       - uses: actions/download-artifact@v8
         if: env.TO == '' && env.RELEASE == ''
         with: { name: test-patches, path: patches }
       - if: env.TO != ''
-        run: gh run download "$TO" -D new -n ng-firewall-amd64
+        run: gh run download "$TO" -D new -n kuvryn-guard-amd64 || gh run download "$TO" -D new -n ng-firewall-amd64
       - if: env.RELEASE != ''
         run: gh release download "$RELEASE" --repo "$GITHUB_REPOSITORY" --pattern ng-firewall-amd64.update --dir new
       - uses: actions/download-artifact@v8
@@ -60,7 +60,7 @@ jobs:
           trust=(); if [ -f new/update.pub ]; then trust=(--trust new/update.pub); fi
           if [ -d patches ]; then trust+=(--patches patches); fi
           if [ -d modules ]; then trust+=(--modules modules); fi
-          sudo python3 -u test/iso/run.py old/*.iso --installed installed --upgrade new/ng-firewall-*.update "${trust[@]}" --install-minutes 12 --quiet-minutes 3
+          sudo python3 -u test/iso/run.py old/*.iso --installed installed --upgrade new/*-amd64.update "${trust[@]}" --install-minutes 12 --quiet-minutes 3
           sudo chown -R "$USER" installed
       - name: Console of the virtual machine
         if: failure()

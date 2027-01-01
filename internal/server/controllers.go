@@ -345,7 +345,8 @@ func (s *Server) SetWifiNetwork(ctx context.Context, r api.SetWifiNetworkRequest
 
 // placed adds where devices are connected, and devices that only a controller
 // knows, because they never use the firewall.
-func placed(list []api.DeviceStatus, places map[string]controllers.Place, own []string) []api.DeviceStatus {
+// at tells on which interface an address is, and in which zone.
+func placed(list []api.DeviceStatus, places map[string]controllers.Place, own []string, at func(address string) (iface, zone string)) []api.DeviceStatus {
 	text := func(s string) *string {
 		if s == "" {
 			return nil
@@ -378,6 +379,8 @@ func placed(list []api.DeviceStatus, places map[string]controllers.Place, own []
 		x := api.DeviceStatus{Mac: &m, Addresses: []string{}, Name: text(p.Name), Connected: model.Ptr(true), Link: link(p)}
 		if p.Address != "" {
 			x.Addresses = append(x.Addresses, p.Address)
+			iface, zone := at(p.Address)
+			x.Interface, x.Zone = text(iface), text(zone)
 		}
 		list = append(list, x)
 	}

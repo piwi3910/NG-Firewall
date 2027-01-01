@@ -5,7 +5,8 @@
 === "Web interface"
 
     1. **Network › Interfaces**: **Add interface** with the type **Mobile (4G or 5G)**, and put it in the zone of the internet.
-    2. **System › Battery backup**: choose where the UPS is connected, then **Save to draft**.
+    2. **System › UPS**: choose where the UPS is connected, then **Save to draft**. For a UPS with
+       its own network card, see [A UPS on the network](#a-ups-on-the-network).
     3. **Network › Interfaces**: edit a port and turn on **Show what is connected here (LLDP)**.
 
     ![A mobile connection](images/gui/mobile-power/interfaces+wwan0.png)
@@ -32,13 +33,48 @@
   it carries IPv4 only. As a
   default line of SD-WAN it is always connected, and SD-WAN decides when it is used. USB
   sticks that behave like a small router are ordinary ports with DHCP.
-- **UPS**: on a USB cable, or shared by another machine with NUT, such as a NAS.
+- **UPS**: on a USB cable, [on the network](#a-ups-on-the-network), or shared by another machine with NUT, such as a NAS.
   The firewall shuts down when the battery has 20 percent or 5 minutes left, and
   a UPS on a cable then switches its outlets off, and on again with the power. A
   monitor of the type `ups` runs actions during a power cut.
 - **Speed limits** for single devices are part of the policies, see
   [Limit each device](bandwidth.md#limit-each-device).
-- **LLDP** shows which switch and port each interface is connected to. Leave it
+- **LLDP** shows which switch and port each interface is connected to, also on the
+  [network map](devices.md#complete-the-map). Leave it
   off towards the internet, because it also tells the name of this firewall.
 
 `show mobile`, `show ups` and `show lldp` tell the state.
+
+## A UPS on the network
+
+A UPS with its own network card, such as one of APC, Eaton or CyberPower, needs no
+cable to the firewall. The firewall asks it over SNMP and finds out the brand by itself.
+
+First turn on SNMP on the web page of the UPS. Use version 3 if the card has it, with
+a user that may only read. Then enter the same here:
+
+=== "Web interface"
+
+    1. **System › UPS**: choose **On the network, with SNMP**.
+    2. Enter the address of the UPS, the SNMP user and its password. **Authentication** and
+       **Encryption** must be the same as on the UPS.
+    3. **Save to draft**, then commit. After up to a minute, **State** shows the model and the battery.
+
+    ![The settings of a UPS with a network card](images/gui/mobile-power/ups~settings--network.png)
+
+=== "Command line"
+
+    ```
+    fw# set ups connection snmp server 192.168.1.6
+    fw# set ups username firewall password "a-long-password" encryption-password "another-password"
+    ```
+
+    An older card that only has version 1 takes `snmp-version v1 community public` instead of the
+    user and the passwords.
+
+- Give the UPS a fixed address. Put the switch between the UPS and the firewall on the UPS too: when the
+  UPS goes silent for a minute during a power cut, the firewall shuts down to be safe.
+- Versions 1 and 2c send the community and all values unencrypted. Use them only in a network you trust.
+- The firewall only reads. It does not switch the outlets of such a UPS off, because other machines may hang on it.
+  If the power returns before the battery is empty, the firewall stays off until somebody turns it on.
+- `show ups` tells why when the UPS does not answer.

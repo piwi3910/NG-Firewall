@@ -5,8 +5,9 @@ import { type Config, client, drop, samePath, take, useDraft, useEdit, useRights
 import { choices, Editor, type Field, Input, type Item, same } from "../form";
 import { Lines } from "../lines";
 import { scope } from "../scope";
+import { offRow, setOff, Turn } from "../turn";
 import { Button, Cell, IconButton, Notice, PageHead, Panel, Table, Tag, when } from "../ui";
-import { descriptionField, disabledField, nameField, names } from "./collections";
+import { descriptionField, disabledField, nameField, names, offField } from "./collections";
 import { fixedObjects } from "../objects";
 
 type Telemetry = NonNullable<Config["telemetry"]>;
@@ -117,6 +118,7 @@ const snmp: Field[] = [
       { key: "name", label: "Name" },
       { key: "password", label: "Password", type: "password" },
       { key: "encryptionPassword", label: "Encryption password", type: "password" },
+      offField,
     ],
   },
   { key: "community", label: "Community of version 2c", type: "password", show: on, help: "Travels unencrypted. Use version 3 users where you can" },
@@ -221,10 +223,12 @@ export function TelemetryPage() {
               const s = status(lists[list].type, String(item.name));
               const key = String(item.name);
               return (
-                <tr key={`${list}-${key}-${at}`} className={item.disabled ? "opacity-55" : ""}>
+                <tr key={`${list}-${key}-${at}`} className={offRow(item.disabled)}>
                   <Cell>
-                    <span className="font-medium">{key}</span>
-                    {item.description ? <p className="text-xs text-soft">{String(item.description)}</p> : null}
+                    <Turn name={key} off={!!item.disabled} path={["telemetry", list, key]} disabled={!operate || edit.isPending} onTurn={(off) => void change(list, (l) => l.filter((x) => x.name === key).forEach((x) => setOff(x, off))).catch(() => {})}>
+                      <span className="font-medium">{key}</span>
+                      {item.description ? <p className="text-xs text-soft">{String(item.description)}</p> : null}
+                    </Turn>
                     {problems
                       .filter((p) => samePath(p.path, ["telemetry", list, key]))
                       .map((p) => (

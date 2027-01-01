@@ -57,7 +57,7 @@ func wifiCards(r *Rendered, c model.Config, _ objects.Contents) {
 			band, channel, width := model.WifiChannel(w)
 			p.Band, p.Channel, p.Width = string(band), channel, width
 			for _, o := range c.Interfaces {
-				if o.Name == i.Name || model.WifiCard(o) != i.Name {
+				if o.Name == i.Name || model.WifiCard(o) != i.Name || model.InterfaceOff(c, o.Name) {
 					continue
 				}
 				if model.WifiAccessPoint(o) {

@@ -9,8 +9,9 @@ import { Editor, type Field, type Item } from "../form";
 import { Making, making } from "../making";
 import type { components, paths } from "../schema";
 import { scope } from "../scope";
+import { offRow, setOff, Turn } from "../turn";
 import { Button, Cell, IconButton, Notice, PageHead, Panel, Table, Tag } from "../ui";
-import { descriptionField, nameField, names } from "./collections";
+import { descriptionField, disabledField, nameField, names } from "./collections";
 import { mono } from "./live";
 import { ofInterface } from "../networks";
 import { fixedObjects, zoneOf } from "../objects";
@@ -57,6 +58,7 @@ const lists: List[] = [
       { key: "targets", label: "Measure with", type: "list", options: fixedObjects, placeholder: "9.9.9.9", help: "Addresses on the internet that answer ping. The line works while one of them answers. Two from different owners are best" },
       { key: "number", label: "Number for tunnels", type: "number", placeholder: "1", help: "From 1 to 4, the same as in the entry of this site below. Traffic between sites prefers the lowest. Not needed without other sites" },
       { key: "weight", label: "Share of the connections", type: "number", placeholder: "1", help: "Where connections are divided over lines, a line with 3 gets three times as many as one with 1" },
+      disabledField,
     ],
   },
   {
@@ -108,6 +110,7 @@ const lists: List[] = [
         ],
         help: "Leave the address empty for a line that cannot be reached from the internet, such as 4G. Of two sites that connect, one needs an address",
       },
+      disabledField,
     ],
   },
 ];
@@ -290,10 +293,16 @@ export function Sdwan() {
               {itemsOf(list).map((item) => {
                 const key = String(item.name);
                 return (
-                  <tr key={key}>
+                  <tr key={key} className={offRow(item.disabled)}>
                     {list.columns.map((c, i) => (
                       <Cell key={c.head}>
-                        {c.cell(item, config)}
+                        {i === 0 && list.fields.some((f) => f.key === "disabled") ? (
+                          <Turn name={key} off={!!item.disabled} path={["sdwan", list.key, key]} disabled={edit.isPending} onTurn={(off) => void changeList(list, (l) => (l.filter((x) => x.name === key).forEach((x) => setOff(x, off)), l)).catch(() => {})}>
+                            {c.cell(item, config)}
+                          </Turn>
+                        ) : (
+                          c.cell(item, config)
+                        )}
                         {i === 0 && wrong([list.key, key])}
                       </Cell>
                     ))}

@@ -44,7 +44,7 @@ const fields: Field[] = [
   { key: "clientId", label: "App key", show: is("dropbox"), help: "From an app with access to its own folder, which you make once in the Dropbox App Console. The documentation shows the steps" },
   { key: "folder", label: "Folder", placeholder: "backups/firewall", show: is("sftp", "ftps", "ftp", "s3"), help: "Empty means the first one the user sees. SFTP and FTP need one that exists" },
   { key: "folder", label: "Folder in it", placeholder: "firewall", show: is("smb", "nfs"), help: "One that exists. Empty means the shared folder itself" },
-  { key: "folder", label: "Folder", placeholder: "NG Firewall", show: is("google-drive"), help: "The firewall makes it" },
+  { key: "folder", label: "Folder", placeholder: "Kuvryn Guard", show: is("google-drive"), help: "The firewall makes it" },
   { key: "folder", label: "Folder", show: is("onedrive", "dropbox"), help: "In the folder of the app. Empty means directly in there" },
   { key: "username", label: "User name", show: is("sftp", "ftps", "ftp", "webdav") },
   { key: "username", label: "User name", placeholder: "firewall", show: is("smb"), help: "In a Windows domain: DOMAIN\\user" },

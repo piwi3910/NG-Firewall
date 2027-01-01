@@ -3,9 +3,9 @@ kind: CustomResourceDefinition
 metadata:
   annotations:
     controller-gen.kubebuilder.io/version: v0.23.0
-  name: firewallobjects.ng-firewall.io
+  name: firewallobjects.guard.kuvryn.io
 spec:
-  group: ng-firewall.io
+  group: guard.kuvryn.io
   names:
     kind: FirewallObject
     listKind: FirewallObjectList

@@ -121,7 +121,7 @@ func newCaller(c api.Controller) (*caller, error) {
 	}
 	jar, _ := cookiejar.New(nil)
 	return &caller{
-		base: "https://" + net.JoinHostPort(host, port), header: http.Header{"User-Agent": {"NG-Firewall/1.0"}},
+		base: "https://" + net.JoinHostPort(host, port), header: http.Header{"User-Agent": {"Kuvryn-Guard/1.0"}},
 		client: &http.Client{
 			Timeout: callTime, Jar: jar,
 			// Another address must not get the password.

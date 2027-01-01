@@ -1,5 +1,5 @@
 [Unit]
-Description=IPsec tunnels of NG Firewall
+Description=IPsec tunnels of Kuvryn Guard
 After=systemd-networkd.service network.target
 Conflicts=strongswan.service
 

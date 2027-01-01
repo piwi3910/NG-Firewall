@@ -87,7 +87,7 @@ func authority(dir string) (*pair, error) {
 		return p, err
 	}
 	return issue(path, &x509.Certificate{
-		Subject:               pkix.Name{CommonName: "NG Firewall VPN"},
+		Subject:               pkix.Name{CommonName: "Kuvryn Guard VPN"},
 		NotAfter:              time.Now().AddDate(10, 0, 0),
 		KeyUsage:              x509.KeyUsageCertSign | x509.KeyUsageCRLSign,
 		IsCA:                  true,

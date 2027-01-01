@@ -587,7 +587,7 @@ func (h *proxyConf) backend(s api.PublishedService) {
 	if p := model.Str(s.HealthPath); web && p != "" {
 		host := cmp.Or(checkName, "localhost")
 		h.line("    option httpchk")
-		h.line("    http-check send meth GET uri %s ver HTTP/1.1 hdr Host %s hdr User-Agent ng-firewall", p, host)
+		h.line("    http-check send meth GET uri %s ver HTTP/1.1 hdr Host %s hdr User-Agent kuvryn-guard", p, host)
 		h.line("    http-check expect status 200-399")
 	}
 	tls := ""

@@ -13,7 +13,7 @@ import { openAt } from "../policy";
 import type { components } from "../schema";
 import { live as onFirewall } from "../scope";
 import { Choice, CopyButton, Notice, PageHead, Panel, Tag } from "../ui";
-import { descriptionField, nameField, names } from "./collections";
+import { descriptionField, disabledField, nameField, names } from "./collections";
 import { mono } from "./live";
 import { Section } from "./system";
 
@@ -40,7 +40,7 @@ export const toolServers = making((c) => (c.aiGateway?.toolServers ?? []).map((x
 
 export const described = (i: Item) => (
   <>
-    <span className="font-medium break-words">{String(i.name)}</span> {i.disabled ? <Tag>off</Tag> : null}
+    <span className="font-medium break-words">{String(i.name)}</span>
     {i.description ? <p className="text-xs text-soft">{String(i.description)}</p> : null}
   </>
 );
@@ -259,6 +259,7 @@ export const AiProviders = () => (
       { key: "type", label: "Service", type: "choice", options: () => Object.entries(services).map(([value, label]) => ({ value, label })), help: "Another one must understand the OpenAI format, as Ollama and vLLM do" },
       { key: "address", label: "Address", placeholder: "http://192.168.1.20:11434/v1", show: (i) => i.type === "other" },
       { key: "key", label: "API key", help: "You make it on the website of the service. It is not shown again after saving. A server of your own often needs none" },
+      disabledField,
     ]}
   />
 );
@@ -368,6 +369,7 @@ export function AiModels() {
         { key: "name", label: "Name", placeholder: "claude-sonnet-5-6", help: "What programs ask for. This can be the real name of a model, or your own, such as fast" },
         descriptionField,
         ...answer,
+        disabledField,
       ]}
     />
   );

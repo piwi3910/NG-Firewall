@@ -62,7 +62,7 @@ func (m *Manager) debian() Debian {
 
 // parts lists everything that has updates of its own. The lock is held.
 func (m *Manager) parts(s State, d Debian) []api.UpdatePart {
-	firewall := api.UpdatePart{Kind: api.UpdatePartKindFirewall, Name: "firewall", Title: "NG Firewall", Version: s.version(m.system), Error: optional(m.checkError)}
+	firewall := api.UpdatePart{Kind: api.UpdatePartKindFirewall, Name: "firewall", Title: "Kuvryn Guard", Version: s.version(m.system), Error: optional(m.checkError)}
 	if !m.checked.IsZero() {
 		firewall.Checked = &m.checked
 	}
@@ -166,14 +166,14 @@ func (m *Manager) tellNew(s State, d Debian, told map[string]string) (changed bo
 		return x != nil && s.lacks(x.Manifest) && (s.Live == nil || s.Live.To != x.Version)
 	}
 	if x := m.online; fresh(x) {
-		text := "Version " + x.Version + " of NG Firewall is available"
+		text := "Version " + x.Version + " of Kuvryn Guard is available"
 		if x.secures {
 			text += ", with security fixes"
 		}
 		say("firewall", x.Version, x.Version, text)
 	}
 	if x := m.held; fresh(x) {
-		publish("update-held", "held", x.Version, x.Version, "Version "+x.Version+" of NG Firewall has security fixes, but the channel "+string(m.channel)+" leaves it out")
+		publish("update-held", "held", x.Version, x.Version, "Version "+x.Version+" of Kuvryn Guard has security fixes, but the channel "+string(m.channel)+" leaves it out")
 	}
 	for name := range m.modules {
 		if x := m.newModule(name); x != nil {

@@ -1,4 +1,4 @@
-// Package apispec holds the OpenAPI file that defines NG Firewall's API,
+// Package apispec holds the OpenAPI file that defines Kuvryn Guard's API,
 // configuration model and command line.
 package apispec
 

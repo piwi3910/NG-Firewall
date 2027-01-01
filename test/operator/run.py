@@ -90,7 +90,7 @@ def test(f):
 
 
 def fwo(name, sources, **spec):
-    kubectl("apply -f -", json.dumps({"apiVersion": "ng-firewall.io/v1alpha1", "kind": "FirewallObject", "metadata": {"name": name}, "spec": {"sources": sources, **spec}}))
+    kubectl("apply -f -", json.dumps({"apiVersion": "guard.kuvryn.io/v1alpha1", "kind": "FirewallObject", "metadata": {"name": name}, "spec": {"sources": sources, **spec}}))
 
 
 cleanup()

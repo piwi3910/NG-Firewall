@@ -1,6 +1,7 @@
 package controllers
 
 import (
+	"cmp"
 	"context"
 	"errors"
 	"fmt"
@@ -136,6 +137,76 @@ type merakiWifi struct {
 
 func (w merakiWifi) used() bool { return w.Enabled || !strings.HasPrefix(w.Name, "Unconfigured SSID") }
 
+// neighbours reads the links that Meraki knows from LLDP and CDP.
+func (m *meraki) neighbours(ctx context.Context) ([]Neighbour, error) {
+	type seen struct {
+		Port    string `json:"portId"`
+		Name    string `json:"systemName"`
+		Cap     any    `json:"systemCapabilities"`
+		Chassis string `json:"chassisId"`
+	}
+	type both struct {
+		LLDP *seen `json:"lldp"`
+		CDP  *seen `json:"cdp"`
+	}
+	var in struct {
+		Nodes []struct {
+			ID         string `json:"derivedId"`
+			MAC        string `json:"mac"`
+			Type       string `json:"type"`
+			Discovered both   `json:"discovered"`
+		} `json:"nodes"`
+		Links []struct {
+			Ends []struct {
+				Node struct {
+					ID string `json:"derivedId"`
+				} `json:"node"`
+				Discovered both `json:"discovered"`
+			} `json:"ends"`
+		} `json:"links"`
+	}
+	if err := m.do(ctx, http.MethodGet, m.at("/topology/linkLayer"), nil, &in); err != nil {
+		return nil, err
+	}
+	at := map[string]int{}
+	for i, n := range in.Nodes {
+		at[n.ID] = i
+	}
+	port := func(b both) string {
+		if b.LLDP != nil && b.LLDP.Port != "" {
+			return b.LLDP.Port
+		} else if b.CDP != nil {
+			return strings.TrimPrefix(b.CDP.Port, "Port ")
+		}
+		return ""
+	}
+	var out []Neighbour
+	for _, l := range in.Links {
+		if len(l.Ends) != 2 {
+			continue
+		}
+		a, b := l.Ends[0], l.Ends[1]
+		i, ok := at[a.Node.ID]
+		j, ok2 := at[b.Node.ID]
+		if !ok || !ok2 {
+			continue
+		}
+		if in.Nodes[i].Type != "device" {
+			a, b, i, j = b, a, j, i
+		}
+		far := in.Nodes[j]
+		x := Neighbour{Equipment: mac(in.Nodes[i].MAC), Port: port(a.Discovered), MAC: mac(far.MAC), FarPort: port(b.Discovered)}
+		if d := far.Discovered.LLDP; d != nil {
+			x.Name, x.Kind = d.Name, kindOf(fmt.Sprint(d.Cap))
+			x.MAC = cmp.Or(x.MAC, mac(d.Chassis))
+		}
+		if in.Nodes[i].Type == "device" && x.Equipment != "" {
+			out = append(out, x)
+		}
+	}
+	return out, nil
+}
+
 func (m *meraki) wifi(ctx context.Context) ([]merakiWifi, error) {
 	var out []merakiWifi
 	err := m.do(ctx, http.MethodGet, m.at("/wireless/ssids"), nil, &out)
@@ -219,6 +290,8 @@ func (m *meraki) Facts(ctx context.Context) (Facts, error) {
 			f.Clients = append(f.Clients, x)
 		}
 	}
+	// Some networks have no such map. The rest still counts.
+	f.Neighbours, _ = m.neighbours(ctx)
 	f.Carried = lists
 	f.addVLANs(used...)
 	return f, nil

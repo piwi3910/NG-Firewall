@@ -8,7 +8,7 @@ everything a policy can look at can have one: addresses, zones, devices, users, 
 priority marks and times. A bandwidth that no policy uses does nothing.
 
 Only the speed of an internet connection belongs to the line itself. It is on the page
-[Internet lines](home-network.md#calls-and-games-on-a-busy-line), and priorities need it.
+[Speedtest](home-network.md#calls-and-games-on-a-busy-line), and priorities need it.
 
 ## Limit a download program by its mark
 
@@ -17,7 +17,7 @@ download program on the NAS marks with `cs1`, and lets everything else go first:
 
 === "Web interface"
 
-    1. **Traffic and logs › Internet lines**, part **Short delays on a full line**: **Add connection** and enter both speeds.
+    1. **Traffic and logs › Speedtest**, part **Short delays on a full line**: **Add connection** and enter both speeds.
     2. **Policies and objects › Traffic shaping**: **Add bandwidth**.
     3. **Policies and objects › Policies**: **Add policy** with the action **Log or adjust only**.
     4. Below **Add**, choose **Bandwidth and priority** and **Only with a priority mark**.

@@ -1,5 +1,5 @@
 [Unit]
-Description=Encrypted DNS of NG Firewall
+Description=Encrypted DNS of Kuvryn Guard
 After=systemd-networkd.service
 ConditionPathExists=/etc/ngfw/generated/unbound.conf
 StartLimitIntervalSec=0

@@ -36,12 +36,9 @@ func SSHServers(c Config) []api.SshServer {
 	return *c.SshServers
 }
 
-// SSHKeys lists the public keys of a user.
+// SSHKeys lists the public keys of a user that are not turned off.
 func SSHKeys(u api.User) []api.SshKey {
-	if u.SshKeys == nil {
-		return nil
-	}
-	return *u.SshKeys
+	return on(List(u.SshKeys), func(k api.SshKey) *bool { return k.Disabled })
 }
 
 // PublicKey reads a public key as it is in an authorized_keys file, and
@@ -69,7 +66,7 @@ func (v *checker) bastion() {
 	c := v.c
 	for _, u := range c.Users {
 		var seen []string
-		for _, k := range SSHKeys(u) {
+		for _, k := range List(u.SshKeys) {
 			if !userRE.MatchString(k.Name) || slices.Contains(seen, k.Name) {
 				v.add(at("users", u.Name, "sshKeys", k.Name), "Give each key its own name, of letters, digits, dots and dashes")
 			}
