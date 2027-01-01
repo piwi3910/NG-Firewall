@@ -4072,12 +4072,16 @@ export interface components {
             /** @description Connections that match, also beyond the limit */
             total: number;
             connections: components["schemas"]["Connection"][];
+            /** @description What the connections have most in common. Only when asked for with values */
+            top?: components["schemas"]["EventTop"][];
         };
         Connection: {
             protocol: string;
             /** @description State of a TCP connection, such as ESTABLISHED */
             state?: string;
             source: string;
+            /** @description Device inside that takes part */
+            deviceName?: string;
             sourcePort?: number;
             /** @description Address the sender asked for */
             destination: string;
@@ -10039,9 +10043,11 @@ export interface components {
     };
     parameters: {
         /**
-         * @description Only events that have all these words, in any place. `field:value` asks for one field, such as
-         *     `policy:guest`, `source:192.168.1.0/24`, `action:blocked`, `app:youtube*` or `policy:none`, and `-` in
-         *     front of a word leaves events out. Quotation marks keep words together. The fields are kind,
+         * @description Only events that fit these words, each in any place. `field:value` asks for one field, such as
+         *     `policy:guest`, `source:192.168.1.0/24`, `action:blocked`, `app:youtube*`, `port:>1023` or `policy:none`.
+         *     Several values with commas, such as `port:80,443`, mean any of them. Words next to each other must all
+         *     fit, `or` between them asks for one side, `not` or `-` in front leaves events out, and brackets group:
+         *     `(app:youtube or site:example.com) -device:tv`. Quotation marks keep words together. The fields are kind,
          *     action, policy, source, destination, address, port, protocol, app, in, out, interface, signature,
          *     severity, category, server, service, list, name, decryption, device, user, country, site, from and to.
          */
@@ -10508,8 +10514,12 @@ export interface operations {
                 limit?: number;
                 /** @description Only entries older than this */
                 before?: string;
+                /** @description Only entries from this time on */
+                since?: string;
                 /** @description Only entries of this user */
                 user?: string;
+                /** @description Only entries that fit these words, in the language of the search in the log. The fields are user, from, action, detail, token and result, which is done or refused */
+                search?: string;
             };
             header?: never;
             path?: never;
@@ -12205,6 +12215,16 @@ export interface operations {
                 protocol?: string;
                 /** @description Only connections with this tag */
                 tag?: string;
+                /**
+                 * @description Only connections that fit these words, in the language of the search in the log. The fields are source,
+                 *     destination, address, device, port, protocol, state, sent, received, traffic, tag and bandwidth. Amounts
+                 *     can be compared, such as `received:>10MB`.
+                 */
+                search?: string;
+                /** @description Field to sort by, with - in front for the largest first. The most traffic comes first unless you say otherwise */
+                sort?: string;
+                /** @description Count this many values of each field, for choosing a filter */
+                values?: number;
                 limit?: number;
             };
             header?: never;
@@ -12389,11 +12409,14 @@ export interface operations {
                 /** @description What to count by. Each gives a list, so ask for all you need at once */
                 by?: components["schemas"]["ReportField"][];
                 /**
-                 * @description Only what has all these words, such as `device:tablet category:video -app:netflix`. A word asks for one of
-                 *     the fields of `by`. `-` in front leaves out, `*` at the end finds what begins like this, and `none` is
-                 *     for what is not known.
+                 * @description Only what fits these words, such as `device:tablet category:video -app:netflix`. A word asks for one of
+                 *     the fields of `by`. `-` or `not` in front leaves out, `or` between words asks for one side, commas give
+                 *     several values of a field, brackets group, `*` at the end finds what begins like this, and `none` is for
+                 *     what is not known.
                  */
                 search?: string;
+                /** @description How to sort the first list: name, traffic, sent, received, count, blocked, devices, first or last, with - in front for the largest first. The most traffic comes first unless you say otherwise */
+                sort?: string;
                 /** @description Length of each list */
                 limit?: number;
             };
@@ -13186,9 +13209,11 @@ export interface operations {
                 /** @description Only events of this kind */
                 kind?: components["schemas"]["EventKind"];
                 /**
-                 * @description Only events that have all these words, in any place. `field:value` asks for one field, such as
-                 *     `policy:guest`, `source:192.168.1.0/24`, `action:blocked`, `app:youtube*` or `policy:none`, and `-` in
-                 *     front of a word leaves events out. Quotation marks keep words together. The fields are kind,
+                 * @description Only events that fit these words, each in any place. `field:value` asks for one field, such as
+                 *     `policy:guest`, `source:192.168.1.0/24`, `action:blocked`, `app:youtube*`, `port:>1023` or `policy:none`.
+                 *     Several values with commas, such as `port:80,443`, mean any of them. Words next to each other must all
+                 *     fit, `or` between them asks for one side, `not` or `-` in front leaves events out, and brackets group:
+                 *     `(app:youtube or site:example.com) -device:tv`. Quotation marks keep words together. The fields are kind,
                  *     action, policy, source, destination, address, port, protocol, app, in, out, interface, signature,
                  *     severity, category, server, service, list, name, decryption, device, user, country, site, from and to.
                  */
@@ -13201,6 +13226,8 @@ export interface operations {
                 before?: number;
                 /** @description Only events with a higher id. Send the highest id you have to follow the log */
                 after?: number;
+                /** @description Field to sort by, such as source, or -port for the largest first. What is not known comes last. The newest come first unless you say otherwise */
+                sort?: string;
                 /** @description At most this many */
                 limit?: number;
             };
@@ -13228,9 +13255,11 @@ export interface operations {
                 /** @description Only events of this kind */
                 kind?: components["schemas"]["EventKind"];
                 /**
-                 * @description Only events that have all these words, in any place. `field:value` asks for one field, such as
-                 *     `policy:guest`, `source:192.168.1.0/24`, `action:blocked`, `app:youtube*` or `policy:none`, and `-` in
-                 *     front of a word leaves events out. Quotation marks keep words together. The fields are kind,
+                 * @description Only events that fit these words, each in any place. `field:value` asks for one field, such as
+                 *     `policy:guest`, `source:192.168.1.0/24`, `action:blocked`, `app:youtube*`, `port:>1023` or `policy:none`.
+                 *     Several values with commas, such as `port:80,443`, mean any of them. Words next to each other must all
+                 *     fit, `or` between them asks for one side, `not` or `-` in front leaves events out, and brackets group:
+                 *     `(app:youtube or site:example.com) -device:tv`. Quotation marks keep words together. The fields are kind,
                  *     action, policy, source, destination, address, port, protocol, app, in, out, interface, signature,
                  *     severity, category, server, service, list, name, decryption, device, user, country, site, from and to.
                  */
@@ -13239,6 +13268,8 @@ export interface operations {
                 since?: components["parameters"]["EventsSince"];
                 /** @description Only events before this time */
                 until?: components["parameters"]["EventsUntil"];
+                /** @description How many values of each field to count */
+                values?: number;
             };
             header?: never;
             path?: never;

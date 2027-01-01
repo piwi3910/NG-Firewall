@@ -2,47 +2,73 @@ package traffic
 
 import (
 	"cmp"
-	"net/netip"
 	"slices"
 	"strconv"
-	"strings"
 	"time"
 
 	"github.com/piwi3910/NG-Firewall/internal/api"
 	"github.com/piwi3910/NG-Firewall/internal/model"
+	"github.com/piwi3910/NG-Firewall/internal/search"
 )
 
 // Query says which events to return.
 type Query struct {
-	Kind api.EventKind
-	// Search has words that an event must all have, in any place. A word such
-	// as policy:guest asks for one field, and - in front of a word leaves out
-	// what has it.
-	Search string
+	Kind   api.EventKind
+	Search string // in the language of the package search
 	// After and Before are numbers of events, which are not included.
 	After, Before int64
 	Since, Until  time.Time
 	Limit         int
+	// Sort is a field to sort by, with a minus in front for the largest first.
+	// Empty gives the newest first.
+	Sort string
 }
 
-// None is what a search calls a field without a value.
-const None = "none"
+// Sorts reports whether events can be sorted by s.
+func Sorts(s string) bool {
+	f, _ := search.Order(s)
+	return s == "" || fields[f] != nil
+}
+
+func isField(f string) bool { return fields[f] != nil }
+
+func matches(e api.Event) func(search.Term) bool {
+	return func(t search.Term) bool {
+		if t.Field == "" {
+			return has(e, t)
+		}
+		return slices.ContainsFunc(fields[t.Field](e), t.Is)
+	}
+}
 
 // fields are what a search can ask for. The first value is the one to show.
 var fields = map[string]func(e api.Event) []string{
+	"time":        func(e api.Event) []string { return []string{strconv.FormatInt(e.Time.Unix(), 10)} },
 	"kind":        func(e api.Event) []string { return []string{string(e.Kind)} },
 	"action":      actions,
 	"policy":      func(e api.Event) []string { return []string{model.Str(e.Policy)} },
 	"source":      func(e api.Event) []string { return []string{model.Str(e.Source)} },
 	"destination": func(e api.Event) []string { return []string{model.Str(e.Destination)} },
 	"address":     func(e api.Event) []string { return []string{model.Str(e.Source), model.Str(e.Destination)} },
-	"port":        func(e api.Event) []string { return []string{number(e.DestinationPort)} },
-	"protocol":    func(e api.Event) []string { return []string{model.Str(e.Protocol), model.Str(e.Application)} },
-	"app":         func(e api.Event) []string { return []string{model.Str(e.App)} },
-	"in":          func(e api.Event) []string { return []string{model.Str(e.In)} },
-	"out":         func(e api.Event) []string { return []string{model.Str(e.Out)} },
-	"interface":   func(e api.Event) []string { return []string{model.Str(e.In), model.Str(e.Out)} },
-	"signature":   func(e api.Event) []string { return []string{model.Str(e.SignatureId), model.Str(e.Signature)} },
+	"port": func(e api.Event) []string {
+		p := number(e.DestinationPort)
+		if p == "" {
+			return []string{""}
+		}
+		return []string{p, model.Str(e.Protocol) + " " + p} // reports write it like this
+	},
+	"direction": func(e api.Event) []string {
+		if e.Direction == nil {
+			return []string{""}
+		}
+		return []string{string(*e.Direction)}
+	},
+	"protocol":  func(e api.Event) []string { return []string{model.Str(e.Protocol), model.Str(e.Application)} },
+	"app":       func(e api.Event) []string { return []string{model.Str(e.App)} },
+	"in":        func(e api.Event) []string { return []string{model.Str(e.In)} },
+	"out":       func(e api.Event) []string { return []string{model.Str(e.Out)} },
+	"interface": func(e api.Event) []string { return []string{model.Str(e.In), model.Str(e.Out)} },
+	"signature": func(e api.Event) []string { return []string{model.Str(e.SignatureId), model.Str(e.Signature)} },
 	"severity": func(e api.Event) []string {
 		if e.Severity == nil {
 			return []string{""}
@@ -92,86 +118,9 @@ func actions(e api.Event) []string {
 	return []string{action(e)}
 }
 
-// term is one word of a search.
-type term struct {
-	not   bool
-	field func(api.Event) []string // nil looks everywhere
-	word  string                   // in small letters
-	net   netip.Prefix             // set when the word is an address or a network
-}
-
-// split separates words at spaces outside of quotation marks.
-func split(s string) []string {
-	var out []string
-	var w strings.Builder
-	quoted, some := false, false
-	for _, r := range s {
-		switch {
-		case r == '"':
-			quoted, some = !quoted, true
-		case r == ' ' && !quoted:
-			if some {
-				out = append(out, w.String())
-			}
-			w.Reset()
-			some = false
-		default:
-			w.WriteRune(r)
-			some = true
-		}
-	}
-	if some {
-		out = append(out, w.String())
-	}
-	return out
-}
-
-func parseSearch(s string) []term {
-	var out []term
-	for _, w := range split(strings.ToLower(s)) {
-		var t term
-		if rest, ok := strings.CutPrefix(w, "-"); ok && rest != "" {
-			t.not, w = true, rest
-		}
-		// An IPv6 address also has colons, but does not begin with one of the names.
-		if k, v, ok := strings.Cut(w, ":"); ok && fields[k] != nil && v != "" {
-			t.field, w = fields[k], v
-			if p, err := netip.ParsePrefix(v); err == nil {
-				t.net = p.Masked()
-			} else if a, err := netip.ParseAddr(v); err == nil {
-				t.net = netip.PrefixFrom(a, a.BitLen())
-			}
-		}
-		if t.word = w; w != "" {
-			out = append(out, t)
-		}
-	}
-	return out
-}
-
-func (t term) match(e api.Event) bool {
-	if t.field == nil {
-		return has(e, t.word) != t.not
-	}
-	return slices.ContainsFunc(t.field(e), func(v string) bool {
-		v = strings.ToLower(v)
-		if v == "" {
-			return t.word == None
-		}
-		if t.net.IsValid() {
-			a, err := netip.ParseAddr(v)
-			return err == nil && t.net.Contains(a)
-		}
-		if head, ok := strings.CutSuffix(t.word, "*"); ok {
-			return strings.HasPrefix(v, head)
-		}
-		return v == t.word
-	}) != t.not
-}
-
 // each calls f for the events that match, the newest first, until it returns false.
 func (l *Log) each(q Query, f func(api.Event) bool) {
-	terms := parseSearch(q.Search)
+	words := search.Parse(q.Search, isField)
 	l.mu.Lock()
 	// Events are never changed, and adding does not touch the part we see.
 	list := l.list[:len(l.list):len(l.list)]
@@ -181,7 +130,7 @@ func (l *Log) each(q Query, f func(api.Event) bool) {
 			return
 		}
 		if q.Before != 0 && e.Id >= q.Before || q.Kind != "" && e.Kind != q.Kind || !q.Until.IsZero() && !e.Time.Before(q.Until) || e.Time.Before(q.Since) ||
-			slices.ContainsFunc(terms, func(t term) bool { return !t.match(e) }) {
+			!words.Match(matches(e)) {
 			continue
 		}
 		if !f(e) {
@@ -190,11 +139,14 @@ func (l *Log) each(q Query, f func(api.Event) bool) {
 	}
 }
 
-// Find returns events, newest first.
+// Find returns events, the newest first unless the query says otherwise.
 func (l *Log) Find(q Query) []api.Event {
 	out := []api.Event{}
 	if q.Limit <= 0 {
 		return out
+	}
+	if q.Sort != "" && q.Sort != "-time" {
+		return l.sorted(q)
 	}
 	l.each(q, func(e api.Event) bool {
 		out = append(out, e)
@@ -203,17 +155,48 @@ func (l *Log) Find(q Query) []api.Event {
 	return out
 }
 
+// sorted looks at all that match, and not only the newest.
+func (l *Log) sorted(q Query) []api.Event {
+	type row struct {
+		e api.Event
+		v string
+	}
+	name, down := search.Order(q.Sort)
+	value := fields[name]
+	var all []row
+	l.each(q, func(e api.Event) bool {
+		v := value(e)
+		all = append(all, row{e, cmp.Or(v...)})
+		return true
+	})
+	if name == "time" {
+		slices.Reverse(all)
+	} else {
+		slices.SortStableFunc(all, func(a, b row) int { return search.Compare(a.v, b.v, down) })
+	}
+	out := make([]api.Event, 0, min(len(all), q.Limit))
+	for _, r := range all[:min(len(all), q.Limit)] {
+		out = append(out, r.e)
+	}
+	return out
+}
+
 const (
 	bars     = 60 // at most, in a summary
 	topCount = 8
 )
+
+// tops are the fields whose values a summary counts.
+var tops = []string{"action", "keyword", "device", "user", "site", "app", "source", "destination", "port", "protocol", "policy", "kind", "signature",
+	"severity", "category", "country", "from", "to", "in", "out", "server", "service", "list", "webfilter", "decryption", "event", "name"}
 
 // steps are widths of a bar that people can read.
 var steps = []time.Duration{time.Second, 5 * time.Second, 10 * time.Second, 30 * time.Second, time.Minute, 5 * time.Minute, 10 * time.Minute, 30 * time.Minute,
 	time.Hour, 3 * time.Hour, 6 * time.Hour, 12 * time.Hour, 24 * time.Hour, 7 * 24 * time.Hour, 30 * 24 * time.Hour}
 
 // Summary counts the events that match, over time and by what they have in common.
-func (l *Log) Summary(q Query, now time.Time) api.EventSummary {
+// It gives at most values of each, or a few when that is zero.
+func (l *Log) Summary(q Query, values int, now time.Time) api.EventSummary {
 	var found []api.Event
 	l.each(q, func(e api.Event) bool {
 		found = append(found, e)
@@ -240,7 +223,6 @@ func (l *Log) Summary(q Query, now time.Time) api.EventSummary {
 	}
 	from = from.Truncate(step)
 	out := api.EventSummary{Total: len(found), From: from.UTC(), StepSeconds: int(step.Seconds()), Bars: make([]api.EventBar, min(int(to.Sub(from)/step)+1, 10*bars))}
-	tops := []string{"action", "keyword", "device", "user", "site", "app", "source", "destination", "port", "policy", "kind", "signature"}
 	counts := make([]map[string]int, len(tops))
 	for i := range counts {
 		counts[i] = map[string]int{}
@@ -258,8 +240,8 @@ func (l *Log) Summary(q Query, now time.Time) api.EventSummary {
 		for i, k := range tops {
 			if v := fields[k](e)[0]; v != "" {
 				counts[i][v]++
-			} else if k == "policy" && e.Kind == api.EventKindPolicy {
-				counts[i][None]++
+			} else if k == "policy" && (e.Kind == api.EventKindPolicy || e.Kind == api.EventKindConnection) {
+				counts[i][search.None]++
 			}
 		}
 	}
@@ -271,8 +253,8 @@ func (l *Log) Summary(q Query, now time.Time) api.EventSummary {
 		slices.SortFunc(t.Values, func(a, b api.EventCount) int {
 			return cmp.Or(cmp.Compare(b.Count, a.Count), cmp.Compare(a.Value, b.Value))
 		})
-		if len(t.Values) > topCount {
-			t.Values = t.Values[:topCount]
+		if n := cmp.Or(values, topCount); len(t.Values) > n {
+			t.Values = t.Values[:n]
 		}
 		if k == "signature" {
 			for j := range t.Values {
@@ -289,7 +271,7 @@ func (l *Log) Summary(q Query, now time.Time) api.EventSummary {
 }
 
 // Matches returns the check whether an event fits a search.
-func Matches(search string) func(api.Event) bool {
-	terms := parseSearch(search)
-	return func(e api.Event) bool { return !slices.ContainsFunc(terms, func(t term) bool { return !t.match(e) }) }
+func Matches(text string) func(api.Event) bool {
+	words := search.Parse(text, isField)
+	return func(e api.Event) bool { return words.Match(matches(e)) }
 }

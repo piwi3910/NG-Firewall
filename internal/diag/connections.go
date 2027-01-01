@@ -19,6 +19,7 @@ import (
 	"github.com/piwi3910/NG-Firewall/internal/api"
 	"github.com/piwi3910/NG-Firewall/internal/ctmark"
 	"github.com/piwi3910/NG-Firewall/internal/decrypt"
+	"github.com/piwi3910/NG-Firewall/internal/search"
 )
 
 // flow is one line of the connection table of the kernel.
@@ -158,6 +159,78 @@ type Filter struct {
 	TagOf func(mark uint32) string
 	// BandwidthOf does the same for the bandwidth.
 	BandwidthOf func(mark uint32) string
+	// NameOf gives the name and the hardware address of a device.
+	NameOf func(address string) (name, mac string)
+	Search string // in the language of the package search
+	Sort   string // one of the fields, with a minus in front for the largest first
+	Values int    // how many values of each field to count, none when zero
+}
+
+// row is a connection with what a search can ask for. The first value of a
+// field is the one to sort by and to show.
+type row struct {
+	flow
+	tag, bandwidth, name, mac string
+}
+
+func some(a netip.Addr) string {
+	if !a.IsValid() {
+		return ""
+	}
+	return a.Unmap().String()
+}
+
+func port(n int) string {
+	if n == 0 {
+		return ""
+	}
+	return strconv.Itoa(n)
+}
+
+var fields = map[string]func(r row) []string{
+	"protocol": func(r row) []string {
+		if strings.HasPrefix(r.proto, "icmp") {
+			return []string{r.proto, "icmp"}
+		}
+		return []string{r.proto}
+	},
+	"state": func(r row) []string {
+		if r.fast {
+			return []string{"fast path", r.state}
+		}
+		return []string{r.state}
+	},
+	"source":      func(r row) []string { return []string{some(r.src), some(r.rdst)} },
+	"destination": func(r row) []string { return []string{some(r.dst), some(r.rsrc)} },
+	"address":     func(r row) []string { return []string{some(r.src), some(r.dst), some(r.rsrc), some(r.rdst)} },
+	"device":      func(r row) []string { return []string{r.name, r.mac} },
+	"port":        func(r row) []string { return []string{port(r.dport), r.proto + " " + port(r.dport)} },
+	"sent":        func(r row) []string { return []string{strconv.FormatInt(r.sent, 10)} },
+	"received":    func(r row) []string { return []string{strconv.FormatInt(r.received, 10)} },
+	"traffic":     func(r row) []string { return []string{strconv.FormatInt(r.sent+r.received, 10)} },
+	"tag":         func(r row) []string { return []string{r.tag} },
+	"bandwidth":   func(r row) []string { return []string{r.bandwidth} },
+}
+
+// counted are the fields that have the same values again and again.
+var counted = []string{"protocol", "state", "source", "destination", "device", "port", "tag", "bandwidth"}
+
+// Sorts reports whether connections can be sorted by s.
+func Sorts(s string) bool {
+	f, _ := search.Order(s)
+	return s == "" || fields[f] != nil
+}
+
+func (r row) is(t search.Term) bool {
+	if t.Field != "" {
+		return slices.ContainsFunc(fields[t.Field](r), t.Is)
+	}
+	for _, f := range fields {
+		if slices.ContainsFunc(f(r), t.In) {
+			return true
+		}
+	}
+	return false
 }
 
 func (q Filter) match(f flow) bool {
@@ -185,38 +258,87 @@ func Connections(ctx context.Context, q Filter) (api.ConnectionList, error) {
 }
 
 func list(fs []flow, q Filter) api.ConnectionList {
-	slices.SortStableFunc(fs, func(a, b flow) int { return int(min(max(b.sent+b.received-a.sent-a.received, -1), 1)) })
-	out := api.ConnectionList{Total: len(fs), Connections: []api.Connection{}}
-	for _, f := range fs[:min(len(fs), q.Limit)] {
-		c := api.Connection{Protocol: f.proto, Source: f.src.String(), Destination: f.dst.String(), SentBytes: f.sent, ReceivedBytes: f.received, FastPath: f.fast}
-		if f.state != "" {
-			c.State = &f.state
+	words := search.Parse(q.Search, func(f string) bool { return fields[f] != nil })
+	named := map[netip.Addr][2]string{}
+	name := func(a netip.Addr) (string, string) {
+		n, ok := named[a]
+		if !ok && q.NameOf != nil {
+			n[0], n[1] = q.NameOf(some(a))
+			named[a] = n
 		}
+		return n[0], n[1]
+	}
+	var rows []row
+	for _, f := range fs {
+		r := row{flow: f}
+		if q.TagOf != nil {
+			r.tag = q.TagOf(f.mark)
+		}
+		if q.BandwidthOf != nil {
+			r.bandwidth = q.BandwidthOf(f.mark)
+		}
+		// Who began, or the device that somebody outside reached.
+		if r.name, r.mac = name(f.src); r.name == "" && r.mac == "" {
+			r.name, r.mac = name(f.rsrc)
+		}
+		if words.Match(r.is) {
+			rows = append(rows, r)
+		}
+	}
+	by, down := search.Order(cmp.Or(q.Sort, "-traffic"))
+	slices.SortStableFunc(rows, func(a, b row) int {
+		return cmp.Or(search.Compare(fields[by](a)[0], fields[by](b)[0], down), cmp.Compare(b.sent+b.received, a.sent+a.received))
+	})
+	out := api.ConnectionList{Total: len(rows), Connections: []api.Connection{}}
+	if q.Values > 0 {
+		top := counts(rows, q.Values)
+		out.Top = &top
+	}
+	optional := func(s string) *string {
+		if s == "" {
+			return nil
+		}
+		return &s
+	}
+	for _, f := range rows[:min(len(rows), q.Limit)] {
+		c := api.Connection{Protocol: f.proto, Source: f.src.String(), Destination: f.dst.String(), SentBytes: f.sent, ReceivedBytes: f.received, FastPath: f.fast,
+			State: optional(f.state), Tag: optional(f.tag), Bandwidth: optional(f.bandwidth), DeviceName: optional(f.name)}
 		if f.dport != 0 {
 			c.SourcePort, c.DestinationPort = &f.sport, &f.dport
 		}
 		if f.rdst != f.src {
-			s := f.rdst.String()
-			c.TranslatedSource = &s
+			c.TranslatedSource = optional(f.rdst.String())
 		}
 		if f.rsrc != f.dst {
-			s := f.rsrc.String()
-			c.TranslatedDestination = &s
-		}
-		if q.TagOf != nil {
-			if t := q.TagOf(f.mark); t != "" {
-				c.Tag = &t
-			}
-		}
-		if q.BandwidthOf != nil {
-			if b := q.BandwidthOf(f.mark); b != "" {
-				c.Bandwidth = &b
-			}
+			c.TranslatedDestination = optional(f.rsrc.String())
 		}
 		if !f.fast {
 			c.ExpiresSeconds = &f.expires
 		}
 		out.Connections = append(out.Connections, c)
+	}
+	return out
+}
+
+// counts says what the connections have in common, the most frequent first.
+func counts(rows []row, most int) []api.EventTop {
+	out := []api.EventTop{}
+	for _, k := range counted {
+		n := map[string]int{}
+		for _, r := range rows {
+			if v := fields[k](r)[0]; v != "" {
+				n[v]++
+			}
+		}
+		t := api.EventTop{Field: k, Values: []api.EventCount{}}
+		for v, c := range n {
+			t.Values = append(t.Values, api.EventCount{Value: v, Count: c})
+		}
+		slices.SortFunc(t.Values, func(a, b api.EventCount) int {
+			return cmp.Or(cmp.Compare(b.Count, a.Count), cmp.Compare(a.Value, b.Value))
+		})
+		t.Values = t.Values[:min(len(t.Values), most)]
+		out = append(out, t)
 	}
 	return out
 }

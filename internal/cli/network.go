@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"io"
 	"os"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -145,16 +146,21 @@ func endpoint(a string, port *int) string {
 }
 
 func (c *CLI) showConnections(ctx context.Context, ws []string) error {
-	m, err := readSettings(ws, connectionSettings)
-	if err != nil {
-		return err
-	}
-	port, err := number(m, "port")
-	if err != nil {
-		return err
+	q := api.GetConnectionsParams{Limit: model.Ptr(100)}
+	if len(ws) > 0 && slices.ContainsFunc(connectionSettings, func(s setting) bool { return strings.HasPrefix(s.word, ws[0]) }) {
+		m, err := readSettings(ws, connectionSettings)
+		if err != nil {
+			return err
+		}
+		if q.Port, err = number(m, "port"); err != nil {
+			return err
+		}
+		q.Address, q.Protocol, q.Tag = optional(m, "address"), optional(m, "protocol"), optional(m, "tag")
+	} else {
+		q.Search, q.Sort = searchText(ws)
 	}
 	var l api.ConnectionList
-	r, err := c.Client.GetConnections(ctx, &api.GetConnectionsParams{Address: optional(m, "address"), Port: port, Protocol: optional(m, "protocol"), Tag: optional(m, "tag"), Limit: model.Ptr(100)})
+	r, err := c.Client.GetConnections(ctx, &q)
 	if err := read(r, err, &l); err != nil {
 		return err
 	}
@@ -173,7 +179,7 @@ func (c *CLI) showConnections(ctx context.Context, ws []string) error {
 		}
 	})
 	if l.Total > len(l.Connections) {
-		fmt.Fprintf(c.Out, "The largest %d of %d\n", len(l.Connections), l.Total)
+		fmt.Fprintf(c.Out, "The first %d of %d\n", len(l.Connections), l.Total)
 	}
 	return nil
 }

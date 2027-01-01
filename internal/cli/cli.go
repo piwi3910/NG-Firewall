@@ -694,7 +694,7 @@ func (c *CLI) show(ctx context.Context, ws []string) error {
 	case "vouchers":
 		return c.showVouchers(ctx)
 	case "audit":
-		return c.showAudit(ctx, arg(ws, 1))
+		return c.showAudit(ctx, ws[1:])
 	case "central":
 		return c.showCentral(ctx)
 	case "cluster":

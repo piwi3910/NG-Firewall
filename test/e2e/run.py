@@ -8,6 +8,7 @@ internet, an inside network and a guest VLAN around a namespace that runs
 ngfwd, then checks real traffic. Tests of the fast path and of PPPoE are
 skipped on kernels without them, unless --require-all is given.
 """
+import urllib.parse
 import argparse, base64, contextlib, hashlib, html, http.client, ipaddress, json, os, re, shlex, shutil, signal, socket, ssl, subprocess, sys, tempfile, threading, time, types
 import http.server
 
@@ -2883,6 +2884,14 @@ for l in sys.stdin: print(say(b"more"))
     e = seen()["example.com"]
     assert (e["from"], e["to"], e["direction"], e["action"], e["serverName"]) == ("inside", "outside", "out", "allow", "play.games.example.com"), e
 
+    # Filters with and, or, not and brackets, and the order.
+    def sites(search, sort="server"):
+        q = urllib.parse.urlencode({"kind": "connection", "search": search, "sort": sort, "limit": 500})
+        return [x["site"] for x in api("GET", f"/events?{q}")]
+    assert sites("(site:example.com or site:example.org) port:7443 not user:ann") == ["example.com", "example.org"], sites("site:example.com,example.org")
+    assert sites("site:example.com,example.org", "-server") == ["example.org", "example.com"]
+    assert sites("site:example.com,example.org not site:example.com") == ["example.org"]
+
     # Something else in the draft has to wait.
     edit(lambda c: c["devices"].append({"name": "waiting", "macs": ["02:00:00:00:00:99"]}))
     r = api("POST", "/policies/from-traffic", {"action": "block", "from": "inside", "to": "outside", "device": e["device"], "site": "example.com", "apply": True})
@@ -5098,6 +5107,12 @@ def t_tools():
         wait(drawn, "the traffic of an interface in the history", 30)
         l = api("GET", "/status/connections?port=5201&address=192.168.1.0/24")
         assert l["connections"] and l["connections"][0]["sentBytes"] > 1e6 and l["connections"][0]["translatedSource"] == "203.0.113.2", l
+        q = urllib.parse.urlencode({"search": "(port:5201 or port:1) source:192.168.1.0/24 sent:>1MB not protocol:udp", "sort": "-sent", "values": 10})
+        f = api("GET", f"/status/connections?{q}")
+        sent = [x["sentBytes"] for x in f["connections"]]
+        assert sent and sent == sorted(sent, reverse=True) and min(sent) > 1e6, f
+        assert [v["value"] for t in f["top"] if t["field"] == "port" for v in t["values"]] == ["5201"], f["top"]
+        assert api("GET", "/status/connections?search=not+port:5201+port:5201")["total"] == 0
         # On the fast path, packets are hidden on a VLAN but not in a recording.
         for iface in ("wan0", "lan0"):
             h = Unix("ngfw")

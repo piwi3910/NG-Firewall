@@ -410,6 +410,11 @@ func (s *Server) GetTrafficReport(_ context.Context, r api.GetTrafficReportReque
 		}
 		q.By = append(q.By, string(b))
 	}
+	label := s.labels(c)
+	q.Label = label
+	if q.Sort = model.Str(r.Params.Sort); !report.Sorts(q.Sort) {
+		return nil, fail(http.StatusBadRequest, "Reports cannot be sorted by %q", q.Sort)
+	}
 	x := s.Reports.store.Read(q, time.Now())
 	out := api.TrafficReport{Enabled: model.Reports(c), From: x.From, Until: x.Until, StepSeconds: int(x.Step.Seconds()), Total: reportCount(x.Total), Bars: []api.ReportCount{}, Lists: []api.ReportList{}}
 	if t, ok := s.Reports.store.Since(); ok {
@@ -418,7 +423,6 @@ func (s *Server) GetTrafficReport(_ context.Context, r api.GetTrafficReportReque
 	for _, b := range x.Bars {
 		out.Bars = append(out.Bars, reportCount(b))
 	}
-	label := s.labels(c)
 	for _, l := range x.Lists {
 		o := api.ReportList{By: api.ReportField(l.By), Total: l.Total, Rows: []api.ReportRow{}}
 		for _, w := range l.Rows {

@@ -29,7 +29,7 @@ const kinds = { country: "New country", volume: "Much sent", scan: "Scan" };
 const countryNames = new Intl.DisplayNames(["en"], { type: "region" });
 const country = (code: string) => (/^[A-Z]{2}$/.test(code) ? (countryNames.of(code) ?? code) : code);
 
-function Device({ name, device, address }: { name?: string; device: string; address: string }) {
+function Device({ name, device, address }: { name?: string; device: string; address: string; sort?: string }) {
   return (
     <Cell>
       {name && <p>{name}</p>}
@@ -53,16 +53,16 @@ function Live({ config }: { config: Config }) {
     <>
       {error && <Notice tone="bad">{error.message}</Notice>}
       <Panel title="Unusual in the last 30 days" className="mb-6">
-        <Table head={["Device", "Kind", "What happened", "Last", ""]} empty={known ? "Nothing unusual." : "Nothing unusual so far. The firewall is still learning your devices."}>
+        <Table sorts head={["Device", "Kind", "What happened", "Last", ""]} empty={known ? "Nothing unusual." : "Nothing unusual so far. The firewall is still learning your devices."}>
           {findings.map((f) => (
             <tr key={f.id}>
-              <Device {...f} />
+              <Device {...f} sort={f.name ?? f.address} />
               <Cell className="whitespace-nowrap">{kinds[f.check]}</Cell>
               <Cell>
                 <p className="max-w-xl">{f.text}</p>
                 {f.quarantined && <Tag tone="bad">in quarantine</Tag>}
               </Cell>
-              <Cell className="whitespace-nowrap">{when(f.last)}</Cell>
+              <Cell sort={f.last} className="whitespace-nowrap">{when(f.last)}</Cell>
               <Cell className="w-0 py-1">
                 {operate && (
                   <div className="flex justify-end gap-2">
@@ -85,13 +85,13 @@ function Live({ config }: { config: Config }) {
         <p className="border-b border-line px-5 py-3 text-sm text-soft">
           {known} of {devices.length} devices are known. The firewall learns the others until they were in use on {learnDays} days.
         </p>
-        <Table head={["Device", "State", "Most sent in an hour", "In a day", "Devices contacted in 10 minutes", "Countries", ""]} empty="No device was seen yet.">
+        <Table sorts head={["Device", "State", "Most sent in an hour", "In a day", "Devices contacted in 10 minutes", "Countries", ""]} empty="No device was seen yet.">
           {devices.map((d) => (
             <tr key={d.device}>
-              <Device {...d} />
+              <Device {...d} sort={d.name ?? d.address} />
               <Cell className="whitespace-nowrap">{d.known ? <Tag tone="good">known</Tag> : `${Math.min(d.days, learnDays)} of ${learnDays} days`}</Cell>
-              <Cell className="whitespace-nowrap">{bytes(d.hourBytes)}</Cell>
-              <Cell className="whitespace-nowrap">{bytes(d.dayBytes)}</Cell>
+              <Cell sort={d.hourBytes} className="whitespace-nowrap">{bytes(d.hourBytes)}</Cell>
+              <Cell sort={d.dayBytes} className="whitespace-nowrap">{bytes(d.dayBytes)}</Cell>
               <Cell>{d.contacts}</Cell>
               <Cell>
                 <p className="max-w-xs" title={d.countries.map(country).join(", ")}>
