@@ -6,7 +6,7 @@ import { Notice, PageHead } from "../ui";
 import { Section } from "./system";
 
 const settings: Field[] = [
-  { key: "addresses", label: "Addresses of the decoys", type: "list", placeholder: "192.168.1.250", help: "Free IPv4 addresses on your networks, outside the DHCP range. One on each network is enough" },
+  { key: "addresses", label: "Addresses of the decoys", net: { free: true, only: "ipv4" }, type: "list", placeholder: "192.168.1.250", help: "Free IPv4 addresses on your networks, outside the DHCP range. One on each network is enough" },
 ];
 
 export function Decoy() {

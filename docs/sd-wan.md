@@ -11,7 +11,7 @@ through it goes on.
 
     1. **Network › SD-WAN**: **Add line** for each internet connection, and **Add quality** for traffic with special needs.
     2. **Settings** on the same page: choose the **Lines for all other traffic**.
-    3. **Firewall › Policies**: **Add policy** with the part **Way out**, the lines in their order, and the quality.
+    3. **Policies and objects › Policies**: **Add policy** with the part **Way out**, the lines in their order, and the quality.
 
     ![Lines and quality](images/gui/sd-wan/sdwan.png)
 
@@ -47,7 +47,7 @@ To connect sites, give every firewall the same list of them. It holds no secrets
 
     1. **Network › SD-WAN**, **Settings**: enter the name of this firewall and the zone of the tunnels.
     2. **Add this firewall** makes its entry with its key. **Add site** adds the others.
-    3. **Firewall › Policies**: allow traffic to and from that zone.
+    3. **Policies and objects › Policies**: allow traffic to and from that zone.
 
     ![The hub in the list of sites](images/gui/sd-wan/sdwan+office.png)
 

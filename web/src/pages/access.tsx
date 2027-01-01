@@ -146,7 +146,7 @@ export const deviceFields: Field[] = [
   descriptionField,
   { key: "user", label: "Belongs to", type: "choice", none: "Nobody", options: users },
   { key: "macs", label: "Hardware addresses", type: "list", placeholder: "00:11:22:33:44:55", help: "Phones can use another address on each network. Take the one shown for this network" },
-  { key: "addresses", label: "IP addresses", type: "list", options: fixedObjects, help: "Only for a device behind another router" },
+  { key: "addresses", label: "IP addresses", net: {}, type: "list", options: fixedObjects, help: "Only for a device behind another router" },
   ...kindFields,
   ...joinFields,
 ];

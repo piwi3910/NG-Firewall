@@ -8,9 +8,9 @@ nobody looks. Quarantine is off until you turn it on:
 
 === "Web interface"
 
-    1. **Firewall › Quarantine**: choose **On**. This picks the zones that are not the way to the internet.
+    1. **Protection › Quarantine**: choose **On**. This picks the zones that are not the way to the internet.
     2. Under **Settings**, change the zones, and add address objects to **Never in quarantine** for servers you cannot miss.
-    3. **Firewall › Intrusion prevention** finds the attacks, so turn it on as well.
+    3. **Protection › Intrusion prevention** finds the attacks, so turn it on as well.
 
     ![The page Quarantine](images/gui/quarantine/quarantine.png)
 
@@ -47,7 +47,7 @@ own network as well, so it can't infect its neighbours:
 
 === "Web interface"
 
-    **Firewall › Quarantine**: under **Settings**, turn on **Also block at switches and access points**.
+    **Protection › Quarantine**: under **Settings**, turn on **Also block at switches and access points**.
 
 === "Command line"
 

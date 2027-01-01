@@ -63,6 +63,9 @@ func (s *Server) passOn(w http.ResponseWriter, r *http.Request) {
 		err = fail(http.StatusForbidden, "Set up your second factor first")
 	case c.Rights == 0:
 		err = fail(http.StatusForbidden, "Your role does not allow this")
+	case c.request.Header.Get("Upgrade") != "":
+		// A terminal for another firewall runs here, where the session is.
+		err = fail(http.StatusForbidden, "Open the terminal on this firewall, and name the other one there")
 	default:
 		to, err = s.Central.Transport(name)
 	}

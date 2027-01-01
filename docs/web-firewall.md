@@ -8,7 +8,7 @@ Log4Shell. It is a part of that policy, needs no module, and works for `https` a
 
 === "Web interface"
 
-    **Firewall › Policies**: edit the policy of the website and add the part **Web firewall**. Or choose **Detect only** for it in **Publishing › Web firewall**, which lists all of them.
+    **Policies and objects › Policies**: edit the policy of the website and add the part **Web firewall**. Or choose **Detect only** for it in **Protection › Web firewall**, which lists all of them.
 
     ![Each website has its own choice](images/gui/web-firewall/web-firewall~look-for-attacks.png)
 
@@ -26,7 +26,7 @@ for each normal request that shows up, then change to `block`:
 
 === "Web interface"
 
-    **Publishing › Web firewall** lists suspicious requests. **Allow** makes an exception from one. Then choose **Detect and block** for the website.
+    **Protection › Web firewall** lists suspicious requests. **Allow** makes an exception from one. Then choose **Detect and block** for the website.
 
     ![The page Web firewall](images/gui/web-firewall/web-firewall.png)
 

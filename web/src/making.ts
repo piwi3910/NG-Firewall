@@ -36,8 +36,8 @@ export type Kind = keyof typeof nouns;
 
 /** with holds what the new entry must have to fit, such as the type of an object. */
 export type Make = { kind: Kind; with?: Item };
-/** group is a heading in the menu. */
-export type Option = { value: string; label?: string; group?: string };
+/** group is a heading in the menu. find is what a search looks at, if not the value and the label. */
+export type Option = { value: string; label?: string; group?: string; find?: string };
 export type Options = ((config: Config, item: Item) => Option[]) & { makes?: Make[] };
 
 /** Lets a menu with these options also add what is not there yet. */

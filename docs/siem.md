@@ -16,7 +16,7 @@ Choose the format of the log server:
 
 === "Web interface"
 
-    1. **Firewall itself › Telemetry**: choose **Add log server**.
+    1. **Alerts and automation › Telemetry**: choose **Add log server**.
     2. Give the address of your product or of its collector, and choose the product under **Written for**.
     3. Under **What to send**, add **connection** if you also want an entry with the traffic of every connection. **Save to draft**, then commit.
 

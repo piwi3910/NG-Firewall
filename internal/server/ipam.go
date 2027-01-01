@@ -3,10 +3,13 @@ package server
 import (
 	"context"
 	"errors"
+	"net"
 	"net/http"
+	"net/netip"
 	"slices"
 
 	"github.com/piwi3910/NG-Firewall/internal/api"
+	"github.com/piwi3910/NG-Firewall/internal/engine"
 	"github.com/piwi3910/NG-Firewall/internal/ipam"
 	"github.com/piwi3910/NG-Firewall/internal/model"
 )
@@ -53,6 +56,40 @@ func (s *Server) GetAddressPlan(ctx context.Context, _ api.GetAddressPlanRequest
 	}
 	slices.Sort(out.Warnings[len(out.Warnings)-len(missing):])
 	return api.GetAddressPlan200JSONResponse(out), nil
+}
+
+// addressesOf returns the addresses that an interface has now.
+func addressesOf(name string) []netip.Prefix {
+	i, err := net.InterfaceByName(name)
+	if err != nil {
+		return nil
+	}
+	as, _ := i.Addrs()
+	var out []netip.Prefix
+	for _, a := range as {
+		if p, err := netip.ParsePrefix(a.String()); err == nil {
+			out = append(out, p)
+		}
+	}
+	return out
+}
+
+func (s *Server) GetNetworks(ctx context.Context, _ api.GetNetworksRequestObject) (api.GetNetworksResponseObject, error) {
+	c := model.Effective(s.engine.RawDraft())
+	own, learned := ipam.WithNetworks(c, addressesOf)
+	p, _ := s.plan(ctx, own, s.AddressUses(ctx), false)
+	out := api.GetNetworks200JSONResponse{Networks: p.Networks(learned)}
+	live := func(name string) ([]netip.Addr, error) {
+		var as []netip.Addr
+		for _, a := range addressesOf(name) {
+			as = append(as, a.Addr())
+		}
+		return as, nil
+	}
+	if n, ok := engine.FreeNetwork(c, live); ok {
+		out.Unused = model.Ptr(n.String())
+	}
+	return out, nil
 }
 
 func (s *Server) FindFreeAddress(ctx context.Context, r api.FindFreeAddressRequestObject) (api.FindFreeAddressResponseObject, error) {
