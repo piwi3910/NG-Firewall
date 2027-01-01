@@ -133,6 +133,9 @@ var operational = []command{
 		leaf("capabilities", "What the hardware can do, and settings that lack it"),
 		leaf("drives", "Drives of the firewall, and whether they are mirrored"),
 		leaf("updates", "Installed versions and newer ones"),
+		{word: "changelog", help: "What is new in the version that runs, in another one or in all", args: func(*CLI, []string) []Option {
+			return []Option{{"all", "All versions up to this one"}, {"<version>", "Only this version, such as 0.2.7"}}
+		}},
 		leaf("web-firewall", "What the web application firewall inspected and stopped"),
 		leaf("modules", "Optional features and what they use"),
 		{word: "services", help: "Services that every firewall knows, besides your own", args: func(*CLI, []string) []Option {

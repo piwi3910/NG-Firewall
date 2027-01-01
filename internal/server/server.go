@@ -171,6 +171,8 @@ type Server struct {
 	// terminals counts the open ones.
 	terminals atomic.Int32
 	desks     *desks
+	// Changelog is the file that says what is new, if there is one.
+	Changelog string
 }
 
 // New creates a server that serves web. The audit record goes next to

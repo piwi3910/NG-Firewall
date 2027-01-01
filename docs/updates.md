@@ -36,6 +36,29 @@ The firewall looks once a day, and installs nothing by itself unless you
 If the firewall does not work with an update, what was there before returns by itself. Only for a container you go
 back to the earlier configuration yourself.
 
+### What is new
+
+The first time you open the web interface after an update, it shows what each version since your last visit
+brought, with links to the changes on GitHub. Each person sees it once. The list comes with the version, so
+only the links need internet. To read it again:
+
+=== "Web interface"
+
+    **System › Updates**: **What is new**.
+
+    ![What is new in each version](images/gui/updates/updates!what-is-new.png)
+
+=== "Command line"
+
+    ```
+    fw> show changelog          # the newest version
+    fw> show changelog all
+    ```
+
+GitHub has the same list in
+[CHANGELOG.md](https://github.com/piwi3910/NG-Firewall/blob/main/CHANGELOG.md). Updates of the base OS, modules
+and containers are not in it. Somebody who signs in for the first time sees what the last update brought.
+
 ### Without internet
 
 A release is one signed file with our packages, the modules, the kernel and everything else of Debian that a
@@ -222,6 +245,10 @@ Pushing a tag such as `2.1.0` publishes a release, once its tests passed:
 | Patch | `2.1.1` | Update files | The quick ones, and the update itself with the way back |
 
 A change of the installer reaches new installations with the next major release, or with an ISO built by hand.
+
+Write in `CHANGELOG.md` first what the version brings. `packaging/changelog.py 2.1.4` adds its part with the pull
+requests since the version before, to make better by hand. If that is missing, the build adds it with the message of
+the tag. The release on GitHub gets the same text.
 
 Make the tag with a message, `git tag -a 2.1.4`, which says what is new and is shown on the firewall. A
 line that starts with `Security:`, such as `Security: a guest could sign in`, makes it a release with

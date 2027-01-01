@@ -318,6 +318,20 @@ export const status = {
     { name: "core-router", type: "static", live: false, origin: "Typed in the configuration", count: 1, entries: ["192.168.1.2"] },
     { name: "android-phones", type: "device", live: true, origin: "Device detection, which recognises them on the network", count: 1, entries: ["192.168.1.44"], hardware: ["02:00:00:00:00:44"], updated: ago(1) },
   ],
+  "/changelog": {
+    version: "0.1.0", seen: "0.1.0",
+    releases: [
+      {
+        version: "0.1.0", url: "https://github.com/piwi3910/NG-Firewall/releases", date: "2025-12-01", new: false,
+        text: "Policies can choose which kinds of websites they allow, and have downloads scanned for malware.",
+        changes: [
+          { text: "Web filters in policies: which websites they allow", url: "https://github.com/piwi3910/NG-Firewall/pull/107" },
+          { text: "Scan downloads for malware", url: "https://github.com/piwi3910/NG-Firewall/pull/88" },
+        ],
+      },
+      { version: "0.0.9", url: "https://github.com/piwi3910/NG-Firewall/releases", date: "2025-11-01", new: false, text: "Graphs and a live log.", changes: [] },
+    ],
+  },
   "/status/updates": () => ({
     supported: true,
     systems: [

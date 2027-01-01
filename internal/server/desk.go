@@ -12,6 +12,7 @@ import (
 	"time"
 
 	"github.com/piwi3910/NG-Firewall/internal/api"
+	"github.com/piwi3910/NG-Firewall/internal/changelog"
 	"github.com/piwi3910/NG-Firewall/internal/model"
 	"github.com/piwi3910/NG-Firewall/internal/store"
 )
@@ -35,6 +36,8 @@ type desks struct {
 type savedDesk struct {
 	Saved time.Time `json:"saved"`
 	Desk  api.Desk  `json:"desk"`
+	// Seen is the newest version whose changes were shown.
+	Seen string `json:"seen,omitempty"`
 }
 
 func (d *desks) read() (map[string]savedDesk, error) {
@@ -51,13 +54,35 @@ func (d *desks) set(name string, desk api.Desk, now time.Time) error {
 	} else if len(b) > deskLimit {
 		return fail(http.StatusRequestEntityTooLarge, "These are too many dashboards. Remove some cards first")
 	}
+	return d.change(name, func(s *savedDesk) { s.Saved, s.Desk = now, desk })
+}
+
+// saw remembers which changes somebody knows. It does not count as saving, so
+// people who only sign in make room before those with dashboards.
+func (d *desks) saw(name, version string, trial bool) error {
+	return d.change(name, func(s *savedDesk) {
+		switch {
+		case s.Seen == "" && trial:
+			// Only once an update stays is it known which version was before, so
+			// nothing was shown yet.
+		case changelog.Known(s.Seen) && changelog.Compare(version, s.Seen) < 0:
+			// Back on an earlier version. What came after it is known already.
+		default:
+			s.Seen = version
+		}
+	})
+}
+
+func (d *desks) change(name string, f func(*savedDesk)) error {
 	d.mu.Lock()
 	defer d.mu.Unlock()
 	all, err := d.read()
 	if err != nil {
 		all = map[string]savedDesk{} // a damaged file must not stay forever
 	}
-	all[name] = savedDesk{now, desk}
+	mine := all[name]
+	f(&mine)
+	all[name] = mine
 	for len(all) > deskPeople {
 		oldest := ""
 		for n, s := range all {
