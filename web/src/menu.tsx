@@ -141,7 +141,7 @@ export function MainMenu({ sections, name, user, leave, favourites, onFavourite,
   return (
     <div ref={ref} className="z-30 border-line bg-panel max-md:border-b md:sticky md:top-0 md:flex md:h-dvh md:border-r">
       <div className="flex items-center gap-3 px-4 py-2.5 md:hidden">
-        <img src="/icon.svg" alt="" className="size-7" />
+        <img src="/icon.png" alt="" className="size-7" />
         <span className="min-w-0 flex-1 truncate font-semibold">{name}</span>
         <IconButton label={open ? "Close the menu" : "Open the menu"} aria-expanded={open} aria-controls="menu" onClick={() => setOpen(!open)}>
           {open ? <X size={18} /> : <Menu size={18} />}
