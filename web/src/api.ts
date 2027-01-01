@@ -87,8 +87,8 @@ export function useHardware() {
 export const useHistory = () => useQuery({ queryKey: ["history"], queryFn: () => take(client.GET("/config/history")) });
 
 /** The draft of the firewall, also while working on a shared configuration. */
-export const useWholeDraft = () =>
-  useQuery({ queryKey: ["draft"], queryFn: () => take(client.GET("/config/draft")), refetchInterval: 15000 });
+export const useWholeDraft = (enabled = true) =>
+  useQuery({ queryKey: ["draft"], queryFn: () => take(client.GET("/config/draft")), refetchInterval: 15000, enabled });
 
 /** The other end of central management, or the firewalls this one manages. */
 export const useCentral = () => useQuery({ queryKey: ["central"], queryFn: () => take(client.GET("/status/central")), refetchInterval: 5000 });

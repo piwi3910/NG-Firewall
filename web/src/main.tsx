@@ -419,9 +419,9 @@ function App() {
 const cache: QueryClient = new QueryClient({
   defaultOptions: { queries: { retry: 1 } },
   queryCache: new QueryCache({
-    // An ended session leads back to the sign-in page.
+    // An ended session leads back to the sign-in page. Who is there already keeps what they typed.
     onError: (e, q) => {
-      if (e instanceof ApiError && e.status === 401 && q.queryKey[0] !== "session") cache.resetQueries({ queryKey: ["session"] });
+      if (e instanceof ApiError && e.status === 401 && q.queryKey[0] !== "session" && cache.getQueryData(["session"])) cache.resetQueries({ queryKey: ["session"] });
       // The role changed, or a second factor became necessary.
       if (e instanceof ApiError && e.status === 403) void cache.invalidateQueries({ queryKey: ["session"] });
     },
