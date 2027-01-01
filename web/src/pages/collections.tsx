@@ -1,5 +1,6 @@
 import { useQuery } from "@tanstack/react-query";
 import { useState } from "react";
+import { Link } from "react-router";
 import type { Config } from "../api";
 import { client, take, useDraft, useHardware, useInterfaces } from "../api";
 import { CollectionPage, type Column, Words } from "../collection";
@@ -9,6 +10,7 @@ import { PortIcon } from "../ports";
 import type { components } from "../schema";
 import { Cell, Dialog, Notice, Panel, Table, Tag, when } from "../ui";
 import { type DeviceKind, kindOptions, kinds, systemOptions, systems } from "./found";
+import { JoinedPanels } from "./joined";
 import { RoutingTable } from "./routes";
 import { type Part, Section } from "./system";
 import { useNetworks, useWifi, wifiWords, wifiFields, WifiPanels, WifiState } from "./wifi";
@@ -16,6 +18,7 @@ import { knownAddresses, knownOptions, useKnownAddresses } from "../known";
 import { devices, fixedObjects, ipOf, ipv6Mode, ipv6Modes, learnsIpv6, monitors, people, ports } from "../objects";
 import { ofInterface, useNetworks as useNetworksHere } from "../networks";
 import { live as onFirewall } from "../scope";
+import { isVpn, moveToZone, pageOfTunnel } from "../tunnels";
 
 /** Controllers of which the firewall only reads. */
 const readOnlyMakers = ["snmp", "aruba", "ruckus"];
@@ -116,7 +119,9 @@ export function Interfaces() {
     const s = live.data?.find((x) => x.name === i.name);
     return s?.kind && { kind: s.kind, up: s.up };
   };
-  const onVpnPage = is("wireguard", "ipsec", "tailscale", "cloudflared");
+  const onVpnPage = is("wireguard", "ipsec");
+  const joins = is("tailscale", "cloudflared");
+  const inZone = is(...tunnels, "tailscale", "cloudflared");
   return (
     <CollectionPage
       name="interfaces"
@@ -125,6 +130,23 @@ export function Interfaces() {
       about="Physical ports and Wi-Fi cards, and the VLANs, bridges, PPPoE connections and tunnels built on them."
       empty="No interfaces yet."
       fresh={() => ({ name: "", type: "vlan", mode: "static", ipv6Mode: "link-local" })}
+      convert={{
+        in: (i, c) => ({ ...i, zone: c.zones.find((z) => z.interfaces.includes(String(i.name)))?.name ?? "" }),
+        out: ({ zone: _, ...i }) => ({
+          ...i,
+          ...(i.type === "tailscale" ? { mode: "none" } : i.type === "cloudflared" ? { mode: "static" } : {}),
+          tailscale: i.type === "tailscale" ? (i.tailscale ?? {}) : undefined,
+          cloudflared: i.type === "cloudflared" ? (i.cloudflared ?? {}) : undefined,
+        }),
+      }}
+      also={(c, i) => inZone(i) && moveToZone(c, String(i.name), i.zone)}
+      note={(i) =>
+        isVpn(i as Config["interfaces"][number]) && (
+          <p className="text-sm text-soft">
+            Who connects, keys and networks are under <Link className="text-link" to={pageOfTunnel(wifiConfig, String(i.name))}>{pageOfTunnel(wifiConfig, String(i.name)) === "/vpn" ? "VPN servers" : "VPN clients"}</Link>.
+          </p>
+        )
+      }
       columns={[
         nameColumn,
         {
@@ -202,6 +224,7 @@ export function Interfaces() {
         },
         { ...nameField, options: (_, i) => (i.type === "mobile" || i.type === "wifi" ? found(i.type).map((value) => ({ value })) : []), help: "For a port, a card or a modem, the name Debian reports. Otherwise choose one, up to 15 characters" },
         descriptionField,
+        { key: "zone", label: "Zone", options: names("zones"), show: inZone, help: "Choose a zone or type a new name. Policies of this zone decide what the tunnel may reach. A member of a bridge needs none" },
         ...wifiFields(cards, around, countries, wifiConfig),
         { key: "parent", label: "On interface", type: "choice", options: names("interfaces"), show: is("vlan", "pppoe") },
         { key: "vlanId", label: "VLAN number", type: "number", show: is("vlan") },
@@ -253,6 +276,13 @@ export function Interfaces() {
         { key: "tunnel.peerSessionId", label: "Session number of the far end", type: "number", show: is("l2tp"), placeholder: "The tunnel number of the far end" },
         { key: "tunnel.port", label: "UDP port", type: "number", show: is("vxlan", "geneve", "l2tp"), placeholder: "Usual", help: "L2TP uses no UDP unless a port is set" },
         { key: "tunnel.ttl", label: "Hops allowed on the way", type: "number", show: is("gre", "ipip", "sit", "vxlan", "geneve"), placeholder: "64" },
+        { key: "addresses", label: "Address of this firewall towards the tunnel", type: "list", placeholder: "10.255.77.1/30", help: "Any unused network. The tunnel gets the next address, and published servers see it as the sender", show: is("cloudflared") },
+        { key: "cloudflared.token", label: "Token", type: "password", help: "The Cloudflare dashboard shows it for the tunnel. The zone needs access to DNS and a policy to the internet, plus policies to what you publish", show: is("cloudflared") },
+        { key: "tailscale.networks", label: "Networks that the Tailscale network can reach", net: { take: "network" }, type: "list", options: fixedObjects, placeholder: "192.168.1.0/24", help: "Approve them on its admin page too", show: is("tailscale") },
+        { key: "tailscale.acceptRoutes", label: "Use the networks that other devices offer", type: "check", show: is("tailscale") },
+        { key: "tailscale.exitNode", label: "Offer to be an exit node", type: "check", help: "Other devices can then use the internet through this firewall, if a policy allows it", show: is("tailscale") },
+        { key: "tailscale.authKey", label: "Auth key", type: "password", help: "Optional. Without one, this page shows where to sign in after the commit", show: is("tailscale") },
+        { key: "tailscale.serverUrl", label: "Own coordination server", placeholder: "Tailscale", help: "Only for a server of your own, such as Headscale", show: is("tailscale") },
         {
           key: "mode",
           label: "IPv4 address",
@@ -266,10 +296,10 @@ export function Interfaces() {
                   { value: "dhcp", label: "Automatic (DHCP)" },
                   { value: "none", label: "None" },
                 ],
-          show: (i) => i.type === "pppoe" || !dialsUp(i),
+          show: (i) => i.type === "pppoe" || (!dialsUp(i) && !joins(i)),
           help: "Members of a bridge or of joined ports need None",
         },
-        { key: "addresses", label: "Fixed IPv4 addresses", net: { take: "new", only: "ipv4" }, at: "IPv4", type: "list", part: (v, c) => !isIpv6(v, c), placeholder: "192.168.1.1/24", options: plannedOf(false), show: (i) => !dialsUp(i) && (i.mode === "static" || (i.mode === "dhcp" && ((i.addresses as string[] | undefined) ?? []).some((a) => /^[0-9.]+\/32$/.test(a)))), help: "Or the name of a subnet or address in IPAM. Next to one from a DHCP server they end with /32" },
+        { key: "addresses", label: "Fixed IPv4 addresses", net: { take: "new", only: "ipv4" }, at: "IPv4", type: "list", part: (v, c) => !isIpv6(v, c), placeholder: "192.168.1.1/24", options: plannedOf(false), show: (i) => !dialsUp(i) && !joins(i) && (i.mode === "static" || (i.mode === "dhcp" && ((i.addresses as string[] | undefined) ?? []).some((a) => /^[0-9.]+\/32$/.test(a)))), help: "Or the name of a subnet or address in IPAM. Next to one from a DHCP server they end with /32" },
         {
           key: "ipv6Mode",
           label: "IPv6 address",
@@ -293,13 +323,14 @@ export function Interfaces() {
         { key: "prefixId", label: "IPv6 network number", at: "IPv6", type: "number", placeholder: "Automatic", show: (i) => hasIpv6(i) && i.ipv6Mode === "prefix" },
         { key: "addresses", label: "Fixed IPv6 addresses", at: "IPv6", type: "list", part: isIpv6, placeholder: "2001:db8:1::1/64", options: plannedOf(true), show: (i) => hasIpv6(i) && !["off", "link-local"].includes(String(i.ipv6Mode)) && (i.ipv6Mode === "static" || i.ipv6Mode === "prefix" || ((i.addresses as string[] | undefined) ?? []).some((a) => !/^[0-9.]+\//.test(a))), help: "Or the name of a subnet or address in IPAM" },
         { key: "requestPrefix", label: "Ask the provider for an IPv6 prefix of length", at: "IPv6", type: "number", placeholder: "Do not ask", show: (i) => hasIpv6(i) && !is("gre", "ipip", "sit")(i) && ["auto", "slaac", "dhcpv6", "static"].includes(String(i.ipv6Mode)), help: "For an internet connection. Often 56 or 48. Your provider can tell. Inside interfaces can then take their IPv6 network from it" },
-        { key: "mtu", label: "MTU", type: "number", placeholder: "Automatic", more: true },
+        { key: "mtu", label: "MTU", type: "number", placeholder: "Automatic", more: true, show: (i) => !joins(i) },
         { key: "anySource", label: "Accept senders that belong to another interface", type: "check", more: true, help: "Otherwise they count as forged. Only for networks where answers take another way" },
         { key: "lldp", label: "Show what is connected here (LLDP)", type: "check", show: is("ethernet"), help: "Switches and access points tell their name and port, and learn the name of this firewall. Better off towards the internet" },
         disabledField,
       ]}
     >
       <WifiPanels />
+      <JoinedPanels />
       {Boolean(neighbors?.length) && (
         <div className="mt-6">
           <Panel title="Connected equipment">

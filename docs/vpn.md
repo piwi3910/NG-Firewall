@@ -1,14 +1,25 @@
 # VPN
 
+Who starts the connection decides where a VPN is in the web interface, under **Remote access**:
+
+| Page | What is there |
+| --- | --- |
+| **VPN servers** | Others connect to this firewall: phones, laptops, and firewalls without a fixed address |
+| **VPN clients** | This firewall connects to others: another firewall, or a VPN provider |
+
+A WireGuard tunnel with a port of its own is a server, and one without is a client. An IPsec tunnel to another firewall
+is a client when it has the address of that firewall. Tailscale and Cloudflare Tunnel are in the list of
+**Network › Interfaces**, next to GRE and IPIP. On the command line all of them are interfaces.
+
 ## Phones and laptops
 
-**Add phone** on the VPN page shows a QR code for the WireGuard app, and so does
+**Add phone** on the page VPN servers shows a QR code for the WireGuard app, and so does
 the command line. The device can connect at once, without a commit. A draft that
 somebody works on stays as it is.
 
 === "Web interface"
 
-    **Remote access › VPN**: **Add phone**, then scan the QR code with the WireGuard app.
+    **Remote access › VPN servers**: **Add phone**, then scan the QR code with the WireGuard app.
 
     ![Add a phone](images/gui/vpn/vpn!add-phone.png)
 
@@ -45,7 +56,7 @@ A tunnel is an interface. Put it in a zone, and policies decide what may pass.
 
 === "Web interface"
 
-    1. **Remote access › VPN**: **Add tunnel** with its zone.
+    1. **Remote access › VPN servers**: **Add tunnel** with its zone.
     2. **Policies and objects › Policies**: allow what the zone may reach.
     3. **Add device** or **Add firewall** at the tunnel, and commit.
 
@@ -80,12 +91,16 @@ A tunnel is an interface. Put it in a zone, and policies decide what may pass.
 
 ## Connect another firewall
 
-With WireGuard, each side needs the public key of the other:
+With WireGuard, each side needs the public key of the other. The firewall that others can reach is the server:
 
 === "Web interface"
 
-    **Remote access › VPN**: **Add firewall** at the tunnel. Enter the public key of the other firewall, the networks behind
-    it, and where to connect to. Do the same there with the key that this page shows.
+    1. **Remote access › VPN servers**: **Add firewall** at the tunnel. Enter the public key of the other firewall and the
+       networks behind it.
+    2. On the other firewall, **Remote access › VPN clients**: **Add tunnel**, then **Add server** at it, with the key that
+       the first one shows and where to connect to.
+
+    When both can reach each other, both can be servers, each with **Connect to** filled in.
 
     ![Another firewall on a WireGuard tunnel](images/gui/vpn/vpn!add-firewall.png)
 
@@ -99,13 +114,45 @@ With WireGuard, each side needs the public key of the other:
 
 For IPsec, see the example [below](#protection-from-quantum-computers).
 
+## Connect to a VPN provider
+
+A provider gives you a WireGuard file for a router. Traffic that you choose then leaves through the provider:
+
+=== "Web interface"
+
+    1. **Remote access › VPN clients**: **Import file**. Choose the file and a zone of its own.
+    2. **Policies and objects › Policies**: send the devices that should use it through the tunnel, and allow it with the
+       address of the tunnel as the sender.
+
+    ![Import a WireGuard file](images/gui/vpn/vpn-clients!import-file.png)
+
+    ![A tunnel to a provider](images/gui/vpn/vpn-clients.png)
+
+=== "Command line"
+
+    ```
+    fw# set interface provider0 type wireguard mode static address 10.2.0.2/32
+    fw# set interface provider0 wireguard private-key "GFNPQh3TrV3Hj+pVUEqFHXzXgVJj/6TzHkQ3Ub1mPHk="
+    fw# set interface provider0 wireguard peer nl1 public-key "BxQTChsiKTA3PkVMU1phaG92fYSLkpmgp661vMPK0dg=" endpoint nl1.example.com:51820 network 0.0.0.0/0
+    fw# set zone provider interface provider0
+    fw# set address television value 192.168.1.31
+    fw# set policy tv-way from inside source television action continue way-out interface provider0 strict
+    fw# set policy tv-provider from inside to provider source television action allow sender use outgoing
+    fw# commit
+    ```
+
+- Without a policy that chooses the tunnel, nothing uses it. With `strict` the traffic stops while the tunnel is down,
+  instead of leaving over your own line.
+- DNS servers in the file are not used. Devices keep asking the firewall.
+- Providers that only offer OpenVPN, or IPsec with a user name, do not work yet.
+
 ## People with the VPN of their system
 
 Windows, macOS, iPhones and Android have an IPsec client built in, so nobody has to install an app:
 
 === "Web interface"
 
-    1. **Remote access › VPN**: **Add tunnel** of the type **IPsec for people**, with the internet name of this firewall and a network for users.
+    1. **Remote access › VPN servers**: **Add tunnel** of the type **IPsec for people**, with the internet name of this firewall and a network for users.
     2. **Add device** at the tunnel for each person, which shows the password once.
     3. **Policies and objects › Policies**: allow what the zone may reach.
 
@@ -120,7 +167,7 @@ Windows, macOS, iPhones and Android have an IPsec client built in, so nobody has
     fw# commit
     ```
 
-- Devices must trust the certificate of the firewall: `show vpn-certificate`, or the button on the VPN page. They need
+- Devices must trust the certificate of the firewall: `show vpn-certificate`, or the button on the page VPN servers. They need
   nothing when you choose a [certificate](certificates.md) that they trust already, such as with
   `set interface ike0 ipsec certificate vpn`. It must have the server name, and an RSA key for Windows.
 - Windows only offers old algorithms by itself. Set strong ones with `Set-VpnConnectionIPsecConfiguration`.
@@ -132,11 +179,11 @@ works behind a provider that shares one address between customers:
 
 === "Web interface"
 
-    1. **Remote access › VPN**: **Add tunnel** of the type **Tailscale**. Name the networks that the others may reach, and commit.
-    2. Without an auth key, **Sign in to Tailscale** shows at the tunnel. Click it and sign in.
+    1. **Network › Interfaces**: **Add interface** of the type **Tailscale** with its zone. Name the networks that the others may reach, and commit.
+    2. Without an auth key, **Sign in to Tailscale** shows below the list. Click it and sign in.
     3. Approve the networks on the admin page of Tailscale too.
 
-    ![Joining a Tailscale network](images/gui/vpn/vpn+ts0.png)
+    ![Joining a Tailscale network](images/gui/vpn/interfaces+ts0.png)
 
 === "Command line"
 
@@ -157,10 +204,10 @@ This publishes services through Cloudflare without an open port:
 === "Web interface"
 
     1. Make a tunnel in the dashboard of Cloudflare, and copy its token.
-    2. **Remote access › VPN**: **Add tunnel** of the type **Cloudflare Tunnel** with the token, a zone of its own and an unused network.
+    2. **Network › Interfaces**: **Add interface** of the type **Cloudflare Tunnel** with the token, a zone of its own and an unused network.
     3. **Policies and objects › Policies**: allow the zone to reach the internet, and each service that you publish.
 
-    ![A Cloudflare Tunnel](images/gui/vpn/vpn+cf0.png)
+    ![A Cloudflare Tunnel](images/gui/vpn/interfaces+cf0.png)
 
 === "Command line"
 
@@ -184,10 +231,10 @@ do it too, such as another Kuvryn Guard. Otherwise the tunnel works as before.
 
 === "Web interface"
 
-    **Remote access › VPN**: edit the IPsec tunnel and choose **Protection from quantum
+    **Remote access › VPN clients** or **VPN servers**: edit the IPsec tunnel and choose **Protection from quantum
     computers**. A connected tunnel shows whether it has post-quantum keys.
 
-    ![An IPsec tunnel that needs post-quantum keys](images/gui/vpn/vpn+site0.png)
+    ![An IPsec tunnel that needs post-quantum keys](images/gui/vpn/vpn-clients+site0.png)
 
 === "Command line"
 
