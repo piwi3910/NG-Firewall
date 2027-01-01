@@ -67,8 +67,8 @@ short ones are missing. An app that is not known shows as its protocol and port,
 
 ### From settings to their log and back
 
-The pages under **Protection**, **Web filters** and **Proxy for devices** have a switch **Settings | Log**
-at the top right. **Log** shows only what that page did, such as the attacks that intrusion prevention
+The pages under **Protection**, and the pages **Apps** and **Web filters**, have a switch
+**Settings | Log** at the top right. **Log** shows only what that page did, such as the attacks that intrusion prevention
 found. The first half of the switch then leads back to the settings. Filters that you add in the log are
 still there when you come back to it. For **DNS filtering**, the log is the page **DNS activity**.
 
@@ -84,7 +84,7 @@ On the command line, `show log ips` or a search such as `show log event:quaranti
 | SSL inspection, Apps, Web filters | `-decryption:none`, `-app:none`, `-webfilter:none` |
 | Quarantine, Automatic blocks | `event:quarantine,quarantine-over`, `event:sign-in,sender-blocked,sender-over` |
 | Unusual behaviour, Decoy | `event:behaviour`, `event:attack "to the decoy"` |
-| Proxy for devices | `event:proxy-blocked` |
+| Proxy | `event:proxy-blocked` |
 
 The search looks at the latest 20,000 entries or more. To keep all of them,
 [send them to a log server](telemetry.md).
@@ -169,7 +169,8 @@ A monitor tests something again and again. It can switch routes and run actions:
     ```
 
 Types are `ping`, `tcp`, `http`, `dns` and `ups`. An action sends an alert, calls a web address,
-reconnects a line, or adds an address to or removes it from a dynamic object, which policies can use.
+reconnects a line, adds an address to or removes it from a dynamic object, which policies can use, or
+[turns something on or off](turning-off.md#by-time-or-when-something-fails), such as a backup policy.
 To repair something when it stops working, with limits, use the [watchdog](watchdog.md). Several
 internet lines are better served by [SD-WAN](sd-wan.md).
 

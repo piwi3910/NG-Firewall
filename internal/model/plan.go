@@ -98,7 +98,7 @@ func isDevice(a api.Allocation) bool { return a.Use == nil || *a.Use == api.Allo
 func isDhcp(a api.Allocation) bool   { return a.Use != nil && *a.Use == api.AllocationUseDhcp }
 
 // Effective returns c as the features see it, with what the address plan says
-// filled in. Subnets and allocations become address objects, interfaces get the
+// filled in and without what is turned off. Subnets and allocations become address objects, interfaces get the
 // addresses that they name, and DHCP and DNS learn about the planned devices.
 // The services and address objects that every firewall knows join those of c.
 // Policies that do more than allow and deny are taken apart, see withPolicies.
@@ -107,7 +107,10 @@ func isDhcp(a api.Allocation) bool   { return a.Use != nil && *a.Use == api.Allo
 // configuration that is stored and shown never went through it.
 func Effective(c Config) Config { return withDecoys(effective(c)) }
 
-func effective(c Config) Config {
+func effective(c Config) Config { return complete(withoutOff(c)) }
+
+// complete is effective with what is turned off.
+func complete(c Config) Config {
 	c = withPolicies(withSets(withServices(withAddresses(c))))
 	if len(List(c.Subnets)) == 0 && len(List(c.Allocations)) == 0 {
 		c.Addresses = withKnown(c.Addresses)
@@ -277,7 +280,7 @@ func (v *checker) plan() {
 	allocs := keys(v, "allocations", List(v.c.Allocations), func(a api.Allocation) string { return a.Name }, nameRE, nameRule)
 	for _, s := range SharedConfigs(v.c) {
 		if s.Config != nil && len(List(s.Config.Subnets))+len(List(s.Config.Allocations)) > 0 {
-			v.add(at("central", "shared", s.Name, "config", "subnets"), "Put this into the address plan of this server itself. All firewalls get that")
+			v.add(at("central", "shared", s.Name, "config", "subnets"), "Put this into the IPAM of this server itself. All firewalls get that")
 		}
 	}
 	if len(subnets) == 0 && len(allocs) == 0 {
@@ -450,7 +453,7 @@ func (v *checker) allocations(plan []Planned) {
 			for _, a := range all {
 				other, _ := net.ParseMAC(Str(a.Mac))
 				if a.vrf == VrfOf(v.c)[d.Interface] && a.r.From == a.r.To && r.Address == a.r.From.String() && other.String() != mac.String() {
-					v.add(at("dhcp", d.Interface, "reservations", r.Name, "address"), "The address plan has %s for %s, with another hardware address or none", r.Address, a.Name)
+					v.add(at("dhcp", d.Interface, "reservations", r.Name, "address"), "IPAM has %s for %s, with another hardware address or none", r.Address, a.Name)
 				}
 			}
 		}
@@ -476,7 +479,7 @@ func (v *checker) handedOut(plan []Planned) {
 			if in := Innermost(plan, vrfOf[iface], netip.PrefixFrom(r.From, r.From.BitLen())); in >= 0 && in != i && plan[in].Net.Bits() > s.Net.Bits() && slices.Contains(plan[in].Users, me) {
 				continue
 			}
-			v.add(path, "%s belongs to %s in the address plan. This firewall is %s there and cannot hand out its addresses", s.Name, strings.Join(s.Users, " and "), me)
+			v.add(path, "%s belongs to %s in IPAM. This firewall is %s there and cannot hand out its addresses", s.Name, strings.Join(s.Users, " and "), me)
 			return
 		}
 	}

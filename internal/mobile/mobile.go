@@ -86,13 +86,13 @@ func (m *Manager) Follow(ctx context.Context, c model.Config) {
 		m.sdwan[l.Interface] = true
 	}
 	for _, i := range c.Interfaces {
-		if i.Type == api.InterfaceTypeMobile {
+		if i.Type == api.InterfaceTypeMobile && !model.InterfaceOff(c, i.Name) {
 			m.names = append(m.names, i.Name)
 		}
 	}
 	keep := map[string]bool{}
 	for _, i := range c.Interfaces {
-		if i.Type != api.InterfaceTypeMobile || !m.Active(i.Name) {
+		if i.Type != api.InterfaceTypeMobile || !m.Active(i.Name) || model.InterfaceOff(c, i.Name) {
 			continue
 		}
 		keep[i.Name] = true

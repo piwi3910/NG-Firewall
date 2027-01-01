@@ -874,6 +874,48 @@ def t_monitor():
     commit(undo)
 
 
+def t_switch():
+    "what is turned off has no effect, and a monitor turns it on and off again without touching the draft"
+    policy = lambda c: next(p for p in c["policies"] if p["name"] == "backup")
+    route = lambda c: next(r for r in c["routes"] if r["destination"] == "198.51.100.200/32")
+    def f(c):
+        c["policies"].insert(0, {"name": "backup", "from": "inside", "to": "outside", "destinations": ["spare"], "action": "reject", "disabled": True})
+        c["addresses"].append({"name": "spare", "type": "static", "values": ["198.51.100.8"]})
+        c["routes"].append({"destination": "198.51.100.200/32", "gateway": "203.0.113.1", "disabled": True})
+        c["actions"] = [{"name": "backup-on", "type": "turn-on", "kind": "policy", "item": "backup"},
+                        {"name": "backup-off", "type": "turn-off", "kind": "policy", "item": "backup"}]
+        c["monitors"] = [{"name": "service", "type": "tcp", "target": "203.0.113.1", "port": 8115, "interface": "wan0", "intervalSeconds": 2,
+                          "failures": 2, "onDown": ["backup-on"], "onUp": ["backup-off"]}]
+    network = lambda: open(f"{tmp}/root/etc/systemd/network/10-ngfw-wan0.network").read()
+    listen("wan", 8115, "switching")
+    service = procs[-1]
+    commit(f)
+    wait(lambda: api("GET", "/status/monitors")[0]["tested"], "the first test", 30)
+    assert reaches("lan", "198.51.100.8") and "198.51.100.200" not in network() and api("GET", "/status/switched") == []
+    commit(lambda c: route(c).update(disabled=None))
+    assert "198.51.100.200" in network()
+    # Somebody works on something else meanwhile.
+    edit(lambda c: c["addresses"].append({"name": "unfinished", "type": "static", "values": ["192.0.2.77"]}))
+    unfinished = lambda c: any(a["name"] == "unfinished" for a in c["addresses"])
+    before = api("GET", "/config/history")[0]["version"]
+    service.terminate(); service.wait()
+    wait(lambda: not reaches("lan", "198.51.100.8", timeout=1), "the policy to be turned on", 60)
+    st = wait(lambda: api("GET", "/status/switched"), "what was switched", 10)
+    assert [(s["path"], s["on"], s["by"]) for s in st] == [(["policies", "backup"], True, "monitor service")], st
+    d, last = api("GET", "/config/draft")["config"], api("GET", "/config/history")[0]
+    assert unfinished(d) and not policy(d).get("disabled"), policy(d)
+    assert last["version"] == before + 1 and last["user"] == "monitor service" and last["comment"] == "Turned on policy backup", last
+    assert not unfinished(api("GET", "/config/running"))
+    listen("wan", 8115, "switching")
+    wait(lambda: reaches("lan", "198.51.100.8", timeout=1), "the policy to be turned off", 60)
+    wait(lambda: api("GET", "/status/switched") == [], "nothing to be switched", 10)
+    def undo(c):
+        c["policies"].remove(policy(c)); c["routes"].remove(route(c))
+        c["addresses"] = [a for a in c["addresses"] if a["name"] not in ("spare", "unfinished")]
+        c["monitors"] = c["actions"] = None
+    commit(undo)
+
+
 def t_watchdog():
     "a rule of the watchdog repairs what stopped, gives up after its attempts, and sees when it works again"
     def f(c):
@@ -4129,7 +4171,7 @@ def t_ptp():
             c["ptpServers"] = []
             c["timeSources"] = [{"name": "precise", "type": "ptp", "interface": "stamp0", "transport": "ethernet"}]
         commit(g)
-        sh(f"phc_ctl /dev/ptp{other} set {time.time() + 37.25:.6f}")
+        sh(f"phc_ctl /dev/ptp{other} set adj 37.25")
         assert "stamp0" in [a["interface"] for a in api("GET", "/status/time/ports") if a["hardware"]]
         service(); running.append(chrony("fw", generated_chrony(), "time-ptp"))
         ptp4l("exact", "stamp1", "card-server", "-H", "-2", "--serverOnly=1", "--step_threshold=0.001")

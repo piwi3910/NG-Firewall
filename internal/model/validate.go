@@ -196,10 +196,35 @@ var features = []func(v *checker){
 	(*checker).securityCheck,
 }
 
-// Validate lists everything that prevents c from being committed.
+// Validate lists everything that prevents c from being committed. What is off must be
+// right too, so that it can be turned on at any time, also by an action. And what is left
+// must work without it.
 func Validate(c Config) []api.Problem {
-	raw := c
-	c = Effective(c)
+	out := validate(c, withDecoys(complete(c)))
+	off := switchedOff(c)
+	for _, a := range List(c.Actions) {
+		if v := (&checker{c: c}); Switches(a) {
+			v.turns(c, a)
+			out = append(out, v.problems...)
+		}
+	}
+	if len(off) == 0 {
+		return out
+	}
+	if l := Str(Cluster(c).Link); l != "" && InterfaceOff(c, l) {
+		out = append(out, api.Problem{Path: at("cluster", "link"), Message: l + " is turned off, but the members of the cluster talk over it"})
+	}
+	for _, p := range validate(withoutOff(c), Effective(c)) {
+		p.Message = becauseOff(p.Message, off)
+		if !slices.ContainsFunc(out, func(o api.Problem) bool { return slices.Equal(o.Path, p.Path) }) {
+			out = append(out, p)
+		}
+	}
+	return out
+}
+
+// validate checks c, which is what the features see of raw.
+func validate(raw, c Config) []api.Problem {
 	v := &checker{c: c, problems: []api.Problem{}}
 	v.names(raw)
 	if z := Str(c.System.Timezone); z != "" && !timezone(z) {
@@ -368,6 +393,7 @@ func (v *checker) interfaces(ifaces map[string]api.Interface) {
 	vrfOf := VrfOf(v.c)
 	for _, i := range v.c.Interfaces {
 		p := func(f string) []string { return at("interfaces", i.Name, f) }
+		off := InterfaceOff(v.c, i.Name) // another one can have its network meanwhile
 		if KernelDevice(i.Name) {
 			v.add(at("interfaces", i.Name), "Linux uses the name %q itself. Choose another one, such as %s1", i.Name, strings.TrimSuffix(i.Name, "0"))
 		}
@@ -467,11 +493,13 @@ func (v *checker) interfaces(ifaces map[string]api.Interface) {
 				v.add(p("addresses"), "%s is the network or broadcast address of its network", a)
 			}
 			for _, n := range nets {
-				if n.prefix.Overlaps(pre) && n.iface != i.Name && vrfOf[n.iface] == vrfOf[i.Name] {
+				if n.prefix.Overlaps(pre) && n.iface != i.Name && !off && vrfOf[n.iface] == vrfOf[i.Name] {
 					v.add(p("addresses"), "%s overlaps with %s on %s", a, n.prefix, n.iface)
 				}
 			}
-			nets = append(nets, network{i.Name, pre})
+			if !off {
+				nets = append(nets, network{i.Name, pre})
+			}
 		}
 	}
 	// An interface must not end up on top of itself.

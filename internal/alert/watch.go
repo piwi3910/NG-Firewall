@@ -130,7 +130,7 @@ func (w *Watcher) Look(ctx context.Context, s State) {
 	}
 	keep := map[string]bool{}
 	for _, i := range s.Config.Interfaces {
-		if i.Mobile != nil && model.Bool(i.Mobile.OnDemand) {
+		if i.Mobile != nil && model.Bool(i.Mobile.OnDemand) || model.InterfaceOff(s.Config, i.Name) {
 			continue // down is normal, and internal/mobile tells about trouble
 		}
 		keep["link "+i.Name] = true
