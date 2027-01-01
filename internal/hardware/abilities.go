@@ -47,6 +47,16 @@ func (m *Monitor) Capabilities() []api.Capability {
 	add(api.CapabilityNamePulse, "Time from a pulse each second (PPS)", len(pulses) > 0, pulses, "No device with a pulse was found")
 	clocks := m.devices("sys/class/ptp/ptp*")
 	add(api.CapabilityNameClock, "Time from a hardware clock (PTP)", len(clocks) > 0, clocks, "No network card or virtual machine gives a clock")
+	var exact []string
+	for _, dir := range m.glob("sys/class/net/*") {
+		// Only real ports. A VLAN says what its port can do.
+		if name := filepath.Base(dir); exists(dir + "/device") {
+			if s, err := m.stamps(name); err == nil && s.Hardware {
+				exact = append(exact, name)
+			}
+		}
+	}
+	add(api.CapabilityNamePtpHardware, "Time stamps in the network card, for PTP", len(exact) > 0, exact, "No network card here does it. PTP then works with time stamps of the kernel, which is less exact")
 	drives, mirrored := m.wholeDrives()
 	add(api.CapabilityNameMirror, "Everything on two drives", len(drives) > 1 || mirrored, drives, "There is only one drive")
 	cards, known := m.droppers()
@@ -222,9 +232,17 @@ func (m *Monitor) Lacks(c model.Config) []api.Problem {
 			add([]string{"ups", "connection"}, "No UPS that the firewall knows is connected with USB. Connect it first")
 		}
 	}
+	precise := func(list, entry, name string) {
+		if s, err := m.stamps(name); err == nil && !s.Hardware && !s.Software {
+			add([]string{list, entry, "interface"}, "PTP can't work on %s, because its driver does not tell when a packet leaves", name)
+		}
+	}
 	for _, s := range model.TimeSources(c) {
 		if model.AsksServer(s) {
 			continue
+		}
+		if s.Type == api.TimeSourceTypePtp {
+			precise("timeSources", s.Name, model.Str(s.Interface))
 		}
 		for _, x := range []struct {
 			field string
@@ -234,6 +252,9 @@ func (m *Monitor) Lacks(c model.Config) []api.Problem {
 				add([]string{"timeSources", s.Name, x.field}, "There is no %s in this firewall. Connect the device first", d)
 			}
 		}
+	}
+	for _, s := range model.PtpServers(c) {
+		precise("ptpServers", s.Interface, s.Interface)
 	}
 	if memory := m.memory().Total; memory > 0 && memory < modulesNeed {
 		why := tooLittle(memory)

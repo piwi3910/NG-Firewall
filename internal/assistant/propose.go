@@ -298,7 +298,7 @@ func warnings(old, next model.Config, changes []api.Change) []string {
 			if len(x.Path) > 1 && x.Path[1] == "forwarders" {
 				add("Other servers answer the DNS questions of your network.")
 			}
-		case "subnets", "allocations", "tags", "tagging", "dhcp", "ntp", "timeSources", "igmpProxy", "nat64", "shaping":
+		case "subnets", "allocations", "tags", "tagging", "dhcp", "ntp", "timeSources", "ptpServers", "igmpProxy", "nat64", "shaping":
 			// What changes says enough.
 		default:
 			add("%s changes.", conf.PathWords(x.Path[:1]))

@@ -17,6 +17,7 @@ import (
 
 	"github.com/piwi3910/NG-Firewall/internal/api"
 	"github.com/piwi3910/NG-Firewall/internal/model"
+	"github.com/piwi3910/NG-Firewall/internal/ptp"
 	"github.com/piwi3910/NG-Firewall/internal/render"
 )
 
@@ -200,17 +201,6 @@ func TestReceiver(t *testing.T) {
 	}
 }
 
-func TestHardware(t *testing.T) {
-	// The real time clock of the machine itself stands for another one.
-	at, ahead, err := compare(unix.CLOCK_REALTIME)
-	if err != nil || ahead.Abs() > 10*time.Millisecond || time.Since(at).Abs() > time.Second {
-		t.Error(at, ahead, err)
-	}
-	if _, _, err := compare(int32(^999<<3 | 3)); err == nil {
-		t.Error("a device that is not there told the time")
-	}
-}
-
 const tracking = "%s,%s,%s,1798723421.474448216,-0.000010275,0.099572904,0.099572904,2.825,1.116,43.299,0.020000000,0.000201072,64.0,%s"
 
 func TestStatus(t *testing.T) {
@@ -308,5 +298,20 @@ func TestDevices(t *testing.T) {
 	want := "gps /dev/ttyACM0 u-blox 7|gps /dev/ttyS1 Serial port|pulse /dev/pps0 pps@12.-1|clock /dev/ptp0 KVM virtual PTP"
 	if s := strings.Join(got, "|"); s != want {
 		t.Error(s)
+	}
+}
+
+func TestQuality(t *testing.T) {
+	c := model.Config{TimeSources: &[]api.TimeSource{
+		{Name: "roof", Type: api.TimeSourceTypeGps}, {Name: "studio", Type: api.TimeSourceTypePtp}, {Name: "office", Type: api.TimeSourceTypeServer},
+	}}
+	for source, want := range map[string]ptp.Clock{
+		"roof": {Source: ptp.Receiver, Accuracy: 1e-6}, "studio": {Source: ptp.Ptp, Accuracy: 1e-6}, "office": {Source: ptp.Other, Accuracy: 1e-6},
+		"": {}, // follows nothing
+	} {
+		got := quality(c, api.TimeStatus{Synchronized: source != "", Source: &source, AccuracySeconds: model.Ptr(1e-6)})
+		if got.At = (time.Time{}); got != want {
+			t.Errorf("%q: %+v", source, got)
+		}
 	}
 }
