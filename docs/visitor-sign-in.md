@@ -11,7 +11,7 @@ It works for policies that send visitors to a [server pool](published-services.m
 
 === "Web interface"
 
-    1. **Reverse proxy and WAF › Reverse proxy**: add or edit the website.
+    1. **Protection › Reverse proxy**: add or edit the website.
     2. **Add › Sign in first**.
     3. **Users and groups** says who may enter. Empty means everyone who can sign in here.
 
