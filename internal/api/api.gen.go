@@ -5254,9 +5254,37 @@ func (e UpdatesInstallDays) Valid() bool {
 	}
 }
 
+// Defines values for UpsAuthentication.
+const (
+	UpsAuthenticationMd5    UpsAuthentication = "md5"
+	UpsAuthenticationSha    UpsAuthentication = "sha"
+	UpsAuthenticationSha256 UpsAuthentication = "sha-256"
+	UpsAuthenticationSha384 UpsAuthentication = "sha-384"
+	UpsAuthenticationSha512 UpsAuthentication = "sha-512"
+)
+
+// Valid indicates whether the value is a known member of the UpsAuthentication enum.
+func (e UpsAuthentication) Valid() bool {
+	switch e {
+	case UpsAuthenticationMd5:
+		return true
+	case UpsAuthenticationSha:
+		return true
+	case UpsAuthenticationSha256:
+		return true
+	case UpsAuthenticationSha384:
+		return true
+	case UpsAuthenticationSha512:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for UpsConnection.
 const (
 	UpsConnectionNetwork UpsConnection = "network"
+	UpsConnectionSnmp    UpsConnection = "snmp"
 	UpsConnectionUsb     UpsConnection = "usb"
 )
 
@@ -5264,6 +5292,8 @@ const (
 func (e UpsConnection) Valid() bool {
 	switch e {
 	case UpsConnectionNetwork:
+		return true
+	case UpsConnectionSnmp:
 		return true
 	case UpsConnectionUsb:
 		return true
@@ -5284,6 +5314,54 @@ func (e UpsDriver) Valid() bool {
 	case UpsDriverNutdrvQx:
 		return true
 	case UpsDriverUsbhidUps:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for UpsEncryption.
+const (
+	UpsEncryptionAes    UpsEncryption = "aes"
+	UpsEncryptionAes192 UpsEncryption = "aes-192"
+	UpsEncryptionAes256 UpsEncryption = "aes-256"
+	UpsEncryptionDes    UpsEncryption = "des"
+	UpsEncryptionNone   UpsEncryption = "none"
+)
+
+// Valid indicates whether the value is a known member of the UpsEncryption enum.
+func (e UpsEncryption) Valid() bool {
+	switch e {
+	case UpsEncryptionAes:
+		return true
+	case UpsEncryptionAes192:
+		return true
+	case UpsEncryptionAes256:
+		return true
+	case UpsEncryptionDes:
+		return true
+	case UpsEncryptionNone:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for UpsSnmpVersion.
+const (
+	UpsSnmpVersionV1  UpsSnmpVersion = "v1"
+	UpsSnmpVersionV2c UpsSnmpVersion = "v2c"
+	UpsSnmpVersionV3  UpsSnmpVersion = "v3"
+)
+
+// Valid indicates whether the value is a known member of the UpsSnmpVersion enum.
+func (e UpsSnmpVersion) Valid() bool {
+	switch e {
+	case UpsSnmpVersionV1:
+		return true
+	case UpsSnmpVersionV2c:
+		return true
+	case UpsSnmpVersionV3:
 		return true
 	default:
 		return false
@@ -15136,11 +15214,23 @@ type UpdatesInstallDays string
 
 // Ups Battery backup (UPS) that the firewall watches. It warns when the power is out and shuts down before the battery is empty
 type Ups struct {
-	// Connection Usb for a cable to this firewall. Network for a UPS at another machine that shares it with NUT, such as a NAS. Empty means no UPS
+	// Authentication How SNMP version 3 signs in, as set on the network card
+	Authentication *UpsAuthentication `json:"authentication,omitempty"`
+
+	// Community Password of SNMP version 1 or 2c, such as public. Reading is enough
+	Community *string `json:"community,omitempty"`
+
+	// Connection Usb for a cable to this firewall. Snmp for a UPS with its own network card. Network for a UPS at another machine that shares it with NUT, such as a NAS. Empty means no UPS
 	Connection *UpsConnection `json:"connection,omitempty"`
 
 	// Driver Language of the UPS on the cable. Usbhid-ups fits APC, Eaton, CyberPower and most others, nutdrv_qx many cheap ones
 	Driver *UpsDriver `json:"driver,omitempty"`
+
+	// Encryption How SNMP version 3 encrypts, as set on the network card
+	Encryption *UpsEncryption `json:"encryption,omitempty"`
+
+	// EncryptionPassword Password for encryption with SNMP version 3, at least 8 characters. Empty means the same password
+	EncryptionPassword *string `json:"encryptionPassword,omitempty"`
 
 	// KeepOutlets Leave the outlets of the UPS on after the shutdown. Without this they go off and come back with the power, so the firewall starts again by itself. All else on the UPS then loses its power too
 	KeepOutlets *bool `json:"keepOutlets,omitempty"`
@@ -15151,10 +15241,10 @@ type Ups struct {
 	// OnlyWarn Never shut down
 	OnlyWarn *bool `json:"onlyWarn,omitempty"`
 
-	// Password Password at that machine
+	// Password Password at that machine, or the one for authentication with SNMP version 3, at least 8 characters
 	Password *string `json:"password,omitempty"`
 
-	// Server Machine that shares the UPS, with optional port, such as 192.168.1.5. The port is 3493 if left out
+	// Server Machine that shares the UPS, or the network card of the UPS, with optional port, such as 192.168.1.5. Without a port it is 3493 for a machine and 161 for a network card
 	Server *string `json:"server,omitempty"`
 
 	// ShutdownMinutes Shut down when the battery lasts this long or shorter. Empty means 5
@@ -15163,15 +15253,27 @@ type Ups struct {
 	// ShutdownPercent Shut down when the battery has this much left or less. Empty means 20
 	ShutdownPercent *int `json:"shutdownPercent,omitempty"`
 
-	// Username User name at that machine. Often not needed
+	// SnmpVersion Version of SNMP that the network card of the UPS speaks. Only v3 encrypts. Many older cards have v1 and no v2c
+	SnmpVersion *UpsSnmpVersion `json:"snmpVersion,omitempty"`
+
+	// Username User name at that machine, often not needed, or the user of SNMP version 3 on the network card
 	Username *string `json:"username,omitempty"`
 }
 
-// UpsConnection Usb for a cable to this firewall. Network for a UPS at another machine that shares it with NUT, such as a NAS. Empty means no UPS
+// UpsAuthentication How SNMP version 3 signs in, as set on the network card
+type UpsAuthentication string
+
+// UpsConnection Usb for a cable to this firewall. Snmp for a UPS with its own network card. Network for a UPS at another machine that shares it with NUT, such as a NAS. Empty means no UPS
 type UpsConnection string
 
 // UpsDriver Language of the UPS on the cable. Usbhid-ups fits APC, Eaton, CyberPower and most others, nutdrv_qx many cheap ones
 type UpsDriver string
+
+// UpsEncryption How SNMP version 3 encrypts, as set on the network card
+type UpsEncryption string
+
+// UpsSnmpVersion Version of SNMP that the network card of the UPS speaks. Only v3 encrypts. Many older cards have v1 and no v2c
+type UpsSnmpVersion string
 
 // UpsStatus defines model for UpsStatus.
 type UpsStatus struct {

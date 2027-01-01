@@ -54,8 +54,24 @@ func TestBackupMistakes(t *testing.T) {
 		"UPS password": {func(c *Config) {
 			c.Ups = &api.Ups{Connection: Ptr(api.UpsConnectionNetwork), Server: Ptr("nas"), Username: Ptr("u")}
 		}, "ups/username"},
-		"UPS percent": {func(c *Config) { c.Ups.ShutdownPercent = Ptr(99) }, "ups/shutdownPercent"},
-		"UPS driver":  {func(c *Config) { c.Ups.Driver = Ptr(api.UpsDriver("x\n")) }, "ups/driver"},
+		"UPS card address": {func(c *Config) {
+			c.Ups = &api.Ups{Connection: Ptr(api.UpsConnectionSnmp), Username: Ptr("fw"), Password: Ptr("long-enough")}
+		}, "ups/server"},
+		"UPS card user": {func(c *Config) {
+			c.Ups = &api.Ups{Connection: Ptr(api.UpsConnectionSnmp), Server: Ptr("192.168.1.6"), Password: Ptr("long-enough")}
+		}, "ups/username"},
+		"UPS card password": {func(c *Config) {
+			c.Ups = &api.Ups{Connection: Ptr(api.UpsConnectionSnmp), Server: Ptr("192.168.1.6"), Username: Ptr("fw"), Password: Ptr("short")}
+		}, "ups/password"},
+		"UPS card quote": {func(c *Config) {
+			c.Ups = &api.Ups{Connection: Ptr(api.UpsConnectionSnmp), Server: Ptr("192.168.1.6"), Username: Ptr("fw"), Password: Ptr("long-enough"), EncryptionPassword: Ptr("long\"enough")}
+		}, "ups/encryptionPassword"},
+		"UPS card community": {func(c *Config) {
+			c.Ups = &api.Ups{Connection: Ptr(api.UpsConnectionSnmp), Server: Ptr("192.168.1.6"), SnmpVersion: Ptr(api.UpsSnmpVersionV1)}
+		}, "ups/community"},
+		"UPS card language": {func(c *Config) { c.Ups.Encryption = Ptr(api.UpsEncryption("x\n")) }, "ups/encryption"},
+		"UPS percent":       {func(c *Config) { c.Ups.ShutdownPercent = Ptr(99) }, "ups/shutdownPercent"},
+		"UPS driver":        {func(c *Config) { c.Ups.Driver = Ptr(api.UpsDriver("x\n")) }, "ups/driver"},
 	} {
 		c := good()
 		x.change(&c)
