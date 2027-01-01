@@ -117,19 +117,20 @@ func (e AddressType) Valid() bool {
 
 // Defines values for AddressUseKind.
 const (
-	AddressUseKindAllocation  AddressUseKind = "allocation"
-	AddressUseKindContainer   AddressUseKind = "container"
-	AddressUseKindDevice      AddressUseKind = "device"
-	AddressUseKindDhcp        AddressUseKind = "dhcp"
-	AddressUseKindGateway     AddressUseKind = "gateway"
-	AddressUseKindInterface   AddressUseKind = "interface"
-	AddressUseKindLease       AddressUseKind = "lease"
-	AddressUseKindNetwork     AddressUseKind = "network"
-	AddressUseKindReservation AddressUseKind = "reservation"
-	AddressUseKindRoute       AddressUseKind = "route"
-	AddressUseKindSeen        AddressUseKind = "seen"
-	AddressUseKindSubnet      AddressUseKind = "subnet"
-	AddressUseKindVpn         AddressUseKind = "vpn"
+	AddressUseKindAllocation     AddressUseKind = "allocation"
+	AddressUseKindContainer      AddressUseKind = "container"
+	AddressUseKindDevice         AddressUseKind = "device"
+	AddressUseKindDhcp           AddressUseKind = "dhcp"
+	AddressUseKindGateway        AddressUseKind = "gateway"
+	AddressUseKindInterface      AddressUseKind = "interface"
+	AddressUseKindLease          AddressUseKind = "lease"
+	AddressUseKindNetwork        AddressUseKind = "network"
+	AddressUseKindReservation    AddressUseKind = "reservation"
+	AddressUseKindRoute          AddressUseKind = "route"
+	AddressUseKindSeen           AddressUseKind = "seen"
+	AddressUseKindSubnet         AddressUseKind = "subnet"
+	AddressUseKindVirtualMachine AddressUseKind = "virtual-machine"
+	AddressUseKindVpn            AddressUseKind = "vpn"
 )
 
 // Valid indicates whether the value is a known member of the AddressUseKind enum.
@@ -159,7 +160,33 @@ func (e AddressUseKind) Valid() bool {
 		return true
 	case AddressUseKindSubnet:
 		return true
+	case AddressUseKindVirtualMachine:
+		return true
 	case AddressUseKindVpn:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for AiBalance.
+const (
+	AiBalanceFastest   AiBalance = "fastest"
+	AiBalanceInOrder   AiBalance = "in-order"
+	AiBalanceLeastBusy AiBalance = "least-busy"
+	AiBalanceSpread    AiBalance = "spread"
+)
+
+// Valid indicates whether the value is a known member of the AiBalance enum.
+func (e AiBalance) Valid() bool {
+	switch e {
+	case AiBalanceFastest:
+		return true
+	case AiBalanceInOrder:
+		return true
+	case AiBalanceLeastBusy:
+		return true
+	case AiBalanceSpread:
 		return true
 	default:
 		return false
@@ -729,15 +756,16 @@ func (e BlockAttackersReasons) Valid() bool {
 
 // Defines values for CapabilityName.
 const (
-	CapabilityNameClock     CapabilityName = "clock"
-	CapabilityNameEarlyDrop CapabilityName = "early-drop"
-	CapabilityNameGps       CapabilityName = "gps"
-	CapabilityNameMirror    CapabilityName = "mirror"
-	CapabilityNameMobile    CapabilityName = "mobile"
-	CapabilityNameModules   CapabilityName = "modules"
-	CapabilityNamePulse     CapabilityName = "pulse"
-	CapabilityNameUps       CapabilityName = "ups"
-	CapabilityNameWifi      CapabilityName = "wifi"
+	CapabilityNameClock           CapabilityName = "clock"
+	CapabilityNameEarlyDrop       CapabilityName = "early-drop"
+	CapabilityNameGps             CapabilityName = "gps"
+	CapabilityNameMirror          CapabilityName = "mirror"
+	CapabilityNameMobile          CapabilityName = "mobile"
+	CapabilityNameModules         CapabilityName = "modules"
+	CapabilityNamePulse           CapabilityName = "pulse"
+	CapabilityNameUps             CapabilityName = "ups"
+	CapabilityNameVirtualMachines CapabilityName = "virtual-machines"
+	CapabilityNameWifi            CapabilityName = "wifi"
 )
 
 // Valid indicates whether the value is a known member of the CapabilityName enum.
@@ -758,6 +786,8 @@ func (e CapabilityName) Valid() bool {
 	case CapabilityNamePulse:
 		return true
 	case CapabilityNameUps:
+		return true
+	case CapabilityNameVirtualMachines:
 		return true
 	case CapabilityNameWifi:
 		return true
@@ -2389,27 +2419,6 @@ func (e Dscp) Valid() bool {
 	case DscpCs7:
 		return true
 	case DscpEf:
-		return true
-	default:
-		return false
-	}
-}
-
-// Defines values for DynamicDnsProvider.
-const (
-	DynamicDnsProviderCloudflare DynamicDnsProvider = "cloudflare"
-	DynamicDnsProviderDyndns2    DynamicDnsProvider = "dyndns2"
-	DynamicDnsProviderUrl        DynamicDnsProvider = "url"
-)
-
-// Valid indicates whether the value is a known member of the DynamicDnsProvider enum.
-func (e DynamicDnsProvider) Valid() bool {
-	switch e {
-	case DynamicDnsProviderCloudflare:
-		return true
-	case DynamicDnsProviderDyndns2:
-		return true
-	case DynamicDnsProviderUrl:
 		return true
 	default:
 		return false
@@ -5281,6 +5290,45 @@ func (e UpsDriver) Valid() bool {
 	}
 }
 
+// Defines values for VirtualMachineDevices.
+const (
+	VirtualMachineDevicesCommon VirtualMachineDevices = "common"
+	VirtualMachineDevicesFast   VirtualMachineDevices = "fast"
+)
+
+// Valid indicates whether the value is a known member of the VirtualMachineDevices enum.
+func (e VirtualMachineDevices) Valid() bool {
+	switch e {
+	case VirtualMachineDevicesCommon:
+		return true
+	case VirtualMachineDevicesFast:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for VirtualMachineFirmware.
+const (
+	VirtualMachineFirmwareBios       VirtualMachineFirmware = "bios"
+	VirtualMachineFirmwareSecureBoot VirtualMachineFirmware = "secure-boot"
+	VirtualMachineFirmwareUefi       VirtualMachineFirmware = "uefi"
+)
+
+// Valid indicates whether the value is a known member of the VirtualMachineFirmware enum.
+func (e VirtualMachineFirmware) Valid() bool {
+	switch e {
+	case VirtualMachineFirmwareBios:
+		return true
+	case VirtualMachineFirmwareSecureBoot:
+		return true
+	case VirtualMachineFirmwareUefi:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for VoucherState.
 const (
 	VoucherStateOver   VoucherState = "over"
@@ -6168,6 +6216,11 @@ type AddressUse struct {
 // AddressUseKind Where this is known from. Seen is a device on the network that no lease or plan explains
 type AddressUseKind string
 
+// AiBalance Which target answers. In-order takes the first that works. Spread gives each target the same
+// share of the conversations, least-busy takes the one with the fewest requests, and fastest the one that
+// answers soonest. The others stand in for one that fails. Empty means in-order
+type AiBalance string
+
 // AiBudget Most that everybody in this profile may use together. Requests are refused after that until the next period
 type AiBudget struct {
 	// Dollars Most US dollars. Only models with a known price count
@@ -6198,6 +6251,22 @@ type AiBudgetStatus struct {
 	TokensUsed int64  `json:"tokensUsed"`
 }
 
+// AiClassReport defines model for AiClassReport.
+type AiClassReport struct {
+	// Examples How many examples it has
+	Examples int `json:"examples"`
+
+	// Like Another kind that is almost the same
+	Like *string `json:"like,omitempty"`
+	Name string  `json:"name"`
+
+	// Recognized Part of them that the gateway recognizes from the others, from 0 to 1
+	Recognized float32 `json:"recognized"`
+
+	// Trust Part of what it takes for this kind that is of this kind, from 0 to 1
+	Trust float32 `json:"trust"`
+}
+
 // AiGateway One address on this firewall for programs that use AI services, such as Claude Code or your
 // own scripts. The firewall keeps the keys, and profiles say who may use which model and how much
 type AiGateway struct {
@@ -6219,8 +6288,17 @@ type AiGateway struct {
 	// Profiles Who may use which models, and how much. The first match decides; no match is refused
 	Profiles *[]AiProfile `json:"profiles,omitempty"`
 
+	// PromptClasses Kinds of questions that rules can tell apart, each with examples. This needs about 100 MB of memory more
+	PromptClasses *[]AiPromptClass `json:"promptClasses,omitempty"`
+
 	// Providers Services that answer, with your key for each
 	Providers *[]AiProvider `json:"providers,omitempty"`
+
+	// Rules Choose who answers by who asks, when, and what about. The first match decides; without one, the targets of the model answer
+	Rules *[]AiRule `json:"rules,omitempty"`
+
+	// ToolServers Servers with tools for AI programs (MCP). Programs reach them through the gateway, and the firewall keeps the keys
+	ToolServers *[]AiToolServer `json:"toolServers,omitempty"`
 }
 
 // AiGatewayOnFailure What happens to requests that a policy sends here while the gateway does not run. Allow lets them go straight to the service. Empty means allow
@@ -6246,6 +6324,11 @@ type AiGatewayStatus struct {
 
 // AiModel defines model for AiModel.
 type AiModel struct {
+	// Balance Which target answers. In-order takes the first that works. Spread gives each target the same
+	// share of the conversations, least-busy takes the one with the fewest requests, and fastest the one that
+	// answers soonest. The others stand in for one that fails. Empty means in-order
+	Balance *AiBalance `json:"balance,omitempty"`
+
 	// Description Free text
 	Description *string `json:"description,omitempty"`
 
@@ -6293,6 +6376,9 @@ type AiProfile struct {
 	// TokensPerMinute Most tokens in a minute, for all of them together
 	TokensPerMinute *int `json:"tokensPerMinute,omitempty"`
 
+	// Tools Tool servers they may use. Empty means none
+	Tools *[]string `json:"tools,omitempty"`
+
 	// Users Users and groups. Empty means anybody
 	Users *[]string `json:"users,omitempty"`
 
@@ -6304,6 +6390,26 @@ type AiProfile struct {
 
 // AiProfileMask defines model for AiProfile.Mask.
 type AiProfileMask string
+
+// AiPromptClass defines model for AiPromptClass.
+type AiPromptClass struct {
+	// Certainty How clearly a question must be nearer to this kind than to others, in percent. Empty means 10
+	Certainty *int `json:"certainty,omitempty"`
+
+	// Description Free text
+	Description *string `json:"description,omitempty"`
+
+	// Examples Questions of this kind, as people write them. About ten work well
+	Examples *[]string `json:"examples,omitempty"`
+
+	// Name Letters, digits, dash and underscore, starting with a letter
+	Name Name `json:"name"`
+
+	// Uuid What an entry is recognised by, whatever its name is. The firewall gives it out. An entry that
+	// comes back with the same uuid and another name was renamed, and everything that names it follows.
+	// Leave it out for a new entry.
+	Uuid *Uuid `json:"uuid,omitempty"`
+}
 
 // AiProvider defines model for AiProvider.
 type AiProvider struct {
@@ -6330,6 +6436,87 @@ type AiProvider struct {
 
 // AiProviderType The service. Choose other for a server of your own or another service that understands the OpenAI format, such as Ollama or vLLM
 type AiProviderType string
+
+// AiRule defines model for AiRule.
+type AiRule struct {
+	// Balance Which target answers. In-order takes the first that works. Spread gives each target the same
+	// share of the conversations, least-busy takes the one with the fewest requests, and fastest the one that
+	// answers soonest. The others stand in for one that fails. Empty means in-order
+	Balance *AiBalance `json:"balance,omitempty"`
+
+	// BudgetUsed Only after the profile used this much of its budget, in percent
+	BudgetUsed *int `json:"budgetUsed,omitempty"`
+
+	// BusyAt Only while one of the targets has fewer requests than this at the same time. Later rules, or the model, take the rest
+	BusyAt *int `json:"busyAt,omitempty"`
+
+	// Description Free text
+	Description *string `json:"description,omitempty"`
+
+	// Disabled Skip this rule
+	Disabled *bool `json:"disabled,omitempty"`
+
+	// During Time ranges in which this rule holds, one of them. Empty means always
+	During *[]string `json:"during,omitempty"`
+
+	// MaxTokens Only for questions of at most this many tokens, with everything that was said before
+	MaxTokens *int `json:"maxTokens,omitempty"`
+
+	// Message What programs show when it refuses. Empty means a standard text
+	Message *string `json:"message,omitempty"`
+
+	// MinTokens Only for questions of at least this many tokens, with everything that was said before
+	MinTokens *int `json:"minTokens,omitempty"`
+
+	// Models Models that programs ask for. Empty means all
+	Models *[]string `json:"models,omitempty"`
+
+	// Name Letters, digits, dash and underscore, starting with a letter
+	Name Name `json:"name"`
+
+	// Profiles Profiles of who asks. Empty means everybody
+	Profiles *[]string `json:"profiles,omitempty"`
+
+	// PromptClasses What the question is about, one of these. Empty means anything
+	PromptClasses *[]string `json:"promptClasses,omitempty"`
+
+	// Refuse Refuse these questions instead of answering them
+	Refuse *bool `json:"refuse,omitempty"`
+
+	// Targets Who answers, as provider/model, such as ollama/llama3.3
+	Targets *[]string `json:"targets,omitempty"`
+
+	// Uuid What an entry is recognised by, whatever its name is. The firewall gives it out. An entry that
+	// comes back with the same uuid and another name was renamed, and everything that names it follows.
+	// Leave it out for a new entry.
+	Uuid *Uuid `json:"uuid,omitempty"`
+}
+
+// AiToolServer defines model for AiToolServer.
+type AiToolServer struct {
+	// Address Address of the server, such as http://192.168.1.20:8000/mcp
+	Address string `json:"address"`
+
+	// Description Free text. Programs see it
+	Description *string `json:"description,omitempty"`
+
+	// Disabled Offer none of its tools
+	Disabled *bool `json:"disabled,omitempty"`
+
+	// Header Header for the key, if the server wants another one than Authorization with Bearer
+	Header *string `json:"header,omitempty"`
+
+	// Key Key that the server wants. Programs never see it
+	Key *string `json:"key,omitempty"`
+
+	// Name Letters, digits, dash and underscore, starting with a letter
+	Name Name `json:"name"`
+
+	// Uuid What an entry is recognised by, whatever its name is. The firewall gives it out. An entry that
+	// comes back with the same uuid and another name was renamed, and everything that names it follows.
+	// Leave it out for a new entry.
+	Uuid *Uuid `json:"uuid,omitempty"`
+}
 
 // AiUsage defines model for AiUsage.
 type AiUsage struct {
@@ -7918,6 +8105,9 @@ type Config struct {
 	// Users People and programs that manage the firewall, use its VPN or appear in policies
 	Users []User `json:"users"`
 
+	// VirtualMachines Your own virtual machines. Each is a device on a bridge, so the zone of the bridge decides what it may do
+	VirtualMachines *[]VirtualMachine `json:"virtualMachines,omitempty"`
+
 	// Vrfs Separate routing tables. Interfaces in one do not see the routes of others, and may use the same addresses
 	Vrfs *[]Vrf `json:"vrfs,omitempty"`
 
@@ -8046,7 +8236,13 @@ type ContainerApp struct {
 	// After What to know or do once it runs
 	After    string `json:"after"`
 	Category string `json:"category"`
-	License  string `json:"license"`
+
+	// HasWeb It has a web page that can be published
+	HasWeb  bool   `json:"hasWeb"`
+	License string `json:"license"`
+
+	// Machine It is a virtual machine and not a container
+	Machine bool `json:"machine"`
 
 	// MemoryMb Most memory it may use
 	MemoryMb int    `json:"memoryMb"`
@@ -9531,6 +9727,9 @@ type Dscp string
 
 // DynamicDns defines model for DynamicDns.
 type DynamicDns struct {
+	// Account DNS account to sign in with, instead of a user name and password here. For companies that manage whole domains
+	Account *string `json:"account,omitempty"`
+
 	// Disabled Turn off without deleting
 	Disabled *bool `json:"disabled,omitempty"`
 
@@ -9546,16 +9745,21 @@ type DynamicDns struct {
 	// Ipv6 Also publish the IPv6 address
 	Ipv6 *bool `json:"ipv6,omitempty"`
 
-	// Password Password, or the API token for Cloudflare. Reads return ******** and sending that back keeps the stored password
+	// Password Password, key or API token for the service. Reads return ******** and sending that back keeps the stored password
 	Password *string `json:"password,omitempty"`
 
-	// Provider Cloudflare, a service with the DynDNS protocol such as No-IP or Dynu, or your own web address
-	Provider DynamicDnsProvider `json:"provider"`
+	// Provider Service that has the name, such as cloudflare, no-ip or duckdns. dyndns2 is any other one
+	// with the DynDNS protocol, and url calls a web address of your own. GET
+	// /dynamic-dns-services lists them all with what each one needs
+	Provider string `json:"provider"`
 
-	// Server Host name of the DynDNS service, such as dynupdate.no-ip.com
+	// Record Number or label at services that do not go by the name, such as the tunnel ID at hurricane-tunnel
+	Record *string `json:"record,omitempty"`
+
+	// Server Dyndns2 and rfc2136 - host name or address of the server, such as update.example.com
 	Server *string `json:"server,omitempty"`
 
-	// Url Address to call. {hostname}, {ip}, {ip6}, {username} and {password} are filled in
+	// Url Url - address to call. {hostname}, {ip}, {ip6}, {username} and {password} are filled in. Powerdns - address of the API
 	Url *string `json:"url,omitempty"`
 
 	// Username User name for the service
@@ -9567,8 +9771,39 @@ type DynamicDns struct {
 	Uuid *Uuid `json:"uuid,omitempty"`
 }
 
-// DynamicDnsProvider Cloudflare, a service with the DynDNS protocol such as No-IP or Dynu, or your own web address
-type DynamicDnsProvider string
+// DynamicDnsNeed defines model for DynamicDnsNeed.
+type DynamicDnsNeed struct {
+	Help     *string `json:"help,omitempty"`
+	Label    string  `json:"label"`
+	Optional *bool   `json:"optional,omitempty"`
+}
+
+// DynamicDnsService A service that can keep a name pointed at the firewall, and what it needs
+type DynamicDnsService struct {
+	// Account Provider of the DNS accounts that work here
+	Account *string `json:"account,omitempty"`
+
+	// AccountOnly It needs a DNS account
+	AccountOnly *bool           `json:"accountOnly,omitempty"`
+	Address     *DynamicDnsNeed `json:"address,omitempty"`
+
+	// Code For the provider of a dynamic DNS name
+	Code string `json:"code"`
+
+	// Host It manages whole domains
+	Host     *bool  `json:"host,omitempty"`
+	Ipv4Only *bool  `json:"ipv4Only,omitempty"`
+	Name     string `json:"name"`
+
+	// Other Not a service, but a way to reach one that is not in the list
+	Other    *bool           `json:"other,omitempty"`
+	Password *DynamicDnsNeed `json:"password,omitempty"`
+	Popular  *bool           `json:"popular,omitempty"`
+	Record   *DynamicDnsNeed `json:"record,omitempty"`
+	Server   *DynamicDnsNeed `json:"server,omitempty"`
+	Url      *string         `json:"url,omitempty"`
+	Username *DynamicDnsNeed `json:"username,omitempty"`
+}
 
 // DynamicDnsStatus defines model for DynamicDnsStatus.
 type DynamicDnsStatus struct {
@@ -14995,6 +15230,126 @@ type VersionDetail struct {
 	Restore *RestorePreview `json:"restore,omitempty"`
 }
 
+// VirtualDisk defines model for VirtualDisk.
+type VirtualDisk struct {
+	// Name Small letters, digits and dashes, such as data
+	Name string `json:"name"`
+
+	// SizeGb It can become larger later, but not smaller
+	SizeGb int `json:"sizeGb"`
+
+	// Uuid What an entry is recognised by, whatever its name is. The firewall gives it out. An entry that
+	// comes back with the same uuid and another name was renamed, and everything that names it follows.
+	// Leave it out for a new entry.
+	Uuid *Uuid `json:"uuid,omitempty"`
+}
+
+// VirtualMachine defines model for VirtualMachine.
+type VirtualMachine struct {
+	// Address IPv4 address in the network of the bridge, or the name of one in the address plan. The machine gets it with DHCP. With auto, the firewall puts a free one in its place at once, and notes it in the address plan
+	Address string `json:"address"`
+
+	// App App of the catalogue that this machine was made for. Set by installing the app
+	App *string `json:"app,omitempty"`
+
+	// Cpus Processors
+	Cpus *int `json:"cpus,omitempty"`
+
+	// Description Free text
+	Description *string `json:"description,omitempty"`
+
+	// Devices Disk and network card that the system in it sees. fast needs virtio drivers, which Linux has. common also works with Windows as it comes
+	Devices *VirtualMachineDevices `json:"devices,omitempty"`
+
+	// Disabled Shut this machine down and leave it off. Its disks are kept
+	Disabled *bool `json:"disabled,omitempty"`
+
+	// DiskGb Size of its disk. It can become larger later, but not smaller
+	DiskGb *int `json:"diskGb,omitempty"`
+
+	// Disks More disks, which are empty at first
+	Disks *[]VirtualDisk `json:"disks,omitempty"`
+
+	// Firmware How the machine starts. Empty means bios, and uefi on arm64. Windows 11 needs secure-boot
+	Firmware *VirtualMachineFirmware `json:"firmware,omitempty"`
+
+	// Image Address of a disk image with a ready system, such as https://cloud-images.ubuntu.com/releases/noble/release/ubuntu-24.04-server-cloudimg-amd64.img. Formats: qcow2 and raw, also packed with xz or gz. It is only used when the disk is made. Empty means an empty disk
+	Image *string `json:"image,omitempty"`
+
+	// ImageSha256 SHA-256 of the file at image. The firewall refuses another file
+	ImageSha256 *string `json:"imageSha256,omitempty"`
+
+	// Installer Address of an ISO file to install a system from. It is in the drive while this is set, and starts as long as the disk is empty
+	Installer *string `json:"installer,omitempty"`
+
+	// InstallerSha256 SHA-256 of the file at installer
+	InstallerSha256 *string `json:"installerSha256,omitempty"`
+
+	// Interface Bridge that connects the machine. A bridge without members keeps it apart from other devices
+	Interface string `json:"interface"`
+
+	// Login User to make at the first start, who may use sudo. This and the next settings work with images that have cloud-init, as those for clouds do
+	Login *string `json:"login,omitempty"`
+
+	// MemoryMb Memory. It is taken from the firewall while the machine runs, and about 250 MB more
+	MemoryMb *int `json:"memoryMb,omitempty"`
+
+	// Name Small letters, digits and dashes. It is also the name of the system in it
+	Name string `json:"name"`
+
+	// Password Password of this user
+	Password *string `json:"password,omitempty"`
+
+	// Setup What else to do at the first start: a script that starts with #!, or settings for cloud-init that start with #cloud-config. It can hold passwords, so it is hidden like one
+	Setup *string `json:"setup,omitempty"`
+
+	// SshKeys Public SSH key that lets this user in, such as "ssh-ed25519 AAAA... me"
+	SshKeys *[]string `json:"sshKeys,omitempty"`
+
+	// Tpm Give it a security chip (TPM 2.0), which Windows 11 asks for. It forgets its keys when the machine restarts, so do not encrypt a disk with it
+	Tpm *bool `json:"tpm,omitempty"`
+
+	// Uuid What an entry is recognised by, whatever its name is. The firewall gives it out. An entry that
+	// comes back with the same uuid and another name was renamed, and everything that names it follows.
+	// Leave it out for a new entry.
+	Uuid *Uuid `json:"uuid,omitempty"`
+}
+
+// VirtualMachineDevices Disk and network card that the system in it sees. fast needs virtio drivers, which Linux has. common also works with Windows as it comes
+type VirtualMachineDevices string
+
+// VirtualMachineFirmware How the machine starts. Empty means bios, and uefi on arm64. Windows 11 needs secure-boot
+type VirtualMachineFirmware string
+
+// VirtualMachineStatus defines model for VirtualMachineStatus.
+type VirtualMachineStatus struct {
+	Address *string `json:"address,omitempty"`
+
+	// App App of the catalogue that it belongs to
+	App *string `json:"app,omitempty"`
+
+	// CpuPercent 100 is one processor
+	CpuPercent *float64 `json:"cpuPercent,omitempty"`
+
+	// DiskBytes What its disks take on this firewall. A disk grows with what is written to it
+	DiskBytes *int64 `json:"diskBytes,omitempty"`
+
+	// HardwareAddress Hardware address of its network card, which stays the same
+	HardwareAddress string `json:"hardwareAddress"`
+	MemoryBytes     *int64 `json:"memoryBytes,omitempty"`
+
+	// Message What it waits for, or what is wrong
+	Message *string `json:"message,omitempty"`
+	Name    string  `json:"name"`
+
+	// Screen Whether its screen can be opened now
+	Screen *bool       `json:"screen,omitempty"`
+	State  ModuleState `json:"state"`
+
+	// Web Address of its web page, for an app that has one
+	Web *string `json:"web,omitempty"`
+}
+
 // Visitor defines model for Visitor.
 type Visitor struct {
 	// Address Where the visitor signed in from
@@ -16153,6 +16508,12 @@ type StartSystemJSONBody struct {
 	System string `json:"system"`
 }
 
+// RestartVirtualMachineParams defines parameters for RestartVirtualMachine.
+type RestartVirtualMachineParams struct {
+	// Force Cut the power instead of asking
+	Force *bool `form:"force,omitempty" json:"force,omitempty"`
+}
+
 // CheckWebsiteParams defines parameters for CheckWebsite.
 type CheckWebsiteParams struct {
 	Site string `form:"site" json:"site"`
@@ -17063,6 +17424,11 @@ type ClientInterface interface {
 	// Corresponds with POST /drives/remove (the `RemoveDrive` operationId).
 	RemoveDrive(ctx context.Context, body RemoveDriveJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
 
+	// GetDynamicDnsServices Dynamic DNS services, and what each one needs
+	//
+	// Corresponds with GET /dynamic-dns-services (the `GetDynamicDnsServices` operationId).
+	GetDynamicDnsServices(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error)
+
 	// GetEvents Decisions of policies and alerts of intrusion prevention, newest first
 	//
 	// Corresponds with GET /events (the `GetEvents` operationId).
@@ -17316,6 +17682,13 @@ type ClientInterface interface {
 	//
 	// Corresponds with GET /status/ai-gateway (the `GetAiGatewayStatus` operationId).
 	GetAiGatewayStatus(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// GetAiPromptClasses How well the gateway tells the kinds of questions apart
+	//
+	// It sorts each example as if it did not know it. The running configuration must have the kinds.
+	//
+	// Corresponds with GET /status/ai-gateway/prompt-classes (the `GetAiPromptClasses` operationId).
+	GetAiPromptClasses(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// GetAiProviderModels Models that a server of your own offers
 	//
@@ -17820,6 +18193,11 @@ type ClientInterface interface {
 	// Corresponds with GET /status/usage (the `GetUsage` operationId).
 	GetUsage(ctx context.Context, params *GetUsageParams, reqEditors ...RequestEditorFn) (*http.Response, error)
 
+	// GetVirtualMachines Your virtual machines
+	//
+	// Corresponds with GET /status/virtual-machines (the `GetVirtualMachines` operationId).
+	GetVirtualMachines(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error)
+
 	// GetVisitors Visitors of published servers who are signed in
 	//
 	// Those who may not manage users only see themselves.
@@ -18217,6 +18595,21 @@ type ClientInterface interface {
 	//
 	// Corresponds with DELETE /users/{name}/two-factor (the `ResetTwoFactor` operationId).
 	ResetTwoFactor(ctx context.Context, name string, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// RestartVirtualMachine Restart a virtual machine
+	//
+	// The system in it is asked to shut down first. With force, its power is cut, which can lose what it did not write yet.
+	//
+	// Corresponds with POST /virtual-machines/{name}/restart (the `RestartVirtualMachine` operationId).
+	RestartVirtualMachine(ctx context.Context, name string, params *RestartVirtualMachineParams, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// OpenVirtualMachineScreen Open the screen of a virtual machine
+	//
+	// Screen, keyboard and mouse over a WebSocket, as the web interface shows them. The binary messages are the
+	// protocol RFB, which VNC programs use.
+	//
+	// Corresponds with GET /virtual-machines/{name}/screen (the `OpenVirtualMachineScreen` operationId).
+	OpenVirtualMachineScreen(ctx context.Context, name string, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// GetVpnCa Certificate that IPsec clients and devices on networks with the RADIUS server must trust
 	//
@@ -19812,6 +20205,21 @@ func (c *Client) RemoveDrive(ctx context.Context, body RemoveDriveJSONRequestBod
 	return c.Client.Do(req)
 }
 
+// GetDynamicDnsServices Dynamic DNS services, and what each one needs
+//
+// Corresponds with GET /dynamic-dns-services (the `GetDynamicDnsServices` operationId).
+func (c *Client) GetDynamicDnsServices(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewGetDynamicDnsServicesRequest(c.Server)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
 // GetEvents Decisions of policies and alerts of intrusion prevention, newest first
 //
 // Corresponds with GET /events (the `GetEvents` operationId).
@@ -20416,6 +20824,23 @@ func (c *Client) GetAddressPlan(ctx context.Context, reqEditors ...RequestEditor
 // Corresponds with GET /status/ai-gateway (the `GetAiGatewayStatus` operationId).
 func (c *Client) GetAiGatewayStatus(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	req, err := NewGetAiGatewayStatusRequest(c.Server)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// GetAiPromptClasses How well the gateway tells the kinds of questions apart
+//
+// It sorts each example as if it did not know it. The running configuration must have the kinds.
+//
+// Corresponds with GET /status/ai-gateway/prompt-classes (the `GetAiPromptClasses` operationId).
+func (c *Client) GetAiPromptClasses(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewGetAiPromptClassesRequest(c.Server)
 	if err != nil {
 		return nil, err
 	}
@@ -21769,6 +22194,21 @@ func (c *Client) GetUsage(ctx context.Context, params *GetUsageParams, reqEditor
 	return c.Client.Do(req)
 }
 
+// GetVirtualMachines Your virtual machines
+//
+// Corresponds with GET /status/virtual-machines (the `GetVirtualMachines` operationId).
+func (c *Client) GetVirtualMachines(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewGetVirtualMachinesRequest(c.Server)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
 // GetVisitors Visitors of published servers who are signed in
 //
 // Those who may not manage users only see themselves.
@@ -22647,6 +23087,41 @@ func (c *Client) DeleteToken(ctx context.Context, name string, token string, req
 // Corresponds with DELETE /users/{name}/two-factor (the `ResetTwoFactor` operationId).
 func (c *Client) ResetTwoFactor(ctx context.Context, name string, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	req, err := NewResetTwoFactorRequest(c.Server, name)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// RestartVirtualMachine Restart a virtual machine
+//
+// The system in it is asked to shut down first. With force, its power is cut, which can lose what it did not write yet.
+//
+// Corresponds with POST /virtual-machines/{name}/restart (the `RestartVirtualMachine` operationId).
+func (c *Client) RestartVirtualMachine(ctx context.Context, name string, params *RestartVirtualMachineParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewRestartVirtualMachineRequest(c.Server, name, params)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// OpenVirtualMachineScreen Open the screen of a virtual machine
+//
+// Screen, keyboard and mouse over a WebSocket, as the web interface shows them. The binary messages are the
+// protocol RFB, which VNC programs use.
+//
+// Corresponds with GET /virtual-machines/{name}/screen (the `OpenVirtualMachineScreen` operationId).
+func (c *Client) OpenVirtualMachineScreen(ctx context.Context, name string, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewOpenVirtualMachineScreenRequest(c.Server, name)
 	if err != nil {
 		return nil, err
 	}
@@ -25024,6 +25499,33 @@ func NewRemoveDriveRequestWithBody(server string, contentType string, body io.Re
 	return req, nil
 }
 
+// NewGetDynamicDnsServicesRequest constructs an http.Request for the GetDynamicDnsServices method
+func NewGetDynamicDnsServicesRequest(server string) (*http.Request, error) {
+	var err error
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/dynamic-dns-services"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
 // NewGetEventsRequest constructs an http.Request for the GetEvents method
 func NewGetEventsRequest(server string, params *GetEventsParams) (*http.Request, error) {
 	var err error
@@ -26237,6 +26739,33 @@ func NewGetAiGatewayStatusRequest(server string) (*http.Request, error) {
 	}
 
 	operationPath := "/status/ai-gateway"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewGetAiPromptClassesRequest constructs an http.Request for the GetAiPromptClasses method
+func NewGetAiPromptClassesRequest(server string) (*http.Request, error) {
+	var err error
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/status/ai-gateway/prompt-classes"
 	if operationPath[0] == '/' {
 		operationPath = "." + operationPath
 	}
@@ -29063,6 +29592,33 @@ func NewGetUsageRequest(server string, params *GetUsageParams) (*http.Request, e
 	return req, nil
 }
 
+// NewGetVirtualMachinesRequest constructs an http.Request for the GetVirtualMachines method
+func NewGetVirtualMachinesRequest(server string) (*http.Request, error) {
+	var err error
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/status/virtual-machines"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
 // NewGetVisitorsRequest constructs an http.Request for the GetVisitors method
 func NewGetVisitorsRequest(server string) (*http.Request, error) {
 	var err error
@@ -30335,6 +30891,101 @@ func NewResetTwoFactorRequest(server string, name string) (*http.Request, error)
 	return req, nil
 }
 
+// NewRestartVirtualMachineRequest constructs an http.Request for the RestartVirtualMachine method
+func NewRestartVirtualMachineRequest(server string, name string, params *RestartVirtualMachineParams) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "name", name, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/virtual-machines/" + pathParam0 + "/restart"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	if params != nil {
+		// queryValues collects non-styled parameters (passthrough, JSON)
+		// that are safe to round-trip through url.Values.Encode().
+		queryValues := queryURL.Query()
+		// rawQueryFragments collects pre-encoded query fragments from
+		// styled parameters, preserving literal commas as delimiters
+		// per the OpenAPI spec (e.g. "color=blue,black,brown").
+		var rawQueryFragments []string
+
+		if params.Force != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "force", *params.Force, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "boolean", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if encoded := queryValues.Encode(); encoded != "" {
+			rawQueryFragments = append(rawQueryFragments, encoded)
+		}
+		queryURL.RawQuery = strings.Join(rawQueryFragments, "&")
+	}
+
+	req, err := http.NewRequest(http.MethodPost, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewOpenVirtualMachineScreenRequest constructs an http.Request for the OpenVirtualMachineScreen method
+func NewOpenVirtualMachineScreenRequest(server string, name string) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "name", name, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/virtual-machines/" + pathParam0 + "/screen"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
 // NewGetVpnCaRequest constructs an http.Request for the GetVpnCa method
 func NewGetVpnCaRequest(server string) (*http.Request, error) {
 	var err error
@@ -31334,6 +31985,13 @@ type ClientWithResponsesInterface interface {
 	// Corresponds with POST /drives/remove (the `RemoveDrive` operationId).
 	RemoveDriveWithResponse(ctx context.Context, body RemoveDriveJSONRequestBody, reqEditors ...RequestEditorFn) (*RemoveDriveResponse, error)
 
+	// GetDynamicDnsServicesWithResponse Dynamic DNS services, and what each one needs
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with GET /dynamic-dns-services (the `GetDynamicDnsServices` operationId).
+	GetDynamicDnsServicesWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*GetDynamicDnsServicesResponse, error)
+
 	// GetEventsWithResponse Decisions of policies and alerts of intrusion prevention, newest first
 	//
 	// Returns a wrapper object for the known response body format(s).
@@ -31631,6 +32289,15 @@ type ClientWithResponsesInterface interface {
 	//
 	// Corresponds with GET /status/ai-gateway (the `GetAiGatewayStatus` operationId).
 	GetAiGatewayStatusWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*GetAiGatewayStatusResponse, error)
+
+	// GetAiPromptClassesWithResponse How well the gateway tells the kinds of questions apart
+	//
+	// It sorts each example as if it did not know it. The running configuration must have the kinds.
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with GET /status/ai-gateway/prompt-classes (the `GetAiPromptClasses` operationId).
+	GetAiPromptClassesWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*GetAiPromptClassesResponse, error)
 
 	// GetAiProviderModelsWithResponse Models that a server of your own offers
 	//
@@ -32291,6 +32958,13 @@ type ClientWithResponsesInterface interface {
 	// Corresponds with GET /status/usage (the `GetUsage` operationId).
 	GetUsageWithResponse(ctx context.Context, params *GetUsageParams, reqEditors ...RequestEditorFn) (*GetUsageResponse, error)
 
+	// GetVirtualMachinesWithResponse Your virtual machines
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with GET /status/virtual-machines (the `GetVirtualMachines` operationId).
+	GetVirtualMachinesWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*GetVirtualMachinesResponse, error)
+
 	// GetVisitorsWithResponse Visitors of published servers who are signed in
 	//
 	// Those who may not manage users only see themselves.
@@ -32720,6 +33394,25 @@ type ClientWithResponsesInterface interface {
 	//
 	// Corresponds with DELETE /users/{name}/two-factor (the `ResetTwoFactor` operationId).
 	ResetTwoFactorWithResponse(ctx context.Context, name string, reqEditors ...RequestEditorFn) (*ResetTwoFactorResponse, error)
+
+	// RestartVirtualMachineWithResponse Restart a virtual machine
+	//
+	// The system in it is asked to shut down first. With force, its power is cut, which can lose what it did not write yet.
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /virtual-machines/{name}/restart (the `RestartVirtualMachine` operationId).
+	RestartVirtualMachineWithResponse(ctx context.Context, name string, params *RestartVirtualMachineParams, reqEditors ...RequestEditorFn) (*RestartVirtualMachineResponse, error)
+
+	// OpenVirtualMachineScreenWithResponse Open the screen of a virtual machine
+	//
+	// Screen, keyboard and mouse over a WebSocket, as the web interface shows them. The binary messages are the
+	// protocol RFB, which VNC programs use.
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with GET /virtual-machines/{name}/screen (the `OpenVirtualMachineScreen` operationId).
+	OpenVirtualMachineScreenWithResponse(ctx context.Context, name string, reqEditors ...RequestEditorFn) (*OpenVirtualMachineScreenResponse, error)
 
 	// GetVpnCaWithResponse Certificate that IPsec clients and devices on networks with the RADIUS server must trust
 	//
@@ -35583,6 +36276,54 @@ func (r RemoveDriveResponse) ContentType() string {
 	return ""
 }
 
+type GetDynamicDnsServicesResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *[]DynamicDnsService
+	// JSONDefault the response for an HTTP default `application/json` response
+	JSONDefault *Error
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r GetDynamicDnsServicesResponse) GetJSON200() *[]DynamicDnsService {
+	return r.JSON200
+}
+
+// GetJSONDefault returns the response for an HTTP default `application/json` response
+func (r GetDynamicDnsServicesResponse) GetJSONDefault() *Error {
+	return r.JSONDefault
+}
+
+// GetBody returns the raw response body bytes
+func (r GetDynamicDnsServicesResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r GetDynamicDnsServicesResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r GetDynamicDnsServicesResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r GetDynamicDnsServicesResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
 type GetEventsResponse struct {
 	Body         []byte
 	HTTPResponse *http.Response
@@ -36906,6 +37647,54 @@ func (r GetAiGatewayStatusResponse) StatusCode() int {
 
 // ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
 func (r GetAiGatewayStatusResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type GetAiPromptClassesResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *[]AiClassReport
+	// JSONDefault the response for an HTTP default `application/json` response
+	JSONDefault *Error
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r GetAiPromptClassesResponse) GetJSON200() *[]AiClassReport {
+	return r.JSON200
+}
+
+// GetJSONDefault returns the response for an HTTP default `application/json` response
+func (r GetAiPromptClassesResponse) GetJSONDefault() *Error {
+	return r.JSONDefault
+}
+
+// GetBody returns the raw response body bytes
+func (r GetAiPromptClassesResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r GetAiPromptClassesResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r GetAiPromptClassesResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r GetAiPromptClassesResponse) ContentType() string {
 	if r.HTTPResponse != nil {
 		return r.HTTPResponse.Header.Get("Content-Type")
 	}
@@ -40688,6 +41477,54 @@ func (r GetUsageResponse) ContentType() string {
 	return ""
 }
 
+type GetVirtualMachinesResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *[]VirtualMachineStatus
+	// JSONDefault the response for an HTTP default `application/json` response
+	JSONDefault *Error
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r GetVirtualMachinesResponse) GetJSON200() *[]VirtualMachineStatus {
+	return r.JSON200
+}
+
+// GetJSONDefault returns the response for an HTTP default `application/json` response
+func (r GetVirtualMachinesResponse) GetJSONDefault() *Error {
+	return r.JSONDefault
+}
+
+// GetBody returns the raw response body bytes
+func (r GetVirtualMachinesResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r GetVirtualMachinesResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r GetVirtualMachinesResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r GetVirtualMachinesResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
 type GetVisitorsResponse struct {
 	Body         []byte
 	HTTPResponse *http.Response
@@ -42172,6 +43009,88 @@ func (r ResetTwoFactorResponse) StatusCode() int {
 
 // ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
 func (r ResetTwoFactorResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type RestartVirtualMachineResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSONDefault the response for an HTTP default `application/json` response
+	JSONDefault *Error
+}
+
+// GetJSONDefault returns the response for an HTTP default `application/json` response
+func (r RestartVirtualMachineResponse) GetJSONDefault() *Error {
+	return r.JSONDefault
+}
+
+// GetBody returns the raw response body bytes
+func (r RestartVirtualMachineResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r RestartVirtualMachineResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r RestartVirtualMachineResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r RestartVirtualMachineResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type OpenVirtualMachineScreenResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSONDefault the response for an HTTP default `application/json` response
+	JSONDefault *Error
+}
+
+// GetJSONDefault returns the response for an HTTP default `application/json` response
+func (r OpenVirtualMachineScreenResponse) GetJSONDefault() *Error {
+	return r.JSONDefault
+}
+
+// GetBody returns the raw response body bytes
+func (r OpenVirtualMachineScreenResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r OpenVirtualMachineScreenResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r OpenVirtualMachineScreenResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r OpenVirtualMachineScreenResponse) ContentType() string {
 	if r.HTTPResponse != nil {
 		return r.HTTPResponse.Header.Get("Content-Type")
 	}
@@ -43712,6 +44631,19 @@ func (c *ClientWithResponses) RemoveDriveWithResponse(ctx context.Context, body 
 	return ParseRemoveDriveResponse(rsp)
 }
 
+// GetDynamicDnsServicesWithResponse Dynamic DNS services, and what each one needs
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with GET /dynamic-dns-services (the `GetDynamicDnsServices` operationId).
+func (c *ClientWithResponses) GetDynamicDnsServicesWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*GetDynamicDnsServicesResponse, error) {
+	rsp, err := c.GetDynamicDnsServices(ctx, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseGetDynamicDnsServicesResponse(rsp)
+}
+
 // GetEventsWithResponse Decisions of policies and alerts of intrusion prevention, newest first
 //
 // Returns a wrapper object for the known response body format(s).
@@ -44224,6 +45156,21 @@ func (c *ClientWithResponses) GetAiGatewayStatusWithResponse(ctx context.Context
 		return nil, err
 	}
 	return ParseGetAiGatewayStatusResponse(rsp)
+}
+
+// GetAiPromptClassesWithResponse How well the gateway tells the kinds of questions apart
+//
+// It sorts each example as if it did not know it. The running configuration must have the kinds.
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with GET /status/ai-gateway/prompt-classes (the `GetAiPromptClasses` operationId).
+func (c *ClientWithResponses) GetAiPromptClassesWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*GetAiPromptClassesResponse, error) {
+	rsp, err := c.GetAiPromptClasses(ctx, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseGetAiPromptClassesResponse(rsp)
 }
 
 // GetAiProviderModelsWithResponse Models that a server of your own offers
@@ -45389,6 +46336,19 @@ func (c *ClientWithResponses) GetUsageWithResponse(ctx context.Context, params *
 	return ParseGetUsageResponse(rsp)
 }
 
+// GetVirtualMachinesWithResponse Your virtual machines
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with GET /status/virtual-machines (the `GetVirtualMachines` operationId).
+func (c *ClientWithResponses) GetVirtualMachinesWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*GetVirtualMachinesResponse, error) {
+	rsp, err := c.GetVirtualMachines(ctx, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseGetVirtualMachinesResponse(rsp)
+}
+
 // GetVisitorsWithResponse Visitors of published servers who are signed in
 //
 // Those who may not manage users only see themselves.
@@ -46111,6 +47071,37 @@ func (c *ClientWithResponses) ResetTwoFactorWithResponse(ctx context.Context, na
 		return nil, err
 	}
 	return ParseResetTwoFactorResponse(rsp)
+}
+
+// RestartVirtualMachineWithResponse Restart a virtual machine
+//
+// The system in it is asked to shut down first. With force, its power is cut, which can lose what it did not write yet.
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /virtual-machines/{name}/restart (the `RestartVirtualMachine` operationId).
+func (c *ClientWithResponses) RestartVirtualMachineWithResponse(ctx context.Context, name string, params *RestartVirtualMachineParams, reqEditors ...RequestEditorFn) (*RestartVirtualMachineResponse, error) {
+	rsp, err := c.RestartVirtualMachine(ctx, name, params, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseRestartVirtualMachineResponse(rsp)
+}
+
+// OpenVirtualMachineScreenWithResponse Open the screen of a virtual machine
+//
+// Screen, keyboard and mouse over a WebSocket, as the web interface shows them. The binary messages are the
+// protocol RFB, which VNC programs use.
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with GET /virtual-machines/{name}/screen (the `OpenVirtualMachineScreen` operationId).
+func (c *ClientWithResponses) OpenVirtualMachineScreenWithResponse(ctx context.Context, name string, reqEditors ...RequestEditorFn) (*OpenVirtualMachineScreenResponse, error) {
+	rsp, err := c.OpenVirtualMachineScreen(ctx, name, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseOpenVirtualMachineScreenResponse(rsp)
 }
 
 // GetVpnCaWithResponse Certificate that IPsec clients and devices on networks with the RADIUS server must trust
@@ -48179,6 +49170,39 @@ func ParseRemoveDriveResponse(rsp *http.Response) (*RemoveDriveResponse, error) 
 	return response, nil
 }
 
+// ParseGetDynamicDnsServicesResponse parses an HTTP response from a GetDynamicDnsServicesWithResponse call
+func ParseGetDynamicDnsServicesResponse(rsp *http.Response) (*GetDynamicDnsServicesResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &GetDynamicDnsServicesResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest []DynamicDnsService
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSONDefault = &dest
+
+	}
+
+	return response, nil
+}
+
 // ParseGetEventsResponse parses an HTTP response from a GetEventsWithResponse call
 func ParseGetEventsResponse(rsp *http.Response) (*GetEventsResponse, error) {
 	bodyBytes, err := io.ReadAll(rsp.Body)
@@ -49083,6 +50107,39 @@ func ParseGetAiGatewayStatusResponse(rsp *http.Response) (*GetAiGatewayStatusRes
 	switch {
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
 		var dest AiGatewayStatus
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSONDefault = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseGetAiPromptClassesResponse parses an HTTP response from a GetAiPromptClassesWithResponse call
+func ParseGetAiPromptClassesResponse(rsp *http.Response) (*GetAiPromptClassesResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &GetAiPromptClassesResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest []AiClassReport
 		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}
@@ -51706,6 +52763,39 @@ func ParseGetUsageResponse(rsp *http.Response) (*GetUsageResponse, error) {
 	return response, nil
 }
 
+// ParseGetVirtualMachinesResponse parses an HTTP response from a GetVirtualMachinesWithResponse call
+func ParseGetVirtualMachinesResponse(rsp *http.Response) (*GetVirtualMachinesResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &GetVirtualMachinesResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest []VirtualMachineStatus
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSONDefault = &dest
+
+	}
+
+	return response, nil
+}
+
 // ParseGetVisitorsResponse parses an HTTP response from a GetVisitorsWithResponse call
 func ParseGetVisitorsResponse(rsp *http.Response) (*GetVisitorsResponse, error) {
 	bodyBytes, err := io.ReadAll(rsp.Body)
@@ -52738,6 +53828,64 @@ func ParseResetTwoFactorResponse(rsp *http.Response) (*ResetTwoFactorResponse, e
 	return response, nil
 }
 
+// ParseRestartVirtualMachineResponse parses an HTTP response from a RestartVirtualMachineWithResponse call
+func ParseRestartVirtualMachineResponse(rsp *http.Response) (*RestartVirtualMachineResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &RestartVirtualMachineResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case rsp.StatusCode == 202:
+		break // No content-type
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSONDefault = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseOpenVirtualMachineScreenResponse parses an HTTP response from a OpenVirtualMachineScreenWithResponse call
+func ParseOpenVirtualMachineScreenResponse(rsp *http.Response) (*OpenVirtualMachineScreenResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &OpenVirtualMachineScreenResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case rsp.StatusCode == 101:
+		break // No content-type
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSONDefault = &dest
+
+	}
+
+	return response, nil
+}
+
 // ParseGetVpnCaResponse parses an HTTP response from a GetVpnCaWithResponse call
 func ParseGetVpnCaResponse(rsp *http.Response) (*GetVpnCaResponse, error) {
 	bodyBytes, err := io.ReadAll(rsp.Body)
@@ -53111,6 +54259,9 @@ type ServerInterface interface {
 	// RemoveDrive Take a drive out of the mirror and erase it
 	// (POST /drives/remove)
 	RemoveDrive(w http.ResponseWriter, r *http.Request)
+	// GetDynamicDnsServices Dynamic DNS services, and what each one needs
+	// (GET /dynamic-dns-services)
+	GetDynamicDnsServices(w http.ResponseWriter, r *http.Request)
 	// GetEvents Decisions of policies and alerts of intrusion prevention, newest first
 	// (GET /events)
 	GetEvents(w http.ResponseWriter, r *http.Request, params GetEventsParams)
@@ -53198,6 +54349,9 @@ type ServerInterface interface {
 	// GetAiGatewayStatus What the AI gateway does now
 	// (GET /status/ai-gateway)
 	GetAiGatewayStatus(w http.ResponseWriter, r *http.Request)
+	// GetAiPromptClasses How well the gateway tells the kinds of questions apart
+	// (GET /status/ai-gateway/prompt-classes)
+	GetAiPromptClasses(w http.ResponseWriter, r *http.Request)
 	// GetAiProviderModels Models that a server of your own offers
 	// (GET /status/ai-gateway/providers/{name}/models)
 	GetAiProviderModels(w http.ResponseWriter, r *http.Request, name string)
@@ -53441,6 +54595,9 @@ type ServerInterface interface {
 	// GetUsage Devices, apps and destinations with the most traffic
 	// (GET /status/usage)
 	GetUsage(w http.ResponseWriter, r *http.Request, params GetUsageParams)
+	// GetVirtualMachines Your virtual machines
+	// (GET /status/virtual-machines)
+	GetVirtualMachines(w http.ResponseWriter, r *http.Request)
 	// GetVisitors Visitors of published servers who are signed in
 	// (GET /status/visitors)
 	GetVisitors(w http.ResponseWriter, r *http.Request)
@@ -53540,6 +54697,12 @@ type ServerInterface interface {
 	// ResetTwoFactor Turn off the second factor of another user
 	// (DELETE /users/{name}/two-factor)
 	ResetTwoFactor(w http.ResponseWriter, r *http.Request, name string)
+	// RestartVirtualMachine Restart a virtual machine
+	// (POST /virtual-machines/{name}/restart)
+	RestartVirtualMachine(w http.ResponseWriter, r *http.Request, name string, params RestartVirtualMachineParams)
+	// OpenVirtualMachineScreen Open the screen of a virtual machine
+	// (GET /virtual-machines/{name}/screen)
+	OpenVirtualMachineScreen(w http.ResponseWriter, r *http.Request, name string)
 	// GetVpnCa Certificate that IPsec clients and devices on networks with the RADIUS server must trust
 	// (GET /vpn/ca)
 	GetVpnCa(w http.ResponseWriter, r *http.Request)
@@ -54771,6 +55934,20 @@ func (siw *ServerInterfaceWrapper) RemoveDrive(w http.ResponseWriter, r *http.Re
 	handler.ServeHTTP(w, r)
 }
 
+// GetDynamicDnsServices operation middleware
+func (siw *ServerInterfaceWrapper) GetDynamicDnsServices(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetDynamicDnsServices(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // GetEvents operation middleware
 func (siw *ServerInterfaceWrapper) GetEvents(w http.ResponseWriter, r *http.Request) {
 
@@ -55548,6 +56725,20 @@ func (siw *ServerInterfaceWrapper) GetAiGatewayStatus(w http.ResponseWriter, r *
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.GetAiGatewayStatus(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// GetAiPromptClasses operation middleware
+func (siw *ServerInterfaceWrapper) GetAiPromptClasses(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetAiPromptClasses(w, r)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -57267,6 +58458,20 @@ func (siw *ServerInterfaceWrapper) GetUsage(w http.ResponseWriter, r *http.Reque
 	handler.ServeHTTP(w, r)
 }
 
+// GetVirtualMachines operation middleware
+func (siw *ServerInterfaceWrapper) GetVirtualMachines(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetVirtualMachines(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // GetVisitors operation middleware
 func (siw *ServerInterfaceWrapper) GetVisitors(w http.ResponseWriter, r *http.Request) {
 
@@ -57926,6 +59131,74 @@ func (siw *ServerInterfaceWrapper) ResetTwoFactor(w http.ResponseWriter, r *http
 	handler.ServeHTTP(w, r)
 }
 
+// RestartVirtualMachine operation middleware
+func (siw *ServerInterfaceWrapper) RestartVirtualMachine(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "name" -------------
+	var name string
+
+	err = runtime.BindStyledParameterWithOptions("simple", "name", r.PathValue("name"), &name, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "name", Err: err})
+		return
+	}
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params RestartVirtualMachineParams
+
+	// ------------- Optional query parameter "force" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "force", r.URL.Query(), &params.Force, runtime.BindQueryParameterOptions{Type: "boolean", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "force"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "force", Err: err})
+		}
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.RestartVirtualMachine(w, r, name, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// OpenVirtualMachineScreen operation middleware
+func (siw *ServerInterfaceWrapper) OpenVirtualMachineScreen(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "name" -------------
+	var name string
+
+	err = runtime.BindStyledParameterWithOptions("simple", "name", r.PathValue("name"), &name, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "name", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.OpenVirtualMachineScreen(w, r, name)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // GetVpnCa operation middleware
 func (siw *ServerInterfaceWrapper) GetVpnCa(w http.ResponseWriter, r *http.Request) {
 
@@ -58218,6 +59491,7 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/status/published", wrapper.GetPublishedStatus)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/certificates", wrapper.GetCertificates)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/dns-providers", wrapper.GetDnsProviders)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/dynamic-dns-services", wrapper.GetDynamicDnsServices)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/certificates/{name}/renew", wrapper.RenewCertificate)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/certificates/{name}/revoke", wrapper.RevokeCertificate)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/certificates/{name}/request", wrapper.GetSigningRequest)
@@ -58314,6 +59588,9 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/services", wrapper.GetServices)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/status/modules", wrapper.GetModules)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/status/containers", wrapper.GetContainers)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/status/virtual-machines", wrapper.GetVirtualMachines)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/virtual-machines/{name}/restart", wrapper.RestartVirtualMachine)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/virtual-machines/{name}/screen", wrapper.OpenVirtualMachineScreen)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/status/container-data", wrapper.GetContainerData)
 	m.HandleFunc(http.MethodDelete+" "+options.BaseURL+"/status/container-data/{name}", wrapper.DeleteContainerData)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/container-apps", wrapper.GetContainerApps)
@@ -58334,6 +59611,7 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/status/dns-filter/zones/{name}/{action}", wrapper.RunDnsZoneAction)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/status/ai-gateway/usage", wrapper.GetAiUsage)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/status/ai-gateway/providers/{name}/models", wrapper.GetAiProviderModels)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/status/ai-gateway/prompt-classes", wrapper.GetAiPromptClasses)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/status/visitors", wrapper.GetVisitors)
 	m.HandleFunc(http.MethodDelete+" "+options.BaseURL+"/status/visitors/{user}", wrapper.EndVisitor)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/status/ai-gateway", wrapper.GetAiGatewayStatus)
@@ -60807,6 +62085,44 @@ func (response RemoveDrivedefaultJSONResponse) VisitRemoveDriveResponse(w http.R
 	return err
 }
 
+type GetDynamicDnsServicesRequestObject struct {
+}
+
+type GetDynamicDnsServicesResponseObject interface {
+	VisitGetDynamicDnsServicesResponse(w http.ResponseWriter) error
+}
+
+type GetDynamicDnsServices200JSONResponse []DynamicDnsService
+
+func (response GetDynamicDnsServices200JSONResponse) VisitGetDynamicDnsServicesResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetDynamicDnsServicesdefaultJSONResponse struct {
+	Body       Error
+	StatusCode int
+}
+
+func (response GetDynamicDnsServicesdefaultJSONResponse) VisitGetDynamicDnsServicesResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
 type GetEventsRequestObject struct {
 	Params GetEventsParams
 }
@@ -61875,6 +63191,44 @@ type GetAiGatewayStatusdefaultJSONResponse struct {
 }
 
 func (response GetAiGatewayStatusdefaultJSONResponse) VisitGetAiGatewayStatusResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetAiPromptClassesRequestObject struct {
+}
+
+type GetAiPromptClassesResponseObject interface {
+	VisitGetAiPromptClassesResponse(w http.ResponseWriter) error
+}
+
+type GetAiPromptClasses200JSONResponse []AiClassReport
+
+func (response GetAiPromptClasses200JSONResponse) VisitGetAiPromptClassesResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetAiPromptClassesdefaultJSONResponse struct {
+	Body       Error
+	StatusCode int
+}
+
+func (response GetAiPromptClassesdefaultJSONResponse) VisitGetAiPromptClassesResponse(w http.ResponseWriter) error {
 
 	var buf bytes.Buffer
 	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
@@ -64908,6 +66262,44 @@ func (response GetUsagedefaultJSONResponse) VisitGetUsageResponse(w http.Respons
 	return err
 }
 
+type GetVirtualMachinesRequestObject struct {
+}
+
+type GetVirtualMachinesResponseObject interface {
+	VisitGetVirtualMachinesResponse(w http.ResponseWriter) error
+}
+
+type GetVirtualMachines200JSONResponse []VirtualMachineStatus
+
+func (response GetVirtualMachines200JSONResponse) VisitGetVirtualMachinesResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetVirtualMachinesdefaultJSONResponse struct {
+	Body       Error
+	StatusCode int
+}
+
+func (response GetVirtualMachinesdefaultJSONResponse) VisitGetVirtualMachinesResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
 type GetVisitorsRequestObject struct {
 }
 
@@ -66129,6 +67521,73 @@ func (response ResetTwoFactordefaultJSONResponse) VisitResetTwoFactorResponse(w 
 	return err
 }
 
+type RestartVirtualMachineRequestObject struct {
+	Name   string `json:"name"`
+	Params RestartVirtualMachineParams
+}
+
+type RestartVirtualMachineResponseObject interface {
+	VisitRestartVirtualMachineResponse(w http.ResponseWriter) error
+}
+
+type RestartVirtualMachine202Response struct {
+}
+
+func (response RestartVirtualMachine202Response) VisitRestartVirtualMachineResponse(w http.ResponseWriter) error {
+	w.WriteHeader(202)
+	return nil
+}
+
+type RestartVirtualMachinedefaultJSONResponse struct {
+	Body       Error
+	StatusCode int
+}
+
+func (response RestartVirtualMachinedefaultJSONResponse) VisitRestartVirtualMachineResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type OpenVirtualMachineScreenRequestObject struct {
+	Name string `json:"name"`
+}
+
+type OpenVirtualMachineScreenResponseObject interface {
+	VisitOpenVirtualMachineScreenResponse(w http.ResponseWriter) error
+}
+
+type OpenVirtualMachineScreen101Response struct {
+}
+
+func (response OpenVirtualMachineScreen101Response) VisitOpenVirtualMachineScreenResponse(w http.ResponseWriter) error {
+	w.WriteHeader(101)
+	return nil
+}
+
+type OpenVirtualMachineScreendefaultJSONResponse struct {
+	Body       Error
+	StatusCode int
+}
+
+func (response OpenVirtualMachineScreendefaultJSONResponse) VisitOpenVirtualMachineScreenResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
 type GetVpnCaRequestObject struct {
 }
 
@@ -66549,6 +68008,9 @@ type StrictServerInterface interface {
 	// RemoveDrive Take a drive out of the mirror and erase it
 	// (POST /drives/remove)
 	RemoveDrive(ctx context.Context, request RemoveDriveRequestObject) (RemoveDriveResponseObject, error)
+	// GetDynamicDnsServices Dynamic DNS services, and what each one needs
+	// (GET /dynamic-dns-services)
+	GetDynamicDnsServices(ctx context.Context, request GetDynamicDnsServicesRequestObject) (GetDynamicDnsServicesResponseObject, error)
 	// GetEvents Decisions of policies and alerts of intrusion prevention, newest first
 	// (GET /events)
 	GetEvents(ctx context.Context, request GetEventsRequestObject) (GetEventsResponseObject, error)
@@ -66636,6 +68098,9 @@ type StrictServerInterface interface {
 	// GetAiGatewayStatus What the AI gateway does now
 	// (GET /status/ai-gateway)
 	GetAiGatewayStatus(ctx context.Context, request GetAiGatewayStatusRequestObject) (GetAiGatewayStatusResponseObject, error)
+	// GetAiPromptClasses How well the gateway tells the kinds of questions apart
+	// (GET /status/ai-gateway/prompt-classes)
+	GetAiPromptClasses(ctx context.Context, request GetAiPromptClassesRequestObject) (GetAiPromptClassesResponseObject, error)
 	// GetAiProviderModels Models that a server of your own offers
 	// (GET /status/ai-gateway/providers/{name}/models)
 	GetAiProviderModels(ctx context.Context, request GetAiProviderModelsRequestObject) (GetAiProviderModelsResponseObject, error)
@@ -66879,6 +68344,9 @@ type StrictServerInterface interface {
 	// GetUsage Devices, apps and destinations with the most traffic
 	// (GET /status/usage)
 	GetUsage(ctx context.Context, request GetUsageRequestObject) (GetUsageResponseObject, error)
+	// GetVirtualMachines Your virtual machines
+	// (GET /status/virtual-machines)
+	GetVirtualMachines(ctx context.Context, request GetVirtualMachinesRequestObject) (GetVirtualMachinesResponseObject, error)
 	// GetVisitors Visitors of published servers who are signed in
 	// (GET /status/visitors)
 	GetVisitors(ctx context.Context, request GetVisitorsRequestObject) (GetVisitorsResponseObject, error)
@@ -66978,6 +68446,12 @@ type StrictServerInterface interface {
 	// ResetTwoFactor Turn off the second factor of another user
 	// (DELETE /users/{name}/two-factor)
 	ResetTwoFactor(ctx context.Context, request ResetTwoFactorRequestObject) (ResetTwoFactorResponseObject, error)
+	// RestartVirtualMachine Restart a virtual machine
+	// (POST /virtual-machines/{name}/restart)
+	RestartVirtualMachine(ctx context.Context, request RestartVirtualMachineRequestObject) (RestartVirtualMachineResponseObject, error)
+	// OpenVirtualMachineScreen Open the screen of a virtual machine
+	// (GET /virtual-machines/{name}/screen)
+	OpenVirtualMachineScreen(ctx context.Context, request OpenVirtualMachineScreenRequestObject) (OpenVirtualMachineScreenResponseObject, error)
 	// GetVpnCa Certificate that IPsec clients and devices on networks with the RADIUS server must trust
 	// (GET /vpn/ca)
 	GetVpnCa(ctx context.Context, request GetVpnCaRequestObject) (GetVpnCaResponseObject, error)
@@ -68706,6 +70180,30 @@ func (sh *strictHandler) RemoveDrive(w http.ResponseWriter, r *http.Request) {
 	}
 }
 
+// GetDynamicDnsServices operation middleware
+func (sh *strictHandler) GetDynamicDnsServices(w http.ResponseWriter, r *http.Request) {
+	var request GetDynamicDnsServicesRequestObject
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.GetDynamicDnsServices(ctx, request.(GetDynamicDnsServicesRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "GetDynamicDnsServices")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(GetDynamicDnsServicesResponseObject); ok {
+		if err := validResponse.VisitGetDynamicDnsServicesResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
 // GetEvents operation middleware
 func (sh *strictHandler) GetEvents(w http.ResponseWriter, r *http.Request, params GetEventsParams) {
 	var request GetEventsRequestObject
@@ -69468,6 +70966,30 @@ func (sh *strictHandler) GetAiGatewayStatus(w http.ResponseWriter, r *http.Reque
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(GetAiGatewayStatusResponseObject); ok {
 		if err := validResponse.VisitGetAiGatewayStatusResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// GetAiPromptClasses operation middleware
+func (sh *strictHandler) GetAiPromptClasses(w http.ResponseWriter, r *http.Request) {
+	var request GetAiPromptClassesRequestObject
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.GetAiPromptClasses(ctx, request.(GetAiPromptClassesRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "GetAiPromptClasses")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(GetAiPromptClassesResponseObject); ok {
+		if err := validResponse.VisitGetAiPromptClassesResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {
@@ -71489,6 +73011,30 @@ func (sh *strictHandler) GetUsage(w http.ResponseWriter, r *http.Request, params
 	}
 }
 
+// GetVirtualMachines operation middleware
+func (sh *strictHandler) GetVirtualMachines(w http.ResponseWriter, r *http.Request) {
+	var request GetVirtualMachinesRequestObject
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.GetVirtualMachines(ctx, request.(GetVirtualMachinesRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "GetVirtualMachines")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(GetVirtualMachinesResponseObject); ok {
+		if err := validResponse.VisitGetVirtualMachinesResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
 // GetVisitors operation middleware
 func (sh *strictHandler) GetVisitors(w http.ResponseWriter, r *http.Request) {
 	var request GetVisitorsRequestObject
@@ -72405,6 +73951,59 @@ func (sh *strictHandler) ResetTwoFactor(w http.ResponseWriter, r *http.Request, 
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(ResetTwoFactorResponseObject); ok {
 		if err := validResponse.VisitResetTwoFactorResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// RestartVirtualMachine operation middleware
+func (sh *strictHandler) RestartVirtualMachine(w http.ResponseWriter, r *http.Request, name string, params RestartVirtualMachineParams) {
+	var request RestartVirtualMachineRequestObject
+
+	request.Name = name
+	request.Params = params
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.RestartVirtualMachine(ctx, request.(RestartVirtualMachineRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "RestartVirtualMachine")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(RestartVirtualMachineResponseObject); ok {
+		if err := validResponse.VisitRestartVirtualMachineResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// OpenVirtualMachineScreen operation middleware
+func (sh *strictHandler) OpenVirtualMachineScreen(w http.ResponseWriter, r *http.Request, name string) {
+	var request OpenVirtualMachineScreenRequestObject
+
+	request.Name = name
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.OpenVirtualMachineScreen(ctx, request.(OpenVirtualMachineScreenRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "OpenVirtualMachineScreen")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(OpenVirtualMachineScreenResponseObject); ok {
+		if err := validResponse.VisitOpenVirtualMachineScreenResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {

@@ -1,0 +1,65 @@
+# Runs a real virtual machine with KubeVirt. It also starts each system of
+# the catalogue. That downloads some gigabytes, so it only runs when something about
+# virtual machines changes.
+name: Virtual machines
+on:
+  pull_request:
+    paths: [internal/machines/**, internal/catalog/apps.yaml, internal/platform/**, internal/render/platform.go, packaging/modules/platform/**, packaging/modules/Dockerfile, test/machines/**, .github/workflows/machines.yml]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  machine:
+    concurrency: { group: "machines-${{ matrix.what }}-${{ github.ref }}", cancel-in-progress: true }
+    strategy:
+      fail-fast: false
+      matrix: { what: [machine, systems, unifi-os, home-assistant-os] }
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-go@v7
+        with: { go-version-file: go.mod }
+      - name: What is there to download
+        if: matrix.what == 'machine'
+        env: { GH_TOKEN: "${{ github.token }}" }
+        run: |
+          for i in virt-operator virt-api virt-controller virt-handler virt-launcher; do
+            docker buildx imagetools inspect "quay.io/kubevirt/$i:v1.10.0" | sed -n "s/^\(Digest\|  Platform\)/$i \1/p"
+          done
+          # For both processors. Each system for amd64 also starts below.
+          bad=0
+          for u in $(sed -n "s/.*{ url: '\([^']*\)'.*/\1/p" internal/catalog/apps.yaml); do
+            curl -fsSLI -o /dev/null -w "%{http_code} %{size_download} %{url_effective}\n" "$u" || { echo "::error::$u is not there"; bad=1; }
+          done
+          curl -fsS "https://fw-update.ubnt.com/api/firmware-latest?filter=eq~~product~~unifi-os-server" | jq '._embedded.firmware[] | {platform, version, channel, sha256_checksum, file_size, href: ._links.data.href}'
+          gh api repos/home-assistant/operating-system/releases/latest | jq '{tag_name, published_at, assets: [.assets[] | select(.name | test("qcow2")) | {name, digest}]}'
+          python3 internal/catalog/update.py; git diff --stat; git checkout internal/catalog/apps.yaml
+          exit $bad
+      - run: |
+          go test -c -o build/platform.test ./internal/platform
+          sudo env "PATH=$PATH" test/machines/prepare.sh
+      - name: A virtual machine
+        run: |
+          ls -l /dev/kvm || true
+          case ${{ matrix.what }} in
+            systems) export SYSTEMS=ubuntu,debian,fedora,almalinux,rocky test=RealSystems ;;
+            *-os) export SYSTEMS=${{ matrix.what }} test=RealSystems ;;
+            *) export test=RealMachine ;;
+          esac
+          sudo env "SYSTEMS=$SYSTEMS" MACHINE_IMAGE=https://cloud.debian.org/images/cloud/trixie/latest/debian-13-genericcloud-amd64.qcow2 \
+            build/platform.test -test.v -test.run "$test" -test.timeout 40m
+      - name: What Kubernetes says
+        if: failure() || cancelled()
+        run: |
+          k() { sudo /usr/lib/ngfw/platform/kubectl --kubeconfig /var/lib/ngfw-platform/admin.yaml "$@"; }
+          k get pods,vm,vmi,deploy,ds,apiservices -A -o wide || true
+          k describe node || true
+          k get kubevirt -A -o yaml | head -150 || true
+          k get events -A --sort-by=.lastTimestamp | tail -60 || true
+          for d in virt-operator virt-api virt-controller; do echo "== $d"; k logs -n kubevirt "deploy/$d" --tail 60 || true; done
+          echo "== virt-handler"; k logs -n kubevirt ds/virt-handler --all-containers --tail 80 || true
+          k get vm,vmi -A -o yaml | head -250 || true
+          for p in $(k get pods -n containers -o name); do echo "== $p"; k logs -n containers "$p" --all-containers --tail 120 | grep -v ephemeral-disks || true; done
+          sudo journalctl -u ngfw-containers --no-pager | tail -30
+          sudo journalctl -u ngfw-platform --no-pager | tail -60

@@ -1,5 +1,5 @@
 import { QueryCache, QueryClient, QueryClientProvider, useQueryClient } from "@tanstack/react-query";
-import { type LucideIcon, AppWindow, ArrowLeft, ArrowLeftRight, AtSign, BadgeCheck, Ban, BatteryCharging, Bell, BookA, Box, Boxes, BrainCircuit, Bug, Building2, Cable, CalendarClock, CalendarRange, Cast, ChartNoAxesColumn, ChartPie, Clock, Clock4, Cloud, Container, Cpu, Download, EthernetPort, FileSearch, Funnel, Gauge, ListFilter, Globe, HardDrive, HeartPulse, KeyRound, LayoutDashboard, Layers, Layers2, LifeBuoy, List, ListChecks, LockOpen, LogOut, Map as MapIcon, MapPinned, Network, OctagonX, Plug, Puzzle, Radar, Radio, Route as RouteIcon, Save, ScanEye, ScrollText, Server, Settings, Shield, ShieldAlert, ShieldCheck, ShieldBan, Smartphone, Sparkles, SquareTerminal, Star, Stethoscope, Store, Tag, Tags, UserCheck, Users as UsersIcon, UsersRound, Waypoints, Wifi, Workflow, Zap, Share2 } from "lucide-react";
+import { type LucideIcon, AppWindow, ArrowLeft, ArrowLeftRight, AtSign, BadgeCheck, Ban, BatteryCharging, Bell, BookA, Box, Boxes, BrainCircuit, Bug, Building2, Cable, CalendarClock, CalendarRange, Cast, ChartNoAxesColumn, ChartPie, Clock, Clock4, Cloud, Container, Cpu, Download, EthernetPort, FileSearch, Funnel, Gauge, ListFilter, Globe, HardDrive, HeartPulse, KeyRound, LayoutDashboard, Layers, Layers2, LifeBuoy, List, ListChecks, LockOpen, LogOut, Map as MapIcon, MapPinned, MonitorCog, Network, OctagonX, Plug, Puzzle, Radar, Radio, Route as RouteIcon, Save, ScanEye, ScrollText, Server, Settings, Shield, ShieldAlert, ShieldCheck, ShieldBan, Shapes, Smartphone, Split, Sparkles, SquareTerminal, Star, Stethoscope, Store, Tag, Tags, UserCheck, Users as UsersIcon, UsersRound, Waypoints, Wifi, Workflow, Wrench, Zap, Share2 } from "lucide-react";
 import { type ReactNode, StrictMode, useCallback, useEffect, useState } from "react";
 import { createRoot } from "react-dom/client";
 import { BrowserRouter, Link, Navigate, Route, Routes as Pages, useLocation, useNavigate } from "react-router";
@@ -37,7 +37,9 @@ import { Antivirus } from "./pages/antivirus";
 import { Ips } from "./pages/ips";
 import { Log } from "./pages/log";
 import { Catalog } from "./pages/catalog";
+import { VirtualMachines } from "./pages/machines";
 import { Containers, Modules } from "./pages/modules";
+import { AiClasses, AiRules, AiTools } from "./pages/airules";
 import { Ai, AiModels, AiProfiles, AiProviders, AiUsage } from "./pages/ai";
 import { Company } from "./pages/company";
 import { Actions, Monitors, Schedules } from "./pages/monitoring";
@@ -123,6 +125,9 @@ const menu: { to: string; label: string; icon: LucideIcon; page: ReactNode; grou
   { to: "/ai-providers", label: "Providers", icon: Cloud, page: <AiProviders />, share: true, of: ["aiGateway"], needs: "modules", words: "ai llm api keys anthropic openai gemini openrouter mistral groq deepseek xai ollama vllm accounts" },
   { to: "/ai-models", label: "Models", icon: Box, page: <AiModels />, share: true, of: ["aiGateway"], needs: "modules", words: "ai llm claude gpt gemini llama targets fallback second choice" },
   { to: "/ai-profiles", label: "Who may use it", icon: UserCheck, page: <AiProfiles />, share: true, of: ["aiGateway"], needs: "modules", words: "ai llm profiles budget limits users tokens mask personal data privacy" },
+  { to: "/ai-rules", label: "Routing rules", icon: Split, page: <AiRules />, share: true, of: ["aiGateway"], needs: "modules", words: "ai llm route models by user time length topic cheap local cloud fallback refuse" },
+  { to: "/ai-classes", label: "Prompt classes", icon: Shapes, page: <AiClasses />, share: true, of: ["aiGateway"], needs: "modules", words: "ai llm classifier semantic routing topics kinds of questions code examples" },
+  { to: "/ai-tools", label: "Tool servers", icon: Wrench, page: <AiTools />, share: true, of: ["aiGateway"], needs: "modules", words: "ai llm mcp model context protocol tools agents claude code" },
   { to: "/interfaces", label: "Interfaces", icon: Cable, page: <Interfaces />, group: "Network", words: "ports vlan bridge bond lag pppoe wan lan mtu mac address ipv6 prefix wireguard tunnel link speed wifi wi-fi wlan wireless ssid access point client hotspot" },
   { to: "/zones", label: "Zones", icon: Boxes, page: <Zones />, words: "segments management access ping" },
   { to: "/switches", label: "Switches and Wi-Fi", icon: EthernetPort, page: <Switches />, of: ["controllers"], words: "unifi ubiquiti omada tp-link mikrotik routeros openwrt sonic dell snmp meraki cisco zyxel nebula aruba hpe ruckus controller access points ap vlan ports ssid sdn" },
@@ -133,7 +138,7 @@ const menu: { to: string; label: string; icon: LucideIcon; page: ReactNode; grou
   { to: "/vrfs", label: "VRFs", icon: Layers, page: <Vrfs />, words: "virtual routing table" },
   { to: "/sdwan", label: "SD-WAN", icon: Workflow, page: <Sdwan />, share: true, of: ["sdwan"], words: "lines sites failover quality latency wan acceleration" },
   { to: "/network-translation", label: "Network translation", icon: ArrowLeftRight, page: <NetworkTranslation />, share: true, of: ["networkTranslations", "nat64"], words: "nat nat64 dns64 nptv6 netmap prefix ipv6" },
-  { to: "/dynamic-dns", label: "Dynamic DNS", icon: AtSign, page: <DynamicDns />, share: true, of: ["dynamicDns"], words: "ddns hostname" },
+  { to: "/dynamic-dns", label: "Dynamic DNS", icon: AtSign, page: <DynamicDns />, share: true, of: ["dynamicDns"], words: "ddns dyndns hostname no-ip duckdns cloudflare dynu" },
   { to: "/discovery", label: "Discovery and TV", icon: Cast, page: <Discovery />, share: true, of: ["mdns", "igmpProxy"], words: "mdns bonjour airplay chromecast iptv igmp multicast" },
   { to: "/vpn", label: "VPN", icon: Globe, page: <Vpn />, group: "Remote access", words: "wireguard ipsec tailscale cloudflare tunnel phone qr code remote access site to site" },
   { to: "/bastion", label: "SSH bastion", icon: SquareTerminal, page: <Bastion />, manage: true, share: true, of: ["bastion", "sshServers"], words: "jump host ssh proxy recordings" },
@@ -142,8 +147,9 @@ const menu: { to: string; label: string; icon: LucideIcon; page: ReactNode; grou
   { to: "/devices", label: "Devices", icon: Smartphone, page: <Devices />, share: true, of: ["devices", "deviceDetection"], words: "clients mac addresses owners found detected discover inventory unknown new phone printer tv camera" },
   { to: "/guests", label: "Guest Wi-Fi", icon: Wifi, page: <Guests />, share: true, of: ["guestAccess"], words: "captive portal vouchers hotspot" },
   { to: "/radius", label: "Wi-Fi accounts", icon: Wifi, page: <RadiusPage />, share: true, of: ["radius", "radiusClients", "networkAccounts"], words: "802.1x wpa enterprise" },
-  { to: "/catalog", label: "App catalogue", icon: Store, page: <Catalog />, needs: "modules", group: "Apps and modules", words: "docker containers install unifi home assistant" },
+  { to: "/catalog", label: "App catalogue", icon: Store, page: <Catalog />, needs: "modules", group: "Apps and modules", words: "docker containers install unifi os server home assistant virtual machines ubuntu debian fedora almalinux rocky linux" },
   { to: "/containers", label: "Containers", icon: Container, page: <Containers />, share: true, of: ["containers"], needs: "modules", words: "docker kubernetes pods images" },
+  { to: "/virtual-machines", label: "Virtual machines", icon: MonitorCog, page: <VirtualMachines />, share: true, of: ["virtualMachines"], needs: "virtual-machines", words: "vm kubevirt kvm qemu hypervisor ubuntu debian windows cloud image iso guest screen vnc console" },
   { to: "/modules", label: "Modules", icon: Puzzle, page: <Modules />, needs: "modules", words: "k3s memory optional features" },
   { to: "/notifications", label: "Notifications", icon: Bell, page: <Notifications />, share: true, of: ["alerts", "notificationRules"], group: "Alerts and automation", words: "alerts rules email mail microsoft 365 outlook gmail google slack teams whatsapp sms telegram ntfy pushover discord matrix gotify pagerduty webhook phone push" },
   { to: "/monitors", label: "Monitors", icon: HeartPulse, page: <Monitors />, share: true, of: ["monitors"], words: "ping check health watch" },
@@ -168,14 +174,14 @@ const menu: { to: string; label: string; icon: LucideIcon; page: ReactNode; grou
 /** The pages with the dialogs that menus open to add what is not there yet. */
 const makers: Record<Kind, string> = {
   addresses: "/addresses", services: "/services", zones: "/zones", interfaces: "/interfaces", subnets: "/address-plan", vrfs: "/vrfs", users: "/users", groups: "/users",
-  devices: "/devices", tags: "/tags", apps: "/apps", monitors: "/monitors", actions: "/actions", alerts: "/notifications", certificates: "/certificates", authorities: "/certificates", timeKeys: "/time", dnsAccounts: "/certificates", serverPools: "/server-pools", timeRanges: "/time-ranges", webFilters: "/web-filters", ruleSets: "/rule-sets", bandwidths: "/shaping", "webFirewall.profiles": "/web-firewall", "sdwan.lines": "/sdwan", "sdwan.qualities": "/sdwan", "aiGateway.providers": "/ai-providers", "aiGateway.models": "/ai-models", "dnsFilter.lists": "/dns-filtering", "dnsFilter.groups": "/dns-groups",
+  devices: "/devices", tags: "/tags", apps: "/apps", monitors: "/monitors", actions: "/actions", alerts: "/notifications", certificates: "/certificates", authorities: "/certificates", timeKeys: "/time", dnsAccounts: "/certificates", serverPools: "/server-pools", timeRanges: "/time-ranges", webFilters: "/web-filters", ruleSets: "/rule-sets", bandwidths: "/shaping", "webFirewall.profiles": "/web-firewall", "sdwan.lines": "/sdwan", "sdwan.qualities": "/sdwan", "aiGateway.providers": "/ai-providers", "aiGateway.models": "/ai-models", "aiGateway.profiles": "/ai-profiles", "aiGateway.promptClasses": "/ai-classes", "aiGateway.toolServers": "/ai-tools", "dnsFilter.lists": "/dns-filtering", "dnsFilter.groups": "/dns-groups",
 };
 
 /** The lists whose entries have a dialog of their own that other dialogs can open, by page. */
 const dialogs: Record<string, string> = {
   ...makers,
-  policies: "/policies", standards: "/policies", "securityCheck.accepted": "/security-check", tagging: "/tags", networkTranslations: "/network-translation", routes: "/routes", allocations: "/address-plan", dhcp: "/dhcp", dhcpRelay: "/dhcp", timeSources: "/time", "sdwan.sites": "/sdwan", "aiGateway.profiles": "/ai-profiles", "dnsFilter.rewrites": "/dns", "dnsFilter.upstreams": "/dns", "dnsFilter.forwardZones": "/dns",
-  shaping: "/internet-lines", dynamicDns: "/dynamic-dns", notificationRules: "/notifications", internetLines: "/internet-lines", schedules: "/schedules", "watchdog.rules": "/watchdog", containers: "/containers", radiusClients: "/radius", networkAccounts: "/radius", sshServers: "/bastion", controllers: "/switches", backups: "/backups",
+  policies: "/policies", standards: "/policies", "securityCheck.accepted": "/security-check", tagging: "/tags", networkTranslations: "/network-translation", routes: "/routes", allocations: "/address-plan", dhcp: "/dhcp", dhcpRelay: "/dhcp", timeSources: "/time", "sdwan.sites": "/sdwan", "aiGateway.rules": "/ai-rules", "dnsFilter.rewrites": "/dns", "dnsFilter.upstreams": "/dns", "dnsFilter.forwardZones": "/dns",
+  shaping: "/internet-lines", dynamicDns: "/dynamic-dns", notificationRules: "/notifications", internetLines: "/internet-lines", schedules: "/schedules", "watchdog.rules": "/watchdog", containers: "/containers", virtualMachines: "/virtual-machines", radiusClients: "/radius", networkAccounts: "/radius", sshServers: "/bastion", controllers: "/switches", backups: "/backups",
 };
 /** The pages of settings that the menu does not name, or that are on several pages. */
 const settingsOn: Record<string, string> = { system: "/dns", cluster: "/cluster", central: "/central", ups: "/ups" };

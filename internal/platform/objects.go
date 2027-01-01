@@ -4,6 +4,7 @@ import (
 	"crypto/sha256"
 	"encoding/json"
 	"fmt"
+	"io"
 	"net/netip"
 	"os"
 	"path"
@@ -59,12 +60,21 @@ func fileHash(paths ...string) string {
 	return fmt.Sprintf("%x", h.Sum(nil))[:16]
 }
 
+func digest(b []byte, more ...string) string {
+	h := sha256.New()
+	h.Write(b)
+	for _, s := range more {
+		io.WriteString(h, s)
+	}
+	return fmt.Sprintf("%x", h.Sum(nil))[:16]
+}
+
 // workload runs one copy of pod. extra changes when the pod has to be replaced
 // for a reason that its own description does not show.
 func workload(kind, name, namespace, extra string, spec object, pod object) object {
 	labels := object{appLabel: name, managedBy: owner}
 	b, _ := json.Marshal(pod)
-	hash := fmt.Sprintf("%x", sha256.Sum256(append(b, extra...)))[:16]
+	hash := digest(b, extra)
 	all := object{
 		"replicas": 1,
 		"selector": object{"matchLabels": object{appLabel: name}},

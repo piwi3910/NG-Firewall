@@ -18,9 +18,11 @@ require (
 	github.com/gosnmp/gosnmp v1.47.0
 	github.com/jlaffaye/ftp v0.2.4
 	github.com/klauspost/compress v1.21.0
+	github.com/miekg/dns v1.1.74
 	github.com/oapi-codegen/runtime v1.11.0
 	github.com/pkg/sftp v1.13.13
 	github.com/strongswan/govici v0.8.2
+	github.com/ulikunitz/xz v0.5.18
 	github.com/willscott/go-nfs-client v0.0.1
 	golang.org/x/crypto v0.62.0
 	golang.org/x/net v0.65.0
@@ -66,7 +68,6 @@ require (
 	github.com/letsencrypt/challtestsrv v1.4.2 // indirect
 	github.com/letsencrypt/pebble/v2 v2.10.3 // indirect
 	github.com/magefile/mage v1.17.0 // indirect
-	github.com/miekg/dns v1.1.74 // indirect
 	github.com/oapi-codegen/oapi-codegen/v2 v2.9.0 // indirect
 	github.com/oasdiff/yaml v0.1.3 // indirect
 	github.com/oasdiff/yaml3 v0.0.16 // indirect

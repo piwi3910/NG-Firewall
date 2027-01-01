@@ -214,6 +214,29 @@ func (c *CLI) showAiGateway(ctx context.Context) error {
 	return nil
 }
 
+func (c *CLI) showAiPromptClasses(ctx context.Context) error {
+	var l []api.AiClassReport
+	r, err := c.Client.GetAiPromptClasses(ctx)
+	if err := read(r, err, &l); err != nil {
+		return err
+	}
+	if len(l) == 0 {
+		fmt.Fprintln(c.Out, "There are no kinds of questions. Add one with: set ai-gateway prompt-class")
+		return nil
+	}
+	c.table(func(w io.Writer) {
+		fmt.Fprintln(w, "KIND\tEXAMPLES\tRECOGNIZED\tRIGHT WHEN CHOSEN\tALMOST THE SAME AS")
+		for _, x := range l {
+			like := "-"
+			if x.Like != nil {
+				like = *x.Like
+			}
+			fmt.Fprintf(w, "%s\t%d\t%.0f%%\t%.0f%%\t%s\n", x.Name, x.Examples, 100*x.Recognized, 100*x.Trust, like)
+		}
+	})
+	return nil
+}
+
 func (c *CLI) dnsFinds(ctx context.Context) ([]api.DnsFind, error) {
 	var l []api.DnsFind
 	r, err := c.Client.GetDnsFinds(ctx)

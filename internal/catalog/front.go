@@ -270,12 +270,12 @@ func webPort(a App) int {
 	return map[string]int{"http": 80, "https": 443}[m[1]]
 }
 
-// forwardedAt finds where the firewall forwards the web page of a container from,
+// forwardedAt finds where the firewall forwards the web page of a at target from,
 // as a host with the port if that is another one. c is an effective configuration.
-func forwardedAt(c model.Config, a App, x api.Container, live func(string) netip.Addr) (host string, moved bool) {
+func forwardedAt(c model.Config, a App, target string, live func(string) netip.Addr) (host string, moved bool) {
 	web := webPort(a)
 	for _, d := range c.DestinationNat {
-		if web == 0 || model.Bool(d.Disabled) || d.Target != x.Address || d.Protocol != api.DestinationNatProtocolTcp {
+		if web == 0 || model.Bool(d.Disabled) || d.Target != target || d.Protocol != api.DestinationNatProtocolTcp {
 			continue
 		}
 		port := strconv.Itoa(web)

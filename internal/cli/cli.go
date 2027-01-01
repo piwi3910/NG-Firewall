@@ -612,6 +612,8 @@ func (c *CLI) show(ctx context.Context, ws []string) error {
 		return c.showIps(ctx)
 	case "ai-gateway":
 		return c.showAiGateway(ctx)
+	case "ai-prompt-classes":
+		return c.showAiPromptClasses(ctx)
 	case "ai-usage":
 		return c.showAiUsage(ctx, arg(ws, 1))
 	case "dns-activity":
@@ -646,6 +648,8 @@ func (c *CLI) show(ctx context.Context, ws []string) error {
 		return c.showModules(ctx)
 	case "containers":
 		return c.showContainers(ctx)
+	case "virtual-machines":
+		return c.showMachines(ctx)
 	case "container-data":
 		return c.showContainerData(ctx)
 	case "app-catalog":
@@ -702,6 +706,8 @@ func (c *CLI) show(ctx context.Context, ws []string) error {
 		return c.text(r, err)
 	case "dns-providers":
 		return c.dnsProviders(ctx, arg(ws, 1))
+	case "dynamic-dns-services":
+		return c.dynamicDNSServices(ctx, arg(ws, 1))
 	case "published-services":
 		return c.published(ctx)
 	case "users":

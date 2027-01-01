@@ -44,7 +44,7 @@ export function useNetworks(enabled = true) {
 }
 
 const kinds: Partial<Record<Use["kind"], string>> = {
-  allocation: "address plan", gateway: "the firewall", interface: "this firewall", reservation: "DHCP reservation", container: "container", vpn: "VPN", device: "device", lease: "DHCP lease", seen: "seen on the network",
+  allocation: "address plan", gateway: "the firewall", interface: "this firewall", reservation: "DHCP reservation", container: "container", "virtual-machine": "virtual machine", vpn: "VPN", device: "device", lease: "DHCP lease", seen: "seen on the network",
 };
 
 /** Words for a network in a menu. */
@@ -70,7 +70,7 @@ export const useWords = (u: Use) => (u.kind === "dhcp" ? `the DHCP range of ${u.
 /** Devices with an address of their own in a network. */
 function devices(n: Net): Option[] {
   return n.uses
-    .filter((u) => parseIp(u.address) && ["reservation", "container", "device", "lease", "seen"].includes(u.kind))
+    .filter((u) => parseIp(u.address) && ["reservation", "container", "virtual-machine", "device", "lease", "seen"].includes(u.kind))
     .map((u) => ({ value: u.address, label: `${u.address}  ${nameOf(u)}`, group: `Devices in ${n.prefix}` }));
 }
 

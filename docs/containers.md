@@ -1,5 +1,7 @@
 # Containers and app catalogue
 
+For whole systems such as Ubuntu or Windows, see [Virtual machines](virtual-machines.md).
+
 Your own programs can run on the firewall as containers. Each is a device with its own address on a
 bridge, and the zone of the bridge decides what it may do:
 
@@ -104,7 +106,8 @@ pools, policies and DNS names, which you see in the draft and can change like al
 ## App catalogue
 
 Ready-made apps need no image name or settings to look up: UniFi Network, Omada
-Controller, Home Assistant, Uptime Kuma, Grafana, ntfy, Vaultwarden and LibreSpeed.
+Controller, Home Assistant, Uptime Kuma, Grafana, ntfy, Vaultwarden and LibreSpeed. UniFi OS Server and
+systems such as Ubuntu and Debian are there too, as [virtual machines](virtual-machines.md#ready-made-systems).
 
 === "Web interface"
 

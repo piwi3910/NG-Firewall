@@ -15,7 +15,7 @@ type Allocation = components["schemas"]["Allocation"];
 
 const kinds: Record<components["schemas"]["AddressUse"]["kind"], string> = {
   subnet: "Subnet", allocation: "Planned", gateway: "Gateway", network: "Network of an interface", interface: "Interface", dhcp: "DHCP range", reservation: "DHCP reservation",
-  container: "Container", vpn: "VPN", route: "Route", device: "Device", lease: "DHCP lease", seen: "Seen on the network",
+  container: "Container", "virtual-machine": "Virtual machine", vpn: "VPN", route: "Route", device: "Device", lease: "DHCP lease", seen: "Seen on the network",
 };
 const uses = [
   { value: "device", label: "A device or server" },

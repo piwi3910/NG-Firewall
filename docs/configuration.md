@@ -112,7 +112,7 @@ firewall, also after a new installation. Without a password, only this firewall 
 From the command line, `backup <file>` does the same with `ngfw -connect` on your own computer.
 
 Not in the file: logs, recordings, API tokens, second factors, certificates from Let's Encrypt and the
-data of containers.
+data of containers and virtual machines.
 
 ### Store copies somewhere else by itself
 

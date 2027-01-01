@@ -2,7 +2,9 @@ import { useQuery } from "@tanstack/react-query";
 import { Link } from "react-router";
 import { client, take, useDraft } from "../api";
 import { CollectionPage, Words } from "../collection";
-import type { Item } from "../form";
+import type { Field, Item } from "../form";
+import { making } from "../making";
+import type { components } from "../schema";
 import { bytes, PageHead, Tag, when } from "../ui";
 import { openAt } from "../policy";
 import { descriptionField, disabledField, nameColumn, nameField, names } from "./collections";
@@ -72,15 +74,48 @@ export const Shaping = () => (
   />
 );
 
-const providers = [
-  { value: "cloudflare", label: "Cloudflare" },
-  { value: "dyndns2", label: "DynDNS protocol (No-IP, Dynu and others)" },
-  { value: "url", label: "Own web address" },
+type Service = components["schemas"]["DynamicDnsService"];
+
+/** What older firewalls know, which have no list. */
+const oldServices: Service[] = [
+  { code: "cloudflare", name: "Cloudflare", password: { label: "API token" } },
+  { code: "dyndns2", name: "DynDNS protocol (No-IP, Dynu and others)", server: { label: "Server" }, username: { label: "User name" }, password: { label: "Password" } },
+  { code: "url", name: "Own web address", address: { label: "Web address" }, username: { label: "User name", optional: true }, password: { label: "Password or token", optional: true } },
 ];
+
+const serviceOptions = (services: Service[]) => () => {
+  const group = (s: Service) => (s.other ? "Not in the list" : s.popular ? "Often used" : s.host ? "Companies that manage domains" : "Dynamic DNS services");
+  const order = ["Often used", "Dynamic DNS services", "Companies that manage domains", "Not in the list"];
+  return services.map((s) => ({ value: s.code, label: s.name, group: group(s) })).sort((a, b) => order.indexOf(a.group) - order.indexOf(b.group));
+};
+
+/** The inputs that a service needs. */
+function serviceFields(s: Service): Field[] {
+  const only = (i: Item) => i.provider === s.code;
+  const own = (i: Item) => only(i) && !s.accountOnly && !(s.account && i.account);
+  const ask = (key: string, need: Service["username"], rest?: Partial<Field>): Field[] =>
+    need ? [{ key, label: need.label + (need.optional ? " (optional)" : ""), help: need.help, show: own, ...rest }] : [];
+  return [
+    ...(s.account
+      ? [{
+          key: "account", label: "DNS account", type: "choice" as const, show: only,
+          none: s.accountOnly ? undefined : "None, sign in here",
+          help: s.accountOnly ? `${s.name} needs one. Certificates can use it too` : "The same accounts as for certificates",
+          options: making((c) => (c.dnsAccounts ?? []).filter((a) => a.provider === s.account).map((a) => ({ value: a.name })), { kind: "dnsAccounts", with: { provider: s.account } }),
+        }]
+      : []),
+    ...ask("server", s.server),
+    ...ask("url", s.address),
+    ...ask("username", s.username),
+    ...ask("password", s.password, { type: "password" }),
+    ...ask("record", s.record),
+  ];
+}
 
 export function DynamicDns() {
   const live = useQuery({ queryKey: ["dynamic-dns"], queryFn: () => take(client.GET("/status/dynamic-dns")), refetchInterval: 5000, enabled: onFirewall });
-  const is = (...t: string[]) => (i: Item) => t.includes(String(i.provider));
+  const services = useQuery({ queryKey: ["dynamic-dns-services"], queryFn: () => take(client.GET("/dynamic-dns-services")), staleTime: Infinity, retry: false }).data ?? oldServices;
+  const ipv6 = (i: Item) => !services.find((s) => s.code === i.provider)?.ipv4Only;
   return (
     <CollectionPage
       name="dynamicDns"
@@ -93,7 +128,7 @@ export function DynamicDns() {
       columns={[
         { head: "Name", cell: (i) => <span className="font-mono">{String(i.hostname)}</span> },
         { head: "Follows", cell: (i) => <span className="font-mono">{String(i.interface)}</span> },
-        { head: "Provider", cell: (i) => providers.find((p) => p.value === i.provider)?.label },
+        { head: "Service", cell: (i) => services.find((s) => s.code === i.provider)?.name ?? String(i.provider) },
         {
           head: "State", live: true,
           cell: (i) => {
@@ -120,13 +155,14 @@ export function DynamicDns() {
       fields={[
         { key: "hostname", label: "Name", placeholder: "home.example.com" },
         { key: "interface", label: "Interface", type: "choice", options: names("interfaces") },
-        { key: "provider", label: "Provider", type: "choice", options: () => providers },
-        { key: "server", label: "Server", placeholder: "dynupdate.no-ip.com", show: is("dyndns2") },
-        { key: "url", label: "Web address", show: is("url"), help: "{hostname}, {ip}, {ip6}, {username} and {password} are filled in" },
-        { key: "username", label: "User name", show: is("dyndns2", "url") },
-        { key: "password", label: "Password or API token", type: "password", help: "For Cloudflare, a token that may edit the DNS records of this domain" },
-        { key: "ipv6", label: "Also publish the IPv6 address", type: "check", show: (i) => !i.hostPart },
-        { key: "hostPart", label: "Or the IPv6 address of a device, ending with", placeholder: "::10", help: "Then choose the interface the device is connected to. Only its IPv6 address is published" },
+        {
+          key: "provider", label: "Service", type: "choice", options: serviceOptions(services),
+          // What belongs to one service means nothing to another.
+          then: () => ({ account: undefined, username: undefined, password: undefined, record: undefined }),
+        },
+        ...services.flatMap(serviceFields),
+        { key: "hostPart", label: "Or the IPv6 address of a device, ending with", placeholder: "::10", show: ipv6, help: "Then choose the interface the device is connected to. Only its IPv6 address is published" },
+        { key: "ipv6", label: "Also publish the IPv6 address", type: "check", show: (i) => ipv6(i) && !i.hostPart },
         disabledField,
       ]}
     />

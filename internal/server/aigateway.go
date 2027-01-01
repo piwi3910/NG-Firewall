@@ -43,3 +43,11 @@ func (s *Server) GetAiProviderModels(ctx context.Context, r api.GetAiProviderMod
 	}
 	return api.GetAiProviderModels200JSONResponse(l), nil
 }
+
+func (s *Server) GetAiPromptClasses(ctx context.Context, _ api.GetAiPromptClassesRequestObject) (api.GetAiPromptClassesResponseObject, error) {
+	l, err := s.AiGateway.Classes(ctx)
+	if err != nil {
+		return nil, gatewayError(err)
+	}
+	return api.GetAiPromptClasses200JSONResponse(l), nil
+}

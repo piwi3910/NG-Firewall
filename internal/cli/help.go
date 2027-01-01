@@ -8,6 +8,7 @@ import (
 	"github.com/piwi3910/NG-Firewall/internal/api"
 	"github.com/piwi3910/NG-Firewall/internal/apps"
 	"github.com/piwi3910/NG-Firewall/internal/conf"
+	"github.com/piwi3910/NG-Firewall/internal/ddns/services"
 	"github.com/piwi3910/NG-Firewall/internal/dnsproviders"
 	"github.com/piwi3910/NG-Firewall/internal/model"
 	"github.com/piwi3910/NG-Firewall/internal/schema"
@@ -94,6 +95,7 @@ var operational = []command{
 		leaf("antivirus", "What the malware scanner does and found"),
 		leaf("ips", "Engines and signatures of intrusion prevention"),
 		leaf("ai-gateway", "Whether programs can use the AI gateway, and what is wrong if not"),
+		{word: "ai-prompt-classes", help: "How well the AI gateway tells the kinds of questions apart"},
 		{word: "ai-usage", help: "What the AI gateway was used for, by whom and what it cost", next: []command{
 			leaf("hour", "The last hour"), leaf("day", "The last day, also without a word"), leaf("week", "The last week"), leaf("month", "The last month"),
 		}},
@@ -140,6 +142,7 @@ var operational = []command{
 			return []Option{{"<text>", "Only apps and categories with this in their name"}}
 		}},
 		leaf("containers", "Your containers"),
+		leaf("virtual-machines", "Your virtual machines"),
 		leaf("container-data", "What containers keep on this firewall, also those that are gone"),
 		{word: "app-catalog", help: "Ready-made apps that can run as containers, or one of them", args: catalogArg},
 		leaf("vpn", "VPN tunnels and who is connected"),
@@ -151,6 +154,9 @@ var operational = []command{
 		{word: "signing-request", help: "What the authority of your company needs to make a certificate", args: func(c *CLI, _ []string) []Option { return c.entryNames(schema.Root.ByJSON("certificates"), c.tree()) }},
 		{word: "dns-providers", help: "DNS providers that can prove a domain, or what one of them needs", args: func(c *CLI, _ []string) []Option {
 			return c.refOptions(&schema.Node{Refs: []string{"builtinDnsProviders"}})
+		}},
+		{word: "dynamic-dns-services", help: "Services for dynamic DNS, or what one of them needs", args: func(c *CLI, _ []string) []Option {
+			return c.refOptions(&schema.Node{Refs: []string{"builtinDynamicDnsServices"}})
 		}},
 		leaf("users", "Users with their role, tokens and last sign-in"),
 		{word: "devices", help: "Devices on the inside networks, what they are and whose", next: []command{leaf("all", "Also those that are away now")}},
@@ -286,7 +292,7 @@ var operational = []command{
 		{word: "remove", help: "Take a member out of the cluster", args: (*CLI).memberNames},
 		leaf("leave", "On the last member or a removed one: end the cluster"),
 	}},
-	{word: "restart", help: "Restart the firewall. Traffic stops for some minutes", next: []command{leaf("now", "Do it")}},
+	{word: "restart", help: "Restart the firewall, for which traffic stops for some minutes, or a virtual machine", next: []command{leaf("now", "Restart the firewall now"), {word: "virtual-machine", help: "Restart a virtual machine", args: machineArgs}}},
 	{word: "shut-down", help: "Turn the firewall off", next: []command{leaf("now", "Do it")}},
 	leaf("help", "How to use this command line"),
 	leaf("exit", "Leave"),
@@ -483,6 +489,11 @@ func (c *CLI) refOptions(n *schema.Node) []Option {
 		switch r {
 		case "builtinApps":
 			out = append(out, appOptions()...)
+			continue
+		case "builtinDynamicDnsServices":
+			for _, s := range services.All {
+				out = append(out, Option{s.Code, s.Name})
+			}
 			continue
 		case "builtinDnsProviders":
 			for _, p := range dnsproviders.All() {

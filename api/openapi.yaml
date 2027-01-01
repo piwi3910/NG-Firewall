@@ -885,6 +885,20 @@ paths:
                 type: array
                 items: { $ref: '#/components/schemas/DnsProvider' }
         default: { $ref: '#/components/responses/Error' }
+  /dynamic-dns-services:
+    get:
+      operationId: getDynamicDnsServices
+      tags: [status]
+      summary: Dynamic DNS services, and what each one needs
+      responses:
+        '200':
+          description: Services
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: '#/components/schemas/DynamicDnsService' }
+        default: { $ref: '#/components/responses/Error' }
   /certificates/{name}/renew:
     post:
       operationId: renewCertificate
@@ -2425,6 +2439,45 @@ paths:
                 type: array
                 items: { $ref: '#/components/schemas/ContainerStatus' }
         default: { $ref: '#/components/responses/Error' }
+  /status/virtual-machines:
+    get:
+      operationId: getVirtualMachines
+      tags: [status]
+      summary: Your virtual machines
+      responses:
+        '200':
+          description: Answer
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: '#/components/schemas/VirtualMachineStatus' }
+        default: { $ref: '#/components/responses/Error' }
+  /virtual-machines/{name}/restart:
+    post:
+      operationId: restartVirtualMachine
+      tags: [status]
+      summary: Restart a virtual machine
+      description: The system in it is asked to shut down first. With force, its power is cut, which can lose what it did not write yet.
+      parameters:
+        - { name: name, in: path, required: true, schema: { type: string } }
+        - { name: force, in: query, schema: { type: boolean }, description: Cut the power instead of asking }
+      responses:
+        '202': { description: It restarts }
+        default: { $ref: '#/components/responses/Error' }
+  /virtual-machines/{name}/screen:
+    get:
+      operationId: openVirtualMachineScreen
+      tags: [status]
+      summary: Open the screen of a virtual machine
+      description: |
+        Screen, keyboard and mouse over a WebSocket, as the web interface shows them. The binary messages are the
+        protocol RFB, which VNC programs use.
+      parameters:
+        - { name: name, in: path, required: true, schema: { type: string } }
+      responses:
+        '101': { description: The screen is open }
+        default: { $ref: '#/components/responses/Error' }
   /status/container-data:
     get:
       operationId: getContainerData
@@ -2720,6 +2773,19 @@ paths:
           content:
             application/json:
               schema: { type: array, items: { type: string } }
+        default: { $ref: '#/components/responses/Error' }
+  /status/ai-gateway/prompt-classes:
+    get:
+      operationId: getAiPromptClasses
+      tags: [status]
+      summary: How well the gateway tells the kinds of questions apart
+      description: It sorts each example as if it did not know it. The running configuration must have the kinds.
+      responses:
+        '200':
+          description: One entry for each kind with examples
+          content:
+            application/json:
+              schema: { type: array, items: { $ref: '#/components/schemas/AiClassReport' } }
         default: { $ref: '#/components/responses/Error' }
   /status/visitors:
     get:
@@ -4134,6 +4200,32 @@ components:
         connections: { type: integer }
         receiveBitsPerSecond: { type: integer, format: int64, description: Towards the device }
         sendBitsPerSecond: { type: integer, format: int64, description: From the device }
+    DynamicDnsService:
+      type: object
+      description: A service that can keep a name pointed at the firewall, and what it needs
+      required: [code, name]
+      properties:
+        code: { type: string, description: For the provider of a dynamic DNS name }
+        name: { type: string }
+        url: { type: string }
+        popular: { type: boolean }
+        host: { type: boolean, description: It manages whole domains }
+        other: { type: boolean, description: 'Not a service, but a way to reach one that is not in the list' }
+        ipv4Only: { type: boolean }
+        account: { type: string, description: Provider of the DNS accounts that work here }
+        accountOnly: { type: boolean, description: It needs a DNS account }
+        username: { $ref: '#/components/schemas/DynamicDnsNeed' }
+        password: { $ref: '#/components/schemas/DynamicDnsNeed' }
+        record: { $ref: '#/components/schemas/DynamicDnsNeed' }
+        server: { $ref: '#/components/schemas/DynamicDnsNeed' }
+        address: { $ref: '#/components/schemas/DynamicDnsNeed' }
+    DynamicDnsNeed:
+      type: object
+      required: [label]
+      properties:
+        label: { type: string }
+        help: { type: string }
+        optional: { type: boolean }
     DynamicDnsStatus:
       type: object
       required: [hostname, addresses]
@@ -4548,7 +4640,7 @@ components:
       type: object
       required: [name, title, available, found]
       properties:
-        name: { type: string, enum: [mobile, ups, gps, pulse, clock, mirror, early-drop, modules, wifi] }
+        name: { type: string, enum: [mobile, ups, gps, pulse, clock, mirror, early-drop, modules, virtual-machines, wifi] }
         title: { type: string, description: What it is, in words }
         available: { type: boolean }
         found: { type: array, items: { type: string }, description: 'The parts that do it, such as the interface of a modem' }
@@ -4963,6 +5055,21 @@ components:
           type: array
           description: The containers that run together with it
           items: { $ref: '#/components/schemas/CompanionStatus' }
+    VirtualMachineStatus:
+      type: object
+      required: [name, state, hardwareAddress]
+      properties:
+        name: { type: string }
+        address: { type: string }
+        hardwareAddress: { type: string, description: 'Hardware address of its network card, which stays the same' }
+        state: { $ref: '#/components/schemas/ModuleState' }
+        message: { type: string, description: 'What it waits for, or what is wrong' }
+        screen: { type: boolean, description: Whether its screen can be opened now }
+        memoryBytes: { type: integer, format: int64 }
+        cpuPercent: { type: number, format: double, description: 100 is one processor }
+        diskBytes: { type: integer, format: int64, description: What its disks take on this firewall. A disk grows with what is written to it }
+        app: { type: string, description: App of the catalogue that it belongs to }
+        web: { type: string, description: 'Address of its web page, for an app that has one' }
     CompanionStatus:
       type: object
       required: [name, state, image]
@@ -4981,7 +5088,7 @@ components:
         inUse: { type: boolean, description: The container is in the running configuration or in the draft }
     ContainerApp:
       type: object
-      required: [name, title, category, about, website, license, source, terms, after, version, memoryMb, ports, settings]
+      required: [name, title, category, about, website, license, source, terms, after, version, memoryMb, ports, settings, machine, hasWeb]
       properties:
         name: { type: string }
         title: { type: string }
@@ -5001,6 +5108,8 @@ components:
         settings:
           type: array
           items: { $ref: '#/components/schemas/AppSetting' }
+        machine: { type: boolean, description: It is a virtual machine and not a container }
+        hasWeb: { type: boolean, description: It has a web page that can be published }
         problem: { type: string, description: Why it cannot run on this firewall }
         warning: { type: string, description: What could go wrong on this firewall }
     AppTerms:
@@ -5948,6 +6057,12 @@ components:
           x-cli-key: name
           description: Your own containers. Each is a device on a bridge, so the zone of the bridge decides what it may do
           items: { $ref: '#/components/schemas/Container' }
+        virtualMachines:
+          type: array
+          x-cli-name: virtual-machine
+          x-cli-key: name
+          description: Your own virtual machines. Each is a device on a bridge, so the zone of the bridge decides what it may do
+          items: { $ref: '#/components/schemas/VirtualMachine' }
         acme: { $ref: '#/components/schemas/Acme' }
         dnsAccounts:
           type: array
@@ -6388,6 +6503,25 @@ components:
           x-cli-ordered: true
           description: Who may use which models, and how much. The first match decides; no match is refused
           items: { $ref: '#/components/schemas/AiProfile' }
+        rules:
+          type: array
+          x-cli-name: rule
+          x-cli-key: name
+          x-cli-ordered: true
+          description: 'Choose who answers by who asks, when, and what about. The first match decides; without one, the targets of the model answer'
+          items: { $ref: '#/components/schemas/AiRule' }
+        promptClasses:
+          type: array
+          x-cli-name: prompt-class
+          x-cli-key: name
+          description: Kinds of questions that rules can tell apart, each with examples. This needs about 100 MB of memory more
+          items: { $ref: '#/components/schemas/AiPromptClass' }
+        toolServers:
+          type: array
+          x-cli-name: tool-server
+          x-cli-key: name
+          description: 'Servers with tools for AI programs (MCP). Programs reach them through the gateway, and the firewall keeps the keys'
+          items: { $ref: '#/components/schemas/AiToolServer' }
         onFailure:
           type: string
           enum: [allow, deny]
@@ -6528,6 +6662,86 @@ components:
           x-cli-name: target
           description: 'Who answers, as provider/model, such as anthropic/claude-sonnet-5-6. The next one is used when the one before it fails'
           items: { type: string }
+        balance: { $ref: '#/components/schemas/AiBalance' }
+    AiBalance:
+      type: string
+      enum: [in-order, spread, least-busy, fastest]
+      description: |
+        Which target answers. In-order takes the first that works. Spread gives each target the same
+        share of the conversations, least-busy takes the one with the fewest requests, and fastest the one that
+        answers soonest. The others stand in for one that fails. Empty means in-order
+    AiRule:
+      type: object
+      required: [name]
+      properties:
+        uuid: { $ref: '#/components/schemas/Uuid' }
+        name: { $ref: '#/components/schemas/Name' }
+        description: { type: string, description: Free text }
+        disabled: { type: boolean, description: Skip this rule }
+        models:
+          type: array
+          x-cli-name: model
+          x-ref: [aiGateway.models]
+          description: Models that programs ask for. Empty means all
+          items: { type: string }
+        profiles:
+          type: array
+          x-cli-name: profile
+          x-ref: [aiGateway.profiles]
+          description: Profiles of who asks. Empty means everybody
+          items: { type: string }
+        promptClasses:
+          type: array
+          x-cli-name: prompt-class
+          x-ref: [aiGateway.promptClasses]
+          description: What the question is about, one of these. Empty means anything
+          items: { type: string }
+        during: { type: array, x-ref: [timeRanges], description: 'Time ranges in which this rule holds, one of them. Empty means always', items: { type: string } }
+        minTokens: { type: integer, minimum: 1, maximum: 100000000, x-cli-name: min-tokens, description: 'Only for questions of at least this many tokens, with everything that was said before' }
+        maxTokens: { type: integer, minimum: 1, maximum: 100000000, x-cli-name: max-tokens, description: 'Only for questions of at most this many tokens, with everything that was said before' }
+        budgetUsed: { type: integer, minimum: 1, maximum: 100, x-cli-name: budget-used, description: 'Only after the profile used this much of its budget, in percent' }
+        busyAt: { type: integer, minimum: 1, maximum: 10000, x-cli-name: busy-at, description: 'Only while one of the targets has fewer requests than this at the same time. Later rules, or the model, take the rest' }
+        refuse: { type: boolean, description: Refuse these questions instead of answering them }
+        message: { type: string, description: What programs show when it refuses. Empty means a standard text }
+        targets:
+          type: array
+          x-cli-name: target
+          description: 'Who answers, as provider/model, such as ollama/llama3.3'
+          items: { type: string }
+        balance: { $ref: '#/components/schemas/AiBalance' }
+    AiPromptClass:
+      type: object
+      required: [name]
+      properties:
+        uuid: { $ref: '#/components/schemas/Uuid' }
+        name: { $ref: '#/components/schemas/Name' }
+        description: { type: string, description: Free text }
+        examples:
+          type: array
+          x-cli-name: example
+          description: 'Questions of this kind, as people write them. About ten work well'
+          items: { type: string }
+        certainty: { type: integer, minimum: 0, maximum: 100, description: 'How clearly a question must be nearer to this kind than to others, in percent. Empty means 10' }
+    AiToolServer:
+      type: object
+      required: [name, address]
+      properties:
+        uuid: { $ref: '#/components/schemas/Uuid' }
+        name: { $ref: '#/components/schemas/Name' }
+        description: { type: string, description: Free text. Programs see it }
+        disabled: { type: boolean, description: Offer none of its tools }
+        address: { type: string, default: '', description: 'Address of the server, such as http://192.168.1.20:8000/mcp' }
+        key: { type: string, format: password, description: Key that the server wants. Programs never see it }
+        header: { type: string, description: 'Header for the key, if the server wants another one than Authorization with Bearer' }
+    AiClassReport:
+      type: object
+      required: [name, examples, recognized, trust]
+      properties:
+        name: { type: string }
+        examples: { type: integer, description: How many examples it has }
+        recognized: { type: number, description: 'Part of them that the gateway recognizes from the others, from 0 to 1' }
+        trust: { type: number, description: 'Part of what it takes for this kind that is of this kind, from 0 to 1' }
+        like: { type: string, description: Another kind that is almost the same }
     AiProfile:
       type: object
       required: [name]
@@ -6553,6 +6767,12 @@ components:
           x-cli-name: model
           x-ref: [aiGateway.models]
           description: Models they may use. Empty means all
+          items: { type: string }
+        tools:
+          type: array
+          x-cli-name: tool-server
+          x-ref: [aiGateway.toolServers]
+          description: Tool servers they may use. Empty means none
           items: { type: string }
         requestsPerMinute: { type: integer, minimum: 1, maximum: 100000, x-cli-name: requests-per-minute, description: 'Most requests in a minute, for all of them together' }
         tokensPerMinute: { type: integer, minimum: 1, maximum: 100000000, x-cli-name: tokens-per-minute, description: 'Most tokens in a minute, for all of them together' }
@@ -8456,7 +8676,7 @@ components:
         address: { type: string, description: 'Address, range or network' }
         kind:
           type: string
-          enum: [subnet, allocation, gateway, network, interface, dhcp, reservation, container, vpn, route, device, lease, seen]
+          enum: [subnet, allocation, gateway, network, interface, dhcp, reservation, container, virtual-machine, vpn, route, device, lease, seen]
           description: Where this is known from. Seen is a device on the network that no lease or plan explains
         name: { type: string }
         mac: { type: string }
@@ -8999,16 +9219,21 @@ components:
         interface: { type: string, x-ref: [interfaces], default: '', description: Interface whose address to publish }
         provider:
           type: string
-          enum: [cloudflare, dyndns2, url]
+          x-ref: [builtinDynamicDnsServices]
           default: cloudflare
-          description: Cloudflare, a service with the DynDNS protocol such as No-IP or Dynu, or your own web address
-        server: { type: string, description: 'Host name of the DynDNS service, such as dynupdate.no-ip.com' }
-        url: { type: string, description: 'Address to call. {hostname}, {ip}, {ip6}, {username} and {password} are filled in' }
+          description: |
+            Service that has the name, such as cloudflare, no-ip or duckdns. dyndns2 is any other one
+            with the DynDNS protocol, and url calls a web address of your own. GET
+            /dynamic-dns-services lists them all with what each one needs
+        account: { type: string, x-ref: [dnsAccounts], description: 'DNS account to sign in with, instead of a user name and password here. For companies that manage whole domains' }
+        server: { type: string, description: 'Dyndns2 and rfc2136 - host name or address of the server, such as update.example.com' }
+        url: { type: string, description: 'Url - address to call. {hostname}, {ip}, {ip6}, {username} and {password} are filled in. Powerdns - address of the API' }
         username: { type: string, description: User name for the service }
         password:
           type: string
           format: password
-          description: Password, or the API token for Cloudflare. Reads return ******** and sending that back keeps the stored password
+          description: Password, key or API token for the service. Reads return ******** and sending that back keeps the stored password
+        record: { type: string, description: 'Number or label at services that do not go by the name, such as the tunnel ID at hurricane-tunnel' }
         ipv6: { type: boolean, description: Also publish the IPv6 address }
         hostPart: { type: string, x-cli-name: host-part, description: 'Publish the IPv6 address of a device behind this interface that ends like this, such as ::10, and no IPv4 address' }
         disabled: { type: boolean, description: Turn off without deleting }
@@ -10161,6 +10386,48 @@ components:
         uuid: { $ref: '#/components/schemas/Uuid' }
         name: { type: string, description: 'Such as TZ' }
         value: { type: string, format: password, default: '', description: Can be a password, so it is hidden like one }
+    VirtualMachine:
+      type: object
+      required: [name, interface, address]
+      properties:
+        uuid: { $ref: '#/components/schemas/Uuid' }
+        name: { type: string, description: 'Small letters, digits and dashes. It is also the name of the system in it', pattern: '^[a-z]([a-z0-9-]{0,29}[a-z0-9])?$' }
+        description: { type: string, description: Free text }
+        disabled: { type: boolean, description: Shut this machine down and leave it off. Its disks are kept }
+        app: { type: string, description: App of the catalogue that this machine was made for. Set by installing the app }
+        interface: { type: string, x-ref: [interfaces], default: '', description: Bridge that connects the machine. A bridge without members keeps it apart from other devices }
+        address: { type: string, x-ref: [addresses], x-object: address, x-cli-values: [auto], default: '', description: 'IPv4 address in the network of the bridge, or the name of one in the address plan. The machine gets it with DHCP. With auto, the firewall puts a free one in its place at once, and notes it in the address plan' }
+        cpus: { type: integer, minimum: 1, maximum: 64, default: 2, description: Processors }
+        memoryMb: { type: integer, minimum: 256, maximum: 1048576, default: 2048, x-cli-name: memory-mb, description: 'Memory. It is taken from the firewall while the machine runs, and about 250 MB more' }
+        diskGb: { type: integer, minimum: 1, maximum: 65536, default: 20, x-cli-name: disk-gb, description: 'Size of its disk. It can become larger later, but not smaller' }
+        image: { type: string, description: 'Address of a disk image with a ready system, such as https://cloud-images.ubuntu.com/releases/noble/release/ubuntu-24.04-server-cloudimg-amd64.img. Formats: qcow2 and raw, also packed with xz or gz. It is only used when the disk is made. Empty means an empty disk' }
+        imageSha256: { type: string, x-cli-name: image-sha256, pattern: '^[0-9a-f]{64}$', description: 'SHA-256 of the file at image. The firewall refuses another file' }
+        installer: { type: string, description: 'Address of an ISO file to install a system from. It is in the drive while this is set, and starts as long as the disk is empty' }
+        installerSha256: { type: string, x-cli-name: installer-sha256, pattern: '^[0-9a-f]{64}$', description: 'SHA-256 of the file at installer' }
+        disks:
+          type: array
+          x-cli-name: disk
+          x-cli-key: name
+          description: More disks, which are empty at first
+          items: { $ref: '#/components/schemas/VirtualDisk' }
+        firmware: { type: string, enum: [bios, uefi, secure-boot], description: 'How the machine starts. Empty means bios, and uefi on arm64. Windows 11 needs secure-boot' }
+        tpm: { type: boolean, description: 'Give it a security chip (TPM 2.0), which Windows 11 asks for. It forgets its keys when the machine restarts, so do not encrypt a disk with it' }
+        devices: { type: string, enum: [fast, common], default: fast, description: 'Disk and network card that the system in it sees. fast needs virtio drivers, which Linux has. common also works with Windows as it comes' }
+        login: { type: string, pattern: '^[a-z_][a-z0-9_-]{0,30}$', description: 'User to make at the first start, who may use sudo. This and the next settings work with images that have cloud-init, as those for clouds do' }
+        password: { type: string, format: password, description: Password of this user }
+        sshKeys:
+          type: array
+          x-cli-name: ssh-key
+          description: 'Public SSH key that lets this user in, such as "ssh-ed25519 AAAA... me"'
+          items: { type: string }
+        setup: { type: string, format: password, description: 'What else to do at the first start: a script that starts with #!, or settings for cloud-init that start with #cloud-config. It can hold passwords, so it is hidden like one' }
+    VirtualDisk:
+      type: object
+      required: [name, sizeGb]
+      properties:
+        uuid: { $ref: '#/components/schemas/Uuid' }
+        name: { type: string, description: 'Small letters, digits and dashes, such as data', pattern: '^[a-z]([a-z0-9-]{0,14}[a-z0-9])?$' }
+        sizeGb: { type: integer, minimum: 1, maximum: 65536, x-cli-name: size-gb, default: 20, description: 'It can become larger later, but not smaller' }
     Acme:
       type: object
       description: Account at the authority that issues certificates which name no other

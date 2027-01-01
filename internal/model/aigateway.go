@@ -14,6 +14,8 @@ import (
 // know them from the service, also with the name of the maker in front.
 var AiModelRE = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9._:/@-]{0,127}$`)
 
+var headerRE = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9-]{0,63}$`)
+
 // AiGateway returns the settings of the AI gateway with its port filled in, and
 // whether it runs.
 func AiGateway(c Config) (api.AiGateway, bool) {
@@ -94,18 +96,36 @@ func (v *checker) aiGateway() {
 		if len(List(x.Targets)) == 0 {
 			v.add(p("models", x.Name, "targets"), "Add who answers, such as anthropic/claude-sonnet-5-6")
 		}
-		seen := map[string]bool{}
-		for _, t := range List(x.Targets) {
-			provider, _, ok := AiTarget(t)
-			switch {
-			case !ok:
-				v.add(p("models", x.Name, "targets"), "%q is not a target. Write the provider, a slash and its name for the model", t)
-			case !providers[provider]:
-				v.add(p("models", x.Name, "targets"), "There is no provider named %q", provider)
-			case seen[t]:
-				v.add(p("models", x.Name, "targets"), "%s is there twice", t)
-			}
-			seen[t] = true
+		v.aiTargets(providers, x.Targets, x.Balance, p("models", x.Name))
+	}
+	tools := map[string]bool{}
+	for _, x := range Items(g.ToolServers) {
+		unique("toolServers", x.Name, tools)
+		switch {
+		case !nameRE.MatchString(x.Name):
+			v.add(p("toolServers", x.Name), "%q is not a valid name. %s", x.Name, nameRule)
+		case strings.Contains(x.Name, "__"):
+			// The gateway puts two of them between the server and its tool.
+			v.add(p("toolServers", x.Name), "Use no two underscores next to each other")
+		}
+		if !aiAddress(x.Address) {
+			v.add(p("toolServers", x.Name, "address"), "Enter an address such as http://192.168.1.20:8000/mcp")
+		}
+		if h := Str(x.Header); h != "" && !headerRE.MatchString(h) {
+			v.add(p("toolServers", x.Name, "header"), "%q cannot be the name of a header", h)
+		}
+	}
+	classes := map[string]bool{}
+	for _, x := range Items(g.PromptClasses) {
+		unique("promptClasses", x.Name, classes)
+		if !nameRE.MatchString(x.Name) {
+			v.add(p("promptClasses", x.Name), "%q is not a valid name. %s", x.Name, nameRule)
+		}
+		if !slices.ContainsFunc(List(x.Examples), func(s string) bool { return strings.TrimSpace(s) != "" }) {
+			v.add(p("promptClasses", x.Name, "examples"), "Add examples of such questions. About ten work well")
+		}
+		if c := x.Certainty; c != nil && (*c < 0 || *c > 100) {
+			v.add(p("promptClasses", x.Name, "certainty"), "Enter 0 to 100 percent")
 		}
 	}
 	people := byName(v.c.Users, func(u api.User) string { return u.Name })
@@ -122,11 +142,8 @@ func (v *checker) aiGateway() {
 		}
 		refs(v, people, "user or group", List(x.Users), at("users"))
 		refs(v, addrs, "address object", List(x.Sources), at("sources"))
-		for _, m := range List(x.Models) {
-			if !models[m] {
-				v.add(at("models"), "There is no model named %q", m)
-			}
-		}
+		v.aiNames(models, "model", x.Models, at("models"))
+		v.aiNames(tools, "tool server", x.Tools, at("tools"))
 		for f, n := range map[string]*int{"requestsPerMinute": x.RequestsPerMinute, "tokensPerMinute": x.TokensPerMinute} {
 			if n != nil && (*n < 1 || *n > 100_000_000) {
 				v.add(at(f), "Enter a number above 0, or leave it empty for no limit")
@@ -149,8 +166,70 @@ func (v *checker) aiGateway() {
 			}
 		}
 	}
+	ranges := byName(List(v.c.TimeRanges), func(r api.TimeRange) string { return r.Name })
+	rules := map[string]bool{}
+	for _, x := range Items(g.Rules) {
+		unique("rules", x.Name, rules)
+		at := func(f ...string) []string { return p(append([]string{"rules", x.Name}, f...)...) }
+		if !nameRE.MatchString(x.Name) {
+			v.add(at(), "%q is not a valid name. %s", x.Name, nameRule)
+		}
+		v.aiNames(models, "model", x.Models, at("models"))
+		v.aiNames(profiles, "profile", x.Profiles, at("profiles"))
+		v.aiNames(classes, "prompt class", x.PromptClasses, at("promptClasses"))
+		refs(v, ranges, "time range", List(x.During), at("during"))
+		for f, n := range map[string]*int{"minTokens": x.MinTokens, "maxTokens": x.MaxTokens, "busyAt": x.BusyAt} {
+			if n != nil && *n < 1 {
+				v.add(at(f), "Enter a number above 0, or leave it empty")
+			}
+		}
+		if x.MinTokens != nil && x.MaxTokens != nil && *x.MinTokens > *x.MaxTokens {
+			v.add(at("maxTokens"), "This is less than the smallest number of tokens, so no question fits")
+		}
+		if n := x.BudgetUsed; n != nil && (*n < 1 || *n > 100) {
+			v.add(at("budgetUsed"), "Enter 1 to 100 percent, or leave it empty")
+		}
+		switch targets := len(List(x.Targets)); {
+		case Bool(x.Refuse) && targets > 0:
+			v.add(at("targets"), "This rule refuses, so nobody can answer. Remove the targets")
+		case Bool(x.Refuse) && x.BusyAt != nil:
+			v.add(at("busyAt"), "This rule refuses, so it has no targets that can be busy")
+		case !Bool(x.Refuse) && targets == 0:
+			v.add(at("targets"), "Add who answers, or let the rule refuse")
+		}
+		v.aiTargets(providers, x.Targets, x.Balance, at())
+	}
 	if on && !slices.ContainsFunc(Items(g.Profiles), func(x api.AiProfile) bool { return !Bool(x.Disabled) }) {
 		v.add(p("profiles"), "Add a profile that says who may use the gateway")
+	}
+}
+
+func (v *checker) aiNames(known map[string]bool, kind string, names *[]string, path []string) {
+	for _, n := range List(names) {
+		if !known[n] {
+			v.add(path, "There is no %s named %q", kind, n)
+		}
+	}
+}
+
+// aiTargets checks who answers for the model or rule at path.
+func (v *checker) aiTargets(providers map[string]bool, targets *[]string, balance *api.AiBalance, path []string) {
+	at := append(slices.Clone(path), "targets")
+	seen := map[string]bool{}
+	for _, t := range List(targets) {
+		provider, _, ok := AiTarget(t)
+		switch {
+		case !ok:
+			v.add(at, "%q is not a target. Write the provider, a slash and its name for the model", t)
+		case !providers[provider]:
+			v.add(at, "There is no provider named %q", provider)
+		case seen[t]:
+			v.add(at, "%s is there twice", t)
+		}
+		seen[t] = true
+	}
+	if balance != nil && *balance != "" && !balance.Valid() {
+		v.add(append(slices.Clone(path), "balance"), "Choose in-order, spread, least-busy or fastest")
 	}
 }
 

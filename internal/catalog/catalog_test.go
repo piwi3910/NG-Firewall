@@ -14,7 +14,7 @@ import (
 )
 
 func around() Surroundings {
-	return Surroundings{Machine: Machine{Arch: "amd64", Features: []string{"avx"}, Memory: 16 << 30},
+	return Surroundings{Machine: Machine{Arch: "amd64", Features: []string{"avx", "avx2"}, Memory: 16 << 30},
 		Seen: func(netip.Addr) bool { return false }, HasData: func(string) bool { return false }}
 }
 
@@ -22,6 +22,9 @@ func request(a App) api.InstallRequest {
 	var s []api.ContainerSetting
 	for _, x := range a.Settings {
 		s = append(s, api.ContainerSetting{Name: x.Name, Value: "https://vault.example.com"})
+	}
+	if a.System != nil && a.System.Login == "needed" {
+		s = append(s, api.ContainerSetting{Name: settingPassword, Value: "only for tests"})
 	}
 	return api.InstallRequest{From: &[]string{"inside"}, Settings: &s, AcceptTerms: model.Ptr(true)}
 }
@@ -46,7 +49,7 @@ func TestEveryAppIsComplete(t *testing.T) {
 	pinned := regexp.MustCompile(`^(docker\.io|ghcr\.io|quay\.io)/[^:]+:[^:@]+@sha256:[0-9a-f]{64}$`)
 	c := engine.FirstConfig([]string{"eth0", "eth1"})
 	for _, a := range All {
-		if a.Title == "" || a.About == "" || a.License == "" || a.Source == "" || a.Website == "" || len(a.Ports) == 0 || a.Parts[0].Name != "" {
+		if a.Title == "" || a.About == "" || a.License == "" || a.Source == "" || a.Website == "" || len(a.Ports) == 0 || a.System == nil && a.Parts[0].Name != "" {
 			t.Errorf("%s misses something", a.Name)
 		}
 		if strings.Contains(a.License, "Proprietary") && len(a.Terms) == 0 {
@@ -69,6 +72,19 @@ func TestEveryAppIsComplete(t *testing.T) {
 			}
 		}
 		out := mustInstall(t, &c, a.Name, request(a))
+		if y := a.System; y != nil {
+			for _, arch := range []string{"amd64", "arm64"} {
+				if i := y.Images[arch]; !strings.HasPrefix(i.URL, "https://") {
+					t.Errorf("%s: no image for %s", a.Name, arch)
+				}
+			}
+			if y.Version == "" || y.Cpus == 0 || y.MemoryMb == 0 || y.DiskGb == 0 || !slices.Contains([]string{"needed", "optional", "none"}, y.Login) {
+				t.Errorf("%s misses something of its machine", a.Name)
+			}
+			if a.Web == "" && out.Web == "" {
+				continue
+			}
+		}
 		if strings.ContainsAny(out.Web, "{}") || !strings.HasPrefix(out.Web, "http") {
 			t.Errorf("%s opens at %q", a.Name, out.Web)
 		}
@@ -232,7 +248,7 @@ func TestPublish(t *testing.T) {
 		t.Errorf("left: %+v", d)
 	}
 	for _, a := range All {
-		if _, _, err := a.web(); err != nil {
+		if _, _, err := a.web(); err != nil && a.Web != "" {
 			t.Errorf("%s cannot be published: %v", a.Name, err)
 		}
 	}
@@ -520,5 +536,85 @@ func TestBridgeWithAPlannedAddress(t *testing.T) {
 	mustInstall(t, &c, "ntfy", api.InstallRequest{Interface: model.Ptr("lan")})
 	if x := model.Containers(c)[0]; x.Interface != "lan" || len(forwards(c)) != 0 {
 		t.Errorf("%+v %q", x, forwards(c))
+	}
+}
+
+func TestMachineGetsAFreeAddress(t *testing.T) {
+	c := model.Config{
+		Interfaces:      []api.Interface{{Name: "apps", Type: api.InterfaceTypeBridge, Mode: api.InterfaceModeStatic, Addresses: &[]string{"192.168.50.1/24"}}},
+		Containers:      &[]api.Container{{Name: "web", Image: "x:1", Interface: "apps", Address: "auto"}},
+		VirtualMachines: &[]api.VirtualMachine{{Name: "debian", Interface: "apps", Address: "auto"}, {Name: "fedora", Interface: "apps", Address: "auto"}},
+	}
+	if err := Assign(&c, around()); err != nil {
+		t.Fatal(err)
+	}
+	seen := map[string]bool{}
+	for _, a := range []string{model.Containers(c)[0].Address, model.Machines(c)[0].Address, model.Machines(c)[1].Address} {
+		if seen[a] || !strings.HasPrefix(a, "192.168.50.") || a == "192.168.50.1" {
+			t.Errorf("%q twice or wrong", a)
+		}
+		seen[a] = true
+	}
+}
+
+func TestSystems(t *testing.T) {
+	c := engine.FirstConfig([]string{"eth0", "eth1"})
+	before := model.Clone(c)
+	with := func(l ...string) *[]api.ContainerSetting {
+		var s []api.ContainerSetting
+		for i := 0; i < len(l); i += 2 {
+			s = append(s, api.ContainerSetting{Name: l[i], Value: l[i+1]})
+		}
+		return &s
+	}
+	a, _ := Find("debian")
+	for want, r := range map[string]api.InstallRequest{
+		"nobody can sign in": {}, "MEMORY_MB must be a number": {Settings: with("PASSWORD", "x", "MEMORY_MB", "much")}, "no setting": {Settings: with("COLOUR", "red")},
+	} {
+		if _, err := Install(&c, a, r, around()); err == nil || !strings.Contains(err.Error(), want) {
+			t.Errorf("want %q, got %v", want, err)
+		}
+	}
+	without := around()
+	without.NoMachines = "The processor cannot do it"
+	if _, err := Install(&c, a, api.InstallRequest{Settings: with("PASSWORD", "x")}, without); err == nil || a.Info(without.Machine).Problem == nil {
+		t.Error("it is offered without virtualization")
+	}
+	c = model.Clone(before)
+	out := mustInstall(t, &c, "debian", api.InstallRequest{From: &[]string{"inside"}, Settings: with("SSH_KEY", "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIGZvb2Jhcg== me\n", "DISK_GB", "30")})
+	l := model.Machines(c)
+	if len(l) != 1 || l[0].Address == "" || out.Address != model.Machines(model.Effective(c))[0].Address || *l[0].Login != "admin" || *l[0].DiskGb != 30 || l[0].Password != nil || len(*l[0].SshKeys) != 1 || *l[0].Cpus != 2 {
+		t.Errorf("%+v", l)
+	}
+	if len(model.Containers(c)) > 0 {
+		t.Error("there is a container")
+	}
+	if !slices.ContainsFunc(c.Policies, func(p api.Policy) bool { return p.Name == "inside-to-debian" }) {
+		t.Error("nobody reaches it")
+	}
+	if err := Update(&c, "debian"); err == nil {
+		t.Error("the catalogue updates a system")
+	}
+	other := model.Clone(c)
+	if _, err := Install(&other, a, api.InstallRequest{Settings: with("PASSWORD", "x"), Publish: &api.PublishRequest{HostName: "a.example.com", From: []string{"inside"}}}, around()); err == nil {
+		t.Error("SSH is published as a web page")
+	}
+	if err := Remove(&c, "debian"); err != nil {
+		t.Fatal(err)
+	}
+	if len(model.Machines(c)) > 0 || named(c, "debian") || slices.ContainsFunc(c.Policies, func(p api.Policy) bool { return p.Name == "inside-to-debian" }) {
+		t.Errorf("left: %+v", model.Diff(before, c))
+	}
+
+	// UniFi is at the address of the firewall, and its web page is found there.
+	out = mustInstall(t, &c, "unifi-os", api.InstallRequest{FirewallAddress: model.Ptr(true), From: &[]string{"inside"}, AcceptTerms: model.Ptr(true)})
+	x := model.Machines(model.Effective(c))[0]
+	s := api.VirtualMachineStatus{}
+	DescribeMachine(&s, x, model.Effective(c), nil)
+	if out.Web != "https://192.168.1.1:11443" || model.Str(s.Web) != out.Web || x.Login != nil {
+		t.Errorf("it opens at %q and %q", out.Web, model.Str(s.Web))
+	}
+	if !strings.Contains(*x.Setup, "${") && !strings.Contains(*x.Setup, "$url") || strings.Contains(*x.Setup, "{address}") {
+		t.Error("the setup was changed")
 	}
 }

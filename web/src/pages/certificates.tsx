@@ -252,14 +252,14 @@ function Accounts() {
       name="dnsAccounts"
       noun="DNS account"
       title="DNS accounts"
-      about="Where your domains are managed, so that the firewall can add the records that prove them."
+      about="Where your domains are managed, so that the firewall can prove them for certificates and keep dynamic DNS names up to date."
       empty="None yet. You can also add one while adding a certificate."
       fresh={() => ({ name: "", provider: "cloudflare" })}
       convert={{ in: accountIn, out: accountOut(providers) }}
       columns={[
         nameColumn,
         { head: "Provider", cell: name },
-        { head: "Used by", cell: (i, c) => <Words of={(c.certificates ?? []).filter((x) => x.dnsAccount === i.name).map((x) => x.name)} any="—" /> },
+        { head: "Used by", cell: (i, c) => <Words of={[...(c.certificates ?? []).filter((x) => x.dnsAccount === i.name).map((x) => x.name), ...(c.dynamicDns ?? []).filter((x) => x.account === i.name).map((x) => x.hostname)]} any="—" /> },
       ]}
       fields={[
         { key: "provider", label: "Provider", type: "choice", options: providerOptions(providers) },

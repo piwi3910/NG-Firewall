@@ -14,8 +14,10 @@ import (
 	"net/url"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/piwi3910/NG-Firewall/internal/aigateway/front"
 	"github.com/piwi3910/NG-Firewall/internal/api"
@@ -44,7 +46,7 @@ func example() model.Config {
 }
 
 func TestSettings(t *testing.T) {
-	b, _ := json.Marshal(settings(*example().AiGateway))
+	b, _ := json.Marshal(settings(example(), time.Now()))
 	for _, want := range []string{
 		`{"name":"claude","catalogue_key":"anthropic","upstream_api_key":"secret-key"}`,
 		`{"name":"home","kind":"static","api_base":"http://192.0.2.20:11434/v1","protocol":"openai"}`,
@@ -57,6 +59,44 @@ func TestSettings(t *testing.T) {
 		}
 	}
 	if p := Private(*example().AiGateway); len(p) != 1 || p[0] != "192.0.2.20" {
+		t.Error(p)
+	}
+}
+
+func TestRules(t *testing.T) {
+	c := example()
+	g := c.AiGateway
+	c.TimeRanges = &[]api.TimeRange{{Name: "night", Periods: []api.TimePeriod{{Name: "all", Start: model.Ptr("22:00"), End: model.Ptr("06:00")}}}}
+	*g.Models = append(*g.Models, api.AiModel{Name: "big", Targets: &[]string{"claude/opus"}, Balance: model.Ptr(api.AiBalanceSpread)})
+	g.PromptClasses = &[]api.AiPromptClass{{Name: "code", Examples: &[]string{"fix this"}, Certainty: model.Ptr(20)}, {Name: "chat", Examples: &[]string{"hello"}}}
+	g.ToolServers = &[]api.AiToolServer{{Name: "files", Address: "http://192.0.2.30/mcp", Key: model.Ptr("k"), Header: model.Ptr("X-Key")}, {Name: "old", Address: "https://old.example/mcp", Disabled: model.Ptr(true)}}
+	(*g.Profiles)[1].Tools = &[]string{"files"}
+	g.Rules = &[]api.AiRule{
+		{Name: "sleep", Profiles: &[]string{"children"}, During: &[]string{"night"}, Refuse: model.Ptr(true)},
+		{Name: "off", Disabled: model.Ptr(true), Targets: &[]string{"home/x"}},
+		{Name: "kinds", Models: &[]string{"fast"}, PromptClasses: &[]string{"code", "chat"}, MinTokens: model.Ptr(5), Targets: &[]string{"claude/opus"}, Balance: model.Ptr(api.AiBalanceFastest)},
+	}
+	day := time.Date(2027, 1, 1, 12, 0, 0, 0, model.Location(c))
+	b, _ := json.Marshal(settings(c, day))
+	for _, want := range []string{
+		`"name":"fast","targets":[{"provider":"claude","model":"haiku"},{"provider":"home","model":"org/small"}],"rules":[{"when":{"class":"code","min_prompt_tokens":5},"targets":[{"provider":"claude","model":"opus"}],"balance":"lowest-latency","tag":"kinds"},{"when":{"class":"chat",`,
+		`{"name":"big","targets":[{"provider":"claude","model":"opus"}],"balance":"weighted"}`,
+		`"classes":[{"name":"code","examples":["fix this"],"min_margin":0.2},{"name":"chat","examples":["hello"]}]`,
+		`{"name":"files","url":"http://192.0.2.30/mcp","upstream_api_key":"k","auth_header":"X-Key","auth_scheme":"","enabled":true},{"name":"old","url":"https://old.example/mcp","enabled":false}`,
+		`{"name":"children","models":["fast"],"tool_servers":["files"],`,
+	} {
+		if !strings.Contains(string(b), want) {
+			t.Errorf("no %s in %s", want, b)
+		}
+	}
+	if strings.Contains(string(b), "sleep") {
+		t.Error("the rule for the night holds at noon")
+	}
+	b, _ = json.Marshal(settings(c, day.Add(11*time.Hour)))
+	if want := `"rules":[{"callers":["children"],"when":{},"deny":{"status":403,"message":"A rule of`; strings.Count(string(b), want) != 2 {
+		t.Errorf("no %s for both models in %s", want, b)
+	}
+	if p := Private(*g); !slices.Equal(p, []string{"192.0.2.20", "192.0.2.30", "old.example"}) {
 		t.Error(p)
 	}
 }
@@ -105,6 +145,8 @@ func (p *proxy) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		_, _ = io.WriteString(w, `[{"key":"kim","requests":5,"prompt_tokens":10,"completion_tokens":5,"cost_micros":1500000},{"key":null,"requests":2}]`)
 	case "GET /admin/budgets":
 		_, _ = io.WriteString(w, `[{"principal":"children","cost_total_micros":2000000,"cost_used_micros":500000,"window_start":"2027-01-01T00:00:00Z"}]`)
+	case "POST /admin/prompt-classes/evaluate":
+		_, _ = io.WriteString(w, `{"classes":[{"class":"code","examples":4,"precision":0.5,"recall":0.75,"collides":true,"nearest":[["chat",0.9]]},{"class":"chat","examples":2,"precision":1,"recall":1,"collides":false,"nearest":[["code",0.9]]}]}`)
 	case "GET /admin/providers":
 		_, _ = io.WriteString(w, `[{"id":"1","name":"home"}]`)
 	case "GET /admin/providers/1/available-models":

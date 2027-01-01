@@ -117,4 +117,11 @@ func TestAiGateway(t *testing.T) {
 	if strings.Contains(s, "privileged") || strings.Contains(s, `"add"`) {
 		t.Error("the gateway has rights:", s)
 	}
+	if strings.Contains(s, "CLASSIFIER") {
+		t.Error("it takes memory to sort questions that nobody sorts")
+	}
+	c.AiGateway.PromptClasses = &[]api.AiPromptClass{{Name: "code"}}
+	if b, _ = json.Marshal(aiGateway(c, "x", file)); !strings.Contains(string(b), "FASTLLM_CLASSIFIER_MODEL") {
+		t.Error("it can't sort questions")
+	}
 }

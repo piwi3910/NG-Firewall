@@ -104,13 +104,14 @@ func TestRenameInAiGateway(t *testing.T) {
 			Providers: &[]api.AiProvider{{Name: "claude", Type: "anthropic"}, {Name: "home", Type: "other"}},
 			Models:    &[]api.AiModel{{Name: "fast", Targets: &[]string{"claude/a/b", "home/claude"}}},
 			Profiles:  &[]api.AiProfile{{Name: "children", Users: &[]string{"kids"}, Models: &[]string{"fast"}}},
+			Rules:     &[]api.AiRule{{Name: "late", Profiles: &[]string{"children"}, Targets: &[]string{"claude/c"}}},
 		},
 	}
 	uses, err := References(c, "", "aiGateway.providers", "claude")
-	if err != nil || len(uses) != 1 {
+	if err != nil || len(uses) != 2 {
 		t.Fatal(uses, err)
 	}
-	for _, x := range [][3]string{{"aiGateway.providers", "claude", "anthro"}, {"aiGateway.models", "fast", "quick"}, {"groups", "kids", "children"}} {
+	for _, x := range [][3]string{{"aiGateway.providers", "claude", "anthro"}, {"aiGateway.models", "fast", "quick"}, {"groups", "kids", "children"}, {"aiGateway.profiles", "children", "family"}} {
 		if c, err = RenameEntry(c, "", x[0], x[1], x[2]); err != nil {
 			t.Fatal(err)
 		}
@@ -118,6 +119,9 @@ func TestRenameInAiGateway(t *testing.T) {
 	p := (*c.AiGateway.Profiles)[0]
 	if got := List((*c.AiGateway.Models)[0].Targets); got[0] != "anthro/a/b" || got[1] != "home/claude" {
 		t.Error(got)
+	}
+	if r := (*c.AiGateway.Rules)[0]; List(r.Targets)[0] != "anthro/c" || List(r.Profiles)[0] != "family" {
+		t.Error(List(r.Targets), List(r.Profiles))
 	}
 	if List(p.Models)[0] != "quick" || List(p.Users)[0] != "children" {
 		t.Error(List(p.Models), List(p.Users))

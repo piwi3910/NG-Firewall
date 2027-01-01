@@ -885,6 +885,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/dynamic-dns-services": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Dynamic DNS services, and what each one needs */
+        get: operations["getDynamicDnsServices"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/certificates/{name}/renew": {
         parameters: {
             query?: never;
@@ -2675,6 +2692,64 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/status/virtual-machines": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Your virtual machines */
+        get: operations["getVirtualMachines"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/virtual-machines/{name}/restart": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Restart a virtual machine
+         * @description The system in it is asked to shut down first. With force, its power is cut, which can lose what it did not write yet.
+         */
+        post: operations["restartVirtualMachine"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/virtual-machines/{name}/screen": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Open the screen of a virtual machine
+         * @description Screen, keyboard and mouse over a WebSocket, as the web interface shows them. The binary messages are the
+         *     protocol RFB, which VNC programs use.
+         */
+        get: operations["openVirtualMachineScreen"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/status/container-data": {
         parameters: {
             query?: never;
@@ -3034,6 +3109,26 @@ export interface paths {
          * @description The running configuration must have the provider. Services on the internet only tell this to who has a key, so it works for servers that need none.
          */
         get: operations["getAiProviderModels"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/status/ai-gateway/prompt-classes": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * How well the gateway tells the kinds of questions apart
+         * @description It sorts each example as if it did not know it. The running configuration must have the kinds.
+         */
+        get: operations["getAiPromptClasses"];
         put?: never;
         post?: never;
         delete?: never;
@@ -4464,6 +4559,33 @@ export interface components {
              */
             sendBitsPerSecond: number;
         };
+        /** @description A service that can keep a name pointed at the firewall, and what it needs */
+        DynamicDnsService: {
+            /** @description For the provider of a dynamic DNS name */
+            code: string;
+            name: string;
+            url?: string;
+            popular?: boolean;
+            /** @description It manages whole domains */
+            host?: boolean;
+            /** @description Not a service, but a way to reach one that is not in the list */
+            other?: boolean;
+            ipv4Only?: boolean;
+            /** @description Provider of the DNS accounts that work here */
+            account?: string;
+            /** @description It needs a DNS account */
+            accountOnly?: boolean;
+            username?: components["schemas"]["DynamicDnsNeed"];
+            password?: components["schemas"]["DynamicDnsNeed"];
+            record?: components["schemas"]["DynamicDnsNeed"];
+            server?: components["schemas"]["DynamicDnsNeed"];
+            address?: components["schemas"]["DynamicDnsNeed"];
+        };
+        DynamicDnsNeed: {
+            label: string;
+            help?: string;
+            optional?: boolean;
+        };
         DynamicDnsStatus: {
             hostname: string;
             /** @description What was published last */
@@ -4949,7 +5071,7 @@ export interface components {
         };
         Capability: {
             /** @enum {string} */
-            name: "mobile" | "ups" | "gps" | "pulse" | "clock" | "mirror" | "early-drop" | "modules" | "wifi";
+            name: "mobile" | "ups" | "gps" | "pulse" | "clock" | "mirror" | "early-drop" | "modules" | "virtual-machines" | "wifi";
             /** @description What it is */
             title: string;
             available: boolean;
@@ -5559,6 +5681,33 @@ export interface components {
             /** @description The containers that run together with it */
             companions?: components["schemas"]["CompanionStatus"][];
         };
+        VirtualMachineStatus: {
+            name: string;
+            address?: string;
+            /** @description Hardware address of its network card, which stays the same */
+            hardwareAddress: string;
+            state: components["schemas"]["ModuleState"];
+            /** @description What it waits for, or what is wrong */
+            message?: string;
+            /** @description Whether its screen can be opened now */
+            screen?: boolean;
+            /** Format: int64 */
+            memoryBytes?: number;
+            /**
+             * Format: double
+             * @description 100 is one processor
+             */
+            cpuPercent?: number;
+            /**
+             * Format: int64
+             * @description What its disks take on this firewall. A disk grows with what is written to it
+             */
+            diskBytes?: number;
+            /** @description App of the catalogue that it belongs to */
+            app?: string;
+            /** @description Address of its web page, for an app that has one */
+            web?: string;
+        };
         CompanionStatus: {
             name: string;
             image: string;
@@ -5593,6 +5742,10 @@ export interface components {
             /** @description Ports that its users and devices need, such as tcp/443 */
             ports: string[];
             settings: components["schemas"]["AppSetting"][];
+            /** @description It is a virtual machine and not a container */
+            machine: boolean;
+            /** @description It has a web page that can be published */
+            hasWeb: boolean;
             /** @description Why it cannot run on this firewall */
             problem?: string;
             /** @description What could go wrong on this firewall */
@@ -6525,6 +6678,8 @@ export interface components {
             webFilters?: components["schemas"]["WebFilter"][];
             /** @description Your own containers. Each is a device on a bridge, so the zone of the bridge decides what it may do */
             containers?: components["schemas"]["Container"][];
+            /** @description Your own virtual machines. Each is a device on a bridge, so the zone of the bridge decides what it may do */
+            virtualMachines?: components["schemas"]["VirtualMachine"][];
             acme?: components["schemas"]["Acme"];
             /** @description Access to the DNS provider of your domains */
             dnsAccounts?: components["schemas"]["DnsAccount"][];
@@ -6865,6 +7020,12 @@ export interface components {
             models?: components["schemas"]["AiModel"][];
             /** @description Who may use which models, and how much. The first match decides; no match is refused */
             profiles?: components["schemas"]["AiProfile"][];
+            /** @description Choose who answers by who asks, when, and what about. The first match decides; without one, the targets of the model answer */
+            rules?: components["schemas"]["AiRule"][];
+            /** @description Kinds of questions that rules can tell apart, each with examples. This needs about 100 MB of memory more */
+            promptClasses?: components["schemas"]["AiPromptClass"][];
+            /** @description Servers with tools for AI programs (MCP). Programs reach them through the gateway, and the firewall keeps the keys */
+            toolServers?: components["schemas"]["AiToolServer"][];
             /**
              * @description What happens to requests that a policy sends here while the gateway does not run. Allow lets them go straight to the service. Empty means allow
              * @default allow
@@ -6994,6 +7155,86 @@ export interface components {
             description?: string;
             /** @description Who answers, as provider/model, such as anthropic/claude-sonnet-5-6. The next one is used when the one before it fails */
             targets?: string[];
+            balance?: components["schemas"]["AiBalance"];
+        };
+        /**
+         * @description Which target answers. In-order takes the first that works. Spread gives each target the same
+         *     share of the conversations, least-busy takes the one with the fewest requests, and fastest the one that
+         *     answers soonest. The others stand in for one that fails. Empty means in-order
+         * @enum {string}
+         */
+        AiBalance: "in-order" | "spread" | "least-busy" | "fastest";
+        AiRule: {
+            uuid?: components["schemas"]["Uuid"];
+            name: components["schemas"]["Name"];
+            /** @description Free text */
+            description?: string;
+            /** @description Skip this rule */
+            disabled?: boolean;
+            /** @description Models that programs ask for. Empty means all */
+            models?: string[];
+            /** @description Profiles of who asks. Empty means everybody */
+            profiles?: string[];
+            /** @description What the question is about, one of these. Empty means anything */
+            promptClasses?: string[];
+            /** @description Time ranges in which this rule holds, one of them. Empty means always */
+            during?: string[];
+            /** @description Only for questions of at least this many tokens, with everything that was said before */
+            minTokens?: number;
+            /** @description Only for questions of at most this many tokens, with everything that was said before */
+            maxTokens?: number;
+            /** @description Only after the profile used this much of its budget, in percent */
+            budgetUsed?: number;
+            /** @description Only while one of the targets has fewer requests than this at the same time. Later rules, or the model, take the rest */
+            busyAt?: number;
+            /** @description Refuse these questions instead of answering them */
+            refuse?: boolean;
+            /** @description What programs show when it refuses. Empty means a standard text */
+            message?: string;
+            /** @description Who answers, as provider/model, such as ollama/llama3.3 */
+            targets?: string[];
+            balance?: components["schemas"]["AiBalance"];
+        };
+        AiPromptClass: {
+            uuid?: components["schemas"]["Uuid"];
+            name: components["schemas"]["Name"];
+            /** @description Free text */
+            description?: string;
+            /** @description Questions of this kind, as people write them. About ten work well */
+            examples?: string[];
+            /** @description How clearly a question must be nearer to this kind than to others, in percent. Empty means 10 */
+            certainty?: number;
+        };
+        AiToolServer: {
+            uuid?: components["schemas"]["Uuid"];
+            name: components["schemas"]["Name"];
+            /** @description Free text. Programs see it */
+            description?: string;
+            /** @description Offer none of its tools */
+            disabled?: boolean;
+            /**
+             * @description Address of the server, such as http://192.168.1.20:8000/mcp
+             * @default
+             */
+            address: string;
+            /**
+             * Format: password
+             * @description Key that the server wants. Programs never see it
+             */
+            key?: string;
+            /** @description Header for the key, if the server wants another one than Authorization with Bearer */
+            header?: string;
+        };
+        AiClassReport: {
+            name: string;
+            /** @description How many examples it has */
+            examples: number;
+            /** @description Part of them that the gateway recognizes from the others, from 0 to 1 */
+            recognized: number;
+            /** @description Part of what it takes for this kind that is of this kind, from 0 to 1 */
+            trust: number;
+            /** @description Another kind that is almost the same */
+            like?: string;
         };
         AiProfile: {
             uuid?: components["schemas"]["Uuid"];
@@ -7008,6 +7249,8 @@ export interface components {
             sources?: string[];
             /** @description Models they may use. Empty means all */
             models?: string[];
+            /** @description Tool servers they may use. Empty means none */
+            tools?: string[];
             /** @description Most requests in a minute, for all of them together */
             requestsPerMinute?: number;
             /** @description Most tokens in a minute, for all of them together */
@@ -8904,7 +9147,7 @@ export interface components {
              * @description Where this is known from. Seen is a device on the network that no lease or plan explains
              * @enum {string}
              */
-            kind: "subnet" | "allocation" | "gateway" | "network" | "interface" | "dhcp" | "reservation" | "container" | "vpn" | "route" | "device" | "lease" | "seen";
+            kind: "subnet" | "allocation" | "gateway" | "network" | "interface" | "dhcp" | "reservation" | "container" | "virtual-machine" | "vpn" | "route" | "device" | "lease" | "seen";
             name: string;
             mac?: string;
             vrf?: string;
@@ -9543,22 +9786,27 @@ export interface components {
              */
             interface: string;
             /**
-             * @description Cloudflare, a service with the DynDNS protocol such as No-IP or Dynu, or your own web address
+             * @description Service that has the name, such as cloudflare, no-ip or duckdns. dyndns2 is any other one
+             *     with the DynDNS protocol, and url calls a web address of your own. GET
+             *     /dynamic-dns-services lists them all with what each one needs
              * @default cloudflare
-             * @enum {string}
              */
-            provider: "cloudflare" | "dyndns2" | "url";
-            /** @description Host name of the DynDNS service, such as dynupdate.no-ip.com */
+            provider: string;
+            /** @description DNS account to sign in with, instead of a user name and password here. For companies that manage whole domains */
+            account?: string;
+            /** @description Dyndns2 and rfc2136 - host name or address of the server, such as update.example.com */
             server?: string;
-            /** @description Address to call. {hostname}, {ip}, {ip6}, {username} and {password} are filled in */
+            /** @description Url - address to call. {hostname}, {ip}, {ip6}, {username} and {password} are filled in. Powerdns - address of the API */
             url?: string;
             /** @description User name for the service */
             username?: string;
             /**
              * Format: password
-             * @description Password, or the API token for Cloudflare. Reads return ******** and sending that back keeps the stored password
+             * @description Password, key or API token for the service. Reads return ******** and sending that back keeps the stored password
              */
             password?: string;
+            /** @description Number or label at services that do not go by the name, such as the tunnel ID at hurricane-tunnel */
+            record?: string;
             /** @description Also publish the IPv6 address */
             ipv6?: boolean;
             /** @description Publish the IPv6 address of a device behind this interface that ends like this, such as ::10, and no IPv4 address */
@@ -10701,6 +10949,89 @@ export interface components {
              * @default
              */
             value: string;
+        };
+        VirtualMachine: {
+            uuid?: components["schemas"]["Uuid"];
+            /** @description Small letters, digits and dashes. It is also the name of the system in it */
+            name: string;
+            /** @description Free text */
+            description?: string;
+            /** @description Shut this machine down and leave it off. Its disks are kept */
+            disabled?: boolean;
+            /** @description App of the catalogue that this machine was made for. Set by installing the app */
+            app?: string;
+            /**
+             * @description Bridge that connects the machine. A bridge without members keeps it apart from other devices
+             * @default
+             */
+            interface: string;
+            /**
+             * @description IPv4 address in the network of the bridge, or the name of one in the address plan. The machine gets it with DHCP. With auto, the firewall puts a free one in its place at once, and notes it in the address plan
+             * @default
+             */
+            address: string;
+            /**
+             * @description Processors
+             * @default 2
+             */
+            cpus: number;
+            /**
+             * @description Memory. It is taken from the firewall while the machine runs, and about 250 MB more
+             * @default 2048
+             */
+            memoryMb: number;
+            /**
+             * @description Size of its disk. It can become larger later, but not smaller
+             * @default 20
+             */
+            diskGb: number;
+            /** @description Address of a disk image with a ready system, such as https://cloud-images.ubuntu.com/releases/noble/release/ubuntu-24.04-server-cloudimg-amd64.img. Formats: qcow2 and raw, also packed with xz or gz. It is only used when the disk is made. Empty means an empty disk */
+            image?: string;
+            /** @description SHA-256 of the file at image. The firewall refuses another file */
+            imageSha256?: string;
+            /** @description Address of an ISO file to install a system from. It is in the drive while this is set, and starts as long as the disk is empty */
+            installer?: string;
+            /** @description SHA-256 of the file at installer */
+            installerSha256?: string;
+            /** @description More disks, which are empty at first */
+            disks?: components["schemas"]["VirtualDisk"][];
+            /**
+             * @description How the machine starts. Empty means bios, and uefi on arm64. Windows 11 needs secure-boot
+             * @enum {string}
+             */
+            firmware?: "bios" | "uefi" | "secure-boot";
+            /** @description Give it a security chip (TPM 2.0), which Windows 11 asks for. It forgets its keys when the machine restarts, so do not encrypt a disk with it */
+            tpm?: boolean;
+            /**
+             * @description Disk and network card that the system in it sees. fast needs virtio drivers, which Linux has. common also works with Windows as it comes
+             * @default fast
+             * @enum {string}
+             */
+            devices: "fast" | "common";
+            /** @description User to make at the first start, who may use sudo. This and the next settings work with images that have cloud-init, as those for clouds do */
+            login?: string;
+            /**
+             * Format: password
+             * @description Password of this user
+             */
+            password?: string;
+            /** @description Public SSH key that lets this user in, such as "ssh-ed25519 AAAA... me" */
+            sshKeys?: string[];
+            /**
+             * Format: password
+             * @description What else to do at the first start: a script that starts with #!, or settings for cloud-init that start with #cloud-config. It can hold passwords, so it is hidden like one
+             */
+            setup?: string;
+        };
+        VirtualDisk: {
+            uuid?: components["schemas"]["Uuid"];
+            /** @description Small letters, digits and dashes, such as data */
+            name: string;
+            /**
+             * @description It can become larger later, but not smaller
+             * @default 20
+             */
+            sizeGb: number;
         };
         /** @description Account at the authority that issues certificates which name no other */
         Acme: {
@@ -12419,6 +12750,27 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["DnsProvider"][];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    getDynamicDnsServices: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Services */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DynamicDnsService"][];
                 };
             };
             default: components["responses"]["Error"];
@@ -14713,6 +15065,72 @@ export interface operations {
             default: components["responses"]["Error"];
         };
     };
+    getVirtualMachines: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Answer */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["VirtualMachineStatus"][];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    restartVirtualMachine: {
+        parameters: {
+            query?: {
+                /** @description Cut the power instead of asking */
+                force?: boolean;
+            };
+            header?: never;
+            path: {
+                name: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description It restarts */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    openVirtualMachineScreen: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                name: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The screen is open */
+            101: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            default: components["responses"]["Error"];
+        };
+    };
     getContainerData: {
         parameters: {
             query?: never;
@@ -15178,6 +15596,27 @@ export interface operations {
                 };
                 content: {
                     "application/json": string[];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    getAiPromptClasses: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description One entry for each kind with examples */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AiClassReport"][];
                 };
             };
             default: components["responses"]["Error"];

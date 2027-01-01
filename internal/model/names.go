@@ -9,6 +9,7 @@ import (
 	"strings"
 
 	"github.com/piwi3910/NG-Firewall/internal/api"
+	ddns "github.com/piwi3910/NG-Firewall/internal/ddns/services"
 )
 
 // Options that the firewall sets itself, or that are part of the protocol.
@@ -157,31 +158,69 @@ func (v *checker) dynamicDns() {
 		if _, ok := v.byName(d.Interface); !ok {
 			v.add(p("interface"), "Choose the interface whose address to publish")
 		}
-		switch d.Provider {
-		case api.DynamicDnsProviderCloudflare:
-			if Str(d.Password) == "" {
-				v.add(p("password"), "Enter an API token that can edit the DNS records of the zone")
-			}
-		case api.DynamicDnsProviderDyndns2:
-			if host, port, err := net.SplitHostPort(Str(d.Server)); err == nil {
-				if _, _, err := PortRange(port); err != nil || strings.Contains(port, "-") || !HostName(host) {
-					v.add(p("server"), "%q is not a host name", Str(d.Server))
-				}
-			} else if !HostName(Str(d.Server)) {
-				v.add(p("server"), "Enter the host name of the service, such as dynupdate.no-ip.com")
-			}
-			for f, s := range map[string]string{"username": Str(d.Username), "password": Str(d.Password)} {
-				if s == "" {
-					v.add(p(f), "Enter the %s for the service", f)
-				}
-			}
-		case api.DynamicDnsProviderUrl:
-			if !updateAddress(strings.NewReplacer("{", "", "}", "").Replace(Str(d.Url))) {
-				v.add(p("url"), "Enter an http or https address")
-			}
-		default:
-			v.add(p("provider"), "%q is not a provider", d.Provider)
+		v.dynamicDnsService(d, p)
+	}
+}
+
+// DNSAccountNamed finds a DNS account by its name.
+func DNSAccountNamed(l []api.DnsAccount, name string) (api.DnsAccount, bool) {
+	i := slices.IndexFunc(l, func(a api.DnsAccount) bool { return a.Name == name })
+	if i < 0 {
+		return api.DnsAccount{}, false
+	}
+	return l[i], true
+}
+
+func (v *checker) dynamicDnsService(d api.DynamicDns, p func(string) []string) {
+	s, ok := ddns.Find(d.Provider)
+	if !ok {
+		v.add(p("provider"), "%q is not a service that the firewall knows. Use dyndns2 or url for another one", d.Provider)
+		return
+	}
+	if s.NoIPv6 && (Bool(d.Ipv6) || Str(d.HostPart) != "") {
+		v.add(p("ipv6"), "%s takes no IPv6 addresses", s.Name)
+	}
+	if n := Str(d.Account); n != "" {
+		a, ok := DNSAccountNamed(List(v.c.DnsAccounts), n)
+		switch {
+		case s.Account == "":
+			v.add(p("account"), "%s does not work with a DNS account. Enter what it needs here", s.Name)
+		case !ok:
+			v.add(p("account"), "There is no DNS account named %q", n)
+		case a.Provider != s.Account:
+			v.add(p("account"), "The DNS account %s is for another provider than %s", n, s.Name)
 		}
+		return
+	}
+	if s.AccountOnly {
+		v.add(p("account"), "%s needs a DNS account. Add one with the provider %s, and choose it here", s.Name, s.Account)
+		return
+	}
+	for _, x := range []struct {
+		field string
+		value *string
+		ask   *ddns.Ask
+	}{{"username", d.Username, s.Username}, {"password", d.Password, s.Password}, {"record", d.Record, s.Record}} {
+		if x.ask != nil && !x.ask.Optional && Str(x.value) == "" {
+			v.add(p(x.field), "Enter this for %s: %s", s.Name, x.ask.Label)
+		}
+	}
+	if s.Server != nil {
+		server := Str(d.Server)
+		host, port, err := net.SplitHostPort(server)
+		if err != nil {
+			host, port = server, "1"
+		}
+		_, notAddress := netip.ParseAddr(host)
+		if _, _, err := PortRange(port); err != nil || strings.Contains(port, "-") || (!HostName(host) && notAddress != nil) {
+			v.add(p("server"), "Enter the name or address of the server")
+		}
+	}
+	if s.Address != nil && !updateAddress(strings.NewReplacer("{", "", "}", "").Replace(Str(d.Url))) {
+		v.add(p("url"), "Enter an http or https address")
+	}
+	if strings.ContainsAny(Str(d.Username)+Str(d.Password)+Str(d.Record), "\r\n\x00") {
+		v.add(p("password"), "A user name or password cannot have line breaks")
 	}
 }
 

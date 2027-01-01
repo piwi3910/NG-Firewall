@@ -95,12 +95,16 @@ export const status = {
         equipment: [{ mac: "02:00:00:00:01:03", name: "garage", model: "CRS310-8G+2S+", kind: "switch", version: "7.22", up: true, ports: [port("ether1", true, 0, true), port("ether2", true, 0)] }] },
     ];
   },
+  "/status/virtual-machines": () => [
+    { name: "debian", address: "192.168.60.2", hardwareAddress: "52:54:0a:31:7c:02", state: "running", screen: true, memoryBytes: 2.2e9, cpuPercent: 3.4, diskBytes: 1.9e9 },
+    { name: "desk", address: "192.168.60.3", hardwareAddress: "52:54:0a:31:7c:03", state: "starting", message: "Fetching the installer: 41 %", screen: false },
+  ],
   "/status/capabilities": () => ({
     missing: [],
     capabilities: [
       ["mobile", "Internet over 4G or 5G", ["wwan0"]], ["ups", "Battery backup (UPS) on a USB cable", ["Example UPS 750"]], ["gps", "Time from a GPS receiver", ["/dev/ttyACM0"]],
       ["pulse", "Time from a pulse each second (PPS)", [], "No device with a pulse was found"], ["clock", "Time from a hardware clock (PTP)", ["/dev/ptp0"]],
-      ["mirror", "Everything on two drives", ["nvme0n1", "sda"]], ["early-drop", "Network cards that drop blocked senders themselves", ["eth0", "eth1"]], ["modules", "Modules and containers", []], ["wifi", "Wi-Fi", ["wlan0"]],
+      ["mirror", "Everything on two drives", ["nvme0n1", "sda"]], ["early-drop", "Network cards that drop blocked senders themselves", ["eth0", "eth1"]], ["modules", "Modules and containers", []], ["virtual-machines", "Virtual machines", []], ["wifi", "Wi-Fi", ["wlan0"]],
     ].map(([name, title, found, reason]) => ({ name, title, found, available: !reason, reason })),
   }),
   "/status/hardware": () => ({
@@ -542,6 +546,7 @@ export const inDoc = {
   },
   "ai-gateway": {
     "/status/ai-gateway": { enabled: true, working: true, screens: true, settled: true },
+    "/status/ai-gateway/prompt-classes": [{ name: "code", examples: 2, recognized: 1, trust: 1 }, { name: "everyday", examples: 2, recognized: 1, trust: 1 }],
     "/status/ai-gateway/usage": () => {
       const of = (rows) => rows.map(([key, requests, inputTokens, outputTokens, dollars]) => ({ key, requests, inputTokens, outputTokens, dollars }));
       return {

@@ -25,7 +25,7 @@ func moveVolumes(dir string, entries []model.Renamed) error {
 	for _, r := range entries {
 		switch {
 		case r.Shared != "":
-		case r.Collection == "containers":
+		case r.Collection == "containers" || r.Collection == "virtualMachines":
 			containers = append(containers, move{filepath.Join(dir, r.From), filepath.Join(dir, r.To)})
 		case r.Collection == model.CompanionList:
 			// Companions have their data in that of the container.
