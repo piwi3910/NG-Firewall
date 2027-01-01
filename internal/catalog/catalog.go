@@ -627,6 +627,9 @@ func freeNetwork(c model.Config) netip.Prefix {
 func open(c *model.Config, a App, name string, to netip.Addr, zone string, from []string, front *front) error {
 	if front != nil {
 		from = front.from
+		if slices.Contains(from, zone) {
+			return fmt.Errorf("devices in zone %s are in the network of the app and use its own address, so leave this zone out", zone)
+		}
 	}
 	from = slices.DeleteFunc(slices.Clone(from), func(z string) bool { return z == zone })
 	if len(from) == 0 {
@@ -803,6 +806,12 @@ func Remove(c *model.Config, name string) error {
 	list := model.Containers(model.Effective(*c))
 	address := list[slices.IndexFunc(list, func(x api.Container) bool { return x.Name == name })].Address
 	c.Containers = model.Ptr(slices.DeleteFunc(slices.Clone(model.Containers(*c)), func(x api.Container) bool { _, ok := ps[x.Name]; return ok }))
+	fronted := slices.ContainsFunc(c.Policies, func(p api.Policy) bool {
+		return p.SendTo != nil && model.Str(p.SendTo.Address) == name && slices.Equal(model.List(p.Destinations), []string{name + frontSuffix})
+	})
+	published := slices.ContainsFunc(c.Policies, func(p api.Policy) bool {
+		return p.SendTo != nil && model.Str(p.SendTo.Pool) == name && slices.Equal(model.List(p.Destinations), []string{name + webSuffix})
+	})
 	unpublish(c, name)
 	c.Policies = slices.DeleteFunc(slices.Clone(c.Policies), func(p api.Policy) bool {
 		return p.Name == p.From+"-to-"+name && (slices.Equal(model.List(p.Destinations), []string{name}) || p.SendTo != nil && model.Str(p.SendTo.Address) == name)
@@ -815,8 +824,12 @@ func Remove(c *model.Config, name string) error {
 			*c = next
 		}
 	}
-	try(func(n *model.Config) { takeAddress(n, name+frontSuffix) })
-	try(func(n *model.Config) { takeAddress(n, name+webSuffix) })
+	if fronted {
+		try(func(n *model.Config) { takeAddress(n, name+frontSuffix) })
+	}
+	if published {
+		try(func(n *model.Config) { takeAddress(n, name+webSuffix) })
+	}
 	for p := range ps {
 		try(func(n *model.Config) { forget(n, p) })
 	}
@@ -859,7 +872,7 @@ func Describe(s *api.ContainerStatus, x api.Container, c model.Config, live func
 	if host, moved := forwardedAt(c, a, x, live); host != "" {
 		values["address"] = host
 		if moved {
-			web = strings.ReplaceAll(web, "{address}:"+onlyPort(a), "{address}")
+			web = strings.ReplaceAll(web, "{address}:"+strconv.Itoa(webPort(a)), "{address}")
 		}
 	}
 	if w := publishedAt(c, x.Name); w != "" {
