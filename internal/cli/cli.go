@@ -766,6 +766,8 @@ func (c *CLI) show(ctx context.Context, ws []string) error {
 		return c.showDevices(ctx, arg(ws, 1))
 	case "device-traffic":
 		return c.showDeviceTraffic(ctx, strings.Join(ws[1:], " "))
+	case "portal":
+		return c.showPortal(ctx)
 	case "bastion":
 		return c.showBastion(ctx)
 	case "radius":

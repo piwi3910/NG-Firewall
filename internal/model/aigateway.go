@@ -65,7 +65,7 @@ func (v *checker) aiGateway() {
 	}
 	for _, s := range Published(v.c) {
 		if on && s.Port == *g.Port && shares(s.From) {
-			v.add(p("port"), "The published service %s uses this port", s.Name)
+			v.add(p("port"), "%s uses this port", serviceNamed(s))
 		}
 	}
 

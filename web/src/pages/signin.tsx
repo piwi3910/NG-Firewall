@@ -5,6 +5,7 @@ import { type Field, Input, type Item } from "../form";
 import { Button, Notice } from "../ui";
 
 const refusals: Record<string, string> = {
+  "no-role": "This account does not manage the firewall. Sign in on the SSL VPN portal instead",
   "not-allowed": "This account may not sign in here. Ask an administrator of the firewall",
   "no-email": "The service did not confirm your mail address",
   expired: "Signing in took too long. Try again",

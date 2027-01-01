@@ -462,6 +462,14 @@ export const status = {
     protocols: [{ protocol: "http", port: 3128, open: 14, total: 8204 }, { protocol: "socks", port: 1080, open: 2, total: 96 }, { protocol: "ftp", port: 2121, open: 0, total: 7 }],
     clients: [{ address: "192.168.1.21", open: 13, total: 7911, seen: ago(0) }, { address: "192.168.1.34", open: 3, total: 396, seen: ago(6) }],
   }),
+  "/status/portal": () => ({
+    enabled: true, running: true, address: "https://vpn.example.com/",
+    users: [
+      { user: "ann", address: "198.51.100.24", since: ago(14), until: ago(14 - 12 * 60), apps: 3 },
+      { user: "carl", source: "google", address: "203.0.113.90", since: ago(190), until: ago(190 - 12 * 60), apps: 1 },
+    ],
+    sessions: [{ user: "ann", app: "office-pc", kind: "vnc", started: ago(3) }],
+  }),
   "/status/visitors": () => [
     { user: "ann", source: "google", address: "198.51.100.24", since: ago(14), until: ago(14 - 12 * 60), servers: ["photos", "wiki"] },
     { user: "tom", address: "203.0.113.90", since: ago(190), until: ago(190 - 12 * 60), servers: ["wiki"] },

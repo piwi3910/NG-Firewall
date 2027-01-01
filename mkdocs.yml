@@ -97,6 +97,7 @@ nav:
       - Devices and the network map: devices.md
       - Guest Wi-Fi: guest-wifi.md
       - Wi-Fi accounts: wifi-accounts.md
+      - SSL VPN portal: ssl-vpn.md
       - SSH bastion: ssh-bastion.md
   - Operation:
       - Reports: reports.md

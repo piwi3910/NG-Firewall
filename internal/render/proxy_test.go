@@ -58,7 +58,11 @@ func accepted(t *testing.T, c model.Config) string {
 	if err := certs.New(dir, nil, nil).Prepare(c); err != nil {
 		t.Fatal(err)
 	}
-	move := strings.NewReplacer(GeneratedDir, dir, CertificateDir, dir)
+	visitors := filepath.Join(dir, "visitors.map")
+	if err := os.WriteFile(visitors, nil, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	move := strings.NewReplacer(GeneratedDir, dir, CertificateDir, dir, VisitorFile, visitors)
 	for path, f := range r.Files {
 		if err := os.WriteFile(move.Replace(path), []byte(move.Replace(f.Content)), 0o600); err != nil {
 			t.Fatal(err)

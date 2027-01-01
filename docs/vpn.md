@@ -11,6 +11,9 @@ A WireGuard tunnel with a port of its own is a server, and one without is a clie
 is a client when it has the address of that firewall. Tailscale and Cloudflare Tunnel are in the list of
 **Network › Interfaces**, next to GRE and IPIP. On the command line all of them are interfaces.
 
+Users who only need a few websites, terminals or screens can do without a VPN program: see the
+[SSL VPN portal](ssl-vpn.md).
+
 ## Phones and laptops
 
 **Add phone** on the page VPN servers shows a QR code for the WireGuard app, and so does

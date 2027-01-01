@@ -98,7 +98,7 @@ func (v *visit) tunnel(nc ssh.NewChannel) {
 		return
 	}
 	var t Target
-	if err := v.s.control.ask("/connect", Connect{Ticket: v.Ticket, Server: to.Host, Port: int(to.Port), Kind: api.SshSessionKindTunnel}, &t); err != nil {
+	if err := v.s.control.Ask("/connect", Connect{Ticket: v.Ticket, Server: to.Host, Port: int(to.Port), Kind: api.SshSessionKindTunnel}, &t); err != nil {
 		_ = nc.Reject(ssh.Prohibited, sentence(reason(err)))
 		return
 	}
@@ -154,8 +154,8 @@ func reason(err error) string {
 	var no *Refusal
 	if errors.As(err, &no) {
 		return no.Message
-	} else if errors.Is(err, errNoAnswer) {
-		return errNoAnswer.Error()
+	} else if errors.Is(err, ErrNoAnswer) {
+		return ErrNoAnswer.Error()
 	}
 	return err.Error()
 }
@@ -236,7 +236,7 @@ var errLeft = errors.New("the user chose no server")
 // choose asks the user for a server.
 func (v *visit) choose(ch ssh.Channel, requests <-chan *ssh.Request, o *opening) (string, error) {
 	var list []Choice
-	if err := v.s.control.ask("/servers", Visitor{v.Ticket}, &list); err != nil {
+	if err := v.s.control.Ask("/servers", Visitor{v.Ticket}, &list); err != nil {
 		return "", err
 	}
 	if len(list) == 0 {
@@ -311,7 +311,7 @@ func (v *visit) serve(ch ssh.Channel, requests <-chan *ssh.Request, o *opening, 
 		}
 	}
 	var t Target
-	if err := v.s.control.ask("/connect", Connect{Ticket: v.Ticket, Server: server, Kind: kind, Command: command}, &t); err != nil {
+	if err := v.s.control.Ask("/connect", Connect{Ticket: v.Ticket, Server: server, Kind: kind, Command: command}, &t); err != nil {
 		return err
 	}
 	link, err := v.link(t)

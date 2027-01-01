@@ -30,6 +30,7 @@ const serverFields: Field[] = [
   { key: "password", label: "Password of that account", type: "password", help: "Users never see it. Leave it empty if the server knows the key of the bastion, which is safer" },
   { key: "hostKey", label: "Key of the server", placeholder: "ssh-ed25519 AAAA…", help: "Empty means the one it shows at the first connection. The bastion refuses any other key after that" },
   { key: "record", label: "Record what appears on the screen", type: "check", show: (i) => !i.tunnel, help: "Tell the people who use it. Copied files are not recorded" },
+  { key: "portal", label: "Also show it on the SSL VPN portal", type: "check", help: "As a terminal in the browser. This works while the bastion is off, too" },
   { key: "tunnel", label: "Also let them pass through with ssh -J", type: "check", show: (i) => !i.record, help: "They then need their own account on the server, and the firewall cannot see what happens there" },
   { key: "disabled", label: "Turn off without deleting", type: "check" },
 ];
@@ -42,20 +43,20 @@ function Live() {
   const forget = useAction((name: string) => take(client.DELETE("/status/bastion/host-keys/{name}", { params: { path: { name } } })));
   const port = useDraft().data?.config.bastion?.port ?? 2222;
   const error = s.error ?? end.error ?? forget.error;
-  if (!s.data?.enabled) return error ? <Notice tone="bad">{error.message}</Notice> : null;
+  if (!s.data?.enabled && !s.data?.publicKey) return error ? <Notice tone="bad">{error.message}</Notice> : null;
   return (
     <>
       {error && <Notice tone="bad">{error.message}</Notice>}
-      {!s.data.running && <Notice tone="bad">The bastion does not answer. Nobody can connect to it now.</Notice>}
+      {s.data.enabled && !s.data.running && <Notice tone="bad">The bastion does not answer. Nobody can connect to it now.</Notice>}
       <Panel title="Connect">
         <dl className="space-y-4 p-5 text-sm">
-          <div>
+          {s.data.enabled && <div>
             <dt className="text-soft">Choose from a list of servers, or go to one at once</dt>
             <dd className="mt-1 space-y-1 font-mono break-all">
               <p>{`ssh -p ${port} user@${location.hostname}`}</p>
               <p>{`ssh -p ${port} user+server@${location.hostname}`}</p>
             </dd>
-          </div>
+          </div>}
           <div>
             <dt className="text-soft">Fingerprint that people see the first time</dt>
             <dd className="mt-1 font-mono break-all">{s.data.fingerprint}</dd>
@@ -66,7 +67,7 @@ function Live() {
           </div>
         </dl>
       </Panel>
-      <Panel title="Connected now">
+      {s.data.enabled && <Panel title="Connected now">
         <Table sorts head={["User", "From", "Server", "What", "Since", ""]} empty="Nobody is connected.">
           {s.data.sessions.map((x) => (
             <tr key={x.id}>
@@ -86,7 +87,7 @@ function Live() {
             </tr>
           ))}
         </Table>
-      </Panel>
+      </Panel>}
       {s.data.hostKeys.length > 0 && (
         <Panel title="Remembered server keys">
           <Table head={["Server", "Address", "Fingerprint", ""]} empty="">

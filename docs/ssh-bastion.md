@@ -49,5 +49,6 @@ account on the server, or set a password for the server instead. Then:
   `clear ssh-session`.
 - Users of LDAP and RADIUS can sign in with their password. Google and SAML
   users need a user with an SSH key here.
+- With `portal`, a server is also a terminal on the [SSL VPN portal](ssl-vpn.md).
 - The firewall itself connects to the servers, so policies between zones do not
   apply to that part. The users of each server decide.

@@ -7,6 +7,7 @@ import (
 
 	"github.com/piwi3910/NG-Firewall/internal/api"
 	"github.com/piwi3910/NG-Firewall/internal/model"
+	portal "github.com/piwi3910/NG-Firewall/internal/portal/broker"
 	"github.com/piwi3910/NG-Firewall/internal/visitors"
 )
 
@@ -18,6 +19,11 @@ func (s *Server) UseVisitors(m *visitors.Manager) {
 		c := &caller{addr: address, detail: detail}
 		c.Name = user
 		s.record(c, "Sign in to a published server", err)
+	}
+	m.Changed = func(user, address, action string, err error) {
+		c := &caller{addr: address}
+		c.Name = user
+		s.record(c, action, err)
 	}
 }
 
@@ -38,4 +44,18 @@ func (s *Server) EndVisitor(ctx context.Context, r api.EndVisitorRequestObject) 
 		return nil, err
 	}
 	return api.EndVisitor204Response{}, nil
+}
+
+// UsePortal connects the SSL VPN portal to the audit record.
+func (s *Server) UsePortal(b *portal.Broker) {
+	s.Portal = b
+	b.Record = func(user, address, action, detail string, err error) {
+		c := &caller{addr: address, detail: detail}
+		c.Name = user
+		s.record(c, action, err)
+	}
+}
+
+func (s *Server) GetPortalStatus(context.Context, api.GetPortalStatusRequestObject) (api.GetPortalStatusResponseObject, error) {
+	return api.GetPortalStatus200JSONResponse(s.Portal.Status()), nil
 }
