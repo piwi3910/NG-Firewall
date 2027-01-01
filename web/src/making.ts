@@ -53,7 +53,7 @@ export const Makers = createContext<(kind: Kind) => ReactNode>(() => null);
  */
 export const Making = createContext<{ kind: string; with?: Item; at?: string[]; onDone: (name?: string) => void } | null>(null);
 
-/** Where a setting can be changed. Without kind the page has no dialog for it, and shows as a whole. */
-export type Place = { page: ReactNode; label: string; kind?: string; at?: string[] };
+/** Where a setting can be changed. Without kind the page has no dialog for it, and shows as a whole. from is where the setting itself starts in its path, after the names of entries. */
+export type Place = { page: ReactNode; label: string; kind?: string; at?: string[]; from?: number };
 /** Finds the place of a setting by its path, or nothing when this user may not change it. main.tsx fills it. */
 export const Places = createContext<(path: string[]) => Place | undefined>(() => undefined);

@@ -200,3 +200,9 @@ export function useAction<A, T>(run: (arg: A) => Promise<T>) {
 }
 
 export const samePath = (a: string[], b: string[]) => b.every((part, i) => a[i] === part);
+
+/** Takes the first entry that matches out of a list. Somebody else can have deleted it already. */
+export function drop<T>(list: T[], is: (x: T) => boolean) {
+  const i = list.findIndex(is);
+  if (i >= 0) list.splice(i, 1);
+}

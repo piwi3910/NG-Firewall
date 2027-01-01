@@ -785,7 +785,18 @@ def patches(con, token, first):
     assert volumes(con), "a directory is not on the data partition"
     code, out = con.run("umount /var/lib/ngfw-ai && sed -i '/ngfw-ai /d' /etc/fstab")
     assert code == 0 and not volumes(con), out
+    # The other system gets the configuration of now, unless it cannot read that.
+    other = next(x["name"] for x in s["systems"] if x["state"] == "previous")
+    saved = f"/var/lib/ngfw-updates/saved/{other}"
+    code, out = con.run("cat /var/lib/ngfw/boot/disk.json")
+    fs = json.loads(out[out.index("{"):out.rindex("}") + 1])["systems"][other]["fileSystem"]
+    code, out = con.run(f"mkdir -p {saved} && touch {saved}/older && mount --mkdir -o ro UUID={fs} /run/other")
+    assert code == 0, out
+    reads = con.run("/run/other/usr/sbin/ngfwd -check -state /var/lib/ngfw")[0] == 0
+    assert con.run("umount /run/other")[0] == 0
     s = live_update("b.live", token, con)
+    code, out = con.run(f"ls {saved}")
+    assert "ngfw.conf" in out and ("older" not in out) == reads, f"the other system reads the configuration: {reads}. Its copy: {out}"
     assert volumes(con), "the update did not add the new directory: " + con.run("grep ngfw-ai /etc/fstab; findmnt /var/lib/ngfw-ai; ls -A /var/lib/ngfw-ai; journalctl -b -u ngfw-volumes --no-pager | cat")[1]
     assert not s["last"]["undone"] and state(s)["running"] == first + "+b.live" and "previous" in state(s), s
     code, out = con.run("dpkg-query -W ngfw; findmnt -no OPTIONS /usr | cat; ls /usr/sbin/policy-rc.d; dpkg --audit")

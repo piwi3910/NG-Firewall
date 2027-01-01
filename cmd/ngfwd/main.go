@@ -310,7 +310,7 @@ func run(o options, sys *system.System, first func() model.Config) error {
 	s.Offsite = offsite.New(filepath.Join(o.state, "backups.json"), e)
 	s.Offsite.Leads = clu.Leads
 	s.Lines = linetest.New(filepath.Join(o.state, "lines.json"), e.Effective)
-	for _, f := range []func([]model.Renamed){s.Offsite.Renamed, s.Lines.Renamed, ssh.Renamed, mods.Renamed} {
+	for _, f := range []func([]model.Renamed){s.Offsite.Renamed, s.Lines.Renamed, ssh.Renamed, mods.Renamed, s.RenamedDesks} {
 		e.OnRename(f)
 	}
 	s.Lines.Active = clu.Active

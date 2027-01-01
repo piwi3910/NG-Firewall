@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { type Config, client, samePath, take, useAction, useDraft, useEdit, useRights } from "../api";
-import { type Field, flatten, Input, type Item, unflatten } from "../form";
+import { type Field, flatten, Input, type Item, unflatten, same } from "../form";
 import { Lines } from "../lines";
 import { Button, Dialog, Notice, PageHead, Panel } from "../ui";
 import { certificates } from "../objects";
@@ -105,7 +105,8 @@ export function Section({ part, config, look = "main" }: { part: Part; config: C
   const edit = useEdit();
   const { operate } = useRights();
   const [item, setItem] = useState<Item | null>(null);
-  const now = item ?? flatten((config[part.key] ?? {}) as Item, part.fields);
+  const saved = flatten((config[part.key] ?? {}) as Item, part.fields);
+  const now = item ?? saved;
   const shown = part.fields.filter((f) => f.show?.(now) ?? true);
   return (
     <Panel title={part.title} part={part.key}>
@@ -132,7 +133,8 @@ export function Section({ part, config, look = "main" }: { part: Part; config: C
                 item={now}
                 config={config}
                 onChange={(v) => setItem({ ...now, [f.key]: v })}
-                problems={data?.problems.filter((p) => samePath(p.path, [part.key, ...f.key.split(".")])).map((p) => p.message)}
+                // They are about the draft, so not about a value that is not saved yet.
+                problems={data?.problems.filter((p) => same(now[f.key], saved[f.key]) && samePath(p.path, [part.key, ...f.key.split(".")])).map((p) => p.message)}
               />
             </div>
           )}
