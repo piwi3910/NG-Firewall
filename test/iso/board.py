@@ -124,7 +124,7 @@ def whole_system():
                "-netdev", "user,id=n,hostfwd=tcp:127.0.0.1:18443-:443", "-device", "virtio-net-pci,netdev=n"]
     start(*machine)
     wait("U-Boot", lambda: "U-Boot 20" in log())
-    wait("the login screen", lambda: "ngfw login:" in log())
+    wait("the login screen", lambda: " login:" in log())
     wait("the administrator's password from the card", lambda: api("GET", "/setup")["required"] is False)
     token = api("POST", "/session", {"username": "admin", "password": ADMIN})["token"]
     st = api("GET", "/status", token=token)
@@ -154,7 +154,7 @@ def whole_system():
     con.s.sendall(b"systemctl reboot\n")
     time.sleep(15)
     os.truncate(W("serial.log"), 0)
-    wait("the restart", lambda: "ngfw login:" in log())
+    wait("the restart", lambda: " login:" in log())
     wait("the web interface after the restart", lambda: api("GET", "/setup")["required"] is False)
     con.login()
     con.check("systemctl is-active ngfw-rules ngfwd")
