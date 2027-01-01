@@ -1270,7 +1270,7 @@ def main():
         draft["config"]["zones"].append({"name": "from-api", "interfaces": []})
         rev = api("PUT", "/config/draft", {"revision": draft["revision"], "config": draft["config"]}, token)["revision"]
         api("POST", "/config/commit", {"revision": rev, "confirmMinutes": 0}, token)
-        code, out = con.run("ngfw show configuration")
+        code, out = con.run("kvguard show configuration")
         assert code == 0 and "from-api" in out, out
         # And the reverse.
         code, out = con.run("printf 'configure\\nset zone from-cli\\ncommit permanent\\n' | ngfw")

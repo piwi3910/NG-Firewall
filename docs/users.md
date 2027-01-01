@@ -31,8 +31,8 @@ within seconds.
 
 **Your account**, at the bottom of the menu, sets up an authenticator app, changes your password and makes tokens for
 programs. On the command line, `two-factor` sets up an authenticator app, `password` changes your password and
-`token add` makes a token for a program, which sends it as `Authorization: Bearer` or in `NGFW_TOKEN`. `show audit` lists who signed in and changed what.
-On the console, root can always set a new password for `admin`: type `ngfw`, then
+`token add` makes a token for a program, which sends it as `Authorization: Bearer` or in `KVGUARD_TOKEN`. `show audit` lists who signed in and changed what.
+On the console, root can always set a new password for `admin`: type `kvguard`, then
 `password`.
 
 Users of the firewall whose role lets them read or change it also sign in on the

@@ -15,7 +15,7 @@ fw# confirm
 
 ## I forgot the password
 
-- **Of the web interface:** sign in at the machine as `root`, type `ngfw`, then `password admin`. If the
+- **Of the web interface:** sign in at the machine as `root`, type `kvguard`, then `password admin`. If the
   second factor is lost too, type `two-factor reset admin`.
 - **Of root:** start the machine from the USB stick with the ISO, choose **Rescue an installed
   system**, and open a shell in the system on the disk. There, type `passwd`. On a small ARM board,

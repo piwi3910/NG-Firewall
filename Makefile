@@ -51,9 +51,9 @@ modules:
 
 # The pictures of the web interface in docs/. Needs Chrome, or another Chromium named in CHROME.
 screenshots: web
-	go build -o build/ ./cmd/ngfwd ./cmd/ngfw
+	go build -o build/ ./cmd/ngfwd ./cmd/kvguard
 	npm install --silent --no-save --prefix build/playwright playwright-core@$(PLAYWRIGHT)
-	node cmd/ngfw-docs/screenshots.mjs build/ngfwd build/ngfw web/dist
+	node cmd/ngfw-docs/screenshots.mjs build/ngfwd build/kvguard web/dist
 
 # The website in build/docs. Needs: pip install -r docs/requirements.txt
 docs: screenshots

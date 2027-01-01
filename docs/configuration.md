@@ -109,7 +109,7 @@ firewall, also after a new installation. Without a password, only this firewall 
 
 ![Download a backup](images/gui/configuration/history!download-a-backup.png)
 
-From the command line, `backup <file>` does the same with `ngfw -connect` on your own computer.
+From the command line, `backup <file>` does the same with `kvguard -connect` on your own computer.
 
 Not in the file: logs, recordings, API tokens, second factors, certificates from Let's Encrypt and the
 data of containers and virtual machines.
@@ -230,7 +230,7 @@ have to sign in again.
 ### Use a copy
 
 On the page **History**, choose **Load a file**. It goes into the draft, so you see the differences before
-you commit. In configuration mode of `ngfw -connect`, `load <file>` and `show | compare` do the same.
+you commit. In configuration mode of `kvguard -connect`, `load <file>` and `show | compare` do the same.
 
 ### Edit it on the firewall
 
@@ -270,5 +270,6 @@ The API is described in [API](reference/api.md). Make a token for the program:
     fw> token add backup script admin
     ```
 
-The `ngfw` program also works from another Linux machine: `NGFW_TOKEN=... ngfw -connect 192.168.1.1
-show status`. Build it with `go build ./cmd/ngfw`.
+The `kvguard` program also works from another Linux machine: `KVGUARD_TOKEN=... kvguard -connect 192.168.1.1
+show status`. Build it with `go build ./cmd/kvguard`.
+Up to version 0.2.13 it was called `ngfw`. That name still works, and so do `NGFW_TOKEN` and tokens that start with `ngfw_`.

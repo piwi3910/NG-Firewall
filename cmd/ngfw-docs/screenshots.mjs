@@ -1,5 +1,5 @@
 // Makes the pictures of the web interface for the documentation:
-//   node cmd/ngfw-docs/screenshots.mjs build/ngfwd build/ngfw web/dist [pages of docs/, without .md]
+//   node cmd/ngfw-docs/screenshots.mjs build/ngfwd build/kvguard web/dist [pages of docs/, without .md]
 // make docs runs it
 //
 // It starts the service of the firewall without touching the system. For each

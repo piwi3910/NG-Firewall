@@ -8,17 +8,17 @@ cd "$(dirname "$0")/.."
 root=$(mktemp -d)
 trap 'rm -rf "$root"' EXIT
 chmod 755 "$root"
-for cmd in ngfwd ngfw ngfw-bastion ngfw-apps ngfw-update ngfw-login ngfw-watchdog; do
+for cmd in ngfwd kvguard ngfw-bastion ngfw-apps ngfw-update ngfw-login ngfw-watchdog; do
 	case $cmd in
 	ngfwd) dir=usr/sbin ;;
-	ngfw) dir=usr/bin ;;
+	kvguard) dir=usr/bin ;;
 	*) dir=usr/lib/ngfw ;;
 	esac
 	mkdir -p "$root/$dir"
 	# Only these say their version. The others stay the same file while their code
 	# does, so an update does not have to start them again.
 	flags="-s -w"
-	case $cmd in ngfwd | ngfw) flags="$flags -X main.version=$version" ;; esac
+	case $cmd in ngfwd | kvguard) flags="$flags -X main.version=$version" ;; esac
 	CGO_ENABLED=0 GOOS=linux GOARCH=$arch go build -trimpath -buildvcs=false \
 		-ldflags "$flags" -o "$root/$dir/$cmd" "./cmd/$cmd"
 done
@@ -58,7 +58,8 @@ install -Dm644 packaging/files/chrony-dropin.conf "$root/usr/lib/systemd/system/
 install -Dm644 packaging/files/chrony.env "$root/usr/lib/ngfw/chrony.env"
 install -Dm755 packaging/files/take-over "$root/usr/lib/ngfw/take-over"
 install -Dm755 packaging/files/harden "$root/usr/lib/ngfw/harden"
-ln -s /usr/bin/ngfw "$root/usr/lib/ngfw/ngfw-shell"
+ln -s kvguard "$root/usr/bin/ngfw" # its name before the product had one
+ln -s /usr/bin/kvguard "$root/usr/lib/ngfw/ngfw-shell"
 install -Dm644 packaging/files/pam-ssh "$root/etc/pam.d/ngfw-ssh"
 install -Dm644 packaging/files/sshd.conf "$root/usr/lib/ngfw/sshd.conf"
 install -Dm644 packaging/files/ssh-root.txt "$root/usr/lib/ngfw/ssh-root.txt"
