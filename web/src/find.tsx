@@ -7,8 +7,8 @@ import { live } from "./scope";
 import { mapPage } from "./pages/found";
 import { logPage, word } from "./search";
 
-export type Place = { to: string; label: string; icon: LucideIcon; group: string; /** Other words for it, and settings on the page. */ words?: string; of?: string[] };
-type Found = { key: string; icon: LucideIcon; label: string; about: string; to: string };
+export type Place = { to: string; label: string; icon: LucideIcon; group: string; /** Other words for it, and settings on the page. */ words?: string; of?: string[]; /** What it does instead of leading to a page. */ run?: () => void };
+type Found = { key: string; icon: LucideIcon; label: string; about: string; to: string; run?: () => void };
 
 /** Lists that people know by name. The key is what names an entry. */
 const listed = (v: unknown): v is Record<string, unknown>[] => Array.isArray(v) && v.length > 0 && typeof v[0] === "object";
@@ -23,6 +23,7 @@ function rank(words: string[], label: string, more: string) {
     else if (l.startsWith(w)) n += 5;
     else if (l.includes(` ${w}`)) n += 4;
     else if (l.includes(w)) n += 3;
+    else if (` ${m} `.includes(` ${w} `)) n += 2;
     else if (m.includes(w)) n += 1;
     else return 0;
   }
@@ -46,7 +47,7 @@ export function Find({ places, recent, onClose }: { places: Place[]; /** Where o
   for (const p of places) {
     const n = words.length ? rank(words, p.label, `${p.group} ${p.words ?? ""}`) : 1;
     const late = words.length ? -1 : recent.indexOf(p.to);
-    if (n) found.push({ n: n + 0.5 + (late < 0 ? 0 : 10 - late), key: p.to, icon: p.icon, label: p.label, about: late < 0 ? p.group : `${p.group} · opened before`, to: p.to });
+    if (n) found.push({ n: n + 0.5 + (late < 0 ? 0 : 10 - late), key: p.to, icon: p.icon, label: p.label, about: late < 0 ? p.group : `${p.group} · opened before`, to: p.to, run: p.run });
   }
   if (words.length && draft.data) {
     const config = draft.data.config as unknown as Record<string, unknown>;
@@ -76,7 +77,8 @@ export function Find({ places, recent, onClose }: { places: Place[]; /** Where o
   const open = (f?: Found) => {
     if (!f) return;
     onClose();
-    void go(f.to);
+    if (f.run) f.run();
+    else void go(f.to);
   };
   return (
     <dialog ref={ref} aria-label="Search" onClose={onClose} onClick={(e) => e.target === ref.current && onClose()} className="az-modal mx-auto mt-[12vh] w-full max-w-[min(640px,calc(100vw-24px))] p-0 not-open:hidden">

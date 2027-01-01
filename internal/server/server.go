@@ -14,6 +14,7 @@ import (
 	"path/filepath"
 	"regexp"
 	"strings"
+	"sync/atomic"
 	"time"
 
 	"github.com/piwi3910/NG-Firewall/internal/accelerate"
@@ -162,7 +163,9 @@ type Server struct {
 	// FastPath says whether the rules use the kernel flow table.
 	FastPath bool
 	network  network
-	desks    *desks
+	// terminals counts the open ones.
+	terminals atomic.Int32
+	desks     *desks
 }
 
 // New creates a server that serves web. The audit record goes next to
@@ -306,7 +309,6 @@ func (s *Server) Handler(local bool) http.Handler {
 	mux.HandleFunc("/api/", func(w http.ResponseWriter, _ *http.Request) {
 		writeError(w, fail(http.StatusNotFound, "There is no such address in the API"))
 	})
-	mux.Handle(aigateway.ScreensPath, s.identify(local, http.HandlerFunc(s.aiScreens)))
 	mux.Handle(dnsfilter.ScreensPath, s.identify(local, http.HandlerFunc(s.filterScreens)))
 	if s.web != nil {
 		mux.Handle("/", s.static())
@@ -383,6 +385,9 @@ func (s *Server) GetDraft(context.Context, api.GetDraftRequestObject) (api.GetDr
 }
 
 func (s *Server) PutDraft(ctx context.Context, r api.PutDraftRequestObject) (api.PutDraftResponseObject, error) {
+	if err := s.assign(ctx, &r.Body.Config); err != nil {
+		return nil, err
+	}
 	d, err := s.engine.SetDraft(r.Body.Revision, r.Body.Config, s.guards(ctx)...)
 	return api.PutDraft200JSONResponse(d), err
 }

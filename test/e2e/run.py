@@ -8,7 +8,7 @@ internet, an inside network and a guest VLAN around a namespace that runs
 ngfwd, then checks real traffic. Tests of the fast path and of PPPoE are
 skipped on kernels without them, unless --require-all is given.
 """
-import argparse, base64, contextlib, hashlib, html, http.client, ipaddress, json, os, re, shlex, shutil, signal, socket, ssl, subprocess, sys, tempfile, threading, time, types
+import argparse, base64, contextlib, hashlib, html, http.client, ipaddress, json, os, re, shlex, shutil, signal, socket, ssl, subprocess, sys, tempfile, threading, time, types, urllib.parse
 import http.server
 
 ap = argparse.ArgumentParser()
@@ -404,18 +404,19 @@ def t_app_addresses():
     assert [x.get("web") for x in (a, b, c)] == ["http://192.168.1.1", "http://192.168.1.50", "http://192.168.1.1:8080"], [x.get("web") for x in (a, b, c)]
     config = c["draft"]["config"]
     # Nothing starts containers here, so an address and a listener stand for each.
-    bridge = next(i for i in config["interfaces"] if i["name"] == "apps")
+    planned = {x["name"]: x["address"] for x in config["allocations"]}
+    bridge = next(x for x in config["subnets"] if x["name"] == "apps")["prefix"].replace(".0/", ".1/")
     sh("ip netns del app", check=False)
     sh("ip netns add app")
     listener = None
     try:
         for x in ("ip link add apps type bridge", "ip link set apps up", "ip link add a0 type veth peer name eth0 netns app", "ip link set a0 master apps up"):
             sh(x, "fw")
-        sh(f"ip addr add {bridge['addresses'][0]} dev apps", "fw")
+        sh(f"ip addr add {bridge} dev apps", "fw")
         for x in config["containers"]:
-            sh(f"ip addr add {x['address']}/24 dev eth0", "app")
+            sh(f"ip addr add {planned[x['address']]}/24 dev eth0", "app")
         sh("ip link set eth0 up", "app")
-        sh(f"ip route add default via {bridge['addresses'][0].split('/')[0]}", "app")
+        sh(f"ip route add default via {bridge.split('/')[0]}", "app")
         sh("ip addr add 192.168.1.50/32 dev lan0", "fw")
         listener = listen("app", 80, "listen-app")
         api("POST", "/config/commit", {"revision": c["draft"]["revision"], "confirmMinutes": 0})
@@ -435,6 +436,115 @@ def t_app_addresses():
             listener.terminate()
         sh("ip netns del app", check=False)
         commit(lambda c: (c.clear(), c.update(before)))
+
+
+def t_published_app():
+    "an app takes its addresses from the plan, and the reverse proxy offers it under a name"
+    before = api("GET", "/config/running")
+    edit(lambda c: c.update(subnets=[{"name": "home", "prefix": "10.60.0.0/16"}]))
+    a = api("POST", "/container-apps/ntfy/install", {"publish": {"hostName": "push.example.test", "from": ["inside", "outside"]}})
+    assert not a["draft"]["problems"], a["draft"]["problems"]
+    assert a["web"] == "http://push.example.test", a["web"]
+    config = a["draft"]["config"]
+    planned = {x["name"]: x["address"] for x in config["allocations"]}
+    assert planned["ntfy"].startswith("10.60.0.") and planned["ntfy-web"].startswith("10.60.0."), planned
+    # Nothing starts containers here, so an address and a web server stand for it.
+    sh("ip netns del app", check=False)
+    sh("ip netns add app")
+    mine = []
+    try:
+        for x in ("ip link add apps type bridge", "ip link set apps up", "ip link add a0 type veth peer name eth0 netns app", "ip link set a0 master apps up", "ip addr add 10.60.0.1/24 dev apps", f"ip addr add {planned['ntfy-web']}/32 dev apps"):
+            sh(x, "fw")
+        for x in (f"ip addr add {planned['ntfy']}/24 dev eth0", "ip link set eth0 up", "ip route add default via 10.60.0.1"):
+            sh(x, "app")
+        mine.append(web_server("app", 80, "push"))
+        api("POST", "/config/commit", {"revision": a["draft"]["revision"], "confirmMinutes": 0})
+        mine.append(start_proxy()[0])
+        mine.append(dnsmasq("fw", generated("dnsmasq.conf"), "dnsmasq"))
+        name = lambda: sh("dig +short +time=1 +tries=1 @192.168.1.1 push.example.test", "lan", check=False).stdout.strip()
+        wait(lambda: name() == planned["ntfy-web"], "the name of the app")
+        get = lambda ns, at, host="push.example.test": sh(f"curl -s -m 4 --resolve {host}:80:{at} http://{host}/", ns, check=False).stdout
+        wait(lambda: '"push"' in get("lan", planned["ntfy-web"]), "the app inside", 20)
+        assert '"push"' in get("wan", "203.0.113.2"), "the app from the internet"
+        assert '"push"' not in get("lan", planned["ntfy-web"], "other.example.test"), "another name"
+        for ns, at in (("guest", planned["ntfy-web"]), ("lan", planned["ntfy"]), ("guest", planned["ntfy"])):
+            assert '"push"' not in get(ns, at), f"{ns} reaches {at}"
+        d = api("DELETE", "/installed-apps/ntfy")
+        left = json.dumps(d["config"])
+        assert "ntfy" not in left and "push.example" not in left and planned["ntfy-web"] not in left, "the app left something behind"
+        api("POST", "/config/commit", {"revision": d["revision"], "confirmMinutes": 0})
+        assert not get("wan", "203.0.113.2")
+    finally:
+        for p in mine:
+            p.terminate()
+        sh("ip link del apps", "fw", check=False)
+        sh("ip netns del app", check=False)
+        commit(lambda c: (c.clear(), c.update(before)))
+
+
+def t_kubernetes_file():
+    "services and ingresses of a Kubernetes file use the load balancer and the reverse proxy"
+    before = api("GET", "/config/running")
+    text = """
+kind: Deployment
+metadata: { name: shop }
+spec: { template: { metadata: { labels: { app: shop } }, spec: { containers: [{ name: shop, image: docker.io/library/nginx:1.29, ports: [{ name: web, containerPort: 8000 }] }] } } }
+---
+kind: Deployment
+metadata: { name: shop-old }
+spec: { template: { metadata: { labels: { app: shop } }, spec: { containers: [{ name: shop-old, image: docker.io/library/nginx:1.28, ports: [{ name: web, containerPort: 8000 }] }] } } }
+---
+kind: Service
+metadata: { name: front }
+spec: { type: LoadBalancer, selector: { app: shop }, ports: [{ port: 81, targetPort: web }] }
+---
+kind: Service
+metadata: { name: names }
+spec: { type: LoadBalancer, loadBalancerIP: 192.168.1.61, selector: { app: shop }, ports: [{ port: 82, targetPort: web }] }
+---
+kind: Ingress
+metadata: { name: shop }
+spec: { rules: [{ host: shop.example.test, http: { paths: [{ path: /, backend: { service: { name: front, port: { number: 81 } } } }] } }] }
+"""
+    a = api("POST", "/kubernetes-files", {"text": text, "from": ["inside"]})
+    config = a["draft"]["config"]
+    assert not a["draft"]["problems"], a["draft"]["problems"]
+    planned = {x["name"]: x["address"] for x in config["allocations"]}
+    bridge = next(x for x in config["subnets"] if x["name"] == "apps")["prefix"].replace(".0/", ".1/")
+    mine = []
+    sh("ip netns del app", check=False)
+    sh("ip netns add app")
+    try:
+        for x in ("ip link add apps type bridge", "ip link set apps up", "ip link add a0 type veth peer name eth0 netns app", "ip link set a0 master apps up", f"ip addr add {bridge} dev apps", f"ip addr add {planned['front-lb']}/32 dev apps", f"ip addr add {planned['shop-web']}/32 dev apps", "ip addr add 192.168.1.61/32 dev lan0"):
+            sh(x, "fw")
+        for n in ("shop", "shop-old"):
+            sh(f"ip addr add {planned[n]}/24 dev eth0", "app")
+        for x in ("ip link set eth0 up", f"ip route add default via {bridge.split('/')[0]}"):
+            sh(x, "app")
+        # Both programs are in one place, so each answers with the address it was asked at.
+        mine.append(spawn([sys.executable, "-c", "import http.server as h\nclass H(h.BaseHTTPRequestHandler):\n def do_GET(s):\n  b=s.connection.getsockname()[0].encode(); s.send_response(200); s.send_header('Content-Length',str(len(b))); s.end_headers(); s.wfile.write(b)\nh.ThreadingHTTPServer(('',8000),H).serve_forever()"], "app", "web-shop"))
+        api("POST", "/config/commit", {"revision": a["draft"]["revision"], "confirmMinutes": 0})
+        mine.append(start_proxy()[0])
+        get = lambda ns, url, more="": sh(f"curl -s -m 4 {more} {url}", ns, check=False).stdout
+        both = {planned["shop"], planned["shop-old"]}
+        for at in (f"http://{planned['front-lb']}:81", "http://192.168.1.61:82"):
+            wait(lambda: get("lan", at) in both, f"the service at {at}", 20)
+            assert {get("lan", at) for _ in range(6)} == both, f"{at} does not share the work"
+            assert not get("guest", at), f"guests reach {at}"
+        name = f"--resolve shop.example.test:80:{planned['shop-web']}"
+        assert get("lan", "http://shop.example.test/", name) in both, "the ingress"
+        assert get("lan", f"http://{planned['shop-web']}/") not in both, "another name"
+        d = api("POST", "/kubernetes-files", {"text": text, "remove": True})["draft"]
+        left = json.dumps([d["config"].get(k) for k in ("containers", "policies", "serverPools", "allocations", "addresses", "dns", "services")])
+        assert "shop" not in left and "front" not in left, left
+    finally:
+        for p in mine:
+            p.terminate()
+        sh("ip link del apps", "fw", check=False)
+        sh("ip addr del 192.168.1.61/32 dev lan0", "fw", check=False)
+        sh("ip netns del app", check=False)
+        edit(lambda c: (c.clear(), c.update(before)))
+        api("POST", "/config/commit", {"revision": api("GET", "/config/draft")["revision"]}, want=(200, 409))
 
 
 def t_nat_conditions():
@@ -1692,7 +1802,8 @@ def drop_tunnel(c, name):
 
 
 def t_assistant():
-    "a fix from the assistant changes traffic only after somebody applies it"
+    "a fix from the assistant survives a restart and changes traffic only after somebody applies it"
+    global fwd
     topics = ["policies", "routes", "neighbors", "connections", "modules", "containers", "ips", "antivirus", "decryption", "telemetry", "central", "events", "dynamic-dns"]
     turns = [
         [("show_configuration", {"path": "policy"}), ("read_logs", {"source": "system", "contains": "ngfwd"}), ("read_logs", {"source": "traffic", "contains": "guest-web"}),
@@ -1743,6 +1854,14 @@ def t_assistant():
         assert len(failed) == 1 and "user" in str(failed), failed  # only the hostile proposal
         assert "/zones" in asked[0] and "guest-web" in asked[1] and "key-of-the-service" not in "".join(asked)
         assert api("GET", "/status")["version"]["version"] == version and not reaches("guest", "203.0.113.1", 8080)
+        # An update restarts the service, and the open fix is still there.
+        fwd.terminate(); fwd.wait()
+        fwd = start(fast)
+        wait(ready, "ngfwd", 60)
+        kept = api("GET", f"/assistant/conversations/{id}")
+        assert [e["text"] for e in kept["entries"]] == [e["text"] for e in talk["entries"]] and kept["info"]["proposals"] == 1, kept
+        file = f"{tmp}/state/assistant/{id}.json"
+        assert os.stat(file).st_mode & 0o777 == 0o600 and "key-of-the-service" not in open(file).read()
         api("POST", f"/assistant/conversations/{id}/proposals/1/apply", {"confirmMinutes": 1})
         assert reaches("guest", "203.0.113.1", 8080)
         api("DELETE", "/config/confirm")
@@ -1752,6 +1871,7 @@ def t_assistant():
         web.server_close()
         os.close(here); os.close(there)
         commit(lambda c: c.pop("assistant", None))
+    assert not os.listdir(f"{tmp}/state/assistant"), "conversations stay while it is off"
 
 
 def t_wireguard():
@@ -2931,6 +3051,14 @@ for l in sys.stdin: print(say(b"more"))
     wait(lambda: {"example.com", "example.org"} <= seen().keys(), "the websites in the log")
     e = seen()["example.com"]
     assert (e["from"], e["to"], e["direction"], e["action"], e["serverName"]) == ("inside", "outside", "out", "allow", "play.games.example.com"), e
+
+    # Filters with and, or, not and brackets, and the order.
+    def sites(search, sort="server"):
+        q = urllib.parse.urlencode({"kind": "connection", "search": search, "sort": sort, "limit": 500})
+        return [x["site"] for x in api("GET", f"/events?{q}")]
+    assert sites("(site:example.com or site:example.org) port:7443 not user:ann") == ["example.com", "example.org"], sites("site:example.com,example.org")
+    assert sites("site:example.com,example.org", "-server") == ["example.org", "example.com"]
+    assert sites("site:example.com,example.org not site:example.com") == ["example.org"]
 
     # Something else in the draft has to wait.
     edit(lambda c: c["devices"].append({"name": "waiting", "macs": ["02:00:00:00:00:99"]}))
@@ -4497,7 +4625,17 @@ def t_dns_filter():
         commit(h)
         wait(lambda: ask("ads.example") == "0.0.0.0", "the group to go", 20)
 
-        # The screens: no sign-in, no cookie of ours, and only what the configuration has.
+        # Our pages: what was asked, and how the lists are.
+        def noted():
+            q = api("GET", "/status/dns-filter/questions?name=ads.example&result=blocked&range=hour")["questions"]
+            return q and q[0]["device"] == "192.168.1.10" and q[0]["name"] == "ads.example"
+        wait(noted, "the blocked question", 30)
+        wait(lambda: api("GET", "/status/dns-filter/activity?range=hour")["totalBlocked"] > 0, "the count of questions", 90)
+        lists = api("GET", "/status/dns-filter/lists")["lists"]
+        assert lists and all(l["used"] and l["entries"] for l in lists), lists
+        api("POST", f"/status/dns-filter/lists/{urllib.parse.quote(lists[0]['name'])}/refresh")
+
+        # The screens of Nexora: no sign-in, no cookie of ours, and only what the configuration has.
         code, head, page = screen("GET", "/")
         assert code == 200 and "<title>" in page and "frame-ancestors 'self'" in head["Content-Security-Policy"], (code, page[:200])
         assert screen("POST", "/api/v1/api-tokens", {})[0] == 403 and screen("POST", "/api/v1/users", {})[0] == 403
@@ -4655,6 +4793,7 @@ def t_dns_zones():
         running += filters
         wait(settled, "the filter", 120)
         wait(lambda: ask("www.first.example") == "10.9.9.1", "a zone of the configuration", 60)
+        assert "first.example" in [z["name"] for z in api("GET", "/status/dns-filter/zones")["zones"]]
 
         before = latest()
         zone = screen("POST", "/zones", {"name": "house.example.", "kind": "primary", "default_ttl": 60, "soa": soa, "nameservers": ["ns.house.example."]})["id"]
@@ -4677,6 +4816,9 @@ def t_dns_zones():
             wait(lambda: ask("bad.outside.example") == "10.9.9.3", "the response policy", 30)
             assert {"key/xfr", "rpz/mine.rpz", "no-validation/broken.example", "zone/house.example", "zone/first.example"} <= set(hosted()), hosted()
             assert "dnssec" in json.loads(hosted()["zone/house.example"]["settings"]), hosted()
+            signed = {z["name"]: z for z in api("GET", "/status/dns-filter/zones")["zones"]}
+            assert signed["house.example"]["ds"] and signed["house.example"]["keys"] and signed["mine.rpz"]["kind"] == "block-list", signed
+            api("POST", "/status/dns-filter/zones/house.example/renew-key")
         after = latest()
 
         # Going back removes them, and going forward again brings them with their secrets.
@@ -4759,11 +4901,6 @@ http.server.ThreadingHTTPServer(("203.0.113.1", 8066), H).serve_forever()
         r = sh(f"""curl -s --max-time 20 -w '\n%{{http_code}}' http://{at}:4000/v1/chat/completions -H 'Content-Type: application/json' -H 'Authorization: Bearer mine' -H 'X-Api-Key: mine' {headers} -d '{{"model":"{model}","messages":[{{"role":"user","content":"{text}"}}]}}'""", ns, check=False)
         text, _, number = r.stdout.rpartition("\n")
         return int(number or 0), json.loads(text) if text.startswith("{") else text
-    def screen(path, method="GET"):
-        c = Unix("ngfw")
-        c.request(method, "/ai-gateway" + path, headers={"Cookie": "__Host-ngfw=secret", "X-Fastllm-Admin": "forged"})
-        r = c.getresponse()
-        return r.status, r.headers, r.read().decode()
     def f(c):
         c["users"] = (c.get("users") or []) + [{"name": "ann"}]
         c["devices"] = (c.get("devices") or []) + [{"name": "laptop", "user": "ann", "addresses": ["192.168.1.10"]}]
@@ -4798,12 +4935,11 @@ http.server.ThreadingHTTPServer(("203.0.113.1", 8066), H).serve_forever()
         assert ask("big", "guest", "192.168.20.1", "-H 'X-Fastllm-Caller: v1.7b7d.00'")[0] == 403
         assert not reaches("wan", "203.0.113.2", 4000, timeout=1), "open to a zone that is not named"
         assert not reaches("lan", "192.168.1.1", 5304, timeout=1) and not reaches("lan", "192.168.1.1", 5305, timeout=1), "the gateway answers without its front"
-        # The screens only show things, to the person who is signed in to the firewall.
-        code, head, page = screen("/?embed=usage")
-        assert code == 200 and "<title>" in page and "frame-ancestors 'self'" in head["Content-Security-Policy"], (code, page[:200])
-        code, _, page = screen("/admin/config")
-        assert code == 200 and json.loads(page)["you"] == "root", page[:200]
-        assert screen("/admin/settings", "PUT")[0] == 403
+        # Our page counts what was asked, for each profile.
+        def counted():
+            u = api("GET", "/status/ai-gateway/usage?range=hour")
+            return u["total"]["requests"] >= 2 and u["total"]["inputTokens"] > 0 and {"ann", "guests"} <= {x["key"] for x in u["profiles"]}
+        wait(counted, "the usage", 90)
         # A profile can keep personal data from the service.
         commit(lambda c: c["aiGateway"]["profiles"][0].update(mask=["emails", "cards"]))
         said = lambda: json.loads(ask("small", text="mail ann@example.com or 4111 1111 1111 1111, not 4111 1111 1111 1112")[1]["choices"][0]["message"]["content"])["asked"]
@@ -4982,6 +5118,77 @@ def t_backups():
     commit(lambda c: c.update(backups=[]))
 
 
+def t_backup_shares():
+    "copies go to real FTP, FTPS, Windows and NFS servers, and to FTPS only with the right certificate"
+    d = f"{tmp}/shares"
+    os.makedirs("/run/vsftpd/empty", exist_ok=True); os.makedirs("/var/run/ganesha", exist_ok=True)
+    # NFS turns root into the last one.
+    for k, owner in (("ftp", 65531), ("ftps", 65531), ("smb", 65531), ("nfs", 65534)):
+        os.makedirs(f"{d}/{k}"); os.chown(f"{d}/{k}", owner, 65534)
+    hashed = sh("openssl passwd -6 a-password").stdout.strip()
+    open(f"{d}/passwd", "w").write(open("/etc/passwd").read() + f"keeper:{hashed}:65531:65534::/:/bin/bash\n")
+    own = ["unshare", "-m", "sh", "-c", f'mount --bind {d}/passwd /etc/passwd && exec "$@"', "sh"]
+    sh(f"openssl req -x509 -newkey rsa:2048 -nodes -keyout {d}/key -out {d}/cert -subj /CN=nas -days 3")
+    print_of = sh(f"openssl x509 -in {d}/cert -noout -fingerprint -sha256").stdout.strip().split("=")[1]
+    started, configured = [], False
+    def start(args, name, *ports):
+        started.append(spawn(args, "lan", name))
+        for x in ports:
+            wait(lambda: f":{x} " in sh("ss -ltn", "lan").stdout, f"{name} at {x}", 20)
+    try:
+        # The second one asks for encryption, and that data connections continue its session.
+        for port, more in ((2121, ""), (2122, f"ssl_enable=YES\nrsa_cert_file={d}/cert\nrsa_private_key_file={d}/key\nforce_local_logins_ssl=YES\nforce_local_data_ssl=YES\nrequire_ssl_reuse=YES\n")):
+            open(f"{d}/{port}", "w").write(f"listen=YES\nbackground=NO\nlisten_port={port}\nlocal_enable=YES\nwrite_enable=YES\nanonymous_enable=NO\npam_service_name=vsftpd\n"
+                                           f"secure_chroot_dir=/run/vsftpd/empty\nseccomp_sandbox=NO\n{more}")
+            start([*own, "vsftpd", f"{d}/{port}"], f"vsftpd-{port}", port)
+        dirs = "".join(f" {k} = {d}\n" for k in ("private dir", "lock directory", "state directory", "cache directory", "pid directory", "ncalrpc dir"))
+        open(f"{d}/smb.conf", "w").write(f"[global]\n smb ports = 4450\n{dirs} server min protocol = SMB2\n[backups]\n path = {d}/smb\n read only = no\n")
+        open(f"{d}/twice", "w").write("a-password\na-password\n")
+        sh(f"unshare -m sh -c 'mount --bind {d}/passwd /etc/passwd && smbpasswd -c {d}/smb.conf -a -s keeper <{d}/twice'")
+        start([*own, "smbd", "-F", "--no-process-group", "-s", f"{d}/smb.conf"], "smbd", 4450)
+        start(["rpcbind", "-f"], "rpcbind", 111)
+        open(f"{d}/ganesha", "w").write(f"EXPORT {{ Export_Id = 1; Path = {d}/nfs; Pseudo = /copies; Access_Type = RW; Squash = Root_Squash; Anonymous_Uid = 65534; Anonymous_Gid = 65534; SecType = sys; Protocols = 3; FSAL {{ Name = VFS; }} }}\n")
+        start(["ganesha.nfsd", "-F", "-L", f"{d}/ganesha.log", "-f", f"{d}/ganesha", "-p", f"{d}/ganesha.pid"], "ganesha", 2049)
+        base = {"filePassword": "a long password", "encrypt": "everything"}
+        user = {"username": "keeper", "password": "a-password", **base}
+        places = [
+            {"name": "ftp", "type": "ftp", "server": "192.168.1.10:2121", "folder": f"{d}/ftp", **user},
+            {"name": "ftps", "type": "ftps", "server": "192.168.1.10:2122", "folder": f"{d}/ftps", "certificate": print_of, **user},
+            {"name": "smb", "type": "smb", "server": "192.168.1.10:4450", "share": "backups", **user},
+            {"name": "nfs", "type": "nfs", "server": "192.168.1.10", "share": f"{d}/nfs", **base},
+        ]
+        configured = True
+        commit(lambda c: c.update(backups=places))
+        state = lambda: api("GET", "/status/backups")["places"]
+        try:
+            wait(lambda: all(p["current"] for p in state()), "the copies", 60)
+        except AssertionError:
+            raise AssertionError(state())
+        for p in places:
+            files = os.listdir(f"{d}/{p['name']}")
+            assert len(files) == 1 and files[0].endswith(".conf") and os.path.getsize(f"{d}/{p['name']}/{files[0]}") > 1000, (p["name"], files)
+        # Trying other settings writes the same copy again, in place of the first one.
+        draft = api("GET", "/config/draft")
+        for p in draft["config"]["backups"]:
+            p["encrypt"] = "secrets"
+        api("PUT", "/config/draft", {"revision": draft["revision"], "config": draft["config"]})
+        for p in places:
+            files = os.listdir(f"{d}/{p['name']}")
+            before = open(f"{d}/{p['name']}/{files[0]}").read()
+            api("POST", "/tools/backup-copy", {"name": p["name"]})
+            assert os.listdir(f"{d}/{p['name']}") == files and open(f"{d}/{p['name']}/{files[0]}").read() != before, (p["name"], files)
+        draft = api("GET", "/config/draft")
+        next(p for p in draft["config"]["backups"] if p["name"] == "ftps")["certificate"] = "ab" * 32
+        api("PUT", "/config/draft", {"revision": draft["revision"], "config": draft["config"]})
+        refused = api("POST", "/tools/backup-copy", {"name": "ftps"}, want=(502,))
+        assert "another certificate" in refused["message"], refused
+    finally:
+        for p in started:
+            p.kill(); p.wait()
+        if configured:
+            commit(lambda c: c.update(backups=[]))
+
+
 def t_lines():
     "the speed test measures a line, also with its limits, and an outage is noticed"
     open(f"{tmp}/libre.py", "w").write("""import http.server as h
@@ -5076,6 +5283,12 @@ def t_tools():
         wait(drawn, "the traffic of an interface in the history", 30)
         l = api("GET", "/status/connections?port=5201&address=192.168.1.0/24")
         assert l["connections"] and l["connections"][0]["sentBytes"] > 1e6 and l["connections"][0]["translatedSource"] == "203.0.113.2", l
+        q = urllib.parse.urlencode({"search": "(port:5201 or port:1) source:192.168.1.0/24 sent:>1MB not protocol:udp", "sort": "-sent", "values": 10})
+        f = api("GET", f"/status/connections?{q}")
+        sent = [x["sentBytes"] for x in f["connections"]]
+        assert sent and sent == sorted(sent, reverse=True) and min(sent) > 1e6, f
+        assert [v["value"] for t in f["top"] if t["field"] == "port" for v in t["values"]] == ["5201"], f["top"]
+        assert api("GET", "/status/connections?search=not+port:5201+port:5201")["total"] == 0
         # On the fast path, packets are hidden on a VLAN but not in a recording.
         for iface in ("wan0", "lan0"):
             h = Unix("ngfw")

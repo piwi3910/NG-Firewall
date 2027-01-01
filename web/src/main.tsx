@@ -1,5 +1,5 @@
 import { QueryCache, QueryClient, QueryClientProvider, useQueryClient } from "@tanstack/react-query";
-import { type LucideIcon, AppWindow, ArrowLeft, ArrowLeftRight, AtSign, BadgeCheck, Ban, BatteryCharging, Bell, Boxes, BrainCircuit, Bug, Building2, Cable, CalendarClock, CalendarRange, Cast, ChartNoAxesColumn, ChartPie, Clock, Clock4, Container, Cpu, Download, EthernetPort, FileSearch, Funnel, Gauge, ListFilter, Globe, HardDrive, HeartPulse, KeyRound, LayoutDashboard, Layers, Layers2, LifeBuoy, List, ListChecks, LockOpen, LogOut, Map as MapIcon, MapPinned, Network, OctagonX, Plug, Puzzle, Radar, Radio, Route as RouteIcon, Save, ScanEye, ScrollText, Server, Settings, Shield, ShieldAlert, ShieldCheck, ShieldBan, Smartphone, Sparkles, SquareTerminal, Star, Stethoscope, Store, Tag, Tags, Users as UsersIcon, Waypoints, Wifi, Workflow, Zap } from "lucide-react";
+import { type LucideIcon, AppWindow, ArrowLeft, ArrowLeftRight, AtSign, BadgeCheck, Ban, BatteryCharging, Bell, BookA, Box, Boxes, BrainCircuit, Bug, Building2, Cable, CalendarClock, CalendarRange, Cast, ChartNoAxesColumn, ChartPie, Clock, Clock4, Cloud, Container, Cpu, Download, EthernetPort, FileSearch, Funnel, Gauge, ListFilter, Globe, HardDrive, HeartPulse, KeyRound, LayoutDashboard, Layers, Layers2, LifeBuoy, List, ListChecks, LockOpen, LogOut, Map as MapIcon, MapPinned, Network, OctagonX, Plug, Puzzle, Radar, Radio, Route as RouteIcon, Save, ScanEye, ScrollText, Server, Settings, Shield, ShieldAlert, ShieldCheck, ShieldBan, Smartphone, Sparkles, SquareTerminal, Star, Stethoscope, Store, Tag, Tags, UserCheck, Users as UsersIcon, UsersRound, Waypoints, Wifi, Workflow, Zap } from "lucide-react";
 import { type ReactNode, StrictMode, useCallback, useEffect, useState } from "react";
 import { createRoot } from "react-dom/client";
 import { BrowserRouter, Link, Navigate, Route, Routes as Pages, useLocation, useNavigate } from "react-router";
@@ -27,6 +27,9 @@ import { Guests } from "./pages/guests";
 import { Notifications } from "./pages/notifications";
 import { DashboardPage, NameDashboard } from "./pages/dashboard";
 import { Dns } from "./pages/dns";
+import { DnsActivity } from "./pages/dnsactivity";
+import { DnsFiltering, DnsGroups } from "./pages/dnsfilter";
+import { DnsZones } from "./pages/dnszones";
 import { Decryption, InstallCertificate } from "./pages/decryption";
 import { InternetLines } from "./pages/lines";
 import { History } from "./pages/history";
@@ -35,7 +38,7 @@ import { Ips } from "./pages/ips";
 import { Log } from "./pages/log";
 import { Catalog } from "./pages/catalog";
 import { Containers, Modules } from "./pages/modules";
-import { Ai } from "./pages/ai";
+import { Ai, AiModels, AiProfiles, AiProviders, AiUsage } from "./pages/ai";
 import { Company } from "./pages/company";
 import { Actions, Monitors, Schedules } from "./pages/monitoring";
 import { Watchdog } from "./pages/watchdog";
@@ -74,6 +77,7 @@ import { Vpn } from "./pages/vpn";
 import { WebFilters } from "./pages/webfilters";
 import { WebFirewall } from "./pages/webfirewall";
 import { Switcher } from "./switcher";
+import { TerminalPanel, TerminalWindow, terminalPage } from "./terminal";
 import { applyTheme } from "./theme";
 import { Trail, useTrail } from "./trail";
 import { Button, PageHead } from "./ui";
@@ -89,7 +93,7 @@ const menu: { to: string; label: string; icon: LucideIcon; page: ReactNode; grou
   { to: "/rule-sets", label: "Rule sets", icon: ListChecks, page: <RuleSets />, share: true, of: ["ruleSets"], words: "groups of policies jump chain baseline template" },
   { to: "/addresses", label: "Address objects", icon: Tags, page: <Addresses />, share: true, of: ["addresses"], words: "networks ranges groups hosts geo ip country fqdn dns names dynamic lists" },
   { to: "/services", label: "Services", icon: Plug, page: <Services />, share: true, of: ["services"], words: "ports tcp udp protocols" },
-  { to: "/time-ranges", label: "Time ranges", icon: CalendarRange, page: <TimeRanges />, share: true, of: ["timeRanges"], words: "schedule school days weekend office hours parental" },
+  { to: "/time-ranges", label: "Time ranges", icon: CalendarRange, page: <TimeRanges />, share: true, of: ["timeRanges"], words: "time window maintenance window schedule calendar dates every third friday month school days weekend office hours parental" },
   { to: "/tags", label: "Traffic tags", icon: Tag, page: <TrafficTags />, share: true, of: ["tags", "tagging"], words: "mark label" },
   { to: "/shaping", label: "Traffic shaping", icon: Gauge, page: <Shaping />, share: true, of: ["shaping", "bandwidths", "deviceLimits"], words: "qos quality of service bandwidth limit speed bufferbloat priority dscp" },
   { to: "/server-pools", label: "Server pools", icon: Server, page: <ServerPools />, share: true, of: ["serverPools"], words: "published services reverse proxy load balancer balancing health check website" },
@@ -97,7 +101,6 @@ const menu: { to: string; label: string; icon: LucideIcon; page: ReactNode; grou
   { to: "/security-check", label: "Security check", icon: ShieldCheck, page: <SecurityCheck />, share: true, of: ["securityCheck"], group: "Protection", words: "score rating audit best practice assessment advice unused policies shadowed hygiene optimizer hardening compliance" },
   { to: "/ips", label: "Intrusion prevention", icon: Bug, page: <Ips />, share: true, of: ["ips"], needs: "modules", words: "ids suricata signatures attacks threat prevention inspection" },
   { to: "/antivirus", label: "Malware scanning", icon: FileSearch, page: <Antivirus />, share: true, of: ["antivirus"], needs: "modules", words: "antivirus gateway virus clamav downloads files" },
-  { to: "/web-filters", label: "Web filters", icon: ListFilter, page: <WebFilters />, share: true, of: ["webFilters"], words: "url filtering websites categories content filter parental adult gambling social block sites school" },
   { to: "/apps", label: "Apps", icon: AppWindow, page: <Apps />, share: true, of: ["apps", "system"], words: "application control layer 7 categories youtube facebook" },
   { to: "/decryption", label: "SSL inspection", icon: LockOpen, page: <Decryption />, share: true, of: ["decryption"], words: "ssl tls decryption interception https certificate authority" },
   { to: "/web-firewall", label: "Web firewall", icon: ShieldAlert, page: <WebFirewall />, share: true, of: ["webFirewall"], words: "waf owasp sql injection" },
@@ -107,10 +110,20 @@ const menu: { to: string; label: string; icon: LucideIcon; page: ReactNode; grou
   { to: "/blocked", label: "Automatic blocks", icon: Ban, page: <Blocked />, share: true, of: ["blockAttackers"], words: "fail2ban brute force ban black hole block sender failed sign-ins flood port scan limit" },
   { to: "/decoy", label: "Decoy", icon: Radar, page: <Decoy />, share: true, of: ["decoy"], words: "honeypot trap scan port scanner canary" },
   { to: "/behaviour", label: "Unusual behaviour", icon: ScanEye, page: <Behaviour />, share: true, of: ["behaviour"], words: "anomaly detection ueba baseline abnormal new country exfiltration scan compromised camera iot" },
+  { to: "/dns-activity", label: "DNS activity", icon: ChartNoAxesColumn, page: <DnsActivity />, group: "DNS and web filtering", needs: "modules", words: "query log questions blocked names top domains nexora statistics dns history who asked pi-hole" },
+  { to: "/dns-filtering", label: "DNS filtering", icon: Funnel, page: <DnsFiltering />, share: true, of: ["dnsFilter"], needs: "modules", words: "nexora pi-hole adguard ads adblock blocklist allowlist whitelist blacklist categories malware phishing adult gambling social safe search suspicious tunnel new domains nrd parental" },
+  { to: "/dns-groups", label: "Device groups", icon: UsersRound, page: <DnsGroups />, share: true, of: ["dnsFilter"], needs: "modules", words: "dns filtering children kids guests groups of devices nexora policy parental" },
+  { to: "/web-filters", label: "Web filters", icon: ListFilter, page: <WebFilters />, share: true, of: ["webFilters"], words: "url filtering websites categories content filter parental adult gambling social block sites school" },
+  { to: "/dns", label: "DNS servers", icon: BookA, page: <Dns />, share: true, of: ["dns", "dnsFilter"], words: "dns resolver forwarders upstream servers names hosts encrypted dot doh dnssec cache recursive rewrites local domain" },
+  { to: "/dns-zones", label: "DNS zones", icon: Globe, page: <DnsZones />, share: true, of: ["dnsFilter"], needs: "modules", words: "authoritative hosted records primary secondary transfer axfr tsig dnssec ds rpz response policy catalog split views trust anchors odoh nexora" },
+  { to: "/ai-usage", label: "AI usage", icon: ChartPie, page: <AiUsage />, group: "AI gateway", needs: "modules", words: "llm cost tokens dollars budget spend requests statistics fast llm proxy" },
+  { to: "/ai", label: "Gateway", icon: BrainCircuit, page: <Ai />, share: true, of: ["aiGateway"], needs: "modules", words: "ai llm claude code anthropic openai chatgpt gemini base url fast llm proxy programs" },
+  { to: "/ai-providers", label: "Providers", icon: Cloud, page: <AiProviders />, share: true, of: ["aiGateway"], needs: "modules", words: "ai llm api keys anthropic openai gemini openrouter mistral groq deepseek xai ollama vllm accounts" },
+  { to: "/ai-models", label: "Models", icon: Box, page: <AiModels />, share: true, of: ["aiGateway"], needs: "modules", words: "ai llm claude gpt gemini llama targets fallback second choice" },
+  { to: "/ai-profiles", label: "Who may use it", icon: UserCheck, page: <AiProfiles />, share: true, of: ["aiGateway"], needs: "modules", words: "ai llm profiles budget limits users tokens mask personal data privacy" },
   { to: "/interfaces", label: "Interfaces", icon: Cable, page: <Interfaces />, group: "Network", words: "ports vlan bridge bond lag pppoe wan lan mtu mac address ipv6 prefix wireguard tunnel link speed wifi wi-fi wlan wireless ssid access point client hotspot" },
   { to: "/zones", label: "Zones", icon: Boxes, page: <Zones />, words: "segments management access ping" },
   { to: "/switches", label: "Switches and Wi-Fi", icon: EthernetPort, page: <Switches />, of: ["controllers"], words: "unifi ubiquiti omada tp-link mikrotik routeros openwrt sonic dell snmp meraki cisco zyxel nebula aruba hpe ruckus controller access points ap vlan ports ssid sdn" },
-  { to: "/dns", label: "DNS", icon: Funnel, page: <Dns />, share: true, of: ["dns", "dnsFilter"], words: "dns filtering pi-hole ads adblock blocklist parental safe search nexora resolver servers names encrypted dot doh" },
   { to: "/dhcp", label: "DHCP", icon: Network, page: <Dhcp />, share: true, of: ["dhcp", "dhcpRelay"], words: "leases reservations relay address pool" },
   { to: "/address-plan", label: "Address plan", icon: MapPinned, page: <AddressPlan />, words: "ipam subnets allocations" },
   { to: "/routes", label: "Static routes", icon: RouteIcon, page: <Routes />, share: true, of: ["routes"], words: "gateway default route" },
@@ -129,7 +142,6 @@ const menu: { to: string; label: string; icon: LucideIcon; page: ReactNode; grou
   { to: "/radius", label: "Wi-Fi accounts", icon: Wifi, page: <RadiusPage />, share: true, of: ["radius", "radiusClients", "networkAccounts"], words: "802.1x wpa enterprise" },
   { to: "/catalog", label: "App catalogue", icon: Store, page: <Catalog />, needs: "modules", group: "Apps and modules", words: "docker containers install unifi home assistant" },
   { to: "/containers", label: "Containers", icon: Container, page: <Containers />, share: true, of: ["containers"], needs: "modules", words: "docker kubernetes pods images" },
-  { to: "/ai", label: "AI gateway", icon: BrainCircuit, page: <Ai />, share: true, of: ["aiGateway"], needs: "modules", words: "llm claude anthropic openai chatgpt gemini ollama tokens budget models api keys fast llm proxy" },
   { to: "/modules", label: "Modules", icon: Puzzle, page: <Modules />, needs: "modules", words: "k3s memory optional features" },
   { to: "/notifications", label: "Notifications", icon: Bell, page: <Notifications />, share: true, of: ["alerts", "notificationRules"], group: "Alerts and automation", words: "alerts rules email mail microsoft 365 outlook gmail google slack teams whatsapp sms telegram ntfy pushover discord matrix gotify pagerduty webhook phone push" },
   { to: "/monitors", label: "Monitors", icon: HeartPulse, page: <Monitors />, share: true, of: ["monitors"], words: "ping check health watch" },
@@ -143,7 +155,7 @@ const menu: { to: string; label: string; icon: LucideIcon; page: ReactNode; grou
   { to: "/system", label: "System", icon: Settings, page: <System />, group: "System", words: "hostname time zone keyboard language restart shut down power backup" },
   { to: "/hardware", label: "Hardware", icon: Cpu, page: <HardwarePage />, words: "health monitoring sensors cpu processor cores memory ram temperature heat fans rpm power watts voltage smart disk ssd nvme wear space network cards nic sfp errors driver firmware bios serial number programs processes" },
   { to: "/updates", label: "Updates", icon: Download, page: <Updates />, share: true, of: ["updates"], words: "upgrade version firmware rollback" },
-  { to: "/backups", label: "Backups", icon: Save, page: <Backups />, manage: true, share: true, of: ["backups"], words: "backup copy nas sftp ssh webdav nextcloud s3 amazon off-site restore" },
+  { to: "/backups", label: "Backups", icon: Save, page: <Backups />, manage: true, share: true, of: ["backups"], words: "backup copy nas sftp ssh ftp ftps smb cifs samba windows share nfs webdav nextcloud s3 amazon google drive onedrive microsoft dropbox cloud off-site restore" },
   { to: "/history", label: "History", icon: Clock, page: <History />, words: "versions undo rollback compare configuration backup restore" },
   { to: "/time", label: "Time", icon: Clock4, page: <Time />, share: true, of: ["ntp", "timeSources", "timeKeys"], words: "ntp time server clock gps gnss pps ptp nts chrony stratum" },
   { to: "/drives", label: "Drives", icon: HardDrive, page: <Drives />, needs: "mirror", words: "raid mirror disk ssd storage" },
@@ -154,13 +166,13 @@ const menu: { to: string; label: string; icon: LucideIcon; page: ReactNode; grou
 /** The pages with the dialogs that menus open to add what is not there yet. */
 const makers: Record<Kind, string> = {
   addresses: "/addresses", services: "/services", zones: "/zones", interfaces: "/interfaces", subnets: "/address-plan", vrfs: "/vrfs", users: "/users", groups: "/users",
-  devices: "/devices", tags: "/tags", apps: "/apps", monitors: "/monitors", actions: "/actions", alerts: "/notifications", certificates: "/certificates", timeKeys: "/time", dnsAccounts: "/certificates", serverPools: "/server-pools", timeRanges: "/time-ranges", webFilters: "/web-filters", ruleSets: "/rule-sets", bandwidths: "/shaping", "webFirewall.profiles": "/web-firewall", "sdwan.lines": "/sdwan", "sdwan.qualities": "/sdwan", "aiGateway.providers": "/ai", "aiGateway.models": "/ai",
+  devices: "/devices", tags: "/tags", apps: "/apps", monitors: "/monitors", actions: "/actions", alerts: "/notifications", certificates: "/certificates", timeKeys: "/time", dnsAccounts: "/certificates", serverPools: "/server-pools", timeRanges: "/time-ranges", webFilters: "/web-filters", ruleSets: "/rule-sets", bandwidths: "/shaping", "webFirewall.profiles": "/web-firewall", "sdwan.lines": "/sdwan", "sdwan.qualities": "/sdwan", "aiGateway.providers": "/ai-providers", "aiGateway.models": "/ai-models", "dnsFilter.lists": "/dns-filtering", "dnsFilter.groups": "/dns-groups",
 };
 
 /** The lists whose entries have a dialog of their own that other dialogs can open, by page. */
 const dialogs: Record<string, string> = {
   ...makers,
-  policies: "/policies", standards: "/policies", "securityCheck.accepted": "/security-check", tagging: "/tags", networkTranslations: "/network-translation", routes: "/routes", allocations: "/address-plan", dhcp: "/dhcp", dhcpRelay: "/dhcp", timeSources: "/time", "sdwan.sites": "/sdwan", "aiGateway.profiles": "/ai",
+  policies: "/policies", standards: "/policies", "securityCheck.accepted": "/security-check", tagging: "/tags", networkTranslations: "/network-translation", routes: "/routes", allocations: "/address-plan", dhcp: "/dhcp", dhcpRelay: "/dhcp", timeSources: "/time", "sdwan.sites": "/sdwan", "aiGateway.profiles": "/ai-profiles", "dnsFilter.rewrites": "/dns", "dnsFilter.upstreams": "/dns", "dnsFilter.forwardZones": "/dns",
   shaping: "/shaping", deviceLimits: "/shaping", dynamicDns: "/dynamic-dns", notificationRules: "/notifications", internetLines: "/internet-lines", schedules: "/schedules", "watchdog.rules": "/watchdog", containers: "/containers", radiusClients: "/radius", networkAccounts: "/radius", sshServers: "/bastion", controllers: "/switches", backups: "/backups",
 };
 /** The pages of settings that the menu does not name, or that are on several pages. */
@@ -175,16 +187,18 @@ function pageOf(path: string[]): { to?: string; kind?: string; at?: string[]; fr
   if (first === "routing" || (first === "vrfs" && inside === "routing")) return { to: "/routing", kind: "routing", at: path };
   if (first === "sdwan") return { to: "/sdwan", kind: "sdwan", at: path.slice(1), from: 3 };
   if (first === "interfaces" && tunnels.includes(inside)) return { to: "/vpn", kind: "interfaces", at: path.slice(1), from: path[3] === "peers" || path[3] === "clients" ? 5 : 3 };
-  if (first === "aiGateway" && path.length > 2) return { to: "/ai", kind: "aiGateway", at: path.slice(1), from: 3 };
   for (const n of [1, 2]) {
     const list = path.slice(0, n).join(".");
     if (dialogs[list] && path.length > n) return { to: dialogs[list], kind: list, at: path.slice(n), from: list === "ruleSets" && path[2] === "policies" ? 4 : n + 1 };
   }
+  // Zones, and the settings of how the filter looks names up, are on pages of their own.
+  if (first === "dnsFilter" && name === "hosted") return { to: "/dns-zones" };
+  if (first === "dnsFilter" && name === "options") return { to: "/dns" };
   return { to: first === "system" && name === "certificate" ? "/system" : (settingsOn[first] ?? menu.find((m) => m.of?.includes(first))?.to) };
 }
 
 const groups: Record<string, LucideIcon> = {
-  "Traffic and logs": ChartNoAxesColumn, "Policies and objects": Shield, Protection: ShieldCheck, Network, "Remote access": Globe, "Users and devices": UsersIcon,
+  "Traffic and logs": ChartNoAxesColumn, "Policies and objects": Shield, Protection: ShieldCheck, "DNS and web filtering": Funnel, "AI gateway": BrainCircuit, Network, "Remote access": Globe, "Users and devices": UsersIcon,
   "Apps and modules": Container, "Alerts and automation": Bell, "Several firewalls": Building2, System: Settings,
 };
 
@@ -236,6 +250,7 @@ function Shell({ user }: { user: string }) {
   const [conversation, setConversation] = useState("");
   const { pathname } = useLocation();
   const openAssistant = useCallback(() => setAsking(true), []);
+  const [typing, setTyping] = useState(false);
   const [finding, setFinding] = useState(false);
   const openFind = useCallback(() => setFinding(true), []);
   const name = scope.kind === "own" ? (status.data?.hostname ?? "NG Firewall") : scope.name;
@@ -270,6 +285,8 @@ function Shell({ user }: { user: string }) {
     });
   const labelOf = (path: string) => places.find((p) => p.to === path)?.label ?? menu.find((m) => m.to === path)?.label ?? (path === "/account" ? "Your account" : "the page before");
   const stays = (to: Scope["kind"]) => pathname !== "/account" && (to === "shared" ? menu.some((m) => m.to === pathname && m.share) : true);
+  // Only the search has it. In the bar it is a button.
+  if (look) places.push({ to: terminalPage, label: "Terminal", icon: SquareTerminal, group: "Opens below the page", words: "cli console command line shell ssh commands", run: () => setTyping(true) });
   return (
     <div className="min-h-dvh md:flex">
       <MainMenu
@@ -280,8 +297,8 @@ function Shell({ user }: { user: string }) {
       <Makers value={maker}>
       <Places value={place}>
       <Asking value={manage && !asking ? openAssistant : null}>
-      <div className="min-w-0 flex-1 xl:pr-[var(--assist)]">
-        <Fresh keep={asking} />
+      <div className="flex min-w-0 flex-1 flex-col md:min-h-dvh xl:pr-[var(--assist)]">
+        <Fresh keep={asking || typing} />
         <ScopeBanner />
         {look && (
           <div className="sticky top-0 z-20 flex min-h-[var(--bar)] flex-wrap items-center gap-x-4 gap-y-2 border-b border-line bg-panel px-4 py-1.5 md:px-6 lg:max-xl:pr-[calc(24px+var(--assist))]">
@@ -293,6 +310,9 @@ function Shell({ user }: { user: string }) {
                   <Sparkles size={15} aria-hidden /> <span className="max-md:hidden">Assistant</span>
                 </Button>
               )}
+              <Button className="py-2!" aria-label="Terminal" aria-expanded={typing} onClick={() => setTyping(!typing)}>
+                <SquareTerminal size={15} aria-hidden /> <span className="max-md:hidden">Terminal</span>
+              </Button>
             </div>
             <CommitBar />
           </div>
@@ -309,7 +329,7 @@ function Shell({ user }: { user: string }) {
             }}
           />
         )}
-        <main className="mx-auto max-w-[1920px] p-4 md:px-6 md:py-4">
+        <main className="mx-auto w-full max-w-[1920px] p-4 md:px-6 md:py-4">
           <WayBack />
           <Pages>
             {shown.map((m) => (
@@ -333,10 +353,12 @@ function Shell({ user }: { user: string }) {
             ))}
             <Route path="/assistant-settings" element={<Navigate to="/assistant" replace />} />
             <Route path="/alerts" element={<Navigate to="/notifications" replace />} />
-            <Route path="/dns-filtering" element={<Navigate to="/dns" replace />} />
+            {/* The screens of Fast LLM Proxy were here. */}
+            <Route path="/ai-gateway/*" element={<Navigate to="/ai-usage" replace />} />
             <Route path="*" element={<PageHead title="Page not found" about="Choose a page from the menu." />} />
           </Pages>
         </main>
+        {typing && look && <TerminalPanel onClose={() => setTyping(false)} />}
       </div>
       {asking && manage && <AssistantPanel page={labelOf(pathname)} chosen={conversation} choose={setConversation} onClose={() => setAsking(false)} />}
       </Asking>
@@ -348,6 +370,8 @@ function Shell({ user }: { user: string }) {
 
 function App() {
   const session = useSession();
+  const { look } = useRights();
+  const { pathname } = useLocation();
   if (session.isPending) return null;
   if (!session.data) return <SignIn />;
   if (session.data.needsTwoFactor) {
@@ -361,6 +385,7 @@ function App() {
       </main>
     );
   }
+  if (pathname === terminalPage && look) return <TerminalWindow />;
   return <Shell user={session.data.username} />;
 }
 

@@ -23,7 +23,7 @@ import { request } from "node:http";
 import { createRequire } from "node:module";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
-import { more, status } from "./example-status.mjs";
+import { inDoc, more, status } from "./example-status.mjs";
 
 // make docs installs it there. CHROME names a browser other than the one of the system.
 const { chromium } = createRequire(resolve("build/playwright/x.js"))("playwright-core");
@@ -126,7 +126,7 @@ async function signIn() {
     const path = url.pathname.replace("/api/v1", "");
     if (route.request().method() !== "GET") return route.continue();
     if (path === "/config/draft" && calm) return route.fulfill({ json: { ...(await api("GET", path)), changes: [] } });
-    const example = status[path] ?? (doc === "dashboards" ? more[path] : undefined);
+    const example = inDoc[doc]?.[path] ?? status[path] ?? (doc === "dashboards" ? more[path] : undefined);
     if (example) return route.fulfill({ json: typeof example === "function" ? example(url.searchParams) : example });
     return route.continue();
   });
@@ -195,6 +195,20 @@ const special = {
     await page.waitForTimeout(150);
     await page.screenshot({ path: file });
   },
+  /** The terminal below a page, with a few commands. */
+  async _terminal(file) {
+    await open("policies");
+    await page.setViewportSize({ width: 1280, height: 800 });
+    await page.getByRole("button", { name: "Terminal", exact: true }).click();
+    const lines = page.locator(".xterm-rows");
+    await lines.getByText("> ").first().waitFor();
+    for (const c of ["configure", "set policy guest-web from guest to outside service https action allow", "show | compare"]) {
+      await page.keyboard.type(`${c}\n`);
+      await page.waitForTimeout(300);
+    }
+    await lines.getByText("guest-web").nth(1).waitFor();
+    await page.screenshot({ path: file });
+  },
   /** The dashboard with the diagram of sites. */
   async _network(file) {
     await open("dashboards/network");
@@ -231,6 +245,15 @@ const special = {
     await open("log?kind=connection&event=9");
     await page.getByRole("button", { name: "Block", exact: true }).click();
     await shoot(dialog(), file);
+  },
+  /** Two groups of filters in the log, and the values of one. */
+  async _filters(file) {
+    await open("log?search=user%3Aben+app%3Ayoutube+or+action%3Adeny%2Creject");
+    await page.getByRole("button", { name: "Filter by device", exact: true }).first().click();
+    await page.getByText("television").last().waitFor();
+    await page.setViewportSize({ width: 1440, height: 620 });
+    await page.waitForTimeout(150);
+    await page.screenshot({ path: file });
   },
   /** The map while it follows a device. */
   async _follow(file) {

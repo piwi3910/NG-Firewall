@@ -32,6 +32,9 @@ func (v *checker) internetLines() {
 			if _, err := time.Parse("15:04", t); err != nil || len(t) != 5 {
 				v.add(p("time"), "%q is not a time, such as 04:30", t)
 			}
+			if len(List(l.During)) > 0 {
+				v.add(p("time"), "Set a time or a time range, not both")
+			}
 		}
 		if s := Str(l.Server); s != "" && !updateAddress(s) {
 			v.add(p("server"), "Enter the address of a LibreSpeed server, such as https://speed.example.com")

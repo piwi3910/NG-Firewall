@@ -36,6 +36,37 @@ func TestConnections(t *testing.T) {
 		}
 		return list(fs, Filter{Limit: 2})
 	}
+	find := func(text, sort string) (out []string) {
+		var fs []flow
+		_ = parseFlows(strings.NewReader(table), func(f flow) { fs = append(fs, f) })
+		names := func(a string) (string, string) {
+			if a == "192.168.1.11" {
+				return "tv", "02:00:00:00:00:11"
+			}
+			return "", ""
+		}
+		for _, c := range list(fs, Filter{Limit: 9, Search: text, Sort: sort, NameOf: names}).Connections {
+			out = append(out, c.Protocol+" "+c.Source)
+		}
+		return out
+	}
+	for q, want := range map[[2]string]string{
+		{"", "source"}:                       "tcp 192.168.1.10,icmp 192.168.1.10,tcp 192.168.1.11,udp 2001:db8:2::10",
+		{"device:tv", ""}:                    "tcp 192.168.1.11",
+		{"received:>10k", ""}:                "tcp 192.168.1.10",
+		{"protocol:icmp or port:53", "port"}: "udp 2001:db8:2::10,icmp 192.168.1.10",
+		{"not protocol:tcp,udp", ""}:         "icmp 192.168.1.10",
+		{"", "sent"}:                         "udp 2001:db8:2::10,icmp 192.168.1.10,tcp 192.168.1.11,tcp 192.168.1.10",
+	} {
+		got := strings.Join(find(q[0], q[1]), ",")
+		if got != want {
+			t.Errorf("%q: %s", q, got)
+		}
+	}
+	if top := *list(nil, Filter{Values: 1}).Top; len(top) != len(counted) {
+		t.Errorf("%+v", top)
+	}
+
 	l := get(Filter{})
 	if l.Total != 4 || len(l.Connections) != 2 {
 		t.Fatalf("%+v", l)

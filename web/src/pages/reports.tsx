@@ -1,16 +1,18 @@
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
-import { Download, ShieldPlus, X } from "lucide-react";
-import { type ReactNode, useEffect, useRef, useState } from "react";
+import { Download, ShieldPlus } from "lucide-react";
+import { type ReactNode, useState } from "react";
 import { Link, useSearchParams } from "react-router";
 import { client, take, useAction, useDraft, useRights } from "../api";
 import { colors, Legend, Ranking, TimeChart } from "../charts";
 import { Feature, turn } from "../feature";
-import type { Field } from "../form";
+import type { Field, Item } from "../form";
+import { timeRanges } from "../policy";
 import { RuleDialog, type Seen } from "../rule";
 import { live as onFirewall } from "../scope";
 import type { components } from "../schema";
-import { logPage, toggle, word, words } from "../search";
-import { Button, Cell, Choice, IconButton, Notice, PageHead, Panel, Table, Tag, bytes, when } from "../ui";
+import { FilterBar } from "../filters";
+import { both, logPage, toggle, word } from "../search";
+import { Button, Cell, Choice, IconButton, Notice, PageHead, Panel, SortHead, Table, Tag, bytes, when } from "../ui";
 import { Section } from "./system";
 
 type Schemas = components["schemas"];
@@ -60,7 +62,7 @@ function nameOf(by: By, key: string, label?: string) {
   return results[key] ?? key;
 }
 
-const useReport = (query: { range: Schemas["ReportRange"]; kind?: Schemas["ReportKind"]; by: By[]; search?: string; limit?: number }) =>
+const useReport = (query: { range: Schemas["ReportRange"]; kind?: Schemas["ReportKind"]; by: By[]; search?: string; limit?: number; sort?: string }) =>
   useQuery({ queryKey: ["reports", query], queryFn: () => take(client.GET("/reports/traffic", { params: { query } })), refetchInterval: 30_000, placeholderData: keepPreviousData });
 
 function save(name: string, rows: Row[], by: By) {
@@ -106,21 +108,6 @@ export function Reports() {
   const search = get("search");
   const extra = get("view") === "advice" || get("view") === "settings" ? get("view") : "";
   const view = views.find((v) => v.value === get("view")) ?? views[0]!;
-  const [text, setText] = useState(search);
-  const sent = useRef(search);
-  if (sent.current !== search) {
-    sent.current = search;
-    if (text.trim() !== search) setText(search);
-  }
-  useEffect(() => {
-    if (text.trim() === search) return;
-    const t = setTimeout(() => {
-      sent.current = text.trim();
-      set({ search: text.trim() });
-    }, 400);
-    return () => clearTimeout(t);
-  }, [text]);
-
   if (!draft.data) return <p className="text-soft">{draft.error?.message ?? "Loading…"}</p>;
   const { config } = draft.data;
   const on = !!config.reporting?.enabled;
@@ -158,7 +145,7 @@ export function Reports() {
         </select>
       </PageHead>
       <div className="mb-3">
-        <Choice label="Report" value={extra || view.value} options={[...views.map(({ value, label }) => ({ value, label })), { value: "advice", label: "Suggestions" }, { value: "settings", label: "Settings" }]} onChange={(v) => set({ view: v })} />
+        <Choice label="Report" value={extra || view.value} options={[...views.map(({ value, label }) => ({ value, label })), { value: "advice", label: "Suggestions" }, { value: "settings", label: "Settings" }]} onChange={(v) => set({ view: v, sort: "" })} />
       </div>
       {(!on || extra === "settings") && toggleReports}
       {extra === "settings" ? (
@@ -167,26 +154,21 @@ export function Reports() {
         <Suggestions range={range} onRule={operate ? setRule : undefined} />
       ) : (
         <>
-          <div className="mb-3 flex flex-wrap items-center gap-1.5">
-            <input
-              aria-label="Search"
-              type="search"
-              spellCheck={false}
-              autoCapitalize="none"
-              className="field min-w-56 flex-1"
-              maxLength={1000}
-              placeholder="Any words, or device:tablet category:video -app:netflix"
-              title={`Words can ask for one field: ${Object.keys(titles).join(", ")}. A minus in front leaves out, a star at the end finds what begins like this, and none is for what is not known.`}
-              value={text}
-              onChange={(e) => setText(e.target.value)}
-            />
-            {words(search).map((w) => (
-              <button key={w} type="button" aria-label={`Remove the filter ${w}`} className="az-badge az-badge--neutral cursor-pointer gap-1.5 font-mono text-xs hover:text-ink" onClick={() => set({ search: toggle(search, w) })}>
-                {w} <X size={11} aria-hidden />
-              </button>
-            ))}
-          </div>
-          <Shown key={view.value} view={view} range={range} search={search} onFilter={(w) => set({ search: toggle(search, w) })} onView={(v) => set({ view: v })} onRule={operate ? setRule : undefined} />
+          <FilterBar
+            f={{
+              fields: (view.kind ? others[view.kind]! : connectionFields).map((by) => ({ field: by, label: titles[by], show: (v) => nameOf(by, v === "none" ? "" : v), hint: by === "port" ? "Such as tcp 443" : undefined })),
+              search,
+              onChange: (v) => set({ search: v }),
+              about: ["reports", range, view.value],
+              load: async (field, rest) => {
+                const r = await take(client.GET("/reports/traffic", { params: { query: { range, kind: view.kind, by: [field as By], search: both(view.only, rest) || undefined, sort: "-count", limit: 200 } } }));
+                return (r.lists[0]?.rows ?? []).filter((x) => x.key !== "*").map((x) => ({ value: x.key || "none", label: nameOf(field as By, x.key, x.label), count: x.count }));
+              },
+            }}
+            first={9}
+            placeholder="Any words, or (device:tablet or category:video) not app:netflix"
+          />
+          <Shown key={view.value} view={view} range={range} search={search} onFilter={(w) => set({ search: toggle(search, w) })} onView={(v) => set({ view: v, sort: "" })} sort={get("sort")} onSort={(v) => set({ sort: v })} onRule={operate ? setRule : undefined} />
         </>
       )}
       {rule && <RuleDialog seen={rule} onClose={() => setRule(undefined)} />}
@@ -194,12 +176,21 @@ export function Reports() {
   );
 }
 
-type ShownProps = { view: View; range: Schemas["ReportRange"]; search: string; onFilter: (w: string) => void; onView: (v: string) => void; onRule?: (s: Seen) => void };
+/** What one can filter by, the most useful first. */
+const connectionFields: By[] = ["device", "site", "app", "category", "policy", "port", "action", "country", "user", "host", "from", "to", "direction", "decryption", "reason"];
+const others: Partial<Record<Schemas["ReportKind"], By[]>> = {
+  attack: ["detail", "severity", "device", "country", "action", "policy", "port", "user", "from", "to"],
+  threat: ["detail", "device", "country", "port", "action", "user", "from", "to"],
+  request: ["service", "site", "status", "country", "host", "action", "user"],
+};
 
-function Shown({ view, range, search, onFilter, onView, onRule }: ShownProps) {
+type ShownProps = { view: View; range: Schemas["ReportRange"]; search: string; onFilter: (w: string) => void; onView: (v: string) => void; sort: string; onSort: (by: string) => void; onRule?: (s: Seen) => void };
+
+function Shown({ view, range, search, onFilter, onView, sort, onSort, onRule }: ShownProps) {
   const [limit, setLimit] = useState(50);
   const [often, setOften] = useState(!!view.often);
-  const report = useReport({ range, kind: view.kind, by: view.by, search: [view.only, search].filter(Boolean).join(" ") || undefined, limit });
+  const by = sort || (often ? "-count" : "-traffic");
+  const report = useReport({ range, kind: view.kind, by: view.by, search: both(view.only, search) || undefined, limit, sort: by });
   const d = report.data;
   if (!d) return report.error ? <Notice tone="bad">{report.error.message}</Notice> : <p className="text-soft">Loading…</p>;
   const from = Date.parse(d.from);
@@ -221,7 +212,7 @@ function Shown({ view, range, search, onFilter, onView, onRule }: ShownProps) {
   const ruleFor = (by: By, r: Row): Seen | undefined => {
     const make = r.key && r.key !== "*" && !view.kind ? ruleFields[by] : undefined;
     // The rule is about what the filters say too.
-    return make && { ...make(r), search: [view.only, search, wordOf(by, r)].filter(Boolean).join(" "), action: r.blocked === r.count ? "allow" : "block" };
+    return make && { ...make(r), search: both(both(view.only, search), wordOf(by, r)), action: r.blocked === r.count ? "allow" : "block" };
   };
   const ranking = (by: By) => {
     const l = d.lists.find((x) => x.by === by);
@@ -241,6 +232,7 @@ function Shown({ view, range, search, onFilter, onView, onRule }: ShownProps) {
     );
   };
   const main = view.by[0]!;
+  const head = (label: string, field: string, down = false) => <SortHead label={label} field={field} by={by} down={down} onSort={onSort} />;
   const list = d.lists.find((l) => l.by === main);
   const page: Partial<Record<By, string>> = { site: "websites", app: "apps", device: "devices", policy: "policies" };
   const back = { hour: "60", day: "1440", week: "10080", month: "44640", quarter: "", year: "" }[range];
@@ -284,14 +276,23 @@ function Shown({ view, range, search, onFilter, onView, onRule }: ShownProps) {
             title={many[main] ?? view.label}
             more={
               !!list?.rows.length && (
-                <Button look="quiet" onClick={() => save(`${view.value}-${range}`, sorted(list.rows), main)}>
+                <Button look="quiet" onClick={() => save(`${view.value}-${range}`, list.rows, main)}>
                   <Download size={14} /> Save as CSV
                 </Button>
               )
             }
           >
-            <Table filtered head={[titles[main], ...(often ? [] : ["Traffic"]), noun[0]!.toUpperCase() + noun.slice(1), "Blocked", ...(main === "device" || view.kind === "request" ? [] : ["Devices"]), "First seen", "Last seen", ""]} empty={view.empty}>
-              {sorted(list?.rows ?? []).map((r) => {
+            <Table filtered head={[
+                head(titles[main], "name"),
+                ...(often ? [] : [head("Received", "received", true), head("Sent", "sent", true), head("Traffic", "traffic", true)]),
+                head(noun[0]!.toUpperCase() + noun.slice(1), "count", true),
+                head("Blocked", "blocked", true),
+                ...(main === "device" || view.kind === "request" ? [] : [head("Devices", "devices", true)]),
+                head("First seen", "first", true),
+                head("Last seen", "last", true),
+                "",
+              ]} empty={view.empty}>
+              {(list?.rows ?? []).map((r) => {
                 const seen = onRule && ruleFor(main, r);
                 const name = nameOf(main, r.key, r.label);
                 return (
@@ -305,9 +306,11 @@ function Shown({ view, range, search, onFilter, onView, onRule }: ShownProps) {
                       {r.label && r.label !== r.key && main === "device" && <span className="block font-mono text-xs text-soft">{r.key}</span>}
                     </Cell>
                     {!often && (
-                      <Cell className="whitespace-nowrap tabular-nums" >
-                        <span title={`${bytes(r.receivedBytes)} received, ${bytes(r.sentBytes)} sent`}>{bytes(size(r))}</span>
-                      </Cell>
+                      <>
+                        <Cell className="whitespace-nowrap tabular-nums">{bytes(r.receivedBytes)}</Cell>
+                        <Cell className="whitespace-nowrap tabular-nums">{bytes(r.sentBytes)}</Cell>
+                        <Cell className="whitespace-nowrap tabular-nums">{bytes(size(r))}</Cell>
+                      </>
                     )}
                     <Cell className="tabular-nums">{counted(r.count)}</Cell>
                     <Cell className="tabular-nums">{r.blocked ? <span className="text-bad">{counted(r.blocked)}</span> : ""}</Cell>
@@ -399,11 +402,14 @@ function Suggestions({ range, onRule }: { range: Schemas["ReportRange"]; onRule?
   );
 }
 
+const timed = (i: Item) => Boolean((i.during as string[] | undefined)?.length);
 const settings: Field[] = [
   { key: "keepDays", label: "Days to keep", type: "number", placeholder: "90", help: "Older records are deleted. The size on disk stays limited" },
   { key: "noSites", label: "Do not remember websites and servers", type: "check", help: "Apps, devices and policies still show. The log leaves out the names too" },
   { key: "email", label: "Send by email with", type: "choice", none: "Do not send", options: (c) => (c.alerts ?? []).filter((a) => ["email", "microsoft365", "google"].includes(a.type)).map((a) => ({ value: a.name })), help: "A channel for email, from the page Notifications. The report goes to its recipients" },
-  { key: "every", label: "How often", type: "choice", none: "Every week, on Monday", options: () => [{ value: "day", label: "Every day" }, { value: "month", label: "Every month, on the first" }], show: (i) => !!i.email },
+  { key: "every", label: "How often", type: "choice", none: "Every week, on Monday", options: () => [{ value: "day", label: "Every day" }, { value: "month", label: "Every month, on the first" }], show: (i) => !!i.email && !timed(i) },
+  { key: "every", label: "It covers", type: "choice", none: "The last week", options: () => [{ value: "day", label: "The last day" }, { value: "month", label: "The last month" }], show: (i) => !!i.email && timed(i) },
+  { key: "during", label: "Or when a time range begins", type: "list", only: true, options: timeRanges, any: "None", show: (i) => !!i.email, help: "Such as every first Monday. The report goes out each time it begins" },
 ];
 
 export function ReportSettings() {

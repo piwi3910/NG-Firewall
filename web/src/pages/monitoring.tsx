@@ -3,6 +3,7 @@ import { client, take } from "../api";
 import { CollectionPage, Words } from "../collection";
 import { choices, type Field, type Item } from "../form";
 import { making } from "../making";
+import { timeRanges } from "../policy";
 import { Tag, when } from "../ui";
 import { descriptionField, disabledField, nameColumn, nameField, names } from "./collections";
 import { dynamicObjects, fixedObjects, learnsIpv6 } from "../objects";
@@ -61,7 +62,7 @@ export function Monitors() {
         nameField,
         descriptionField,
         { key: "type", label: "Test", type: "choice", options: () => tests },
-        { key: "target", label: "Target", options: fixedObjects, show: is("ping", "tcp", "http", "dns"), help: "Host name or address. For a web address, start with https://" },
+        { key: "target", label: "Target", net: {}, options: fixedObjects, show: is("ping", "tcp", "http", "dns"), help: "Host name or address. For a web address, start with https://" },
         { key: "port", label: "Port", type: "number", show: is("tcp") },
         { key: "interface", label: "Send it out of", type: "choice", none: "Follow the routes", options: names("interfaces"), show: is("ping", "tcp", "http"), help: "Choose the interface of the gateway when a route depends on this monitor" },
         { key: "intervalSeconds", label: "Seconds between tests", type: "number", placeholder: "10" },
@@ -108,7 +109,7 @@ export const Actions = () => (
   />
 );
 
-const timeField: Field = { key: "time", label: "Time", placeholder: "04:30", help: "Local time of the firewall. Leave empty to repeat instead", show: (i) => !i.everyMinutes };
+const timeField: Field = { key: "time", label: "Time", placeholder: "04:30", help: "Local time of the firewall. Leave empty to repeat, or to run when a time range begins", show: (i) => !i.everyMinutes };
 
 export const Schedules = () => (
   <CollectionPage
@@ -120,8 +121,8 @@ export const Schedules = () => (
     fresh={() => ({ name: "", time: "", actions: [] })}
     columns={[
       nameColumn,
-      { head: "When", cell: (i) => (i.everyMinutes ? `every ${i.everyMinutes} minutes` : String(i.time ?? "")) },
-      { head: "Days", cell: (i) => <Words of={i.days} any="every day" /> },
+      { head: "When", cell: (i) => (i.everyMinutes ? `every ${i.everyMinutes} minutes` : i.time ? String(i.time) : "when the time range begins") },
+      { head: "Days", cell: (i) => <Words of={[...((i.days as string[] | undefined) ?? []), ...((i.during as string[] | undefined) ?? [])]} any="every day" /> },
       { head: "Actions", cell: (i) => <Words of={i.actions} /> },
     ]}
     fields={[
@@ -130,6 +131,7 @@ export const Schedules = () => (
       timeField,
       { key: "everyMinutes", label: "Repeat every so many minutes", type: "number", show: (i) => !i.time },
       { key: "days", label: "Days", type: "list", only: true, options: choices("monday", "tuesday", "wednesday", "thursday", "friday", "saturday", "sunday"), help: "Empty means every day" },
+      { key: "during", label: "In time ranges", type: "list", only: true, options: timeRanges, any: "Always", help: "Such as every third Friday. Without a time or minutes, it runs once when the range begins" },
       { key: "actions", label: "Actions", type: "list", only: true, options: actions },
       disabledField,
     ]}

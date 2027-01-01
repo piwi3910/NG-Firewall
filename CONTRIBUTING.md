@@ -50,6 +50,10 @@ follows from them. The checks, `internal/render` and the followers of the engine
 the result. Code that reads the configuration for a status page calls
 `engine.Effective()`, and code that changes it works on the stored one.
 
+What happens at set times takes time ranges: a list `during` with `x-ref: [timeRanges]`, checked in `times()` in
+`internal/model/times.go`. `model.Holds` tells whether one holds now, and `model.Around` when the last one began and the next
+one begins. In the web interface, take the options `timeRanges` from `policy.tsx`. Do not add days or dates of your own.
+
 What needs hardware that not every machine has gets a name in `Capability`, a look at the machine in
 `Capabilities` and a check in `Lacks`, both in `internal/hardware/abilities.go`. What a Wi-Fi card can do is in
 `internal/wifi/lacks.go`. The engine refuses such a setting
@@ -176,7 +180,9 @@ that only serve a person at the keyboard are not welcome: see `packaging/files/h
 ## 4. State: `api/openapi.yaml` and `internal/server/<feature>.go`
 
 What is happening now, such as connected peers, is a `GET` below `/status`. It is
-never part of the configuration. Add a `show` command in `internal/cli`.
+never part of the configuration. Add a `show` command in `internal/cli`. The terminal of the web
+interface runs these commands inside `ngfwd`, so they reach the firewall only through the API and open
+files only with `openFile`.
 
 The assistant gets the text of the page that is open. Put `data-private` on an
 element that shows a key, code or password, and it is left out.
@@ -220,6 +226,9 @@ chooses light. Pages get it from the shared parts and never import `src/azrty`:
 - `making.ts`: options that are names of other entries come from `names()`, `objects.ts` or
   `making()`, so the menu can also add a new one. A new kind goes into `nouns` there and
   into `makers` in `main.tsx`. Options can have a `group`, and long menus get a search.
+- `net` on a field that takes an address or a network (`networks.ts` lists what it can say). The input then shows the
+  part of the address that the network decides, takes only the rest, and offers free and planned addresses and known
+  devices. `from` says which networks are possible, such as `ofInterface`. Give it to every new field for an address.
 - "Used in" lists open the dialog of each place, through `dialogs` and `pageOf` in `main.tsx`.
   Add a new list with `CollectionPage` to `dialogs`. A page with editors of its own reads `at`
   from `Making`, as `vpn.tsx` does. Settings without a dialog open their page, if the menu
@@ -229,7 +238,11 @@ chooses light. Pages get it from the shared parts and never import `src/azrty`:
   Status: `text-good`, `text-warn`, `text-bad`, always together with a word.
 
 - `Table`: a list of more than 15 rows gets a search by itself and scrolls below its heading. Say `filtered`
-  when the page has a search of its own.
+  when the page has a search of its own. Say `sorts` and each heading with a text sorts the rows that are shown.
+  Give a `Cell` its `sort` when its text does not sort well, such as a time or a size.
+- `filters.tsx`: `FilterBar` above a log or a list, and `ColumnFilter` in a `SortHead`, for lists that the
+  firewall searches and sorts itself. Say which fields there are and how to `load` their values. The language
+  is `internal/search`, and `search.ts` takes it apart for the filters. Use it for each new search.
 - `charts.tsx`: `TimeChart`, `Spark` and `Ranking`, with `colors` that mean the same everywhere. What a graph
   needs over time goes into `internal/server/history.go`, which keeps it for a month.
 - `charts.tsx` also has `Ring` for parts of a whole and `Meter` for a score.

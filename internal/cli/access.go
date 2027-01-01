@@ -312,16 +312,20 @@ func (c *CLI) findDevices(ctx context.Context, ws []string) error {
 	return nil
 }
 
-func (c *CLI) showAudit(ctx context.Context, count string) error {
+func (c *CLI) showAudit(ctx context.Context, ws []string) error {
 	n := 30
-	if count != "" {
-		var err error
-		if n, err = strconv.Atoi(count); err != nil || n < 1 || n > 1000 {
-			return errors.New("use: show audit [1 to 1000]")
+	if count, err := strconv.Atoi(arg(ws, 0)); err == nil {
+		if count < 1 || count > 1000 {
+			return errors.New("use: show audit [1 to 1000] [search]")
 		}
+		n, ws = count, ws[1:]
+	}
+	search, sort := searchText(ws)
+	if sort != nil {
+		return errors.New("the audit record is always in the order of time")
 	}
 	var es []api.AuditEntry
-	r, err := c.Client.GetAudit(ctx, &api.GetAuditParams{Limit: &n})
+	r, err := c.Client.GetAudit(ctx, &api.GetAuditParams{Limit: &n, Search: search})
 	if err := read(r, err, &es); err != nil {
 		return err
 	}

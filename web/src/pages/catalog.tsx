@@ -4,6 +4,8 @@ import { type ReactNode, useState } from "react";
 import { client, take, useAction, useDraft, useRights } from "../api";
 import { type Field, Input, type Item } from "../form";
 import { making } from "../making";
+import type { Net } from "../networks";
+import { certificates } from "../objects";
 import type { components } from "../schema";
 import { bytes, Button, Cell, Check, Dialog, IconButton, Notice, PageHead, Panel, Table, Tag } from "../ui";
 import { names } from "./collections";
@@ -46,6 +48,7 @@ function Install({ app, onClose }: { app: App; onClose: () => void }) {
           address: (place && (item.address as string)) || undefined,
           from: item.from as string[],
           settings: app.settings.filter((s) => item[`setting ${s.name}`]).map((s) => ({ name: s.name, value: String(item[`setting ${s.name}`]) })),
+          publish: item.hostName ? { hostName: String(item.hostName), certificate: (item.certificate as string) || undefined, from: (item.publishTo as string[] | undefined) ?? [] } : undefined,
           acceptTerms: accepted,
         },
       }),
@@ -85,12 +88,20 @@ function Install({ app, onClose }: { app: App; onClose: () => void }) {
           {
             key: "address",
             label: "Address",
+            net: { from: (n: Net) => n.interface === place, free: true, only: "ipv4" as const },
             placeholder: chosen?.mode === "dhcp" ? "192.168.1.50" : "A free one",
             help: chosen?.mode === "dhcp" ? "A free address in that network. Choose one that the router there does not hand out, or reserve it there" : undefined,
           },
         ]
       : []),
     { key: "name", label: "Name", placeholder: app.name, help: "Small letters, digits and dashes" },
+    { key: "hostName", label: "Publish under a name", placeholder: `${app.name}.example.com`, help: "Optional. The reverse proxy of this firewall then offers its web page under this name, also to the internet if you choose that zone" },
+    ...(item.hostName
+      ? [
+          { key: "certificate", label: "Certificate", type: "choice", none: "None, without encryption", options: certificates } satisfies Field,
+          { key: "publishTo", label: "Who may open that name", type: "list", only: true, options: names("zones"), help: "Only the web page, and nothing else of the app" } satisfies Field,
+        ]
+      : []),
   ];
   if (done) {
     return (

@@ -2,30 +2,44 @@ package server
 
 import (
 	"context"
+	"errors"
 	"net/http"
 
+	"github.com/piwi3910/NG-Firewall/internal/aigateway"
 	"github.com/piwi3910/NG-Firewall/internal/api"
-	"github.com/piwi3910/NG-Firewall/internal/model"
 )
-
-// aiScreens shows what the AI gateway was used for to who may see the
-// configuration.
-func (s *Server) aiScreens(w http.ResponseWriter, r *http.Request) {
-	c := from(r.Context())
-	switch {
-	case !c.signedIn:
-		writeError(w, fail(http.StatusUnauthorized, "Sign in first"))
-	case c.NeedsTwoFactor:
-		writeError(w, fail(http.StatusForbidden, "Set up your second factor first"))
-	case c.Rights&(model.Read|model.Operate) == 0:
-		writeError(w, fail(http.StatusForbidden, "Your role does not allow this"))
-	case s.AiGateway == nil:
-		writeError(w, fail(http.StatusNotFound, "There is no AI gateway"))
-	default:
-		s.AiGateway.Screens(w, r, c.Name)
-	}
-}
 
 func (s *Server) GetAiGatewayStatus(context.Context, api.GetAiGatewayStatusRequestObject) (api.GetAiGatewayStatusResponseObject, error) {
 	return api.GetAiGatewayStatus200JSONResponse(s.AiGateway.Status()), nil
+}
+
+// gatewayError says what the page can do about err.
+func gatewayError(err error) error {
+	switch {
+	case errors.Is(err, aigateway.ErrOff), errors.Is(err, aigateway.ErrUnknown):
+		return fail(http.StatusNotFound, "%s", sentence(err.Error()))
+	case err != nil:
+		return fail(http.StatusBadGateway, "%s", sentence(err.Error()))
+	}
+	return nil
+}
+
+func (s *Server) GetAiUsage(ctx context.Context, r api.GetAiUsageRequestObject) (api.GetAiUsageResponseObject, error) {
+	back := api.HistoryRangeDay
+	if r.Params.Range != nil {
+		back = *r.Params.Range
+	}
+	u, err := s.AiGateway.Usage(ctx, back)
+	if err != nil {
+		return nil, gatewayError(err)
+	}
+	return api.GetAiUsage200JSONResponse(u), nil
+}
+
+func (s *Server) GetAiProviderModels(ctx context.Context, r api.GetAiProviderModelsRequestObject) (api.GetAiProviderModelsResponseObject, error) {
+	l, err := s.AiGateway.Models(ctx, r.Name)
+	if err != nil {
+		return nil, gatewayError(err)
+	}
+	return api.GetAiProviderModels200JSONResponse(l), nil
 }

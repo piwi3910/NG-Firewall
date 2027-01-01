@@ -77,6 +77,8 @@ become one message on a phone or in a chat.
 - `count` and `minutes` wait until something happens often, such as 5 times in 10 minutes.
 - After a message about the log, a rule stays quiet for 10 minutes. The next message then tells how
   many entries there were. `quiet-minutes` changes that.
+- `during` limits a rule or a channel to a [time range](time-ranges.md), such as working hours. What happens at other times is
+  not sent later, but stays in the list of events.
 - `importance` decides about the sound on a phone. Low makes none.
 
 A rule looks at new entries only, and counts from zero after a restart.

@@ -57,9 +57,10 @@ page. Tell the people on your network that you do this, because the law may ask 
 | SSL inspection | What was [opened](decryption.md), what was not, and why |
 | Published services | Requests to your own servers, their answers and where visitors come from |
 
-The search takes words like the one of the log: `device:`, `user:`, `site:`, `app:`, `category:`,
+Filters and sorting work [as in the log](monitoring.md#filter-and-sort), also with `and`, `or`, `not`
+and brackets. The fields are `device:`, `user:`, `site:`, `app:`, `category:`,
 `port:`, `country:`, `policy:`, `from:`, `to:`, `direction:` (`out`, `in`, `between`) and
-`action:blocked`. A `-` in front leaves out, and `none` is for what is not known.
+`action:blocked`.
 
 ## Block something you see
 
@@ -111,6 +112,8 @@ The report goes to the recipients of a [channel](notifications.md) that sends em
 fw# set reporting email mail
 fw# set reporting every month
 ```
+
+To send it on other days, such as every first Monday, choose a [time range](time-ranges.md) with `reporting during`.
 
 **Reports › Settings** has a button that sends it now.
 

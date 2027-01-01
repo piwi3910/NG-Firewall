@@ -279,7 +279,7 @@ A keyword works on every policy that logs. Remove the policy when you are done, 
 
 ## Policies with hours
 
-A time range is a list of times in the week, in the time zone of the firewall. A policy with `during` holds
+A [time range](time-ranges.md) is a list of times in the week or month, or of dates. A policy with `during` holds
 only then, and is skipped at other times. With this, children reach the sites for school at any time, and
 everything else only after lessons and on weekends:
 

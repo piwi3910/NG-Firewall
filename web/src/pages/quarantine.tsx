@@ -44,7 +44,7 @@ function inside(c: Config) {
 }
 
 const fields: Field[] = [
-  { key: "address", label: "Address of the device", placeholder: "192.168.1.20", help: "Its IP address or hardware address" },
+  { key: "address", label: "Address of the device", net: {}, placeholder: "192.168.1.20", help: "Its IP address or hardware address" },
   { key: "minutes", label: "Minutes", type: "number", help: "Empty means the time in the settings" },
   { key: "text", label: "Why" },
 ];
@@ -91,7 +91,7 @@ function Live({ config }: { config: Config }) {
           title="In quarantine now"
           className="mb-6"
         >
-          <Table head={["Device", "Addresses", "Why", "Since", "Until", ""]} empty="No device is in quarantine.">
+          <Table sorts head={["Device", "Addresses", "Why", "Since", "Until", ""]} empty="No device is in quarantine.">
             {s.data.devices.map((d) => (
               <tr key={d.id}>
                 <Cell>
@@ -107,8 +107,8 @@ function Live({ config }: { config: Config }) {
                   <p className="max-w-md">{d.text}</p>
                   {d.by && <p className="text-xs text-soft">by {d.by}</p>}
                 </Cell>
-                <Cell className="whitespace-nowrap">{when(d.since)}</Cell>
-                <Cell className="whitespace-nowrap">{when(d.until)}</Cell>
+                <Cell sort={d.since} className="whitespace-nowrap">{when(d.since)}</Cell>
+                <Cell sort={d.until} className="whitespace-nowrap">{when(d.until)}</Cell>
                 <Cell className="w-0 py-1">
                   {operate && (
                     <Button aria-label={`Release ${d.hostname ?? d.id}`} disabled={release.isPending} onClick={() => release.mutate(d.id)}>

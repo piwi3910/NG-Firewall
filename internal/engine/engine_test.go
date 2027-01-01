@@ -504,3 +504,59 @@ func TestRestartUndoesNewNames(t *testing.T) {
 		t.Errorf("%d addresses, undone %+v", contents(e, "seen"), e.undone)
 	}
 }
+
+// What does not move to its new name refuses the commit, and nothing is lost, also not
+// of an object that was deleted and whose name another one took.
+func TestRefusedNewNameLosesNothing(t *testing.T) {
+	e := open(t, t.TempDir(), &fakeSystem{})
+	commit(t, e, 0, func(c *model.Config) {
+		c.Addresses = append(c.Addresses, api.Address{Name: "a", Type: api.AddressTypeDynamic}, api.Address{Name: "b", Type: api.AddressTypeDynamic})
+	})
+	if err := errors.Join(e.Objects().Update("a", []string{"10.0.0.9"}, nil, 0), e.Objects().Update("b", []string{"10.0.0.1", "10.0.0.5"}, nil, 0)); err != nil {
+		t.Fatal(err)
+	}
+	full := errors.New("the disk is full")
+	moves := 0
+	e.OnMove(func([]model.Renamed) error {
+		if moves++; moves == 1 {
+			return full
+		}
+		return nil
+	})
+	d := e.Draft()
+	d.Config.Addresses = d.Config.Addresses[:1]
+	d.Config.Addresses[0].Name = "b"
+	d = must(e.SetDraft(d.Revision, d.Config))
+	if _, err := e.Commit(t.Context(), "admin", d.Revision, "", 0); !errors.Is(err, full) {
+		t.Fatal(err)
+	}
+	if moves != 2 || contents(e, "a") != 1 || contents(e, "b") != 2 || len(e.View().Addresses) != 2 {
+		t.Errorf("%d moves, %d and %d addresses", moves, contents(e, "a"), contents(e, "b"))
+	}
+}
+
+// Somebody else in the draft can have the name of a user who is running.
+func TestCredentialsOfTheRightUser(t *testing.T) {
+	e := open(t, t.TempDir(), &fakeSystem{})
+	commit(t, e, 0, func(c *model.Config) {
+		c.Users = append(c.Users, api.User{Name: "bob", Password: model.Ptr("a long password")}, api.User{Name: "eve", Password: model.Ptr("a long password")})
+	})
+	d := e.Draft()
+	n := len(d.Config.Users)
+	d.Config.Users[n-2].Name = "rob"
+	d.Config.Users = append(d.Config.Users[:n-1], api.User{Name: "bob", Password: model.Ptr("another long one")}, api.User{Name: "eve", Password: model.Ptr("another long one"), Uuid: model.Ptr("11111111-1111-4111-8111-111111111111")})
+	must(e.SetDraft(d.Revision, d.Config))
+	for _, name := range []string{"bob", "eve"} {
+		if err := e.EditUser(name, func(u *api.User) error {
+			u.Tokens = &[]api.Token{{Name: "x", Hash: model.Ptr(strings.Repeat("ab", 32))}}
+			return nil
+		}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	for name, want := range map[string]int{"rob": 1, "bob": 0, "eve": 0} {
+		if u, ok := model.User(e.RawDraft(), name); !ok || len(model.List(u.Tokens)) != want {
+			t.Errorf("%s: %v, %d tokens", name, ok, len(model.List(u.Tokens)))
+		}
+	}
+}

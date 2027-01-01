@@ -8,6 +8,7 @@ import (
 	"log/slog"
 	"os"
 	"path/filepath"
+	"reflect"
 	"strings"
 	"time"
 
@@ -67,7 +68,9 @@ func (e *Engine) readFile() (model.Config, error) {
 		return c, err
 	}
 	// A new name that somebody typed for an entry counts everywhere.
+	read := model.Clone(c)
 	model.Link(e.running.Config, &c)
+	e.linked = !reflect.DeepEqual(read, c)
 	model.MakeSecrets(&c)
 	if _, err := hashPasswords(&c); err != nil {
 		return c, err
@@ -102,6 +105,10 @@ func (e *Engine) followFile() error {
 		return e.writeFile(e.running.Config)
 	}
 	if err == nil && len(model.Diff(e.running.Config, c)) == 0 {
+		if e.linked {
+			// From before entries had a uuid. Whoever edits the file next needs them there.
+			return e.writeFile(e.running.Config)
+		}
 		return nil
 	}
 	if err == nil {

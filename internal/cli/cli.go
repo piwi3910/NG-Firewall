@@ -38,7 +38,8 @@ type CLI struct {
 	asked        time.Time
 	// typed returns a channel that closes when the user presses Enter. It is
 	// only set on a terminal, and whoever calls it has to wait for the channel.
-	typed func() <-chan struct{}
+	typed    func() <-chan struct{}
+	terminal terminal
 }
 
 var errExit = errors.New("exit")
@@ -230,6 +231,8 @@ func (c *CLI) operational(ctx context.Context, ws []string) error {
 		return c.renew(ctx, ws[2])
 	case "assistant":
 		return c.assistant(ctx, ws[1:])
+	case "sign-in":
+		return c.signIn(ctx, ws[1:])
 	case "backup":
 		return c.backup(ctx, ws[1:])
 	case "restart", "shut-down":
@@ -602,6 +605,16 @@ func (c *CLI) show(ctx context.Context, ws []string) error {
 		return c.showIps(ctx)
 	case "ai-gateway":
 		return c.showAiGateway(ctx)
+	case "ai-usage":
+		return c.showAiUsage(ctx, arg(ws, 1))
+	case "dns-activity":
+		return c.showDnsActivity(ctx, arg(ws, 1))
+	case "dns-questions":
+		return c.showDnsQuestions(ctx, arg(ws, 1))
+	case "dns-lists":
+		return c.showDnsLists(ctx)
+	case "dns-zones":
+		return c.showDnsZones(ctx)
 	case "dns-finds":
 		return c.showDnsFinds(ctx)
 	case "dns-filter":
@@ -660,6 +673,8 @@ func (c *CLI) show(ctx context.Context, ws []string) error {
 		return c.showDynamicDNS(ctx)
 	case "alerts":
 		return c.showAlerts(ctx)
+	case "time-ranges":
+		return c.showTimeRanges(ctx)
 	case "internet-lines":
 		return c.showLines(ctx)
 	case "backups":
@@ -693,7 +708,7 @@ func (c *CLI) show(ctx context.Context, ws []string) error {
 	case "vouchers":
 		return c.showVouchers(ctx)
 	case "audit":
-		return c.showAudit(ctx, arg(ws, 1))
+		return c.showAudit(ctx, ws[1:])
 	case "central":
 		return c.showCentral(ctx)
 	case "cluster":
@@ -862,8 +877,12 @@ func (c *CLI) configure(ctx context.Context, ws []string) error {
 		if err := c.files(); err != nil {
 			return err
 		}
-		b, err := os.ReadFile(rest[0])
+		f, err := c.openFile(rest[0], os.O_RDONLY)
 		if err != nil {
+			return err
+		}
+		b, err := io.ReadAll(f)
+		if err := errors.Join(err, f.Close()); err != nil {
 			return err
 		}
 		q := api.LoadFileRequest{Text: string(b)}
@@ -1069,7 +1088,7 @@ func (c *CLI) rollback(ctx context.Context, ws []string) error {
 }
 
 const helpText = `Type ? at any point to see what can follow, and Tab to complete a word.
-Words can be shortened: "sh int" is "show interfaces".
+Words can be shortened: "sh int" is "show interfaces". Ctrl C stops a command.
 
   configure                 start changing the configuration
   set policy web from inside to outside service https action allow
@@ -1084,12 +1103,21 @@ Words can be shortened: "sh int" is "show interfaces".
 
 // Interactive reads lines from a terminal until the user leaves.
 func (c *CLI) Interactive(ctx context.Context, rw io.ReadWriter, host string) error {
-	t := term.NewTerminal(rw, c.Prompt(host))
+	in := c.listen(rw)
+	defer in.end()
+	t := term.NewTerminal(struct {
+		io.Reader
+		io.Writer
+	}{in, rw}, c.Prompt(host))
+	c.attach(t)
 	c.Out = t
-	c.ReadPassword = t.ReadPassword
+	c.ReadPassword = c.ask
 	c.typed = func() <-chan struct{} {
 		done := make(chan struct{})
 		t.SetPrompt("")
+		c.terminal.mu.Lock()
+		c.terminal.following = done
+		c.terminal.mu.Unlock()
 		go func() {
 			defer close(done)
 			_, _ = t.ReadLine()
@@ -1097,7 +1125,7 @@ func (c *CLI) Interactive(ctx context.Context, rw io.ReadWriter, host string) er
 		return done
 	}
 	t.AutoCompleteCallback = func(line string, pos int, key rune) (string, int, bool) {
-		if (key != '\t' && key != '?') || pos != len(line) || strings.Count(line, `"`)%2 == 1 {
+		if (key != '\t' && key != '?') || pos != len(line) || strings.Count(line, `"`)%2 == 1 || c.isFollowing() {
 			return "", 0, false
 		}
 		next, opts := c.complete(line)
@@ -1124,7 +1152,7 @@ func (c *CLI) Interactive(ctx context.Context, rw io.ReadWriter, host string) er
 		} else if err != nil && !errors.Is(err, term.ErrPasteIndicator) {
 			return err
 		}
-		more, err := c.Run(ctx, line)
+		more, err := c.runTyped(ctx, line)
 		if err != nil {
 			fmt.Fprintf(t, "%s\n", err)
 		}

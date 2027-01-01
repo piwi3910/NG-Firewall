@@ -1,16 +1,20 @@
 import { useQuery } from "@tanstack/react-query";
 import { Link } from "react-router";
 import { client, take } from "../api";
+import type { Field } from "../form";
 import { making } from "../making";
+import type { components } from "../schema";
 import { CollectionPage } from "../collection";
+import { KubernetesFile } from "./kubernetes";
 import { moduleNames, State } from "../feature";
 import { bytes, Cell, Notice, PageHead, Panel, Table, Tag } from "../ui";
 import { descriptionField, disabledField, nameColumn, nameField, text } from "./collections";
+import { ofInterface } from "../networks";
 import { fixedObjects } from "../objects";
 import { live as onFirewall } from "../scope";
 
 // Where each is turned on.
-const pages: Record<string, string> = { platform: "/catalog", ips: "/ips", antivirus: "/antivirus", "dns-filter": "/dns", "ai-gateway": "/ai" };
+const pages: Record<string, string> = { platform: "/catalog", ips: "/ips", antivirus: "/antivirus", "dns-filter": "/dns-filtering", "ai-gateway": "/ai" };
 const memory = (n?: number) => (n === undefined ? "—" : bytes(n));
 const cpu = (n?: number) => (n === undefined ? "—" : `${n.toFixed(1)} %`);
 
@@ -42,6 +46,19 @@ export function Modules() {
   );
 }
 
+type Companion = components["schemas"]["ContainerCompanion"];
+
+const environment: Field = {
+  key: "environment",
+  label: "Settings",
+  type: "items",
+  help: "Environment variables of the program. The values are kept secret",
+  fields: [
+    { key: "name", label: "Name" },
+    { key: "value", label: "Value", type: "password" },
+  ],
+};
+
 export function Containers() {
   const live = useQuery({ queryKey: ["containers"], queryFn: () => take(client.GET("/status/containers")), refetchInterval: 5000, enabled: onFirewall });
   const find = (name: unknown) => live.data?.find((x) => x.name === name);
@@ -52,7 +69,7 @@ export function Containers() {
       title="Containers"
       about="Your own programs, such as one that is not in the app catalogue. Each is a device with its own address, and the zone of its bridge decides what it may do."
       empty="No containers yet. Kubernetes stays off until a container or module needs it."
-      fresh={() => ({ name: "", image: "", interface: "", address: "" })}
+      fresh={() => ({ name: "", image: "", interface: "", address: "auto" })}
       columns={[
         nameColumn,
         {
@@ -62,7 +79,19 @@ export function Containers() {
             return s ? <State state={s.state} message={s.message} /> : <span className="text-soft">not committed</span>;
           },
         },
-        { head: "Image", cell: (i) => <span className="inline-block min-w-44 font-mono text-xs break-all">{String(i.image).split("@")[0]}</span> },
+        {
+          head: "Image",
+          cell: (i) => (
+            <div className="min-w-44 space-y-1 font-mono text-xs break-all">
+              <p>{String(i.image).split("@")[0]}</p>
+              {((i.companions as Companion[] | undefined) ?? []).map((c) => (
+                <p key={c.name} className="text-soft">
+                  {c.name}: {c.image.split("@")[0]}
+                </p>
+              ))}
+            </div>
+          ),
+        },
         { head: "Address", cell: (i) => (i.address ? <Tag mono>{String(i.address)}</Tag> : null) },
         { head: "On", cell: text("interface") },
         { head: "Memory", live: true, cell: (i) => <span className="tabular-nums">{memory(find(i.name)?.memoryBytes)}</span> },
@@ -79,25 +108,35 @@ export function Containers() {
           options: making((c) => c.interfaces.filter((i) => i.type === "bridge" && i.mode === "static").map((i) => ({ value: i.name })), { kind: "interfaces", with: { type: "bridge", mode: "static" } }),
           help: "A bridge with a fixed address. One without members keeps containers apart from your other devices",
         },
-        { key: "address", label: "Address", options: fixedObjects, placeholder: "192.168.50.10", help: "A free address in the network of the bridge" },
+        { key: "address", label: "Address", net: { from: ofInterface, free: true, only: "ipv4" }, options: fixedObjects, placeholder: "192.168.50.10", help: "auto takes a free one in the network of the bridge" },
         { key: "hostPart", label: "End of IPv6 address", placeholder: "::10", help: "The beginning is the IPv6 network of the bridge. Empty means an address of its own choice" },
-        {
-          key: "environment",
-          label: "Settings",
-          type: "items",
-          help: "Environment variables of the program. The values are kept secret",
-          fields: [
-            { key: "name", label: "Name" },
-            { key: "value", label: "Value", type: "password" },
-          ],
-        },
+        environment,
         { key: "volumes", label: "Directories to keep", type: "list", placeholder: "/data", help: "Where the program stores its data. It stays on this firewall when the container is replaced" },
         { key: "arguments", label: "Arguments", type: "list", help: "Only when the instructions of the image ask for them" },
         { key: "user", label: "Run as user number", type: "number", placeholder: "What the image says", help: "Only when the program may not write to its directories. 0 is root in the container, and nobody special on the firewall" },
-        { key: "waitFor", label: "Wait for", placeholder: "192.168.50.11:5432", help: "Address and port of a database that has to answer first" },
+        { key: "waitFor", label: "Wait for", placeholder: "192.168.50.11:5432", help: "Address and port of a database that has to answer first. For one that runs together with this container, 127.0.0.1 and its port" },
         { key: "memoryMb", label: "Most memory (MB)", type: "number", placeholder: "No limit" },
+        {
+          key: "companions",
+          label: "Runs together with",
+          type: "items",
+          more: true,
+          help: "More containers in the same pod, such as the database of an app. They share its address and reach each other at 127.0.0.1",
+          fresh: { name: "", image: "" },
+          fields: [
+            { key: "name", label: "Name", placeholder: "db" },
+            { key: "image", label: "Image", placeholder: "docker.io/library/mongo:8.0.40" },
+            { key: "memoryMb", label: "Most memory (MB)", type: "number", placeholder: "No limit" },
+            { key: "user", label: "Run as user", type: "number", placeholder: "As the image says" },
+            { key: "volumes", label: "Directories to keep", type: "list", placeholder: "/data/db" },
+            { key: "arguments", label: "Arguments", type: "list" },
+            environment,
+          ],
+        },
         { ...disabledField, label: "Stop without deleting" },
       ]}
-    />
+    >
+      {onFirewall && <KubernetesFile />}
+    </CollectionPage>
   );
 }

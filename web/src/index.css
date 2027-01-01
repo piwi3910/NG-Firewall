@@ -56,6 +56,11 @@
   --color-stopped: light-dark(oklch(0.55 0.16 25), oklch(0.7 0.13 22));
 }
 
+/* Chrome takes the face with the exact weight, and that one of the Azrty tokens has only letters with accents. So the
+   plain letters need faces with the exact weight too, or they come from a font of the system. */
+@font-face { font-family: "Geist Mono"; src: url("./azrty/fonts/geist-mono-latin.woff2") format("woff2"); font-weight: 400; font-display: swap; }
+@font-face { font-family: "Geist Mono"; src: url("./azrty/fonts/geist-mono-latin.woff2") format("woff2"); font-weight: 500; font-display: swap; }
+
 /* Height of the bar with the search. */
 :root { --bar: 48px; --assist: 0px; }
 

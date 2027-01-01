@@ -15,14 +15,91 @@ bridge, and the zone of the bridge decides what it may do:
     ```
     fw# set interface apps type bridge mode static address 192.168.50.1/24
     fw# set zone apps interface apps
-    fw# set container web image docker.io/library/nginx:1.29 interface apps address 192.168.50.10
+    fw# set container web image docker.io/library/nginx:1.29 interface apps address auto
     ```
+
+`auto` takes a free address in the network of the bridge. If that network is a subnet in the
+[address plan](address-plan.md), the address is noted there under the name of the container, and policies, DNS
+and published services know it by that name. An address such as `192.168.50.10` works too.
 
 With an IPv6 network on the bridge, a container has IPv6 too. `host-part ::10` fixes
 the end of its address. An address object of the type `interface` with the same
 `host-part` stands for it in policies, also after the provider changed the prefix.
 
 What this needs in memory is described in [Modules](modules.md).
+
+## Pods: containers that belong together
+
+Some programs need a second one, such as a database. Put it in the same pod as a companion:
+
+=== "Web interface"
+
+    **Services › Containers**: open the container, and add the other one under **Runs together with**.
+
+    ![A container with its database](images/gui/containers/containers+wiki.png)
+
+=== "Command line"
+
+    ```
+    fw# set container wiki image docker.io/requarks/wiki:2 interface apps address auto wait-for 127.0.0.1:5432
+    fw# set container wiki environment DB_HOST value 127.0.0.1
+    fw# set container wiki companion db image docker.io/library/postgres:17 volume /var/lib/postgresql/data
+    fw# set container wiki companion db environment POSTGRES_PASSWORD value "a long password"
+    ```
+
+- All containers of a pod share one address and reach each other at `127.0.0.1`. Let a database listen only
+  there, if it can. Other devices then don't reach it, whatever the policies say.
+- Companions start first. `wait-for` holds the main container back until the database answers.
+- Each companion has settings, directories, a memory limit and updates of its own. Its data is kept apart
+  from that of the main container, and follows when you rename either.
+- A change of one part restarts the whole pod.
+
+## Kubernetes files
+
+Many programs come with a file for Kubernetes. The firewall makes its own settings of it: containers, server
+pools, policies and DNS names, which you see in the draft and can change like all others.
+
+=== "Web interface"
+
+    **Services › Containers**: choose **Use a Kubernetes file**, paste the file, and say who may use what it offers.
+
+    ![A Kubernetes file](images/gui/containers/containers!use-a-kubernetes-file.png)
+
+=== "Command line"
+
+    On your own computer, with `ngfw -connect`:
+
+    ```
+    fw# app apply wiki.yaml from inside certificate home
+    fw# commit
+    ```
+
+| In the file | On the firewall |
+| --- | --- |
+| Deployment, StatefulSet, DaemonSet, Pod | A container with its companions. Its address comes from the [address plan](address-plan.md). It runs once, whatever `replicas` says |
+| Service | A DNS name, so programs find each other. That includes names such as `db.default.svc.cluster.local` |
+| Service of the type `LoadBalancer` | The load balancer of the firewall answers at an address from the plan, or at `loadBalancerIP` in any of your networks |
+| Ingress | The [reverse proxy](published-services.md) answers for its host names and paths |
+| ConfigMap, Secret | Environment variables |
+| PersistentVolumeClaim, `emptyDir` | A directory that is kept on the firewall. The size is not limited |
+
+- **From the internet**, both answer at the internet address of the firewall, if you choose that zone.
+- **The same file again** changes what it made before: a newer image, another port. What you added to its
+  policies stays, such as a sign-in. Services and ingresses that the file no longer has go, if they lead to its
+  containers. A container that it no longer has stays until you delete it. A file for another namespace can't
+  change them. `app apply wiki.yaml remove` takes all of it away, but not the data.
+- **An Ingress with `tls`** needs a certificate on the firewall first. The one with the name of its host or its
+  `secretName` is used, or the one you choose.
+- **Ports.** A service with another port than its program has that port only at the load balancer and the reverse proxy.
+  Other containers use the port of the program, and the firewall says so.
+- **Checks.** A `readinessProbe` that asks for a page decides which servers the reverse proxy uses. Other probes have
+  no effect, and the firewall says so.
+- UDP goes to one program directly, without the load balancer.
+- Nothing is changed when the file asks for something that is not possible here, and the firewall lists all of it: jobs, `command`,
+  setup containers that run once, files from a ConfigMap or Secret, something from a Secret in `args`,
+  `readOnlyRootFilesystem`, volumes that are `readOnly`, the `pathType` `Exact`, directories and the network of the
+  firewall itself, more rights, data that two containers share, and everything that talks to Kubernetes itself, such as
+  operators. Helm charts work after `helm template`, if what comes out is in the table.
 
 ## App catalogue
 
@@ -43,6 +120,7 @@ Controller, Home Assistant, Uptime Kuma, Grafana, ntfy, Vaultwarden and LibreSpe
     fw> show app-catalog
     fw> show app-catalog unifi
     fw# app install unifi firewall-address from inside accept-terms
+    fw# app install grafana publish charts.example.com certificate home publish-to inside set PASSWORD=...
     fw# commit
     fw> show containers
     ```
@@ -50,6 +128,12 @@ Controller, Home Assistant, Uptime Kuma, Grafana, ntfy, Vaultwarden and LibreSpe
 - Installing adds ordinary containers, objects and policies to the draft, so you can see
   and change all of it before the commit. The network for apps is a bridge and
   zone called `apps`, which may use the internet. `from` names zones that may open the app.
+- The network for apps and the address of each app are noted in the [address plan](address-plan.md). If the plan has a
+  subnet with nothing but subnets in it, the network for apps is a free part of it. Otherwise it is a free
+  `192.168.x.0/24`. On a central server they are not noted, because its plan is for all firewalls.
+- UniFi and its MongoDB are one pod. Both images get updates: UniFi comes from
+  [LinuxServer.io](https://docs.linuxserver.io/images/docker-unifi-network-application/). Apps installed before
+  pods existed keep their two containers, and `app update` and `app remove` work for them as before.
 - The firewall names the exact image, and downloads it from Docker Hub at the commit. It is
   not part of NG Firewall and has its own license. UniFi, Omada and the MongoDB they use
   are not open source, so `accept-terms` says that you agree to their terms.
@@ -81,5 +165,19 @@ Controller, Home Assistant, Uptime Kuma, Grafana, ntfy, Vaultwarden and LibreSpe
   each the address of the controller, or hand it out with DHCP. In UniFi, also set the
   inform host to the address that devices use, because the app only knows its own.
 - Only IPv4 is forwarded.
+
+### Publish an app under a name
+
+**Publish under a name** offers the web page of the app through the [reverse proxy](published-services.md)
+of the firewall, with a certificate if you choose one. This is separate from where devices find the app:
+only the web page is published, and its other ports are not.
+
+- It adds a server pool and a policy for each zone, which you can change like any other: more servers to
+  balance the load, a sign-in, or the web application firewall.
+- **For zones inside**, the proxy answers at one more address in the network for apps, and the DNS of the firewall leads the
+  name there. The other addresses of the firewall keep showing its own web interface.
+- **For the internet**, the proxy answers at the internet address of the firewall. Let the name lead there at
+  your DNS provider.
+- `app remove` takes all of this away again.
 
 `internal/catalog/apps.yaml` describes the apps, and says what to check before adding one.

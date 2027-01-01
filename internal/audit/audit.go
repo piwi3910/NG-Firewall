@@ -13,6 +13,7 @@ import (
 	"time"
 
 	"github.com/piwi3910/NG-Firewall/internal/api"
+	"github.com/piwi3910/NG-Firewall/internal/search"
 )
 
 const (
@@ -80,9 +81,58 @@ func (l *Log) Add(e api.AuditEntry) {
 	}
 }
 
-// Read returns up to limit entries, newest first, older than before and of
-// one user. The zero time and an empty user mean any.
-func (l *Log) Read(limit int, before time.Time, user string) []api.AuditEntry {
+// Query picks entries. Zero values match everything.
+type Query struct {
+	Limit         int
+	Before, Since time.Time
+	User          string
+	Search        string // in the language of the package search
+}
+
+var fields = map[string]func(e api.AuditEntry) string{
+	"user": func(e api.AuditEntry) string { return e.User },
+	"from": func(e api.AuditEntry) string {
+		if e.Address == nil {
+			return "console"
+		}
+		return *e.Address
+	},
+	"action": func(e api.AuditEntry) string { return e.Action },
+	"detail": func(e api.AuditEntry) string { return str(e.Detail) },
+	"token":  func(e api.AuditEntry) string { return str(e.Token) },
+	"result": func(e api.AuditEntry) string {
+		if e.Ok {
+			return "done"
+		}
+		return "refused"
+	},
+}
+
+func str(s *string) string {
+	if s == nil {
+		return ""
+	}
+	return *s
+}
+
+func matches(e api.AuditEntry) func(search.Term) bool {
+	return func(t search.Term) bool {
+		if t.Field != "" {
+			return t.Is(fields[t.Field](e))
+		}
+		for _, f := range fields {
+			if t.In(f(e)) {
+				return true
+			}
+		}
+		return false
+	}
+}
+
+// Read returns entries, the newest first.
+func (l *Log) Read(q Query) []api.AuditEntry {
+	words := search.Parse(q.Search, func(f string) bool { return fields[f] != nil })
+	limit := q.Limit
 	l.mu.Lock()
 	defer l.mu.Unlock()
 	out := []api.AuditEntry{}
@@ -96,7 +146,7 @@ func (l *Log) Read(limit int, before time.Time, user string) []api.AuditEntry {
 		sc.Buffer(nil, 1<<20)
 		for sc.Scan() {
 			var e api.AuditEntry
-			if json.Unmarshal(sc.Bytes(), &e) != nil || (user != "" && e.User != user) || (!before.IsZero() && !e.Time.Before(before)) {
+			if json.Unmarshal(sc.Bytes(), &e) != nil || (q.User != "" && e.User != q.User) || (!q.Before.IsZero() && !e.Time.Before(q.Before)) || e.Time.Before(q.Since) || !words.Match(matches(e)) {
 				continue
 			}
 			if part = append(part, e); len(part) > 2*limit {

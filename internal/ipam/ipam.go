@@ -211,7 +211,7 @@ func (p *Plan) known(n int) []use {
 		add(use{api.AddressUse{Address: g.String(), Kind: api.AddressUseKindGateway, Name: s.Name}, g})
 	}
 	for _, a := range model.List(p.c.Allocations) {
-		if r, err := ipset.Parse(a.Address); err == nil && a.Subnet == s.Name {
+		if r, err := ipset.Parse(a.Address); err == nil && (a.Subnet == s.Name || strings.HasPrefix(s.Name, unnamed) && inside(net, r)) {
 			add(use{api.AddressUse{Address: r.String(), Kind: api.AddressUseKindAllocation, Name: a.Name, Mac: a.Mac}, r})
 		}
 	}
@@ -281,10 +281,16 @@ func (p *Plan) Status() api.AddressPlan {
 				x.NextFree = model.Ptr(free[0].From.String())
 			}
 		}
-		for _, u := range known[:min(len(known), maxUses)] {
-			x.Uses = append(x.Uses, u.AddressUse)
-		}
+		x.Uses = shown(known)
 		out.Subnets = append(out.Subnets, x)
+	}
+	return out
+}
+
+func shown(known []use) []api.AddressUse {
+	out := []api.AddressUse{}
+	for _, u := range known[:min(len(known), maxUses)] {
+		out = append(out, u.AddressUse)
 	}
 	return out
 }
@@ -321,6 +327,12 @@ func (p *Plan) find(subnet string) (int, error) {
 		return n, ErrUnknown(subnet)
 	}
 	return n, p.allowed(n)
+}
+
+// Allowed says why this firewall cannot give away addresses of a subnet, or nothing.
+func (p *Plan) Allowed(subnet string) error {
+	_, err := p.find(subnet)
+	return err
 }
 
 // Users names the firewalls that use a subnet.

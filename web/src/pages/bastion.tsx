@@ -23,7 +23,7 @@ const settings: Field[] = [
 const serverFields: Field[] = [
   nameField,
   { ...descriptionField, help: "Users see this when they choose a server" },
-  { key: "address", label: "Address", options: fixedObjects, help: "Host name or IP address" },
+  { key: "address", label: "Address", net: {}, options: fixedObjects, help: "Host name or IP address" },
   { key: "port", label: "Port", type: "number", placeholder: "22" },
   { key: "users", label: "Who may use it", type: "list", only: true, options: people, help: "Users and groups. Empty means nobody" },
   { key: "login", label: "Account on the server", placeholder: "the name of the user" },
@@ -67,7 +67,7 @@ function Live() {
         </dl>
       </Panel>
       <Panel title="Connected now">
-        <Table head={["User", "From", "Server", "What", "Since", ""]} empty="Nobody is connected.">
+        <Table sorts head={["User", "From", "Server", "What", "Since", ""]} empty="Nobody is connected.">
           {s.data.sessions.map((x) => (
             <tr key={x.id}>
               <Cell>{x.user}</Cell>
@@ -77,7 +77,7 @@ function Live() {
                 {kinds[x.kind]} {x.recorded && <Tag>recorded</Tag>}
                 {x.command && <p className="mt-1 max-w-sm truncate font-mono text-xs text-soft">{x.command}</p>}
               </Cell>
-              <Cell className="whitespace-nowrap">{when(x.started)}</Cell>
+              <Cell sort={x.started} className="whitespace-nowrap">{when(x.started)}</Cell>
               <Cell className="w-0 py-1">
                 <Button look="danger" disabled={end.isPending} onClick={() => end.mutate(x.id)}>
                   End
@@ -115,15 +115,15 @@ function Recordings() {
   return (
     <Panel title="Recordings">
       <p className="px-5 py-4 text-sm text-soft">Play a downloaded file with asciinema. Opening one is noted in the audit record.</p>
-      <Table head={["User", "Server", "Command", "Started", "Length", "Size", ""]} empty="">
+      <Table sorts head={["User", "Server", "Command", "Started", "Length", "Size", ""]} empty="">
         {list.data.map((r) => (
           <tr key={r.id}>
             <Cell>{r.user}</Cell>
             <Cell>{r.server}</Cell>
             <Cell className="max-w-xs truncate font-mono">{r.command ?? "—"}</Cell>
-            <Cell className="whitespace-nowrap">{when(r.started)}</Cell>
-            <Cell className="whitespace-nowrap">{r.seconds < 60 ? `${r.seconds} s` : duration(r.seconds)}</Cell>
-            <Cell className="whitespace-nowrap">{bytes(r.size)}</Cell>
+            <Cell sort={r.started} className="whitespace-nowrap">{when(r.started)}</Cell>
+            <Cell sort={r.seconds} className="whitespace-nowrap">{r.seconds < 60 ? `${r.seconds} s` : duration(r.seconds)}</Cell>
+            <Cell sort={r.size} className="whitespace-nowrap">{bytes(r.size)}</Cell>
             <Cell className="w-0 py-1">
               <a className="az-iconbtn" aria-label={`Download the recording of ${r.user} on ${r.server}`} title="Download" href={`${base}/status/bastion/recordings/${r.id}`} download={`${r.server}-${r.id}.cast`}>
                 <Download size={16} />

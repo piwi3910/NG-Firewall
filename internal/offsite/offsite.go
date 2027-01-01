@@ -67,6 +67,15 @@ type state struct {
 	ID      string             `json:"id"`  // tells copies of two firewalls with one name apart
 	Key     string             `json:"key"` // for SFTP, in PEM
 	Records map[string]*record `json:"records"`
+
+	// Microsoft gives a new token with each use. Here is the newest one of each token
+	// in the configuration or a draft, by the hash of that one.
+	Tokens map[string]newest `json:"tokens,omitempty"`
+}
+
+type newest struct {
+	Token string    `json:"token"`
+	Used  time.Time `json:"used"`
 }
 
 // Engine is what we need of the configuration engine.
@@ -87,8 +96,9 @@ type Manager struct {
 
 	work sync.Mutex // one copy at a time
 
-	mu    sync.Mutex
-	state state
+	mu      sync.Mutex
+	state   state
+	signIns map[string]*signIn // by their ID
 }
 
 // New continues with what is in path.
@@ -137,7 +147,14 @@ func (m *Manager) identity() (ssh.Signer, error) {
 	return ssh.ParsePrivateKey([]byte(m.state.Key))
 }
 
+// hash tells whether the settings of a place are others. Its name does not matter.
 func hash(p api.BackupPlace) string {
+	p.Name = ""
+	return hashNamed(p)
+}
+
+// hashNamed is what versions before uuids remembered.
+func hashNamed(p api.BackupPlace) string {
 	p.Keep, p.Uuid = nil, nil
 	b, err := json.Marshal(p)
 	if err != nil {
@@ -173,6 +190,11 @@ func (m *Manager) look(ctx context.Context, now time.Time) {
 		if !slices.ContainsFunc(model.List(c.Backups), func(p api.BackupPlace) bool { return p.Name == n }) {
 			delete(m.state.Records, n)
 			forgot = true
+		}
+	}
+	for _, p := range active(model.Effective(c)) {
+		if r := m.state.Records[p.Name]; r != nil && r.Settings == hashNamed(p) {
+			r.Settings, forgot = hash(p), true
 		}
 	}
 	if forgot {
@@ -278,7 +300,7 @@ func (m *Manager) store(ctx context.Context, p api.BackupPlace, r *record) error
 	if err != nil {
 		return err
 	}
-	to, err := open(ctx, p, r, signer)
+	to, err := m.open(ctx, p, r, signer)
 	if err != nil {
 		return err
 	}

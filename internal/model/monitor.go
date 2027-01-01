@@ -72,8 +72,10 @@ func (v *checker) monitoring() {
 	for _, s := range List(v.c.Schedules) {
 		p := func(f string) []string { return at("schedules", s.Name, f) }
 		days(v, p("days"), List(s.Days))
-		if (Str(s.Time) == "") == (s.EveryMinutes == nil) {
+		if Str(s.Time) != "" && s.EveryMinutes != nil {
 			v.add(p("time"), "Set either a time or a number of minutes")
+		} else if Str(s.Time) == "" && s.EveryMinutes == nil && len(List(s.During)) == 0 {
+			v.add(p("time"), "Set a time, a number of minutes or a time range")
 		} else if t := Str(s.Time); t != "" {
 			v.clock(p("time"), t)
 		}

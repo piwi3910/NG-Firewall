@@ -1,10 +1,11 @@
 import { useQuery } from "@tanstack/react-query";
 import { LogOut, Map as MapIcon, Pencil, Plus, Trash2 } from "lucide-react";
 import { useContext, useState } from "react";
-import { Link } from "react-router";
+import { Link, useSearchParams } from "react-router";
 import { type Config, client, drop, samePath, take, useAction, useDraft, useEdit } from "../api";
 import { CollectionPage, type Column, Words } from "../collection";
 import { Editor, ended, expiresField, type Field, Input, type Item, same } from "../form";
+import { FilterBar, type FilterField, type Filters } from "../filters";
 import { making, Making } from "../making";
 import { Button, Cell, IconButton, Notice, PageHead, Panel, Table, Tag, when } from "../ui";
 import { fixedObjects, users } from "../objects";
@@ -146,7 +147,7 @@ export const deviceFields: Field[] = [
   descriptionField,
   { key: "user", label: "Belongs to", type: "choice", none: "Nobody", options: users },
   { key: "macs", label: "Hardware addresses", type: "list", placeholder: "00:11:22:33:44:55", help: "Phones can use another address on each network. Take the one shown for this network" },
-  { key: "addresses", label: "IP addresses", type: "list", options: fixedObjects, help: "Only for a device behind another router" },
+  { key: "addresses", label: "IP addresses", net: {}, type: "list", options: fixedObjects, help: "Only for a device behind another router" },
   ...kindFields,
   ...joinFields,
 ];
@@ -379,22 +380,55 @@ function Visitors() {
   );
 }
 
+const auditFields: FilterField[] = [
+  { field: "user", label: "User" },
+  { field: "from", label: "From", hint: "Address, network or console" },
+  { field: "action", label: "What", hint: "Such as Make the draft*" },
+  { field: "result", label: "Result" },
+  { field: "token", label: "API token" },
+];
+const spans = [{ value: "", label: "Any time" }, { value: "1", label: "Last 24 hours" }, { value: "7", label: "Last 7 days" }, { value: "31", label: "Last 31 days" }, { value: "365", label: "Last year" }];
+
 export function Audit() {
-  const [user, setUser] = useState("");
+  const [params, setParams] = useSearchParams();
   const [limit, setLimit] = useState(200);
-  const log = useQuery({ queryKey: ["audit", user, limit], queryFn: () => take(client.GET("/audit", { params: { query: { limit, user: user || undefined } } })), refetchInterval: 15000, placeholderData: (old) => old });
-  const draft = useDraft();
+  const search = params.get("search") ?? "";
+  const days = params.get("days") ?? "";
+  const set = (change: Record<string, string>) => setParams(Object.fromEntries(Object.entries({ search, days, ...change }).filter(([, v]) => v)), { replace: true });
+  const ask = (text: string, most: number) => take(client.GET("/audit", { params: { query: { limit: most, search: text || undefined, since: days ? new Date(Date.now() - Number(days) * 86_400_000).toISOString() : undefined } } }));
+  const log = useQuery({ queryKey: ["audit", search, days, limit], queryFn: () => ask(search, limit), refetchInterval: 15000, placeholderData: (old) => old });
+  const filters: Filters = {
+    fields: auditFields,
+    search,
+    onChange: (v) => set({ search: v }),
+    about: ["audit", days],
+    load: async (field, rest) => {
+      const n = new Map<string, number>();
+      for (const e of await ask(rest, 1000)) {
+        const v = { user: e.user, from: e.address ?? "console", action: e.action, result: e.ok ? "done" : "refused", token: e.token }[field];
+        if (v) n.set(v, (n.get(v) ?? 0) + 1);
+      }
+      return [...n].map(([value, count]) => ({ value, count })).sort((a, b) => b.count - a.count);
+    },
+  };
   return (
     <>
-      <PageHead title="Audit record" about="Who signed in and who changed what. Newest first.">
-        <Input field={{ key: "user", label: "User", type: "choice", none: "Everyone", options: (c) => [...c.users.map((u) => u.name), "root", "unknown"].map((value) => ({ value })) }} item={{ user }} config={draft.data?.config ?? ({ users: [] } as unknown as Config)} onChange={(v) => setUser(String(v ?? ""))} />
-      </PageHead>
+      <PageHead title="Audit record" about="Who signed in and who changed what. Newest first." />
+      <FilterBar f={filters} first={5} placeholder="Any words, or (user:ann or from:192.168.1.0/24) result:refused">
+        <select aria-label="Time" className="field w-auto! max-md:w-full!" value={days} onChange={(e) => set({ days: e.target.value })}>
+          {spans.map((x) => (
+            <option key={x.value} value={x.value}>
+              {x.label}
+            </option>
+          ))}
+        </select>
+      </FilterBar>
       {log.error && <Notice tone="bad">{log.error.message}</Notice>}
       <Panel>
-        <Table head={["Time", "User", "From", "What"]} empty="Nothing recorded yet.">
+        <Table filtered sorts head={["Time", "User", "From", "What"]} empty={search || days ? "Nothing matches." : "Nothing recorded yet."}>
           {(log.data ?? []).map((e, i) => (
             <tr key={`${e.time}-${i}`}>
-              <Cell className="whitespace-nowrap">{when(e.time)}</Cell>
+              <Cell sort={e.time} className="whitespace-nowrap">{when(e.time)}</Cell>
               <Cell>
                 {e.user} {e.token && <Tag>token {e.token}</Tag>}
               </Cell>

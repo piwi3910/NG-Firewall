@@ -2,10 +2,10 @@ package cli
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"io"
 	"slices"
-	"strconv"
 	"strings"
 	"time"
 
@@ -110,6 +110,12 @@ func (c *CLI) showContainers(ctx context.Context) error {
 		for _, m := range s {
 			image, _, _ := strings.Cut(m.Image, "@")
 			fmt.Fprintf(w, "%s\t%s\t%s\t%s\t%s\n", m.Name, or(m.Address, "-"), image, used(m.MemoryBytes, m.CpuPercent), state(m.State, m.Message))
+			if m.Companions != nil {
+				for _, x := range *m.Companions {
+					image, _, _ := strings.Cut(x.Image, "@")
+					fmt.Fprintf(w, "  with %s\tsame\t%s\t\t\t%s\n", x.Name, image, state(x.State, x.Message))
+				}
+			}
 		}
 	})
 	for _, m := range s {
@@ -392,23 +398,22 @@ func (c *CLI) log(ctx context.Context, ws []string) error {
 	limit := 40
 	q := api.GetEventsParams{Limit: &limit}
 	follow := false
+	var words []string
 	for _, w := range ws {
 		k, err := conf.Pick(w, []string{"follow", "connection", "ips", "policy", "malware", "threat", "web", "system"})
 		switch {
 		case err != nil:
-			if strings.Contains(w, " ") {
-				w = strconv.Quote(w)
-			}
-			if q.Search != nil {
-				w = *q.Search + " " + w
-			}
-			q.Search = &w
+			words = append(words, w)
 		case k == "follow":
 			follow = true
 		default:
 			kind := api.EventKind(k)
 			q.Kind = &kind
 		}
+	}
+	q.Search, q.Sort = searchText(words)
+	if follow && q.Sort != nil {
+		return errors.New("new entries come in the order of time: leave out follow or sort")
 	}
 	if !follow {
 		_, err := c.events(ctx, &q)
@@ -422,6 +427,9 @@ func (c *CLI) log(ctx context.Context, ws []string) error {
 	var last int64
 	for {
 		newest, err := c.events(ctx, &q)
+		if ctx.Err() != nil {
+			return nil
+		}
 		if err != nil {
 			// Such as while the service restarts. Keep trying.
 			fmt.Fprintln(c.Out, err)

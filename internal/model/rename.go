@@ -50,34 +50,49 @@ func entryOf(n *schema.Node, l []any, name string) map[string]any {
 	return nil
 }
 
-// references calls f for every value in t that names the entry of collection.
+// use is a part of a configuration with names of its own, where an entry can be named.
+type use struct {
+	root    *schema.Node
+	t       map[string]any
+	path    []string
+	objects map[string]api.Address
+}
+
+// usesOf returns where entries of collection, which is in t, can be named. Shared
+// configurations use the address plan of the server that has them. It remembers the
+// objects, so it still knows what a name means after the entry is gone.
+func usesOf(root *schema.Node, t map[string]any, collection string) []use {
+	out := []use{{root: root, t: t, objects: objectsOf(configOf(t))}}
+	if root != schema.Root || collection != "subnets" && collection != "allocations" {
+		return out
+	}
+	plan := configOf(t)
+	for _, s := range objectsIn(partOf(t, "central", "shared")) {
+		if c, _ := s["config"].(map[string]any); c != nil {
+			own := configOf(c)
+			own.Subnets, own.Allocations = plan.Subnets, plan.Allocations
+			out = append(out, use{schema.Root.At(sharedList + ".config"), c, []string{"central", "shared", text(s, "name"), "config"}, objectsOf(own)})
+		}
+	}
+	return out
+}
+
+// references calls f for every value in u that names the entry of collection.
 // f returns what to put there. Others are the collections besides it where the
 // value can come from.
-func references(root *schema.Node, t map[string]any, collection, name string, f func(path, others []string) string) {
-	// A host name can be the same as the name of an object that does not fit.
-	var c Config
-	if b, err := json.Marshal(t); err == nil {
-		_ = json.Unmarshal(b, &c)
-	}
-	objects := objectsOf(c)
-	means := func(n *schema.Node) bool {
-		if !slices.Contains(n.Refs, collection) {
-			return false
+func (u use) references(collection, name string, f func(path, others []string) string) {
+	eachReference(u.root, u.t, func(path []string, n *schema.Node, v string) string {
+		if v != name && (n.Name != logWord || !strings.EqualFold(v, name)) || n.Name == findings.Name || !slices.Contains(n.Refs, collection) {
+			return v // an accepted finding is about the entry and does not need it
 		}
-		if n.Object != "host" {
-			return true
+		if n.Object == "host" {
+			// A host name can be the same as the name of an object that does not fit.
+			if _, err := stands(u.objects, n, name); err != nil {
+				return v
+			}
 		}
-		_, err := stands(objects, n, name)
-		return err == nil
-	}
-	others := func(n *schema.Node) []string {
-		return slices.DeleteFunc(slices.Clone(n.Refs), func(s string) bool { return s == collection })
-	}
-	eachReference(root, t, func(path []string, n *schema.Node, v string) string {
-		if v != name || !means(n) {
-			return v
-		}
-		return f(path, others(n))
+		others := slices.DeleteFunc(slices.Clone(n.Refs), func(s string) bool { return s == collection })
+		return f(join(u.path, path...), others)
 	})
 }
 
@@ -92,10 +107,12 @@ func References(c Config, shared, collection, name string) ([]api.Reference, err
 		return nil, fmt.Errorf("%q is not a list of named entries", collection)
 	}
 	out := []api.Reference{}
-	references(root, t, collection, name, func(path, _ []string) string {
-		out = append(out, api.Reference{Path: path})
-		return name
-	})
+	for _, u := range usesOf(root, t, collection) {
+		u.references(collection, name, func(path, _ []string) string {
+			out = append(out, api.Reference{Path: path})
+			return name
+		})
+	}
 	return out, nil
 }
 
@@ -112,7 +129,7 @@ func RenameEntry(c Config, shared, collection, from, to string) (Config, error) 
 		if entryOf(n, l, to) != nil {
 			return fmt.Errorf("There is a %s named %q already", n.Name, to)
 		}
-		if err := point(root, t, collection, from, to); err != nil {
+		if err := point(usesOf(root, t, collection), collection, from, to); err != nil {
 			return err
 		}
 		entryOf(n, l, from)[n.Key] = to
@@ -127,6 +144,7 @@ func ReplaceEntry(c Config, shared, collection, name, with string) (Config, erro
 		if with == name || entryOf(n, l, with) == nil {
 			return fmt.Errorf("Choose another %s to use instead", n.Name)
 		}
+		uses := usesOf(root, t, collection)
 		// Gone first, so that it does not count as a place that uses the other.
 		parts := strings.Split(collection, ".")
 		at := t
@@ -137,7 +155,7 @@ func ReplaceEntry(c Config, shared, collection, name, with string) (Config, erro
 			m, _ := x.(map[string]any)
 			return m[n.Key] == name
 		})
-		return point(root, t, collection, name, with)
+		return point(uses, collection, name, with)
 	})
 }
 
@@ -167,20 +185,22 @@ func inList(c Config, shared, collection, name string, change func(root *schema.
 }
 
 // point lets everything that names the entry from of collection name to.
-func point(root *schema.Node, t map[string]any, collection, from, to string) error {
+func point(uses []use, collection, from, to string) error {
 	self := append(strings.Split(collection, "."), to)
 	var unclear error
-	references(root, t, collection, from, func(path, others []string) string {
-		for _, o := range others {
-			if x, l := listOf(root, t, o); x != nil && entryOf(x, l, from) != nil {
-				unclear = fmt.Errorf("There is also a %s named %q, so it is not clear which of the two %s means. Change it there first", x.Name, from, strings.Join(path, " "))
+	for _, u := range uses {
+		u.references(collection, from, func(path, others []string) string {
+			for _, o := range others {
+				if x, l := listOf(u.root, u.t, o); x != nil && entryOf(x, l, from) != nil {
+					unclear = fmt.Errorf("There is also a %s named %q, so it is not clear which of the two %s means. Change it there first", x.Name, from, strings.Join(path, " "))
+				}
 			}
-		}
-		// A group can't be a member of itself.
-		if len(path) > len(self) && slices.Equal(path[:len(self)], self) {
-			return ""
-		}
-		return to
-	})
+			// A group can't be a member of itself.
+			if len(path) > len(self) && slices.Equal(path[:len(self)], self) {
+				return ""
+			}
+			return to
+		})
+	}
 	return unclear
 }

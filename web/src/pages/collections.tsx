@@ -12,6 +12,7 @@ import { LiveRoutes } from "./live";
 import { type Part, Section } from "./system";
 import { useNetworks, useWifi, wifiWords, wifiFields, WifiPanels, WifiState } from "./wifi";
 import { devices, fixedObjects, ipv6Mode, ipv6Modes, learnsIpv6, monitors, people } from "../objects";
+import { ofInterface, useNetworks as useNetworksHere } from "../networks";
 import { live as onFirewall } from "../scope";
 
 /** Controllers of which the firewall only reads. */
@@ -24,7 +25,7 @@ export const names = (key: "interfaces" | "zones" | "addresses" | "subnets") =>
 export const objects = (c: Config): { name: string }[] => [...c.addresses, ...(c.subnets ?? []), ...(c.allocations ?? [])];
 
 /** Names of the plan that an interface can take its address from. */
-export const planned = making((c) => [...(c.subnets ?? []), ...(c.allocations ?? []).filter((a) => (a.use ?? "device") === "device")].map((x) => ({ value: x.name })), "subnets");
+export const planned = making((c) => [...(c.subnets ?? []), ...(c.allocations ?? []).filter((a) => (a.use ?? "device") === "device")].map((x) => ({ value: x.name, label: `${"prefix" in x ? x.prefix : x.address}  ${x.name}`, group: "Address plan" })), "subnets");
 
 /** Whether an address, or what a name of the address plan stands for, is IPv6. */
 export const isIpv6 = (v: string, c: Config) => {
@@ -201,7 +202,7 @@ export function Interfaces() {
         { key: "providerRule.psidOffset", label: "Offset of the port numbers", type: "number", placeholder: "6", show: is("map-e", "map-t") },
         { key: "providerRule.draftAddress", label: "Address as in the draft of the standard", type: "check", show: is("map-e", "map-t"), help: "Some providers in Japan need this" },
         { key: "tunnel.remote", label: "Address of the far end", options: fixedObjects, placeholder: "203.0.113.9", show: (i) => is(...tunnels)(i) && !evpn(i), help: "Tunnels do not encrypt. Use a VPN across the internet" },
-        { key: "tunnel.local", label: "Address of this firewall", options: fixedObjects, show: is("gre", "ipip", "sit", "6rd", "dslite", "vxlan", "l2tp"), help: "Empty uses the one that leads to the far end. Needed for L2TP and EVPN, and for GRE and IPIP over IPv6" },
+        { key: "tunnel.local", label: "Address of this firewall", net: { take: "own" }, options: fixedObjects, show: is("gre", "ipip", "sit", "6rd", "dslite", "vxlan", "l2tp"), help: "Empty uses the one that leads to the far end. Needed for L2TP and EVPN, and for GRE and IPIP over IPv6" },
         { key: "tunnel.farEnds", label: "Far ends that may send", type: "list", only: true, options: names("addresses"), show: evpn, help: "Empty means the BGP neighbors with EVPN. Tunnels do not encrypt. Use a VPN across the internet" },
         { key: "tunnel.routeTarget", label: "Route target", placeholder: "Automatic", show: evpn, help: "Only when other routers use a fixed one, such as 65001:100" },
         { key: "tunnel.id", label: "Tunnel number", type: "number", show: is("gre", "vxlan", "geneve", "l2tp"), help: "The same on both ends. Called key for GRE and VNI for VXLAN and Geneve. GRE works without" },
@@ -226,7 +227,7 @@ export function Interfaces() {
           show: (i) => i.type === "pppoe" || !dialsUp(i),
           help: "Members of a bridge or of joined ports need None",
         },
-        { key: "addresses", label: "Fixed IPv4 addresses", at: "IPv4", type: "list", part: (v, c) => !isIpv6(v, c), placeholder: "192.168.1.1/24", options: plannedOf(false), show: (i) => !dialsUp(i) && (i.mode === "static" || (i.mode === "dhcp" && ((i.addresses as string[] | undefined) ?? []).some((a) => /^[0-9.]+\/32$/.test(a)))), help: "Or the name of a subnet or address of the address plan. Next to one from a DHCP server they end with /32" },
+        { key: "addresses", label: "Fixed IPv4 addresses", net: { take: "new", only: "ipv4" }, at: "IPv4", type: "list", part: (v, c) => !isIpv6(v, c), placeholder: "192.168.1.1/24", options: plannedOf(false), show: (i) => !dialsUp(i) && (i.mode === "static" || (i.mode === "dhcp" && ((i.addresses as string[] | undefined) ?? []).some((a) => /^[0-9.]+\/32$/.test(a)))), help: "Or the name of a subnet or address of the address plan. Next to one from a DHCP server they end with /32" },
         {
           key: "ipv6Mode",
           label: "IPv6 address",
@@ -450,7 +451,7 @@ export function Addresses() {
             { value: "dynamic", label: "Dynamic: filled through the API" },
           ],
         },
-        { key: "values", label: "Addresses", type: "list", placeholder: "10.0.0.5, 10.0.0.0/22 or 10.0.0.5-10.0.0.9", show: is("static") },
+        { key: "values", label: "Addresses", net: { take: "network" }, type: "list", placeholder: "10.0.0.5, 10.0.0.0/22 or 10.0.0.5-10.0.0.9", show: is("static") },
         { key: "values", label: "Host names", type: "list", placeholder: "example.com", show: is("dns") },
         { key: "members", label: "Members", type: "list", only: true, options: names("addresses"), show: is("group") },
         { key: "interfaces", label: "Interfaces", type: "list", only: true, options: names("interfaces"), show: is("interface") },
@@ -528,7 +529,7 @@ export const NetworkTranslation = () => (
         descriptionField,
         { key: "from", label: "From zone", type: "choice", options: names("zones"), none: "Any zone" },
         { key: "to", label: "To zone", type: "choice", options: names("zones") },
-        { key: "inside", label: "Network inside", options: fixedObjects, placeholder: "fd00:1::/56" },
+        { key: "inside", label: "Network inside", net: { take: "network" }, options: fixedObjects, placeholder: "fd00:1::/56" },
         { key: "outside", label: "What others see", options: fixedObjects, placeholder: "2001:db8:1::/56", help: "Of the same size" },
         disabledField,
       ]}
@@ -557,12 +558,12 @@ export const Routes = () => (
     ]}
     fields={[
       { key: "destination", label: "Destination", placeholder: "10.20.0.0/16", options: names("addresses"), help: "A network or an address object. 0.0.0.0/0 is the way to the IPv4 internet, and ::/0 to the IPv6 internet" },
-      { key: "gateway", label: "Gateway", options: fixedObjects, placeholder: "192.168.1.2", show: (i) => !i.interface },
+      { key: "gateway", label: "Gateway", net: {}, options: fixedObjects, placeholder: "192.168.1.2", show: (i) => !i.interface },
       { key: "interface", label: "Or into a tunnel", type: "choice", none: "No tunnel", options: routeTunnels },
       { key: "metric", label: "Metric", type: "number", help: "The lower number wins when routes compete" },
       { key: "tag", label: "Tag", type: "choice", none: "None", options: tagOptions, help: "Routing protocols and address objects can ask for it" },
       { key: "monitor", label: "Monitor of the gateway", type: "choice", none: "None", options: monitors, help: "Traffic uses the backup gateway while this monitor is down" },
-      { key: "backupGateway", label: "Backup gateway", options: fixedObjects, show: (i) => Boolean(i.monitor || i.backupGateway) },
+      { key: "backupGateway", label: "Backup gateway", net: {}, options: fixedObjects, show: (i) => Boolean(i.monitor || i.backupGateway) },
     ]}
   >
     <LiveRoutes />
@@ -571,6 +572,8 @@ export const Routes = () => (
 
 export function Dhcp() {
   const leases = useQuery({ queryKey: ["leases"], queryFn: () => take(client.GET("/status/leases")), refetchInterval: 10000, enabled: onFirewall });
+  const { networks } = useNetworksHere();
+  const seenOn = (server: Item) => networks.filter((n) => n.interface && !n.learned && n.interface === server.interface).flatMap((n) => n.uses.filter((u) => u.mac && !u.address.includes(":") && (u.kind === "lease" || u.kind === "seen")));
   return (
     <CollectionPage
       name="dhcp"
@@ -587,9 +590,29 @@ export function Dhcp() {
         { head: "Reservations", cell: (i) => ((i.reservations as unknown[]) ?? []).length || "" },
       ]}
       fields={[
-        { key: "interface", label: "Interface", type: "choice", options: names("interfaces") },
-        { key: "start", label: "First address", placeholder: "192.168.1.100", help: "Leave both empty to use the DHCP range of the address plan" },
-        { key: "end", label: "Last address", placeholder: "192.168.1.249" },
+        {
+          key: "interface",
+          label: "Interface",
+          type: "choice",
+          options: making((c) => c.interfaces.map((i) => ({ value: i.name, label: [i.name, ...networks.filter((n) => n.interface === i.name && !n.range.six && !n.learned).map((n) => n.prefix)].join("  ") })), "interfaces"),
+          // A range that is free, or the one of the plan, which needs no typing at all.
+          then: (v) => {
+            const range = networks.find((n) => n.interface === v && n.dhcp)?.dhcp;
+            return range ? (range.planned ? { start: "", end: "" } : { start: range.start, end: range.end }) : {};
+          },
+        },
+        {
+          key: "start",
+          label: "First address",
+          placeholder: "192.168.1.100",
+          net: { from: ofInterface, end: "start", only: "ipv4" },
+          below: (i) => {
+            const range = networks.find((n) => n.interface === i.interface && n.dhcp?.planned)?.dhcp;
+            if (!i.start && !i.end) return <p className="mt-1.5 text-xs text-soft">{range ? `Both empty: ${range.start} to ${range.end}, which is ${range.planned} in the address plan` : "Both empty: only IPv6, as the address plan has no DHCP range for this network"}</p>;
+            return null;
+          },
+        },
+        { key: "end", label: "Last address", placeholder: "192.168.1.249", net: { from: ofInterface, end: "end", only: "ipv4" } },
         {
           key: "ipv6",
           label: "IPv6 addresses",
@@ -610,8 +633,17 @@ export function Dhcp() {
           help: "Devices that always get the same address",
           fields: [
             { key: "name", label: "Name" },
-            { key: "mac", label: "Hardware address" },
-            { key: "address", label: "Address", options: fixedObjects },
+            {
+              key: "mac",
+              label: "Hardware address",
+              options: (_c, _i, server) => seenOn(server).map((u) => ({ value: u.mac!, label: [u.name === u.mac ? "" : u.name, u.address, u.mac].filter(Boolean).join("  "), group: "Devices on your networks" })),
+              // The device keeps the address it has, until somebody types another one.
+              then: (v, i, server) => {
+                const u = seenOn(server).find((x) => x.mac === v);
+                return u ? { ...(!i.name && u.name !== u.mac && { name: u.name }), ...(!i.address && { address: u.address }) } : {};
+              },
+            },
+            { key: "address", label: "Address", options: fixedObjects, net: { from: ofInterface, free: true, only: "ipv4" } },
             { key: "hostPart", label: "End of IPv6 address" },
           ],
         },
@@ -655,7 +687,7 @@ export function Dhcp() {
         ]}
         fields={[
           { key: "interface", label: "Interface with the devices", type: "choice", options: names("interfaces") },
-          { key: "servers", label: "DHCP servers", type: "list", options: fixedObjects, placeholder: "192.168.1.10", help: "IPv4 or IPv6 addresses. An IPv6 address is a DHCPv6 server" },
+          { key: "servers", label: "DHCP servers", net: {}, type: "list", options: fixedObjects, placeholder: "192.168.1.10", help: "IPv4 or IPv6 addresses. An IPv6 address is a DHCPv6 server" },
         ]}
       />
     </CollectionPage>

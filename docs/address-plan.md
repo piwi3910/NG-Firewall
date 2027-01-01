@@ -8,6 +8,8 @@ Plan your networks and addresses once and use their names everywhere:
     2. **Get addresses** finds free ones in a subnet: for a device, a DHCP range or a new subnet. **Add address** takes one you type.
     3. Use the names elsewhere, such as in the address of an interface.
 
+    Networks that your interfaces have already are listed there too. **Add** puts one in the plan under the name of its zone, and changes nothing else.
+
     ![The address plan](images/gui/address-plan/address-plan.png)
 
     ![Get addresses or a network that nobody uses](images/gui/address-plan/address-plan!get-addresses.png)
@@ -28,6 +30,12 @@ Plan your networks and addresses once and use their names everywhere:
     fw# run show address-plan
     ```
 
+**Forms know your networks**, planned or not. Choose an interface, and only the digits that can change are left to
+type. The list below the input offers free addresses, planned ones and devices that the firewall has seen. It warns
+when somebody has the address already. Type or paste a whole address or a name to use another one.
+
+![The DHCP server of an interface](images/gui/address-plan/dhcp=eth1.png)
+
 - **Subnets** lie inside each other by their addresses. The firewall takes the
   first address of a subnet, unless `gateway` says another. An address belongs
   to the smallest subnet around it. Overlaps, addresses given twice and
@@ -40,8 +48,10 @@ Plan your networks and addresses once and use their names everywhere:
 - **Free addresses.** `free-address lan` finds the lowest free address, `count 50`
   a range and `length 24` a whole network. It also looks at the draft, DHCP leases and
   devices on the network. It changes nothing: the web interface puts the
-  result in the draft, on the command line you do that. Phone VPN and containers
-  choose networks and addresses that are not planned.
+  result in the draft, on the command line you do that. Phone VPN chooses a network that is
+  not planned.
+- **[Containers and apps](containers.md)** with the address `auto` take a free one of their subnet, and it is
+  noted here under their name. Apps from the catalogue do that by themselves.
 
 **With several firewalls**, the plan of the central server goes to all of them by
 itself and overrides theirs. Say who uses each part:

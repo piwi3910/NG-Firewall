@@ -4,7 +4,9 @@ import { createContext, type ReactNode, useContext, useEffect, useId, useRef, us
 import { createPortal } from "react-dom";
 import type { Config, Problem } from "./api";
 import { samePath } from "./api";
+import { AddressInput } from "./address";
 import { type Make, Makers, Making, nouns, type Option, type Options } from "./making";
+import { offers, useNetworks, type Wants } from "./networks";
 import { many, Picker, Suggest } from "./picker";
 import { scope } from "./scope";
 import { Button, Check, Dialog, IconButton, Notice } from "./ui";
@@ -13,6 +15,9 @@ export type Item = Record<string, unknown>;
 
 /** Whether inputs belong to an entry of a list. Such entries are shared as a whole. */
 const InEntry = createContext(false);
+
+/** The entry that holds the list of entries an input is in. */
+const Around = createContext<Item>({});
 
 /** A moment as the browser's input for dates wants it, in the time zone of the user. */
 const localTime = (iso: unknown) => {
@@ -32,7 +37,7 @@ export type Field = {
   key: string;
   label: string;
   help?: string;
-  type?: "text" | "password" | "number" | "check" | "choice" | "list" | "items" | "paragraphs" | "time" | "file";
+  type?: "text" | "password" | "number" | "check" | "choice" | "list" | "items" | "paragraphs" | "time" | "file" | "own";
   /** A choice whose values are numbers. */
   number?: boolean;
   placeholder?: string;
@@ -44,13 +49,15 @@ export type Field = {
   any?: string;
   /** The choice can be left empty, shown with this label. */
   none?: string;
+  /** It is an address or a network. The input then knows the networks here and the address plan. */
+  net?: Wants;
   show?: (item: Item) => boolean;
   /** In an Editor: the column it stands in. Columns are next to each other. */
   at?: string;
   /** In an Editor: what the input starts with when the property has no value yet. */
   start?: (item: Item) => unknown;
-  /** In an Editor: what else changes with a new value. */
-  then?: (value: unknown) => Item;
+  /** In an Editor, or in an entry of type items: what else changes with a new value. */
+  then?: (value: unknown, item: Item, around: Item) => Item;
   /** In an Editor: this list shows only these values of the property. Another field with the same key has the rest. */
   part?: (value: string, config: Config) => boolean;
   /** In an Editor: what stands below the input. set changes its value. */
@@ -59,6 +66,8 @@ export type Field = {
   more?: boolean;
   /** In an Editor: where the setting is in the entry, if key does not say so. */
   path?: string[];
+  /** An input of its own, for type own. It gets the whole width. */
+  edit?: (value: unknown, onChange: (v: unknown) => void, config: Config) => ReactNode;
   /** Inputs of each entry, for type items. */
   fields?: Field[];
   /** A new entry, for type items. */
@@ -164,15 +173,23 @@ function List({ field, value, onChange, options, id, invalid, disabled, makes, o
 }
 
 function Items({ field, value, onChange, config }: { field: Field; value: Item[]; onChange: (v: Item[]) => void; config: Config }) {
+  const around = useContext(Around);
   const many = (field.fields?.length ?? 0) > 3; // needs two lines for each entry
+  const nested = field.fields?.some((f) => f.type === "items"); // a small form for each entry
+  const grid = nested
+    ? "grid min-w-0 flex-1 items-start gap-x-5 gap-y-3.5 md:grid-cols-2 lg:grid-cols-3"
+    : many
+      ? "grid min-w-0 flex-1 grid-cols-[repeat(auto-fit,minmax(7.5rem,1fr))] gap-x-2"
+      : "flex min-w-0 flex-1 flex-wrap items-end gap-2";
   return (
     <div className={many ? "space-y-5" : "space-y-2"}>
       {value.map((entry, i) => (
-        <div key={i} className={`flex gap-2 ${many ? "items-start" : "items-end"}`}>
-          <div className={many ? "grid min-w-0 flex-1 grid-cols-[repeat(auto-fit,minmax(7.5rem,1fr))] items-end gap-2" : "flex min-w-0 flex-1 flex-wrap items-end gap-2"}>
+        <div key={i} className={`flex gap-2 ${many ? "items-start" : "items-end"} ${nested ? "rounded-md border border-line p-3" : ""}`}>
+          <div className={grid}>
             {field.fields?.map((f) => (
-              <div key={f.key} className={many ? "min-w-0" : "min-w-24 flex-1"}>
-                <Input field={f} item={flatten(entry, field.fields ?? [])} config={config} onChange={(v) => onChange(value.map((e, j) => (j === i ? unflatten({ ...flatten(e, field.fields ?? []), [f.key]: v }, field.fields ?? []) : e)))} />
+              // The inputs of a line stand next to each other, however long the labels above and the words below are.
+              <div key={f.key} className={nested ? (f.type === "items" ? "col-span-full min-w-0" : "min-w-0") : !many ? "min-w-24 flex-1" : f.type === "check" ? "row-span-2 min-w-0 self-center" : "row-span-2 grid min-w-0 grid-rows-subgrid pb-2 last:pb-0 [&>div]:contents"}>
+                <Input field={f} item={flatten(entry, field.fields ?? [])} config={config} onChange={(v) => onChange(value.map((e, j) => (j === i ? unflatten({ ...flatten(e, field.fields ?? []), [f.key]: v, ...f.then?.(v, e, around) }, field.fields ?? []) : e)))} />
               </div>
             ))}
           </div>
@@ -201,7 +218,12 @@ export function Input({ field: given, item, config, onChange, problems = [], dis
   const [making, setMaking] = useState<Make | null>(null);
   const makes = !disabled ? (given.options?.makes ?? []).filter((m) => maker(m.kind)) : [];
   const value = item[field.key];
-  const options = field.options?.(config, item) ?? [];
+  const { net } = given;
+  const around = useContext(Around);
+  const known = useNetworks(net !== undefined);
+  const networks = net ? known.networks.filter((n) => (!net.only || n.range.six === (net.only === "ipv6")) && (net.from?.(n, item, around) ?? true)) : [];
+  const named = field.options?.(config, item, around) ?? [];
+  const options = net ? offers(net, networks, known.unused, named, config) : named;
   const invalid = problems.length > 0;
   const common = { id, disabled, "aria-invalid": invalid, "aria-describedby": `${id}-help`, className: "field" };
   const help = (
@@ -266,9 +288,14 @@ export function Input({ field: given, item, config, onChange, problems = [], dis
     case "items":
       input = (
         <InEntry value={true}>
-          <Items field={field} value={(value as Item[]) ?? []} onChange={onChange} config={config} />
+          <Around value={item}>
+            <Items field={field} value={(value as Item[]) ?? []} onChange={onChange} config={config} />
+          </Around>
         </InEntry>
       );
+      break;
+    case "own":
+      input = field.edit?.(value, onChange, config);
       break;
     case "paragraphs":
       // Each line is an entry. Empty ones stay while typing, and Section drops them.
@@ -308,8 +335,16 @@ export function Input({ field: given, item, config, onChange, problems = [], dis
       break;
     default: {
       const number = field.type === "number";
+      const change = (v: string) => onChange(v || (given.type === "choice" && given.none ? undefined : ""));
+      if (net && (net.take ?? "address") === "address" && !field.type) {
+        const bound = net.from !== undefined;
+        // Without a network it must be in, there is little point in one that only the plan has.
+        const near = bound ? networks : networks.filter((n) => n.interface);
+        input = <AddressInput {...common} wants={net} networks={near} bound={bound} options={options} value={(value as string) ?? ""} onChange={change} config={config} placeholder={field.placeholder} name={(item.name as string | undefined) || undefined} />;
+        break;
+      }
       if (options.length && !field.type) {
-        input = <Suggest {...common} options={options} value={(value as string) ?? ""} placeholder={field.placeholder} onText={(v) => onChange(v || (given.type === "choice" && given.none ? undefined : ""))} />;
+        input = <Suggest {...common} options={options} value={(value as string) ?? ""} placeholder={field.placeholder} onText={change} />;
         break;
       }
       input = (
@@ -328,7 +363,7 @@ export function Input({ field: given, item, config, onChange, problems = [], dis
   const beside = field.type === "choice" || field.only ? [] : makes;
   return (
     <div>
-      <div className="mb-2 flex items-end justify-between gap-2">
+      <div className="mb-2 flex min-w-0 items-end justify-between gap-2">
         <label htmlFor={id} className="block text-sm font-medium text-ink-2">
           {field.label}
         </label>
@@ -338,17 +373,19 @@ export function Input({ field: given, item, config, onChange, problems = [], dis
           </button>
         ))}
       </div>
-      {input}
-      {making && (
-        <NewEntry
-          make={making}
-          onDone={(name) => {
-            setMaking(null);
-            if (name) onChange(field.type === "list" ? [...((value as string[]) ?? []).filter((v) => v !== name), name] : name);
-          }}
-        />
-      )}
-      {help}
+      <div className="min-w-0">
+        {input}
+        {making && (
+          <NewEntry
+            make={making}
+            onDone={(name) => {
+              setMaking(null);
+              if (name) onChange(field.type === "list" ? [...((value as string[]) ?? []).filter((v) => v !== name), name] : name);
+            }}
+          />
+        )}
+        {help}
+      </div>
     </div>
   );
 }
@@ -470,7 +507,7 @@ export function Editor({ title, fields, initial, stored, config, problems = [], 
   // They are about the draft, so not about a value that is not saved yet.
   const changed = (f: Field) => touched.current.has(f.key) && !same(item[f.key], before.current[f.key]);
   const input = (f: Field) => (
-    <div key={`${f.key} ${f.label}`} data-field={f.key} className={f.type === "items" || f.type === "paragraphs" ? "col-span-full" : "min-w-0"}>
+    <div key={`${f.key} ${f.label}`} data-field={f.key} className={f.type === "items" || f.type === "own" || f.type === "paragraphs" ? "col-span-full" : "min-w-0"}>
       <Input
         field={f}
         item={f.part ? { ...item, [f.key]: valuesOf(f) } : item}
@@ -483,15 +520,16 @@ export function Editor({ title, fields, initial, stored, config, problems = [], 
   );
   const change = (f: Field, v: unknown) => {
           const rest = f.part ? ((latest.current[f.key] as string[] | undefined) ?? []).filter((x) => !f.part!(x, config)) : [];
-          for (const k of [f.key, ...Object.keys(f.then?.(v) ?? {})]) touched.current.add(k);
-          latest.current = { ...latest.current, [f.key]: f.part ? [...rest, ...(v as string[])] : v, ...f.then?.(v) };
+          const more = f.then?.(v, latest.current, {}) ?? {};
+          for (const k of [f.key, ...Object.keys(more)]) touched.current.add(k);
+          latest.current = { ...latest.current, [f.key]: f.part ? [...rest, ...(v as string[])] : v, ...more };
           setItem(latest.current);
   };
   const usual = shown.filter((f) => !f.more);
   const more = shown.filter((f) => f.more);
   const first = usual.findIndex((f) => f.at);
   const columns = [...new Set(usual.flatMap((f) => f.at ?? []))];
-  const wide = fields.length > 4;
+  const wide = fields.length > 4 || fields.some((f) => f.type === "own");
   const grid = wide ? "grid gap-x-5 gap-y-3.5 md:grid-cols-2 lg:grid-cols-3" : "space-y-5";
   return (
     <Dialog title={title} onClose={onClose} wide={wide}>
