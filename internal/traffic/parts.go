@@ -32,7 +32,7 @@ var ofEvent = map[string]api.LogPart{
 }
 
 // ofModule tells the part for an optional module.
-var ofModule = map[string]api.LogPart{"dns-filter": api.LogPartDnsFilter, "ai-gateway": api.LogPartAiGateway, "ips": api.LogPartIps, "antivirus": api.LogPartMalware}
+var ofModule = map[string]api.LogPart{"dns-filter": api.LogPartDnsFilter, "ai-gateway": api.LogPartAiGateway, "ips": api.LogPartIps, "antivirus": api.LogPartMalware, "virtual-machines": api.LogPartContainers}
 
 // ofUnit tells the part for a systemd unit, without what comes after an @.
 var ofUnit = map[string]api.LogPart{
@@ -45,7 +45,7 @@ var ofUnit = map[string]api.LogPart{
 	"ngfw-bastion": api.LogPartBastion, "ngfw-proxy": api.LogPartReverseProxy, "ngfw-webfirewall": api.LogPartWebFirewall,
 	"ngfw-forward": api.LogPartProxy, "ngfw-decrypt": api.LogPartDecryption, "ngfw-apps": api.LogPartApps, "ngfw-ai-gateway": api.LogPartAiGateway,
 	"ngfw-platform": api.LogPartModules, "ngfw-containers": api.LogPartContainers,
-	"chrony": api.LogPartTime, "ngfw-ups": api.LogPartUps, "ngfw-ups-driver": api.LogPartUps,
+	"chrony": api.LogPartTime, "ngfw-ups": api.LogPartUps, "ngfw-ups-driver": api.LogPartUps, "ngfw-ups-snmp": api.LogPartUps,
 	"ngfw-sensors": api.LogPartHardware, "ngfw-drive-health": api.LogPartHardware,
 	"ngfw-watchdog": api.LogPartWatchdog, "ngfw-cluster": api.LogPartCluster, "ngfw-snmp": api.LogPartTelemetry,
 	"ngfw-boot": api.LogPartUpdates, "ngfw-trial": api.LogPartUpdates, "ngfw-rules": api.LogPartFirewall, "ngfwd": api.LogPartFirewall,
