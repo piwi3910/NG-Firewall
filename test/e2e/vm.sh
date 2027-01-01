@@ -19,6 +19,11 @@ cd "$dir" && python3 test/e2e/run.py --ngfwd "$dir/build/ngfwd" $*
 echo "\$?" >"$work/code"
 INSIDE
 chmod +x "$work/inside"
+# Network cards that stamp packets for PTP, which no virtual machine has.
+if [ -d "/lib/modules/$kernel/build" ]; then
+	mkdir -p "$work/cards" && cp "$dir"/test/ptp/* "$work/cards/"
+	make -s -C "/lib/modules/$kernel/build" M="$work/cards" modules >"$work/cards/log" 2>&1 && cp "$work/cards/cards.ko" "$dir/build/" || tail -5 "$work/cards/log"
+fi
 kvm=(); [ -w /dev/kvm ] || kvm=(--disable-kvm "--qemu-opts='-cpu max'") # Suricata needs more than the default processor
 uname -r; echo "testing on $kernel"
 # virtme-ng needs a terminal.

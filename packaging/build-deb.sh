@@ -28,6 +28,7 @@ CGO_ENABLED=0 GOOS=linux GOARCH=$arch go build -trimpath -buildvcs=false -ldflag
 CGO_ENABLED=0 GOOS=linux GOARCH=$arch go build -trimpath -buildvcs=false -ldflags "-s -w" -o "$root/usr/lib/ngfw/ngfw-webfirewall" ./cmd/ngfw-webfirewall
 CGO_ENABLED=0 GOOS=linux GOARCH=$arch go build -trimpath -buildvcs=false -ldflags "-s -w" -o "$root/usr/lib/ngfw/ngfw-ai-gateway" ./cmd/ngfw-ai-gateway
 CGO_ENABLED=0 GOOS=linux GOARCH=$arch go build -trimpath -buildvcs=false -ldflags "-s -w" -o "$root/usr/lib/ngfw/ngfw-wifi" ./cmd/ngfw-wifi
+CGO_ENABLED=0 GOOS=linux GOARCH=$arch go build -trimpath -buildvcs=false -ldflags "-s -w" -o "$root/usr/lib/ngfw/ngfw-ptp" ./cmd/ngfw-ptp
 install -Dm644 "$(go list -m -f '{{.Dir}}' github.com/corazawaf/coraza/v3)/LICENSE" "$root/usr/share/doc/ngfw/coraza.txt"
 install -Dm644 "$(go list -m -f '{{.Dir}}' github.com/corazawaf/coraza-coreruleset/crs/v4)/LICENSE" "$root/usr/share/doc/ngfw/owasp-crs.txt"
 CGO_ENABLED=0 GOOS=linux GOARCH=$arch go -C dnsproof build -trimpath -buildvcs=false -ldflags "-s -w" -o "$root/usr/lib/ngfw/ngfw-dnsproof" .
@@ -101,7 +102,7 @@ Maintainer: Kuvryn Guard <noreply@github.com>
 Section: net
 Priority: optional
 Installed-Size: $(du -sk "$root" | cut -f1)
-Depends: nftables, iputils-ping, dnsmasq-base, haproxy, snmpd, chrony, ppp, conntrack, conntrackd, tcpdump, unbound, tayga, igmpproxy, iproute2, udev, wireguard-tools, charon-systemd, strongswan-swanctl, libstrongswan-standard-plugins, libcharon-extauth-plugins, libcharon-extra-plugins, libstrongswan (>= 6.0.1), libstrongswan (<< 6.0.2~), libssl3t64 (>= 3.5), frr (>= 10), frr-pythontools, systemd (>= 257), btrfs-progs, e2fsprogs, mdadm, dosfstools, fdisk, apparmor, libnss-systemd, libpam-modules, dbus, nut-server, nut-snmp, smartmontools, kmod, freeradius, modemmanager, hostapd, wpasupplicant, wireless-regdb, polkitd, usb-modeswitch, ieee-data, console-setup, kbd,$signed ca-certificates
+Depends: nftables, iputils-ping, dnsmasq-base, haproxy, snmpd, chrony, linuxptp, ppp, conntrack, conntrackd, tcpdump, unbound, tayga, igmpproxy, iproute2, udev, wireguard-tools, charon-systemd, strongswan-swanctl, libstrongswan-standard-plugins, libcharon-extauth-plugins, libcharon-extra-plugins, libstrongswan (>= 6.0.1), libstrongswan (<< 6.0.2~), libssl3t64 (>= 3.5), frr (>= 10), frr-pythontools, systemd (>= 257), btrfs-progs, e2fsprogs, mdadm, dosfstools, fdisk, apparmor, libnss-systemd, libpam-modules, dbus, nut-server, nut-snmp, smartmontools, kmod, freeradius, modemmanager, hostapd, wpasupplicant, wireless-regdb, polkitd, usb-modeswitch, ieee-data, console-setup, kbd,$signed ca-certificates
 Recommends: openssh-server
 Homepage: https://github.com/piwi3910/NG-Firewall
 Description: next generation firewall with one API, web interface and command line
@@ -132,7 +133,7 @@ if [ "$1" = configure ] && [ -d /run/systemd/system ] && [ -z "$NGFW_LIVE" ]; th
 	systemctl daemon-reload
 	# Ours run under names of their own, only when something uses them.
 	if systemctl is-enabled --quiet ngfwd.service; then
-		for unit in haproxy.service snmpd.service unbound.service tayga.service igmpproxy.service conntrackd.service freeradius.service nut-server.service nut-driver-enumerator.path nut-driver-enumerator.service nut.target smartmontools.service hostapd.service wpa_supplicant.service; do
+		for unit in haproxy.service snmpd.service unbound.service tayga.service igmpproxy.service conntrackd.service freeradius.service nut-server.service nut-driver-enumerator.path nut-driver-enumerator.service nut.target smartmontools.service hostapd.service wpa_supplicant.service timemaster.service; do
 			systemctl disable --now "$unit" || true
 		done
 		# ngfwd starts this one again when it has a modem to look after.

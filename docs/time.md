@@ -104,6 +104,89 @@ stratum 1.
 - In a [cluster](cluster.md) each member has its own clock. A receiver only helps the member it is connected
   to, and the other one reports it as missing. Let that one use time servers.
 
+## Precise time with PTP
+
+<!-- pictures: set interface eth2 mode dhcp -->
+
+NTP is right to within a millisecond or so on a local network. The Precision Time Protocol (PTP, IEEE 1588) is made
+for devices that need more, such as sound and video over the network (AES67, Dante, SMPTE ST 2110), measuring equipment,
+machines and mobile radio. The firewall can follow a PTP server, which is also called a grandmaster, and can be one.
+
+How exact it is depends on where the time of each packet is noted:
+
+| Time stamps | Where | Right to within about |
+| --- | --- | --- |
+| hardware | In the network card, which has a clock of its own | a microsecond, often less |
+| software | In the kernel, when the card can't do it | some tens of microseconds, more under load |
+
+The firewall looks at each port and uses hardware wherever the card can. Most Intel cards for servers and for
+2.5 Gbit/s can, such as the X710, the I210 and the I226. Cheap cards often can't. To see what yours do:
+
+=== "Web interface"
+
+    **System › Time**: the menu **Interface** of a time source or a PTP server says it for each port.
+    **System › Hardware** lists the cards under **What it can do**.
+
+=== "Command line"
+
+    ```
+    fw> show time ports
+    ```
+
+### Follow a PTP server
+
+=== "Web interface"
+
+    1. **System › Time**, part **Other time sources**: **Add time source** of the kind **PTP server on the network**.
+    2. Choose the interface whose network has the server. The firewall finds it by itself.
+
+    ![A PTP server as time source](images/gui/time/time+studio.png)
+
+=== "Command line"
+
+    ```
+    fw# set time-source studio type ptp interface eth2
+    ```
+
+The PTP server counts next to all other sources. Keep some time servers, so the firewall notices when it is wrong.
+
+### Be a PTP server
+
+=== "Web interface"
+
+    **System › Time**, part **Give precise time (PTP)**: **Add PTP server** and choose the interface. Sound over the network
+    often wants the time 8 times a second.
+
+    ![The firewall as PTP server](images/gui/time/time+eth1.png)
+
+=== "Command line"
+
+    ```
+    fw# set ptp-server eth1 per-second 8
+    ```
+
+- This opens PTP on that interface and nothing else, so the zone needs no access for it.
+- The clock of the network card follows the one of the firewall, which follows your time sources. With a
+  [receiver that has a pulse](#a-gps-receiver-or-another-clock) the time itself is exact too. With time servers from the
+  internet, the devices agree with each other very exactly, but all can be some milliseconds off.
+- The firewall tells the devices how good its time is. With a receiver of its own it has class 6, and otherwise 248. With
+  several PTP servers, devices take the one with the lowest `priority`, and then the best class.
+- Also without any source the firewall gives the time, because many devices only need to agree with each other.
+- An interface can be a client or a server, not both. Follow the time on one and give it on another.
+
+### Settings that both sides share
+
+| Setting | Meaning |
+| --- | --- |
+| `domain` | A number that keeps several PTP systems in one network apart. Usually 0 |
+| `transport` | `ipv4`, `ipv6`, or `ethernet`, which needs no address |
+| `delay` | `end-to-end` works with every switch. `peer-to-peer` needs switches that know PTP, or a direct cable |
+
+A bridge can't tell when a packet leaves. Choose one of its ports with the transport `ethernet`.
+
+Switches between the two sides add an error that changes with the traffic, unless they know PTP (boundary or transparent
+clock). That is often more than the rest together.
+
 ## Encrypted requests from devices
 
 Devices that know NTS can check that the time comes from this firewall. They need a name from a
@@ -125,8 +208,8 @@ Devices that check a key instead use one of the keys above. The firewall also go
 
 ## See that it works
 
-`show time` and **System › Time** tell which source the clock follows, how far it can be off, how each source does and
-which devices asked:
+`show time` and **System › Time** tell which source the clock follows, how far it can be off, how each source does,
+what PTP does on each interface and which devices asked:
 
 | State | Meaning |
 | --- | --- |
@@ -142,6 +225,12 @@ has not worked that long.
 
 ## What it cannot do
 
-- It does not speak the Precision Time Protocol (PTP) on the network, only NTP. It can use a clock that a
-  network card or the host keeps.
+- PTP works on ports, VLANs and bonds, not on Wi-Fi, PPPoE, bridges or tunnels. A bond usually gets time stamps in software.
+- PTP messages are not signed. Who is in the same network can pretend to be a better server, so use it only where you trust
+  the devices.
+- It speaks the default profile of PTP version 2, with multicast. It does not speak version 1, gPTP (IEEE 802.1AS, for AVB and
+  TSN), the profiles for telecom and power, or unicast to a server in another network.
+- It does not list the devices that use PTP, only how often they asked.
+- VLANs on one port share the clock of the network card. If one of them follows a PTP server, the others use
+  software.
 - Receivers that only speak a language of their maker, and radio clocks such as DCF77, do not work.

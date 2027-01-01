@@ -852,6 +852,7 @@ const (
 	CapabilityNameMirror          CapabilityName = "mirror"
 	CapabilityNameMobile          CapabilityName = "mobile"
 	CapabilityNameModules         CapabilityName = "modules"
+	CapabilityNamePtpHardware     CapabilityName = "ptp-hardware"
 	CapabilityNamePulse           CapabilityName = "pulse"
 	CapabilityNameUps             CapabilityName = "ups"
 	CapabilityNameVirtualMachines CapabilityName = "virtual-machines"
@@ -872,6 +873,8 @@ func (e CapabilityName) Valid() bool {
 	case CapabilityNameMobile:
 		return true
 	case CapabilityNameModules:
+		return true
+	case CapabilityNamePtpHardware:
 		return true
 	case CapabilityNamePulse:
 		return true
@@ -4006,6 +4009,105 @@ func (e ProxyProtocol) Valid() bool {
 	}
 }
 
+// Defines values for PtpDelay.
+const (
+	PtpDelayEndToEnd   PtpDelay = "end-to-end"
+	PtpDelayPeerToPeer PtpDelay = "peer-to-peer"
+)
+
+// Valid indicates whether the value is a known member of the PtpDelay enum.
+func (e PtpDelay) Valid() bool {
+	switch e {
+	case PtpDelayEndToEnd:
+		return true
+	case PtpDelayPeerToPeer:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for PtpPortRole.
+const (
+	PtpPortRoleClient PtpPortRole = "client"
+	PtpPortRoleServer PtpPortRole = "server"
+)
+
+// Valid indicates whether the value is a known member of the PtpPortRole enum.
+func (e PtpPortRole) Valid() bool {
+	switch e {
+	case PtpPortRoleClient:
+		return true
+	case PtpPortRoleServer:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for PtpPortStamps.
+const (
+	PtpPortStampsHardware PtpPortStamps = "hardware"
+	PtpPortStampsSoftware PtpPortStamps = "software"
+)
+
+// Valid indicates whether the value is a known member of the PtpPortStamps enum.
+func (e PtpPortStamps) Valid() bool {
+	switch e {
+	case PtpPortStampsHardware:
+		return true
+	case PtpPortStampsSoftware:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for PtpPortState.
+const (
+	PtpPortStateFault     PtpPortState = "fault"
+	PtpPortStateFollowing PtpPortState = "following"
+	PtpPortStateServing   PtpPortState = "serving"
+	PtpPortStateWaiting   PtpPortState = "waiting"
+)
+
+// Valid indicates whether the value is a known member of the PtpPortState enum.
+func (e PtpPortState) Valid() bool {
+	switch e {
+	case PtpPortStateFault:
+		return true
+	case PtpPortStateFollowing:
+		return true
+	case PtpPortStateServing:
+		return true
+	case PtpPortStateWaiting:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for PtpTransport.
+const (
+	PtpTransportEthernet PtpTransport = "ethernet"
+	PtpTransportIpv4     PtpTransport = "ipv4"
+	PtpTransportIpv6     PtpTransport = "ipv6"
+)
+
+// Valid indicates whether the value is a known member of the PtpTransport enum.
+func (e PtpTransport) Valid() bool {
+	switch e {
+	case PtpTransportEthernet:
+		return true
+	case PtpTransportIpv4:
+		return true
+	case PtpTransportIpv6:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for PublishedServerStatusState.
 const (
 	PublishedServerStatusStateDisabled  PublishedServerStatusState = "disabled"
@@ -5121,6 +5223,7 @@ const (
 	TimeSourceTypeClock  TimeSourceType = "clock"
 	TimeSourceTypeGps    TimeSourceType = "gps"
 	TimeSourceTypePool   TimeSourceType = "pool"
+	TimeSourceTypePtp    TimeSourceType = "ptp"
 	TimeSourceTypePulse  TimeSourceType = "pulse"
 	TimeSourceTypeServer TimeSourceType = "server"
 )
@@ -5133,6 +5236,8 @@ func (e TimeSourceType) Valid() bool {
 	case TimeSourceTypeGps:
 		return true
 	case TimeSourceTypePool:
+		return true
+	case TimeSourceTypePtp:
 		return true
 	case TimeSourceTypePulse:
 		return true
@@ -8241,6 +8346,9 @@ type Config struct {
 	// Connections through it meet the same policies as direct ones, with their web filters, apps,
 	// inspection and users, as if the device had made them itself
 	Proxy *ProxyServer `json:"proxy,omitempty"`
+
+	// PtpServers Interfaces on which this firewall gives the time with PTP (IEEE 1588), for devices that need it more exact than NTP. To follow a PTP server, add a time source of the type ptp
+	PtpServers *[]PtpServer `json:"ptpServers,omitempty"`
 
 	// PublishedServices Inside servers offered to other zones through the reverse proxy and load balancer
 	PublishedServices *[]PublishedService `json:"publishedServices,omitempty"`
@@ -12870,6 +12978,109 @@ type ProxyServerStatus struct {
 	Running bool `json:"running"`
 }
 
+// PtpAbility defines model for PtpAbility.
+type PtpAbility struct {
+	// Clock The clock of the network card
+	Clock *string `json:"clock,omitempty"`
+
+	// Hardware The network card notes when packets leave and come
+	Hardware  bool   `json:"hardware"`
+	Interface string `json:"interface"`
+
+	// Software The kernel can do it, which is less exact
+	Software bool `json:"software"`
+}
+
+// PtpDelay How the time on the way is measured, the same on both sides. Peer-to-peer needs a switch that knows PTP, or a direct cable. Empty means end-to-end
+type PtpDelay string
+
+// PtpPort defines model for PtpPort.
+type PtpPort struct {
+	// Clock The clock of the network card, with hardware
+	Clock *string `json:"clock,omitempty"`
+
+	// DelaySeconds Client - how long a packet is on its way
+	DelaySeconds *float64 `json:"delaySeconds,omitempty"`
+
+	// Error What is wrong
+	Error     *string `json:"error,omitempty"`
+	Interface string  `json:"interface"`
+
+	// Note Why it is software
+	Note *string `json:"note,omitempty"`
+
+	// OffsetSeconds Client - how far the clock was ahead of the server at the last message. It is the clock of the network card with hardware, and that of the firewall with software
+	OffsetSeconds *float64 `json:"offsetSeconds,omitempty"`
+
+	// Requests Server - requests of devices since it started
+	Requests *int64 `json:"requests,omitempty"`
+
+	// Role Whether the firewall follows a server there or is one
+	Role PtpPortRole `json:"role"`
+
+	// Server Identity of the PTP clock that leads
+	Server *string `json:"server,omitempty"`
+
+	// ServerClass Its class. 6 follows a receiver of its own, 248 does not
+	ServerClass *int `json:"serverClass,omitempty"`
+
+	// Source Client - the time source
+	Source *string `json:"source,omitempty"`
+
+	// Stamps Where the time of packets is noted. The network card is far more exact than the kernel
+	Stamps PtpPortStamps `json:"stamps"`
+
+	// State Waiting has not found a server or has just started, following gets the time, serving gives it
+	State PtpPortState `json:"state"`
+
+	// Steps Client - clocks on the way to that one
+	Steps *int `json:"steps,omitempty"`
+}
+
+// PtpPortRole Whether the firewall follows a server there or is one
+type PtpPortRole string
+
+// PtpPortStamps Where the time of packets is noted. The network card is far more exact than the kernel
+type PtpPortStamps string
+
+// PtpPortState Waiting has not found a server or has just started, following gets the time, serving gives it
+type PtpPortState string
+
+// PtpServer defines model for PtpServer.
+type PtpServer struct {
+	// Delay How the time on the way is measured, the same on both sides. Peer-to-peer needs a switch that knows PTP, or a direct cable. Empty means end-to-end
+	Delay *PtpDelay `json:"delay,omitempty"`
+
+	// Description Free text
+	Description *string `json:"description,omitempty"`
+
+	// Disabled Turn off without deleting
+	Disabled *bool `json:"disabled,omitempty"`
+
+	// Domain Number of the PTP domain, the same as on the devices. Empty means 0
+	Domain *int `json:"domain,omitempty"`
+
+	// Interface A port or a VLAN. Everybody in its network can get the time
+	Interface string `json:"interface"`
+
+	// PerSecond How often a second the time is sent - 1, 2, 4, 8, 16, 32, 64 or 128. Sound over the network (AES67) often wants 8. Empty means 1
+	PerSecond *int `json:"perSecond,omitempty"`
+
+	// Priority Where there are several PTP servers, devices follow the one with the lowest number. Empty means 128
+	Priority *int `json:"priority,omitempty"`
+
+	// Transport What carries the PTP messages, the same on both sides. Ethernet needs no address and also works on a port that is part of a bridge. Empty means ipv4
+	Transport *PtpTransport `json:"transport,omitempty"`
+
+	// Uuid What an entry is recognised by, whatever its name is. The firewall gives it out. An entry that
+	// comes back with the same uuid and another name was renamed, and everything that names it follows.
+	// Leave it out for a new entry.
+	Uuid *Uuid `json:"uuid,omitempty"`
+}
+
+// PtpTransport What carries the PTP messages, the same on both sides. Ethernet needs no address and also works on a port that is part of a bridge. Empty means ipv4
+type PtpTransport string
+
 // PublishRequest Offer the web page of the app through the reverse proxy of the firewall. That adds a server pool, a policy for each zone and, for zones inside, an address and a name in DNS
 type PublishRequest struct {
 	// Certificate Certificate to show. Empty means http, without encryption
@@ -14974,6 +15185,9 @@ type TimeSource struct {
 	// Address Server and pool - name or address
 	Address *string `json:"address,omitempty"`
 
+	// Delay How the time on the way is measured, the same on both sides. Peer-to-peer needs a switch that knows PTP, or a direct cable. Empty means end-to-end
+	Delay *PtpDelay `json:"delay,omitempty"`
+
 	// Description Free text
 	Description *string `json:"description,omitempty"`
 
@@ -14982,6 +15196,12 @@ type TimeSource struct {
 
 	// Disabled Do not use it
 	Disabled *bool `json:"disabled,omitempty"`
+
+	// Domain Ptp - number of the PTP domain, the same as on the server. Empty means 0
+	Domain *int `json:"domain,omitempty"`
+
+	// Interface Ptp - the interface whose network has the PTP server. A port or a VLAN
+	Interface *string `json:"interface,omitempty"`
 
 	// Key Server and pool - the number of the key that signs the answers
 	Key *string `json:"key,omitempty"`
@@ -15001,10 +15221,14 @@ type TimeSource struct {
 	// PulseDevice Gps - where the pulse of the receiver comes in if not on the same cable, such as /dev/pps0. A pulse on the cable is found by itself
 	PulseDevice *string `json:"pulseDevice,omitempty"`
 
+	// Transport What carries the PTP messages, the same on both sides. Ethernet needs no address and also works on a port that is part of a bridge. Empty means ipv4
+	Transport *PtpTransport `json:"transport,omitempty"`
+
 	// Type Server is one time server, pool a name with several behind it. Gps is a receiver on a USB or serial
 	// port, for GPS, Galileo, GLONASS or BeiDou. Pulse is a device that only marks where each second starts, so
 	// another source must tell the time. Clock is a hardware clock that something else keeps right, such as the
-	// clock of the host for a virtual machine
+	// clock of the host for a virtual machine. Ptp is a PTP server (IEEE 1588) on the network of an interface,
+	// which the firewall finds by itself
 	Type TimeSourceType `json:"type"`
 
 	// Uuid What an entry is recognised by, whatever its name is. The firewall gives it out. An entry that
@@ -15016,7 +15240,8 @@ type TimeSource struct {
 // TimeSourceType Server is one time server, pool a name with several behind it. Gps is a receiver on a USB or serial
 // port, for GPS, Galileo, GLONASS or BeiDou. Pulse is a device that only marks where each second starts, so
 // another source must tell the time. Clock is a hardware clock that something else keeps right, such as the
-// clock of the host for a virtual machine
+// clock of the host for a virtual machine. Ptp is a PTP server (IEEE 1588) on the network of an interface,
+// which the firewall finds by itself
 type TimeSourceType string
 
 // TimeSourceStatus defines model for TimeSourceStatus.
@@ -15077,8 +15302,11 @@ type TimeStatus struct {
 	Error *string `json:"error,omitempty"`
 
 	// OffsetSeconds How far the clock is ahead of the right time
-	OffsetSeconds *float64       `json:"offsetSeconds,omitempty"`
-	Receivers     []TimeReceiver `json:"receivers"`
+	OffsetSeconds *float64 `json:"offsetSeconds,omitempty"`
+
+	// Ptp Interfaces with PTP
+	Ptp       *[]PtpPort     `json:"ptp,omitempty"`
+	Receivers []TimeReceiver `json:"receivers"`
 
 	// Requests Requests of devices since the time service started
 	Requests *int64 `json:"requests,omitempty"`
@@ -18684,6 +18912,13 @@ type ClientInterface interface {
 	//
 	// Corresponds with GET /status/time/devices (the `GetTimeDevices` operationId).
 	GetTimeDevices(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// GetPtpAbilities What each port can do for PTP
+	//
+	// Ports and VLANs of the running configuration that are there.
+	//
+	// Corresponds with GET /status/time/ports (the `GetPtpAbilities` operationId).
+	GetPtpAbilities(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// GetTraffic Traffic of each inside device now
 	//
@@ -22735,6 +22970,23 @@ func (c *Client) GetTimeStatus(ctx context.Context, reqEditors ...RequestEditorF
 // Corresponds with GET /status/time/devices (the `GetTimeDevices` operationId).
 func (c *Client) GetTimeDevices(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	req, err := NewGetTimeDevicesRequest(c.Server)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// GetPtpAbilities What each port can do for PTP
+//
+// Ports and VLANs of the running configuration that are there.
+//
+// Corresponds with GET /status/time/ports (the `GetPtpAbilities` operationId).
+func (c *Client) GetPtpAbilities(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewGetPtpAbilitiesRequest(c.Server)
 	if err != nil {
 		return nil, err
 	}
@@ -30305,6 +30557,33 @@ func NewGetTimeDevicesRequest(server string) (*http.Request, error) {
 	return req, nil
 }
 
+// NewGetPtpAbilitiesRequest constructs an http.Request for the GetPtpAbilities method
+func NewGetPtpAbilitiesRequest(server string) (*http.Request, error) {
+	var err error
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/status/time/ports"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
 // NewGetTrafficRequest constructs an http.Request for the GetTraffic method
 func NewGetTrafficRequest(server string) (*http.Request, error) {
 	var err error
@@ -33822,6 +34101,15 @@ type ClientWithResponsesInterface interface {
 	//
 	// Corresponds with GET /status/time/devices (the `GetTimeDevices` operationId).
 	GetTimeDevicesWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*GetTimeDevicesResponse, error)
+
+	// GetPtpAbilitiesWithResponse What each port can do for PTP
+	//
+	// Ports and VLANs of the running configuration that are there.
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with GET /status/time/ports (the `GetPtpAbilities` operationId).
+	GetPtpAbilitiesWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*GetPtpAbilitiesResponse, error)
 
 	// GetTrafficWithResponse Traffic of each inside device now
 	//
@@ -42465,6 +42753,54 @@ func (r GetTimeDevicesResponse) ContentType() string {
 	return ""
 }
 
+type GetPtpAbilitiesResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *[]PtpAbility
+	// JSONDefault the response for an HTTP default `application/json` response
+	JSONDefault *Error
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r GetPtpAbilitiesResponse) GetJSON200() *[]PtpAbility {
+	return r.JSON200
+}
+
+// GetJSONDefault returns the response for an HTTP default `application/json` response
+func (r GetPtpAbilitiesResponse) GetJSONDefault() *Error {
+	return r.JSONDefault
+}
+
+// GetBody returns the raw response body bytes
+func (r GetPtpAbilitiesResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r GetPtpAbilitiesResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r GetPtpAbilitiesResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r GetPtpAbilitiesResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
 type GetTrafficResponse struct {
 	Body         []byte
 	HTTPResponse *http.Response
@@ -47543,6 +47879,21 @@ func (c *ClientWithResponses) GetTimeDevicesWithResponse(ctx context.Context, re
 		return nil, err
 	}
 	return ParseGetTimeDevicesResponse(rsp)
+}
+
+// GetPtpAbilitiesWithResponse What each port can do for PTP
+//
+// Ports and VLANs of the running configuration that are there.
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with GET /status/time/ports (the `GetPtpAbilities` operationId).
+func (c *ClientWithResponses) GetPtpAbilitiesWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*GetPtpAbilitiesResponse, error) {
+	rsp, err := c.GetPtpAbilities(ctx, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseGetPtpAbilitiesResponse(rsp)
 }
 
 // GetTrafficWithResponse Traffic of each inside device now
@@ -54092,6 +54443,39 @@ func ParseGetTimeDevicesResponse(rsp *http.Response) (*GetTimeDevicesResponse, e
 	return response, nil
 }
 
+// ParseGetPtpAbilitiesResponse parses an HTTP response from a GetPtpAbilitiesWithResponse call
+func ParseGetPtpAbilitiesResponse(rsp *http.Response) (*GetPtpAbilitiesResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &GetPtpAbilitiesResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest []PtpAbility
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSONDefault = &dest
+
+	}
+
+	return response, nil
+}
+
 // ParseGetTrafficResponse parses an HTTP response from a GetTrafficWithResponse call
 func ParseGetTrafficResponse(rsp *http.Response) (*GetTrafficResponse, error) {
 	bodyBytes, err := io.ReadAll(rsp.Body)
@@ -56062,6 +56446,9 @@ type ServerInterface interface {
 	// GetTimeDevices Devices of this machine that a time source can use
 	// (GET /status/time/devices)
 	GetTimeDevices(w http.ResponseWriter, r *http.Request)
+	// GetPtpAbilities What each port can do for PTP
+	// (GET /status/time/ports)
+	GetPtpAbilities(w http.ResponseWriter, r *http.Request)
 	// GetTraffic Traffic of each inside device now
 	// (GET /status/traffic)
 	GetTraffic(w http.ResponseWriter, r *http.Request)
@@ -60009,6 +60396,20 @@ func (siw *ServerInterfaceWrapper) GetTimeDevices(w http.ResponseWriter, r *http
 	handler.ServeHTTP(w, r)
 }
 
+// GetPtpAbilities operation middleware
+func (siw *ServerInterfaceWrapper) GetPtpAbilities(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetPtpAbilities(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // GetTraffic operation middleware
 func (siw *ServerInterfaceWrapper) GetTraffic(w http.ResponseWriter, r *http.Request) {
 
@@ -61143,6 +61544,7 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/status/ups", wrapper.GetUpsStatus)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/status/time", wrapper.GetTimeStatus)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/status/time/devices", wrapper.GetTimeDevices)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/status/time/ports", wrapper.GetPtpAbilities)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/status/lldp", wrapper.GetLinkNeighbors)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/status/central", wrapper.GetCentralStatus)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/central/invitations", wrapper.InviteFirewall)
@@ -67966,6 +68368,44 @@ func (response GetTimeDevicesdefaultJSONResponse) VisitGetTimeDevicesResponse(w 
 	return err
 }
 
+type GetPtpAbilitiesRequestObject struct {
+}
+
+type GetPtpAbilitiesResponseObject interface {
+	VisitGetPtpAbilitiesResponse(w http.ResponseWriter) error
+}
+
+type GetPtpAbilities200JSONResponse []PtpAbility
+
+func (response GetPtpAbilities200JSONResponse) VisitGetPtpAbilitiesResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetPtpAbilitiesdefaultJSONResponse struct {
+	Body       Error
+	StatusCode int
+}
+
+func (response GetPtpAbilitiesdefaultJSONResponse) VisitGetPtpAbilitiesResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
 type GetTrafficRequestObject struct {
 }
 
@@ -70207,6 +70647,9 @@ type StrictServerInterface interface {
 	// GetTimeDevices Devices of this machine that a time source can use
 	// (GET /status/time/devices)
 	GetTimeDevices(ctx context.Context, request GetTimeDevicesRequestObject) (GetTimeDevicesResponseObject, error)
+	// GetPtpAbilities What each port can do for PTP
+	// (GET /status/time/ports)
+	GetPtpAbilities(ctx context.Context, request GetPtpAbilitiesRequestObject) (GetPtpAbilitiesResponseObject, error)
 	// GetTraffic Traffic of each inside device now
 	// (GET /status/traffic)
 	GetTraffic(ctx context.Context, request GetTrafficRequestObject) (GetTrafficResponseObject, error)
@@ -74931,6 +75374,30 @@ func (sh *strictHandler) GetTimeDevices(w http.ResponseWriter, r *http.Request) 
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(GetTimeDevicesResponseObject); ok {
 		if err := validResponse.VisitGetTimeDevicesResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// GetPtpAbilities operation middleware
+func (sh *strictHandler) GetPtpAbilities(w http.ResponseWriter, r *http.Request) {
+	var request GetPtpAbilitiesRequestObject
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.GetPtpAbilities(ctx, request.(GetPtpAbilitiesRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "GetPtpAbilities")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(GetPtpAbilitiesResponseObject); ok {
+		if err := validResponse.VisitGetPtpAbilitiesResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {

@@ -103,7 +103,7 @@ export const status = {
     missing: [],
     capabilities: [
       ["mobile", "Internet over 4G or 5G", ["wwan0"]], ["ups", "UPS (battery backup) on a USB cable", ["Example UPS 750"]], ["gps", "Time from a GPS receiver", ["/dev/ttyACM0"]],
-      ["pulse", "Time from a pulse each second (PPS)", [], "No device with a pulse was found"], ["clock", "Time from a hardware clock (PTP)", ["/dev/ptp0"]],
+      ["pulse", "Time from a pulse each second (PPS)", [], "No device with a pulse was found"], ["clock", "Time from a hardware clock (PTP)", ["/dev/ptp0"]], ["ptp-hardware", "Time stamps in the network card, for PTP", ["eth0", "eth1", "eth2", "eth3"]],
       ["mirror", "Everything on two drives", ["nvme0n1", "sda"]], ["early-drop", "Network cards that drop blocked senders themselves", ["eth0", "eth1"]], ["modules", "Modules and containers", []], ["virtual-machines", "Virtual machines", []], ["wifi", "Wi-Fi", ["wlan0"]],
     ].map(([name, title, found, reason]) => ({ name, title, found, available: !reason, reason })),
   }),
@@ -456,6 +456,13 @@ export const status = {
     { name: "dns-filter", description: "Blocks unwanted names for the zones with dns access", state: "off", message: "Not used by the configuration" },
     { name: "ai-gateway", description: "One address for AI services, with limits for each person and device", state: "running", version: "0.1.0" },
   ],
+  "/status/time/ports": [
+    { interface: "eth0", hardware: true, software: true, clock: "/dev/ptp0" },
+    { interface: "eth1", hardware: true, software: true, clock: "/dev/ptp1" },
+    { interface: "eth2", hardware: true, software: true, clock: "/dev/ptp2" },
+    { interface: "eth3", hardware: true, software: true, clock: "/dev/ptp3" },
+    { interface: "eth4", hardware: false, software: true },
+  ],
   "/status/time/devices": [
     { path: "/dev/ttyACM0", kind: "gps", label: "u-blox GNSS receiver" },
     { path: "/dev/ttyS1", kind: "gps", label: "Serial port" },
@@ -468,6 +475,10 @@ export const status = {
       { name: "time.cloudflare.com", address: "203.0.113.123", state: "spare", stratum: 3, answered: 8, offsetSeconds: 0.0004, errorSeconds: 0.006, lastSeconds: 41, authenticated: "nts" },
     ],
     receivers: [{ name: "roof", device: "/dev/ttyACM0", connected: true, working: true, satellites: 11, inView: 19, pulse: true }],
+    ptp: [
+      { interface: "eth2", role: "client", source: "studio", stamps: "hardware", clock: "/dev/ptp2", state: "following", server: "0200c0.fffe.a80014", serverClass: 6, steps: 1, offsetSeconds: -38e-9, delaySeconds: 412e-9 },
+      { interface: "eth1", role: "server", stamps: "hardware", clock: "/dev/ptp1", state: "serving", server: "020000.fffe.000002", serverClass: 6, requests: 86213 },
+    ],
     clients: [
       { address: "192.168.1.20", requests: 412, dropped: 0, lastSeconds: 12 },
       { address: "192.168.1.31", requests: 388, dropped: 0, lastSeconds: 55 },

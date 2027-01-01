@@ -19,6 +19,7 @@ import (
 
 	"github.com/piwi3910/NG-Firewall/internal/api"
 	"github.com/piwi3910/NG-Firewall/internal/events"
+	"github.com/piwi3910/NG-Firewall/internal/ptp"
 )
 
 const (
@@ -45,6 +46,7 @@ type Monitor struct {
 	publish func(kind, name, text string)
 	module  func(port string) (*module, error)
 	socket  func(port string) (socket, error)
+	stamps  func(port string) (ptp.Stamps, error)
 	largest func() (map[string]int, error)
 	drop    func() (map[int]bool, error)
 
@@ -68,7 +70,7 @@ type fixed struct {
 
 // New makes a monitor. Without units it starts nothing on the system.
 func New(units bool) *Monitor {
-	return &Monitor{units: units, publish: events.Publish, module: readModule, socket: readSocket, largest: largest, drop: droppers, turned: map[string]bool{}, modules: map[string]*module{}, watch: watcher{}}
+	return &Monitor{units: units, publish: events.Publish, module: readModule, socket: readSocket, stamps: ptp.Look, largest: largest, drop: droppers, turned: map[string]bool{}, modules: map[string]*module{}, watch: watcher{}}
 }
 
 // Run looks at the machine until ctx ends.

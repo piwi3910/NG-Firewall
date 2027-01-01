@@ -36,7 +36,7 @@ type TimeClock struct {
 	PulseID, PulseSocket string
 }
 
-// TimeClocks lists the time sources that are devices of this machine. A receiver
+// TimeClocks lists the time sources that do not speak NTP: devices of this machine, and PTP. A receiver
 // can have both a time and a pulse. Which it has shows only when it is used.
 func TimeClocks(c model.Config) []TimeClock {
 	var out []TimeClock
@@ -48,7 +48,7 @@ func TimeClocks(c model.Config) []TimeClock {
 		if s.Type != api.TimeSourceTypePulse {
 			t.ID, t.Socket = fmt.Sprintf("T%02d", n), fmt.Sprintf("%s/%s-%s.sock", ChronyRun, ChronyPrefix, s.Name)
 		}
-		if s.Type != api.TimeSourceTypeClock {
+		if s.Type != api.TimeSourceTypeClock && s.Type != api.TimeSourceTypePtp {
 			t.PulseID, t.PulseSocket = fmt.Sprintf("P%02d", n), fmt.Sprintf("%s/%s-%s-pulse.sock", ChronyRun, ChronyPrefix, s.Name)
 		}
 		out = append(out, t)
@@ -120,8 +120,12 @@ func chrony(c model.Config) string {
 			// amount that only the maker knows. The delay says so, and then servers
 			// on the network and a pulse count more.
 			precision, delay := "1e-2", "1.0"
-			if t.Source.Type == api.TimeSourceTypeClock {
+			switch t.Source.Type {
+			case api.TimeSourceTypeClock:
 				precision, delay = "1e-6", "1e-4"
+			case api.TimeSourceTypePtp:
+				// It measures the way itself.
+				precision, delay = "1e-6", "1e-5"
 			}
 			prefer := preferred(t.Source)
 			if t.PulseID != "" {

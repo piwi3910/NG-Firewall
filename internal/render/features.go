@@ -9,6 +9,7 @@ import (
 var features = []func(r *Rendered, c model.Config, contents objects.Contents){
 	pppoeNetwork,
 	timeService,
+	preciseTime,
 	encryptedDNS,
 	ownDNS,
 	nat64,
@@ -37,6 +38,7 @@ var inputRules = []func(c model.Config) []string{
 	dns64Input,
 	clusterInput,
 	timeInput,
+	ptpInput,
 }
 
 // dstnatRules give nftables rules that send traffic to a service on the

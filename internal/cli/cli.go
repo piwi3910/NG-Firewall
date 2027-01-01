@@ -489,6 +489,9 @@ func (c *CLI) show(ctx context.Context, ws []string) error {
 		if arg(ws, 1) == "devices" {
 			return c.showTimeDevices(ctx)
 		}
+		if arg(ws, 1) == "ports" {
+			return c.showTimePorts(ctx)
+		}
 		return c.showTime(ctx)
 	case "sdwan":
 		return c.showSdwan(ctx)

@@ -24,7 +24,7 @@ test:
 
 # Checks real traffic between network namespaces. Needs root.
 e2e:
-	CGO_ENABLED=0 go build -o build/ ./cmd/ngfwd ./cmd/ngfw-apps ./cmd/ngfw-bastion ./cmd/ngfw-decrypt ./cmd/ngfw-accelerate ./cmd/ngfw-forward ./cmd/ngfw-webfirewall ./cmd/ngfw-ai-gateway ./cmd/ngfw-wifi
+	CGO_ENABLED=0 go build -o build/ ./cmd/ngfwd ./cmd/ngfw-cni ./cmd/ngfw-apps ./cmd/ngfw-bastion ./cmd/ngfw-decrypt ./cmd/ngfw-accelerate ./cmd/ngfw-forward ./cmd/ngfw-webfirewall ./cmd/ngfw-ai-gateway ./cmd/ngfw-wifi ./cmd/ngfw-ptp
 	gcc -O2 -Wall -Werror -shared -fPIC -o build/large-packets.so packaging/modules/large-packets.c
 	packaging/build-mlkem.sh build/ngfw-mlkem.so
 	CGO_ENABLED=0 go build -C tailscale -o ../build/ tailscale.com/cmd/tailscaled ./testcontrol
