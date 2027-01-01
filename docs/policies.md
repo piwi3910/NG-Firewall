@@ -135,7 +135,7 @@ anything first.
 
 ### Objects in place of typed addresses
 
-Static objects, groups of them and names from the [address plan](address-plan.md) also stand for typed
+Static objects, groups of them and names from [IPAM](address-plan.md) also stand for typed
 addresses: gateways, DNS and DHCP servers, the target of a port forward, networks behind a VPN, SD-WAN
 sites, BGP networks, RADIUS clients, SSH servers and log servers.
 

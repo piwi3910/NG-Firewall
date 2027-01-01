@@ -282,7 +282,7 @@ The firewall can hold the line just below its real speed. That keeps delays shor
 
 === "Web interface"
 
-    **Traffic and logs › Internet lines**, part **Short delays on a full line**: **Add connection**, choose the internet connection and enter both speeds.
+    **Traffic and logs › Speedtest**, part **Short delays on a full line**: **Add connection**, choose the internet connection and enter both speeds.
 
     ![The speed of the internet connection](images/gui/home-network/internet-lines+dsl.png)
 
@@ -300,7 +300,7 @@ downloads or let calls go first, see [Bandwidth and priority](bandwidth.md).
 
 === "Web interface"
 
-    **Network › Dynamic DNS**: **Add name**.
+    **DNS and web filtering › Dynamic DNS**: **Add name**.
 
     ![A name at Cloudflare](images/gui/home-network/dynamic-dns+home.example.com.png)
 
@@ -359,7 +359,7 @@ date, so the token is stored once. Azure, Google Cloud, TransIP and the interfac
 
 === "Web interface"
 
-    **Network › Discovery and TV**, part **Device discovery**: choose the interfaces, then **Save to draft**.
+    **Network › mDNS and IGMP**, part **Device discovery**: choose the interfaces, then **Save to draft**.
 
     ![Device discovery between two networks](images/gui/home-network/discovery~device-discovery.png)
 
@@ -377,7 +377,7 @@ For IPTV that uses multicast, name where it comes in and where the receivers are
 
 === "Web interface"
 
-    1. **Network › Discovery and TV**, part **Television from the provider**: choose where it comes in and where the
+    1. **Network › mDNS and IGMP**, part **Television from the provider**: choose where it comes in and where the
        receivers are. **Save to draft**.
     2. **Policies and objects › Address objects**: add `multicast` with `224.0.0.0/4`.
     3. **Policies and objects › Policies**: add a policy from `outside` to `inside` with this destination.

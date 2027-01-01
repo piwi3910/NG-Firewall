@@ -10,7 +10,7 @@ You need a [certificate](certificates.md) for its name. Then one policy says who
 
 === "Web interface"
 
-    1. **Policies and objects › Server pools**: **Add server pool** with your servers.
+    1. **Policies and objects › Load balancer**: **Add server pool** with your servers.
     2. **Policies and objects › Policies**: **Add policy** from `outside` with the service `https`, and add the part **Send to servers** with the pool, the certificate and the host name.
 
     ![The servers](images/gui/published-services/server-pools+shop.png)
@@ -43,7 +43,7 @@ website inside as well, add a policy from that zone with the same pool.
 
 === "Web interface"
 
-    **Policies and objects › Server pools**: edit the pool. Add the servers, and choose how to **Share the work** and the **Health check**.
+    **Policies and objects › Load balancer**: edit the pool. Add the servers, and choose how to **Share the work** and the **Health check**.
 
     ![A pool with three servers](images/gui/published-services/server-pools=shop.png)
 

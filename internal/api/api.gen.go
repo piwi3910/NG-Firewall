@@ -8090,7 +8090,7 @@ type Config struct {
 	// Standards What holds between two zones where a policy says nothing else. For each setting, the first standard that has it decides
 	Standards *[]Standard `json:"standards,omitempty"`
 
-	// Subnets The address plan, network by network. A subnet inside another one belongs to it. Its name can stand for its addresses wherever an address object can. A central server gives its plan to all firewalls
+	// Subnets IPAM, network by network. A subnet inside another one belongs to it. Its name can stand for its addresses wherever an address object can. A central server gives its plan to all firewalls
 	Subnets *[]Subnet `json:"subnets,omitempty"`
 
 	// System Settings of the firewall itself
@@ -8200,7 +8200,7 @@ type ConnectionList struct {
 
 // Container defines model for Container.
 type Container struct {
-	// Address IPv4 address in the network of the bridge, or the name of one in the address plan. With auto, the firewall puts a free one in its place at once, and notes it in the address plan
+	// Address IPv4 address in the network of the bridge, or the name of one in IPAM. With auto, the firewall puts a free one in its place at once, and notes it in IPAM
 	Address string `json:"address"`
 
 	// App App of the catalogue that this container was made for. A part of it follows after a slash, such as unifi/db. Set by installing the app
@@ -9052,7 +9052,7 @@ type DhcpServer struct {
 	// Reservations Devices that always get the same address
 	Reservations *[]Reservation `json:"reservations,omitempty"`
 
-	// Start First IPv4 address to hand out. Empty takes the range from the address plan, if there is one for this network, or serves only IPv6
+	// Start First IPv4 address to hand out. Empty takes the range from IPAM, if there is one for this network, or serves only IPv6
 	Start string `json:"start"`
 
 	// Uuid What an entry is recognised by, whatever its name is. The firewall gives it out. An entry that
@@ -10730,7 +10730,7 @@ type InstalledSystemState string
 
 // Interface defines model for Interface.
 type Interface struct {
-	// Addresses IPv4 or IPv6 address with prefix length, such as 192.168.1.1/24, or the name of a subnet or allocation of the address plan. With the mode dhcp, more IPv4 addresses can stand next to the one of the server, with /32
+	// Addresses IPv4 or IPv6 address with prefix length, such as 192.168.1.1/24, or the name of a subnet or allocation in IPAM. With the mode dhcp, more IPv4 addresses can stand next to the one of the server, with /32
 	Addresses *[]string `json:"addresses,omitempty"`
 
 	// AnySource Accept senders that are reached through another interface. Without this they count as forged and are dropped. Only for networks where answers take another way
@@ -11154,7 +11154,7 @@ type KnownNetwork struct {
 	// Free Lowest free address. Missing if there is none, or if another firewall hands out the addresses. In a learned network, the DHCP server there can still give it away
 	Free *string `json:"free,omitempty"`
 
-	// Interface Interface in this network. Missing if only the address plan has it
+	// Interface Interface in this network. Missing if only IPAM has it
 	Interface *string `json:"interface,omitempty"`
 
 	// Learned A DHCP server gave the address of the firewall
@@ -11163,7 +11163,7 @@ type KnownNetwork struct {
 	// Prefix Such as 192.168.1.0/24
 	Prefix string `json:"prefix"`
 
-	// Subnet Its name in the address plan
+	// Subnet Its name in IPAM
 	Subnet *string `json:"subnet,omitempty"`
 
 	// Uses What is known about its addresses, in their order. At most 1000
@@ -11173,7 +11173,7 @@ type KnownNetwork struct {
 
 // KnownNetworks defines model for KnownNetworks.
 type KnownNetworks struct {
-	// Networks First those of interfaces, in the order of the interfaces, then those that only the address plan has
+	// Networks First those of interfaces, in the order of the interfaces, then those that only IPAM has
 	Networks []KnownNetwork `json:"networks"`
 
 	// Unused IPv4 network that nothing here uses, with the address the firewall could have in it, such as 10.48.86.1/24
@@ -11184,7 +11184,7 @@ type KnownNetworks struct {
 type KnownRange struct {
 	End string `json:"end"`
 
-	// Planned Name in the address plan. The DHCP server takes this range by itself when it has none. Missing means the range is a proposal
+	// Planned Name in IPAM. The DHCP server takes this range by itself when it has none. Missing means the range is a proposal
 	Planned *string `json:"planned,omitempty"`
 	Start   string  `json:"start"`
 }
@@ -15330,7 +15330,7 @@ type VirtualDisk struct {
 
 // VirtualMachine defines model for VirtualMachine.
 type VirtualMachine struct {
-	// Address IPv4 address in the network of the bridge, or the name of one in the address plan. The machine gets it with DHCP. With auto, the firewall puts a free one in its place at once, and notes it in the address plan
+	// Address IPv4 address in the network of the bridge, or the name of one in IPAM. The machine gets it with DHCP. With auto, the firewall puts a free one in its place at once, and notes it in IPAM
 	Address string `json:"address"`
 
 	// App App of the catalogue that this machine was made for. Set by installing the app
@@ -17789,7 +17789,7 @@ type ClientInterface interface {
 	// Corresponds with GET /status/acceleration (the `GetAccelerationStatus` operationId).
 	GetAccelerationStatus(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error)
 
-	// GetAddressPlan Subnets of the address plan, how full they are and who uses them
+	// GetAddressPlan Subnets in IPAM, how full they are and who uses them
 	//
 	// Looks at the draft, the leases and the devices on the network. A central server also asks the firewalls it manages.
 	//
@@ -18188,7 +18188,7 @@ type ClientInterface interface {
 
 	// GetNetworks Networks that the firewall knows, who has which address there and what is free
 	//
-	// The networks of interfaces, in the draft or learned from a DHCP server, and those of the address plan. To fill in addresses without typing them in full.
+	// The networks of interfaces, in the draft or learned from a DHCP server, and those in IPAM. To fill in addresses without typing them in full.
 	//
 	// Corresponds with GET /status/networks (the `GetNetworks` operationId).
 	GetNetworks(ctx context.Context, params *GetNetworksParams, reqEditors ...RequestEditorFn) (*http.Response, error)
@@ -20976,7 +20976,7 @@ func (c *Client) GetAccelerationStatus(ctx context.Context, reqEditors ...Reques
 	return c.Client.Do(req)
 }
 
-// GetAddressPlan Subnets of the address plan, how full they are and who uses them
+// GetAddressPlan Subnets in IPAM, how full they are and who uses them
 //
 // Looks at the draft, the leases and the devices on the network. A central server also asks the firewalls it manages.
 //
@@ -22035,7 +22035,7 @@ func (c *Client) GetNetworkMap(ctx context.Context, reqEditors ...RequestEditorF
 
 // GetNetworks Networks that the firewall knows, who has which address there and what is free
 //
-// The networks of interfaces, in the draft or learned from a DHCP server, and those of the address plan. To fill in addresses without typing them in full.
+// The networks of interfaces, in the draft or learned from a DHCP server, and those in IPAM. To fill in addresses without typing them in full.
 //
 // Corresponds with GET /status/networks (the `GetNetworks` operationId).
 func (c *Client) GetNetworks(ctx context.Context, params *GetNetworksParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
@@ -32660,7 +32660,7 @@ type ClientWithResponsesInterface interface {
 	// Corresponds with GET /status/acceleration (the `GetAccelerationStatus` operationId).
 	GetAccelerationStatusWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*GetAccelerationStatusResponse, error)
 
-	// GetAddressPlanWithResponse Subnets of the address plan, how full they are and who uses them
+	// GetAddressPlanWithResponse Subnets in IPAM, how full they are and who uses them
 	//
 	// Looks at the draft, the leases and the devices on the network. A central server also asks the firewalls it manages.
 	//
@@ -33183,7 +33183,7 @@ type ClientWithResponsesInterface interface {
 
 	// GetNetworksWithResponse Networks that the firewall knows, who has which address there and what is free
 	//
-	// The networks of interfaces, in the draft or learned from a DHCP server, and those of the address plan. To fill in addresses without typing them in full.
+	// The networks of interfaces, in the draft or learned from a DHCP server, and those in IPAM. To fill in addresses without typing them in full.
 	//
 	// Returns a wrapper object for the known response body format(s).
 	//
@@ -45753,7 +45753,7 @@ func (c *ClientWithResponses) GetAccelerationStatusWithResponse(ctx context.Cont
 	return ParseGetAccelerationStatusResponse(rsp)
 }
 
-// GetAddressPlanWithResponse Subnets of the address plan, how full they are and who uses them
+// GetAddressPlanWithResponse Subnets in IPAM, how full they are and who uses them
 //
 // Looks at the draft, the leases and the devices on the network. A central server also asks the firewalls it manages.
 //
@@ -46672,7 +46672,7 @@ func (c *ClientWithResponses) GetNetworkMapWithResponse(ctx context.Context, req
 
 // GetNetworksWithResponse Networks that the firewall knows, who has which address there and what is free
 //
-// The networks of interfaces, in the draft or learned from a DHCP server, and those of the address plan. To fill in addresses without typing them in full.
+// The networks of interfaces, in the draft or learned from a DHCP server, and those in IPAM. To fill in addresses without typing them in full.
 //
 // Returns a wrapper object for the known response body format(s).
 //
@@ -55118,7 +55118,7 @@ type ServerInterface interface {
 	// GetAccelerationStatus Accelerated connections to other sites
 	// (GET /status/acceleration)
 	GetAccelerationStatus(w http.ResponseWriter, r *http.Request)
-	// GetAddressPlan Subnets of the address plan, how full they are and who uses them
+	// GetAddressPlan Subnets in IPAM, how full they are and who uses them
 	// (GET /status/address-plan)
 	GetAddressPlan(w http.ResponseWriter, r *http.Request)
 	// GetAddressUser Device that uses an address
@@ -69138,7 +69138,7 @@ type StrictServerInterface interface {
 	// GetAccelerationStatus Accelerated connections to other sites
 	// (GET /status/acceleration)
 	GetAccelerationStatus(ctx context.Context, request GetAccelerationStatusRequestObject) (GetAccelerationStatusResponseObject, error)
-	// GetAddressPlan Subnets of the address plan, how full they are and who uses them
+	// GetAddressPlan Subnets in IPAM, how full they are and who uses them
 	// (GET /status/address-plan)
 	GetAddressPlan(ctx context.Context, request GetAddressPlanRequestObject) (GetAddressPlanResponseObject, error)
 	// GetAddressUser Device that uses an address

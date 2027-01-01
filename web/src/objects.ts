@@ -9,7 +9,7 @@ export const zoneOf = (c: Config, port: string) => c.zones.find((z) => z.interfa
 /** Names that can stand for a typed address: address objects with fixed contents, also ready-made ones, and the address plan. */
 export const fixedObjects = making(
   (c) => [
-    ...[...(c.subnets ?? []).map((s) => ({ name: s.name, is: s.prefix })), ...(c.allocations ?? []).map((a) => ({ name: a.name, is: a.address }))].map((x) => ({ value: x.name, label: `${x.is}  ${x.name}`, group: "Address plan" })),
+    ...[...(c.subnets ?? []).map((s) => ({ name: s.name, is: s.prefix })), ...(c.allocations ?? []).map((a) => ({ name: a.name, is: a.address }))].map((x) => ({ value: x.name, label: `${x.is}  ${x.name}`, group: "IPAM" })),
     ...c.addresses.filter((a) => (a.type ?? "static") === "static" || a.type === "group").map((a) => ({ value: a.name, label: a.values?.length === 1 ? `${a.values[0]}  ${a.name}` : a.name, group: "Address objects" })),
     ...knownOptions(c),
   ],

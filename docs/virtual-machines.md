@@ -27,7 +27,7 @@ The first machine takes a few minutes, because the firewall first fetches
 far it is. Without virtual machines nothing of KubeVirt is on the firewall, and deleting the last one removes it.
 
 `auto` takes a free address in the network of the bridge. The machine gets it with DHCP, so the system in it
-needs no settings. As for containers, the address is noted in the [address plan](address-plan.md), and a bridge
+needs no settings. As for containers, the address is noted in [IPAM](address-plan.md), and a bridge
 without members keeps the machine apart from your other devices.
 
 ## Ready-made systems

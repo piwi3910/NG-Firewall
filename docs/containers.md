@@ -20,8 +20,8 @@ bridge, and the zone of the bridge decides what it may do:
     fw# set container web image docker.io/library/nginx:1.29 interface apps address auto
     ```
 
-`auto` takes a free address in the network of the bridge. If that network is a subnet in the
-[address plan](address-plan.md), the address is noted there under the name of the container, and policies, DNS
+`auto` takes a free address in the network of the bridge. If that network is a subnet in
+[IPAM](address-plan.md), the address is noted there under the name of the container, and policies, DNS
 and published services know it by that name. An address such as `192.168.50.10` works too.
 
 With an IPv6 network on the bridge, a container has IPv6 too. `host-part ::10` fixes
@@ -78,7 +78,7 @@ pools, policies and DNS names, which you see in the draft and can change like al
 
 | In the file | On the firewall |
 | --- | --- |
-| Deployment, StatefulSet, DaemonSet, Pod | A container with its companions. Its address comes from the [address plan](address-plan.md). It runs once, whatever `replicas` says |
+| Deployment, StatefulSet, DaemonSet, Pod | A container with its companions. Its address comes from [IPAM](address-plan.md). It runs once, whatever `replicas` says |
 | Service | A DNS name, so programs find each other. That includes names such as `db.default.svc.cluster.local` |
 | Service of the type `LoadBalancer` | The load balancer of the firewall answers at an address from the plan, or at `loadBalancerIP` in any of your networks |
 | Ingress | The [reverse proxy](published-services.md) answers for its host names and paths |
@@ -131,7 +131,7 @@ systems such as Ubuntu and Debian are there too, as [virtual machines](virtual-m
 - Installing adds ordinary containers, objects and policies to the draft, so you can see
   and change all of it before the commit. The network for apps is a bridge and
   zone called `apps`, which may use the internet. `from` names zones that may open the app.
-- The network for apps and the address of each app are noted in the [address plan](address-plan.md). If the plan has a
+- The network for apps and the address of each app are noted in [IPAM](address-plan.md). If the plan has a
   subnet with nothing but subnets in it, the network for apps is a free part of it. Otherwise it is a free
   `192.168.x.0/24`. On a central server they are not noted, because its plan is for all firewalls.
 - UniFi and its MongoDB are one pod. Both images get updates: UniFi comes from
