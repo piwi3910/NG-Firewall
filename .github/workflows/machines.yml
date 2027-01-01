@@ -21,6 +21,8 @@ jobs:
       - uses: actions/setup-go@v7
         with: { go-version-file: go.mod }
       - name: What is there to download
+        if: matrix.what == 'machine'
+        env: { GH_TOKEN: "${{ github.token }}" }
         run: |
           for i in virt-operator virt-api virt-controller virt-handler virt-launcher; do
             docker buildx imagetools inspect "quay.io/kubevirt/$i:v1.10.0" | sed -n "s/^\(Digest\|  Platform\)/$i \1/p"
@@ -31,7 +33,7 @@ jobs:
             curl -fsSLI -o /dev/null -w "%{http_code} %{size_download} %{url_effective}\n" "$u" || { echo "::error::$u is not there"; bad=1; }
           done
           curl -fsS "https://fw-update.ubnt.com/api/firmware-latest?filter=eq~~product~~unifi-os-server" | jq '._embedded.firmware[] | {platform, version, channel, sha256_checksum, file_size, href: ._links.data.href}'
-          curl -fsS https://api.github.com/repos/home-assistant/operating-system/releases/latest | jq '{tag_name, published_at, assets: [.assets[] | select(.name | test("qcow2")) | {name, digest}]}'
+          gh api repos/home-assistant/operating-system/releases/latest | jq '{tag_name, published_at, assets: [.assets[] | select(.name | test("qcow2")) | {name, digest}]}'
           python3 internal/catalog/update.py; git diff --stat; git checkout internal/catalog/apps.yaml
           exit $bad
       - run: |

@@ -29,7 +29,9 @@ def tags(repository):
 
 
 def get(url):
-    with urllib.request.urlopen(url, timeout=30) as r:
+    # GitHub answers few questions per hour without this.
+    token = os.environ.get("GH_TOKEN") if url.startswith("https://api.github.com/") else None
+    with urllib.request.urlopen(urllib.request.Request(url, headers={"Authorization": f"Bearer {token}"} if token else {}), timeout=30) as r:
         return json.load(r)
 
 
