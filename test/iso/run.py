@@ -1487,7 +1487,10 @@ def main():
     except Exception:
         if Console.last and qemu.vm.poll() is None:
             try:
-                for c in ("systemctl --failed --no-pager", "journalctl -b -p warning -n 60 --no-pager", "journalctl -b -u kvguardd -n 30 --no-pager"):
+                Console.last.login()  # a restart may have ended the session
+                # The start before this one is the trial that did not end well.
+                for c in ("journalctl -b -1 -p warning -n 60 --no-pager", "journalctl -b -1 -u kvguardd -n 40 --no-pager",
+                          "systemctl --failed --no-pager", "journalctl -b -p warning -n 60 --no-pager", "journalctl -b -u kvguardd -n 30 --no-pager"):
                     print("----", c, Console.last.run(c, 30)[1], flush=True)
             except Exception as e:
                 print("no details:", e)
