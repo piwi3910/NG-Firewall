@@ -31,6 +31,7 @@ const kinds: Option[] = Object.entries({
   commit: "a new configuration runs",
   fault: "a configuration could not be applied",
   backup: "a copy of the configuration could not be stored",
+  "workload-backup": "a backup of containers and virtual machines failed or works again, or a restore ended",
   service: "a service of the firewall stopped",
   module: "an optional feature stopped",
   container: "one of your containers stopped",

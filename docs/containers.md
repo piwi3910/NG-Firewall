@@ -143,7 +143,7 @@ systems such as Ubuntu and Debian are there too, as [virtual machines](virtual-m
 - New versions of apps that we tried come with new versions of the firewall and wait for `app update`. The
   page [Updates](updates.md#containers) shows newer ones from the registry. Going
   back to an earlier configuration brings the earlier image back, but not earlier data. Make a
-  backup in the app before you update it.
+  [backup](vm-backup.md) before you update it.
 - Deleting an app or a container, on any page or with `app remove` or `delete container`, also deletes the policies,
   addresses, objects and services that are only there for it. The web interface lists them first. What also serves something else stays.
   The network `apps` goes with the last app or machine in it.

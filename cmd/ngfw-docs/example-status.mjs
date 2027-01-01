@@ -99,6 +99,18 @@ export const status = {
     { name: "debian", address: "192.168.60.2", hardwareAddress: "52:54:0a:31:7c:02", state: "running", screen: true, memoryBytes: 2.2e9, cpuPercent: 3.4, diskBytes: 1.9e9 },
     { name: "desk", address: "192.168.60.3", hardwareAddress: "52:54:0a:31:7c:03", state: "starting", message: "Fetching the installer: 41 %", screen: false },
   ],
+  "/status/workload-backups": () => {
+    const all = [
+      { name: "debian", type: "virtual-machine", stored: true, exists: true, bytes: 21.5e9 },
+      { name: "wiki", type: "container", stored: true, exists: true, bytes: 312e6 },
+    ];
+    const night = (n) => ({ id: `b-${n}`, schedule: "nightly", destination: "nas", firewall: "ngfw", started: ago(7 * 60 + n * day), finished: ago(7 * 60 - 4 + n * day), state: "complete", workloads: all });
+    return {
+      destinations: [{ name: "nas", state: "available", checked: ago(1) }],
+      schedules: [{ name: "nightly", last: ago(7 * 60), next: ago(7 * 60 - day) }],
+      backups: [night(0), night(1), { ...night(2), state: "partial", workloads: [all[0], { ...all[1], stored: false, message: "Its files could not be read" }] }],
+    };
+  },
   "/status/capabilities": () => ({
     missing: [],
     capabilities: [
@@ -455,6 +467,7 @@ export const status = {
     { name: "antivirus", description: "Scans downloads for malware, for policies that ask for it", state: "running", version: "1.4.3" },
     { name: "dns-filter", description: "Blocks unwanted names for the zones with dns access", state: "off", message: "Not used by the configuration" },
     { name: "ai-gateway", description: "One address for AI services, with limits for each person and device", state: "running", version: "0.1.0" },
+    { name: "backup", description: "Stores the data of containers and virtual machines elsewhere", state: "off", message: "Not used by the configuration" },
   ],
   "/status/time/devices": [
     { path: "/dev/ttyACM0", kind: "gps", label: "u-blox GNSS receiver" },
@@ -541,6 +554,12 @@ const list = (name, title, entries, license, more = {}) => ({ name, title, used:
 
 /** What only the pages of one document show. Elsewhere these parts are off, as in the configuration. */
 export const inDoc = {
+  "vm-backup": {
+    "/status/modules": [
+      { name: "platform", description: "Runs the modules and your own containers", state: "running", version: "0.1.0" },
+      { name: "backup", description: "Stores the data of containers and virtual machines elsewhere", state: "running", version: "0.1.0" },
+    ],
+  },
   "turning-off": {
     "/status/switched": () => [{ path: ["interfaces", "guest"], on: false, by: "schedule night", time: new Date().toISOString() }],
   },

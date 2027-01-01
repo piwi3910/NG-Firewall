@@ -4,7 +4,7 @@
 name: Virtual machines
 on:
   pull_request:
-    paths: [internal/machines/**, internal/catalog/apps.yaml, internal/platform/**, internal/render/platform.go, cmd/ngfw-cni/**, packaging/modules/platform/**, packaging/modules/Dockerfile, test/machines/**, .github/workflows/machines.yml]
+    paths: [internal/machines/**, internal/catalog/apps.yaml, internal/platform/**, internal/s3serve/**, internal/offsite/**, internal/render/platform.go, cmd/ngfw-cni/**, packaging/modules/platform/**, packaging/modules/Dockerfile, test/machines/**, .github/workflows/machines.yml]
   workflow_dispatch:
 permissions:
   contents: read
@@ -13,7 +13,7 @@ jobs:
     concurrency: { group: "machines-${{ matrix.what }}-${{ github.ref }}", cancel-in-progress: true }
     strategy:
       fail-fast: false
-      matrix: { what: [machine, systems, unifi-os, home-assistant-os] }
+      matrix: { what: [machine, backup, systems, unifi-os, home-assistant-os] }
     runs-on: ubuntu-24.04
     timeout-minutes: 45
     steps:
@@ -39,15 +39,18 @@ jobs:
       - run: |
           go test -c -o build/platform.test ./internal/platform
           sudo env "PATH=$PATH" test/machines/prepare.sh
+      - if: matrix.what == 'backup'
+        run: sudo test/machines/backup.sh
       - name: A virtual machine
         run: |
           ls -l /dev/kvm || true
           case ${{ matrix.what }} in
             systems) export SYSTEMS=ubuntu,debian,fedora,almalinux,rocky test=RealSystems ;;
             *-os) export SYSTEMS=${{ matrix.what }} test=RealSystems ;;
+            backup) export test=RealBackup NGFW_PLACE='{"name":"nas","type":"smb","server":"127.0.0.1","share":"b","username":"nas","password":"only for this test"}' ;;
             *) export test=RealMachine ;;
           esac
-          sudo env "SYSTEMS=$SYSTEMS" MACHINE_IMAGE=https://cloud.debian.org/images/cloud/trixie/latest/debian-13-genericcloud-amd64.qcow2 \
+          sudo env "SYSTEMS=$SYSTEMS" "NGFW_PLACE=$NGFW_PLACE" MACHINE_IMAGE=https://cloud.debian.org/images/cloud/trixie/latest/debian-13-genericcloud-amd64.qcow2 \
             build/platform.test -test.v -test.run "$test" -test.timeout 40m
       - name: What Kubernetes says
         if: failure() || cancelled()
@@ -59,6 +62,8 @@ jobs:
           k get events -A --sort-by=.lastTimestamp | tail -60 || true
           for d in virt-operator virt-api virt-controller; do echo "== $d"; k logs -n kubevirt "deploy/$d" --tail 60 || true; done
           echo "== virt-handler"; k logs -n kubevirt ds/virt-handler --all-containers --tail 80 || true
+          k get bsl,backups.velero.io,restores.velero.io,podvolumebackups,podvolumerestores,backuprepositories -n ngfw-system -o yaml | head -300 || true
+          for d in deploy/velero ds/node-agent; do echo "== $d"; k logs -n ngfw-system "$d" --tail 80 || true; done
           k get vm,vmi -A -o yaml | head -250 || true
           for p in $(k get pods -n containers -o name); do echo "== $p"; k logs -n containers "$p" --all-containers --tail 120 | grep -v ephemeral-disks || true; done
           sudo journalctl -u ngfw-containers --no-pager | tail -30

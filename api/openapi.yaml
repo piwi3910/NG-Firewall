@@ -2007,6 +2007,7 @@ paths:
               required: [name]
               properties:
                 name: { type: string, description: Name of the place }
+                workloads: { type: boolean, description: It is a destination for backups of containers and virtual machines }
       responses:
         '200':
           description: What to do in the browser
@@ -2029,6 +2030,7 @@ paths:
               required: [name, id]
               properties:
                 name: { type: string, description: Name of the place }
+                workloads: { type: boolean, description: It is a destination for backups of containers and virtual machines }
                 id: { type: string, description: What the begin of the sign-in gave }
                 code: { type: string, description: The code that the page showed at the end }
       responses:
@@ -2050,8 +2052,82 @@ paths:
       description: The next connection remembers the key that the server shows then.
       parameters:
         - { name: name, in: path, required: true, schema: { type: string } }
+        - { name: workloads, in: query, schema: { type: boolean }, description: It is a destination for backups of containers and virtual machines }
       responses:
         '204': { description: Forgotten }
+        default: { $ref: '#/components/responses/Error' }
+  /status/workload-backups:
+    get:
+      operationId: getWorkloadBackups
+      tags: [status]
+      summary: Backups of containers and virtual machines
+      responses:
+        '200':
+          description: State
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/WorkloadBackupStatus' }
+        default: { $ref: '#/components/responses/Error' }
+  /workload-backups:
+    post:
+      operationId: startWorkloadBackup
+      tags: [status]
+      summary: Run a schedule for backups of containers and virtual machines now
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [schedule]
+              properties:
+                schedule: { type: string, description: 'Name of the schedule, in the running configuration' }
+      responses:
+        '202': { description: It runs now or as soon as the one before it has ended }
+        default: { $ref: '#/components/responses/Error' }
+  /workload-backups/{id}:
+    delete:
+      operationId: deleteWorkloadBackup
+      tags: [status]
+      summary: Delete a backup of containers and virtual machines
+      description: Data that other backups need stays. The space is free some hours later.
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string } }
+      responses:
+        '202': { description: It is being deleted }
+        default: { $ref: '#/components/responses/Error' }
+  /workload-backups/{id}/restore:
+    post:
+      operationId: restoreWorkload
+      tags: [configuration]
+      summary: Restore a container or virtual machine
+      description: |
+        Replaces the data of one that exists, which stops while its data is exchanged. Its settings stay as they are.
+        One that does not exist any more, or gets another name, is added to the draft with the settings from the
+        backup. It starts after a commit.
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [name]
+              properties:
+                name: { type: string, description: 'Name of the container or virtual machine, as it was in the backup' }
+                as: { type: string, description: 'Name for a copy next to it, which gets an address of its own. Empty means the same name' }
+      responses:
+        '202':
+          description: The restore begins
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [commit]
+                properties:
+                  commit: { type: boolean, description: 'The settings are in the draft, and have to be committed' }
+                  draft: { $ref: '#/components/schemas/Draft' }
         default: { $ref: '#/components/responses/Error' }
   /status/internet-lines:
     get:
@@ -6107,6 +6183,7 @@ components:
           description: Actions at set times
           items: { $ref: '#/components/schemas/Schedule' }
         watchdog: { $ref: '#/components/schemas/Watchdog' }
+        workloadBackup: { $ref: '#/components/schemas/WorkloadBackup' }
         subnets:
           type: array
           x-cli-name: subnet
@@ -6485,7 +6562,7 @@ components:
             central. With central these parts cannot be changed on the firewall and shared policies come
             before its own. With local they are only defaults, and shared policies come after its own
         config:
-          x-cli-omit: [controllers, subnets, allocations, system, interfaces, zones, users, vrfs, routing.routerId, sdwan.name, sdwan.privateKey, sdwan.lines, sdwan.defaultLines, central, cluster, ups, nat64, watchdog]
+          x-cli-omit: [controllers, subnets, allocations, system, interfaces, zones, users, vrfs, routing.routerId, sdwan.name, sdwan.privateKey, sdwan.lines, sdwan.defaultLines, central, cluster, ups, nat64, watchdog, workloadBackup]
           $ref: '#/components/schemas/Config'
     CentralInvitation:
       type: object
@@ -8691,7 +8768,7 @@ components:
         interface: { type: string, x-ref: [interfaces], description: 'Send the test out of this interface. Empty follows the routes' }
         monitor: { type: string, x-ref: [monitors], description: Monitor to follow }
         container: { type: string, x-ref: [containers], description: Container to look at }
-        module: { type: string, enum: [platform, ips, antivirus, dns-filter, ai-gateway], description: 'Feature to look at. Platform is Kubernetes, which the others and all containers run on' }
+        module: { type: string, enum: [platform, ips, antivirus, dns-filter, ai-gateway, backup], description: 'Feature to look at. Platform is Kubernetes, which the others and all containers run on' }
         intervalSeconds: { type: integer, x-cli-name: interval, minimum: 2, maximum: 86400, description: Time between tests in seconds. Empty means 10 }
         failures: { type: integer, minimum: 1, maximum: 100, description: Tests in a row that must fail before something is done. Empty means 3 }
         action:
@@ -8701,7 +8778,7 @@ components:
           description: What to do. Restart-interface takes it down and up again, and dials again where it dials. Run-actions runs actions of the list action
         restartInterface: { type: string, x-cli-name: restart-interface, x-ref: [interfaces], description: Interface to restart }
         restartContainer: { type: string, x-cli-name: restart-container, x-ref: [containers], description: Container to restart. Empty means the one that the rule looks at }
-        restartModule: { type: string, x-cli-name: restart-module, enum: [platform, ips, antivirus, dns-filter, ai-gateway], description: Feature to restart. Empty means the one that the rule looks at }
+        restartModule: { type: string, x-cli-name: restart-module, enum: [platform, ips, antivirus, dns-filter, ai-gateway, backup], description: Feature to restart. Empty means the one that the rule looks at }
         run:
           type: array
           x-ref: [actions]
@@ -9523,7 +9600,7 @@ components:
         ipv6: { type: boolean, description: Also pass on IPv6 multicast (MLD) }
     AlertKind:
       type: string
-      enum: [link, fault, service, commit, sign-in, storage, hardware, monitor, watchdog, schedule, power, time, mobile, threat, malware, attack, behaviour, quarantine, update, access, module, container, certificate, signatures, sdwan, cluster, firewall, shared-configuration, assistant, ssh-host-key, backup, device, line]
+      enum: [link, fault, service, commit, sign-in, storage, hardware, monitor, watchdog, schedule, power, time, mobile, threat, malware, attack, behaviour, quarantine, update, access, module, container, certificate, signatures, sdwan, cluster, firewall, shared-configuration, assistant, ssh-host-key, backup, workload-backup, device, line]
       description: |
         Link is an interface that goes down or comes back, fault is
         a configuration that could not be applied, service is a service that stopped, commit is a new
@@ -9542,7 +9619,8 @@ components:
         the members, firewall is a managed firewall that comes or goes, shared-configuration is one from the
         central server that was refused, assistant is what the AI assistant noticed, ssh-host-key is
         a server behind the SSH bastion with another key, backup is a copy of the configuration that
-        could not be stored elsewhere, device is one that was never seen before, if device
+        could not be stored elsewhere, workload-backup is a backup of containers and virtual machines
+        that failed or works again, or a restore that ended, device is one that was never seen before, if device
         detection reports them, line is an internet line that does not work or is slower than promised
     AlertTarget:
       type: object
@@ -9689,6 +9767,136 @@ components:
           description: With secrets the copies can be read and only passwords and keys in them are encrypted. With everything the place learns nothing about your network
         keep: { type: integer, minimum: 1, maximum: 1000, default: 30, description: How many copies stay. Older ones of this firewall are removed }
         disabled: { type: boolean, description: Turn off without deleting }
+    WorkloadBackup:
+      type: object
+      x-cli-name: workload-backup
+      description: Backups of your containers and virtual machines, made with Velero
+      properties:
+        disabled: { type: boolean, description: Make no backups and stop Velero. What is stored stays there }
+        password:
+          type: string
+          format: password
+          description: |
+            Encrypts the backups, with at least 10 characters. You need it to use them on another firewall, so keep it
+            somewhere else too. Backups that exist cannot be read with another one
+        destinations:
+          type: array
+          x-cli-name: destination
+          x-cli-key: name
+          description: Places outside the firewall that take the backups. Give each firewall a folder of its own
+          items:
+            x-cli-omit: [filePassword, encrypt, keep]
+            $ref: '#/components/schemas/BackupPlace'
+        schedules:
+          type: array
+          x-cli-name: schedule
+          x-cli-key: name
+          description: What to back up, where to, and when
+          items: { $ref: '#/components/schemas/WorkloadBackupSchedule' }
+    WorkloadBackupSchedule:
+      type: object
+      required: [name, destination]
+      properties:
+        uuid: { $ref: '#/components/schemas/Uuid' }
+        name: { $ref: '#/components/schemas/Name' }
+        description: { type: string, description: Free text }
+        destination: { type: string, x-ref: [workloadBackup.destinations], description: Where the backups go }
+        containers:
+          type: array
+          x-cli-name: container
+          x-ref: [containers]
+          description: 'Containers to back up, with their companions. When no container and no virtual machine is named, all are, also those that you add later'
+          items: { type: string }
+        virtualMachines:
+          type: array
+          x-cli-name: virtual-machine
+          x-ref: [virtualMachines]
+          description: Virtual machines to back up, with all their disks
+          items: { type: string }
+        days:
+          type: array
+          x-cli-name: day
+          description: Days to run on. Empty means every day
+          items: { type: string, enum: [monday, tuesday, wednesday, thursday, friday, saturday, sunday] }
+        time: { type: string, description: 'Local time of the firewall, such as 02:30' }
+        during: { type: array, x-ref: [timeRanges], description: 'Time ranges in which to run. Without a time, it runs once when one of them begins', items: { type: string } }
+        keep: { type: integer, minimum: 1, maximum: 1000, description: How many backups of this schedule stay. Older ones are deleted. Empty means 14 }
+        disabled: { type: boolean, description: Do not run by itself }
+    WorkloadBackupStatus:
+      type: object
+      required: [destinations, schedules, backups]
+      properties:
+        running: { $ref: '#/components/schemas/WorkloadBackupRun' }
+        waiting: { type: integer, description: How many backups and restores wait for the one that runs }
+        destinations:
+          type: array
+          items: { $ref: '#/components/schemas/WorkloadDestinationStatus' }
+        schedules:
+          type: array
+          items: { $ref: '#/components/schemas/WorkloadScheduleStatus' }
+        backups:
+          type: array
+          description: Those that are stored, the newest first
+          items: { $ref: '#/components/schemas/StoredWorkloadBackup' }
+        publicKey: { type: string, description: Key with which the firewall signs in to sftp servers without a password }
+    WorkloadBackupRun:
+      type: object
+      required: [restore, name, step, started]
+      properties:
+        restore: { type: boolean, description: 'It is a restore, and not a backup' }
+        name: { type: string, description: 'The schedule, or what is restored' }
+        step: { type: string, description: What happens now }
+        started: { type: string, format: date-time }
+        bytes: { type: integer, format: int64, description: What was read of the disks and files so far }
+        totalBytes: { type: integer, format: int64 }
+    WorkloadDestinationStatus:
+      type: object
+      required: [name, state]
+      properties:
+        name: { type: string }
+        state:
+          type: string
+          enum: [available, unavailable, starting, 'off']
+          description: Starting also means that it was not tried yet
+        message: { type: string, description: Why it does not work. It is tried again }
+        checked: { type: string, format: date-time }
+        hostKey: { type: string, description: Key that the sftp server showed }
+    WorkloadScheduleStatus:
+      type: object
+      required: [name]
+      properties:
+        name: { type: string }
+        last: { type: string, format: date-time, description: When it ran last }
+        next: { type: string, format: date-time, description: When it runs next }
+        error: { type: string, description: Why the last one failed }
+    StoredWorkloadBackup:
+      type: object
+      required: [id, schedule, destination, started, state, workloads]
+      properties:
+        id: { type: string }
+        schedule: { type: string, description: 'Name of the schedule that made it, as it is now or was then' }
+        destination: { type: string }
+        firewall: { type: string, description: Name of the firewall that made it }
+        started: { type: string, format: date-time }
+        finished: { type: string, format: date-time }
+        state:
+          type: string
+          enum: [running, complete, partial, failed, deleting]
+          description: Partial means that some of its containers and virtual machines are missing
+        message: { type: string }
+        workloads:
+          type: array
+          items: { $ref: '#/components/schemas/StoredWorkload' }
+    StoredWorkload:
+      type: object
+      required: [name, type, stored]
+      properties:
+        name: { type: string }
+        type: { type: string, enum: [container, virtual-machine] }
+        stored: { type: boolean, description: It can be restored from this backup }
+        exists: { type: boolean, description: The running configuration has it }
+        bytes: { type: integer, format: int64, description: 'Size of its files, or of the whole disks of a virtual machine' }
+        message: { type: string, description: Why it is missing }
     BackupSignIn:
       type: object
       required: [id, address, expires]

@@ -129,6 +129,8 @@ type Server struct {
 	Lines *linetest.Manager
 	// Platform runs the modules and containers.
 	Platform *platform.Manager
+	// Workloads backs up containers and virtual machines.
+	Workloads *platform.Backups
 	// Updates brings new versions of the software.
 	Updates *update.Manager
 	// Ips feeds the intrusion prevention engines.

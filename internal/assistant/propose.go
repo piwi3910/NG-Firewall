@@ -21,7 +21,7 @@ import (
 // model would aim at them.
 var (
 	gives = append([]string{"devices", "guestAccess", "radius", "radiusClients", "networkAccounts"}, model.AccessParts...)
-	sends = []string{"assistant", "alerts", "actions", "backups", "telemetry", "central", "decryption", "aiGateway", "controllers"}
+	sends = []string{"assistant", "alerts", "actions", "backups", "workloadBackup", "telemetry", "central", "decryption", "aiGateway", "controllers"}
 )
 
 // ErrOutdated is returned when a proposal would now do something else than what
@@ -278,7 +278,7 @@ func warnings(old, next model.Config, changes []api.Change) []string {
 			add("%s changes, which decides who gets in.", conf.PathWords(x.Path[:1]))
 		case "assistant":
 			add("The assistant itself changes: where your questions and parts of the configuration go, or what it may send.")
-		case "alerts", "backups", "telemetry", "controllers", "aiGateway", "actions":
+		case "alerts", "backups", "workloadBackup", "telemetry", "controllers", "aiGateway", "actions":
 			add("%s changes, which can send data of this firewall to another place. Check the address.", conf.PathWords(x.Path[:1]))
 		case "central", "cluster":
 			add("Other firewalls can get a say over this one, or lose it.")

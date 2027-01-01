@@ -246,6 +246,9 @@ func (m *Monitor) Lacks(c model.Config) []api.Problem {
 		if _, on := model.AiGateway(c); on {
 			add([]string{"aiGateway", "enabled"}, "Modules do not fit. %s", why)
 		}
+		if model.BacksUpWorkloads(c) {
+			add([]string{"workloadBackup"}, "Modules do not fit. %s", why)
+		}
 		for _, x := range model.Containers(c) {
 			if !model.Bool(x.Disabled) {
 				add([]string{"containers", x.Name}, "Containers do not fit. %s", why)

@@ -111,19 +111,29 @@ func (c *client) do(ctx context.Context, method, path string, body, out any) err
 	return json.Unmarshal(a, out)
 }
 
-// These are only for KubeVirt.
+// These are only for KubeVirt and Velero.
 var (
 	clusterWide = map[string]string{
-		"CustomResourceDefinition": "/apis/apiextensions.k8s.io/v1/customresourcedefinitions",
-		"ClusterRole":              "/apis/rbac.authorization.k8s.io/v1/clusterroles",
-		"ClusterRoleBinding":       "/apis/rbac.authorization.k8s.io/v1/clusterrolebindings",
+		"CustomResourceDefinition":       "/apis/apiextensions.k8s.io/v1/customresourcedefinitions",
+		"ClusterRole":                    "/apis/rbac.authorization.k8s.io/v1/clusterroles",
+		"ClusterRoleBinding":             "/apis/rbac.authorization.k8s.io/v1/clusterrolebindings",
+		"PersistentVolume":               "/api/v1/persistentvolumes",
+		"MutatingAdmissionPolicy":        "/apis/admissionregistration.k8s.io/v1/mutatingadmissionpolicies",
+		"MutatingAdmissionPolicyBinding": "/apis/admissionregistration.k8s.io/v1/mutatingadmissionpolicybindings",
 	}
-	kubevirtKinds = map[string][2]string{
+	addedKinds = map[string][2]string{
 		"Role":                   {"rbac.authorization.k8s.io/v1", "roles"},
 		"RoleBinding":            {"rbac.authorization.k8s.io/v1", "rolebindings"},
 		"KubeVirt":               {"kubevirt.io/v1", "kubevirts"},
 		"VirtualMachine":         {"kubevirt.io/v1", "virtualmachines"},
 		"VirtualMachineInstance": {"kubevirt.io/v1", "virtualmachineinstances"},
+		"BackupStorageLocation":  {"velero.io/v1", "backupstoragelocations"},
+		"BackupRepository":       {"velero.io/v1", "backuprepositories"},
+		"Backup":                 {"velero.io/v1", "backups"},
+		"DeleteBackupRequest":    {"velero.io/v1", "deletebackuprequests"},
+		"PodVolumeBackup":        {"velero.io/v1", "podvolumebackups"},
+		"Restore":                {"velero.io/v1", "restores"},
+		"PodVolumeRestore":       {"velero.io/v1", "podvolumerestores"},
 	}
 )
 
@@ -136,10 +146,16 @@ func resource(kind, namespace string) string {
 		return "/apis/scheduling.k8s.io/v1/priorityclasses"
 	case "Deployment":
 		return "/apis/apps/v1/namespaces/" + namespace + "/deployments"
+	case "DaemonSet":
+		return "/apis/apps/v1/namespaces/" + namespace + "/daemonsets"
 	case "StatefulSet":
 		return "/apis/apps/v1/namespaces/" + namespace + "/statefulsets"
 	case "Secret":
 		return "/api/v1/namespaces/" + namespace + "/secrets"
+	case "ConfigMap":
+		return "/api/v1/namespaces/" + namespace + "/configmaps"
+	case "PersistentVolumeClaim":
+		return "/api/v1/namespaces/" + namespace + "/persistentvolumeclaims"
 	case "ServiceAccount":
 		return "/api/v1/namespaces/" + namespace + "/serviceaccounts"
 	case "Pod":
@@ -148,7 +164,7 @@ func resource(kind, namespace string) string {
 	if group, ok := clusterWide[kind]; ok {
 		return group
 	}
-	if group, ok := kubevirtKinds[kind]; ok {
+	if group, ok := addedKinds[kind]; ok {
 		return "/apis/" + group[0] + "/namespaces/" + namespace + "/" + group[1]
 	}
 	panic("unknown kind " + kind)
