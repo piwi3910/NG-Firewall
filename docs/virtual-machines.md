@@ -120,7 +120,7 @@ for disk and network card. We have not tried Windows.
 
     The screen is only in the web interface. Use SSH otherwise.
 
-- **Changes** of a machine restart it when you commit them.
+- **Changes** of a machine restart it when you commit them, except those of its first start, which is over.
 - **A larger disk** grows at that restart. The images for clouds then make their file system larger by themselves. A
   disk never becomes smaller.
 - **Shut down without deleting** turns it off. A system that shuts itself down starts again, like a

@@ -254,7 +254,8 @@ func machine(c model.Config, x api.VirtualMachine, root string) []object {
 		"dnsConfig":                     object{"nameservers": []string{gateway}},
 	}
 	b, _ := json.Marshal(spec)
-	hash := digest(b, setup, where, sizes)
+	// Without the first start, which a restart does not do again.
+	hash := digest(b, where, sizes)
 	return append(out, object{"apiVersion": "kubevirt.io/v1", "kind": "VirtualMachine", "metadata": meta(x.Name, UserNamespace), "spec": object{
 		"runStrategy": "Always",
 		"template": object{
@@ -290,8 +291,9 @@ func firstStart(x api.VirtualMachine) string {
 	}
 	var out bytes.Buffer
 	w := multipart.NewWriter(&out)
-	// The same text has to come out each time, or the object would change.
-	_ = w.SetBoundary("ng-firewall-" + digest([]byte(own), more))
+	// The same text has to come out each time, or the object would change. The parts are
+	// base64, which has no dashes, so this cannot be in them.
+	_ = w.SetBoundary("-ng-firewall-")
 	fmt.Fprintf(&out, "Content-Type: multipart/mixed; boundary=%q\nMIME-Version: 1.0\n\n", w.Boundary())
 	for _, p := range []string{own, more} {
 		kind := "text/cloud-config"
