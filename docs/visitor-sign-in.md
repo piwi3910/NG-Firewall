@@ -11,7 +11,7 @@ It works for policies that send visitors to a [load balancer](published-services
 
 === "Web interface"
 
-    1. **Protection › Reverse proxy**: add or edit the website.
+    1. **Policies and objects › Reverse proxy**: add or edit the website.
     2. **Add › Pre-authentication**.
     3. **Users and groups** says who may enter. Empty means everyone who can sign in here.
 
@@ -66,7 +66,7 @@ server checks such requests itself, open their paths:
 
 === "Web interface"
 
-    **Protection › Reverse proxy**: edit the website, and enter the path under **Pre-authentication** as **Open without signing in**.
+    **Policies and objects › Reverse proxy**: edit the website, and enter the path under **Pre-authentication** as **Open without signing in**.
 
     ![A path that is open](images/gui/visitor-sign-in/reverse-proxy=wiki--open-path.png)
 
