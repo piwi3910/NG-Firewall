@@ -1,5 +1,5 @@
 [Unit]
-Description=Kuvryn Guard rules before the network starts
+Description=NG Firewall rules before the network starts
 DefaultDependencies=no
 Wants=network-pre.target
 Before=network-pre.target shutdown.target

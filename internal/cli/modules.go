@@ -391,6 +391,16 @@ func line(e api.Event) string {
 	if e.Kind == api.EventKindSystem {
 		return at + " " + or(e.Text, "")
 	}
+	if e.Kind == api.EventKindService {
+		part, level := "", ""
+		if e.Part != nil {
+			part = string(*e.Part)
+		}
+		if e.Level != nil && *e.Level != api.EventLevelInfo {
+			level = strings.ToUpper(string(*e.Level)) + " "
+		}
+		return fmt.Sprintf("%s %s %s%s: %s", at, part, level, or(e.Name, "-"), or(e.Text, ""))
+	}
 	if e.Kind == api.EventKindThreat {
 		listed := ""
 		if e.Listed != nil {
@@ -448,7 +458,7 @@ func (c *CLI) log(ctx context.Context, ws []string) error {
 	follow := false
 	var words []string
 	for _, w := range ws {
-		k, err := conf.Pick(w, []string{"follow", "connection", "ips", "policy", "malware", "threat", "web", "system"})
+		k, err := conf.Pick(w, []string{"follow", "connection", "ips", "policy", "malware", "threat", "web", "system", "service"})
 		switch {
 		case err != nil:
 			words = append(words, w)

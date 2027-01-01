@@ -63,7 +63,9 @@ On top of that, the proxy has filters of its own, for everybody who uses it:
 
 === "Web interface"
 
-    **Protection › Proxy › Settings**: fill in **Sites that nobody gets** and **Types of files that nobody gets**.
+    **Protection › Proxy**, part **Settings**: fill in **Sites that nobody gets** and **Types of files that nobody gets**.
+
+    ![The filters of the proxy](images/gui/proxy/proxy~settings--filters.png)
 
 === "Command line"
 
@@ -82,12 +84,24 @@ connections, use SSL inspection with malware scanning.
 
 Give the connections of the proxy a [tag](tags.md), allow that tag, and refuse the rest:
 
-```
-fw# set tag proxied number 100
-fw# set proxy tag proxied
-fw# set policy only-proxy from inside to outside tag proxied action allow
-fw# set policy not-directly from inside to outside action reject
-```
+=== "Web interface"
+
+    1. **Policies and objects › Traffic tags**: **Add tag**, such as `proxied`.
+    2. **Protection › Proxy**, part **Settings**: choose it under **More settings** as **Tag for its connections**.
+    3. **Policies and objects › Policies**: add a policy that allows with **Only with a tag**, and one after it that rejects the rest.
+
+    ![The policy for the connections of the proxy](images/gui/proxy/policies+only-proxy.png)
+
+    ![The policy for all others](images/gui/proxy/policies+not-directly.png)
+
+=== "Command line"
+
+    ```
+    fw# set tag proxied number 100
+    fw# set proxy tag proxied
+    fw# set policy only-proxy from inside to outside tag proxied action allow
+    fw# set policy not-directly from inside to outside action reject
+    ```
 
 Put both above the other policies from that zone. Devices that do not use the proxy then have no internet.
 
@@ -95,8 +109,10 @@ Put both above the other policies from that zone. Devices that do not use the pr
 
 === "Web interface"
 
-    1. **Protection › Proxy › Settings**: turn on **Ask for a name and password**. Save and commit.
+    1. **Protection › Proxy**, part **Settings**: turn on **Ask for a name and password**. Save and commit.
     2. **Policies and objects › Policies**: choose people or groups in the policies that should depend on them.
+
+    ![Asking for a name and password](images/gui/proxy/proxy~settings--sign-in.png)
 
 === "Command line"
 
@@ -116,8 +132,20 @@ A few things to know:
 
 ## Let devices find it
 
-With **Tell devices where the proxy is** (`set proxy announce`), the firewall offers a script at
-`http://192.168.1.1:3128/proxy.pac` and names it in DHCP. Windows follows that when *Automatically detect settings* is on.
+=== "Web interface"
+
+    **Protection › Proxy**, part **Settings**: turn on **Tell devices where the proxy is**.
+
+    ![Devices learn where the proxy is](images/gui/proxy/proxy~settings--announce.png)
+
+=== "Command line"
+
+    ```
+    fw# set proxy announce
+    fw# commit
+    ```
+
+The firewall then offers a script at `http://192.168.1.1:3128/proxy.pac` and names it in DHCP. Windows follows that when *Automatically detect settings* is on.
 Most phones and Macs need the address of the script in their network settings. The script sends addresses in your own network directly.
 
 ## Settings

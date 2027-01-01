@@ -42,6 +42,8 @@ and policies for the machine follow:
 
     **Apps and modules › Virtual machines**: choose the machine, and another **Network** or **Address**.
 
+    ![Another address for a machine](images/gui/virtual-machines/virtual-machines=debian.png)
+
 === "Command line"
 
     ```
@@ -110,6 +112,8 @@ SHA-256.
 
     Put the address of the ISO file in **Installer**, and leave **Disk image** empty. After the commit, choose **Screen** and install the
     system. Then empty **Installer** and commit.
+
+    ![A machine that starts from an ISO file](images/gui/virtual-machines/virtual-machines+desk.png)
 
 === "Command line"
 

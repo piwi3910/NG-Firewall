@@ -145,7 +145,7 @@ function Preview({ search }: { search: string }) {
     return () => clearTimeout(t);
   }, [search]);
   const since = useMemo(() => new Date(Date.now() - 24 * 3600_000).toISOString(), [asked]);
-  const found = useQuery({ queryKey: ["event-summary", "rule", asked], queryFn: () => take(client.GET("/events/summary", { params: { query: { search: asked, since } } })), enabled: onFirewall && asked.trim() !== "" });
+  const found = useQuery({ queryKey: ["event-summary", "rule", asked], queryFn: () => take(client.GET("/events/summary", { params: { query: { search: asked, since, ...(/part:|kind:service/.test(asked) && { kind: "service" as const }) } } })), enabled: onFirewall && asked.trim() !== "" });
   if (!onFirewall || !search.trim()) return null;
   return (
     <p className="mt-1.5 text-xs text-soft">

@@ -11,9 +11,9 @@ only watches:
 
 === "Web interface"
 
-    1. **Policies and objects › Policies**: **Add policy** from the zone of the internet, with any zone as **To zone** and **Log only**.
+    1. **Policies and objects › Policies**: **Add policy** from the zone of the internet, with any zone as **To zone** and the action **Log or adjust only**.
     2. Turn **Log new connections** off, unless you want an entry for each.
-    3. **Add to this policy**: **Limit each sender**. Enter the number of different targets, and choose **Block the sender for a while**.
+    3. Under **Add**, choose **Limit each sender**. Enter the number of different targets, and choose **Block the sender for a while**.
     4. Drag it to the top of its group.
 
     ![A policy against port scans](images/gui/limits/policies+no-scans.png)
@@ -38,11 +38,21 @@ only watches:
 
 For example, a mail server that nobody may flood, and devices inside that may not search the servers:
 
-```
-fw# set zone servers interface eth2
-fw# set policy mail from outside to inside service smtp action allow guard new-per-minute 30 open 10
-fw# set policy no-search from inside to servers action continue guard scans 30 then block
-```
+=== "Web interface"
+
+    Under **Limit each sender** in the policy, fill in one limit or several, and choose what happens **Above a limit**.
+
+    ![A mail server with limits](images/gui/limits/policies+mail.png)
+
+    ![Devices that may not search the servers](images/gui/limits/policies+no-search.png)
+
+=== "Command line"
+
+    ```
+    fw# set zone servers interface eth2
+    fw# set policy mail from outside to inside service smtp action allow guard new-per-minute 30 open 10
+    fw# set policy no-search from inside to servers action continue guard scans 30 then block
+    ```
 
 - `then limit`, which counts unless you choose otherwise, drops only the connections that are too many.
 - `then block` drops **all new connections** of the sender from that zone, whatever they are for, for 10 minutes or

@@ -277,7 +277,7 @@ const parts: Part[] = [
   {
     key: "guard",
     title: "Limit each sender",
-    about: "Against floods and scans. With the action Log only, the limits also hold for traffic that no policy allows.",
+    about: "Against floods and scans. With the action Log or adjust only, the limits also hold for traffic that no policy allows.",
     fits: (i) => (i.action === "allow" || i.action === "continue") && !has(i, "apps"),
     start: { "guard.scans": 30 },
     fields: [

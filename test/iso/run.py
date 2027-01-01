@@ -245,7 +245,8 @@ def modules(con, token):
     start = time.time()
     try:
         # An emulated processor needs up to 45 minutes to compile the signatures.
-        wait("the modules", lambda: {m["state"] for n, m in state().items() if n != "antivirus"} == {"running"}, 420 if SLOW == 1 else 900)
+        # Two are not asked for here: antivirus has its own test, virtual machines are a download.
+        wait("the modules", lambda: {m["state"] for n, m in state().items() if n not in ("antivirus", "virtual-machines")} == {"running"}, 420 if SLOW == 1 else 900)
         print(f"modules ready in {time.time() - start:.0f} seconds", flush=True)
         wait("the container", lambda: pings("192.168.50.10"), 120)
         wait("its IPv6 address", lambda: con.run("ping -6 -c1 -W2 fd00:50::10")[0] == 0, 30)
@@ -1337,6 +1338,9 @@ def main():
         for unit in ("ngfw-dnsmasq", "ngfw-proxy", "ngfw-webfirewall", "chrony", "systemd-networkd", "ssh"):
             code, out = con.run(f"systemctl is-active {unit}")
             assert code == 0, unit + ": " + out
+        for part in ("dns", "reverse-proxy", "time"):  # what they write to the journal is in the log of the firewall
+            code, out = con.run(f"ngfw show log service part:{part}")
+            assert code == 0 and f" {part} " in out, f"the log has nothing of {part}: " + out
         code, out = con.run("nft list flowtables | grep -c devices")
         assert code == 0, "no fast path: " + out
         code, out = con.run("findmnt -no FSTYPE /; findmnt -no FSTYPE /var/lib/ngfw")

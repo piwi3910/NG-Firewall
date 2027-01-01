@@ -34,7 +34,7 @@ export const ofInterface = (n: Net, item: Item, around: Item) => n.interface !==
 
 /** The networks of the interfaces and of the address plan, with who uses them. */
 export function useNetworks(enabled = true) {
-  const revision = useWholeDraft().data?.revision;
+  const revision = useWholeDraft(enabled).data?.revision;
   const query = (ask: boolean) => ({ queryKey: ["networks", revision, ask], queryFn: () => take(client.GET("/status/networks", { params: { query: { ask } } })), staleTime: 10000, placeholderData: <T,>(old: T) => old });
   const quick = useQuery({ ...query(false), enabled });
   // Asking the devices takes a second. What is free is only offered after that.

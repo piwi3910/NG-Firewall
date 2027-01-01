@@ -66,6 +66,8 @@ itself and overrides theirs. Say who uses each part:
 
     **Add subnet**, and choose the firewall under **Used by these firewalls**.
 
+    ![A subnet for one firewall](images/gui/address-plan/address-plan+site-dubai.png)
+
 === "Command line"
 
     ```
