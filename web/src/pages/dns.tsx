@@ -271,7 +271,7 @@ function Options({ config }: { config: Config }) {
   const words = (o: Option, value: string) => {
     const v = shownValue(o, value);
     if (typeof v === "boolean") return v ? "on" : "off";
-    return o.options?.(config, {}).find((x) => x.value === v)?.label ?? (Array.isArray(v) ? v.join(", ") || "none" : String(v) || "none");
+    return o.options?.(config, {}, {}).find((x) => x.value === v)?.label ?? (Array.isArray(v) ? v.join(", ") || "none" : String(v) || "none");
   };
   return (
     <Panel part="dnsFilter">

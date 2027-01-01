@@ -11,8 +11,8 @@ import (
 	"github.com/piwi3910/NG-Firewall/internal/model"
 )
 
-// shown is how many entries of a list a command prints.
-const shown = 10
+// listed is how many entries of a list a command prints.
+const listed = 10
 
 func (c *CLI) counted(title string, l []api.Counted) {
 	if len(l) == 0 {
@@ -21,7 +21,7 @@ func (c *CLI) counted(title string, l []api.Counted) {
 	fmt.Fprintln(c.Out)
 	c.table(func(w io.Writer) {
 		fmt.Fprintln(w, title+"\tQUESTIONS")
-		for _, x := range l[:min(shown, len(l))] {
+		for _, x := range l[:min(listed, len(l))] {
 			fmt.Fprintf(w, "%s\t%d\n", or(x.Name, x.Key), x.Count)
 		}
 	})
@@ -179,7 +179,7 @@ func (c *CLI) showAiUsage(ctx context.Context, back string) error {
 		fmt.Fprintln(c.Out)
 		c.table(func(w io.Writer) {
 			fmt.Fprintln(w, x.title+"\tREQUESTS\tTOKENS IN\tTOKENS OUT\tCOST")
-			for _, l := range x.of[:min(shown, len(x.of))] {
+			for _, l := range x.of[:min(listed, len(x.of))] {
 				name := l.Key
 				if name == "" {
 					name = "-"
