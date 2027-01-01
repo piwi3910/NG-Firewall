@@ -299,6 +299,7 @@ export function Protocols() {
     }
     return changeList(part, list.key, (l) => {
       const i = l.findIndex((x) => String(x[list.keyField]) === old);
+      if (old !== undefined && i < 0) throw new Error("This entry does not exist any more. Close this and add it again if you still need it.");
       if (i < 0) l.push(item);
       else l[i] = item;
       return l;
@@ -315,7 +316,7 @@ export function Protocols() {
       keyField={open.list?.keyField}
       taken={open.list && ((routing[open.part ?? ""] as Item | undefined)?.[open.list.key] as Item[] | undefined)?.map((x) => String(x[open.list?.keyField ?? ""])).filter((k) => k !== open.old)}
       onClose={() => (asked ? asked.onDone() : setOpen(null))}
-      onDelete={asked && open.list ? () => void changeList(open.part!, open.list!.key, (l) => l.filter((x) => String(x[open.list!.keyField]) !== open.old)).then(() => asked.onDone(), () => {}) : undefined}
+      onDelete={asked && open.list ? () => changeList(open.part!, open.list!.key, (l) => l.filter((x) => String(x[open.list!.keyField]) !== open.old)).then(() => asked.onDone()) : undefined}
       onSave={save}
     />
   );

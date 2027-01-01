@@ -32,6 +32,8 @@ const (
 // one that was accepted. Nothing secret was sent to it.
 var ErrCertificate = errors.New("the controller shows a certificate that was not accepted. Scan it again, and accept the new certificate only if you know why it changed")
 
+var errForeign = errors.New("the answer is not from such a controller. Check the address and the type")
+
 func fingerprint(c *x509.Certificate) string {
 	h := sha256.Sum256(c.Raw)
 	return hex.EncodeToString(h[:])
@@ -227,7 +229,7 @@ func (c *caller) do(ctx context.Context, method, path string, in, out any) error
 		return nil
 	}
 	if err := json.Unmarshal(b, out); err != nil {
-		return errors.New("the answer is not from such a controller. Check the address and the type")
+		return errForeign
 	}
 	return nil
 }

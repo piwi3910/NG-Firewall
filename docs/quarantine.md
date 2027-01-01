@@ -59,7 +59,7 @@ own network as well, so it can't infect its neighbours:
 It then reaches nothing at all: not what `allow` names, and not the web interface
 of the firewall. So release it from another device, or wait until its time is over.
 The block starts within seconds of the quarantine, and up to a few minutes later if
-the controller does not answer. It works with UniFi (with a local account), Omada,
+the controller does not answer. It works with UniFi (an older version needs a local account), Omada,
 MikroTik, Meraki, Nebula, and for Wi-Fi OpenWrt. With the others, only the firewall cuts it off.
 
 ## What puts a device there

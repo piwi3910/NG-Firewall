@@ -3,7 +3,7 @@ import { ArrowDownToLine, ArrowUpToLine, ChevronDown, Copy, CornerDownRight, Ell
 import { Fragment, type ReactNode, useContext, useEffect, useState } from "react";
 import { createPortal } from "react-dom";
 import { Link, useNavigate, useSearchParams } from "react-router";
-import { type Config, client, samePath, take, useDraft, useEdit, useRename, useRights } from "../api";
+import { type Config, client, drop, samePath, take, useDraft, useEdit, useRename, useRights } from "../api";
 import { Replaced, useGlobal } from "../central";
 import { CollectionPage, Handle, Removal, Words } from "../collection";
 import { Editor, type Field, type Item } from "../form";
@@ -395,6 +395,7 @@ export function Policies() {
   const save = async (item: Item, old?: string, next?: { to: string; below: boolean }) => {
     await change((c) => {
       const i = old === undefined ? -1 : c.policies.findIndex((p) => p.name === old);
+      if (old !== undefined && i < 0) throw new Error("This policy does not exist any more. Close this and add it again if you still need it.");
       const p = { ...item, name: old ?? item.name } as unknown as Policy;
       if (i >= 0) c.policies[i] = p;
       else if (next && c.policies.some((x) => x.name === next.to)) c.policies.splice(c.policies.findIndex((x) => x.name === next.to) + (next.below ? 1 : 0), 0, p);
@@ -418,6 +419,7 @@ export function Policies() {
   const copy = (name: string) =>
     quietly((c) => {
       const i = c.policies.findIndex((p) => p.name === name);
+      if (i < 0) throw new Error(`The policy ${name} does not exist any more.`);
       let as = `${name}-copy`;
       for (let n = 2; c.policies.some((p) => p.name === as); n++) as = `${name}-copy-${n}`;
       c.policies.splice(i + 1, 0, { ...structuredClone(c.policies[i]!), name: as, disabled: true });
@@ -517,7 +519,7 @@ export function Policies() {
       fields={standardFields}
     />
   );
-  const removal = leaving && <Removal collection="policies" name={leaving} noun="policy" onClose={() => setLeaving("")} onRemove={() => change((c) => void c.policies.splice(c.policies.findIndex((p) => p.name === leaving), 1))} />;
+  const removal = leaving && <Removal collection="policies" name={leaving} noun="policy" onClose={() => setLeaving("")} onRemove={() => change((c) => drop(c.policies, (p) => p.name === leaving))} />;
   const dialog = (item: Item, isNew: boolean, onClose: () => void, onDelete?: () => void) => (
     <PolicyDialog
       title={isNew ? "Add policy" : `Policy ${String(item.name)}`}

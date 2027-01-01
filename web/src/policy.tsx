@@ -386,7 +386,7 @@ export function PolicyDialog({ title, initial, config, problems = [], path = [],
   isNew: boolean;
   onSave: (item: Item) => Promise<unknown>;
   /** Shows a button that deletes the policy. */
-  onDelete?: () => void;
+  onDelete?: () => unknown;
   onClose: () => void;
   /** Where the page is that shows this policy, for the way back. */
   back: (name: string) => string;
@@ -406,6 +406,15 @@ export function PolicyDialog({ title, initial, config, problems = [], path = [],
     changed.current = true;
     latest.current = next;
     setItem(next);
+  };
+  const erase = async () => {
+    setSaving(true);
+    try {
+      await onDelete?.();
+    } catch (e) {
+      setError((e as Error).message);
+    }
+    setSaving(false);
   };
   const save = async (then?: string) => {
     (document.activeElement as HTMLElement | null)?.blur(); // a list takes what is typed
@@ -560,7 +569,7 @@ export function PolicyDialog({ title, initial, config, problems = [], path = [],
         </div>
         <div className="sticky bottom-0 z-10 -mx-6 mt-5 -mb-6 flex justify-end gap-2 border-t border-line bg-raised px-6 py-3">
           {onDelete && (
-            <Button look="danger" className="mr-auto" disabled={saving} onClick={onDelete}>
+            <Button look="danger" className="mr-auto" disabled={saving} onClick={() => void erase()}>
               Delete
             </Button>
           )}
