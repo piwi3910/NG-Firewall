@@ -3,16 +3,20 @@ package machines
 import (
 	"bytes"
 	"compress/gzip"
+	"context"
 	"crypto/sha256"
 	"encoding/binary"
 	"encoding/hex"
+	"errors"
 	"math/rand/v2"
+	"net"
 	"net/http"
 	"net/http/httptest"
 	"os"
 	"os/exec"
 	"path/filepath"
 	"strings"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -188,5 +192,70 @@ func TestHostileImages(t *testing.T) {
 	}
 	for n := range int64(16) {
 		_, _ = q.read(n, make([]byte, q.cluster))
+	}
+}
+
+// When DNS or the server is away for a moment, a download goes on by itself.
+func TestDownloadsTryAgain(t *testing.T) {
+	var down atomic.Int32
+	down.Store(3)
+	h := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		switch down.Add(-1) {
+		case 1:
+			w.WriteHeader(http.StatusServiceUnavailable)
+		case 0:
+			w.Header().Set("Content-Length", "1000")
+			_, _ = w.Write([]byte("only a part"))
+		default:
+			_, _ = w.Write(system())
+		}
+	}))
+	defer h.Close()
+	d := New(t.TempDir())
+	d.free = func(string) (int64, error) { return 1 << 40, nil }
+	to, dial := strings.TrimPrefix(h.URL, "http://"), net.Dialer{}
+	d.client.Transport = &http.Transport{DialContext: func(ctx context.Context, network, _ string) (net.Conn, error) {
+		if down.CompareAndSwap(3, 2) {
+			return nil, &net.OpError{Op: "dial", Err: &net.DNSError{Err: "read udp 127.0.0.1:50827->127.0.0.1:53: read: connection refused", Name: "images.example", Server: "127.0.0.1:53"}}
+		}
+		return dial.DialContext(ctx, network, to)
+	}}
+	x := api.VirtualMachine{Name: "a", DiskGb: model.Ptr(1), Image: model.Ptr("http://images.example/a.img")}
+	seen := map[string]bool{}
+	for range 2000 {
+		ready, note, err := d.Ready(x)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if ready {
+			break
+		}
+		if a, _, ok := strings.Cut(note, ". The firewall tries again by itself in 5 seconds"); ok {
+			seen[a] = true
+			if !d.Again("a") || d.Again("b") {
+				t.Fatal("somebody cannot ask for the next try")
+			}
+		} else if strings.Contains(note, "tries again") {
+			seen[note] = true // the third wait is longer
+			d.Again("a")
+		}
+		time.Sleep(2 * time.Millisecond)
+	}
+	if ready, _, _ := d.Ready(x); !ready || len(seen) != 3 || !seen["DNS does not answer at the moment, so the firewall does not find images.example"] {
+		t.Errorf("ready %v, and it said %v", ready, seen)
+	}
+}
+
+func TestDownloadThatKeepsFailing(t *testing.T) {
+	j := &job{err: &passing{"DNS does not answer"}, ended: time.Now(), wait: 40 * time.Second, since: time.Now()}
+	if note, err := j.state(); err != nil || !strings.HasSuffix(note, "in 40 seconds") {
+		t.Errorf("%q %v", note, err)
+	}
+	j.since = j.since.Add(-patience)
+	if _, err := j.state(); err == nil {
+		t.Error("it is no fault after a long time")
+	}
+	if err := explain(&net.DNSError{IsNotFound: true, Name: "a"}, "a"); errors.As(err, new(*passing)) {
+		t.Errorf("a wrong name is over soon: %v", err)
 	}
 }

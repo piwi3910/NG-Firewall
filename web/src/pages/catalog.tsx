@@ -1,5 +1,5 @@
 import { useQuery } from "@tanstack/react-query";
-import { ArrowUp, Download, ExternalLink, Trash2 } from "lucide-react";
+import { ArrowUp, Box, Download, ExternalLink, Monitor, Trash2 } from "lucide-react";
 import { type ReactNode, useState } from "react";
 import { Link } from "react-router";
 import { client, take, useAction, useDraft, useRights } from "../api";
@@ -9,7 +9,7 @@ import { making } from "../making";
 import type { Net } from "../networks";
 import { certificates, holdsMachines, outsideZones } from "../objects";
 import type { components } from "../schema";
-import { bytes, Button, Cell, Check, Dialog, IconButton, Notice, PageHead, Panel, Table, Tag } from "../ui";
+import { bytes, Button, Cell, Check, Choice, Dialog, IconButton, Notice, PageHead, Panel, Table, Tag } from "../ui";
 import { names } from "./collections";
 import { State } from "../feature";
 
@@ -32,8 +32,18 @@ const joins = (i: Interface | undefined, machine: boolean) => !!i && (machine ? 
 
 const memory = (mb: number) => (mb < 1024 ? `${mb} MB` : `${(mb / 1024).toFixed(1)} GB`);
 
+/** Says how an app runs, the same way everywhere. */
+const Kind = ({ machine }: { machine: boolean }) => {
+  const Icon = machine ? Monitor : Box;
+  return (
+    <span className="inline-flex items-center gap-1.5 text-xs font-medium whitespace-nowrap text-ink-2">
+      <Icon size={14} aria-hidden /> {machine ? "Virtual machine" : "Container"}
+    </span>
+  );
+};
+
 /** A machine takes all its memory, a container only what it needs. */
-const about = (a: App) => (a.machine ? `Virtual machine, ${a.version === "newest" ? "newest version" : `version ${a.version}`}, with ${memory(a.memoryMb)} of memory.` : `Version ${a.version}, up to ${memory(a.memoryMb)} of memory.`);
+const about = (a: App) => (a.machine ? `${a.version === "newest" ? "Newest version" : `Version ${a.version}`}, with ${memory(a.memoryMb)} of memory.` : `Version ${a.version}, up to ${memory(a.memoryMb)} of memory.`);
 
 function Install({ app, onClose }: { app: App; onClose: () => void }) {
   const draft = useDraft();
@@ -152,6 +162,9 @@ function Install({ app, onClose }: { app: App; onClose: () => void }) {
         {install.error && <Notice tone="bad">{install.error.message}</Notice>}
         {app.warning && <Notice tone="warn">{app.warning}</Notice>}
         <p className="text-sm text-soft">
+          <span className="mb-1 block">
+            <Kind machine={app.machine} />
+          </span>
           {about(app)} License: {app.license}. {app.source}
         </p>
         <div className={app.machine ? "grid items-start gap-5 sm:grid-cols-2 lg:grid-cols-3" : "space-y-5"}>
@@ -216,7 +229,11 @@ export function Catalog() {
   const [chosen, setChosen] = useState<App | null>(null);
   const [asked, setAsked] = useState<{ kind: "remove" | "erase"; name: string } | null>(null);
 
+  const [kind, setKind] = useState<"all" | "machine" | "container">("all");
+
   const apps = catalog.data ?? [];
+  const systems = apps.filter((a) => a.machine);
+  const shown = kind === "all" ? apps : apps.filter((a) => a.machine === (kind === "machine"));
   const containers = draft.data?.config.containers ?? [];
   const installed = containers.filter((c) => c.app && !c.app.includes("/"));
   const parts = (name: string) => containers.filter((c) => c.name === name || (c.app?.includes("/") && c.name === `${name}-${c.app.split("/")[1]}`));
@@ -229,7 +246,7 @@ export function Catalog() {
       <div className="space-y-8">
         {failed && <Notice tone="bad">{failed.message}</Notice>}
         <Panel title="Your apps">
-          <Table head={["App", "State", "Version", "Memory", ""]} empty="Nothing is installed yet. Choose an app below.">
+          <Table head={["App", "Type", "State", "Version", "Memory", ""]} empty="Nothing is installed yet. Choose an app below.">
             {[
               ...installed.map((c) => {
               const s = live.data?.find((x) => x.name === c.name);
@@ -252,6 +269,9 @@ export function Catalog() {
                         </>
                       )}
                     </p>
+                  </Cell>
+                  <Cell>
+                    <Kind machine={false} />
                   </Cell>
                   <Cell>{worst ? <State state={worst.state} message={worst.message} /> : <span className="text-soft">not committed</span>}</Cell>
                   <Cell>
@@ -302,12 +322,13 @@ export function Catalog() {
                         )}
                       </p>
                     </Cell>
-                    <Cell>{s ? <State state={s.state} message={s.message} /> : <span className="text-soft">not committed</span>}</Cell>
                     <Cell>
                       <Link to={`/virtual-machines?open=virtualMachines:${encodeURIComponent(m.name)}`} className="text-link">
-                        virtual machine
+                        <Kind machine />
                       </Link>
                     </Cell>
+                    <Cell>{s ? <State state={s.state} message={s.message} /> : <span className="text-soft">not committed</span>}</Cell>
+                    <Cell>—</Cell>
                     <Cell className="tabular-nums">{s?.memoryBytes ? bytes(s.memoryBytes) : "—"}</Cell>
                     <Cell className="w-0 py-1">
                       {operate && (
@@ -331,16 +352,31 @@ export function Catalog() {
           </Table>
         </Panel>
         <section>
-          <h2 className="mb-4 text-lg font-semibold">Available apps</h2>
+          <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
+            <h2 className="text-lg font-semibold">Available apps</h2>
+            <Choice
+              label="Show apps"
+              value={kind}
+              onChange={setKind}
+              options={[
+                { value: "all", label: "All", count: apps.length },
+                { value: "container", label: "Containers", count: apps.length - systems.length },
+                { value: "machine", label: "Virtual machines", count: systems.length },
+              ]}
+            />
+          </div>
           {catalog.isPending && <p className="text-soft">Loading…</p>}
           <ul className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
-            {apps.map((a) => (
+            {shown.map((a) => (
               <li key={a.name} className="contents">
                 <Panel className="flex flex-col p-5">
                   <div className="flex items-start justify-between gap-3">
                     <h3 className="font-semibold">{a.title}</h3>
                     <Tag>{a.category}</Tag>
                   </div>
+                  <p className="mt-1">
+                    <Kind machine={a.machine} />
+                  </p>
                   <p className="mt-2 text-sm text-ink-2">{a.about}</p>
                   <p className="mt-2 mb-4 text-xs text-soft">
                     {about(a)} License: {a.license}.
