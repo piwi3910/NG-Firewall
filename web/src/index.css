@@ -47,6 +47,12 @@
   --color-kind-media: light-dark(oklch(0.5 0.16 305), oklch(0.77 0.12 305));
   --color-kind-home: light-dark(oklch(0.52 0.12 60), oklch(0.8 0.12 75));
   --color-kind-network: light-dark(oklch(0.52 0.15 20), oklch(0.76 0.12 20));
+  /* Parts of a whole, such as kinds of devices in a ring. Checked for colour blindness in this order, and always named. */
+  --color-part-1: light-dark(oklch(0.55 0.115 168), oklch(0.7 0.12 170));
+  --color-part-2: light-dark(oklch(0.5 0.14 250), oklch(0.62 0.14 250));
+  --color-part-3: light-dark(oklch(0.6 0.13 65), oklch(0.74 0.13 75));
+  --color-part-4: light-dark(oklch(0.5 0.16 305), oklch(0.66 0.14 305));
+  --color-part-5: light-dark(oklch(0.55 0.16 20), oklch(0.68 0.15 20));
   --color-stopped: light-dark(oklch(0.55 0.16 25), oklch(0.7 0.13 22));
 }
 
@@ -112,6 +118,11 @@
     background-repeat: no-repeat;
   }
 }
+
+/* Cards on a dashboard: in twelfths of a wide page, halves of a small one. */
+[data-card] { grid-column: span 12; }
+@media (min-width: 480px) { [data-card] { grid-column: span var(--w2); } }
+@media (min-width: 1024px) { [data-card] { grid-column: span var(--w); } }
 
 /* A row on its way to another place, and where it would go. */
 tr[data-dragged] { opacity: 0.45; background: var(--az-hover); }

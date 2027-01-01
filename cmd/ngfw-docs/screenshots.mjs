@@ -23,7 +23,7 @@ import { request } from "node:http";
 import { createRequire } from "node:module";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
-import { status } from "./example-status.mjs";
+import { more, status } from "./example-status.mjs";
 
 // make docs installs it there. CHROME names a browser other than the one of the system.
 const { chromium } = createRequire(resolve("build/playwright/x.js"))("playwright-core");
@@ -118,7 +118,7 @@ async function signIn() {
     await page.getByLabel("New password for admin").fill(password);
     await page.getByLabel("Repeat the password").fill(password);
     await page.keyboard.press("Enter");
-    await page.getByRole("link", { name: "Overview" }).first().waitFor();
+    await page.getByRole("link", { name: "Status", exact: true }).first().waitFor();
   }
   // What a firewall in use would say. Everything else is the real answer.
   await page.route("**/api/v1/**", async (route) => {
@@ -126,7 +126,7 @@ async function signIn() {
     const path = url.pathname.replace("/api/v1", "");
     if (route.request().method() !== "GET") return route.continue();
     if (path === "/config/draft" && calm) return route.fulfill({ json: { ...(await api("GET", path)), changes: [] } });
-    const example = status[path];
+    const example = status[path] ?? (doc === "dashboards" ? more[path] : undefined);
     if (example) return route.fulfill({ json: typeof example === "function" ? example(url.searchParams) : example });
     return route.continue();
   });

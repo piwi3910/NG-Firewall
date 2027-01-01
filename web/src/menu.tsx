@@ -1,38 +1,55 @@
-import { type LucideIcon, LogOut, Menu, Moon, Search, Sun, X } from "lucide-react";
-import { Fragment, useEffect, useRef, useState } from "react";
+import { ChevronRight, type LucideIcon, LogOut, Menu, Moon, PanelLeftClose, PanelLeftOpen, Plus, Search, Star, Sun, X } from "lucide-react";
+import { type ReactNode, useEffect, useRef, useState } from "react";
 import { NavLink, useLocation } from "react-router";
-import { ScopeChoice } from "./central";
 import { scope } from "./scope";
 import { useTheme } from "./theme";
 import { IconButton } from "./ui";
 
 export type Page = { to: string; label: string; icon: LucideIcon };
-/** A section has pages, or is one itself. */
-export type Section = { title: string; icon: LucideIcon; pages: Page[] };
+export type Section = { title: string; icon: LucideIcon; pages: Page[]; /** Adds a page to this section. */ add?: { label: string; run: () => void } };
 
-const single = (s: Section) => s.pages.length === 1;
+const slimKey = "ngfw-menu-slim";
+const storedSlim = () => {
+  try {
+    return localStorage.getItem(slimKey) === "1";
+  } catch {
+    return false; // the browser refuses storage
+  }
+};
 
 /**
- * The menu. The sections are always there, and the pages of one section next to
- * them, so nothing scrolls. Looking into another section does not leave the page.
+ * The menu. One section is open at a time, so nothing scrolls, and looking into
+ * another one does not leave the page. Slim, it only has the sections, and their
+ * pages open next to them.
  */
-export function MainMenu({ sections, name, user, leave }: { sections: Section[]; name: string; user: string; leave: () => void }) {
+export function MainMenu({ sections, name, user, leave, favourites, onFavourite, switcher }: {
+  sections: Section[];
+  name: string;
+  user: string;
+  leave: () => void;
+  favourites: string[];
+  /** Missing while there is no place to keep them. */
+  onFavourite?: (to: string) => void;
+  switcher: (slim: boolean) => ReactNode;
+}) {
   const { pathname } = useLocation();
   const { theme, toggle } = useTheme();
-  const [peek, setPeek] = useState("");
+  const [slim, setSlim] = useState(storedSlim);
+  const [peek, setPeek] = useState<string | null>(null); // the section one looks into. Empty: none
   const [open, setOpen] = useState(false); // on a small screen
   const ref = useRef<HTMLDivElement>(null);
-  const here = sections.find((s) => s.pages.some((p) => p.to === pathname));
-  const docked = here && !single(here) ? here : undefined;
-  const over = sections.find((s) => s.title === peek && s !== docked);
+  const has = (s?: Section) => !!s?.pages.some((p) => p.to === pathname);
+  const chosen = sections.find((s) => s.title === peek);
+  // A favourite is in two sections. The one it was opened from stays open.
+  const here = !slim && has(chosen) ? chosen : sections.findLast(has);
   useEffect(() => {
-    setPeek("");
+    setPeek((now) => (!slim && has(sections.find((s) => s.title === now)) ? now : null));
     setOpen(false);
   }, [pathname]);
   useEffect(() => {
-    if (!peek) return;
+    if (!slim || !peek) return;
     const away = (e: Event) => {
-      if (e instanceof KeyboardEvent ? e.key === "Escape" : !ref.current?.contains(e.target as Node)) setPeek("");
+      if (e instanceof KeyboardEvent ? e.key === "Escape" : !ref.current?.contains(e.target as Node)) setPeek(null);
     };
     document.addEventListener("pointerdown", away);
     document.addEventListener("keydown", away);
@@ -40,21 +57,66 @@ export function MainMenu({ sections, name, user, leave }: { sections: Section[];
       document.removeEventListener("pointerdown", away);
       document.removeEventListener("keydown", away);
     };
-  }, [peek]);
-  const rail = (on: boolean) => `flex w-full flex-col items-center gap-1 rounded-md px-1 py-2 text-center text-[10px] leading-tight font-medium no-underline! hover:bg-hover hover:text-ink ${on ? "bg-[var(--az-selected-bg)] text-[var(--az-selected-text)]!" : "text-soft"}`;
+  }, [peek, slim]);
+  const setSlimmer = (v: boolean) => {
+    setSlim(v);
+    setPeek(null);
+    try {
+      localStorage.setItem(slimKey, v ? "1" : "");
+    } catch {
+      // It lasts until the page is loaded again.
+    }
+  };
+
   const pages = (s: Section) => (
-    <>
-      <p className="az-eyebrow px-3 pb-2">{s.title}</p>
-      <ul>
-        {s.pages.map((p) => (
-          <li key={p.to}>
-            <NavLink to={p.to} end className={({ isActive }) => `az-nav__item gap-2.5! px-3! py-[7px]! hover:no-underline ${isActive ? "az-nav__item--active" : ""}`}>
-              <p.icon size={15} aria-hidden className="shrink-0" /> {p.label}
+    <ul>
+      {s.pages.map((p) => {
+        const kept = favourites.includes(p.to);
+        return (
+          <li key={p.to} className="group/item relative">
+            <NavLink to={p.to} end className={({ isActive }) => `az-nav__item gap-2.5! py-[4px]! pr-6! pl-3! text-sm! hover:no-underline ${isActive ? "az-nav__item--active" : ""}`}>
+              <p.icon size={14} aria-hidden className="shrink-0" /> <span className="truncate">{p.label}</span>
             </NavLink>
+            {onFavourite && (
+              <button
+                type="button"
+                aria-label={kept ? `Take ${p.label} out of the favourites` : `Add ${p.label} to the favourites`}
+                title={kept ? "Take out of the favourites" : "Add to the favourites"}
+                className={`absolute top-1/2 right-1 -translate-y-1/2 rounded-sm p-1 hover:text-ink focus-visible:opacity-100 ${kept ? "text-warn" : "text-soft"} ${kept && s.title === "Favourites" ? "opacity-0 group-hover/item:opacity-100" : kept ? "" : "opacity-0 group-hover/item:opacity-100"}`}
+                onClick={() => onFavourite(p.to)}
+              >
+                <Star size={12} aria-hidden fill={kept ? "currentColor" : "none"} />
+              </button>
+            )}
           </li>
-        ))}
-      </ul>
-    </>
+        );
+      })}
+      {s.add && (
+        <li>
+          <button type="button" className="az-nav__item w-full gap-2.5! py-[4px]! pl-3! text-sm! text-soft!" onClick={s.add.run}>
+            <Plus size={14} aria-hidden className="shrink-0" /> {s.add.label}
+          </button>
+        </li>
+      )}
+    </ul>
+  );
+  /** All sections, of which one shows its pages. */
+  const list = (
+    <ul className="space-y-px">
+      {sections.map((s) => {
+        const on = peek === null ? s === here : peek === s.title;
+        return (
+          <li key={s.title}>
+            <button type="button" aria-expanded={on} className={`flex w-full items-center gap-2.5 rounded-md px-2.5 py-[5px] text-left text-sm font-medium hover:bg-hover hover:text-ink ${s === here ? "text-ink" : "text-ink-2"}`} onClick={() => setPeek(on ? "" : s.title)}>
+              <s.icon size={16} aria-hidden className={`shrink-0 ${s === here ? "text-accent" : "text-soft"}`} />
+              <span className="min-w-0 flex-1 truncate">{s.title}</span>
+              <ChevronRight size={13} aria-hidden className={`shrink-0 text-soft transition-transform ${on ? "rotate-90" : ""}`} />
+            </button>
+            {on && <div className="mt-0.5 mb-1 ml-[18px] border-l border-line pl-1.5">{pages(s)}</div>}
+          </li>
+        );
+      })}
+    </ul>
   );
   const foot = (
     <>
@@ -75,6 +137,7 @@ export function MainMenu({ sections, name, user, leave }: { sections: Section[];
       )}
     </>
   );
+  const peeked = slim ? sections.find((s) => s.title === peek) : undefined;
   return (
     <div ref={ref} className="z-30 border-line bg-panel max-md:border-b md:sticky md:top-0 md:flex md:h-dvh md:border-r">
       <div className="flex items-center gap-3 px-4 py-2.5 md:hidden">
@@ -86,37 +149,47 @@ export function MainMenu({ sections, name, user, leave }: { sections: Section[];
       </div>
       {open && (
         <nav id="menu" aria-label="Main" className="space-y-4 px-3 pb-4 md:hidden">
-          <ScopeChoice />
-          {sections.map((s) => (
-            <Fragment key={s.title}>{pages(s)}</Fragment>
-          ))}
+          {switcher(false)}
+          {list}
           <div className="flex items-center gap-3 px-3">{foot}</div>
         </nav>
       )}
-      <nav aria-label="Sections" className="flex w-[76px] flex-col px-1.5 py-3 max-md:hidden">
-        <NavLink to="/" aria-label={`${name}, to the overview`} title={name} className="mb-2 self-center">
-          <img src="/icon.svg" alt="" className="size-8" />
-        </NavLink>
-        <ul className="min-h-0 flex-1 space-y-0.5 overflow-y-auto [scrollbar-width:none]">
-          {sections.map((s) => (
-            <li key={s.title}>
-              {single(s) ? (
-                <NavLink to={s.pages[0]!.to} end className={rail(s === here)}>
-                  <s.icon size={18} aria-hidden /> {s.pages[0]!.label}
-                </NavLink>
-              ) : (
-                <button type="button" aria-expanded={s === docked || s === over} aria-controls="pages" className={rail(s === (over ?? here))} onClick={() => setPeek(s === docked || peek === s.title ? "" : s.title)}>
-                  <s.icon size={18} aria-hidden /> {s.title}
+      {slim ? (
+        <nav aria-label="Sections" className="flex w-14 flex-col items-stretch gap-1 px-1.5 py-2 max-md:hidden">
+          {switcher(true)}
+          <ul className="min-h-0 flex-1 space-y-0.5 overflow-y-auto pt-1 [scrollbar-width:none]">
+            {sections.map((s) => (
+              <li key={s.title}>
+                <button type="button" aria-label={s.title} title={s.title} aria-expanded={s === peeked} className={`grid h-9 w-full place-items-center rounded-md hover:bg-hover hover:text-ink ${s === (peeked ?? here) ? "bg-[var(--az-selected-bg)] text-[var(--az-selected-text)]!" : "text-soft"}`} onClick={() => setPeek(s === peeked ? null : s.title)}>
+                  <s.icon size={17} aria-hidden />
                 </button>
-              )}
-            </li>
-          ))}
-        </ul>
-        <div className="flex flex-col items-center gap-1 pt-2">{foot}</div>
-      </nav>
-      {(docked || over) && (
-        <nav id="pages" aria-label="Main" className={`w-[196px] overflow-y-auto border-l border-line bg-panel px-2 py-4 max-md:hidden ${docked ? "" : "absolute top-0 left-[76px] h-dvh border-r shadow-2xl"}`}>
-          {pages((over ?? docked)!)}
+              </li>
+            ))}
+          </ul>
+          <div className="flex flex-col items-center gap-1">
+            <IconButton label="Show the names in the menu" onClick={() => setSlimmer(false)}>
+              <PanelLeftOpen size={15} />
+            </IconButton>
+            {foot}
+          </div>
+        </nav>
+      ) : (
+        <nav aria-label="Main" className="flex w-[220px] flex-col px-2 py-2 max-md:hidden">
+          {switcher(false)}
+          <div className="mt-2 min-h-0 flex-1 overflow-y-auto [scrollbar-width:thin]">{list}</div>
+          <div className="flex items-center gap-1 border-t border-line pt-2">
+            <IconButton label="Make the menu slim" onClick={() => setSlimmer(true)}>
+              <PanelLeftClose size={15} />
+            </IconButton>
+            <span className="flex-1" />
+            {foot}
+          </div>
+        </nav>
+      )}
+      {peeked && (
+        <nav aria-label={peeked.title} className="absolute top-0 left-14 h-dvh w-[220px] overflow-y-auto border-x border-line bg-panel px-2 py-3 shadow-2xl max-md:hidden">
+          <p className="az-eyebrow px-3 pb-2">{peeked.title}</p>
+          {pages(peeked)}
         </nav>
       )}
     </div>
