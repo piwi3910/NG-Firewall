@@ -39,7 +39,7 @@ import { Actions, Monitors, Schedules } from "./pages/monitoring";
 import { NetworkMap } from "./pages/map";
 import { Discovery, DynamicDns, Shaping } from "./pages/home";
 import { Overview } from "./pages/overview";
-import { Reports } from "./pages/reports";
+import { Reports, ReportSettings } from "./pages/reports";
 import { AddressPlan } from "./pages/plan";
 import { Policies } from "./pages/policies";
 import { RuleSets, TimeRanges } from "./pages/rulesets";
@@ -161,6 +161,7 @@ const dialogs: Record<string, string> = {
 };
 /** The pages of settings that the menu does not name, or that are on several pages. */
 const settingsOn: Record<string, string> = { system: "/dns", cluster: "/cluster", central: "/central", ups: "/ups" };
+const adminOnly = ["users", "groups", "signIn", "bastion", "sshServers", "assistant", "backups", "central", "cluster"];
 const tunnels = ["wireguard", "ipsec", "tailscale", "cloudflared"];
 
 /** The page with a setting, and what its dialog needs to know. */
@@ -217,7 +218,10 @@ function Shell({ user }: { user: string }) {
   const place = (path: string[]): Setting | undefined => {
     const { to, kind, at } = pageOf(path);
     const m = operate ? shown.find((m) => m.to === to) : undefined;
-    return m && { page: m.page, label: m.label, kind, at };
+    // Also where the page shows more to others, only an administrator can change these.
+    if (!manage && adminOnly.includes(path[0]!)) return undefined;
+    // The reports themselves are in front of their settings.
+    return m && { page: path[0] === "reporting" ? <ReportSettings /> : m.page, label: m.label, kind, at };
   };
   const leave = async () => {
     await take(home.DELETE("/session")).catch(() => {});

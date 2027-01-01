@@ -1,7 +1,7 @@
 import { useQuery } from "@tanstack/react-query";
 import { Pencil, Plus, Trash2 } from "lucide-react";
 import { useState } from "react";
-import { type Config, client, samePath, take, useDraft, useEdit, useRights } from "../api";
+import { type Config, client, drop, samePath, take, useDraft, useEdit, useRights } from "../api";
 import { choices, Editor, type Field, Input, type Item } from "../form";
 import { scope } from "../scope";
 import { Button, Cell, IconButton, Notice, PageHead, Panel, Table, Tag, when } from "../ui";
@@ -242,7 +242,7 @@ export function TelemetryPage() {
                       <IconButton label={`Edit ${key}`} onClick={() => setOpen({ list, item, at })}>
                         <Pencil size={16} />
                       </IconButton>
-                      <IconButton label={`Delete ${key}`} disabled={edit.isPending} onClick={() => void change(list, (l) => void l.splice(l.findIndex((x) => x.name === key), 1)).catch(() => {})}>
+                      <IconButton label={`Delete ${key}`} disabled={edit.isPending} onClick={() => void change(list, (l) => drop(l, (x) => x.name === key)).catch(() => {})}>
                         <Trash2 size={16} />
                       </IconButton>
                     </div>
