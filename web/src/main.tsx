@@ -134,7 +134,7 @@ const menu: { to: string; label: string; icon: LucideIcon; page: ReactNode; grou
   { to: "/ai-rules", label: "Routing rules", icon: Split, page: <AiRules />, share: true, of: ["aiGateway"], needs: "modules", words: "ai llm route models by user time length topic cheap local cloud fallback refuse" },
   { to: "/ai-classes", label: "Prompt classes", icon: Shapes, page: <AiClasses />, share: true, of: ["aiGateway"], needs: "modules", words: "ai llm classifier semantic routing topics kinds of questions code examples" },
   { to: "/ai-tools", label: "Tool servers", icon: Wrench, page: <AiTools />, share: true, of: ["aiGateway"], needs: "modules", words: "ai llm mcp model context protocol tools agents claude code" },
-  { to: "/interfaces", label: "Interfaces", icon: Cable, page: <Interfaces />, group: "Network", words: "ports vlan bridge bond lag pppoe wan lan mtu mac address ipv6 prefix wireguard tunnel link speed wifi wi-fi wlan wireless ssid access point client hotspot" },
+  { to: "/interfaces", label: "Interfaces", icon: Cable, page: <Interfaces />, group: "Network", words: "ports vlan bridge bond lag pppoe wan lan mtu mac address ipv6 prefix tunnel gre ipip tailscale headscale cloudflare cloudflared link speed wifi wi-fi wlan wireless ssid access point client hotspot" },
   { to: "/switches", label: "Network integrations", icon: Link2, page: <Switches />, of: ["controllers"], words: "switches and wi-fi wifi switch integration unifi ubiquiti omada tp-link mikrotik routeros openwrt sonic dell snmp meraki cisco zyxel nebula aruba hpe ruckus controller access points ap vlan ports ssid sdn" },
   { to: "/dhcp", label: "DHCP", icon: Network, page: <Dhcp />, share: true, of: ["dhcp", "dhcpRelay"], words: "leases reservations relay address pool" },
   { to: "/address-plan", label: "IPAM", icon: MapPinned, page: <AddressPlan />, words: "IPAM ip address management subnets allocations" },
@@ -143,7 +143,8 @@ const menu: { to: string; label: string; icon: LucideIcon; page: ReactNode; grou
   { to: "/vrfs", label: "VRFs", icon: Layers, page: <Vrfs />, words: "virtual routing table" },
   { to: "/sdwan", label: "SD-WAN", icon: Workflow, page: <Sdwan />, share: true, of: ["sdwan"], words: "lines sites failover quality latency wan acceleration" },
   { to: "/discovery", label: "mDNS and IGMP", icon: Cast, page: <Discovery />, share: true, of: ["mdns", "igmpProxy"], words: "device discovery and tv television mdns bonjour airplay chromecast iptv igmp multicast" },
-  { to: "/vpn", label: "VPN", icon: Globe, page: <Vpn />, group: "Remote access", words: "wireguard ipsec tailscale cloudflare tunnel phone qr code remote access site to site" },
+  { to: "/vpn", label: "VPN servers", icon: Globe, page: <Vpn side="servers" />, group: "Remote access", words: "vpn wireguard ipsec ikev2 tunnel phone laptop qr code road warrior dial-in remote access site to site" },
+  { to: "/vpn-clients", label: "VPN clients", icon: Cable, page: <Vpn side="clients" />, words: "vpn wireguard ipsec ikev2 tunnel provider import file conf mullvad proton nordvpn surfshark dial-out connect to site to site" },
   { to: "/bastion", label: "SSH bastion", icon: SquareTerminal, page: <Bastion />, manage: true, share: true, of: ["bastion", "sshServers"], words: "jump host ssh proxy recordings" },
   { to: "/users", label: "Users and groups", icon: UsersIcon, page: <Users />, manage: true, share: true, of: ["groups"], group: "Users and devices", words: "accounts roles administrators passwords groups" },
   { to: "/sign-in", label: "Sign-in", icon: KeyRound, page: <SignInSettings />, manage: true, share: true, of: ["signIn"], words: "ldap active directory oidc saml google microsoft 365 entra azure two-factor password policy session visitors published zero trust forward authentication portal sso" },
@@ -189,7 +190,7 @@ const dialogs: Record<string, string> = {
 /** The pages of settings that the menu does not name, or that are on several pages. */
 const settingsOn: Record<string, string> = { system: "/dns", cluster: "/cluster", central: "/central", ups: "/ups" };
 const adminOnly = ["users", "groups", "signIn", "bastion", "sshServers", "assistant", "backups", "central", "cluster"];
-const tunnels = ["wireguard", "ipsec", "tailscale", "cloudflared"];
+const tunnels = ["wireguard", "ipsec"];
 
 /** The page with a setting, and what its dialog needs to know. */
 function pageOf(path: string[]): { to?: string; kind?: string; at?: string[]; from?: number } {
