@@ -52,6 +52,7 @@ jobs:
         run: |
           k() { sudo /usr/lib/ngfw/platform/kubectl --kubeconfig /var/lib/ngfw-platform/admin.yaml "$@"; }
           k get pods,vm,vmi,deploy,ds,apiservices -A -o wide || true
+          k describe node || true
           k get kubevirt -A -o yaml | head -150 || true
           k get events -A --sort-by=.lastTimestamp | tail -60 || true
           for d in virt-operator virt-api virt-controller; do echo "== $d"; k logs -n kubevirt "deploy/$d" --tail 60 || true; done

@@ -160,6 +160,15 @@ func kubevirtSettings(emulate bool) object {
 	}
 	both := []string{"livenessProbe", "readinessProbe"}
 	patch("Deployment", "virt-api", both[1:], nil, "--console-server-port", fmt.Sprint(screenPort), "--subresources-only")
+	// This offers disks for download, which nothing here uses. The operator insists that it
+	// runs, so something that only waits stands in for it.
+	replace := func(p string, v any) object {
+		return object{"op": "replace", "path": "/spec/template/spec/" + p, "value": v}
+	}
+	add("Deployment", "virt-exportproxy", object{"op": "add", "path": "/spec/template/spec/hostNetwork", "value": true}, replace("volumes", []object{}),
+		replace("containers", []object{{"name": "exportproxy", "image": render.PauseImage, "imagePullPolicy": "Never", "securityContext": object{
+			"runAsUser": 65534, "allowPrivilegeEscalation": false, "readOnlyRootFilesystem": true, "capabilities": object{"drop": []string{"ALL"}},
+		}}}))
 	add("Service", "virt-api", object{"op": "replace", "path": "/spec/ports/0/targetPort", "value": kubevirtPorts["virt-api"]})
 	patch("Deployment", "virt-controller", both, nil, "--launcher-image", kubevirtImage("virt-launcher"))
 	patch("DaemonSet", "virt-handler", both, []object{{"name": "vmstats", "containerPort": statsPort, "protocol": "TCP"}},
@@ -175,6 +184,7 @@ func kubevirtSettings(emulate bool) object {
 		"workloads":           object{"nodePlacement": object{"tolerations": always}},
 		"customizeComponents": object{"patches": patches},
 		"configuration": object{
+			"virtTemplateDeployment": object{"enabled": false},
 			"developerConfiguration": object{"featureGates": []string{"HostDisk"}, "useEmulation": emulate},
 		},
 	}}
