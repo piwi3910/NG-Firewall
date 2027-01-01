@@ -5488,6 +5488,8 @@ export interface components {
             diskBytes?: number;
             /** @description App of the catalogue that it belongs to */
             app?: string;
+            /** @description Address of its web page, for an app that has one */
+            web?: string;
         };
         CompanionStatus: {
             name: string;
@@ -5523,6 +5525,10 @@ export interface components {
             /** @description Ports that its users and devices need, such as tcp/443 */
             ports: string[];
             settings: components["schemas"]["AppSetting"][];
+            /** @description It is a virtual machine and not a container */
+            machine: boolean;
+            /** @description It has a web page that can be published */
+            hasWeb: boolean;
             /** @description Why it cannot run on this firewall */
             problem?: string;
             /** @description What could go wrong on this firewall */

@@ -2,7 +2,10 @@ package platform
 
 import (
 	"context"
+	"crypto/tls"
 	"fmt"
+	"net/http"
+	"net/netip"
 	"os"
 	"os/exec"
 	"strings"
@@ -10,6 +13,7 @@ import (
 	"time"
 
 	"github.com/piwi3910/NG-Firewall/internal/api"
+	"github.com/piwi3910/NG-Firewall/internal/catalog"
 	"github.com/piwi3910/NG-Firewall/internal/model"
 	"github.com/piwi3910/NG-Firewall/internal/render"
 )
@@ -33,57 +37,14 @@ func TestRealMachine(t *testing.T) {
 	c := func(l ...api.VirtualMachine) model.Config {
 		return model.Config{Interfaces: []api.Interface{{Name: "vms", Type: api.InterfaceTypeBridge, Mode: api.InterfaceModeStatic, Addresses: &[]string{"192.168.50.1/24"}}}, VirtualMachines: &l}
 	}
-	m := New(true)
-	_, err = os.Stat("/dev/kvm")
-	m.virtual.emulate = err != nil
-	t.Log("emulated:", m.virtual.emulate)
-	ctx, stop := context.WithCancel(t.Context())
-	defer stop()
-	use := func(c model.Config) {
-		t.Helper()
-		r := render.Platform(c)
-		for p, f := range r.Files {
-			if strings.HasPrefix(p, render.GeneratedDir) {
-				if err := os.WriteFile(p, []byte(f.Content), 0o600); err != nil {
-					t.Fatal(err)
-				}
-			}
-		}
-		m.Running(c)
-	}
+	l := newLab(t, key)
+	m, ctx, use, wait := l.m, t.Context(), l.use, l.wait
 	use(c(x))
-	run(t, "systemctl", "start", "ngfw-platform", "ngfw-containers")
-	go m.Run(ctx)
-	began := time.Now()
-	wait := func(what string, limit time.Duration, ok func() bool) {
-		t.Helper()
-		last, from := "", time.Now()
-		for !ok() {
-			now := ""
-			for _, s := range append(m.Modules()[:1:1], m.Modules()[len(m.Modules())-1]) {
-				now += fmt.Sprintf("%s: %s %s; ", s.Name, s.State, model.Str(s.Message))
-			}
-			for _, s := range m.LookMachines() {
-				now += fmt.Sprintf("%s: %s %s", s.Name, s.State, model.Str(s.Message))
-			}
-			if now != last {
-				t.Logf("%4.0f s  %s", time.Since(began).Seconds(), now)
-				last = now
-			}
-			if time.Since(from) > limit {
-				t.Fatalf("%s does not happen", what)
-			}
-			time.Sleep(time.Second)
-		}
-		t.Logf("%4.0f s  %s", time.Since(began).Seconds(), what)
-	}
+	l.start()
 	state := func(s api.ModuleState) func() bool {
 		return func() bool { l := m.Machines(); return len(l) > 0 && l[0].State == s }
 	}
-	inside := func(command string) (string, error) {
-		out, err := exec.Command("ssh", "-i", key, "-o", "StrictHostKeyChecking=no", "-o", "UserKnownHostsFile=/dev/null", "-o", "LogLevel=ERROR", "-o", "ConnectTimeout=3", "-o", "BatchMode=yes", "me@192.168.50.10", command).CombinedOutput()
-		return strings.TrimSpace(string(out)), err
-	}
+	inside := func(command string) (string, error) { return l.inside("192.168.50.10", command) }
 	answers := func(command, want string) func() bool {
 		return func() bool { s, err := inside(command); return err == nil && strings.Contains(s, want) }
 	}
@@ -172,6 +133,138 @@ func TestRealMachine(t *testing.T) {
 		out, err := exec.Command(render.PlatformBin+"/kubectl", "--kubeconfig", render.PlatformDir+"/admin.yaml", "get", "pods", "-A", "--no-headers").Output()
 		return err == nil && !strings.Contains(string(out), "virt-")
 	})
+}
+
+// TestRealSystems installs systems of the catalogue, one after the other, and looks
+// whether they let their user in.
+func TestRealSystems(t *testing.T) {
+	apps := os.Getenv("SYSTEMS")
+	if apps == "" {
+		t.Skip("SYSTEMS is not set")
+	}
+	key := t.TempDir() + "/key"
+	run(t, "ssh-keygen", "-q", "-t", "ed25519", "-N", "", "-f", key)
+	public, err := os.ReadFile(key + ".pub")
+	if err != nil {
+		t.Fatal(err)
+	}
+	l := newLab(t, key)
+	base := model.Config{Interfaces: []api.Interface{{Name: "vms", Type: api.InterfaceTypeBridge, Mode: api.InterfaceModeStatic, Addresses: &[]string{"192.168.50.1/24"}}}}
+	for i, name := range strings.Split(apps, ",") {
+		t.Run(name, func(t *testing.T) {
+			l.t = t
+			a, ok := catalog.Find(name)
+			if !ok {
+				t.Fatal("it is not in the catalogue")
+			}
+			c := model.Clone(base)
+			settings := []api.ContainerSetting{{Name: "DISK_GB", Value: "24"}}
+			if a.System.Login != "none" {
+				settings = append(settings, api.ContainerSetting{Name: "USER", Value: "me"}, api.ContainerSetting{Name: "SSH_KEY", Value: string(public)})
+			}
+			out, err := catalog.Install(&c, a, api.InstallRequest{Interface: model.Ptr("vms"), AcceptTerms: model.Ptr(true), Settings: &settings}, catalog.Surroundings{
+				Machine: catalog.ThisMachine(), Seen: func(netip.Addr) bool { return false }, HasData: func(string) bool { return false }})
+			if err != nil {
+				t.Fatal(err)
+			}
+			l.use(c)
+			if i == 0 {
+				l.start()
+			}
+			l.wait("it runs", 15*time.Minute, func() bool {
+				s := l.m.Machines()
+				return len(s) == 1 && s[0].Name == name && s[0].State == api.ModuleStateRunning
+			})
+			if a.System.Login != "none" {
+				l.wait("it lets me in", 6*time.Minute, func() bool { _, err := l.inside(out.Address, "sudo true"); return err == nil })
+				s, _ := l.inside(out.Address, "cat /etc/os-release | head -3; sudo cloud-init status --wait; df -h / | tail -1; free -m | head -2")
+				t.Log(s)
+				if strings.Contains(s, "status: error") {
+					t.Error("the first start went wrong")
+				}
+			}
+			if out.Web == "" {
+				return
+			}
+			defer func() {
+				s, _ := l.inside(out.Address, "sudo journalctl -u install-unifi-os --no-pager | tail -60; sudo systemctl status uosserver --no-pager; df -h / /tmp; free -m; sudo ss -ltnup | head -40")
+				t.Log(s)
+			}()
+			web := http.Client{Timeout: 5 * time.Second, Transport: &http.Transport{TLSClientConfig: &tls.Config{InsecureSkipVerify: true}}} //nolint:gosec // its own certificate
+			l.wait("its web page opens at "+out.Web, 25*time.Minute, func() bool {
+				r, err := web.Get(out.Web)
+				if err != nil {
+					return false
+				}
+				_ = r.Body.Close()
+				return r.StatusCode < 400
+			})
+		})
+		_ = os.RemoveAll(render.VolumesDir + "/" + name)
+	}
+}
+
+// lab is Kubernetes on this computer, with what runs on it.
+type lab struct {
+	t     *testing.T
+	m     *Manager
+	key   string
+	began time.Time
+}
+
+func newLab(t *testing.T, key string) *lab {
+	l := &lab{t: t, m: New(true), key: key, began: time.Now()}
+	_, err := os.Stat("/dev/kvm")
+	l.m.virtual.emulate = err != nil
+	t.Log("emulated:", l.m.virtual.emulate)
+	return l
+}
+
+func (l *lab) start() {
+	run(l.t, "systemctl", "start", "ngfw-platform", "ngfw-containers")
+	go l.m.Run(context.WithoutCancel(l.t.Context()))
+}
+
+// use makes c the running configuration.
+func (l *lab) use(c model.Config) {
+	l.t.Helper()
+	for p, f := range render.Platform(c).Files {
+		if strings.HasPrefix(p, render.GeneratedDir) {
+			if err := os.WriteFile(p, []byte(f.Content), 0o600); err != nil {
+				l.t.Fatal(err)
+			}
+		}
+	}
+	l.m.Running(c)
+}
+
+func (l *lab) wait(what string, limit time.Duration, ok func() bool) {
+	l.t.Helper()
+	last, from := "", time.Now()
+	for !ok() {
+		now := ""
+		for _, s := range l.m.Modules() {
+			now += fmt.Sprintf("%s: %s %s; ", s.Name, s.State, model.Str(s.Message))
+		}
+		for _, s := range l.m.LookMachines() {
+			now += fmt.Sprintf("%s: %s %s", s.Name, s.State, model.Str(s.Message))
+		}
+		if now != last {
+			l.t.Logf("%4.0f s  %s", time.Since(l.began).Seconds(), now)
+			last = now
+		}
+		if time.Since(from) > limit {
+			l.t.Fatalf("%s does not happen", what)
+		}
+		time.Sleep(time.Second)
+	}
+	l.t.Logf("%4.0f s  %s", time.Since(l.began).Seconds(), what)
+}
+
+// inside runs a command in the machine at address.
+func (l *lab) inside(address, command string) (string, error) {
+	out, err := exec.Command("ssh", "-i", l.key, "-o", "StrictHostKeyChecking=no", "-o", "UserKnownHostsFile=/dev/null", "-o", "LogLevel=ERROR", "-o", "ConnectTimeout=3", "-o", "BatchMode=yes", "me@"+address, command).CombinedOutput()
+	return strings.TrimSpace(string(out)), err
 }
 
 func run(t *testing.T, name string, args ...string) {

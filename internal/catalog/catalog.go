@@ -34,12 +34,14 @@ type App struct {
 	Name, Title, Category, About, Website, License, Source, After string
 
 	Terms []struct{ Title, URL string }
-	// Processor is what the processor must be able to do.
+	// Processor is what the processor must be able to do: mongodb or x86-64-v3.
 	Processor string
 	Web       string
 	Ports     []string
 	Settings  []Setting
 	Parts     []Part
+	// System is instead of Parts for an app that is a virtual machine.
+	System *System
 }
 
 // Setting is something to ask the user for.
@@ -63,7 +65,11 @@ type Part struct {
 }
 
 // containers are the parts that are containers of their own, with the main one first.
+// Of a virtual machine, that is the machine.
 func (a App) containers() []Part {
+	if a.System != nil {
+		return []Part{{MemoryMb: a.System.MemoryMb}}
+	}
 	return slices.DeleteFunc(slices.Clone(a.Parts), func(p Part) bool { return p.Companion })
 }
 
@@ -90,6 +96,9 @@ func Find(name string) (App, bool) {
 }
 
 func (a App) memory() int {
+	if a.System != nil {
+		return a.System.MemoryMb
+	}
 	n := 0
 	for _, p := range a.Parts {
 		n += p.MemoryMb
@@ -123,6 +132,9 @@ func split(image string) (repository, tag string) {
 
 // Version is the tag of the main image, without what comes after the version.
 func (a App) Version() string {
+	if a.System != nil {
+		return a.System.Version
+	}
 	_, tag := split(a.Parts[0].Image)
 	v, _, _ := strings.Cut(strings.TrimPrefix(tag, "v"), "-")
 	return v
@@ -131,7 +143,8 @@ func (a App) Version() string {
 // Info describes the app and says whether this machine can run it.
 func (a App) Info(m Machine) api.ContainerApp {
 	out := api.ContainerApp{Name: a.Name, Title: a.Title, Category: a.Category, About: a.About, Website: a.Website, License: a.License, Source: a.Source,
-		After: a.After, Version: a.Version(), MemoryMb: a.memory(), Ports: a.Ports, Terms: []api.AppTerms{}, Settings: []api.AppSetting{}}
+		After: a.After, Version: a.Version(), MemoryMb: a.memory(), Ports: a.Ports, Terms: []api.AppTerms{}, Settings: []api.AppSetting{},
+		Machine: a.System != nil, HasWeb: a.Web != ""}
 	for _, t := range a.Terms {
 		out.Terms = append(out.Terms, api.AppTerms{Title: t.Title, Url: t.URL})
 	}
@@ -141,7 +154,7 @@ func (a App) Info(m Machine) api.ContainerApp {
 		}
 		return &s
 	}
-	for _, s := range a.Settings {
+	for _, s := range a.settings() {
 		out.Settings = append(out.Settings, api.AppSetting{Name: s.Name, Title: s.Title, Help: filled(s.Help), Placeholder: filled(s.Placeholder), Required: s.Required, Secret: s.Secret})
 	}
 	out.Problem = filled(m.problem(a))
@@ -156,6 +169,8 @@ type Machine struct {
 	Arch     string
 	Features []string // of the processor
 	Memory   int64
+	// NoMachines is why virtual machines do not run here, or nothing.
+	NoMachines string
 }
 
 // ThisMachine looks at the computer it runs on.
@@ -180,6 +195,9 @@ func ThisMachine() Machine {
 
 // problem says why an app cannot run here, or nothing.
 func (m Machine) problem(a App) string {
+	if a.System != nil {
+		return m.systemProblem(a)
+	}
 	if a.Processor != "mongodb" {
 		return ""
 	}
@@ -244,6 +262,10 @@ func Install(c *model.Config, a App, r api.InstallRequest, s Surroundings) (Inst
 			if uses(a, "secret") {
 				return out, fmt.Errorf("data of an earlier container %s is still on this firewall, and has another password. Delete it first, or use another name", n)
 			}
+			if a.System != nil {
+				out.Notes = append(out.Notes, "It goes on with the disk of an earlier machine "+n+", with the users and passwords in there. To begin anew, delete that data first.")
+				continue
+			}
 			out.Notes = append(out.Notes, "It goes on with the data that an earlier container "+n+" left on this firewall.")
 		}
 	}
@@ -277,6 +299,15 @@ func Install(c *model.Config, a App, r api.InstallRequest, s Surroundings) (Inst
 			k += "/" + p.Name
 		}
 		values[k] = free[i].String()
+	}
+	if a.System != nil {
+		x, err := a.machine(s.Arch, name, iface, values)
+		if err != nil {
+			return out, err
+		}
+		x.Address = note(c, name, a.Title, iface, free[0])
+		c.VirtualMachines = model.Ptr(append(slices.Clone(model.Machines(*c)), x))
+		own = nil
 	}
 	list := slices.Clone(model.Containers(*c))
 	configure := func(p Part) (volumes, arguments *[]string, environment *[]api.ContainerSetting) {
@@ -322,7 +353,9 @@ func Install(c *model.Config, a App, r api.InstallRequest, s Surroundings) (Inst
 		}
 		list = append(list, x)
 	}
-	c.Containers = &list
+	if len(list) > 0 {
+		c.Containers = &list
+	}
 	if err := open(c, a, name, free[0], zone, model.List(r.From), front); err != nil {
 		return out, err
 	}
@@ -380,12 +413,12 @@ func uses(a App, name string) bool {
 
 func settings(a App, r api.InstallRequest, values map[string]string) error {
 	for _, g := range model.List(r.Settings) {
-		if !slices.ContainsFunc(a.Settings, func(s Setting) bool { return s.Name == g.Name }) {
+		if !slices.ContainsFunc(a.settings(), func(s Setting) bool { return s.Name == g.Name }) {
 			return fmt.Errorf("%s has no setting %q", a.Title, g.Name)
 		}
 		values[g.Name] = strings.TrimSpace(g.Value)
 	}
-	for _, s := range a.Settings {
+	for _, s := range a.settings() {
 		if s.Required && values[s.Name] == "" {
 			return fmt.Errorf("%s needs the setting %s: %s", a.Title, s.Name, s.Title)
 		}
@@ -716,6 +749,12 @@ var ErrNotInstalled = errors.New("there is no installed app with this name")
 // parts returns the containers of the app whose main container is name, with
 // what the catalogue says about each.
 func parts(c model.Config, name string) (App, map[string]Part, error) {
+	for _, x := range model.Machines(c) {
+		if a := model.Str(x.App); x.Name == name && a != "" {
+			app, _ := Find(a)
+			return app, map[string]Part{name: {}}, nil
+		}
+	}
 	i := slices.IndexFunc(model.Containers(c), func(x api.Container) bool { return x.Name == name })
 	if i < 0 {
 		return App{}, nil, ErrNotInstalled
@@ -777,6 +816,9 @@ func Update(c *model.Config, name string) error {
 	if err != nil {
 		return err
 	}
+	if a.System != nil {
+		return errors.New(name + " is a virtual machine. Update the system in it, as on any other computer")
+	}
 	list := slices.Clone(model.Containers(*c))
 	found := false
 	for i, x := range list {
@@ -821,8 +863,10 @@ func Remove(c *model.Config, name string) error {
 	if err != nil {
 		return err
 	}
-	list := model.Containers(model.Effective(*c))
-	address := list[slices.IndexFunc(list, func(x api.Container) bool { return x.Name == name })].Address
+	address := addressOf(model.Effective(*c), name)
+	if l := slices.DeleteFunc(slices.Clone(model.Machines(*c)), func(x api.VirtualMachine) bool { return x.Name == name }); len(l) < len(model.Machines(*c)) {
+		c.VirtualMachines = &l
+	}
 	c.Containers = model.Ptr(slices.DeleteFunc(slices.Clone(model.Containers(*c)), func(x api.Container) bool { _, ok := ps[x.Name]; return ok }))
 	fronted := slices.ContainsFunc(c.Policies, func(p api.Policy) bool {
 		return p.SendTo != nil && model.Str(p.SendTo.Address) == name && slices.Equal(model.List(p.Destinations), []string{name + frontSuffix})
@@ -857,6 +901,21 @@ func Remove(c *model.Config, name string) error {
 	return nil
 }
 
+// addressOf is the address of the container or virtual machine called name.
+func addressOf(c model.Config, name string) string {
+	for _, x := range model.Containers(c) {
+		if x.Name == name {
+			return x.Address
+		}
+	}
+	for _, x := range model.Machines(c) {
+		if x.Name == name {
+			return x.Address
+		}
+	}
+	return ""
+}
+
 // Describe adds to the state of the main container of an app where to open it, and
 // whether the catalogue has a newer version. c is the effective configuration with its
 // secrets, and live tells the address that an interface got from a server.
@@ -879,18 +938,7 @@ func Describe(s *api.ContainerStatus, x api.Container, c model.Config, live func
 			}
 		}
 	}
-	web := a.Web
-	if host, moved := forwardedAt(c, a, x, live); host != "" {
-		values["address"] = host
-		if moved {
-			web = strings.ReplaceAll(web, "{address}:"+strconv.Itoa(webPort(a)), "{address}")
-		}
-	}
-	if w := publishedAt(c, x.Name); w != "" {
-		s.Web = &w
-	} else if w := fill(web, values); strings.HasPrefix(w, "http://") || strings.HasPrefix(w, "https://") {
-		s.Web = &w
-	}
+	s.Web = a.opensAt(c, x.Name, values, live)
 	for _, y := range model.Containers(c) {
 		if p, ok := ps[y.Name]; ok && newer(p.Image, y.Image) {
 			s.Newer = model.Ptr(a.Version())
@@ -901,6 +949,25 @@ func Describe(s *api.ContainerStatus, x api.Container, c model.Config, live func
 			s.Newer = model.Ptr(a.Version())
 		}
 	}
+}
+
+// opensAt is where a browser opens the app called name, or nothing. values has its
+// address.
+func (a App) opensAt(c model.Config, name string, values map[string]string, live func(iface string) netip.Addr) *string {
+	web := a.Web
+	if host, moved := forwardedAt(c, a, values["address"], live); host != "" {
+		values["address"] = host
+		if moved {
+			web = strings.ReplaceAll(web, "{address}:"+strconv.Itoa(webPort(a)), "{address}")
+		}
+	}
+	if w := publishedAt(c, name); w != "" {
+		return &w
+	}
+	if w := fill(web, values); strings.HasPrefix(w, "http://") || strings.HasPrefix(w, "https://") {
+		return &w
+	}
+	return nil
 }
 
 // Allows returns which tags of an image a container of an app, or its companion, may

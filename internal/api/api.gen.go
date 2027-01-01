@@ -7627,7 +7627,13 @@ type ContainerApp struct {
 	// After What to know or do once it runs
 	After    string `json:"after"`
 	Category string `json:"category"`
-	License  string `json:"license"`
+
+	// HasWeb It has a web page that can be published
+	HasWeb  bool   `json:"hasWeb"`
+	License string `json:"license"`
+
+	// Machine It is a virtual machine and not a container
+	Machine bool `json:"machine"`
 
 	// MemoryMb Most memory it may use
 	MemoryMb int    `json:"memoryMb"`
@@ -14540,6 +14546,9 @@ type VirtualMachineStatus struct {
 	// Screen Whether its screen can be opened now
 	Screen *bool       `json:"screen,omitempty"`
 	State  ModuleState `json:"state"`
+
+	// Web Address of its web page, for an app that has one
+	Web *string `json:"web,omitempty"`
 }
 
 // Visitor defines model for Visitor.

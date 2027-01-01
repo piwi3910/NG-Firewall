@@ -1,6 +1,7 @@
 import { useQuery } from "@tanstack/react-query";
 import { ArrowUp, Download, ExternalLink, Trash2 } from "lucide-react";
 import { type ReactNode, useState } from "react";
+import { Link } from "react-router";
 import { client, take, useAction, useDraft, useRights } from "../api";
 import { type Field, Input, type Item } from "../form";
 import { making } from "../making";
@@ -30,9 +31,13 @@ const joins = (i?: Interface) => i?.type === "bridge" && i.mode === "static";
 
 const memory = (mb: number) => (mb < 1024 ? `${mb} MB` : `${(mb / 1024).toFixed(1)} GB`);
 
+/** A machine takes all its memory, a container only what it needs. */
+const about = (a: App) => (a.machine ? `Virtual machine, version ${a.version}, with ${memory(a.memoryMb)} of memory.` : `Version ${a.version}, up to ${memory(a.memoryMb)} of memory.`);
+
 function Install({ app, onClose }: { app: App; onClose: () => void }) {
   const draft = useDraft();
-  const [item, setItem] = useState<Item>({ from: [] });
+  // One reaches a plain system by its address, as any other computer.
+  const [item, setItem] = useState<Item>({ from: [], place: app.hasWeb ? undefined : inside });
   const place = (item.place as string) || undefined;
   const network = place === inside ? undefined : place;
   const [accepted, setAccepted] = useState(false);
@@ -95,7 +100,7 @@ function Install({ app, onClose }: { app: App; onClose: () => void }) {
         ]
       : []),
     { key: "name", label: "Name", placeholder: app.name, help: "Small letters, digits and dashes" },
-    { key: "hostName", label: "Publish under a name", placeholder: `${app.name}.example.com`, help: "Optional. The reverse proxy of this firewall then offers its web page under this name, also to the internet if you choose that zone" },
+    ...(app.hasWeb ? [{ key: "hostName", label: "Publish under a name", placeholder: `${app.name}.example.com`, help: "Optional. The reverse proxy of this firewall then offers its web page under this name, also to the internet if you choose that zone" } satisfies Field] : []),
     ...(item.hostName
       ? [
           { key: "certificate", label: "Certificate", type: "choice", none: "None, without encryption", options: certificates } satisfies Field,
@@ -107,7 +112,7 @@ function Install({ app, onClose }: { app: App; onClose: () => void }) {
     return (
       <Dialog title={`${app.title} is in the draft`} onClose={onClose}>
         <div className="space-y-4 text-sm">
-          <p>Commit the draft to download and start it. The first start can take some minutes.</p>
+          <p>Commit the draft to download and start it. The first start can take some minutes.{app.machine && " It is at Virtual machines too, with its screen."}</p>
           {done.web && (
             <p>
               Then open it at <Away to={done.web}>{done.web}</Away>
@@ -139,7 +144,7 @@ function Install({ app, onClose }: { app: App; onClose: () => void }) {
         {install.error && <Notice tone="bad">{install.error.message}</Notice>}
         {app.warning && <Notice tone="warn">{app.warning}</Notice>}
         <p className="text-sm text-soft">
-          Version {app.version}, up to {memory(app.memoryMb)} of memory. License: {app.license}. {app.source}
+          {about(app)} License: {app.license}. {app.source}
         </p>
         {fields.map((f) => (
           <Input key={f.key} field={f} item={item} config={config} onChange={(v) => setItem((i) => ({ ...i, ...(f.key === "place" && { address: undefined }), [f.key]: v }))} />
@@ -192,6 +197,8 @@ export function Catalog() {
   const draft = useDraft();
   const catalog = useQuery({ queryKey: ["container-apps"], queryFn: () => take(client.GET("/container-apps")), staleTime: 60000 });
   const live = useQuery({ queryKey: ["containers"], queryFn: () => take(client.GET("/status/containers")), refetchInterval: 5000 });
+  const machines = draft.data?.config.virtualMachines?.filter((m) => m.app) ?? [];
+  const running = useQuery({ queryKey: ["virtual-machines"], queryFn: () => take(client.GET("/status/virtual-machines")), refetchInterval: 5000, enabled: machines.length > 0 });
   const data = useQuery({ queryKey: ["container-data"], queryFn: () => take(client.GET("/status/container-data")), refetchInterval: 30000 });
   const update = useAction((name: string) => take(client.POST("/installed-apps/{name}/update", { params: { path: { name } } })));
   const remove = useAction((name: string) => take(client.DELETE("/installed-apps/{name}", { params: { path: { name } } })));
@@ -205,15 +212,16 @@ export function Catalog() {
   const parts = (name: string) => containers.filter((c) => c.name === name || (c.app?.includes("/") && c.name === `${name}-${c.app.split("/")[1]}`));
   const title = (app?: string) => apps.find((a) => a.name === app)?.title ?? app;
   const left = (data.data ?? []).filter((d) => !d.inUse);
-  const failed = draft.error ?? catalog.error ?? live.error ?? update.error;
+  const failed = draft.error ?? catalog.error ?? live.error ?? running.error ?? update.error;
   return (
     <>
-      <PageHead title="App catalogue" about="Ready-made apps that run in containers on this firewall, apart from the firewall itself. Each one is downloaded from the internet when you commit." />
+      <PageHead title="App catalogue" about="Ready-made apps and systems that run in containers and virtual machines on this firewall, apart from the firewall itself. Each one is downloaded from the internet when you commit." />
       <div className="space-y-8">
         {failed && <Notice tone="bad">{failed.message}</Notice>}
         <Panel title="Your apps">
           <Table head={["App", "State", "Version", "Memory", ""]} empty="Nothing is installed yet. Choose an app below.">
-            {installed.map((c) => {
+            {[
+              ...installed.map((c) => {
               const s = live.data?.find((x) => x.name === c.name);
               const others = parts(c.name).map((p) => live.data?.find((x) => x.name === p.name));
               // The app works when all its parts do.
@@ -267,7 +275,49 @@ export function Catalog() {
                   </Cell>
                 </tr>
               );
-            })}
+              }),
+              ...machines.map((m) => {
+                const s = running.data?.find((x) => x.name === m.name);
+                return (
+                  <tr key={m.name}>
+                    <Cell className="min-w-56">
+                      <span className="font-medium">{title(m.app)}</span>
+                      <p className="text-xs text-soft">
+                        {m.name}
+                        {s?.web && (
+                          <>
+                            {", "}
+                            <Away to={s.web}>{s.web}</Away>
+                          </>
+                        )}
+                      </p>
+                    </Cell>
+                    <Cell>{s ? <State state={s.state} message={s.message} /> : <span className="text-soft">not committed</span>}</Cell>
+                    <Cell>
+                      <Link to={`/virtual-machines?open=virtualMachines:${encodeURIComponent(m.name)}`} className="text-link">
+                        virtual machine
+                      </Link>
+                    </Cell>
+                    <Cell className="tabular-nums">{s?.memoryBytes ? bytes(s.memoryBytes) : "—"}</Cell>
+                    <Cell className="w-0 py-1">
+                      {operate && (
+                        <div className="flex justify-end">
+                          <IconButton
+                            label={`Remove ${m.name}`}
+                            onClick={() => {
+                              remove.reset();
+                              setAsked({ kind: "remove", name: m.name });
+                            }}
+                          >
+                            <Trash2 size={16} />
+                          </IconButton>
+                        </div>
+                      )}
+                    </Cell>
+                  </tr>
+                );
+              }),
+            ]}
           </Table>
         </Panel>
         <section>
@@ -283,7 +333,7 @@ export function Catalog() {
                   </div>
                   <p className="mt-2 text-sm text-ink-2">{a.about}</p>
                   <p className="mt-2 mb-4 text-xs text-soft">
-                    Version {a.version}, up to {memory(a.memoryMb)} of memory. License: {a.license}.
+                    {about(a)} License: {a.license}.
                   </p>
                   {a.problem && <p className="mb-4 text-xs text-warn">Not on this firewall: {a.problem}</p>}
                   <div className="mt-auto flex flex-wrap items-center justify-between gap-3">

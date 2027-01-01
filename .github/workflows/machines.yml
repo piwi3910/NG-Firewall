@@ -1,37 +1,51 @@
-# Runs a real virtual machine with KubeVirt. It downloads about a gigabyte, so it only
-# runs when something about virtual machines changes.
+# Runs a real virtual machine with KubeVirt. It also starts each system of
+# the catalogue. That downloads some gigabytes, so it only runs when something about
+# virtual machines changes.
 name: Virtual machines
 on:
-  push:
-    branches: [claude/project-thread-4qbwhu]
   pull_request:
-    paths: [internal/machines/**, internal/platform/**, internal/render/platform.go, packaging/modules/platform/**, packaging/modules/Dockerfile, test/machines/**, .github/workflows/machines.yml]
+    paths: [internal/machines/**, internal/catalog/apps.yaml, internal/platform/**, internal/render/platform.go, packaging/modules/platform/**, packaging/modules/Dockerfile, test/machines/**, .github/workflows/machines.yml]
   workflow_dispatch:
 permissions:
   contents: read
 jobs:
   machine:
-    concurrency: { group: "machines-${{ github.ref }}", cancel-in-progress: true }
+    concurrency: { group: "machines-${{ matrix.what }}-${{ github.ref }}", cancel-in-progress: true }
+    strategy:
+      fail-fast: false
+      matrix: { what: [machine, systems, unifi-os] }
     runs-on: ubuntu-24.04
     timeout-minutes: 45
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-go@v7
         with: { go-version-file: go.mod }
-      - name: Digests of KubeVirt
+      - name: What is there to download
         run: |
           for i in virt-operator virt-api virt-controller virt-handler virt-launcher; do
             docker buildx imagetools inspect "quay.io/kubevirt/$i:v1.10.0" | sed -n "s/^\(Digest\|  Platform\)/$i \1/p"
           done
-          curl -sI https://cloud.debian.org/images/cloud/trixie/latest/debian-13-genericcloud-amd64.qcow2 | head -5
+          # For both processors. Each system for amd64 also starts below.
+          bad=0
+          for u in $(sed -n "s/.*{ url: '\([^']*\)'.*/\1/p" internal/catalog/apps.yaml); do
+            curl -fsSLI -o /dev/null -w "%{http_code} %{size_download} %{url_effective}\n" "$u" || { echo "::error::$u is not there"; bad=1; }
+          done
+          curl -fsS "https://fw-update.ubnt.com/api/firmware-latest?filter=eq~~product~~unifi-os-server" | jq '._embedded.firmware[] | {platform, version, channel, sha256_checksum, file_size, href: ._links.data.href}'
+          curl -fsS https://api.github.com/repos/home-assistant/operating-system/releases/latest | jq '{tag_name, published_at, assets: [.assets[] | select(.name | test("qcow2")) | {name, digest}]}'
+          exit $bad
       - run: |
           go test -c -o build/platform.test ./internal/platform
           sudo env "PATH=$PATH" test/machines/prepare.sh
       - name: A virtual machine
         run: |
           ls -l /dev/kvm || true
-          sudo env MACHINE_IMAGE=https://cloud.debian.org/images/cloud/trixie/latest/debian-13-genericcloud-amd64.qcow2 \
-            build/platform.test -test.v -test.run RealMachine -test.timeout 40m
+          case ${{ matrix.what }} in
+            systems) export SYSTEMS=ubuntu,debian,fedora,almalinux,rocky test=RealSystems ;;
+            unifi-os) export SYSTEMS=unifi-os test=RealSystems ;;
+            *) export test=RealMachine ;;
+          esac
+          sudo env "SYSTEMS=$SYSTEMS" MACHINE_IMAGE=https://cloud.debian.org/images/cloud/trixie/latest/debian-13-genericcloud-amd64.qcow2 \
+            build/platform.test -test.v -test.run "$test" -test.timeout 40m
       - name: What Kubernetes says
         if: failure() || cancelled()
         run: |

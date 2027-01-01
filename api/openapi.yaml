@@ -4873,6 +4873,7 @@ components:
         cpuPercent: { type: number, format: double, description: 100 is one processor }
         diskBytes: { type: integer, format: int64, description: What its disks take on this firewall. A disk grows with what is written to it }
         app: { type: string, description: App of the catalogue that it belongs to }
+        web: { type: string, description: 'Address of its web page, for an app that has one' }
     CompanionStatus:
       type: object
       required: [name, state, image]
@@ -4891,7 +4892,7 @@ components:
         inUse: { type: boolean, description: The container is in the running configuration or in the draft }
     ContainerApp:
       type: object
-      required: [name, title, category, about, website, license, source, terms, after, version, memoryMb, ports, settings]
+      required: [name, title, category, about, website, license, source, terms, after, version, memoryMb, ports, settings, machine, hasWeb]
       properties:
         name: { type: string }
         title: { type: string }
@@ -4911,6 +4912,8 @@ components:
         settings:
           type: array
           items: { $ref: '#/components/schemas/AppSetting' }
+        machine: { type: boolean, description: It is a virtual machine and not a container }
+        hasWeb: { type: boolean, description: It has a web page that can be published }
         problem: { type: string, description: Why it cannot run on this firewall }
         warning: { type: string, description: What could go wrong on this firewall }
     AppTerms:

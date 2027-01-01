@@ -51,11 +51,22 @@ func leased(iface string) netip.Addr {
 	return netip.Addr{}
 }
 
+// thisMachine is what the catalogue needs to know about the computer.
+func (s *Server) thisMachine() catalog.Machine {
+	m := catalog.ThisMachine()
+	for _, c := range s.Hardware.Capabilities() {
+		if c.Name == api.CapabilityNameVirtualMachines && !c.Available {
+			m.NoMachines = model.Str(c.Reason)
+		}
+	}
+	return m
+}
+
 // around is what the catalogue needs to know besides the configuration.
 func (s *Server) around(ctx context.Context) catalog.Surroundings {
 	// Addresses that devices use without telling the DHCP server.
 	seen := hardware(ctx)
-	return catalog.Surroundings{Machine: catalog.ThisMachine(), HasData: platform.HasData, Own: leased,
+	return catalog.Surroundings{Machine: s.thisMachine(), HasData: platform.HasData, Own: leased,
 		Seen: func(a netip.Addr) bool { return seen[a.String()] != "" },
 		Plan: func(c model.Config) *ipam.Plan {
 			p, _ := s.plan(ctx, c, ipam.Join(ipam.Own(c, s.live(ctx)), ipam.Own(s.engine.Effective(), ipam.Live{})), true)
@@ -83,7 +94,7 @@ func catalogError(err error) error {
 }
 
 func (s *Server) GetContainerApps(context.Context, api.GetContainerAppsRequestObject) (api.GetContainerAppsResponseObject, error) {
-	m := catalog.ThisMachine()
+	m := s.thisMachine()
 	out := api.GetContainerApps200JSONResponse{}
 	for _, a := range catalog.All {
 		out = append(out, a.Info(m))

@@ -100,7 +100,15 @@ func (s *Server) UpdateSignatures(context.Context, api.UpdateSignaturesRequestOb
 }
 
 func (s *Server) GetVirtualMachines(context.Context, api.GetVirtualMachinesRequestObject) (api.GetVirtualMachinesResponseObject, error) {
-	return api.GetVirtualMachines200JSONResponse(s.Platform.LookMachines()), nil
+	out, c := s.Platform.LookMachines(), s.engine.Effective()
+	for i := range out {
+		for _, x := range model.Machines(c) {
+			if x.Name == out[i].Name {
+				catalog.DescribeMachine(&out[i], x, c, leased)
+			}
+		}
+	}
+	return api.GetVirtualMachines200JSONResponse(out), nil
 }
 
 func (s *Server) RestartVirtualMachine(ctx context.Context, r api.RestartVirtualMachineRequestObject) (api.RestartVirtualMachineResponseObject, error) {

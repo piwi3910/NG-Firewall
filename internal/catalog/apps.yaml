@@ -15,6 +15,10 @@
 # address and reach each other at 127.0.0.1, which nobody else can. Another part is a
 # container with an address of its own.
 #
+# An app with system: is a virtual machine. Name only images that the makers publish for
+# that, and give the newest of a version, so that it starts without old bugs. Without a
+# web page, devices reach only its ports. test/machines/ starts each one.
+#
 # In environment and web, {address} is the address of the app, {address/db} that
 # of its part db, {secret} a password made for this installation, and {NAME} what
 # the user entered for the setting NAME. waitFor can use them too.
@@ -205,3 +209,174 @@
       tags: 'v\d+\.\d+\.\d+-ls\d+'
       volumes: [/config]
       memoryMb: 256
+
+- name: unifi-os
+  title: UniFi OS Server
+  category: Network
+  about: The newer controller of Ubiquiti for access points, switches and gateways, with the features of a UniFi console. It runs in a virtual machine with Ubuntu.
+  website: https://ui.com/download
+  license: Proprietary, free of charge
+  source: The firewall makes a virtual machine with Ubuntu, and that downloads the newest installer from Ubiquiti.
+  terms:
+    - { title: License agreement of Ubiquiti, url: 'https://www.ui.com/legal/eula/' }
+    - { title: Terms of service of Ubiquiti, url: 'https://www.ui.com/legal/termsofservice/' }
+  after: >-
+    The first start takes about ten minutes, because the machine installs the server itself. Devices in
+    another network do not find it by themselves. Set the inform host in it to the address where devices
+    open this app, and give it to each device, or hand it out with DHCP option 43. To move from UniFi Network,
+    make a backup there and restore it here. Ubiquiti's server updates itself, also Ubuntu does.
+  web: https://{address}:11443
+  ports: [tcp/11443, tcp/8080, tcp/6789, tcp/8444, tcp/8880-8882, udp/3478, udp/5514, udp/10001]
+  system:
+    version: newest
+    images:
+      amd64: { url: 'https://cloud-images.ubuntu.com/releases/noble/release/ubuntu-24.04-server-cloudimg-amd64.img' }
+      arm64: { url: 'https://cloud-images.ubuntu.com/releases/noble/release/ubuntu-24.04-server-cloudimg-arm64.img' }
+    cpus: 2
+    memoryMb: 4096
+    diskGb: 50
+    login: optional
+    # Ubiquiti says what it needs: https://help.ui.com/hc/en-us/articles/34210126298775
+    # A service tries again until it is done, because the internet can be away at first.
+    setup: |
+      #!/bin/bash
+      set -eu
+      [ -e /swapfile ] || { fallocate -l 2G /swapfile && chmod 600 /swapfile && mkswap /swapfile && swapon /swapfile && echo '/swapfile none swap sw 0 0' >>/etc/fstab; }
+      cat >/usr/local/sbin/install-unifi-os <<'EOF'
+      #!/bin/bash
+      set -euxo pipefail
+      export DEBIAN_FRONTEND=noninteractive
+      apt-get -o DPkg::Lock::Timeout=300 update
+      apt-get -o DPkg::Lock::Timeout=300 install -y podman slirp4netns uidmap curl jq
+      case $(uname -m) in x86_64) for=linux-x64 ;; *) for=linux-arm64 ;; esac
+      cd /var/tmp
+      curl -fsS "https://fw-update.ubnt.com/api/firmware-latest?filter=eq~~product~~unifi-os-server&filter=eq~~platform~~$for" | jq -e '._embedded.firmware[0]' >unifi-os.json
+      url=$(jq -er ._links.data.href unifi-os.json)
+      sum=$(jq -er .sha256_checksum unifi-os.json)
+      [[ $url == https://* ]]
+      curl -fsS --retry 5 -o unifi-os-server "$url"
+      echo "$sum  unifi-os-server" | sha256sum -c
+      chmod +x unifi-os-server
+      echo y | ./unifi-os-server
+      systemctl is-enabled uosserver
+      rm -f unifi-os-server unifi-os.json
+      systemctl disable install-unifi-os
+      EOF
+      chmod 755 /usr/local/sbin/install-unifi-os
+      cat >/etc/systemd/system/install-unifi-os.service <<'EOF'
+      [Unit]
+      Description=Install UniFi OS Server
+      Wants=network-online.target
+      After=network-online.target
+      StartLimitIntervalSec=0
+      [Service]
+      Type=oneshot
+      Environment=HOME=/root
+      ExecStart=/usr/local/sbin/install-unifi-os
+      Restart=on-failure
+      RestartSec=60
+      [Install]
+      WantedBy=multi-user.target
+      EOF
+      systemctl daemon-reload
+      systemctl enable install-unifi-os
+      systemctl start --no-block install-unifi-os
+
+- name: ubuntu
+  title: Ubuntu Server
+  category: Systems
+  about: A virtual machine with Ubuntu, with five years of updates.
+  website: https://ubuntu.com/server
+  license: Free software, see ubuntu.com/legal
+  source: Cloud image of Canonical.
+  after: &ssh >-
+    Sign in with SSH at its address, or on its screen at Virtual machines. Install updates in it as
+    on any other computer.
+  ports: [tcp/22]
+  system:
+    version: 26.04 LTS
+    images:
+      amd64: { url: 'https://cloud-images.ubuntu.com/releases/resolute/release/ubuntu-26.04-server-cloudimg-amd64.img' }
+      arm64: { url: 'https://cloud-images.ubuntu.com/releases/resolute/release/ubuntu-26.04-server-cloudimg-arm64.img' }
+    cpus: 2
+    memoryMb: 2048
+    diskGb: 20
+    login: needed
+
+- name: debian
+  title: Debian
+  category: Systems
+  about: A virtual machine with Debian, small and steady.
+  website: https://www.debian.org/
+  license: Free software
+  source: Cloud image of the Debian project.
+  after: *ssh
+  ports: [tcp/22]
+  system:
+    version: '13'
+    images:
+      amd64: { url: 'https://cloud.debian.org/images/cloud/trixie/latest/debian-13-generic-amd64.qcow2' }
+      arm64: { url: 'https://cloud.debian.org/images/cloud/trixie/latest/debian-13-generic-arm64.qcow2' }
+    cpus: 2
+    memoryMb: 2048
+    diskGb: 20
+    login: needed
+
+- name: fedora
+  title: Fedora
+  category: Systems
+  about: A virtual machine with Fedora, which has new versions of everything early.
+  website: https://fedoraproject.org/cloud/
+  license: Free software
+  source: Cloud image of the Fedora project.
+  after: *ssh
+  ports: [tcp/22]
+  system:
+    version: '45'
+    images:
+      amd64: { url: 'https://download.fedoraproject.org/pub/fedora/linux/releases/45/Cloud/x86_64/images/Fedora-Cloud-Base-Generic-45-1.4.x86_64.qcow2', sha256: 50bdc5e70f6a24f540932d15411c1c6ae9fcfa40fb990d876d83c5cc823b2ad0 }
+      arm64: { url: 'https://download.fedoraproject.org/pub/fedora/linux/releases/45/Cloud/aarch64/images/Fedora-Cloud-Base-Generic-45-1.4.aarch64.qcow2', sha256: 1632acc8bc14d45b6c9596a0acc71b070d3748d1abdcf1a519be5c983bb0286c }
+    cpus: 2
+    memoryMb: 2048
+    diskGb: 20
+    login: needed
+
+- name: almalinux
+  title: AlmaLinux
+  category: Systems
+  about: A virtual machine with AlmaLinux, which works like Red Hat Enterprise Linux.
+  website: https://almalinux.org/
+  license: Free software
+  source: Cloud image of the AlmaLinux project.
+  after: *ssh
+  ports: [tcp/22]
+  system:
+    version: '10'
+    images:
+      # The one for older processors too.
+      amd64: { url: 'https://repo.almalinux.org/almalinux/10/cloud/x86_64_v2/images/AlmaLinux-10-GenericCloud-latest.x86_64_v2.qcow2' }
+      arm64: { url: 'https://repo.almalinux.org/almalinux/10/cloud/aarch64/images/AlmaLinux-10-GenericCloud-latest.aarch64.qcow2' }
+    cpus: 2
+    memoryMb: 2048
+    diskGb: 20
+    login: needed
+
+- name: rocky
+  title: Rocky Linux
+  category: Systems
+  about: A virtual machine with Rocky Linux, which works like Red Hat Enterprise Linux.
+  website: https://rockylinux.org/
+  license: Free software
+  source: Cloud image of the Rocky Linux project.
+  after: *ssh
+  processor: x86-64-v3
+  ports: [tcp/22]
+  system:
+    version: '10'
+    images:
+      amd64: { url: 'https://dl.rockylinux.org/pub/rocky/10/images/x86_64/Rocky-10-GenericCloud-Base.latest.x86_64.qcow2' }
+      arm64: { url: 'https://dl.rockylinux.org/pub/rocky/10/images/aarch64/Rocky-10-GenericCloud-Base.latest.aarch64.qcow2' }
+    cpus: 2
+    memoryMb: 2048
+    diskGb: 20
+    login: needed
