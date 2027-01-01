@@ -18,8 +18,8 @@ import (
 )
 
 func (s *Server) GetCertificates(context.Context, api.GetCertificatesRequestObject) (api.GetCertificatesResponseObject, error) {
-	c := s.engine.Effective()
-	out := s.certs.Status(c)
+	out := s.certs.Status(s.engine.Effective())
+	c := s.engine.View() // places as people entered them
 	for i := range out {
 		refs, err := model.References(c, "", "certificates", out[i].Name)
 		if err != nil {
