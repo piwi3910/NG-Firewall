@@ -9,7 +9,7 @@ It is on for a new firewall. After an update from an older version, turn it on:
 
 === "Web interface"
 
-    1. **Firewall › Unusual behaviour**: choose **On**. It learns from the [reports](reports.md), so they must be on too.
+    1. **Protection › Unusual behaviour**: choose **On**. It learns from the [reports](reports.md), so they must be on too.
     2. Under **Settings**, choose what to look for, and add devices that search the network for you to **Never raise this alert**.
 
     ![The page Unusual behaviour](images/gui/unusual-behaviour/behaviour.png)
@@ -65,7 +65,7 @@ clearest sign, a new country the weakest:
 
 === "Web interface"
 
-    **Firewall › Quarantine › Settings**: add **scan** under **What puts a device there**. Keep **attack** if you
+    **Protection › Quarantine › Settings**: add **scan** under **What puts a device there**. Keep **attack** if you
     want both.
 
 === "Command line"

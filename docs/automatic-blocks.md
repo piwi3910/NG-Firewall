@@ -6,7 +6,7 @@ off until you turn it on:
 
 === "Web interface"
 
-    1. **Firewall › Automatic blocks**: choose **On**. This picks the zones where the firewall hides inside addresses.
+    1. **Protection › Automatic blocks**: choose **On**. This picks the zones where the firewall hides inside addresses.
     2. Under **Settings**, add your office or another fixed address to **Never blocked**.
 
     ![The page Automatic blocks](images/gui/automatic-blocks/blocked.png)

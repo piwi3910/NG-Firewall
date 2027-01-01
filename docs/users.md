@@ -11,9 +11,9 @@ within seconds.
 
 === "Web interface"
 
-    1. **Access › Users and groups**: **Add user** with a role, or without one for somebody who only needs policies.
-    2. **Access › Devices**: **Add device**, or **Add to object** in the list of [devices that the firewall found](devices.md).
-    3. **Firewall › Policies**: name the user in a policy.
+    1. **Users and devices › Users and groups**: **Add user** with a role, or without one for somebody who only needs policies.
+    2. **Users and devices › Devices**: **Add device**, or **Add to object** in the list of [devices that the firewall found](devices.md).
+    3. **Policies and objects › Policies**: name the user in a policy.
 
     ![A user](images/gui/users/users+ann.png)
 

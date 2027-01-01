@@ -9,8 +9,8 @@ inside. IPv4 and IPv6 then work side by side, under the same policies.
 
     1. **Network › Interfaces**: enter the length of the prefix at the internet connection. At each inside interface, set **IPv6 address**
        to **Part of the provider's prefix** and choose that connection.
-    2. **Firewall › Address objects**: an object of the type **Interface** stands for a device whose network changes.
-    3. **Firewall › Policies**: allow what outsiders may reach.
+    2. **Policies and objects › Address objects**: an object of the type **Interface** stands for a device whose network changes.
+    3. **Policies and objects › Policies**: allow what outsiders may reach.
     4. **Network › Network translation**, part **IPv4 internet for devices with only IPv6**: for devices without IPv4.
 
     ![The inside takes its IPv6 network from the provider](images/gui/ipv6/interfaces=lan.png)
