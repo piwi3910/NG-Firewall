@@ -1078,6 +1078,8 @@ def upgrade(con, token, vm):
     older = lambda c: any(c.get(k) for k in apart)
 
     # Versions up to 0.2 had no uuids. A newer one adds them, and that is no change.
+    # The older one cannot read them and goes back in the same way.
+    linked = lambda c: any("uuid" in z for z in c["zones"])
     def plain(x):
         if isinstance(x, dict):
             return {k: plain(v) for k, v in x.items() if k != "uuid"}
@@ -1086,7 +1088,7 @@ def upgrade(con, token, vm):
     def kept(t):
         nonlocal before
         now = config(t)
-        if older(now) and not older(before):
+        if older(now) and not older(before) or linked(before) and not linked(now):
             before = first
         elif older(before) and not older(now):
             assert [x["to"] for x in now.get("standards") or [] if x.get("sender")] == [x["to"] for x in before["sourceNat"]], now
