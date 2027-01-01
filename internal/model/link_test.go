@@ -288,3 +288,17 @@ func TestMeanwhile(t *testing.T) {
 		t.Errorf("%v %+v", ok, got.Zones)
 	}
 }
+
+func TestTheProxyFollowsItsZone(t *testing.T) {
+	old := linked(t)
+	if err := fill(&old, `{"proxy":{"from":["inside"],"sources":["nas"]}}`); err != nil {
+		t.Fatal(err)
+	}
+	c := Clone(old)
+	c.Zones[0].Name = "home"
+	c.Addresses[0].Name = "store"
+	Link(old, &c)
+	if z, a := (*c.Proxy.From)[0], (*c.Proxy.Sources)[0]; z != "home" || a != "store" {
+		t.Errorf("the proxy serves %s and %s", z, a)
+	}
+}

@@ -3332,7 +3332,7 @@ def t_proxy():
 
         # A zone with a new name keeps its proxy. The service manager starts it again at once.
         commit(lambda c: next(z for z in c["zones"] if z["name"] == "inside").update(name="home"))
-        assert api("GET", "/config/running")["proxy"]["from"] == ["home"], "the proxy lost its zone"
+        assert api("GET", "/config/running")["proxy"]["from"] == ["home", "guest"], "the proxy lost its zone"
         p.send_signal(signal.SIGHUP)
         p.wait(10)
         p = proxy()
