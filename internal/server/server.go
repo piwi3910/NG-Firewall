@@ -158,6 +158,7 @@ type Server struct {
 	// FastPath says whether the rules use the kernel flow table.
 	FastPath bool
 	network  network
+	desks    *desks
 }
 
 // New creates a server that serves web. The audit record goes next to
@@ -168,7 +169,8 @@ func New(e *engine.Engine, m *certs.Manager, usersPath, version string, web fs.F
 	}
 	s := &Server{
 		engine: e, certs: m, auth: auth.New(e), audit: audit.New(filepath.Join(filepath.Dir(usersPath), "audit.jsonl")),
-		web: web, version: version, VPN: &vpn.Monitor{Vici: "/run/charon.vici"}, OnSetup: func() {}, Hardware: hw.New(false),
+		desks: newDesks(filepath.Dir(usersPath)),
+		web:   web, version: version, VPN: &vpn.Monitor{Vici: "/run/charon.vici"}, OnSetup: func() {}, Hardware: hw.New(false),
 	}
 	s.UseControllers(controllers.New(filepath.Join(filepath.Dir(usersPath), "controllers.json")))
 	s.UseDiscovery(discover.New(filepath.Join(filepath.Dir(usersPath), "devices.json")))

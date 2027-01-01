@@ -1,0 +1,90 @@
+package server
+
+import (
+	"context"
+	"encoding/json"
+	"errors"
+	"net/http"
+	"os"
+	"path/filepath"
+	"sync"
+	"time"
+
+	"github.com/piwi3910/NG-Firewall/internal/api"
+	"github.com/piwi3910/NG-Firewall/internal/cluster"
+	"github.com/piwi3910/NG-Firewall/internal/store"
+)
+
+const (
+	// deskLimit is enough for dozens of dashboards full of cards.
+	deskLimit = 64 << 10
+	// People of an outside service are not in the configuration, so nothing
+	// says when they are gone. Who saved longest ago makes room.
+	deskPeople = 200
+)
+
+// desks remembers how each person arranged the web interface, next to the
+// configuration. The first member of a cluster can replace the file at any time, so it is read for each request.
+type desks struct {
+	mu   sync.Mutex
+	path string
+}
+
+type savedDesk struct {
+	Saved time.Time `json:"saved"`
+	Desk  api.Desk  `json:"desk"`
+}
+
+func (d *desks) read() (map[string]savedDesk, error) {
+	all := map[string]savedDesk{}
+	if err := store.ReadJSON(d.path, &all); err != nil && !errors.Is(err, os.ErrNotExist) {
+		return nil, err
+	}
+	return all, nil
+}
+
+func (d *desks) set(name string, desk api.Desk, now time.Time) error {
+	if b, err := json.Marshal(desk); err != nil {
+		return err
+	} else if len(b) > deskLimit {
+		return fail(http.StatusRequestEntityTooLarge, "These are too many dashboards. Remove some cards first")
+	}
+	d.mu.Lock()
+	defer d.mu.Unlock()
+	all, err := d.read()
+	if err != nil {
+		all = map[string]savedDesk{} // a damaged file must not stay forever
+	}
+	all[name] = savedDesk{now, desk}
+	for len(all) > deskPeople {
+		oldest := ""
+		for n, s := range all {
+			if oldest == "" || s.Saved.Before(all[oldest].Saved) {
+				oldest = n
+			}
+		}
+		delete(all, oldest)
+	}
+	return store.WriteJSON(d.path, all)
+}
+
+func newDesks(dir string) *desks { return &desks{path: filepath.Join(dir, cluster.DesksFile)} }
+
+// GetDesk returns the dashboards of the person who asks.
+func (s *Server) GetDesk(ctx context.Context, _ api.GetDeskRequestObject) (api.GetDeskResponseObject, error) {
+	s.desks.mu.Lock()
+	defer s.desks.mu.Unlock()
+	all, err := s.desks.read()
+	if err != nil {
+		return nil, err
+	}
+	return api.GetDesk200JSONResponse(all[from(ctx).Name].Desk), nil
+}
+
+// SetDesk saves the dashboards of the person who asks.
+func (s *Server) SetDesk(ctx context.Context, r api.SetDeskRequestObject) (api.SetDeskResponseObject, error) {
+	if err := s.desks.set(from(ctx).Name, *r.Body, time.Now()); err != nil {
+		return nil, err
+	}
+	return api.SetDesk204Response{}, nil
+}
