@@ -6,7 +6,7 @@ take over with one click. It changes nothing by itself, and nothing leaves the f
 
 === "Web interface"
 
-    1. **Firewall › Security check** shows the score and what to do, the most important first.
+    1. **Protection › Security check** shows the score and what to do, the most important first.
     2. **Open** leads to the setting. A button such as **Turn the policy off** makes the change in your draft.
     3. Look at the draft and commit it as always.
 
@@ -45,6 +45,11 @@ firewall, not the devices behind it.
 
 A zone counts as the internet when a default route leads there, or when its interface has a public address or
 dials in, such as PPPoE. The names of zones don't matter.
+
+A firewall can also be behind another router. Then its addresses there are private, and the internet gets in only
+if that router passes it on. Services that are open to such a zone count less, and the text says why. If that zone
+is the only one in use, the firewall is a device in the network of that router, and nothing counts as the
+internet. The check never proposes to close the last way to the web interface and the command line.
 
 ## Advice on policies
 

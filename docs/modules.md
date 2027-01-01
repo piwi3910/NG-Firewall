@@ -2,7 +2,7 @@
 
 Features that need much memory are modules: intrusion prevention, malware scanning, DNS filtering, the
 [AI gateway](ai-gateway.md) and your own containers. A module that the configuration does not use is off, and takes no memory or processor.
-`show modules` and the page **Services › Modules** tell what runs and what it uses.
+`show modules` and the page **Apps and modules › Modules** tell what runs and what it uses.
 
 ![The page Modules](images/gui/modules/modules.png)
 

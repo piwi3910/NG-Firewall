@@ -14,7 +14,7 @@ You need an account with an API key at a service, or a server of your own.
 
 === "Web interface"
 
-    1. **Services › AI gateway**: choose **On**, and under **Where it is** the zones that may use it.
+    1. **Apps and modules › AI gateway**: choose **On**, and under **Where it is** the zones that may use it.
     2. Under **Providers**, press **Add provider** and enter the API key of your account.
     3. Under **Models**, press **Add model**. Enter the name that programs ask for, and who answers.
     4. Under **Who may use it**, press **Add profile**. Without further choices it lets everybody in those zones
@@ -61,9 +61,9 @@ The firewall has to open these connections. So each device needs its
 
 === "Web interface"
 
-    1. **Firewall › SSL inspection**: click **Make the certificate** and install it on the devices. Then choose
+    1. **Protection › SSL inspection**: click **Make the certificate** and install it on the devices. Then choose
        **Check certificates only**, or open more if you like.
-    2. **Services › AI gateway**: under **Programs that are not set up**, choose **Through the gateway** for the
+    2. **Apps and modules › AI gateway**: under **Programs that are not set up**, choose **Through the gateway** for the
        policy of these devices. In the policy itself it is the part **AI gateway**.
     3. Commit.
 
@@ -99,7 +99,7 @@ The first profile that fits decides, from top to bottom. If none fits, the gatew
 
 === "Web interface"
 
-    1. **Services › AI gateway**: under **Who may use it**, press **Add profile**.
+    1. **Apps and modules › AI gateway**: under **Who may use it**, press **Add profile**.
     2. Choose users, groups or devices, the models and the budget. Drag the profile above those it should come before.
 
     ![A profile with a budget](images/gui/ai-gateway/ai+children.png)
@@ -126,7 +126,7 @@ service then gets `[email 1]` instead of the address.
 
 === "Web interface"
 
-    1. **Services › AI gateway**: under **Who may use it**, edit the profile.
+    1. **Apps and modules › AI gateway**: under **Who may use it**, edit the profile.
     2. Under **Remove from requests**, choose what the services must not get.
 
     ![A profile that removes personal data](images/gui/ai-gateway/ai+careful.png)
@@ -151,7 +151,7 @@ A model can have several targets. The next one is used when the one before it fa
 
 === "Web interface"
 
-    1. **Services › AI gateway**: under **Providers**, add one of the type **Another one, or a server of your own**
+    1. **Apps and modules › AI gateway**: under **Providers**, add one of the type **Another one, or a server of your own**
        with its address.
     2. Under **Models**, add both to **Answered by**, in the order you want.
 

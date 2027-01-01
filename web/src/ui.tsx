@@ -44,6 +44,15 @@ export function Check({ children, className = "", ...rest }: InputHTMLAttributes
   );
 }
 
+/** Turns something on or off at once. What only counts after Save is a Check. */
+export function Switch({ on, label, ...rest }: Omit<ButtonHTMLAttributes<HTMLButtonElement>, "children"> & { on: boolean; label: string }) {
+  return (
+    <button type="button" role="switch" aria-checked={on} aria-label={label} title={on ? "On" : "Off"} {...rest} className={`relative h-4 w-7 shrink-0 rounded-full border transition-colors disabled:opacity-50 ${on ? "border-transparent bg-accent" : "border-line-strong bg-hover"}`}>
+      <span aria-hidden className={`absolute top-1/2 size-2.5 -translate-y-1/2 rounded-full transition-[left] ${on ? "left-[14px] bg-panel" : "left-[2px] bg-[var(--color-soft)]"}`} />
+    </button>
+  );
+}
+
 const tones = { good: "az-badge--good", warn: "az-badge--warn", bad: "az-badge--bad", plain: "az-badge--neutral" };
 
 /** mono is for names and addresses as the system writes them. */

@@ -65,7 +65,7 @@ func (r *reviewer) reaches(zone string, protocol api.ServiceProtocol, port int, 
 		if p.From != zone || p.To != model.Firewall || !model.PortsOf(r.c, model.List(p.Services)).Has(protocol, port) {
 			continue
 		}
-		some := len(model.List(p.Sources))+len(model.List(p.Users))+len(model.List(p.Destinations))+len(model.List(p.Tags))+len(model.List(p.Apps)) > 0
+		some := r.narrowed(p)
 		switch p.Action {
 		case api.PolicyActionAllow:
 			if !some {
@@ -116,8 +116,26 @@ func (r *reviewer) opened(zone, of string, importance api.Importance, title, tex
 		}
 		f.fix = fmt.Sprintf("Take %s away from zone %s", words(names), zone)
 		f.do = closeAccess(zone, services...)
+		if locksOut(r.c, f.do) {
+			f.fix, f.do = "", nil
+			text += " This is the only way to the web interface and the command line, so give another zone or a VPN access first."
+		}
 	}
 	f.text = text
+	r.addOutside(zone, f)
+}
+
+// addOutside reports something about a zone where the internet comes in. Behind
+// another router, only its network surely gets there.
+func (r *reviewer) addOutside(zone string, f found) {
+	if r.behind[zone] {
+		if f.importance = low; strings.HasPrefix(f.title, "Everyone") {
+			f.importance = medium
+		}
+		f.title = strings.Replace(f.title, "Everyone on the internet", "Everyone in the network of the router before it", 1)
+		f.title = strings.Replace(f.title, "open to the internet", "open to the network of the router before it", 1)
+		f.text = "Zone " + zone + " has private addresses, so the internet gets here only if the router before this firewall passes it on. " + f.text
+	}
 	r.add(f)
 }
 
@@ -150,11 +168,11 @@ func (r *reviewer) services() bool {
 				"Few networks need that, and every open service can be attacked.", []api.ZoneAccess{api.ZoneAccessNtp}, []reach{x})
 		}
 		if s := snmp(r.c); s != nil && slices.Contains(model.List(s.Zones), z) && len(model.List(s.Sources)) == 0 {
-			r.add(found{of: "snmp-" + z, importance: high, title: "Everyone on the internet can ask this firewall over SNMP",
+			r.addOutside(z, found{of: "snmp-" + z, importance: high, title: "Everyone on the internet can ask this firewall over SNMP",
 				text: "It tells a lot about your network. Choose the addresses that may ask, or only zones inside.", path: []string{"telemetry", "snmp"}})
 		}
 		if x := r.c.Radius; x != nil && model.Bool(x.Enabled) && slices.Contains(model.List(x.From), z) {
-			r.add(found{of: "radius-" + z, importance: high, title: "The RADIUS server is open to the internet",
+			r.addOutside(z, found{of: "radius-" + z, importance: high, title: "The RADIUS server is open to the internet",
 				text: "RADIUS hardly protects itself. Offer it only to zones with your access points and switches.", path: []string{"radius", "from"}})
 		}
 	}

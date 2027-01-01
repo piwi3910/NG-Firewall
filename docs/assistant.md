@@ -11,7 +11,7 @@ your own network, so that nothing leaves the house.
 
 === "Web interface"
 
-    1. **Firewall itself › Assistant**: enter the address of the service, such as `https://api.openai.com/v1`, and its API key. **Save to draft**.
+    1. **System › Assistant**: enter the address of the service, such as `https://api.openai.com/v1`, and its API key. **Save to draft**.
     2. **Show its models** tests the address and the key. Choose a model.
     3. Choose **On** and commit.
 
@@ -48,10 +48,15 @@ everywhere. **Review and apply** shows what a proposed fix changes.
   applying does exactly that or nothing. Unless you say otherwise, it goes back by
   itself when nobody confirms it within 5 minutes.
 - **It cannot be talked into more.** Outsiders can write text into logs and host
-  names to mislead it. So it has no function that changes something, and a proposal
-  about users, groups, devices, sign-in, secrets, webhooks, decryption, containers,
-  telemetry, the SSH bastion, central management or the assistant itself is refused. A
-  misled model can still propose something unwise, so read the changes.
+  names to mislead it. So it has no function that changes something. It can propose a
+  change to every setting, and a misled model can propose something unwise, so read
+  the changes. Proposals that change who gets in, or where data of the firewall goes,
+  are marked in red and ask you to confirm that you read them.
+- **It cannot enter secrets**, such as passwords, keys and the addresses of webhooks,
+  because you could not see in the proposal what they are. Enter those yourself.
+- **It cannot lock you out completely.** A proposal after which nobody could open the
+  web interface or the command line is refused. If it closes them for one zone only,
+  the proposal says so.
 - **What the service gets:** your questions, the text of the page, and the parts of the configuration,
   status and logs that it asks for, each listed in the conversation. That includes
   addresses and names. Stored passwords and keys are replaced first, and so is what

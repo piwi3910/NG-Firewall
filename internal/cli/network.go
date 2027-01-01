@@ -399,7 +399,7 @@ func (c *CLI) capture(ctx context.Context, ws []string) error {
 		_, err := io.Copy(c.Out, r.Body)
 		return err
 	}
-	f, err := os.OpenFile(name, os.O_CREATE|os.O_WRONLY|os.O_TRUNC, 0o600)
+	f, err := c.openFile(name, os.O_CREATE|os.O_WRONLY|os.O_TRUNC)
 	if err != nil {
 		return err
 	}

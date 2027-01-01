@@ -14,7 +14,8 @@ Debian adds, such as cron and its own network setup. In addition:
   for a while, also when the guesses come at the same time. Requests of strangers are
   refused before they can take up memory.
 - SSH takes only modern encryption and passes nothing on, and users of the firewall get
-  its command line instead of a shell.
+  its command line instead of a shell. The terminal in the web interface is the same command line. It is
+  no shell either, and refuses pages of other sites.
 - Entries of the boot menu cannot be changed at the console. If the firewall does not
   start at all, start the ISO and choose "Rescue an installed system". Whoever can do
   that at the machine can change it, because the disk is not encrypted.
