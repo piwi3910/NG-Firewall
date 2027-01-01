@@ -125,9 +125,13 @@ func TestAttack(t *testing.T) {
 	if strings.Contains(w.nft, first.String()+" ") || !strings.Contains(w.nft, macA) {
 		t.Errorf("after the address moved:\n%s", w.nft)
 	}
+	w.cut = nil
 	w.neighbours[0].MAC = macA
 	if err := w.refresh(t.Context()); err != nil {
 		t.Fatal(err)
+	}
+	if !slices.Equal(w.cut, []netip.Addr{first}) {
+		t.Errorf("connections of %v ended when the device got the address back", w.cut)
 	}
 
 	// It survives a restart, and new rules begin with it.

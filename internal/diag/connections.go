@@ -14,6 +14,7 @@ import (
 	"slices"
 	"strconv"
 	"strings"
+	"time"
 
 	"github.com/piwi3910/NG-Firewall/internal/accelerate"
 	"github.com/piwi3910/NG-Firewall/internal/api"
@@ -371,22 +372,67 @@ func (f flow) tracked() Tracked {
 	return Tracked{f.proto, f.src.Unmap(), f.rsrc.Unmap(), f.sport, cmp.Or(f.rport, f.dport)}
 }
 
+// cutRounds is how often cut looks whether a connection is still there.
+const cutRounds = 3
+
+// cut ends the connections that match and makes sure of it. While the kernel
+// lists them, one can be missing because its table changes at that moment.
 func cut(ctx context.Context, match func(flow) bool) ([]flow, error) {
-	var found []flow
-	err := flows(ctx, func(f flow) {
-		if match(f) {
-			found = append(found, f)
-		}
-	})
-	for _, f := range found {
+	return cutUntil(ctx, match, flows, func(f flow) error {
 		args := []string{"-D", "-p", f.proto, "-s", f.src.String(), "-d", f.dst.String()}
 		if f.dport != 0 {
 			args = append(args, "--sport", strconv.Itoa(f.sport), "--dport", strconv.Itoa(f.dport))
 		}
-		// It fails when the connection ended meanwhile.
-		_ = exec.CommandContext(ctx, "conntrack", args...).Run()
+		out, err := exec.CommandContext(ctx, "conntrack", args...).CombinedOutput()
+		if err != nil {
+			return fmt.Errorf("%w: %s", err, bytes.TrimSpace(out))
+		}
+		return nil
+	})
+}
+
+func cutUntil(ctx context.Context, match func(flow) bool, list func(context.Context, func(flow)) error, end func(flow) error) ([]flow, error) {
+	var found []flow
+	known := map[string]bool{}
+	var failed error
+	for n := range cutRounds {
+		if n > 0 {
+			select {
+			case <-ctx.Done():
+				return found, ctx.Err()
+			case <-time.After(200 * time.Millisecond):
+			}
+		}
+		var left []flow
+		// Later, a new connection that the policies allow may be there. Only one on
+		// the fast path, or one that was to end, is a remainder.
+		err := list(ctx, func(f flow) {
+			if match(f) && (n == 0 || f.fast || known[f.key()]) {
+				left = append(left, f)
+			}
+		})
+		if err != nil {
+			return found, err
+		}
+		if n > 0 && len(left) == 0 {
+			return found, nil
+		}
+		failed = nil
+		for _, f := range left {
+			if !known[f.key()] {
+				known[f.key()] = true
+				found = append(found, f)
+			}
+			// It also fails when the connection ended meanwhile, so the next round decides.
+			if err := end(f); err != nil {
+				failed = err
+			}
+		}
 	}
-	return found, err
+	if failed != nil {
+		return found, fmt.Errorf("a connection could not be ended: %w", failed)
+	}
+	return found, nil
 }
 
 var withPorts = map[string]uint8{"tcp": 6, "udp": 17, "dccp": 33, "sctp": 132, "udplite": 136}

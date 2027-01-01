@@ -446,3 +446,31 @@ func TestPolicyWithBandwidth(t *testing.T) {
 		}
 	}
 }
+
+func TestCutLooksAgain(t *testing.T) {
+	a, b := netip.MustParseAddr("192.0.2.10"), netip.MustParseAddr("203.0.113.1")
+	one := flow{proto: "tcp", src: a, dst: b, sport: 1000, dport: 80}
+	two := flow{proto: "tcp", src: a, dst: b, sport: 1001, dport: 80, fast: true}
+	allowed := flow{proto: "tcp", src: a, dst: b, sport: 1002, dport: 80}
+	// The first list lacks one, and the first attempt at the other fails.
+	lists := [][]flow{{one}, {one, two, allowed}, {allowed}}
+	tries := 0
+	found, err := cutUntil(t.Context(), func(flow) bool { return true }, func(_ context.Context, each func(flow)) error {
+		for _, f := range lists[0] {
+			each(f)
+		}
+		lists = lists[1:]
+		return nil
+	}, func(f flow) error {
+		if tries++; tries == 1 {
+			return errors.New("busy")
+		}
+		if f.sport == allowed.sport {
+			t.Error("a new connection was ended")
+		}
+		return nil
+	})
+	if err != nil || len(found) != 2 || tries != 3 || len(lists) != 0 {
+		t.Errorf("%d found, %d tries, %v", len(found), tries, err)
+	}
+}
