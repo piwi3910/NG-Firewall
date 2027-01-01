@@ -1,0 +1,46 @@
+# Runs a real virtual machine with KubeVirt. It downloads about a gigabyte, so it only
+# runs when something about virtual machines changes.
+name: Virtual machines
+on:
+  push:
+    branches: [claude/project-thread-4qbwhu]
+  pull_request:
+    paths: [internal/machines/**, internal/platform/**, internal/render/platform.go, packaging/modules/platform/**, packaging/modules/Dockerfile, test/machines/**, .github/workflows/machines.yml]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  machine:
+    concurrency: { group: "machines-${{ github.ref }}", cancel-in-progress: true }
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-go@v7
+        with: { go-version-file: go.mod }
+      - name: Digests of KubeVirt
+        run: |
+          for i in virt-operator virt-api virt-controller virt-handler virt-launcher; do
+            docker buildx imagetools inspect "quay.io/kubevirt/$i:v1.10.0" | sed -n "s/^\(Digest\|  Platform\)/$i \1/p"
+          done
+          curl -sI https://cloud.debian.org/images/cloud/trixie/latest/debian-13-genericcloud-amd64.qcow2 | head -5
+      - run: |
+          go test -c -o build/platform.test ./internal/platform
+          sudo env "PATH=$PATH" test/machines/prepare.sh
+      - name: A virtual machine
+        run: |
+          ls -l /dev/kvm || true
+          sudo env MACHINE_IMAGE=https://cloud.debian.org/images/cloud/trixie/latest/debian-13-genericcloud-amd64.qcow2 \
+            build/platform.test -test.v -test.run RealMachine -test.timeout 40m
+      - name: What Kubernetes says
+        if: failure() || cancelled()
+        run: |
+          k() { sudo /usr/lib/ngfw/platform/kubectl --kubeconfig /var/lib/ngfw-platform/admin.yaml "$@"; }
+          k get pods,vm,vmi,deploy,ds,apiservices -A -o wide || true
+          k get kubevirt -A -o yaml | head -150 || true
+          k get events -A --sort-by=.lastTimestamp | tail -60 || true
+          for d in virt-operator virt-api virt-controller; do echo "== $d"; k logs -n kubevirt "deploy/$d" --tail 60 || true; done
+          echo "== virt-handler"; k logs -n kubevirt ds/virt-handler --all-containers --tail 80 || true
+          k get vm,vmi -A -o yaml | head -250 || true
+          for p in $(k get pods -n containers -o name); do echo "== $p"; k logs -n containers "$p" --all-containers --tail 60 || true; done
+          sudo journalctl -u ngfw-platform --no-pager | tail -60

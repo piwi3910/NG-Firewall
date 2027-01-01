@@ -138,6 +138,7 @@ var operational = []command{
 			return []Option{{"<text>", "Only apps and categories with this in their name"}}
 		}},
 		leaf("containers", "Your containers"),
+		leaf("virtual-machines", "Your virtual machines"),
 		leaf("container-data", "What containers keep on this firewall, also those that are gone"),
 		{word: "app-catalog", help: "Ready-made apps that can run as containers, or one of them", args: catalogArg},
 		leaf("vpn", "VPN tunnels and who is connected"),
@@ -278,7 +279,7 @@ var operational = []command{
 		{word: "remove", help: "Take a member out of the cluster", args: (*CLI).memberNames},
 		leaf("leave", "On the last member or a removed one: end the cluster"),
 	}},
-	{word: "restart", help: "Restart the firewall. Traffic stops for some minutes", next: []command{leaf("now", "Do it")}},
+	{word: "restart", help: "Restart the firewall, for which traffic stops for some minutes, or a virtual machine", next: []command{leaf("now", "Restart the firewall now"), {word: "virtual-machine", help: "Restart a virtual machine", args: machineArgs}}},
 	{word: "shut-down", help: "Turn the firewall off", next: []command{leaf("now", "Do it")}},
 	leaf("help", "How to use this command line"),
 	leaf("exit", "Leave"),

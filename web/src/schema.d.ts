@@ -2546,6 +2546,64 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/status/virtual-machines": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Your virtual machines */
+        get: operations["getVirtualMachines"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/virtual-machines/{name}/restart": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Restart a virtual machine
+         * @description The system in it is asked to shut down first. With force, its power is cut, which can lose what it did not write yet.
+         */
+        post: operations["restartVirtualMachine"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/virtual-machines/{name}/screen": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Open the screen of a virtual machine
+         * @description Screen, keyboard and mouse over a WebSocket, as the web interface shows them. The binary messages are the
+         *     protocol RFB, which VNC programs use.
+         */
+        get: operations["openVirtualMachineScreen"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/status/container-data": {
         parameters: {
             query?: never;
@@ -4802,7 +4860,7 @@ export interface components {
         };
         Capability: {
             /** @enum {string} */
-            name: "mobile" | "ups" | "gps" | "pulse" | "clock" | "mirror" | "early-drop" | "modules" | "wifi";
+            name: "mobile" | "ups" | "gps" | "pulse" | "clock" | "mirror" | "early-drop" | "modules" | "virtual-machines" | "wifi";
             /** @description What it is */
             title: string;
             available: boolean;
@@ -5405,6 +5463,31 @@ export interface components {
             newer?: string;
             /** @description The containers that run together with it */
             companions?: components["schemas"]["CompanionStatus"][];
+        };
+        VirtualMachineStatus: {
+            name: string;
+            address?: string;
+            /** @description Hardware address of its network card, which stays the same */
+            hardwareAddress: string;
+            state: components["schemas"]["ModuleState"];
+            /** @description What it waits for, or what is wrong */
+            message?: string;
+            /** @description Whether its screen can be opened now */
+            screen?: boolean;
+            /** Format: int64 */
+            memoryBytes?: number;
+            /**
+             * Format: double
+             * @description 100 is one processor
+             */
+            cpuPercent?: number;
+            /**
+             * Format: int64
+             * @description What its disks take on this firewall. A disk grows with what is written to it
+             */
+            diskBytes?: number;
+            /** @description App of the catalogue that it belongs to */
+            app?: string;
         };
         CompanionStatus: {
             name: string;
@@ -6331,6 +6414,8 @@ export interface components {
             webFilters?: components["schemas"]["WebFilter"][];
             /** @description Your own containers. Each is a device on a bridge, so the zone of the bridge decides what it may do */
             containers?: components["schemas"]["Container"][];
+            /** @description Your own virtual machines. Each is a device on a bridge, so the zone of the bridge decides what it may do */
+            virtualMachines?: components["schemas"]["VirtualMachine"][];
             acme?: components["schemas"]["Acme"];
             /** @description Access to the DNS provider of your domains */
             dnsAccounts?: components["schemas"]["DnsAccount"][];
@@ -8494,7 +8579,7 @@ export interface components {
              * @description Where this is known from. Seen is a device on the network that no lease or plan explains
              * @enum {string}
              */
-            kind: "subnet" | "allocation" | "gateway" | "network" | "interface" | "dhcp" | "reservation" | "container" | "vpn" | "route" | "device" | "lease" | "seen";
+            kind: "subnet" | "allocation" | "gateway" | "network" | "interface" | "dhcp" | "reservation" | "container" | "virtual-machine" | "vpn" | "route" | "device" | "lease" | "seen";
             name: string;
             mac?: string;
             vrf?: string;
@@ -10288,6 +10373,89 @@ export interface components {
              * @default
              */
             value: string;
+        };
+        VirtualMachine: {
+            uuid?: components["schemas"]["Uuid"];
+            /** @description Small letters, digits and dashes. It is also the name of the system in it */
+            name: string;
+            /** @description Free text */
+            description?: string;
+            /** @description Shut this machine down and leave it off. Its disks are kept */
+            disabled?: boolean;
+            /** @description App of the catalogue that this machine was made for. Set by installing the app */
+            app?: string;
+            /**
+             * @description Bridge that connects the machine. A bridge without members keeps it apart from other devices
+             * @default
+             */
+            interface: string;
+            /**
+             * @description IPv4 address in the network of the bridge, or the name of one in the address plan. The machine gets it with DHCP. With auto, the firewall puts a free one in its place at once, and notes it in the address plan
+             * @default
+             */
+            address: string;
+            /**
+             * @description Processors
+             * @default 2
+             */
+            cpus: number;
+            /**
+             * @description Memory. It is taken from the firewall while the machine runs, and about 250 MB more
+             * @default 2048
+             */
+            memoryMb: number;
+            /**
+             * @description Size of its disk. It can become larger later, but not smaller
+             * @default 20
+             */
+            diskGb: number;
+            /** @description Address of a disk image with a ready system, such as https://cloud-images.ubuntu.com/releases/noble/release/ubuntu-24.04-server-cloudimg-amd64.img. Formats: qcow2 and raw, also packed with xz or gz. It is only used when the disk is made. Empty means an empty disk */
+            image?: string;
+            /** @description SHA-256 of the file at image. The firewall refuses another file */
+            imageSha256?: string;
+            /** @description Address of an ISO file to install a system from. It is in the drive while this is set, and starts as long as the disk is empty */
+            installer?: string;
+            /** @description SHA-256 of the file at installer */
+            installerSha256?: string;
+            /** @description More disks, which are empty at first */
+            disks?: components["schemas"]["VirtualDisk"][];
+            /**
+             * @description How the machine starts. Empty means bios, and uefi on arm64. Windows 11 needs secure-boot
+             * @enum {string}
+             */
+            firmware?: "bios" | "uefi" | "secure-boot";
+            /** @description Give it a security chip (TPM 2.0), which Windows 11 asks for. It forgets its keys when the machine restarts, so do not encrypt a disk with it */
+            tpm?: boolean;
+            /**
+             * @description Disk and network card that the system in it sees. fast needs virtio drivers, which Linux has. common also works with Windows as it comes
+             * @default fast
+             * @enum {string}
+             */
+            devices: "fast" | "common";
+            /** @description User to make at the first start, who may use sudo. This and the next settings work with images that have cloud-init, as those for clouds do */
+            login?: string;
+            /**
+             * Format: password
+             * @description Password of this user
+             */
+            password?: string;
+            /** @description Public SSH key that lets this user in, such as "ssh-ed25519 AAAA... me" */
+            sshKeys?: string[];
+            /**
+             * Format: password
+             * @description What else to do at the first start: a script that starts with #!, or settings for cloud-init that start with #cloud-config. It can hold passwords, so it is hidden like one
+             */
+            setup?: string;
+        };
+        VirtualDisk: {
+            uuid?: components["schemas"]["Uuid"];
+            /** @description Small letters, digits and dashes, such as data */
+            name: string;
+            /**
+             * @description It can become larger later, but not smaller
+             * @default 20
+             */
+            sizeGb: number;
         };
         /** @description Account at the authority that issues certificates */
         Acme: {
@@ -14082,6 +14250,72 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["ContainerStatus"][];
                 };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    getVirtualMachines: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Answer */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["VirtualMachineStatus"][];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    restartVirtualMachine: {
+        parameters: {
+            query?: {
+                /** @description Cut the power instead of asking */
+                force?: boolean;
+            };
+            header?: never;
+            path: {
+                name: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description It restarts */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    openVirtualMachineScreen: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                name: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The screen is open */
+            101: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
             default: components["responses"]["Error"];
         };

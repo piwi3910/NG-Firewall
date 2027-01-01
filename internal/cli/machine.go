@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"strings"
 
 	"github.com/piwi3910/NG-Firewall/internal/api"
 	"github.com/piwi3910/NG-Firewall/internal/conf"
@@ -49,6 +50,9 @@ func (c *CLI) backup(ctx context.Context, ws []string) error {
 }
 
 func (c *CLI) power(ctx context.Context, what string, ws []string) error {
+	if len(ws) > 0 && what == "restart" && strings.HasPrefix("virtual-machine", ws[0]) && ws[0] != "" {
+		return c.restartMachine(ctx, ws[1:])
+	}
 	if len(ws) != 1 || ws[0] != "now" {
 		return fmt.Errorf("traffic stops then. To do it, type: %s now", what)
 	}

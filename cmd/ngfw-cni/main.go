@@ -67,6 +67,8 @@ func run() (string, error) {
 		return in.CNIVersion, loopback(in.CNIVersion)
 	}
 	pod := podName(os.Getenv("CNI_ARGS"))
+	// A virtual machine has a new pod each time it starts, after the last one is gone.
+	pod = render.PlaceName(pod)
 	link := platform.LinkName(pod)
 	switch cmd := os.Getenv("CNI_COMMAND"); cmd {
 	case "VERSION":

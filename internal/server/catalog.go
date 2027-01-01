@@ -63,9 +63,10 @@ func (s *Server) around(ctx context.Context) catalog.Surroundings {
 		}}
 }
 
-// assign gives containers that ask for it an address, before a draft is stored.
+// assign gives containers and machines that ask for it an address, before a draft is stored.
 func (s *Server) assign(ctx context.Context, c *model.Config) error {
-	if !slices.ContainsFunc(model.Containers(*c), func(x api.Container) bool { return x.Address == catalog.Auto }) {
+	if !slices.ContainsFunc(model.Containers(*c), func(x api.Container) bool { return x.Address == catalog.Auto }) &&
+		!slices.ContainsFunc(model.Machines(*c), func(x api.VirtualMachine) bool { return x.Address == catalog.Auto }) {
 		return nil
 	}
 	if err := catalog.Assign(c, s.around(ctx)); err != nil {
@@ -135,10 +136,12 @@ func (s *Server) RemoveInstalledApp(ctx context.Context, r api.RemoveInstalledAp
 }
 
 // hasContainer reports whether the running configuration or the draft has a
-// container called name.
+// container or virtual machine called name.
 func (s *Server) hasContainer(name string) bool {
-	return slices.ContainsFunc(append(slices.Clone(model.Containers(s.engine.View())), model.Containers(s.engine.DraftConfig())...),
-		func(x api.Container) bool { return x.Name == name })
+	return slices.ContainsFunc(append(slices.Clone(model.Machines(s.engine.View())), model.Machines(s.engine.DraftConfig())...),
+		func(x api.VirtualMachine) bool { return x.Name == name }) ||
+		slices.ContainsFunc(append(slices.Clone(model.Containers(s.engine.View())), model.Containers(s.engine.DraftConfig())...),
+			func(x api.Container) bool { return x.Name == name })
 }
 
 func (s *Server) GetContainerData(context.Context, api.GetContainerDataRequestObject) (api.GetContainerDataResponseObject, error) {
@@ -157,7 +160,7 @@ func (s *Server) GetContainerData(context.Context, api.GetContainerDataRequestOb
 func (s *Server) DeleteContainerData(ctx context.Context, r api.DeleteContainerDataRequestObject) (api.DeleteContainerDataResponseObject, error) {
 	from(ctx).detail = r.Name
 	if s.hasContainer(r.Name) {
-		return nil, fail(http.StatusConflict, "The container %s still exists. Delete it and commit first", r.Name)
+		return nil, fail(http.StatusConflict, "%s still exists. Delete it and commit first", r.Name)
 	}
 	err := platform.DeleteData(render.VolumesDir, r.Name)
 	if errors.Is(err, fs.ErrNotExist) {

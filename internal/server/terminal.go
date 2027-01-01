@@ -119,7 +119,7 @@ func (t terminal) run(conn *websocket.Conn) (websocket.StatusCode, string) {
 			}
 		}
 	}()
-	go t.watch(ctx, cancel)
+	go t.watch(ctx, cancel, "OpenTerminal")
 	go alive(ctx, conn, cancel)
 	fmt.Fprintf(out, "Signed in as %s. Type ? to see what you can do, and exit to leave.\r\n", t.c.Name)
 	done := make(chan error, 1)
@@ -150,8 +150,8 @@ func (t terminal) run(conn *websocket.Conn) (websocket.StatusCode, string) {
 
 var errSessionOver = errors.New("the session is over")
 
-// watch ends a terminal when its user may no longer have one.
-func (t terminal) watch(ctx context.Context, cancel context.CancelCauseFunc) {
+// watch ends a terminal when its user may no longer do op.
+func (t terminal) watch(ctx context.Context, cancel context.CancelCauseFunc, op string) {
 	tick := time.NewTicker(terminalCheck)
 	defer tick.Stop()
 	for {
@@ -161,7 +161,7 @@ func (t terminal) watch(ctx context.Context, cancel context.CancelCauseFunc) {
 		case <-tick.C:
 		}
 		now := &caller{request: t.c.request}
-		if now.Caller, now.signedIn = t.s.auth.Lookup(t.token); allowed("OpenTerminal", now) != nil {
+		if now.Caller, now.signedIn = t.s.auth.Lookup(t.token); allowed(op, now) != nil {
 			cancel(errSessionOver)
 			return
 		}

@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"net/netip"
 	"slices"
+	"strings"
 
 	"github.com/piwi3910/NG-Firewall/internal/api"
 	"github.com/piwi3910/NG-Firewall/internal/ipam"
@@ -132,38 +133,56 @@ func mayGive(c model.Config, i api.Interface, s Surroundings) error {
 	return nil
 }
 
-// Assign gives the containers of c whose address is auto a free one. Those without a
-// network yet keep the word, and Validate asks for what is missing.
+// Assign gives the containers and virtual machines of c whose address is auto a free
+// one. Those without a network yet keep the word, and Validate asks for what is missing.
 func Assign(c *model.Config, s Surroundings) error {
-	for i := range model.Containers(*c) {
-		x := model.Containers(*c)[i]
-		if x.Address != Auto || x.Interface == "" || !model.ContainerName(x.Name) {
-			continue
-		}
-		e := model.Effective(*c)
-		f, ok := model.FindInterface(e, x.Interface)
-		if !ok || f.Type != api.InterfaceTypeBridge || len(networks(f)) == 0 {
-			continue
-		}
-		planNetwork(c, x.Interface)
-		e = model.Effective(*c)
-		f, _ = model.FindInterface(e, x.Interface)
-		if err := mayGive(e, f, s); err != nil {
-			return fmt.Errorf("container %s: %w", x.Name, err)
-		}
-		a, err := free(e, f, "", 1, s.Seen)
+	for i, x := range model.Containers(*c) {
+		a, err := assign(c, s, "container", x.Name, x.Interface, x.Address)
 		if err != nil {
-			return fmt.Errorf("container %s: %w", x.Name, err)
-		}
-		name := x.Name
-		for n := 2; named(*c, name); n++ {
-			name = fmt.Sprintf("%s-%d", x.Name, n)
+			return err
 		}
 		list := slices.Clone(model.Containers(*c))
-		list[i].Address = note(c, name, "Container "+x.Name, x.Interface, a[0])
+		list[i].Address = a
 		c.Containers = &list
 	}
+	for i, x := range model.Machines(*c) {
+		a, err := assign(c, s, "virtual machine", x.Name, x.Interface, x.Address)
+		if err != nil {
+			return err
+		}
+		list := slices.Clone(model.Machines(*c))
+		list[i].Address = a
+		c.VirtualMachines = &list
+	}
 	return nil
+}
+
+// assign returns what to enter as the address of a kind of thing called name on iface,
+// which is address itself when it asks for nothing.
+func assign(c *model.Config, s Surroundings, kind, name, iface, address string) (string, error) {
+	if address != Auto || iface == "" || !model.ContainerName(name) {
+		return address, nil
+	}
+	e := model.Effective(*c)
+	f, ok := model.FindInterface(e, iface)
+	if !ok || f.Type != api.InterfaceTypeBridge || len(networks(f)) == 0 {
+		return address, nil
+	}
+	planNetwork(c, iface)
+	e = model.Effective(*c)
+	f, _ = model.FindInterface(e, iface)
+	if err := mayGive(e, f, s); err != nil {
+		return "", fmt.Errorf("%s %s: %w", kind, name, err)
+	}
+	a, err := free(e, f, "", 1, s.Seen)
+	if err != nil {
+		return "", fmt.Errorf("%s %s: %w", kind, name, err)
+	}
+	planned := name
+	for n := 2; named(*c, planned); n++ {
+		planned = fmt.Sprintf("%s-%d", name, n)
+	}
+	return note(c, planned, strings.ToUpper(kind[:1])+kind[1:]+" "+name, iface, a[0]), nil
 }
 
 var errNoWeb = errors.New("this app has no web page that the reverse proxy could offer")

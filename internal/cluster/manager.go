@@ -234,6 +234,9 @@ func (m *Manager) Place(c model.Config) model.Config {
 	if c.Containers != nil {
 		c.Containers = model.Ptr(slices.DeleteFunc(slices.Clone(*c.Containers), func(x api.Container) bool { return away(x.Interface) }))
 	}
+	if c.VirtualMachines != nil {
+		c.VirtualMachines = model.Ptr(slices.DeleteFunc(slices.Clone(*c.VirtualMachines), func(x api.VirtualMachine) bool { return away(x.Interface) }))
+	}
 	if c.DynamicDns != nil {
 		c.DynamicDns = model.Ptr(slices.DeleteFunc(slices.Clone(*c.DynamicDns), func(x api.DynamicDns) bool { return away(x.Interface) }))
 	}

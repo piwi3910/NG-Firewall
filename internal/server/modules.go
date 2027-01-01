@@ -2,12 +2,14 @@ package server
 
 import (
 	"context"
+	"errors"
 	"net/http"
 	"time"
 
 	"github.com/piwi3910/NG-Firewall/internal/api"
 	"github.com/piwi3910/NG-Firewall/internal/catalog"
 	"github.com/piwi3910/NG-Firewall/internal/model"
+	"github.com/piwi3910/NG-Firewall/internal/platform"
 	"github.com/piwi3910/NG-Firewall/internal/traffic"
 )
 
@@ -95,4 +97,18 @@ func (s *Server) UpdateSignatures(context.Context, api.UpdateSignaturesRequestOb
 		return nil, fail(http.StatusConflict, "%s", sentence(err.Error()))
 	}
 	return api.UpdateSignatures202Response{}, nil
+}
+
+func (s *Server) GetVirtualMachines(context.Context, api.GetVirtualMachinesRequestObject) (api.GetVirtualMachinesResponseObject, error) {
+	return api.GetVirtualMachines200JSONResponse(s.Platform.LookMachines()), nil
+}
+
+func (s *Server) RestartVirtualMachine(ctx context.Context, r api.RestartVirtualMachineRequestObject) (api.RestartVirtualMachineResponseObject, error) {
+	from(ctx).detail = r.Name
+	if err := s.Platform.RestartMachine(ctx, r.Name, model.Bool(r.Params.Force)); errors.Is(err, platform.ErrNotRunning) {
+		return nil, fail(http.StatusConflict, "%s", sentence(err.Error()))
+	} else if err != nil {
+		return nil, err
+	}
+	return api.RestartVirtualMachine202Response{}, nil
 }

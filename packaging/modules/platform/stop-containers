@@ -1,5 +1,19 @@
 #!/bin/sh
 # Ends every container and what belongs to it. Data in volumes stays.
+# Virtual machines get a minute and a half to shut down. Ending their programs would be
+# like cutting the power.
+machines() { pgrep -f '^/usr/bin/virt-launcher '; }
+if [ -n "$(machines)" ]; then
+	for p in $(machines); do
+		# shellcheck disable=SC2016 # the shell in there fills it in
+		timeout 10 nsenter -t "$p" -m -u -i -n -p -S 107 -G 107 -- sh -c 'for d in $(virsh list --name); do virsh shutdown "$d"; done' >/dev/null 2>&1
+	done
+	i=0
+	while [ -n "$(machines)" ] && [ "$i" -lt 90 ]; do
+		i=$((i + 1))
+		sleep 1
+	done
+fi
 # One that ignores the request must not hold up the rest, so it has 30 seconds.
 if ! timeout 30 systemctl stop kubepods.slice 2>/dev/null; then
 	echo 1 2>/dev/null >/sys/fs/cgroup/kubepods.slice/cgroup.kill

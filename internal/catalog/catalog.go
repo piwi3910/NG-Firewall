@@ -404,6 +404,9 @@ func freeName(c model.Config, a App, want string) (string, error) {
 			if slices.ContainsFunc(model.Containers(c), func(x api.Container) bool { return x.Name == n }) {
 				return fmt.Sprintf("there is already a container %s", n)
 			}
+			if slices.ContainsFunc(model.Machines(c), func(x api.VirtualMachine) bool { return x.Name == n }) {
+				return fmt.Sprintf("there is already a virtual machine %s", n)
+			}
 		}
 		for _, n := range []string{name, name + frontSuffix, name + webSuffix} {
 			if named(c, n) {
@@ -476,6 +479,11 @@ func free(c model.Config, i api.Interface, want string, n int, seen func(netip.A
 		}
 	}
 	for _, x := range model.Containers(c) {
+		if a, err := netip.ParseAddr(x.Address); err == nil {
+			used[a] = true
+		}
+	}
+	for _, x := range model.Machines(c) {
 		if a, err := netip.ParseAddr(x.Address); err == nil {
 			used[a] = true
 		}

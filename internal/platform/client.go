@@ -111,6 +111,22 @@ func (c *client) do(ctx context.Context, method, path string, body, out any) err
 	return json.Unmarshal(a, out)
 }
 
+// These are only for KubeVirt.
+var (
+	clusterWide = map[string]string{
+		"CustomResourceDefinition": "/apis/apiextensions.k8s.io/v1/customresourcedefinitions",
+		"ClusterRole":              "/apis/rbac.authorization.k8s.io/v1/clusterroles",
+		"ClusterRoleBinding":       "/apis/rbac.authorization.k8s.io/v1/clusterrolebindings",
+	}
+	kubevirtKinds = map[string][2]string{
+		"Role":                   {"rbac.authorization.k8s.io/v1", "roles"},
+		"RoleBinding":            {"rbac.authorization.k8s.io/v1", "rolebindings"},
+		"KubeVirt":               {"kubevirt.io/v1", "kubevirts"},
+		"VirtualMachine":         {"kubevirt.io/v1", "virtualmachines"},
+		"VirtualMachineInstance": {"kubevirt.io/v1", "virtualmachineinstances"},
+	}
+)
+
 // resource is the path of a kind of object.
 func resource(kind, namespace string) string {
 	switch kind {
@@ -122,8 +138,18 @@ func resource(kind, namespace string) string {
 		return "/apis/apps/v1/namespaces/" + namespace + "/deployments"
 	case "StatefulSet":
 		return "/apis/apps/v1/namespaces/" + namespace + "/statefulsets"
+	case "Secret":
+		return "/api/v1/namespaces/" + namespace + "/secrets"
+	case "ServiceAccount":
+		return "/api/v1/namespaces/" + namespace + "/serviceaccounts"
 	case "Pod":
 		return "/api/v1/namespaces/" + namespace + "/pods"
+	}
+	if group, ok := clusterWide[kind]; ok {
+		return group
+	}
+	if group, ok := kubevirtKinds[kind]; ok {
+		return "/apis/" + group[0] + "/namespaces/" + namespace + "/" + group[1]
 	}
 	panic("unknown kind " + kind)
 }

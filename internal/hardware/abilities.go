@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"runtime"
 	"slices"
 	"strconv"
 	"strings"
@@ -52,12 +53,26 @@ func (m *Monitor) Capabilities() []api.Capability {
 	add(api.CapabilityNameEarlyDrop, "Network cards that drop blocked senders themselves", len(cards) > 0 || !known, cards, "No driver of the network cards here can do it. The firewall rules drop them")
 	memory := m.memory().Total
 	add(api.CapabilityNameModules, "Modules and containers", memory == 0 || memory >= modulesNeed, nil, tooLittle(memory))
+	add(api.CapabilityNameVirtualMachines, "Virtual machines", m.virtualizes() && (memory == 0 || memory >= modulesNeed), nil, m.noMachines(memory))
 	var radios []string
 	for _, p := range m.glob("sys/class/net/*/phy80211") {
 		radios = append(radios, filepath.Base(filepath.Dir(p)))
 	}
 	add(api.CapabilityNameWifi, "Wi-Fi", len(radios) > 0, radios, "There is no Wi-Fi card that works")
 	return out
+}
+
+// virtualizes reports whether the processor helps to run virtual machines. Without that
+// they would be far too slow. /proc/misc also has the device when nobody opened it yet.
+func (m *Monitor) virtualizes() bool {
+	return exists(m.path("dev/kvm")) || slices.Contains(strings.Fields(text(m.path("proc/misc"))), "kvm")
+}
+
+func (m *Monitor) noMachines(memory int64) string {
+	if m.virtualizes() {
+		return tooLittle(memory)
+	}
+	return "The processor does not help with it, or that is switched off in the BIOS. Look there for Intel VT-x, AMD-V or SVM"
 }
 
 func tooLittle(memory int64) string {
@@ -234,7 +249,39 @@ func (m *Monitor) Lacks(c model.Config) []api.Problem {
 			}
 		}
 	}
+	m.lacksForMachines(c, add)
 	return out
+}
+
+// keep is the memory that virtual machines have to leave to the firewall, and around
+// what one needs besides its own.
+const (
+	keep   = 2 << 30
+	around = 250 << 20
+)
+
+func (m *Monitor) lacksForMachines(c model.Config, add func(path []string, format string, args ...any)) {
+	if !model.RunsMachines(c) {
+		return
+	}
+	memory, need := m.memory().Total, int64(0)
+	for _, x := range model.Machines(c) {
+		if model.Bool(x.Disabled) {
+			continue
+		}
+		at := []string{"virtualMachines", x.Name}
+		if !m.virtualizes() {
+			add(at, "Virtual machines do not work here. %s", m.noMachines(memory))
+			continue
+		}
+		if n := runtime.NumCPU(); model.Processors(x) > n {
+			add(append(at, "cpus"), "This firewall has %d processors", n)
+		}
+		need += int64(model.MemoryMb(x))<<20 + around
+		if memory > 0 && need > memory-keep {
+			add(append(at, "memoryMb"), "The virtual machines that are on need %.1f GB. This firewall has %.1f GB and keeps 2 GB for itself", float64(need)/(1<<30), float64(memory)/(1<<30))
+		}
+	}
 }
 
 func connected(found []string, otherwise string) string {
