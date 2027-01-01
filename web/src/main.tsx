@@ -1,5 +1,5 @@
 import { QueryCache, QueryClient, QueryClientProvider, useQueryClient } from "@tanstack/react-query";
-import { type LucideIcon, AppWindow, ArrowLeft, ArrowLeftRight, AtSign, BadgeCheck, Ban, BatteryCharging, Bell, BookA, Box, Boxes, BrainCircuit, Bug, Building2, Cable, CalendarClock, CalendarRange, Cast, ChartNoAxesColumn, ChartPie, Clock, Clock4, Cloud, Container, Cpu, Download, EthernetPort, FileSearch, Funnel, Gauge, ListFilter, Globe, HardDrive, HeartPulse, KeyRound, LayoutDashboard, Layers, Layers2, List, ListChecks, LockOpen, LogOut, Map as MapIcon, MapPinned, Network, OctagonX, Plug, Puzzle, Radar, Radio, Route as RouteIcon, Save, ScanEye, ScrollText, Server, Settings, Shield, ShieldAlert, ShieldCheck, ShieldBan, Smartphone, Sparkles, SquareTerminal, Star, Stethoscope, Store, Tag, Tags, UserCheck, Users as UsersIcon, UsersRound, Waypoints, Wifi, Workflow, Zap } from "lucide-react";
+import { type LucideIcon, AppWindow, ArrowLeft, ArrowLeftRight, AtSign, BadgeCheck, Ban, BatteryCharging, Bell, BookA, Box, Boxes, BrainCircuit, Bug, Building2, Cable, CalendarClock, CalendarRange, Cast, ChartNoAxesColumn, ChartPie, Clock, Clock4, Cloud, Container, Cpu, Download, EthernetPort, FileSearch, Funnel, Gauge, ListFilter, Globe, HardDrive, HeartPulse, KeyRound, LayoutDashboard, Layers, Layers2, List, ListChecks, LockOpen, LogOut, Map as MapIcon, MapPinned, Network, OctagonX, Plug, Puzzle, Radar, Radio, Route as RouteIcon, Save, ScanEye, ScrollText, Server, Settings, Shield, ShieldAlert, ShieldCheck, ShieldBan, Smartphone, Sparkles, SquareTerminal, Star, Stethoscope, Store, Tag, Tags, UserCheck, Users as UsersIcon, UsersRound, Waypoints, Wifi, Workflow, Zap, Share2 } from "lucide-react";
 import { type ReactNode, StrictMode, useCallback, useEffect, useState } from "react";
 import { createRoot } from "react-dom/client";
 import { BrowserRouter, Link, Navigate, Route, Routes as Pages, useLocation, useNavigate } from "react-router";
@@ -73,6 +73,7 @@ import { SecurityCheck } from "./pages/securitycheck";
 import { Ups } from "./pages/ups";
 import { LiveTraffic, Troubleshoot } from "./pages/tools";
 import { Vpn } from "./pages/vpn";
+import { ProxyServer } from "./pages/proxy";
 import { WebFilters } from "./pages/webfilters";
 import { WebFirewall } from "./pages/webfirewall";
 import { Switcher } from "./switcher";
@@ -96,6 +97,7 @@ const menu: { to: string; label: string; icon: LucideIcon; page: ReactNode; grou
   { to: "/tags", label: "Traffic tags", icon: Tag, page: <TrafficTags />, share: true, of: ["tags", "tagging"], words: "mark label" },
   { to: "/shaping", label: "Traffic shaping", icon: Gauge, page: <Shaping />, share: true, of: ["shaping", "bandwidths", "deviceLimits"], words: "qos quality of service bandwidth limit speed bufferbloat priority dscp" },
   { to: "/server-pools", label: "Server pools", icon: Server, page: <ServerPools />, share: true, of: ["serverPools"], words: "published services reverse proxy load balancer balancing health check website" },
+  { to: "/proxy", label: "Proxy for devices", icon: Share2, page: <ProxyServer />, share: true, of: ["proxy"], words: "forward proxy explicit squid http https connect socks socks5 ftp wpad pac web gateway browser filter" },
   { to: "/certificates", label: "Certificates", icon: BadgeCheck, page: <Certificates />, share: true, of: ["certificates", "acme", "authorities", "dnsAccounts"], words: "acme lets encrypt tls ssl dns accounts authority ca signing request csr pfx self-signed" },
   { to: "/security-check", label: "Security check", icon: ShieldCheck, page: <SecurityCheck />, share: true, of: ["securityCheck"], group: "Protection", words: "score rating audit best practice assessment advice unused policies shadowed hygiene optimizer hardening compliance" },
   { to: "/ips", label: "Intrusion prevention", icon: Bug, page: <Ips />, share: true, of: ["ips"], needs: "modules", words: "ids suricata signatures attacks threat prevention inspection" },

@@ -3790,6 +3790,27 @@ func (e ProviderType) Valid() bool {
 	}
 }
 
+// Defines values for ProxyProtocol.
+const (
+	ProxyProtocolFtp   ProxyProtocol = "ftp"
+	ProxyProtocolHttp  ProxyProtocol = "http"
+	ProxyProtocolSocks ProxyProtocol = "socks"
+)
+
+// Valid indicates whether the value is a known member of the ProxyProtocol enum.
+func (e ProxyProtocol) Valid() bool {
+	switch e {
+	case ProxyProtocolFtp:
+		return true
+	case ProxyProtocolHttp:
+		return true
+	case ProxyProtocolSocks:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for PublishedServerStatusState.
 const (
 	PublishedServerStatusStateDisabled  PublishedServerStatusState = "disabled"
@@ -7562,6 +7583,11 @@ type Config struct {
 
 	// PolicyRoutes Send chosen traffic another way than the routing table says. The first match decides
 	PolicyRoutes *[]PolicyRoute `json:"policyRoutes,omitempty"`
+
+	// Proxy A proxy that devices are set to use, for web pages, FTP and everything that speaks SOCKS.
+	// Connections through it meet the same policies as direct ones, with their web filters, apps,
+	// inspection and users, as if the device had made them itself
+	Proxy *ProxyServer `json:"proxy,omitempty"`
 
 	// PublishedServices Inside servers offered to other zones through the reverse proxy and load balancer
 	PublishedServices *[]PublishedService `json:"publishedServices,omitempty"`
@@ -11881,6 +11907,94 @@ type ProviderRule struct {
 
 	// PsidOffset Offset of the port numbers. 6 unless the provider says otherwise
 	PsidOffset *int `json:"psidOffset,omitempty"`
+}
+
+// ProxyClient defines model for ProxyClient.
+type ProxyClient struct {
+	Address string    `json:"address"`
+	Open    int       `json:"open"`
+	Seen    time.Time `json:"seen"`
+	Total   int64     `json:"total"`
+
+	// User Who signed in there
+	User *string `json:"user,omitempty"`
+}
+
+// ProxyProtocol defines model for ProxyProtocol.
+type ProxyProtocol string
+
+// ProxyProtocolStatus defines model for ProxyProtocolStatus.
+type ProxyProtocolStatus struct {
+	// Open Connections from devices now
+	Open     int           `json:"open"`
+	Port     int           `json:"port"`
+	Protocol ProxyProtocol `json:"protocol"`
+
+	// Total Connections since the proxy started
+	Total int64 `json:"total"`
+}
+
+// ProxyServer A proxy that devices are set to use, for web pages, FTP and everything that speaks SOCKS.
+// Connections through it meet the same policies as direct ones, with their web filters, apps,
+// inspection and users, as if the device had made them itself
+type ProxyServer struct {
+	// Announce Tell devices where the proxy is, with a script at /proxy.pac and with DHCP. Only devices that look for a proxy by themselves follow it
+	Announce *bool `json:"announce,omitempty"`
+
+	// BlockFiles Endings of files that the proxy does not fetch, such as exe. Works for FTP and for web pages without encryption
+	BlockFiles *[]string `json:"blockFiles,omitempty"`
+
+	// BlockSites Sites that the proxy refuses to everybody. example.com includes every name below it, example.com/games only that part, and */ads/ a part of all sites. Parts only work without encryption
+	BlockSites *[]string `json:"blockSites,omitempty"`
+
+	// Enabled Run the proxy
+	Enabled *bool `json:"enabled,omitempty"`
+
+	// From Zones whose devices may use the proxy. Never one where the internet comes in
+	From *[]string `json:"from,omitempty"`
+
+	// FtpPort Port for FTP programs. Empty means 2121
+	FtpPort *int `json:"ftpPort,omitempty"`
+
+	// FtpReadOnly Let people only read files with FTP
+	FtpReadOnly *bool `json:"ftpReadOnly,omitempty"`
+
+	// HttpPort Port for web browsers and programs. Empty means 3128
+	HttpPort *int `json:"httpPort,omitempty"`
+
+	// Protocols What the proxy answers to. Http is for web pages, also encrypted ones. Empty means all three
+	Protocols *[]ProxyProtocol `json:"protocols,omitempty"`
+
+	// SignIn Ask for a name and password. Policies for users then know who uses the device
+	SignIn *bool `json:"signIn,omitempty"`
+
+	// SocksPort Port for SOCKS, version 4 and 5. Empty means 1080
+	SocksPort *int `json:"socksPort,omitempty"`
+
+	// Sources Address objects that may use the proxy. Empty means every device in those zones
+	Sources *[]string `json:"sources,omitempty"`
+
+	// Tag Tag for connections through the proxy, so that policies can tell them from direct ones
+	Tag *string `json:"tag,omitempty"`
+}
+
+// ProxyServerStatus defines model for ProxyServerStatus.
+type ProxyServerStatus struct {
+	// Active The configuration asks for the proxy
+	Active bool `json:"active"`
+
+	// Clients Devices that used the proxy in the last hour, the latest first
+	Clients []ProxyClient `json:"clients"`
+
+	// Failed Servers that a policy refused or that did not answer
+	Failed    int64                 `json:"failed"`
+	Protocols []ProxyProtocolStatus `json:"protocols"`
+
+	// Refused Requests that the settings of the proxy refused
+	Refused int64 `json:"refused"`
+
+	// Running The proxy answers
+	Running bool `json:"running"`
 }
 
 // PublishRequest Offer the web page of the app through the reverse proxy of the firewall. That adds a server pool, a policy for each zone and, for zones inside, an address and a name in DNS
@@ -17163,6 +17277,11 @@ type ClientInterface interface {
 	// Corresponds with GET /status/policies (the `GetPolicyStatus` operationId).
 	GetPolicyStatus(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error)
 
+	// GetProxyStatus Who uses the proxy for web, FTP and SOCKS
+	//
+	// Corresponds with GET /status/proxy (the `GetProxyStatus` operationId).
+	GetProxyStatus(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error)
+
 	// GetPublishedStatus Health and traffic of the published services in force
 	//
 	// Corresponds with GET /status/published (the `GetPublishedStatus` operationId).
@@ -20892,6 +21011,21 @@ func (c *Client) GetNetworks(ctx context.Context, reqEditors ...RequestEditorFn)
 // Corresponds with GET /status/policies (the `GetPolicyStatus` operationId).
 func (c *Client) GetPolicyStatus(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	req, err := NewGetPolicyStatusRequest(c.Server)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// GetProxyStatus Who uses the proxy for web, FTP and SOCKS
+//
+// Corresponds with GET /status/proxy (the `GetProxyStatus` operationId).
+func (c *Client) GetProxyStatus(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewGetProxyStatusRequest(c.Server)
 	if err != nil {
 		return nil, err
 	}
@@ -27860,6 +27994,33 @@ func NewGetPolicyStatusRequest(server string) (*http.Request, error) {
 	return req, nil
 }
 
+// NewGetProxyStatusRequest constructs an http.Request for the GetProxyStatus method
+func NewGetProxyStatusRequest(server string) (*http.Request, error) {
+	var err error
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/status/proxy"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
 // NewGetPublishedStatusRequest constructs an http.Request for the GetPublishedStatus method
 func NewGetPublishedStatusRequest(server string) (*http.Request, error) {
 	var err error
@@ -31503,6 +31664,13 @@ type ClientWithResponsesInterface interface {
 	//
 	// Corresponds with GET /status/policies (the `GetPolicyStatus` operationId).
 	GetPolicyStatusWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*GetPolicyStatusResponse, error)
+
+	// GetProxyStatusWithResponse Who uses the proxy for web, FTP and SOCKS
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with GET /status/proxy (the `GetProxyStatus` operationId).
+	GetProxyStatusWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*GetProxyStatusResponse, error)
 
 	// GetPublishedStatusWithResponse Health and traffic of the published services in force
 	//
@@ -39138,6 +39306,54 @@ func (r GetPolicyStatusResponse) ContentType() string {
 	return ""
 }
 
+type GetProxyStatusResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *ProxyServerStatus
+	// JSONDefault the response for an HTTP default `application/json` response
+	JSONDefault *Error
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r GetProxyStatusResponse) GetJSON200() *ProxyServerStatus {
+	return r.JSON200
+}
+
+// GetJSONDefault returns the response for an HTTP default `application/json` response
+func (r GetProxyStatusResponse) GetJSONDefault() *Error {
+	return r.JSONDefault
+}
+
+// GetBody returns the raw response body bytes
+func (r GetProxyStatusResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r GetProxyStatusResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r GetProxyStatusResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r GetProxyStatusResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
 type GetPublishedStatusResponse struct {
 	Body         []byte
 	HTTPResponse *http.Response
@@ -44370,6 +44586,19 @@ func (c *ClientWithResponses) GetPolicyStatusWithResponse(ctx context.Context, r
 		return nil, err
 	}
 	return ParseGetPolicyStatusResponse(rsp)
+}
+
+// GetProxyStatusWithResponse Who uses the proxy for web, FTP and SOCKS
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with GET /status/proxy (the `GetProxyStatus` operationId).
+func (c *ClientWithResponses) GetProxyStatusWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*GetProxyStatusResponse, error) {
+	rsp, err := c.GetProxyStatus(ctx, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseGetProxyStatusResponse(rsp)
 }
 
 // GetPublishedStatusWithResponse Health and traffic of the published services in force
@@ -50316,6 +50545,39 @@ func ParseGetPolicyStatusResponse(rsp *http.Response) (*GetPolicyStatusResponse,
 	return response, nil
 }
 
+// ParseGetProxyStatusResponse parses an HTTP response from a GetProxyStatusWithResponse call
+func ParseGetProxyStatusResponse(rsp *http.Response) (*GetProxyStatusResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &GetProxyStatusResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest ProxyServerStatus
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSONDefault = &dest
+
+	}
+
+	return response, nil
+}
+
 // ParseGetPublishedStatusResponse parses an HTTP response from a GetPublishedStatusWithResponse call
 func ParseGetPublishedStatusResponse(rsp *http.Response) (*GetPublishedStatusResponse, error) {
 	bodyBytes, err := io.ReadAll(rsp.Body)
@@ -52551,6 +52813,9 @@ type ServerInterface interface {
 	// GetPolicyStatus Matches per policy since the last commit
 	// (GET /status/policies)
 	GetPolicyStatus(w http.ResponseWriter, r *http.Request)
+	// GetProxyStatus Who uses the proxy for web, FTP and SOCKS
+	// (GET /status/proxy)
+	GetProxyStatus(w http.ResponseWriter, r *http.Request)
 	// GetPublishedStatus Health and traffic of the published services in force
 	// (GET /status/published)
 	GetPublishedStatus(w http.ResponseWriter, r *http.Request)
@@ -56080,6 +56345,20 @@ func (siw *ServerInterfaceWrapper) GetPolicyStatus(w http.ResponseWriter, r *htt
 	handler.ServeHTTP(w, r)
 }
 
+// GetProxyStatus operation middleware
+func (siw *ServerInterfaceWrapper) GetProxyStatus(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetProxyStatus(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // GetPublishedStatus operation middleware
 func (siw *ServerInterfaceWrapper) GetPublishedStatus(w http.ResponseWriter, r *http.Request) {
 
@@ -57497,6 +57776,7 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/status/web-firewall", wrapper.GetWebFirewallStatus)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/status/decryption", wrapper.GetDecryptionStatus)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/status/antivirus", wrapper.GetAntivirusStatus)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/status/proxy", wrapper.GetProxyStatus)
 	m.HandleFunc(http.MethodDelete+" "+options.BaseURL+"/status/decryption/learned", wrapper.ForgetRefusals)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/decryption/authority", wrapper.GetDecryptionAuthority)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/decryption/authority", wrapper.MakeDecryptionAuthority)
@@ -63318,6 +63598,44 @@ func (response GetPolicyStatusdefaultJSONResponse) VisitGetPolicyStatusResponse(
 	return err
 }
 
+type GetProxyStatusRequestObject struct {
+}
+
+type GetProxyStatusResponseObject interface {
+	VisitGetProxyStatusResponse(w http.ResponseWriter) error
+}
+
+type GetProxyStatus200JSONResponse ProxyServerStatus
+
+func (response GetProxyStatus200JSONResponse) VisitGetProxyStatusResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetProxyStatusdefaultJSONResponse struct {
+	Body       Error
+	StatusCode int
+}
+
+func (response GetProxyStatusdefaultJSONResponse) VisitGetProxyStatusResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
 type GetPublishedStatusRequestObject struct {
 }
 
@@ -65877,6 +66195,9 @@ type StrictServerInterface interface {
 	// GetPolicyStatus Matches per policy since the last commit
 	// (GET /status/policies)
 	GetPolicyStatus(ctx context.Context, request GetPolicyStatusRequestObject) (GetPolicyStatusResponseObject, error)
+	// GetProxyStatus Who uses the proxy for web, FTP and SOCKS
+	// (GET /status/proxy)
+	GetProxyStatus(ctx context.Context, request GetProxyStatusRequestObject) (GetProxyStatusResponseObject, error)
 	// GetPublishedStatus Health and traffic of the published services in force
 	// (GET /status/published)
 	GetPublishedStatus(ctx context.Context, request GetPublishedStatusRequestObject) (GetPublishedStatusResponseObject, error)
@@ -70060,6 +70381,30 @@ func (sh *strictHandler) GetPolicyStatus(w http.ResponseWriter, r *http.Request)
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(GetPolicyStatusResponseObject); ok {
 		if err := validResponse.VisitGetPolicyStatusResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// GetProxyStatus operation middleware
+func (sh *strictHandler) GetProxyStatus(w http.ResponseWriter, r *http.Request) {
+	var request GetProxyStatusRequestObject
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.GetProxyStatus(ctx, request.(GetProxyStatusRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "GetProxyStatus")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(GetProxyStatusResponseObject); ok {
+		if err := validResponse.VisitGetProxyStatusResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {

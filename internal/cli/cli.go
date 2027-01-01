@@ -602,6 +602,8 @@ func (c *CLI) show(ctx context.Context, ws []string) error {
 		return c.showThreats(ctx)
 	case "threat-feeds":
 		return c.showThreatFeeds(ctx)
+	case "proxy":
+		return c.showProxy(ctx)
 	case "antivirus":
 		return c.showAntivirus(ctx)
 	case "ips":

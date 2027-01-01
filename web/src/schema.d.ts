@@ -3487,6 +3487,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/status/proxy": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Who uses the proxy for web, FTP and SOCKS */
+        get: operations["getProxyStatus"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/status/decryption/learned": {
         parameters: {
             query?: never;
@@ -6468,6 +6485,7 @@ export interface components {
             dnsFilter?: components["schemas"]["DnsFilter"];
             aiGateway?: components["schemas"]["AiGateway"];
             companyAccounts?: components["schemas"]["CompanyAccounts"];
+            proxy?: components["schemas"]["ProxyServer"];
             decryption?: components["schemas"]["Decryption"];
             guestAccess?: components["schemas"]["GuestAccess"];
             threatBlocking?: components["schemas"]["ThreatBlocking"];
@@ -6828,6 +6846,81 @@ export interface components {
              * @enum {string}
              */
             onFailure: "allow" | "deny";
+        };
+        /**
+         * @description A proxy that devices are set to use, for web pages, FTP and everything that speaks SOCKS.
+         *     Connections through it meet the same policies as direct ones, with their web filters, apps,
+         *     inspection and users, as if the device had made them itself
+         */
+        ProxyServer: {
+            /** @description Run the proxy */
+            enabled?: boolean;
+            /** @description Zones whose devices may use the proxy. Never one where the internet comes in */
+            from?: string[];
+            /** @description Address objects that may use the proxy. Empty means every device in those zones */
+            sources?: string[];
+            /** @description What the proxy answers to. Http is for web pages, also encrypted ones. Empty means all three */
+            protocols?: components["schemas"]["ProxyProtocol"][];
+            /** @description Port for web browsers and programs. Empty means 3128 */
+            httpPort?: number;
+            /** @description Port for SOCKS, version 4 and 5. Empty means 1080 */
+            socksPort?: number;
+            /** @description Port for FTP programs. Empty means 2121 */
+            ftpPort?: number;
+            /** @description Ask for a name and password. Policies for users then know who uses the device */
+            signIn?: boolean;
+            /** @description Tell devices where the proxy is, with a script at /proxy.pac and with DHCP. Only devices that look for a proxy by themselves follow it */
+            announce?: boolean;
+            /** @description Tag for connections through the proxy, so that policies can tell them from direct ones */
+            tag?: string;
+            /** @description Sites that the proxy refuses to everybody. example.com includes every name below it, example.com/games only that part, and *\/ads/ a part of all sites. Parts only work without encryption */
+            blockSites?: string[];
+            /** @description Endings of files that the proxy does not fetch, such as exe. Works for FTP and for web pages without encryption */
+            blockFiles?: string[];
+            /** @description Let people only read files with FTP */
+            ftpReadOnly?: boolean;
+        };
+        /** @enum {string} */
+        ProxyProtocol: "http" | "socks" | "ftp";
+        ProxyServerStatus: {
+            /** @description The configuration asks for the proxy */
+            active: boolean;
+            /** @description The proxy answers */
+            running: boolean;
+            protocols: components["schemas"]["ProxyProtocolStatus"][];
+            /**
+             * Format: int64
+             * @description Requests that the settings of the proxy refused
+             */
+            refused: number;
+            /**
+             * Format: int64
+             * @description Servers that a policy refused or that did not answer
+             */
+            failed: number;
+            /** @description Devices that used the proxy in the last hour, the latest first */
+            clients: components["schemas"]["ProxyClient"][];
+        };
+        ProxyProtocolStatus: {
+            protocol: components["schemas"]["ProxyProtocol"];
+            port: number;
+            /** @description Connections from devices now */
+            open: number;
+            /**
+             * Format: int64
+             * @description Connections since the proxy started
+             */
+            total: number;
+        };
+        ProxyClient: {
+            address: string;
+            /** @description Who signed in there */
+            user?: string;
+            open: number;
+            /** Format: int64 */
+            total: number;
+            /** Format: date-time */
+            seen: string;
         };
         /**
          * @description Accounts that count as those of your company. Policies with company-accounts only let people
@@ -15590,6 +15683,27 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["AntivirusStatus"];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    getProxyStatus: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Answer */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProxyServerStatus"];
                 };
             };
             default: components["responses"]["Error"];

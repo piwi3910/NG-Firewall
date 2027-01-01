@@ -38,6 +38,7 @@ type flow struct {
 	sent     int64
 	received int64
 	mark     uint32
+	zone     uint16 // of the direction from the sender
 }
 
 func (f flow) key() string {
@@ -76,6 +77,9 @@ func parseFlow(line string) (flow, bool) {
 			if v == strconv.Itoa(decrypt.Zone) || v == strconv.Itoa(accelerate.Zone) {
 				return f, false // the inside of a connection that is listed already
 			}
+		case "zone-orig":
+			n, _ := strconv.ParseUint(v, 10, 16)
+			f.zone = uint16(n)
 		case "src", "dst":
 			a, err := netip.ParseAddr(v)
 			if err != nil {
@@ -447,7 +451,7 @@ func Mark(ctx context.Context, mask uint32, own []int, change func(mark uint32) 
 		if proto == 0 || to == f.mark&mask || f.rsrc != f.dst && slices.Contains(own, f.rport) {
 			return
 		}
-		all = append(all, ctmark.Change{Protocol: proto, Mark: to, Mask: mask,
+		all = append(all, ctmark.Change{Protocol: proto, Mark: to, Mask: mask, Zone: f.zone,
 			From: netip.AddrPortFrom(f.src, uint16(f.sport)), To: netip.AddrPortFrom(f.dst, uint16(f.dport))})
 	})
 	if err != nil {

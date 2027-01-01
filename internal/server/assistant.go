@@ -50,6 +50,7 @@ func (s *Server) UseAssistant(m *assistant.Manager) {
 		"ips":          {About: "Engines and signatures of intrusion prevention", Read: source(s.GetIpsStatus, api.GetIpsStatusRequestObject{})},
 		"acceleration": {About: "Accelerated connections to other sites, and which sites take part", Read: source(s.GetAccelerationStatus, api.GetAccelerationStatusRequestObject{})},
 		"antivirus":    {About: "The malware scanner for downloads, and how much it found", Log: true, Read: source(s.GetAntivirusStatus, api.GetAntivirusStatusRequestObject{})},
+		"proxy":        {About: "The proxy that devices can be set to use for web, SOCKS and FTP: whether it runs, and who uses it", Log: true, Read: source(s.GetProxyStatus, api.GetProxyStatusRequestObject{})},
 		"decryption":   {About: "What is decrypted, and which sites refused it", Log: true, Read: source(s.GetDecryptionStatus, api.GetDecryptionStatusRequestObject{})},
 		"threats":      {About: "Threat blocking: lists, what they stopped, and devices inside that tried to reach a listed address", Log: true, Read: source(s.GetThreatStatus, api.GetThreatStatusRequestObject{})},
 		"ai-gateway":   {About: "AI gateway: whether it works and has its settings", Read: source(s.GetAiGatewayStatus, api.GetAiGatewayStatusRequestObject{})},

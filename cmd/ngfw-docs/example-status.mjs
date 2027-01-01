@@ -372,6 +372,11 @@ export const status = {
   },
   "/status/web-firewall": { running: true, services: [{ name: "shop", mode: "detect", inspected: 18230, suspicious: 6, blocked: 0 }] },
   "/status/antivirus": () => ({ active: true, ready: true, version: "1.4.3", signatures: "27860", signaturesFrom: ago(400), scanned: 48210, found: 2, stopped: 2, skipped: 14, failed: 0 }),
+  "/status/proxy": () => ({
+    active: true, running: true, refused: 12, failed: 31,
+    protocols: [{ protocol: "http", port: 3128, open: 14, total: 8204 }, { protocol: "socks", port: 1080, open: 2, total: 96 }, { protocol: "ftp", port: 2121, open: 0, total: 7 }],
+    clients: [{ address: "192.168.1.21", open: 13, total: 7911, seen: ago(0) }, { address: "192.168.1.34", open: 3, total: 396, seen: ago(6) }],
+  }),
   "/status/visitors": () => [
     { user: "ann", source: "google", address: "198.51.100.24", since: ago(14), until: ago(14 - 12 * 60), servers: ["photos", "wiki"] },
     { user: "tom", address: "203.0.113.90", since: ago(190), until: ago(190 - 12 * 60), servers: ["wiki"] },

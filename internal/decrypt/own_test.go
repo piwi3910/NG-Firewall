@@ -26,7 +26,7 @@ func (w *world) acceptsAs(way Way) {
 	}
 	w.t.Cleanup(func() { _ = l.Close() })
 	none := func(_, _ netip.AddrPort) (ctmark.Marks, error) { return ctmark.Marks{Mark: 1}, nil }
-	w.proxy.marks, w.proxy.answers = none, none
+	w.proxy.answers = none
 	go func() { _ = w.proxy.Accept(l, way) }()
 	w.address = l.Addr().String()
 }

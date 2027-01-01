@@ -213,6 +213,7 @@ func ruleset(c model.Config, contents objects.Contents, steer Steering, guests [
 	n.tagging(zones)
 	n.policyRoutes(zones)
 	n.accelerate()
+	n.proxied()
 	n.input(zones)
 	n.limits(zones)
 	n.bandwidths(zones)
@@ -328,6 +329,10 @@ func (n *nft) antiSpoof() {
 		// The firewall that sent it here has checked it, and so have we when
 		// it came through the tunnel.
 		n.line(`    iifname "%s" accept`, model.AccelerationInterface)
+	}
+	if ports := proxyInterfaces(n.c); len(ports) > 0 {
+		// Only the proxy can send there, and it knows the sender for sure.
+		n.line("    iifname %s accept", quoted(ports))
 	}
 	n.line("    icmpv6 type { nd-router-advert, nd-neighbor-solicit } accept")
 	if ways := n.waysBack(); len(ways) == 0 {
@@ -524,7 +529,7 @@ func (n *nft) forward(zones map[string]api.Zone, fastPath bool) {
 	if len(modes) > 0 {
 		offload += notInspected
 	}
-	offload += notAccelerated(n.c) + notPrioritized(n.c)
+	offload += notAccelerated(n.c) + notProxied(n.c) + notPrioritized(n.c)
 	if limited {
 		offload += unlimited
 	}

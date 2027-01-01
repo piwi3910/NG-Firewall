@@ -89,6 +89,7 @@ var operational = []command{
 		}, args: func(*CLI, []string) []Option {
 			return []Option{{"follow", "Show new entries as they come"}, {"connection|ips|policy|malware|threat|web|system", "Only this kind"}, searchOptions[0], searchOptions[1], searchOptions[2]}
 		}},
+		leaf("proxy", "What the proxy for devices does, and who uses it"),
 		leaf("antivirus", "What the malware scanner does and found"),
 		leaf("ips", "Engines and signatures of intrusion prevention"),
 		leaf("ai-gateway", "Whether programs can use the AI gateway, and what is wrong if not"),
