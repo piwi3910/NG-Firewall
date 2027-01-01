@@ -7,7 +7,7 @@ web interface about what is on your screen. It is off until you turn it on.
 It works with any service or program that is compatible with OpenAI: it must speak
 the Chat Completions API, with a model that can call functions. That can be a
 service on the internet, a gateway of your company, or a program such as Ollama on
-your own network, so that nothing leaves the house.
+your own network, so that nothing leaves your network.
 
 === "Web interface"
 

@@ -1,6 +1,6 @@
 # Central management
 
-One firewall can manage others, at home, in other locations or in a cloud. Make
+One firewall can manage others, in other offices, at home or in a cloud. Make
 it a server and let the zone they come from in:
 
 === "Web interface"

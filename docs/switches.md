@@ -4,7 +4,7 @@ Link the firewall to switches and access points of other makers, or to their con
 port or Wi-Fi network each device is, creates new VLANs there, and checks that both fit together.
 
 The ports and the Wi-Fi card of the firewall itself are not here but under **Network › Interfaces**, see
-[home network](home-network.md) and [Wi-Fi](wifi.md).
+[internet and networks](home-network.md) and [Wi-Fi](wifi.md).
 
 | | Address | Sign in with |
 | --- | --- | --- |

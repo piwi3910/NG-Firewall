@@ -204,7 +204,7 @@ func TestBlockAtOnce(t *testing.T) {
 	}
 	local.do("POST", "/policies/from-traffic", "", `{"action":"block","from":"inside","to":"outside","site":"films.example","apply":true}`, 200)
 	now := s.engine.View()
-	if now.System.Hostname != "ngfw" || s.engine.Draft().Config.System.Hostname != "not-yet" {
+	if now.System.Hostname != "kvguard" || s.engine.Draft().Config.System.Hostname != "not-yet" {
 		t.Error("the other change in the draft was committed or lost")
 	}
 	if len(now.Policies) != 2 || len(s.engine.Draft().Config.Policies) != 2 || now.Policies[0].Action != api.PolicyActionReject {
