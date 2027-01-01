@@ -15,6 +15,8 @@ var (
 	bucketRE  = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9._-]{1,62}$`)
 	regionRE  = regexp.MustCompile(`^[a-z0-9-]{1,40}$`)
 	sha256RE  = regexp.MustCompile(`^[0-9a-f]{64}$`)
+	shareRE   = regexp.MustCompile(`^[^\x00-\x1f\x7f"/\\\[\]:|<>+=;,*?]{1,80}$`)
+	clientRE  = regexp.MustCompile(`^[A-Za-z0-9._-]{5,200}$`)
 	accountRE = regexp.MustCompile(`^[^\x00-\x1f\x7f]{1,200}$`)
 )
 
@@ -23,10 +25,14 @@ const ShortestFilePassword = 10
 
 // SSHAddress adds the usual port to the address of a server. It returns
 // nothing for what is not an address.
-func SSHAddress(s string) string {
+func SSHAddress(s string) string { return ServerAddress(s, "22") }
+
+// ServerAddress adds port to the address of a server that has none. It returns
+// nothing for what is not an address.
+func ServerAddress(s, usual string) string {
 	host, port, err := net.SplitHostPort(s)
 	if err != nil {
-		host, port = strings.Trim(s, "[]"), "22"
+		host, port = strings.Trim(s, "[]"), usual
 	}
 	if a, err := netip.ParseAddr(host); err != nil && !HostName(host) || err == nil && a.Zone() != "" {
 		return ""
@@ -91,6 +97,38 @@ func (v *checker) backups() {
 			}
 			if Str(b.Username) == "" || Str(b.Password) == "" {
 				v.add(p("username"), "Enter an access key, and its secret as the password")
+			}
+		case api.BackupPlaceTypeFtps, api.BackupPlaceTypeFtp, api.BackupPlaceTypeSmb:
+			if ServerAddress(Str(b.Server), "21") == "" {
+				v.add(p("server"), "Enter the name or address of the server, such as nas.example.com")
+			}
+			if Str(b.Username) == "" {
+				v.add(p("username"), "Enter the user to sign in as")
+			}
+			if b.Type == api.BackupPlaceTypeSmb && !shareRE.MatchString(Str(b.Share)) {
+				v.add(p("share"), "Enter only the name of the shared folder, such as backups")
+			}
+		case api.BackupPlaceTypeNfs:
+			// The server itself tells the ports, so the address has none.
+			host := strings.Trim(Str(b.Server), "[]")
+			if a, err := netip.ParseAddr(host); err != nil && !HostName(host) || err == nil && a.Zone() != "" {
+				v.add(p("server"), "Enter the name or address of the server, such as nas.example.com")
+			}
+			if s := Str(b.Share); !strings.HasPrefix(s, "/") || len(s) > 1000 {
+				v.add(p("share"), "Enter the path that the server exports, such as /volume1/backups")
+			}
+		case api.BackupPlaceTypeGoogleDrive, api.BackupPlaceTypeOnedrive, api.BackupPlaceTypeDropbox:
+			if !clientRE.MatchString(Str(b.ClientId)) {
+				v.add(p("clientId"), "Enter the client ID or app key of the app that you registered with the service")
+			}
+			if b.Type == api.BackupPlaceTypeGoogleDrive && Str(b.ClientSecret) == "" {
+				v.add(p("clientSecret"), "Enter the client secret that Google shows next to the client ID")
+			}
+			if t := Str(b.Tenant); t != "" && !guidRE.MatchString(t) && !HostName(t) {
+				v.add(p("tenant"), "%q is not a directory (tenant) ID", t)
+			}
+			if Str(b.Token) == "" {
+				v.add(p("token"), "Sign in with the service first: on the page Backups, or with sign-in backup %s", b.Name)
 			}
 		default:
 			v.add(p("type"), "%q is not a kind of place", b.Type)

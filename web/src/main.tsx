@@ -143,7 +143,7 @@ const menu: { to: string; label: string; icon: LucideIcon; page: ReactNode; grou
   { to: "/central", label: "Central management", icon: Building2, page: <Central />, words: "manage several firewalls" },
   { to: "/cluster", label: "Cluster", icon: Layers2, page: <Cluster />, words: "high availability ha failover vrrp active passive" },
   { to: "/telemetry", label: "Telemetry", icon: Radio, page: <TelemetryPage />, share: true, of: ["telemetry"], words: "syslog netflow ipfix opentelemetry prometheus snmp export" },
-  { to: "/backups", label: "Backups", icon: Save, page: <Backups />, manage: true, share: true, of: ["backups"], words: "backup copy nas sftp ssh webdav nextcloud s3 amazon off-site restore" },
+  { to: "/backups", label: "Backups", icon: Save, page: <Backups />, manage: true, share: true, of: ["backups"], words: "backup copy nas sftp ssh ftp ftps smb cifs samba windows share nfs webdav nextcloud s3 amazon google drive onedrive microsoft dropbox cloud off-site restore" },
   { to: "/history", label: "History", icon: Clock, page: <History />, words: "versions undo rollback compare configuration backup restore" },
 ];
 

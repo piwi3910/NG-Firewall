@@ -4933,6 +4933,65 @@ def t_backups():
     commit(lambda c: c.update(backups=[]))
 
 
+def t_backup_shares():
+    "copies go to real FTP, FTPS, Windows and NFS servers, and to FTPS only with the right certificate"
+    d = f"{tmp}/shares"
+    os.makedirs("/run/vsftpd/empty", exist_ok=True); os.makedirs("/var/run/ganesha", exist_ok=True)
+    for k in ("ftp", "ftps", "smb", "nfs"):
+        os.makedirs(f"{d}/{k}"); os.chmod(f"{d}/{k}", 0o777)
+    os.chmod(d, 0o755)
+    secret = sh("openssl passwd -6 a-password").stdout.strip()
+    open(f"{d}/passwd", "w").write(open("/etc/passwd").read() + f"keeper:{secret}:65531:65534::/:/bin/bash\n")
+    own = ["unshare", "-m", "sh", "-c", f'mount --bind {d}/passwd /etc/passwd && exec "$@"', "sh"]
+    sh(f"openssl req -x509 -newkey rsa:2048 -nodes -keyout {d}/key -out {d}/cert -subj /CN=nas -days 3")
+    print_of = sh(f"openssl x509 -in {d}/cert -noout -fingerprint -sha256").stdout.strip().split("=")[1]
+    started = []
+    def start(args, name, *ports):
+        started.append(spawn(args, "lan", name))
+        for x in ports:
+            wait(lambda: f":{x} " in sh("ss -ltn", "lan").stdout, f"{name} at {x}", 20)
+    # The second one asks for encryption, and that data connections continue its session.
+    for port, more in ((2121, ""), (2122, f"ssl_enable=YES\nrsa_cert_file={d}/cert\nrsa_private_key_file={d}/key\nforce_local_logins_ssl=YES\nforce_local_data_ssl=YES\nrequire_ssl_reuse=YES\n")):
+        open(f"{d}/{port}", "w").write(f"listen=YES\nbackground=NO\nlisten_port={port}\nlocal_enable=YES\nwrite_enable=YES\nanonymous_enable=NO\npam_service_name=vsftpd\n"
+                                       f"secure_chroot_dir=/run/vsftpd/empty\nseccomp_sandbox=NO\n{more}")
+        start([*own, "vsftpd", f"{d}/{port}"], f"vsftpd-{port}", port)
+    dirs = "".join(f" {k} = {d}\n" for k in ("private dir", "lock directory", "state directory", "cache directory", "pid directory", "ncalrpc dir"))
+    open(f"{d}/smb.conf", "w").write(f"[global]\n smb ports = 4450\n{dirs} server min protocol = SMB2\n[backups]\n path = {d}/smb\n read only = no\n")
+    open(f"{d}/twice", "w").write("a-password\na-password\n")
+    sh(f"unshare -m sh -c 'mount --bind {d}/passwd /etc/passwd && smbpasswd -c {d}/smb.conf -a -s keeper <{d}/twice'")
+    start([*own, "smbd", "-F", "--no-process-group", "-s", f"{d}/smb.conf"], "smbd", 4450)
+    start(["rpcbind", "-f"], "rpcbind", 111)
+    open(f"{d}/ganesha", "w").write(f"EXPORT {{ Export_Id = 1; Path = {d}/nfs; Pseudo = /copies; Access_Type = RW; SecType = sys; Protocols = 3; FSAL {{ Name = VFS; }} }}\n")
+    start(["ganesha.nfsd", "-F", "-L", f"{d}/ganesha.log", "-f", f"{d}/ganesha", "-p", f"{d}/ganesha.pid"], "ganesha", 2049)
+    base = {"filePassword": "a long password", "encrypt": "everything"}
+    user = {"username": "keeper", "password": "a-password", **base}
+    places = [
+        {"name": "ftp", "type": "ftp", "server": "192.168.1.10:2121", "folder": f"{d}/ftp", **user},
+        {"name": "ftps", "type": "ftps", "server": "192.168.1.10:2122", "folder": f"{d}/ftps", "certificate": print_of, **user},
+        {"name": "smb", "type": "smb", "server": "192.168.1.10:4450", "share": "backups", **user},
+        {"name": "nfs", "type": "nfs", "server": "192.168.1.10", "share": f"{d}/nfs", **base},
+    ]
+    try:
+        commit(lambda c: c.update(backups=places))
+        state = lambda: api("GET", "/status/backups")["places"]
+        try:
+            wait(lambda: all(p["current"] for p in state()), "the copies", 60)
+        except AssertionError:
+            raise AssertionError(state())
+        for p in places:
+            files = os.listdir(f"{d}/{p['name']}")
+            assert len(files) == 1 and files[0].endswith(".conf") and os.path.getsize(f"{d}/{p['name']}/{files[0]}") > 1000, (p["name"], files)
+        draft = api("GET", "/config/draft")
+        next(p for p in draft["config"]["backups"] if p["name"] == "ftps")["certificate"] = "ab" * 32
+        api("PUT", "/config/draft", {"revision": draft["revision"], "config": draft["config"]})
+        refused = api("POST", "/tools/backup-copy", {"name": "ftps"}, want=(502,))
+        assert "another certificate" in refused["message"], refused
+    finally:
+        for p in started:
+            p.kill(); p.wait()
+    commit(lambda c: c.update(backups=[]))
+
+
 def t_lines():
     "the speed test measures a line, also with its limits, and an outage is noticed"
     open(f"{tmp}/libre.py", "w").write("""import http.server as h

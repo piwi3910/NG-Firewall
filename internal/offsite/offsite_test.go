@@ -118,10 +118,15 @@ func TestCopies(t *testing.T) {
 	defer dav.Close()
 	bucket := httptest.NewServer(fakeS3(files))
 	defer bucket.Close()
+	fakeClouds(t, files)
+	app := model.Ptr("app-id")
 	for _, p := range []api.BackupPlace{
 		{Name: "nas", Type: api.BackupPlaceTypeSftp, Server: &address, Folder: &files, Username: model.Ptr("fw"), Password: model.Ptr("pw")},
 		{Name: "cloud", Type: api.BackupPlaceTypeWebdav, Url: &dav.URL, Username: model.Ptr("fw"), Password: model.Ptr("pw")},
 		{Name: "s3", Type: api.BackupPlaceTypeS3, Url: &bucket.URL, Bucket: model.Ptr("b"), Folder: model.Ptr("home fw"), Username: model.Ptr("k"), Password: model.Ptr("s")},
+		{Name: "google", Type: api.BackupPlaceTypeGoogleDrive, ClientId: app, ClientSecret: model.Ptr("x"), Token: model.Ptr("first"), Folder: model.Ptr("home's/fw")},
+		{Name: "microsoft", Type: api.BackupPlaceTypeOnedrive, ClientId: app, Token: model.Ptr("first"), Folder: model.Ptr("hömé fw")},
+		{Name: "dropbox", Type: api.BackupPlaceTypeDropbox, ClientId: app, Token: model.Ptr("first"), Folder: model.Ptr("hömé fw")},
 	} {
 		p.Keep = model.Ptr(2)
 		m, e := manager(t, p)

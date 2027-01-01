@@ -128,14 +128,93 @@ an event for [notifications](notifications.md).
 - `sftp` signs in with a password, or with the key of the firewall that `show backups` prints. The
   folder must exist. The firewall remembers the key of the server and refuses another one. After you
   installed the server again, `test backup nas trust-new-key` accepts the new key.
-- `webdav` works with Nextcloud and most NAS systems, `s3` with Amazon and services like it.
+- The other kinds of place are in the table below.
 - `file-password` protects the passwords in the copies. You need it to use one, so keep it somewhere
   other than on the firewall.
 - `encrypt everything` also hides your networks and policies. Use it for a place you do not run yourself.
 - The newest 30 copies stay. `keep` changes that. Other files in the folder are not touched.
 
+| Type | For | Good to know |
+|---|---|---|
+| `sftp` | A NAS or server with SSH | Encrypted. The best choice for a server of your own |
+| `ftps` | An FTP server with encryption | Port 21 turns encryption on, port 990 has it from the start. For a certificate the server made itself, set its fingerprint as `certificate`. A test shows it |
+| `ftp` | An old FTP server | **Everybody on the way can read the password and the copies.** Only inside your own network, with `encrypt everything` and a password used nowhere else |
+| `smb` | A shared folder of Windows or a NAS | `share` is its name, `folder` is in it. Needs SMB 2 or newer. The password stays hidden and nobody can change a copy on the way, but without encryption on the server one can read it |
+| `nfs` | A shared folder of Linux or a NAS | `share` is the exported path, such as `/volume1/backups`. Needs NFS version 3. There is no password: allow the address of the firewall on the server. The firewall comes as root, which most servers turn into a guest, so that one needs the right to write. Nothing is encrypted on the way |
+| `webdav` | Nextcloud and most NAS systems | Encrypted with an `https` address |
+| `s3` | Amazon and services like it | Encrypted with an `https` address |
+| `google-drive`, `onedrive`, `dropbox` | Cloud storage | Needs an app that you register once, and a [sign-in](#sign-in-with-google-drive-onedrive-or-dropbox) |
+
 Give the firewall a user of its own that can only reach this folder. In a cluster, only one member
 stores copies.
+
+### Sign in with Google Drive, OneDrive or Dropbox
+
+These services only let in apps that they know. NG Firewall has no app of its own there, so you register
+one in your account. That takes some minutes, once, and the same app works for all your firewalls. The
+firewall needs no public address: you sign in with a browser on any device.
+
+=== "Google Drive"
+
+    1. Open the [Google Cloud console](https://console.cloud.google.com/) and make a project.
+    2. Under **APIs & Services › Library**, enable the **Google Drive API**.
+    3. Set up the consent screen. With Google Workspace, choose **Internal** as the audience. Without it,
+       choose **External** and publish the app, because Google ends the sign-in of an app in testing after 7 days.
+    4. Under **Credentials**, make an **OAuth client ID** of the type **TVs and Limited Input devices**. Copy
+       its client ID and client secret.
+
+    The firewall only sees the files it made itself. It makes the folder `NG Firewall`, or the one you set
+    as `folder`. You can move the folder in Drive.
+
+=== "OneDrive"
+
+    1. Open [App registrations](https://entra.microsoft.com/#view/Microsoft_AAD_RegisteredApps/ApplicationsListBlade)
+       in Microsoft Entra and choose **New registration**. Choose who may use it: your organization, or also
+       personal accounts.
+    2. Under **Authentication**, allow **public client flows**.
+    3. Under **API permissions**, add the delegated permissions **Files.ReadWrite.AppFolder** and
+       **offline_access** of Microsoft Graph.
+    4. Copy the **Application (client) ID**. For an organization, also copy the **Directory (tenant) ID**.
+
+    The copies are in OneDrive under **Apps**, in a folder with the name of the app. Some organizations block
+    signing in with a code (device code flow) in Conditional Access. Then an administrator has to allow it
+    for this app.
+
+=== "Dropbox"
+
+    1. Open the [App Console](https://www.dropbox.com/developers/apps) and choose **Create app**, with
+       **Scoped access** and **App folder**.
+    2. Under **Permissions**, allow **files.metadata.read**, **files.content.read** and **files.content.write**.
+    3. Copy the **App key**.
+
+    The copies are in Dropbox under **Apps**, in a folder with the name of the app.
+
+Then sign in:
+
+=== "Web interface"
+
+    Add the place with these values. Choose **Sign in** in its row, open the page on any device and enter the
+    code. For Dropbox it is the other way round: the page shows a code, which you enter here. Then **Store a
+    copy now** tries it, and a commit turns it on.
+
+    ![A place in Google Drive](images/gui/configuration/backups+drive.png)
+
+=== "Command line"
+
+    ```
+    fw# set backup drive type google-drive client-id 123-abc.apps.googleusercontent.com client-secret GOCSPX-secret
+    fw# set backup drive encrypt everything file-password "a long password"
+    fw# exit
+    fw> sign-in backup drive
+    fw> test backup drive
+    fw> configure
+    fw# commit
+    ```
+
+<!-- pictures: set backup drive token example -->
+
+When you take the access away in the account, or the service ends it, the copies fail and say that you
+have to sign in again.
 
 ### Use a copy
 

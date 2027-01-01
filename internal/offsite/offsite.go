@@ -58,6 +58,11 @@ type record struct {
 	HostKey  string    `json:"hostKey"`
 	Server   string    `json:"server"` // that has HostKey
 
+	// Microsoft gives a new token with each use. Token is the newest one that came from
+	// the one in the configuration, which has the hash TokenOf.
+	Token   string `json:"token,omitempty"`
+	TokenOf string `json:"tokenOf,omitempty"`
+
 	Failures int    `json:"failures"`
 	Error    string `json:"error"`
 	retry    time.Time
@@ -87,8 +92,9 @@ type Manager struct {
 
 	work sync.Mutex // one copy at a time
 
-	mu    sync.Mutex
-	state state
+	mu      sync.Mutex
+	state   state
+	signIns map[string]*signIn // by place
 }
 
 // New continues with what is in path.
@@ -222,7 +228,7 @@ func (m *Manager) copy(ctx context.Context, p api.BackupPlace, keep bool) (recor
 	}
 	m.mu.Unlock()
 	if h := hash(p); r.Settings != h {
-		r = record{Settings: h, HostKey: r.HostKey, Server: r.Server, Failures: r.Failures}
+		r = record{Settings: h, HostKey: r.HostKey, Server: r.Server, Token: r.Token, TokenOf: r.TokenOf, Failures: r.Failures}
 	}
 	err := m.store(ctx, p, &r)
 	now := time.Now()
@@ -231,6 +237,10 @@ func (m *Manager) copy(ctx context.Context, p api.BackupPlace, keep bool) (recor
 	}
 	m.mu.Lock()
 	defer m.mu.Unlock()
+	if old := m.state.Records[p.Name]; !keep && old != nil && r.TokenOf != "" {
+		old.Token, old.TokenOf = r.Token, r.TokenOf
+		m.save()
+	}
 	if !keep {
 		if err == nil && r.HostKey != "" {
 			if old := m.state.Records[p.Name]; old != nil {

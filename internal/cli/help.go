@@ -160,6 +160,14 @@ var operational = []command{
 	{word: "backup", help: "Save the running configuration as a file", args: func(_ *CLI, ws []string) []Option {
 		return [][]Option{{{"<file>", "New file"}}, nil}[min(len(ws), 1)]
 	}},
+	{word: "sign-in", help: "Sign in with a service that the firewall uses", next: []command{
+		{word: "backup", help: "Google Drive, OneDrive or Dropbox, for copies of the configuration. Opens with a browser on any device", args: func(c *CLI, ws []string) []Option {
+			if len(ws) == 0 {
+				return c.entryNames(schema.Root.ByJSON("backups"), c.tree())
+			}
+			return nil
+		}},
+	}},
 	{word: "test", help: "Try something out", next: []command{
 		{word: "policy", help: "Which rule would this traffic hit?", args: settingOptions(policyTestSettings)},
 		{word: "alert", help: "Send a test message", args: func(c *CLI, _ []string) []Option {
