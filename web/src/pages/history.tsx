@@ -48,7 +48,7 @@ function Backup({ onClose }: { onClose: () => void }) {
   return (
     <Dialog title="Download a backup" onClose={onClose}>
       <form
-        className="space-y-5"
+        className="space-y-4"
         onSubmit={(e) => {
           e.preventDefault();
           save.mutate(undefined, { onSuccess: onClose });
@@ -81,7 +81,7 @@ function Restore({ file, onClose }: { file: { name: string; text: string }; onCl
   return (
     <Dialog title="Load a configuration file" onClose={onClose}>
       <form
-        className="space-y-5"
+        className="space-y-4"
         onSubmit={(e) => {
           e.preventDefault();
           load.mutate(undefined, { onSuccess: onClose });

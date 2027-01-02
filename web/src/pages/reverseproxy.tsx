@@ -246,13 +246,13 @@ export function ReverseProxy() {
         </div>
       )}
       <Shared />
-      <Panel title="Websites" className="mt-6">
+      <Panel title="Websites" className="mt-4">
         {sites.length ? (
           <Table head={["Website", "Open to", "Servers", "Certificate", "Web firewall", ...(onFirewall ? ["Requests"] : []), ""]} empty="">
             {sites.map(row)}
           </Table>
         ) : (
-          <div className="mx-auto max-w-2xl px-5 py-8 text-sm">
+          <div className="mx-auto max-w-2xl px-4 py-8 text-sm">
             <p className="font-medium">Nothing is published yet.</p>
             <ol className="mt-2 list-decimal space-y-1 pl-5 text-soft">
               <li>Click <b>Add website</b> and choose the zone of the visitors, usually the internet.</li>

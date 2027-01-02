@@ -118,12 +118,13 @@ export function WebFirewall() {
         {edit.error && <Notice tone="bad">{edit.error.message}</Notice>}
       </div>
       <Profiles />
-      <Panel title="Look for attacks" className="mt-6 mb-6">
-        <p className="border-b border-line px-5 py-3 text-sm text-soft">
-          Start with Detect only: it writes attacks to the log and stops nothing. If no normal requests show up below after some days, change to Detect and block. It works after the commit and needs no module.
-        </p>
+      <Panel
+        title="Look for attacks"
+        about="Start with Detect only: it writes attacks to the log and stops nothing. If no normal requests show up below after some days, change to Detect and block. It works after the commit and needs no module."
+        className="my-4"
+      >
         {services.length === 0 ? (
-          <p className="px-5 py-8 text-center text-sm text-soft">
+          <p className="px-4 py-3 text-center text-sm text-soft">
             It protects websites that a <Link to="/policies">policy</Link> sends to a load balancer, with a certificate or as HTTP. Add one first.
           </p>
         ) : (
@@ -157,7 +158,7 @@ export function WebFirewall() {
           </Table>
         )}
       </Panel>
-      <div className="grid items-start gap-5 xl:grid-cols-2">
+      <div className="space-y-4">
         {onFirewall && <Panel title="Protected now">
           <Table sorts head={["Service", "Attacks are", "Inspected", "Suspicious", "Stopped"]} empty={live.isPending ? "Loading…" : "Not running."}>
             {(live.data?.services ?? []).map((s) => (
@@ -174,7 +175,7 @@ export function WebFirewall() {
               </tr>
             ))}
           </Table>
-          {live.data?.rules && <p className="px-5 py-3 text-xs text-soft">OWASP Core Rule Set {live.data.rules}. New rules come with updates of the firewall.</p>}
+          {live.data?.rules && <p className="px-4 py-3 text-xs text-soft">OWASP Core Rule Set {live.data.rules}. New rules come with updates of the firewall.</p>}
         </Panel>}
         <Section
           config={config}
@@ -193,7 +194,7 @@ export function WebFirewall() {
           }}
         />
       </div>
-      {onFirewall && <div className="mt-6">
+      {onFirewall && <div className="mt-4">
         <Panel title="Suspicious requests">
           <Table sorts head={["Time", "Result", "Request", "What was found"]} empty={events.isPending ? "Loading…" : "Nothing suspicious so far."}>
             {(events.data ?? []).map((e) => (

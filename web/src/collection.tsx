@@ -213,15 +213,7 @@ export function CollectionPage({ name, title, about, noun, keyField = "name", or
   const general = problems.filter((p) => p.path.length === path.length && samePath(p.path, path));
   return (
     <>
-      {part ? (
-        <div className="mt-6 mb-3 flex flex-wrap items-center justify-between gap-4">
-          <div className="min-w-0">
-            <h2 className="text-lg font-semibold">{title}</h2>
-            <p className="mt-1 max-w-2xl text-sm text-soft">{about}</p>
-          </div>
-          {add}
-        </div>
-      ) : (
+      {!part && (
         <PageHead title={title} about={about}>
           {add}
         </PageHead>
@@ -237,7 +229,7 @@ export function CollectionPage({ name, title, about, noun, keyField = "name", or
       {(items.length > 8 || ready || search) && (
         <input aria-label={`Search ${plural}`} type="search" className="field mb-3 max-w-md" placeholder="Search" value={search} onChange={(e) => setSearch(e.target.value)} />
       )}
-      <Panel>
+      <Panel {...(part ? { title, about, actions: add, className: "mt-4" } : {})}>
         <Table filtered head={[...(ordered ? ["Order"] : []), ...columns.map((c) => c.head), ""]} empty={words ? "Nothing matches." : empty}>
           {[...(ready && standing.length > 0 ? [
             <Fragment key="ready">
@@ -474,7 +466,7 @@ function Visit({ place, path, onDone }: { place: Place; path: string[]; onDone: 
           >
             <Making value={null}>{place.page}</Making>
           </div>
-          <div className="sticky bottom-0 z-10 -mx-6 mt-5 -mb-6 flex items-center justify-between gap-3 border-t border-line bg-raised px-6 py-3">
+          <div className="sticky bottom-0 z-10 -mx-6 mt-4 -mb-6 flex items-center justify-between gap-3 border-t border-line bg-raised px-6 py-3">
             <p className="text-sm text-soft">Save each part that you change, then go back.</p>
             <Button onClick={onDone}>Go back</Button>
           </div>
@@ -610,7 +602,7 @@ function Leaving({ name, noun, onRemove, onClose }: { collection: string; name: 
         </div>
       )}
       <Along name={name} />
-      <div className="mt-5 flex justify-end gap-2 border-t border-line pt-5">
+      <div className="mt-4 flex justify-end gap-2 border-t border-line pt-4">
         <Button onClick={onClose}>Cancel</Button>
         <Button look="danger" disabled={busy} onClick={() => void remove()}>
           Delete
@@ -683,7 +675,7 @@ export function Removal({ collection, name, noun, onRemove, onReplaced, onClose 
           <Select value={other} onChange={setOther} options={[{ value: "", label: "Nothing. I change these settings myself before I commit" }, ...others.map((n) => ({ value: n }))]} />
         </label>
       )}
-      <div className="mt-5 flex justify-end gap-2 border-t border-line pt-5">
+      <div className="mt-4 flex justify-end gap-2 border-t border-line pt-4">
         <Button onClick={onClose}>Cancel</Button>
         <Button look="main" disabled={busy || (!known && !uses.isError)} onClick={() => void (instead ? remove(() => replace.mutateAsync({ collection, name, with: instead }).then(() => onReplaced?.())) : remove())}>
           {instead ? "Delete and replace" : left.length || uses.isError ? "Delete anyway" : "Delete"}

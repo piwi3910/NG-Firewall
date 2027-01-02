@@ -170,7 +170,7 @@ function Connect({ config }: { config: Config }) {
   const address = `http://${window.location.hostname}:${config.aiGateway?.port ?? 4000}/v1/mcp`;
   return (
     <Panel title="Connect your programs" className="mt-4">
-      <dl className="grid gap-x-8 gap-y-4 p-5 text-sm sm:grid-cols-2">
+      <dl className="grid gap-x-8 gap-y-4 p-4 text-sm sm:grid-cols-2">
         {[
           { title: "Address for programs that use MCP", text: address },
           { title: "Claude Code", text: `claude mcp add --transport http firewall ${address}` },

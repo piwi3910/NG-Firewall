@@ -181,7 +181,7 @@ export function RuleSets() {
       fields={[nameField, descriptionField]}
     >
       {!making && config && (
-        <div className="mt-6 space-y-6">
+        <div className="mt-4 space-y-4">
           {edit.error && <Notice tone="bad">{edit.error.message}</Notice>}
           {(config.ruleSets ?? []).map((s) => (
             <section key={s.name} id={`set-${s.name}`} aria-label={s.name}>

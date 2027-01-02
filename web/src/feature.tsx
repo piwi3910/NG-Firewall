@@ -61,18 +61,18 @@ export function Feature<T extends string>({ title, part, choice = part, value, m
   const { operate } = useRights();
   const waits = draft.data?.changes.some((c) => c.path[0] === part || (c.path[0] === "policies" && c.path[2] === choice));
   return (
-    <Panel title={title} className="mb-6">
-      <div className="space-y-4 p-5">
+    <Panel title={title} className="mb-4">
+      <div className="space-y-3 px-4 py-3">
         {edit.error && <Notice tone="bad">{edit.error.message}</Notice>}
         <div role="radiogroup" aria-label={title} className={`grid gap-3 ${modes.length > 2 ? "lg:grid-cols-3" : "sm:grid-cols-2"}`}>
           {modes.map((m) => (
-            <label key={m.value} className={`flex gap-3 rounded-lg border p-4 has-focus-visible:outline-2 ${m.value === value ? "border-accent bg-hover" : "border-line"} ${operate ? "cursor-pointer" : ""}`}>
+            <label key={m.value} className={`flex gap-3 rounded-lg border px-3 py-2.5 has-focus-visible:outline-2 ${m.value === value ? "border-accent bg-hover" : "border-line"} ${operate ? "cursor-pointer" : ""}`}>
               <input type="radio" name={name} className="mt-1 size-4 shrink-0 accent-accent" checked={m.value === value} disabled={!operate || edit.isPending} onChange={() => edit.mutate((c) => onChange(c, m.value))} />
               <span className="min-w-0">
                 <span className="flex flex-wrap items-center gap-2 font-medium">
                   {m.label} {m.advised && <Tag tone="good">start with this</Tag>}
                 </span>
-                <span className="mt-1 block text-sm text-soft">{m.about}</span>
+                <span className="mt-0.5 block text-sm text-soft">{m.about}</span>
               </span>
             </label>
           ))}
@@ -106,11 +106,10 @@ export function PolicyModes<T extends string>({ title, about, value, modes, onCh
   const { operate } = useRights();
   const policies = draft.data ? passing(draft.data.config) : [];
   return (
-    <Panel title={title} className="mb-6">
-      <p className="border-b border-line px-5 py-3 text-sm text-soft">{about}</p>
+    <Panel title={title} about={about} className="mb-4">
       {edit.error && <Notice tone="bad">{edit.error.message}</Notice>}
       {policies.length === 0 ? (
-        <p className="px-5 py-8 text-center text-sm text-soft">
+        <p className="px-4 py-3 text-center text-sm text-soft">
           No policy lets traffic through yet. <Link to="/policies">Add one</Link> first.
         </p>
       ) : (

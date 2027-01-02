@@ -782,7 +782,7 @@ export function Policies() {
               return (
                 <tr key={g.key} data-group={g.key}>
                   <td colSpan={span} className="bg-raised py-1!">
-                    <div className="flex flex-wrap items-center gap-x-5 gap-y-1">
+                    <div className="flex flex-wrap items-center gap-x-4 gap-y-1">
                       <span className="min-w-52">{head}</span>
                       {opened}
                       <Blocked a={g.from} b={g.to} />
@@ -796,7 +796,7 @@ export function Policies() {
               <Fragment key={g.key}>
                 <tr data-group={g.key}>
                   <td colSpan={span} className="bg-raised py-1!">
-                    <div className="flex flex-wrap items-center gap-x-5 gap-y-1">
+                    <div className="flex flex-wrap items-center gap-x-4 gap-y-1">
                       {head}
                       <span className="text-xs text-soft">
                         {real ? <Standards a={g.from} b={g.to} /> : g.from ? "The zone of the servers is not known" : "These also count for the pairs below, before their own policies"}

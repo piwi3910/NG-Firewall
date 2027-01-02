@@ -89,7 +89,7 @@ function Live({ config }: { config: Config }) {
       {s.data?.enabled && (
         <Panel
           title="In quarantine now"
-          className="mb-6"
+          className="mb-4"
         >
           <Table sorts head={["Device", "Addresses", "Why", "Since", "Until", ""]} empty="No device is in quarantine.">
             {s.data.devices.map((d) => (
@@ -120,7 +120,7 @@ function Live({ config }: { config: Config }) {
             ))}
           </Table>
           {operate && (
-            <div className="border-t border-line px-5 py-3">
+            <div className="border-t border-line px-4 py-3">
               <Button onClick={() => setAdding(true)}>
                 <Plus className="size-4" /> Add device
               </Button>

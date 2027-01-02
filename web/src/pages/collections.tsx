@@ -335,7 +335,7 @@ export function Interfaces() {
       <WifiPanels />
       <JoinedPanels />
       {Boolean(neighbors?.length) && (
-        <div className="mt-6">
+        <div className="mt-4">
           <Panel title="Connected equipment">
             <Table head={["Interface", "Connected to", "Its port", "Kind", "Address"]} empty="">
               {(neighbors ?? []).map((n, i) => (
@@ -615,7 +615,7 @@ export const NetworkTranslation = () => (
         disabledField,
       ]}
     />
-    <div className="mt-6">
+    <div className="mt-4">
       <Nat64 />
     </div>
   </>
@@ -747,7 +747,7 @@ export function Dhcp() {
         disabledField,
       ]}
     >
-      {onFirewall && <Panel title="Leases" className="mt-6">
+      {onFirewall && <Panel title="Leases" className="mt-4">
         <Table head={["Address", "Name", "Hardware address", "Expires"]} empty="No device has an address from this firewall yet.">
           {(leases.data ?? []).map((l) => (
             <tr key={l.address}>

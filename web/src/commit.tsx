@@ -143,7 +143,7 @@ function Review({ onClose }: { onClose: () => void }) {
   return (
     <Dialog side title="Review and commit" onClose={onClose}>
       <form
-        className="space-y-5"
+        className="space-y-4"
         onSubmit={(e) => {
           e.preventDefault();
           commit.mutate(undefined, { onSuccess: onClose });
@@ -191,7 +191,7 @@ export function GoBack({ version, onClose }: { version: number; onClose: () => v
   return (
     <Dialog side title={`Go back to version ${version}`} onClose={onClose}>
       <form
-        className="space-y-5"
+        className="space-y-4"
         onSubmit={(e) => {
           e.preventDefault();
           restore.mutate(undefined, { onSuccess: onClose });

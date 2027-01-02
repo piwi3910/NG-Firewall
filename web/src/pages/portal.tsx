@@ -62,7 +62,7 @@ function Live() {
       {error && <Notice tone="bad">{error.message}</Notice>}
       {!running && <Notice tone="bad">The portal does not answer. Nobody can use it now.</Notice>}
       <Panel title="Signed in now">
-        <p className="px-5 py-4 text-sm text-soft">
+        <p className="px-4 py-4 text-sm text-soft">
           Users open <a className="text-link" href={address} target="_blank" rel="noreferrer">{address}</a>
         </p>
         <Table sorts head={["User", "From", "Since", "May open", "Terminals and screens", ""]} empty="Nobody is signed in.">
@@ -100,7 +100,7 @@ export function SslVpn() {
   return (
     <>
       <PageHead title="SSL VPN" about="A portal of its own for your users. They sign in there with a browser and open inside websites, terminals and screens, without a VPN program and without this web interface." />
-      <div className="mb-10 space-y-5">
+      <div className="mb-4 space-y-4">
         <Feature
           title="SSL VPN portal"
           part="portal"
@@ -119,6 +119,7 @@ export function SslVpn() {
         <Section config={config} part={{ key: "portal", title: "Settings", fields: settings }} />
       </div>
       <CollectionPage
+        part
         name="portalApps"
         minor
         noun="app"
@@ -134,9 +135,9 @@ export function SslVpn() {
         ]}
         fields={appFields}
       />
-      <div className="mt-10">
+      <div className="mt-4">
         <Panel title="Also on the portal">
-          <dl className="grid gap-4 p-5 text-sm sm:grid-cols-2">
+          <dl className="grid gap-4 p-4 text-sm sm:grid-cols-2">
             <div>
               <dt className="text-soft">
                 Terminals, from the servers of the <Link className="text-link" to="/bastion">SSH bastion</Link>

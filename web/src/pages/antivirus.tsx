@@ -89,7 +89,7 @@ export function Antivirus() {
         />
       )}
       {onFirewall && (mode !== "off" || s?.active) && (
-        <Panel title="Now" className="mb-6">
+        <Panel title="Now" className="mb-4">
           <Table head={["Scanner", "Signatures from", "Files scanned", "With malware", "Stopped", "Too large or excepted", "Without a verdict"]} empty="">
             {[
               <tr key="now">

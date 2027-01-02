@@ -56,7 +56,7 @@ function Hours({ hours }: { hours: { time: string; packetsIn: number; packetsOut
   const top = Math.max(1, ...hours.map((h) => h.packetsIn + h.packetsOut));
   const total = hours.reduce((n, h) => n + h.packetsIn + h.packetsOut, 0);
   return (
-    <figure className="p-5">
+    <figure className="p-4">
       <div className="flex h-28 items-end gap-1" role="img" aria-label={`${total.toLocaleString()} packets stopped in the last 24 hours`}>
         {hours.map((h) => {
           const n = h.packetsIn + h.packetsOut;
@@ -111,11 +111,11 @@ export function Threats() {
         <p className="text-sm text-soft">Needs no module and hardly any memory. The firewall downloads the lists after the commit and keeps them up to date.</p>
       </Feature>
       {s?.active && (
-        <div className="mb-6 grid items-start gap-5 xl:grid-cols-2">
+        <div className="mb-4 space-y-4">
           <Panel title="Stopped in the last 24 hours">
             <Hours hours={s.hours} />
             {s.ports.length > 0 && (
-              <ul className="space-y-1 border-t border-line px-5 py-4 text-sm text-soft">
+              <ul className="space-y-1 border-t border-line px-4 py-4 text-sm text-soft">
                 {s.ports.map((p) => (
                   <li key={p.name}>
                     <Tag mono>{p.name}</Tag> {p.early ? "The network card drops senders on a list." : `The firewall rules drop senders on a list. ${p.reason ?? ""}`}
@@ -180,7 +180,7 @@ export function Threats() {
           ))}
         </Table>
       </Panel>
-      <div className="mt-6">
+      <div className="mt-4">
         <Section part={{ key: "threatBlocking", title: "Settings", fields: settings.filter((f) => f.key !== "earlyDrop" || can("early-drop") || t?.earlyDrop) }} config={config} />
       </div>
     </>

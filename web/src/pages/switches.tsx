@@ -174,7 +174,7 @@ function Check({ name, onClose }: { name: string; onClose: () => void }) {
           );
         })}
       </div>
-      <div className="mt-5 flex justify-end gap-2">
+      <div className="mt-4 flex justify-end gap-2">
         <Button onClick={onClose}>{results || !findings.some((f) => f.change) ? "Close" : "Change nothing"}</Button>
         {scan && !scan.trusted && (
           <Button look="main" disabled={Boolean(busy)} onClick={() => void accept()}>
@@ -330,7 +330,7 @@ export function Switches() {
         fields={fields}
       >
         {all.some((s) => s.equipment.length) && (
-          <Panel title="Equipment" className="mt-6">
+          <Panel title="Equipment" className="mt-4">
             <Table head={["Name", "Kind", "Connected to", "Address", "Version", ""]} empty="">
               {all.flatMap((s) =>
                 s.equipment.map((e) => {
@@ -354,7 +354,7 @@ export function Switches() {
           </Panel>
         )}
         {wifi.length > 0 && (
-          <Panel title="Wi-Fi networks" className="mt-6">
+          <Panel title="Wi-Fi networks" className="mt-4">
             <Table head={["Name", "Controller", "VLAN of its devices"]} empty="">
               {wifi.map((s) => (
                 <Fragment key={s.name}>

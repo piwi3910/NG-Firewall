@@ -80,10 +80,10 @@ export function Notice({ tone, children }: { tone: keyof typeof notices; childre
 
 export function PageHead({ title, about, children }: { title: string; about?: string; children?: ReactNode }) {
   return (
-    <header className="mb-4 flex flex-wrap items-center justify-between gap-x-5 gap-y-3">
-      <div className="min-w-0">
+    <header className="mb-3 flex flex-wrap items-center justify-between gap-x-4 gap-y-3">
+      <div className="min-w-0 flex-1 basis-80">
         <h1 className="text-xl leading-tight font-semibold tracking-[-0.02em] break-words">{title}</h1>
-        {about && <p className="mt-1 max-w-4xl text-sm text-soft">{about}</p>}
+        {about && <p className="mt-0.5 text-sm text-soft">{about}</p>}
       </div>
       <div className="flex flex-wrap items-center gap-2 empty:hidden">
         {children}
@@ -93,10 +93,18 @@ export function PageHead({ title, about, children }: { title: string; about?: st
   );
 }
 
-export function Panel({ title, children, className = "", part }: { title?: string; children: ReactNode; className?: string; /** The part of the configuration it edits, so that links find it. */ part?: string }) {
+export function Panel({ title, about, actions, children, className = "", part }: { title?: ReactNode; /** What it is for, next to the title. */ about?: ReactNode; /** Buttons at the right of the title, where they need no line of their own. */ actions?: ReactNode; children?: ReactNode; className?: string; /** The part of the configuration it edits, so that links find it. */ part?: string }) {
   return (
     <section data-part={part} className={`az-card overflow-hidden ${className}`}>
-      {title && <h2 className="border-b border-line px-4 py-2.5 font-semibold">{title}</h2>}
+      {title && (
+        <div className="flex min-h-11 flex-wrap items-center justify-between gap-x-4 gap-y-1.5 border-line px-4 py-1.5 not-last:border-b">
+          <div className="flex min-w-0 flex-1 basis-56 flex-wrap items-baseline gap-x-3">
+            <h2 className="font-semibold">{title}</h2>
+            {about && <p className="text-sm text-soft">{about}</p>}
+          </div>
+          {actions && <div className="flex flex-wrap items-center gap-2">{actions}</div>}
+        </div>
+      )}
       {children}
     </section>
   );
@@ -167,7 +175,7 @@ export function Table({ head, children, empty, filtered, sorts }: { head: ReactN
     }
     setLeft(n);
   });
-  if (children.length === 0) return <p className="px-4 py-8 text-center text-sm text-soft">{empty}</p>;
+  if (children.length === 0) return <p className="px-4 py-3 text-center text-sm text-soft">{empty}</p>;
   const column = Number(by.replace("-", ""));
   const rows = by ? children.map((row) => ({ row, v: cellOf(row, column) })).sort((a, b) => order(a.v, b.v, by.startsWith("-"))).map((x) => x.row) : children;
   return (
@@ -192,7 +200,7 @@ export function Table({ head, children, empty, filtered, sorts }: { head: ReactN
           <tbody ref={body}>{rows}</tbody>
         </table>
       </div>
-      {words && left === 0 && <p className="px-4 py-8 text-center text-sm text-soft">Nothing matches.</p>}
+      {words && left === 0 && <p className="px-4 py-3 text-center text-sm text-soft">Nothing matches.</p>}
     </>
   );
 }

@@ -57,7 +57,7 @@ function Restore({ backup, onClose, onDone }: { backup: Stored; onClose: () => v
   return (
     <Dialog title={`Restore from ${when(backup.started)}`} onClose={onClose}>
       <form
-        className="space-y-5"
+        className="space-y-4"
         onSubmit={(e) => {
           e.preventDefault();
           restore.mutate(undefined, {
@@ -207,7 +207,7 @@ export function WorkloadBackup() {
   return (
     <>
       <PageHead title="VM and pod backup" about="Backs up your virtual machines, containers and pods with their data, using Velero, and brings them back. The configuration of the firewall itself has its own page, Backups." />
-      <div className="mb-6 space-y-2 empty:hidden">
+      <div className="mb-4 space-y-2 empty:hidden">
         {error && <Notice tone="bad">{error.message}</Notice>}
         {said && <Notice tone="good">{said}</Notice>}
       </div>
@@ -224,13 +224,13 @@ export function WorkloadBackup() {
           onChange={(c, v) => void (c.workloadBackup = { ...c.workloadBackup, disabled: v === "off" ? true : undefined })}
         />
       ) : (
-        <div className="mb-6">
+        <div className="mb-4">
           <Notice tone="info">To begin: save a password, add a destination such as a NAS, and add a schedule. Then commit. The first backup holds everything, later ones only send what changed.</Notice>
         </div>
       )}
       {run && (
-        <Panel title={run.restore ? "Restoring" : "Backing up"} className="mb-6">
-          <div role="status" className="space-y-3 p-5 text-sm">
+        <Panel title={run.restore ? "Restoring" : "Backing up"} className="mb-4">
+          <div role="status" className="space-y-3 p-4 text-sm">
             <p><span className="font-medium">{run.name}</span>: {run.step}{s.waiting ? `. ${s.waiting} more waiting` : ""}</p>
             {run.totalBytes ? (
               <>
@@ -245,7 +245,7 @@ export function WorkloadBackup() {
       {to}
       {schedules}
       {onFirewall && (
-        <Panel title="Stored backups" className="mt-6">
+        <Panel title="Stored backups" className="mt-4">
           <Table head={["Made", "Schedule", "Destination", "State", "Holds", ""]} empty="Nothing is stored yet. Backups that another installation left at a destination show up here too, when the password is the same.">
             {(s?.backups ?? []).map((b) => (
               <tr key={`${b.destination}/${b.id}`}>
@@ -276,12 +276,12 @@ export function WorkloadBackup() {
               </tr>
             ))}
           </Table>
-          <p className="px-5 py-4 text-sm text-soft">Failures and restores are also in the <LogLink>log</LogLink>, and can send a notification.</p>
+          <p className="px-4 py-4 text-sm text-soft">Failures and restores are also in the <LogLink>log</LogLink>, and can send a notification.</p>
         </Panel>
       )}
       {s?.publicKey && w?.destinations?.some((d) => d.type === "sftp" && !d.password) && (
-        <Panel title="Key of this firewall" className="mt-6">
-          <div className="space-y-2 p-5 text-sm">
+        <Panel title="Key of this firewall" className="mt-4">
+          <div className="space-y-2 p-4 text-sm">
             <p className="text-soft">For SFTP without a password. Put this line into the file .ssh/authorized_keys of the user on the server.</p>
             <p className="font-mono text-xs break-all">{s.publicKey}</p>
             <CopyButton text={s.publicKey} />
@@ -292,7 +292,7 @@ export function WorkloadBackup() {
       {restoring && <Restore backup={restoring} onClose={() => setRestoring(null)} onDone={(text) => (setRestoring(null), setSaid(text), again())} />}
       {deleting && (
         <Dialog title={`Delete the backup from ${when(deleting.started)}?`} onClose={() => setDeleting(null)}>
-          <div className="space-y-5">
+          <div className="space-y-4">
             <p>It cannot be brought back. Other backups stay complete. The space at the destination is free a day or more later.</p>
             {remove.error && <Notice tone="bad">{remove.error.message}</Notice>}
             <div className="flex justify-end gap-2">

@@ -195,7 +195,7 @@ function Unplanned() {
       }
     });
   return (
-    <Panel title="Networks of your interfaces that are not in the plan" className="mt-6">
+    <Panel title="Networks of your interfaces that are not in the plan" className="mt-4">
       {edit.error && <Notice tone="bad">{edit.error.message}</Notice>}
       <Table head={["Network", "Interface", "Address of the firewall", ""]} empty="">
         {left.map((n) => (
@@ -263,7 +263,7 @@ function Take({ subnet, block, onClose }: { subnet: Status; /** It only holds ot
   return (
     <Dialog title={`Get addresses from ${subnet.name}`} onClose={onClose}>
       <form
-        className="space-y-5"
+        className="space-y-4"
         onSubmit={(e) => {
           e.preventDefault();
           if (found) save().catch(() => undefined);
@@ -299,7 +299,7 @@ function Take({ subnet, block, onClose }: { subnet: Status; /** It only holds ot
             {w}
           </Notice>
         ))}
-        <div className="flex justify-end gap-2 border-t border-line pt-5">
+        <div className="flex justify-end gap-2 border-t border-line pt-4">
           <Button onClick={onClose}>Cancel</Button>
           <Button look="main" type="submit" disabled={!name || taken || find.isPending || edit.isPending}>
             {found ? "Save to draft" : "Find"}

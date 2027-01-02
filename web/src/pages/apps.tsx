@@ -80,11 +80,11 @@ export function Apps() {
       />
       {/* Each firewall decides this for itself, because it costs time for every connection. */}
       {data && scope.kind !== "shared" && (
-        <div className="mt-6">
+        <div className="mt-4">
           <Section part={{ key: "system", title: "Recognition", fields: always }} config={data.config} look="plain" />
         </div>
       )}
-      <div className="mt-6 mb-4 flex flex-wrap gap-3">
+      <div className="mt-4 mb-4 flex flex-wrap gap-3">
         <input aria-label="Search known apps" type="search" className="field min-w-56 flex-1" placeholder="Search known apps" value={search} onChange={(e) => setSearch(e.target.value)} />
         <Select label="Category" className="min-w-56 flex-1" value={category} onChange={setCategory} options={[{ value: "", label: "All categories" }, ...categories.map((c) => ({ value: c.name, label: c.title }))]} />
       </div>

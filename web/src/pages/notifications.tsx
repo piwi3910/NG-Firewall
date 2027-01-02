@@ -312,7 +312,7 @@ export function Notifications() {
         </div>
       </CollectionPage>
       {scope.kind !== "shared" && (
-        <Panel title="Recent events" className="mt-6">
+        <Panel title="Recent events" className="mt-4">
           <Table head={["Time", "Event", "What happened", "Told"]} empty={recent.error?.message ?? "Nothing has happened since the firewall started."}>
             {(recent.data ?? []).map((e, i) => (
               <tr key={i}>

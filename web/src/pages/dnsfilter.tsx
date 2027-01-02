@@ -121,7 +121,7 @@ function Sources({ name, config, onClose }: { name: string; config: Config; onCl
     );
   return (
     <Dialog wide title={`Lists for ${categoryName(name)}`} onClose={onClose}>
-      <div className="space-y-5">
+      <div className="space-y-4">
         {edit.error && <Notice tone="bad">{edit.error.message}</Notice>}
         {!live ? (
           <p className="text-sm text-soft">{now?.sources?.length ? `Chosen: ${now.sources.join(", ")}. ` : "It uses the usual lists. "}The lists show here while the filter runs.</p>
@@ -181,7 +181,7 @@ function Sources({ name, config, onClose }: { name: string; config: Config; onCl
             </Check>
           </Notice>
         )}
-        <div className="flex justify-end gap-2 border-t border-line pt-5">
+        <div className="flex justify-end gap-2 border-t border-line pt-4">
           <Button onClick={onClose}>{now && live ? "Cancel" : "Close"}</Button>
           {now && live && (
             <Button look="main" disabled={!operate || edit.isPending || needs || chosen?.length === 0} onClick={save}>
@@ -199,7 +199,7 @@ function Terms({ name, onClose, onAccept }: { name: string; onClose: () => void;
   return (
     <Dialog title={`Block ${categoryName(name).toLowerCase()}`} onClose={onClose}>
       <p className="text-sm">One of the usual lists of this category is only free for non-commercial use, such as at home. A company needs permission from its maker, or chooses other lists afterwards.</p>
-      <div className="mt-5 flex justify-end gap-2 border-t border-line pt-5">
+      <div className="mt-4 flex justify-end gap-2 border-t border-line pt-4">
         <Button onClick={onClose}>Cancel</Button>
         <Button look="main" onClick={onAccept}>
           Accept and block
@@ -241,18 +241,18 @@ function Categories({ config }: { config: Config }) {
           Groups means only the <Link to="/dns-groups">device groups</Link> that name the category. Click the number of names to see or choose the lists behind it.
         </p>
         {edit.error && <Notice tone="bad">{edit.error.message}</Notice>}
-        <ul className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
+        <ul className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
           {Object.entries(categories).map(([name, c]) => {
             const mode = modeOf(name);
             const state = lists?.categories.find((x) => x.name === name);
             const used = state?.lists.filter((l) => l.used) ?? [];
             const failed = used.filter((l) => l.error).length;
             return (
-              <li key={name} data-field={name} className={`flex flex-col rounded-lg border p-3.5 ${mode === "off" ? "border-line" : "border-line-strong bg-raised"}`}>
+              <li key={name} data-field={name} className={`flex flex-col rounded-lg border px-3 py-2.5 ${mode === "off" ? "border-line" : "border-line-strong bg-raised"}`}>
                 <p className="flex items-center gap-2.5 font-medium">
                   <c.icon size={17} aria-hidden className={mode === "off" ? "text-soft" : "text-accent"} /> {c.label}
                 </p>
-                <p className="mt-1 mb-3 flex-1 text-xs text-soft">{c.about}</p>
+                <p className="mt-0.5 mb-2 flex-1 text-xs text-soft">{c.about}</p>
                 {wrong(["categories", name]).map((p) => (
                   <p key={p.message} className="mb-2 text-xs text-bad">
                     {p.message}
@@ -267,11 +267,11 @@ function Categories({ config }: { config: Config }) {
               </li>
             );
           })}
-          <li className={`flex flex-col rounded-lg border p-3.5 ${newest ? "border-line-strong bg-raised" : "border-line"}`}>
+          <li className={`flex flex-col rounded-lg border px-3 py-2.5 ${newest ? "border-line-strong bg-raised" : "border-line"}`}>
             <p className="flex items-center gap-2.5 font-medium">
               <Sprout size={17} aria-hidden className={newest ? "text-accent" : "text-soft"} /> New domains
             </p>
-            <p className="mt-1 mb-3 flex-1 text-xs text-soft">Registered in the last seven days, as attacks often use them. It also stops new websites that are harmless, and takes about 200 MB of memory</p>
+            <p className="mt-0.5 mb-2 flex-1 text-xs text-soft">Registered in the last seven days, as attacks often use them. It also stops new websites that are harmless, and takes about 200 MB of memory</p>
             <div className="flex">
               <Choice
                 label="Block New domains"
@@ -509,7 +509,7 @@ export function DnsFiltering() {
           <p className="text-sm text-soft">Filters for the zones {asking.join(", ")}, which may ask this firewall for names.</p>
         ) : null}
       </Feature>
-      <div className="space-y-6">
+      <div className="space-y-4">
         <Categories config={config} />
         <Section part={{ key: "dnsFilter", title: "Exceptions and answers", fields: exceptions }} config={config} look="plain" />
         <Section part={{ key: "dnsFilter", title: "Safe search", about: "For everyone. A device group has its own choice.", fields: safeSearch }} config={config} look="plain" />

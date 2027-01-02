@@ -14,14 +14,16 @@ function Models() {
   const now = data?.config.assistant?.model;
   const error = find.error?.message ?? find.data?.error ?? edit.error?.message;
   return (
-    <Panel title="Test the service">
-      <div className="space-y-4 p-5">
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <p className="min-w-0 flex-1 basis-60 text-sm text-soft">Asks the service in the draft which models it has. That also shows whether its address and key work. Nothing else is sent.</p>
-          <Button disabled={find.isPending || !data?.config.assistant?.url} onClick={() => find.mutate()}>
-            {find.isPending ? "Asking…" : "Show its models"}
-          </Button>
-        </div>
+    <Panel
+      title="Test the service"
+      about="Asks the service in the draft which models it has. That also shows whether its address and key work. Nothing else is sent."
+      actions={
+        <Button disabled={find.isPending || !data?.config.assistant?.url} onClick={() => find.mutate()}>
+          {find.isPending ? "Asking…" : "Show its models"}
+        </Button>
+      }
+    >
+      <div className="space-y-4 p-4 empty:hidden">
         {error && <Notice tone="bad">{error}</Notice>}
         {find.data && !find.data.error && (
           <>
@@ -58,7 +60,7 @@ export function AssistantSettings() {
       >
         <p className="text-sm text-soft">It needs the address of a service and a model, which you enter below. The button Assistant at the top of every page then opens it.</p>
       </Feature>
-      <div className="space-y-5">
+      <div className="space-y-4">
         <Section
           config={data.config}
           part={{

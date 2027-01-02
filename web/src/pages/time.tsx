@@ -101,10 +101,9 @@ function Asking({ config }: { config: Config }) {
   const edit = useEdit();
   const { operate } = useRights();
   return (
-    <Panel title="Who may ask this firewall">
-      <div className="space-y-3 p-5">
+    <Panel title="Who may ask this firewall" about="Devices in these zones can use the firewall as their time server. Those that get their address from it learn this by themselves.">
+      <div className="space-y-3 p-4">
         {edit.error && <Notice tone="bad">{edit.error.message}</Notice>}
-        <p className="text-sm text-soft">Devices in these zones can use the firewall as their time server. Those that get their address from it learn this by themselves.</p>
         <div className="flex flex-wrap gap-x-6 gap-y-2">
           {config.zones.map((z) => (
             <Check
@@ -171,9 +170,9 @@ function Live() {
   const { data: s, error } = useQuery({ queryKey: ["time"], queryFn: () => take(client.GET("/status/time")), refetchInterval: 5000 });
   if (!s) return error ? <Notice tone="bad">{error.message}</Notice> : null;
   return (
-    <div className="mb-8 space-y-6">
+    <div className="mb-4 space-y-4">
       <Panel title="The clock now">
-        <div className="space-y-4 p-5">
+        <div className="space-y-4 p-4">
           {error && <Notice tone="bad">{error.message}</Notice>}
           {s.error ? (
             <Notice tone="bad">{s.error}</Notice>
@@ -234,7 +233,7 @@ function Clients() {
   const { data: s } = useQuery({ queryKey: ["time"], queryFn: () => take(client.GET("/status/time")), refetchInterval: 5000 });
   if (!s?.serving) return null;
   return (
-    <Panel title="Devices that asked" className="mt-10">
+    <Panel title="Devices that asked" className="mt-4">
       <Table head={["Address", "Requests", "Refused for asking too often", "Last"]} empty="No device has asked since the time service started.">
         {s.clients.map((x) => (
           <tr key={x.address}>
@@ -261,7 +260,7 @@ export function Time() {
     <>
       <PageHead title="Time" about="Keeps the clock of the firewall right, from time servers (NTP), a PTP server or a receiver of its own, and gives the time to your network." />
       {own && <Live />}
-      <div className="mb-10 grid items-start gap-5 xl:grid-cols-2">
+      <div className="mb-4 space-y-4">
         <Section part={{ key: "ntp", title: "Where the time comes from", fields: servers }} config={config} />
         <Section part={{ key: "ntp", title: "How the network gets it", fields: answers }} config={config} look="plain" />
         {own && <Asking config={config} />}

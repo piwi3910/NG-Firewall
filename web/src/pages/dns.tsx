@@ -94,8 +94,8 @@ function Path({ config }: { config: Config }) {
   const chosen = (filter?.upstreams ?? []).filter((u) => !u.disabled && u.address !== "127.0.0.1:53");
   const apart = recursive || (filter?.upstreams?.length && !filter.upstreams.some((u) => !u.disabled && u.address === "127.0.0.1:53"));
   return (
-    <Panel title="How a name is looked up" className="mb-8">
-      <div className="space-y-5 p-5">
+    <Panel title="How a name is looked up" className="mb-4">
+      <div className="space-y-4 p-4">
         <Way from="Your network">
           <Stop name="DNS filter" skipped={!config.dnsFilter?.enabled}>
             {config.dnsFilter?.enabled ? "Blocks what you chose" : "Off, so skipped"}
@@ -119,10 +119,10 @@ function Path({ config }: { config: Config }) {
 
 function Group({ title, about, children }: { title: string; about: string; children: ReactNode }) {
   return (
-    <section aria-label={title} className="mb-10">
+    <section aria-label={title} className="mb-4">
       <h2 className="text-lg font-semibold">{title}</h2>
       <p className="mt-1 mb-4 max-w-2xl text-sm text-soft">{about}</p>
-      <div className="space-y-6">{children}</div>
+      <div className="space-y-4">{children}</div>
     </section>
   );
 }
@@ -281,7 +281,7 @@ function Options({ config }: { config: Config }) {
   };
   return (
     <Panel part="dnsFilter">
-      <div className="flex flex-wrap items-center justify-between gap-3 px-5 py-3.5" data-field="options">
+      <div className="flex flex-wrap items-center justify-between gap-3 px-4 py-3.5" data-field="options">
         <div className="min-w-0">
           <h2 className="font-semibold">How the filter works</h2>
           <p className="text-sm text-soft">Signatures (DNSSEC), looking names up without a provider, who may ask, and what it remembers.</p>
@@ -290,7 +290,7 @@ function Options({ config }: { config: Config }) {
           <Pencil size={15} /> Change
         </Button>
       </div>
-      <dl className="grid gap-x-8 gap-y-3 border-t border-line px-5 py-4 text-sm sm:grid-cols-2 xl:grid-cols-3">
+      <dl className="grid gap-x-8 gap-y-3 border-t border-line px-4 py-4 text-sm sm:grid-cols-2 xl:grid-cols-3">
         {set.length === 0 && <p className="col-span-full text-soft">Everything is as the firewall usually has it: it asks the servers of your network, and does not check signatures.</p>}
         {set.map((s) => {
           const o = options.find((x) => x.key === s.name);
@@ -357,15 +357,11 @@ export function Dns() {
         <FilterNotice />
       </div>
       <Path config={config} />
-      <Group title="For the devices on your network" about="For every device in a zone with dns access. The firewall uses the servers here too, unless you give it its own below.">
-        <Section part={{ key: "dns", title: "DNS servers", fields: servers }} config={config} />
+      <div className="my-4 space-y-4">
+        <Section part={{ key: "dns", title: "DNS servers", about: "For every device in a zone with dns access. The firewall uses them too, unless you give it its own below.", fields: servers }} config={config} />
         <Section part={{ key: "dns", title: "Own names", fields: ownNames }} config={config} look="plain" />
-      </Group>
-      {onFirewall && (
-        <Group title="Only for the firewall itself" about="For what the firewall looks up for its own work, such as updates, lists and time servers. Devices never use this.">
-          <Section part={{ key: "system", title: "DNS servers of the firewall itself", fields: itself }} config={config} look="plain" />
-        </Group>
-      )}
+        {onFirewall && <Section part={{ key: "system", title: "DNS servers of the firewall itself", about: "For its own work, such as updates, lists and time servers. Devices never use this.", fields: itself }} config={config} look="plain" />}
+      </div>
       {shown ? (
         <Group title="For the DNS filter" about="The filter stands in front of the servers above and needs none of this. It is for networks with more wishes.">
           <Options config={config} />

@@ -72,7 +72,7 @@ function Live({ config }: { config: Config }) {
     <>
       {error && <Notice tone="bad">{error.message}</Notice>}
       {s.data && (s.data.enabled || s.data.senders.length > 0) && (
-        <Panel title="Blocked now" className="mb-6">
+        <Panel title="Blocked now" className="mb-4">
           <Table sorts head={["Sender", "Why", "Since", "Until", ""]} empty="No sender is blocked.">
             {s.data.senders.map((x) => (
               <tr key={`${x.address} ${x.policy ?? ""}`}>
@@ -95,7 +95,7 @@ function Live({ config }: { config: Config }) {
             ))}
           </Table>
           {operate && s.data.enabled && (
-            <div className="border-t border-line px-5 py-3">
+            <div className="border-t border-line px-4 py-3">
               <Button onClick={() => setAdding(true)}>
                 <Plus className="size-4" /> Block sender
               </Button>

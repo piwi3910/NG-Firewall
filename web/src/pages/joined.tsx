@@ -38,9 +38,9 @@ export function JoinedPanels() {
     const now = live.data?.find((s) => s.interface === i.name);
     const tailscale = i.type === "tailscale";
     return (
-      <div key={i.name} className="mt-6">
+      <div key={i.name} className="mt-4">
         <Panel title={`${tailscale ? "Tailscale" : "Cloudflare Tunnel"}: ${i.name}`}>
-          <div className="space-y-3 px-5 py-4 empty:hidden">
+          <div className="space-y-3 px-4 py-4 empty:hidden">
             {now?.error && <Notice tone="warn">{now.error}</Notice>}
             {now?.loginUrl && (
               <a className="az-btn az-btn--primary" href={now.loginUrl} target="_blank" rel="noreferrer">

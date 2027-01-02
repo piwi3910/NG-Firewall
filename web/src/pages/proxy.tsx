@@ -49,8 +49,8 @@ function Connect({ config }: { config: Config }) {
     has("ftp") && { what: "FTP programs", how: `${at}, port ${p.ftpPort ?? 2121}`, more: "With the name user@server, such as anonymous@ftp.example.com" },
   ].filter((r) => !!r);
   return (
-    <Panel title="Set up devices" className="mb-6">
-      <p className="px-5 py-4 text-sm text-soft">Use the address of this firewall in the network of the device.</p>
+    <Panel title="Set up devices" className="mb-4">
+      <p className="px-4 py-4 text-sm text-soft">Use the address of this firewall in the network of the device.</p>
       <Table head={["For", "Enter", ""]} empty="">
         {rows.map((r) => (
           <tr key={r.what}>
@@ -72,11 +72,11 @@ function Live() {
   return (
     <>
       {!s.running && (
-        <div className="mb-6">
+        <div className="mb-4">
           <Notice tone="bad">The proxy does not answer. Devices that use it have no connection now.</Notice>
         </div>
       )}
-      <Panel title="Now" className="mb-6">
+      <Panel title="Now" className="mb-4">
         <Table head={["Protocol", "Port", "Open connections", "Since the start"]} empty="">
           {s.protocols.map((p) => (
             <tr key={p.protocol}>
@@ -87,11 +87,11 @@ function Live() {
             </tr>
           ))}
         </Table>
-        <p className="px-5 py-4 text-sm text-soft">
+        <p className="px-4 py-4 text-sm text-soft">
           {s.refused.toLocaleString()} requests refused by the settings below, and {s.failed.toLocaleString()} that a policy refused or a server did not answer. See the <LogLink>log</LogLink>.
         </p>
       </Panel>
-      <Panel title="Devices in the last hour" className="mb-6">
+      <Panel title="Devices in the last hour" className="mb-4">
         <Table head={["Address", "User", "Open connections", "Since the start", "Last used"]} empty="No device used the proxy yet.">
           {s.clients.map((c) => (
             <tr key={c.address}>

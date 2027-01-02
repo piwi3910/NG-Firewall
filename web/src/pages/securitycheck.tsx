@@ -57,13 +57,13 @@ function Findings({ title, list, empty, inDraft, changed, onAccept }: { title: s
           {list.map((f) => {
             const place = placeOf(f.path);
             return (
-              <li key={f.id} className="flex flex-wrap items-center gap-x-5 gap-y-2 px-4 py-3">
+              <li key={f.id} className="flex flex-wrap items-center gap-x-4 gap-y-1 px-4 py-1.5">
                 <div className="min-w-64 flex-1">
                   <p className="flex flex-wrap items-center gap-2 text-sm font-medium">
                     {f.title} <Tag tone={tones[f.importance]}>{weights[f.importance]}</Tag>
                     {f.new && changed && <Tag tone="warn">new in the draft</Tag>}
                   </p>
-                  <p className="mt-0.5 max-w-4xl text-sm text-soft">{f.text}</p>
+                  <p className="text-sm text-soft">{f.text}</p>
                 </div>
                 <div className="flex flex-wrap gap-2">
                   {operate && (
@@ -87,7 +87,7 @@ function Findings({ title, list, empty, inDraft, changed, onAccept }: { title: s
           })}
         </ul>
       ) : (
-        <p className="px-4 py-8 text-center text-sm text-soft">{empty}</p>
+        <p className="px-4 py-3 text-center text-sm text-soft">{empty}</p>
       )}
     </Panel>
   );

@@ -1,7 +1,7 @@
-import { useState } from "react";
+import { useId, useState } from "react";
 import { type Config, client, samePath, take, useAction, useDraft, useEdit, useRights } from "../api";
 import { type Field, flatten, Input, type Item, unflatten, same } from "../form";
-import { Lines } from "../lines";
+import { Lines, wholeLine } from "../lines";
 import { Button, Dialog, Notice, PageHead, Panel } from "../ui";
 import { certificates } from "../objects";
 
@@ -108,10 +108,24 @@ export function Section({ part, config, look = "main" }: { part: Part; config: C
   const saved = flatten((config[part.key] ?? {}) as Item, part.fields);
   const now = item ?? saved;
   const shown = part.fields.filter((f) => f.show?.(now) ?? true);
+  const form = useId();
   return (
-    <Panel title={part.title} part={part.key}>
+    <Panel
+      title={part.title}
+      about={part.about}
+      part={part.key}
+      actions={
+        <>
+          {item && <Button onClick={() => setItem(null)}>Undo</Button>}
+          <Button look={look} type="submit" form={form} disabled={!item || !operate || edit.isPending}>
+            Save to draft
+          </Button>
+        </>
+      }
+    >
       <form
-        className="@container space-y-5 p-5"
+        id={form}
+        className="@container space-y-3 px-4 py-3"
         onSubmit={async (e) => {
           e.preventDefault();
           const kept = Object.fromEntries(Object.entries(now).filter(([k, v]) => (v !== "" && v !== undefined) || k === "hostname"));
@@ -123,11 +137,10 @@ export function Section({ part, config, look = "main" }: { part: Part; config: C
           await edit.mutateAsync((c) => Object.assign(c, { [part.key]: unused ? undefined : { ...own(c), ...mine } })).then(() => setItem(null), () => {});
         }}
       >
-        {part.about && <p className="text-sm text-soft">{part.about}</p>}
         {edit.error && <Notice tone="bad">{edit.error.message}</Notice>}
-        <Lines fields={shown} grid="grid gap-x-5 gap-y-5 @2xl:grid-cols-2 @5xl:grid-cols-3">
+        <Lines fields={shown}>
           {(f) => (
-            <div key={f.key} data-field={f.key} className={f.type === "items" || f.type === "paragraphs" ? "col-span-full" : "min-w-0"}>
+            <div key={f.key} data-field={f.key} className={wholeLine(f) ? "col-span-full" : "min-w-0"}>
               <Input
                 field={f}
                 item={now}
@@ -139,12 +152,6 @@ export function Section({ part, config, look = "main" }: { part: Part; config: C
             </div>
           )}
         </Lines>
-        <div className="flex justify-end gap-2">
-          {item && <Button onClick={() => setItem(null)}>Undo</Button>}
-          <Button look={look} type="submit" disabled={!item || !operate || edit.isPending}>
-            Save to draft
-          </Button>
-        </div>
       </form>
     </Panel>
   );
@@ -156,21 +163,25 @@ function Power() {
   const power = useAction((action: "restart" | "shut-down") => take(client.POST("/system/power", { body: { action } })));
   if (!manage) return null;
   return (
-    <Panel title="Restart or shut down">
-      <div className="space-y-5 p-5">
+    <Panel
+      title="Restart or shut down"
+      about="Shut the firewall down before you unplug it. Changes that are not committed stay in the draft."
+      actions={
+        <>
+          <Button onClick={() => setAsking("shut-down")}>Shut down</Button>
+          <Button onClick={() => setAsking("restart")}>Restart</Button>
+        </>
+      }
+    >
+      {(power.error || power.isSuccess) && <div className="p-4">
         {power.error && <Notice tone="bad">{power.error.message}</Notice>}
         {power.isSuccess && (
           <Notice tone="warn">{power.variables === "restart" ? "The firewall restarts. This page works again in a few minutes." : "The firewall shuts down. Turn it on again at the machine."}</Notice>
         )}
-        <p className="text-sm text-soft">Shut the firewall down before you unplug it. Changes that are not committed stay in the draft.</p>
-        <div className="flex justify-end gap-2">
-          <Button onClick={() => setAsking("shut-down")}>Shut down</Button>
-          <Button onClick={() => setAsking("restart")}>Restart</Button>
-        </div>
-      </div>
+      </div>}
       {asking && (
         <Dialog title={asking === "restart" ? "Restart the firewall?" : "Shut the firewall down?"} onClose={() => setAsking(null)}>
-          <div className="space-y-5">
+          <div className="space-y-4">
             <p>{asking === "restart" ? "All traffic stops until it is back, which takes a few minutes." : "All traffic stops. Somebody has to turn it on again at the machine."}</p>
             <div className="flex justify-end gap-2">
               <Button onClick={() => setAsking(null)}>Cancel</Button>
@@ -197,7 +208,7 @@ export function System() {
   return (
     <>
       <PageHead title="System" about="Name, time zone and other settings of the firewall itself. Time servers are on the page Time, and its DNS servers on the page DNS servers." />
-      <div className="grid items-start gap-5 xl:grid-cols-2">
+      <div className="space-y-4">
         {sections.map((s) => (
           <Section key={s.key} part={s} config={data.config} />
         ))}
