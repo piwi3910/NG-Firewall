@@ -32,13 +32,6 @@ func TestReserve(t *testing.T) {
 	}
 }
 
-func TestReferenced(t *testing.T) {
-	got := referenced("Qgroupid    Referenced    Exclusive   Path \n--------    ----------    ---------   ---- \n0/5          16384        16384   <toplevel>\n0/256     1048576            0   @volumes\n1/1       1064960            0   <0 member qgroups>\n")
-	if len(got) != 3 || got["0/256"] != 1<<20 || got[group] != 1064960 {
-		t.Errorf("%v", got)
-	}
-}
-
 func TestMostMemory(t *testing.T) {
 	defer func(f string) { meminfo = f }(meminfo)
 	meminfo = filepath.Join(t.TempDir(), "meminfo")
@@ -65,10 +58,21 @@ func TestSpill(t *testing.T) {
 	if got := upperDir(mounts); got != "/p/9/fs" {
 		t.Errorf("%q", got)
 	}
-	head := "Qgroupid Referenced Exclusive Max referenced Path\n0/256 5 5 none @volumes\n"
-	for l, want := range map[string]bool{"1/1 1000000000 0 1001000000 x": true, "1/1 1000000000 0 2000000000 x": false, "1/1 1000000000 0 none x": false} {
-		if got := isFull(head + l + "\n"); got != want {
-			t.Errorf("%s: %v", l, got)
+	const mb = 1 << 20
+	for _, x := range []struct {
+		all    taken
+		should int64
+		want   bool
+	}{
+		{taken{1000 * mb, 0, 1010 * mb}, 1010 * mb, true},
+		{taken{100 * mb, 900 * mb, 1010 * mb}, 1010 * mb, true}, // not written yet, but it counts
+		{taken{1000 * mb, 0, 1128 * mb}, 1010 * mb, true},       // it got a bit to clean up
+		{taken{1000 * mb, 0, 1010 * mb}, 2000 * mb, true},
+		{taken{1000 * mb, 0, 2000 * mb}, 2000 * mb, false},
+		{taken{1000 * mb, 0, 0}, 1010 * mb, false},
+	} {
+		if got := isFull(x.all, x.should); got != x.want {
+			t.Errorf("%+v: %v", x, got)
 		}
 	}
 }
@@ -129,6 +133,24 @@ func TestRealRoom(t *testing.T) {
 	if err := r.keep(ctx, volumes, kubernetes); err != nil {
 		t.Fatal(err)
 	}
+	// It writes in bursts, which reach the disk much later.
+	_ = os.Remove(kubernetes + "/fill")
+	_ = exec.Command("sync").Run()
+	keep := func() {
+		if err := r.keep(ctx, volumes, kubernetes); err != nil {
+			t.Fatal(err)
+		}
+	}
+	keep()
+	if r.full {
+		t.Error("it is not full any more")
+	}
+	_ = exec.Command("sh", "-c", "for i in $(seq 40); do head -c 100M /dev/urandom >"+kubernetes+"/burst$i; done").Run()
+	if keep(); !r.full {
+		t.Error("nobody noticed a burst")
+	}
+	_ = exec.Command("sh", "-c", "rm "+kubernetes+"/burst*").Run()
+	fill(kubernetes)
 	// Kubernetes gets a bit to clean up with, and no more than that.
 	if err := os.WriteFile(kubernetes+"/state", make([]byte, 1<<20), 0o600); err == nil {
 		t.Error("there was still room")

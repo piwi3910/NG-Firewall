@@ -155,7 +155,7 @@ func TestRealIsolation(t *testing.T) {
 		system := free("/")
 		// With little room, Kubernetes has none left before the limit of one container.
 		filler := filepath.Join(render.VolumesDir, "filler")
-		if d.name == "own layer" {
+		if d.name == "disk" || d.name == "own layer" {
 			if out := sh(fmt.Sprintf("fallocate -l %d %s 2>&1", free(logs)-4<<30, filler)); out != "" {
 				t.Error(out)
 			}

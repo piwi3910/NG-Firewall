@@ -2,6 +2,7 @@ package platform
 
 import (
 	"context"
+	"encoding/binary"
 	"errors"
 	"fmt"
 	"log/slog"
@@ -11,6 +12,7 @@ import (
 	"strconv"
 	"strings"
 	"time"
+	"unsafe"
 
 	"golang.org/x/sys/unix"
 
@@ -102,13 +104,13 @@ const group = "1/1"
 type room struct {
 	// from is a directory of the firewall on the same disk, outside what is limited. In a
 	// full one, Btrfs refuses even to change its limit.
-	from     string
-	on       bool
-	off      bool // this disk has no quota
-	full     bool // containers wrote so much outside their volumes that Kubernetes has no room left
-	slack    bool // it gets a bit more, to clean up
-	lastFree int64
-	lastTime time.Time
+	from  string
+	on    bool
+	off   bool              // this disk has no quota
+	full  bool              // containers wrote so much outside their volumes that Kubernetes has no room left
+	slack bool              // it gets a bit more, to clean up
+	ids   map[string]string // the quota group of each directory
+	quota string            // where the kernel shows what each group uses
 }
 
 // reserve is how much of a disk containers must leave: a tenth, 1 to 20 GB, but not more
@@ -131,33 +133,82 @@ func btrfs(ctx context.Context, args ...string) (string, error) {
 	return string(out), err
 }
 
-// referenced reads how much each group uses from the list of Btrfs.
-func referenced(shown string) map[string]int64 {
-	out := map[string]int64{}
-	for l := range strings.Lines(shown) {
-		if f := strings.Fields(l); len(f) >= 3 && strings.Contains(f[0], "/") {
-			if n, err := strconv.ParseInt(f[1], 10, 64); err == nil {
-				out[f[0]] = n
-			}
+// taken is what a quota group uses right now. The list that the program btrfs shows is as
+// old as the last commit of the disk, and lacks what still has to be written.
+type taken struct{ used, waiting, limit int64 }
+
+func (r *room) usage(id string) (taken, error) {
+	var u taken
+	for file, to := range map[string]*int64{"referenced": &u.used, "rsv_data": &u.waiting, "max_referenced": &u.limit} {
+		b, err := os.ReadFile(filepath.Join(r.quota, strings.Replace(id, "/", "_", 1), file))
+		if err != nil {
+			return u, err
+		}
+		if *to, err = strconv.ParseInt(strings.TrimSpace(string(b)), 10, 64); err != nil {
+			return u, err
 		}
 	}
-	return out
+	return u, nil
 }
 
-// isFull reports whether the group has less than 32 MB left.
-func isFull(shown string) bool {
-	for l := range strings.Lines(shown) {
-		if f := strings.Fields(l); len(f) >= 4 && f[0] == group {
-			limit, err := strconv.ParseInt(f[3], 10, 64)
-			used, _ := strconv.ParseInt(f[1], 10, 64)
-			return err == nil && limit-used < 32<<20
+// setUp makes the group and finds out where the kernel shows its use.
+func (r *room) setUp(ctx context.Context, volumes, kubernetes string) error {
+	r.ids = map[string]string{}
+	for _, dir := range []string{volumes, kubernetes} {
+		out, err := btrfs(ctx, "inspect-internal", "rootid", dir)
+		if err != nil {
+			return err
+		}
+		r.ids[dir] = "0/" + strings.TrimSpace(out)
+	}
+	if r.ids[volumes] == r.ids[kubernetes] {
+		r.off = true // an installation without volumes of its own
+		return nil
+	}
+	uuid, err := fileSystem(volumes)
+	if err != nil {
+		return err
+	}
+	r.quota = filepath.Join("/sys/fs/btrfs", uuid, "qgroups")
+	if _, err := os.Stat(r.quota); err != nil {
+		// Only what is written from now on counts, which costs next to nothing.
+		if _, err := btrfs(ctx, "quota", "enable", "--simple", r.from); err != nil {
+			return fmt.Errorf("the disk space of apps has no limit: %w", err)
 		}
 	}
-	return false
+	if _, err := r.usage(group); err != nil {
+		if _, err := btrfs(ctx, "qgroup", "create", group, r.from); err != nil {
+			return err
+		}
+	}
+	for _, id := range r.ids {
+		if _, err := btrfs(ctx, "qgroup", "assign", id, group, r.from); err != nil && !strings.Contains(err.Error(), "exists") {
+			return err
+		}
+	}
+	return nil
+}
+
+// fileSystem is the identity of the Btrfs that dir is on.
+func fileSystem(dir string) (string, error) {
+	f, err := os.Open(dir)
+	if err != nil {
+		return "", err
+	}
+	defer func() { _ = f.Close() }()
+	const info = 0x8400941f     // BTRFS_IOC_FS_INFO
+	var answer [1024 / 8]uint64 // the highest device, how many there are, the identity
+	if _, _, e := unix.Syscall(unix.SYS_IOCTL, f.Fd(), info, uintptr(unsafe.Pointer(&answer))); e != 0 {
+		return "", fmt.Errorf("which Btrfs is %s on: %w", dir, e)
+	}
+	id := make([]byte, 0, 16)
+	id = binary.NativeEndian.AppendUint64(id, answer[2])
+	id = binary.NativeEndian.AppendUint64(id, answer[3])
+	return fmt.Sprintf("%x-%x-%x-%x-%x", id[:4], id[4:6], id[6:8], id[8:10], id[10:]), nil
 }
 
 // keep sets the limits again when the free space changed for another reason than what
-// counts towards them, and now and then.
+// counts towards them.
 func (r *room) keep(ctx context.Context, volumes, kubernetes string) error {
 	if r.off {
 		return nil
@@ -170,65 +221,53 @@ func (r *room) keep(ctx context.Context, volumes, kubernetes string) error {
 		r.off = true
 		return nil
 	}
-	total, free := int64(s.Blocks)*s.Bsize, int64(s.Bavail)*s.Bsize
-	// Only then can the group be full, see limits.
-	near := r.on && free < reserve(total)/2+reserve(total)/8
-	if d := free - r.lastFree; r.on && !near && !r.full && max(d, -d) < reserve(total)/16 && time.Since(r.lastTime) < repeat {
-		return nil
-	}
-	ids := []string{}
-	for _, dir := range []string{volumes, kubernetes} {
-		out, err := btrfs(ctx, "inspect-internal", "rootid", dir)
-		if err != nil {
+	if !r.on {
+		if err := r.setUp(ctx, volumes, kubernetes); err != nil || r.off {
 			return err
 		}
-		ids = append(ids, "0/"+strings.TrimSpace(out))
 	}
-	if ids[0] == ids[1] {
-		r.off = true // an installation without volumes of its own
-		return nil
-	}
-	shown, err := btrfs(ctx, "qgroup", "show", "--raw", "-r", r.from)
+	one, err := r.usage(r.ids[volumes])
 	if err != nil {
-		// Only what is written from now on counts, which costs next to nothing.
-		if _, err := btrfs(ctx, "quota", "enable", "--simple", r.from); err != nil {
-			return fmt.Errorf("the disk space of apps has no limit: %w", err)
-		}
-		if shown, err = btrfs(ctx, "qgroup", "show", "--raw", "-r", r.from); err != nil {
-			return err
-		}
-	}
-	r.full = near && isFull(shown)
-	used := referenced(shown)
-	if _, ok := used[group]; !ok {
-		if _, err := btrfs(ctx, "qgroup", "create", group, r.from); err != nil {
-			return err
-		}
-	}
-	for _, id := range ids {
-		if r.on {
-			break
-		}
-		if _, err := btrfs(ctx, "qgroup", "assign", id, group, r.from); err != nil && !strings.Contains(err.Error(), "exists") {
-			return err
-		}
-	}
-	if shown, err = btrfs(ctx, "qgroup", "show", "--raw", r.from); err != nil {
 		return err
 	}
-	used = referenced(shown)
-	one, all := limits(total, free, used[ids[0]], used[group])
-	if r.full && r.slack {
-		all = max(all, used[group]+min(128<<20, max(free-reserve(total)/8, 0)))
+	all, err := r.usage(group)
+	if err != nil {
+		return err
+	}
+	// After what is used, so that what is written in between makes the limits lower, not higher.
+	if err := unix.Statfs(volumes, &s); err != nil {
+		return err
+	}
+	total, free := int64(s.Blocks)*s.Bsize, int64(s.Bavail)*s.Bsize
+	forVolumes, forAll := limits(total, free, one.used, all.used)
+	r.full = isFull(all, forAll)
+	step := reserve(total) / 16
+	if r.full {
+		step = 16 << 20
+		if r.slack {
+			forAll = max(forAll, all.used+all.waiting+min(128<<20, max(free-reserve(total)/8, 0)))
+		}
 	}
 	r.slack = false
-	for id, limit := range map[string]int64{ids[0]: one, group: all} {
-		if _, err := btrfs(ctx, "qgroup", "limit", strconv.FormatInt(max(limit, 1), 10), id, r.from); err != nil {
+	for _, l := range []struct {
+		id       string
+		now, new int64
+	}{{r.ids[volumes], one.limit, forVolumes}, {group, all.limit, forAll}} {
+		if d := l.new - l.now; r.on && max(d, -d) < step {
+			continue
+		}
+		if _, err := btrfs(ctx, "qgroup", "limit", strconv.FormatInt(max(l.new, 1), 10), l.id, r.from); err != nil {
 			return err
 		}
 	}
-	r.on, r.lastFree, r.lastTime = true, free, time.Now()
+	r.on = true
 	return nil
+}
+
+// isFull reports whether the group has less than 32 MB left of its limit, or of the one it
+// should have: it still is full when it only got a bit to clean up.
+func isFull(all taken, should int64) bool {
+	return all.limit > 0 && min(all.limit, should)-all.used-all.waiting < 32<<20
 }
 
 // limit keeps what containers use away from the firewall.
