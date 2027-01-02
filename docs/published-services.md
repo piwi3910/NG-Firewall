@@ -73,6 +73,108 @@ the internet and one for devices inside. A policy then only says who may come in
 The web firewall and the sign-in belong to each policy, so they can differ. A policy that names a reverse proxy has no
 settings of its own below `send-to`.
 
+A reverse proxy has more than a policy can say by itself. The sections below show it, each on a tab of its dialog.
+
+## Routes
+
+Routes send some of the requests elsewhere. The first one that matches counts, and all other requests go to the load
+balancer of the reverse proxy.
+
+=== "Web interface"
+
+    **Policies and objects › Reverse proxy**: open the reverse proxy, tab **Routes**, **Add route**.
+
+    ![The routes of a website](images/gui/published-services/reverse-proxy=site--tab-routes.png)
+
+=== "Command line"
+
+    ```
+    fw# set certificate www domain www.example.com domain example.com challenge http zone outside
+    fw# set server-pool site server web1 address 192.168.1.20 port 8080
+    fw# set server-pool api server api1 address 192.168.1.30 port 3000
+    fw# set server-pool site-next server web2 address 192.168.1.21 port 8080
+    fw# set reverse-proxy site pool site host-name www.example.com host-name example.com redirect-http
+    fw# set reverse-proxy site route apex host-name example.com action redirect location https://www.example.com{uri} status 301
+    fw# set reverse-proxy site route api path /api pool api rewrite /
+    fw# set reverse-proxy site route users match regex path "^/user/([0-9]+)$" rewrite "/profile/\\1"
+    fw# set reverse-proxy site route canary percent 10 pool site-next
+    fw# set policy site from outside service https action allow send-to reverse-proxy site
+    ```
+
+| Matches on | Actions |
+| --- | --- |
+| Host name, path (prefix, exact or regular expression), method, header, query parameter, source address, share of the requests | `proxy` to a load balancer, with another path or `host-header`. `redirect` to an address. `respond` with a status and a text, such as for maintenance |
+
+With a prefix, the rewrite also corrects the redirects and cookies of the servers, and they learn the prefix from the
+header `X-Forwarded-Prefix`.
+
+## TLS
+
+The firewall decrypts HTTPS (TLS offload), and encrypts it again when the load balancer has `server-tls`. It chooses the
+certificate by the host name that the browser asks for (SNI).
+
+=== "Web interface"
+
+    Leave **Certificate** at **Automatic, by host name**, or choose one. The tab **TLS** has the rest.
+
+    ![TLS settings with client certificates](images/gui/published-services/reverse-proxy=admin--tab-tls.png)
+
+=== "Command line"
+
+    ```
+    fw# set certificate admin domain admin.example.com challenge http zone outside
+    fw# set authority devices type own
+    fw# set server-pool admin server web1 address 192.168.1.40 port 8443
+    fw# set server-pool admin server-tls no-verify
+    fw# set reverse-proxy admin pool admin host-name admin.example.com http3
+    fw# set reverse-proxy admin tls minimum 1.3 hsts-days 365 hsts-subdomains
+    fw# set reverse-proxy admin tls client-certificates required client-authority devices
+    fw# set policy admin from outside service https action allow send-to reverse-proxy admin
+    ```
+
+- Without `certificate`, a host name gets the certificate that fits it. `more-certificates` adds others, such as one with an RSA key for old devices.
+- `client-certificates required` lets in only devices with a certificate (mutual TLS). [An own authority](certificates.md#an-authority-of-your-own) makes them, or enter those of your company in `client-authority-certificates`.
+- `http3` also offers HTTP/3 over UDP, on the same port.
+- `mode tls-passthrough` chooses by SNI and leaves the encryption to the servers. It can share port 443 with websites that are decrypted here. Without decryption there are no routes, headers or web firewall:
+
+```
+fw# set server-pool vault server vault1 address 192.168.1.50 port 443
+fw# set reverse-proxy vault pool vault mode tls-passthrough host-name vault.example.com
+fw# set policy vault from outside service https action allow send-to reverse-proxy vault
+```
+
+## Headers, limits and cache
+
+=== "Web interface"
+
+    The tabs **Headers**, **Access** and **Performance** of the reverse proxy.
+
+    ![Headers for the servers and the browsers](images/gui/published-services/reverse-proxy=blog--tab-headers.png)
+
+    ![Limits, and the address of the client behind Cloudflare](images/gui/published-services/reverse-proxy=blog--tab-access.png)
+
+=== "Command line"
+
+    ```
+    fw# set certificate blog domain blog.example.com challenge http zone outside
+    fw# set server-pool blog server web1 address 192.168.1.60 port 8080
+    fw# set reverse-proxy blog pool blog host-name blog.example.com
+    fw# set reverse-proxy blog request-header X-Client value "{client}"
+    fw# set reverse-proxy blog response-header Server
+    fw# set reverse-proxy blog security-headers compression cache-megabytes 64 cache-seconds 300
+    fw# set reverse-proxy blog limits requests 100 seconds 10 body-kilobytes 20480
+    fw# set reverse-proxy blog route login path /login limits requests 5 seconds 60
+    fw# set address cloudflare type static value 173.245.48.0/20 value 103.21.244.0/22
+    fw# set reverse-proxy blog visitor-address from cf-connecting-ip trusted cloudflare
+    fw# set reverse-proxy wiki account anna password "a long password"
+    fw# set policy blog from outside service https action allow send-to reverse-proxy blog
+    ```
+
+- A header without a value is removed. `{client}`, `{host}`, `{path}`, `{uri}`, `{scheme}` and `{certificate}` stand for those of the request.
+- More requests than the limit get the status 429, larger uploads 413. With a limit for uploads, one that does not say its size gets 411.
+- The cache keeps only what the servers allow, and does not go together with `account`, the names and passwords for basic authentication.
+- `visitor-address` is for a proxy in front of the firewall. Logs, limits and the web firewall then count the real client. Only the trusted proxies are believed. `from proxy-protocol` reads the PROXY protocol instead of a header.
+
 ## Several servers
 
 === "Web interface"
@@ -94,7 +196,9 @@ server with a cookie, `balance source` does it by address.
 
 ## Limits
 
-- No HTTP/3 to visitors. Browsers use HTTP/2.
+- No Brotli, no mirroring of requests, and no static files or FastCGI. Use a web server behind the firewall for those.
+- Each load balancer has a cache of its own, in memory. Answers above 8 MB are not kept.
+- `http3` and `visitor-address from proxy-protocol` count for all websites on the same address and port.
 - Servers see the address of the firewall. For `http` and `https` the address of the visitor is in the
   header `X-Forwarded-For`.
 - In a cluster, connections through a service start again after a failover.

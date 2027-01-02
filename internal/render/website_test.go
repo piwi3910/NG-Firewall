@@ -37,7 +37,7 @@ type said struct {
 func echo(t *testing.T, name string) api.ServerPool {
 	s := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		switch r.URL.Path {
-		case "/go":
+		case "/go", "/v1/go":
 			w.Header().Set("Location", r.URL.Query().Get("to"))
 			w.Header().Set("Set-Cookie", "a=b; Path=/; HttpOnly")
 			w.WriteHeader(http.StatusFound)
@@ -425,6 +425,33 @@ func TestPassthroughSharesAPort(t *testing.T) {
 	}
 	if a := visit(t, at, "GET", "https://other.example.org/", nil, nil); a.StatusCode != 0 {
 		t.Errorf("an unknown name: %s", a.Status)
+	}
+}
+
+// Requests keep their route on the way through the web firewall, and nobody can claim one.
+func TestRoutesBehindTheWebFirewall(t *testing.T) {
+	c := site([]api.ServerPool{echo(t, "old"), echo(t, "next")}, api.ReverseProxy{Name: "shop", Pool: "old", HostNames: &[]string{"shop.example.com"},
+		RequestHeaders: &[]api.ProxyHeader{{Name: "X-Who", Value: ptr("{client}")}}, ResponseHeaders: &[]api.ProxyHeader{{Name: "X-Out", Value: ptr("1")}},
+		Routes: &[]api.ProxyRoute{{Name: "api", Path: ptr("/api"), Pool: ptr("next"), Rewrite: ptr("/v1")}}})
+	c.Policies[len(c.Policies)-1].WebFirewall = &api.PolicyWebFirewall{Mode: ptr(api.WebFirewallModeBlock)}
+	if len(model.Protected(model.Effective(c))) != 1 {
+		t.Fatal("the web firewall is off")
+	}
+	at := running(t, c)(443)
+	claim := func(r *http.Request) {
+		r.Header.Set("X-Ngfw-Route", "svc_shop::api")
+		r.Header.Set("X-Ngfw-Service", "shop")
+	}
+	// The web firewall does not run here, so the proxy goes around it once it noticed.
+	time.Sleep(1500 * time.Millisecond)
+	for path, want := range map[string]string{"/": "old /", "/api/x?a=b": "next /v1/x?a=b"} {
+		a := visit(t, at, "GET", "https://shop.example.com"+path, nil, claim)
+		if got := a.Server + " " + a.said.Path; got != want || a.Headers.Get("X-Who") != "127.0.0.1" || a.Headers.Get("X-Ngfw-Route") != "" || a.Header.Get("X-Out") != "1" {
+			t.Errorf("%s: %s %+v", path, a.Status, a.said)
+		}
+	}
+	if a := visit(t, at, "GET", "https://shop.example.com/api/go?to=/v1/login", nil, nil); a.Header.Get("Location") != "/api/login" {
+		t.Errorf("redirect: %v", a.Header)
 	}
 }
 

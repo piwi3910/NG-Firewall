@@ -1,10 +1,10 @@
 import { useQuery } from "@tanstack/react-query";
 import { Download, Pencil, RefreshCw, ShieldOff } from "lucide-react";
-import { type FormEvent, type ReactNode, useRef, useState } from "react";
+import { type FormEvent, type ReactNode, useContext, useRef, useState } from "react";
 import { base, client, type Config, take, useAction, useDraft, useEdit, useRights } from "../api";
 import { CollectionPage, UsedIn, Words } from "../collection";
 import { Editor, type Field, Input, type Item } from "../form";
-import { making } from "../making";
+import { Making, making } from "../making";
 import type { components } from "../schema";
 import { live as onFirewall } from "../scope";
 import { Link } from "react-router";
@@ -121,6 +121,32 @@ export function Trust({ config, certificate, brief }: { config: Config; certific
   );
 }
 
+/** Makes a certificate for a device, for websites that ask for one. */
+function DeviceCertificate({ authority }: { authority: string }) {
+  const [name, setName] = useState("");
+  const [password, setPassword] = useState("");
+  const make = useAction(async () => {
+    const file = await take(client.POST("/authorities/{name}/client-certificate", { params: { path: { name: authority } }, body: { name, password, days: 397 }, parseAs: "blob" }));
+    const a = document.createElement("a");
+    a.href = URL.createObjectURL(file as unknown as Blob);
+    a.download = `${name.replace(/[^\w.-]+/g, "-")}.p12`;
+    a.click();
+    URL.revokeObjectURL(a.href);
+  });
+  return (
+    <details>
+      <summary className="cursor-pointer font-medium">Client certificate for a device (mTLS)</summary>
+      <div className="mt-3 flex flex-wrap items-end gap-3">
+        <label className="min-w-40 flex-1">Device or person<input className="field mt-1" value={name} maxLength={64} placeholder="laptop-anna" onChange={(e) => setName(e.target.value)} /></label>
+        <label className="min-w-40 flex-1">Password for the file<input className="field mt-1" type="password" autoComplete="new-password" value={password} placeholder="8 characters or more" onChange={(e) => setPassword(e.target.value)} /></label>
+        <Button disabled={!name.trim() || password.length < 8 || make.isPending} onClick={() => make.mutate(undefined)}><Download size={16} aria-hidden /> Download .p12</Button>
+      </div>
+      {make.error && <p className="mt-2 text-bad">{make.error.message}</p>}
+      <p className="mt-2 text-xs text-soft">Valid for 397 days. The firewall keeps no copy.</p>
+    </details>
+  );
+}
+
 /** What uses a certificate or an authority, in words. */
 const say = ([part, name]: string[]) =>
   ({ policies: `Policy ${name}`, publishedServices: `Policy ${name}`, interfaces: `VPN ${name}`, certificates: `Certificate ${name}`, system: "Web interface", radius: "Wi-Fi accounts", guestAccess: "Guest access", ntp: "Time server", decryption: "SSL inspection" })[part!] ?? part!;
@@ -164,6 +190,7 @@ function Authorities() {
           <div className="space-y-2 text-sm">
             <p>Devices trust its certificates after you installed this file on them:</p>
             <TrustFiles name={String(i.name)} />
+            <DeviceCertificate authority={String(i.name)} />
             <p className="text-xs break-all text-soft">Fingerprint (SHA-256): {of(i)!.fingerprint}</p>
           </div>
         ) : null
@@ -338,7 +365,7 @@ function AddCertificate({ config, onClose, onDone }: { config: Config; onClose: 
   const providers = useProviders();
   const [step, setStep] = useState(0);
   const [error, setError] = useState("");
-  const [shown, setShown] = useState<Item>({ source: "request", domains: [], challenge: "", zone: internet(config), dnsAccount: accounts(config)[0]?.value ?? another });
+  const [shown, setShown] = useState<Item>({ source: "request", domains: (useContext(Making)?.with?.domains as string[] | undefined) ?? [], challenge: "", zone: internet(config), dnsAccount: accounts(config)[0]?.value ?? another });
   // What the inputs hold now, also before the next render.
   const latest = useRef(shown);
   const [account, setAccount] = useState<Item>({ provider: "" });

@@ -7,10 +7,10 @@ import { useGlobal } from "../central";
 import { CollectionPage, Removal, Words } from "../collection";
 import { Making } from "../making";
 import type { Item } from "../form";
-import { certificates } from "../objects";
-import { openAt, place, PolicyDialog, pools, sentTo } from "../policy";
+import { openAt, place, PolicyDialog, sentTo } from "../policy";
 import { live as onFirewall } from "../scope";
 import { Button, bytes, Cell, Choice, IconButton, Notice, PageHead, Panel, Table, Tag } from "../ui";
+import { websiteFields } from "../website";
 import { descriptionField, nameColumn, nameField } from "./collections";
 import { reads } from "./webfirewall";
 
@@ -31,11 +31,14 @@ const runs = (c: Config, { p, set }: Site) => {
   return (x: { name: string }) => names.includes(x.name.split("/")[0]!);
 };
 
-const modes: Record<string, string> = { https: "HTTPS", http: "HTTP, not encrypted" };
+const modes: Record<string, string> = { https: "HTTPS", http: "HTTP, not encrypted", "tls-passthrough": "TLS passthrough" };
 const modeOf = (c: Config, p: Policy) => {
   const to = sentTo(c, p);
   return to?.mode || (to?.certificate ? "https" : "tcp");
 };
+
+/** What stands in place of a certificate that is not chosen. */
+const withoutOne = (mode = "https") => (mode === "https" ? "by host name" : mode === "http" ? "none" : "on the servers");
 
 /** What a new website starts with. Who may come in and which servers answer is for the person to say. */
 const fresh: Item = { name: "", from: "", to: "", action: "allow", services: ["https"], sendTo: { mode: "https", redirectHttp: true }, webFirewall: { mode: "detect" } };
@@ -54,26 +57,14 @@ const Shared = () => (
       nameColumn,
       { head: "Names", cell: (i) => <Words of={(i.hostNames as string[] | undefined) ?? []} any="any name" /> },
       { head: "Servers", cell: (i) => (i.pool ? <Link to={openAt("/server-pools", "serverPools", i.pool)}>{String(i.pool)}</Link> : "—") },
-      { head: "Certificate", cell: (i) => (i.certificate ? <Link to={openAt("/certificates", "certificates", i.certificate)}>{String(i.certificate)}</Link> : "none") },
+      { head: "Certificate", cell: (i) => (i.certificate ? <Link to={openAt("/certificates", "certificates", i.certificate)}>{String(i.certificate)}</Link> : withoutOne(i.mode as string | undefined)) },
+      { head: "Routes", cell: (i) => (i.routes as Item[] | undefined)?.length ?? 0 },
       { head: "Used by", cell: (i, c) => <Words of={sitesOf(c).filter((s) => s.p.sendTo?.reverseProxy === i.name).map((s) => (s.set ? `${s.set}: ${s.p.name}` : s.p.name))} any="no policy" /> },
     ]}
     fields={[
       nameField,
       descriptionField,
-      { key: "pool", label: "Servers (load balancer)", type: "choice", options: pools },
-      {
-        key: "mode",
-        label: "Visitors use",
-        type: "choice",
-        options: () => [
-          { value: "https", label: "HTTPS" },
-          { value: "http", label: "HTTP, without encryption" },
-        ],
-      },
-      { key: "certificate", label: "Certificate", type: "choice", none: "None", options: certificates, show: (i) => i.mode !== "http" },
-      { key: "hostNames", label: "Host names, or any", type: "list", placeholder: "www.example.com" },
-      { key: "path", label: "Only below this path", placeholder: "Every path" },
-      { key: "redirectHttp", label: "Send visitors of port 80 to HTTPS", type: "check", show: (i) => i.mode !== "http" },
+      ...websiteFields,
     ]}
   />
 );
@@ -124,7 +115,7 @@ export function ReverseProxy() {
             {(names.length ? names : ["Any name"]).map((n) => (
               <li key={n} className="font-medium">
                 {names.length && !n.includes("*") ? (
-                  <a href={`${mode}://${n}${to.path ?? ""}`} target="_blank" rel="noopener noreferrer">{n}{to.path}</a>
+                  <a href={`${mode === "http" ? "http" : "https"}://${n}${to.path ?? ""}`} target="_blank" rel="noopener noreferrer">{n}{to.path}</a>
                 ) : (
                   <>{n}{to.path}</>
                 )}
@@ -166,7 +157,7 @@ export function ReverseProxy() {
               )}
             </>
           ) : (
-            <span className="text-soft">none</span>
+            <span className="text-soft">{withoutOne(mode)}</span>
           )}
         </Cell>
         <Cell>

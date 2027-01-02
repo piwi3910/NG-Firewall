@@ -95,7 +95,7 @@ const opened = (p: Item): Item => {
 };
 const poolKeys = ["sendTo.mode", "sendTo.certificate", "sendTo.hostNames", "sendTo.path", "sendTo.redirectHttp"];
 const poolField: Field = { key: "sendTo.pool", label: "Load balancer", type: "choice", options: pools };
-const certificateField: Field = { key: "sendTo.certificate", label: "Certificate", type: "choice", none: "None", options: certificates };
+const certificateField: Field = { key: "sendTo.certificate", label: "Certificate", type: "choice", none: "Automatic, by host name", options: certificates, with: (i) => ({ domains: list(i["sendTo.hostNames"]) }) };
 const hostNamesField: Field = { key: "sendTo.hostNames", label: "Host names, or any", type: "list", placeholder: "www.example.com" };
 /** Without a reverse proxy of its own, the policy has the settings of the website. */
 const alone = (i: Item) => !i["sendTo.reverseProxy"];
@@ -165,7 +165,7 @@ const parts: Part[] = [
           { value: "tls-passthrough", label: "TLS passthrough: the servers handle encryption" },
         ],
       },
-      { ...certificateField, show: (i) => i["sendTo.mode"] === "tls" },
+      { ...certificateField, none: "None", show: (i) => i["sendTo.mode"] === "tls" },
       { ...hostNamesField, show: (i) => i["sendTo.mode"] === "tls-passthrough" },
     ],
     links: poolLinks,
