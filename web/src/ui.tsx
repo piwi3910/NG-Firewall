@@ -98,7 +98,7 @@ export function Panel({ title, about, actions, children, className = "", part }:
     <section data-part={part} className={`az-card overflow-hidden ${className}`}>
       {title && (
         <div className="flex min-h-11 flex-wrap items-center justify-between gap-x-4 gap-y-1.5 border-line px-4 py-1.5 not-last:border-b">
-          <div className="flex min-w-0 flex-1 basis-56 flex-wrap items-baseline gap-x-3">
+          <div className="flex min-w-0 flex-1 basis-36 flex-wrap items-baseline gap-x-3">
             <h2 className="font-semibold">{title}</h2>
             {about && <p className="text-sm text-soft">{about}</p>}
           </div>
