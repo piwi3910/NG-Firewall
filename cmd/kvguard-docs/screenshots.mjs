@@ -285,7 +285,7 @@ const special = {
     await page.getByLabel("Search the API").fill("config/running");
     await page.getByRole("button", { name: /config.running/ }).click();
     await page.getByRole("button", { name: "Send", exact: true }).click();
-    await page.getByRole("region", { name: "Answer" }).getByText("200").waitFor();
+    await page.getByRole("region", { name: "Answer" }).getByText(/^200( OK)?$/).waitFor(); // the answer itself can have 200 in a UUID
     await whole(file);
   },
   /** The list of firewalls above the menu. */
