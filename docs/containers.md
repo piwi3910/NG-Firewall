@@ -30,6 +30,10 @@ the end of its address. An address object of the type `interface` with the same
 
 What this needs in memory is described in [Modules](modules.md).
 
+A container with a memory limit above 128 MB gets half of it as shared memory (`/dev/shm`), shared by its pod. What is
+in there counts as memory of the container. Video recorders and databases need that: if Frigate stops
+with `Bus error`, raise its memory limit.
+
 ## Pods: containers that belong together
 
 Some programs need a second one, such as a database. Put it in the same pod as a companion:

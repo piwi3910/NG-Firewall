@@ -20,4 +20,5 @@ export const texts = {
   socksPort: { doc: "proxy#settings", text: "TCP port for SOCKS 4 and 5, 1024 to 65535. The default is 1080." },
   ftpPort: { doc: "proxy#settings", text: "TCP port for FTP clients, 1024 to 65535. The default is 2121." },
   tag: { doc: "proxy#allow-the-internet-only-through-the-proxy", text: "Tag on all connections of the proxy. Policies that match it can allow internet access only through the proxy." },
+  tenantRestriction: { doc: "proxy#settings", text: "Accounts that proxy clients can use in cloud services, for connections whose policy has no tenant restriction of its own. Needs SSL inspection, and clients have to trust its certificate." },
 } satisfies Record<string, Topic>;

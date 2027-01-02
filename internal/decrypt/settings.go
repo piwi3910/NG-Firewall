@@ -62,9 +62,13 @@ type Settings struct {
 	Scan       *malware.Settings `json:"scan,omitempty"`
 	WebFilters []websites.Filter `json:"webFilters,omitempty"`
 
-	// Company has what services have to be told so that they only accept
-	// accounts of the company.
-	Company []model.HostHeaders `json:"company,omitempty"`
+	// Tenants has what services have to be told so that they only accept
+	// accounts of some tenants.
+	Tenants []Restriction `json:"tenants,omitempty"`
+	// Proxied is the label of connections through the proxy for devices, counted from
+	// 1, and ProxyTenants the restriction for those whose policy has none.
+	Proxied      int    `json:"proxied,omitempty"`
+	ProxyTenants string `json:"proxyTenants,omitempty"`
 	// AiGateway is the socket where the AI gateway takes requests that were not
 	// sent to it, and StopAi says to refuse them while it is away.
 	AiGateway string `json:"aiGateway,omitempty"`
@@ -73,6 +77,12 @@ type Settings struct {
 	ExceptHosts   []string `json:"exceptHosts"`
 	DecryptAll    bool     `json:"decryptAll"`
 	StopOnFailure bool     `json:"stopOnFailure"`
+}
+
+// Restriction says which accounts services may accept.
+type Restriction struct {
+	Name     string              `json:"name"`
+	Services []model.HostHeaders `json:"services"`
 }
 
 // Policy is what the proxy has to know of a policy.
@@ -90,9 +100,9 @@ type Policy struct {
 	// Files are the extensions of files that are not let through.
 	Files filetype.List `json:"files,omitempty"`
 	Log   bool          `json:"log"`
-	// Ai and Company say which requests are changed on their way.
+	// Ai and Tenants, the name of a restriction, say which requests are changed on their way.
 	Ai      api.PolicyAi `json:"ai,omitempty"`
-	Company bool         `json:"company,omitempty"`
+	Tenants string       `json:"tenants,omitempty"`
 	// WebFilter is the name of the one that decides about websites, if any.
 	WebFilter string `json:"webFilter,omitempty"`
 	// Learn4 and Learn6 are the kernel's lists for the sources, if any.

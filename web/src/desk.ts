@@ -1,5 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { home, take } from "./api";
+import { caughtUp, offered } from "./later";
 import type { components } from "./schema";
 
 type Schemas = components["schemas"];
@@ -28,6 +29,7 @@ export const brought: Dashboard[] = [
     id: "security", name: "Security",
     cards: cards(
       ["score", 3, 3], ["decisions", 6, 3], ["protection", 3, 3],
+      ["threat-feed", 6, 3], ["threat-hours", 6, 3],
       ["attacks", 4, 3], ["behaviour", 4, 3], ["isolated", 4, 3],
       ["policies", 4, 3], ["threats", 4, 3], ["stopped", 4, 3],
     ),
@@ -36,9 +38,9 @@ export const brought: Dashboard[] = [
     id: "network", name: "Network",
     cards: cards(
       ["sites", 7, 4], ["traffic", 5, 2], ["lines", 5, 2],
+      ["routing-table", 8, 3], ["routing-neighbors", 4, 3],
       ["ports", 12, 2],
       ["vpn", 4, 3], ["routes", 4, 3], ["subnets", 4, 3],
-      ["routing-table", 12, 3],
       ["interfaces", 12, 4],
     ),
   },
@@ -63,7 +65,7 @@ const key = ["desk"];
 /** The dashboards and favourite pages of the person who signed in, and how to change them. */
 export function useDesk() {
   const cache = useQueryClient();
-  const desk = useQuery({ queryKey: key, queryFn: () => take(home.GET("/desk")), staleTime: Infinity });
+  const desk = useQuery({ queryKey: key, queryFn: async () => caughtUp(await take(home.GET("/desk"))), staleTime: Infinity });
   // One after the other, so an older arrangement never arrives last.
   const save = useMutation({
     scope: { id: "desk" },
@@ -78,7 +80,7 @@ export function useDesk() {
     const before = JSON.stringify(d.dashboards);
     f(d);
     // Who only chose a favourite still gets the dashboards of newer versions.
-    const next: Desk = { favourites: d.favourites, ...((now.dashboards || JSON.stringify(d.dashboards) !== before) && { dashboards: d.dashboards }) };
+    const next: Desk = { favourites: d.favourites, ...((now.dashboards || JSON.stringify(d.dashboards) !== before) && { dashboards: d.dashboards, offered }) };
     cache.setQueryData(key, next);
     save.mutate(next);
   };

@@ -26,7 +26,7 @@ export function FileTypes() {
       title="File types"
       about={texts.fileTypes}
       empty="No file types of your own yet."
-      ready={{ title: "Ready-made", about: texts.readyMade, of: (c) => knownFileTypes(c) as unknown as Item[] }}
+      others={[{ key: "ready", title: "Ready-made", about: texts.readyMade, of: (c) => knownFileTypes(c) as unknown as Item[] }]}
       fresh={() => ({ name: "" })}
       columns={[
         nameColumn,

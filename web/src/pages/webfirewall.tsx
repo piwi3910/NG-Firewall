@@ -44,15 +44,12 @@ function grouped(e: Event): Finding[][] {
 }
 
 /** What an exception for findings in one place looks like. */
-function suggest(e: Event, group: Finding[], taken: string[]): Item {
+function suggest(e: Event, group: Finding[]): Item {
   const f = group[0]!;
-  const base = `allow-${f.rule}`;
-  let name = base;
-  for (let n = 2; taken.includes(name); n++) name = `${base}-${n}`;
   const path = e.request?.split(" ")[1];
   // A field with an unusual name cannot be in an exception.
   const field = f.field && /^[A-Za-z0-9_.$@[\]-]{1,100}$/.test(f.field) ? f.field : undefined;
-  return { name, rule: field && group.length > 1 ? undefined : f.rule, field, path: path && path !== "/" && /^\/[A-Za-z0-9._~/@:+=-]*$/.test(path) ? path : undefined };
+  return { name: "", rule: field && group.length > 1 ? undefined : f.rule, field, path: path && path !== "/" && /^\/[A-Za-z0-9._~/@:+=-]*$/.test(path) ? path : undefined };
 }
 
 type Policy = Config["policies"][number];
@@ -91,7 +88,7 @@ const Profiles = () => (
       descriptionField,
       { key: "level", label: "Paranoia level", type: "number", placeholder: "1, up to 4", help: texts.level },
       { key: "apps", label: "Application exclusion packages", type: "list", only: true, options: () => Object.entries(applications).map(([value, label]) => ({ value, label })), help: texts.apps },
-      { key: "exceptions", label: "Exceptions", type: "items", fields: exceptionFields, fresh: { name: "" }, entry: "exception", help: texts.exceptions },
+      { key: "exceptions", label: "Exceptions", type: "items", fields: exceptionFields, fresh: { name: "" }, of: "webFirewall.profiles.exceptions", help: texts.exceptions },
     ]}
   />
 );
@@ -226,7 +223,7 @@ export function WebFirewall() {
                             </div>
                           ))}
                         </div>
-                        {operate && policyOf(config, e.service)?.webFirewall && <Button onClick={() => setOpen({ event: e, item: suggest(e, group, names(e.service)) })}>Allow</Button>}
+                        {operate && policyOf(config, e.service)?.webFirewall && <Button onClick={() => setOpen({ event: e, item: suggest(e, group) })}>Allow</Button>}
                       </li>
                     ))}
                   </ul>
@@ -243,6 +240,7 @@ export function WebFirewall() {
           initial={open.item}
           config={config}
           keyField="name"
+          of="webFirewall.profiles.exceptions"
           taken={names(open.event.service)}
           onClose={() => setOpen(null)}
           onSave={(item) =>

@@ -13,7 +13,7 @@ import { openAt } from "../policy";
 import type { components } from "../schema";
 import { live as onFirewall } from "../scope";
 import { Choice, CopyButton, Notice, PageHead, Panel, Tag } from "../ui";
-import { descriptionField, disabledField, nameField, names } from "./collections";
+import { addressObjects, descriptionField, disabledField, nameField, names } from "./collections";
 import { mono } from "./live";
 import { Section } from "./system";
 import { Help } from "../help";
@@ -408,7 +408,7 @@ export const AiProfiles = () => (
       { ...nameField, placeholder: "team" },
       descriptionField,
       { key: "users", label: "Users and groups", type: "list", only: true, any: "Any user", options: people, help: texts.users },
-      { key: "sources", label: "Devices", help: texts.sources, type: "list", only: true, any: "Any device", options: names("addresses") },
+      { key: "sources", label: "Devices", help: texts.sources, type: "list", only: true, any: "Any device", options: addressObjects },
       { key: "models", label: "Models", help: texts.models, type: "list", only: true, any: "All models", options: models },
       { key: "tools", label: "MCP servers", type: "list", only: true, any: "None", options: toolServers, help: texts.tools },
       { key: "budget.period", label: "Budget period", help: texts.budgetPeriod, type: "choice", none: "month", options: () => ["day", "week"].map((value) => ({ value })) },

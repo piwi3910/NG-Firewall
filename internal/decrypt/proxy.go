@@ -414,7 +414,7 @@ func (p *Proxy) serve(c *net.TCPConn, as Way) {
 	if reads && err != nil {
 		mode = "" // a web connection that is not encrypted, which is no surprise
 	}
-	change := set.rewrites(chosen, host)
+	change := set.rewrites(chosen, host, m)
 	if change != nil && err == nil {
 		mode = api.PolicyTlsOpen // whatever the policy does with others
 		change.source, change.gateway = from.Addr().String(), set.gateway
@@ -442,7 +442,7 @@ func (p *Proxy) serve(c *net.TCPConn, as Way) {
 	case covers(set.ExceptHosts, host):
 		pass = reasonHost
 	case mode == api.PolicyTlsCheck, visitor:
-	case !set.DecryptAll && covers(refusing, host):
+	case !set.DecryptAll && covers(refusing, host) && !change.insists(host):
 		pass, change = reasonKnown, nil
 	default:
 		switch why := p.refused(report.Source, report.Dest, host); {

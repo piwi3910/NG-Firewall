@@ -75,7 +75,7 @@ where it stands. Every feature is there in all three.
 
 - **VPN and sites**
 
-    WireGuard with a QR code, OpenVPN, IPsec, Tailscale, Cloudflare Tunnel, and SD-WAN over several lines.
+    WireGuard with a QR code, OpenVPN, IPsec, Tailscale, Headscale, ZeroTier, Cloudflare Tunnel, Pangolin, ngrok, and SD-WAN over several lines.
     [VPN](vpn.md), [SD-WAN](sd-wan.md)
 
 - **Routing**
@@ -85,14 +85,14 @@ where it stands. Every feature is there in all three.
 - **Protection for the whole network**
 
     DNS filtering, threat lists, guest Wi-Fi, accounts for Wi-Fi and speed limits per device.
-    [Web filter](web-filter.md), [file types](file-types.md), [DNS filtering](dns-filtering.md), [threat blocking](threat-blocking.md), [quarantine](quarantine.md), [decoys](decoy.md), [unusual behaviour](unusual-behaviour.md), [automatic blocks](automatic-blocks.md), [limits against floods and port scans](limits.md), [security check](security-check.md), [guests](guest-wifi.md), [proxy](proxy.md)
+    [Web filter](web-filter.md), [file types](file-types.md), [DNS filtering](dns-filtering.md), [threat center](threat-center.md), [threat blocking](threat-blocking.md), [quarantine](quarantine.md), [decoys](decoy.md), [unusual behaviour](unusual-behaviour.md), [automatic blocks](automatic-blocks.md), [limits against floods and port scans](limits.md), [security check](security-check.md), [guests](guest-wifi.md), [proxy](proxy.md)
 
 - **See what happens**
 
     Dashboards that you arrange, a map of every device with its traffic, reports, and a log with filters. Messages
     to your phone, and a watchdog that repairs.
     [Dashboards](dashboards.md), [devices](devices.md), [reports](reports.md), [monitoring](monitoring.md),
-    [notifications](notifications.md), [watchdog](watchdog.md), [hardware](hardware.md), [assistant](assistant.md)
+    [notifications](notifications.md), [incidents](incidents.md), [watchdog](watchdog.md), [hardware](hardware.md), [assistant](assistant.md)
 
 - **Apps and virtual machines**
 

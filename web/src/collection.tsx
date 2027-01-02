@@ -7,10 +7,10 @@ import { client, type Config, type Problem, drop, samePath, take, useDraft, text
 import { Replaced, useGlobal } from "./central";
 import { Changes } from "./commit";
 import { KeepOrErase } from "./data";
-import { Editor, type Field, type Item } from "./form";
+import { Editor, type Field, type Item, NewEntry } from "./form";
 import { type About, Help } from "./help";
 import { knownAddresses, knownFileTypes } from "./known";
-import { Making, type Place, Places } from "./making";
+import { type Kind, Makers, Making, nouns, type Place, Places } from "./making";
 import { Select } from "./picker";
 import { Button, Cell, Dialog, IconButton, Notice, PageHead, Panel, Table, Tag } from "./ui";
 import { live } from "./scope";
@@ -44,14 +44,19 @@ export type CollectionProps = {
   group?: (item: Item) => string;
   /** The groups there can be, by what group returns. They show even without entries, each with a button to add one. */
   groups?: Record<string, { title: string; about: About; fresh: Item }>;
-  /** Entries that the firewall has by itself. They come first, and nobody can change them. */
-  ready?: { title: string; about: About; of: (config: Config) => Item[] };
+  /**
+   * Groups of entries that are not in this list but work like its own, such as those that every firewall has. They come first.
+   * With path, which says where an entry is, its own dialog opens here. makes are the kinds that can be added.
+   */
+  others?: { key: string; title: string; about: About; of: (config: Config) => Item[]; path?: (item: Item) => string[]; makes?: Kind[] }[];
   columns: Column[];
   fields: Field[];
   fresh: () => Item;
   empty: string;
   /** The collection is a section of another page. */
   part?: boolean;
+  /** What the firewall does now, above the list. */
+  top?: ReactNode;
   children?: ReactNode;
   /** Opens the dialog for a new entry with these values, once. */
   prefill?: Item;
@@ -75,7 +80,7 @@ export type CollectionProps = {
 const asIs = { in: (i: Item) => i, out: (i: Item) => i };
 
 /** A page that lists and edits one collection of the draft. */
-export function CollectionPage({ name, title, about, noun, keyField = "name", ordered, group, groups: kinds, ready, columns: all, fields, fresh, empty, part, children, minor, note, known, prefill, onPrefilled, adder, convert = asIs, also, problem }: CollectionProps) {
+export function CollectionPage({ name, title, about, noun, keyField = "name", ordered, group, groups: kinds, others, columns: all, fields, fresh, empty, part, top, children, minor, note, known, prefill, onPrefilled, adder, convert = asIs, also, problem }: CollectionProps) {
   const draft = useDraft();
   const edit = useEdit();
   const { operate } = useRights();
@@ -88,6 +93,10 @@ export function CollectionPage({ name, title, about, noun, keyField = "name", or
   const [folded, setFolded] = useState<string[]>([]);
   const [said, setSaid] = useState("");
   const making = useContext(Making);
+  const maker = useContext(Makers);
+  const find = useContext(Places);
+  const [adding, setAdding] = useState<Kind | null>(null);
+  const [visiting, setVisiting] = useState<string[] | null>(null);
   // The search leads here with the name of an entry.
   const [query, setQuery] = useSearchParams();
   const wanted = query.get("open");
@@ -212,9 +221,15 @@ export function CollectionPage({ name, title, about, noun, keyField = "name", or
   const found = items.flatMap((x, i) => (!words || `${textOf(x)} ${known?.(x) ?? ""}`.toLowerCase().includes(words) ? i : []));
   const titles = [...new Set([...Object.keys((!words && kinds) || {}), ...found.map((i) => group?.(items[i]!) ?? "")])];
   const groups = titles.map((title) => ({ title, of: found.filter((i) => (group?.(items[i]!) ?? "") === title) }));
-  const standing = (ready?.of(config) ?? []).filter((x) => !words || textOf(x).toLowerCase().includes(words));
-  // Open while there is nothing else to see, and when the search finds something in it.
-  const readyOpen = Boolean(words) || (items.length === 0) !== folded.includes("ready");
+  const standing = (others ?? [])
+    .map((o) => {
+      const of = o.of(config).filter((x) => !words || textOf(x).toLowerCase().includes(words));
+      // Those that nobody can change are open while there is nothing else to see. The search opens all where it finds something.
+      const open = Boolean(words) || (o.path ? of.length <= 15 : items.length === 0) !== folded.includes(o.key);
+      return { ...o, of, open, adds: operate ? (o.makes ?? []).filter((k) => maker(k)) : [] };
+    })
+    .filter((o) => o.of.length > 0 || (!words && o.adds.length > 0));
+  const visit = visiting && find(visiting);
   const plural = noun.endsWith("y") ? `${noun.slice(0, -1)}ies` : `${noun}s`;
   const general = problems.filter((p) => p.path.length === path.length && samePath(p.path, path));
   return (
@@ -232,34 +247,64 @@ export function CollectionPage({ name, title, about, noun, keyField = "name", or
           </Notice>
         ))}
       </div>
-      {(items.length > 8 || ready || search) && (
+      {(items.length > 8 || others || search) && (
         <input aria-label={`Search ${plural}`} type="search" className="field mb-3 max-w-md" placeholder="Search" value={search} onChange={(e) => setSearch(e.target.value)} />
       )}
-      <Panel {...(part ? { title, about, actions: add, className: "mt-4" } : {})}>
+      {top}
+      <Panel {...(part ? { title, about, actions: add, className: "mt-4" } : top ? { title: `Configured ${/^[A-Z]{2}/.test(title) ? title : title[0]!.toLowerCase() + title.slice(1)}` } : {})}>
         <Table filtered head={[...(ordered ? ["Order"] : []), ...columns.map((c) => c.head), ""]} empty={words ? "Nothing matches." : empty}>
-          {[...(ready && standing.length > 0 ? [
-            <Fragment key="ready">
-              <tr>
+          {[...standing.map((o) => (
+            <Fragment key={o.key}>
+              <tr data-group={o.key}>
                 <td colSpan={columns.length + (ordered ? 2 : 1)} className="bg-raised py-1!">
-                  <span className="flex items-center gap-2">
-                  <button type="button" aria-expanded={readyOpen} className="flex min-w-0 flex-wrap items-center gap-x-2 py-1.5 text-left font-medium text-ink" onClick={() => setFolded(folded.includes("ready") ? folded.filter((f) => f !== "ready") : [...folded, "ready"])}>
-                    <ChevronDown size={16} aria-hidden className={readyOpen ? "" : "-rotate-90"} />
-                    {ready.title}
-                    <span className="text-xs font-normal text-soft">{standing.length}</span>
+                  <div className="flex items-center justify-between gap-3">
+                  <span className="flex min-w-0 items-center gap-2">
+                  <button type="button" aria-expanded={o.open} className="flex min-w-0 flex-wrap items-center gap-x-2 py-1.5 text-left font-medium text-ink" onClick={() => setFolded(folded.includes(o.key) ? folded.filter((f) => f !== o.key) : [...folded, o.key])}>
+                    <ChevronDown size={16} aria-hidden className={o.open ? "" : "-rotate-90"} />
+                    {o.title}
+                    <span className="text-xs font-normal text-soft">{o.of.length || ""}</span>
                   </button>
-                  <Help title={ready.title} about={ready.about} />
+                  <Help title={o.title} about={o.about} />
                   </span>
+                  {o.adds.length > 0 && (
+                    <span className="flex flex-wrap justify-end">
+                      {o.adds.map((kind) => (
+                        <Button key={kind} look="quiet" onClick={() => setAdding(kind)}>
+                          <Plus size={16} /> Add {nouns[kind]}
+                        </Button>
+                      ))}
+                    </span>
+                  )}
+                  </div>
                 </td>
               </tr>
-              {readyOpen && standing.map((item) => (
-                <tr key={String(item[keyField])}>
-                  {ordered && <Cell> </Cell>}
-                  {columns.map((c) => <Cell key={c.head}>{c.cell(item, config)}</Cell>)}
-                  <Cell> </Cell>
-                </tr>
-              ))}
-            </Fragment>,
-          ] : []),
+              {o.open && o.of.map((item) => {
+                const key = String(item[keyField]);
+                const at = o.path?.(item);
+                const central = at && global.paths.some((p) => p.length === at.length && samePath(p, at));
+                return (
+                  <tr key={key}>
+                    {ordered && <Cell> </Cell>}
+                    {columns.map((c, j) => (
+                      <Cell key={c.head}>
+                        {j === 0 && at && changes.some((x) => samePath(x.path, at)) ? <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1"><div>{c.cell(item, config)}</div><Tag tone="warn">edited</Tag></div> : c.cell(item, config)}
+                        {j === 0 && central && <div className="mt-1.5"><Tag>from the central server</Tag></div>}
+                      </Cell>
+                    ))}
+                    <Cell className="w-0 py-1">
+                      {at && operate && !central && find([...at, keyField]) && (
+                        <div className="flex justify-end">
+                          <IconButton label={`Edit ${key}`} onClick={() => setVisiting([...at, keyField])}>
+                            <Pencil size={16} />
+                          </IconButton>
+                        </div>
+                      )}
+                    </Cell>
+                  </tr>
+                );
+              })}
+            </Fragment>
+          )),
           ...groups.map(({ title, of }) => (
             <Fragment key={title}>
               {group && (
@@ -353,6 +398,8 @@ export function CollectionPage({ name, title, about, noun, keyField = "name", or
         </p>
       </Panel>
       {children}
+      {adding && <NewEntry make={{ kind: adding }} onDone={() => setAdding(null)} />}
+      {visit && <Visit key={visiting.join("/")} place={visit} path={visiting} onDone={() => setVisiting(null)} />}
       {leaving && <Gone collection={name} name={leaving} noun={noun} onClose={() => setLeaving("")} onRemove={() => remove(leaving)} />}
       {open && open.at < 0 && adder && adder({ config, onClose: () => setOpen(null), onDone: () => setOpen(null) })}
       {open && open.at < 0 && !adder && (

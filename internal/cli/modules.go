@@ -208,6 +208,15 @@ func (c *CLI) showIps(ctx context.Context) error {
 			fmt.Fprintf(w, "%s\t%d\t%s\n", x.Name, x.Signatures, at)
 		}
 	})
+	if s.Categories != nil && len(*s.Categories) > 0 {
+		fmt.Fprintln(c.Out)
+		c.table(func(w io.Writer) {
+			fmt.Fprintln(w, "CATEGORY\tSIGNATURES\tOF THESE BLOCK\tSOURCES")
+			for _, x := range *s.Categories {
+				fmt.Fprintf(w, "%s\t%d\t%d\t%s\n", x.Name, x.Signatures, x.Blocking, strings.Join(x.Sources, ", "))
+			}
+		})
+	}
 	return nil
 }
 

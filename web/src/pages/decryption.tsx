@@ -9,7 +9,7 @@ import type { Field } from "../form";
 import { making } from "../making";
 import { scope, live as onFirewall } from "../scope";
 import { Button, Cell, Notice, PageHead, Panel, Table, Tag, when } from "../ui";
-import { names } from "./collections";
+import { addressObjects } from "./collections";
 import { Section } from "./system";
 import { texts } from "../texts/decryption";
 
@@ -36,7 +36,7 @@ const authority: Field = {
 
 const exceptions: Field[] = [
   { key: "exceptHosts", label: "Excluded domains", type: "list", placeholder: "example.com", help: texts.exceptHosts },
-  { key: "exceptAddresses", label: "Excluded addresses", type: "list", only: true, options: names("addresses"), help: texts.exceptAddresses },
+  { key: "exceptAddresses", label: "Excluded addresses", type: "list", only: true, options: addressObjects, help: texts.exceptAddresses },
   {
     key: "decryptAll",
     label: "Ignore the built-in exclusion list",
@@ -125,7 +125,7 @@ export function Decryption() {
   const { config } = draft.data;
   const s = live.data;
   const shared = scope.kind === "shared";
-  const used = passing(config).filter((p) => (p.tls || p.ai || p.companyAccounts) && !p.disabled);
+  const used = passing(config).filter((p) => (p.tls || p.ai || p.tenantRestriction) && !p.disabled);
   const opens = used.filter((p) => p.tls === "open");
   const servers = used.some((p) => p.tls === "own-servers");
   const on = !!config.decryption?.enabled;

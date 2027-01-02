@@ -119,6 +119,9 @@ func (v *checker) bastion() {
 		if Bool(s.Certificate) && Str(s.Password) != "" {
 			v.add(p("certificate"), "Use a certificate or a password, not both")
 		}
+		if Bool(s.PortalFiles) && !Bool(s.Portal) {
+			v.add(p("portalFiles"), "Files are only on the SSL VPN portal, so offer the server there as well")
+		}
 		if Bool(s.Approval) && Bool(s.Tunnel) {
 			v.add(p("tunnel"), "SSH programs don't show that a tunnel waits for approval. Choose one of the two")
 		}
