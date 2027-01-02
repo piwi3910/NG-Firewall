@@ -2137,6 +2137,45 @@ func (e DeviceSystem) Valid() bool {
 	}
 }
 
+// Defines values for DhcpOptionType.
+const (
+	DhcpOptionTypeAddresses DhcpOptionType = "addresses"
+	DhcpOptionTypeAuto      DhcpOptionType = "auto"
+	DhcpOptionTypeBoolean   DhcpOptionType = "boolean"
+	DhcpOptionTypeHex       DhcpOptionType = "hex"
+	DhcpOptionTypeInt32     DhcpOptionType = "int32"
+	DhcpOptionTypeText      DhcpOptionType = "text"
+	DhcpOptionTypeUint16    DhcpOptionType = "uint16"
+	DhcpOptionTypeUint32    DhcpOptionType = "uint32"
+	DhcpOptionTypeUint8     DhcpOptionType = "uint8"
+)
+
+// Valid indicates whether the value is a known member of the DhcpOptionType enum.
+func (e DhcpOptionType) Valid() bool {
+	switch e {
+	case DhcpOptionTypeAddresses:
+		return true
+	case DhcpOptionTypeAuto:
+		return true
+	case DhcpOptionTypeBoolean:
+		return true
+	case DhcpOptionTypeHex:
+		return true
+	case DhcpOptionTypeInt32:
+		return true
+	case DhcpOptionTypeText:
+		return true
+	case DhcpOptionTypeUint16:
+		return true
+	case DhcpOptionTypeUint32:
+		return true
+	case DhcpOptionTypeUint8:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for DhcpServerIpv6.
 const (
 	DhcpServerIpv6Assigned  DhcpServerIpv6 = "assigned"
@@ -3442,6 +3481,36 @@ func (e KeyType) Valid() bool {
 	case KeyTypeRsa2048:
 		return true
 	case KeyTypeRsa4096:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for KnownDhcpOptionCategory.
+const (
+	KnownDhcpOptionCategoryBoot     KnownDhcpOptionCategory = "boot"
+	KnownDhcpOptionCategoryNetwork  KnownDhcpOptionCategory = "network"
+	KnownDhcpOptionCategoryServices KnownDhcpOptionCategory = "services"
+	KnownDhcpOptionCategoryTime     KnownDhcpOptionCategory = "time"
+	KnownDhcpOptionCategoryVoice    KnownDhcpOptionCategory = "voice"
+	KnownDhcpOptionCategoryWireless KnownDhcpOptionCategory = "wireless"
+)
+
+// Valid indicates whether the value is a known member of the KnownDhcpOptionCategory enum.
+func (e KnownDhcpOptionCategory) Valid() bool {
+	switch e {
+	case KnownDhcpOptionCategoryBoot:
+		return true
+	case KnownDhcpOptionCategoryNetwork:
+		return true
+	case KnownDhcpOptionCategoryServices:
+		return true
+	case KnownDhcpOptionCategoryTime:
+		return true
+	case KnownDhcpOptionCategoryVoice:
+		return true
+	case KnownDhcpOptionCategoryWireless:
 		return true
 	default:
 		return false
@@ -8312,6 +8381,23 @@ type BlockedStatus struct {
 	Senders []BlockedSender `json:"senders"`
 }
 
+// BootFile defines model for BootFile.
+type BootFile struct {
+	Changed time.Time `json:"changed"`
+	Name    string    `json:"name"`
+
+	// Size In bytes
+	Size int64 `json:"size"`
+}
+
+// BootFiles defines model for BootFiles.
+type BootFiles struct {
+	Files []BootFile `json:"files"`
+
+	// Interfaces Interfaces where the TFTP server answers in the running configuration
+	Interfaces []string `json:"interfaces"`
+}
+
 // Capabilities defines model for Capabilities.
 type Capabilities struct {
 	Capabilities []Capability `json:"capabilities"`
@@ -9957,25 +10043,58 @@ type DeviceTraffic struct {
 	SendBitsPerSecond int64 `json:"sendBitsPerSecond"`
 }
 
+// DhcpBoot Network boot (PXE and UEFI HTTP boot). Each device gets the file for its firmware
+type DhcpBoot struct {
+	// Bios File for devices with a BIOS, such as undionly.kpxe
+	Bios *string `json:"bios,omitempty"`
+
+	// HttpUrl URL of the file for x86-64 devices with UEFI HTTP boot, such as http://192.168.1.10/ipxe.efi
+	HttpUrl *string `json:"httpUrl,omitempty"`
+
+	// HttpUrlArm64 URL of the file for ARM64 devices with UEFI HTTP boot
+	HttpUrlArm64 *string `json:"httpUrlArm64,omitempty"`
+
+	// Ipxe Script for devices that run iPXE already, as a file or a URL, such as http://192.168.1.10/menu.ipxe. Without it they would load iPXE again and again
+	Ipxe *string `json:"ipxe,omitempty"`
+
+	// Server IPv4 address of the TFTP server (next-server). Empty or firewall means the one of this firewall, which serves its boot files
+	Server *string `json:"server,omitempty"`
+
+	// Uefi File for x86-64 devices with UEFI, such as ipxe.efi
+	Uefi *string `json:"uefi,omitempty"`
+
+	// UefiArm64 File for ARM64 devices with UEFI, such as ipxe-arm64.efi
+	UefiArm64 *string `json:"uefiArm64,omitempty"`
+}
+
 // DhcpOption defines model for DhcpOption.
 type DhcpOption struct {
+	// Addresses Addresses for an option that takes them. Firewall stands for the address of this one in the network
+	Addresses *[]string `json:"addresses,omitempty"`
+
 	// Always Send it also to devices that do not ask for it
 	Always *bool `json:"always,omitempty"`
 
-	// Code Option number, such as 66 for a TFTP server or 42 for time servers
+	// Code Name of a known option, such as tftp-server, or its number, such as 66. For a DHCPv6 option, v6- and its number. Known ones with a DHCPv6 counterpart are sent there too
 	Code string `json:"code"`
 
 	// Disabled Do not send this option, without deleting it
 	Disabled *bool `json:"disabled,omitempty"`
+
+	// Type How to encode the value. Auto takes what the known option needs, and otherwise goes by what the value looks like
+	Type *DhcpOptionType `json:"type,omitempty"`
 
 	// Uuid What an entry is recognised by, whatever its name is. The firewall gives it out. An entry that
 	// comes back with the same uuid and another name was renamed, and everything that names it follows.
 	// Leave it out for a new entry.
 	Uuid *Uuid `json:"uuid,omitempty"`
 
-	// Value Text, a number, addresses separated by commas, or bytes such as 01:04:00
+	// Value Text, a number, on or off, addresses separated by commas, or bytes such as 01:04:00. With neither a value nor an address, the option is not sent, even if the firewall would do so by itself
 	Value string `json:"value"`
 }
+
+// DhcpOptionType How to encode the value. Auto takes what the known option needs, and otherwise goes by what the value looks like
+type DhcpOptionType string
 
 // DhcpRelay defines model for DhcpRelay.
 type DhcpRelay struct {
@@ -9996,14 +10115,23 @@ type DhcpRelay struct {
 
 // DhcpServer defines model for DhcpServer.
 type DhcpServer struct {
+	// Boot Network boot (PXE and UEFI HTTP boot). Each device gets the file for its firmware
+	Boot *DhcpBoot `json:"boot,omitempty"`
+
 	// Disabled Hand out no addresses here, without deleting the settings
 	Disabled *bool `json:"disabled,omitempty"`
 
-	// DnsServers IPv4 and IPv6 addresses of DNS servers to hand out. Empty means this firewall
+	// DnsServers IPv4 and IPv6 addresses of DNS servers to hand out. Empty means this firewall, which firewall also stands for, next to others
 	DnsServers *[]string `json:"dnsServers,omitempty"`
+
+	// Domain Domain name that devices add to short names, such as example.com. Empty means the domain of the DNS settings
+	Domain *string `json:"domain,omitempty"`
 
 	// End Last IPv4 address to hand out
 	End string `json:"end"`
+
+	// Gateway IPv4 address of the default gateway to hand out. Empty or firewall means this firewall. With none, devices get no default gateway
+	Gateway *string `json:"gateway,omitempty"`
 
 	// Interface Port to serve
 	Interface string `json:"interface"`
@@ -10013,6 +10141,9 @@ type DhcpServer struct {
 
 	// LeaseMinutes How long a device keeps its address
 	LeaseMinutes *int `json:"leaseMinutes,omitempty"`
+
+	// NtpServers IPv4 and IPv6 addresses of NTP servers to hand out, or firewall for this one. Empty means this firewall, if the zone has ntp access
+	NtpServers *[]string `json:"ntpServers,omitempty"`
 
 	// Options Further DHCP options to hand out
 	Options *[]DhcpOption `json:"options,omitempty"`
@@ -12163,6 +12294,28 @@ type IsisInterface struct {
 
 // KeyType Kind of key. Empty means ec256, which is fast and works almost everywhere. Old devices, and Windows as a VPN client, need rsa2048
 type KeyType string
+
+// KnownDhcpOption defines model for KnownDhcpOption.
+type KnownDhcpOption struct {
+	Category KnownDhcpOptionCategory `json:"category"`
+
+	// Code Number in DHCPv4
+	Code *int `json:"code,omitempty"`
+
+	// CodeIpv6 Number in DHCPv6
+	CodeIpv6 *int    `json:"codeIpv6,omitempty"`
+	Example  *string `json:"example,omitempty"`
+
+	// Kind What the value is: addresses, host, text, domains, hex, vendor, flag, uint8, uint16, uint32, int32, routes, timezone, posix-timezone or unifi
+	Kind string `json:"kind"`
+
+	// Name The name that the configuration uses
+	Name  string `json:"name"`
+	Title string `json:"title"`
+}
+
+// KnownDhcpOptionCategory defines model for KnownDhcpOption.Category.
+type KnownDhcpOptionCategory string
 
 // KnownNetwork defines model for KnownNetwork.
 type KnownNetwork struct {
@@ -14531,6 +14684,9 @@ type Reservation struct {
 
 	// Name Host name of the device
 	Name string `json:"name"`
+
+	// Options DHCP options for this device only, which win over those of the network, such as another router or dns-servers
+	Options *[]DhcpOption `json:"options,omitempty"`
 
 	// Uuid What an entry is recognised by, whatever its name is. The firewall gives it out. An entry that
 	// comes back with the same uuid and another name was renamed, and everything that names it follows.
@@ -18048,6 +18204,18 @@ type GetAuditParams struct {
 // DownloadAuthorityParamsFormat defines parameters for DownloadAuthority.
 type DownloadAuthorityParamsFormat string
 
+// DeleteBootFileParams defines parameters for DeleteBootFile.
+type DeleteBootFileParams struct {
+	// Name Name of the file
+	Name string `form:"name" json:"name"`
+}
+
+// UploadBootFileParams defines parameters for UploadBootFile.
+type UploadBootFileParams struct {
+	// Name Name that devices ask for, such as ipxe.efi or pxelinux.cfg/default
+	Name string `form:"name" json:"name"`
+}
+
 // ApplyAdviceJSONBody defines body for ApplyAdvice for application/json ContentType.
 type ApplyAdviceJSONBody struct {
 	// Finding Finding of the security check, such as unused/old-camera
@@ -18835,6 +19003,25 @@ type ClientInterface interface {
 	// Corresponds with GET /authorities/{name}/{format} (the `DownloadAuthority` operationId).
 	DownloadAuthority(ctx context.Context, name string, format DownloadAuthorityParamsFormat, reqEditors ...RequestEditorFn) (*http.Response, error)
 
+	// DeleteBootFile Delete a file of the TFTP server
+	//
+	// Corresponds with DELETE /boot-files (the `DeleteBootFile` operationId).
+	DeleteBootFile(ctx context.Context, params *DeleteBootFileParams, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// GetBootFiles Files that the TFTP server of the firewall has
+	//
+	// Corresponds with GET /boot-files (the `GetBootFiles` operationId).
+	GetBootFiles(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// UploadBootFileWithBody Upload a file for the TFTP server
+	//
+	// Works at once, without a commit. A file with the same name is replaced. Everybody in a network that the TFTP server serves can read it
+	//
+	// Takes any type of body and a specified content type.
+	//
+	// Corresponds with PUT /boot-files (the `UploadBootFile` operationId).
+	UploadBootFileWithBody(ctx context.Context, params *UploadBootFileParams, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
 	// InviteFirewallWithBody Make a code with which a firewall joins this server
 	//
 	// The code works once, for 24 hours. The firewall is added when it joins, without a commit.
@@ -19392,6 +19579,11 @@ type ClientInterface interface {
 	//
 	// Corresponds with PUT /desk (the `SetDesk` operationId).
 	SetDesk(ctx context.Context, body SetDeskJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// GetDhcpOptions DHCP options that every firewall knows by name
+	//
+	// Corresponds with GET /dhcp-options (the `GetDhcpOptions` operationId).
+	GetDhcpOptions(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// GetDnsProviders DNS providers that can prove domains, and the settings each one needs
 	//
@@ -21055,6 +21247,55 @@ func (c *Client) DownloadAuthority(ctx context.Context, name string, format Down
 	return c.Client.Do(req)
 }
 
+// DeleteBootFile Delete a file of the TFTP server
+//
+// Corresponds with DELETE /boot-files (the `DeleteBootFile` operationId).
+func (c *Client) DeleteBootFile(ctx context.Context, params *DeleteBootFileParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewDeleteBootFileRequest(c.Server, params)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// GetBootFiles Files that the TFTP server of the firewall has
+//
+// Corresponds with GET /boot-files (the `GetBootFiles` operationId).
+func (c *Client) GetBootFiles(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewGetBootFilesRequest(c.Server)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// UploadBootFileWithBody Upload a file for the TFTP server
+//
+// Works at once, without a commit. A file with the same name is replaced. Everybody in a network that the TFTP server serves can read it
+//
+// Takes any type of body and a specified content type.
+//
+// Corresponds with PUT /boot-files (the `UploadBootFile` operationId).
+func (c *Client) UploadBootFileWithBody(ctx context.Context, params *UploadBootFileParams, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewUploadBootFileRequestWithBody(c.Server, params, contentType, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
 // InviteFirewallWithBody Make a code with which a firewall joins this server
 //
 // The code works once, for 24 hours. The firewall is added when it joins, without a commit.
@@ -22303,6 +22544,21 @@ func (c *Client) SetDeskWithBody(ctx context.Context, contentType string, body i
 // Corresponds with PUT /desk (the `SetDesk` operationId).
 func (c *Client) SetDesk(ctx context.Context, body SetDeskJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	req, err := NewSetDeskRequest(c.Server, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// GetDhcpOptions DHCP options that every firewall knows by name
+//
+// Corresponds with GET /dhcp-options (the `GetDhcpOptions` operationId).
+func (c *Client) GetDhcpOptions(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewGetDhcpOptionsRequest(c.Server)
 	if err != nil {
 		return nil, err
 	}
@@ -26238,6 +26494,135 @@ func NewDownloadAuthorityRequest(server string, name string, format DownloadAuth
 	return req, nil
 }
 
+// NewDeleteBootFileRequest constructs an http.Request for the DeleteBootFile method
+func NewDeleteBootFileRequest(server string, params *DeleteBootFileParams) (*http.Request, error) {
+	var err error
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/boot-files"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	if params != nil {
+		// queryValues collects non-styled parameters (passthrough, JSON)
+		// that are safe to round-trip through url.Values.Encode().
+		queryValues := queryURL.Query()
+		// rawQueryFragments collects pre-encoded query fragments from
+		// styled parameters, preserving literal commas as delimiters
+		// per the OpenAPI spec (e.g. "color=blue,black,brown").
+		var rawQueryFragments []string
+
+		if queryFrag, err := runtime.StyleParamWithOptions("form", true, "name", params.Name, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
+			return nil, err
+		} else {
+			for _, qp := range strings.Split(queryFrag, "&") {
+				rawQueryFragments = append(rawQueryFragments, qp)
+			}
+		}
+
+		if encoded := queryValues.Encode(); encoded != "" {
+			rawQueryFragments = append(rawQueryFragments, encoded)
+		}
+		queryURL.RawQuery = strings.Join(rawQueryFragments, "&")
+	}
+
+	req, err := http.NewRequest(http.MethodDelete, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewGetBootFilesRequest constructs an http.Request for the GetBootFiles method
+func NewGetBootFilesRequest(server string) (*http.Request, error) {
+	var err error
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/boot-files"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewUploadBootFileRequestWithBody constructs an http.Request for the UploadBootFile method, with any body, and a specified content type
+func NewUploadBootFileRequestWithBody(server string, params *UploadBootFileParams, contentType string, body io.Reader) (*http.Request, error) {
+	var err error
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/boot-files"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	if params != nil {
+		// queryValues collects non-styled parameters (passthrough, JSON)
+		// that are safe to round-trip through url.Values.Encode().
+		queryValues := queryURL.Query()
+		// rawQueryFragments collects pre-encoded query fragments from
+		// styled parameters, preserving literal commas as delimiters
+		// per the OpenAPI spec (e.g. "color=blue,black,brown").
+		var rawQueryFragments []string
+
+		if queryFrag, err := runtime.StyleParamWithOptions("form", true, "name", params.Name, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
+			return nil, err
+		} else {
+			for _, qp := range strings.Split(queryFrag, "&") {
+				rawQueryFragments = append(rawQueryFragments, qp)
+			}
+		}
+
+		if encoded := queryValues.Encode(); encoded != "" {
+			rawQueryFragments = append(rawQueryFragments, encoded)
+		}
+		queryURL.RawQuery = strings.Join(rawQueryFragments, "&")
+	}
+
+	req, err := http.NewRequest(http.MethodPut, queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
+
+	return req, nil
+}
+
 // NewInviteFirewallRequest calls the generic InviteFirewall builder with application/json body
 func NewInviteFirewallRequest(server string, body InviteFirewallJSONRequestBody) (*http.Request, error) {
 	var bodyReader io.Reader
@@ -27978,6 +28363,33 @@ func NewSetDeskRequestWithBody(server string, contentType string, body io.Reader
 	}
 
 	req.Header.Add("Content-Type", contentType)
+
+	return req, nil
+}
+
+// NewGetDhcpOptionsRequest constructs an http.Request for the GetDhcpOptions method
+func NewGetDhcpOptionsRequest(server string) (*http.Request, error) {
+	var err error
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/dhcp-options"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
 
 	return req, nil
 }
@@ -34590,6 +35002,29 @@ type ClientWithResponsesInterface interface {
 	// Corresponds with GET /authorities/{name}/{format} (the `DownloadAuthority` operationId).
 	DownloadAuthorityWithResponse(ctx context.Context, name string, format DownloadAuthorityParamsFormat, reqEditors ...RequestEditorFn) (*DownloadAuthorityResponse, error)
 
+	// DeleteBootFileWithResponse Delete a file of the TFTP server
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with DELETE /boot-files (the `DeleteBootFile` operationId).
+	DeleteBootFileWithResponse(ctx context.Context, params *DeleteBootFileParams, reqEditors ...RequestEditorFn) (*DeleteBootFileResponse, error)
+
+	// GetBootFilesWithResponse Files that the TFTP server of the firewall has
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with GET /boot-files (the `GetBootFiles` operationId).
+	GetBootFilesWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*GetBootFilesResponse, error)
+
+	// UploadBootFileWithBodyWithResponse Upload a file for the TFTP server
+	//
+	// Works at once, without a commit. A file with the same name is replaced. Everybody in a network that the TFTP server serves can read it
+	//
+	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with PUT /boot-files (the `UploadBootFile` operationId).
+	UploadBootFileWithBodyWithResponse(ctx context.Context, params *UploadBootFileParams, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*UploadBootFileResponse, error)
+
 	// InviteFirewallWithBodyWithResponse Make a code with which a firewall joins this server
 	//
 	// The code works once, for 24 hours. The firewall is added when it joins, without a commit.
@@ -35203,6 +35638,13 @@ type ClientWithResponsesInterface interface {
 	//
 	// Corresponds with PUT /desk (the `SetDesk` operationId).
 	SetDeskWithResponse(ctx context.Context, body SetDeskJSONRequestBody, reqEditors ...RequestEditorFn) (*SetDeskResponse, error)
+
+	// GetDhcpOptionsWithResponse DHCP options that every firewall knows by name
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with GET /dhcp-options (the `GetDhcpOptions` operationId).
+	GetDhcpOptionsWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*GetDhcpOptionsResponse, error)
 
 	// GetDnsProvidersWithResponse DNS providers that can prove domains, and the settings each one needs
 	//
@@ -37448,6 +37890,136 @@ func (r DownloadAuthorityResponse) StatusCode() int {
 
 // ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
 func (r DownloadAuthorityResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type DeleteBootFileResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSONDefault the response for an HTTP default `application/json` response
+	JSONDefault *Error
+}
+
+// GetJSONDefault returns the response for an HTTP default `application/json` response
+func (r DeleteBootFileResponse) GetJSONDefault() *Error {
+	return r.JSONDefault
+}
+
+// GetBody returns the raw response body bytes
+func (r DeleteBootFileResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r DeleteBootFileResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r DeleteBootFileResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r DeleteBootFileResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type GetBootFilesResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *BootFiles
+	// JSONDefault the response for an HTTP default `application/json` response
+	JSONDefault *Error
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r GetBootFilesResponse) GetJSON200() *BootFiles {
+	return r.JSON200
+}
+
+// GetJSONDefault returns the response for an HTTP default `application/json` response
+func (r GetBootFilesResponse) GetJSONDefault() *Error {
+	return r.JSONDefault
+}
+
+// GetBody returns the raw response body bytes
+func (r GetBootFilesResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r GetBootFilesResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r GetBootFilesResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r GetBootFilesResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type UploadBootFileResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSONDefault the response for an HTTP default `application/json` response
+	JSONDefault *Error
+}
+
+// GetJSONDefault returns the response for an HTTP default `application/json` response
+func (r UploadBootFileResponse) GetJSONDefault() *Error {
+	return r.JSONDefault
+}
+
+// GetBody returns the raw response body bytes
+func (r UploadBootFileResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r UploadBootFileResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r UploadBootFileResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r UploadBootFileResponse) ContentType() string {
 	if r.HTTPResponse != nil {
 		return r.HTTPResponse.Header.Get("Content-Type")
 	}
@@ -39723,6 +40295,54 @@ func (r SetDeskResponse) StatusCode() int {
 
 // ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
 func (r SetDeskResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type GetDhcpOptionsResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *[]KnownDhcpOption
+	// JSONDefault the response for an HTTP default `application/json` response
+	JSONDefault *Error
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r GetDhcpOptionsResponse) GetJSON200() *[]KnownDhcpOption {
+	return r.JSON200
+}
+
+// GetJSONDefault returns the response for an HTTP default `application/json` response
+func (r GetDhcpOptionsResponse) GetJSONDefault() *Error {
+	return r.JSONDefault
+}
+
+// GetBody returns the raw response body bytes
+func (r GetDhcpOptionsResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r GetDhcpOptionsResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r GetDhcpOptionsResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r GetDhcpOptionsResponse) ContentType() string {
 	if r.HTTPResponse != nil {
 		return r.HTTPResponse.Header.Get("Content-Type")
 	}
@@ -47790,6 +48410,47 @@ func (c *ClientWithResponses) DownloadAuthorityWithResponse(ctx context.Context,
 	return ParseDownloadAuthorityResponse(rsp)
 }
 
+// DeleteBootFileWithResponse Delete a file of the TFTP server
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with DELETE /boot-files (the `DeleteBootFile` operationId).
+func (c *ClientWithResponses) DeleteBootFileWithResponse(ctx context.Context, params *DeleteBootFileParams, reqEditors ...RequestEditorFn) (*DeleteBootFileResponse, error) {
+	rsp, err := c.DeleteBootFile(ctx, params, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseDeleteBootFileResponse(rsp)
+}
+
+// GetBootFilesWithResponse Files that the TFTP server of the firewall has
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with GET /boot-files (the `GetBootFiles` operationId).
+func (c *ClientWithResponses) GetBootFilesWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*GetBootFilesResponse, error) {
+	rsp, err := c.GetBootFiles(ctx, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseGetBootFilesResponse(rsp)
+}
+
+// UploadBootFileWithBodyWithResponse Upload a file for the TFTP server
+//
+// Works at once, without a commit. A file with the same name is replaced. Everybody in a network that the TFTP server serves can read it
+//
+// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with PUT /boot-files (the `UploadBootFile` operationId).
+func (c *ClientWithResponses) UploadBootFileWithBodyWithResponse(ctx context.Context, params *UploadBootFileParams, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*UploadBootFileResponse, error) {
+	rsp, err := c.UploadBootFileWithBody(ctx, params, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseUploadBootFileResponse(rsp)
+}
+
 // InviteFirewallWithBodyWithResponse Make a code with which a firewall joins this server
 //
 // The code works once, for 24 hours. The firewall is added when it joins, without a commit.
@@ -48822,6 +49483,19 @@ func (c *ClientWithResponses) SetDeskWithResponse(ctx context.Context, body SetD
 		return nil, err
 	}
 	return ParseSetDeskResponse(rsp)
+}
+
+// GetDhcpOptionsWithResponse DHCP options that every firewall knows by name
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with GET /dhcp-options (the `GetDhcpOptions` operationId).
+func (c *ClientWithResponses) GetDhcpOptionsWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*GetDhcpOptionsResponse, error) {
+	rsp, err := c.GetDhcpOptions(ctx, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseGetDhcpOptionsResponse(rsp)
 }
 
 // GetDnsProvidersWithResponse DNS providers that can prove domains, and the settings each one needs
@@ -52120,6 +52794,97 @@ func ParseDownloadAuthorityResponse(rsp *http.Response) (*DownloadAuthorityRespo
 	return response, nil
 }
 
+// ParseDeleteBootFileResponse parses an HTTP response from a DeleteBootFileWithResponse call
+func ParseDeleteBootFileResponse(rsp *http.Response) (*DeleteBootFileResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &DeleteBootFileResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case rsp.StatusCode == 204:
+		break // No content-type
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSONDefault = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseGetBootFilesResponse parses an HTTP response from a GetBootFilesWithResponse call
+func ParseGetBootFilesResponse(rsp *http.Response) (*GetBootFilesResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &GetBootFilesResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest BootFiles
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSONDefault = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseUploadBootFileResponse parses an HTTP response from a UploadBootFileWithResponse call
+func ParseUploadBootFileResponse(rsp *http.Response) (*UploadBootFileResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &UploadBootFileResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case rsp.StatusCode == 204:
+		break // No content-type
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSONDefault = &dest
+
+	}
+
+	return response, nil
+}
+
 // ParseInviteFirewallResponse parses an HTTP response from a InviteFirewallWithResponse call
 func ParseInviteFirewallResponse(rsp *http.Response) (*InviteFirewallResponse, error) {
 	bodyBytes, err := io.ReadAll(rsp.Body)
@@ -53692,6 +54457,39 @@ func ParseSetDeskResponse(rsp *http.Response) (*SetDeskResponse, error) {
 	switch {
 	case rsp.StatusCode == 204:
 		break // No content-type
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSONDefault = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseGetDhcpOptionsResponse parses an HTTP response from a GetDhcpOptionsWithResponse call
+func ParseGetDhcpOptionsResponse(rsp *http.Response) (*GetDhcpOptionsResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &GetDhcpOptionsResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest []KnownDhcpOption
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
 		var dest Error
@@ -59166,6 +59964,15 @@ type ServerInterface interface {
 	// DownloadAuthority The certificate of an own authority, as a file for a device that has to trust it
 	// (GET /authorities/{name}/{format})
 	DownloadAuthority(w http.ResponseWriter, r *http.Request, name string, format DownloadAuthorityParamsFormat)
+	// DeleteBootFile Delete a file of the TFTP server
+	// (DELETE /boot-files)
+	DeleteBootFile(w http.ResponseWriter, r *http.Request, params DeleteBootFileParams)
+	// GetBootFiles Files that the TFTP server of the firewall has
+	// (GET /boot-files)
+	GetBootFiles(w http.ResponseWriter, r *http.Request)
+	// UploadBootFile Upload a file for the TFTP server
+	// (PUT /boot-files)
+	UploadBootFile(w http.ResponseWriter, r *http.Request, params UploadBootFileParams)
 	// InviteFirewall Make a code with which a firewall joins this server
 	// (POST /central/invitations)
 	InviteFirewall(w http.ResponseWriter, r *http.Request)
@@ -59313,6 +60120,9 @@ type ServerInterface interface {
 	// SetDesk Save your dashboards and favourite pages
 	// (PUT /desk)
 	SetDesk(w http.ResponseWriter, r *http.Request)
+	// GetDhcpOptions DHCP options that every firewall knows by name
+	// (GET /dhcp-options)
+	GetDhcpOptions(w http.ResponseWriter, r *http.Request)
 	// GetDnsProviders DNS providers that can prove domains, and the settings each one needs
 	// (GET /dns-providers)
 	GetDnsProviders(w http.ResponseWriter, r *http.Request)
@@ -60142,6 +60952,86 @@ func (siw *ServerInterfaceWrapper) DownloadAuthority(w http.ResponseWriter, r *h
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.DownloadAuthority(w, r, name, format)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// DeleteBootFile operation middleware
+func (siw *ServerInterfaceWrapper) DeleteBootFile(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params DeleteBootFileParams
+
+	// ------------- Required query parameter "name" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, true, "name", r.URL.Query(), &params.Name, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "name"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "name", Err: err})
+		}
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.DeleteBootFile(w, r, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// GetBootFiles operation middleware
+func (siw *ServerInterfaceWrapper) GetBootFiles(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetBootFiles(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// UploadBootFile operation middleware
+func (siw *ServerInterfaceWrapper) UploadBootFile(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params UploadBootFileParams
+
+	// ------------- Required query parameter "name" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, true, "name", r.URL.Query(), &params.Name, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "name"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "name", Err: err})
+		}
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.UploadBootFile(w, r, params)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -61053,6 +61943,20 @@ func (siw *ServerInterfaceWrapper) SetDesk(w http.ResponseWriter, r *http.Reques
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.SetDesk(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// GetDhcpOptions operation middleware
+func (siw *ServerInterfaceWrapper) GetDhcpOptions(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetDhcpOptions(w, r)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -65084,6 +65988,10 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/objects/{name}/entries", wrapper.UpdateObject)
 	m.HandleFunc(http.MethodPut+" "+options.BaseURL+"/objects/{name}/entries", wrapper.ReplaceObject)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/status/leases", wrapper.GetLeases)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/dhcp-options", wrapper.GetDhcpOptions)
+	m.HandleFunc(http.MethodDelete+" "+options.BaseURL+"/boot-files", wrapper.DeleteBootFile)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/boot-files", wrapper.GetBootFiles)
+	m.HandleFunc(http.MethodPut+" "+options.BaseURL+"/boot-files", wrapper.UploadBootFile)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/status/published", wrapper.GetPublishedStatus)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/certificates", wrapper.GetCertificates)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/dns-providers", wrapper.GetDnsProviders)
@@ -65792,6 +66700,111 @@ type DownloadAuthoritydefaultJSONResponse struct {
 }
 
 func (response DownloadAuthoritydefaultJSONResponse) VisitDownloadAuthorityResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type DeleteBootFileRequestObject struct {
+	Params DeleteBootFileParams
+}
+
+type DeleteBootFileResponseObject interface {
+	VisitDeleteBootFileResponse(w http.ResponseWriter) error
+}
+
+type DeleteBootFile204Response struct {
+}
+
+func (response DeleteBootFile204Response) VisitDeleteBootFileResponse(w http.ResponseWriter) error {
+	w.WriteHeader(204)
+	return nil
+}
+
+type DeleteBootFiledefaultJSONResponse struct {
+	Body       Error
+	StatusCode int
+}
+
+func (response DeleteBootFiledefaultJSONResponse) VisitDeleteBootFileResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetBootFilesRequestObject struct {
+}
+
+type GetBootFilesResponseObject interface {
+	VisitGetBootFilesResponse(w http.ResponseWriter) error
+}
+
+type GetBootFiles200JSONResponse BootFiles
+
+func (response GetBootFiles200JSONResponse) VisitGetBootFilesResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetBootFilesdefaultJSONResponse struct {
+	Body       Error
+	StatusCode int
+}
+
+func (response GetBootFilesdefaultJSONResponse) VisitGetBootFilesResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UploadBootFileRequestObject struct {
+	Params UploadBootFileParams
+	Body   io.Reader
+}
+
+type UploadBootFileResponseObject interface {
+	VisitUploadBootFileResponse(w http.ResponseWriter) error
+}
+
+type UploadBootFile204Response struct {
+}
+
+func (response UploadBootFile204Response) VisitUploadBootFileResponse(w http.ResponseWriter) error {
+	w.WriteHeader(204)
+	return nil
+}
+
+type UploadBootFiledefaultJSONResponse struct {
+	Body       Error
+	StatusCode int
+}
+
+func (response UploadBootFiledefaultJSONResponse) VisitUploadBootFileResponse(w http.ResponseWriter) error {
 
 	var buf bytes.Buffer
 	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
@@ -67725,6 +68738,44 @@ type SetDeskdefaultJSONResponse struct {
 }
 
 func (response SetDeskdefaultJSONResponse) VisitSetDeskResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetDhcpOptionsRequestObject struct {
+}
+
+type GetDhcpOptionsResponseObject interface {
+	VisitGetDhcpOptionsResponse(w http.ResponseWriter) error
+}
+
+type GetDhcpOptions200JSONResponse []KnownDhcpOption
+
+func (response GetDhcpOptions200JSONResponse) VisitGetDhcpOptionsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetDhcpOptionsdefaultJSONResponse struct {
+	Body       Error
+	StatusCode int
+}
+
+func (response GetDhcpOptionsdefaultJSONResponse) VisitGetDhcpOptionsResponse(w http.ResponseWriter) error {
 
 	var buf bytes.Buffer
 	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
@@ -74115,6 +75166,15 @@ type StrictServerInterface interface {
 	// DownloadAuthority The certificate of an own authority, as a file for a device that has to trust it
 	// (GET /authorities/{name}/{format})
 	DownloadAuthority(ctx context.Context, request DownloadAuthorityRequestObject) (DownloadAuthorityResponseObject, error)
+	// DeleteBootFile Delete a file of the TFTP server
+	// (DELETE /boot-files)
+	DeleteBootFile(ctx context.Context, request DeleteBootFileRequestObject) (DeleteBootFileResponseObject, error)
+	// GetBootFiles Files that the TFTP server of the firewall has
+	// (GET /boot-files)
+	GetBootFiles(ctx context.Context, request GetBootFilesRequestObject) (GetBootFilesResponseObject, error)
+	// UploadBootFile Upload a file for the TFTP server
+	// (PUT /boot-files)
+	UploadBootFile(ctx context.Context, request UploadBootFileRequestObject) (UploadBootFileResponseObject, error)
 	// InviteFirewall Make a code with which a firewall joins this server
 	// (POST /central/invitations)
 	InviteFirewall(ctx context.Context, request InviteFirewallRequestObject) (InviteFirewallResponseObject, error)
@@ -74262,6 +75322,9 @@ type StrictServerInterface interface {
 	// SetDesk Save your dashboards and favourite pages
 	// (PUT /desk)
 	SetDesk(ctx context.Context, request SetDeskRequestObject) (SetDeskResponseObject, error)
+	// GetDhcpOptions DHCP options that every firewall knows by name
+	// (GET /dhcp-options)
+	GetDhcpOptions(ctx context.Context, request GetDhcpOptionsRequestObject) (GetDhcpOptionsResponseObject, error)
 	// GetDnsProviders DNS providers that can prove domains, and the settings each one needs
 	// (GET /dns-providers)
 	GetDnsProviders(ctx context.Context, request GetDnsProvidersRequestObject) (GetDnsProvidersResponseObject, error)
@@ -75132,6 +76195,84 @@ func (sh *strictHandler) DownloadAuthority(w http.ResponseWriter, r *http.Reques
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(DownloadAuthorityResponseObject); ok {
 		if err := validResponse.VisitDownloadAuthorityResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// DeleteBootFile operation middleware
+func (sh *strictHandler) DeleteBootFile(w http.ResponseWriter, r *http.Request, params DeleteBootFileParams) {
+	var request DeleteBootFileRequestObject
+
+	request.Params = params
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.DeleteBootFile(ctx, request.(DeleteBootFileRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "DeleteBootFile")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(DeleteBootFileResponseObject); ok {
+		if err := validResponse.VisitDeleteBootFileResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// GetBootFiles operation middleware
+func (sh *strictHandler) GetBootFiles(w http.ResponseWriter, r *http.Request) {
+	var request GetBootFilesRequestObject
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.GetBootFiles(ctx, request.(GetBootFilesRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "GetBootFiles")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(GetBootFilesResponseObject); ok {
+		if err := validResponse.VisitGetBootFilesResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// UploadBootFile operation middleware
+func (sh *strictHandler) UploadBootFile(w http.ResponseWriter, r *http.Request, params UploadBootFileParams) {
+	var request UploadBootFileRequestObject
+
+	request.Params = params
+
+	request.Body = r.Body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.UploadBootFile(ctx, request.(UploadBootFileRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "UploadBootFile")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(UploadBootFileResponseObject); ok {
+		if err := validResponse.VisitUploadBootFileResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {
@@ -76487,6 +77628,30 @@ func (sh *strictHandler) SetDesk(w http.ResponseWriter, r *http.Request) {
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(SetDeskResponseObject); ok {
 		if err := validResponse.VisitSetDeskResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// GetDhcpOptions operation middleware
+func (sh *strictHandler) GetDhcpOptions(w http.ResponseWriter, r *http.Request) {
+	var request GetDhcpOptionsRequestObject
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.GetDhcpOptions(ctx, request.(GetDhcpOptionsRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "GetDhcpOptions")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(GetDhcpOptionsResponseObject); ok {
+		if err := validResponse.VisitGetDhcpOptionsResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {

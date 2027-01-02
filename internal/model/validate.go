@@ -856,7 +856,7 @@ func (v *checker) dhcp(ifaces map[string]api.Interface) {
 			v.add(p("leaseMinutes"), "The lease must be between 2 minutes and a year")
 		}
 		for _, s := range List(d.DnsServers) {
-			if _, ok := oneAddress(s); !ok {
+			if _, ok := oneAddress(s); !ok && s != ThisFirewall {
 				v.add(p("dnsServers"), "%q is not an IP address", s)
 			}
 		}

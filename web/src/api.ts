@@ -212,3 +212,25 @@ export function drop<T>(list: T[], is: (x: T) => boolean) {
   const i = list.findIndex(is);
   if (i >= 0) list.splice(i, 1);
 }
+
+/** Sends a large file and tells how far it is, which fetch cannot do. */
+export function send(path: string, file: Blob, progress: (percent: number) => void) {
+  return new Promise<void>((resolve, reject) => {
+    const x = new XMLHttpRequest();
+    x.open("PUT", `${base}${path}`);
+    x.setRequestHeader("Content-Type", "application/octet-stream");
+    x.upload.onprogress = (e) => progress(Math.round((e.loaded / e.total) * 100));
+    x.onerror = () => reject(new ApiError("The upload was interrupted. Check your connection and choose the file again.", 0));
+    x.onload = () => {
+      if (x.status < 300) return resolve();
+      let message = `The firewall answered ${x.status}`;
+      try {
+        message = JSON.parse(x.responseText).message ?? message;
+      } catch {
+        // Not from the firewall itself.
+      }
+      reject(new ApiError(message, x.status));
+    };
+    x.send(file);
+  });
+}

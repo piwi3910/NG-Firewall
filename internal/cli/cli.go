@@ -254,6 +254,8 @@ func (c *CLI) operational(ctx context.Context, ws []string) error {
 		return c.signIn(ctx, ws[1:])
 	case "backup":
 		return c.backup(ctx, ws[1:])
+	case "boot-file":
+		return c.bootFile(ctx, ws[1:])
 	case "workload-backup":
 		return c.workloadBackup(ctx, ws[1:])
 	case "restart", "shut-down":
@@ -673,6 +675,10 @@ func (c *CLI) show(ctx context.Context, ws []string) error {
 		return c.showCatalog(ctx, arg(ws, 1))
 	case "address-plan":
 		return c.showAddressPlan(ctx, arg(ws, 1))
+	case "dhcp-options":
+		return c.showDhcpOptions(ctx)
+	case "boot-files":
+		return c.showBootFiles(ctx)
 	case "leases":
 		var s []api.Lease
 		r, err := c.Client.GetLeases(ctx)
