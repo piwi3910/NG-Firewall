@@ -41,6 +41,7 @@ jobs:
           look cloudflared github.com/cloudflare/cloudflared/cmd/cloudflared
           look pangolin github.com/fosrl/newt
           look ngrok .
+          look truenas-csi github.com/piwi3910/truenas-csi/cmd/truenas-csi
           exit $bad
 
   code:

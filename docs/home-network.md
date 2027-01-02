@@ -186,6 +186,49 @@ between its ports.
     fw# set zone lab interface lab access dns
     ```
 
+### Spanning tree
+
+Two cables between the bridge and the same switch, or a cable between two wall sockets, make a loop: one
+broadcast then goes round without end and the network stops. The Rapid Spanning Tree Protocol (RSTP) finds
+loops and keeps one port of each closed, until the other path fails.
+
+=== "Web interface"
+
+    1. **Network › Interfaces**: edit the bridge. **Spanning tree protocol** is **RSTP** for a new bridge. Bridges that
+       are older than this setting have it off, so choose it there.
+    2. Put ports with only end devices under **Edge ports** and **BPDU guard**.
+    3. After the commit, **Spanning tree** on the same page shows the root bridge, and the role and state of each port.
+
+    ![Root bridge, and role and state of each port](images/gui/home-network/interfaces~spanning-tree.png)
+
+=== "Command line"
+
+    ```
+    fw# set interface lab spanning-tree protocol rstp
+    fw# set interface lab spanning-tree edge-port eth3
+    fw# set interface lab spanning-tree bpdu-guard eth3
+    fw# commit
+    fw# exit
+    fw> show spanning-tree
+    ```
+
+- **Root bridge:** the firewall has `priority 61440`, the worst, so one of your switches becomes the root bridge. With
+  `priority 0` the firewall does.
+- **Edge ports** (PortFast) forward at once. Other ports wait 3 seconds for a BPDU first.
+- **BPDU guard** shuts a port down for 5 minutes when a switch or another bridge is connected there, and sends the event
+  `link-guard-down`. Containers and virtual machines on a bridge with a spanning tree always have it.
+- **Root guard** (`root-guard`) is for a port to switches of others: they can never become the root bridge through it.
+- **Switches with BPDU guard:** some switches shut down a port where a BPDU arrives. Turn that off at the switch for the ports to
+  this firewall before you turn on a spanning tree here.
+- **MSTP:** the switches see the firewall as a neighbor with RSTP outside of their region. The bridges here have one
+  state for each port, not one for each VLAN, so MSTP itself would add nothing.
+- **PVST+ and Rapid PVST+** (Cisco): the firewall takes part in the tree of VLAN 1 on a trunk, or of the VLAN of an access port. BPDUs for
+  other VLANs pass the bridge, and a closed port is closed for all VLANs. `spanning-tree mode mst` on the switch avoids the difference.
+  This was not tried with a Cisco switch.
+- **A bridge of VLAN interfaces** sends its BPDUs inside the VLAN. Other firewalls of this kind understand that, most switches do not.
+- **EVPN:** a VXLAN interface with `evpn` passes no BPDUs, so each site has a spanning tree of its own.
+- **Speed:** the ports of a bridge with a spanning tree do not use the fast path, because it would not notice a change of the tree.
+
 `type bond` joins ports to one faster or safer connection to a switch, with LACP or as a backup.
 
 ## Jumbo frames

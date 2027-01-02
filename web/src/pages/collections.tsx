@@ -12,6 +12,7 @@ import { Cell, Dialog, Notice, Panel, Table, Tag, when } from "../ui";
 import { type DeviceKind, kindOptions, kinds, systemOptions, systems } from "./found";
 import { JoinedPanels } from "./joined";
 import { RoutingTable } from "./routes";
+import { spanningFields, spanningOut, SpanningTree } from "./spanning";
 import { type Part, Section } from "./system";
 import { useNetworks, useWifi, wifiWords, wifiFields, WifiPanels, WifiState } from "./wifi";
 import { plannedIn } from "../ipam";
@@ -189,6 +190,7 @@ export function Interfaces() {
           ...(isMember(i) ? { mode: "none" } : publishes(i) ? { mode: "static" } : {}),
           tailscale: i.type === "tailscale" ? { ...(i.tailscale ?? {}), serverUrl: controlServer === "headscale" ? (i.tailscale as Item | undefined)?.serverUrl || "https://" : undefined } : undefined,
           ...Object.fromEntries(["cloudflared", "pangolin", "ngrok", "zerotier"].map((t) => [t, i.type === t ? (i[t] ?? {}) : undefined])),
+          spanningTree: spanningOut(i),
         }),
       }}
       also={(c, i) => {
@@ -276,7 +278,7 @@ export function Interfaces() {
           label: "Type", help: texts.type,
           type: "choice",
           // Most providers with PPPoE and IPv6 announce it.
-          then: (v) => (v === "pppoe" ? { mode: "none", ipv6Mode: "auto" } : v === "vlan" && switches.length ? { controllers: switches } : {}),
+          then: (v) => (v === "bridge" ? { "spanningTree.protocol": "rstp" } : v === "pppoe" ? { mode: "none", ipv6Mode: "auto" } : v === "vlan" && switches.length ? { controllers: switches } : {}),
           options: (_, item) => Object.entries(typeNames).filter(([value]) => value === item.type || (!onVpnPage({ type: value }) && (value !== "wifi" || can("wifi")) && (value !== "mobile" || can("mobile")))).map(([value, label]) => ({ value, label })),
         },
         { ...nameField, options: (_, i) => (i.type === "mobile" || i.type === "wifi" ? found(i.type).map((value) => ({ value, note: cardOf(value) })) : []), help: texts.forAPortACard },
@@ -287,6 +289,7 @@ export function Interfaces() {
         { key: "vlanId", label: "VLAN ID", help: texts.vlanId, type: "number", show: is("vlan") },
         { key: "controllers", label: "Provision on switches", type: "list", only: true, options: (c) => (c.controllers ?? []).filter((x) => !readOnlyMakers.includes(x.type)).map((x) => ({ value: x.name })), show: (i) => is("vlan")(i) && (switches.length > 0 || Boolean((i.controllers as string[] | undefined)?.length)), help: texts.controllers },
         { key: "members", label: "Members", type: "list", only: true, options: names("interfaces"), show: is("bridge", "bond"), help: texts.members },
+        ...spanningFields,
         {
           key: "bondMode",
           label: "Bonding mode",
@@ -463,6 +466,7 @@ export function Interfaces() {
     >
       <WifiPanels />
       <JoinedPanels />
+      <SpanningTree />
       {Boolean(neighbors?.length) && (
         <div className="mt-4">
           <Panel title="LLDP neighbors">

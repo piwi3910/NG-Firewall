@@ -253,6 +253,7 @@ const makers: Record<string, (i: Item, c: Config) => string> = {
   alerts: (i) => word(i.type),
   notificationRules: (i) => (i.look === "log" || (i.log && !i.look) ? i.log ? join(["log", i.log]) : "" : list(i.events).length ? join([few(i.events), "to", few(i.to)]) : ""),
   "workloadBackup.destinations": backup,
+  storageProfiles: (i, c) => join([i.server ? server(i.server, c) : "", i.type]),
   // Two schedules with the same choice differ in when they run.
   "workloadBackup.schedules": (i) => join([few([...list(i.containers), ...list(i.virtualMachines)]) || "all", few(i.during) || daysIn(i.days) || "daily", clock(i.time)]),
   backups: backup,
@@ -360,7 +361,7 @@ const starts: Record<string, string> = {
   serverPools: "pool", "serverPools.servers": "server", "interfaces.ngrok.endpoints": "endpoint", reverseProxies: "site", "reverseProxies.routes": "route", "reverseProxies.accounts": "user", networkTranslations: "nat", vrfs: "vrf",
   "sdwan.lines": "line", "sdwan.qualities": "quality", "sdwan.sites": "site", "sdwan.steering": "steering", monitors: "monitor", actions: "action", schedules: "schedule", "watchdog.rules": "watch", "quarantine.rules": "rule", "quarantine.overrides": "override",
   subnets: "subnet", allocations: "address", timeSources: "time", bandwidths: "bandwidth", controllers: "controller", alerts: "channel", notificationRules: "rule",
-  "workloadBackup.destinations": "backup", "workloadBackup.schedules": "backup", backups: "backup", "ips.sources": "source",
+  "workloadBackup.destinations": "backup", storageProfiles: "nas", "workloadBackup.schedules": "backup", backups: "backup", "ips.sources": "source",
   "dnsFilter.lists": "list", "dnsFilter.groups": "group", "dnsFilter.rewrites": "rewrite", "dnsFilter.upstreams": "upstream", "dnsFilter.views": "view", "dnsFilter.keys": "key",
   "aiGateway.providers": "provider", "aiGateway.profiles": "profile", "aiGateway.rules": "rule", "aiGateway.promptClasses": "class", "aiGateway.toolServers": "tools",
   apps: "app", webFilters: "filter", fileTypes: "files", domainLists: "domains", tenantRestrictions: "tenants", "webFirewall.profiles": "profile", "webFirewall.profiles.exceptions": "exception",

@@ -60,6 +60,7 @@ Some programs need a second one, such as a database. Put it in the same pod as a
   from that of the main container, and follows when you rename either.
 - A change of one part restarts the whole pod.
 - **Once.** A companion with `once` is an init container: it prepares something and ends, and only then the next ones start.
+- **Disks on a NAS.** `disk /downloads profile nas` keeps a directory on a [storage profile](storage.md#add-a-disk).
 - **Shared volumes.** `shared-directory /data name data` keeps a directory for the whole pod. Companions that use the same
   name have the same files, all of it or only a `directory` in it, and `read-only` if you like.
 

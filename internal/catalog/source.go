@@ -127,12 +127,13 @@ func readApp(b []byte) (App, error) {
 		Name, Title, Category, About, Website, Docs, Code, License, Origin, After, Logo string
 
 		Terms              []Terms
+		Storage            []Storage
 		Container, Machine json.RawMessage
 		Versions           []Version
 	}
 	err := json.Unmarshal(b, &x)
 	a := App{Name: x.Name, Title: x.Title, Category: x.Category, About: x.About, Website: x.Website, Docs: x.Docs, Code: x.Code, License: x.License,
-		Source: x.Origin, After: x.After, Logo: x.Logo, Terms: x.Terms, Versions: x.Versions}
+		Source: x.Origin, After: x.After, Logo: x.Logo, Terms: x.Terms, Storage: x.Storage, Versions: x.Versions}
 	if err != nil {
 		return a, err
 	}
@@ -237,6 +238,14 @@ func (a App) check() error {
 		return errors.New("its web page is not at its own address")
 	case len(a.Versions) == 0:
 		return errors.New("it has no versions")
+	}
+	for _, s := range a.Storage {
+		if !slices.ContainsFunc(a.Parts, func(p Part) bool { return p.Name == s.Part && slices.Contains(p.Volumes, s.Folder) }) {
+			return fmt.Errorf("its storage %q is no volume of it", s.Folder)
+		}
+		if s.Title == "" || len(s.Title) > maxText {
+			return fmt.Errorf("its storage %q has no proper title", s.Folder)
+		}
 	}
 	if a.System != nil {
 		return a.checkSystem(web)

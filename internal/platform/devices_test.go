@@ -137,7 +137,7 @@ func TestGpuForSeveral(t *testing.T) {
 	if d.stamp("gpu") == "" {
 		t.Error("the other one takes it away")
 	}
-	b, _ := json.Marshal(workloads(c, nil, d.stamp))
+	b, _ := json.Marshal(workloads(c, nil, nil, d.stamp))
 	if n := strings.Count(string(b), `"limits":{"kvguard.local/gpu":"1"}`); n != 2 {
 		t.Errorf("%d containers have it", n)
 	}
@@ -154,13 +154,13 @@ func TestDevicesInContainers(t *testing.T) {
 		if err := d.find(c); err != nil {
 			t.Fatal(err)
 		}
-		return workloads(c, nil, d.stamp)[0]["spec"].(object)["template"].(object)["metadata"].(object)["annotations"].(object)[hashNote]
+		return workloads(c, nil, nil, d.stamp)[0]["spec"].(object)["template"].(object)["metadata"].(object)["annotations"].(object)[hashNote]
 	}
 	without := hash()
 	if with := hash(); with == without || with != hash() {
 		t.Error("the container is not replaced once when the stick comes")
 	}
-	b, _ := json.Marshal(workloads(c, nil, d.stamp))
+	b, _ := json.Marshal(workloads(c, nil, nil, d.stamp))
 	if s := string(b); !strings.Contains(s, `"limits":{"kvguard.local/zigbee":"1"}`) || strings.Contains(s, `"privileged":true`) {
 		t.Error(s)
 	} else if !strings.Contains(s, `{"mountPath":"/run/dbus","name":"volume-0","readOnly":true}`) || !strings.Contains(s, `"value":"unix:path=/run/dbus/system_bus_socket"`) {
@@ -184,8 +184,8 @@ func TestDevicesInContainers(t *testing.T) {
 	// A machine does not start again for a device, because that is like pulling its power.
 	x := (*c.VirtualMachines)[0]
 	l, note := d.ofMachine(x)
-	with, _ := json.Marshal(machine(c, x, "/v", nil, l, note))
-	alone, _ := json.Marshal(machine(c, x, "/v", nil, nil, ""))
+	with, _ := json.Marshal(machine(c, x, "/v", nil, nil, l, note))
+	alone, _ := json.Marshal(machine(c, x, "/v", nil, nil, nil, ""))
 	if !strings.Contains(string(with), `"hostDevices":[{"deviceName":"kvguard.local/key","name":"key"}]`) || strings.Contains(string(alone), "hostDevices") {
 		t.Errorf("%s", with)
 	}

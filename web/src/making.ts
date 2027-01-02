@@ -45,6 +45,7 @@ export const nouns = {
   "dnsFilter.lists": "list",
   "dnsFilter.groups": "device group",
   "workloadBackup.destinations": "destination",
+  storageProfiles: "storage profile",
   "quarantine.rules": "quarantine rule",
   hostDevices: "host device",
 };

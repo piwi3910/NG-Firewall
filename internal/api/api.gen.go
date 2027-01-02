@@ -6799,6 +6799,117 @@ func (e SharedConfigOnConflict) Valid() bool {
 	}
 }
 
+// Defines values for SpanningTreeProtocol.
+const (
+	SpanningTreeProtocolOff  SpanningTreeProtocol = "off"
+	SpanningTreeProtocolRstp SpanningTreeProtocol = "rstp"
+	SpanningTreeProtocolStp  SpanningTreeProtocol = "stp"
+)
+
+// Valid indicates whether the value is a known member of the SpanningTreeProtocol enum.
+func (e SpanningTreeProtocol) Valid() bool {
+	switch e {
+	case SpanningTreeProtocolOff:
+		return true
+	case SpanningTreeProtocolRstp:
+		return true
+	case SpanningTreeProtocolStp:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for SpanningTreePortNeighbor.
+const (
+	SpanningTreePortNeighborRstp SpanningTreePortNeighbor = "rstp"
+	SpanningTreePortNeighborStp  SpanningTreePortNeighbor = "stp"
+)
+
+// Valid indicates whether the value is a known member of the SpanningTreePortNeighbor enum.
+func (e SpanningTreePortNeighbor) Valid() bool {
+	switch e {
+	case SpanningTreePortNeighborRstp:
+		return true
+	case SpanningTreePortNeighborStp:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for SpanningTreePortRole.
+const (
+	SpanningTreePortRoleAlternate  SpanningTreePortRole = "alternate"
+	SpanningTreePortRoleBackup     SpanningTreePortRole = "backup"
+	SpanningTreePortRoleDesignated SpanningTreePortRole = "designated"
+	SpanningTreePortRoleDisabled   SpanningTreePortRole = "disabled"
+	SpanningTreePortRoleRoot       SpanningTreePortRole = "root"
+)
+
+// Valid indicates whether the value is a known member of the SpanningTreePortRole enum.
+func (e SpanningTreePortRole) Valid() bool {
+	switch e {
+	case SpanningTreePortRoleAlternate:
+		return true
+	case SpanningTreePortRoleBackup:
+		return true
+	case SpanningTreePortRoleDesignated:
+		return true
+	case SpanningTreePortRoleDisabled:
+		return true
+	case SpanningTreePortRoleRoot:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for SpanningTreePortState.
+const (
+	SpanningTreePortStateDisabled   SpanningTreePortState = "disabled"
+	SpanningTreePortStateDiscarding SpanningTreePortState = "discarding"
+	SpanningTreePortStateForwarding SpanningTreePortState = "forwarding"
+	SpanningTreePortStateGuarded    SpanningTreePortState = "guarded"
+	SpanningTreePortStateLearning   SpanningTreePortState = "learning"
+)
+
+// Valid indicates whether the value is a known member of the SpanningTreePortState enum.
+func (e SpanningTreePortState) Valid() bool {
+	switch e {
+	case SpanningTreePortStateDisabled:
+		return true
+	case SpanningTreePortStateDiscarding:
+		return true
+	case SpanningTreePortStateForwarding:
+		return true
+	case SpanningTreePortStateGuarded:
+		return true
+	case SpanningTreePortStateLearning:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for SpanningTreeStatusProtocol.
+const (
+	SpanningTreeStatusProtocolRstp SpanningTreeStatusProtocol = "rstp"
+	SpanningTreeStatusProtocolStp  SpanningTreeStatusProtocol = "stp"
+)
+
+// Valid indicates whether the value is a known member of the SpanningTreeStatusProtocol enum.
+func (e SpanningTreeStatusProtocol) Valid() bool {
+	switch e {
+	case SpanningTreeStatusProtocolRstp:
+		return true
+	case SpanningTreeStatusProtocolStp:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for SpeedTestProgressStep.
 const (
 	SpeedTestProgressStepDelay    SpeedTestProgressStep = "delay"
@@ -6862,6 +6973,111 @@ func (e SshSessionKind) Valid() bool {
 	case SshSessionKindShell:
 		return true
 	case SshSessionKindTunnel:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for StorageProfileEncryption.
+const (
+	StorageProfileEncryptionOff      StorageProfileEncryption = "off"
+	StorageProfileEncryptionRequired StorageProfileEncryption = "required"
+)
+
+// Valid indicates whether the value is a known member of the StorageProfileEncryption enum.
+func (e StorageProfileEncryption) Valid() bool {
+	switch e {
+	case StorageProfileEncryptionOff:
+		return true
+	case StorageProfileEncryptionRequired:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for StorageProfileNfsVersion.
+const (
+	StorageProfileNfsVersionN3 StorageProfileNfsVersion = "3"
+	StorageProfileNfsVersionN4 StorageProfileNfsVersion = "4"
+)
+
+// Valid indicates whether the value is a known member of the StorageProfileNfsVersion enum.
+func (e StorageProfileNfsVersion) Valid() bool {
+	switch e {
+	case StorageProfileNfsVersionN3:
+		return true
+	case StorageProfileNfsVersionN4:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for StorageProfileProtocol.
+const (
+	StorageProfileProtocolIscsi   StorageProfileProtocol = "iscsi"
+	StorageProfileProtocolNfs     StorageProfileProtocol = "nfs"
+	StorageProfileProtocolNvmeTcp StorageProfileProtocol = "nvme-tcp"
+	StorageProfileProtocolSmb     StorageProfileProtocol = "smb"
+)
+
+// Valid indicates whether the value is a known member of the StorageProfileProtocol enum.
+func (e StorageProfileProtocol) Valid() bool {
+	switch e {
+	case StorageProfileProtocolIscsi:
+		return true
+	case StorageProfileProtocolNfs:
+		return true
+	case StorageProfileProtocolNvmeTcp:
+		return true
+	case StorageProfileProtocolSmb:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for StorageProfileServerTls.
+const (
+	StorageProfileServerTlsNoVerify StorageProfileServerTls = "no-verify"
+	StorageProfileServerTlsVerify   StorageProfileServerTls = "verify"
+)
+
+// Valid indicates whether the value is a known member of the StorageProfileServerTls enum.
+func (e StorageProfileServerTls) Valid() bool {
+	switch e {
+	case StorageProfileServerTlsNoVerify:
+		return true
+	case StorageProfileServerTlsVerify:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for StorageProfileType.
+const (
+	StorageProfileTypeIscsi   StorageProfileType = "iscsi"
+	StorageProfileTypeNfs     StorageProfileType = "nfs"
+	StorageProfileTypeNvmeTcp StorageProfileType = "nvme-tcp"
+	StorageProfileTypeSmb     StorageProfileType = "smb"
+	StorageProfileTypeTruenas StorageProfileType = "truenas"
+)
+
+// Valid indicates whether the value is a known member of the StorageProfileType enum.
+func (e StorageProfileType) Valid() bool {
+	switch e {
+	case StorageProfileTypeIscsi:
+		return true
+	case StorageProfileTypeNfs:
+		return true
+	case StorageProfileTypeNvmeTcp:
+		return true
+	case StorageProfileTypeSmb:
+		return true
+	case StorageProfileTypeTruenas:
 		return true
 	default:
 		return false
@@ -9821,6 +10037,21 @@ type AppVersion struct {
 	Version string  `json:"version"`
 }
 
+// AppVolume defines model for AppVolume.
+type AppVolume struct {
+	// Bulk It holds large files and works on a network share. The others can have databases, which break there
+	Bulk bool `json:"bulk"`
+
+	// Part Container of the app that has it, if that is not the main one
+	Part *string `json:"part,omitempty"`
+
+	// Path Directory in the container, such as /downloads
+	Path string `json:"path"`
+
+	// Title What is in it
+	Title *string `json:"title,omitempty"`
+}
+
 // ApplyRequest defines model for ApplyRequest.
 type ApplyRequest struct {
 	// ConfirmMinutes Return to the previous version unless confirmed within this time. 0 keeps the change at once
@@ -11241,6 +11472,9 @@ type Config struct {
 	// Standards What holds between two zones where a policy says nothing else. For each setting, the first standard that has it decides
 	Standards *[]Standard `json:"standards,omitempty"`
 
+	// StorageProfiles Storage outside the firewall, such as a NAS, for disks of containers and virtual machines
+	StorageProfiles *[]StorageProfile `json:"storageProfiles,omitempty"`
+
 	// Subnets IPAM, network by network. A subnet inside another one belongs to it. Its name can stand for its addresses wherever an address object can. A central server gives its plan to all firewalls
 	Subnets *[]Subnet `json:"subnets,omitempty"`
 
@@ -11384,6 +11618,9 @@ type Container struct {
 	// Disabled Stop this container. Its data is kept
 	Disabled *bool `json:"disabled,omitempty"`
 
+	// Disks Directories on a storage profile, such as a NAS, in place of a volume on the firewall
+	Disks *[]ContainerDisk `json:"disks,omitempty"`
+
 	// Environment Settings for the program
 	Environment *[]ContainerSetting `json:"environment,omitempty"`
 
@@ -11487,6 +11724,9 @@ type ContainerApp struct {
 	// Versions Versions to choose from, newest first
 	Versions []AppVersion `json:"versions"`
 
+	// Volumes Directories that it keeps. Those for bulk data come first
+	Volumes []AppVolume `json:"volumes"`
+
 	// Warning What could go wrong on this firewall
 	Warning *string `json:"warning,omitempty"`
 	Website string  `json:"website"`
@@ -11499,6 +11739,9 @@ type ContainerCompanion struct {
 
 	// Command Program to start, with its first arguments, in place of the one that the image names
 	Command *[]string `json:"command,omitempty"`
+
+	// Disks Directories on a storage profile, such as a NAS, in place of a volume on the firewall
+	Disks *[]ContainerDisk `json:"disks,omitempty"`
 
 	// Environment Settings for the program
 	Environment *[]ContainerSetting `json:"environment,omitempty"`
@@ -11573,6 +11816,29 @@ type ContainerDevice struct {
 
 	// Path Another path in the container for it, such as /dev/ttyACM0. The program also finds it where Linux has it, such as /dev/ttyUSB0 and below /dev/serial/by-id
 	Path *string `json:"path,omitempty"`
+
+	// Uuid What an entry is recognised by, whatever its name is. The firewall gives it out. An entry that
+	// comes back with the same uuid and another name was renamed, and everything that names it follows.
+	// Leave it out for a new entry.
+	Uuid *Uuid `json:"uuid,omitempty"`
+}
+
+// ContainerDisk defines model for ContainerDisk.
+type ContainerDisk struct {
+	// Folder Nfs and smb - folder in the share to use, such as media/films, which has to exist. Empty means a directory of its own in the folder of the profile
+	Folder *string `json:"folder,omitempty"`
+
+	// Path Where the program finds it, such as /downloads
+	Path string `json:"path"`
+
+	// Profile Storage profile that the disk is on
+	Profile string `json:"profile"`
+
+	// ReadOnly The program may not change the files
+	ReadOnly *bool `json:"readOnly,omitempty"`
+
+	// SizeGb Truenas - size of the disk, 20 GB if empty. It can become larger later, but not smaller. Other profiles have no limit for each disk
+	SizeGb *int `json:"sizeGb,omitempty"`
 
 	// Uuid What an entry is recognised by, whatever its name is. The firewall gives it out. An entry that
 	// comes back with the same uuid and another name was renamed, and everything that names it follows.
@@ -14770,6 +15036,24 @@ type IncidentsAnalysis string
 // IncidentsSensitivity How far a measurement must be from what is usual to count. Low finds only large deviations, high also small ones. Empty means normal
 type IncidentsSensitivity string
 
+// InstallDisk defines model for InstallDisk.
+type InstallDisk struct {
+	// Folder Nfs and smb - folder in the share that exists already. Empty means a new one
+	Folder *string `json:"folder,omitempty"`
+
+	// Part The `part` in `volumes` of the app, if it has one
+	Part *string `json:"part,omitempty"`
+
+	// Path The `path` in `volumes` of the app
+	Path string `json:"path"`
+
+	// Profile Storage profile
+	Profile string `json:"profile"`
+
+	// SizeGb Truenas - size of the disk
+	SizeGb *int `json:"sizeGb,omitempty"`
+}
+
 // InstallRequest defines model for InstallRequest.
 type InstallRequest struct {
 	// AcceptTerms The person accepts the terms that the app lists
@@ -14777,6 +15061,9 @@ type InstallRequest struct {
 
 	// Address Address of the app. Empty means a free one, which the firewall only knows where it has a fixed address itself
 	Address *string `json:"address,omitempty"`
+
+	// Disks Volumes of the app that go on a storage profile. The others stay on the firewall
+	Disks *[]InstallDisk `json:"disks,omitempty"`
 
 	// FirewallAddress Open it at the addresses that the firewall has already. The app stays in its own network, and the firewall forwards its ports from the zones in from. Not for virtual machines
 	FirewallAddress *bool `json:"firewallAddress,omitempty"`
@@ -14908,6 +15195,9 @@ type Interface struct {
 
 	// RequestPrefix Ask the provider for an IPv6 prefix of this length to share with inside interfaces, such as 56. For the interface with the address of the internet connection
 	RequestPrefix *int `json:"requestPrefix,omitempty"`
+
+	// SpanningTree Loop protection of a bridge with the Spanning Tree Protocol
+	SpanningTree *SpanningTree `json:"spanningTree,omitempty"`
 
 	// Tailscale Settings of the connection to a Tailscale network, or to one of Headscale. That network gives the interface its addresses and routes
 	Tailscale *TailscaleSettings `json:"tailscale,omitempty"`
@@ -19936,6 +20226,104 @@ type SourceNat struct {
 	Uuid *Uuid `json:"uuid,omitempty"`
 }
 
+// SpanningTree Loop protection of a bridge with the Spanning Tree Protocol
+type SpanningTree struct {
+	// BpduGuard Members that are shut down for 5 minutes when a BPDU arrives there, so nobody can connect a switch
+	BpduGuard *[]string `json:"bpduGuard,omitempty"`
+
+	// EdgePorts Members that lead to devices and not to switches. They forward as soon as they have a link. Others do after 3 seconds without a BPDU
+	EdgePorts *[]string `json:"edgePorts,omitempty"`
+
+	// Priority Bridge priority, a multiple of 4096. The bridge with the lowest becomes the root. 61440 unless set, so that a switch is the root and not the firewall
+	Priority *int `json:"priority,omitempty"`
+
+	// Protocol Rstp (IEEE 802.1w) also works with switches that run STP or MSTP. Stp (IEEE 802.1D-1998) is for old switches that cannot cope with RSTP. Empty means off, or rstp for a bridge with two or more members in a cluster of two firewalls
+	Protocol *SpanningTreeProtocol `json:"protocol,omitempty"`
+
+	// RootGuard Members that never lead to the root bridge. A port where a better root shows up does not forward as long as that lasts
+	RootGuard *[]string `json:"rootGuard,omitempty"`
+}
+
+// SpanningTreeProtocol Rstp (IEEE 802.1w) also works with switches that run STP or MSTP. Stp (IEEE 802.1D-1998) is for old switches that cannot cope with RSTP. Empty means off, or rstp for a bridge with two or more members in a cluster of two firewalls
+type SpanningTreeProtocol string
+
+// SpanningTreePort defines model for SpanningTreePort.
+type SpanningTreePort struct {
+	BpdusReceived *int64 `json:"bpdusReceived,omitempty"`
+	BpdusSent     *int64 `json:"bpdusSent,omitempty"`
+
+	// Cost Path cost
+	Cost *int `json:"cost,omitempty"`
+
+	// DesignatedBridge Priority and hardware address of the bridge that serves this cable or network
+	DesignatedBridge *string `json:"designatedBridge,omitempty"`
+
+	// Edge Whether no other bridge is there
+	Edge bool   `json:"edge"`
+	Name string `json:"name"`
+
+	// Neighbor What the port speaks with the bridge at the other end
+	Neighbor *SpanningTreePortNeighbor `json:"neighbor,omitempty"`
+
+	// Role Root leads to the root bridge, and designated away from it. Alternate and backup are spare paths, which do not forward
+	Role SpanningTreePortRole `json:"role"`
+
+	// State Discarding keeps a loop open. Disabled has no link. Guarded was shut down by BPDU guard
+	State SpanningTreePortState `json:"state"`
+
+	// Until When a port that BPDU guard shut down gets another try
+	Until *time.Time `json:"until,omitempty"`
+}
+
+// SpanningTreePortNeighbor What the port speaks with the bridge at the other end
+type SpanningTreePortNeighbor string
+
+// SpanningTreePortRole Root leads to the root bridge, and designated away from it. Alternate and backup are spare paths, which do not forward
+type SpanningTreePortRole string
+
+// SpanningTreePortState Discarding keeps a loop open. Disabled has no link. Guarded was shut down by BPDU guard
+type SpanningTreePortState string
+
+// SpanningTreeStatus defines model for SpanningTreeStatus.
+type SpanningTreeStatus struct {
+	// Bridge Name of the bridge
+	Bridge string `json:"bridge"`
+
+	// BridgeId Priority and hardware address of this bridge, such as 61440/00:11:22:33:44:55
+	BridgeId *string `json:"bridgeId,omitempty"`
+
+	// Error What does not work
+	Error *string `json:"error,omitempty"`
+
+	// LastChange When it changed last
+	LastChange *time.Time `json:"lastChange,omitempty"`
+
+	// LastChangePort Member where that change came from
+	LastChangePort *string            `json:"lastChangePort,omitempty"`
+	Ports          []SpanningTreePort `json:"ports"`
+
+	// Protocol The protocol it speaks. Each port falls back to STP when its neighbor needs that
+	Protocol SpanningTreeStatusProtocol `json:"protocol"`
+
+	// Root Whether this bridge is the root
+	Root bool `json:"root"`
+
+	// RootCost Cost of the path to the root bridge
+	RootCost *int `json:"rootCost,omitempty"`
+
+	// RootId Priority and hardware address of the root bridge
+	RootId *string `json:"rootId,omitempty"`
+
+	// RootPort Member that leads to the root bridge
+	RootPort *string `json:"rootPort,omitempty"`
+
+	// TopologyChanges How often the tree changed since the protocol started here
+	TopologyChanges *int `json:"topologyChanges,omitempty"`
+}
+
+// SpanningTreeStatusProtocol The protocol it speaks. Each port falls back to STP when its neighbor needs that
+type SpanningTreeStatusProtocol string
+
 // SpeedTest defines model for SpeedTest.
 type SpeedTest struct {
 	// Busy Others used much of the line at the same time
@@ -20202,6 +20590,147 @@ type Status struct {
 	SoftwareVersion string  `json:"softwareVersion"`
 	UptimeSeconds   int64   `json:"uptimeSeconds"`
 	Version         Version `json:"version"`
+}
+
+// StorageDisk defines model for StorageDisk.
+type StorageDisk struct {
+	// Id What to delete it by
+	Id string `json:"id"`
+
+	// InUse The running configuration, the draft or the version that an unconfirmed commit returns to has it. Otherwise it is orphaned
+	InUse bool `json:"inUse"`
+
+	// Machine It is a disk of a virtual machine
+	Machine bool `json:"machine"`
+
+	// Message What is wrong with it
+	Message *string `json:"message,omitempty"`
+
+	// Path Directory in the container, such as `/downloads`, or the name of the disk of a virtual machine
+	Path string `json:"path"`
+
+	// Place Where it is on the storage system: a folder, or a volume of TrueNAS
+	Place *string `json:"place,omitempty"`
+
+	// Ready It can be used now
+	Ready bool `json:"ready"`
+
+	// Workload Name of the container or virtual machine
+	Workload string `json:"workload"`
+}
+
+// StorageProfile defines model for StorageProfile.
+type StorageProfile struct {
+	// ApiKey Truenas - API key of the user
+	ApiKey *string `json:"apiKey,omitempty"`
+
+	// Certificate Truenas - certificate in PEM format of the authority that signed the one of the API, or that one itself if it made its own. Empty means the public authorities
+	Certificate *string `json:"certificate,omitempty"`
+
+	// Dataset Truenas - dataset in the pool that holds the disks. It must exist already, directly below the pool. Give each firewall one of its own, such as kuvryn-guard
+	Dataset *string `json:"dataset,omitempty"`
+
+	// Description Free text
+	Description *string `json:"description,omitempty"`
+
+	// Disabled Disconnect without deleting. Containers and virtual machines with a disk on it do not start
+	Disabled *bool `json:"disabled,omitempty"`
+
+	// Encryption Smb - whether the connection must be encrypted, which needs SMB 3
+	Encryption *StorageProfileEncryption `json:"encryption,omitempty"`
+
+	// Folder Nfs and smb - folder in the share for the disks, which is made if it is missing. Give each firewall one of its own. Empty means kuvryn-guard
+	Folder *string `json:"folder,omitempty"`
+
+	// Lun Iscsi - number of the LUN, 0 if empty. Nvme-tcp - number of the namespace, 1 if empty. It is formatted with ext4 when it is empty. One that has anything else on it is refused, and nothing on it is changed
+	Lun *int `json:"lun,omitempty"`
+
+	// Name Letters, digits, dash and underscore, starting with a letter
+	Name Name `json:"name"`
+
+	// NfsVersion Nfs - version of the protocol. With 3, locks only count on this firewall
+	NfsVersion *StorageProfileNfsVersion `json:"nfsVersion,omitempty"`
+
+	// Password Smb - password of the user. Iscsi - secret for CHAP
+	Password *string `json:"password,omitempty"`
+
+	// Pool Truenas - pool for the disks, such as tank
+	Pool *string `json:"pool,omitempty"`
+
+	// Protocol Truenas - how the firewall reaches the disks. Smb also needs smbUsername and smbPassword. The service for it must run on TrueNAS
+	Protocol *StorageProfileProtocol `json:"protocol,omitempty"`
+
+	// Server Name or address of the storage system. Iscsi, nvme-tcp and truenas can have a port, such as nas.example.com:3260. Without one it is 3260, 4420 and 443
+	Server *string `json:"server,omitempty"`
+
+	// ServerTls Truenas - whether the certificate of the API must be valid. With no-verify, somebody on the way can read the API key
+	ServerTls *StorageProfileServerTls `json:"serverTls,omitempty"`
+
+	// Share Nfs - the exported path, such as /volume1/apps. Smb - the name of the share, such as apps
+	Share *string `json:"share,omitempty"`
+
+	// SmbPassword Truenas with smb - password of that user
+	SmbPassword *string `json:"smbPassword,omitempty"`
+
+	// SmbUsername Truenas with smb - user for the shares
+	SmbUsername *string `json:"smbUsername,omitempty"`
+
+	// Target Iscsi - name of the target, such as iqn.2005-10.org.freenas.ctl:apps. Nvme-tcp - name of the subsystem, such as nqn.2011-06.com.truenas:apps
+	Target *string `json:"target,omitempty"`
+
+	// Type How to reach the storage. Nfs and smb use a share, and iscsi and nvme-tcp a LUN or namespace, that exists already on
+	// any system. All disks of the profile are in it, each in a directory of its own. Truenas makes a dataset or zvol for each
+	// disk through the API of TrueNAS 25.10 or newer, and shares it with the protocol in protocol
+	Type StorageProfileType `json:"type"`
+
+	// Username Smb - user, in a Windows domain DOMAIN\user. Iscsi - user for CHAP, or empty. Truenas - user that the API key belongs to
+	Username *string `json:"username,omitempty"`
+
+	// Uuid What an entry is recognised by, whatever its name is. The firewall gives it out. An entry that
+	// comes back with the same uuid and another name was renamed, and everything that names it follows.
+	// Leave it out for a new entry.
+	Uuid *Uuid `json:"uuid,omitempty"`
+}
+
+// StorageProfileEncryption Smb - whether the connection must be encrypted, which needs SMB 3
+type StorageProfileEncryption string
+
+// StorageProfileNfsVersion Nfs - version of the protocol. With 3, locks only count on this firewall
+type StorageProfileNfsVersion string
+
+// StorageProfileProtocol Truenas - how the firewall reaches the disks. Smb also needs smbUsername and smbPassword. The service for it must run on TrueNAS
+type StorageProfileProtocol string
+
+// StorageProfileServerTls Truenas - whether the certificate of the API must be valid. With no-verify, somebody on the way can read the API key
+type StorageProfileServerTls string
+
+// StorageProfileType How to reach the storage. Nfs and smb use a share, and iscsi and nvme-tcp a LUN or namespace, that exists already on
+// any system. All disks of the profile are in it, each in a directory of its own. Truenas makes a dataset or zvol for each
+// disk through the API of TrueNAS 25.10 or newer, and shares it with the protocol in protocol
+type StorageProfileType string
+
+// StorageStatus defines model for StorageStatus.
+type StorageStatus struct {
+	Disks []StorageDisk `json:"disks"`
+
+	// FreeBytes What is free there
+	FreeBytes *int64 `json:"freeBytes,omitempty"`
+
+	// Initiator Name of this firewall for the storage system: its IQN or NQN
+	Initiator *string `json:"initiator,omitempty"`
+
+	// Message What it waits for, or what is wrong
+	Message *string `json:"message,omitempty"`
+
+	// Name Name of the storage profile
+	Name string `json:"name"`
+
+	// SizeBytes Size of the file system. Missing for truenas and while it is not connected
+	SizeBytes *int64      `json:"sizeBytes,omitempty"`
+	State     ModuleState `json:"state"`
+
+	// Type Its type, such as `nfs`
+	Type string `json:"type"`
 }
 
 // StoredWorkload defines model for StoredWorkload.
@@ -21976,6 +22505,9 @@ type VersionDetail struct {
 type VirtualDisk struct {
 	// Name Small letters, digits and dashes, such as data
 	Name string `json:"name"`
+
+	// Profile Storage profile that the disk is on. Empty means the firewall itself. Changing it begins with an empty disk, and the earlier one stays where it is
+	Profile *string `json:"profile,omitempty"`
 
 	// SizeGb It can become larger later, but not smaller
 	SizeGb int `json:"sizeGb"`
@@ -23804,6 +24336,9 @@ type AddToQuarantineJSONRequestBody = QuarantineRequest
 
 // ChangeQuarantineJSONRequestBody defines body for ChangeQuarantine for application/json ContentType.
 type ChangeQuarantineJSONRequestBody = QuarantineChange
+
+// TestStorageProfileJSONRequestBody defines body for TestStorageProfile for application/json ContentType.
+type TestStorageProfileJSONRequestBody = StorageProfile
 
 // ControlPowerJSONRequestBody defines body for ControlPower for application/json ContentType.
 type ControlPowerJSONRequestBody = PowerRequest
@@ -25875,10 +26410,31 @@ type ClientInterface interface {
 	// Corresponds with GET /status/security-check (the `GetSecurityCheck` operationId).
 	GetSecurityCheck(ctx context.Context, params *GetSecurityCheckParams, reqEditors ...RequestEditorFn) (*http.Response, error)
 
+	// GetSpanningTree Root bridge, and role and state of each port, of the bridges with spanning tree
+	//
+	// Corresponds with GET /status/spanning-tree (the `GetSpanningTree` operationId).
+	GetSpanningTree(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error)
+
 	// GetSpeedTest Whether a speed test runs now, and how far it is
 	//
 	// Corresponds with GET /status/speed-test (the `GetSpeedTest` operationId).
 	GetSpeedTest(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// GetStorage State of the storage profiles and their disks
+	//
+	// A disk with inUse false is orphaned. The firewall never deletes a disk on a storage profile together with its
+	// container or virtual machine.
+	//
+	// Corresponds with GET /status/storage (the `GetStorage` operationId).
+	GetStorage(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// DeleteStorageDisk Delete an orphaned disk on a storage profile
+	//
+	// Deletes its data on the storage system. This cannot be undone. Refused for what is in use, and while a commit that
+	// waits for confirmation can bring it back.
+	//
+	// Corresponds with DELETE /status/storage/{profile}/disks/{id} (the `DeleteStorageDisk` operationId).
+	DeleteStorageDisk(ctx context.Context, profile string, id string, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// GetSwitched What monitors, schedules and the watchdog turned on or off
 	//
@@ -26005,6 +26561,26 @@ type ClientInterface interface {
 	//
 	// Corresponds with GET /status/workload-backups (the `GetWorkloadBackups` operationId).
 	GetWorkloadBackups(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// TestStorageProfileWithBody Test the connection of a storage profile
+	//
+	// Connects and disconnects again. Changes nothing on the storage system. Passwords that are masked are those of the
+	// profile with this name in the draft.
+	//
+	// Takes any type of body and a specified content type.
+	//
+	// Corresponds with POST /storage-profiles/test (the `TestStorageProfile` operationId).
+	TestStorageProfileWithBody(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// TestStorageProfile Test the connection of a storage profile
+	//
+	// Connects and disconnects again. Changes nothing on the storage system. Passwords that are masked are those of the
+	// profile with this name in the draft.
+	//
+	// Takes a body of the `application/json` content type.
+	//
+	// Corresponds with POST /storage-profiles/test (the `TestStorageProfile` operationId).
+	TestStorageProfile(ctx context.Context, body TestStorageProfileJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// ControlPowerWithBody Restart the firewall or shut it down
 	//
@@ -31171,11 +31747,62 @@ func (c *Client) GetSecurityCheck(ctx context.Context, params *GetSecurityCheckP
 	return c.Client.Do(req)
 }
 
+// GetSpanningTree Root bridge, and role and state of each port, of the bridges with spanning tree
+//
+// Corresponds with GET /status/spanning-tree (the `GetSpanningTree` operationId).
+func (c *Client) GetSpanningTree(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewGetSpanningTreeRequest(c.Server)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
 // GetSpeedTest Whether a speed test runs now, and how far it is
 //
 // Corresponds with GET /status/speed-test (the `GetSpeedTest` operationId).
 func (c *Client) GetSpeedTest(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	req, err := NewGetSpeedTestRequest(c.Server)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// GetStorage State of the storage profiles and their disks
+//
+// A disk with inUse false is orphaned. The firewall never deletes a disk on a storage profile together with its
+// container or virtual machine.
+//
+// Corresponds with GET /status/storage (the `GetStorage` operationId).
+func (c *Client) GetStorage(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewGetStorageRequest(c.Server)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// DeleteStorageDisk Delete an orphaned disk on a storage profile
+//
+// Deletes its data on the storage system. This cannot be undone. Refused for what is in use, and while a commit that
+// waits for confirmation can bring it back.
+//
+// Corresponds with DELETE /status/storage/{profile}/disks/{id} (the `DeleteStorageDisk` operationId).
+func (c *Client) DeleteStorageDisk(ctx context.Context, profile string, id string, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewDeleteStorageDiskRequest(c.Server, profile, id)
 	if err != nil {
 		return nil, err
 	}
@@ -31522,6 +32149,46 @@ func (c *Client) GetWifiStatus(ctx context.Context, reqEditors ...RequestEditorF
 // Corresponds with GET /status/workload-backups (the `GetWorkloadBackups` operationId).
 func (c *Client) GetWorkloadBackups(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	req, err := NewGetWorkloadBackupsRequest(c.Server)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// TestStorageProfileWithBody Test the connection of a storage profile
+//
+// Connects and disconnects again. Changes nothing on the storage system. Passwords that are masked are those of the
+// profile with this name in the draft.
+//
+// Takes any type of body and a specified content type.
+//
+// Corresponds with POST /storage-profiles/test (the `TestStorageProfile` operationId).
+func (c *Client) TestStorageProfileWithBody(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewTestStorageProfileRequestWithBody(c.Server, contentType, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// TestStorageProfile Test the connection of a storage profile
+//
+// Connects and disconnects again. Changes nothing on the storage system. Passwords that are masked are those of the
+// profile with this name in the draft.
+//
+// Takes a body of the `application/json` content type.
+//
+// Corresponds with POST /storage-profiles/test (the `TestStorageProfile` operationId).
+func (c *Client) TestStorageProfile(ctx context.Context, body TestStorageProfileJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewTestStorageProfileRequest(c.Server, body)
 	if err != nil {
 		return nil, err
 	}
@@ -41046,6 +41713,33 @@ func NewGetSecurityCheckRequest(server string, params *GetSecurityCheckParams) (
 	return req, nil
 }
 
+// NewGetSpanningTreeRequest constructs an http.Request for the GetSpanningTree method
+func NewGetSpanningTreeRequest(server string) (*http.Request, error) {
+	var err error
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/status/spanning-tree"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
 // NewGetSpeedTestRequest constructs an http.Request for the GetSpeedTest method
 func NewGetSpeedTestRequest(server string) (*http.Request, error) {
 	var err error
@@ -41066,6 +41760,74 @@ func NewGetSpeedTestRequest(server string) (*http.Request, error) {
 	}
 
 	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewGetStorageRequest constructs an http.Request for the GetStorage method
+func NewGetStorageRequest(server string) (*http.Request, error) {
+	var err error
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/status/storage"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewDeleteStorageDiskRequest constructs an http.Request for the DeleteStorageDisk method
+func NewDeleteStorageDiskRequest(server string, profile string, id string) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "profile", profile, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	var pathParam1 string
+
+	pathParam1, err = runtime.StyleParamWithOptions("simple", false, "id", id, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/status/storage/" + pathParam0 + "/disks/" + pathParam1
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodDelete, queryURL.String(), nil)
 	if err != nil {
 		return nil, err
 	}
@@ -41823,6 +42585,46 @@ func NewGetWorkloadBackupsRequest(server string) (*http.Request, error) {
 	if err != nil {
 		return nil, err
 	}
+
+	return req, nil
+}
+
+// NewTestStorageProfileRequest calls the generic TestStorageProfile builder with application/json body
+func NewTestStorageProfileRequest(server string, body TestStorageProfileJSONRequestBody) (*http.Request, error) {
+	var bodyReader io.Reader
+	buf, err := runtime.JSONMarshal(body)
+	if err != nil {
+		return nil, err
+	}
+	bodyReader = bytes.NewReader(buf)
+	return NewTestStorageProfileRequestWithBody(server, "application/json", bodyReader)
+}
+
+// NewTestStorageProfileRequestWithBody constructs an http.Request for the TestStorageProfile method, with any body, and a specified content type
+func NewTestStorageProfileRequestWithBody(server string, contentType string, body io.Reader) (*http.Request, error) {
+	var err error
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/storage-profiles/test"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPost, queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
 
 	return req, nil
 }
@@ -45958,12 +46760,39 @@ type ClientWithResponsesInterface interface {
 	// Corresponds with GET /status/security-check (the `GetSecurityCheck` operationId).
 	GetSecurityCheckWithResponse(ctx context.Context, params *GetSecurityCheckParams, reqEditors ...RequestEditorFn) (*GetSecurityCheckResponse, error)
 
+	// GetSpanningTreeWithResponse Root bridge, and role and state of each port, of the bridges with spanning tree
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with GET /status/spanning-tree (the `GetSpanningTree` operationId).
+	GetSpanningTreeWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*GetSpanningTreeResponse, error)
+
 	// GetSpeedTestWithResponse Whether a speed test runs now, and how far it is
 	//
 	// Returns a wrapper object for the known response body format(s).
 	//
 	// Corresponds with GET /status/speed-test (the `GetSpeedTest` operationId).
 	GetSpeedTestWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*GetSpeedTestResponse, error)
+
+	// GetStorageWithResponse State of the storage profiles and their disks
+	//
+	// A disk with inUse false is orphaned. The firewall never deletes a disk on a storage profile together with its
+	// container or virtual machine.
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with GET /status/storage (the `GetStorage` operationId).
+	GetStorageWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*GetStorageResponse, error)
+
+	// DeleteStorageDiskWithResponse Delete an orphaned disk on a storage profile
+	//
+	// Deletes its data on the storage system. This cannot be undone. Refused for what is in use, and while a commit that
+	// waits for confirmation can bring it back.
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with DELETE /status/storage/{profile}/disks/{id} (the `DeleteStorageDisk` operationId).
+	DeleteStorageDiskWithResponse(ctx context.Context, profile string, id string, reqEditors ...RequestEditorFn) (*DeleteStorageDiskResponse, error)
 
 	// GetSwitchedWithResponse What monitors, schedules and the watchdog turned on or off
 	//
@@ -46134,6 +46963,26 @@ type ClientWithResponsesInterface interface {
 	//
 	// Corresponds with GET /status/workload-backups (the `GetWorkloadBackups` operationId).
 	GetWorkloadBackupsWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*GetWorkloadBackupsResponse, error)
+
+	// TestStorageProfileWithBodyWithResponse Test the connection of a storage profile
+	//
+	// Connects and disconnects again. Changes nothing on the storage system. Passwords that are masked are those of the
+	// profile with this name in the draft.
+	//
+	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /storage-profiles/test (the `TestStorageProfile` operationId).
+	TestStorageProfileWithBodyWithResponse(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*TestStorageProfileResponse, error)
+
+	// TestStorageProfileWithResponse Test the connection of a storage profile
+	//
+	// Connects and disconnects again. Changes nothing on the storage system. Passwords that are masked are those of the
+	// profile with this name in the draft.
+	//
+	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /storage-profiles/test (the `TestStorageProfile` operationId).
+	TestStorageProfileWithResponse(ctx context.Context, body TestStorageProfileJSONRequestBody, reqEditors ...RequestEditorFn) (*TestStorageProfileResponse, error)
 
 	// ControlPowerWithBodyWithResponse Restart the firewall or shut it down
 	//
@@ -56669,6 +57518,54 @@ func (r GetSecurityCheckResponse) ContentType() string {
 	return ""
 }
 
+type GetSpanningTreeResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *[]SpanningTreeStatus
+	// JSONDefault the response for an HTTP default `application/json` response
+	JSONDefault *Error
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r GetSpanningTreeResponse) GetJSON200() *[]SpanningTreeStatus {
+	return r.JSON200
+}
+
+// GetJSONDefault returns the response for an HTTP default `application/json` response
+func (r GetSpanningTreeResponse) GetJSONDefault() *Error {
+	return r.JSONDefault
+}
+
+// GetBody returns the raw response body bytes
+func (r GetSpanningTreeResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r GetSpanningTreeResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r GetSpanningTreeResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r GetSpanningTreeResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
 type GetSpeedTestResponse struct {
 	Body         []byte
 	HTTPResponse *http.Response
@@ -56711,6 +57608,95 @@ func (r GetSpeedTestResponse) StatusCode() int {
 
 // ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
 func (r GetSpeedTestResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type GetStorageResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *[]StorageStatus
+	// JSONDefault the response for an HTTP default `application/json` response
+	JSONDefault *Error
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r GetStorageResponse) GetJSON200() *[]StorageStatus {
+	return r.JSON200
+}
+
+// GetJSONDefault returns the response for an HTTP default `application/json` response
+func (r GetStorageResponse) GetJSONDefault() *Error {
+	return r.JSONDefault
+}
+
+// GetBody returns the raw response body bytes
+func (r GetStorageResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r GetStorageResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r GetStorageResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r GetStorageResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type DeleteStorageDiskResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSONDefault the response for an HTTP default `application/json` response
+	JSONDefault *Error
+}
+
+// GetJSONDefault returns the response for an HTTP default `application/json` response
+func (r DeleteStorageDiskResponse) GetJSONDefault() *Error {
+	return r.JSONDefault
+}
+
+// GetBody returns the raw response body bytes
+func (r DeleteStorageDiskResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r DeleteStorageDiskResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r DeleteStorageDiskResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r DeleteStorageDiskResponse) ContentType() string {
 	if r.HTTPResponse != nil {
 		return r.HTTPResponse.Header.Get("Content-Type")
 	}
@@ -57760,6 +58746,66 @@ func (r GetWorkloadBackupsResponse) StatusCode() int {
 
 // ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
 func (r GetWorkloadBackupsResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type TestStorageProfileResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *struct {
+		// Message What was found
+		Message string `json:"message"`
+
+		// Ok It works
+		Ok bool `json:"ok"`
+	}
+	// JSONDefault the response for an HTTP default `application/json` response
+	JSONDefault *Error
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r TestStorageProfileResponse) GetJSON200() *struct {
+	// Message What was found
+	Message string `json:"message"`
+
+	// Ok It works
+	Ok bool `json:"ok"`
+} {
+	return r.JSON200
+}
+
+// GetJSONDefault returns the response for an HTTP default `application/json` response
+func (r TestStorageProfileResponse) GetJSONDefault() *Error {
+	return r.JSONDefault
+}
+
+// GetBody returns the raw response body bytes
+func (r TestStorageProfileResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r TestStorageProfileResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r TestStorageProfileResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r TestStorageProfileResponse) ContentType() string {
 	if r.HTTPResponse != nil {
 		return r.HTTPResponse.Header.Get("Content-Type")
 	}
@@ -63590,6 +64636,19 @@ func (c *ClientWithResponses) GetSecurityCheckWithResponse(ctx context.Context, 
 	return ParseGetSecurityCheckResponse(rsp)
 }
 
+// GetSpanningTreeWithResponse Root bridge, and role and state of each port, of the bridges with spanning tree
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with GET /status/spanning-tree (the `GetSpanningTree` operationId).
+func (c *ClientWithResponses) GetSpanningTreeWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*GetSpanningTreeResponse, error) {
+	rsp, err := c.GetSpanningTree(ctx, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseGetSpanningTreeResponse(rsp)
+}
+
 // GetSpeedTestWithResponse Whether a speed test runs now, and how far it is
 //
 // Returns a wrapper object for the known response body format(s).
@@ -63601,6 +64660,38 @@ func (c *ClientWithResponses) GetSpeedTestWithResponse(ctx context.Context, reqE
 		return nil, err
 	}
 	return ParseGetSpeedTestResponse(rsp)
+}
+
+// GetStorageWithResponse State of the storage profiles and their disks
+//
+// A disk with inUse false is orphaned. The firewall never deletes a disk on a storage profile together with its
+// container or virtual machine.
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with GET /status/storage (the `GetStorage` operationId).
+func (c *ClientWithResponses) GetStorageWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*GetStorageResponse, error) {
+	rsp, err := c.GetStorage(ctx, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseGetStorageResponse(rsp)
+}
+
+// DeleteStorageDiskWithResponse Delete an orphaned disk on a storage profile
+//
+// Deletes its data on the storage system. This cannot be undone. Refused for what is in use, and while a commit that
+// waits for confirmation can bring it back.
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with DELETE /status/storage/{profile}/disks/{id} (the `DeleteStorageDisk` operationId).
+func (c *ClientWithResponses) DeleteStorageDiskWithResponse(ctx context.Context, profile string, id string, reqEditors ...RequestEditorFn) (*DeleteStorageDiskResponse, error) {
+	rsp, err := c.DeleteStorageDisk(ctx, profile, id, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseDeleteStorageDiskResponse(rsp)
 }
 
 // GetSwitchedWithResponse What monitors, schedules and the watchdog turned on or off
@@ -63903,6 +64994,38 @@ func (c *ClientWithResponses) GetWorkloadBackupsWithResponse(ctx context.Context
 		return nil, err
 	}
 	return ParseGetWorkloadBackupsResponse(rsp)
+}
+
+// TestStorageProfileWithBodyWithResponse Test the connection of a storage profile
+//
+// Connects and disconnects again. Changes nothing on the storage system. Passwords that are masked are those of the
+// profile with this name in the draft.
+//
+// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /storage-profiles/test (the `TestStorageProfile` operationId).
+func (c *ClientWithResponses) TestStorageProfileWithBodyWithResponse(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*TestStorageProfileResponse, error) {
+	rsp, err := c.TestStorageProfileWithBody(ctx, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseTestStorageProfileResponse(rsp)
+}
+
+// TestStorageProfileWithResponse Test the connection of a storage profile
+//
+// Connects and disconnects again. Changes nothing on the storage system. Passwords that are masked are those of the
+// profile with this name in the draft.
+//
+// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /storage-profiles/test (the `TestStorageProfile` operationId).
+func (c *ClientWithResponses) TestStorageProfileWithResponse(ctx context.Context, body TestStorageProfileJSONRequestBody, reqEditors ...RequestEditorFn) (*TestStorageProfileResponse, error) {
+	rsp, err := c.TestStorageProfile(ctx, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseTestStorageProfileResponse(rsp)
 }
 
 // ControlPowerWithBodyWithResponse Restart the firewall or shut it down
@@ -71798,6 +72921,39 @@ func ParseGetSecurityCheckResponse(rsp *http.Response) (*GetSecurityCheckRespons
 	return response, nil
 }
 
+// ParseGetSpanningTreeResponse parses an HTTP response from a GetSpanningTreeWithResponse call
+func ParseGetSpanningTreeResponse(rsp *http.Response) (*GetSpanningTreeResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &GetSpanningTreeResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest []SpanningTreeStatus
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSONDefault = &dest
+
+	}
+
+	return response, nil
+}
+
 // ParseGetSpeedTestResponse parses an HTTP response from a GetSpeedTestWithResponse call
 func ParseGetSpeedTestResponse(rsp *http.Response) (*GetSpeedTestResponse, error) {
 	bodyBytes, err := io.ReadAll(rsp.Body)
@@ -71818,6 +72974,68 @@ func ParseGetSpeedTestResponse(rsp *http.Response) (*GetSpeedTestResponse, error
 			return nil, err
 		}
 		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSONDefault = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseGetStorageResponse parses an HTTP response from a GetStorageWithResponse call
+func ParseGetStorageResponse(rsp *http.Response) (*GetStorageResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &GetStorageResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest []StorageStatus
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSONDefault = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseDeleteStorageDiskResponse parses an HTTP response from a DeleteStorageDiskWithResponse call
+func ParseDeleteStorageDiskResponse(rsp *http.Response) (*DeleteStorageDiskResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &DeleteStorageDiskResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case rsp.StatusCode == 204:
+		break // No content-type
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
 		var dest Error
@@ -72536,6 +73754,45 @@ func ParseGetWorkloadBackupsResponse(rsp *http.Response) (*GetWorkloadBackupsRes
 	switch {
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
 		var dest WorkloadBackupStatus
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSONDefault = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseTestStorageProfileResponse parses an HTTP response from a TestStorageProfileWithResponse call
+func ParseTestStorageProfileResponse(rsp *http.Response) (*TestStorageProfileResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &TestStorageProfileResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest struct {
+			// Message What was found
+			Message string `json:"message"`
+
+			// Ok It works
+			Ok bool `json:"ok"`
+		}
 		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}
@@ -74569,9 +75826,18 @@ type ServerInterface interface {
 	// GetSecurityCheck How safe the configuration is, and advice on policies
 	// (GET /status/security-check)
 	GetSecurityCheck(w http.ResponseWriter, r *http.Request, params GetSecurityCheckParams)
+	// GetSpanningTree Root bridge, and role and state of each port, of the bridges with spanning tree
+	// (GET /status/spanning-tree)
+	GetSpanningTree(w http.ResponseWriter, r *http.Request)
 	// GetSpeedTest Whether a speed test runs now, and how far it is
 	// (GET /status/speed-test)
 	GetSpeedTest(w http.ResponseWriter, r *http.Request)
+	// GetStorage State of the storage profiles and their disks
+	// (GET /status/storage)
+	GetStorage(w http.ResponseWriter, r *http.Request)
+	// DeleteStorageDisk Delete an orphaned disk on a storage profile
+	// (DELETE /status/storage/{profile}/disks/{id})
+	DeleteStorageDisk(w http.ResponseWriter, r *http.Request, profile string, id string)
 	// GetSwitched What monitors, schedules and the watchdog turned on or off
 	// (GET /status/switched)
 	GetSwitched(w http.ResponseWriter, r *http.Request)
@@ -74638,6 +75904,9 @@ type ServerInterface interface {
 	// GetWorkloadBackups Backups of containers and virtual machines
 	// (GET /status/workload-backups)
 	GetWorkloadBackups(w http.ResponseWriter, r *http.Request)
+	// TestStorageProfile Test the connection of a storage profile
+	// (POST /storage-profiles/test)
+	TestStorageProfile(w http.ResponseWriter, r *http.Request)
 	// ControlPower Restart the firewall or shut it down
 	// (POST /system/power)
 	ControlPower(w http.ResponseWriter, r *http.Request)
@@ -79717,11 +80986,74 @@ func (siw *ServerInterfaceWrapper) GetSecurityCheck(w http.ResponseWriter, r *ht
 	handler.ServeHTTP(w, r)
 }
 
+// GetSpanningTree operation middleware
+func (siw *ServerInterfaceWrapper) GetSpanningTree(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetSpanningTree(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // GetSpeedTest operation middleware
 func (siw *ServerInterfaceWrapper) GetSpeedTest(w http.ResponseWriter, r *http.Request) {
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.GetSpeedTest(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// GetStorage operation middleware
+func (siw *ServerInterfaceWrapper) GetStorage(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetStorage(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// DeleteStorageDisk operation middleware
+func (siw *ServerInterfaceWrapper) DeleteStorageDisk(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "profile" -------------
+	var profile string
+
+	err = runtime.BindStyledParameterWithOptions("simple", "profile", r.PathValue("profile"), &profile, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "profile", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "id" -------------
+	var id string
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", r.PathValue("id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "id", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.DeleteStorageDisk(w, r, profile, id)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -80177,6 +81509,20 @@ func (siw *ServerInterfaceWrapper) GetWorkloadBackups(w http.ResponseWriter, r *
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.GetWorkloadBackups(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// TestStorageProfile operation middleware
+func (siw *ServerInterfaceWrapper) TestStorageProfile(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.TestStorageProfile(w, r)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -81412,6 +82758,7 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/status/time/devices", wrapper.GetTimeDevices)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/status/time/ports", wrapper.GetPtpAbilities)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/status/lldp", wrapper.GetLinkNeighbors)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/status/spanning-tree", wrapper.GetSpanningTree)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/status/central", wrapper.GetCentralStatus)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/central/invitations", wrapper.InviteFirewall)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/central/join", wrapper.JoinCentral)
@@ -81505,6 +82852,9 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/virtual-machines/{name}/screen", wrapper.OpenVirtualMachineScreen)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/status/container-data", wrapper.GetContainerData)
 	m.HandleFunc(http.MethodDelete+" "+options.BaseURL+"/status/container-data/{name}", wrapper.DeleteContainerData)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/status/storage", wrapper.GetStorage)
+	m.HandleFunc(http.MethodDelete+" "+options.BaseURL+"/status/storage/{profile}/disks/{id}", wrapper.DeleteStorageDisk)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/storage-profiles/test", wrapper.TestStorageProfile)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/container-apps", wrapper.GetContainerApps)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/container-apps/refresh", wrapper.RefreshAppCatalog)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/status/app-catalog", wrapper.GetAppCatalogStatus)
@@ -89830,6 +91180,44 @@ func (response GetSecurityCheckdefaultJSONResponse) VisitGetSecurityCheckRespons
 	return err
 }
 
+type GetSpanningTreeRequestObject struct {
+}
+
+type GetSpanningTreeResponseObject interface {
+	VisitGetSpanningTreeResponse(w http.ResponseWriter) error
+}
+
+type GetSpanningTree200JSONResponse []SpanningTreeStatus
+
+func (response GetSpanningTree200JSONResponse) VisitGetSpanningTreeResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetSpanningTreedefaultJSONResponse struct {
+	Body       Error
+	StatusCode int
+}
+
+func (response GetSpanningTreedefaultJSONResponse) VisitGetSpanningTreeResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
 type GetSpeedTestRequestObject struct {
 }
 
@@ -89857,6 +91245,78 @@ type GetSpeedTestdefaultJSONResponse struct {
 }
 
 func (response GetSpeedTestdefaultJSONResponse) VisitGetSpeedTestResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetStorageRequestObject struct {
+}
+
+type GetStorageResponseObject interface {
+	VisitGetStorageResponse(w http.ResponseWriter) error
+}
+
+type GetStorage200JSONResponse []StorageStatus
+
+func (response GetStorage200JSONResponse) VisitGetStorageResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetStoragedefaultJSONResponse struct {
+	Body       Error
+	StatusCode int
+}
+
+func (response GetStoragedefaultJSONResponse) VisitGetStorageResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type DeleteStorageDiskRequestObject struct {
+	Profile string `json:"profile"`
+	Id      string `json:"id"`
+}
+
+type DeleteStorageDiskResponseObject interface {
+	VisitDeleteStorageDiskResponse(w http.ResponseWriter) error
+}
+
+type DeleteStorageDisk204Response struct {
+}
+
+func (response DeleteStorageDisk204Response) VisitDeleteStorageDiskResponse(w http.ResponseWriter) error {
+	w.WriteHeader(204)
+	return nil
+}
+
+type DeleteStorageDiskdefaultJSONResponse struct {
+	Body       Error
+	StatusCode int
+}
+
+func (response DeleteStorageDiskdefaultJSONResponse) VisitDeleteStorageDiskResponse(w http.ResponseWriter) error {
 
 	var buf bytes.Buffer
 	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
@@ -90691,6 +92151,51 @@ type GetWorkloadBackupsdefaultJSONResponse struct {
 }
 
 func (response GetWorkloadBackupsdefaultJSONResponse) VisitGetWorkloadBackupsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type TestStorageProfileRequestObject struct {
+	Body *TestStorageProfileJSONRequestBody
+}
+
+type TestStorageProfileResponseObject interface {
+	VisitTestStorageProfileResponse(w http.ResponseWriter) error
+}
+
+type TestStorageProfile200JSONResponse struct {
+	// Message What was found
+	Message string `json:"message"`
+
+	// Ok It works
+	Ok bool `json:"ok"`
+}
+
+func (response TestStorageProfile200JSONResponse) VisitTestStorageProfileResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type TestStorageProfiledefaultJSONResponse struct {
+	Body       Error
+	StatusCode int
+}
+
+func (response TestStorageProfiledefaultJSONResponse) VisitTestStorageProfileResponse(w http.ResponseWriter) error {
 
 	var buf bytes.Buffer
 	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
@@ -92987,9 +94492,18 @@ type StrictServerInterface interface {
 	// GetSecurityCheck How safe the configuration is, and advice on policies
 	// (GET /status/security-check)
 	GetSecurityCheck(ctx context.Context, request GetSecurityCheckRequestObject) (GetSecurityCheckResponseObject, error)
+	// GetSpanningTree Root bridge, and role and state of each port, of the bridges with spanning tree
+	// (GET /status/spanning-tree)
+	GetSpanningTree(ctx context.Context, request GetSpanningTreeRequestObject) (GetSpanningTreeResponseObject, error)
 	// GetSpeedTest Whether a speed test runs now, and how far it is
 	// (GET /status/speed-test)
 	GetSpeedTest(ctx context.Context, request GetSpeedTestRequestObject) (GetSpeedTestResponseObject, error)
+	// GetStorage State of the storage profiles and their disks
+	// (GET /status/storage)
+	GetStorage(ctx context.Context, request GetStorageRequestObject) (GetStorageResponseObject, error)
+	// DeleteStorageDisk Delete an orphaned disk on a storage profile
+	// (DELETE /status/storage/{profile}/disks/{id})
+	DeleteStorageDisk(ctx context.Context, request DeleteStorageDiskRequestObject) (DeleteStorageDiskResponseObject, error)
 	// GetSwitched What monitors, schedules and the watchdog turned on or off
 	// (GET /status/switched)
 	GetSwitched(ctx context.Context, request GetSwitchedRequestObject) (GetSwitchedResponseObject, error)
@@ -93056,6 +94570,9 @@ type StrictServerInterface interface {
 	// GetWorkloadBackups Backups of containers and virtual machines
 	// (GET /status/workload-backups)
 	GetWorkloadBackups(ctx context.Context, request GetWorkloadBackupsRequestObject) (GetWorkloadBackupsResponseObject, error)
+	// TestStorageProfile Test the connection of a storage profile
+	// (POST /storage-profiles/test)
+	TestStorageProfile(ctx context.Context, request TestStorageProfileRequestObject) (TestStorageProfileResponseObject, error)
 	// ControlPower Restart the firewall or shut it down
 	// (POST /system/power)
 	ControlPower(ctx context.Context, request ControlPowerRequestObject) (ControlPowerResponseObject, error)
@@ -98912,6 +100429,30 @@ func (sh *strictHandler) GetSecurityCheck(w http.ResponseWriter, r *http.Request
 	}
 }
 
+// GetSpanningTree operation middleware
+func (sh *strictHandler) GetSpanningTree(w http.ResponseWriter, r *http.Request) {
+	var request GetSpanningTreeRequestObject
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.GetSpanningTree(ctx, request.(GetSpanningTreeRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "GetSpanningTree")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(GetSpanningTreeResponseObject); ok {
+		if err := validResponse.VisitGetSpanningTreeResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
 // GetSpeedTest operation middleware
 func (sh *strictHandler) GetSpeedTest(w http.ResponseWriter, r *http.Request) {
 	var request GetSpeedTestRequestObject
@@ -98929,6 +100470,57 @@ func (sh *strictHandler) GetSpeedTest(w http.ResponseWriter, r *http.Request) {
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(GetSpeedTestResponseObject); ok {
 		if err := validResponse.VisitGetSpeedTestResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// GetStorage operation middleware
+func (sh *strictHandler) GetStorage(w http.ResponseWriter, r *http.Request) {
+	var request GetStorageRequestObject
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.GetStorage(ctx, request.(GetStorageRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "GetStorage")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(GetStorageResponseObject); ok {
+		if err := validResponse.VisitGetStorageResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// DeleteStorageDisk operation middleware
+func (sh *strictHandler) DeleteStorageDisk(w http.ResponseWriter, r *http.Request, profile string, id string) {
+	var request DeleteStorageDiskRequestObject
+
+	request.Profile = profile
+	request.Id = id
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.DeleteStorageDisk(ctx, request.(DeleteStorageDiskRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "DeleteStorageDisk")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(DeleteStorageDiskResponseObject); ok {
+		if err := validResponse.VisitDeleteStorageDiskResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {
@@ -99465,6 +101057,37 @@ func (sh *strictHandler) GetWorkloadBackups(w http.ResponseWriter, r *http.Reque
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(GetWorkloadBackupsResponseObject); ok {
 		if err := validResponse.VisitGetWorkloadBackupsResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// TestStorageProfile operation middleware
+func (sh *strictHandler) TestStorageProfile(w http.ResponseWriter, r *http.Request) {
+	var request TestStorageProfileRequestObject
+
+	var body TestStorageProfileJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.TestStorageProfile(ctx, request.(TestStorageProfileRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "TestStorageProfile")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(TestStorageProfileResponseObject); ok {
+		if err := validResponse.VisitTestStorageProfileResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {

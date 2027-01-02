@@ -11,6 +11,7 @@ import (
 
 	"github.com/azrtydxb/Kuvryn-Guard/internal/api"
 	"github.com/azrtydxb/Kuvryn-Guard/internal/model"
+	"github.com/azrtydxb/Kuvryn-Guard/internal/spanning"
 )
 
 // lldpKinds are the capabilities of IEEE 802.1AB in the order of their bits.
@@ -33,6 +34,11 @@ func (s *Server) GetLinkNeighbors(ctx context.Context, _ api.GetLinkNeighborsReq
 	}
 	l, err := linkNeighbors(b)
 	return api.GetLinkNeighbors200JSONResponse(l), err
+}
+
+// GetSpanningTree tells how the bridges are free of loops.
+func (s *Server) GetSpanningTree(context.Context, api.GetSpanningTreeRequestObject) (api.GetSpanningTreeResponseObject, error) {
+	return api.GetSpanningTree200JSONResponse(spanning.Status()), nil
 }
 
 func linkNeighbors(b []byte) ([]api.LinkNeighbor, error) {

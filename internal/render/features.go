@@ -23,6 +23,7 @@ var features = []func(r *Rendered, c model.Config, contents objects.Contents){
 	bluetooth,
 	graphics,
 	cluster,
+	spanningTree,
 	ups,
 	modem,
 	snmp,

@@ -1,0 +1,6 @@
+#!/bin/sh
+# The kernel runs this when a bridge gets a spanning tree, as: bridge-stp BRIDGE start
+# Success means that another program does the protocol. kvguard-stp says for which bridges.
+# It must not change anything, because the kernel waits for it.
+[ "$2" = start ] || exit 0
+[ -e "/run/kvguard-stp/bridges/$1" ]

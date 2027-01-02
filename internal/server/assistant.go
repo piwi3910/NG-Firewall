@@ -84,6 +84,7 @@ func (s *Server) UseAssistant(m *assistant.Manager) {
 		"honeypot":         {About: "Who connected to the honeypot, to which services and what they tried", Log: true, Read: source(s.GetHoneypot, api.GetHoneypotRequestObject{})},
 		"behaviour":        {About: "Devices that did something unusual for them, and what is usual for each device", Log: true, Read: source(s.GetBehaviour, api.GetBehaviourRequestObject{})},
 		"lldp":             {About: "Switches and devices that say who they are on the ports with LLDP", Read: source(s.GetLinkNeighbors, api.GetLinkNeighborsRequestObject{})},
+		"spanning-tree":    {About: "Spanning tree of the bridges: the root bridge, and which ports forward or keep a loop open", Read: source(s.GetSpanningTree, api.GetSpanningTreeRequestObject{})},
 		"web-firewall":     {About: "Web application firewall: requests to published services that were inspected and stopped", Read: source(s.GetWebFirewallStatus, api.GetWebFirewallStatusRequestObject{})},
 		"telemetry":        {About: "Whether log servers and collectors receive what is sent", Read: source(s.GetTelemetryStatus, api.GetTelemetryStatusRequestObject{})},
 		"central":          {About: "Central management: managed firewalls, or the connection to the server", Read: source(s.GetCentralStatus, api.GetCentralStatusRequestObject{})},

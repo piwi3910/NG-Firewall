@@ -14,6 +14,7 @@ import (
 	"github.com/azrtydxb/Kuvryn-Guard/internal/sdwan"
 	"github.com/azrtydxb/Kuvryn-Guard/internal/server"
 	"github.com/azrtydxb/Kuvryn-Guard/internal/shape"
+	"github.com/azrtydxb/Kuvryn-Guard/internal/spanning"
 	"github.com/azrtydxb/Kuvryn-Guard/internal/tune"
 )
 
@@ -46,7 +47,7 @@ func background(ctx context.Context, e *engine.Engine, s *server.Server, units b
 		s.Incidents.Follow(c)
 		if n%5 == 0 {
 			// Containers, recordings and updates share the disk of the logs.
-			st := alert.State{Config: c, Version: v, Fault: e.Fault(), Disks: []string{"/", state, "/var/log"}}
+			st := alert.State{Config: c, Version: v, Fault: e.Fault(), Disks: []string{"/", state, "/var/log"}, Guarded: spanning.Guarded()}
 			if units {
 				st.Units = e.Units()
 			}

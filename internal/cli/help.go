@@ -41,6 +41,7 @@ var operational = []command{
 		leaf("acceleration", "Accelerated connections to other sites, and what compression saves"),
 		leaf("controllers", "Switches and access points, their ports and Wi-Fi networks"),
 		leaf("lldp", "Switches and other equipment at the ports"),
+		leaf("spanning-tree", "Root bridge, and role and state of each port, of the bridges with spanning tree"),
 		leaf("map", "Switches and access points, and how they are connected"),
 		leaf("mobile", "4G and 5G connections"),
 		{word: "wifi", help: "Wi-Fi cards, what they can do and who is connected", next: []command{
@@ -200,6 +201,7 @@ var operational = []command{
 			return append(c.entryNames(schema.Root.ByJSON("containers"), c.tree()), c.entryNames(schema.Root.ByJSON("virtualMachines"), c.tree())...)
 		}},
 		leaf("container-data", "What containers and virtual machines keep on this firewall, also orphaned data"),
+		leaf("storage", "State of the storage profiles and their disks, also orphaned ones"),
 		{word: "app-catalog", help: "Ready-made apps that can run as containers, or one of them", args: catalogArg},
 		leaf("vpn", "VPN tunnels and who is connected"),
 		leaf("vpn-certificate", "Certificate that IPsec clients and devices on Wi-Fi with accounts must trust"),
@@ -293,6 +295,7 @@ var operational = []command{
 			}
 			return nil
 		}},
+		{word: "storage-profile", help: "Connect to the storage system of a profile and disconnect again. Changes nothing there", args: storageProfiles},
 		{word: "speed", help: "Test the speed of an internet connection. Fills it for about 20 seconds", args: func(c *CLI, ws []string) []Option {
 			if len(ws) == 0 {
 				return c.entryNames(schema.Root.ByJSON("interfaces"), c.tree())
