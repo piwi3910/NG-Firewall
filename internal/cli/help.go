@@ -154,7 +154,7 @@ var operational = []command{
 			leaf("processor", "Load, clock and temperature of the processor, and the busiest programs"),
 			leaf("memory", "Memory, its modules and errors"),
 			leaf("sensors", "Temperatures, fans, power and voltages"),
-			leaf("drives", "Health, wear and speed of the drives, and free space"),
+			leaf("drives", "The drives, and whether everything is mirrored"),
 			leaf("ports", "Network cards, their packets and errors, and modules in them"),
 			{word: "history", help: "Measurements of the hardware over time", next: historyRanges},
 		}},
@@ -180,7 +180,7 @@ var operational = []command{
 			}
 			return append(c.entryNames(schema.Root.ByJSON("containers"), c.tree()), c.entryNames(schema.Root.ByJSON("virtualMachines"), c.tree())...)
 		}},
-		leaf("container-data", "What containers keep on this firewall, also those that are gone"),
+		leaf("container-data", "What containers and virtual machines keep on this firewall, also orphaned data"),
 		{word: "app-catalog", help: "Ready-made apps that can run as containers, or one of them", args: catalogArg},
 		leaf("vpn", "VPN tunnels and who is connected"),
 		leaf("vpn-certificate", "Certificate that IPsec clients and devices on Wi-Fi with accounts must trust"),

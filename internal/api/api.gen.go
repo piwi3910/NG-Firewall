@@ -10026,13 +10026,23 @@ type ContainerCompanion struct {
 
 // ContainerData defines model for ContainerData.
 type ContainerData struct {
+	// Bytes Size of its files. A disk counts with its whole provisioned size
 	Bytes int64 `json:"bytes"`
 
-	// InUse The container is in the running configuration or in the draft
+	// InUse The running configuration, the draft or the version that an unconfirmed commit returns to has it
 	InUse bool `json:"inUse"`
 
-	// Name Name of the container
+	// Machine It has disks of a virtual machine
+	Machine bool `json:"machine"`
+
+	// Name Name of the container or virtual machine
 	Name string `json:"name"`
+
+	// Part One orphaned directory of something that still exists, such as `disk:data` of a disk that was taken out of a virtual machine, or `companion:db`
+	Part *string `json:"part,omitempty"`
+
+	// UsedBytes Space that it takes on the drive of the firewall
+	UsedBytes int64 `json:"usedBytes"`
 }
 
 // ContainerFile defines model for ContainerFile.
@@ -11556,6 +11566,10 @@ type Draft struct {
 	Changes []Change `json:"changes"`
 	Config  Config   `json:"config"`
 
+	// DeleteData Deleted containers and virtual machines whose data goes for good, once the commit is confirmed. They have
+	// the names of the running configuration. The data of others stays as orphaned data
+	DeleteData *[]string `json:"deleteData,omitempty"`
+
 	// Missing Settings that this machine lacks the hardware for, and that were there already or came with a loaded
 	// configuration. They do not stop a commit. They have no effect until the hardware is there
 	Missing *[]Problem `json:"missing,omitempty"`
@@ -11570,8 +11584,12 @@ type Draft struct {
 
 // DraftUpdate defines model for DraftUpdate.
 type DraftUpdate struct {
-	Config   Config `json:"config"`
-	Revision int    `json:"revision"`
+	Config Config `json:"config"`
+
+	// DeleteData Containers and virtual machines that this draft deletes and whose data goes for good, as soon as the commit
+	// can no longer be rolled back by itself. Replaces the earlier list. Without it, that list stays as it is
+	DeleteData *[]string `json:"deleteData,omitempty"`
+	Revision   int       `json:"revision"`
 }
 
 // Drive defines model for Drive.
@@ -15979,8 +15997,14 @@ type ReleaseChange struct {
 
 // Removal defines model for Removal.
 type Removal struct {
+	// Backups Backups at the destinations that have it. They stay
+	Backups int `json:"backups"`
+
 	// Changes What goes or changes with it
 	Changes []Change `json:"changes"`
+
+	// Data Data that it keeps on this firewall. Empty for one that was never committed
+	Data []ContainerData `json:"data"`
 
 	// Uses Settings that still name its address afterwards
 	Uses []Reference `json:"uses"`
@@ -20024,6 +20048,12 @@ type GetReferencesParams struct {
 	Shared *string `form:"shared,omitempty" json:"shared,omitempty"`
 }
 
+// GetContainerRemovalParams defines parameters for GetContainerRemoval.
+type GetContainerRemovalParams struct {
+	// Installed Tell what DELETE /installed-apps/{name} takes away. The name can then also be that of an imported file or chart
+	Installed *bool `form:"installed,omitempty" json:"installed,omitempty"`
+}
+
 // DownloadDecryptionAuthorityParamsFormat defines parameters for DownloadDecryptionAuthority.
 type DownloadDecryptionAuthorityParamsFormat string
 
@@ -20100,6 +20130,12 @@ type GetEventSummaryParams struct {
 
 	// Values How many values of each field to count
 	Values *int `form:"values,omitempty" json:"values,omitempty"`
+}
+
+// RemoveInstalledAppParams defines parameters for RemoveInstalledApp.
+type RemoveInstalledAppParams struct {
+	// DeleteData Also delete its volumes and disks for good once the commit is confirmed
+	DeleteData *bool `form:"deleteData,omitempty" json:"deleteData,omitempty"`
 }
 
 // GetReportAdviceParams defines parameters for GetReportAdvice.
@@ -20189,6 +20225,12 @@ type GetConnectionsParams struct {
 
 	// Limit At most this many entries
 	Limit *int `form:"limit,omitempty" json:"limit,omitempty"`
+}
+
+// DeleteContainerDataParams defines parameters for DeleteContainerData.
+type DeleteContainerDataParams struct {
+	// Part The `part` in `/status/container-data`, if it has one
+	Part *string `form:"part,omitempty" json:"part,omitempty"`
 }
 
 // GetDeviceFlowsParams defines parameters for GetDeviceFlows.
@@ -21445,7 +21487,7 @@ type ClientInterface interface {
 	// it, whether installing an app made them or a person.
 	//
 	// Corresponds with GET /containers/{name}/removal (the `GetContainerRemoval` operationId).
-	GetContainerRemoval(ctx context.Context, name string, reqEditors ...RequestEditorFn) (*http.Response, error)
+	GetContainerRemoval(ctx context.Context, name string, params *GetContainerRemovalParams, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// UpdateContainer Give a container in the draft the newer image that was found
 	//
@@ -21648,11 +21690,11 @@ type ClientInterface interface {
 	// RemoveInstalledApp Take an app out of the draft
 	//
 	// Removes its containers or virtual machine, and the policies, services, addresses and objects that are
-	// only there for it. GET /containers/{name}/removal lists them. Its data stays until it is deleted.
-	// Also takes away what a Docker Compose file, a Kubernetes file or a Helm chart made.
+	// only there for it. GET /containers/{name}/removal lists them. Its data stays as orphaned data, unless
+	// deleteData is true. Also takes away what a Docker Compose file, a Kubernetes file or a Helm chart made.
 	//
 	// Corresponds with DELETE /installed-apps/{name} (the `RemoveInstalledApp` operationId).
-	RemoveInstalledApp(ctx context.Context, name string, reqEditors ...RequestEditorFn) (*http.Response, error)
+	RemoveInstalledApp(ctx context.Context, name string, params *RemoveInstalledAppParams, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// UpdateInstalledApp Bring an app in the draft to the version of the catalogue
 	//
@@ -22151,19 +22193,20 @@ type ClientInterface interface {
 	// Corresponds with GET /status/connections (the `GetConnections` operationId).
 	GetConnections(ctx context.Context, params *GetConnectionsParams, reqEditors ...RequestEditorFn) (*http.Response, error)
 
-	// GetContainerData Data that containers keep on this firewall
+	// GetContainerData Data that containers and virtual machines keep on this firewall
 	//
-	// The data of a container stays when the container is deleted.
+	// Volumes of containers and disks of virtual machines. An entry with inUse false is orphaned: nothing in the
+	// running configuration, in the draft or in the version that an unconfirmed commit returns to has it.
 	//
 	// Corresponds with GET /status/container-data (the `GetContainerData` operationId).
 	GetContainerData(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error)
 
-	// DeleteContainerData Delete the data of a container that is gone
+	// DeleteContainerData Delete orphaned data of a container or virtual machine
 	//
-	// This cannot be undone. The container must be missing in the running configuration and in the draft.
+	// This cannot be undone. Refused for what is in use, and while a commit that waits for confirmation can bring it back.
 	//
 	// Corresponds with DELETE /status/container-data/{name} (the `DeleteContainerData` operationId).
-	DeleteContainerData(ctx context.Context, name string, reqEditors ...RequestEditorFn) (*http.Response, error)
+	DeleteContainerData(ctx context.Context, name string, params *DeleteContainerDataParams, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// GetContainers Your containers
 	//
@@ -24723,8 +24766,8 @@ func (c *Client) InstallContainerApp(ctx context.Context, app string, body Insta
 // it, whether installing an app made them or a person.
 //
 // Corresponds with GET /containers/{name}/removal (the `GetContainerRemoval` operationId).
-func (c *Client) GetContainerRemoval(ctx context.Context, name string, reqEditors ...RequestEditorFn) (*http.Response, error) {
-	req, err := NewGetContainerRemovalRequest(c.Server, name)
+func (c *Client) GetContainerRemoval(ctx context.Context, name string, params *GetContainerRemovalParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewGetContainerRemovalRequest(c.Server, name, params)
 	if err != nil {
 		return nil, err
 	}
@@ -25206,12 +25249,12 @@ func (c *Client) GetEventSummary(ctx context.Context, params *GetEventSummaryPar
 // RemoveInstalledApp Take an app out of the draft
 //
 // Removes its containers or virtual machine, and the policies, services, addresses and objects that are
-// only there for it. GET /containers/{name}/removal lists them. Its data stays until it is deleted.
-// Also takes away what a Docker Compose file, a Kubernetes file or a Helm chart made.
+// only there for it. GET /containers/{name}/removal lists them. Its data stays as orphaned data, unless
+// deleteData is true. Also takes away what a Docker Compose file, a Kubernetes file or a Helm chart made.
 //
 // Corresponds with DELETE /installed-apps/{name} (the `RemoveInstalledApp` operationId).
-func (c *Client) RemoveInstalledApp(ctx context.Context, name string, reqEditors ...RequestEditorFn) (*http.Response, error) {
-	req, err := NewRemoveInstalledAppRequest(c.Server, name)
+func (c *Client) RemoveInstalledApp(ctx context.Context, name string, params *RemoveInstalledAppParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewRemoveInstalledAppRequest(c.Server, name, params)
 	if err != nil {
 		return nil, err
 	}
@@ -26419,9 +26462,10 @@ func (c *Client) GetConnections(ctx context.Context, params *GetConnectionsParam
 	return c.Client.Do(req)
 }
 
-// GetContainerData Data that containers keep on this firewall
+// GetContainerData Data that containers and virtual machines keep on this firewall
 //
-// The data of a container stays when the container is deleted.
+// Volumes of containers and disks of virtual machines. An entry with inUse false is orphaned: nothing in the
+// running configuration, in the draft or in the version that an unconfirmed commit returns to has it.
 //
 // Corresponds with GET /status/container-data (the `GetContainerData` operationId).
 func (c *Client) GetContainerData(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error) {
@@ -26436,13 +26480,13 @@ func (c *Client) GetContainerData(ctx context.Context, reqEditors ...RequestEdit
 	return c.Client.Do(req)
 }
 
-// DeleteContainerData Delete the data of a container that is gone
+// DeleteContainerData Delete orphaned data of a container or virtual machine
 //
-// This cannot be undone. The container must be missing in the running configuration and in the draft.
+// This cannot be undone. Refused for what is in use, and while a commit that waits for confirmation can bring it back.
 //
 // Corresponds with DELETE /status/container-data/{name} (the `DeleteContainerData` operationId).
-func (c *Client) DeleteContainerData(ctx context.Context, name string, reqEditors ...RequestEditorFn) (*http.Response, error) {
-	req, err := NewDeleteContainerDataRequest(c.Server, name)
+func (c *Client) DeleteContainerData(ctx context.Context, name string, params *DeleteContainerDataParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewDeleteContainerDataRequest(c.Server, name, params)
 	if err != nil {
 		return nil, err
 	}
@@ -31136,7 +31180,7 @@ func NewInstallContainerAppRequestWithBody(server string, app string, contentTyp
 }
 
 // NewGetContainerRemovalRequest constructs an http.Request for the GetContainerRemoval method
-func NewGetContainerRemovalRequest(server string, name string) (*http.Request, error) {
+func NewGetContainerRemovalRequest(server string, name string, params *GetContainerRemovalParams) (*http.Request, error) {
 	var err error
 
 	var pathParam0 string
@@ -31159,6 +31203,33 @@ func NewGetContainerRemovalRequest(server string, name string) (*http.Request, e
 	queryURL, err := serverURL.Parse(operationPath)
 	if err != nil {
 		return nil, err
+	}
+
+	if params != nil {
+		// queryValues collects non-styled parameters (passthrough, JSON)
+		// that are safe to round-trip through url.Values.Encode().
+		queryValues := queryURL.Query()
+		// rawQueryFragments collects pre-encoded query fragments from
+		// styled parameters, preserving literal commas as delimiters
+		// per the OpenAPI spec (e.g. "color=blue,black,brown").
+		var rawQueryFragments []string
+
+		if params.Installed != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "installed", *params.Installed, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "boolean", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if encoded := queryValues.Encode(); encoded != "" {
+			rawQueryFragments = append(rawQueryFragments, encoded)
+		}
+		queryURL.RawQuery = strings.Join(rawQueryFragments, "&")
 	}
 
 	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
@@ -32053,7 +32124,7 @@ func NewGetEventSummaryRequest(server string, params *GetEventSummaryParams) (*h
 }
 
 // NewRemoveInstalledAppRequest constructs an http.Request for the RemoveInstalledApp method
-func NewRemoveInstalledAppRequest(server string, name string) (*http.Request, error) {
+func NewRemoveInstalledAppRequest(server string, name string, params *RemoveInstalledAppParams) (*http.Request, error) {
 	var err error
 
 	var pathParam0 string
@@ -32076,6 +32147,33 @@ func NewRemoveInstalledAppRequest(server string, name string) (*http.Request, er
 	queryURL, err := serverURL.Parse(operationPath)
 	if err != nil {
 		return nil, err
+	}
+
+	if params != nil {
+		// queryValues collects non-styled parameters (passthrough, JSON)
+		// that are safe to round-trip through url.Values.Encode().
+		queryValues := queryURL.Query()
+		// rawQueryFragments collects pre-encoded query fragments from
+		// styled parameters, preserving literal commas as delimiters
+		// per the OpenAPI spec (e.g. "color=blue,black,brown").
+		var rawQueryFragments []string
+
+		if params.DeleteData != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "deleteData", *params.DeleteData, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "boolean", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if encoded := queryValues.Encode(); encoded != "" {
+			rawQueryFragments = append(rawQueryFragments, encoded)
+		}
+		queryURL.RawQuery = strings.Join(rawQueryFragments, "&")
 	}
 
 	req, err := http.NewRequest(http.MethodDelete, queryURL.String(), nil)
@@ -34311,7 +34409,7 @@ func NewGetContainerDataRequest(server string) (*http.Request, error) {
 }
 
 // NewDeleteContainerDataRequest constructs an http.Request for the DeleteContainerData method
-func NewDeleteContainerDataRequest(server string, name string) (*http.Request, error) {
+func NewDeleteContainerDataRequest(server string, name string, params *DeleteContainerDataParams) (*http.Request, error) {
 	var err error
 
 	var pathParam0 string
@@ -34334,6 +34432,33 @@ func NewDeleteContainerDataRequest(server string, name string) (*http.Request, e
 	queryURL, err := serverURL.Parse(operationPath)
 	if err != nil {
 		return nil, err
+	}
+
+	if params != nil {
+		// queryValues collects non-styled parameters (passthrough, JSON)
+		// that are safe to round-trip through url.Values.Encode().
+		queryValues := queryURL.Query()
+		// rawQueryFragments collects pre-encoded query fragments from
+		// styled parameters, preserving literal commas as delimiters
+		// per the OpenAPI spec (e.g. "color=blue,black,brown").
+		var rawQueryFragments []string
+
+		if params.Part != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "part", *params.Part, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if encoded := queryValues.Encode(); encoded != "" {
+			rawQueryFragments = append(rawQueryFragments, encoded)
+		}
+		queryURL.RawQuery = strings.Join(rawQueryFragments, "&")
 	}
 
 	req, err := http.NewRequest(http.MethodDelete, queryURL.String(), nil)
@@ -39331,7 +39456,7 @@ type ClientWithResponsesInterface interface {
 	// Returns a wrapper object for the known response body format(s).
 	//
 	// Corresponds with GET /containers/{name}/removal (the `GetContainerRemoval` operationId).
-	GetContainerRemovalWithResponse(ctx context.Context, name string, reqEditors ...RequestEditorFn) (*GetContainerRemovalResponse, error)
+	GetContainerRemovalWithResponse(ctx context.Context, name string, params *GetContainerRemovalParams, reqEditors ...RequestEditorFn) (*GetContainerRemovalResponse, error)
 
 	// UpdateContainerWithResponse Give a container in the draft the newer image that was found
 	//
@@ -39556,13 +39681,13 @@ type ClientWithResponsesInterface interface {
 	// RemoveInstalledAppWithResponse Take an app out of the draft
 	//
 	// Removes its containers or virtual machine, and the policies, services, addresses and objects that are
-	// only there for it. GET /containers/{name}/removal lists them. Its data stays until it is deleted.
-	// Also takes away what a Docker Compose file, a Kubernetes file or a Helm chart made.
+	// only there for it. GET /containers/{name}/removal lists them. Its data stays as orphaned data, unless
+	// deleteData is true. Also takes away what a Docker Compose file, a Kubernetes file or a Helm chart made.
 	//
 	// Returns a wrapper object for the known response body format(s).
 	//
 	// Corresponds with DELETE /installed-apps/{name} (the `RemoveInstalledApp` operationId).
-	RemoveInstalledAppWithResponse(ctx context.Context, name string, reqEditors ...RequestEditorFn) (*RemoveInstalledAppResponse, error)
+	RemoveInstalledAppWithResponse(ctx context.Context, name string, params *RemoveInstalledAppParams, reqEditors ...RequestEditorFn) (*RemoveInstalledAppResponse, error)
 
 	// UpdateInstalledAppWithResponse Bring an app in the draft to the version of the catalogue
 	//
@@ -40153,23 +40278,24 @@ type ClientWithResponsesInterface interface {
 	// Corresponds with GET /status/connections (the `GetConnections` operationId).
 	GetConnectionsWithResponse(ctx context.Context, params *GetConnectionsParams, reqEditors ...RequestEditorFn) (*GetConnectionsResponse, error)
 
-	// GetContainerDataWithResponse Data that containers keep on this firewall
+	// GetContainerDataWithResponse Data that containers and virtual machines keep on this firewall
 	//
-	// The data of a container stays when the container is deleted.
+	// Volumes of containers and disks of virtual machines. An entry with inUse false is orphaned: nothing in the
+	// running configuration, in the draft or in the version that an unconfirmed commit returns to has it.
 	//
 	// Returns a wrapper object for the known response body format(s).
 	//
 	// Corresponds with GET /status/container-data (the `GetContainerData` operationId).
 	GetContainerDataWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*GetContainerDataResponse, error)
 
-	// DeleteContainerDataWithResponse Delete the data of a container that is gone
+	// DeleteContainerDataWithResponse Delete orphaned data of a container or virtual machine
 	//
-	// This cannot be undone. The container must be missing in the running configuration and in the draft.
+	// This cannot be undone. Refused for what is in use, and while a commit that waits for confirmation can bring it back.
 	//
 	// Returns a wrapper object for the known response body format(s).
 	//
 	// Corresponds with DELETE /status/container-data/{name} (the `DeleteContainerData` operationId).
-	DeleteContainerDataWithResponse(ctx context.Context, name string, reqEditors ...RequestEditorFn) (*DeleteContainerDataResponse, error)
+	DeleteContainerDataWithResponse(ctx context.Context, name string, params *DeleteContainerDataParams, reqEditors ...RequestEditorFn) (*DeleteContainerDataResponse, error)
 
 	// GetContainersWithResponse Your containers
 	//
@@ -54411,8 +54537,8 @@ func (c *ClientWithResponses) InstallContainerAppWithResponse(ctx context.Contex
 // Returns a wrapper object for the known response body format(s).
 //
 // Corresponds with GET /containers/{name}/removal (the `GetContainerRemoval` operationId).
-func (c *ClientWithResponses) GetContainerRemovalWithResponse(ctx context.Context, name string, reqEditors ...RequestEditorFn) (*GetContainerRemovalResponse, error) {
-	rsp, err := c.GetContainerRemoval(ctx, name, reqEditors...)
+func (c *ClientWithResponses) GetContainerRemovalWithResponse(ctx context.Context, name string, params *GetContainerRemovalParams, reqEditors ...RequestEditorFn) (*GetContainerRemovalResponse, error) {
+	rsp, err := c.GetContainerRemoval(ctx, name, params, reqEditors...)
 	if err != nil {
 		return nil, err
 	}
@@ -54804,14 +54930,14 @@ func (c *ClientWithResponses) GetEventSummaryWithResponse(ctx context.Context, p
 // RemoveInstalledAppWithResponse Take an app out of the draft
 //
 // Removes its containers or virtual machine, and the policies, services, addresses and objects that are
-// only there for it. GET /containers/{name}/removal lists them. Its data stays until it is deleted.
-// Also takes away what a Docker Compose file, a Kubernetes file or a Helm chart made.
+// only there for it. GET /containers/{name}/removal lists them. Its data stays as orphaned data, unless
+// deleteData is true. Also takes away what a Docker Compose file, a Kubernetes file or a Helm chart made.
 //
 // Returns a wrapper object for the known response body format(s).
 //
 // Corresponds with DELETE /installed-apps/{name} (the `RemoveInstalledApp` operationId).
-func (c *ClientWithResponses) RemoveInstalledAppWithResponse(ctx context.Context, name string, reqEditors ...RequestEditorFn) (*RemoveInstalledAppResponse, error) {
-	rsp, err := c.RemoveInstalledApp(ctx, name, reqEditors...)
+func (c *ClientWithResponses) RemoveInstalledAppWithResponse(ctx context.Context, name string, params *RemoveInstalledAppParams, reqEditors ...RequestEditorFn) (*RemoveInstalledAppResponse, error) {
+	rsp, err := c.RemoveInstalledApp(ctx, name, params, reqEditors...)
 	if err != nil {
 		return nil, err
 	}
@@ -55827,9 +55953,10 @@ func (c *ClientWithResponses) GetConnectionsWithResponse(ctx context.Context, pa
 	return ParseGetConnectionsResponse(rsp)
 }
 
-// GetContainerDataWithResponse Data that containers keep on this firewall
+// GetContainerDataWithResponse Data that containers and virtual machines keep on this firewall
 //
-// The data of a container stays when the container is deleted.
+// Volumes of containers and disks of virtual machines. An entry with inUse false is orphaned: nothing in the
+// running configuration, in the draft or in the version that an unconfirmed commit returns to has it.
 //
 // Returns a wrapper object for the known response body format(s).
 //
@@ -55842,15 +55969,15 @@ func (c *ClientWithResponses) GetContainerDataWithResponse(ctx context.Context, 
 	return ParseGetContainerDataResponse(rsp)
 }
 
-// DeleteContainerDataWithResponse Delete the data of a container that is gone
+// DeleteContainerDataWithResponse Delete orphaned data of a container or virtual machine
 //
-// This cannot be undone. The container must be missing in the running configuration and in the draft.
+// This cannot be undone. Refused for what is in use, and while a commit that waits for confirmation can bring it back.
 //
 // Returns a wrapper object for the known response body format(s).
 //
 // Corresponds with DELETE /status/container-data/{name} (the `DeleteContainerData` operationId).
-func (c *ClientWithResponses) DeleteContainerDataWithResponse(ctx context.Context, name string, reqEditors ...RequestEditorFn) (*DeleteContainerDataResponse, error) {
-	rsp, err := c.DeleteContainerData(ctx, name, reqEditors...)
+func (c *ClientWithResponses) DeleteContainerDataWithResponse(ctx context.Context, name string, params *DeleteContainerDataParams, reqEditors ...RequestEditorFn) (*DeleteContainerDataResponse, error) {
+	rsp, err := c.DeleteContainerData(ctx, name, params, reqEditors...)
 	if err != nil {
 		return nil, err
 	}
@@ -66174,7 +66301,7 @@ type ServerInterface interface {
 	InstallContainerApp(w http.ResponseWriter, r *http.Request, app string)
 	// GetContainerRemoval What goes when a container or virtual machine is deleted from the draft
 	// (GET /containers/{name}/removal)
-	GetContainerRemoval(w http.ResponseWriter, r *http.Request, name string)
+	GetContainerRemoval(w http.ResponseWriter, r *http.Request, name string, params GetContainerRemovalParams)
 	// UpdateContainer Give a container in the draft the newer image that was found
 	// (POST /containers/{name}/update)
 	UpdateContainer(w http.ResponseWriter, r *http.Request, name string)
@@ -66234,7 +66361,7 @@ type ServerInterface interface {
 	GetEventSummary(w http.ResponseWriter, r *http.Request, params GetEventSummaryParams)
 	// RemoveInstalledApp Take an app out of the draft
 	// (DELETE /installed-apps/{name})
-	RemoveInstalledApp(w http.ResponseWriter, r *http.Request, name string)
+	RemoveInstalledApp(w http.ResponseWriter, r *http.Request, name string, params RemoveInstalledAppParams)
 	// UpdateInstalledApp Bring an app in the draft to the version of the catalogue
 	// (POST /installed-apps/{name}/update)
 	UpdateInstalledApp(w http.ResponseWriter, r *http.Request, name string)
@@ -66409,12 +66536,12 @@ type ServerInterface interface {
 	// GetConnections Tracked connections, the ones with the most traffic first
 	// (GET /status/connections)
 	GetConnections(w http.ResponseWriter, r *http.Request, params GetConnectionsParams)
-	// GetContainerData Data that containers keep on this firewall
+	// GetContainerData Data that containers and virtual machines keep on this firewall
 	// (GET /status/container-data)
 	GetContainerData(w http.ResponseWriter, r *http.Request)
-	// DeleteContainerData Delete the data of a container that is gone
+	// DeleteContainerData Delete orphaned data of a container or virtual machine
 	// (DELETE /status/container-data/{name})
-	DeleteContainerData(w http.ResponseWriter, r *http.Request, name string)
+	DeleteContainerData(w http.ResponseWriter, r *http.Request, name string, params DeleteContainerDataParams)
 	// GetContainers Your containers
 	// (GET /status/containers)
 	GetContainers(w http.ResponseWriter, r *http.Request)
@@ -68053,8 +68180,24 @@ func (siw *ServerInterfaceWrapper) GetContainerRemoval(w http.ResponseWriter, r 
 		return
 	}
 
+	// Parameter object where we will unmarshal all parameters from the context
+	var params GetContainerRemovalParams
+
+	// ------------- Optional query parameter "installed" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "installed", r.URL.Query(), &params.Installed, runtime.BindQueryParameterOptions{Type: "boolean", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "installed"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "installed", Err: err})
+		}
+		return
+	}
+
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		siw.Handler.GetContainerRemoval(w, r, name)
+		siw.Handler.GetContainerRemoval(w, r, name, params)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -68648,8 +68791,24 @@ func (siw *ServerInterfaceWrapper) RemoveInstalledApp(w http.ResponseWriter, r *
 		return
 	}
 
+	// Parameter object where we will unmarshal all parameters from the context
+	var params RemoveInstalledAppParams
+
+	// ------------- Optional query parameter "deleteData" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "deleteData", r.URL.Query(), &params.DeleteData, runtime.BindQueryParameterOptions{Type: "boolean", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "deleteData"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "deleteData", Err: err})
+		}
+		return
+	}
+
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		siw.Handler.RemoveInstalledApp(w, r, name)
+		siw.Handler.RemoveInstalledApp(w, r, name, params)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -70025,8 +70184,24 @@ func (siw *ServerInterfaceWrapper) DeleteContainerData(w http.ResponseWriter, r 
 		return
 	}
 
+	// Parameter object where we will unmarshal all parameters from the context
+	var params DeleteContainerDataParams
+
+	// ------------- Optional query parameter "part" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "part", r.URL.Query(), &params.Part, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "part"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "part", Err: err})
+		}
+		return
+	}
+
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		siw.Handler.DeleteContainerData(w, r, name)
+		siw.Handler.DeleteContainerData(w, r, name, params)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -75255,7 +75430,8 @@ func (response InstallContainerAppdefaultJSONResponse) VisitInstallContainerAppR
 }
 
 type GetContainerRemovalRequestObject struct {
-	Name string `json:"name"`
+	Name   string `json:"name"`
+	Params GetContainerRemovalParams
 }
 
 type GetContainerRemovalResponseObject interface {
@@ -76072,7 +76248,8 @@ func (response GetEventSummarydefaultJSONResponse) VisitGetEventSummaryResponse(
 }
 
 type RemoveInstalledAppRequestObject struct {
-	Name string `json:"name"`
+	Name   string `json:"name"`
+	Params RemoveInstalledAppParams
 }
 
 type RemoveInstalledAppResponseObject interface {
@@ -78306,7 +78483,8 @@ func (response GetContainerDatadefaultJSONResponse) VisitGetContainerDataRespons
 }
 
 type DeleteContainerDataRequestObject struct {
-	Name string `json:"name"`
+	Name   string `json:"name"`
+	Params DeleteContainerDataParams
 }
 
 type DeleteContainerDataResponseObject interface {
@@ -82957,10 +83135,10 @@ type StrictServerInterface interface {
 	// GetConnections Tracked connections, the ones with the most traffic first
 	// (GET /status/connections)
 	GetConnections(ctx context.Context, request GetConnectionsRequestObject) (GetConnectionsResponseObject, error)
-	// GetContainerData Data that containers keep on this firewall
+	// GetContainerData Data that containers and virtual machines keep on this firewall
 	// (GET /status/container-data)
 	GetContainerData(ctx context.Context, request GetContainerDataRequestObject) (GetContainerDataResponseObject, error)
-	// DeleteContainerData Delete the data of a container that is gone
+	// DeleteContainerData Delete orphaned data of a container or virtual machine
 	// (DELETE /status/container-data/{name})
 	DeleteContainerData(ctx context.Context, request DeleteContainerDataRequestObject) (DeleteContainerDataResponseObject, error)
 	// GetContainers Your containers
@@ -85062,10 +85240,11 @@ func (sh *strictHandler) InstallContainerApp(w http.ResponseWriter, r *http.Requ
 }
 
 // GetContainerRemoval operation middleware
-func (sh *strictHandler) GetContainerRemoval(w http.ResponseWriter, r *http.Request, name string) {
+func (sh *strictHandler) GetContainerRemoval(w http.ResponseWriter, r *http.Request, name string, params GetContainerRemovalParams) {
 	var request GetContainerRemovalRequestObject
 
 	request.Name = name
+	request.Params = params
 
 	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
 		return sh.ssi.GetContainerRemoval(ctx, request.(GetContainerRemovalRequestObject))
@@ -85620,10 +85799,11 @@ func (sh *strictHandler) GetEventSummary(w http.ResponseWriter, r *http.Request,
 }
 
 // RemoveInstalledApp operation middleware
-func (sh *strictHandler) RemoveInstalledApp(w http.ResponseWriter, r *http.Request, name string) {
+func (sh *strictHandler) RemoveInstalledApp(w http.ResponseWriter, r *http.Request, name string, params RemoveInstalledAppParams) {
 	var request RemoveInstalledAppRequestObject
 
 	request.Name = name
+	request.Params = params
 
 	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
 		return sh.ssi.RemoveInstalledApp(ctx, request.(RemoveInstalledAppRequestObject))
@@ -87194,10 +87374,11 @@ func (sh *strictHandler) GetContainerData(w http.ResponseWriter, r *http.Request
 }
 
 // DeleteContainerData operation middleware
-func (sh *strictHandler) DeleteContainerData(w http.ResponseWriter, r *http.Request, name string) {
+func (sh *strictHandler) DeleteContainerData(w http.ResponseWriter, r *http.Request, name string, params DeleteContainerDataParams) {
 	var request DeleteContainerDataRequestObject
 
 	request.Name = name
+	request.Params = params
 
 	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
 		return sh.ssi.DeleteContainerData(ctx, request.(DeleteContainerDataRequestObject))

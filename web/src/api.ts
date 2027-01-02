@@ -158,6 +158,21 @@ function useEditWith(apply: (config: Config, change: (config: Config) => void) =
   });
 }
 
+/** Deletes a container or virtual machine from the draft. With erase, its data goes once the commit is confirmed. */
+export function useDeleteWorkload() {
+  const cache = useQueryClient();
+  return useMutation({
+    mutationFn: async ({ list, name, erase }: { list: "containers" | "virtualMachines"; name: string; erase: boolean }) => {
+      const now = cache.getQueryData<Draft>(["draft"]) ?? (await take(client.GET("/config/draft")));
+      const config = structuredClone(now.config);
+      drop<{ name: string }>(config[list] ?? [], (x) => x.name === name);
+      return take(client.PUT("/config/draft", { body: { revision: now.revision, config, deleteData: [...(now.deleteData ?? []), ...(erase ? [name] : [])] } }));
+    },
+    onSuccess: (draft) => cache.setQueryData(["draft"], draft),
+    onError: () => cache.invalidateQueries({ queryKey: ["draft"] }),
+  });
+}
+
 const sharedName = scope.kind === "shared" ? scope.name : undefined;
 
 /** Gives an entry of the draft another name, also everywhere it is used. */

@@ -224,6 +224,18 @@ func (d *Disks) Again(machine string) bool {
 	return found
 }
 
+// Busy reports whether a download of a machine is going on, also while it stops.
+func (d *Disks) Busy(machine string) bool {
+	d.mu.Lock()
+	defer d.mu.Unlock()
+	for file, j := range d.jobs {
+		if j.ended.IsZero() && filepath.Base(filepath.Dir(filepath.Dir(file))) == machine {
+			return true
+		}
+	}
+	return false
+}
+
 // Keep stops downloads for machines that are not in names, and forgets them.
 func (d *Disks) Keep(names map[string]bool) {
 	d.mu.Lock()
