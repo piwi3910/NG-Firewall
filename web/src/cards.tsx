@@ -784,7 +784,7 @@ function Sites() {
           </svg>
           {left.map((n, i) => node(n, i, left.length, -1))}
           <div className="absolute grid w-[104px] -translate-1/2 justify-items-center text-center" style={{ left: "50%", top: tall / 2 + 8 }}>
-            <img src="/logo.webp" alt="" className="size-20 max-w-none" />
+            <img src="/logo.webp" alt="" className="size-12 max-w-none" />
             <span className="mt-0.5 max-w-full truncate text-xs font-semibold text-ink">{name}</span>
           </div>
           {right.map((n, i) => node(n, i, right.length, 1))}

@@ -1,6 +1,6 @@
 # Kuvryn Guard
 
-![](images/logo.webp){ width="260" }
+![](images/logo.webp){ width="140" }
 
 A next generation firewall built for enterprises, homelabs and homes alike. The same system is meant for a pair of
 firewalls in a data center, every branch office, and the line at home. It uses standard Debian 13, for amd64
