@@ -1,0 +1,36 @@
+# Measures throughput and latency of the firewall with different settings. Start
+# it by hand before and after a change that is about speed. Everything shares one
+# computer, so only the differences within a run mean something.
+name: Speed
+on:
+  pull_request:
+    paths: ['test/speed/**', 'internal/tune/**', .github/workflows/speed.yml]
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency: { group: "speed-${{ github.ref }}", cancel-in-progress: true }
+jobs:
+  speed:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        what: ["--only plain", "--only features", "--only pppoe", "--only plain --queues 3"]
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-go@v7
+        with: { go-version-file: go.mod }
+      - run: |
+          CGO_ENABLED=0 go build -o build/ ./cmd/kvguardd
+          gcc -O2 -Wall -Werror -static -o build/load test/speed/load.c
+          sudo chmod 666 /dev/kvm
+          sudo modprobe vhost_net || true
+          sudo modprobe pppoe || { sudo apt-get update -q && sudo apt-get install -y -q "linux-modules-extra-$(uname -r)" && sudo modprobe pppoe; } || true
+          docker build -q -t kvguard-test test/e2e
+      - name: Measure
+        shell: bash
+        run: |
+          set -o pipefail
+          docker run --rm --privileged -v "$PWD:$PWD" -w "$PWD" kvguard-test python3 -u test/speed/run.py ${{ matrix.what }} | tee speed.md
+          cat speed.md >> "$GITHUB_STEP_SUMMARY"
