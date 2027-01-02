@@ -112,7 +112,7 @@ export function History() {
   const running = h.data?.find((v) => v.current)?.version;
   return (
     <>
-      <PageHead title="History" about="Every committed version. You can go back to any of them.">
+      <PageHead title="History" about="You can go back to any version.">
         {manage && (
           <Button onClick={() => setSaving(true)}>
             <Download size={16} /> Download a backup

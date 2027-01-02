@@ -68,7 +68,7 @@ export function Apps() {
         name="apps"
         noun="app"
         title="Apps"
-        about="Name apps, or whole categories, in a policy to allow or deny them on any port. Add your own for services the firewall does not know."
+        about="Use apps or whole categories in a policy, on any port."
         empty="No apps of your own. The firewall already knows the apps below."
         fresh={() => ({ name: "", domains: [] })}
         columns={[nameColumn, { head: "Domains", cell: (i) => <Words of={i.domains} any="none" /> }]}

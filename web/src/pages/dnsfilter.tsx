@@ -412,7 +412,7 @@ function OwnLists() {
       part
       name="dnsFilter.lists"
       title="Your own lists"
-      about="Lists from the internet, such as those that are made for Pi-hole or AdGuard. They count for everyone. Device groups only use those that they name."
+      about="In the format of Pi-hole or AdGuard. They count for everyone, except for device groups that do not name them."
       noun="list"
       empty="No lists of your own. The categories above do not need any."
       fresh={() => ({ name: "", kind: "block", url: "" })}
@@ -482,7 +482,7 @@ export function DnsFiltering() {
   const chosen = Boolean(filter?.categories?.length || filter?.lists?.length);
   return (
     <>
-      <PageHead title="DNS filtering" about="Blocks the names of advertising, malware and other sites for every device that asks this firewall, as Pi-hole and AdGuard Home do. Nexora does the work.">
+      <PageHead title="DNS filtering" about="Blocks advertising, malware and other sites for the whole network, with Nexora.">
         <FilterState />
       </PageHead>
       <div className="mb-4 space-y-2 empty:hidden">
@@ -493,8 +493,8 @@ export function DnsFiltering() {
         part="dnsFilter"
         value={on ? "on" : "off"}
         modes={[
-          { value: "off", label: "Off", about: "Every name is answered. The filter does not run and uses no memory." },
-          { value: "on", label: "On", about: "Each name is checked before the firewall answers. It takes about 120 MB of memory, and Kubernetes 700 MB for all modules together." },
+          { value: "off", label: "Off", about: "Every name is answered. Uses no memory." },
+          { value: "on", label: "On", about: "Each name is checked first. Needs about 120 MB of memory, and Kubernetes 700 MB for all modules together." },
         ]}
         modules={["platform", "dns-filter"]}
         onChange={(c, v) => turn(c, "dnsFilter", v === "on")}
@@ -541,7 +541,7 @@ export function DnsGroups() {
     <CollectionPage
       name="dnsFilter.groups"
       title="Device groups"
-      about="Devices with rules of their own, such as those of children or guests. For a device in a group, only the categories and lists of the group count, and not those for everyone."
+      about="For a device in a group, only the categories and lists of the group count."
       noun="device group"
       empty="No groups. The rules for everyone count for each device."
       fresh={() => ({ name: "", networks: [] })}

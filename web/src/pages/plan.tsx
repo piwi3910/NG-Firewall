@@ -37,7 +37,7 @@ export function AddressPlan() {
   const several = (draft.data?.config.central?.firewalls ?? []).length > 0 || subnets.some((s) => s.firewalls.length > 0);
   return (
     <>
-      <PageHead title="IPAM" about="IP address management: your networks and who has which address. Use the names for interfaces, DHCP, policies, NAT and routes. A central server shares its plan with all firewalls." />
+      <PageHead title="IPAM" about="Use its names for interfaces, DHCP, policies, NAT and routes." />
       <div className="mb-4 space-y-2 empty:hidden">
         {plan.error && <Notice tone="bad">{plan.error.message}</Notice>}
         {plan.data?.warnings.map((w) => (
@@ -84,7 +84,7 @@ export function AddressPlan() {
         name="subnets"
         noun="subnet"
         title="Subnets"
-        about="A subnet can lie inside a larger one, such as the networks of a site inside the block of that site."
+        about="A subnet can lie inside a larger one."
         empty="No subnets yet. Start with the whole block you use, such as 10.0.0.0/8."
         fresh={() => ({ name: "", prefix: "" })}
         columns={[
@@ -115,7 +115,7 @@ export function AddressPlan() {
         name="allocations"
         noun="address"
         title="Planned addresses"
-        about="Devices and servers with a fixed address, DHCP ranges and reserved parts. Devices also get a name in DNS."
+        about="Fixed addresses, DHCP ranges and reserved parts. Devices also get a name in DNS."
         empty="No planned addresses yet."
         fresh={() => ({ name: "", subnet: "", address: "" })}
         columns={[
@@ -214,7 +214,7 @@ function Unplanned() {
         ))}
       </Table>
       <div className="flex items-center justify-between gap-4 border-t border-line px-4 py-3">
-        <p className="text-xs text-soft">In the plan, a network has a name for policies and everything else, and you see who uses which address. Its interface stays as it is.</p>
+        <p className="text-xs text-soft">Adding one leaves its interface as it is.</p>
         {operate && left.length > 1 && (
           <Button disabled={edit.isPending} onClick={() => add(left)}>
             Add all

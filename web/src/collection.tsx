@@ -31,6 +31,7 @@ export type Column = { head: string; cell: (item: Item, config: Config) => React
 export type CollectionProps = {
   name: Name;
   title: string;
+  /** What the title does not say, in one short line. */
   about?: About;
   noun: string;
   keyField?: string;

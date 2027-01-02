@@ -96,10 +96,11 @@ export function PageHead({ title, about, children }: { title: string; about?: Ab
   );
 }
 
-export function Panel({ title, state, about, actions, children, className = "", part }: { title?: string; /** Behind the title, such as a Tag that says on. */ state?: ReactNode; /** What it is for, behind a question mark at the title. */ about?: About; /** Buttons at the right of the title, where they need no line of their own. */ actions?: ReactNode; children?: ReactNode; className?: string; /** The part of the configuration it edits, so that links find it. */ part?: string }) {
+export function Panel({ title, hush, state, about, actions, children, className = "", part }: { title?: string; /** Behind the title, such as a Tag that says on. */ state?: ReactNode; /** The title says nothing new to the eye, so only screen readers get it. */ hush?: boolean; /** What it is for, behind a question mark at the title. */ about?: About; /** Buttons at the right of the title, where they need no line of their own. */ actions?: ReactNode; children?: ReactNode; className?: string; /** The part of the configuration it edits, so that links find it. */ part?: string }) {
   return (
     <section data-part={part} className={`az-card overflow-hidden ${className}`}>
-      {title && (
+      {title && hush && <h2 className="sr-only">{title}</h2>}
+      {title && !hush && (
         <div className="flex min-h-11 flex-wrap items-center justify-between gap-x-4 gap-y-1.5 border-line px-4 py-1.5 not-last:border-b">
           <div className="flex min-w-0 flex-1 basis-36 items-center gap-x-1.5">
             <h2 className="font-semibold">{title}</h2>

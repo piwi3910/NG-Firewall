@@ -135,7 +135,7 @@ export function PhonePanel() {
   return (
     <Panel
       title="Phones and laptops"
-      about="Scan a code, and the device reaches your network from anywhere. Guests can get access that ends by itself. Adding one works at once, without a commit, and leaves the draft of others alone."
+      about="Scan a code to connect from anywhere. Adding one works at once, without a commit."
       actions={
         <Button disabled={!phones.data || !draft.data} onClick={() => setOpen(true)}>
           <Plus size={16} /> Add phone

@@ -99,7 +99,7 @@ function Rules() {
       name="watchdog.rules"
       noun="rule"
       title="Rules"
-      about="Each one looks at something, and repairs it when it stops working. Attempts are limited, so nothing restarts forever."
+      about="Attempts are limited, so nothing restarts forever."
       empty="No rules yet. An example: when 9.9.9.9 does not answer, take the internet interface down and up."
       fresh={() => ({ name: "", check: "ping", action: "restart-interface" })}
       columns={[
@@ -184,7 +184,7 @@ export function Watchdog() {
   if (!data) return <p className="text-soft">{error?.message ?? "Loading…"}</p>;
   return (
     <>
-      <PageHead title="Watchdog" about="Repairs by itself what stopped working: restarts an interface, a container, a module or the whole firewall." />
+      <PageHead title="Watchdog" about="Restarts what stopped working: an interface, a container, a module or the whole firewall." />
       <div className="space-y-4">
         <Section part={hang} config={data.config} look="plain" />
         {onFirewall && (

@@ -241,7 +241,7 @@ function Preview({ onClose }: { onClose: () => void }) {
       {preview.error && <Notice tone="bad">{preview.error.message}</Notice>}
       {!preview.data && !preview.error && <p className="text-soft">Asking the firewalls…</p>}
       {preview.data?.length === 0 && <p className="text-soft">Nothing. Every firewall already has this.</p>}
-      <div className="space-y-5">
+      <div className="space-y-4">
         {preview.data?.map((p) => (
           <section key={p.firewall} className="space-y-3">
             <h3 className="font-semibold">{p.firewall}</h3>
@@ -466,7 +466,7 @@ export function Central() {
   const role = draft.data?.config.central?.role;
   return (
     <>
-      <PageHead title="Central management" about="One place for several firewalls: see how they are, work on each of them, and give them shared policies and settings." />
+      <PageHead title="Central management" about="See, manage and share settings with several firewalls." />
       {!draft.data ? (
         <p className="text-soft">{draft.error?.message ?? "Loading…"}</p>
       ) : role === "server" ? (

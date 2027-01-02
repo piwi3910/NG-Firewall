@@ -24,6 +24,15 @@ type Inside struct {
 	Own       netip.Addr
 }
 
+// holds reports whether a can be a device of the network. What goes to everybody
+// in an IPv4 network has the last address, which is no device.
+func (i Inside) holds(a netip.Addr) bool {
+	if !i.Network.Contains(a) {
+		return false
+	}
+	return !a.Is4() || i.Network.Bits() > 30 || i.Network.Contains(a.Next())
+}
+
 type usage struct {
 	iface       string
 	connections int
@@ -139,7 +148,7 @@ func (d *Devices) measure(inside []Inside, before map[string]count, passed time.
 			if a == i.Own {
 				return "", false
 			}
-			if i.Network.Contains(a) {
+			if i.holds(a) {
 				iface = i.Interface
 			}
 		}

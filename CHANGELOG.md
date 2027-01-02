@@ -4,6 +4,15 @@ What is new in each version, newest first. A firewall shows this after an update
 Before a release, `packaging/changelog.py VERSION` adds its part; make the text better by hand. The build adds
 what is missing.
 
+## [0.3.2](https://github.com/azrtydxb/Kuvryn-Guard/releases/tag/0.3.2), 2027-01-02
+
+The network map opens a switch or an access point with a plus and shows the devices on it. Live traffic has room for the connections, lists devices on a shared port, and hides what the firewall says to itself until you switch it on. The pages of the web interface have shorter texts and fewer headers. The add-on for Splunk knows the entries again.
+
+- Show the devices of each switch and access point on the map ([#218](https://github.com/azrtydxb/Kuvryn-Guard/pull/218))
+- Live traffic: room for connections, devices on a shared port, own connections hidden ([#217](https://github.com/azrtydxb/Kuvryn-Guard/pull/217))
+- Shorter texts and fewer headers in the web interface ([#219](https://github.com/azrtydxb/Kuvryn-Guard/pull/219))
+- Fix: the Splunk add-on did not recognise entries after the change of names ([#216](https://github.com/azrtydxb/Kuvryn-Guard/pull/216))
+
 ## [0.3.1](https://github.com/azrtydxb/Kuvryn-Guard/releases/tag/0.3.1), 2027-01-02
 
 The firewall has a new home on GitHub, azrtydxb/Kuvryn-Guard, and its docs moved along. Updates come from there. After a restart of the firewall, there is no false alarm any more that a virtual machine does not work. New UniFi OS Server machines download their installer only once.

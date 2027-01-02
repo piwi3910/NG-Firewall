@@ -188,7 +188,7 @@ export function Updates() {
   if (scope.kind === "shared") {
     return (
       <>
-        <PageHead title="Updates" about="Where firewalls look for new versions of Kuvryn Guard." />
+        <PageHead title="Updates" />
         {settings}
       </>
     );
@@ -203,7 +203,7 @@ export function Updates() {
   const uploaded = s?.uploaded?.newer && s.uploaded.version !== online?.version ? s.uploaded : undefined;
   return (
     <>
-      <PageHead title="Updates" about="The firewall, its base OS, its modules, the app catalogue and your containers each have updates of their own. If the firewall does not work with an update, what was there before returns by itself.">
+      <PageHead title="Updates" about="An update that does not work is undone by itself.">
         <Button onClick={() => setReading(true)}>
           <Megaphone size={16} /> What is new
         </Button>

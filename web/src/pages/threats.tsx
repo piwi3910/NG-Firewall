@@ -90,7 +90,7 @@ export function Threats() {
   const s = scope.kind === "shared" ? undefined : live.data;
   return (
     <>
-      <PageHead title="Threat blocking" about="Threat feeds, also called IP reputation: drops traffic from and to addresses on public lists of attackers and criminals, before any policy looks at it." />
+      <PageHead title="Threat blocking" about="IP reputation: drops traffic from and to listed addresses, before any policy." />
       <div className="mb-4 space-y-2 empty:hidden">
         {edit.error && <Notice tone="bad">{edit.error.message}</Notice>}
         {live.error && scope.kind !== "shared" && <Notice tone="bad">{live.error.message}</Notice>}
@@ -101,14 +101,14 @@ export function Threats() {
         value={t?.enabled ? "on" : "off"}
         modes={[
           { value: "off", label: "Off", about: "Only policies decide." },
-          { value: "on", label: "On", about: t?.lists?.length ? "Drops traffic from and to the addresses on the lists you chose." : "Drops traffic from and to the addresses on the recommended lists. You can change them below." },
+          { value: "on", label: "On", about: t?.lists?.length ? "Drops traffic from and to the addresses on the lists you chose." : "Starts with the recommended lists, which you can change below." },
         ]}
         onChange={(c, v) => {
           if (v === "on" && !c.threatBlocking?.lists?.length) for (const f of feeds.data ?? []) if (f.advised) toggle(c, f.name, true);
           turn(c, "threatBlocking", v === "on");
         }}
       >
-        <p className="text-sm text-soft">Needs no module and hardly any memory. The firewall downloads the lists after the commit and keeps them up to date.</p>
+        <p className="text-sm text-soft">Needs hardly any memory. The lists are downloaded after the commit and kept up to date.</p>
       </Feature>
       {s?.active && (
         <div className="mb-4 space-y-4">

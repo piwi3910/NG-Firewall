@@ -257,7 +257,7 @@ export function Catalog() {
   const failed = draft.error ?? catalog.error ?? live.error ?? running.error ?? update.error;
   return (
     <>
-      <PageHead title="App catalogue" about="Ready-made apps and systems that run in containers and virtual machines on this firewall, apart from the firewall itself. Each one is downloaded from the internet when you commit." />
+      <PageHead title="App catalogue" about="Containers and virtual machines, downloaded when you commit." />
       <div className="space-y-5">
         {failed && <Notice tone="bad">{failed.message}</Notice>}
         <Panel title="Your apps">

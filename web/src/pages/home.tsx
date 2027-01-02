@@ -51,7 +51,7 @@ export const Shaping = () => (
     name="bandwidths"
     noun="bandwidth"
     title="Traffic shaping"
-    about="Bandwidths: a highest speed, a priority or both. They do nothing by themselves. A policy chooses one, and says for which devices, zones, apps, marks and times it holds."
+    about="Speed limits and priorities. They only count in policies that choose them."
     empty="No bandwidth yet. Add one, then choose it in a policy."
     fresh={() => ({ name: "" })}
     columns={[
@@ -122,7 +122,7 @@ export function DynamicDns() {
       noun="name"
       keyField="hostname"
       title="Dynamic DNS"
-      about="DDNS: names on the internet that follow the address your provider gives you."
+      about="Names that follow your internet address."
       empty="No names yet."
       fresh={() => ({ hostname: "", interface: "", provider: "cloudflare" })}
       columns={[
@@ -193,7 +193,7 @@ export function Discovery() {
   if (!data) return <p className="text-soft">{error?.message ?? "Loading…"}</p>;
   return (
     <>
-      <PageHead title="mDNS and IGMP" about="Device discovery and television: lets phones find printers and speakers in other networks, and brings the television of your provider to them." />
+      <PageHead title="mDNS and IGMP" />
       <div className="space-y-4">
         {parts.map((p) => (
           <Section key={p.key} part={p} config={data.config} />
