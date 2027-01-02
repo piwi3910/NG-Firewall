@@ -30,7 +30,7 @@ API key of its own. A key acts as a user, and its limits decide what it may do.
 | Changes need approval | Commits are refused. The key makes [change requests](#change-requests) |
 | Limit to sections | The key changes only these parts of the configuration. It cannot restart services, install updates or change users |
 | Source addresses | Requests from elsewhere get status 403. Address objects follow when their contents change |
-| Rate limit | More requests in a minute get status 429 |
+| Rate limit | More requests in a minute get status 429, `requests-per-minute` in the configuration |
 
 A key can never make or change API keys, passwords and second factors, and never applies a change request. Keys
 take effect at once, without a commit, and going back to an earlier version does not change them. The firewall
@@ -38,16 +38,18 @@ stores only a hash of the secret. Give each program a user or at least a key of 
 
 Limits without a use for the program cost nothing to set. For access from the internet, prefer a [VPN](vpn.md).
 
-## Rotate or withdraw a key
+## Change, rotate or withdraw a key
 
 === "Web interface"
 
-    **System › API › API keys**: choose the key. **Rotate** makes a new secret, and the old one still works for the hours you
+    **System › API › API keys**: choose the key and change its limits. **Rotate** makes a new secret, and the old one still works for the hours you
     choose. **Disabled** refuses the key until you turn it on again, and **Delete** withdraws it.
 
 === "Command line"
 
     ```
+    fw> token change admin terraform rate 60 section routes no source
+    fw> token change admin terraform off
     fw> token rotate admin terraform 24
     fw> token delete admin terraform
     ```
@@ -142,8 +144,11 @@ Zones with the access `https` reach the web interface and the API. To offer only
 
     ```
     fw# set zone lab access api
-    fw# set api port 8443
     ```
 
-Port 8443 then answers the API and MCP with API keys only: no web interface, passwords or sessions. To sign in with
-OAuth, the browser still needs the web interface. The [security check](security-check.md) tells you when the API is open to the internet.
+The zone then reaches the same port, but only the API and MCP with API keys: no web interface, passwords or sessions.
+The interface where a connection comes in decides, so no request can get around it. This also counts when a policy to
+the zone `firewall` opens the port. A zone that also has `https` keeps the web interface.
+
+To sign in with OAuth, the browser needs a zone with `https`. In a [VRF](routing.md), all zones get only the API as soon as one
+of them has `api` without `https`. The [security check](security-check.md) tells you when the API is open to the internet.

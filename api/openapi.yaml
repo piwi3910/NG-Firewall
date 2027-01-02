@@ -480,7 +480,7 @@ paths:
     get:
       operationId: getApiStatus
       tags: [System]
-      summary: State of the API port and the MCP server
+      summary: State of the API and the MCP server
       responses:
         '200':
           description: State
@@ -4147,12 +4147,10 @@ components:
         confirmMinutes: { type: integer, minimum: 0, maximum: 60, description: 'Go back by itself unless the commit is confirmed in this time. Empty means 5, and 0 means at once and for good' }
     ApiStatus:
       type: object
-      required: [port, listening, mcp, sections]
+      required: [port, mcp, sections]
       properties:
-        port: { type: integer }
-        listening: { type: boolean, description: The separate port for the API is open }
-        error: { type: string, description: Why it is not }
-        zones: { type: array, items: { type: string }, description: Zones that may use the separate port }
+        port: { type: integer, description: Port of the web interface and the API }
+        zones: { type: array, items: { type: string }, description: 'Zones with access api and not https, which reach the API with API keys but not the web interface' }
         mcp: { type: boolean, description: The MCP server answers }
         mcpPath: { type: string }
         sections:
@@ -7910,9 +7908,8 @@ components:
         forgetDays: { type: integer, minimum: 1, maximum: 365, x-cli-name: forget-days, description: Forget devices that were away this long. Empty means 30 }
     ApiAccess:
       type: object
-      description: 'How programs and AI agents reach the API. A zone with access api gets a port of its own for it, without the web interface, where only API keys work'
+      description: 'How programs and AI agents reach the API.'
       properties:
-        port: { type: integer, minimum: 1024, maximum: 27999, description: 'Port for zones with access api. Empty means 8443' }
         mcp: { type: boolean, description: Answer AI agents with the Model Context Protocol (MCP) at /mcp }
     SignIn:
       type: object

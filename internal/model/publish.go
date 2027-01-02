@@ -215,7 +215,7 @@ var managementPorts = map[api.ZoneAccess]int{"https": 443, "ssh": 22, "dns": 53}
 // Manages says whether the firewall itself answers on port for zone.
 func Manages(c Config, z api.Zone, port int) bool {
 	return z.Access != nil && slices.ContainsFunc(*z.Access, func(a api.ZoneAccess) bool {
-		return managementPorts[a] == port || a == api.ZoneAccessApi && port == ApiPort(c)
+		return managementPorts[a] == port || a == api.ZoneAccessApi && port == WebPort(c)
 	})
 }
 

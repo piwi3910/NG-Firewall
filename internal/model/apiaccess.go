@@ -9,23 +9,34 @@ import (
 	"github.com/azrtydxb/Kuvryn-Guard/internal/schema"
 )
 
-// defaultAPIPort is where zones with access api reach the API.
-const defaultAPIPort = 8443
+// WebPort is where the firewall answers with its web interface and API.
+func WebPort(Config) int { return 443 }
 
-// ApiPort is the port of the API without the web interface.
-func ApiPort(c Config) int {
-	if c.Api != nil && Int(c.Api.Port) != 0 {
-		return *c.Api.Port
-	}
-	return defaultAPIPort
-}
-
-// ApiZones lists the zones that may use that port.
+// ApiZones lists the zones that reach the API there, but not the web interface.
 func ApiZones(c Config) []string {
 	out := []string{}
 	for _, z := range c.Zones {
-		if slices.Contains(List(z.Access), api.ZoneAccessApi) {
+		if a := List(z.Access); slices.Contains(a, api.ZoneAccessApi) && !slices.Contains(a, api.ZoneAccessHttps) {
 			out = append(out, z.Name)
+		}
+	}
+	return out
+}
+
+// ApiInterfaces has the interfaces of those zones. The kernel names the VRF instead of an
+// interface in it, so there the other zones in the VRF also only get the API. c is an
+// effective configuration.
+func ApiInterfaces(c Config) map[string]bool {
+	out, only, vrfOf := map[string]bool{}, ApiZones(c), VrfOf(c)
+	for _, z := range c.Zones {
+		if !slices.Contains(only, z.Name) {
+			continue
+		}
+		for _, i := range z.Interfaces {
+			out[i] = true
+			if v := vrfOf[i]; v != "" {
+				out[v] = true
+			}
 		}
 	}
 	return out
@@ -33,12 +44,6 @@ func ApiZones(c Config) []string {
 
 // Mcp reports whether AI agents may use the Model Context Protocol.
 func Mcp(c Config) bool { return c.Api != nil && Bool(c.Api.Mcp) }
-
-func (v *checker) apiAccess() {
-	if p := ApiPort(v.c); p < 1024 || p > 27999 {
-		v.add(at("api", "port"), "Use a port from 1024 to 27999")
-	}
-}
 
 // Section is a part of the configuration that an API key can be limited to.
 type Section struct{ Name, Word, About string }

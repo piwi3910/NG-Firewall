@@ -141,10 +141,11 @@ func (r *reviewer) addOutside(zone string, f found) {
 }
 
 func (r *reviewer) management() bool {
+	only := model.ApiZones(r.c)
 	for _, z := range r.internet {
 		var open []api.ZoneAccess
 		var by []reach
-		if x, ok := r.reaches(z, api.ServiceProtocolTcp, 443, api.ZoneAccessHttps); ok {
+		if x, ok := r.reaches(z, api.ServiceProtocolTcp, model.WebPort(r.c), api.ZoneAccessHttps); ok && !slices.Contains(only, z) {
 			open, by = append(open, api.ZoneAccessHttps), append(by, x)
 		}
 		if x, ok := r.reaches(z, api.ServiceProtocolTcp, 22, api.ZoneAccessSsh); ok {
@@ -159,6 +160,7 @@ func (r *reviewer) management() bool {
 }
 
 func (r *reviewer) services() bool {
+	only := model.ApiZones(r.c)
 	for _, z := range r.internet {
 		if x, ok := r.reaches(z, api.ServiceProtocolUdp, 53, api.ZoneAccessDns); ok {
 			r.opened(z, "dns-"+z, high, "The DNS service of the firewall is open to the internet",
@@ -168,7 +170,7 @@ func (r *reviewer) services() bool {
 			r.opened(z, "ntp-"+z, medium, "The time service of the firewall is open to the internet",
 				"Few networks need that, and every open service can be attacked.", []api.ZoneAccess{api.ZoneAccessNtp}, []reach{x})
 		}
-		if x, ok := r.reaches(z, api.ServiceProtocolTcp, model.ApiPort(r.c), api.ZoneAccessApi); ok {
+		if x, ok := r.reaches(z, api.ServiceProtocolTcp, model.WebPort(r.c), api.ZoneAccessApi); ok && slices.Contains(only, z) {
 			r.opened(z, "api-"+z, medium, "The API of the firewall is open to the internet",
 				"Nothing works there without an API key, but one that leaks is then enough from everywhere. Let programs in through a VPN, or limit each key to its source addresses.", []api.ZoneAccess{api.ZoneAccessApi}, []reach{x})
 		}

@@ -7732,13 +7732,10 @@ type AntivirusStatus struct {
 	Version *string `json:"version,omitempty"`
 }
 
-// ApiAccess How programs and AI agents reach the API. A zone with access api gets a port of its own for it, without the web interface, where only API keys work
+// ApiAccess How programs and AI agents reach the API.
 type ApiAccess struct {
 	// Mcp Answer AI agents with the Model Context Protocol (MCP) at /mcp
 	Mcp *bool `json:"mcp,omitempty"`
-
-	// Port Port for zones with access api. Empty means 8443
-	Port *int `json:"port,omitempty"`
 }
 
 // ApiSection defines model for ApiSection.
@@ -7752,21 +7749,17 @@ type ApiSection struct {
 
 // ApiStatus defines model for ApiStatus.
 type ApiStatus struct {
-	// Error Why it is not
-	Error *string `json:"error,omitempty"`
-
-	// Listening The separate port for the API is open
-	Listening bool `json:"listening"`
-
 	// Mcp The MCP server answers
 	Mcp     bool    `json:"mcp"`
 	McpPath *string `json:"mcpPath,omitempty"`
-	Port    int     `json:"port"`
+
+	// Port Port of the web interface and the API
+	Port int `json:"port"`
 
 	// Sections Parts of the configuration that an API key can be limited to
 	Sections []ApiSection `json:"sections"`
 
-	// Zones Zones that may use the separate port
+	// Zones Zones with access api and not https, which reach the API with API keys but not the web interface
 	Zones *[]string `json:"zones,omitempty"`
 }
 
@@ -9014,7 +9007,7 @@ type Config struct {
 	// Antivirus Scans downloads for malware with ClamAV. Policies choose whose downloads
 	Antivirus *Antivirus `json:"antivirus,omitempty"`
 
-	// Api How programs and AI agents reach the API. A zone with access api gets a port of its own for it, without the web interface, where only API keys work
+	// Api How programs and AI agents reach the API.
 	Api *ApiAccess `json:"api,omitempty"`
 
 	// Apps Your own apps, next to those the firewall knows
@@ -20212,7 +20205,7 @@ type ClientInterface interface {
 	// Corresponds with GET /status/antivirus (the `GetAntivirusStatus` operationId).
 	GetAntivirusStatus(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error)
 
-	// GetApiStatus State of the API port and the MCP server
+	// GetApiStatus State of the API and the MCP server
 	//
 	// Corresponds with GET /status/api (the `GetApiStatus` operationId).
 	GetApiStatus(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error)
@@ -23923,7 +23916,7 @@ func (c *Client) GetAntivirusStatus(ctx context.Context, reqEditors ...RequestEd
 	return c.Client.Do(req)
 }
 
-// GetApiStatus State of the API port and the MCP server
+// GetApiStatus State of the API and the MCP server
 //
 // Corresponds with GET /status/api (the `GetApiStatus` operationId).
 func (c *Client) GetApiStatus(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error) {
@@ -37063,7 +37056,7 @@ type ClientWithResponsesInterface interface {
 	// Corresponds with GET /status/antivirus (the `GetAntivirusStatus` operationId).
 	GetAntivirusStatusWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*GetAntivirusStatusResponse, error)
 
-	// GetApiStatusWithResponse State of the API port and the MCP server
+	// GetApiStatusWithResponse State of the API and the MCP server
 	//
 	// Returns a wrapper object for the known response body format(s).
 	//
@@ -51751,7 +51744,7 @@ func (c *ClientWithResponses) GetAntivirusStatusWithResponse(ctx context.Context
 	return ParseGetAntivirusStatusResponse(rsp)
 }
 
-// GetApiStatusWithResponse State of the API port and the MCP server
+// GetApiStatusWithResponse State of the API and the MCP server
 //
 // Returns a wrapper object for the known response body format(s).
 //
@@ -62112,7 +62105,7 @@ type ServerInterface interface {
 	// GetAntivirusStatus What the malware scanner does now, and what it found
 	// (GET /status/antivirus)
 	GetAntivirusStatus(w http.ResponseWriter, r *http.Request)
-	// GetApiStatus State of the API port and the MCP server
+	// GetApiStatus State of the API and the MCP server
 	// (GET /status/api)
 	GetApiStatus(w http.ResponseWriter, r *http.Request)
 	// GetAppCatalogStatus How new the app catalogue is
@@ -77796,7 +77789,7 @@ type StrictServerInterface interface {
 	// GetAntivirusStatus What the malware scanner does now, and what it found
 	// (GET /status/antivirus)
 	GetAntivirusStatus(ctx context.Context, request GetAntivirusStatusRequestObject) (GetAntivirusStatusResponseObject, error)
-	// GetApiStatus State of the API port and the MCP server
+	// GetApiStatus State of the API and the MCP server
 	// (GET /status/api)
 	GetApiStatus(ctx context.Context, request GetApiStatusRequestObject) (GetApiStatusResponseObject, error)
 	// GetAppCatalogStatus How new the app catalogue is

@@ -8,6 +8,7 @@ import (
 	"slices"
 	"strconv"
 	"strings"
+	"time"
 
 	"github.com/azrtydxb/Kuvryn-Guard/internal/api"
 	"github.com/azrtydxb/Kuvryn-Guard/internal/conf"
@@ -51,6 +52,20 @@ func (c *CLI) tokenOptions(ws []string) []Option {
 	return append(append(out, Option{"<days>", "How long it works"}), keyWords...)
 }
 
+func (c *CLI) tokenChanges(ws []string) []Option {
+	if len(ws) < 2 {
+		return c.tokenOptions(ws)
+	}
+	if ws[len(ws)-1] == "no" {
+		return []Option{{"approval", "Its changes work at once"}, {"section", "It may change all parts"}, {"source", "It works from everywhere"}, {"rate", "No limit"}, {"expiry", "It works until it is withdrawn"}}
+	}
+	out := c.tokenOptions(ws)
+	if slices.Contains([]string{"section", "source", "rate", "description"}, ws[len(ws)-1]) {
+		return out
+	}
+	return append(out, Option{"no", "Take a limit away"}, Option{"off", "Refuse it without deleting it"}, Option{"on", "Accept it again"})
+}
+
 func sectionNamed(word string) (string, error) {
 	var all []string
 	for _, x := range model.Sections() {
@@ -63,8 +78,8 @@ func sectionNamed(word string) (string, error) {
 }
 
 func (c *CLI) token(ctx context.Context, ws []string) error {
-	const use = "use: token add <user> <name> [role] [days] [approval] [section <part>] [source <address>] [rate <number>] [description <text>], token rotate <user> <name> [hours the old secret still works], or token delete <user> <name>"
-	op, err := conf.Pick(arg(ws, 0), []string{"add", "rotate", "delete"})
+	const use = "use: token add <user> <name> [role] [days] [approval] [section <part>] [source <address>] [rate <number>] [description <text>], token change <user> <name> with the same words, no <limit>, off or on, token rotate <user> <name> [hours the old secret still works], or token delete <user> <name>"
+	op, err := conf.Pick(arg(ws, 0), []string{"add", "change", "rotate", "delete"})
 	if err != nil || len(ws) < 3 {
 		return errors.New(use)
 	}
@@ -77,6 +92,15 @@ func (c *CLI) token(ctx context.Context, ws []string) error {
 			return err
 		}
 		fmt.Fprintln(c.Out, "The API key no longer works")
+		return nil
+	case "change":
+		if len(ws) < 4 {
+			return errors.New(use)
+		}
+		if err := c.changeToken(ctx, user, name, ws[3:]); err != nil {
+			return err
+		}
+		fmt.Fprintln(c.Out, "The API key has the new limits")
 		return nil
 	case "rotate":
 		hours := 0
@@ -104,6 +128,80 @@ func (c *CLI) token(ctx context.Context, ws []string) error {
 		fmt.Fprintf(c.Out, "It works until %s\n", stamp(*made.Expires))
 	}
 	return nil
+}
+
+// changeToken changes only the limits that ws names.
+func (c *CLI) changeToken(ctx context.Context, user, name string, ws []string) error {
+	var us []api.UserStatus
+	r, err := c.Client.GetUsers(ctx)
+	if err := read(r, err, &us); err != nil {
+		return err
+	}
+	for _, u := range us {
+		for _, t := range u.Tokens {
+			if u.Name != user || t.Name != name {
+				continue
+			}
+			n, err := changedLimits(t, ws, time.Now())
+			if err != nil {
+				return err
+			}
+			r, err := c.Client.UpdateToken(ctx, user, name, n)
+			return read(r, err, nil)
+		}
+	}
+	return fmt.Errorf("%s has no API key %s", user, name)
+}
+
+func changedLimits(t api.TokenStatus, ws []string, now time.Time) (api.TokenSettings, error) {
+	n := api.TokenSettings{Description: t.Description, Role: t.Role, Approval: t.Approval, Sections: t.Sections, Sources: t.Sources,
+		RequestsPerMinute: t.RequestsPerMinute, Expires: t.Expires, Disabled: t.Disabled}
+	var rest []string
+	for i := 0; i < len(ws); i++ {
+		switch w := ws[i]; w {
+		case "on", "off":
+			n.Disabled = model.Ptr(w == "off")
+		case "no":
+			i++
+			switch arg(ws, i) {
+			case "approval":
+				n.Approval = nil
+			case "section":
+				n.Sections = nil
+			case "source":
+				n.Sources = nil
+			case "rate":
+				n.RequestsPerMinute = nil
+			case "expiry":
+				n.Expires = nil
+			default:
+				return n, errors.New("use no with approval, section, source, rate or expiry")
+			}
+		case "section", "source", "rate", "description":
+			// The value can be any word.
+			rest = append(rest, ws[i:min(i+2, len(ws))]...)
+			i++
+		default:
+			rest = append(rest, w)
+		}
+	}
+	req, err := keyRequest(t.Name, rest)
+	if err != nil {
+		return n, err
+	}
+	n.Role, n.Approval, n.Sections, n.Sources = first(req.Role, n.Role), first(req.Approval, n.Approval), first(req.Sections, n.Sections), first(req.Sources, n.Sources)
+	n.RequestsPerMinute, n.Description = first(req.RequestsPerMinute, n.RequestsPerMinute), first(req.Description, n.Description)
+	if req.Days != nil {
+		n.Expires = model.Ptr(now.AddDate(0, 0, *req.Days))
+	}
+	return n, nil
+}
+
+func first[T any](a, b *T) *T {
+	if a != nil {
+		return a
+	}
+	return b
 }
 
 func keyRequest(name string, ws []string) (api.TokenRequest, error) {
@@ -184,16 +282,10 @@ func (c *CLI) showAPI(ctx context.Context) error {
 		return err
 	}
 	c.table(func(w io.Writer) {
-		port := "closed, no zone has access api"
-		switch {
-		case s.Error != nil:
-			port = *s.Error
-		case s.Listening:
-			port = fmt.Sprintf("open on %d for %s", s.Port, strings.Join(model.List(s.Zones), ", "))
-		case len(model.List(s.Zones)) > 0:
-			port = "opening"
+		fmt.Fprintf(w, "REST API\ton port %d\n", s.Port)
+		if z := model.List(s.Zones); len(z) > 0 {
+			fmt.Fprintf(w, "API without web interface\t%s\n", strings.Join(z, ", "))
 		}
-		fmt.Fprintf(w, "API port\t%s\n", port)
 		mcp := "off"
 		if s.Mcp {
 			mcp = "on, at " + model.Str(s.McpPath)

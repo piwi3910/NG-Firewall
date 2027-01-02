@@ -178,16 +178,10 @@ export function Keys({ user }: { user?: string }) {
 
 function Access({ config }: { config: Config }) {
   const s = useApi().data;
-  const port = s?.port ?? 8443;
   const address = `https://${location.host}`;
   const rows: [string, React.ReactNode, React.ReactNode][] = [
     ["REST API", <Tag key="t" tone="good">on</Tag>, <code key="c">{address}/api/v1</code>],
     ["MCP server", <Tag key="t" tone={s?.mcp ? "good" : "plain"}>{s?.mcp ? "on" : "off"}</Tag>, s?.mcp ? <code key="c">{address}{s.mcpPath}</code> : "—"],
-    [
-      "API port",
-      s?.error ? <Tag key="t" tone="bad">{s.error}</Tag> : <Tag key="t" tone={s?.listening ? "good" : "plain"}>{s?.listening ? "open" : "closed"}</Tag>,
-      s?.listening ? <span key="c"><code>https://{location.hostname}:{port}</code> from {s.zones?.join(", ")}</span> : "—",
-    ],
   ];
   return (
     <>
@@ -198,7 +192,6 @@ function Access({ config }: { config: Config }) {
           title: "Settings",
           fields: [
             { key: "mcp", label: "MCP server for AI agents", type: "check", help: "Model Context Protocol 2026-07-28 at /mcp, with an API key or OAuth 2.1" },
-            { key: "port", label: "API port", type: "number", placeholder: "8443", help: "Serves the API and MCP without the web interface, to zones that have api under May use on the firewall" },
           ],
         }}
         config={config}
@@ -207,6 +200,7 @@ function Access({ config }: { config: Config }) {
         <Table head={["Endpoint", "State", "Address"]} empty="">
           {rows.map(([name, state, at]) => <tr key={name}><Cell>{name}</Cell><Cell>{state}</Cell><Cell>{at}</Cell></tr>)}
         </Table>
+        {!!s?.zones?.length && <p className="mt-2 text-sm">API without web interface: {s.zones.join(", ")}</p>}
       </Panel>
     </>
   );

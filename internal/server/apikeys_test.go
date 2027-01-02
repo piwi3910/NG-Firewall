@@ -5,13 +5,17 @@ import (
 	"crypto/sha256"
 	"encoding/base64"
 	"encoding/json"
+	"errors"
+	"net"
 	"net/http"
 	"net/http/httptest"
 	"net/url"
 	"os"
 	"slices"
 	"strings"
+	"syscall"
 	"testing"
+	"time"
 
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 
@@ -135,26 +139,90 @@ func TestKeySourcesRateAndRotation(t *testing.T) {
 	net.do("GET", "/status", near, "", 401)
 }
 
-func TestApiPortTakesOnlyKeys(t *testing.T) {
+// cameFrom is a client behind an interface of the firewall.
+func cameFrom(t *testing.T, s *Server, name string, err error) client {
+	h := s.Handler(false)
+	return client{t, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		h.ServeHTTP(w, r.WithContext(context.WithValue(r.Context(), arrivalKey{}, arrival{name, err})))
+	})}
+}
+
+func TestZonesWithOnlyTheAPI(t *testing.T) {
 	s, net, _, admin := ready(t)
 	net.on(admin)
 	key := net.key(admin, `{"name":"k"}`)
-	port := client{t, s.onlyKeys()}
-	port.do("GET", "/status", key, "", 200)
-	port.do("GET", "/status", admin, "", 401)
-	port.do("GET", "/status", "", "", 401)
-	port.do("POST", "/session", "", `{"username":"admin","password":"x"}`, 401)
-	for path, want := range map[string]int{"/": 401, "/oauth/authorize": 401, resourceData: 200, mcpPath: 401} {
-		w := httptest.NewRecorder()
-		port.h.ServeHTTP(w, httptest.NewRequest("GET", "https://fw:8443"+path, nil))
-		if w.Code != want {
-			t.Errorf("%s: %d, want %d", path, w.Code, want)
+	zone := net.do("GET", "/config/running", admin, "", 200)["zones"].([]any)
+	var name, in, other string
+	for _, z := range zone {
+		z := z.(map[string]any)
+		if i, _ := z["interfaces"].([]any); len(i) > 0 {
+			if z["access"] == nil || !slices.Contains(z["access"].([]any), any("https")) {
+				name, in = z["name"].(string), i[0].(string)
+			} else {
+				other = i[0].(string)
+			}
 		}
 	}
-	w := httptest.NewRecorder()
-	port.h.ServeHTTP(w, httptest.NewRequest("GET", "https://fw:8443"+issuerData, nil))
-	if !strings.Contains(w.Body.String(), `"authorization_endpoint":"https://fw/oauth/authorize"`) || !strings.Contains(w.Body.String(), `"issuer":"https://fw:8443"`) {
-		t.Error(w.Body)
+	// As long as no zone is like that, it does not matter where a connection comes from.
+	cameFrom(t, s, "", errors.New("unknown")).do("GET", "/session", admin, "", 200)
+	net.change(admin, 200, func(cfg map[string]any) {
+		for _, z := range cfg["zones"].([]any) {
+			if z := z.(map[string]any); z["name"] == name {
+				z["access"] = []string{"api"}
+			}
+		}
+	})
+	net.commit(admin, 200)
+	s.apiOnly.at = time.Time{}
+	cameFrom(t, s, other, nil).do("GET", "/session", admin, "", 200)
+	for _, port := range []client{cameFrom(t, s, in, nil), cameFrom(t, s, "", errors.New("unknown")), net} {
+		port.do("GET", "/status", key, "", 200)
+		port.do("GET", "/status", admin, "", 401)
+		port.do("GET", "/status", "", "", 401)
+		port.do("POST", "/session", "", `{"username":"admin","password":"`+pw+`"}`, 401)
+		for path, want := range map[string]int{"/": 401, consentPath: 403, resourceData: 200, mcpPath: 401} {
+			w := httptest.NewRecorder()
+			port.h.ServeHTTP(w, httptest.NewRequest("GET", "https://fw"+path, nil))
+			if w.Code != want {
+				t.Errorf("%s: %d, want %d", path, w.Code, want)
+			}
+		}
+	}
+}
+
+// The kernel has to say where a connection came in, for both versions of IP and
+// through a socket for both.
+func TestCameInOn(t *testing.T) {
+	for listen, dial := range map[string][]string{"127.0.0.1:0": {"127.0.0.1"}, "[::]:0": {"127.0.0.1", "::1"}} {
+		got := make(chan arrival, 1)
+		srv := httptest.NewUnstartedServer(http.HandlerFunc(func(_ http.ResponseWriter, r *http.Request) {
+			got <- r.Context().Value(arrivalKey{}).(arrival)
+		}))
+		l, err := net.Listen("tcp", listen)
+		if err != nil {
+			t.Logf("not tried on %s: %v", listen, err)
+			continue
+		}
+		srv.Listener.Close()
+		srv.Listener, srv.Config.ConnContext = l, withArrival
+		srv.StartTLS()
+		defer srv.Close()
+		_, port, _ := net.SplitHostPort(l.Addr().String())
+		for _, d := range dial {
+			r, err := srv.Client().Get("https://" + net.JoinHostPort(d, port))
+			if errors.Is(err, syscall.EAFNOSUPPORT) {
+				t.Logf("not tried with %s: %v", d, err) // a machine without IPv6
+				continue
+			}
+			if err != nil {
+				t.Errorf("%s to %s: %v", d, listen, err)
+				continue
+			}
+			r.Body.Close()
+			if a := <-got; a.err != nil || a.name != "lo" {
+				t.Errorf("%s to %s: %q, %v", d, listen, a.name, a.err)
+			}
+		}
 	}
 }
 

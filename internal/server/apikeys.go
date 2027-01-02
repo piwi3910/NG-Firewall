@@ -173,8 +173,7 @@ func (s *Server) DeleteToken(ctx context.Context, r api.DeleteTokenRequestObject
 
 func (s *Server) GetApiStatus(context.Context, api.GetApiStatusRequestObject) (api.GetApiStatusResponseObject, error) {
 	c := s.engine.View()
-	out := api.ApiStatus{Port: model.ApiPort(c), Zones: model.Ptr(model.ApiZones(c)), Mcp: model.Mcp(c), McpPath: model.Ptr(mcpPath), Sections: []api.ApiSection{}}
-	out.Listening, out.Error = s.apiPort.state()
+	out := api.ApiStatus{Port: model.WebPort(c), Zones: model.Ptr(model.ApiZones(c)), Mcp: model.Mcp(c), McpPath: model.Ptr(mcpPath), Sections: []api.ApiSection{}}
 	for _, x := range model.Sections() {
 		about, _, _ := strings.Cut(x.About, "\n")
 		out.Sections = append(out.Sections, api.ApiSection{Name: x.Name, Word: x.Word, About: &about})

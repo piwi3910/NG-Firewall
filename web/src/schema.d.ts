@@ -413,7 +413,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** State of the API port and the MCP server */
+        /** State of the API and the MCP server */
         get: operations["getApiStatus"];
         put?: never;
         post?: never;
@@ -4495,12 +4495,9 @@ export interface components {
             confirmMinutes?: number;
         };
         ApiStatus: {
+            /** @description Port of the web interface and the API */
             port: number;
-            /** @description The separate port for the API is open */
-            listening: boolean;
-            /** @description Why it is not */
-            error?: string;
-            /** @description Zones that may use the separate port */
+            /** @description Zones with access api and not https, which reach the API with API keys but not the web interface */
             zones?: string[];
             /** @description The MCP server answers */
             mcp: boolean;
@@ -8419,10 +8416,8 @@ export interface components {
             /** @description Forget devices that were away this long. Empty means 30 */
             forgetDays?: number;
         };
-        /** @description How programs and AI agents reach the API. A zone with access api gets a port of its own for it, without the web interface, where only API keys work */
+        /** @description How programs and AI agents reach the API. */
         ApiAccess: {
-            /** @description Port for zones with access api. Empty means 8443 */
-            port?: number;
             /** @description Answer AI agents with the Model Context Protocol (MCP) at /mcp */
             mcp?: boolean;
         };

@@ -380,7 +380,7 @@ export const Zones = () => (
         type: "list",
         only: true,
         options: choices("https", "ssh", "ping", "dns", "ntp", "central", "api"),
-        help: "https is this web interface, and api the API port without it. DHCP works wherever a DHCP server is set up",
+        help: "https is this web interface, and api the API on the same port without it. DHCP works wherever a DHCP server is set up",
       },
     ]}
   />

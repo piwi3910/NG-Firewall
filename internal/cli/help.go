@@ -168,7 +168,7 @@ var operational = []command{
 		}},
 		leaf("users", "Users with their role, API keys and last sign-in"),
 		leaf("change-requests", "Changes of the configuration that API keys and users asked for"),
-		leaf("api", "The API port and the MCP server"),
+		leaf("api", "The API and the MCP server"),
 		{word: "devices", help: "Devices on the inside networks, what they are and whose", next: []command{leaf("all", "Also those that are away now")}},
 		{word: "device-traffic", help: "Where the traffic of one device goes now", args: func(*CLI, []string) []Option {
 			return []Option{{"<device>", "Name, IP address or hardware address"}}
@@ -269,6 +269,7 @@ var operational = []command{
 	}},
 	{word: "token", help: "API keys for programs and AI agents", next: []command{
 		{word: "add", help: "Make an API key", args: (*CLI).tokenOptions},
+		{word: "change", help: "Change the limits of an API key, or turn it off and on", args: (*CLI).tokenChanges},
 		{word: "rotate", help: "Give an API key a new secret", args: (*CLI).userNames},
 		{word: "delete", help: "Withdraw an API key", args: (*CLI).userNames},
 	}},

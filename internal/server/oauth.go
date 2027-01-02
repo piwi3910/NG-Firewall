@@ -50,18 +50,6 @@ func hostname(h string) string {
 	return strings.ToLower(strings.TrimSuffix(u.Hostname(), "."))
 }
 
-// signInHost is where the web interface is for somebody who reached host.
-func signInHost(host string, web bool) string {
-	if web {
-		return host
-	}
-	h := hostname(host)
-	if strings.Contains(h, ":") {
-		h = "[" + h + "]"
-	}
-	return h
-}
-
 func plainJSON(w http.ResponseWriter, code int, v any) {
 	w.Header().Set("Content-Type", "application/json")
 	w.Header().Set("Cache-Control", "no-store")
@@ -74,9 +62,8 @@ func oauthError(w http.ResponseWriter, code int, kind, text string) {
 	plainJSON(w, code, map[string]string{"error": kind, "error_description": text})
 }
 
-// oauth serves what clients need besides the consent page. web says whether the web
-// interface is on the same port.
-func (s *Server) oauth(mux *http.ServeMux, web bool) {
+// oauth serves what clients need besides the consent page.
+func (s *Server) oauth(mux *http.ServeMux) {
 	on := func(f http.HandlerFunc) http.HandlerFunc {
 		return func(w http.ResponseWriter, r *http.Request) {
 			if !model.Mcp(s.engine.View()) || !hostRE.MatchString(r.Host) {
@@ -98,7 +85,7 @@ func (s *Server) oauth(mux *http.ServeMux, web bool) {
 	mux.HandleFunc("GET "+issuerData, on(func(w http.ResponseWriter, r *http.Request) {
 		at := "https://" + r.Host
 		plainJSON(w, http.StatusOK, map[string]any{
-			"issuer": at, "authorization_endpoint": "https://" + signInHost(r.Host, web) + consentPath, "token_endpoint": at + "/oauth/token",
+			"issuer": at, "authorization_endpoint": at + consentPath, "token_endpoint": at + "/oauth/token",
 			"registration_endpoint": at + "/oauth/register", "revocation_endpoint": at + "/oauth/revoke",
 			"response_types_supported": []string{"code"}, "grant_types_supported": []string{"authorization_code", "refresh_token"},
 			"code_challenge_methods_supported": []string{"S256"}, "token_endpoint_auth_methods_supported": []string{"none"},

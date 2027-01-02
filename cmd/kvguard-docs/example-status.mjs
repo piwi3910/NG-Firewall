@@ -620,7 +620,7 @@ const list = (name, title, entries, license, more = {}) => ({ name, title, used:
 /** What only the pages of one document show. Elsewhere these parts are off, as in the configuration. */
 export const inDoc = {
   "api-access": {
-    "/status/api": { port: 8443, listening: true, zones: ["lab"], mcp: true, mcpPath: "/mcp", sections: [{ name: "policies", word: "policy" }, { name: "addresses", word: "address" }] },
+    "/status/api": { port: 443, zones: ["lab"], mcp: true, mcpPath: "/mcp", sections: [{ name: "policies", word: "policy" }, { name: "addresses", word: "address" }] },
     "/users": () => {
       const at = (days) => new Date(Date.now() + days * 864e5).toISOString();
       return [

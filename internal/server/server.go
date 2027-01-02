@@ -89,7 +89,7 @@ type Server struct {
 	inUse *inuse.Asker
 	// requests are the changes that wait for approval.
 	requests *changes.Book
-	apiPort  apiPort
+	apiOnly  apiOnly
 	// VPN tells the state of the tunnels.
 	VPN *vpn.Monitor
 	// Monitors gives the results of the monitors.
@@ -334,7 +334,7 @@ func (s *Server) Handler(local bool) http.Handler {
 	calls := s.calls()
 	mux.Handle("/api/", s.identify(local, calls))
 	if !local {
-		s.agents(mux, true, calls)
+		s.agents(mux, calls)
 	}
 	mux.Handle(dnsfilter.ScreensPath, s.identify(local, http.HandlerFunc(s.filterScreens)))
 	if s.web != nil {
@@ -346,7 +346,18 @@ func (s *Server) Handler(local bool) http.Handler {
 	// signed and tied to the browser.
 	cross := http.NewCrossOriginProtection()
 	cross.AddInsecureBypassPattern("POST /api/v1/sign-in/{provider}/acs")
-	return headers(cross.Handler(mux))
+	full := headers(cross.Handler(mux))
+	if local {
+		return full
+	}
+	keys := s.onlyKeys(calls)
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if s.onlyAPI(r) {
+			keys.ServeHTTP(w, r)
+			return
+		}
+		full.ServeHTTP(w, r)
+	})
 }
 
 // calls answers the API, also that of managed firewalls, for a caller that is known.
@@ -582,6 +593,9 @@ func (s *Server) Serve(ctx context.Context, socket, tls net.Listener) error {
 			ReadTimeout:       60 * time.Second,
 			IdleTimeout:       2 * time.Minute,
 			ErrorLog:          slog.NewLogLogger(slog.Default().Handler(), slog.LevelDebug),
+		}
+		if !local {
+			h.ConnContext = withArrival
 		}
 		done := make(chan error, 1)
 		go func() { done <- h.Serve(l) }()

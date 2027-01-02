@@ -551,9 +551,6 @@ func run(o options, sys *system.System, first func() model.Config) error {
 	} else if c := s.SetupCode(); c != "" {
 		fmt.Println("setup code:", c)
 	}
-	plain := conf.Clone()
-	plain.GetConfigForClient = nil // proofs for certificates come to the port of the web interface
-	go s.ServeAPI(ctx, plain)
 	slog.Info("ready", "version", version, "address", o.listen)
 	return s.Serve(ctx, socket, https)
 }
