@@ -51,6 +51,13 @@ export const brought: Dashboard[] = [
   },
 ];
 
+/** Everything about the load balancer, for who wants a dashboard of it. */
+export const balancerCards = () => structuredClone(cards(
+  ["servers", 3, 3], ["balancer", 9, 3, { of: "requests" }],
+  ["balancer", 4, 2, { of: "errors" }], ["balancer", 4, 2, { of: "response" }], ["balancer", 4, 2, { of: "up" }],
+  ["frontends", 4, 3], ["published", 4, 3], ["server-list", 4, 3],
+));
+
 const key = ["desk"];
 
 /** The dashboards and favourite pages of the person who signed in, and how to change them. */
