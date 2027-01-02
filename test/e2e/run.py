@@ -1023,12 +1023,21 @@ def t_threats():
         ev = api("GET", "/events?kind=threat")
         assert {e["listed"] for e in ev} == {"source", "destination"}, ev
         assert all(e["list"] == "evil" for e in ev), ev
+        # The live feed shows both directions, and lets the address through from there.
+        feed = api("GET", "/status/threat-center/events?source=reputation&search=evil")
+        assert {(t["remote"], t.get("outward", False), t["blocked"]) for t in feed} >= {("198.51.100.8", True, True), ("198.51.100.8", False, True)}, feed
+        total = api("GET", "/status/threat-center")
+        assert total["blocked"] >= 2 and "192.168.1.10" in [d["value"] for d in total["devices"]], total
+        api("POST", "/threat-decisions", {"action": "allow", "about": "address", "value": "198.51.100.8"})
+        wait(lambda: reaches("lan", "198.51.100.8") and from_evil(), "the allowed address", 20)
+        commit(lambda c: c["threatBlocking"].update(exceptions=["friend"]))
+        wait(lambda: not from_evil(), "the address to be blocked again", 20)
         commit(lambda c: c["threatBlocking"].update(earlyDrop="off"))
         wait(lambda: not api("GET", "/status/threats")["ports"], "the driver to stop", 20)
         assert not from_evil() and from_evil("198.51.100.7")
     finally:
         p.terminate(); server.terminate()
-        commit(lambda c: (c.pop("threatBlocking"), c["policies"].pop(0), c.update(addresses=[a for a in c["addresses"] if a["name"] not in ("evil", "friend")]),
+        commit(lambda c: (c.pop("threatBlocking"), c["policies"].pop(0), c.update(addresses=[a for a in c["addresses"] if a["name"] not in ("evil", "friend", "threat-allowlist")]),
                           next(z for z in c["zones"] if z["name"] == "outside").update(access=[])))
     assert from_evil() is False and reaches("lan", "198.51.100.8")
 

@@ -300,6 +300,8 @@ func (c *CLI) operational(ctx context.Context, ws []string) error {
 		return c.block(ctx, ws[1:])
 	case "unblock":
 		return c.unblock(ctx, ws[1:])
+	case "threat":
+		return c.threat(ctx, ws[1:])
 	case "voucher":
 		return c.voucher(ctx, ws[1:])
 	case "central":
@@ -648,6 +650,10 @@ func (c *CLI) show(ctx context.Context, ws []string) error {
 		return c.showBlocked(ctx)
 	case "threats":
 		return c.showThreats(ctx)
+	case "threat-center":
+		return c.showThreatCenter(ctx, ws[1:])
+	case "threat-sources":
+		return c.showThreatSources(ctx)
 	case "threat-feeds":
 		return c.showThreatFeeds(ctx)
 	case "proxy":

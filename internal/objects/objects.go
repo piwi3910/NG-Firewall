@@ -8,7 +8,6 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
-	"io"
 	"log/slog"
 	"maps"
 	"net"
@@ -143,7 +142,10 @@ func source(c model.Config, a api.Address) string {
 		return "dns " + strings.Join(model.List(a.Values), " ")
 	case api.AddressTypeFeed:
 		if f, ok := ready(a); ok {
-			return "catalog " + f.Name
+			return strings.TrimSpace("catalog " + f.Name + " " + model.Str(a.Url))
+		}
+		if a.Format != nil && *a.Format != "" && *a.Format != api.AddressFormatList {
+			return "feed " + string(*a.Format) + " " + model.Str(a.Url)
 		}
 		return "feed " + model.Str(a.Url)
 	case api.AddressTypeDynamic:
@@ -176,7 +178,7 @@ func every(a api.Address) time.Duration {
 	}
 	f, catalog := ready(a)
 	if catalog {
-		t = f.Every()
+		t = f.Usual()
 	}
 	if r := model.Int(a.RefreshMinutes); r > 0 {
 		t = time.Duration(r) * time.Minute
@@ -228,6 +230,8 @@ func (m *Manager) Define(c model.Config) {
 		}
 		if _, catalog := ready(a); !catalog && a.Type != api.AddressTypeCountry {
 			l.next = time.Time{}
+		} else if l.err != "" && model.Str(a.Key) != "" {
+			l.next = time.Time{} // perhaps the key is right now
 		} else if !l.updated.IsZero() {
 			// A commit or a restart is no reason to download again.
 			l.next = l.updated.Add(every(a))
@@ -672,33 +676,10 @@ func (m *Manager) fetch(ctx context.Context, c model.Config, a api.Address, macs
 		}
 		return ipset.Merge(rs), nil
 	}
-	f, catalog := ready(a)
-	if !catalog {
-		return m.download(ctx, model.Str(a.Url), feeds.Read)
+	f, _ := ready(a)
+	format := api.AddressFormatList
+	if f.Name == "" && a.Format != nil && *a.Format != "" {
+		format = *a.Format
 	}
-	var rs []ipset.Range
-	for _, u := range f.URLs {
-		part, err := m.download(ctx, u, f.Read)
-		if err != nil {
-			return nil, err
-		}
-		rs = append(rs, part...)
-	}
-	return ipset.Merge(rs), nil
-}
-
-func (m *Manager) download(ctx context.Context, url string, read func(io.Reader) ([]ipset.Range, error)) ([]ipset.Range, error) {
-	req, err := http.NewRequestWithContext(ctx, http.MethodGet, url, nil)
-	if err != nil {
-		return nil, err
-	}
-	resp, err := m.client.Do(req)
-	if err != nil {
-		return nil, fmt.Errorf("download failed: %w", err)
-	}
-	defer resp.Body.Close()
-	if resp.StatusCode != http.StatusOK {
-		return nil, fmt.Errorf("download failed: %s", resp.Status)
-	}
-	return read(resp.Body)
+	return feeds.Download(ctx, m.client, f, format, feeds.Access{URL: model.Str(a.Url), Username: model.Str(a.Username), Key: model.Str(a.Key), Header: model.Str(a.KeyHeader)})
 }

@@ -3414,6 +3414,77 @@ paths:
             application/json:
               schema: { $ref: '#/components/schemas/ThreatStatus' }
         default: { $ref: '#/components/responses/Error' }
+  /status/threat-center:
+    get:
+      operationId: getThreatSummary
+      tags: [Protection]
+      summary: How many threats each part of the firewall found, and where they came from
+      parameters:
+        - { name: hours, in: query, description: How far back, schema: { type: integer, minimum: 1, maximum: 168, default: 24 } }
+      responses:
+        '200':
+          description: Answer
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ThreatSummary' }
+        default: { $ref: '#/components/responses/Error' }
+  /status/threat-center/events:
+    get:
+      operationId: getThreatEvents
+      tags: [Protection]
+      summary: Threats that the firewall stopped or noticed, newest first
+      description: Ask again every few seconds for a live view. Each threat keeps its id.
+      parameters:
+        - { name: source, in: query, description: Only what this part of the firewall found, schema: { $ref: '#/components/schemas/ThreatOrigin' } }
+        - { name: device, in: query, description: 'Only threats of this device, by its IP address, hardware address or name', schema: { type: string, maxLength: 100 } }
+        - { name: search, in: query, description: 'Only threats with all of these words in them, such as a country, signature or address', schema: { type: string, maxLength: 200 } }
+        - { name: blocked, in: query, description: 'True for only those that were stopped, false for only those that were let through', schema: { type: boolean } }
+        - { name: since, in: query, description: Only threats from this time on, schema: { type: string, format: date-time } }
+        - { name: until, in: query, description: Only threats before this time, schema: { type: string, format: date-time } }
+        - { name: limit, in: query, description: At most this many, schema: { type: integer, minimum: 1, maximum: 1000, default: 100 } }
+      responses:
+        '200':
+          description: Answer
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: '#/components/schemas/ThreatEvent' }
+        default: { $ref: '#/components/responses/Error' }
+  /status/threat-center/sources:
+    get:
+      operationId: getThreatSources
+      tags: [Protection]
+      summary: Signatures and lists in use, with their number and age
+      responses:
+        '200':
+          description: Answer
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: '#/components/schemas/ThreatSource' }
+        default: { $ref: '#/components/responses/Error' }
+  /threat-decisions:
+    post:
+      operationId: decideThreat
+      tags: [Protection]
+      summary: Always allow or block what a threat is about
+      description: |
+        Changes the exceptions of the feature that found it. This is committed at once, without waiting for a
+        confirmation. Other changes in the draft stay there.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/ThreatDecision' }
+      responses:
+        '200':
+          description: What changed
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ThreatDecisionResult' }
+        default: { $ref: '#/components/responses/Error' }
   /status/ips:
     get:
       operationId: getIpsStatus
@@ -6325,15 +6396,23 @@ components:
         expires: { type: string, format: date-time }
     ThreatFeed:
       type: object
-      required: [name, title, description, terms, credit, updateMinutes]
+      required: [name, title, description, terms, credit, updateMinutes, kind, price]
       properties:
-        name: { type: string, description: What a feed object calls it }
+        name: { type: string, description: What a feed object or a source of signatures calls it }
         title: { type: string }
         description: { type: string }
         terms: { type: string, description: Web page with the terms of use }
         credit: { type: string, description: Whose work it is and how it may be used }
         updateMinutes: { type: integer, description: The shortest time between downloads that its maker allows }
         advised: { type: boolean, description: Suited for blocking on most networks }
+        kind: { type: string, enum: [addresses, signatures], description: Addresses are for feed objects and signatures for the sources of intrusion prevention }
+        price: { type: string, enum: [free, account, paid], description: 'What it takes: nothing, a free account of yours, or a subscription' }
+        needs:
+          type: array
+          description: Settings that it needs from you
+          items: { type: string, enum: [key, username, url] }
+        keyPage: { type: string, description: Web page where the key comes from }
+        notCommercial: { type: boolean, description: 'Only free for non-commercial use. Companies need a subscription' }
     ThreatStatus:
       type: object
       required: [active, lists, hours, devices, ports]
@@ -6354,6 +6433,97 @@ components:
           type: array
           description: Physical ports of the zones where the internet comes in
           items: { $ref: '#/components/schemas/ThreatPort' }
+    ThreatOrigin:
+      type: string
+      enum: [ips, reputation, dns, web-filter, malware, waf, flood, honeypot, quarantine, blocklist]
+      description: |
+        Part of the firewall that found a threat: intrusion prevention, threat blocking by address, DNS filtering, the
+        web filter, malware scanning, the web application firewall, the limits against floods and scans, the honeypot,
+        quarantine, or the automatic blocklist. DNS and the web filter only count categories about security
+    ThreatEvent:
+      type: object
+      required: [id, time, source, blocked, title]
+      properties:
+        id: { type: string }
+        time: { type: string, format: date-time }
+        source: { $ref: '#/components/schemas/ThreatOrigin' }
+        blocked: { type: boolean, description: Whether it was stopped. Otherwise it was only noticed }
+        title: { type: string, description: 'What it is, such as the text of a signature or the name of a list' }
+        severity: { $ref: '#/components/schemas/IpsSeverity' }
+        category: { type: string, description: 'Category of the signature, or of the DNS or web filter' }
+        signature: { type: string, description: Number of the signature }
+        list: { type: string, description: Address object that has the address }
+        domain: { type: string, description: 'Name that a device asked for, or the server it wanted' }
+        device: { type: string, description: 'Address of the device inside. Missing when no device inside is involved' }
+        deviceName: { type: string }
+        remote: { type: string, description: Address outside }
+        country: { type: string, description: Two letters of the country of the outside address }
+        outward: { type: boolean, description: The device inside began it }
+        policy: { type: string, description: Policy that the traffic belongs to }
+        port: { type: string, description: 'Protocol and port of the receiver, such as tcp 443' }
+        event: { type: integer, format: int64, description: Number of the entry in the log. Missing for DNS filtering }
+    ThreatSummary:
+      type: object
+      required: [since, total, blocked, hours, sources, devices, countries, threats]
+      properties:
+        since: { type: string, format: date-time, description: 'Beginning of the time it is about. Later than asked for when older entries are no longer in memory' }
+        total: { type: integer }
+        blocked: { type: integer }
+        hours:
+          type: array
+          description: Threats by hour, oldest first
+          items: { $ref: '#/components/schemas/ThreatCount' }
+        sources:
+          type: array
+          description: By the part of the firewall that found them, the most first
+          items: { $ref: '#/components/schemas/ThreatCount' }
+        devices:
+          type: array
+          description: Devices inside with the most threats
+          items: { $ref: '#/components/schemas/ThreatCount' }
+        countries:
+          type: array
+          description: Countries with the most threats
+          items: { $ref: '#/components/schemas/ThreatCount' }
+        threats:
+          type: array
+          description: The most frequent threats
+          items: { $ref: '#/components/schemas/ThreatCount' }
+    ThreatCount:
+      type: object
+      required: [value, total, blocked]
+      properties:
+        value: { type: string, description: 'What is counted, such as an address or the beginning of an hour' }
+        label: { type: string, description: 'Its name, such as that of a device' }
+        total: { type: integer }
+        blocked: { type: integer }
+    ThreatSource:
+      type: object
+      required: [kind, name, entries, used]
+      properties:
+        kind: { type: string, enum: [signatures, addresses, domains], description: 'For intrusion prevention, threat blocking or DNS filtering' }
+        name: { type: string, description: What the configuration calls it }
+        title: { type: string }
+        catalog: { type: string, description: Name of the ready-made source }
+        entries: { type: integer, description: 'Signatures, networks or names in it' }
+        used: { type: boolean, description: False when the feature that it is for is off }
+        updated: { type: string, format: date-time, description: Last download that worked }
+        added: { type: integer, description: Signatures that the last change brought }
+        changed: { type: string, format: date-time, description: When its contents last changed }
+        error: { type: string, description: Why the last download failed }
+    ThreatDecision:
+      type: object
+      required: [action, about, value]
+      properties:
+        action: { type: string, enum: [allow, block], description: 'Allow makes an exception, block always stops it' }
+        about: { type: string, enum: [signature, category, address, domain], description: 'What the decision is for. A domain can only be allowed, for the DNS filter' }
+        value: { type: string, maxLength: 255, description: 'Number of the signature, name of the category, address outside, or domain' }
+    ThreatDecisionResult:
+      type: object
+      required: [text]
+      properties:
+        text: { type: string, description: What was done }
+        version: { type: integer, description: Version of the configuration with it. Missing when it was so already }
     ThreatListStatus:
       type: object
       required: [name, entries, packetsIn, packetsOut]
@@ -6617,6 +6787,18 @@ components:
         sources:
           type: array
           items: { $ref: '#/components/schemas/IpsSourceStatus' }
+        categories:
+          type: array
+          description: Kinds of signatures in the sources, by name
+          items: { $ref: '#/components/schemas/IpsCategoryStatus' }
+    IpsCategoryStatus:
+      type: object
+      required: [name, signatures, blocking, sources]
+      properties:
+        name: { type: string }
+        signatures: { type: integer, description: Signatures in it }
+        blocking: { type: integer, description: Signatures of it that stop traffic in policies that block }
+        sources: { type: array, items: { type: string }, description: Sources that have it }
     IpsEngine:
       type: object
       required: [mode, running, signatures, blocking]
@@ -6633,6 +6815,8 @@ components:
         name: { type: string }
         signatures: { type: integer }
         updated: { type: string, format: date-time }
+        added: { type: integer, description: Signatures that the last change of the file brought }
+        changed: { type: string, format: date-time, description: When the file last differed from the one before }
         error: { type: string, description: Why the last download failed. The previous signatures stay in use }
     AntivirusStatus:
       type: object
@@ -9240,8 +9424,15 @@ components:
         url: { type: string, description: 'Address of a feed. One host, network or range per line' }
         catalog:
           type: string
-          enum: [spamhaus-drop, dshield, ipsum, tor-exits]
-          description: Ready-made feed to use instead of a url. The command show threat-feeds describes them
+          enum: [spamhaus-drop, dshield, ipsum, tor-exits, crowdsec, abuseipdb, otx, recorded-future]
+          description: Ready-made feed to use instead of a url. The command show threat-feeds describes them, and says which need a key of yours
+        format:
+          type: string
+          enum: [list, taxii, misp]
+          description: 'What the url of a feed answers: a list with one entry per line, a collection of a TAXII 2.1 server with STIX indicators, or a MISP server. Empty means list'
+        username: { type: string, description: 'Account for a feed that asks for one. It is sent with the key as HTTP basic authentication' }
+        key: { type: string, format: password, description: 'Key, token or password for a feed that needs one. It is only sent to the host of the feed, over https' }
+        keyHeader: { type: string, x-cli-name: key-header, description: 'HTTP header that carries the key to your own url, such as X-API-Key. Empty sends it as a bearer token, or as the password next to a username' }
         refreshMinutes: { type: integer, minimum: 1, maximum: 10080, x-cli-name: refresh-minutes, description: How often to update a dns or feed object }
     Service:
       type: object
@@ -12405,6 +12596,12 @@ components:
           x-cli-key: signature
           description: Signatures to treat differently
           items: { $ref: '#/components/schemas/IpsException' }
+        categories:
+          type: array
+          x-cli-name: category
+          x-cli-key: name
+          description: Kinds of signatures to treat differently. All others are used for all inspected traffic, by their severity
+          items: { $ref: '#/components/schemas/IpsCategory' }
     Decryption:
       type: object
       description: Checks or opens encrypted (TLS, SSL) connections. The tls setting of each policy chooses which
@@ -12441,7 +12638,30 @@ components:
         uuid: { $ref: '#/components/schemas/Uuid' }
         name: { $ref: '#/components/schemas/Name' }
         disabled: { type: boolean, description: 'Do not use these rules, without deleting them' }
-        url: { type: string, default: '', description: 'Address of a rules file for Suricata 8, or a .tar.gz with such files' }
+        url: { type: string, default: '', description: 'Address of a rules file for Suricata 8, or a .tar.gz with such files. Leave it out for a ready-made source' }
+        catalog:
+          type: string
+          enum: [emerging-threats, sslbl, pt-open, lateral-movement, hunting, stalkerware, hunters-ledger, paw-patrules, snort-community, urlhaus, threatfox, snort-talos, et-pro, secureworks]
+          description: Ready-made source to use instead of a url. The command show threat-feeds describes them, and says which need a key of yours
+        key: { type: string, format: password, description: 'Your key for a ready-made source that needs one, such as the code of a subscription' }
+    IpsCategory:
+      type: object
+      required: [name]
+      properties:
+        uuid: { $ref: '#/components/schemas/Uuid' }
+        name: { type: string, description: 'Name of the category, such as malware or games. The command show ips lists those of your sources' }
+        disabled: { type: boolean, description: 'Skip this entry without deleting it. The category then counts like all others' }
+        action:
+          type: string
+          enum: [ignore, detect, block]
+          description: Ignore turns the signatures off, detect only raises an alert, block stops traffic where a policy blocks. Empty means by their severity
+        zones:
+          type: array
+          x-cli-name: zone
+          x-ref: [zones]
+          description: Only look for this category in traffic of devices in these zones. Empty means all inspected traffic
+          items: { type: string }
+        description: { type: string, description: Free text }
     IpsException:
       type: object
       required: [signature, action]

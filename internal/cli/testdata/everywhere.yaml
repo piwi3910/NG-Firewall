@@ -60,6 +60,7 @@ settings-in-the-web-interface:
     interface ipsec post-quantum preferred: The same as no choice, which the menu has in words
     interface wifi country: The list of countries comes from the firewall
     interface wifi width 160: The menu makes the widths from numbers
+    ips source catalog: The page takes the ready-made sources from the firewall
     policy decrypt: Earlier way to write tls open, which pages offer
     ptp-server delay end-to-end: The same as no choice, which the menu has in words
     ptp-server transport ipv4: The same as no choice, which the menu has in words

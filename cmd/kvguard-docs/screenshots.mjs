@@ -354,6 +354,18 @@ const special = {
     await page.waitForTimeout(150);
     await page.screenshot({ path: file });
   },
+  /** What a threat is about, with the buttons to decide. */
+  async _threat(file) {
+    await open("threat-center");
+    await page.getByRole("button", { name: "ET MALWARE Known botnet check-in" }).last().click();
+    await shoot(dialog(), file);
+  },
+  /** The question for the key of a source. */
+  async _key(file) {
+    await open("threat-sources");
+    await page.getByRole("switch", { name: "Use Recorded Future" }).click();
+    await shoot(dialog(), file);
+  },
   /** What the services say, with the menu to choose one. */
   async _services(file) {
     await open("log?kind=service");

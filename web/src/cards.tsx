@@ -21,6 +21,7 @@ import { ports } from "./objects";
 import { openAt } from "./policy";
 import { pageOfTunnel } from "./tunnels";
 import { PortIcon, portKinds } from "./ports";
+import { moment, origins, State, ThreatHours } from "./pages/threatcenter";
 import type { components } from "./schema";
 import { enter, scope } from "./scope";
 import { logPage, word } from "./search";
@@ -508,6 +509,11 @@ function Threats() {
   );
 }
 
+function ThreatFeed({ card }: CardProps) {
+  const t = useQuery({ queryKey: ["threat-events", "card"], queryFn: () => take(client.GET("/status/threat-center/events", { params: { query: { limit: 20 } } })), refetchInterval: 5000 });
+  return <Lines empty={why(t, "No threats were found.")} lines={(t.data ?? []).slice(0, fits(card, 42)).map((x) => ({ key: x.id, main: x.title, about: [origins[x.source].label, x.deviceName ?? x.device, x.remote].filter(Boolean).join(", "), title: x.title, to: `/threat-center?${new URLSearchParams(x.device ? { device: x.device } : x.remote ? { search: x.remote } : {})}`, end: <span className="flex items-center gap-2"><State t={x} /> {moment(x.time)}</span> }))} />;
+}
+
 // ---- network ----
 
 /** The sockets of the machine, as one sees them on its front. */
@@ -937,6 +943,8 @@ export const kinds: Record<string, Kind> = {
   policies: { title: "Policy hit count", about: "Which match most, and how many never do", group: "Security", width: 4, height: 3, to: "/policies", Body: PolicyUse },
   attacks: { title: "Attacks", about: "What intrusion prevention found", group: "Security", width: 4, height: 3, ranged: true, to: (_, r) => reportPage("attacks", r), Body: Attacks },
   threats: { title: "Threat blocking", about: "Stopped traffic with known bad addresses, by hour", group: "Security", width: 4, height: 3, to: "/threats", Body: Threats },
+  "threat-feed": { title: "Live threats", about: "The newest threats of all protections", group: "Security", width: 6, height: 3, to: "/threat-center", Body: ThreatFeed },
+  "threat-hours": { title: "Threats by hour", about: "What all protections blocked and detected in the last day", group: "Security", width: 6, height: 2, to: "/threat-center", Body: () => <ThreatHours empty="No threats were found." /> },
   isolated: { title: "Quarantine and blocklist", about: "Devices cut off, and senders that have to wait", group: "Security", width: 4, height: 3, to: "/quarantine", Body: Isolated },
   behaviour: { title: "Behaviour analytics", about: "Devices that do what they never did", group: "Security", width: 4, height: 3, to: "/behaviour", Body: Behaviour },
 
