@@ -35,7 +35,7 @@ export function Consent() {
   );
   const proposed = (who.data?.name ?? "").toLowerCase().replace(/[^a-z0-9.-]+/g, "-").replace(/^[-.]+|[-.]+$/g, "").slice(0, 40) || "agent";
   const name = String(item.name || proposed);
-  const fields: Field[] = [{ key: "name", label: "API key name", placeholder: proposed, help: "Shown under System, API, API keys, and in the audit record. The access ends when you delete it there" }, ...limits(sections)];
+  const fields: Field[] = [{ key: "name", label: "API key name", placeholder: proposed, help: "Shown under System, API, API keys, and in the audit log. The access ends when you delete it there" }, ...limits(sections)];
   const wrong = get("response_type") !== "code" ? "The client has to ask for a code" : get("code_challenge_method") !== "S256" || !codeChallenge ? "The client has to use PKCE with S256" : who.error?.message;
   const c = who.data;
   const deny = () => {
@@ -48,7 +48,8 @@ export function Consent() {
   };
   return (
     <main className="mx-auto max-w-4xl space-y-4 p-5 md:p-8">
-      <PageHead title={c ? `Allow ${c.name} to use this firewall?` : "MCP access"} about={`Signed in as ${user}`} />
+      <PageHead title={c ? `Allow ${c.name} to use this firewall?` : "MCP access"} />
+      <p className="text-sm text-soft">Signed in as {user}</p>
       {wrong ? (
         <Notice tone="bad">{wrong}</Notice>
       ) : !c ? null : (

@@ -31,14 +31,14 @@ const scheduleFields: Field[] = [
   { key: "virtualMachines", label: "Virtual machines", type: "list", only: true, options: (c) => (c.virtualMachines ?? []).map((x) => ({ value: x.name })), help: "With all their disks" },
   { key: "time", label: "Time", placeholder: "02:30", help: "Local time of the firewall. Leave it empty to run when a time range begins" },
   { key: "days", label: "Days", type: "list", only: true, options: choices("monday", "tuesday", "wednesday", "thursday", "friday", "saturday", "sunday"), help: "Empty means every day" },
-  { key: "during", label: "In time ranges", type: "list", only: true, options: timeRanges, any: "Always", help: "Such as every third Friday" },
-  { key: "keep", label: "Backups to keep", type: "number", placeholder: "14", help: "Each holds everything, but only takes the space of what changed" },
-  { ...disabledField, label: "Only run by hand" },
+  { key: "during", label: "Schedule", type: "list", only: true, options: timeRanges, any: "Always", help: "Such as every third Friday" },
+  { key: "keep", label: "Retention (backups)", type: "number", placeholder: "14", help: "Each holds everything, but only takes the space of what changed" },
+  { ...disabledField, label: "Manual only" },
 ];
 
 const password: Field = {
   key: "password",
-  label: "Password that encrypts the backups",
+  label: "Repository encryption passphrase",
   type: "password",
   help: "At least 10 characters. Keep it somewhere else too: without it nobody can read the backups, not even this firewall after a new installation. With another one, a new set of backups begins. Older backups show up again when you enter theirs",
 };
@@ -73,7 +73,7 @@ function Restore({ backup, onClose, onDone }: { backup: Stored; onClose: () => v
           onChange={set("name")}
         />
         <Input
-          field={{ key: "as", label: "Under another name", placeholder: chosen ? `${chosen.name}-restored` : "", help: "Makes a second one next to it, with an address of its own. Good to look at old data. Leave it empty to bring back the original, which replaces its current data" }}
+          field={{ key: "as", label: "Restore as", placeholder: chosen ? `${chosen.name}-restored` : "", help: "Makes a second one next to it, with an address of its own. Good to look at old data. Leave it empty to bring back the original, which replaces its current data" }}
           item={item}
           config={{} as never}
           onChange={set("as")}
@@ -82,7 +82,7 @@ function Restore({ backup, onClose, onDone }: { backup: Stored; onClose: () => v
         <div className="flex justify-end gap-2">
           <Button type="button" onClick={onClose}>Cancel</Button>
           <Button type="submit" look={replaces ? "danger" : "main"} disabled={!item.name || restore.isPending}>
-            {replaces ? "Replace its data" : "Restore"}
+            {replaces ? "Overwrite existing volumes" : "Restore"}
           </Button>
         </div>
       </form>
@@ -122,10 +122,10 @@ export function WorkloadBackup() {
         nameColumn,
         { head: "What", cell: (i) => <Words of={selection(i)} any="all containers and virtual machines" /> },
         { head: "Destination", cell: (i) => String(i.destination ?? "") },
-        { head: "When", cell: (i) => <><span className="whitespace-nowrap">{i.disabled ? "by hand" : i.time ? String(i.time) : "when the time range begins"}</span> {!i.disabled && <Words of={[...((i.days as string[] | undefined) ?? []), ...((i.during as string[] | undefined) ?? [])]} any="every day" />}</> },
-        { head: "Keeps", cell: (i) => String(i.keep ?? 14) },
+        { head: "When", cell: (i) => <><span className="whitespace-nowrap">{i.disabled ? "manual" : i.time ? String(i.time) : "at the start of the time range"}</span> {!i.disabled && <Words of={[...((i.days as string[] | undefined) ?? []), ...((i.during as string[] | undefined) ?? [])]} any="every day" />}</> },
+        { head: "Retention", cell: (i) => String(i.keep ?? 14) },
         {
-          head: "Last and next", live: true,
+          head: "Last / next run", live: true,
           cell: (i) => {
             const x = s?.schedules.find((y) => y.name === i.name);
             if (!x) return <span className="text-soft">not committed</span>;
@@ -160,7 +160,7 @@ export function WorkloadBackup() {
       fresh={() => ({ name: "", type: "smb" })}
       columns={[
         nameColumn,
-        { head: "Place", cell: (i) => <span className="break-all">{where(i)}</span> },
+        { head: "Destination", cell: (i) => <span className="break-all">{where(i)}</span> },
         {
           head: "State", live: true,
           cell: (i) => {
@@ -184,8 +184,8 @@ export function WorkloadBackup() {
                 </Button>
               )}
               {manage && s?.destinations.find((y) => y.name === i.name)?.hostKey && (
-                <Button look="quiet" title="Only when the server was installed again" disabled={forget.isPending} onClick={() => forget.mutate(String(i.name), { onSuccess: again })}>
-                  Forget the server key
+                <Button look="quiet" title="Only if the server was reinstalled" disabled={forget.isPending} onClick={() => forget.mutate(String(i.name), { onSuccess: again })}>
+                  Clear host key
                 </Button>
               )}
             </div>
@@ -212,7 +212,7 @@ export function WorkloadBackup() {
       </div>
       {w?.destinations?.length ? (
         <Feature
-          title="Backups with Velero"
+          title="Velero backup"
           part="workloadBackup"
           value={on ? "on" : "off"}
           modes={[
@@ -245,7 +245,7 @@ export function WorkloadBackup() {
       {schedules}
       {onFirewall && (
         <Panel title="Stored backups" className="mt-4">
-          <Table head={["Made", "Schedule", "Destination", "State", "Holds", ""]} empty="Nothing is stored yet. Backups that another installation left at a destination show up here too, when the password is the same.">
+          <Table head={["Created", "Schedule", "Destination", "State", "Contents", ""]} empty="Nothing is stored yet. Backups that another installation left at a destination show up here too, when the password is the same.">
             {(s?.backups ?? []).map((b) => (
               <tr key={`${b.destination}/${b.id}`}>
                 <Cell sort={b.started} className="whitespace-nowrap">{when(b.started)}</Cell>
@@ -279,7 +279,7 @@ export function WorkloadBackup() {
         </Panel>
       )}
       {s?.publicKey && w?.destinations?.some((d) => d.type === "sftp" && !d.password) && (
-        <Panel title="Key of this firewall" className="mt-4">
+        <Panel title="SSH public key of this firewall" className="mt-4">
           <div className="space-y-2 p-4 text-sm">
             <p className="text-soft">For SFTP without a password. Put this line into the file .ssh/authorized_keys of the user on the server.</p>
             <p className="font-mono text-xs break-all">{s.publicKey}</p>

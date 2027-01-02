@@ -70,7 +70,7 @@ const sections: Part[] = [
     key: "system",
     title: "Firewall",
     fields: [
-      { key: "hostname", label: "Host name" },
+      { key: "hostname", label: "Hostname" },
       {
         key: "timezone",
         label: "Time zone",
@@ -81,17 +81,17 @@ const sections: Part[] = [
       },
       {
         key: "keyboard",
-        label: "Keyboard",
+        label: "Keyboard layout",
         type: "choice",
-        none: "As chosen in the installer",
+        none: "Installer default",
         options: () => Object.entries(keyboards).map(([value, label]) => ({ value, label })),
         help: "For a keyboard connected to the firewall itself",
       },
       {
         key: "certificate",
-        label: "Certificate of the web interface",
+        label: "Web interface certificate",
         type: "choice",
-        none: "Made by the firewall itself",
+        none: "Self-signed",
         options: certificates,
         help: "Browsers warn about a certificate that the firewall made itself. Add your own on the page Certificates",
       },
@@ -164,7 +164,7 @@ function Power() {
   if (!manage) return null;
   return (
     <Panel
-      title="Restart or shut down"
+      title="Power"
       about="Shut the firewall down before you unplug it. Changes that are not committed stay in the draft."
       actions={
         <>

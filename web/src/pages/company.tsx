@@ -8,7 +8,7 @@ import { Section } from "./system";
 const accounts: Field[] = [
   { key: "google", label: "Google Workspace", type: "list", placeholder: "example.com", help: "The domains of your accounts" },
   { key: "microsoft", label: "Microsoft 365", type: "list", placeholder: "example.com", help: "The domains or directory IDs of your tenants. It needs Entra ID P1 or P2. Private Microsoft accounts are refused too" },
-  { key: "microsoftDirectory", label: "Directory ID of your own Microsoft tenant", placeholder: "3f2504e0-4f89-41d3-9a0c-0305e82c3301", help: "Microsoft writes refused sign-ins to the log there" },
+  { key: "microsoftDirectory", label: "Directory (tenant) ID", placeholder: "3f2504e0-4f89-41d3-9a0c-0305e82c3301", help: "Microsoft writes refused sign-ins to the log there" },
   { key: "chatgpt", label: "ChatGPT Enterprise", type: "list", placeholder: "3f2504e0-4f89-41d3-9a0c-0305e82c3301", help: "The IDs of your workspaces" },
   { key: "openai", label: "OpenAI API", type: "list", placeholder: "org-abc123", help: "The IDs of your organizations" },
   { key: "claude", label: "Claude Enterprise and API", type: "list", placeholder: "3f2504e0-4f89-41d3-9a0c-0305e82c3301", help: "The IDs of your organizations" },
@@ -28,7 +28,7 @@ export function Company() {
         {used && !config.decryption?.enabled ? (
           <Notice tone="warn">
             <p>
-              Turn on <Link to="/decryption">SSL inspection</Link> too, because the firewall has to open the connections to these services.
+              Enable <Link to="/decryption">SSL inspection</Link> too, because the firewall has to open the connections to these services.
             </p>
           </Notice>
         ) : (
@@ -38,13 +38,13 @@ export function Company() {
             </p>
           </Notice>
         )}
-        <Section part={{ key: "companyAccounts", title: "Accounts of your company", about: "A service without an entry stays as it is.", fields: accounts }} config={config} />
+        <Section part={{ key: "companyAccounts", title: "Allowed tenants", about: "A service without an entry stays as it is.", fields: accounts }} config={config} />
         <PolicyModes
-          title="Where it counts"
+          title="Policies"
           value={(p) => (p.companyAccounts ? "company" : "any")}
           modes={[
-            { value: "any", label: "Any account" },
-            { value: "company", label: "Company accounts only" },
+            { value: "any", label: "Any tenant" },
+            { value: "company", label: "Allowed tenants only" },
           ]}
           onChange={(p, v) => {
             if (v === "company") p.companyAccounts = true;

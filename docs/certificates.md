@@ -38,12 +38,12 @@ renews.
 | [Websites and other servers](published-services.md) | `send-to certificate` of the policy | Needs one |
 | Web interface | `system certificate` | Self-made, browsers warn |
 | [IPsec VPN for users](vpn.md) | `interface <name> ipsec certificate` | Made by the firewall, devices must install its authority |
-| [Wi-Fi accounts](wifi-accounts.md) | `radius certificate` | The same |
+| [802.1X accounts](wifi-accounts.md) | `radius certificate` | The same |
 | [SSL inspection](decryption.md) | `decryption authority`, an own authority | An authority that the firewall makes |
 | [Guest access](guest-wifi.md) | `guest-access certificate` | No encryption |
 | [Time server](time.md) | `ntp certificate` | No encryption |
 
-Those that the firewall made for its services are under **Made by the firewall**, and below the list of
+Those that the firewall made for its services are under **Self-signed**, and below the list of
 `show certificates`.
 
 ## From Let's Encrypt
@@ -59,7 +59,7 @@ For names on the internet. Every browser trusts it, and it costs nothing.
 
     ![The certificates with their state](images/gui/certificates/certificates.png)
 
-    A new account at a DNS provider can be entered there too. It is then in the list **DNS accounts**, for
+    A new account at a DNS provider can be entered there too. It is then in the list **DNS provider accounts**, for
     the next certificate.
 
     ![An account at Route 53](images/gui/certificates/certificates+aws.png)
@@ -105,11 +105,11 @@ For a provider that is not in the list, use `acmedns` or `httpreq` with a server
 
 === "Web interface"
 
-    **Policies and objects › Certificates**, part **More authorities**: **Add authority**, and choose **A service with ACME**.
-    ZeroSSL, Google Trust Services and others are in the list, and **Another one, or a server in your company**
-    takes any address. A certificate then has a menu **Authority**.
+    **Policies and objects › Certificates**, part **More CAs**: **Add authority**, and choose **A service with ACME**.
+    ZeroSSL, Google Trust Services and others are in the list, and **Custom ACME server**
+    takes any address. A certificate then has a menu **Certificate authority (CA)**.
 
-    To have all certificates requested elsewhere, change the **Standard authority** instead.
+    To have all certificates requested elsewhere, change the **Default CA** instead.
 
     ![An account at ZeroSSL](images/gui/certificates/certificates+zerossl.png)
 
@@ -138,7 +138,7 @@ trust all its certificates after you installed one file on them.
 
 === "Web interface"
 
-    **Add certificate**, then **Let this firewall sign it**. The first time, this also makes the authority. Open it under **More authorities** for the files for your devices.
+    **Add certificate**, then **Internal CA**. The first time, this also makes the authority. Open it under **More CAs** for the files for your devices.
 
     ![The authority with the files for devices](images/gui/certificates/certificates=inside.png)
 
@@ -161,7 +161,7 @@ settings**, or as `chain` and `key`. Devices that trust the company then need no
 
 === "Web interface"
 
-    **Add certificate**, then **Upload one that you have**. Choose the file with the certificate and the file
+    **Add certificate**, then **Import certificate**. Choose the file with the certificate and the file
     with its key, or one `.pfx` or `.p12` file with its password.
 
     ![Uploading a certificate](images/gui/certificates/_upload.png)
@@ -186,9 +186,9 @@ certificate from that.
 
 === "Web interface"
 
-    1. **Add certificate**, then **Ask the authority of your company**.
-    2. Click **Download the signing request** in the list, and send them the file.
-    3. Edit the certificate, and choose the file that they send back as **Answer of your company**.
+    1. **Add certificate**, then **Create CSR for an external CA**.
+    2. Click **Download CSR** in the list, and send them the file.
+    3. Edit the certificate, and choose the file that they send back as **Signed certificate (PEM)**.
 
     ![Asking the authority of your company](images/gui/certificates/_request.png)
 

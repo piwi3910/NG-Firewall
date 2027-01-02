@@ -31,7 +31,7 @@ It works for policies that send visitors to a [load balancer](published-services
 People sign in the same way as in the web interface: with a password on this firewall and their second
 factor, with LDAP, Active Directory or RADIUS, or through Google and other outside services. See
 [Users and sign-in](users.md). They need no role, so they can't open the web interface with it.
-A sign-in lasts 12 hours, or as long as **Users and devices › Sign-in** says.
+A sign-in lasts 12 hours, or as long as **Users and devices › Authentication** says.
 
 To let your own network in without a sign-in, add a second policy from that zone
 without **Pre-authentication**.
@@ -43,7 +43,7 @@ one sign-in opens all servers that the visitor may use:
 
 === "Web interface"
 
-    **Users and devices › Sign-in**: **Name where visitors of published servers sign in**.
+    **Users and devices › Authentication**: **Authentication portal hostname**.
 
     ![The settings for sign-in](images/gui/visitor-sign-in/sign-in~settings.png)
 
@@ -56,7 +56,7 @@ one sign-in opens all servers that the visitor may use:
 The name must lead to the same address as the servers, and be in the certificate of a policy
 with **Pre-authentication** on port 443.
 
-Google and other outside services only send people back to addresses they know. The page Sign-in shows
+Google and other outside services only send people back to addresses they know. The page Authentication shows
 those to enter there. With one name for all servers there is one address, otherwise one for each server.
 
 ## Apps that cannot show a page
@@ -89,9 +89,9 @@ around the firewall. The server never sees the password or the cookie of the fir
 
 === "Web interface"
 
-    **Users and devices › Sign-in** lists the visitors who signed in, and can sign them out.
+    **Users and devices › Authentication** lists the visitors who signed in, and can sign them out.
 
-    ![Visitors who signed in](images/gui/visitor-sign-in/sign-in~visitors-of-published-servers.png)
+    ![Visitors who signed in](images/gui/visitor-sign-in/sign-in~pre-authentication-sessions.png)
 
 === "Command line"
 
@@ -110,6 +110,6 @@ Visitors sign out at `/.ngfw/` on the name of the server.
 - A connection that stays open, such as a WebSocket, can go on after its visitor signed out, until it ends.
 - Visitors stay signed in over an update without a restart. They sign in again after a restart of the whole
   firewall, and when the other member of a cluster takes over.
-- With **Users with a password here need a second factor**, visitors set theirs up in the web interface first.
+- With **Require MFA for local users**, visitors set theirs up in the web interface first.
 - Two policies for the same name and path can't have different users. Name all of them in one policy.
 - Paths that begin with `/.ngfw/` belong to the firewall and never reach the server.

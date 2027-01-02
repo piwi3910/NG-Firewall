@@ -34,7 +34,7 @@ API key of its own. A key acts as a user, and its limits decide what it may do.
 
 A key can never make or change API keys, passwords and second factors, and never applies a change request. Keys
 take effect at once, without a commit, and going back to an earlier version does not change them. The firewall
-stores only a hash of the secret. Give each program a user or at least a key of its own: **Audit record** then shows who did what.
+stores only a hash of the secret. Give each program a user or at least a key of its own: **Audit log** then shows who did what.
 
 Limits without a use for the program cost nothing to set. For access from the internet, prefer a [VPN](vpn.md).
 
@@ -151,4 +151,4 @@ The interface where a connection comes in decides, so no request can get around 
 the zone `firewall` opens the port. A zone that also has `https` keeps the web interface.
 
 To sign in with OAuth, the browser needs a zone with `https`. In a [VRF](routing.md), all zones get only the API as soon as one
-of them has `api` without `https`. The [security check](security-check.md) tells you when the API is open to the internet.
+of them has `api` without `https`. The [Security posture](security-check.md) page tells you when the API is open to the internet.

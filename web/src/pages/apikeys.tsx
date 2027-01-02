@@ -19,12 +19,12 @@ export const useApi = () => useQuery({ queryKey: ["api"], queryFn: () => take(cl
 /** What limits a key, for the dialogs here and for the consent of an AI agent. */
 export const limits = (sections: Sections): Field[] => [
   { key: "description", label: "Description", placeholder: "What uses it" },
-  { key: "role", label: "Role", type: "choice", none: "That of the user", options: () => roles, help: "Never more than the role of the user" },
-  { key: "days", label: "Expires after (days)", type: "number", placeholder: "Never", help: "An expiry date limits the harm of a key that leaks. Rotate the key before that, and it gets a new secret" },
-  { key: "approval", label: "Changes need approval", type: "check", help: "Commits are refused. The key creates change requests instead, which a person applies or rejects" },
-  { key: "sections", label: "Limit to sections", type: "list", only: true, any: "All sections", options: () => sections.map((s) => ({ value: s.name, label: s.word })), help: "Parts of the configuration that it may change. Such a key reads everything, but cannot restart services, install updates or change users" },
-  { key: "sources", label: "Source addresses", type: "list", any: "Any address", options: fixedObjects, help: "Addresses, networks or address objects. Requests from elsewhere are refused" },
-  { key: "requestsPerMinute", label: "Rate limit (requests per minute)", type: "number", placeholder: "No limit", help: "More get status 429" },
+  { key: "role", label: "Role", type: "choice", none: "That of the user", options: () => roles, help: "Upper limit for the key. It never gets more rights than its user has. Empty means the role of the user" },
+  { key: "days", label: "Expires after (days)", type: "number", placeholder: "Never", help: { text: "The key is refused with status 401 afterwards, 3650 days at most. Empty means it never expires. An alert comes a week before, and Rotate issues a new secret under the same name", doc: "api-access#change-rotate-or-withdraw-a-key" } },
+  { key: "approval", label: "Changes need approval", type: "check", help: { text: "Commits with this key are refused with status 403. It creates change requests instead, which an operator or administrator commits or rejects. Recommended for AI agents, because logs and device names can contain injected prompts", doc: "api-access#change-requests" } },
+  { key: "sections", label: "Limit to sections", type: "list", only: true, any: "All sections", options: () => sections.map((s) => ({ value: s.name, label: s.word })), help: "Sections of the configuration that the key may change, such as policies and addresses. Read access is not limited. A key with sections has no operational rights: no service restarts, updates or user management. Empty means all sections" },
+  { key: "sources", label: "Source addresses", type: "list", any: "Any address", options: fixedObjects, help: "IPv4 or IPv6 addresses, CIDR networks or address objects, such as 192.168.1.20 or 10.0.20.0/24. Requests from other addresses get status 403 and raise the alert api-key. Empty means any source" },
+  { key: "requestsPerMinute", label: "Rate limit (requests per minute)", type: "number", placeholder: "No limit", help: "Requests above this limit get status 429, 100000 at most. Empty means no limit" },
 ];
 
 /** The same as the API takes it. */
@@ -89,8 +89,8 @@ function Add({ users, mine, sections, config, done, onClose }: { users: string[]
     take(client.POST("/users/{name}/tokens", { params: { path: { name: String(item.user) } }, body: { name: String(item.name ?? "").trim(), days: (item.days as number | undefined) || undefined, ...limitsOf(item) } })),
   );
   const fields: Field[] = [
-    { key: "name", label: "Name", placeholder: "terraform", help: "Letters, digits, dots and dashes. The audit record shows it" },
-    ...(users.length > 1 ? [{ key: "user", label: "User", type: "choice", options: () => users.map((value) => ({ value })), help: "The key acts as this user. A user of its own for each program keeps the audit record clear" } as Field] : []),
+    { key: "name", label: "Name", placeholder: "terraform", help: "Letters, digits, dots and dashes. The audit log shows it with each action" },
+    ...(users.length > 1 ? [{ key: "user", label: "User", type: "choice", options: () => users.map((value) => ({ value })), help: "The key acts as this user. A user of its own for each program keeps the audit log unambiguous" } as Field] : []),
     ...limits(sections),
   ];
   return <Form title="New API key" label="Create API key" fields={fields} start={{ ...careful, user: users.includes(mine) ? mine : users[0] }} config={config} busy={make.isPending} error={make.error?.message} onClose={onClose} save={(item) => make.mutate(item, { onSuccess: (t) => done(t.token) })} />;
@@ -191,7 +191,7 @@ function Access({ config }: { config: Config }) {
           key: "api",
           title: "Settings",
           fields: [
-            { key: "mcp", label: "MCP server for AI agents", type: "check", help: "Model Context Protocol 2026-07-28 at /mcp, with an API key or OAuth 2.1" },
+            { key: "mcp", label: "MCP server for AI agents", type: "check", help: { text: "Model Context Protocol (MCP) 2026-07-28 over Streamable HTTP at /mcp. Clients authenticate with an API key or OAuth 2.1 with PKCE. The role and limits of the key apply to every tool. Off by default", doc: "api-access#ai-agents-with-mcp" } },
           ],
         }}
         config={config}
@@ -200,7 +200,7 @@ function Access({ config }: { config: Config }) {
         <Table head={["Endpoint", "State", "Address"]} empty="">
           {rows.map(([name, state, at]) => <tr key={name}><Cell>{name}</Cell><Cell>{state}</Cell><Cell>{at}</Cell></tr>)}
         </Table>
-        {!!s?.zones?.length && <p className="mt-2 text-sm">API without web interface: {s.zones.join(", ")}</p>}
+        {!!s?.zones?.length && <p className="border-t border-line px-4 py-3 text-sm">API only, without web interface: {s.zones.join(", ")}</p>}
       </Panel>
     </>
   );
@@ -211,7 +211,7 @@ export function ApiKeys() {
   const { data } = useDraft();
   return (
     <>
-      <PageHead title="API keys and access" />
+      <PageHead title="API keys" />
       <div className="space-y-4">
         <Keys />
         {manage && data && <Access config={data.config} />}

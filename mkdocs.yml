@@ -60,7 +60,7 @@ nav:
   - Firewall:
       - Zones, objects and policies: policies.md
       - Time ranges: time-ranges.md
-      - Security check: security-check.md
+      - Security posture: security-check.md
       - Traffic and route tags: tags.md
       - Bandwidth and priority: bandwidth.md
       - Policies by app: apps.md
@@ -72,9 +72,9 @@ nav:
       - Tenant restrictions: company-accounts.md
       - Threat blocking: threat-blocking.md
       - Quarantine: quarantine.md
-      - Decoy: decoy.md
-      - Unusual behaviour: unusual-behaviour.md
-      - Automatic blocks: automatic-blocks.md
+      - Honeypot: decoy.md
+      - Behaviour analytics: unusual-behaviour.md
+      - Automatic blocklist: automatic-blocks.md
       - Floods and port scans: limits.md
       - DNS filtering: dns-filtering.md
   - Network:
@@ -96,8 +96,8 @@ nav:
       - Users and sign-in: users.md
       - API keys and AI agents: api-access.md
       - Devices and the network map: devices.md
-      - Guest Wi-Fi: guest-wifi.md
-      - Wi-Fi accounts: wifi-accounts.md
+      - Captive portal: guest-wifi.md
+      - 802.1X accounts: wifi-accounts.md
       - SSL VPN portal: ssl-vpn.md
       - SSH bastion: ssh-bastion.md
   - Operation:
