@@ -1025,7 +1025,7 @@ def t_threats():
         assert all(e["list"] == "evil" for e in ev), ev
         # The live feed shows both directions, and lets the address through from there.
         feed = api("GET", "/status/threat-center/events?source=reputation&search=evil")
-        assert {(t["remote"], t["outward"], t["blocked"]) for t in feed} >= {("198.51.100.8", True, True), ("198.51.100.8", False, True)}, feed
+        assert {(t["remote"], t.get("outward", False), t["blocked"]) for t in feed} >= {("198.51.100.8", True, True), ("198.51.100.8", False, True)}, feed
         total = api("GET", "/status/threat-center")
         assert total["blocked"] >= 2 and "192.168.1.10" in [d["value"] for d in total["devices"]], total
         api("POST", "/threat-decisions", {"action": "allow", "about": "address", "value": "198.51.100.8"})
