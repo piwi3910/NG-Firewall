@@ -70,7 +70,7 @@ function Connect({ cluster, user, onClose }: { cluster: string; user: string; on
           </>
         ) : (
           <>
-            {draft.data && <Input field={{ key: "url", label: "Address of this firewall", help: `As the cluster reaches it. Its zone needs access to the web interface. The operator signs in as ${user}` }} item={item} config={draft.data.config} onChange={(v) => setItem({ url: v })} />}
+            {draft.data && <Input field={{ key: "url", label: "Firewall URL", help: `As the cluster reaches it. Its zone needs access to the web interface. The operator signs in as ${user}` }} item={item} config={draft.data.config} onChange={(v) => setItem({ url: v })} />}
             <div className="flex justify-end gap-2 border-t border-line pt-5">
               <Button onClick={onClose}>Cancel</Button>
               <Button look="main" type="submit" disabled={!item.url || made.isPending || token.isPending}>Make token</Button>
@@ -89,7 +89,7 @@ function Services({ of, follows }: { of: Status[]; follows: (cluster: string, s:
   if (!rows.length) return null;
   return (
     <Panel title="Services" className="mt-6">
-      <Table head={["Service", "Cluster", "Ports", "Ready pods", "Load balancer"]} empty="">
+      <Table head={["Service", "Cluster", "Ports", "Ready endpoints", "Load balancer"]} empty="">
         {rows.map(({ k, s }) => (
           <tr key={`${k.name}/${s.namespace}/${s.name}`}>
             <Cell className="font-medium">{s.namespace}/{s.name}</Cell>
@@ -117,10 +117,10 @@ function Routes({ of }: { of: Status[] }) {
   if (!rows.length) return null;
   return (
     <Panel title="Ingresses and HTTPRoutes" className="mt-6">
-      <Table head={["Website", "Asked by", "Service", "Reverse proxy", "State"]} empty="">
+      <Table head={["Host and path", "Resource", "Service", "Reverse proxy", "Status"]} empty="">
         {rows.map(({ k, r }) => (
           <tr key={`${k.name}/${r.kind}/${r.namespace}/${r.name}/${r.host}${r.path}`}>
-            <Cell className="font-medium">{r.host || "Any name"}{r.path === "/" ? "" : r.path}</Cell>
+            <Cell className="font-medium">{r.host || "Any host"}{r.path === "/" ? "" : r.path}</Cell>
             <Cell>
               {r.kind} {r.namespace}/{r.name}
               <p className="text-xs text-soft">{k.name}</p>
@@ -128,7 +128,7 @@ function Routes({ of }: { of: Status[] }) {
             <Cell>{r.service}</Cell>
             <Cell>{r.reverseProxy ?? "—"}</Cell>
             <Cell>
-              <Tag tone={!r.accepted ? "bad" : r.message ? "warn" : "good"}>{!r.accepted ? "refused" : r.message ? "waits" : "published"}</Tag>
+              <Tag tone={!r.accepted ? "bad" : r.message ? "warn" : "good"}>{!r.accepted ? "rejected" : r.message ? "pending" : "accepted"}</Tag>
               {r.message && <p className="mt-1 max-w-sm text-xs text-soft">{r.message}</p>}
             </Cell>
           </tr>
@@ -186,12 +186,12 @@ export function KubernetesClusters() {
         ]}
         fields={[
           nameField,
-          { key: "zone", label: "Zone of its nodes", type: "choice", options: names("zones"), help: "The firewall only uses addresses of this zone, whatever the cluster says. So a cluster cannot open a way to other zones or to the firewall itself. Example: servers" },
+          { key: "zone", label: "Node zone", type: "choice", options: names("zones"), help: "The firewall only uses addresses of this zone, whatever the cluster says. So a cluster cannot open a way to other zones or to the firewall itself. Example: servers" },
           {
             key: "user",
-            label: "User of its operator",
+            label: "Operator user",
             type: "choice",
-            none: "Every updater",
+            none: "Any user with the role updater",
             options: making((c) => c.users.filter((u) => u.role === "updater").map((u) => ({ value: u.name })), { kind: "users", with: { role: "updater" } }),
             help: "The operator signs in with a token of this user, who needs the role updater. Nobody else can then change what the firewall knows about the cluster. Empty means every user with the role updater, and hides the button Connect",
           },

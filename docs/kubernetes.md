@@ -79,7 +79,7 @@ A load balancer that follows a service has its ready pods as servers, while they
 
 === "Web interface"
 
-    **Policies and objects › Load balancer**: **Add load balancer**. Choose the cluster at **Servers from**, then the service and its port.
+    **Policies and objects › Load balancer**: **Add load balancer**. Choose the cluster at **Server source**, then the service and its port.
 
     ![A load balancer that follows a service](images/gui/kubernetes/server-pools=shop.png)
 
@@ -104,7 +104,7 @@ itself. It keeps working when that gets another address.
 
 === "Web interface"
 
-    **Policies and objects › Load balancer**: choose **A container or VM on this firewall** at **Servers from**.
+    **Policies and objects › Load balancer**: choose **Container or VM on this firewall** at **Server source**.
 
 === "Command line"
 
@@ -121,7 +121,7 @@ may use and who may visit them. After that, the people who work with the cluster
 
 === "Web interface"
 
-    1. **Policies and objects › Reverse proxy**: **Add reverse proxy**. Choose the cluster instead of servers, and enter the host names it may use.
+    1. **Policies and objects › Reverse proxy**: **Add reverse proxy**. Choose the cluster at **Kubernetes Ingress source** instead of a load balancer, and enter the host names it may use.
     2. **Policies and objects › Policies**: **Add policy** from the zone of the visitors, with the part **Reverse proxy** and this one chosen. The web firewall and the sign-in of the policy count for all these websites.
 
     ![A reverse proxy for a cluster](images/gui/kubernetes/reverse-proxy=cluster.png)
