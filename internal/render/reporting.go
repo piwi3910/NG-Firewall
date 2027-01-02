@@ -1,6 +1,6 @@
 package render
 
-import "github.com/piwi3910/NG-Firewall/internal/model"
+import "github.com/azrtydxb/Kuvryn-Guard/internal/model"
 
 // AppsSocket is where the classifier tells which servers are used.
 const AppsSocket = "/run/kvguard-apps/control.sock"

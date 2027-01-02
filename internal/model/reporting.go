@@ -3,7 +3,7 @@ package model
 import (
 	"slices"
 
-	"github.com/piwi3910/NG-Firewall/internal/api"
+	"github.com/azrtydxb/Kuvryn-Guard/internal/api"
 )
 
 // Reports tells whether the firewall keeps records of all connections.

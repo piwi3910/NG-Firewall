@@ -18,13 +18,13 @@ import (
 	"sync"
 	"time"
 
-	"github.com/piwi3910/NG-Firewall/internal/api"
-	"github.com/piwi3910/NG-Firewall/internal/events"
-	"github.com/piwi3910/NG-Firewall/internal/ipset"
-	"github.com/piwi3910/NG-Firewall/internal/model"
-	"github.com/piwi3910/NG-Firewall/internal/objects"
-	"github.com/piwi3910/NG-Firewall/internal/render"
-	"github.com/piwi3910/NG-Firewall/internal/store"
+	"github.com/azrtydxb/Kuvryn-Guard/internal/api"
+	"github.com/azrtydxb/Kuvryn-Guard/internal/events"
+	"github.com/azrtydxb/Kuvryn-Guard/internal/ipset"
+	"github.com/azrtydxb/Kuvryn-Guard/internal/model"
+	"github.com/azrtydxb/Kuvryn-Guard/internal/objects"
+	"github.com/azrtydxb/Kuvryn-Guard/internal/render"
+	"github.com/azrtydxb/Kuvryn-Guard/internal/store"
 )
 
 const (

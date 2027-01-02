@@ -8,9 +8,9 @@ import (
 	"strings"
 	"time"
 
-	"github.com/piwi3910/NG-Firewall/internal/api"
-	"github.com/piwi3910/NG-Firewall/internal/model"
-	"github.com/piwi3910/NG-Firewall/internal/traffic"
+	"github.com/azrtydxb/Kuvryn-Guard/internal/api"
+	"github.com/azrtydxb/Kuvryn-Guard/internal/model"
+	"github.com/azrtydxb/Kuvryn-Guard/internal/traffic"
 )
 
 // LogEvent is the kind of a message about entries of the log.

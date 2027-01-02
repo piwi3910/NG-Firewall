@@ -20,7 +20,7 @@ import (
 
 	"golang.org/x/sys/unix"
 
-	"github.com/piwi3910/NG-Firewall/internal/decrypt"
+	"github.com/azrtydxb/Kuvryn-Guard/internal/decrypt"
 )
 
 const (

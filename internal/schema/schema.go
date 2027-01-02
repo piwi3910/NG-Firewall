@@ -10,7 +10,7 @@ import (
 
 	"gopkg.in/yaml.v3"
 
-	apispec "github.com/piwi3910/NG-Firewall/api"
+	apispec "github.com/azrtydxb/Kuvryn-Guard/api"
 )
 
 // ID is the property that an entry of a collection is recognised by, whatever its

@@ -4,8 +4,8 @@ import (
 	"context"
 	"fmt"
 
-	"github.com/piwi3910/NG-Firewall/internal/api"
-	"github.com/piwi3910/NG-Firewall/internal/model"
+	"github.com/azrtydxb/Kuvryn-Guard/internal/api"
+	"github.com/azrtydxb/Kuvryn-Guard/internal/model"
 )
 
 // showChangelog prints what is new in the newest version, in the named one, in all, or in our modules.

@@ -8,10 +8,10 @@ import (
 	"testing"
 	"time"
 
-	"github.com/piwi3910/NG-Firewall/internal/diag"
-	"github.com/piwi3910/NG-Firewall/internal/ipset"
-	"github.com/piwi3910/NG-Firewall/internal/model"
-	"github.com/piwi3910/NG-Firewall/internal/objects"
+	"github.com/azrtydxb/Kuvryn-Guard/internal/diag"
+	"github.com/azrtydxb/Kuvryn-Guard/internal/ipset"
+	"github.com/azrtydxb/Kuvryn-Guard/internal/model"
+	"github.com/azrtydxb/Kuvryn-Guard/internal/objects"
 )
 
 // school lets children reach some sites always, and everything outside lessons.

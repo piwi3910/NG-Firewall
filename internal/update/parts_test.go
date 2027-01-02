@@ -5,7 +5,7 @@ import (
 	"slices"
 	"testing"
 
-	"github.com/piwi3910/NG-Firewall/internal/events"
+	"github.com/azrtydxb/Kuvryn-Guard/internal/events"
 )
 
 func TestTellOnce(t *testing.T) {

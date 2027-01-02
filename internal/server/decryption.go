@@ -11,8 +11,8 @@ import (
 	"fmt"
 	"net/http"
 
-	"github.com/piwi3910/NG-Firewall/internal/api"
-	"github.com/piwi3910/NG-Firewall/internal/decrypt"
+	"github.com/azrtydxb/Kuvryn-Guard/internal/api"
+	"github.com/azrtydxb/Kuvryn-Guard/internal/decrypt"
 )
 
 func (s *Server) GetDecryptionStatus(ctx context.Context, _ api.GetDecryptionStatusRequestObject) (api.GetDecryptionStatusResponseObject, error) {

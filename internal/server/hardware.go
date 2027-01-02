@@ -6,8 +6,8 @@ import (
 	"slices"
 	"time"
 
-	"github.com/piwi3910/NG-Firewall/internal/api"
-	hw "github.com/piwi3910/NG-Firewall/internal/hardware"
+	"github.com/azrtydxb/Kuvryn-Guard/internal/api"
+	hw "github.com/azrtydxb/Kuvryn-Guard/internal/hardware"
 )
 
 func (s *Server) GetHardware(context.Context, api.GetHardwareRequestObject) (api.GetHardwareResponseObject, error) {

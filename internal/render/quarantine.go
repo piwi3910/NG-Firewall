@@ -8,7 +8,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/piwi3910/NG-Firewall/internal/model"
+	"github.com/azrtydxb/Kuvryn-Guard/internal/model"
 )
 
 // Devices in quarantine reach nothing through the firewall. They are known by

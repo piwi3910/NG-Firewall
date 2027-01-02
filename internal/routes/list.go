@@ -8,8 +8,8 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/piwi3910/NG-Firewall/internal/api"
-	"github.com/piwi3910/NG-Firewall/internal/search"
+	"github.com/azrtydxb/Kuvryn-Guard/internal/api"
+	"github.com/azrtydxb/Kuvryn-Guard/internal/search"
 )
 
 // few is up to how many routes FRRouting is asked for all it knows. It takes

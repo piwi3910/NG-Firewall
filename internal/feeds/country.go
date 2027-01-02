@@ -10,7 +10,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/piwi3910/NG-Firewall/internal/ipset"
+	"github.com/azrtydxb/Kuvryn-Guard/internal/ipset"
 )
 
 // Countries come from DB-IP Lite, "IP to Country". It is under CC BY 4.0, which

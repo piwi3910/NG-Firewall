@@ -9,8 +9,8 @@ import (
 	"strings"
 	"time"
 
-	"github.com/piwi3910/NG-Firewall/internal/model"
-	"github.com/piwi3910/NG-Firewall/internal/render"
+	"github.com/azrtydxb/Kuvryn-Guard/internal/model"
+	"github.com/azrtydxb/Kuvryn-Guard/internal/render"
 )
 
 // Held is a sender that went over the limits of a policy, so the kernel drops

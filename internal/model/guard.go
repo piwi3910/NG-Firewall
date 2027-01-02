@@ -4,7 +4,7 @@ import (
 	"slices"
 	"time"
 
-	"github.com/piwi3910/NG-Firewall/internal/api"
+	"github.com/azrtydxb/Kuvryn-Guard/internal/api"
 )
 
 // Guarded is a policy that has limits for each sender.

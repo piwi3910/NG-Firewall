@@ -7,7 +7,7 @@ import (
 	"path/filepath"
 	"time"
 
-	"github.com/piwi3910/NG-Firewall/internal/store"
+	"github.com/azrtydxb/Kuvryn-Guard/internal/store"
 )
 
 const (

@@ -4,8 +4,8 @@ import (
 	"regexp"
 	"slices"
 
-	"github.com/piwi3910/NG-Firewall/internal/api"
-	"github.com/piwi3910/NG-Firewall/internal/apps"
+	"github.com/azrtydxb/Kuvryn-Guard/internal/api"
+	"github.com/azrtydxb/Kuvryn-Guard/internal/apps"
 )
 
 // maxApps keeps the numbers of all apps below what fits in a packet mark.

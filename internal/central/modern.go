@@ -5,9 +5,9 @@ import (
 	"reflect"
 	"slices"
 
-	"github.com/piwi3910/NG-Firewall/internal/conf"
-	"github.com/piwi3910/NG-Firewall/internal/model"
-	"github.com/piwi3910/NG-Firewall/internal/schema"
+	"github.com/azrtydxb/Kuvryn-Guard/internal/conf"
+	"github.com/azrtydxb/Kuvryn-Guard/internal/model"
+	"github.com/azrtydxb/Kuvryn-Guard/internal/schema"
 )
 
 // A server with earlier software sends NAT, routes and published services in

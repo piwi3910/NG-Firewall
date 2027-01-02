@@ -10,12 +10,12 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/piwi3910/NG-Firewall/internal/certs"
-	"github.com/piwi3910/NG-Firewall/internal/engine"
-	"github.com/piwi3910/NG-Firewall/internal/model"
-	"github.com/piwi3910/NG-Firewall/internal/render"
-	"github.com/piwi3910/NG-Firewall/internal/traffic"
-	"github.com/piwi3910/NG-Firewall/internal/update"
+	"github.com/azrtydxb/Kuvryn-Guard/internal/certs"
+	"github.com/azrtydxb/Kuvryn-Guard/internal/engine"
+	"github.com/azrtydxb/Kuvryn-Guard/internal/model"
+	"github.com/azrtydxb/Kuvryn-Guard/internal/render"
+	"github.com/azrtydxb/Kuvryn-Guard/internal/traffic"
+	"github.com/azrtydxb/Kuvryn-Guard/internal/update"
 )
 
 type nothing struct{}

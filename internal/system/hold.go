@@ -8,8 +8,8 @@ import (
 	"net/netip"
 	"time"
 
-	"github.com/piwi3910/NG-Firewall/internal/classify"
-	"github.com/piwi3910/NG-Firewall/internal/render"
+	"github.com/azrtydxb/Kuvryn-Guard/internal/classify"
+	"github.com/azrtydxb/Kuvryn-Guard/internal/render"
 )
 
 const (

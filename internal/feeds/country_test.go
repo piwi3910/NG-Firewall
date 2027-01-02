@@ -9,7 +9,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/piwi3910/NG-Firewall/internal/ipset"
+	"github.com/azrtydxb/Kuvryn-Guard/internal/ipset"
 )
 
 // The maker can change the file, so a build now and then looks at the real one:

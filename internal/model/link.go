@@ -10,7 +10,7 @@ import (
 	"slices"
 	"strings"
 
-	"github.com/piwi3910/NG-Firewall/internal/schema"
+	"github.com/azrtydxb/Kuvryn-Guard/internal/schema"
 )
 
 // Every entry of a list has a uuid that stays the same while its name changes.

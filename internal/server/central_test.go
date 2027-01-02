@@ -11,10 +11,10 @@ import (
 	"testing"
 	"time"
 
-	"github.com/piwi3910/NG-Firewall/internal/central"
-	"github.com/piwi3910/NG-Firewall/internal/certs"
-	"github.com/piwi3910/NG-Firewall/internal/engine"
-	"github.com/piwi3910/NG-Firewall/internal/model"
+	"github.com/azrtydxb/Kuvryn-Guard/internal/central"
+	"github.com/azrtydxb/Kuvryn-Guard/internal/certs"
+	"github.com/azrtydxb/Kuvryn-Guard/internal/engine"
+	"github.com/azrtydxb/Kuvryn-Guard/internal/model"
 )
 
 func centralBox(t *testing.T) (*Server, client, string) {

@@ -16,8 +16,8 @@ import (
 	"path/filepath"
 	"strings"
 
-	"github.com/piwi3910/NG-Firewall/internal/platform"
-	"github.com/piwi3910/NG-Firewall/internal/render"
+	"github.com/azrtydxb/Kuvryn-Guard/internal/platform"
+	"github.com/azrtydxb/Kuvryn-Guard/internal/render"
 )
 
 const networksDir = "/run/netns"

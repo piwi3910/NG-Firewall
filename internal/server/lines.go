@@ -6,8 +6,8 @@ import (
 	"net/http"
 	"slices"
 
-	"github.com/piwi3910/NG-Firewall/internal/api"
-	"github.com/piwi3910/NG-Firewall/internal/linetest"
+	"github.com/azrtydxb/Kuvryn-Guard/internal/api"
+	"github.com/azrtydxb/Kuvryn-Guard/internal/linetest"
 )
 
 // GetInternetLines tells about the speed, delay and outages of internet connections.

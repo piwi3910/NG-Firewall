@@ -9,12 +9,12 @@ import (
 	"strings"
 	"time"
 
-	"github.com/piwi3910/NG-Firewall/internal/api"
-	"github.com/piwi3910/NG-Firewall/internal/diag"
-	"github.com/piwi3910/NG-Firewall/internal/discover"
-	"github.com/piwi3910/NG-Firewall/internal/model"
-	"github.com/piwi3910/NG-Firewall/internal/quarantine"
-	"github.com/piwi3910/NG-Firewall/internal/routes"
+	"github.com/azrtydxb/Kuvryn-Guard/internal/api"
+	"github.com/azrtydxb/Kuvryn-Guard/internal/diag"
+	"github.com/azrtydxb/Kuvryn-Guard/internal/discover"
+	"github.com/azrtydxb/Kuvryn-Guard/internal/model"
+	"github.com/azrtydxb/Kuvryn-Guard/internal/quarantine"
+	"github.com/azrtydxb/Kuvryn-Guard/internal/routes"
 )
 
 // UseQuarantine connects quarantine to the network.

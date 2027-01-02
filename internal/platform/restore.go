@@ -14,9 +14,9 @@ import (
 	"slices"
 	"time"
 
-	"github.com/piwi3910/NG-Firewall/internal/api"
-	"github.com/piwi3910/NG-Firewall/internal/machines"
-	"github.com/piwi3910/NG-Firewall/internal/model"
+	"github.com/azrtydxb/Kuvryn-Guard/internal/api"
+	"github.com/azrtydxb/Kuvryn-Guard/internal/machines"
+	"github.com/azrtydxb/Kuvryn-Guard/internal/model"
 )
 
 // Hold keeps containers and machines from running while their data is exchanged.

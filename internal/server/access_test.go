@@ -2,17 +2,17 @@ package server
 
 import (
 	"fmt"
-	"github.com/piwi3910/NG-Firewall/internal/audit"
+	"github.com/azrtydxb/Kuvryn-Guard/internal/audit"
 	"os"
 	"path/filepath"
 	"strings"
 	"testing"
 	"time"
 
-	"github.com/piwi3910/NG-Firewall/internal/certs"
-	"github.com/piwi3910/NG-Firewall/internal/engine"
-	"github.com/piwi3910/NG-Firewall/internal/model"
-	"github.com/piwi3910/NG-Firewall/internal/passwd"
+	"github.com/azrtydxb/Kuvryn-Guard/internal/certs"
+	"github.com/azrtydxb/Kuvryn-Guard/internal/engine"
+	"github.com/azrtydxb/Kuvryn-Guard/internal/model"
+	"github.com/azrtydxb/Kuvryn-Guard/internal/passwd"
 )
 
 const pw = "long enough pw"

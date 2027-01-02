@@ -14,8 +14,8 @@ import (
 
 	"github.com/gosnmp/gosnmp"
 
-	"github.com/piwi3910/NG-Firewall/internal/api"
-	"github.com/piwi3910/NG-Firewall/internal/model"
+	"github.com/azrtydxb/Kuvryn-Guard/internal/api"
+	"github.com/azrtydxb/Kuvryn-Guard/internal/model"
 )
 
 // snmp reads any switch that knows the usual tables. It changes nothing: what

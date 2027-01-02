@@ -3,7 +3,7 @@ package model
 import (
 	"testing"
 
-	"github.com/piwi3910/NG-Firewall/internal/api"
+	"github.com/azrtydxb/Kuvryn-Guard/internal/api"
 )
 
 func TestBehaviour(t *testing.T) {

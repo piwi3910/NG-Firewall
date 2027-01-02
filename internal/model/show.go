@@ -5,7 +5,7 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/piwi3910/NG-Firewall/internal/schema"
+	"github.com/azrtydxb/Kuvryn-Guard/internal/schema"
 )
 
 func joinWords(w []string) string { return strings.Join(w, ", ") }

@@ -12,11 +12,11 @@ import (
 	"strings"
 	"time"
 
-	"github.com/piwi3910/NG-Firewall/internal/conf"
-	"github.com/piwi3910/NG-Firewall/internal/model"
-	"github.com/piwi3910/NG-Firewall/internal/schema"
-	"github.com/piwi3910/NG-Firewall/internal/seal"
-	"github.com/piwi3910/NG-Firewall/internal/store"
+	"github.com/azrtydxb/Kuvryn-Guard/internal/conf"
+	"github.com/azrtydxb/Kuvryn-Guard/internal/model"
+	"github.com/azrtydxb/Kuvryn-Guard/internal/schema"
+	"github.com/azrtydxb/Kuvryn-Guard/internal/seal"
+	"github.com/azrtydxb/Kuvryn-Guard/internal/store"
 )
 
 // ConfigFile is the configuration as text. It is what the firewall starts

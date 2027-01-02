@@ -1,8 +1,8 @@
 blank_issues_enabled: true
 contact_links:
   - name: Documentation
-    url: https://piwi3910.github.io/NG-Firewall/
+    url: https://azrtydxb.github.io/Kuvryn-Guard/
     about: How to install and use it
   - name: Hole in security
-    url: https://github.com/piwi3910/NG-Firewall/security/policy
+    url: https://github.com/azrtydxb/Kuvryn-Guard/security/policy
     about: Report it in private

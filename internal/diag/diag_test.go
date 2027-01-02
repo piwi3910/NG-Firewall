@@ -9,11 +9,11 @@ import (
 	"testing/synctest"
 	"time"
 
-	"github.com/piwi3910/NG-Firewall/internal/api"
-	"github.com/piwi3910/NG-Firewall/internal/ipset"
-	"github.com/piwi3910/NG-Firewall/internal/model"
-	"github.com/piwi3910/NG-Firewall/internal/objects"
-	"github.com/piwi3910/NG-Firewall/internal/render"
+	"github.com/azrtydxb/Kuvryn-Guard/internal/api"
+	"github.com/azrtydxb/Kuvryn-Guard/internal/ipset"
+	"github.com/azrtydxb/Kuvryn-Guard/internal/model"
+	"github.com/azrtydxb/Kuvryn-Guard/internal/objects"
+	"github.com/azrtydxb/Kuvryn-Guard/internal/render"
 )
 
 const table = `ipv4     2 tcp      6 431999 ESTABLISHED src=192.168.1.10 dst=203.0.113.1 sport=50000 dport=443 packets=10 bytes=1000 src=203.0.113.1 dst=198.51.100.2 sport=443 dport=50000 packets=20 bytes=90000 [ASSURED] mark=0 use=1

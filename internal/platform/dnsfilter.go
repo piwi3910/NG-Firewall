@@ -4,8 +4,8 @@ import (
 	"fmt"
 	"os"
 
-	"github.com/piwi3910/NG-Firewall/internal/dnsfilter"
-	"github.com/piwi3910/NG-Firewall/internal/render"
+	"github.com/azrtydxb/Kuvryn-Guard/internal/dnsfilter"
+	"github.com/azrtydxb/Kuvryn-Guard/internal/render"
 )
 
 const (

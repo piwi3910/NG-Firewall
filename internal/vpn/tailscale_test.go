@@ -3,7 +3,7 @@ package vpn
 import (
 	"testing"
 
-	"github.com/piwi3910/NG-Firewall/internal/api"
+	"github.com/azrtydxb/Kuvryn-Guard/internal/api"
 )
 
 func TestTailscaleSignIn(t *testing.T) {

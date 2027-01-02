@@ -8,9 +8,9 @@ import (
 	"strings"
 	"time"
 
-	"github.com/piwi3910/NG-Firewall/internal/api"
-	"github.com/piwi3910/NG-Firewall/internal/render"
-	"github.com/piwi3910/NG-Firewall/internal/vpn"
+	"github.com/azrtydxb/Kuvryn-Guard/internal/api"
+	"github.com/azrtydxb/Kuvryn-Guard/internal/render"
+	"github.com/azrtydxb/Kuvryn-Guard/internal/vpn"
 )
 
 // RestartInterface takes an interface down and up again. What dials or has a service of its

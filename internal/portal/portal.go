@@ -17,8 +17,8 @@ import (
 
 	"github.com/coder/websocket"
 
-	"github.com/piwi3910/NG-Firewall/internal/bastion"
-	"github.com/piwi3910/NG-Firewall/internal/render"
+	"github.com/azrtydxb/Kuvryn-Guard/internal/bastion"
+	"github.com/azrtydxb/Kuvryn-Guard/internal/render"
 )
 
 const (

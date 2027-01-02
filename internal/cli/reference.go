@@ -5,7 +5,7 @@ import (
 	"io"
 	"strings"
 
-	"github.com/piwi3910/NG-Firewall/internal/schema"
+	"github.com/azrtydxb/Kuvryn-Guard/internal/schema"
 )
 
 // inTable makes text safe inside a table of Markdown.

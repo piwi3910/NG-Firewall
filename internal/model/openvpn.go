@@ -11,7 +11,7 @@ import (
 	"slices"
 	"strings"
 
-	"github.com/piwi3910/NG-Firewall/internal/api"
+	"github.com/azrtydxb/Kuvryn-Guard/internal/api"
 )
 
 // OpenvpnServer is the name in the certificate of our OpenVPN servers. Clients

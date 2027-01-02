@@ -1,5 +1,5 @@
 // The code of all DNS providers, kept apart so that its many dependencies stay out of kvguardd.
-module github.com/piwi3910/NG-Firewall/dnsproof
+module github.com/azrtydxb/Kuvryn-Guard/dnsproof
 
 go 1.27.4
 

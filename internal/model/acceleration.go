@@ -1,6 +1,6 @@
 package model
 
-import "github.com/piwi3910/NG-Firewall/internal/api"
+import "github.com/azrtydxb/Kuvryn-Guard/internal/api"
 
 // AccelerationInterface leads to the proxy that accelerates connections. It is
 // in the zone of the tunnels, because connections to and from other sites pass

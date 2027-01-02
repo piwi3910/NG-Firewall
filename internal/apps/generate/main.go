@@ -12,7 +12,7 @@ import (
 	"slices"
 	"strings"
 
-	"github.com/piwi3910/NG-Firewall/internal/apps"
+	"github.com/azrtydxb/Kuvryn-Guard/internal/apps"
 )
 
 func main() {

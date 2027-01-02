@@ -6,7 +6,7 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/piwi3910/NG-Firewall/internal/model"
+	"github.com/azrtydxb/Kuvryn-Guard/internal/model"
 )
 
 // DecoyPorts are the ports that a decoy seems to offer, which are those that

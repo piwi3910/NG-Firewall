@@ -3,7 +3,7 @@ package model
 import (
 	"time"
 
-	"github.com/piwi3910/NG-Firewall/internal/api"
+	"github.com/azrtydxb/Kuvryn-Guard/internal/api"
 )
 
 // Ended reports whether the time in an expires setting has passed. A time that

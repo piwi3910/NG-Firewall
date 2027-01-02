@@ -14,16 +14,16 @@ import (
 
 	"golang.org/x/net/publicsuffix"
 
-	"github.com/piwi3910/NG-Firewall/internal/api"
-	"github.com/piwi3910/NG-Firewall/internal/apps"
-	"github.com/piwi3910/NG-Firewall/internal/behaviour"
-	"github.com/piwi3910/NG-Firewall/internal/classify"
-	"github.com/piwi3910/NG-Firewall/internal/diag"
-	"github.com/piwi3910/NG-Firewall/internal/feeds"
-	"github.com/piwi3910/NG-Firewall/internal/model"
-	"github.com/piwi3910/NG-Firewall/internal/report"
-	"github.com/piwi3910/NG-Firewall/internal/telemetry"
-	"github.com/piwi3910/NG-Firewall/internal/traffic"
+	"github.com/azrtydxb/Kuvryn-Guard/internal/api"
+	"github.com/azrtydxb/Kuvryn-Guard/internal/apps"
+	"github.com/azrtydxb/Kuvryn-Guard/internal/behaviour"
+	"github.com/azrtydxb/Kuvryn-Guard/internal/classify"
+	"github.com/azrtydxb/Kuvryn-Guard/internal/diag"
+	"github.com/azrtydxb/Kuvryn-Guard/internal/feeds"
+	"github.com/azrtydxb/Kuvryn-Guard/internal/model"
+	"github.com/azrtydxb/Kuvryn-Guard/internal/report"
+	"github.com/azrtydxb/Kuvryn-Guard/internal/telemetry"
+	"github.com/azrtydxb/Kuvryn-Guard/internal/traffic"
 )
 
 const (

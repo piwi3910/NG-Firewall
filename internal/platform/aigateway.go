@@ -4,9 +4,9 @@ import (
 	"fmt"
 	"strings"
 
-	"github.com/piwi3910/NG-Firewall/internal/aigateway"
-	"github.com/piwi3910/NG-Firewall/internal/model"
-	"github.com/piwi3910/NG-Firewall/internal/render"
+	"github.com/azrtydxb/Kuvryn-Guard/internal/aigateway"
+	"github.com/azrtydxb/Kuvryn-Guard/internal/model"
+	"github.com/azrtydxb/Kuvryn-Guard/internal/render"
 )
 
 const aiGatewayApp = "ai-gateway"
