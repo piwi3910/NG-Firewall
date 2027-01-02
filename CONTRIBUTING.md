@@ -219,6 +219,9 @@ chooses light. Pages get it from the shared parts and never import `src/azrty`:
 - `ui.tsx`: `PageHead`, `Panel`, `Table` with `Cell`, `Dialog`, `Choice`, `Notice`, `Tag`,
   `Button`, `IconButton`, `Check`. A page has one `look="main"` button. `danger`
   is for what cannot be undone.
+- Heights: buttons, switches between views, inputs and menus take theirs from `--control` in `index.css`, so they always
+  fit next to each other. Never set a height or a vertical padding on one. Rows of small controls get `compact` on each
+  control or around them. `make docs` fails when controls next to each other on a picture have different heights.
 - `lines.tsx`: lays out a grid of `Field`s, with checkboxes on lines of their own.
   A form on a page gets `@container` and `Lines` without `grid`: the columns then fill the
   card. Never stack inputs in one narrow column or limit the width of a form.
