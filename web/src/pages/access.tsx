@@ -21,7 +21,7 @@ export const roles = [
   { value: "admin", label: "Administrator: full access" },
   { value: "operator", label: "Operator: read-write, except users, authentication and the SSH bastion" },
   { value: "viewer", label: "Viewer: read-only" },
-  { value: "updater", label: "Updater: dynamic address objects only" },
+  { value: "updater", label: "Updater: dynamic address objects and Kubernetes clusters" },
   { value: "metrics", label: "Metrics: read metrics only" },
 ];
 
