@@ -6480,9 +6480,9 @@ components:
         name: { type: string, description: Its name in the configuration. Left out when it is not there }
         device: { type: string, description: 'What to enter as device of a host device, such as usb:10c4:ea60:0001' }
         title: { type: string, description: 'Maker and model, such as Silicon Labs CP2102N USB to UART Bridge' }
-        kind: { type: string, enum: [serial, bluetooth, camera, audio, tuner, accelerator, printer, smart-card, input, storage, network, other] }
+        kind: { type: string, enum: [serial, bluetooth, gpu, camera, audio, tuner, accelerator, printer, smart-card, input, storage, network, other] }
         serial: { type: string, description: Serial number }
-        port: { type: string, description: 'Where it is connected, such as 1-2.3 for port 3 of the hub at port 2 of USB bus 1' }
+        port: { type: string, description: 'Where it is connected, such as 1-2.3 for port 3 of the hub at port 2 of USB bus 1. For a GPU its PCI address' }
         connected: { type: boolean }
         shared: { type: boolean, description: Several containers can use it at the same time }
         forContainers: { type: boolean, description: Containers can use it }
@@ -6667,6 +6667,7 @@ components:
         mtuMax: { type: integer, description: Largest packet that the card can send }
         flowControl: { type: string, enum: ['off', 'on', receive, send], description: 'Flow control (pause frames) in force, as negotiated with the other end. Left out when the card does not tell' }
         offloads: { type: array, items: { $ref: '#/components/schemas/HardwareOffload' }, description: What the card and its driver take over from the processor }
+        virtualFunctionsMax: { type: integer, description: 'Virtual functions (SR-IOV) that the card can make for this port. Left out when it has none' }
         receiveBitsPerSecond: { type: number, format: double }
         sendBitsPerSecond: { type: number, format: double }
         receivePacketsPerSecond: { type: number, format: double }
@@ -6682,7 +6683,7 @@ components:
       type: object
       required: [name, state]
       properties:
-        name: { type: string, enum: [rss, checksum, tso, gro, udp-gro, xdp, ipsec, flow-offload] }
+        name: { type: string, enum: [rss, checksum, tso, gro, udp-gro, xdp, ipsec, flow-offload, sriov] }
         state: { type: string, enum: [active, available, unavailable], description: 'In use, supported but not in use, or not supported by the card or its driver' }
         text: { type: string, description: 'Why it is not in use, when the firewall knows' }
     HardwarePortModule:
@@ -7057,6 +7058,7 @@ components:
         app: { type: string, description: App of the catalogue that it belongs to }
         web: { type: string, description: Where to open the app }
         newer: { type: string, description: Newer version in the catalogue }
+        virtualFunctions: { type: array, items: { type: string }, description: 'Adapters that lead past the firewall, each with its port, such as lan at enp2s0f0' }
         companions:
           type: array
           description: The containers that run together with it
@@ -9731,6 +9733,7 @@ components:
           type: string
           enum: [native, 'off']
           description: 'Lets the driver of a physical port handle packets before the network stack (XDP). Threat blocking drops listed senders there. Native uses it where the driver can, and is the default. Off leaves everything to nftables, for a card that misbehaves'
+        virtualFunctions: { type: integer, minimum: 0, maximum: 256, x-cli-name: virtual-functions, description: 'How many virtual functions (SR-IOV) the card of a physical port makes, which containers can have as adapters of their own. Each goes to the network past the firewall, without policies, inspection and logs. Empty means none. A change makes the port connect again' }
         bondMode:
           type: string
           enum: [lacp, active-backup]
@@ -14380,13 +14383,19 @@ components:
           x-cli-key: path
           description: 'Directories on a storage profile, such as a NAS, in place of a volume on the firewall'
           items: { $ref: '#/components/schemas/ContainerDisk' }
-        memoryMb: { type: integer, minimum: 16, maximum: 1048576, x-cli-name: memory-mb, description: Most memory it may use. Empty means no limit }
+        memoryMb: { type: integer, minimum: 16, maximum: 1048576, x-cli-name: memory-mb, description: Most memory it may use. Empty means half of the memory of the firewall }
         hostDevices:
           type: array
           x-cli-name: host-device
           x-cli-key: device
           description: 'Devices of the firewall that the program may use, such as a Zigbee stick. Each loosens its separation from the firewall a little'
           items: { $ref: '#/components/schemas/ContainerDevice' }
+        virtualFunctions:
+          type: array
+          x-cli-name: virtual-function
+          x-cli-key: name
+          description: 'More network adapters of the container. Each is a virtual function (SR-IOV) of a physical port. Its traffic goes straight to the network, past the policies, inspection and logs of the firewall'
+          items: { $ref: '#/components/schemas/ContainerVirtualFunction' }
     ContainerCompanion:
       type: object
       required: [name, image]
@@ -14436,13 +14445,23 @@ components:
           x-cli-key: path
           description: 'Directories on a storage profile, such as a NAS, in place of a volume on the firewall'
           items: { $ref: '#/components/schemas/ContainerDisk' }
-        memoryMb: { type: integer, minimum: 16, maximum: 1048576, x-cli-name: memory-mb, description: Most memory it may use. Empty means no limit }
+        memoryMb: { type: integer, minimum: 16, maximum: 1048576, x-cli-name: memory-mb, description: Most memory it may use. Empty means half of the memory of the firewall }
         hostDevices:
           type: array
           x-cli-name: host-device
           x-cli-key: device
           description: 'Devices of the firewall that the program may use, such as a Zigbee stick. Each loosens its separation from the firewall a little'
           items: { $ref: '#/components/schemas/ContainerDevice' }
+    ContainerVirtualFunction:
+      type: object
+      required: [name, interface]
+      properties:
+        uuid: { $ref: '#/components/schemas/Uuid' }
+        name: { type: string, description: 'Name of the adapter in the container, such as lan' }
+        interface: { type: string, default: '', x-ref: [interfaces], description: 'Physical port whose card makes it. The port says how many there are' }
+        vlan: { type: integer, minimum: 1, maximum: 4094, description: 'VLAN ID that the card adds and takes off. The container cannot leave that VLAN. Empty means the untagged network of the port' }
+        address: { type: string, description: 'Address with prefix length in that network, such as 192.168.10.20/24. Empty leaves it to IPv6 router advertisements and the program' }
+        gateway: { type: string, description: 'Router of that network. All traffic of the container to other networks then leaves here, in place of through the firewall. Empty keeps the firewall as its router' }
     ContainerDevice:
       type: object
       required: [device]
@@ -14462,7 +14481,7 @@ components:
           default: ''
           x-ref: [builtinHostDevices]
           description: |
-            Which device it is, as show host-devices lists it, such as usb:10c4:ea60:0001 or bluetooth:0a12:0001.
+            Which device it is, as show host-devices lists it, such as usb:10c4:ea60:0001, bluetooth:0a12:0001 or gpu:1002:13c0.
             It has the vendor, the product and the serial number, so it is found at any port. Without a serial number
             of its own, @ and the port tell it from others of the same kind, such as usb:10c4:ea60@1-2
     ContainerFile:
@@ -14516,6 +14535,7 @@ components:
         app: { type: string, description: App of the catalogue that this machine was made for. Set by installing the app }
         interface: { type: string, x-ref: [interfaces], default: '', description: 'Interface whose network the machine joins, as a device with an address of its own: a port, a VLAN, a bond or a bridge. A bridge without members keeps it apart from other devices' }
         address: { type: string, x-ref: [addresses], x-object: address, x-cli-values: [auto], default: '', description: 'IPv4 address in the network of the interface, or the name of one in IPAM. The machine gets it with DHCP. With auto, the firewall puts a free one in its place at once, and notes it in IPAM. Where a router gives the firewall its address, only you know which are free, so auto does not work' }
+        otherAddresses: { type: boolean, x-cli-name: other-addresses, description: 'Let the machine send from other IP addresses than its own, as a router, a cluster with addresses of its own or a VPN gateway does. It can then also pose as another device in its network, so only allow it for a system that you trust' }
         cpus: { type: integer, minimum: 1, maximum: 64, default: 2, description: Processors }
         memoryMb: { type: integer, minimum: 256, maximum: 1048576, default: 2048, x-cli-name: memory-mb, description: 'Memory. It is taken from the firewall while the machine runs, and about 250 MB more' }
         diskGb: { type: integer, minimum: 1, maximum: 65536, default: 20, x-cli-name: disk-gb, description: 'Size of its disk. It can become larger later, but not smaller' }

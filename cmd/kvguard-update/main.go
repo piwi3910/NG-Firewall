@@ -45,6 +45,7 @@ In a system:
   volumes                add directories on the data partition that are new in this version
   boot                   early at every start: see what the boot loader did
   judge                  on trial: keep this system or go back
+  graphics on|off        let drivers of graphics processors start from the next start on
   finish                 complete a new system, called inside of it
 
 To make updates:
@@ -81,6 +82,11 @@ func run(ctx context.Context, command string, args []string) error {
 		return update.Disk(strings.TrimPrefix(args[0], "-"), args[1])
 	case "entry":
 		return update.Entry()
+	case "graphics":
+		if len(args) != 1 || args[0] != "on" && args[0] != "off" {
+			return errors.New(usage)
+		}
+		return update.Graphics(args[0] == "on")
 	case "finish":
 		return update.Finish()
 	case "boot":

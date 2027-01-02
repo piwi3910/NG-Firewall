@@ -106,7 +106,7 @@ func velero(c model.Config, image, key string) []object {
 			"hostNetwork":                   true,
 			"serviceAccountName":            veleroAccount,
 			"enableServiceLinks":            false,
-			"priorityClassName":             "kvguard-module",
+			"priorityClassName":             modulePriority,
 			"tolerations":                   always,
 			"terminationGracePeriodSeconds": 10,
 			"securityContext":               object{"runAsUser": user},
@@ -117,7 +117,7 @@ func velero(c model.Config, image, key string) []object {
 				"command":         []string{"/velero"},
 				"args":            args,
 				"env":             env,
-				"resources":       object{"requests": object{"memory": "64Mi", "cpu": "10m"}},
+				"resources":       object{"requests": object{"memory": "64Mi", "cpu": "50m"}},
 				"securityContext": object{
 					"readOnlyRootFilesystem":   true,
 					"allowPrivilegeEscalation": false,

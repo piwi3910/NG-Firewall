@@ -17,10 +17,12 @@ const (
 	// BluetoothDevice is a Bluetooth adapter on USB. BlueZ on the firewall lets several
 	// containers use it. A machine gets the whole adapter.
 	BluetoothDevice = "bluetooth:"
+	// GpuDevice is a graphics processor on PCI, which several containers can compute on.
+	GpuDevice = "gpu:"
 )
 
 var (
-	hostDeviceRE = regexp.MustCompile(`^(usb|bluetooth):[0-9a-f]{4}:[0-9a-f]{4}(:[A-Za-z0-9._-]{1,64})?(@[0-9]{1,3}-[0-9]{1,3}(\.[0-9]{1,3}){0,6})?$`)
+	hostDeviceRE = regexp.MustCompile(`^((usb|bluetooth):[0-9a-f]{4}:[0-9a-f]{4}(:[A-Za-z0-9._-]{1,64})?(@[0-9]{1,3}-[0-9]{1,3}(\.[0-9]{1,3}){0,6})?|gpu:[0-9a-f]{4}:[0-9a-f]{4}(@[0-9a-f]{4,8}:[0-9a-f]{2}:[0-9a-f]{2}\.[0-7])?)$`)
 	devicePathRE = regexp.MustCompile(`^/dev(/[A-Za-z0-9_:+][A-Za-z0-9._:+-]*)+$`)
 )
 
@@ -28,7 +30,13 @@ var (
 func HostDevices(c Config) []api.HostDevice { return List(c.HostDevices) }
 
 // Shareable reports whether several containers can use d at the same time.
-func Shareable(d api.HostDevice) bool { return strings.HasPrefix(d.Device, BluetoothDevice) }
+func Shareable(d api.HostDevice) bool { return IsBluetooth(d) || IsGpu(d) }
+
+// IsBluetooth reports whether containers reach d through BlueZ on the firewall.
+func IsBluetooth(d api.HostDevice) bool { return strings.HasPrefix(d.Device, BluetoothDevice) }
+
+// IsGpu reports whether d is a graphics processor.
+func IsGpu(d api.HostDevice) bool { return strings.HasPrefix(d.Device, GpuDevice) }
 
 // DeviceUser is what has a host device: a container, one of its companions, or a machine.
 type DeviceUser struct {
@@ -77,9 +85,12 @@ func UsedDevices(c Config) []api.HostDevice {
 func UsesBluetooth(c Config) bool {
 	users := DeviceUsers(c)
 	return slices.ContainsFunc(HostDevices(c), func(d api.HostDevice) bool {
-		return strings.HasPrefix(d.Device, BluetoothDevice) && slices.ContainsFunc(users[d.Name], func(u DeviceUser) bool { return !u.Off && !u.Machine })
+		return IsBluetooth(d) && slices.ContainsFunc(users[d.Name], func(u DeviceUser) bool { return !u.Off && !u.Machine })
 	})
 }
+
+// UsesGpu reports whether something of c that is on computes on a graphics processor.
+func UsesGpu(c Config) bool { return slices.ContainsFunc(UsedDevices(c), IsGpu) }
 
 func (v *checker) hostDevices() {
 	list := HostDevices(v.c)
@@ -107,7 +118,13 @@ func (v *checker) hostDevices() {
 			if u.Path != "" && (!devicePathRE.MatchString(u.Path) || path.Clean(u.Path) != u.Path || len(u.Path) > 200) {
 				v.add(append(u.path, "path"), "%q is not a path of a device, such as /dev/ttyUSB0", u.Path)
 			}
-			if u.Path != "" && Shareable(d) {
+			if u.Path != "" && IsGpu(d) {
+				v.add(append(u.path, "path"), "A GPU has no other path. Programs find it below /dev/dri")
+			}
+			if u.Machine && IsGpu(d) {
+				v.add(u.path, "Only containers can use a GPU. They share it")
+			}
+			if u.Path != "" && IsBluetooth(d) {
 				v.add(append(u.path, "path"), "A Bluetooth adapter has no path. Programs reach it over D-Bus")
 			}
 			for _, o := range users[:i] {
@@ -118,7 +135,7 @@ func (v *checker) hostDevices() {
 					// Whoever is off does not have it at the moment.
 				case !Shareable(d):
 					v.add(u.path, "%s already has %s, and only one can have it at a time", o.Name, name)
-				case u.Machine || o.Machine:
+				case IsBluetooth(d) && (u.Machine || o.Machine):
 					v.add(u.path, "%s already has %s, and a virtual machine has it for itself", o.Name, name)
 				}
 			}

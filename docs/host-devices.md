@@ -1,7 +1,9 @@
 # Device passthrough
 
 [Containers](containers.md) and [virtual machines](virtual-machines.md) can use USB devices and Bluetooth adapters that
-are plugged into the firewall. For example, Home Assistant needs a stick for Zigbee, and can use Bluetooth sensors.
+are plugged into the firewall, and containers can share its GPU and have
+[virtual functions of its network cards](#network-adapters-with-sr-iov). For example, Home Assistant needs a stick for Zigbee, and
+Frigate decodes cameras on the GPU.
 
 === "Web interface"
 
@@ -49,6 +51,8 @@ A USB device belongs to one container or virtual machine at a time. The firewall
 | Cameras, sound, TV and radio receivers, printers, smart cards | yes | yes |
 | Google Coral USB | yes | yes |
 | Bluetooth adapters on USB | shared, [see below](#bluetooth) | yes, for itself |
+| GPUs of AMD and Intel, also those inside the processor | shared, [see below](#gpu) | no |
+| GPUs of NVIDIA | no, because Debian has no signed driver for them | no |
 | USB drives and network cards | no | yes |
 | Keyboards | no, because they can read what you type on the console | yes |
 
@@ -60,7 +64,7 @@ console. They are in the list with the reason:
 Linux needs a driver for a device in a container. If there is none, only programs
 that talk to USB directly can use it.
 
-Graphics chips and cards in a slot, and virtual functions of network cards, can't be passed through yet.
+Other cards in a slot, and virtual functions of network cards, can't be passed through yet.
 
 ## Where a program finds it
 
@@ -111,6 +115,82 @@ adapter, and containers reach it over D-Bus at `/run/dbus`, as Home Assistant ex
 - They reach only BlueZ there, and nothing else of the firewall.
 - Some adapters need firmware from their maker, mostly those of Intel, MediaTek and Realtek. Without it, `show log` has a message of the kernel
   about it.
+
+## GPU
+
+Several containers can compute on one GPU: decode video, run AI models, or detect objects in the pictures of cameras. Each finds it at
+`/dev/dri/renderD128`, a second GPU at `/dev/dri/renderD129`, and GPUs of AMD also have `/dev/kfd` for ROCm.
+
+=== "Web interface"
+
+    **Apps and modules › Device passthrough**: **Add** at the GPU. Then choose it in each container at **Host devices**.
+
+    ![A GPU](images/gui/host-devices/host-devices+gpu.png)
+
+=== "Command line"
+
+    ```
+    fw# set host-device gpu device gpu:1002:13c0
+    fw# set container frigate image ghcr.io/blakeblackshear/frigate:stable interface apps address auto
+    fw# set container frigate host-device gpu
+    fw# commit
+    ```
+
+- The firewall loads no driver for graphics until a container has a GPU. With one of AMD it then has to
+  **restart once**, which Device passthrough tells you.
+- Once the driver runs, it also draws the console of the firewall. That ends with the first restart after no container has a GPU.
+- A GPU inside the processor uses memory of the firewall, at most a quarter of it.
+- Containers can't change what is on the screens, and can't use them.
+- There is no limit per container. One that is busy on the GPU slows down the others.
+- The container needs the libraries for the GPU, which images for Intel (VAAPI, OpenVINO) or AMD (VAAPI, ROCm) have.
+
+## Network adapters with SR-IOV
+
+A network card with SR-IOV can make virtual functions: parts of the card that look like cards of their own. A container with one
+sends its packets straight to the card and the switch, without the bridge and the software networking of the firewall. That is for
+programs that need the highest throughput or the lowest latency.
+
+!!! warning
+    This traffic **bypasses the firewall**: no policy, inspection or log sees it. That can be just what you want. The list of
+    containers, `show containers` and the [security posture](security-check.md) name every container that has one, and no app of the
+    catalogue and no imported project gets one by itself.
+
+=== "Web interface"
+
+    1. **Network › Interfaces**: edit the port, open the tab **Hardware** and set **Virtual functions (SR-IOV)**.
+
+        ![Virtual functions of a port](images/gui/host-devices/interfaces=eth3--tab-hardware.png)
+
+    2. **Apps and modules › Containers**: choose the container, open **More settings** and add one at **Network adapters with SR-IOV**.
+
+        ![A container with an adapter of its own](images/gui/host-devices/containers=media.png)
+
+=== "Command line"
+
+    ```
+    fw# set interface eth3 virtual-functions 4
+    fw# set container media image docker.io/library/nginx:1.29 interface apps address auto
+    fw# set container media virtual-function lan interface eth3 vlan 10 address 192.168.10.20/24
+    fw# commit
+    ```
+
+The container keeps its adapter `eth0` on the bridge, and has `lan` besides:
+
+- **VLAN:** the card itself adds and takes off the tag, so the container can't leave its VLAN. Without one it is in the untagged network
+  of the port. The zone of that VLAN still decides what the container may reach in other networks through the firewall.
+- **Default gateway:** empty keeps the firewall as the way to other networks, through `eth0`. With a gateway, all traffic of the container
+  leaves on this adapter.
+- **Hardware address:** it stays the same after a restart, and the card drops packets with another one.
+- **Address:** the container has no DHCP client, so it needs a static address, or IPv6 with router advertisements.
+
+What to know:
+
+- `show hardware ports` lists `sriov` for a port that has virtual functions. Cards such as Intel X710, X550, E810 and I350 can make them, I225,
+  I226 and those of Realtek can't. Some computers have to allow SR-IOV in the BIOS.
+- Changing the number resets the card. **The link goes down for some seconds**, and the containers with a virtual function of this port restart.
+- The port has to be on, because its virtual functions use its link.
+- If the port is a member of a bridge, a container on that bridge may not be reached from a virtual function of the same port, because
+  the card does not know it is there.
 
 ## Virtual machines
 

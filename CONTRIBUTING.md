@@ -160,6 +160,11 @@ that has no work now:
 - A mark on a connection goes to the other member. It must mean the same there,
   so derive it from the configuration and not from an order of events.
 
+**What the user runs is never trusted.** A new setting for containers or machines, a key of the catalogue or an import must not give an app a
+way into the firewall: no privileged mode, capability, host network, host user or directory of the firewall, and always a limit. `TestNothingOpensTheFirewall`
+fails for a part of a pod that nobody judged, `guard` in `internal/platform/fortress.go` makes Kubernetes refuse it, and `test/machines` attacks the
+firewall from a container. When an app really needs more, give exactly that, off by default, with a warning in the form and an entry in `internal/review/checks.go`.
+
 A new interface type must work as a zone member. Check that traffic through it
 is still filtered, also when the fast path carries it.
 

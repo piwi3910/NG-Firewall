@@ -114,12 +114,14 @@ func (c *client) do(ctx context.Context, method, path string, body, out any) err
 // These are only for KubeVirt and Velero.
 var (
 	clusterWide = map[string]string{
-		"CustomResourceDefinition":       "/apis/apiextensions.k8s.io/v1/customresourcedefinitions",
-		"ClusterRole":                    "/apis/rbac.authorization.k8s.io/v1/clusterroles",
-		"ClusterRoleBinding":             "/apis/rbac.authorization.k8s.io/v1/clusterrolebindings",
-		"PersistentVolume":               "/api/v1/persistentvolumes",
-		"MutatingAdmissionPolicy":        "/apis/admissionregistration.k8s.io/v1/mutatingadmissionpolicies",
-		"MutatingAdmissionPolicyBinding": "/apis/admissionregistration.k8s.io/v1/mutatingadmissionpolicybindings",
+		"CustomResourceDefinition":         "/apis/apiextensions.k8s.io/v1/customresourcedefinitions",
+		"ClusterRole":                      "/apis/rbac.authorization.k8s.io/v1/clusterroles",
+		"ClusterRoleBinding":               "/apis/rbac.authorization.k8s.io/v1/clusterrolebindings",
+		"PersistentVolume":                 "/api/v1/persistentvolumes",
+		"ValidatingAdmissionPolicy":        "/apis/admissionregistration.k8s.io/v1/validatingadmissionpolicies",
+		"ValidatingAdmissionPolicyBinding": "/apis/admissionregistration.k8s.io/v1/validatingadmissionpolicybindings",
+		"MutatingAdmissionPolicy":          "/apis/admissionregistration.k8s.io/v1/mutatingadmissionpolicies",
+		"MutatingAdmissionPolicyBinding":   "/apis/admissionregistration.k8s.io/v1/mutatingadmissionpolicybindings",
 	}
 	addedKinds = map[string][2]string{
 		"Role":                   {"rbac.authorization.k8s.io/v1", "roles"},
@@ -215,6 +217,7 @@ func (c *client) remove(ctx context.Context, kind, namespace, name string) error
 // pod is the part of a pod's state that is shown.
 type pod struct {
 	Metadata struct {
+		UID       string            `json:"uid"`
 		Name      string            `json:"name"`
 		Namespace string            `json:"namespace"`
 		Labels    map[string]string `json:"labels"`

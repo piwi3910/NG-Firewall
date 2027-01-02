@@ -3320,6 +3320,7 @@ const (
 	HardwareOffloadNameGro         HardwareOffloadName = "gro"
 	HardwareOffloadNameIpsec       HardwareOffloadName = "ipsec"
 	HardwareOffloadNameRss         HardwareOffloadName = "rss"
+	HardwareOffloadNameSriov       HardwareOffloadName = "sriov"
 	HardwareOffloadNameTso         HardwareOffloadName = "tso"
 	HardwareOffloadNameUdpGro      HardwareOffloadName = "udp-gro"
 	HardwareOffloadNameXdp         HardwareOffloadName = "xdp"
@@ -3337,6 +3338,8 @@ func (e HardwareOffloadName) Valid() bool {
 	case HardwareOffloadNameIpsec:
 		return true
 	case HardwareOffloadNameRss:
+		return true
+	case HardwareOffloadNameSriov:
 		return true
 	case HardwareOffloadNameTso:
 		return true
@@ -3541,6 +3544,7 @@ const (
 	HostDeviceStatusKindAudio       HostDeviceStatusKind = "audio"
 	HostDeviceStatusKindBluetooth   HostDeviceStatusKind = "bluetooth"
 	HostDeviceStatusKindCamera      HostDeviceStatusKind = "camera"
+	HostDeviceStatusKindGpu         HostDeviceStatusKind = "gpu"
 	HostDeviceStatusKindInput       HostDeviceStatusKind = "input"
 	HostDeviceStatusKindNetwork     HostDeviceStatusKind = "network"
 	HostDeviceStatusKindOther       HostDeviceStatusKind = "other"
@@ -3561,6 +3565,8 @@ func (e HostDeviceStatusKind) Valid() bool {
 	case HostDeviceStatusKindBluetooth:
 		return true
 	case HostDeviceStatusKindCamera:
+		return true
+	case HostDeviceStatusKindGpu:
 		return true
 	case HostDeviceStatusKindInput:
 		return true
@@ -11642,7 +11648,7 @@ type Container struct {
 	// Interface Bridge that connects the container. A bridge without members keeps containers apart from other devices
 	Interface string `json:"interface"`
 
-	// MemoryMb Most memory it may use. Empty means no limit
+	// MemoryMb Most memory it may use. Empty means half of the memory of the firewall
 	MemoryMb *int `json:"memoryMb,omitempty"`
 
 	// Name Small letters, digits and dashes
@@ -11661,6 +11667,9 @@ type Container struct {
 	// comes back with the same uuid and another name was renamed, and everything that names it follows.
 	// Leave it out for a new entry.
 	Uuid *Uuid `json:"uuid,omitempty"`
+
+	// VirtualFunctions More network adapters of the container. Each is a virtual function (SR-IOV) of a physical port. Its traffic goes straight to the network, past the policies, inspection and logs of the firewall
+	VirtualFunctions *[]ContainerVirtualFunction `json:"virtualFunctions,omitempty"`
 
 	// Volumes Directory in the container that is kept on the firewall, such as /data
 	Volumes *[]string `json:"volumes,omitempty"`
@@ -11752,7 +11761,7 @@ type ContainerCompanion struct {
 	// Image Image to run, such as docker.io/library/mongo:8.0.40
 	Image string `json:"image"`
 
-	// MemoryMb Most memory it may use. Empty means no limit
+	// MemoryMb Most memory it may use. Empty means half of the memory of the firewall
 	MemoryMb *int `json:"memoryMb,omitempty"`
 
 	// Name Small letters, digits and dashes, such as db
@@ -11922,8 +11931,34 @@ type ContainerStatus struct {
 	Restarts *int        `json:"restarts,omitempty"`
 	State    ModuleState `json:"state"`
 
+	// VirtualFunctions Adapters that lead past the firewall, each with its port, such as lan at enp2s0f0
+	VirtualFunctions *[]string `json:"virtualFunctions,omitempty"`
+
 	// Web Where to open the app
 	Web *string `json:"web,omitempty"`
+}
+
+// ContainerVirtualFunction defines model for ContainerVirtualFunction.
+type ContainerVirtualFunction struct {
+	// Address Address with prefix length in that network, such as 192.168.10.20/24. Empty leaves it to IPv6 router advertisements and the program
+	Address *string `json:"address,omitempty"`
+
+	// Gateway Router of that network. All traffic of the container to other networks then leaves here, in place of through the firewall. Empty keeps the firewall as its router
+	Gateway *string `json:"gateway,omitempty"`
+
+	// Interface Physical port whose card makes it. The port says how many there are
+	Interface string `json:"interface"`
+
+	// Name Name of the adapter in the container, such as lan
+	Name string `json:"name"`
+
+	// Uuid What an entry is recognised by, whatever its name is. The firewall gives it out. An entry that
+	// comes back with the same uuid and another name was renamed, and everything that names it follows.
+	// Leave it out for a new entry.
+	Uuid *Uuid `json:"uuid,omitempty"`
+
+	// Vlan VLAN ID that the card adds and takes off. The container cannot leave that VLAN. Empty means the untagged network of the port
+	Vlan *int `json:"vlan,omitempty"`
 }
 
 // Controller defines model for Controller.
@@ -14545,6 +14580,9 @@ type HardwarePort struct {
 	SlotMax *string `json:"slotMax,omitempty"`
 	Up      bool    `json:"up"`
 	Vendor  *string `json:"vendor,omitempty"`
+
+	// VirtualFunctionsMax Virtual functions (SR-IOV) that the card can make for this port. Left out when it has none
+	VirtualFunctionsMax *int `json:"virtualFunctionsMax,omitempty"`
 }
 
 // HardwarePortFlowControl Flow control (pause frames) in force, as negotiated with the other end. Left out when the card does not tell
@@ -14765,7 +14803,7 @@ type HostDevice struct {
 	// Description Free text
 	Description *string `json:"description,omitempty"`
 
-	// Device Which device it is, as show host-devices lists it, such as usb:10c4:ea60:0001 or bluetooth:0a12:0001.
+	// Device Which device it is, as show host-devices lists it, such as usb:10c4:ea60:0001, bluetooth:0a12:0001 or gpu:1002:13c0.
 	// It has the vendor, the product and the serial number, so it is found at any port. Without a serial number
 	// of its own, @ and the port tell it from others of the same kind, such as usb:10c4:ea60@1-2
 	Device string `json:"device"`
@@ -14802,7 +14840,7 @@ type HostDeviceStatus struct {
 	// Name Its name in the configuration. Left out when it is not there
 	Name *string `json:"name,omitempty"`
 
-	// Port Where it is connected, such as 1-2.3 for port 3 of the hub at port 2 of USB bus 1
+	// Port Where it is connected, such as 1-2.3 for port 3 of the hub at port 2 of USB bus 1. For a GPU its PCI address
 	Port *string `json:"port,omitempty"`
 
 	// Serial Serial number
@@ -15180,6 +15218,9 @@ type Interface struct {
 	// comes back with the same uuid and another name was renamed, and everything that names it follows.
 	// Leave it out for a new entry.
 	Uuid *Uuid `json:"uuid,omitempty"`
+
+	// VirtualFunctions How many virtual functions (SR-IOV) the card of a physical port makes, which containers can have as adapters of their own. Each goes to the network past the firewall, without policies, inspection and logs. Empty means none. A change makes the port connect again
+	VirtualFunctions *int `json:"virtualFunctions,omitempty"`
 
 	// VlanId VLAN number
 	VlanId *int `json:"vlanId,omitempty"`
@@ -22535,6 +22576,9 @@ type VirtualMachine struct {
 
 	// Name Small letters, digits and dashes. It is also the name of the system in it
 	Name string `json:"name"`
+
+	// OtherAddresses Let the machine send from other IP addresses than its own, as a router, a cluster with addresses of its own or a VPN gateway does. It can then also pose as another device in its network, so only allow it for a system that you trust
+	OtherAddresses *bool `json:"otherAddresses,omitempty"`
 
 	// Password Password of this user
 	Password *string `json:"password,omitempty"`

@@ -304,7 +304,7 @@ func Entry() (err error) {
 		}()
 	}
 	_, dtb := os.Stat("/boot/ngfw.dtb")
-	if err := store.Write("/boot/ngfw.cfg", []byte(entry(id, kernel, string(cmdline), dtb == nil)), 0o644); err != nil {
+	if err := store.Write("/boot/ngfw.cfg", []byte(entry(id, kernel, string(cmdline), dtb == nil, graphics())), 0o644); err != nil {
 		return err
 	}
 	// Also for the files of a new kernel, which the boot loader has to find.
@@ -313,20 +313,27 @@ func Entry() (err error) {
 
 // hardening is for every start. Nothing may change the running kernel: only
 // modules signed by Debian load, not even root can write to its memory.
-func hardening() string {
+func hardening(graphics bool) string {
 	s := "lockdown=integrity debugfs=off"
 	if runtime.GOARCH == "amd64" {
 		// The screen shows only text, for which the picture of the firmware is
 		// enough. A graphics driver without its firmware leaves it black.
-		s += " vsyscall=none nomodeset"
+		s += " vsyscall=none"
+		if !graphics {
+			s += " nomodeset"
+		}
 	}
 	return s
 }
 
-func entry(id, kernel, cmdline string, deviceTree bool) string {
+func entry(id, kernel, cmdline string, deviceTree, graphics bool) string {
+	args := strings.Fields(cmdline)
+	if graphics {
+		args = slices.DeleteFunc(args, func(a string) bool { return a == "nomodeset" })
+	}
 	var b strings.Builder
 	b.WriteString("# Written by kvguard-update, for the boot loader. Kernel arguments: " + cmdlineFile + "\n")
-	fmt.Fprintf(&b, "linux ($disk)/boot/vmlinuz-%s root=UUID=%s ro %s %s $extra\n", kernel, id, hardening(), strings.Join(strings.Fields(cmdline), " "))
+	fmt.Fprintf(&b, "linux ($disk)/boot/vmlinuz-%s root=UUID=%s ro %s %s $extra\n", kernel, id, hardening(graphics), strings.Join(args, " "))
 	fmt.Fprintf(&b, "initrd ($disk)/boot/initrd.img-%s\n", kernel)
 	if deviceTree {
 		b.WriteString("devicetree ($disk)/boot/ngfw.dtb\n")

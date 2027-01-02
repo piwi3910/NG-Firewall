@@ -26,11 +26,14 @@ debs=()
 for p in kvguard kvguard-platform kvguard-ips kvguard-antivirus kvguard-dns-filter kvguard-ai-gateway kvguard-backup; do debs+=("./build/${p}_${version}_$arch.deb"); done
 cp "${debs[@]}" "$work/packages/"
 touch "$work/status"
+sed -i 's/^Components: main$/Components: main non-free-firmware/' /etc/apt/sources.list.d/debian.sources
+firmware=()
+[ "$arch" = amd64 ] && firmware=(firmware-amd-graphics firmware-intel-graphics)
 apt-get update -q
 apt-get install -y -q --download-only --no-install-recommends \
 	-o Dir::State::status="$PWD/$work/status" -o Dir::Cache::archives="$PWD/$work/packages" \
 	-o APT::Sandbox::User=root \
-	"${debs[@]}" openssh-server
+	"${debs[@]}" openssh-server "${firmware[@]}"
 rm -rf "$work/packages/partial" "$work/packages/lock"
 (cd "$work/packages" && apt-ftparchive packages . >Packages)
 

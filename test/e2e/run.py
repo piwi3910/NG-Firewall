@@ -585,6 +585,98 @@ def t_machine_at_port():
         commit(lambda c: (c.clear(), c.update(before)))
 
 
+def t_apps_apart():
+    "an app reaches other apps and the firewall only when a policy says so, and cannot pose as somebody else"
+    before = api("GET", "/config/running")
+    place = "/etc/kvguard/generated/container-networks.json"
+    there = os.path.exists("/etc/kvguard")
+    assert not os.path.exists(place), "this machine is a firewall itself"
+    apps = {"web": "172.30.9.11", "db": "172.30.9.12", "other": "172.30.9.13", "near": "172.30.9.14"}
+    mine = []
+
+    def plugin(command, pod, ns):
+        env = f"env CNI_COMMAND={command} CNI_IFNAME=eth0 CNI_CONTAINERID={ns}-id CNI_NETNS=/run/netns/{ns} CNI_ARGS='K8S_POD_NAME={pod}'"
+        r = sh(f"{env} {bins}/ngfw-cni", "fw", check=False)
+        assert not r.returncode, r.stdout + r.stderr
+
+    def change(c):
+        c["interfaces"].append({"name": "apps9", "type": "bridge", "mode": "static", "addresses": ["172.30.9.1/24"]})
+        c["zones"].append({"name": "apps9", "interfaces": ["apps9"], "access": ["dns"]})
+        c["policies"].append({"name": "apps-out", "from": "apps9", "to": "outside", "action": "allow"})
+        c["containers"] = [{"name": n, "image": "x", "interface": "apps9", "address": a, "description": d} for (n, a), d in
+                           zip(list(apps.items())[:3], ("From a Docker Compose file, pod shop/web", "From a Docker Compose file, pod shop/db", "On its own"))]
+        c["virtualMachines"] = [{"name": "near", "interface": "apps9", "address": "172.30.9.14"}]
+
+    try:
+        for x in ("ip link add apps9 type bridge", "ip link set apps9 up", "ip addr add 172.30.9.1/24 dev apps9",
+                  "ip link add plat type dummy", "ip addr add 198.18.0.1/32 dev plat", "ip link set plat up"):
+            sh(x, "fw")
+        commit(change)
+        os.makedirs(os.path.dirname(place), exist_ok=True)
+        shutil.copy(f"{tmp}/root{place}", place)
+        places = json.load(open(place))
+        for n in ("web", "db", "other", "near"):
+            pod = "virt-launcher-near-abcde" if n == "near" else n + "-0"
+            sh(f"ip netns del app-{n}", check=False)
+            sh(f"ip netns add app-{n}")
+            sh("ip link set lo up", f"app-{n}")
+            plugin("ADD", pod, f"app-{n}")
+            if n == "near":  # KubeVirt gives the machine an address of its own behind this cable
+                sh(f"ip link set eth0 address {places['virt-launcher-near']['mac']}", "app-near")
+            mine.append(listen(f"app-{n}", 80, f"listen-app-{n}"))
+        for n in ("web", "near"):
+            assert seen_as(f"app-{n}", "203.0.113.1", 80) == "203.0.113.2", f"{n} does not reach the internet"
+        assert seen_as("app-web", apps["db"], 80) == apps["web"], "the parts of a project do not reach each other"
+        assert seen_as("fw", apps["other"], 80) == "172.30.9.1", "the firewall does not reach it"
+        for a, b in (("web", "other"), ("other", "db"), ("other", "near"), ("near", "web")):
+            assert not reaches(f"app-{a}", apps[b]), f"{a} reaches {b} without a policy"
+        # A policy to the firewall does not open Kubernetes. One for the management ports does open those.
+        mine.append(listen("fw", 6443, "listen-kubernetes"))
+        # With and without the port, as 443 leads to the web interface too.
+        def manages():
+            return [p for p in (443, 4443) if reaches("app-other", "172.30.9.1", p)]
+        assert not manages(), "the web interface is open for apps"
+        commit(lambda c: c["policies"].extend([{"name": "apps-inside", "from": "apps9", "to": "apps9", "services": ["http"], "action": "allow"},
+                                              {"name": "apps-firewall", "from": "apps9", "to": "firewall", "action": "allow"}]))
+        assert seen_as("app-other", apps["db"], 80) == apps["other"], "a policy does not let apps reach each other"
+        assert manages() == [443, 4443], "the policy for the web interface has no effect"
+        assert not reaches("app-other", "198.18.0.1", 6443), "an app reaches Kubernetes"
+        # What the zone may use is not for apps.
+        commit(lambda c: (c["policies"].pop(), next(z for z in c["zones"] if z["name"] == "apps9").update(access=["dns", "https", "ping"])))
+        assert pings("app-other", "172.30.9.1") and not manages(), "an app gets the access of administrators"
+
+        # Another address, hardware address or answer than its own leads nowhere.
+        sh(f"ip addr add {apps['db']}/24 dev eth0", "app-near")
+        assert sh(f"nc -w 2 -s {apps['db']} 203.0.113.1 80", "app-near", check=False).stdout == "", "it uses the address of another app"
+        sh("arping -U -c 2 -I eth0 " + apps["db"], "app-near", check=False)
+        assert seen_as("fw", apps["db"], 80) == "172.30.9.1", "it took the address of another app"
+        sh(f"ip addr del {apps['db']}/24 dev eth0", "app-near")
+        assert seen_as("app-near", "203.0.113.1", 80) == "203.0.113.2"
+        sh("ip link set eth0 address 02:00:00:00:00:77", "app-near")
+        sh("ip route replace default via 172.30.9.1", "app-near")
+        assert not reaches("app-near", "203.0.113.1"), "it took another hardware address"
+        plugin("DEL", "virt-launcher-near-abcde", "app-near")
+
+        # Nobody else waits when an app opens connections without end.
+        sh(f"timeout 20 {sys.executable} -c \"import socket\nx=socket.socket(socket.AF_INET,socket.SOCK_DGRAM)\nfor i in range(60000):\n x.sendto(b'x',('203.0.113.'+str(1+i%2*6),1+i))\"", "app-web", check=False)
+        count = int(sh("cat /proc/sys/net/netfilter/nf_conntrack_count", "fw").stdout)
+        assert count < 15000, f"an app made {count} connections"
+        assert seen_as("lan", "203.0.113.1", 80) == "203.0.113.2"
+    finally:
+        for p in mine:
+            p.terminate()
+        for n in ("web", "db", "other", "near"):
+            sh(f"ip netns del app-{n}", check=False)
+        for x in ("apps9", "plat"):
+            sh(f"ip link del {x}", "fw", check=False)
+        if os.path.exists(place):
+            os.remove(place)
+        if not there:
+            shutil.rmtree("/etc/kvguard", ignore_errors=True)
+        if api("GET", "/config/running") != before:
+            commit(lambda c: (c.clear(), c.update(before)))
+
+
 def t_published_app():
     "an app takes its addresses from the plan, and the reverse proxy offers it under a name"
     before = api("GET", "/config/running")

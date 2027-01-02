@@ -22,8 +22,8 @@ func TestHostDevices(t *testing.T) {
 	}
 	c := func() Config {
 		return Config{
-			HostDevices: &[]api.HostDevice{{Name: "stick", Device: "usb:10c4:ea60:0001"}, {Name: "radio", Device: "bluetooth:0a12:0001@1-2"}},
-			Containers:  &[]api.Container{{Name: "a", HostDevices: use("stick", "radio")}, {Name: "b", HostDevices: use("radio")}},
+			HostDevices: &[]api.HostDevice{{Name: "stick", Device: "usb:10c4:ea60:0001"}, {Name: "radio", Device: "bluetooth:0a12:0001@1-2"}, {Name: "gpu", Device: "gpu:1002:13c0@0000:0a:00.0"}},
+			Containers:  &[]api.Container{{Name: "a", HostDevices: use("stick", "radio", "gpu")}, {Name: "b", HostDevices: use("radio", "gpu")}},
 		}
 	}
 	problems := func(c Config) string {
@@ -38,7 +38,7 @@ func TestHostDevices(t *testing.T) {
 	if s := problems(c()); s != "" {
 		t.Errorf("a good configuration: %s", s)
 	}
-	if x := c(); !UsesBluetooth(x) || len(UsedDevices(x)) != 2 {
+	if x := c(); !UsesBluetooth(x) || !UsesGpu(x) || len(UsedDevices(x)) != 3 {
 		t.Error("it does not see what is used")
 	}
 	for name, x := range map[string]struct {
@@ -51,6 +51,11 @@ func TestHostDevices(t *testing.T) {
 		"two have it":   {func(c *Config) { (*c.Containers)[1].HostDevices = use("stick") }, "only one"},
 		"a bad path":    {func(c *Config) { (*c.Containers)[0].HostDevices = use("stick /dev/../etc") }, "not a path"},
 		"path of radio": {func(c *Config) { (*c.Containers)[0].HostDevices = use("radio /dev/x") }, "no path"},
+		"path of a GPU": {func(c *Config) { (*c.Containers)[0].HostDevices = use("gpu /dev/x") }, "no other path"},
+		"GPU on USB":    {func(c *Config) { (*c.HostDevices)[2].Device = "gpu:1002:13c0@1-2" }, "is not a device"},
+		"GPU of a machine": {func(c *Config) {
+			c.VirtualMachines = &[]api.VirtualMachine{{Name: "vm", HostDevices: &[]string{"gpu"}}}
+		}, "Only containers"},
 		"a machine too": {func(c *Config) {
 			c.VirtualMachines = &[]api.VirtualMachine{{Name: "vm", HostDevices: &[]string{"radio"}}}
 		}, "for itself"},

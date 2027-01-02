@@ -50,7 +50,7 @@ func (m *Monitor) Capabilities() []api.Capability {
 	var exact []string
 	for _, dir := range m.glob("sys/class/net/*") {
 		// Only real ports. A VLAN says what its port can do.
-		if name := filepath.Base(dir); exists(dir + "/device") {
+		if name := filepath.Base(dir); isPort(dir) {
 			if s, err := m.stamps(name); err == nil && s.Hardware {
 				exact = append(exact, name)
 			}
@@ -203,7 +203,7 @@ func (m *Monitor) droppers() (cards []string, known bool) {
 		return nil, false // an old kernel does not tell
 	}
 	for _, dir := range m.glob("sys/class/net/*") {
-		if n, _ := strconv.Atoi(text(dir + "/ifindex")); exists(dir+"/device") && can[n] {
+		if n, _ := strconv.Atoi(text(dir + "/ifindex")); isPort(dir) && can[n] {
 			cards = append(cards, filepath.Base(dir))
 		}
 	}
@@ -232,6 +232,17 @@ func (m *Monitor) Lacks(c model.Config) []api.Problem {
 			if n := most[i.Name]; n > 0 && mtus[i.Name] > n {
 				add([]string{"interfaces", i.Name, "mtu"}, "This network card can send packets of up to %d bytes. This interface, or one on top of it, needs %d", n, mtus[i.Name])
 			}
+		}
+	}
+	for _, i := range c.Interfaces {
+		most := mostFunctions(m.path("sys/class/net/" + i.Name + "/device"))
+		if n := i.VirtualFunctions; n == nil || *n <= most || !exists(m.path("sys/class/net/"+i.Name)) {
+			continue
+		}
+		if most > 0 {
+			add([]string{"interfaces", i.Name, "virtualFunctions"}, "The network card can make %d virtual functions for this port", most)
+		} else {
+			add([]string{"interfaces", i.Name, "virtualFunctions"}, "The network card of this port can't make virtual functions. It needs one with SR-IOV, which some computers have to allow in the BIOS")
 		}
 	}
 	if model.HasUpsCable(c) {

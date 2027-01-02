@@ -1,6 +1,6 @@
 #!/bin/bash
 # Runs our units for Bluetooth with the real BlueZ and an adapter that exists only in a
-# program, and asks as a container does. bluetooth-vm.sh runs this in a virtual machine.
+# program, and asks as a container does. debian-vm.sh runs this in a virtual machine.
 set -euo pipefail
 cd "$(dirname "$0")/../.."
 apt-get update -q >/dev/null
@@ -47,5 +47,5 @@ asyncio.run(main())
 systemctl is-active kvguard-bluetooth kvguard-bluetooth-bus kvguard-bluetooth-proxy
 kill $radio
 systemctl stop kvguard-bluetooth.service
-! systemctl is-active kvguard-bluetooth-bus kvguard-bluetooth-proxy
+if systemctl is-active kvguard-bluetooth-bus kvguard-bluetooth-proxy; then exit 1; fi
 echo "Bluetooth works"

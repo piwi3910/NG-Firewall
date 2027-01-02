@@ -79,6 +79,16 @@ func isOurs(name string) bool {
 	return first == ours || first == "ngfw"
 }
 
+// newFirmware reports whether a package has firmware that is not here yet. Nothing uses
+// it before a driver asks, so it needs no restart. A newer one waits for the next restart.
+func newFirmware(name string) bool {
+	if !strings.HasPrefix(name, "firmware-") {
+		return false
+	}
+	_, err := packageVersion("/", name)
+	return err != nil
+}
+
 func simulate(args ...string) (planned, error) {
 	out, err := run("apt-get", append(append([]string{"-s"}, aptOptions(workDir)...), args...)...)
 	return readPlan(out), err
@@ -96,7 +106,7 @@ func planLive(m Manifest) (p plan, err error) {
 		return p, err
 	}
 	for _, x := range m.Install {
-		if isOurs(x) {
+		if isOurs(x) || newFirmware(x) {
 			p.packages = append(p.packages, x)
 		}
 	}

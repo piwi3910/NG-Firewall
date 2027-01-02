@@ -6,7 +6,6 @@ package main
 
 import (
 	"context"
-	"crypto/sha256"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -79,6 +78,7 @@ func run() (string, error) {
 	case "ADD":
 		return in.CNIVersion, add(in.CNIVersion, pod, link)
 	case "DEL":
+		giveBack()
 		// It may be gone already, together with the container. And the next pod of a virtual
 		// machine can start before the last one is cleaned up, so it may be that of the next.
 		if of, err := os.ReadFile(filepath.Join("/sys/class/net", link, "ifalias")); err == nil && ours(string(of), os.Getenv("CNI_CONTAINERID")) {
@@ -177,9 +177,7 @@ func add(version, pod, link string) error {
 			return err
 		}
 	}
-	// The same hardware address each time, so other devices find it at once.
-	h := sha256.Sum256([]byte(pod))
-	mac := fmt.Sprintf("02:%02x:%02x:%02x:%02x:%02x", h[0], h[1], h[2], h[3], h[4])
+	mac := render.ContainerMAC(pod)
 	err = ip("link", "add", link, "type", "veth", "peer", "name", inside, "address", mac, "netns", ns)
 	if err == nil && a.HostPart != "" {
 		// The network comes from the announcements of the firewall.
@@ -188,13 +186,15 @@ func add(version, pod, link string) error {
 	if err == nil {
 		err = fit(ns, inside, link, a.Bridge+a.Port)
 	}
-	plug := []string{"link", "set", link, "up"}
-	if a.Bridge != "" {
-		plug = append(plug, "master", a.Bridge)
+	// What limits it is there before it is connected.
+	if err == nil && a.Bridge != "" {
+		if err = ip("link", "set", link, "master", a.Bridge); err == nil {
+			err = platform.Fence(context.Background(), link, a)
+		}
 	}
 	for _, args := range [][]string{
 		{"link", "set", link, "alias", os.Getenv("CNI_CONTAINERID")},
-		plug,
+		{"link", "set", link, "up"},
 		{"-n", ns, "addr", "add", a.Address, "dev", inside},
 		{"-n", ns, "link", "set", inside, "up"},
 		{"-n", ns, "route", "add", "default", "via", a.Gateway},
@@ -206,7 +206,11 @@ func add(version, pod, link string) error {
 	if err == nil && a.Port != "" {
 		err = platform.Wire(context.Background(), at(all, a.Port), nil)
 	}
+	if err == nil {
+		err = plugFunctions(ns, inside, a.Functions)
+	}
 	if err != nil {
+		giveBack()
 		return errors.Join(err, ip("link", "del", link))
 	}
 	return json.NewEncoder(os.Stdout).Encode(map[string]any{

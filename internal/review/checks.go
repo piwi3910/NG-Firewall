@@ -34,7 +34,9 @@ var checks = []check{
 	{"dangerous-port", passing, high, "No remote desktop, file share or database is open to the internet", (*reviewer).dangerousPorts},
 	{"plain-website", passing, medium, "Published websites are encrypted", (*reviewer).plainWebsites},
 	{"unencrypted", passing, medium, "No policy is there for programs that send passwords without encryption", (*reviewer).unencrypted},
+	{"machine-other-addresses", passing, medium, "Virtual machines cannot pose as other devices", (*reviewer).machines},
 	{"no-limits-inside", passing, low, "Networks inside only reach what they need from each other", (*reviewer).inside},
+	{"virtual-function", passing, low, "No container has a network adapter that bypasses the firewall", (*reviewer).virtualFunctions},
 
 	{"incoming-not-inspected", protection, medium, "Traffic that comes in from the internet is checked for attacks", (*reviewer).incoming},
 	{"outgoing-not-inspected", protection, medium, "Traffic to the internet is checked for attacks", (*reviewer).outgoing},
@@ -608,12 +610,46 @@ func (r *reviewer) hostDevices() bool {
 	return len(model.Containers(r.c)) > 0 || len(model.Machines(r.c)) > 0
 }
 
+// virtualFunctions names every container whose traffic the firewall does not see. That can
+// be what somebody wants, so it is only there to be known.
+func (r *reviewer) virtualFunctions() bool {
+	for _, x := range model.Containers(r.c) {
+		if model.Bool(x.Disabled) {
+			continue
+		}
+		for _, f := range model.List(x.VirtualFunctions) {
+			r.add(found{of: safe(x.Name) + "." + safe(f.Name), importance: low, title: fmt.Sprintf("%s bypasses the firewall at %s", x.Name, f.Interface),
+				text: "Policies, inspection and logs do not see the traffic of its adapter " + f.Name + ". Accept this if that is what you want.", path: []string{"containers", x.Name, "virtualFunctions"}})
+		}
+	}
+	return len(model.Containers(r.c)) > 0
+}
+
 func (r *reviewer) snmp() bool {
 	s := snmp(r.c)
 	if s != nil && model.Str(s.Community) != "" {
 		r.add(found{importance: low, title: "SNMP sends its password in the clear", text: "Version 2c has no encryption. Use a user of version 3 if your monitoring program can.", path: []string{"telemetry", "snmp", "community"}})
 	}
 	return s != nil
+}
+
+// machines reports those that may use any address in their network.
+func (r *reviewer) machines() bool {
+	l := model.Machines(r.c)
+	for _, x := range l {
+		if model.Bool(x.OtherAddresses) && !model.Bool(x.Disabled) {
+			r.add(found{of: x.Name, importance: medium, title: "Virtual machine " + x.Name + " may use any address in its network",
+				text: "A router or a cluster needs that. Any other machine could take the traffic of a device next to it, so turn it off there.", path: []string{"virtualMachines", x.Name, "otherAddresses"},
+				fix: "Let " + x.Name + " only use its own address", do: func(c *model.Config) {
+					for i, y := range model.List(c.VirtualMachines) {
+						if y.Name == x.Name {
+							(*c.VirtualMachines)[i].OtherAddresses = nil
+						}
+					}
+				}})
+		}
+	}
+	return len(l) > 0
 }
 
 // encryption reports what is in the list of weak encryption, as far as no other

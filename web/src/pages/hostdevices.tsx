@@ -13,9 +13,11 @@ import { descriptionField, nameColumn, nameField } from "./collections";
 type Device = components["schemas"]["HostDeviceStatus"];
 
 const kinds: Record<Device["kind"], string> = {
-  serial: "Serial", bluetooth: "Bluetooth", camera: "Camera", audio: "Audio", tuner: "Tuner", accelerator: "AI accelerator", printer: "Printer",
+  serial: "Serial", bluetooth: "Bluetooth", gpu: "GPU", camera: "Camera", audio: "Audio", tuner: "Tuner", accelerator: "AI accelerator", printer: "Printer",
   "smart-card": "Smart card", input: "Input", storage: "Storage", network: "Network", other: "Other",
 };
+
+const usable = (d: Device) => d.forContainers || d.forVirtualMachines;
 
 const useDevices = () => useQuery({ queryKey: ["host-devices"], queryFn: () => take(client.GET("/status/host-devices")), refetchInterval: 5000, enabled: onFirewall });
 
@@ -72,7 +74,7 @@ export function HostDevices() {
           cell: (i) => {
             const d = find(i);
             if (!d) return <span className="text-soft">not committed</span>;
-            return d.connected ? <span className="text-good">Connected</span> : <span className="text-warn">{d.message ?? "Not connected"}</span>;
+            return d.connected && !(d.kind === "gpu" && d.message) ? <span className="text-good">Connected</span> : <span className="text-warn">{d.message ?? "Not connected"}</span>;
           },
         },
         { head: "Used by", live: true, cell: (i) => find(i)?.usedBy.join(", ") || "—" },
@@ -84,7 +86,7 @@ export function HostDevices() {
         {
           key: "device", label: "Device", type: "choice", help: texts.device,
           options: (_, item) => {
-            const all = (data ?? []).filter((d) => d.connected && d.forVirtualMachines).map((d) => ({ value: d.device, label: d.title, note: d.device }));
+            const all = (data ?? []).filter((d) => d.connected && usable(d)).map((d) => ({ value: d.device, label: d.title, note: d.device }));
             const now = String(item.device ?? "");
             return now && !all.some((d) => d.value === now) ? [...all, { value: now, note: "not connected" }] : all;
           },
@@ -95,17 +97,17 @@ export function HostDevices() {
       {onFirewall && (
         <div className="mt-6">
           <Panel title="Connected devices" about={texts.connected}>
-            <Table head={["Device", "Type", "Port", "Available to", ""]} empty="No USB devices are connected.">
+            <Table head={["Device", "Type", "Port", "Available to", ""]} empty="No devices are connected.">
               {(data ?? []).filter((d) => d.connected).map((d) => (
                 <tr key={d.port ?? d.device}>
                   <Cell><DeviceName title={d.title} id={d.device} /></Cell>
                   <Cell>{kinds[d.kind]}</Cell>
                   <Cell className="font-mono text-xs">{d.port}</Cell>
                   <Cell>
-                    {d.forContainers ? "Containers and virtual machines" : d.forVirtualMachines ? "Virtual machines" : "Nothing else"}
+                    {d.forContainers ? (d.forVirtualMachines ? "Containers and virtual machines" : "Containers") : d.forVirtualMachines ? "Virtual machines" : "Nothing else"}
                     {d.message && <p className="text-xs text-soft">{d.message}</p>}
                   </Cell>
-                  <Cell>{operate && d.forVirtualMachines && !known.has(d.device) && <Button onClick={() => setAdd({ device: d.device, description: d.title })}>Add</Button>}</Cell>
+                  <Cell>{operate && usable(d) && !known.has(d.device) && <Button onClick={() => setAdd({ device: d.device, description: d.title })}>Add</Button>}</Cell>
                 </tr>
               ))}
             </Table>

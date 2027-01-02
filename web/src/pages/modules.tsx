@@ -8,8 +8,8 @@ import { CollectionPage } from "../collection";
 import { Orphaned } from "../data";
 import { KubernetesFile } from "./kubernetes";
 import { moduleNames, State } from "../feature";
-import { bytes, Cell, Notice, PageHead, Panel, Table } from "../ui";
-import { addressAsIp, addressColumn, descriptionField, disabledField, nameColumn, nameField, text } from "./collections";
+import { bytes, Cell, Notice, PageHead, Panel, Table, Tag } from "../ui";
+import { addressAsIp, addressColumn, descriptionField, disabledField, nameColumn, nameField } from "./collections";
 import { containerDevices } from "./hostdevices";
 import { ofInterface } from "../networks";
 import { fixedObjects, ports } from "../objects";
@@ -50,6 +50,7 @@ export function Modules() {
   );
 }
 
+type Function_ = components["schemas"]["ContainerVirtualFunction"];
 type Companion = components["schemas"]["ContainerCompanion"];
 
 const environment: Field = {
@@ -103,6 +104,22 @@ const hosts: Field = {
     { key: "address", label: "Address", options: fixedObjects, placeholder: "192.168.50.11" },
   ],
 };
+const virtualFunctions: Field = {
+  key: "virtualFunctions",
+  label: "Network adapters with SR-IOV",
+  type: "items",
+  of: "containers.virtualFunctions",
+  more: true,
+  help: texts.virtualFunctions,
+  fields: [
+    { key: "name", label: "Name", placeholder: "lan", help: texts.functionName },
+    { key: "interface", label: "Port", type: "choice", options: (c) => ports(c, c.interfaces.filter((i) => i.type === "ethernet" && (i.virtualFunctions ?? 0) > 0)), help: texts.functionPort },
+    { key: "vlan", label: "VLAN ID", type: "number", placeholder: "Untagged", help: texts.functionVlan },
+    { key: "address", label: "Address", placeholder: "192.168.10.20/24", help: texts.functionAddress },
+    { key: "gateway", label: "Default gateway", placeholder: "The firewall", help: texts.functionGateway },
+  ],
+  below: (i) => ((i.virtualFunctions as unknown[] | undefined)?.length ? <div className="mt-2"><Notice tone="warn">Traffic of these adapters bypasses the policies, inspection and logs of the firewall.</Notice></div> : null),
+};
 const rare = [command, workingDirectory, group, readOnly, files, sharedDirectories];
 
 export function Containers() {
@@ -140,7 +157,17 @@ export function Containers() {
           ),
         },
         addressColumn,
-        { head: "Network", cell: text("interface") },
+        {
+          head: "Network",
+          cell: (i) => (
+            <div className="space-y-1">
+              <p>{String(i.interface ?? "")}</p>
+              {((i.virtualFunctions as Function_[] | undefined) ?? []).map((f) => (
+                <p key={f.name}><Tag tone="warn">{f.name}: SR-IOV at {f.interface}{f.vlan ? `, VLAN ${f.vlan}` : ""}, bypasses the firewall</Tag></p>
+              ))}
+            </div>
+          ),
+        },
         { head: "Memory", live: true, cell: (i) => <span className="tabular-nums">{memory(find(i.name)?.memoryBytes)}</span> },
         { head: "CPU", live: true, cell: (i) => <span className="tabular-nums">{cpu(find(i.name)?.cpuPercent)}</span> },
       ]}
@@ -163,7 +190,7 @@ export function Containers() {
         { key: "arguments", label: "Command arguments", type: "list", help: texts.arguments },
         { key: "user", label: "User ID (UID)", type: "number", placeholder: "What the image says", help: texts.user },
         { key: "waitFor", label: "Depends on", placeholder: "192.168.50.11:5432", help: texts.waitFor },
-        { key: "memoryMb", label: "Memory limit (MB)", type: "number", placeholder: "Unlimited", help: texts.memoryMb },
+        { key: "memoryMb", label: "Memory limit (MB)", type: "number", placeholder: "Half of the memory", help: texts.memoryMb },
         containerDevices,
         {
           key: "companions",
@@ -176,7 +203,7 @@ export function Containers() {
           fields: [
             { key: "name", label: "Name", placeholder: "db", help: texts.companionName },
             { key: "image", label: "Image", placeholder: "docker.io/library/mongo:8.0.40", help: texts.image },
-            { key: "memoryMb", label: "Memory limit (MB)", type: "number", placeholder: "Unlimited", help: texts.memoryMb },
+            { key: "memoryMb", label: "Memory limit (MB)", type: "number", placeholder: "Half of the memory", help: texts.memoryMb },
             { key: "user", label: "User ID (UID)", type: "number", placeholder: "As the image says", help: texts.user },
             { key: "volumes", label: "Persistent volumes", type: "list", placeholder: "/data/db", help: texts.volumes },
             disksField,
@@ -188,6 +215,7 @@ export function Containers() {
           ],
         },
         ...rare.map((f) => ({ ...f, more: true })),
+        virtualFunctions,
         hosts,
         { ...disabledField, label: "Disabled (scaled to 0)", help: texts.disabled },
       ]}

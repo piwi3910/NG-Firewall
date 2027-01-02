@@ -1,0 +1,31 @@
+#!/bin/sh
+# Loads the drivers of the graphics processors, so that containers can compute on them.
+#   graphics on | off
+if [ "$1" = off ]; then
+	# At the shutdown they stay wanted.
+	[ "$(systemctl is-system-running)" = stopping ] || /usr/lib/kvguard/kvguard-update graphics off
+	exit
+fi
+amd='' intel=''
+for d in /sys/bus/pci/devices/*; do
+	case $(cat "$d/class") in 0x03*) ;; *) continue ;; esac
+	case $(cat "$d/vendor") in 0x1002) amd=yes ;; 0x8086) intel=yes ;; esac
+done
+# What they take of the memory of the firewall, in pages of 4 kB: at most a quarter.
+modprobe ttm pages_limit="$(awk '/^MemTotal:/ { print int($2 / 16) }' /proc/meminfo)"
+failed=0
+firmware() {
+	[ -d "/usr/lib/firmware/$1" ] || { echo "The firmware of the GPU is missing. It comes with the next update"; return 1; }
+}
+if [ -n "$intel" ]; then firmware i915 && modprobe i915 modeset=1 || failed=1; fi
+if [ -n "$amd" ]; then
+	# It refuses if the kernel was told at the start to have no graphics.
+	if ! { firmware amdgpu && /usr/lib/kvguard/kvguard-update graphics on; }; then
+		failed=1
+	elif grep -qw nomodeset /proc/cmdline; then
+		echo "Restart the firewall once, so that the driver of the GPU can start"
+	else
+		modprobe amdgpu || failed=1
+	fi
+fi
+exit $failed

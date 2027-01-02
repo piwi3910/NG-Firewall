@@ -23,7 +23,7 @@ func aiGateway(c model.Config, image, secrets string) []object {
 	container := func(name string, command, args []string) object {
 		return object{
 			"name": name, "image": image, "imagePullPolicy": "Never", "command": command, "args": args,
-			"resources": object{"requests": object{"memory": "32Mi", "cpu": "10m"}},
+			"resources": object{"requests": object{"memory": "32Mi", "cpu": "50m"}},
 			"securityContext": object{
 				"readOnlyRootFilesystem":   true,
 				"allowPrivilegeEscalation": false,
@@ -63,7 +63,7 @@ func aiGateway(c model.Config, image, secrets string) []object {
 		"strategy": object{"type": "Recreate"}, // both copies would want the same ports
 	}, object{
 		"hostNetwork": true, "automountServiceAccountToken": false, "enableServiceLinks": false,
-		"priorityClassName": "kvguard-module", "tolerations": always, "terminationGracePeriodSeconds": 30,
+		"priorityClassName": modulePriority, "tolerations": always, "terminationGracePeriodSeconds": 30,
 		"securityContext": object{"runAsNonRoot": true, "runAsUser": aigateway.User, "runAsGroup": aigateway.User},
 		"dnsPolicy":       "None", "dnsConfig": object{"nameservers": []string{model.OwnDNS, "127.0.0.1"}},
 		"initContainers": []object{database},

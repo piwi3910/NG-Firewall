@@ -44,12 +44,13 @@ type Tuner struct {
 	awake    *os.File          // open while the processor must not sleep deeply
 	governor string            // what to go back to
 	quick    bool
+	refused  map[string]bool // numbers of virtual functions that a port could not make
 }
 
 // New makes a tuner. record is a file that is gone after a restart of the machine.
 func New(record string) *Tuner {
 	t := &Tuner{root: "/", record: record, flow: nic.Flow, setFlow: nic.SetFlow, setMTU: nic.SetMTU, feature: nic.Set, cpus: runtime.NumCPU(),
-		asked: map[string]string{}, sized: map[string]bool{}, spread: map[string]bool{}, joined: map[string]bool{}}
+		asked: map[string]string{}, sized: map[string]bool{}, spread: map[string]bool{}, joined: map[string]bool{}, refused: map[string]bool{}}
 	_ = store.ReadJSON(record, &t.asked) // the first time there is none
 	if t.asked == nil {
 		t.asked = map[string]string{}
@@ -80,6 +81,7 @@ func (t *Tuner) Follow(_ context.Context, c model.Config) {
 		if number == "" {
 			continue
 		}
+		t.functions(i)
 		if i.FlowControl != nil {
 			t.pause(i.Name, number, *i.FlowControl)
 		}
@@ -91,6 +93,34 @@ func (t *Tuner) Follow(_ context.Context, c model.Config) {
 			t.joined[key] = true
 			t.join(i.Name)
 		}
+	}
+}
+
+// functions lets the card of a port make its virtual functions. Linux only takes another
+// number after all are gone, and the port connects again each time.
+func (t *Tuner) functions(i api.Interface) {
+	file := "sys/class/net/" + i.Name + "/device/sriov_numvfs"
+	now, err := strconv.Atoi(t.read(file))
+	if err != nil {
+		return // the card has none
+	}
+	want := 0
+	if i.VirtualFunctions != nil {
+		want = *i.VirtualFunctions
+	}
+	key := i.Name + " " + strconv.Itoa(want)
+	if now == want || t.refused[key] {
+		return
+	}
+	if now > 0 {
+		err = t.write(file, "0")
+	}
+	if err == nil && want > 0 {
+		err = t.write(file, strconv.Itoa(want))
+	}
+	if err != nil {
+		t.refused[key] = true
+		slog.Warn("cannot make virtual functions", "port", i.Name, "number", want, "error", err)
 	}
 }
 

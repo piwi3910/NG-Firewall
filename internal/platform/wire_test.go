@@ -6,11 +6,13 @@ import (
 	"slices"
 	"strings"
 	"testing"
+
+	"github.com/azrtydxb/Kuvryn-Guard/internal/render"
 )
 
 // test/e2e has the same rules with real traffic.
 func TestWiring(t *testing.T) {
-	a, b := plug{"ctr-a", "52:54:00:00:00:0a"}, plug{"ctr-b", "52:54:00:00:00:0b"}
+	a, b := plug{"ctr-a", "52:54:00:00:00:0a", render.Attachment{MAC: "52:54:00:00:00:0a", Address: "192.0.2.10/24"}}, plug{"ctr-b", "52:54:00:00:00:0b", render.Attachment{MAC: "52:54:00:00:00:0b", Address: "192.0.2.11/24"}}
 	rules, tc := wiring("eth1", "02:00:00:00:00:01", []plug{a, b})
 	for _, want := range []string{"delete table netdev kvguard-plugs-eth1\n", `hook ingress device "eth1"`, `hook egress device "eth1"`, `ether daddr 52:54:00:00:00:0a fwd to "ctr-a"`,
 		`dup to "ctr-b"`, "{ 8021q, 8021ad } return", "ether saddr { 52:54:00:00:00:0a, 52:54:00:00:00:0b } return"} {
@@ -22,7 +24,7 @@ func TestWiring(t *testing.T) {
 	for _, c := range tc {
 		calls = append(calls, strings.Join(c, " "))
 	}
-	for _, want := range []string{"dev ctr-a ingress protocol all prio 4 flower src_mac 52:54:00:00:00:0a dst_mac 52:54:00:00:00:0b action mirred egress redirect dev ctr-b", "ip_proto udp dst_port 67 action drop"} {
+	for _, want := range []string{"dev ctr-a ingress protocol all chain 1 prio 2 flower src_mac 52:54:00:00:00:0a dst_mac 52:54:00:00:00:0b action mirred egress redirect dev ctr-b", "ip_proto udp dst_port 67 action drop", "arp_sip 192.0.2.10 action goto chain 1", "src_ip 192.0.2.10 action goto chain 1"} {
 		if !slices.ContainsFunc(calls, func(s string) bool { return strings.Contains(s, want) }) {
 			t.Errorf("no %q in\n%s", want, strings.Join(calls, "\n"))
 		}

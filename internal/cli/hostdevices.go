@@ -24,7 +24,7 @@ func (c *CLI) showHostDevices(ctx context.Context) error {
 		return err
 	}
 	if len(l) == 0 {
-		fmt.Fprintln(c.Out, "No USB devices are connected")
+		fmt.Fprintln(c.Out, "No devices are connected")
 		return nil
 	}
 	c.table(func(w io.Writer) {
@@ -47,7 +47,7 @@ func (c *CLI) hostDeviceOptions() []Option {
 	l, _ := c.hostDevices(ctx)
 	out := []Option{{"<device>", "As show host-devices lists it, such as usb:10c4:ea60:0001"}}
 	for _, d := range l {
-		if d.Connected && d.ForVirtualMachines {
+		if d.Connected && (d.ForContainers || d.ForVirtualMachines) {
 			out = append(out, Option{d.Device, d.Title})
 		}
 	}

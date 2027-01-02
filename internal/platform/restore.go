@@ -45,13 +45,13 @@ func (m *Manager) restoresMachine() bool {
 func (m *Manager) without(c model.Config) model.Config {
 	m.mu.Lock()
 	defer m.mu.Unlock()
-	if len(m.held) == 0 {
+	if len(m.held) == 0 && len(m.paused) == 0 {
 		return c
 	}
 	if c.Containers != nil {
 		l := slices.Clone(*c.Containers)
 		for i := range l {
-			if m.held[l[i].Name] {
+			if m.held[l[i].Name] || m.whyPaused(l[i].Name) != "" {
 				l[i].Disabled = model.Ptr(true)
 			}
 		}

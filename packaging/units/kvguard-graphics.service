@@ -1,0 +1,30 @@
+[Unit]
+Description=Kuvryn Guard drivers of graphics processors for containers
+Documentation=https://github.com/azrtydxb/Kuvryn-Guard
+ConditionArchitecture=x86-64
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+ExecStart=/usr/lib/kvguard/graphics on
+ExecStop=-/usr/lib/kvguard/graphics off
+# It writes how this system starts the next time, and /boot is read-only for others.
+CapabilityBoundingSet=CAP_SYS_MODULE CAP_SYS_ADMIN CAP_DAC_OVERRIDE
+ProtectSystem=strict
+ReadWritePaths=/boot /etc/kvguard
+ProtectHome=yes
+PrivateTmp=yes
+PrivateNetwork=yes
+RestrictAddressFamilies=AF_UNIX
+NoNewPrivileges=yes
+ProtectKernelTunables=yes
+ProtectControlGroups=yes
+ProtectKernelLogs=yes
+ProtectHostname=yes
+ProtectClock=yes
+RestrictNamespaces=yes
+RestrictRealtime=yes
+RestrictSUIDSGID=yes
+LockPersonality=yes
+MemoryDenyWriteExecute=yes
+SystemCallArchitectures=native

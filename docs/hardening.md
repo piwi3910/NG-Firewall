@@ -10,6 +10,8 @@ Debian adds, such as cron and its own network setup. In addition:
   change it while it runs. Protocols and file systems that nobody uses here do not load.
 - No program gives its user more rights, except two small ones that services need.
 - Services run with as few rights as they can, in limits of systemd and AppArmor.
+- Your containers, apps and virtual machines cannot take the memory, disk or connections that the firewall needs, and
+  reach nothing of it without a policy. See [what an app cannot do](containers.md#what-an-app-cannot-do).
 - Nobody can guess passwords quickly. After five wrong ones the firewall refuses an address
   for a while, also when the guesses come at the same time. Requests of strangers are
   refused before they can take up memory.

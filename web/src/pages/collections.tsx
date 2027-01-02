@@ -113,7 +113,7 @@ export function offWith(c: Config, item: Item): string | undefined {
 const mtuField: Field = { key: "mtu", label: "MTU", help: texts.mtu, type: "number", placeholder: "Automatic" };
 
 const offloadNames: Record<components["schemas"]["HardwareOffload"]["name"], string> = {
-  rss: "RSS", checksum: "Checksum", tso: "TSO", gro: "GRO", "udp-gro": "UDP GRO", xdp: "Native XDP", ipsec: "IPsec (ESP)", "flow-offload": "Flow offload",
+  rss: "RSS", checksum: "Checksum", tso: "TSO", gro: "GRO", "udp-gro": "UDP GRO", xdp: "Native XDP", ipsec: "IPsec (ESP)", "flow-offload": "Flow offload", sriov: "SR-IOV",
 };
 
 /** What the network card of a port supports, and what is in use. */
@@ -432,6 +432,19 @@ export function Interfaces() {
           none: "Native (driver mode), if supported",
           show: (i) => is("ethernet")(i) && (i.xdp === "off" || offloadOf(i.name, "xdp")?.state !== "unavailable"),
           options: () => [{ value: "off", label: "Off" }],
+        },
+        {
+          key: "virtualFunctions",
+          label: "Virtual functions (SR-IOV)",
+          help: texts.virtualFunctions,
+          type: "number",
+          tab: "Hardware",
+          placeholder: "0",
+          show: (i) => is("ethernet")(i) && (i.virtualFunctions != null || !portOf(i.name) || Boolean(portOf(i.name)?.virtualFunctionsMax)),
+          below: (i) => {
+            const most = portOf(i.name)?.virtualFunctionsMax;
+            return most ? <p className="mt-1 text-xs text-soft">Maximum {most}</p> : null;
+          },
         },
         {
           key: "offloads",

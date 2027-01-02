@@ -106,6 +106,46 @@ func TestDevicesAfterPluggingIn(t *testing.T) {
 	}
 }
 
+func TestGpuForSeveral(t *testing.T) {
+	gpu := &[]api.ContainerDevice{{Device: "gpu"}}
+	c := model.Config{HostDevices: &[]api.HostDevice{{Name: "gpu", Device: "gpu:1002:13c0"}}, Containers: &[]api.Container{{Name: "a", HostDevices: gpu}, {Name: "b", HostDevices: gpu}}}
+	x := hardware.HostDevice{Kind: api.HostDeviceStatusKindGpu, Model: "1002:13c0", Port: "0000:0a:00.0", Stamp: "0000:0a:00.0"}
+	connected := []hardware.HostDevice{x}
+	d := testDevices(t, &connected)
+	look := func() {
+		t.Helper()
+		if err := d.find(c); err != nil {
+			t.Fatal(err)
+		}
+	}
+	look()
+	look()
+	if s := d.absent((*c.Containers)[0]); d.stamp("gpu") != "" || s == nil || !strings.Contains(*s, "driver") {
+		t.Errorf("without its driver: %v", s)
+	}
+	x.Files = []hardware.DeviceFile{{Path: "/dev/dri/renderD128", Major: 226, Minor: 128}, {Path: hardware.KfdFile, Major: 510}}
+	// A second one has the same file for computing.
+	y := x
+	y.Model, y.Stamp, y.Files = "1002:7550", "0000:0b:00.0", []hardware.DeviceFile{{Path: "/dev/dri/renderD129", Major: 226, Minor: 129}, x.Files[1]}
+	connected = []hardware.HostDevice{x, y}
+	look()
+	look()
+	if d.stamp("gpu") == "" || d.absent((*c.Containers)[1]) != nil {
+		t.Error("it is not there with its driver")
+	}
+	look()
+	if d.stamp("gpu") == "" {
+		t.Error("the other one takes it away")
+	}
+	b, _ := json.Marshal(workloads(c, nil, nil, d.stamp))
+	if n := strings.Count(string(b), `"kvguard.local/gpu":"1"`); n != 2 {
+		t.Errorf("%d containers have it", n)
+	}
+	if strings.Contains(string(b), "/run/dbus") {
+		t.Error("they have Bluetooth")
+	}
+}
+
 func TestDevicesInContainers(t *testing.T) {
 	c, connected := deviceConfig(), []hardware.HostDevice{stick(stickID, "1-2", 3, 1), {ID: "usb:1050:0407", Model: "1050:0407", Stamp: "2-1 4", Bus: 2, Number: 4,
 		Files: []hardware.DeviceFile{{Path: "/dev/bus/usb/002/004", Major: 189, Minor: 131}}}}
@@ -121,7 +161,7 @@ func TestDevicesInContainers(t *testing.T) {
 		t.Error("the container is not replaced once when the stick comes")
 	}
 	b, _ := json.Marshal(workloads(c, nil, nil, d.stamp))
-	if s := string(b); !strings.Contains(s, `"limits":{"kvguard.local/zigbee":"1"}`) || strings.Contains(s, `"privileged":true`) {
+	if s := string(b); !strings.Contains(s, `"kvguard.local/zigbee":"1"`) || strings.Contains(s, `"privileged":true`) {
 		t.Error(s)
 	} else if !strings.Contains(s, `{"mountPath":"/run/dbus","name":"volume-0","readOnly":true}`) || !strings.Contains(s, `"value":"unix:path=/run/dbus/system_bus_socket"`) {
 		t.Errorf("no Bluetooth: %s", s)

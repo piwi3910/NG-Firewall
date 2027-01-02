@@ -24,7 +24,10 @@ import (
 // the cable, the firewall itself and the machine.
 
 // plug is the cable of a running machine at a port.
-type plug struct{ Link, MAC string }
+type plug struct {
+	Link, MAC string
+	At        render.Attachment
+}
 
 // wireTable begins the names of the tables with the rules of a port.
 const wireTable = "kvguard-plugs-"
@@ -59,29 +62,26 @@ func wiring(port, mac string, plugs []plug) (rules string, tc [][]string) {
 
 	for _, x := range plugs {
 		prio := 0
-		filter := func(protocol, match string) []string {
+		filter := func(match string) []string {
 			prio++
-			return append([]string{"filter", "add", "dev", x.Link, "ingress", "protocol", protocol, "prio", fmt.Sprint(prio)}, strings.Fields(match)...)
+			return append([]string{"filter", "add", "dev", x.Link, "ingress", "protocol", "all", "chain", behind, "prio", fmt.Sprint(prio)}, strings.Fields(match)...)
 		}
 		into := func(s string) string { return "action mirred " + s }
 		own := "flower src_mac " + x.MAC + " "
-		tc = append(tc, []string{"qdisc", "replace", "dev", x.Link, "clsact"}, []string{"filter", "del", "dev", x.Link, "ingress"},
-			filter("802.1q", "matchall action drop"),
-			// Its address comes from Kubernetes. Another server must not answer first.
-			filter("ip", own+"ip_proto udp dst_port 67 action drop"),
-			// The kernel takes it for a frame to somebody else, because it came in at the other link.
-			filter("all", own+"dst_mac "+mac+" action skbedit ptype host pipe "+into("ingress redirect dev "+port)))
+		tc = append(tc, fence(x.Link, x.At, "action goto chain "+behind)...)
+		// The kernel takes it for a frame to somebody else, because it came in at the other link.
+		tc = append(tc, filter(own+"dst_mac "+mac+" action skbedit ptype host pipe "+into("ingress redirect dev "+port)))
 		all := own + "dst_mac " + many + "/" + many + " " + into("egress mirror dev "+port)
 		for _, y := range plugs {
-			if y != x {
-				tc = append(tc, filter("all", own+"dst_mac "+y.MAC+" "+into("egress redirect dev "+y.Link)))
+			if y.Link != x.Link {
+				tc = append(tc, filter(own+"dst_mac "+y.MAC+" "+into("egress redirect dev "+y.Link)))
 				all += " pipe " + into("egress mirror dev "+y.Link)
 			}
 		}
-		tc = append(tc, filter("all", all+" pipe "+into("ingress redirect dev "+port)),
-			filter("all", own+into("egress redirect dev "+port)),
+		tc = append(tc, filter(all+" pipe "+into("ingress redirect dev "+port)),
+			filter(own+into("egress redirect dev "+port)),
 			// With the hardware address of another device.
-			filter("all", "matchall action drop"))
+			filter("matchall action drop"))
 	}
 	return b.String(), tc
 }
@@ -105,7 +105,7 @@ func plugsAt(all map[string]render.Attachment) map[string][]plug {
 			continue
 		}
 		if _, err := net.InterfaceByName(link); err == nil {
-			out[a.Port] = append(out[a.Port], plug{link, a.MAC})
+			out[a.Port] = append(out[a.Port], plug{link, a.MAC, a})
 		}
 	}
 	for _, l := range out {
@@ -114,18 +114,28 @@ func plugsAt(all map[string]render.Attachment) map[string][]plug {
 	return out
 }
 
+// lockCables waits for the plugin for Kubernetes or the manager, which can come at the same
+// time.
+func lockCables() (unlock func(), err error) {
+	lock, err := os.OpenFile("/run/kvguard-plugs.lock", os.O_CREATE|os.O_RDWR, 0o600)
+	if err != nil {
+		return nil, err
+	}
+	if err := syscall.Flock(int(lock.Fd()), syscall.LOCK_EX); err != nil {
+		lock.Close()
+		return nil, err
+	}
+	return func() { lock.Close() }, nil
+}
+
 // Wire connects the running machines of all to their ports. done has what was done
 // before, to do only what changed; nil does everything.
 func Wire(ctx context.Context, all map[string]render.Attachment, done map[string]string) error {
-	// The plugin for Kubernetes and the manager can come at the same time.
-	lock, err := os.OpenFile("/run/kvguard-plugs.lock", os.O_CREATE|os.O_RDWR, 0o600)
+	unlock, err := lockCables()
 	if err != nil {
 		return err
 	}
-	defer lock.Close()
-	if err := syscall.Flock(int(lock.Fd()), syscall.LOCK_EX); err != nil {
-		return err
-	}
+	defer unlock()
 	var errs []error
 	want := plugsAt(all)
 	for port, plugs := range want {
@@ -178,10 +188,8 @@ func Wire(ctx context.Context, all map[string]render.Attachment, done map[string
 
 func wire(ctx context.Context, port, mac string, plugs []plug) error {
 	rules, calls := wiring(port, mac, plugs)
-	for _, c := range calls {
-		if _, err := call(ctx, "", "/usr/sbin/tc", c...); err != nil && c[1] != "del" {
-			return err
-		}
+	if err := applyTC(ctx, calls); err != nil {
+		return err
 	}
 	if _, err := call(ctx, rules, "/usr/sbin/nft", "-f", "-"); err != nil {
 		return err
