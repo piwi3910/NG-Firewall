@@ -134,7 +134,7 @@ function Live() {
         </dl>
       </Panel>
       <Panel title="Active sessions">
-        <Table head={["Account", "User", "MAC address", "Addresses", "NAS", "VLAN", "Since"]} empty="Nobody joined yet.">
+        <Table head={["Account", "User", "MAC address", "Addresses", "NAS", "VLAN", "Since"]} empty="No authentications yet.">
           {s.data.connected.map((x) => (
             <tr key={x.mac}>
               <Cell>{x.account ?? draft?.config.devices.find((d) => d.macs?.some((m) => m.toLowerCase().replaceAll("-", ":") === x.mac))?.name ?? "—"}</Cell>
@@ -151,7 +151,7 @@ function Live() {
         </Table>
       </Panel>
       <Panel title="Authentication log">
-        <Table head={["Time", "Identity", "NAS", "Result", ""]} empty="No access point or switch has asked yet.">
+        <Table head={["Time", "Identity", "NAS", "Result", ""]} empty="No requests from RADIUS clients yet.">
           {s.data.recent.slice(0, 20).map((x, i) => (
             <tr key={i}>
               <Cell className="whitespace-nowrap">{when(x.time)}</Cell>
@@ -162,7 +162,7 @@ function Live() {
               <Cell>{x.accepted ? <Tag>accept</Tag> : x.reason}</Cell>
               <Cell className="w-0 py-1">
                 {operate && !x.accepted && !x.account && x.mac && !listed.has(x.mac) && (
-                  <Button look="quiet" onClick={() => setAdding({ name: `device-${x.mac!.slice(9).replaceAll(":", "")}`, macs: [x.mac], admit: true })}>
+                  <Button look="quiet" onClick={() => setAdding({ name: "", macs: [x.mac], admit: true })}>
                     <Plus size={16} /> Allow
                   </Button>
                 )}
@@ -172,7 +172,7 @@ function Live() {
         </Table>
       </Panel>
       {adding && draft && (
-        <Editor title="Allow device (MAB)" fields={deviceFields} initial={adding} config={draft.config} keyField="name" taken={draft.config.devices.map((d) => d.name)} onClose={() => setAdding(null)} onSave={(item) => edit.mutateAsync((c) => void c.devices.push(item as Config["devices"][number]))} />
+        <Editor title="Allow device (MAB)" fields={deviceFields} initial={adding} config={draft.config} keyField="name" of="devices" taken={draft.config.devices.map((d) => d.name)} onClose={() => setAdding(null)} onSave={(item) => edit.mutateAsync((c) => void c.devices.push(item as Config["devices"][number]))} />
       )}
     </div>
   );
@@ -236,10 +236,10 @@ export function RadiusPage() {
         part
         name="networkAccounts"
         minor
-        noun="account"
+        noun="802.1X account"
         title="Accounts"
         about={texts.accounts}
-        empty="No accounts yet."
+        empty="No 802.1X accounts yet."
         fresh={() => ({ name: "", password: password() })}
         columns={[
           nameColumn,
@@ -256,7 +256,7 @@ export function RadiusPage() {
           minor
           noun="RADIUS client"
           title="RADIUS clients (NAS)"
-          empty="No access points or switches yet."
+          empty="No RADIUS clients yet."
           fresh={() => ({ name: "", address: "", secret: password() })}
           columns={[
             nameColumn,

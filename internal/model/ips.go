@@ -2,10 +2,12 @@ package model
 
 import (
 	"net/url"
+	"regexp"
 	"slices"
 	"strconv"
 
 	"github.com/azrtydxb/Kuvryn-Guard/internal/api"
+	"github.com/azrtydxb/Kuvryn-Guard/internal/feeds"
 )
 
 // DefaultIpsSource is used when the configuration names no signatures.
@@ -35,6 +37,9 @@ func IpsSettings(c Config) api.Ips {
 	}
 	if s.Exceptions == nil {
 		s.Exceptions = &[]api.IpsException{}
+	}
+	if s.Categories == nil {
+		s.Categories = &[]api.IpsCategory{}
 	}
 	return s
 }
@@ -103,6 +108,10 @@ func (v *checker) ips() {
 				v.add(at("ips", "sources", x.Name), "%q is used twice", x.Name)
 			}
 			seen[x.Name] = true
+			v.ipsSource(x)
+			if x.Catalog != nil && *x.Catalog != "" {
+				continue
+			}
 			if u, err := url.Parse(x.Url); err != nil || u.Host == "" || (u.Scheme != "https" && u.Scheme != "http") {
 				v.add(at("ips", "sources", x.Name, "url"), "Enter an http or https address")
 			}
@@ -122,5 +131,62 @@ func (v *checker) ips() {
 				v.add(at("ips", "exceptions", x.Signature, "action"), "Choose ignore, detect or block")
 			}
 		}
+	}
+	if s.Categories != nil {
+		zones := map[string]api.Zone{}
+		for _, z := range v.c.Zones {
+			zones[z.Name] = z
+		}
+		seen := map[string]bool{}
+		for _, x := range *s.Categories {
+			p := func(f string) []string { return at("ips", "categories", x.Name, f) }
+			if !categoryRE.MatchString(x.Name) {
+				v.add(at("ips", "categories", x.Name), "%q is not the name of a category. Use small letters, digits, dots, dashes and underscores", x.Name)
+			}
+			if seen[x.Name] {
+				v.add(at("ips", "categories", x.Name), "Category %s is listed twice", x.Name)
+			}
+			seen[x.Name] = true
+			if x.Action != nil && *x.Action != "" && !x.Action.Valid() {
+				v.add(p("action"), "Choose ignore, detect or block")
+			}
+			refs(v, zones, "zone", List(x.Zones), p("zones"))
+			if (x.Action == nil || *x.Action == "") && len(List(x.Zones)) == 0 {
+				v.add(at("ips", "categories", x.Name), "Choose an action or zones")
+			}
+			if x.Action != nil && *x.Action == api.IpsCategoryActionIgnore && len(List(x.Zones)) > 0 {
+				v.add(p("zones"), "A category that is ignored has no zones. Choose the zones where to look for it instead")
+			}
+		}
+	}
+}
+
+var (
+	categoryRE  = regexp.MustCompile(`^[a-z0-9][a-z0-9_.-]{0,62}$`)
+	sourceKeyRE = regexp.MustCompile(`^[A-Za-z0-9._-]{1,200}$`)
+)
+
+// ipsSource checks a ready-made source and its key.
+func (v *checker) ipsSource(x api.IpsSource) {
+	p := func(f string) []string { return at("ips", "sources", x.Name, f) }
+	key := Str(x.Key)
+	if x.Catalog == nil || *x.Catalog == "" {
+		if key != "" {
+			v.add(p("key"), "Only a ready-made source has a key")
+		}
+		return
+	}
+	f, ok := feeds.FindSignatures(string(*x.Catalog))
+	switch {
+	case !ok:
+		v.add(p("catalog"), "There is no ready-made source %q", *x.Catalog)
+	case x.Url != "":
+		v.add(p("url"), "Use either a ready-made source or a URL")
+	case f.Needs != nil && key == "":
+		v.add(p("key"), "%s needs your key, from %s", f.Title, Str(f.KeyPage))
+	case f.Needs == nil && key != "":
+		v.add(p("key"), "%s needs no key", f.Title)
+	case key != "" && !sourceKeyRE.MatchString(key):
+		v.add(p("key"), "A key has only letters, digits, dots, dashes and underscores")
 	}
 }

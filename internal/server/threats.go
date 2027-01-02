@@ -12,6 +12,9 @@ func (s *Server) GetThreatFeeds(context.Context, api.GetThreatFeedsRequestObject
 	for _, f := range feeds.All {
 		out = append(out, f.ThreatFeed)
 	}
+	for _, f := range feeds.AllSignatures {
+		out = append(out, f.ThreatFeed)
+	}
 	return out, nil
 }
 

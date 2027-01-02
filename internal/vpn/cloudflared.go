@@ -14,7 +14,7 @@ import (
 )
 
 func cloudflaredStatus(ctx context.Context, i api.Interface, st *api.VpnStatus) {
-	_, program, ok := model.CloudflaredAddress(i)
+	_, program, ok := model.PublisherAddress(i)
 	if !ok {
 		return
 	}
@@ -34,16 +34,29 @@ func cloudflaredStatus(ctx context.Context, i api.Interface, st *api.VpnStatus) 
 
 // cloudflaredReady returns the number of connections to Cloudflare.
 func cloudflaredReady(ctx context.Context, url string) (int, error) {
-	req, err := http.NewRequestWithContext(ctx, http.MethodGet, url, nil)
+	b, err := ask(ctx, url, "")
 	if err != nil {
 		return 0, err
+	}
+	var out struct{ ReadyConnections int }
+	err = json.Unmarshal(b, &out)
+	return out.ReadyConnections, err
+}
+
+// ask reads what a local service says about itself. It may also do so with an
+// error, such as that it is not ready.
+func ask(ctx context.Context, url, token string) ([]byte, error) {
+	req, err := http.NewRequestWithContext(ctx, http.MethodGet, url, nil)
+	if err != nil {
+		return nil, err
+	}
+	if token != "" {
+		req.Header.Set("X-ZT1-Auth", token)
 	}
 	res, err := (&http.Transport{DisableKeepAlives: true}).RoundTrip(req)
 	if err != nil {
-		return 0, err
+		return nil, err
 	}
 	defer res.Body.Close()
-	var out struct{ ReadyConnections int }
-	err = json.NewDecoder(io.LimitReader(res.Body, 1<<16)).Decode(&out)
-	return out.ReadyConnections, err
+	return io.ReadAll(io.LimitReader(res.Body, 4<<20))
 }

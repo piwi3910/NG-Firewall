@@ -12,7 +12,7 @@ import type { components, paths } from "../schema";
 import { scope } from "../scope";
 import { offRow, setOff, Turn } from "../turn";
 import { Button, Cell, IconButton, Notice, PageHead, Panel, Table, Tag } from "../ui";
-import { descriptionField, disabledField, nameField, names, tagOptions } from "./collections";
+import { addressObjects, descriptionField, disabledField, nameField, names, tagOptions } from "./collections";
 import { mono } from "./live";
 import { ofInterface } from "../networks";
 import { fixedObjects, zoneOf } from "../objects";
@@ -177,7 +177,7 @@ const acceleration: Field[] = [
   { key: "uncompressed", label: "Disable compression", type: "check", show: (i) => !!i.enabled, help: texts.uncompressed },
   { key: "services", label: "Services", type: "list", only: true, options: serviceOptions, show: (i) => !!i.enabled, help: texts.services },
   { key: "exceptServices", label: "Excluded services", help: texts.exceptServices, type: "list", only: true, options: serviceOptions, show: (i) => !!i.enabled },
-  { key: "exceptAddresses", label: "Excluded addresses", help: texts.exceptAddresses, type: "list", only: true, options: names("addresses"), show: (i) => !!i.enabled },
+  { key: "exceptAddresses", label: "Excluded addresses", help: texts.exceptAddresses, type: "list", only: true, options: addressObjects, show: (i) => !!i.enabled },
 ];
 
 // What belongs to one firewall is not part of a shared configuration.

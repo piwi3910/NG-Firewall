@@ -50,8 +50,10 @@ type Manager struct {
 	Known       func([]identity.Entry)
 	Log         func(name, text string)
 
-	file string
-	wake chan struct{}
+	file    string
+	images  string     // the directory with images for the page
+	storing sync.Mutex // one image at a time
+	wake    chan struct{}
 
 	mu     sync.Mutex
 	c      model.Config
@@ -75,7 +77,7 @@ type failures struct {
 // New loads who signed in from dir.
 func New(dir string) *Manager {
 	m := &Manager{
-		file: filepath.Join(dir, "guests.json"), wake: make(chan struct{}, 1),
+		file: filepath.Join(dir, "guests.json"), images: filepath.Join(dir, "guest-images"), wake: make(chan struct{}, 1),
 		state: newState(), seen: map[string][]netip.Addr{}, wrong: map[string]*failures{}, let: map[string]time.Time{},
 	}
 	s := newState()

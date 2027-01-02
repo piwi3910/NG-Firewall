@@ -45,6 +45,11 @@ func TestPortalSettings(t *testing.T) {
 		"the firewall":            {func(c *Config) { app(c, 0).Address = OwnAddresses(*c)[0].String() }, "portalApps nas address"},
 		"as IPv4 in IPv6":         {func(c *Config) { app(c, 0).Address = "::ffff:127.0.0.1" }, "portalApps nas address"},
 		"path of a screen":        {func(c *Config) { app(c, 1).Path = ptr("/x") }, "portalApps desk path"},
+		"NLA of a screen":         {func(c *Config) { app(c, 1).WithoutNla = ptr(true) }, "portalApps desk withoutNla"},
+		"files of a website":      {func(c *Config) { app(c, 0).Files = ptr(true) }, "portalApps nas files"},
+		"RDP":                     {func(c *Config) { app(c, 1).Kind, app(c, 1).Files = ptr(api.PortalAppKindRdp), ptr(true) }, ""},
+		"path of RDP":             {func(c *Config) { app(c, 1).Kind, app(c, 1).Path = ptr(api.PortalAppKindRdp), ptr("/x") }, "portalApps desk path"},
+		"files without portal":    {func(c *Config) { s := &(*c.SshServers)[0]; s.Portal, s.PortalFiles = nil, ptr(true) }, "sshServers web portalFiles"},
 		"unknown user":            {func(c *Config) { app(c, 0).Users = &[]string{"nobody"} }, "portalApps nas users"},
 		"none and more":           {func(c *Config) { c.Users[0].Access = &[]api.Access{"none", "vpn"} }, "users access"},
 		"odd title":               {func(c *Config) { c.Portal.Title = ptr(strings.Repeat("x", 61)) }, "portal title"},
@@ -54,7 +59,7 @@ func TestPortalSettings(t *testing.T) {
 		var out []string
 		for _, p := range Validate(c) {
 			switch p.Path[0] {
-			case "portal", "portalApps", "publishedServices", "certificates":
+			case "portal", "portalApps", "publishedServices", "certificates", "sshServers":
 				out = append(out, strings.Join(p.Path, " "))
 			case "users":
 				if p.Path[len(p.Path)-1] == "access" {

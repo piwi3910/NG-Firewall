@@ -13,7 +13,7 @@ import { openAt } from "../policy";
 import type { components } from "../schema";
 import { live as onFirewall } from "../scope";
 import { Choice, CopyButton, Notice, PageHead, Panel, Tag } from "../ui";
-import { descriptionField, disabledField, nameField, names } from "./collections";
+import { addressObjects, descriptionField, disabledField, nameField, names } from "./collections";
 import { mono } from "./live";
 import { Section } from "./system";
 import { Help } from "../help";
@@ -244,7 +244,7 @@ export const AiProviders = () => (
     title="AI providers"
     about={texts.aiProviders}
     noun="provider"
-    empty="No providers. Add the service where you have an account, or a server of your own such as Ollama."
+    empty="No providers yet."
     fresh={() => ({ name: "", type: "anthropic" })}
     columns={[
       { head: "Name", cell: described },
@@ -353,7 +353,7 @@ export function AiModels() {
       title="AI models"
       about={texts.aiModels}
       noun="model"
-      empty="No models. Add the ones that programs may ask for."
+      empty="No models yet."
       fresh={() => ({ name: "", targets: ["/"] })}
       convert={{ in: targetsIn, out: targetsOut }}
       columns={[
@@ -390,8 +390,8 @@ export const AiProfiles = () => (
     name="aiGateway.profiles"
     title="Access profiles"
     about={texts.accessProfiles}
-    noun="profile"
-    empty="No profiles, so nobody can use the gateway yet."
+    noun="access profile"
+    empty="No access profiles, so the gateway refuses all requests."
     ordered
     fresh={() => ({ name: "" })}
     columns={[
@@ -408,7 +408,7 @@ export const AiProfiles = () => (
       { ...nameField, placeholder: "team" },
       descriptionField,
       { key: "users", label: "Users and groups", type: "list", only: true, any: "Any user", options: people, help: texts.users },
-      { key: "sources", label: "Devices", help: texts.sources, type: "list", only: true, any: "Any device", options: names("addresses") },
+      { key: "sources", label: "Devices", help: texts.sources, type: "list", only: true, any: "Any device", options: addressObjects },
       { key: "models", label: "Models", help: texts.models, type: "list", only: true, any: "All models", options: models },
       { key: "tools", label: "MCP servers", type: "list", only: true, any: "None", options: toolServers, help: texts.tools },
       { key: "budget.period", label: "Budget period", help: texts.budgetPeriod, type: "choice", none: "month", options: () => ["day", "week"].map((value) => ({ value })) },

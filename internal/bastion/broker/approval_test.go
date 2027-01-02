@@ -178,3 +178,77 @@ func TestFollow(t *testing.T) {
 		t.Error("a closed recording goes on")
 	}
 }
+
+func TestJoin(t *testing.T) {
+	w := start(t)
+	key := signer(t)
+	port := target(t, "server password", signer(t))
+	w.commit(func(c *model.Config) {
+		c.Users = append(c.Users, api.User{Name: "ann", SshKeys: &[]api.SshKey{{Name: "laptop", Key: authorized(key)}}})
+		c.SshServers = &[]api.SshServer{{Name: "nas", Address: "127.0.0.1", Port: &port, Users: &[]string{"ann"}, Login: model.Ptr("root"), Password: model.Ptr("server password"), Record: model.Ptr(true)}}
+	})
+	c, _, err := w.dial("ann+nas", key)
+	if err != nil {
+		t.Fatal(err)
+	}
+	// open starts a shell and waits until the control service knows it.
+	open := func(screen bool) (string, io.Reader) {
+		t.Helper()
+		s, err := c.NewSession()
+		if err != nil {
+			t.Fatal(err)
+		}
+		t.Cleanup(func() { s.Close() })
+		if screen {
+			if err := s.RequestPty("xterm", 24, 80, nil); err != nil {
+				t.Fatal(err)
+			}
+		}
+		if _, err := s.StdinPipe(); err != nil {
+			t.Fatal(err)
+		}
+		r, w2 := io.Pipe()
+		s.Stdout, s.Stderr = w2, w2
+		if err := s.Shell(); err != nil {
+			t.Fatal(err)
+		}
+		for range 100 {
+			w.b.mu.Lock()
+			now := w.b.reports[0].sessions
+			w.b.mu.Unlock()
+			for _, x := range now {
+				if x.Screen == screen {
+					return x.Id, r
+				}
+			}
+			time.Sleep(50 * time.Millisecond)
+		}
+		t.Fatal("the session is not known")
+		return "", nil
+	}
+	hidden, _ := open(false)
+	if _, err := w.b.Type(hidden, "root", "x"); !errors.Is(err, ErrNoScreen) {
+		t.Error("joined a session without a screen", err)
+	}
+	if _, err := w.b.Type("none", "root", "x"); !errors.Is(err, ErrNotFound) {
+		t.Error("joined nothing", err)
+	}
+	id, screen := open(true)
+	if about, err := w.b.Type(id, "root", "who"); about != "ann on nas" || err != nil {
+		t.Error(about, err)
+	}
+	if about, err := w.b.Type(id, "root", "ami\n"); about != "" || err != nil {
+		t.Error("the second time is in the audit record too", about, err)
+	}
+	got := ""
+	for b := make([]byte, 100); !strings.Contains(got, "whoami"); {
+		n, err := screen.Read(b)
+		if err != nil {
+			t.Fatal(err)
+		}
+		got += string(b[:n])
+	}
+	if strings.Count(got, "[root, an administrator of the firewall, joins") != 1 {
+		t.Errorf("the user sees %q", got)
+	}
+}

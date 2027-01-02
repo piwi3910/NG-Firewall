@@ -31,7 +31,7 @@ func TestPortalInHAProxy(t *testing.T) {
 	c := withPortal(func(*model.Config) {})
 	text := accepted(t, c)
 	for _, want := range []string{
-		"backend svc_portal:-\n", "http-request set-header X-Portal-Token %[var(txn.visitor)]", "server portal 127.0.0.1:28019 ",
+		"backend svc_portal:-\n", "http-request set-header X-Portal-Token %[var(txn.visitor)]", "server portal 127.0.0.1:28019 weight 1\n",
 		"do-resolve(txn.to,firewall,ipv4) str(nas.lan)", "-m ip 0.0.0.0/8 127.0.0.0/8", " 192.168.1.1 }", "server server 0.0.0.0:0 ssl verify none",
 		"server server [2001:db8::7]:80 ", "server server-10.1.0.4 10.1.0.4:80",
 	} {

@@ -20,6 +20,8 @@ export type Seen = {
   appName?: string;
   port?: string;
   address?: string;
+  /** Everyone who connected to the honeypot lately, instead of a device. */
+  honeypot?: boolean;
   /** Finds it in the reports, to fill in what is missing here. */
   search?: string;
 };
@@ -55,7 +57,7 @@ export function RuleDialog({ seen, onClose }: { seen: Seen; onClose: () => void 
     ["address", seen.incoming ? "Sender" : "Address", seen.address],
   ] as const).filter((k) => k[2]);
   const [what, setWhat] = useState<What | "">(kinds[0]?.[0] ?? "");
-  const [who, setWho] = useState(seen.device ? "device" : seen.user ? "user" : "");
+  const [who, setWho] = useState(seen.honeypot ? "honeypot" : seen.device ? "device" : seen.user ? "user" : "");
   const [zones, setZones] = useState<{ from?: string; to?: string }>({});
   // A row of a report does not say which zones and devices it is about.
   const more = useQuery({
@@ -72,7 +74,7 @@ export function RuleDialog({ seen, onClose }: { seen: Seen; onClose: () => void 
     return take(
       client.POST("/policies/from-traffic", {
         body: {
-          action, from, to, apply, incoming: seen.incoming || undefined, device, user: who === "user" ? seen.user : undefined,
+          action, from, to, apply, incoming: seen.incoming || undefined, device, honeypot: who === "honeypot" || undefined, user: who === "user" ? seen.user : undefined,
           ...(what && { [what]: what === "site" ? site.trim() : seen[what] }),
         },
       }),
@@ -148,10 +150,11 @@ export function RuleDialog({ seen, onClose }: { seen: Seen; onClose: () => void 
             value={who}
             onChange={setWho}
             options={[
+              ...(seen.honeypot ? [{ value: "honeypot", label: "All honeypot senders (address object that updates itself)" }] : []),
               ...(seen.device ? [{ value: "device", label: `Only ${seen.deviceName ? `${seen.deviceName} (${seen.device})` : seen.device}` }] : []),
               ...(seen.user ? [{ value: "user", label: `All devices of ${seen.user}` }] : []),
               { value: "", label: `Everyone in ${(seen.incoming ? to : from) || "the zone"}` },
-              ...(seen.device ? [] : list("device").map((d) => ({ value: `=${d.key}`, label: `Only ${d.label ? `${d.label} (${d.key})` : d.key}` }))),
+              ...(seen.device || seen.honeypot ? [] : list("device").map((d) => ({ value: `=${d.key}`, label: `Only ${d.label ? `${d.label} (${d.key})` : d.key}` }))),
             ]}
           />
         </label>

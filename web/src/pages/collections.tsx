@@ -14,13 +14,16 @@ import { JoinedPanels } from "./joined";
 import { RoutingTable } from "./routes";
 import { type Part, Section } from "./system";
 import { useNetworks, useWifi, wifiWords, wifiFields, WifiPanels, WifiState } from "./wifi";
+import { plannedIn } from "../ipam";
 import { knownAddresses, knownOptions, useKnownAddresses } from "../known";
 import { devices, fixedObjects, ipOf, ipv6Mode, ipv6Modes, learnsIpv6, monitors, people, ports } from "../objects";
 import { ofInterface, useNetworks as useNetworksHere } from "../networks";
 import { live as onFirewall } from "../scope";
-import { isVpn, moveToZone, pageOfTunnel } from "../tunnels";
+import { isJoined, isMember, isVpn, moveToZone, pageOfTunnel, publishes } from "../tunnels";
 import type { About } from "../help";
 import { texts } from "../texts/collections";
+import { texts as center } from "../texts/threatcenter";
+import { useFeeds } from "../feeds";
 import { BootFiles, bootFields, optionsField, orThisFirewall } from "../dhcp";
 import { texts as sqmTexts } from "../texts/sqm";
 import { saveSqm, sqmOf, sqmProblem, withoutSqm } from "../sqm";
@@ -28,16 +31,23 @@ import { saveSqm, sqmOf, sqmProblem, withoutSqm } from "../sqm";
 /** Controllers of which the firewall only reads. */
 const readOnlyMakers = ["snmp", "aruba", "ruckus"];
 
-export const names = (key: "interfaces" | "zones" | "addresses" | "subnets") =>
+export const names = (key: "interfaces" | "zones" | "subnets") =>
   making((c, item) => {
-    const those = (key === "addresses" ? objects(c) : (c[key] ?? [])).filter((x) => x.name !== item.name);
+    const those = (c[key] ?? []).filter((x) => x.name !== item.name);
     if (key === "interfaces") return ports(c, those);
-    const own = those.map((x) => ({ value: x.name }));
-    return key === "addresses" ? [...own, ...knownOptions(c).filter((o) => o.value !== item.name)] : own;
+    return those.map((x) => ({ value: x.name }));
   }, key);
 
-/** What a policy can name: address objects, and the subnets and addresses of the plan. */
-export const objects = (c: Config): { name: string }[] => [...c.addresses, ...(c.subnets ?? []), ...(c.allocations ?? [])];
+/** What a policy can name: address objects, the subnets and addresses of IPAM, and the ready-made objects. */
+export const addressObjects = making(
+  (c, item) =>
+    [
+      ...c.addresses.map((a) => ({ value: a.name, group: "Address objects", ...((a.type ?? "static") === "static" && a.values?.length === 1 && { note: a.values[0], find: `${a.name} ${a.values[0]}` }) })),
+      ...plannedIn(c).map((p) => ({ value: p.name, group: "IPAM", note: p.value, find: `${p.name} ${p.value} ${p.description ?? ""}` })),
+      ...knownOptions(c),
+    ].filter((o) => o.value !== item.name),
+  "addresses", "allocations", "subnets",
+);
 
 /** Names of the plan that an interface can take its address from. */
 export const planned = making((c) => [...(c.subnets ?? []), ...(c.allocations ?? []).filter((a) => (a.use ?? "device") === "device")].map((x) => ({ value: x.name, label: `${"prefix" in x ? x.prefix : x.address}  ${x.name}`, group: "IPAM" })), "subnets");
@@ -113,23 +123,22 @@ export function Interfaces() {
   const typeNames: Record<string, string> = {
     ethernet: "Port", wifi: "Wi-Fi", vlan: "VLAN", bridge: "Bridge", pppoe: "PPPoE", mobile: "Cellular (4G/5G)", bond: "Bond (link aggregation)",
     gre: "GRE tunnel", ipip: "IPIP tunnel", sit: "IPv6 over IPv4 (6in4)", "6rd": "IPv6 over IPv4 (6rd)", "map-e": "IPv4 over IPv6 (MAP-E)", "map-t": "IPv4 over IPv6 (MAP-T)", dslite: "IPv4 over IPv6 (DS-Lite)", vxlan: "VXLAN tunnel", geneve: "Geneve tunnel", l2tp: "L2TP tunnel",
-    wireguard: "WireGuard", ipsec: "IPsec", openvpn: "OpenVPN", tailscale: "Tailscale", cloudflared: "Cloudflare Tunnel",
+    wireguard: "WireGuard", ipsec: "IPsec", openvpn: "OpenVPN", tailscale: "Tailscale / Headscale", zerotier: "ZeroTier", cloudflared: "Cloudflare Tunnel", pangolin: "Pangolin", ngrok: "ngrok",
   };
   const tunnels = ["gre", "ipip", "sit", "vxlan", "geneve", "l2tp"];
   const carried = ["6rd", "dslite", "map-e", "map-t"];
   // In a table the tunnel is a property, in the editor its settings are.
   const evpn = (i: Item) => i.type === "vxlan" && Boolean(i["tunnel.evpn"] ?? (i.tunnel as Item | undefined)?.evpn);
   const dialsUp = is("pppoe", "mobile", ...carried);
-  const hasIpv6 = (i: Item) => !is("mobile", ...carried, "tailscale", "cloudflared")(i);
-  const joins = is("tailscale", "cloudflared");
+  const hasIpv6 = (i: Item) => !is("mobile", ...carried)(i) && !isJoined(i);
   // Like Unaddressed in internal/model/ipmode.go, which says what can be shaped.
-  const addressed = (i: Item) => !joins(i) && (dialsUp(i) || (i.mode ?? "none") !== "none" || !["off", "link-local"].includes(ipv6Mode(i)));
+  const addressed = (i: Item) => !isJoined(i) && (dialsUp(i) || (i.mode ?? "none") !== "none" || !["off", "link-local"].includes(ipv6Mode(i)));
   const socket = (i: Item) => {
     const s = live.data?.find((x) => x.name === i.name);
     return s?.kind && { kind: s.kind, up: s.up };
   };
   const onVpnPage = is("wireguard", "ipsec", "openvpn");
-  const inZone = is(...tunnels, "tailscale", "cloudflared");
+  const inZone = (i: Item) => is(...tunnels)(i) || isJoined(i);
   return (
     <CollectionPage
       name="interfaces"
@@ -139,12 +148,12 @@ export function Interfaces() {
       known={(i) => cardOf(i.name)}
       fresh={() => ({ name: "", type: "vlan", mode: "static", ipv6Mode: "link-local" })}
       convert={{
-        in: (i, c) => ({ ...i, ...sqmOf(c, String(i.name)), zone: c.zones.find((z) => z.interfaces.includes(String(i.name)))?.name ?? "" }),
-        out: ({ zone: _, ...i }) => ({
+        in: (i, c) => ({ ...i, ...sqmOf(c, String(i.name)), ngrok: i.ngrok && { ...(i.ngrok as Item), endpoints: ((i.ngrok as Item).endpoints as Item[] | undefined)?.map((e) => ({ protocol: "http", ...e })) }, controlServer: (i.tailscale as Item | undefined)?.serverUrl ? "headscale" : "tailscale", zone: c.zones.find((z) => z.interfaces.includes(String(i.name)))?.name ?? "" }),
+        out: ({ zone: _, controlServer, ...i }) => ({
           ...withoutSqm(i),
-          ...(i.type === "tailscale" ? { mode: "none" } : i.type === "cloudflared" ? { mode: "static" } : {}),
-          tailscale: i.type === "tailscale" ? (i.tailscale ?? {}) : undefined,
-          cloudflared: i.type === "cloudflared" ? (i.cloudflared ?? {}) : undefined,
+          ...(isMember(i) ? { mode: "none" } : publishes(i) ? { mode: "static" } : {}),
+          tailscale: i.type === "tailscale" ? { ...(i.tailscale ?? {}), serverUrl: controlServer === "headscale" ? (i.tailscale as Item | undefined)?.serverUrl || "https://" : undefined } : undefined,
+          ...Object.fromEntries(["cloudflared", "pangolin", "ngrok", "zerotier"].map((t) => [t, i.type === t ? (i[t] ?? {}) : undefined])),
         }),
       }}
       also={(c, i) => {
@@ -281,7 +290,7 @@ export function Interfaces() {
         { key: "providerRule.draftAddress", label: "Draft-3 address format", type: "check", show: is("map-e", "map-t"), help: texts.providerRuleDraftAddress },
         { key: "tunnel.remote", label: "Remote endpoint", options: fixedObjects, placeholder: "203.0.113.9", show: (i) => is(...tunnels)(i) && !evpn(i), help: texts.tunnelRemote4 },
         { key: "tunnel.local", label: "Local endpoint", net: { take: "own" }, options: fixedObjects, show: is("gre", "ipip", "sit", "6rd", "dslite", "vxlan", "l2tp"), help: texts.tunnelLocal },
-        { key: "tunnel.farEnds", label: "Allowed remote VTEPs", type: "list", only: true, options: names("addresses"), show: evpn, help: texts.tunnelFarEnds },
+        { key: "tunnel.farEnds", label: "Allowed remote VTEPs", type: "list", only: true, options: addressObjects, show: evpn, help: texts.tunnelFarEnds },
         { key: "tunnel.routeTarget", label: "Route target", placeholder: "Automatic", show: evpn, help: texts.tunnelRouteTarget },
         { key: "tunnel.id", label: "Tunnel ID (VNI)", type: "number", show: is("gre", "vxlan", "geneve", "l2tp"), help: texts.tunnelId },
         { key: "tunnel.peerId", label: "Peer tunnel ID", help: texts.tunnelPeerId, type: "number", show: is("l2tp"), placeholder: "The same" },
@@ -289,13 +298,36 @@ export function Interfaces() {
         { key: "tunnel.peerSessionId", label: "Peer session ID", help: texts.tunnelPeerSessionId, type: "number", show: is("l2tp"), placeholder: "The tunnel number of the far end" },
         { key: "tunnel.port", label: "UDP port", type: "number", show: is("vxlan", "geneve", "l2tp"), placeholder: "Usual", help: texts.tunnelPort },
         { key: "tunnel.ttl", label: "TTL", help: texts.tunnelTtl, type: "number", show: is("gre", "ipip", "sit", "vxlan", "geneve"), placeholder: "64" },
-        { key: "addresses", label: "Tunnel source address", type: "list", placeholder: "10.255.77.1/30", help: texts.addresses, show: is("cloudflared") },
+        { key: "addresses", label: "Tunnel source address", type: "list", placeholder: "10.255.77.1/30", help: texts.addresses, show: publishes },
         { key: "cloudflared.token", label: "Token", type: "password", help: texts.cloudflaredToken, show: is("cloudflared") },
+        { key: "pangolin.endpoint", label: "Pangolin server URL", placeholder: "https://pangolin.example.com", help: texts.pangolinEndpoint, show: is("pangolin") },
+        { key: "pangolin.siteId", label: "Newt ID", help: texts.pangolinSiteId, show: is("pangolin") },
+        { key: "pangolin.secret", label: "Newt secret key", type: "password", help: texts.pangolinSecret, show: is("pangolin") },
+        { key: "ngrok.authtoken", label: "Authtoken", type: "password", help: texts.ngrokAuthtoken, show: is("ngrok") },
+        {
+          key: "ngrok.endpoints",
+          label: "Endpoints",
+          type: "items",
+          of: "interfaces.ngrok.endpoints",
+          fresh: { protocol: "http" },
+          show: is("ngrok"),
+          help: texts.ngrokEndpoints,
+          fields: [
+            { key: "name", label: "Name", help: texts.ngrokName },
+            { key: "url", label: "Public URL", placeholder: "Assigned by ngrok", help: texts.ngrokUrl },
+            { key: "protocol", label: "Upstream protocol", type: "choice", options: () => [{ value: "http", label: "HTTP" }, { value: "https", label: "HTTPS, verify certificate" }, { value: "https-no-verify", label: "HTTPS, do not verify" }, { value: "tcp", label: "TCP" }, { value: "tls", label: "TLS passthrough" }], help: texts.ngrokProtocol },
+            { key: "address", label: "Upstream address", options: fixedObjects, placeholder: "192.168.1.10", help: texts.ngrokAddress },
+            { key: "port", label: "Upstream port", type: "number", placeholder: "80", help: texts.ngrokPort },
+          ],
+        },
+        { key: "zerotier.networkId", label: "Network ID", placeholder: "8056c2e21c000001", help: texts.zerotierNetworkId, show: is("zerotier") },
+        { key: "zerotier.networks", label: "Accepted managed routes", net: { take: "network" }, type: "list", options: fixedObjects, placeholder: "10.147.17.0/24", help: texts.zerotierNetworks, show: is("zerotier") },
+        { key: "controlServer", label: "Coordination server", type: "choice", options: () => [{ value: "tailscale", label: "Tailscale" }, { value: "headscale", label: "Headscale (self-hosted)" }], start: () => "tailscale", help: texts.controlServer, show: is("tailscale") },
+        { key: "tailscale.serverUrl", label: "Headscale server URL", placeholder: "https://headscale.example.com", help: texts.tailscaleServerUrl, show: (i) => i.type === "tailscale" && i.controlServer === "headscale" },
         { key: "tailscale.networks", label: "Advertised routes", net: { take: "network" }, type: "list", options: fixedObjects, placeholder: "192.168.1.0/24", help: texts.tailscaleNetworks, show: is("tailscale") },
         { key: "tailscale.acceptRoutes", label: "Accept routes", help: texts.tailscaleAcceptRoutes, type: "check", show: is("tailscale") },
         { key: "tailscale.exitNode", label: "Advertise as exit node", type: "check", help: texts.tailscaleExitNode, show: is("tailscale") },
         { key: "tailscale.authKey", label: "Auth key", type: "password", help: texts.tailscaleAuthKey, show: is("tailscale") },
-        { key: "tailscale.serverUrl", label: "Control server URL (Headscale)", placeholder: "Tailscale", help: texts.tailscaleServerUrl, show: is("tailscale") },
         {
           key: "mode",
           label: "IPv4 address",
@@ -309,10 +341,10 @@ export function Interfaces() {
                   { value: "dhcp", label: "DHCP" },
                   { value: "none", label: "None" },
                 ],
-          show: (i) => i.type === "pppoe" || (!dialsUp(i) && !joins(i)),
+          show: (i) => i.type === "pppoe" || (!dialsUp(i) && !isJoined(i)),
           help: texts.mode,
         },
-        { key: "addresses", label: "Static IPv4 addresses", net: { take: "new", only: "ipv4" }, at: "IPv4", type: "list", part: (v, c) => !isIpv6(v, c), placeholder: "192.168.1.1/24", options: plannedOf(false), show: (i) => !dialsUp(i) && !joins(i) && (i.mode === "static" || (i.mode === "dhcp" && ((i.addresses as string[] | undefined) ?? []).some((a) => /^[0-9.]+\/32$/.test(a)))), help: texts.addresses2 },
+        { key: "addresses", label: "Static IPv4 addresses", net: { take: "new", only: "ipv4" }, at: "IPv4", type: "list", part: (v, c) => !isIpv6(v, c), placeholder: "192.168.1.1/24", options: plannedOf(false), show: (i) => !dialsUp(i) && !isJoined(i) && (i.mode === "static" || (i.mode === "dhcp" && ((i.addresses as string[] | undefined) ?? []).some((a) => /^[0-9.]+\/32$/.test(a)))), help: texts.addresses2 },
         {
           key: "ipv6Mode",
           label: "IPv6 address",
@@ -336,7 +368,7 @@ export function Interfaces() {
         { key: "prefixId", label: "IPv6 subnet ID", help: texts.prefixId, at: "IPv6", type: "number", placeholder: "Automatic", show: (i) => hasIpv6(i) && i.ipv6Mode === "prefix" },
         { key: "addresses", label: "Static IPv6 addresses", at: "IPv6", type: "list", part: isIpv6, placeholder: "2001:db8:1::1/64", options: plannedOf(true), show: (i) => hasIpv6(i) && !["off", "link-local"].includes(String(i.ipv6Mode)) && (i.ipv6Mode === "static" || i.ipv6Mode === "prefix" || ((i.addresses as string[] | undefined) ?? []).some((a) => !/^[0-9.]+\//.test(a))), help: texts.addresses3 },
         { key: "requestPrefix", label: "Prefix delegation size", at: "IPv6", type: "number", placeholder: "Do not ask", show: (i) => hasIpv6(i) && !is("gre", "ipip", "sit")(i) && ["auto", "slaac", "dhcpv6", "static"].includes(String(i.ipv6Mode)), help: texts.requestPrefix },
-        { key: "mtu", label: "MTU", help: texts.mtu, type: "number", placeholder: "Automatic", more: true, show: (i) => !joins(i) },
+        { key: "mtu", label: "MTU", help: texts.mtu, type: "number", placeholder: "Automatic", more: true, show: (i) => !isJoined(i) },
         { key: "anySource", label: "Disable reverse path filtering (asymmetric routing)", type: "check", more: true, help: texts.anySource },
         { key: "lldp", label: "LLDP", type: "check", show: is("ethernet"), help: texts.lldp },
         { key: "sqm", label: "Bufferbloat control (SQM)", type: "check", show: addressed, help: sqmTexts.sqm },
@@ -421,6 +453,7 @@ const objectKinds = {
   ...kind("device", "Devices", "By name, or all of a kind, such as Android phones"),
   ...kind("user", "Users", "The devices, sign-ins and VPN connections of people"),
   ...kind("country", "Countries", "Networks used in some countries"),
+  ...kind("honeypot", "Honeypot senders", "Who connected to the honeypot lately"),
   ...kind("tag", "Route tags", "The networks of all routes with a tag"),
 };
 
@@ -466,10 +499,11 @@ function Contents({ of: s, onClose }: { of: components["schemas"]["ObjectStatus"
 }
 
 export function Addresses() {
-  const feeds = useQuery({ queryKey: ["threat-feeds"], queryFn: () => take(client.GET("/threat-feeds")), staleTime: Number.POSITIVE_INFINITY });
+  const feeds = useFeeds();
   const live = useQuery({ queryKey: ["objects"], queryFn: () => take(client.GET("/objects")), refetchInterval: 10000, enabled: onFirewall });
   useKnownAddresses();
   const is = (...t: string[]) => (i: Item) => t.includes(String(i.type));
+  const needs = (i: Item, what: "key" | "username" | "url") => Boolean(feeds.data?.find((f) => f.name === i.catalog)?.needs?.includes(what));
   const [looking, setLooking] = useState("");
   const shown = live.data?.find((x) => x.name === looking);
   return (
@@ -479,7 +513,10 @@ export function Addresses() {
       title="Address objects"
       about={texts.addressObjects}
       empty="No address objects yet."
-      ready={{ title: "Ready-made", about: texts.readyMade, of: (c) => knownAddresses(c) as unknown as Item[] }}
+      others={[
+        { key: "ready", title: "Ready-made", about: texts.readyMade, of: (c) => knownAddresses(c) as unknown as Item[] },
+        { key: "ipam", title: "IPAM", about: texts.ipamObjects, of: (c) => plannedIn(c).map((p) => ({ ...p, type: "static", values: [p.value] })), path: (i) => [String(i.list), String(i.name)], makes: ["subnets", "allocations"] },
+      ]}
       note={(i) => {
         // Nobody types in what these stand for, so show it without an input.
         const now = live.data?.find((x) => x.name === i.name);
@@ -501,7 +538,7 @@ export function Addresses() {
         {
           head: "Definition",
           cell: (i) =>
-            i.type === "interface" ? <><Words of={i.interfaces} />{i.hostPart ? <p className="text-xs text-soft">device <span className="font-mono">{String(i.hostPart)}</span></p> : null}</> : i.type === "feed" ? <span className="break-all">{String(i.catalog || i.url || "")}</span> : i.type === "dynamic" ? <span className="text-soft">{live.data?.find((x) => x.name === i.name)?.origin ?? "set by API"}</span> : i.type === "device" ? <Words of={deviceWords(i)} /> : <Words of={i[definedBy[String(i.type)] ?? "values"]} />,
+            i.list ? <span className="flex flex-wrap items-center gap-x-3 gap-y-1"><Words of={i.values} /><span className="text-xs text-soft">{String(i.kind)}</span></span> : i.type === "interface" ? <><Words of={i.interfaces} />{i.hostPart ? <p className="text-xs text-soft">device <span className="font-mono">{String(i.hostPart)}</span></p> : null}</> : i.type === "feed" ? <span className="break-all">{String(i.catalog || i.url || "")}</span> : i.type === "dynamic" ? <span className="text-soft">{live.data?.find((x) => x.name === i.name)?.origin ?? "set by API"}</span> : i.type === "device" ? <Words of={deviceWords(i)} /> : <Words of={i[definedBy[String(i.type)] ?? "values"]} />,
         },
         {
           head: "Members",
@@ -541,12 +578,13 @@ export function Addresses() {
             { value: "user", label: "User: IP addresses of signed-in users" },
             { value: "tag", label: "Route tag: tagged prefixes" },
             { value: "country", label: "Country (GeoIP)" },
+            { value: "honeypot", label: "Honeypot: senders that connected" },
             { value: "dynamic", label: "Dynamic: set by API" },
           ],
         },
         { key: "values", label: "Addresses", help: texts.values, net: { take: "network" }, type: "list", placeholder: "10.0.0.5, 10.0.0.0/22 or 10.0.0.5-10.0.0.9", show: is("static") },
         { key: "values", label: "Hostnames", help: texts.values2, type: "list", placeholder: "example.com", show: is("dns") },
-        { key: "members", label: "Members", help: texts.members2, type: "list", only: true, options: names("addresses"), show: is("group") },
+        { key: "members", label: "Members", help: texts.members2, type: "list", only: true, options: addressObjects, show: is("group") },
         { key: "interfaces", label: "Interfaces", help: texts.interfaces2, type: "list", only: true, options: names("interfaces"), show: is("interface") },
         { key: "zones", label: "Zones", type: "list", only: true, options: names("zones"), show: is("zone"), help: texts.zones2 },
         { key: "devices", label: "Devices", help: texts.devices, type: "list", only: true, options: devices, show: is("device"), any: "No named devices" },
@@ -555,16 +593,28 @@ export function Addresses() {
         { key: "users", label: "Users and groups", help: texts.users, type: "list", only: true, options: people, show: is("user") },
         { key: "tags", label: "Tags", type: "list", only: true, options: tagOptions, show: is("tag"), help: texts.tags2 },
         { key: "countries", label: "Countries", type: "list", only: true, options: () => countries, show: is("country"), help: texts.countries },
+        { key: "hitHours", label: "Entry lifetime (hours)", help: texts.hitHours, type: "number", placeholder: "24", show: is("honeypot") },
         { key: "hostPart", label: "IPv6 interface ID", placeholder: "::10", show: is("interface"), help: texts.hostPart },
         {
           key: "catalog",
           label: "Predefined feed", help: texts.catalog,
           type: "choice",
           none: "Custom URL",
-          options: () => (feeds.data ?? []).map((f) => ({ value: f.name, label: f.title })),
+          options: () => (feeds.data ?? []).filter((f) => f.kind === "addresses").map((f) => ({ value: f.name, label: f.title })),
           show: is("feed"),
         },
-        { key: "url", label: "Feed URL", placeholder: "https://", help: texts.url, show: (i) => i.type === "feed" && !i.catalog },
+        { key: "url", label: "Feed URL", placeholder: "https://", help: texts.url, show: (i) => i.type === "feed" && (!i.catalog || needs(i, "url")) },
+        {
+          key: "format",
+          label: "Format", help: center.format,
+          type: "choice",
+          none: "List",
+          options: () => [{ value: "taxii", label: "TAXII 2.1 (STIX)" }, { value: "misp", label: "MISP" }],
+          show: (i) => i.type === "feed" && !i.catalog,
+        },
+        { key: "username", label: "User name", help: center.username2, show: (i) => i.type === "feed" && (i.catalog ? needs(i, "username") : i.format !== "misp") },
+        { key: "key", label: "Key", type: "password", help: center.key, show: (i) => i.type === "feed" && (!i.catalog || needs(i, "key")) },
+        { key: "keyHeader", label: "Key header", placeholder: "X-API-Key", help: center.keyHeader, show: (i) => i.type === "feed" && !i.catalog && i.format !== "misp" && !i.username },
         { key: "refreshMinutes", label: "Update interval (minutes)", help: texts.refreshMinutes, type: "number", placeholder: "5 for DNS, 60 for a feed", show: is("dns", "feed") },
       ]}
     >
@@ -610,7 +660,7 @@ export const NetworkTranslation = () => (
       noun="NAT mapping"
       title="1:1 NAT (NETMAP)"
       about={texts.n11NatNetmap}
-      empty="No translations. Networks keep their addresses."
+      empty="No NAT mappings."
       fresh={() => ({ name: "", to: "", inside: "", outside: "" })}
       columns={[
         nameColumn,
@@ -641,11 +691,11 @@ export const routeTunnels = (c: Config) => ports(c, c.interfaces.filter((i) => [
 export const Routes = () => (
   <CollectionPage
     name="routes"
-    noun="route"
+    noun="static route"
     keyField="destination"
     title="Static routes"
     about={texts.staticRoutes}
-    empty="No static routes. DHCP and PPPoE set the way to the internet by themselves."
+    empty="No static routes. DHCP and PPPoE install the default route."
     fresh={() => ({ destination: "", gateway: "" })}
     columns={[
       { head: "Destination", cell: text("destination") },
@@ -654,7 +704,7 @@ export const Routes = () => (
       { head: "Tag", cell: text("tag") },
     ]}
     fields={[
-      { key: "destination", label: "Destination", placeholder: "10.20.0.0/16", options: names("addresses"), help: texts.destination },
+      { key: "destination", label: "Destination", placeholder: "10.20.0.0/16", options: addressObjects, help: texts.destination },
       { key: "gateway", label: "Gateway", help: texts.gateway, net: {}, options: fixedObjects, placeholder: "192.168.1.2", show: (i) => !i.interface },
       { key: "interface", label: "Or tunnel interface", help: texts.interface, type: "choice", none: "No tunnel", options: routeTunnels },
       { key: "metric", label: "Metric", type: "number", help: texts.metric },
@@ -663,9 +713,8 @@ export const Routes = () => (
       { key: "backupGateway", label: "Backup gateway", help: texts.backupGateway, net: {}, options: fixedObjects, show: (i) => Boolean(i.monitor || i.backupGateway) },
       disabledField,
     ]}
-  >
-    <RoutingTable />
-  </CollectionPage>
+    top={<RoutingTable />}
+  />
 );
 
 export function Dhcp() {
@@ -730,6 +779,7 @@ export function Dhcp() {
           key: "reservations",
           label: "Reservations",
           type: "items",
+          of: "dhcp.reservations",
           dense: true,
           help: texts.reservations,
           fields: [
@@ -756,7 +806,7 @@ export function Dhcp() {
       ]}
     >
       {onFirewall && <Panel title="Leases" className="mt-4">
-        <Table head={["Address", "Name", "MAC address", "Expires"]} empty="No device has an address from this firewall yet.">
+        <Table head={["Address", "Name", "MAC address", "Expires"]} empty="No DHCP leases yet.">
           {(leases.data ?? []).map((l) => (
             <tr key={l.address}>
               <Cell>{l.address}</Cell>
@@ -775,7 +825,7 @@ export function Dhcp() {
         keyField="interface"
         title="DHCP relay"
         about={texts.dhcpRelay}
-        empty="No relays."
+        empty="No DHCP relays."
         fresh={() => ({ interface: "", servers: [] })}
         columns={[
           { head: "Interface", cell: text("interface") },

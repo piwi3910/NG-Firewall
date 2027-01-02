@@ -95,6 +95,12 @@ func (c *CLI) assistant(ctx context.Context, ws []string) error {
 		}
 		return nil
 	}
+	return c.follow(ctx, v, seen)
+}
+
+// follow shows a conversation until the assistant is done. Of it, seen entries are
+// on the screen already.
+func (c *CLI) follow(ctx context.Context, v api.Conversation, seen int) error {
 	c.conversation = v.Info.Id
 	for start := time.Now(); ; {
 		c.entries(v.Entries[min(seen, len(v.Entries)):])

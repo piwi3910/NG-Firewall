@@ -80,8 +80,12 @@ type Question struct {
 	Hardware            string // address of the network card of the sender, if known
 	Interface           string // empty follows the route to the source
 	App                 string // empty leaves out the policies that name apps
-	Dscp                string // priority in the packets
-	Waiting             bool   // the sender did not sign in as a guest
+	// User is who sends it, with their groups, if somebody signed in says so. Empty
+	// goes by the address.
+	User    string
+	Groups  []string
+	Dscp    string // priority in the packets
+	Waiting bool   // the sender did not sign in as a guest
 	// Isolated has the end that is in quarantine, if one is.
 	Isolated netip.Addr
 	Held     []Held // senders that policies block
@@ -498,6 +502,9 @@ func listener(c model.Config, zone, in string, dst netip.Addr, port int) (model.
 // isUser reports whether the traffic belongs to the users of p, with the same
 // sets as the rules.
 func isUser(c model.Config, contents objects.Contents, p api.Policy, q Question) bool {
+	if q.User != "" {
+		return model.IsAnyOf(c, model.List(p.Users), q.User, q.Groups)
+	}
 	return q.Hardware != "" && slices.Contains(render.UserMACs(c, p), q.Hardware) ||
 		slices.ContainsFunc(contents[render.PolicyUsers(p.Name)], func(r ipset.Range) bool {
 			return r.From.Is4() == q.Source.Is4() && !q.Source.Less(r.From) && !r.To.Less(q.Source)

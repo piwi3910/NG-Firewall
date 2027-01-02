@@ -6,7 +6,7 @@ Tags mark traffic and routes, so that other features can act on them. A tag is o
 
 === "Web interface"
 
-    1. **Policies and objects › Traffic tags**: **Add tag** for each tag.
+    1. **Policies and objects › Traffic tags**: **Add traffic tag** for each tag.
     2. On the same page, **Add tagging rule** sets a tag as traffic arrives.
     3. Then use the tag: policies have the parts **Match tag** and **Set tag**, and speed limits have a field for tags.
 
