@@ -209,14 +209,14 @@ func (l Listener) Challenged(c Config) bool {
 	return l.Port == 443 && slices.Contains(authorityZones(c, 443), l.Zone)
 }
 
-// managementPorts are the ports the firewall itself uses, per access.
-var managementPorts = map[api.ZoneAccess]int{"https": 443, "ssh": 22, "dns": 53}
-
-// Manages says whether the firewall itself answers on port for zone.
+// Manages says whether the firewall itself answers on port for zone z. c is an
+// effective configuration.
 func Manages(c Config, z api.Zone, port int) bool {
-	return z.Access != nil && slices.ContainsFunc(*z.Access, func(a api.ZoneAccess) bool {
-		return managementPorts[a] == port || a == api.ZoneAccessApi && port == WebPort(c)
-	})
+	if port == WebPort(c) {
+		return ReachesWeb(c, z) || slices.Contains(List(z.Access), api.ZoneAccessApi)
+	}
+	own := map[api.ZoneAccess]int{api.ZoneAccessSsh: 22, api.ZoneAccessDns: 53}
+	return slices.ContainsFunc(List(z.Access), func(a api.ZoneAccess) bool { return own[a] == port })
 }
 
 // Occupied says what already gets the IPv4 traffic from zone to a port of the firewall,
@@ -580,7 +580,6 @@ func (v *checker) published() {
 		v.poolOf(PoolOf(s), p)
 		v.poolFor(s, p)
 	}
-	v.webInterface(zones)
 	said := map[string]bool{}
 	for _, l := range Listeners(v.c) {
 		if l.HTTP3(v.c) {
@@ -657,34 +656,6 @@ func (v *checker) lastAddress(z api.Zone, a netip.Addr, port int) string {
 func (v *checker) takes(d api.DestinationNat, z api.Zone, port int) bool {
 	return !Bool(d.Disabled) && d.From == z.Name && d.Protocol == "tcp" && Forwards(v.c, d, port) &&
 		len(List(d.Sources))+len(List(d.Users))+len(List(d.Tags))+len(List(d.Dscp))+len(List(d.During)) == 0
-}
-
-// webInterface keeps the web interface and API on their port where a zone may use them.
-// A port forward would take them away. Published services leave them alone, and
-// would never answer if all their visitors come to that same address.
-func (v *checker) webInterface(zones map[string]api.Zone) {
-	port := WebPort(v.c)
-	for _, d := range v.c.DestinationNat {
-		z := zones[d.From]
-		if !Manages(v.c, z, port) || !v.takes(d, z, port) {
-			continue
-		}
-		if Str(d.Address) == "" {
-			v.add(at("destinationNat", d.Name, "address"), "Zone %s needs port %d to reach the web interface. Enter another address of the firewall as destination, use another port, or remove https and api from the access of the zone", z.Name, port)
-		} else if a, ok := oneAddress(*d.Address); ok {
-			if i := v.lastAddress(z, a, port); i != "" {
-				v.add(at("destinationNat", d.Name, "address"), "Zone %s needs port %d of %s to reach the web interface. Add another address to %s, or use another port", z.Name, port, a, i)
-			}
-		}
-	}
-	internet := InternetZones(v.c)
-	for _, s := range Published(v.c) {
-		for _, n := range s.From {
-			if s.Port == port && Str(s.Address) == "" && Manages(v.c, zones[n], port) && slices.Contains(internet, n) {
-				v.add(at("publishedServices", s.Name, "from"), "Visitors from zone %s would get the web interface or API on port %d. Remove https and api from the access of the zone, or enter an address just for this", n, port)
-			}
-		}
-	}
 }
 
 // listener checks that everything offered on one port can live together.

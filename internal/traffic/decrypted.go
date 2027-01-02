@@ -7,6 +7,7 @@ import (
 
 	"github.com/azrtydxb/Kuvryn-Guard/internal/api"
 	"github.com/azrtydxb/Kuvryn-Guard/internal/decrypt"
+	"github.com/azrtydxb/Kuvryn-Guard/internal/model"
 )
 
 // undecidedFor is how long the events of a connection wait for the decrypting
@@ -101,7 +102,7 @@ func (l *Log) Decrypted(r decrypt.Report) {
 	l.write(w.events, &r, via)
 }
 
-// malware adds a file that the scanner found.
+// malware adds a file that the scanner found, or of a type that is not allowed.
 func (l *Log) malware(r decrypt.Report) {
 	f := *r.Found
 	c := Conn{"tcp", r.Source, r.Dest, r.SourcePort, r.DestPort}
@@ -110,7 +111,16 @@ func (l *Log) malware(r decrypt.Report) {
 		action = api.EventActionBlock
 	}
 	e := event(api.EventKindMalware, action, r.Time, c)
+	if f.Type != "" {
+		e = event(api.EventKindPolicy, api.EventActionBlock, r.Time, c)
+	}
 	add := func() {
+		if f.Type != "" {
+			e.Action = model.Ptr(api.EventActionBlock) // not that of the policy, which allows the connection
+			e.FileType, e.Url, e.SizeBytes, e.ServerName = &f.Type, &f.URL, optional(f.Size), optional(f.Host)
+			l.Add(e)
+			return
+		}
 		e.Severity, e.Signature, e.Url, e.SizeBytes, e.ServerName = &severity, &f.Name, &f.URL, optional(f.Size), optional(f.Host)
 		l.Add(e)
 		if l.Malware != nil {

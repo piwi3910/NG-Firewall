@@ -327,6 +327,17 @@ func TestHeadersLimitsAndCache(t *testing.T) {
 	}
 }
 
+func TestFileTypesOfAWebsite(t *testing.T) {
+	web := echo(t, "web")
+	at := running(t, site([]api.ServerPool{web}, api.ReverseProxy{Name: "shop", Pool: "web", HostNames: &[]string{"shop.example.com"}, Limits: &api.ProxyLimits{BlockFileTypes: &[]string{"executables", "archives"}},
+		Routes: &[]api.ProxyRoute{{Name: "docs", Path: ptr("/docs"), Limits: &api.ProxyLimits{BlockFileTypes: &[]string{"pdf"}}}}}))(443)
+	for path, want := range map[string]int{"/a": 200, "/a.exe": 403, "/A.EXE?x=1": 403, "/a.exe.": 403, "/a%2Eexe": 403, "/b.tar.gz": 403, "/exe": 200, "/a.pdf": 200, "/docs/a.pdf": 403, "/a?f=b.exe": 200} {
+		if a := visit(t, at, "GET", "https://shop.example.com"+path, nil, nil); a.StatusCode != want {
+			t.Errorf("%s: %d", path, a.StatusCode)
+		}
+	}
+}
+
 func TestClientCertificates(t *testing.T) {
 	web := echo(t, "web")
 	authority := func(name string) (api.CertificateAuthority, tls.Certificate) {

@@ -28,7 +28,7 @@ const (
 
 // QuarantineOpen are the ports where a device in quarantine may still manage the
 // firewall, if its zone may. Whoever is cut off by mistake can undo it there.
-var QuarantineOpen = []int{22, 443}
+func QuarantineOpen(c model.Config) []int { return []int{22, model.WebPort(c)} }
 
 // Isolated is a device in quarantine and until when. MAC is empty for one
 // behind another router.
@@ -136,7 +136,7 @@ func (n *nft) quarantineChains(in []Isolated) {
 	// It keeps its address, and the firewall stays its neighbour.
 	n.line("    udp dport { 67, 547 } return")
 	n.line("    icmpv6 type { nd-neighbor-solicit, nd-neighbor-advert, nd-router-solicit } return")
-	n.line("    tcp dport { %d, %d } return", QuarantineOpen[0], QuarantineOpen[1])
+	n.line("    tcp dport { 22, %s } return", ports(webPorts(n.c)))
 	n.line("    drop")
 	n.line("  }")
 }

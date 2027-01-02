@@ -489,6 +489,9 @@ func (v *checker) policyRoutes() {
 	vrfOf := VrfOf(v.c)
 	paths := 0
 	for _, r := range rs {
+		if SteeringOf(r) != "" {
+			continue // checked with the rule of SD-WAN and the policy that it comes from
+		}
 		p := func(f string) []string { return at("policyRoutes", r.Name, f) }
 		ref(v, zones, "zone", r.From, p("from"))
 		refs(v, addrs, "address object", List(r.Sources), p("sources"))

@@ -42,7 +42,7 @@ func TestGuards(t *testing.T) {
 		`log prefix "G watch scan"`,
 		"held4_watch { type ipv4_addr; flags dynamic,timeout; timeout 300s;",
 		`iifname { "wan0" } ip saddr @held4_watch drop`,
-		`iifname { "lan0" } tcp dport 443 fib daddr type local accept`,
+		`iifname { "lan0" } tcp dport 4443 fib daddr type local accept`,
 		"tcp dport 443 jump guard_site",
 	} {
 		if !strings.Contains(rules, want) {

@@ -367,6 +367,13 @@ func (h *proxyConf) limit(l *api.ProxyLimits, table, is, body string, counter in
 		h.line("    http-request track-sc%d src,ipmask(32,64) table %s if %s", counter, name, is)
 		h.line(`    http-request return status 429 content-type text/plain string "Too many requests. Try again later." hdr Retry-After %d if %s { sc%d_http_req_rate(%s) gt %d }`, seconds, is, counter, name, *l.Requests)
 	}
+	if ends := model.Extensions(h.c, model.List(l.BlockFileTypes)); len(ends) > 0 {
+		// With a dot at the end, Windows opens the same file.
+		// HAProxy takes 64 words in a line.
+		for some := range slices.Chunk(ends, 25) {
+			h.line(`    http-request deny status 403 if %s { var(txn.path),lower,rtrim(.) -m end .%s }`, is, strings.Join(some, " ."))
+		}
+	}
 	if l.BodyKilobytes != nil {
 		h.line("    http-request return status 413 if %s { req.hdr_val(content-length) gt %d }", body, int64(*l.BodyKilobytes)*1024)
 		// Newer versions of HTTP have no word for an upload of unknown size.

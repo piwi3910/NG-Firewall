@@ -84,10 +84,39 @@ def wait(what, f, seconds):
     raise RuntimeError("timed out waiting for " + what)
 
 
+port = 4443  # where the last answer came from
+
+
+def web_port():
+    """4443, or 443 in versions before 2027, which some updates start from or go back to."""
+    global port
+    for p in (port, 443 if port == 4443 else 4443):
+        try:
+            socket.create_connection(("192.168.1.1", p), 3).close()
+        except OSError:
+            continue
+        port = p
+        return p
+    # A longer wait could last over a restart. The next system does not know the session.
+    raise OSError("the web interface does not answer")
+
+
 def api(method, path, body=None, token=None):
+    global port
+    try:
+        return ask(web_port(), method, path, body, token)
+    except RuntimeError as e:
+        # Newer versions lead from 443 to their own port.
+        if port != 443 or ": 308 " not in str(e):
+            raise
+        port = 4443
+        return ask(port, method, path, body, token)
+
+
+def ask(port, method, path, body, token):
     ctx = ssl._create_unverified_context()
     # A commit with several tunnels takes long on an emulated processor.
-    c = http.client.HTTPSConnection("192.168.1.1", timeout=20 if SLOW == 1 else 180, context=ctx)
+    c = http.client.HTTPSConnection("192.168.1.1", port, timeout=20 if SLOW == 1 else 180, context=ctx)
     h = {"Content-Type": "application/json"}
     if token:
         h["Authorization"] = "Bearer " + token
@@ -303,10 +332,10 @@ def modules(con, token):
         wait("its IPv6 address", lambda: con.run("ping -6 -c1 -W2 fd00:50::10")[0] == 0, 30)
         wait("a blocked name", lambda: name("ads.example") == "0.0.0.0", 120)
         assert api("GET", "/status/dns-filter", token=token)["filtering"]
-        page = subprocess.run(["curl", "-sk", "-H", f"Authorization: Bearer {token}", "https://192.168.1.1/dns-filter/"], capture_output=True, text=True).stdout
+        page = subprocess.run(["curl", "-sk", "-H", f"Authorization: Bearer {token}", "https://192.168.1.1:4443/dns-filter/"], capture_output=True, text=True).stdout
         assert "<title>" in page, page[:300]
         wait("an answer of the AI gateway", lambda: "small Bearer real-key [email 1]" in ask_ai(), 120)
-        page = subprocess.run(["curl", "-sk", "-H", f"Authorization: Bearer {token}", "https://192.168.1.1/ai-gateway/?embed=usage"], capture_output=True, text=True).stdout
+        page = subprocess.run(["curl", "-sk", "-H", f"Authorization: Bearer {token}", "https://192.168.1.1:4443/ai-gateway/?embed=usage"], capture_output=True, text=True).stdout
         assert "<title>" in page, page[:300]
         wait("the signatures", lambda: api("GET", "/status/ips", token=token)["engines"][0]["signatures"] > 10000, 240)
         # So the next start does not prepare them again.
@@ -619,7 +648,7 @@ def shells(con, token):
     assert "uid=" not in out, out
     code, out = ssh("admin", extra=["-s"], input="", program="ssh")
     assert "uid=" not in out, out
-    code, out = ssh("admin", extra=["-W", "127.0.0.1:443"], input="")
+    code, out = ssh("admin", extra=["-W", "127.0.0.1:4443"], input="")
     assert code != 0, "SSH passes connections on"
     r = subprocess.run(["sftp", "-F", "none", "-i", key, "-o", "BatchMode=yes", "-o", "StrictHostKeyChecking=no", "-o", "UserKnownHostsFile=/dev/null", "-b", "-", "admin@192.168.1.1"],
                        input="get /etc/passwd /dev/null\n", capture_output=True, text=True, timeout=60 * SLOW)
@@ -667,7 +696,7 @@ def upload(name, token):
     print(f"update: {name}", flush=True)
     before = api("GET", "/status/updates", token=token)
     out = subprocess.run(["curl", "-sSk", "--fail-with-body", "-T", name if os.path.exists(name) else os.path.join(args.patches or args.updates, f"test-{name}.update"), "-H", "Authorization: Bearer " + token,
-                          "-H", "Content-Type: application/octet-stream", "https://192.168.1.1/api/v1/updates/file"], capture_output=True, text=True)
+                          "-H", "Content-Type: application/octet-stream", f"https://192.168.1.1:{web_port()}/api/v1/updates/file"], capture_output=True, text=True)
     assert out.returncode == 0 and json.loads(out.stdout)["newer"], out.stdout + out.stderr
     return before
 
@@ -1178,6 +1207,10 @@ def upgrade(con, token, vm):
     assert not s["last"]["undone"], s
     new = kept(token)
     assert new != old and state(s) == {"running": new, "previous": old}, s
+    # Earlier versions had the web interface on port 443, which now leads to its own.
+    assert web_port() == 4443, "the web interface has no port of its own"
+    led = subprocess.run(["curl", "-sk", "-m", "10", "-o", "/dev/null", "-w", "%{http_code} %{redirect_url}", "https://192.168.1.1/system"], capture_output=True, text=True).stdout
+    assert led == "308 https://192.168.1.1:4443/system", led
     code, out = con.run("grep -c nomodeset /etc/kvguard/cmdline; findmnt -no SOURCE /var/lib/kvguard && findmnt -no SOURCE /var/lib/kvguard-dns && findmnt -no SOURCE /var/lib/kvguard-volumes && ! grep -E '^[^#].* /var/lib/ngfw' /etc/fstab && ! systemctl list-units --plain --no-legend 'ngfw*' | grep . && ! ls -d /var/lib/ngfw-*.old 2>/dev/null && ls /var/log/kvguard/")
     assert code == 0, "the firewall did not move to the new names: " + out
     print(f"updated from {old} to {new}", con.run("cat /proc/cmdline; efibootmgr; ls -l /boot/efi/EFI/*")[1], flush=True)
@@ -1298,8 +1331,9 @@ def main():
             qemu.secure = True
         vm = qemu(drives=both)
         code = wait("the setup code on the login screen", lambda: re.search(r"first sign-in: (\w+)", log()), 900)[1]
-        assert "https://192.168.1.1" in log(), "the login screen does not show the address"
         api_up = wait("the web interface", lambda: api("GET", "/setup"), 60)
+        at = "https://192.168.1.1" + ("" if web_port() == 443 else ":4443")
+        assert re.search(re.escape(at) + r"\s", log()), "the login screen does not show the address"
         print(f"ready in {time.time() - start:.0f} seconds", flush=True)
         assert api_up["required"] is True
         api("POST", "/setup", {"code": code, "password": ADMIN})

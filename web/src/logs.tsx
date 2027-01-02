@@ -99,6 +99,7 @@ const pages: Record<string, Page> = {
   "/decoy": { label: "Honeypot", ask: () => askFor("decoy"), hint: "Each new service that a sender connects to and each new user name or request shows here." },
   "/behaviour": { label: "Behaviour analytics", ask: () => askFor("behaviour"), hint: "What a device does for the first time shows here, once it is known." },
   "/web-filters": { label: "Web filters", ask: () => ({ search: "-webfilter:none" }), hint: "Each blocked website shows here, also when the policy does not log." },
+  "/file-types": { label: "File types", ask: () => ({ search: "-filetype:none" }), hint: "Each file that a policy blocks shows here, also when the policy does not log." },
   "/proxy": { label: "Proxy", ask: () => askFor("proxy"), hint: "What the settings of the proxy refuse shows here." },
 };
 for (const [part, { label, to }] of Object.entries(parts) as [Part, (typeof parts)[Part]][])

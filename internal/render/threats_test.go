@@ -7,6 +7,7 @@ import (
 	"slices"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/azrtydxb/Kuvryn-Guard/internal/api"
 	"github.com/azrtydxb/Kuvryn-Guard/internal/ipset"
@@ -95,7 +96,14 @@ func TestEarlyPorts(t *testing.T) {
 		"in a bridge": {func(c *model.Config) {
 			c.Interfaces = append(c.Interfaces, api.Interface{Name: "br", Type: "bridge", Members: &[]string{"wan0"}})
 		}, nil},
-		"switched off": {func(c *model.Config) { c.ThreatBlocking.EarlyDrop = model.Ptr(api.ThreatBlockingEarlyDropOff) }, nil},
+		"switched off on the port": {func(c *model.Config) {
+			for n := range c.Interfaces {
+				if c.Interfaces[n].Name == "wan0" {
+					c.Interfaces[n].Xdp = model.Ptr(api.InterfaceXdpOff)
+				}
+			}
+		}, nil},
+		"switched off for all": {func(c *model.Config) { c.ThreatBlocking.EarlyDrop = model.Ptr(api.ThreatBlockingEarlyDropOff) }, nil},
 		"a second line": {func(c *model.Config) {
 			c.Interfaces = append(c.Interfaces, api.Interface{Name: "wan1", Type: "ethernet"})
 			c.Zones[1].Interfaces = append(c.Zones[1].Interfaces, "wan1")
@@ -106,5 +114,54 @@ func TestEarlyPorts(t *testing.T) {
 		if got := EarlyPorts(c); !slices.Equal(got, x.want) {
 			t.Errorf("%s: %v", name, got)
 		}
+	}
+}
+
+func TestThreatListRules(t *testing.T) {
+	c, contents := threatConfig()
+	c.Zones = append(c.Zones, api.Zone{Name: "guests", Interfaces: []string{"lan1"}})
+	c.Interfaces = append(c.Interfaces, api.Interface{Name: "lan1", Type: "ethernet"})
+	soon := time.Now().Add(time.Hour)
+	c.ThreatBlocking.Rules = &[]api.ThreatRule{{List: "bad", Action: model.Ptr(api.ThreatRuleActionAlert)}, {List: "worse", Direction: model.Ptr(api.ThreatRuleDirectionOut), Zones: &[]string{"guests"}}}
+	c.ThreatBlocking.Overrides = &[]api.ThreatOverride{{Value: "198.51.100.20", Action: "allow"}, {Value: "192.0.2.0/24", Action: "block", Until: &soon},
+		{Value: "203.0.113.9", Action: "allow", Lists: &[]string{"worse"}}, {Value: "evil.example", Action: "block"}}
+	c = model.Effective(c)
+	for _, a := range c.Addresses {
+		if model.Hidden(a.Name) {
+			contents[a.Name] = model.OverrideRanges(c, a.Name, time.Now())
+		}
+	}
+	rules := Ruleset(c, contents, nil)
+	at := -1
+	for _, want := range []string{"chain threats {", "ip saddr @" + setName(true, model.ThreatAllowed) + " accept", "ip saddr @a4_friends accept", "ip saddr @" + setName(true, model.ThreatBlocked) + " goto threat_in_overrides",
+		"chain threats_opened {", "ct direction reply accept", "ip saddr @a4_friends accept", "ip saddr @a4_bad jump threat_in_bad", `iifname { "lan1" } ip daddr @a4_worse ip daddr != @` + setName(true, model.ThreatAllowedFrom("worse")) + " goto threat_out_worse"} {
+		i := strings.Index(rules[at+1:], want)
+		if i < 0 {
+			t.Fatalf("missing or in the wrong place: %s", want)
+		}
+		at += 1 + i
+	}
+	if strings.Contains(rules, "goto threat_in_worse") || strings.Contains(rules, "jump threat_in_worse") {
+		t.Error("the direction does not count")
+	}
+	for _, x := range []struct{ in, src, dst, list string }{
+		{"dsl", "198.51.100.1", "198.18.0.1", ""}, // only an alert
+		{"dsl", "192.0.2.77", "198.18.0.1", "overrides"},
+		{"lan0", "192.168.1.5", "192.0.2.77", "overrides"},
+		{"lan1", "192.168.2.5", "198.51.100.9", "worse"},
+		{"lan0", "192.168.1.5", "198.51.100.9", ""}, // another zone
+		{"lan1", "192.168.2.5", "203.0.113.9", ""},  // allowed for this list
+	} {
+		if got, ok := FindThreat(c, contents, x.in, netip.MustParseAddr(x.src), netip.MustParseAddr(x.dst)); ok != (x.list != "") || got.List != x.list {
+			t.Errorf("%+v: %+v", x, got)
+		}
+	}
+	if _, err := exec.LookPath("nft"); err != nil || os.Geteuid() != 0 {
+		t.Skip("checking the rules needs nft and root")
+	}
+	cmd := exec.Command("unshare", "-n", "nft", "-c", "-f", "-")
+	cmd.Stdin = strings.NewReader(rules)
+	if out, err := cmd.CombinedOutput(); err != nil {
+		t.Errorf("nft: %v\n%s", err, out)
 	}
 }

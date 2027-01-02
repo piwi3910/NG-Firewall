@@ -20,13 +20,14 @@ import (
 	"github.com/azrtydxb/Kuvryn-Guard/internal/console"
 	"github.com/azrtydxb/Kuvryn-Guard/internal/engine"
 	"github.com/azrtydxb/Kuvryn-Guard/internal/model"
+	"github.com/azrtydxb/Kuvryn-Guard/internal/render"
 	"github.com/azrtydxb/Kuvryn-Guard/internal/schema"
 	"github.com/azrtydxb/Kuvryn-Guard/internal/store"
 )
 
 const (
 	// With this prefix, browsers only take the cookie from this very host.
-	cookieName = "__Host-ngfw"
+	cookieName = render.WebCookie
 	flowCookie = "ngfw_signin"
 	rootUser   = "root"
 )

@@ -214,6 +214,7 @@ func (m *Monitor) Lacks(c model.Config) []api.Problem {
 		out = append(out, api.Problem{Path: path, Message: fmt.Sprintf(format, args...)})
 	}
 	most, _ := m.largest()
+	mtus := model.MTUs(c)
 	for _, i := range c.Interfaces {
 		there := exists(m.path("sys/class/net/" + i.Name))
 		switch {
@@ -221,9 +222,9 @@ func (m *Monitor) Lacks(c model.Config) []api.Problem {
 			add([]string{"interfaces", i.Name}, "There is no modem %s in this firewall. %s", i.Name, connected(m.modems(), "Connect it first"))
 		case i.Type == api.InterfaceTypeEthernet && !there:
 			add([]string{"interfaces", i.Name}, "There is no network port %s in this firewall", i.Name)
-		case i.Type == api.InterfaceTypeEthernet && i.Mtu != nil:
-			if n := most[i.Name]; n > 0 && *i.Mtu > n {
-				add([]string{"interfaces", i.Name, "mtu"}, "This network card can send packets of up to %d bytes", n)
+		case i.Type == api.InterfaceTypeEthernet && mtus[i.Name] > 0:
+			if n := most[i.Name]; n > 0 && mtus[i.Name] > n {
+				add([]string{"interfaces", i.Name, "mtu"}, "This network card can send packets of up to %d bytes. This interface, or one on top of it, needs %d", n, mtus[i.Name])
 			}
 		}
 	}

@@ -51,6 +51,9 @@ func FirstConfig(ports []string) model.Config {
 	cables := slices.DeleteFunc(slices.Clone(ports), wifi.IsCard)
 	for i, p := range cables {
 		port := api.Interface{Name: p, Type: api.InterfaceTypeEthernet, Mode: api.InterfaceModeNone}
+		// A full queue drops packets instead of stopping the whole link, which keeps
+		// the delay short.
+		port.FlowControl = model.Ptr(api.InterfaceFlowControlOff)
 		switch {
 		case i == 0:
 			port.Mode = api.InterfaceModeDhcp

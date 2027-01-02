@@ -80,7 +80,7 @@ export type Field = {
   /** In an Editor: where the setting is in the entry, if key does not say so. */
   path?: string[];
   /** An input of its own, for type own. It gets the whole width. */
-  edit?: (value: unknown, onChange: (v: unknown) => void, config: Config) => ReactNode;
+  edit?: (value: unknown, onChange: (v: unknown) => void, config: Config, item: Item) => ReactNode;
   /** Inputs of each entry, for type items. */
   fields?: Field[];
   /** A new entry, for type items. */
@@ -327,7 +327,7 @@ export function Input({ field: given, item, config, onChange, problems = [], dis
       );
       break;
     case "own":
-      input = field.edit?.(value, onChange, config);
+      input = field.edit?.(value, onChange, config, item);
       break;
     case "paragraphs":
       // Each line is an entry. Empty ones stay while typing, and Section drops them.

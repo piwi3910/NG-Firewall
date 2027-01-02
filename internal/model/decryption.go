@@ -42,7 +42,7 @@ func Tls(p api.Policy) api.PolicyTls {
 // point in opening them when nothing looks inside.
 func PolicyTls(c Config, p api.Policy) api.PolicyTls {
 	t := Tls(p)
-	if c.Decryption == nil || !Bool(c.Decryption.Enabled) || Bool(p.Disabled) || t != api.PolicyTlsCheck && PolicyIps(c, p) == "" && (t != api.PolicyTlsOpen || PolicyScan(c, p) == "") {
+	if c.Decryption == nil || !Bool(c.Decryption.Enabled) || Bool(p.Disabled) || t != api.PolicyTlsCheck && PolicyIps(c, p) == "" && (t != api.PolicyTlsOpen || !PolicyReads(c, p)) {
 		return ""
 	}
 	return t
@@ -56,15 +56,15 @@ func PolicyDecrypts(c Config, p api.Policy) bool {
 
 // PolicyIntercepts reports whether the proxy answers in place of servers
 // elsewhere, to open or check connections of p, or some of them, or to
-// scan what they bring.
+// read the files that they bring.
 func PolicyIntercepts(c Config, p api.Policy) bool {
 	t := PolicyTls(c, p)
-	return t == api.PolicyTlsOpen || t == api.PolicyTlsCheck || PolicyScan(c, p) != "" || PolicyRewrites(c, p)
+	return t == api.PolicyTlsOpen || t == api.PolicyTlsCheck || PolicyReads(c, p) || PolicyRewrites(c, p)
 }
 
 // Decrypts reports whether any policy needs the proxy.
 func Decrypts(c Config) bool {
-	return slices.ContainsFunc(c.Policies, func(p api.Policy) bool { return PolicyDecrypts(c, p) || PolicyScan(c, p) != "" || OnlyProxied(c, p) })
+	return slices.ContainsFunc(c.Policies, func(p api.Policy) bool { return PolicyDecrypts(c, p) || PolicyReads(c, p) || OnlyProxied(c, p) })
 }
 
 // maxDecryptLabels is how many labels the kernel has for a connection.
@@ -73,7 +73,7 @@ const maxDecryptLabels = 128
 // DecryptWalk returns the policies that decide which connections between two
 // zones the proxy intercepts, in order. byApp says that the app matters for that. Then
 // the proxy has to decide, which sees the first data of a connection. It also
-// has to know the policy when that changes requests.
+// has to know the policy when that changes requests or blocks types of files.
 func DecryptWalk(c Config, from, to string) (ps []api.Policy, byApp bool) {
 	last, again := 0, false // again: what no app matches goes on to later policies
 	for _, p := range c.Policies {
@@ -88,7 +88,9 @@ func DecryptWalk(c Config, from, to string) (ps []api.Policy, byApp bool) {
 	if !again {
 		ps = ps[:last]
 	}
-	return ps, slices.ContainsFunc(ps, func(p api.Policy) bool { return AsksFirst(p) || PolicyRewrites(c, p) || OnlyProxied(c, p) })
+	return ps, slices.ContainsFunc(ps, func(p api.Policy) bool {
+		return AsksFirst(p) || PolicyRewrites(c, p) || len(PolicyFiles(c, p)) > 0 || OnlyProxied(c, p)
+	})
 }
 
 // DecryptServersWalk returns the policies that decide which connections between
@@ -173,8 +175,8 @@ func (v *checker) decryption() {
 			v.add(where, "Move this policy before %s, which names apps", before)
 		case t == api.PolicyTlsOwnServers && p.From == p.To:
 			v.add(where, "Your servers must be in another zone than those who connect")
-		case t == api.PolicyTlsOpen && p.Ips == nil && p.Antivirus == nil:
-			v.add(where, "Also choose detect or block for intrusion prevention (ips) or malware scanning (antivirus), because nothing else reads what is decrypted")
+		case t == api.PolicyTlsOpen && p.Ips == nil && p.Antivirus == nil && len(List(p.BlockFileTypes)) == 0:
+			v.add(where, "Also choose detect or block for intrusion prevention (ips) or malware scanning (antivirus), or file types to block, because nothing else reads what is decrypted")
 		case t == api.PolicyTlsOwnServers && p.Ips == nil:
 			v.add(where, "Also choose detect or block for intrusion prevention, because nothing else reads what is decrypted")
 		}

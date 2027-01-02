@@ -30,6 +30,8 @@ type Capture struct {
 	Protocol  string
 	Seconds   int
 	Packets   int
+	// Web is the port of the web interface.
+	Web int
 	// Client and Local are the two ends of the connection that carries the
 	// recording. It must not record itself.
 	Client, Local netip.Addr
@@ -64,7 +66,7 @@ func (c Capture) args() []string {
 		f = append(f, "(icmp or icmp6)")
 	}
 	if c.Client.IsValid() && c.Local.IsValid() {
-		f = append(f, fmt.Sprintf("not (tcp port 443 and host %s and host %s)", c.Client, c.Local))
+		f = append(f, fmt.Sprintf("not (tcp port %d and host %s and host %s)", c.Web, c.Client, c.Local))
 	}
 	if len(f) > 0 {
 		a = append(a, strings.Join(f, " and "))

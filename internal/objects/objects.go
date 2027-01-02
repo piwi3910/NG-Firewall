@@ -60,17 +60,19 @@ type live struct {
 	updated time.Time
 	next    time.Time
 	err     string
+	batches []batch              // what each download added, oldest first
 	removed map[string]time.Time // when entries were taken out by hand
 }
 
 // saved is the form kept on disk, so contents survive a restart.
 type saved struct {
-	Source  string     `json:"source"`
-	Ranges  []string   `json:"ranges,omitempty"`
-	MACs    []string   `json:"macs,omitempty"`
-	By      string     `json:"by,omitempty"`
-	Dynamic []dynEntry `json:"dynamic,omitempty"`
-	Updated time.Time  `json:"updated"`
+	Source  string       `json:"source"`
+	Ranges  []string     `json:"ranges,omitempty"`
+	MACs    []string     `json:"macs,omitempty"`
+	By      string       `json:"by,omitempty"`
+	Dynamic []dynEntry   `json:"dynamic,omitempty"`
+	Updated time.Time    `json:"updated"`
+	Batches []savedBatch `json:"batches,omitempty"`
 }
 
 // Manager holds and refreshes the contents.
@@ -94,6 +96,7 @@ type Manager struct {
 	objects map[string]*live
 	wake    chan struct{}
 	changes int
+	looked  time.Time // when overrides were last checked for their end
 }
 
 // network looks names up like the devices do. The firewall itself can use other
@@ -130,6 +133,15 @@ func New(path string, onChange func()) *Manager {
 			if r, err := ipset.Parse(v); err == nil {
 				l.ranges = append(l.ranges, r)
 			}
+		}
+		for _, b := range s.Batches {
+			x := batch{At: b.At}
+			for _, v := range b.Ranges {
+				if r, err := ipset.Parse(v); err == nil {
+					x.Ranges = append(x.Ranges, r)
+				}
+			}
+			l.batches = append(l.batches, x)
 		}
 		m.objects[name] = l
 	}
@@ -298,6 +310,9 @@ func (m *Manager) resolve(c model.Config) Contents {
 		var rs, hardware []ipset.Range
 		switch a.Type {
 		case api.AddressTypeStatic:
+			if model.Hidden(name) {
+				rs = model.OverrideRanges(c, name, time.Now())
+			}
 			for _, v := range model.List(a.Values) {
 				if r, err := ipset.Parse(v); err == nil {
 					rs = append(rs, r)
@@ -496,7 +511,7 @@ func (m *Manager) Status(name string) []api.ObjectStatus {
 	contents := m.resolve(m.c)
 	out := []api.ObjectStatus{}
 	for _, a := range m.c.Addresses {
-		if name != "" && a.Name != name {
+		if name != "" && a.Name != name || model.Hidden(a.Name) {
 			continue
 		}
 		rs := contents[a.Name]
@@ -529,6 +544,13 @@ func (m *Manager) save() {
 		for _, r := range l.ranges {
 			s.Ranges = append(s.Ranges, r.String())
 		}
+		for _, b := range l.batches {
+			x := savedBatch{At: b.At}
+			for _, r := range b.Ranges {
+				x.Ranges = append(x.Ranges, r.String())
+			}
+			s.Batches = append(s.Batches, x)
+		}
 		all[name] = s
 	}
 	if err := store.WriteJSON(m.path, all); err != nil {
@@ -558,6 +580,11 @@ func (m *Manager) refreshDue(ctx context.Context) time.Duration {
 	changed := false
 	var due []api.Address
 	m.mu.Lock()
+	threats, _ := model.Threats(m.c)
+	for _, o := range model.List(threats.Overrides) {
+		changed = changed || o.Until != nil && o.Until.After(m.looked) && !o.Until.After(now)
+	}
+	m.looked = now
 	c := m.c
 	for _, a := range m.c.Addresses {
 		l := m.objects[a.Name]
@@ -600,6 +627,9 @@ func (m *Manager) refreshDue(ctx context.Context) time.Duration {
 				}
 				return
 			}
+			if a.Type == api.AddressTypeFeed {
+				l.gained(rs, time.Now())
+			}
 			l.err, l.updated, l.next = "", time.Now(), time.Now().Add(every(a))
 			if !slices.Equal(l.ranges, rs) || !slices.Equal(l.macs, macs) {
 				l.ranges, l.macs = rs, macs
@@ -626,6 +656,12 @@ func (m *Manager) refreshDue(ctx context.Context) time.Duration {
 					earlier(*e.Expires)
 				}
 			}
+		}
+	}
+	now = time.Now()
+	for _, o := range model.List(threats.Overrides) {
+		if o.Until != nil && o.Until.After(now) {
+			earlier(*o.Until)
 		}
 	}
 	if changed {

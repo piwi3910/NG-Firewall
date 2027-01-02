@@ -192,6 +192,12 @@ func (h *chooser) decide(c model.Config) decision {
 	sites := model.OtherSites(c)
 	report := func(route, to string, ways []candidate, good bool) {
 		r := api.SdwanChoice{To: to, Ways: []string{}, GoodEnough: good}
+		if from := (api.PolicyRoute{Name: route}); model.SteeringOf(from) != "" {
+			r.Steering = model.Ptr(model.SteeringOf(from))
+			if route = model.PolicyOf(route); model.ByTag(from) {
+				route = ""
+			}
+		}
 		if route != "" {
 			r.PolicyRoute = &route
 		}

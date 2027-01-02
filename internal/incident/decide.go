@@ -116,29 +116,36 @@ func (m *Manager) title(root *Signal, suspect string) string {
 	return strings.TrimRight(t, ".")
 }
 
-// blame finds the commit that came right before.
+// blame finds the commit that came right before: the last one that changed something
+// that the trouble depends on, or else the last one.
 func (m *Manager) blame(i *Incident, subjects []string) {
+	on := map[string]bool{}
+	for _, x := range subjects {
+		on[x] = true
+		for y := range m.g.above(x) {
+			if y != Machine {
+				on[y] = true
+			}
+		}
+	}
+	related := func(c *Commit) bool {
+		for x := range on {
+			if touches(c.Touched, x) {
+				return true
+			}
+		}
+		return false
+	}
 	// What was found before stays, because only the last commits are known.
+	i.Related = i.Commit != nil && related(i.Commit)
 	for _, c := range m.commits {
-		if d := i.Started.Sub(c.Time); d < -15*time.Second || d > afterCommit {
+		// A commit after the beginning is no cause. It is often the repair.
+		if d := i.Started.Sub(c.Time); d < 0 || d > afterCommit {
 			continue
 		}
-		if i.Commit == nil || c.Time.After(i.Commit.Time) {
-			i.Commit = &c
-		}
-	}
-	if i.Commit == nil {
-		return
-	}
-	i.Related = false
-	for _, x := range subjects {
-		if touches(i.Commit.Touched, x) {
-			i.Related = true
-		}
-		for y := range m.g.above(x) {
-			if y != Machine && touches(i.Commit.Touched, y) {
-				i.Related = true
-			}
+		r := related(&c)
+		if i.Commit == nil || r && !i.Related || r == i.Related && c.Time.After(i.Commit.Time) {
+			i.Commit, i.Related = &c, r
 		}
 	}
 }

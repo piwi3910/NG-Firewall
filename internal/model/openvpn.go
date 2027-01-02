@@ -206,6 +206,9 @@ func (v *checker) openvpnServer(i api.Interface, s api.OpenvpnSettings, at func(
 	} else if other, dup := ports[n]; dup {
 		v.add(at("port"), "Port %d (%s) is already used by %s", n, kind, other)
 	} else {
+		if by := v.occupied443(); kind == "tcp" && n == 443 && by != "" {
+			v.add(at("port"), "Port 443 (tcp) is already used by %s", by)
+		}
 		ports[n] = i.Name
 	}
 	if a := Str(s.PublicAddress); a != "" && !HostOrAddress(a) {
