@@ -664,6 +664,23 @@ export const inDoc = {
       { id: "d", user: "ben", address: "203.0.113.90", server: "web", command: "apt list --upgradable", started: ago(1500), seconds: 3, size: 2210 },
     ],
   },
+  "api-access": {
+    "/status/api": { port: 443, zones: ["lab"], mcp: true, mcpPath: "/mcp", sections: [{ name: "policies", word: "policy" }, { name: "addresses", word: "address" }] },
+    "/users": () => {
+      const at = (days) => new Date(Date.now() + days * 864e5).toISOString();
+      return [
+        { name: "admin", role: "admin", groups: [], password: true, twoFactor: true, sessions: 1, tokens: [
+          { name: "claude-code", client: "https://claude.ai/oauth/claude-code-client-metadata", description: "Claude Code on my laptop", approval: true, requestsPerMinute: 300, expires: at(81), lastUsed: at(-0.01), lastAddress: "192.168.1.34", requests: 1204 },
+          { name: "terraform", role: "operator", sections: ["policies", "addresses"], sources: ["192.168.1.20"], requestsPerMinute: 300, expires: at(60), lastUsed: at(-0.4), lastAddress: "192.168.1.20", requests: 8311 },
+        ] },
+        { name: "monitoring", role: "viewer", groups: [], password: false, twoFactor: false, sessions: 0, tokens: [{ name: "prometheus", role: "metrics", sources: ["192.168.1.21"], expires: at(5), lastUsed: at(-0.001), lastAddress: "192.168.1.21", requests: 412770 }] },
+      ];
+    },
+    "/change-requests": () => [
+      { id: 4, state: "open", title: "Let the printer reach the lab", reason: "The scan folder moved to the server in the lab.", user: "admin", token: "claude-code", created: new Date(Date.now() - 6e5).toISOString(), commands: ["set zone lab access ping"], warnings: [], changes: [{ path: ["zones", "lab", "access"], kind: "added", after: "ping" }] },
+      { id: 3, state: "applied", title: "Name the networks of the lab", user: "admin", token: "terraform", created: new Date(Date.now() - 9e7).toISOString(), commands: [], warnings: [], changes: [{ path: ["zones", "lab", "description"], kind: "added", after: "Lab" }], decidedBy: "admin", decided: new Date(Date.now() - 8e7).toISOString(), version: 12 },
+    ],
+  },
   routing: { "/status/routes": routingTable },
   kubernetes: {
     "/status/kubernetes": () => {

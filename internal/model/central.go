@@ -152,7 +152,7 @@ func centralAccess(path []string) bool {
 }
 
 // AccessParts are the parts of the configuration that say who may do what.
-var AccessParts = []string{"users", "groups", "signIn", "bastion", "sshServers", "portal", "portalApps", "radiusServers", "cluster", "assistant", "backups", "workloadBackup"}
+var AccessParts = []string{"users", "groups", "signIn", "api", "bastion", "sshServers", "portal", "portalApps", "radiusServers", "cluster", "assistant", "backups", "workloadBackup"}
 
 // RadiusAccess are the settings of the part radius that do so too.
 var RadiusAccess = []string{"use", "servers"}

@@ -368,6 +368,33 @@ def t_manage():
     assert not reaches("wan", "203.0.113.2", 443) and not pings("wan", "203.0.113.2")
 
 
+def t_only_api():
+    "a zone with access api reaches the API with a key on the port of the web interface, and nothing else there"
+    before = api("GET", "/config/running")
+
+    def access(c):
+        for z in c["zones"]:
+            if z["name"] == "guest":
+                z["access"] = ["dns", "api"]
+    commit(access)
+    key = api("POST", "/users/admin/tokens", {"name": "only-api"})["token"]
+
+    def get(ns, host, path, *more):
+        return sh(f"curl -gsk -m 5 -o /dev/null -w '%{{http_code}}' {' '.join(more)} 'https://{host}{path}'", ns, check=False).stdout.strip()
+    bearer = [f"-H 'Authorization: Bearer {key}'"]
+    try:
+        wait(lambda: get("guest", "192.168.20.1", "/api/v1/status", *bearer) == "200", "the API")
+        assert get("guest", "192.168.20.1", "/") == "401", "the web interface is open to the guests"
+        assert get("guest", "192.168.1.1", "/") == "401", "another address of the firewall shows the web interface"
+        assert get("lan", "192.168.1.1", "/api/v1/status", *bearer) == "200"
+        assert get("lan", "192.168.1.1", "/oauth/authorize") != "403" and get("guest", "192.168.20.1", "/oauth/authorize") == "403"
+        assert get("lan", "[2001:db8:2::1]", "/oauth/authorize") != "403", "IPv6 inside"
+        assert not reaches("wan", "203.0.113.2", 443)
+    finally:
+        api("DELETE", "/users/admin/tokens/only-api")
+        commit(lambda c: (c.clear(), c.update(before)))
+
+
 def t_dhcp_dns():
     "devices get an address and names from the firewall"
     conf = open(f"{tmp}/root/etc/kvguard/generated/dnsmasq.conf").read().replace("/var/lib/kvguard/", f"{tmp}/").replace("=/etc/kvguard/", f"={tmp}/root/etc/kvguard/")
