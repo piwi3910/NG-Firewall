@@ -1267,6 +1267,44 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/controllers/{name}/interface": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Turn an interface of a linked device on or off
+         * @description Works at once, and the device keeps it over a restart. An interface that leads to this firewall or to other
+         *     equipment cannot be turned off
+         */
+        post: operations["switchControllerInterface"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/controllers/{name}/reboot": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Restart a linked device */
+        post: operations["rebootControllerDevice"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/status/devices/search": {
         parameters: {
             query?: never;
@@ -4318,7 +4356,7 @@ export interface components {
             /** @description Free text */
             description?: string;
             /**
-             * @description UniFi Network, TP-Link Omada, a MikroTik switch or router with RouterOS 7, a device with OpenWrt, a switch with SONiC, Cisco Meraki, Zyxel Nebula, HPE Aruba Networking Central, RUCKUS One, or any other switch through SNMP. Aruba, RUCKUS and SNMP are only read
+             * @description UniFi Network, TP-Link Omada, a MikroTik switch or router with RouterOS 7, a device with OpenWrt, a switch with SONiC, Cisco Meraki, Zyxel Nebula, HPE Aruba Networking Central, RUCKUS One, or any other switch through SNMP. Aruba, RUCKUS and SNMP take no change of VLANs
              * @default unifi
              * @enum {string}
              */
@@ -4356,7 +4394,7 @@ export interface components {
             type: string;
             /** @enum {string} */
             state: "starting" | "connected" | "fault" | "off";
-            /** @description This firewall only reads from it and changes nothing there */
+            /** @description This firewall cannot change VLANs there */
             readOnly: boolean;
             /** @description Why it does not work */
             error?: string;
@@ -4372,6 +4410,38 @@ export interface components {
             equipment: components["schemas"]["ControllerEquipment"][];
             networks: components["schemas"]["ControllerNetwork"][];
             wifi: components["schemas"]["ControllerWifi"][];
+            /** @description What can be turned on and off there */
+            interfaces: components["schemas"]["ControllerInterface"][];
+        };
+        ControllerInterface: {
+            id: string;
+            name: string;
+            /** @enum {string} */
+            kind: "port" | "wifi" | "mobile" | "vpn" | "network" | "other";
+            /** @description Hardware address of the device it belongs to. Empty for a Wi-Fi network of several access points */
+            equipment?: string;
+            /** @description The port in the list of ports of that device */
+            port?: string;
+            /** @description The entry in the list of Wi-Fi networks */
+            wifi?: string;
+            enabled: boolean;
+            /** @description Whether it has a connection. Missing if the device does not tell */
+            up?: boolean;
+            /** @description Why it cannot be turned off here */
+            locked?: string;
+            /** @description What turned it on or off, such as watchdog line */
+            switchedBy?: string;
+            /** @description An action still has to turn it on or off */
+            waiting?: boolean;
+        };
+        ControllerInterfaceChange: {
+            /** @description Its ID */
+            interface: string;
+            enabled: boolean;
+        };
+        ControllerReboot: {
+            /** @description Hardware address or name of the device. It can be left out if there is only one */
+            device?: string;
         };
         ControllerEquipment: {
             mac: string;
@@ -4386,6 +4456,8 @@ export interface components {
             above?: string;
             /** @description Port there */
             abovePort?: string;
+            /** @description This firewall can restart it */
+            canReboot: boolean;
             ports: components["schemas"]["ControllerPort"][];
         };
         ControllerPort: {
@@ -4407,6 +4479,8 @@ export interface components {
             name: string;
             /** @description Zero is the network without a number */
             vlan: number;
+            /** @description The VLAN cannot be changed here */
+            fixed?: boolean;
             enabled: boolean;
         };
         ControllerScan: {
@@ -9812,11 +9886,12 @@ export interface components {
             description?: string;
             /**
              * @description What to do. Turn-on and turn-off change whether an entry of the configuration is used, such as an interface or a
-             *     policy. That is a commit of its own, which leaves your draft alone
+             *     policy. That is a commit of its own, which leaves your draft alone. Those that start with device work on
+             *     equipment linked under controller, without a commit
              * @default alert
              * @enum {string}
              */
-            type: "alert" | "webhook" | "reconnect" | "add-address" | "remove-address" | "turn-on" | "turn-off";
+            type: "alert" | "webhook" | "reconnect" | "add-address" | "remove-address" | "turn-on" | "turn-off" | "device-interface-on" | "device-interface-off" | "device-reboot";
             /** @description Extra text for alert and webhook */
             text?: string;
             /**
@@ -9837,6 +9912,12 @@ export interface components {
             kind?: "interface" | "policy" | "standard" | "network-translation" | "tagging-rule" | "route" | "dhcp-server" | "dhcp-relay" | "dns-host" | "sdwan-line" | "sdwan-site" | "shaping" | "dynamic-dns" | "container" | "virtual-machine" | "monitor" | "schedule" | "watchdog-rule" | "radius-client" | "network-account" | "ssh-server" | "dns-list" | "ai-model" | "ai-rule";
             /** @description For turn-on and turn-off: name of the entry. Routes go by their destination, and DHCP by its interface */
             item?: string;
+            /** @description For device-interface-on, device-interface-off and device-reboot: the controller or device */
+            controller?: string;
+            /** @description For device-interface-on and device-interface-off: the interface there, by its ID or name from show controllers */
+            deviceInterface?: string;
+            /** @description For device-reboot: hardware address or name of the device. Empty if the controller has only one */
+            device?: string;
         };
         Switched: {
             /** @description Place of the entry in the configuration */
@@ -14520,6 +14601,58 @@ export interface operations {
         };
         responses: {
             /** @description Done */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    switchControllerInterface: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description The controller or switch */
+                name: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ControllerInterfaceChange"];
+            };
+        };
+        responses: {
+            /** @description Done */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    rebootControllerDevice: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description The controller or switch */
+                name: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ControllerReboot"];
+            };
+        };
+        responses: {
+            /** @description The device restarts */
             204: {
                 headers: {
                     [name: string]: unknown;

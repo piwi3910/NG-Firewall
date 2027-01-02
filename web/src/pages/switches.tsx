@@ -7,13 +7,14 @@ import { client, type Config, take, useDraft, useEdit, useRights } from "../api"
 import { CollectionPage } from "../collection";
 import { Editor, type Field, type Item } from "../form";
 import { live } from "../scope";
-import { Button, Cell, Dialog, Notice, Panel, Table, Tag } from "../ui";
+import { Button, Cell, Dialog, Notice, Panel, Switch, Table, Tag } from "../ui";
 import { descriptionField, disabledField, nameField } from "./collections";
 import { Help } from "../help";
 import { texts } from "../texts/switches";
 
 type Status = components["schemas"]["ControllerStatus"];
 type Equipment = components["schemas"]["ControllerEquipment"];
+type Interface = components["schemas"]["ControllerInterface"];
 type Scan = components["schemas"]["ControllerScan"];
 type Finding = components["schemas"]["ControllerFinding"];
 type Result = components["schemas"]["ControllerResult"];
@@ -222,7 +223,7 @@ function Vlan({ of, vlan, label, save }: { of: Status; vlan: number; label: stri
   const cache = useQueryClient();
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
-  const networks = [{ name: "No number", vlan: 0 }, ...of.networks.filter((n) => n.vlan > 0).sort((a, b) => a.vlan - b.vlan)];
+  const networks = [{ name: "Untagged", vlan: 0 }, ...of.networks.filter((n) => n.vlan > 0).sort((a, b) => a.vlan - b.vlan)];
   if (!networks.some((n) => n.vlan === vlan)) networks.push({ name: "", vlan });
   return (
     <>
@@ -249,16 +250,70 @@ function Vlan({ of, vlan, label, save }: { of: Status; vlan: number; label: stri
   );
 }
 
+/** Turns an interface of a linked device on or off, at once. */
+function OnOff({ of, i, name }: { of: Status; i: Interface; name: string }) {
+  const cache = useQueryClient();
+  const { operate } = useRights();
+  const [error, setError] = useState("");
+  const [busy, setBusy] = useState(false);
+  const turn = async () => {
+    setBusy(true);
+    setError("");
+    try {
+      await take(client.POST("/controllers/{name}/interface", { params: { path: { name: of.name } }, body: { interface: i.id, enabled: !i.enabled } }));
+      await cache.refetchQueries({ queryKey: ["controllers"] });
+    } catch (x) {
+      setError((x as Error).message);
+    }
+    setBusy(false);
+  };
+  const locked = i.enabled && i.locked;
+  return (
+    <div className="flex items-start gap-2.5">
+      <span className="flex h-6 shrink-0 items-center">
+        <Switch on={i.enabled} label={`${name} enabled`} title={locked || (i.enabled ? "Enabled. Click to disable" : "Disabled. Click to enable")} disabled={busy || !operate || Boolean(locked)} onClick={() => void turn()} />
+      </span>
+      <div className="min-w-0 pt-0.5">
+        <span className={`font-medium ${i.enabled ? "" : "opacity-50"}`}>{name}</span>
+        {i.switchedBy && (
+          <span className="block text-xs text-soft">
+            {i.waiting ? "change pending" : i.enabled ? "enabled" : "disabled"} by {i.switchedBy}
+          </span>
+        )}
+        {error && <p className="max-w-md text-xs text-bad">{error}</p>}
+      </div>
+    </div>
+  );
+}
+
+const portName = (p: Equipment["ports"][number]) => (p.name && p.name !== p.id ? `${p.id} · ${p.name}` : p.id);
+
+/** What an equipment has apart from the Wi-Fi networks, which have a list of their own. */
+const interfacesOf = (s: Status, e: Equipment) => s.interfaces.filter((i) => i.equipment === e.mac && !i.wifi);
+
 const nameOfVlan = (s: Status, vlan?: number) => (vlan ? `${vlan} ${s.networks.find((n) => n.vlan === vlan)?.name ?? ""}` : "Untagged");
 
-function Ports({ status, equipment, onClose }: { status: Status; equipment: Equipment; onClose: () => void }) {
+const interfaceKinds: Record<Interface["kind"], string> = { port: "Port", wifi: "Wi-Fi", mobile: "Mobile", vpn: "VPN", network: "Interface", other: "Other" };
+
+function Interfaces({ status, equipment, onClose }: { status: Status; equipment: Equipment; onClose: () => void }) {
   const { operate } = useRights();
+  const all = interfacesOf(status, equipment);
+  const own = all.filter((i) => !i.port);
   return (
-    <Dialog title={`Ports of ${equipment.name}`} about={{ doc: "switches#ports-and-wi-fi-networks", text: `Untagged VLAN (access or native VLAN) of each port, which devices without VLAN tagging use, such as computers and printers. ${status.readOnly ? "This integration is read-only, so change them on the switch." : "A change takes effect at once, without a commit."}` }} onClose={onClose} wide>
-      <Table head={["Port", "State", "VLAN"]} empty="It does not tell its ports.">
+    <Dialog title={`Interfaces of ${equipment.name}`} about={texts.interfaces} onClose={onClose} wide>
+      <Table head={["Interface", "Type", "State", "VLAN"]} empty="No interfaces reported.">
+        {own.map((i) => (
+          <tr key={i.id}>
+            <Cell><OnOff of={status} i={i} name={i.name} /></Cell>
+            <Cell>{interfaceKinds[i.kind]}</Cell>
+            <Cell>{i.up === undefined ? "—" : i.up ? <Tag tone="good">link up</Tag> : <Tag>link down</Tag>}</Cell>
+            <Cell>—</Cell>
+          </tr>
+        ))}
         {equipment.ports.map((p) => (
-          <tr key={p.id}>
-            <Cell>{p.name && p.name !== p.id ? `${p.id} · ${p.name}` : p.id}</Cell>
+          <tr key={`port ${p.id}`}>
+            <Cell>{((i) => (i ? <OnOff of={status} i={i} name={portName(p)} /> : portName(p)))(all.find((i) => i.port === p.id))}</Cell>
+            <Cell>{interfaceKinds.port}</Cell>
             <Cell>{p.up ? <Tag tone="good">link up</Tag> : <Tag>link down</Tag>}</Cell>
             <Cell>
               {p.uplink ? (
@@ -278,12 +333,42 @@ function Ports({ status, equipment, onClose }: { status: Status; equipment: Equi
 
 const equipmentKinds: Record<Equipment["kind"], string> = { switch: "Switch", "access-point": "Access point", gateway: "Gateway", other: "Other" };
 
+/** Restarts a linked device, after asking. */
+function Reboot({ controller, device, onClose }: { controller: string; device: Equipment; onClose: () => void }) {
+  const [error, setError] = useState("");
+  const [busy, setBusy] = useState(false);
+  const go = async () => {
+    setBusy(true);
+    setError("");
+    try {
+      await take(client.POST("/controllers/{name}/reboot", { params: { path: { name: controller } }, body: { device: device.mac } }));
+      onClose();
+    } catch (x) {
+      setError((x as Error).message);
+    }
+    setBusy(false);
+  };
+  return (
+    <Dialog title={`Reboot ${device.name}?`} onClose={onClose}>
+      {error && <Notice tone="bad">{error}</Notice>}
+      <p>Everything connected to it has no network until it is back.</p>
+      <div className="mt-5 flex justify-end gap-2">
+        <Button onClick={onClose}>Cancel</Button>
+        <Button look="danger" disabled={busy} onClick={() => void go()}>
+          Reboot
+        </Button>
+      </div>
+    </Dialog>
+  );
+}
+
 /** Switches and access points, through the controllers that manage them. */
 export function Switches() {
   const status = useControllers();
   const { operate } = useRights();
   const [checking, setChecking] = useState("");
   const [ports, setPorts] = useState<{ controller: string; mac: string }>();
+  const [reboot, setReboot] = useState<{ controller: string; device: Equipment }>();
   const all = status.data ?? [];
   const of = (i: Item) => all.find((s) => s.name === i.name);
   const opened = all.find((s) => s.name === ports?.controller);
@@ -345,7 +430,12 @@ export function Switches() {
                       <Cell>{above ? `${above.name}${e.abovePort ? `, port ${e.abovePort}` : ""}` : "—"}</Cell>
                       <Cell className="font-mono text-xs">{e.address ?? "—"}</Cell>
                       <Cell>{e.version ?? "—"}</Cell>
-                      <Cell>{e.ports.length > 0 && <Button aria-label={`Ports of ${e.name}`} onClick={() => setPorts({ controller: s.name, mac: e.mac })}>Ports</Button>}</Cell>
+                      <Cell>
+                        <div className="flex justify-end gap-2">
+                          {(e.ports.length > 0 || interfacesOf(s, e).length > 0) && <Button aria-label={`Interfaces of ${e.name}`} onClick={() => setPorts({ controller: s.name, mac: e.mac })}>Interfaces</Button>}
+                          {operate && e.canReboot && <Button aria-label={`Reboot ${e.name}`} onClick={() => setReboot({ controller: s.name, device: e })}>Reboot</Button>}
+                        </div>
+                      </Cell>
                     </tr>
                   );
                 }),
@@ -361,10 +451,10 @@ export function Switches() {
                   {s.wifi.map((w) => (
                     <tr key={w.id}>
                       <Cell>
-                        <span className="font-medium">{w.name}</span> {!w.enabled && <Tag>off</Tag>}
+                        {((i) => (i ? <OnOff of={s} i={i} name={w.name} /> : <span className="font-medium">{w.name}</span>))(s.interfaces.find((i) => i.wifi === w.id))}
                       </Cell>
                       <Cell>{s.name}</Cell>
-                      <Cell>{operate ? <Vlan of={s} vlan={w.vlan} label={`VLAN of ${w.name}`} save={(vlan) => take(client.POST("/controllers/{name}/wifi", { params: { path: { name: s.name } }, body: { wifi: w.id, vlan } }))} /> : nameOfVlan(s, w.vlan)}</Cell>
+                      <Cell>{w.fixed ? "—" : operate ? <Vlan of={s} vlan={w.vlan} label={`VLAN of ${w.name}`} save={(vlan) => take(client.POST("/controllers/{name}/wifi", { params: { path: { name: s.name } }, body: { wifi: w.id, vlan } }))} /> : nameOfVlan(s, w.vlan)}</Cell>
                     </tr>
                   ))}
                 </Fragment>
@@ -374,7 +464,8 @@ export function Switches() {
         )}
       </CollectionPage>
       {checking && <Check name={checking} onClose={() => setChecking("")} />}
-      {opened && device && <Ports status={opened} equipment={device} onClose={() => setPorts(undefined)} />}
+      {opened && device && <Interfaces status={opened} equipment={device} onClose={() => setPorts(undefined)} />}
+      {reboot && <Reboot {...reboot} onClose={() => setReboot(undefined)} />}
     </>
   );
 }

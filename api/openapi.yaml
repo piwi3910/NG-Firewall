@@ -1278,6 +1278,39 @@ paths:
       responses:
         '204': { description: Done }
         default: { $ref: '#/components/responses/Error' }
+  /controllers/{name}/interface:
+    post:
+      operationId: switchControllerInterface
+      tags: [Devices]
+      summary: Turn an interface of a linked device on or off
+      description: |
+        Works at once, and the device keeps it over a restart. An interface that leads to this firewall or to other
+        equipment cannot be turned off
+      parameters:
+        - { name: name, in: path, required: true, schema: { type: string }, description: The controller or switch }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/ControllerInterfaceChange' }
+      responses:
+        '204': { description: Done }
+        default: { $ref: '#/components/responses/Error' }
+  /controllers/{name}/reboot:
+    post:
+      operationId: rebootControllerDevice
+      tags: [Devices]
+      summary: Restart a linked device
+      parameters:
+        - { name: name, in: path, required: true, schema: { type: string }, description: The controller or switch }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/ControllerReboot' }
+      responses:
+        '204': { description: The device restarts }
+        default: { $ref: '#/components/responses/Error' }
   /status/devices/search:
     post:
       operationId: searchDevices
@@ -3957,7 +3990,7 @@ components:
           type: string
           enum: [unifi, omada, mikrotik, openwrt, sonic, meraki, nebula, aruba, ruckus, snmp]
           default: unifi
-          description: UniFi Network, TP-Link Omada, a MikroTik switch or router with RouterOS 7, a device with OpenWrt, a switch with SONiC, Cisco Meraki, Zyxel Nebula, HPE Aruba Networking Central, RUCKUS One, or any other switch through SNMP. Aruba, RUCKUS and SNMP are only read
+          description: UniFi Network, TP-Link Omada, a MikroTik switch or router with RouterOS 7, a device with OpenWrt, a switch with SONiC, Cisco Meraki, Zyxel Nebula, HPE Aruba Networking Central, RUCKUS One, or any other switch through SNMP. Aruba, RUCKUS and SNMP take no change of VLANs
         address: { type: string, default: '', description: 'Address and port of its web interface, such as 192.168.1.5:8443. Without a port the usual one is used. Empty for Meraki and Nebula. For Aruba and RUCKUS, the API of your region, such as de1.api.central.arubanetworks.com or api.eu.ruckus.cloud' }
         site: { type: string, description: 'Site on the controller, or network of Meraki. Empty means the first. For RUCKUS, the tenant ID' }
         username: { type: string, description: 'Local account on the controller, without a second factor. For all but Omada. With SNMP, a user of version 3 with SHA and AES' }
@@ -3973,12 +4006,12 @@ components:
         disabled: { type: boolean, description: Turn off without deleting }
     ControllerStatus:
       type: object
-      required: [name, type, state, readOnly, devices, equipment, networks, wifi]
+      required: [name, type, state, readOnly, devices, equipment, networks, wifi, interfaces]
       properties:
         name: { type: string }
         type: { type: string }
         state: { type: string, enum: [starting, connected, fault, off] }
-        readOnly: { type: boolean, description: This firewall only reads from it and changes nothing there }
+        readOnly: { type: boolean, description: This firewall cannot change VLANs there }
         error: { type: string, description: Why it does not work }
         product: { type: string }
         version: { type: string }
@@ -3993,9 +4026,38 @@ components:
         wifi:
           type: array
           items: { $ref: '#/components/schemas/ControllerWifi' }
+        interfaces:
+          type: array
+          description: What can be turned on and off there
+          items: { $ref: '#/components/schemas/ControllerInterface' }
+    ControllerInterface:
+      type: object
+      required: [id, name, kind, enabled]
+      properties:
+        id: { type: string }
+        name: { type: string }
+        kind: { type: string, enum: [port, wifi, mobile, vpn, network, other] }
+        equipment: { type: string, description: Hardware address of the device it belongs to. Empty for a Wi-Fi network of several access points }
+        port: { type: string, description: The port in the list of ports of that device }
+        wifi: { type: string, description: The entry in the list of Wi-Fi networks }
+        enabled: { type: boolean }
+        up: { type: boolean, description: Whether it has a connection. Missing if the device does not tell }
+        locked: { type: string, description: Why it cannot be turned off here }
+        switchedBy: { type: string, description: 'What turned it on or off, such as watchdog line' }
+        waiting: { type: boolean, description: An action still has to turn it on or off }
+    ControllerInterfaceChange:
+      type: object
+      required: [interface, enabled]
+      properties:
+        interface: { type: string, description: Its ID, or its name if only one has it }
+        enabled: { type: boolean }
+    ControllerReboot:
+      type: object
+      properties:
+        device: { type: string, description: Hardware address or name of the device. It can be left out if there is only one }
     ControllerEquipment:
       type: object
-      required: [mac, name, kind, up, ports]
+      required: [mac, name, kind, up, ports, canReboot]
       properties:
         mac: { type: string }
         name: { type: string }
@@ -4006,6 +4068,7 @@ components:
         up: { type: boolean }
         above: { type: string, description: Hardware address of the equipment it is connected to }
         abovePort: { type: string, description: Port there }
+        canReboot: { type: boolean, description: This firewall can restart it }
         ports:
           type: array
           items: { $ref: '#/components/schemas/ControllerPort' }
@@ -4031,6 +4094,7 @@ components:
         id: { type: string }
         name: { type: string }
         vlan: { type: integer, description: Zero is the network without a number }
+        fixed: { type: boolean, description: The VLAN cannot be changed here }
         enabled: { type: boolean }
     ControllerScan:
       type: object
@@ -9359,11 +9423,12 @@ components:
         description: { type: string, description: Free text }
         type:
           type: string
-          enum: [alert, webhook, reconnect, add-address, remove-address, turn-on, turn-off]
+          enum: [alert, webhook, reconnect, add-address, remove-address, turn-on, turn-off, device-interface-on, device-interface-off, device-reboot]
           default: alert
           description: |
             What to do. Turn-on and turn-off change whether an entry of the configuration is used, such as an interface or a
-            policy. That is a commit of its own, which leaves your draft alone
+            policy. That is a commit of its own, which leaves your draft alone. Those that start with device work on
+            equipment linked under controller, without a commit
         text: { type: string, description: Extra text for alert and webhook }
         url: { type: string, format: password, description: Address that a webhook calls with a JSON message. Treated as a secret because it often holds a key }
         interface: { type: string, x-ref: [interfaces], description: 'PPPoE, mobile or DHCP interface to reconnect' }
@@ -9371,6 +9436,9 @@ components:
         address: { type: string, description: 'Host, network or range to add to or remove from the object' }
         kind: { type: string, enum: [interface, policy, standard, network-translation, tagging-rule, route, dhcp-server, dhcp-relay, dns-host, sdwan-line, sdwan-site, shaping, dynamic-dns, container, virtual-machine, monitor, schedule, watchdog-rule, radius-client, network-account, ssh-server, dns-list, ai-model, ai-rule], description: 'For turn-on and turn-off: what kind of entry it is' }
         item: { type: string, x-ref: [interfaces, policies, standards, networkTranslations, tagging, routes, dhcp, dhcpRelay, dns.hosts, sdwan.lines, sdwan.sites, shaping, dynamicDns, containers, virtualMachines, monitors, schedules, watchdog.rules, radiusClients, networkAccounts, sshServers, dnsFilter.lists, aiGateway.models, aiGateway.rules], description: 'For turn-on and turn-off: name of the entry. Routes go by their destination, and DHCP by its interface' }
+        controller: { type: string, x-ref: [controllers], description: 'For device-interface-on, device-interface-off and device-reboot: the controller or device' }
+        deviceInterface: { type: string, x-cli-name: device-interface, description: 'For device-interface-on and device-interface-off: the interface there, by its ID or name from show controllers' }
+        device: { type: string, description: 'For device-reboot: hardware address or name of the device. Empty if the controller has only one' }
     Switched:
       type: object
       required: [path, on, by, time]
