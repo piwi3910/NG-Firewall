@@ -141,13 +141,18 @@ along as data, apart from the question, and they never decide what the firewall 
 
 ## Why statistics and not a trained model
 
-We tried two small models for time series of IBM, Granite TinyTimeMixer R2 and TSPulse R1, against the statistics: on 11 days
-of latency of 84 real internet lines with 672 added faults, and on 124 series of web services with known faults. At
-the same number of false alarms the models found as much on calm lines and much less on busy ones, because they look
-back 17 hours and do not know what is usual at this time of the day. So the firewall keeps the statistics, which also need no
-extra package. The same data showed that latency must deviate for 10 minutes rather than 3: 83% instead of 60% of the
-faults were found, with 0.13 instead of 0.32 false alarms for each line and day. The price is that a deviation is known after 10
-minutes, and that a shorter one is not an incident. A line that fails is reported at once, as before.
+We tried two small models for time series of IBM, Granite TinyTimeMixer R2 and TSPulse R1 (on a part of the data), on two
+kinds of measurements, always at the same number of false alarms:
+
+- Latency of 84 real internet lines over 11 days, with 672 added faults: the models found about as much as the statistics on
+  calm lines, and much less on busy ones. They look back 17 hours, so they probably miss what is usual at this time of the day.
+- Load of 124 web services with known faults, mostly of a few minutes: the models found more than the statistics, but a simple
+  comparison with the last hour found about as much as the models.
+
+So the firewall keeps the statistics, which need no extra package. The same data showed that latency must deviate for 10
+minutes rather than 3: 83% instead of 60% of the added faults were found, with 0.13 instead of 0.32 other alarms for each line
+and day. The price is that a deviation is known after 10 minutes, that a shorter one is not an incident, and that fewer cases
+of jitter are found. A line that fails is reported at once, as before.
 
 ## Limits
 
