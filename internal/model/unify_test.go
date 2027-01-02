@@ -86,6 +86,8 @@ func TestOldListsComeBack(t *testing.T) {
 		}
 	}
 	(*after.PolicyRoutes)[1].Name = "web"
+	// The pool is new, and its settings are in the service as well.
+	(*after.PublishedServices)[0].Pool = nil
 	for _, x := range [][2]any{{after.PolicyRoutes, before.PolicyRoutes}, {after.SourceNat, before.SourceNat}, {after.DestinationNat, before.DestinationNat}, {after.PublishedServices, before.PublishedServices}, {after.Policies, before.Policies}} {
 		if g, w := asJSON(t, x[0]), asJSON(t, x[1]); g != w {
 			t.Errorf("got %s\nwant %s", g, w)

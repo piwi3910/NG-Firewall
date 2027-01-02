@@ -46,6 +46,32 @@ const blocked = ["deny", "reject", "block"];
 
 const talk = { id: "example", title: "Why does the guest network have no websites?", user: "admin", started: ago(4), busy: false, problems: 0, proposals: 1 };
 
+/** The load balancer at work. One of its servers is down and one drains. */
+function balancers() {
+  const server = (name, address, state, total, more = {}) => ({
+    name, entry: name, address, state, connections: 0, queued: 0, perSecond: 0, weight: state === "draining" ? 0 : 1, totalConnections: total, bytesIn: total * 2200, bytesOut: total * 142e3, errors: 0,
+    answers: { ok: Math.round(total * 0.95), redirect: Math.round(total * 0.03), clientError: Math.round(total * 0.02), serverError: 0 }, times: { queue: 0, connect: 1, response: 24, total: 61 }, failures: 0, changedSeconds: 3 * 86400, downSeconds: 0, checkMilliseconds: 4, ...more,
+  });
+  const servers = [
+    server("web1", "192.168.1.10:8080", "up", 10412, { connections: 14, perSecond: 41, maxConnections: 200 }),
+    server("web2", "192.168.1.11:8080", "up", 7818, { connections: 11, perSecond: 32, maxConnections: 200, times: { queue: 0, connect: 1, response: 31, total: 77 } }),
+    server("web3", "192.168.1.12:8080", "down", 2204, { failures: 2, errors: 9, changedSeconds: 1100, check: "Layer4 connection problem: Connection refused" }),
+    server("old", "192.168.1.9:8080", "draining", 1730, { connections: 2, changedSeconds: 5400 }),
+  ];
+  const mail = ["mx1", "mx2"].map((n, i) => ({ ...server(n, `192.168.1.${30 + i}:25`, "up", 420 - i * 9, { connections: 1, perSecond: 1 }), answers: undefined }));
+  const sum = (l, k) => l.reduce((a, x) => a + (x[k] ?? 0), 0);
+  const backend = (name, mode, of, more) => ({ name, pool: name, mode, up: true, servers: of, retries: 0, queued: 0, ...Object.fromEntries(["connections", "perSecond", "totalConnections", "bytesIn", "bytesOut", "errors"].map((k) => [k, sum(of, k)])), changedSeconds: 3 * 86400, downSeconds: 0, ...more });
+  const front = (zone, port, mode, service, more) => ({ zone, port, mode, services: [service], up: true, mostConnections: 96, maxConnections: 20000, bytesIn: 0, bytesOut: 0, denied: 0, errors: 0, ...more });
+  return {
+    running: true, uptimeSeconds: 3 * 86400, connections: 58, maxConnections: 20000,
+    frontends: [
+      front("outside", 443, "https", "shop", { connections: 27, perSecond: 9, requestsPerSecond: 73, totalConnections: 4120, totalRequests: 22164, bytesIn: 49e6, bytesOut: 3.1e9, denied: 12, errors: 3, answers: { ok: 21055, redirect: 665, clientError: 443, serverError: 1 } }),
+      front("outside", 25, "tcp", "mail", { connections: 2, perSecond: 2, totalConnections: 831, bytesIn: 1.8e6, bytesOut: 118e6, mostConnections: 8 }),
+    ],
+    backends: [backend("shop", "https", servers, { retries: 4, answers: { ok: 21055, redirect: 665, clientError: 443, serverError: 1 }, times: { queue: 0, connect: 1, response: 27, total: 68 } }), backend("mail", "tcp", mail, { times: { queue: 0, connect: 2, response: 0, total: 900 } })],
+  };
+}
+
 export const status = {
   "/assistant": { enabled: true, model: "example-model", withoutLogs: false, tokensToday: 18400, dailyTokens: 1000000, conversations: [talk] },
   "/assistant/conversations/example": {
@@ -96,6 +122,10 @@ export const status = {
       ],
       machine: { processor: wave(n, 6, 31, 2), memory: wave(n, 22, 24, 4), connections: wave(n, 310, 520, 5), temperature: wave(n, 46, 55, 2) },
       log: { allowed: wave(n, 18, 64, 6), blocked: wave(n, 1, 14, 7), alerts: wave(n, 0, 0.3, 8) },
+      published: [
+        { name: "shop", requests: wave(n, 24, 96, 2), errors: wave(n, 0, 0.6, 9), response: wave(n, 18, 42, 4), up: Array(n).fill(100).fill(66.7, 250) },
+        { name: "mail", requests: wave(n, 2, 11, 5), errors: wave(n, 0, 0.1, 3), response: wave(n, 1, 4, 6), up: Array(n).fill(100) },
+      ],
     };
   },
   "/status/controllers": () => {
@@ -261,6 +291,26 @@ export const status = {
     { address: "192.168.1.44", name: "Ann's phone", mac: "02:00:00:00:00:44", interface: "eth1", connections: 9, receiveBitsPerSecond: 0.7e6, sendBitsPerSecond: 0.1e6 },
     { address: "192.168.20.14", name: "Kitchen speaker", mac: "02:00:00:00:00:52", interface: "eth2", connections: 3, receiveBitsPerSecond: 0.3e6, sendBitsPerSecond: 0.02e6 },
   ],
+  "/status/flows": (query) => {
+    const f = (device, deviceName, app, port, host, peer, country, receive, send, more = {}) => ({
+      device, deviceName, direction: "out", app, protocol: "tcp", port, peer, host, country, policy: "inside-to-internet", from: "inside", to: "internet", connections: 2,
+      receiveBitsPerSecond: receive * 1e6, sendBitsPerSecond: send * 1e6, receivedBytes: receive * 9e6, sentBytes: send * 9e6, ...more,
+    });
+    const all = [
+      f("192.168.1.20", "laptop", "steam", 443, "cdn.steam.example.com", "203.0.113.80", "NL", 31.4, 0.4),
+      f("192.168.1.31", "television", "netflix", 443, "video.example.net", "203.0.113.17", "NL", 17.3, 0.2),
+      f("192.168.1.20", "laptop", "microsoft-365", 443, "mail.example.com", "203.0.113.31", "IE", 9.8, 1.2),
+      f("192.168.1.10", "nas", undefined, 22, "backup.example.org", "203.0.113.5", "DE", 0.3, 6.8),
+      f("192.168.1.20", "laptop", undefined, 445, "nas", "192.168.1.10", undefined, 5.9, 0.4, { direction: "between", to: "servers", policy: "no-servers" }),
+      f("192.168.1.44", "Ann's phone", "whatsapp", 443, "chat.example.com", "203.0.113.44", "US", 0.7, 0.1),
+      f("192.168.20.14", "Kitchen speaker", "spotify", 443, "audio.example.net", "203.0.113.52", "SE", 0.32, 0.02, { from: "things", policy: "everything" }),
+      f("192.168.20.15", "Front door", undefined, 443, undefined, "203.0.113.77", "DE", 0.01, 0.2, { from: "things", policy: "camera" }),
+    ];
+    const of = (c, k) => String({ device: c.deviceName, app: c.app ?? `${c.protocol} ${c.port}`, destination: c.host ?? c.peer }[k] ?? c[k] ?? "none");
+    const flows = all.filter((c) => fits(query.get("search"), (k) => (k === "address" ? [c.device, c.peer] : [of(c, k)])));
+    const top = ["device", "user", "app", "destination", "country", "port", "protocol", "policy", "from", "to"].map((field) => ({ field, values: [...new Set(flows.map((c) => of(c, field)))].map((value) => ({ value, count: flows.filter((c) => of(c, field) === value).length })) }));
+    return { total: flows.length, devices: 6, connections: 144, receiveBitsPerSecond: 59.8e6, sendBitsPerSecond: 8.9e6, flows, ...(query.get("values") && { top }) };
+  },
   "/status/connections": (query) => {
     const all = [
       { protocol: "tcp", state: "ESTABLISHED", source: "192.168.1.20", deviceName: "laptop", sourcePort: 50112, destination: "203.0.113.80", destinationPort: 443, translatedSource: "198.51.100.10", sentBytes: 2.1e6, receivedBytes: 734e6, fastPath: true, expiresSeconds: 86300 },
@@ -473,9 +523,8 @@ export const status = {
       ],
     };
   },
-  "/status/published": [
-    { name: "shop", up: true, connections: 3, totalConnections: 18230, bytesIn: 41e6, bytesOut: 2.6e9, servers: [{ name: "web1", address: "192.168.1.10:8080", state: "up", connections: 3, totalConnections: 18230 }] },
-  ],
+  "/status/published": () => balancers().backends,
+  "/status/load-balancers": () => balancers(),
   "/status/web-firewall": { running: true, services: [{ name: "shop", mode: "detect", inspected: 18230, suspicious: 6, blocked: 0 }] },
   "/status/antivirus": () => ({ active: true, ready: true, version: "1.4.3", signatures: "27860", signaturesFrom: ago(400), scanned: 48210, found: 2, stopped: 2, skipped: 14, failed: 0 }),
   "/status/tenant-restrictions": () => {
@@ -649,6 +698,9 @@ export const more = {
 const list = (name, title, entries, license, more = {}) => ({ name, title, used: true, entries, updated: ago(95), license, ...more });
 
 /** What only the pages of one document show. Elsewhere these parts are off, as in the configuration. */
+/** What a container or virtual machine keeps, which goes with it. */
+export const removal = (name) => ({ data: [{ name, bytes: 21.5e9, usedBytes: 1.9e9, machine: true, inUse: true }], backups: 3 });
+
 /** A short recording of a terminal. */
 export const cast = [
   { version: 2, width: 100, height: 22 },
@@ -660,6 +712,13 @@ export const cast = [
 ].map((x) => JSON.stringify(x)).join("\n") + "\n";
 
 export const inDoc = {
+  "virtual-machines": {
+    "/status/container-data": () => [
+      { name: "debian", bytes: 21.5e9, usedBytes: 1.9e9, machine: true, inUse: true },
+      { name: "home-assistant-os", bytes: 53.7e9, usedBytes: 6.8e9, machine: true, inUse: false },
+      { name: "wiki", bytes: 312e6, usedBytes: 312e6, machine: false, inUse: false },
+    ],
+  },
   "ssh-bastion": {
     "/status/bastion": () => ({
       enabled: true, running: true,

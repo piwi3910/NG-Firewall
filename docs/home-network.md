@@ -204,7 +204,98 @@ between its ports.
     ```
 
 Devices that got an address by DHCP and tell their name are known in DNS under that name already.
-`show leases` lists them. Further DHCP options go under `option`, such as `option 66` for telephones.
+`show leases` lists them.
+
+### DHCP options
+
+Devices get this firewall as their default gateway and DNS server, and as their NTP server if their zone has `ntp`
+access. All of it can be changed for a network, and for one device with a reservation:
+
+=== "Web interface"
+
+    1. **Network › DHCP**: edit the server. **Default gateway**, **DNS servers**, **NTP servers** and **Domain name** have
+       inputs of their own. In each, `firewall` stands for this firewall.
+    2. Under **DHCP options**, **Add** one and choose it by its name or number. The input then asks for what this option takes.
+    3. For one device only, add the option below its entry under **Reservations**.
+
+    ![Options for a network with telephones](images/gui/home-network/dhcp=eth1--options.png)
+
+=== "Command line"
+
+    ```
+    fw# set dhcp eth1 gateway 192.168.1.1 ntp-server 192.168.1.9 domain lab.example.com
+    fw# set dhcp eth1 dns-server firewall dns-server 192.168.1.53
+    fw# set dhcp eth1 option tftp-server value http://prov.example.com/p/boot
+    fw# set dhcp eth1 option unifi-controller address 192.168.1.10
+    fw# set dhcp eth1 option 224 type text value building-2
+    fw# set dhcp eth1 reservation camera mac 00:11:22:33:44:66 address 192.168.1.11
+    fw# set dhcp eth1 reservation camera option dns-servers address 9.9.9.9
+    ```
+
+`show dhcp-options` lists the options that the firewall knows by name, with their numbers and an example. The usual ones:
+
+| Name | Number | What for |
+| --- | --- | --- |
+| `tftp-server` | 66 | Where telephones find their settings. A name, an address, or a URL such as `http://prov.example.com/p/boot` |
+| `tftp-servers` | 150 | The same as addresses, for telephones of Cisco |
+| `boot-file` | 67 | File to start from. For computers, [network boot](#network-boot) is easier |
+| `unifi-controller` | 43 | Address of the UniFi Network controller, for access points and switches in another network |
+| `capwap-controllers` | 138 | Controllers of access points, such as Omada |
+| `vendor-specific` | 43 | Anything else a maker wants here, as bytes such as `01:04:c0:a8:01:0a`, or as text |
+| `static-routes` | 121 | Routes, such as `"10.20.0.0/16 via 192.168.1.2"`. The default gateway is added by itself |
+| `domain-search` | 119 | Domains to try for short names |
+| `timezone`, `posix-timezone` | 101, 100 | Time zone. `firewall` takes the one of this firewall |
+| `time-offset` | 2 | Seconds from UTC, without daylight saving time |
+| `wins-servers` | 44 | WINS servers for old Windows networks |
+| `sip-servers` | 120 | SIP servers |
+| `proxy-auto-config` | 252 | WPAD. The [proxy](proxy.md) of this firewall announces itself |
+| `captive-portal` | 114 | The [captive portal](guest-wifi.md) of this firewall announces itself |
+
+- Any other number from 1 to 254 works too. `type` says how to encode its value: `text`, `hex`, `addresses`, `uint8`, `uint16`,
+  `uint32`, `int32` or `boolean`. Without it, the value decides by what it looks like.
+- A known option that DHCPv6 has as well goes out there too when you use its name. `v6-` and a number is a DHCPv6 option by itself.
+- `always` sends an option to devices that do not ask for it, which some telephones and access points need.
+- An option without a value is not sent, even if the firewall would do so by itself.
+- `gateway none` gives devices no way out of their network. With a gateway other than this firewall, what devices send to
+  other networks does not pass the policies here.
+- Devices take new options when they renew their address, at the latest after half the lease time.
+
+### Network boot
+
+Computers without a system can start from the network, with PXE or UEFI HTTP boot. Each gets the file for its firmware, and the
+firewall can serve the files itself:
+
+=== "Web interface"
+
+    1. **Network › DHCP**, under **Boot files (TFTP)**: **Upload** the files, such as those of [iPXE](https://ipxe.org/).
+    2. Edit the DHCP server, and under **More settings** enter the file for each kind of firmware. **Boot server (TFTP)** stays empty for this firewall.
+
+    ![Files for each kind of firmware](images/gui/home-network/dhcp=eth1--boot.png)
+
+=== "Command line"
+
+    ```
+    fw# set dhcp eth1 boot bios undionly.kpxe uefi ipxe.efi uefi-arm64 ipxe-arm64.efi
+    fw# set dhcp eth1 boot ipxe http://192.168.1.10/menu.ipxe
+    ```
+
+    Files come from your own computer, with `kvguard -connect`:
+
+    ```
+    fw> boot-file add ipxe.efi
+    fw> show boot-files
+    ```
+
+    `boot-file delete ipxe.efi` removes one.
+
+- `ipxe` is for devices that run iPXE already. They get this script instead of iPXE once more.
+- `server` names another TFTP server. `http-url` and `http-url-arm64` are for UEFI HTTP boot, with the full address of the file.
+  The firewall serves files only with TFTP.
+- The TFTP server only reads, and only answers networks whose DHCP server sends devices to it, also with
+  `option tftp-server address firewall`. TFTP has no encryption and no sign-in: everybody in these networks can read the files, so keep
+  passwords out of them.
+- A file can have 256 MB, and all together 1 GB. In a [cluster](cluster.md), upload them to both firewalls.
+- With Secure Boot, a computer only starts files that are signed for it.
 
 ### A DHCP server somewhere else
 
@@ -328,9 +419,9 @@ The firewall can hold the line just below its real speed. That keeps delays shor
 
 === "Web interface"
 
-    **Traffic and logs › Speedtest**, part **Bufferbloat control (SQM)**: **Add connection**, choose the internet connection and enter both speeds.
+    **Policies and objects › Traffic shaping**, part **Bufferbloat control (SQM)**: **Add SQM interface**, choose the internet connection and enter both rates.
 
-    ![The speed of the internet connection](images/gui/home-network/internet-lines+dsl.png)
+    ![The rates of the internet connection](images/gui/home-network/shaping+dsl.png)
 
 === "Command line"
 
@@ -339,7 +430,8 @@ The firewall can hold the line just below its real speed. That keeps delays shor
     ```
 
 Use 90 to 95 percent of what a speed test shows. Shaped traffic does not take the fast path, so a
-line of 1 Gbit/s needs a processor that can keep up. Test the speed again afterwards. To limit
+line of 1 Gbit/s needs a processor that can keep up. Test the speed again afterwards. How it works is in
+[Bufferbloat control (SQM)](bandwidth.md#bufferbloat-control-sqm). To limit
 downloads or let calls go first, see [Bandwidth and priority](bandwidth.md).
 
 ## A name for your address
@@ -481,7 +573,7 @@ In the web interface these are in the same form, rarely used ones under **More s
 | `lease-minutes` | DHCP: how long a device keeps its address |
 | `bond-mode` | Interface of the type `bond`: `lacp` uses all ports and needs a switch with LACP (802.3ad). `active-backup` uses one port and works with any switch |
 | `prefix-id` | Interface with `prefix-from`: which /64 of the delegated prefix it gets. Empty picks the VLAN ID, or a free one |
-| `overhead` | Traffic shaping: bytes that the line adds to each packet. The default of 44 is safe for all common lines |
+| `overhead` | Under `shaping`: bytes that the line adds to each packet. The default of 44 is safe for all common lines |
 | `hostname` | Under `system`: the name of this firewall |
 
 ## What to turn on next

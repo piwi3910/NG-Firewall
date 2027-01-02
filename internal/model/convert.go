@@ -288,7 +288,7 @@ func portsMeet(a, b string) bool {
 func (v *converter) publish(s api.PublishedService) {
 	c := v.c
 	pools := List(c.ServerPools)
-	pool := poolOf(s)
+	pool := PoolOf(s)
 	pool.Name = freeName(s.Name, "servers", func(n string) bool {
 		return slices.ContainsFunc(pools, func(p api.ServerPool) bool { return p.Name == n })
 	})

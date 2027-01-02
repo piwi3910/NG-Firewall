@@ -11,6 +11,7 @@ import { descriptionField, disabledField, nameColumn, nameField, names } from ".
 import { type Part, Section } from "./system";
 import { live as onFirewall } from "../scope";
 import { texts } from "../texts/home";
+import { texts as sqmTexts } from "../texts/sqm";
 
 const first = { highest: "Highest (real-time, voice)", high: "High (interactive video)", normal: "Normal", low: "Low (bulk)" };
 
@@ -46,7 +47,34 @@ function UsedBy({ name }: { name: string }) {
   );
 }
 
-/** Only the objects. Policies and standards say what they hold for. */
+/** The shaper of each WAN interface. It belongs to the line, so no policy names it. */
+const sqm = (
+  <CollectionPage
+    part
+    name="shaping"
+    noun="SQM interface"
+    keyField="interface"
+    title="Bufferbloat control (SQM)"
+    about={sqmTexts.sqm}
+    empty="SQM is off on all interfaces."
+    fresh={() => ({ interface: "" })}
+    columns={[
+      { head: "WAN interface", cell: (i) => <Link className="font-mono text-link" to={openAt("/interfaces", "interfaces", i.interface)}>{String(i.interface)}</Link> },
+      { head: "Download", cell: (i) => (i.downloadMbit ? `${i.downloadMbit} Mbit/s` : "—") },
+      { head: "Upload", cell: (i) => (i.uploadMbit ? `${i.uploadMbit} Mbit/s` : "—") },
+      { head: "Per-packet overhead", cell: (i) => `${i.overhead ?? 44} bytes` },
+    ]}
+    fields={[
+      { key: "interface", label: "WAN interface", type: "choice", options: names("interfaces"), help: sqmTexts.interface },
+      { key: "downloadMbit", label: "Download rate (Mbit/s)", type: "number", help: sqmTexts.download },
+      { key: "uploadMbit", label: "Upload rate (Mbit/s)", type: "number", help: sqmTexts.upload },
+      { key: "overhead", label: "Per-packet overhead (bytes)", type: "number", placeholder: "44", help: sqmTexts.overhead },
+      disabledField,
+    ]}
+  />
+);
+
+/** The objects, for which policies and standards say what they hold for, and below them SQM. */
 export const Shaping = () => (
   <CollectionPage
     name="bandwidths"
@@ -72,7 +100,9 @@ export const Shaping = () => (
       { key: "share", label: "Scope", help: texts.share, type: "choice", none: "Shared by all sessions", options: () => [{ value: "each", label: "Per source IP" }], show: (i) => !!i.downloadMbit || !!i.uploadMbit },
       { key: "priority", label: "Queue priority", type: "choice", none: "By DSCP", options: () => Object.entries(first).map(([value, label]) => ({ value, label })), help: texts.priority },
     ]}
-  />
+  >
+    {sqm}
+  </CollectionPage>
 );
 
 type Service = components["schemas"]["DynamicDnsService"];

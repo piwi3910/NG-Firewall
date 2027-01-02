@@ -103,6 +103,7 @@ func (b *Backups) freeze(ctx context.Context, l []saved) (thaw func()) {
 
 func (b *Backups) restore(ctx context.Context, r restoring) {
 	b.begin(true, r.to)
+	b.m.returns(r.to)
 	err := b.bringBack(ctx, r)
 	b.m.hold(r.to, false)
 	if ctx.Err() != nil {
