@@ -3,7 +3,7 @@
 #
 # not-needed: it does not belong there, with the reason. An entry also stands for all below it.
 # missing: it belongs there and nobody has made it yet. Do not add to it: make what is missing in
-# the same pull request as the feature. The test also fails for entries that are no longer missing.
+# the same pull request as the feature. go test -v tells which entries are no longer missing.
 
 operations-on-the-command-line:
   not-needed:

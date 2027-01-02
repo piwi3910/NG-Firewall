@@ -8,8 +8,8 @@ A feature is complete when it is in the API, the web interface, the command line
 documentation. `make test` compares them (`internal/cli/everywhere_test.go`) and fails for
 each operation, setting, choice, command or page that is missing in one of them. What does not
 belong everywhere goes into `not-needed` in `internal/cli/testdata/everywhere.yaml`, with the reason.
-`missing` there has what was left out before this check existed. It only gets shorter: take out what
-you add. The check finds names, it does not know whether a page makes sense, so look at it yourself.
+`missing` there has what was left out before this check existed. It only gets shorter. The check
+finds names, it does not know whether a page makes sense, so look at it yourself.
 
 ## 1. Configuration: `api/openapi.yaml`
 

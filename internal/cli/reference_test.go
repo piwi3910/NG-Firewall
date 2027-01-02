@@ -154,7 +154,9 @@ func TestMenuPathsInTheDocumentation(t *testing.T) {
 			missing = append(missing, ways[0])
 		}
 	}
-	compare(t, "pages-in-the-documentation", all, missing, "no guide in docs/ says what this page is for. Write where it is, such as **"+all[0]+"**"+orSay)
+	compare(t, "pages-in-the-documentation", all, missing, func(x string) string {
+		return "no guide in docs/ says what this page is for. Write where it is as **" + x + "**"
+	})
 }
 
 func valid(t *testing.T, page string, whole []string, x conf.Tree) {

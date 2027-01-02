@@ -2,6 +2,7 @@ package cli
 
 import (
 	"bytes"
+	"fmt"
 	"maps"
 	"os"
 	"path/filepath"
@@ -46,9 +47,9 @@ func readLacking(t *testing.T, name string) map[string]lacking {
 	return out
 }
 
-// compare fails for what is missing and not listed, and for what is listed as missing for nothing.
+// compare fails for what is missing and not listed, and tells what can go from the list.
 // all holds everything that was looked at, and missing what was not found.
-func compare(t *testing.T, where string, all, missing []string, todo string) {
+func compare(t *testing.T, where string, all, missing []string, todo func(x string) string) {
 	t.Helper()
 	l, ok := readLacking(t, "testdata/everywhere.yaml")[where]
 	if !ok {
@@ -62,7 +63,7 @@ func compare(t *testing.T, where string, all, missing []string, todo string) {
 	for _, x := range missing {
 		listed := slices.ContainsFunc(slices.Collect(maps.Keys(l.NotNeeded)), func(e string) bool { return covers(e, x) })
 		if !listed && !slices.Contains(l.Missing, x) {
-			t.Errorf("%s: %s", x, todo)
+			t.Errorf("%s: %s, or say under %s, not-needed, in internal/cli/testdata/everywhere.yaml why it does not belong there", x, todo(x), where)
 		}
 	}
 	for e, reason := range l.NotNeeded {
@@ -84,12 +85,11 @@ func compare(t *testing.T, where string, all, missing []string, todo string) {
 	}
 	for _, e := range l.Missing {
 		if !slices.Contains(missing, e) {
-			t.Errorf("%s: it is there now or gone, so take it out of %s, missing, in testdata/everywhere.yaml", e, where)
+			// Not an error, because a word can turn up in a guide by chance.
+			t.Logf("%s: it is there now or gone, so it can go out of %s, missing, in testdata/everywhere.yaml", e, where)
 		}
 	}
 }
-
-const orSay = ", or say in internal/cli/testdata/everywhere.yaml why it is not needed there"
 
 // sources reads the files that match, without tests and generated ones.
 func sources(t *testing.T, patterns ...string) map[string]string {
@@ -152,13 +152,17 @@ func operations(t *testing.T) []operation {
 func TestOperationsOnTheCommandLine(t *testing.T) {
 	code := joined(sources(t, "*.go", "../../cmd/kvguard/*.go"))
 	var all, missing []string
+	about := map[string]string{}
 	for _, o := range operations(t) {
 		all = append(all, o.id)
+		about[o.id] = fmt.Sprintf("%s %s (%s)", o.method, o.path, o.summary)
 		if !regexp.MustCompile(`\.(?i:` + o.id[:1] + `)` + o.id[1:] + `(WithBody)?\(`).MatchString(code) {
 			missing = append(missing, o.id)
 		}
 	}
-	compare(t, "operations-on-the-command-line", all, missing, "no command uses this operation of the API. Add one in internal/cli"+orSay)
+	compare(t, "operations-on-the-command-line", all, missing, func(x string) string {
+		return "no command calls " + about[x] + ". Add one to operational or configuration in internal/cli/help.go that does"
+	})
 }
 
 var (
@@ -180,13 +184,17 @@ func TestOperationsInTheWebInterface(t *testing.T) {
 		used[filled.ReplaceAllString(m[1], "")] = true // what follows can be a question: ${name}${query}
 	}
 	var all, missing []string
+	about := map[string]string{}
 	for _, o := range operations(t) {
 		all = append(all, o.id)
+		about[o.id] = fmt.Sprintf("%s %s (%s)", o.method, o.path, o.summary)
 		if !used[o.method+o.path] && !used[between.ReplaceAllString(o.path, "{}")] {
 			missing = append(missing, o.id)
 		}
 	}
-	compare(t, "operations-in-the-web-interface", all, missing, "no page uses this operation of the API. Add it in web/src"+orSay)
+	compare(t, "operations-in-the-web-interface", all, missing, func(x string) string {
+		return "no page calls " + about[x] + ". Use it in web/src"
+	})
 }
 
 func webSources(t *testing.T) map[string]string {
@@ -312,7 +320,7 @@ func eachSetting(f func(n *schema.Node, json, words []string)) {
 // has to do with its part of the configuration names it.
 func TestSettingsInTheWebInterface(t *testing.T) {
 	texts := webTexts(t)
-	about := map[string][]webText{}
+	about, property := map[string][]webText{}, map[string]string{}
 	var all, missing []string
 	eachSetting(func(n *schema.Node, json, words []string) {
 		if n.Kind != schema.Leaf && n.Kind != schema.List {
@@ -330,18 +338,22 @@ func TestSettingsInTheWebInterface(t *testing.T) {
 		}
 		name := strings.Join(words, " ")
 		all = append(all, name)
+		property[name] = "the property " + json[len(json)-1]
 		if !has(json[len(json)-1]) {
 			missing = append(missing, name)
 			return
 		}
 		for _, v := range n.Enum {
 			all = append(all, name+" "+v)
+			property[name+" "+v] = "the choice " + v + " of the property " + json[len(json)-1]
 			if !has(v) && v != n.Default { // what it is without a choice has words of its own
 				missing = append(missing, name+" "+v)
 			}
 		}
 	})
-	compare(t, "settings-in-the-web-interface", all, missing, "no page lets people set this. Add it in web/src"+orSay)
+	compare(t, "settings-in-the-web-interface", all, missing, func(x string) string {
+		return "no page lets people set it. Add " + property[x] + " to the form of this feature in web/src"
+	})
 }
 
 // guides are the pages of the documentation that people wrote.
@@ -371,7 +383,12 @@ func TestSettingsInTheDocumentation(t *testing.T) {
 			t.Errorf("%s: it has no description in api/openapi.yaml, which the documentation shows", name)
 		}
 	})
-	compare(t, "settings-in-the-documentation", all, missing, "no guide in docs/ mentions this setting. A feature needs an example with set"+orSay)
+	compare(t, "settings-in-the-documentation", all, missing, func(x string) string {
+		if !strings.Contains(x, " ") {
+			return "no guide in docs/ shows it. Add an example such as fw# set " + x + " ..."
+		}
+		return "no guide in docs/ mentions it. Write in the guide of this feature what " + x[strings.LastIndex(x, " ")+1:] + " does, or use it in an example"
+	})
 }
 
 // spans are ways to ask for a period, which every report has.
@@ -402,5 +419,7 @@ func TestCommandsInTheDocumentation(t *testing.T) {
 	walk("", configuration)
 	slices.Sort(all)
 	slices.Sort(missing)
-	compare(t, "commands-in-the-documentation", slices.Compact(all), slices.Compact(missing), "no guide in docs/ mentions this command"+orSay)
+	compare(t, "commands-in-the-documentation", slices.Compact(all), slices.Compact(missing), func(x string) string {
+		return "no guide in docs/ mentions this command. Add an example such as fw> " + x
+	})
 }
