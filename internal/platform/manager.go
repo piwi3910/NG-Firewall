@@ -105,6 +105,10 @@ type Manager struct {
 	plugged   map[string]string
 	fenced    map[string]string // the same for fenceAll
 	unplugged string
+	room      room
+	unlimited string    // why limit failed last
+	answered  time.Time // when Kubernetes last did
+	revived   time.Time // when it was last started again
 	// velero is also set while it is not known whether it is there.
 	velero bool
 }
@@ -114,7 +118,7 @@ type Manager struct {
 func New(enabled bool) *Manager {
 	m := &Manager{enabled: enabled, plugged: map[string]string{}, fenced: map[string]string{}, wake: make(chan struct{}, 1), Ready: map[string]func(context.Context) (bool, error){},
 		modules: map[string]api.ModuleStatus{}, containers: map[string]api.ContainerStatus{}, images: map[string]bool{},
-		waiting: map[string]time.Time{}, told: map[string]bool{}, publish: events.Publish, machines: map[string]api.VirtualMachineStatus{}, velero: true, virtual: virtual{disks: machines.New(render.VolumesDir), installed: true}}
+		waiting: map[string]time.Time{}, told: map[string]bool{}, publish: events.Publish, machines: map[string]api.VirtualMachineStatus{}, velero: true, virtual: virtual{disks: machines.New(render.VolumesDir), installed: true}, room: room{from: "/var/log"}}
 	m.virtual.disks.Done = m.poke
 	return m
 }
@@ -246,7 +250,7 @@ func (m *Manager) step(ctx context.Context, c model.Config) {
 		if m.client != nil {
 			m.reconnect(ctx, c)
 		}
-		m.client, m.applied, m.used, m.images = nil, "", nil, map[string]bool{}
+		m.client, m.applied, m.used, m.images, m.answered = nil, "", nil, map[string]bool{}, time.Time{}
 		m.virtual.disks.Keep(nil)
 		m.virtual.installed, m.virtual.applied, m.velero = true, "", true
 		m.mu.Lock()
@@ -257,7 +261,9 @@ func (m *Manager) step(ctx context.Context, c model.Config) {
 		return
 	}
 	m.reconnect(ctx, c)
+	m.limit(ctx)
 	pods, err := m.reconcile(ctx, c)
+	m.revive(ctx, err)
 	m.mu.Lock()
 	m.reach = m.client
 	m.mu.Unlock()
@@ -302,12 +308,16 @@ func (m *Manager) reconnect(ctx context.Context, c model.Config) {
 	}
 }
 
-var errStarting = errors.New("Kubernetes is starting")
+var (
+	errStarting = errors.New("Kubernetes is starting")
+	// errFiles is while the files of this configuration are not there yet.
+	errFiles = fmt.Errorf("%w", errStarting)
+)
 
 // reconcile makes Kubernetes match c and returns the pods of each namespace.
 func (m *Manager) reconcile(ctx context.Context, c model.Config) (map[string][]pod, error) {
 	if b, _ := os.ReadFile(render.NetworksFile); string(b) != render.ContainerNetworks(c) {
-		return nil, errStarting // the files of this configuration come first
+		return nil, errFiles
 	}
 	if m.client == nil {
 		cl, err := newClient(filepath.Join(render.PlatformDir, "admin.yaml"))
@@ -490,6 +500,9 @@ func (m *Manager) measure(ctx context.Context) {
 // condition turns the state of a pod into ours.
 func condition(p pod) (state api.ModuleState, message string, restarts int) {
 	state = api.ModuleStateStarting
+	if p.Status.Phase == "Failed" && p.Status.Message != "" {
+		return api.ModuleStateFault, p.Status.Message, 0 // such as for what it wrote outside its volumes
+	}
 	for _, c := range p.Status.Conditions {
 		if c.Type == "PodScheduled" && c.Status == "False" {
 			return api.ModuleStateFault, c.Message, 0

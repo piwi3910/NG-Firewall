@@ -1,0 +1,21 @@
+#!/bin/sh
+# Writes the settings of the kubelet with what it leaves to the firewall itself. All
+# containers and virtual machines together get the rest of the memory and processes.
+set -eu
+here=$(dirname "$0")
+to=${1:-/run/kvguard-platform/kubelet.yaml}
+mb=$(($(awk '$1 == "MemTotal:" { print $2 }' "${MEMINFO:-/proc/meminfo}") / 1024))
+# An eighth of the memory, 1 to 4 GB, but not more than a third.
+memory=$((mb / 8))
+[ "$memory" -ge 1024 ] || memory=1024
+[ "$memory" -le 4096 ] || memory=4096
+[ "$memory" -le $((mb / 3)) ] || memory=$((mb / 3))
+processes=$(cat /proc/sys/kernel/pid_max)
+threads=$(cat /proc/sys/kernel/threads-max)
+[ "$processes" -le "$threads" ] || processes=$threads
+mkdir -p "$(dirname "$to")"
+{
+	cat "$here/kubelet.yaml"
+	printf 'systemReserved:\n  memory: %dMi\n  pid: "%d"\n' "$memory" $((processes / 4))
+} >"$to.new"
+mv "$to.new" "$to"

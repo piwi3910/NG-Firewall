@@ -11,3 +11,18 @@ nodeStatusUpdateFrequency: 1m
 nodeStatusReportFrequency: 5m
 nodeLeaseDurationSeconds: 240
 volumeStatsAggPeriod: 10m
+# What a container writes as messages counts with the room for apps, not with the logs of
+# the firewall.
+podLogsDir: /var/lib/kvguard-platform/pod-logs
+# More than any app needs, and far fewer than the firewall has.
+podPidsLimit: 4096
+# Kubernetes would also stop modules when the disk gets full. The quota of the disk keeps
+# more free than this, and the limit of all containers together keeps memory free.
+evictionHard:
+  memory.available: 100Mi
+  nodefs.available: 200Mi
+  nodefs.inodesFree: "0%"
+  imagefs.available: 200Mi
+  imagefs.inodesFree: "0%"
+# Like the unit. The kubelet would make itself the last program that the kernel ends.
+oomScoreAdj: 300

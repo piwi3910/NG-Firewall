@@ -16,7 +16,7 @@ while read -r volume dir options; do
 done <<'LIST'
 @volumes /var/lib/kvguard-volumes nosuid,nodev
 @platform-a /var/lib/kvguard-platform nodev
-@log /var/log/pods nosuid,nodev,noexec
+@log /var/log/kvguard-test nosuid,nodev,noexec
 LIST
 umount "$top"
 findmnt -t btrfs

@@ -26,6 +26,11 @@ const (
 	appLabel        = "app.kubernetes.io/name"
 	owner           = "ngfwd"
 	hashNote        = "ngfw.local/configuration"
+	// modulePriority makes modules the last that the kernel ends when containers need
+	// more memory than they have together. Those of the user go first.
+	modulePriority = "system-node-critical"
+	// ownLayer is how much a container may write outside its volumes.
+	ownLayer = "5Gi"
 )
 
 type object = map[string]any
@@ -40,12 +45,10 @@ func meta(name, namespace string) object {
 
 // base are the objects that everything else needs.
 func base() []object {
-	return []object{
+	return append([]object{
 		{"apiVersion": "v1", "kind": "Namespace", "metadata": meta(SystemNamespace, "")},
 		{"apiVersion": "v1", "kind": "Namespace", "metadata": meta(UserNamespace, "")},
-		{"apiVersion": "scheduling.k8s.io/v1", "kind": "PriorityClass", "metadata": meta("kvguard-module", ""), "value": 1000000,
-			"description": "Modules of the firewall stay when memory runs out, user containers go first"},
-	}
+	}, guard()...)
 }
 
 // fileHash changes when one of the files does, so that a container that only
@@ -107,7 +110,7 @@ func ips(m api.IpsMode, image string) object {
 		"hostNetwork":                   true,
 		"automountServiceAccountToken":  false,
 		"enableServiceLinks":            false,
-		"priorityClassName":             "kvguard-module",
+		"priorityClassName":             modulePriority,
 		"tolerations":                   always,
 		"terminationGracePeriodSeconds": 10,
 		"containers": []object{{
@@ -115,7 +118,7 @@ func ips(m api.IpsMode, image string) object {
 			"image":           image,
 			"imagePullPolicy": "Never",
 			"args":            render.IpsArguments(m),
-			"resources":       object{"requests": object{"memory": "64Mi", "cpu": "10m"}},
+			"resources":       object{"requests": object{"memory": "64Mi", "cpu": "200m"}},
 			"securityContext": object{
 				"readOnlyRootFilesystem":   true,
 				"allowPrivilegeEscalation": false,
@@ -225,10 +228,11 @@ func program(x api.ContainerCompanion, pod, dir string, volumes *[]object) objec
 	if d := model.Str(x.WorkingDirectory); d != "" {
 		container["workingDir"] = d
 	}
+	memory := mostMemory()
 	if x.MemoryMb != nil {
-		m := fmt.Sprintf("%dMi", *x.MemoryMb)
-		container["resources"] = object{"limits": object{"memory": m}, "requests": object{"memory": "16Mi"}}
+		memory = *x.MemoryMb
 	}
+	container["resources"] = object{"limits": object{"memory": fmt.Sprintf("%dMi", memory), "ephemeral-storage": ownLayer}, "requests": object{"memory": "16Mi", "ephemeral-storage": "0"}}
 	return container
 }
 

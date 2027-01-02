@@ -114,12 +114,14 @@ func (c *client) do(ctx context.Context, method, path string, body, out any) err
 // These are only for KubeVirt and Velero.
 var (
 	clusterWide = map[string]string{
-		"CustomResourceDefinition":       "/apis/apiextensions.k8s.io/v1/customresourcedefinitions",
-		"ClusterRole":                    "/apis/rbac.authorization.k8s.io/v1/clusterroles",
-		"ClusterRoleBinding":             "/apis/rbac.authorization.k8s.io/v1/clusterrolebindings",
-		"PersistentVolume":               "/api/v1/persistentvolumes",
-		"MutatingAdmissionPolicy":        "/apis/admissionregistration.k8s.io/v1/mutatingadmissionpolicies",
-		"MutatingAdmissionPolicyBinding": "/apis/admissionregistration.k8s.io/v1/mutatingadmissionpolicybindings",
+		"CustomResourceDefinition":         "/apis/apiextensions.k8s.io/v1/customresourcedefinitions",
+		"ClusterRole":                      "/apis/rbac.authorization.k8s.io/v1/clusterroles",
+		"ClusterRoleBinding":               "/apis/rbac.authorization.k8s.io/v1/clusterrolebindings",
+		"PersistentVolume":                 "/api/v1/persistentvolumes",
+		"ValidatingAdmissionPolicy":        "/apis/admissionregistration.k8s.io/v1/validatingadmissionpolicies",
+		"ValidatingAdmissionPolicyBinding": "/apis/admissionregistration.k8s.io/v1/validatingadmissionpolicybindings",
+		"MutatingAdmissionPolicy":          "/apis/admissionregistration.k8s.io/v1/mutatingadmissionpolicies",
+		"MutatingAdmissionPolicyBinding":   "/apis/admissionregistration.k8s.io/v1/mutatingadmissionpolicybindings",
 	}
 	addedKinds = map[string][2]string{
 		"Role":                   {"rbac.authorization.k8s.io/v1", "roles"},

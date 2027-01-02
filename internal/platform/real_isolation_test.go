@@ -17,6 +17,9 @@ import (
 	"github.com/azrtydxb/Kuvryn-Guard/internal/render"
 )
 
+// logs is a directory of the firewall on the same disk as the containers, from disk.sh.
+const logs = "/var/log/kvguard-test"
+
 const attacker = "docker.io/library/busybox:1.37"
 
 // TestRealIsolation lets a container do its worst, with the real Kubernetes. A service of the
@@ -42,6 +45,7 @@ func TestRealIsolation(t *testing.T) {
 	if err := os.WriteFile(beat, nil, 0o666); err != nil { //nolint:gosec // for the test
 		t.Fatal(err)
 	}
+	l.m.room.from = logs
 	l.m.more = []object{standIn(attacker, beat)}
 	run(t, "systemd-run", "--unit=firewall-service", "sh", "-c", "while true; do date +%s%N >/run/service-alive; sleep 0.1; done")
 	use()
@@ -144,12 +148,12 @@ func TestRealIsolation(t *testing.T) {
 		{"messages", "while true; do cat /dev/zero | tr '\\0' 'a' | fold -w 4000; done"},
 	} {
 		least = 1 << 62
-		attack(d.name, d.script, 12, 75*time.Second, func() { least = min(least, free("/var/log/pods")) })
+		attack(d.name, d.script, 12, 75*time.Second, func() { least = min(least, free(logs)) })
 		t.Logf("%s: room left %d MB", d.name, least>>20)
 		if least < 400<<20 {
 			t.Errorf("%s: an app takes the room of the firewall", d.name)
 		}
-		if out := sh("dd if=/dev/urandom of=/var/log/pods/probe bs=1M count=50 conv=fsync 2>&1 | tail -1; rm /var/log/pods/probe"); strings.Contains(out, "No space") {
+		if out := sh("dd if=/dev/urandom of=/var/log/kvguard-test/probe bs=1M count=50 conv=fsync 2>&1 | tail -1; rm /var/log/kvguard-test/probe"); strings.Contains(out, "No space") {
 			t.Error(out)
 		}
 	}
@@ -175,7 +179,41 @@ func TestRealIsolation(t *testing.T) {
 		}
 	})
 
+	// Kubernetes refuses what our own code never asks for.
+	t.Run("rules", func(t *testing.T) {
+		const good = `"hostUsers":false,"automountServiceAccountToken":false`
+		for name, x := range map[string]struct{ pod, container, want string }{
+			"good":         {good, ``, ""},
+			"own folder":   {good + `,"volumes":[{"name":"v","hostPath":{"path":"/var/lib/kvguard-volumes/x/data"}}]`, ``, ""},
+			"network":      {good + `,"hostNetwork":true`, ``, "network"},
+			"processes":    {good + `,"hostPID":true`, ``, "processes"},
+			"users":        {`"automountServiceAccountToken":false`, ``, "root"},
+			"token":        {`"hostUsers":false`, ``, "key"},
+			"privileged":   {good, `"securityContext":{"privileged":true}`, "privileged"},
+			"rights":       {good, `"securityContext":{"capabilities":{"add":["NET_ADMIN"]}}`, "rights"},
+			"system calls": {good, `"securityContext":{"seccompProfile":{"type":"Unconfined"}}`, "system calls"},
+			"port":         {good, `"ports":[{"containerPort":80,"hostPort":80}]`, "port"},
+			"folder":       {good + `,"volumes":[{"name":"v","hostPath":{"path":"/var/lib/kvguard"}}]`, ``, "directories"},
+			"socket":       {good + `,"volumes":[{"name":"v","hostPath":{"path":"/run"}}]`, ``, "directories"},
+		} {
+			more := ""
+			if x.container != "" {
+				more = "," + x.container
+			}
+			text := `{"apiVersion":"v1","kind":"Pod","metadata":{"name":"rule","namespace":"containers"},"spec":{` + x.pod + `,"containers":[{"name":"x","image":"x"` + more + `}]}}`
+			file := filepath.Join(t.TempDir(), "pod.json")
+			if err := os.WriteFile(file, []byte(text), 0o600); err != nil {
+				t.Fatal(err)
+			}
+			out := kubectl("create", "--dry-run=server", "-f", file)
+			if refused := strings.Contains(out, guardPolicy); refused != (x.want != "") || !strings.Contains(out, x.want) || x.want == "" && !strings.Contains(out, "created") {
+				t.Errorf("%s: %s", name, out)
+			}
+		}
+	})
+
 	t.Run("Kubernetes hangs", func(t *testing.T) {
+		hung = time.Minute
 		pid := sh("systemctl show -P MainPID kvguard-platform")
 		run(t, "kill", "-STOP", pid)
 		l.wait("it was started again", 9*time.Minute, func() bool { return sh("systemctl show -P MainPID kvguard-platform") != pid })
@@ -189,7 +227,7 @@ func TestRealIsolation(t *testing.T) {
 // standIn is like a module that needs 700 MB and writes to beat.
 func standIn(image, beat string) object {
 	return workload("Deployment", "stand-in", SystemNamespace, "", nil, object{
-		"hostNetwork": true, "automountServiceAccountToken": false, "priorityClassName": "kvguard-module", "tolerations": always, "terminationGracePeriodSeconds": 1,
+		"hostNetwork": true, "automountServiceAccountToken": false, "priorityClassName": modulePriority, "tolerations": always, "terminationGracePeriodSeconds": 1,
 		"containers": []object{{
 			"name": "main", "image": image, "imagePullPolicy": "IfNotPresent",
 			"command":   []string{"sh", "-c", "(head -c 700000000 /dev/zero; sleep 1000000) | tail -c 700000000 & while true; do date >/beat; sleep 1; done"},

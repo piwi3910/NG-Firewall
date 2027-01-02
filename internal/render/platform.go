@@ -24,6 +24,8 @@ const (
 	PlatformFile = GeneratedDir + "/k3s.yaml"
 	// NetworksFile tells which bridge and address each container has.
 	NetworksFile = GeneratedDir + "/container-networks.json"
+	// KubeletFile is written when Kubernetes starts, by packaging/modules/platform/reserve.
+	KubeletFile = "/run/kvguard-platform/kubelet.yaml"
 	// PauseImage holds the network of a container. It comes with the package.
 	PauseImage = "ngfw.local/pause:2"
 
@@ -164,7 +166,7 @@ disable-cloud-controller: true
 disable-helm-controller: true
 disable: [coredns, servicelb, traefik, local-storage, metrics-server, runtimes]
 kubelet-arg:
-  - config=` + PlatformBin + `/kubelet.yaml
+  - config=` + KubeletFile + `
   - housekeeping-interval=30s
 # One small node: leave out what only a cluster needs, to use less memory and
 # processor time when idle.

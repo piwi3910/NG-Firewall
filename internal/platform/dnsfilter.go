@@ -25,7 +25,7 @@ func dnsFilter(image string) []object {
 	container := func(name string, command, args []string, mounts ...object) object {
 		return object{
 			"name": name, "image": image, "imagePullPolicy": "Never", "command": command, "args": args,
-			"resources":       object{"requests": object{"memory": "32Mi", "cpu": "10m"}},
+			"resources":       object{"requests": object{"memory": "32Mi", "cpu": "100m"}},
 			"securityContext": locked, "volumeMounts": mounts,
 		}
 	}
@@ -38,7 +38,7 @@ func dnsFilter(image string) []object {
 	pod := func(user int, more object) object {
 		p := object{
 			"hostNetwork": true, "automountServiceAccountToken": false, "enableServiceLinks": false,
-			"priorityClassName": "kvguard-module", "tolerations": always, "terminationGracePeriodSeconds": 15,
+			"priorityClassName": modulePriority, "tolerations": always, "terminationGracePeriodSeconds": 15,
 			"securityContext": object{"runAsNonRoot": true, "runAsUser": user, "runAsGroup": user},
 			// Lists come from the internet, by names that dnsmasq looks up.
 			"dnsPolicy": "None", "dnsConfig": object{"nameservers": []string{"127.0.0.1"}},
