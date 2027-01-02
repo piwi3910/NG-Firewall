@@ -222,6 +222,8 @@ func (c *CLI) operational(ctx context.Context, ws []string) error {
 		fmt.Fprintf(c.Out, "%s now has %d entries\n", st.Name, st.Count)
 	case "clear":
 		return c.clear(ctx, ws[1:])
+	case "ssh-request":
+		return c.decideSSH(ctx, ws[1:])
 	case "save-recording":
 		return c.saveRecording(ctx, ws[1:])
 	case "test":

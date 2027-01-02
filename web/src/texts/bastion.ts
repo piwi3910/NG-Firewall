@@ -17,7 +17,7 @@ export const texts = {
   sources: { doc: "ssh-bastion", text: "Restricts the bastion to clients in these address objects. Empty accepts any address in the allowed source zones." },
   port: { doc: "ssh-bastion", text: "TCP port of the bastion. The default is 2222, because port 22 is the CLI of the firewall itself." },
   idleMinutes: { doc: "ssh-bastion", text: "Ends a session after this many minutes without traffic in either direction. Empty never ends an idle session." },
-  recordingDays: { doc: "ssh-bastion", text: "Days until session recordings are deleted. The default is 90. They are stored on the firewall as asciicast files, which `asciinema` plays." },
+  recordingDays: { doc: "ssh-bastion", text: "Days until session recordings are deleted. The default is 90. They are stored on the firewall as asciicast files, which this page and `asciinema` play." },
   name: { doc: "ssh-bastion", text: "Users see this text when they choose a server from the list." },
   address: { doc: "ssh-bastion", text: "Hostname or IP address of the SSH server, reachable from the firewall." },
   port2: { doc: "ssh-bastion", text: "TCP port of the SSH server. The default is 22." },
@@ -34,11 +34,19 @@ export const texts = {
       "Empty trusts the key of the first connection and remembers it. After a new installation of the server, remove it from the known hosts below.",
   },
   record: { doc: "ssh-bastion", text: 
-      "Records the terminal output of each session, with its timing. Keystrokes are not recorded, apart from what the terminal echoes, and neither are files copied with SFTP.\n" +
+      "Records the terminal output of each session, with its timing. Keystrokes are not recorded, apart from what the terminal echoes, and neither are the contents of copied files. The log lists those by name.\n" +
       "\n" +
-      "Tell the users about it, as the law may require that. Administrators can download recordings, which the audit log notes.",
+      "Tell the users about it, as the law may require that. Administrators can watch a session while it goes on, and play recordings later, which the audit log notes.",
   },
   portal: { doc: "ssl-vpn#what-can-be-on-it", text: "Also publishes the server as a terminal on the SSL VPN portal, for the same users. This works while the bastion itself is off." },
   tunnel: { doc: "ssh-bastion", text: "Allows users to pass through to the server with `ssh -J ann@fw:2222 root@nas`. The SSH session is then end-to-end encrypted: they need credentials for the server themselves, and the session cannot be recorded or inspected." },
+  during: { doc: "ssh-bastion#only-at-certain-times", text: "Users reach this server only during one of these time ranges. Open sessions end with it. Empty means always." },
+  certificate: { doc: "ssh-bastion#ssh-certificates", text: 
+      "The bastion signs in with an SSH certificate that it issues for each connection. It expires after 5 minutes, is valid for one account and carries the name of the user, so the log of the server shows who it was.\n" +
+      "\n" +
+      "The server has to trust the certificate authority of the bastion with `TrustedUserCAKeys` in `sshd_config`. It is shown under Connect.",
+  },
+  approval: { doc: "ssh-bastion#approve-each-session", text: "Each session waits until another administrator approves it, for that session or for some time. Requests are on this page. A notification rule for `ssh-request` tells administrators about them." },
+  pending: { doc: "ssh-bastion#approve-each-session", text: "Users who wait for a session. This session approves only the one that waits. With a time, the user can come back during it, and open sessions end with it. A request ends after 15 minutes." },
   disabled: { doc: "turning-off", text: "Refuses connections to this server without deleting its settings. Open sessions end within seconds." },
 } satisfies Record<string, Topic>;

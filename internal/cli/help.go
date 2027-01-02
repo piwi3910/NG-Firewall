@@ -219,6 +219,7 @@ var operational = []command{
 		return []Option{{"<name>", "Dynamic object"}, {"add", "Add addresses"}, {"remove", "Remove addresses"}}
 	}},
 	{word: "clear", help: "Reset something", next: clearCommands},
+	{word: "ssh-request", help: "Approve or deny an SSH session that waits for it. See: show bastion", next: requestCommands},
 	{word: "save-recording", help: "Copy the recording of an SSH session to a file", args: func(_ *CLI, ws []string) []Option {
 		return [][]Option{{{"<recording>", "From show recordings"}}, {{"<file>", "New file"}}, nil}[min(len(ws), 2)]
 	}},

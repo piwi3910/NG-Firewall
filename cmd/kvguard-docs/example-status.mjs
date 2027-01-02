@@ -635,7 +635,35 @@ export const more = {
 const list = (name, title, entries, license, more = {}) => ({ name, title, used: true, entries, updated: ago(95), license, ...more });
 
 /** What only the pages of one document show. Elsewhere these parts are off, as in the configuration. */
+/** A short recording of a terminal. */
+export const cast = [
+  { version: 2, width: 100, height: 22 },
+  [0.2, "o", "root@nas:~# "],
+  [0.9, "o", "systemctl status nginx --no-pager\r\n"],
+  [1.2, "o", "\u001b[32m●\u001b[0m nginx.service - A high performance web server\r\n     Loaded: loaded (/lib/systemd/system/nginx.service; enabled)\r\n     Active: \u001b[32mactive (running)\u001b[0m since Mon 2026-06-01 08:12:44 UTC\r\n   Main PID: 812 (nginx)\r\n\r\nroot@nas:~# "],
+  [6, "o", "df -h /srv\r\nFilesystem      Size  Used Avail Use% Mounted on\r\n/dev/sda1       7.3T  4.1T  3.2T  57% /srv\r\nroot@nas:~# "],
+  [14, "o", "exit\r\n"],
+].map((x) => JSON.stringify(x)).join("\n") + "\n";
+
 export const inDoc = {
+  "ssh-bastion": {
+    "/status/bastion": () => ({
+      enabled: true, running: true,
+      publicKey: "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIExampleKeyOfTheBastionForServersInside00 kvguard-bastion",
+      authority: "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIExampleAuthorityOfTheBastionForServers kvguard-authority",
+      fingerprint: "SHA256:dGhpcyBpcyBvbmx5IGFuIGV4YW1wbGUgb2YgYSBrZXk",
+      requests: [{ id: "k3v9x2m7q4ab", user: "ann", address: "198.51.100.24", server: "billing", kind: "shell", asked: ago(1) }],
+      sessions: [
+        { id: "a", user: "ann", address: "198.51.100.24", server: "nas", kind: "shell", started: ago(12), recorded: true },
+        { id: "b", user: "ben", address: "203.0.113.90", server: "web", kind: "shell", started: ago(25), recorded: false, portal: true, until: ago(-35) },
+      ],
+      hostKeys: [],
+    }),
+    "/status/bastion/recordings": () => [
+      { id: "c", user: "ann", address: "198.51.100.24", server: "nas", started: ago(200), seconds: 14, size: 812 },
+      { id: "d", user: "ben", address: "203.0.113.90", server: "web", command: "apt list --upgradable", started: ago(1500), seconds: 3, size: 2210 },
+    ],
+  },
   routing: { "/status/routes": routingTable },
   kubernetes: {
     "/status/kubernetes": () => {

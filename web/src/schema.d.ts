@@ -1814,6 +1814,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/status/bastion/requests/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Approve or deny an SSH session
+         * @description For administrators, about another user who waits for a server with `approval`. Nobody approves their own request.
+         */
+        put: operations["decideSshRequest"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/status/bastion/host-keys/{name}": {
         parameters: {
             query?: never;
@@ -5193,6 +5213,31 @@ export interface components {
             sessions: components["schemas"]["SshSession"][];
             /** @description Keys of servers that were seen at the first connection */
             hostKeys: components["schemas"]["SshHostKey"][];
+            /** @description Public key of the certificate authority of the bastion, for TrustedUserCAKeys on servers that accept its certificates */
+            authority?: string;
+            /** @description Users who wait for approval, the oldest first */
+            requests?: components["schemas"]["SshRequest"][];
+        };
+        SshRequest: {
+            id: string;
+            user: string;
+            /** @description Where the user is */
+            address: string;
+            server: string;
+            /** @enum {string} */
+            kind: "shell" | "command" | "files" | "tunnel";
+            command?: string;
+            /** Format: date-time */
+            asked: string;
+        };
+        SshDecision: {
+            /** @description False denies the request */
+            approve: boolean;
+            /**
+             * @description How long the user may use the server without asking again. Sessions end with that time. Empty
+             *     approves this one session, for as long as it takes
+             */
+            minutes?: number;
         };
         SshSession: {
             id: string;
@@ -5206,6 +5251,13 @@ export interface components {
             /** Format: date-time */
             started: string;
             recorded: boolean;
+            /** @description In a browser on the SSL VPN portal */
+            portal?: boolean;
+            /**
+             * Format: date-time
+             * @description When the approved time ends, if an administrator limited it
+             */
+            until?: string;
         };
         SshHostKey: {
             server: string;
@@ -8251,6 +8303,16 @@ export interface components {
             record?: boolean;
             /** @description Also offer this server on the SSL VPN portal, as a terminal in the browser. This works without the bastion */
             portal?: boolean;
+            /**
+             * @description Sign in to the server with an SSH certificate that is made for each connection, ends after a few
+             *     minutes and names the user. The server has to trust the certificate authority of the bastion
+             *     (TrustedUserCAKeys). Instead of a password or the key of the bastion
+             */
+            certificate?: boolean;
+            /** @description An administrator has to approve each session before it starts */
+            approval?: boolean;
+            /** @description Time ranges in which users may use this server, one of them. Open sessions end with it. Empty means always */
+            during?: string[];
             /** @description Also let these users pass through with ssh -J and their own account on the server. The firewall cannot see or record what happens there */
             tunnel?: boolean;
         };
@@ -11252,13 +11314,13 @@ export interface components {
          *     intrusion prevention, sdwan is a line or site that goes down or comes back, cluster is news of
          *     the members, firewall is a managed firewall that comes or goes, shared-configuration is one from the
          *     central server that was refused, assistant is what the AI assistant noticed, ssh-host-key is
-         *     a server behind the SSH bastion with another key, backup is a copy of the configuration that
+         *     a server behind the SSH bastion with another key, ssh-request is a user who waits for approval of an SSH session, backup is a copy of the configuration that
          *     could not be stored elsewhere, workload-backup is a backup of containers and virtual machines
          *     that failed or works again, or a restore that ended, device is one that was never seen before, if device
          *     detection reports them, line is an internet line that does not work or is slower than promised
          * @enum {string}
          */
-        AlertKind: "link" | "fault" | "service" | "commit" | "sign-in" | "storage" | "hardware" | "monitor" | "watchdog" | "schedule" | "power" | "time" | "mobile" | "threat" | "malware" | "attack" | "behaviour" | "quarantine" | "update" | "access" | "module" | "container" | "certificate" | "signatures" | "sdwan" | "cluster" | "firewall" | "shared-configuration" | "assistant" | "ssh-host-key" | "backup" | "workload-backup" | "device" | "line";
+        AlertKind: "link" | "fault" | "service" | "commit" | "sign-in" | "storage" | "hardware" | "monitor" | "watchdog" | "schedule" | "power" | "time" | "mobile" | "threat" | "malware" | "attack" | "behaviour" | "quarantine" | "update" | "access" | "module" | "container" | "certificate" | "signatures" | "sdwan" | "cluster" | "firewall" | "shared-configuration" | "assistant" | "ssh-host-key" | "ssh-request" | "backup" | "workload-backup" | "device" | "line";
         AlertTarget: {
             uuid?: components["schemas"]["Uuid"];
             name: components["schemas"]["Name"];
@@ -15446,6 +15508,32 @@ export interface operations {
             default: components["responses"]["Error"];
         };
     };
+    decideSshRequest: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description The `id` of a request in `/status/bastion` */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SshDecision"];
+            };
+        };
+        responses: {
+            /** @description Decided */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            default: components["responses"]["Error"];
+        };
+    };
     forgetSshHostKey: {
         parameters: {
             query?: never;
@@ -15491,10 +15579,13 @@ export interface operations {
     };
     getSshRecording: {
         parameters: {
-            query?: never;
+            query?: {
+                /** @description Go on with what appears on the screen until the session ends */
+                follow?: boolean;
+            };
             header?: never;
             path: {
-                /** @description The `id` of a recording in `/status/bastion/recordings` */
+                /** @description The `id` of a recording in `/status/bastion/recordings`. A recorded session that is open has the same `id` as in `/status/bastion` */
                 id: string;
             };
             cookie?: never;

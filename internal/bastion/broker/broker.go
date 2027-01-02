@@ -58,9 +58,11 @@ type hostKey struct {
 
 // state is kept in a file, readable only by root.
 type state struct {
-	HostKey   []byte             `json:"hostKey"`   // identifies the bastion to users
-	ClientKey []byte             `json:"clientKey"` // identifies the bastion to servers
-	Known     map[string]hostKey `json:"known"`     // by server
+	HostKey   []byte `json:"hostKey"`   // identifies the bastion to users
+	ClientKey []byte `json:"clientKey"` // identifies the bastion to servers
+	// Authority signs the certificates that identify users to servers.
+	Authority []byte             `json:"authority,omitempty"`
+	Known     map[string]hostKey `json:"known"` // by server
 }
 
 type ticket struct {
@@ -90,6 +92,8 @@ type Broker struct {
 	tickets map[string]*ticket
 	reports [2]lastReport     // of the bastion, and of the portal
 	ending  map[string]string // sessions to end, and why
+	waiting map[string]*request
+	granted map[grant]time.Time // until when
 }
 
 // New makes a broker that keeps its keys in stateDir, listens in runDir and
@@ -98,6 +102,7 @@ func New(stateDir, runDir, recordings string) *Broker {
 	return &Broker{
 		path: filepath.Join(stateDir, "bastion.json"), socket: filepath.Join(runDir, "bastion.sock"), recordings: recordings,
 		tickets: map[string]*ticket{}, ending: map[string]string{},
+		waiting: map[string]*request{}, granted: map[grant]time.Time{},
 	}
 }
 
@@ -136,6 +141,7 @@ func (b *Broker) Running(c model.Config) {
 		_ = b.server.Close()
 		b.server, b.reports = nil, [2]lastReport{}
 		clear(b.tickets)
+		clear(b.waiting)
 		return
 	}
 	if err := b.listen(); err != nil {
@@ -183,14 +189,23 @@ func (b *Broker) listen() error {
 			var err1, err2 error
 			s.HostKey, err1 = newKey()
 			s.ClientKey, err2 = newKey()
-			if err := errors.Join(err1, err2, store.WriteJSON(b.path, s)); err != nil {
+			if err := errors.Join(err1, err2); err != nil {
 				return err
-			}
+			} // it is stored below
 		} else if err != nil {
 			return err
 		}
 		if s.Known == nil {
 			s.Known = map[string]hostKey{}
+		}
+		if s.Authority == nil { // the state is from a version without it
+			var err error
+			if s.Authority, err = newKey(); err == nil {
+				err = store.WriteJSON(b.path, s)
+			}
+			if err != nil {
+				return err
+			}
 		}
 		b.state = s
 	}
@@ -353,8 +368,8 @@ func (b *Broker) visitor(id string) (ticket, error) {
 	return *t, nil
 }
 
-// may reports whether a user can use a server now.
-func may(c model.Config, s api.SshServer, user string, groups []string) bool {
+// entitled reports whether a user can use a server, at some time.
+func entitled(c model.Config, s api.SshServer, user string, groups []string) bool {
 	if model.Bool(s.Disabled) {
 		return false
 	}
@@ -364,20 +379,32 @@ func may(c model.Config, s api.SshServer, user string, groups []string) bool {
 	return identity.Matches(c, model.List(s.Users), user, groups)
 }
 
+// inTime reports whether the time ranges of a server hold now.
+func inTime(c model.Config, s api.SshServer) bool { return model.Holds(c, s.During, time.Now()) }
+
 // MayOnPortal reports whether a user can use a server on the SSL VPN portal now.
 func MayOnPortal(c model.Config, server, user string, groups []string) bool {
 	return model.MayUse(c, user, groups, api.AccessPortal) && slices.ContainsFunc(model.PortalSSH(c), func(s api.SshServer) bool {
-		return s.Name == server && may(c, s, user, groups)
+		return s.Name == server && inTime(c, s) && entitled(c, s, user, groups)
 	})
 }
 
-// may reports whether the holder of a ticket can use a server now.
-func (t ticket) may(c model.Config, s api.SshServer) bool {
+// entitled reports whether the holder of a ticket can use a server, at some time.
+func (t ticket) entitled(c model.Config, s api.SshServer) bool {
+	way := api.AccessBastion
 	if t.server != "" {
-		return s.Name == t.server && MayOnPortal(c, s.Name, t.login.User, t.login.Groups)
+		if way = api.AccessPortal; s.Name != t.server || !model.Bool(s.Portal) {
+			return false
+		}
+		if _, on := model.Portal(c); !on {
+			return false
+		}
 	}
-	return model.MayUse(c, t.login.User, t.login.Groups, api.AccessBastion) && may(c, s, t.login.User, t.login.Groups)
+	return model.MayUse(c, t.login.User, t.login.Groups, way) && entitled(c, s, t.login.User, t.login.Groups)
 }
+
+// may reports whether the holder of a ticket can use a server now.
+func (t ticket) may(c model.Config, s api.SshServer) bool { return t.entitled(c, s) && inTime(c, s) }
 
 func (b *Broker) servers(q bastion.Visitor) ([]bastion.Choice, error) {
 	t, err := b.visitor(q.Ticket)
@@ -434,7 +461,9 @@ func (b *Broker) connect(q bastion.Connect) (bastion.Target, error) {
 		name = bastion.Clean(q.Server)
 	}
 	// The same answer for both, so that nobody can find out what exists.
-	if !ok || !t.may(c, s) || t.server != "" && q.Kind != api.SshSessionKindShell {
+	if ok && t.entitled(c, s) && !inTime(c, s) {
+		err = refuse("the server %s is not open to you at this time", s.Name)
+	} else if !ok || !t.may(c, s) || t.server != "" && q.Kind != api.SshSessionKindShell {
 		err = refuse("there is no server %s for you here", strconv.Quote(q.Server))
 	} else if q.Kind == api.SshSessionKindTunnel && !model.Bool(s.Tunnel) {
 		err = refuse("the server %s cannot be reached with ssh -J. Use %s+%s in front of the address of the firewall", s.Name, t.login.User, s.Name)
@@ -446,11 +475,22 @@ func (b *Broker) connect(q bastion.Connect) (bastion.Target, error) {
 	if t.server != "" {
 		detail += ", on the SSL VPN portal"
 	}
+	var until *time.Time
+	if err == nil && model.Bool(s.Approval) {
+		var id string
+		if id, until, err = b.approved(q, t, s); id != "" {
+			if q.Request == "" {
+				b.record(t.login.User, t.addr, "Ask for an SSH session", detail, nil)
+			}
+			return bastion.Target{Waiting: id}, nil
+		}
+		detail += ", with approval"
+	}
 	b.record(t.login.User, t.addr, "Open an SSH session", detail, err)
 	if err != nil {
 		return none, err
 	}
-	out := bastion.Target{Server: s.Name, Address: address(s), Record: model.Bool(s.Record)}
+	out := bastion.Target{Server: s.Name, Address: address(s), Record: model.Bool(s.Record), Until: until}
 	if q.Kind == api.SshSessionKindTunnel {
 		return out, nil
 	}
@@ -459,7 +499,11 @@ func (b *Broker) connect(q bastion.Connect) (bastion.Target, error) {
 	}
 	b.mu.Lock()
 	defer b.mu.Unlock()
-	if out.Password = model.Str(s.Password); out.Password == "" {
+	if model.Bool(s.Certificate) {
+		if out.Key, out.Certificate, err = certificate(b.state.Authority, t.login.User, out.Login); err != nil {
+			return none, err
+		}
+	} else if out.Password = model.Str(s.Password); out.Password == "" {
 		out.Key = b.state.ClientKey
 	}
 	if k := model.PublicKey(b.known(s)); k != nil {
@@ -561,6 +605,9 @@ func (b *Broker) report(q bastion.Report) (bastion.Orders, error) {
 		}
 		if i < 0 || !t.may(c, model.SSHServers(c)[i]) {
 			o.End[x.Id] = "You may no longer use this server"
+			if i >= 0 && t.entitled(c, model.SSHServers(c)[i]) {
+				o.End[x.Id] = "The time for this server is over"
+			}
 		}
 	}
 	for _, s := range gone {
@@ -586,9 +633,18 @@ func (b *Broker) Status() api.BastionStatus {
 	if k, err := ssh.ParsePrivateKey(b.state.HostKey); err == nil {
 		out.Fingerprint = model.Ptr(ssh.FingerprintSHA256(k.PublicKey()))
 	}
-	if out.Running {
-		for _, s := range b.reports[0].sessions {
-			out.Sessions = append(out.Sessions, s.SshSession)
+	if k, err := ssh.ParsePrivateKey(b.state.Authority); err == nil {
+		out.Authority = model.Ptr(line(k.PublicKey()) + " kvguard-authority")
+	}
+	out.Requests = b.requests()
+	for i, r := range b.reports {
+		for _, s := range r.sessions {
+			if time.Since(r.at) < silence {
+				if i == 1 {
+					s.Portal = model.Ptr(true)
+				}
+				out.Sessions = append(out.Sessions, s.SshSession)
+			}
 		}
 	}
 	slices.SortFunc(out.Sessions, func(x, y api.SshSession) int { return x.Started.Compare(y.Started) })
@@ -706,21 +762,38 @@ func describe(root *os.Root, i fs.FileInfo) (api.SshRecording, error) {
 	return r, nil
 }
 
-// Recording opens one recording.
-func (b *Broker) Recording(id string) (io.ReadCloser, int64, error) {
+// open opens a recording.
+func (b *Broker) open(id string) (*os.File, error) {
 	root, err := os.OpenRoot(b.recordings)
 	if err != nil {
-		return nil, 0, ErrNotFound
+		return nil, ErrNotFound
 	}
 	defer root.Close()
 	if strings.ContainsAny(id, "/.") {
-		return nil, 0, ErrNotFound
+		return nil, ErrNotFound
 	}
-	f, i, err := plain(root, id+bastion.Extension)
+	f, _, err := plain(root, id+bastion.Extension)
 	if err != nil {
-		return nil, 0, ErrNotFound
+		return nil, ErrNotFound
 	}
-	return f, i.Size(), nil
+	return f, nil
+}
+
+// Recording opens a recording and says how large it is.
+func (b *Broker) Recording(id string) (io.ReadCloser, int64, error) {
+	f, err := b.open(id)
+	if err != nil {
+		return nil, 0, err
+	}
+	i, err := f.Stat()
+	if err != nil {
+		return nil, 0, errors.Join(err, f.Close())
+	}
+	// A session that goes on writes more than this.
+	return struct {
+		io.Reader
+		io.Closer
+	}{io.LimitReader(f, i.Size()), f}, i.Size(), nil
 }
 
 // Tidy removes old recordings now and then until ctx ends, also while the
