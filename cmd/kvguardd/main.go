@@ -671,7 +671,7 @@ func loginScreen(ctx context.Context, e *engine.Engine, code string) {
 	var b strings.Builder
 	b.WriteString("\nKuvryn Guard\n\nWeb interface:\n")
 	for _, i := range render.AccessPorts(c, "https") {
-		fmt.Fprintf(&b, "  %s  (%s)\n", model.WebAddress(c, `\4{`+i+"}"), i)
+		fmt.Fprintf(&b, "  %s  (%s)\n", model.WebURL(c, `\4{`+i+"}"), i)
 	}
 	if code != "" {
 		fmt.Fprintf(&b, "\nSetup code for the first sign-in: %s\n", code)

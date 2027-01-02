@@ -27,8 +27,8 @@ func WebPort(c Config) int {
 	return defaultWebPort
 }
 
-// WebAddress is where the web interface is on host, which can be an IP address.
-func WebAddress(c Config, host string) string {
+// WebURL is where the web interface is on host, which can be an IP address.
+func WebURL(c Config, host string) string {
 	if strings.Contains(host, ":") {
 		host = "[" + host + "]"
 	}
