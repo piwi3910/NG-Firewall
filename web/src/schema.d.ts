@@ -3125,8 +3125,11 @@ export interface paths {
         get?: never;
         put?: never;
         /**
-         * Put what a Kubernetes file describes in the draft
-         * @description Translates Deployment, StatefulSet, DaemonSet, Pod, Service, Ingress, ConfigMap, Secret and
+         * Put what a Docker Compose file, a Kubernetes file or a Helm chart describes in the draft
+         * @description The firewall sees by itself whether text is for Docker Compose or Kubernetes. With chart or archive it
+         *     makes the Kubernetes file of a Helm chart first. DELETE /installed-apps/{name} takes all of it away again.
+         *
+         *     Translates Deployment, StatefulSet, DaemonSet, Pod, Service, Ingress, ConfigMap, Secret and
          *     PersistentVolumeClaim into containers, server pools, policies and DNS names. A Service of the
          *     type LoadBalancer uses the load balancer of the firewall, and an Ingress its reverse proxy.
          *     The same file again changes what it made before. Nothing is changed when the file asks for
@@ -3153,6 +3156,7 @@ export interface paths {
          * Take an app out of the draft
          * @description Removes its containers or virtual machine, and the policies, services, addresses and objects that are
          *     only there for it. GET /containers/{name}/removal lists them. Its data stays until it is deleted.
+         *     Also takes away what a Docker Compose file, a Kubernetes file or a Helm chart made.
          */
         delete: operations["removeInstalledApp"];
         options?: never;
@@ -6309,23 +6313,49 @@ export interface components {
             from: string[];
         };
         KubernetesFile: {
-            /** @description The file, in YAML. It can have several parts with --- between them */
-            text: string;
+            /** @description The file for Docker Compose or Kubernetes, in YAML. One for Kubernetes can have several parts with --- between them */
+            text?: string;
+            /** @description Docker Compose and Helm - what to call it here. The names of its containers begin with it, and the same name again changes what was made before. Empty means the name in the file or that of the chart */
+            name?: string;
+            /** @description Docker Compose - the variables of the file, one NAME=value on each line, as in .env. Helm - the values that differ from those of the chart, in YAML */
+            values?: string;
+            /** @description Docker Compose - the files that the file names */
+            files?: components["schemas"]["NamedFile"][];
+            /** @description Helm - the chart: oci://ghcr.io/owner/chart, the address of a .tgz file, or its name in repository */
+            chart?: string;
+            /** @description Helm - address of the repository, such as https://grafana.github.io/helm-charts */
+            repository?: string;
+            /** @description Helm - version of the chart. Empty means the newest */
+            version?: string;
+            /**
+             * Format: byte
+             * @description Helm - the chart itself as a .tgz file
+             */
+            archive?: string;
             /** @description Bridge for its containers. Empty means the network for apps */
             interface?: string;
-            /** @description Zones whose devices may use what it offers, which is each Service of the type LoadBalancer and each Ingress */
+            /** @description Offer its services at the addresses that the firewall has. Otherwise each gets an address of its own */
+            firewallAddress?: boolean;
+            /** @description Zones whose devices may use what it offers, which is each port under ports of Docker Compose, each Service of the type LoadBalancer or NodePort and each Ingress */
             from?: string[];
             /** @description Certificate for every Ingress. Empty means the one with its name, if there is one */
             certificate?: string;
             /** @description Take what the file made out of the draft instead. The data of its containers stays */
             remove?: boolean;
         };
+        NamedFile: {
+            /** @description As the file names it, such as ./nginx.conf */
+            name: string;
+            text: string;
+        };
         KubernetesResult: {
             draft: components["schemas"]["Draft"];
+            /** @description What it is called here, to change or remove it later */
+            name?: string;
             containers: string[];
             /** @description Where to reach it, such as https://wiki.example.com or 192.168.50.12:5432 (tcp) */
             offered: string[];
-            /** @description What is different from other Kubernetes systems, and what to do next */
+            /** @description What is different from Docker or other Kubernetes systems, and what to do next */
             notes: string[];
         };
         InstalledApp: {
@@ -11974,12 +12004,26 @@ export interface components {
             environment?: components["schemas"]["ContainerSetting"][];
             /** @description Directory in the container that is kept on the firewall, such as /data */
             volumes?: string[];
+            /** @description Program to start, with its first arguments, in place of the one that the image names */
+            command?: string[];
             /** @description Arguments for the program in the image */
             arguments?: string[];
             /** @description Start only once this address and port answers, such as 192.168.50.11:5432, or 127.0.0.1:5432 for a companion. For a program that needs a database */
             waitFor?: string;
+            /** @description Names that only the programs in this pod know, such as db for the database in another container */
+            hosts?: components["schemas"]["ContainerHost"][];
             /** @description More containers that run together with this one, such as its database. All of them make one pod: they share the address and reach each other at 127.0.0.1. They start first and stop last */
             companions?: components["schemas"]["ContainerCompanion"][];
+            /** @description Directory to start the program in, such as /app. Empty means what the image says */
+            workingDirectory?: string;
+            /** @description Number of the group that runs the program. Empty means what the image says */
+            group?: number;
+            /** @description The program can only write to its directories, not to the rest of its container */
+            readOnly?: boolean;
+            /** @description Files that the program reads, such as its configuration */
+            files?: components["schemas"]["ContainerFile"][];
+            /** @description Directories that are kept on the firewall, and that several containers of the same pod can use */
+            sharedDirectories?: components["schemas"]["ContainerShare"][];
             /** @description Most memory it may use. Empty means no limit */
             memoryMb?: number;
         };
@@ -11987,6 +12031,8 @@ export interface components {
             uuid?: components["schemas"]["Uuid"];
             /** @description Small letters, digits and dashes, such as db */
             name: string;
+            /** @description It prepares something and ends. What comes after it in the list, and the main container, start only then */
+            once?: boolean;
             /**
              * @description Image to run, such as docker.io/library/mongo:8.0.40
              * @default
@@ -11998,10 +12044,57 @@ export interface components {
             environment?: components["schemas"]["ContainerSetting"][];
             /** @description Directory in the container that is kept on the firewall, such as /data/db */
             volumes?: string[];
+            /** @description Program to start, with its first arguments, in place of the one that the image names */
+            command?: string[];
             /** @description Arguments for the program in the image */
             arguments?: string[];
+            /** @description Directory to start the program in, such as /app. Empty means what the image says */
+            workingDirectory?: string;
+            /** @description Number of the group that runs the program. Empty means what the image says */
+            group?: number;
+            /** @description The program can only write to its directories, not to the rest of its container */
+            readOnly?: boolean;
+            /** @description Files that the program reads, such as its configuration */
+            files?: components["schemas"]["ContainerFile"][];
+            /** @description Directories that are kept on the firewall, and that several containers of the same pod can use */
+            sharedDirectories?: components["schemas"]["ContainerShare"][];
             /** @description Most memory it may use. Empty means no limit */
             memoryMb?: number;
+        };
+        ContainerFile: {
+            uuid?: components["schemas"]["Uuid"];
+            /** @description Where the program finds it, such as /etc/nginx/nginx.conf */
+            path: string;
+            /**
+             * Format: password
+             * @description What is in it. It can have passwords, so it is hidden like one
+             * @default
+             */
+            text: string;
+        };
+        ContainerShare: {
+            uuid?: components["schemas"]["Uuid"];
+            /** @description Where the program finds it, such as /data */
+            path: string;
+            /**
+             * @description Small letters, digits and dashes, such as data. Containers of the pod that use the same name have the same files there
+             * @default
+             */
+            name: string;
+            /** @description Use only this directory in it, such as uploads */
+            directory?: string;
+            /** @description This program may not change the files */
+            readOnly?: boolean;
+        };
+        ContainerHost: {
+            uuid?: components["schemas"]["Uuid"];
+            /** @description Such as db */
+            name: string;
+            /**
+             * @description IPv4 address, or the name of one in IPAM
+             * @default
+             */
+            address: string;
         };
         ContainerSetting: {
             uuid?: components["schemas"]["Uuid"];
@@ -16694,7 +16787,7 @@ export interface operations {
             query?: never;
             header?: never;
             path: {
-                /** @description Name of its main container */
+                /** @description Name of its main container. For a file or chart its name, or the namespace in it */
                 name: string;
             };
             cookie?: never;

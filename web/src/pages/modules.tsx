@@ -59,6 +59,46 @@ const environment: Field = {
   ],
 };
 
+// What the files for Docker Compose and Kubernetes can say, and few others need.
+const command: Field = { key: "command", label: "Command", type: "list", help: "Program to start, in place of the one that the image names" };
+const workingDirectory: Field = { key: "workingDirectory", label: "Working directory", placeholder: "As the image says" };
+const group: Field = { key: "group", label: "Run as group", type: "number", placeholder: "As the image says" };
+const readOnly: Field = { key: "readOnly", label: "Read-only root file system", type: "check", help: "The program can only write to its volumes" };
+const files: Field = {
+  key: "files",
+  label: "Files",
+  type: "items",
+  help: "Configuration files of the program. Their text is kept secret",
+  fields: [
+    { key: "path", label: "Path", placeholder: "/etc/nginx/nginx.conf" },
+    { key: "text", label: "Text", type: "file" },
+  ],
+};
+const sharedDirectories: Field = {
+  key: "sharedDirectories",
+  label: "Shared volumes",
+  type: "items",
+  help: "Kept on this firewall. Containers of this pod that use the same name share the files",
+  fields: [
+    { key: "path", label: "Path", placeholder: "/data" },
+    { key: "name", label: "Name", placeholder: "data" },
+    { key: "directory", label: "Directory in it", placeholder: "All of it" },
+    { key: "readOnly", label: "Read-only", type: "check" },
+  ],
+};
+const hosts: Field = {
+  key: "hosts",
+  label: "Host aliases",
+  type: "items",
+  more: true,
+  help: "Names that only this pod resolves, such as that of a database in another container",
+  fields: [
+    { key: "name", label: "Name", placeholder: "db" },
+    { key: "address", label: "Address", options: fixedObjects, placeholder: "192.168.50.11" },
+  ],
+};
+const rare = [command, workingDirectory, group, readOnly, files, sharedDirectories];
+
 export function Containers() {
   const live = useQuery({ queryKey: ["containers"], queryFn: () => take(client.GET("/status/containers")), refetchInterval: 5000, enabled: onFirewall });
   const find = (name: unknown) => live.data?.find((x) => x.name === name);
@@ -132,9 +172,13 @@ export function Containers() {
             { key: "user", label: "Run as user", type: "number", placeholder: "As the image says" },
             { key: "volumes", label: "Directories to keep", type: "list", placeholder: "/data/db" },
             { key: "arguments", label: "Arguments", type: "list" },
+            { key: "once", label: "Init container", type: "check", help: "Runs to its end before the ones after it start" },
+            ...rare,
             environment,
           ],
         },
+        ...rare.map((f) => ({ ...f, more: true })),
+        hosts,
         { ...disabledField, label: "Stop without deleting" },
       ]}
     >

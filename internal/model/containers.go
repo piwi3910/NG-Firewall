@@ -38,6 +38,12 @@ const WaitName = "wait"
 // Companions lists what runs together with x.
 func Companions(x api.Container) []api.ContainerCompanion { return List(x.Companions) }
 
+// MainProgram is what x itself runs, in the form that its companions have.
+func MainProgram(x api.Container) api.ContainerCompanion {
+	return api.ContainerCompanion{Name: x.Name, Image: x.Image, User: x.User, Group: x.Group, Command: x.Command, Arguments: x.Arguments, WorkingDirectory: x.WorkingDirectory,
+		Environment: x.Environment, Files: x.Files, Volumes: x.Volumes, SharedDirectories: x.SharedDirectories, ReadOnly: x.ReadOnly, MemoryMb: x.MemoryMb}
+}
+
 // ContainerNetwork finds the network that a container is in.
 func ContainerNetwork(c Config, x api.Container) (netip.Prefix, bool) {
 	a, err := netip.ParseAddr(x.Address)
@@ -66,7 +72,7 @@ func (v *checker) containers() {
 	used := map[string]string{}
 	for _, x := range list {
 		p := func(f ...string) []string { return append(at("containers", x.Name), f...) }
-		v.program(api.ContainerCompanion{Image: x.Image, User: x.User, Environment: x.Environment, Volumes: x.Volumes, MemoryMb: x.MemoryMb}, p)
+		v.program(MainProgram(x), p)
 		seen := map[string]bool{}
 		for _, y := range Companions(x) {
 			p := func(f ...string) []string { return append(at("containers", x.Name, "companions", y.Name), f...) }
@@ -80,6 +86,17 @@ func (v *checker) containers() {
 			}
 			seen[y.Name] = true
 			v.program(y, p)
+		}
+		known := map[string]bool{}
+		for _, h := range List(x.Hosts) {
+			// Kubernetes puts them in a file for the pod, and knows no other names there.
+			if name := strings.ToLower(h.Name); !HostName(name) || name != h.Name || strings.HasSuffix(name, ".") || strings.Contains(name, "_") || known[name] {
+				v.add(p("hosts", h.Name), "%q is not a name in small letters, digits and dashes, or is used twice", h.Name)
+			}
+			known[h.Name] = true
+			if a, err := netip.ParseAddr(h.Address); err != nil || !a.Is4() {
+				v.add(p("hosts", h.Name, "address"), "%q is not an IPv4 address", h.Address)
+			}
 		}
 		v.place(ifaces, used, x.Name, x.Interface, x.Address, false, p)
 		if h, ok := HostPart(Str(x.HostPart)); ok {
@@ -165,6 +182,17 @@ func (v *checker) place(ifaces map[string]api.Interface, used map[string]string,
 	used[address] = name
 }
 
+// maxContainerFile is the size that one file of a container can have.
+const maxContainerFile = 1 << 20
+
+var sharedRE = regexp.MustCompile(`^[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?$`)
+
+// containerPath reports whether something of ours can be at d in a container.
+func containerPath(d string) bool {
+	first, _, _ := strings.Cut(strings.TrimPrefix(d, "/"), "/")
+	return path.IsAbs(d) && path.Clean(d) == d && d != "/" && !strings.ContainsAny(d, ":\x00\n") && len(d) <= 200 && !slices.Contains([]string{"proc", "sys", "dev"}, first)
+}
+
 // program checks what a container and its companions have in common.
 func (v *checker) program(x api.ContainerCompanion, p func(f ...string) []string) {
 	if len(x.Image) > 255 || !imageRE.MatchString(x.Image) {
@@ -177,17 +205,49 @@ func (v *checker) program(x api.ContainerCompanion, p func(f ...string) []string
 		}
 		seen[e.Name] = true
 	}
-	for n, d := range List(x.Volumes) {
-		first, _, _ := strings.Cut(strings.TrimPrefix(d, "/"), "/")
-		if !path.IsAbs(d) || path.Clean(d) != d || d == "/" || strings.Contains(d, ":") || len(d) > 200 || slices.Contains([]string{"proc", "sys", "dev"}, first) {
+	taken := map[string]bool{}
+	for _, d := range List(x.Volumes) {
+		if !containerPath(d) {
 			v.add(p("volumes"), "%q cannot be a volume. Use a full path, such as /data", d)
 		}
-		if slices.Contains(List(x.Volumes)[:n], d) {
+		if taken[d] {
 			v.add(p("volumes"), "%q is listed twice", d)
 		}
+		taken[d] = true
 	}
-	if x.User != nil && (*x.User < 0 || *x.User > 65535) {
-		v.add(p("user"), "Use a number between 0 and 65535")
+	for _, d := range List(x.SharedDirectories) {
+		if !containerPath(d.Path) || taken[d.Path] {
+			v.add(p("sharedDirectories", d.Path), "%q is not a full path, such as /data, or is listed twice", d.Path)
+		}
+		taken[d.Path] = true
+		if !sharedRE.MatchString(d.Name) {
+			v.add(p("sharedDirectories", d.Path, "name"), "Use up to 63 small letters, digits and dashes, such as data")
+		}
+		if s := Str(d.Directory); s != "" && (path.IsAbs(s) || path.Clean(s) != s || s == "." || s == ".." || strings.HasPrefix(s, "../") || strings.ContainsAny(s, ":\x00\n") || len(s) > 200) {
+			v.add(p("sharedDirectories", d.Path, "directory"), "%q is not a directory in it, such as uploads", s)
+		}
+	}
+	for _, f := range List(x.Files) {
+		if !containerPath(f.Path) || taken[f.Path] {
+			v.add(p("files", f.Path), "%q is not a full path, such as /etc/app.conf, or is listed twice", f.Path)
+		}
+		taken[f.Path] = true
+		if len(f.Text) > maxContainerFile {
+			v.add(p("files", f.Path, "text"), "A file can have up to 1 MB")
+		}
+	}
+	for name, l := range map[string][]string{"command": List(x.Command), "arguments": List(x.Arguments)} {
+		if slices.ContainsFunc(l, func(s string) bool { return strings.Contains(s, "\x00") }) || name == "command" && len(l) > 0 && l[0] == "" {
+			v.add(p(name), "The first part has to be a program, and no part can have a zero byte")
+		}
+	}
+	if d := Str(x.WorkingDirectory); d != "" && (!path.IsAbs(d) || strings.ContainsAny(d, "\x00\n") || len(d) > 200) {
+		v.add(p("workingDirectory"), "%q is not a full path, such as /app", d)
+	}
+	for name, n := range map[string]*int{"user": x.User, "group": x.Group} {
+		if n != nil && (*n < 0 || *n > 65535) {
+			v.add(p(name), "Use a number between 0 and 65535")
+		}
 	}
 	if x.MemoryMb != nil && (*x.MemoryMb < 16 || *x.MemoryMb > 1<<20) {
 		v.add(p("memoryMb"), "Use at least 16 MB")

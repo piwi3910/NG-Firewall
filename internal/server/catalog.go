@@ -16,6 +16,7 @@ import (
 	"github.com/azrtydxb/Kuvryn-Guard/internal/api"
 	"github.com/azrtydxb/Kuvryn-Guard/internal/catalog"
 	"github.com/azrtydxb/Kuvryn-Guard/internal/engine"
+	"github.com/azrtydxb/Kuvryn-Guard/internal/helm"
 	"github.com/azrtydxb/Kuvryn-Guard/internal/ipam"
 	"github.com/azrtydxb/Kuvryn-Guard/internal/model"
 	"github.com/azrtydxb/Kuvryn-Guard/internal/platform"
@@ -247,14 +248,37 @@ func (s *Server) DeleteContainerData(ctx context.Context, r api.DeleteContainerD
 }
 
 func (s *Server) ApplyKubernetesFile(ctx context.Context, r api.ApplyKubernetesFileRequestObject) (api.ApplyKubernetesFileResponseObject, error) {
-	if utf8.RuneCountInString(r.Body.Text) > 1000000 {
-		return nil, fail(http.StatusRequestEntityTooLarge, "The file has more than 1,000,000 characters")
+	q := *r.Body
+	for _, t := range []string{model.Str(q.Text), model.Str(q.Values)} {
+		if utf8.RuneCountInString(t) > 1000000 {
+			return nil, fail(http.StatusRequestEntityTooLarge, "The file has more than 1,000,000 characters")
+		}
+	}
+	size := 0
+	for _, f := range model.List(q.Files) {
+		size += len(f.Text)
+	}
+	if size > 4<<20 || len(model.List(q.Files)) > 200 {
+		return nil, fail(http.StatusRequestEntityTooLarge, "The files are too many or larger than 4 MB together")
+	}
+	from(ctx).detail = model.Str(q.Name)
+	var chart *catalog.Chart
+	if q.Archive != nil || model.Str(q.Chart) != "" {
+		var archive []byte
+		if q.Archive != nil {
+			archive = *q.Archive
+		}
+		a, err := helm.Render(ctx, s.Helm, helm.Request{Archive: archive, Chart: model.Str(q.Chart), Repository: model.Str(q.Repository), Version: model.Str(q.Version), Name: model.Str(q.Name), Values: model.Str(q.Values)})
+		if err != nil {
+			return nil, fail(http.StatusUnprocessableEntity, "%s", sentence(err.Error()))
+		}
+		q.Text, q.Name, chart = &a.Text, &a.Name, &catalog.Chart{Name: a.Chart, Version: a.Version}
 	}
 	around := s.around(ctx)
 	var done catalog.Offered
 	d, err := s.editDraft(ctx, func(c *model.Config) error {
 		var err error
-		if done, err = catalog.Apply(c, *r.Body, around); err != nil {
+		if done, err = catalog.Apply(c, q, chart, around); err != nil {
 			return fail(http.StatusUnprocessableEntity, "%s", err)
 		}
 		return nil
@@ -263,5 +287,9 @@ func (s *Server) ApplyKubernetesFile(ctx context.Context, r api.ApplyKubernetesF
 		return nil, err
 	}
 	all := func(l []string) []string { return append([]string{}, l...) }
-	return api.ApplyKubernetesFile200JSONResponse{Draft: d, Containers: all(done.Containers), Offered: all(done.Offered), Notes: all(done.Notes)}, nil
+	out := api.ApplyKubernetesFile200JSONResponse{Draft: d, Containers: all(done.Containers), Offered: all(done.Offered), Notes: all(done.Notes)}
+	if done.Name != "" {
+		out.Name = &done.Name
+	}
+	return out, nil
 }
