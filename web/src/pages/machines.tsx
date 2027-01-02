@@ -116,7 +116,9 @@ export function VirtualMachines() {
       convert={addressAsIp}
     >
       {error && <Notice tone="bad">{error.message}</Notice>}
-      <Orphaned />
+      <div className="mt-6">
+        <Orphaned />
+      </div>
       {screen && <MachineScreen name={screen} onClose={() => setScreen("")} />}
       {asked && (
         <Dialog title={`Restart ${asked}?`} onClose={() => setAsked("")}>

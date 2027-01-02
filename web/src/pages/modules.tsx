@@ -140,7 +140,9 @@ export function Containers() {
       ]}
     >
       {onFirewall && <KubernetesFile />}
-      <Orphaned />
+      <div className="mt-6">
+        <Orphaned />
+      </div>
     </CollectionPage>
   );
 }

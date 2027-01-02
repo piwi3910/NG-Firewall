@@ -635,7 +635,17 @@ export const more = {
 const list = (name, title, entries, license, more = {}) => ({ name, title, used: true, entries, updated: ago(95), license, ...more });
 
 /** What only the pages of one document show. Elsewhere these parts are off, as in the configuration. */
+/** What a container or virtual machine keeps, which goes with it. */
+export const removal = (name) => ({ data: [{ name, bytes: 21.5e9, usedBytes: 1.9e9, machine: true, inUse: true }], backups: 3 });
+
 export const inDoc = {
+  "virtual-machines": {
+    "/status/container-data": () => [
+      { name: "debian", bytes: 21.5e9, usedBytes: 1.9e9, machine: true, inUse: true },
+      { name: "home-assistant-os", bytes: 53.7e9, usedBytes: 6.8e9, machine: true, inUse: false },
+      { name: "wiki", bytes: 312e6, usedBytes: 312e6, machine: false, inUse: false },
+    ],
+  },
   routing: { "/status/routes": routingTable },
   kubernetes: {
     "/status/kubernetes": () => {

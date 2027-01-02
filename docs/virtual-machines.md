@@ -201,6 +201,8 @@ What was deleted without its data is listed with its size, also from before:
     **Orphaned volumes** stands on the pages **Apps and modules › App catalogue**, **Virtual machines** and **Containers**, as long as there are
     any. The bin deletes one for good, at once and without a commit.
 
+    ![Orphaned volumes](images/gui/virtual-machines/virtual-machines~orphaned-volumes.png)
+
 === "Command line"
 
     ```
