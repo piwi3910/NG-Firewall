@@ -1,11 +1,12 @@
 import { useQuery } from "@tanstack/react-query";
-import { ArrowLeft, Eye, Send, Settings, Sparkles, Trash2, X } from "lucide-react";
+import { ArrowLeft, Eye, Minus, Send, Settings, Sparkles, Trash2, X } from "lucide-react";
 import { createContext, type FormEvent, useContext, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { Link, useLocation } from "react-router";
 import { client, take, useAction } from "./api";
 import { Asking, dialogs, readScreen } from "./asking";
 import { Changes } from "./commit";
+import type { Panel } from "./panels";
 import type { components } from "./schema";
 import { scope } from "./scope";
 import { Button, Check, Dialog, IconButton, Notice, Tag, when } from "./ui";
@@ -14,8 +15,6 @@ type Entry = components["schemas"]["ConversationEntry"];
 type Proposal = components["schemas"]["Proposal"];
 type Screen = components["schemas"]["Screen"];
 
-/** From this width on, dialogs and the bar at the top make room for the panel. index.css has it too. */
-const beside = 1024;
 const Away = createContext<() => void>(() => {});
 
 /** Text from the outside service is only ever shown as text, never as links or pictures, which could carry data out. */
@@ -47,8 +46,8 @@ function Apply({ conversation, title, proposal, onClose }: { conversation: strin
           apply.mutate(undefined, {
             onSuccess: () => {
               onClose();
-              // The question whether to keep it is on the page, which the panel covers here.
-              if (timed && window.innerWidth < beside) away();
+              // The question whether to keep it is on the page, which the panel covers.
+              if (timed) away();
             },
           });
         }}
@@ -229,14 +228,14 @@ function useTop() {
   return { host, over };
 }
 
-/** The chat on the right of every page. page names the page behind it. */
-export function AssistantPanel({ page, chosen, choose, onClose }: { page: string; chosen: string; choose: (id: string) => void; onClose: () => void }) {
+/** The chat over the right side of every page. page names the page behind it. Minimized it stays, with what was typed. */
+export function AssistantPanel({ panel, page, chosen, choose }: { panel: Panel; page: string; chosen: string; choose: (id: string) => void }) {
   const { host, over } = useTop();
   const { pathname, search } = useLocation();
   const [text, setText] = useState("");
   const [look, setLook] = useState(true);
   const input = useRef<HTMLTextAreaElement>(null);
-  const state = useQuery({ queryKey: ["assistant"], queryFn: () => take(client.GET("/assistant")), refetchInterval: 5000 });
+  const state = useQuery({ queryKey: ["assistant"], queryFn: () => take(client.GET("/assistant")), refetchInterval: panel.shown && 5000 });
   const talk = useConversation(chosen);
   const ask = useAction((q: { text: string; screen?: Screen }) =>
     take(chosen ? client.POST("/assistant/conversations/{id}", { params: { path: { id: chosen } }, body: q }) : client.POST("/assistant/conversations", { body: q })),
@@ -248,8 +247,8 @@ export function AssistantPanel({ page, chosen, choose, onClose }: { page: string
   const busy = ask.isPending || check.isPending || (chosen !== "" && (talk.data?.info.busy ?? true));
   const error = ask.error ?? check.error ?? remove.error ?? state.error;
   useEffect(() => {
-    input.current?.focus();
-  }, [chosen, s?.enabled]);
+    if (panel.shown) input.current?.focus();
+  }, [chosen, s?.enabled, panel.shown]);
   const send = (words: string, done?: () => void) =>
     ask.mutate({ text: words, screen: look ? { page: (pathname + search).slice(0, 500), title: title.slice(0, 500), text: s?.withoutLogs ? undefined : readScreen() } : undefined }, { onSuccess: (c) => (choose(c.info.id), done?.()) });
   const submit = (e: FormEvent) => {
@@ -257,17 +256,18 @@ export function AssistantPanel({ page, chosen, choose, onClose }: { page: string
     if (text.trim() && !busy) send(text, () => setText(""));
   };
   return createPortal(
-    <Away value={onClose}>
+    <Away value={panel.minimize}>
       <Asking value={null}>
         <aside
           aria-label="Assistant"
-          className="fixed inset-y-0 right-0 z-40 flex w-full flex-col border-l border-line-strong bg-raised text-left shadow-2xl sm:w-[420px]"
+          inert={!panel.shown} // and not invisible: with reduced motion, that reaches the parts one after the other
+          className={`fixed inset-y-0 right-0 z-40 flex w-full flex-col border-l border-line-strong bg-raised text-left shadow-2xl sm:w-[420px] ${panel.shown ? "" : "opacity-0"}`}
           onKeyDown={(e) => {
             // Escape would also close the dialog that the panel is in.
             if (e.key !== "Escape" || e.defaultPrevented || e.nativeEvent.isComposing) return;
             e.preventDefault();
             e.nativeEvent.stopPropagation();
-            onClose();
+            panel.minimize();
           }}
         >
           <header className="flex min-h-[var(--bar)] items-center gap-1 border-b border-line px-4 py-1.5">
@@ -284,7 +284,10 @@ export function AssistantPanel({ page, chosen, choose, onClose }: { page: string
                 <Trash2 size={16} />
               </IconButton>
             )}
-            <IconButton label="Close the assistant" onClick={onClose}>
+            <IconButton label="Minimize the assistant" onClick={panel.minimize}>
+              <Minus size={18} />
+            </IconButton>
+            <IconButton label="Close the assistant" onClick={panel.close}>
               <X size={18} />
             </IconButton>
           </header>
@@ -296,7 +299,7 @@ export function AssistantPanel({ page, chosen, choose, onClose }: { page: string
                 {over ? (
                   <p className="text-soft">Close the dialog to go to the settings.</p>
                 ) : (
-                  <Link to="/assistant" className="az-btn az-btn--primary" onClick={() => window.innerWidth < beside && onClose()}>
+                  <Link to="/assistant" className="az-btn az-btn--primary" onClick={panel.minimize}>
                     <Settings size={16} aria-hidden /> Set it up
                   </Link>
                 )}
