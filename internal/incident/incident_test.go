@@ -22,6 +22,7 @@ type world struct {
 	t    *testing.T
 	at   time.Time
 	told []string
+	made []Commit
 }
 
 func config(change func(*api.Incidents)) model.Config {
@@ -52,10 +53,18 @@ func begin(t *testing.T, dir string) *world {
 	w.now = func() time.Time { return w.at }
 	w.Graph = home
 	w.Publish = func(kind, _, text string) { w.told = append(w.told, kind+": "+text) }
-	w.Manager.Commit = func(v string) (Commit, bool) { return Commit{}, false }
+	w.Commits = func(n int) []Commit {
+		return slices.DeleteFunc(slices.Clone(w.made), func(c Commit) bool { return c.Version <= n })
+	}
 	w.Follow(config(nil))
 	w.tick()
 	return w
+}
+
+// commit makes a version, without an event.
+func (w *world) commit(c Commit) {
+	c.Time = w.at
+	w.made = append(w.made, c)
 }
 
 // drain does what Run does, without waiting.
@@ -166,10 +175,7 @@ func TestCommitIsBlamed(t *testing.T) {
 	} {
 		t.Run(name, func(t *testing.T) {
 			w := begin(t, t.TempDir())
-			w.Manager.Commit = func(v string) (Commit, bool) {
-				return Commit{Version: 7, Previous: 6, User: "ann", Time: w.at, Touched: c.touched}, v == "7"
-			}
-			w.event("commit", "7", "")
+			w.commit(Commit{Version: 7, Previous: 6, User: "ann", Touched: c.touched})
 			w.pass(2 * time.Minute)
 			w.event("monitor-down", "dns", "Monitor dns is down")
 			i := w.one()
@@ -179,14 +185,33 @@ func TestCommitIsBlamed(t *testing.T) {
 		})
 	}
 	w := begin(t, t.TempDir())
-	w.Manager.Commit = func(string) (Commit, bool) {
-		return Commit{Version: 7, Time: start, Touched: []string{"policies"}}, true
-	}
-	w.event("commit", "7", "")
+	w.commit(Commit{Version: 7, Touched: []string{"policies"}})
 	w.pass(20 * time.Minute)
 	w.event("monitor-down", "dns", "Monitor dns is down")
 	if w.one().Commit != nil {
 		t.Error("a commit from long before is blamed")
+	}
+}
+
+// No event tells about these commits, as in the first seconds after them.
+func TestRightCommitIsBlamed(t *testing.T) {
+	w := begin(t, t.TempDir())
+	w.commit(Commit{Version: 1, Touched: []string{"policies"}})
+	w.pass(time.Minute)
+	w.event("monitor-up", "nas", "")
+	w.commit(Commit{Version: 2, Touched: []string{"monitors", "dns"}})
+	w.at = w.at.Add(time.Second)
+	w.commit(Commit{Version: 3, Touched: []string{"system", "hostname"}})
+	w.at = w.at.Add(time.Second)
+	w.event("monitor-down", "dns", "Monitor dns is down")
+	if c := w.one().Commit; c == nil || c.Version != 2 || !w.one().Commit.Related {
+		t.Fatalf("not the last commit that has to do with it: %+v", c)
+	}
+	w.at = w.at.Add(5 * time.Second)
+	w.commit(Commit{Version: 4, Touched: []string{"monitors", "dns"}})
+	w.pass(time.Minute)
+	if c := w.one().Commit; c.Version != 2 {
+		t.Fatalf("the repair is blamed: %+v", c)
 	}
 }
 

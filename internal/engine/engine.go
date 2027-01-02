@@ -1112,6 +1112,43 @@ func (e *Engine) History() ([]api.Version, error) {
 	return out, nil
 }
 
+// Step is a committed version with what it changed.
+type Step struct {
+	Info api.Version
+	// Base is the version that was in force before. It is not always the number
+	// before this one, because a version that nobody confirmed stays in the list.
+	Base    int
+	Changes []api.Change
+}
+
+// Since lists the newest versions after version n, the oldest first. It waits for a
+// commit that is going on, so what that commit breaks never looks older than it.
+func (e *Engine) Since(n int) []Step {
+	e.mu.Lock()
+	defer e.mu.Unlock()
+	if e.state.Last <= n {
+		return nil
+	}
+	var out []Step
+	all := e.versions()
+	for _, x := range all[max(0, len(all)-20):] {
+		if x <= n {
+			continue
+		}
+		v, err := e.readVersion(x)
+		if err != nil {
+			slog.Warn("version is unreadable", "version", x, "error", err)
+			continue
+		}
+		s := Step{Info: e.info(v), Base: v.Base}
+		if base, err := e.readVersion(v.Base); err == nil {
+			s.Changes = model.Diff(base.Config, v.Config)
+		}
+		out = append(out, s)
+	}
+	return out
+}
+
 // Version returns one committed version, its difference from the version it was
 // made from, and what going back to it would change now.
 func (e *Engine) Version(n int) (api.VersionDetail, error) {

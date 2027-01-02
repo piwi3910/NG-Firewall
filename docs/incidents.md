@@ -109,7 +109,8 @@ of each incident, as examples for a trained model in a later version.
 
 ## After a commit
 
-Faults that begin within 10 minutes after a commit show the commit. It is **related** when it changed the thing that
+Faults that begin within 10 minutes after a commit show the commit. After several commits, that is the last one that is
+related, or else the last one. A commit is **related** when it changed the thing that
 fails, something that this depends on, or the policies, routes or NAT towards it. Then the incident raises an alert and
 offers to roll back. To be safe without looking, commit with
 [automatic undo](configuration.md).

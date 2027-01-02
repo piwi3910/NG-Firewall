@@ -135,7 +135,6 @@ type news struct {
 	event   *events.Event
 	log     *api.Event
 	values  map[string]float64
-	commit  *Commit
 	settled chan struct{} // for tests: everything before it was looked at
 }
 
@@ -145,8 +144,10 @@ type Manager struct {
 	Past *history.History
 	// Graph tells what needs what. It is asked about once a minute.
 	Graph func() Graph
-	// Commit describes a version of the configuration.
-	Commit func(version string) (Commit, bool)
+	// Commits lists the versions of the configuration after version n, the oldest
+	// first. It is asked before each signal is judged: the event about a commit comes
+	// seconds later, and only for the last of several.
+	Commits func(n int) []Commit
 	// Analyze starts a conversation of the assistant, and returns its id.
 	Analyze Start
 	// Publish tells people.
@@ -300,17 +301,12 @@ func (m *Manager) take(n news) {
 		close(n.settled)
 		return
 	}
+	m.catchUp()
 	if n.event != nil && n.event.Kind == "commit" {
-		// This asks the engine, so it must not hold the lock.
-		if c, ok := m.Commit(n.event.Name); ok {
-			m.mu.Lock()
-			m.commits = append(m.commits, c)
-			if len(m.commits) > 20 {
-				m.commits = m.commits[1:]
-			}
-			m.graphAt = time.Time{}
-			m.mu.Unlock()
-		}
+		// Going back to an earlier version is no new one, but changes what needs what.
+		m.mu.Lock()
+		m.graphAt = time.Time{}
+		m.mu.Unlock()
 		return
 	}
 	m.mu.Lock()
@@ -335,6 +331,30 @@ func (m *Manager) take(n news) {
 		for _, s := range over {
 			m.over(func(x *Signal) bool { return x.key() == s.key() }, n.at)
 		}
+	}
+}
+
+// catchUp learns about the commits since the last time. Only Run calls it.
+func (m *Manager) catchUp() {
+	m.mu.Lock()
+	on, last := m.on, 0
+	if n := len(m.commits); n > 0 {
+		last = m.commits[n-1].Version
+	}
+	m.mu.Unlock()
+	if !on || m.Commits == nil {
+		return
+	}
+	found := m.Commits(last) // it asks the engine, so it must not hold the lock
+	if len(found) == 0 {
+		return
+	}
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	if m.on {
+		m.commits = append(m.commits, found...)
+		m.commits = slices.Clone(m.commits[max(0, len(m.commits)-20):])
+		m.graphAt = time.Time{}
 	}
 }
 
@@ -451,6 +471,7 @@ func (m *Manager) belongs(i *Incident, s Signal) bool {
 }
 
 func (m *Manager) tick() {
+	m.catchUp()
 	now := m.now()
 	m.mu.Lock()
 	if !m.on {

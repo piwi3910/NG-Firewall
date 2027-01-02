@@ -992,6 +992,7 @@ def t_incidents():
         good = api("GET", "/config/history")[0]["version"]
         assert api("GET", "/status/monitors")[0]["up"] and not found()
         commit(lambda c: c["monitors"][0].update(port=8117))
+        commit(lambda c: c["incidents"].update(sensitivity="high")) # has nothing to do with it
         wait(found, "the incident", 40)
         i = found()[0]
         assert i["state"] == "open" and i["decision"] == "alert" and i["commit"]["related"] and i["commit"]["previous"] == good, i
