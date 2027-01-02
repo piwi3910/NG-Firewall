@@ -123,7 +123,7 @@ export function LiveTraffic() {
             <Panel title="Devices" className="self-start [--rest:9999px] @min-[1440px]:[--rest:210px]">
               {(text || (devices.data ?? []).length > 8) && (
                 <div className="border-b border-line px-4 py-2">
-                  <input aria-label="Search devices" type="search" className="field py-1.5!" placeholder="Name or address" value={text} onChange={(e) => setText(e.target.value)} />
+                  <input aria-label="Search devices" type="search" className="field" placeholder="Name or address" value={text} onChange={(e) => setText(e.target.value)} />
                 </div>
               )}
               <Table filtered sorts head={["Device", "Receiving", "Sending", "Open"]} empty={devices.error?.message ?? (devices.isPending ? "Measuring…" : "Nothing matches.")}>

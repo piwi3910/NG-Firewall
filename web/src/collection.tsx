@@ -266,7 +266,7 @@ export function CollectionPage({ name, title, about, noun, keyField = "name", or
                       {kinds?.[title] && <span className="text-xs font-normal text-soft">{kinds[title].about}</span>}
                     </button>
                     {operate && kinds?.[title] && (
-                      <Button look="quiet" className="py-1.5!" aria-label={`Add ${noun}: ${kinds[title].title}`} onClick={() => setOpen({ item: { ...fresh(), ...kinds[title]!.fresh }, at: -1 })}>
+                      <Button look="quiet" aria-label={`Add ${noun}: ${kinds[title].title}`} onClick={() => setOpen({ item: { ...fresh(), ...kinds[title]!.fresh }, at: -1 })}>
                         <Plus size={16} /> Add
                       </Button>
                     )}
