@@ -44,7 +44,7 @@ func TestOpenvpnServerChecks(t *testing.T) {
 		"not a shared key":                func(s *api.OpenvpnSettings, _ *api.Interface) { s.SharedKey = Ptr("up /bin/sh\n") },
 		"Line breaks and other control":   func(s *api.OpenvpnSettings, _ *api.Interface) { s.PublicAddress = Ptr("vpn.example.com\nup /bin/sh") },
 		"already used by the web interfac": func(s *api.OpenvpnSettings, _ *api.Interface) {
-			s.Port, s.Protocol = Ptr(443), Ptr(api.OpenvpnSettingsProtocolTcp)
+			s.Port, s.Protocol = Ptr(4443), Ptr(api.OpenvpnSettingsProtocolTcp)
 		},
 	} {
 		c := openvpnConfig()
@@ -56,6 +56,17 @@ func TestOpenvpnServerChecks(t *testing.T) {
 		if !strings.Contains(strings.Join(all, "\n"), want) {
 			t.Errorf("%q is not in %q", want, all)
 		}
+	}
+	// Port 443 gets through most other firewalls, and is free as long as nothing is published.
+	c := openvpnConfig()
+	s := c.Interfaces[1].Openvpn
+	s.Port, s.Protocol = Ptr(443), Ptr(api.OpenvpnSettingsProtocolTcp)
+	if ps := Validate(c); len(ps) > 0 {
+		t.Errorf("port 443: %+v", ps)
+	}
+	c.DestinationNat = []api.DestinationNat{{Name: "fwd", From: c.Zones[0].Name, Protocol: "tcp", Port: "443", Target: "192.168.1.9"}}
+	if ps := Validate(c); len(ps) != 1 || !strings.Contains(ps[0].Message, "already used by the policy fwd") {
+		t.Errorf("port 443 with a port forward: %+v", ps)
 	}
 }
 

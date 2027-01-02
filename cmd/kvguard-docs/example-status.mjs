@@ -824,7 +824,7 @@ export const inDoc = {
     ],
   },
   "api-access": {
-    "/status/api": { port: 443, zones: ["lab"], mcp: true, mcpPath: "/mcp", sections: [{ name: "policies", word: "policy" }, { name: "addresses", word: "address" }] },
+    "/status/api": { port: 4443, zones: ["lab"], mcp: true, mcpPath: "/mcp", sections: [{ name: "policies", word: "policy" }, { name: "addresses", word: "address" }] },
     "/users": () => {
       const at = (days) => new Date(Date.now() + days * 864e5).toISOString();
       return [

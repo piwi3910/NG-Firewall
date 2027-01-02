@@ -205,6 +205,9 @@ func Open(dir string, sys System, first func() model.Config, follow ...Follower)
 	}
 	e.state.Draft = nil
 	model.Modernize(&e.draft.Config)
+	if old, err := e.Stored(e.state.Current); err == nil && old.System.WebPort == nil && e.draft.Config.System.WebPort == nil {
+		e.draft.Config.System.WebPort = e.running.Config.System.WebPort // see KeepWebPort
+	}
 	model.Link(e.running.Config, &e.draft.Config)
 	e.objects = objects.New(e.path("objects.json"), e.objectsChanged)
 	e.objects.Users = e.identities.Addresses
@@ -230,6 +233,7 @@ func (e *Engine) readVersion(n int) (version, error) {
 		return v, ErrNoVersion
 	}
 	model.Modernize(&v.Config)
+	model.KeepWebPort(&v.Config)
 	model.Identify(&v.Config)
 	return v, err
 }

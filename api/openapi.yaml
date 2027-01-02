@@ -9362,6 +9362,12 @@ components:
           enum: [us, us-intl, us-dvorak, us-colemak, gb, ie, be, fr, fr-latin9, fr-bepo, ca, ch, ch-fr, de, at, nl, es, es-cat, latam, pt, br, it, dk, 'no', se, fi, is, fo, ee, lv, lt, pl, cz, sk, hu, si, hr, ba, me, rs-latin, ro, al, mt, tr, vn, jp, za, epo]
           description: 'Layout of a keyboard at the firewall itself, by country, such as be, ch-fr or us-intl. Empty keeps the choice of the installer. The web interface and SSH use the keyboard of your own computer'
         certificate: { type: string, x-ref: [certificates], description: Certificate of the web interface. Empty uses one the firewall made itself }
+        webPort:
+          type: integer
+          minimum: 1
+          maximum: 65535
+          x-cli-name: web-port
+          description: 'TCP port of the web interface and API. Empty means 4443. Port 443 of the firewall then only redirects there, as long as nothing else is published on it. With 443 here, the web interface keeps the own address of each interface, and published websites need another address'
         dnsServers:
           type: array
           x-cli-name: dns-server

@@ -10113,6 +10113,8 @@ export interface components {
             keyboard?: "us" | "us-intl" | "us-dvorak" | "us-colemak" | "gb" | "ie" | "be" | "fr" | "fr-latin9" | "fr-bepo" | "ca" | "ch" | "ch-fr" | "de" | "at" | "nl" | "es" | "es-cat" | "latam" | "pt" | "br" | "it" | "dk" | "no" | "se" | "fi" | "is" | "fo" | "ee" | "lv" | "lt" | "pl" | "cz" | "sk" | "hu" | "si" | "hr" | "ba" | "me" | "rs-latin" | "ro" | "al" | "mt" | "tr" | "vn" | "jp" | "za" | "epo";
             /** @description Certificate of the web interface. Empty uses one the firewall made itself */
             certificate?: string;
+            /** @description TCP port of the web interface and API. Empty means 4443. Port 443 of the firewall then only redirects there, as long as nothing else is published on it. With 443 here, the web interface keeps the own address of each interface, and published websites need another address */
+            webPort?: number;
             /** @description DNS servers for the lookups of the firewall itself, such as those for updates and lists. Empty means the same as for the network. Local names, and domains with servers of their own, are found as always */
             dnsServers?: string[];
             /**

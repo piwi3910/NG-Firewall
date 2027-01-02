@@ -100,17 +100,17 @@ with an older version work too. It is off until you turn it on.
     fw> show api
     ```
 
-Then add `https://<firewall>/mcp` to the client, such as Claude Code:
+Then add `https://<firewall>:4443/mcp` to the client, such as Claude Code:
 
 ```
-claude mcp add --transport http firewall https://fw.example.com/mcp
+claude mcp add --transport http firewall https://fw.example.com:4443/mcp
 ```
 
 The client opens the firewall in your browser. Sign in, check the limits, and choose **Allow** (OAuth 2.1). The access shows as an
 API key of yours and ends when you delete that. It works only for MCP. A client without OAuth takes an API key:
 
 ```
-claude mcp add --transport http firewall https://fw.example.com/mcp --header "Authorization: Bearer $KEY"
+claude mcp add --transport http firewall https://fw.example.com:4443/mcp --header "Authorization: Bearer $KEY"
 ```
 
 The client must trust the [certificate](certificates.md) of the web interface, and use the same host name as your browser.

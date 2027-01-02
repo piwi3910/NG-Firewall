@@ -6,6 +6,7 @@ import { Lines, wholeLine } from "../lines";
 import { Button, Dialog, Notice, PageHead, Panel } from "../ui";
 import { certificates } from "../objects";
 import { texts } from "../texts/system";
+import { usualPort } from "../webport";
 
 export type Part = { key: "api" | "signIn" | "system" | "dns" | "ntp" | "acme" | "mdns" | "igmpProxy" | "ips" | "antivirus" | "assistant" | "decryption" | "dnsFilter" | "webFirewall" | "threatBlocking" | "quarantine" | "decoy" | "behaviour" | "incidents" | "blockAttackers" | "updates" | "ups" | "nat64" | "bastion" | "portal" | "radius" | "guestAccess" | "reporting" | "aiGateway" | "proxy" | "watchdog" | "workloadBackup"; title: string; about?: About; fields: Field[] };
 
@@ -96,6 +97,13 @@ const sections: Part[] = [
         none: "Self-signed",
         options: certificates,
         help: texts.certificate,
+      },
+      {
+        key: "webPort",
+        label: "HTTPS port of the web interface and API",
+        type: "number",
+        placeholder: String(usualPort),
+        help: texts.webPort,
       },
       {
         key: "powerProfile",

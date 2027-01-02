@@ -190,14 +190,14 @@ def setup():
 
 
 def start_branch():
-    p = spawn([args.kvguardd, "-state", f"{tmp}/state2", "-run", f"{tmp}/run2", "-root", f"{tmp}/root2", "-listen", ":443",
+    p = spawn([args.kvguardd, "-state", f"{tmp}/state2", "-run", f"{tmp}/run2", "-root", f"{tmp}/root2",
                "-services=false", "-fast-path=false", "-ports", "bwan,blan"], "branch", "kvguardd-branch")
     wait(lambda: ready("run2"), "the branch", 60)
     return p
 
 
 def start(fast):
-    return spawn([args.kvguardd, "-state", f"{tmp}/state", "-run", f"{tmp}/run", "-log", f"{tmp}/log", "-root", f"{tmp}/root", "-listen", ":443",
+    return spawn([args.kvguardd, "-state", f"{tmp}/state", "-run", f"{tmp}/run", "-log", f"{tmp}/log", "-root", f"{tmp}/root",
                   "-services=false", "-tunnels", f"-fast-path={'true' if fast else 'false'}", "-websites", "http://127.0.0.1:8096/%s.txt", "-ports", "wan0,lan0"], "fw", "kvguardd")
 
 
@@ -363,9 +363,29 @@ def t_guest_login():
 
 def t_manage():
     "only zones with access reach the firewall itself"
-    assert reaches("lan", "192.168.1.1", 443)
-    assert not reaches("guest", "192.168.20.1", 443) and not reaches("guest", "192.168.1.1", 443)
-    assert not reaches("wan", "203.0.113.2", 443) and not pings("wan", "203.0.113.2")
+    assert reaches("lan", "192.168.1.1", 4443)
+    assert not reaches("guest", "192.168.20.1", 4443) and not reaches("guest", "192.168.1.1", 4443)
+    assert not reaches("wan", "203.0.113.2", 4443) and not pings("wan", "203.0.113.2")
+
+    # Port 443 leads there, for everybody who may use it, and for the update check of earlier versions.
+    get = lambda ns, url: sh(f"curl -gsk -m 5 -o /dev/null -w '%{{http_code}} %{{redirect_url}}' '{url}'", ns, check=False).stdout
+    for host in ("192.168.1.1", "[2001:db8:2::1]"):
+        assert get("lan", f"https://{host}/system?a=1") == f"308 https://{host}:4443/system?a=1", get("lan", f"https://{host}/system?a=1")
+    # Programs from before the API had this port: monitoring, scripts and the Kubernetes operator.
+    key = api("POST", "/users/admin/tokens", {"name": "from-before"})["token"]
+    for port in ("", ":4443"):
+        r = sh(f"curl -sk -m 5 -H 'Authorization: Bearer {key}' https://192.168.1.1{port}/api/v1/metrics", "lan", check=False).stdout
+        assert "kvguard_" in r or "ngfw_" in r, r[:300]
+    api("DELETE", "/users/admin/tokens/from-before")
+    assert get("fw", "https://127.0.0.1/") == "308 https://127.0.0.1:4443/", get("fw", "https://127.0.0.1/")
+    assert not reaches("guest", "192.168.20.1", 443) and not reaches("wan", "203.0.113.2", 443)
+
+    # It moves with a commit, and back again.
+    commit(lambda c: c["system"].update(webPort=8444))
+    wait(lambda: get("lan", "https://192.168.1.1/") == "308 https://192.168.1.1:8444/" and reaches("lan", "192.168.1.1", 8444), "the other port", 20)
+    assert not reaches("lan", "192.168.1.1", 4443) and not reaches("guest", "192.168.20.1", 8444)
+    commit(lambda c: c["system"].pop("webPort"))
+    wait(lambda: reaches("lan", "192.168.1.1", 4443), "the usual port", 20)
 
 
 def t_only_api():
@@ -380,16 +400,18 @@ def t_only_api():
     key = api("POST", "/users/admin/tokens", {"name": "only-api"})["token"]
 
     def get(ns, host, path, *more):
-        return sh(f"curl -gsk -m 5 -o /dev/null -w '%{{http_code}}' {' '.join(more)} 'https://{host}{path}'", ns, check=False).stdout.strip()
+        return sh(f"curl -gsk -m 5 -o /dev/null -w '%{{http_code}}' {' '.join(more)} 'https://{host}:4443{path}'", ns, check=False).stdout.strip()
     bearer = [f"-H 'Authorization: Bearer {key}'"]
     try:
         wait(lambda: get("guest", "192.168.20.1", "/api/v1/status", *bearer) == "200", "the API")
         assert get("guest", "192.168.20.1", "/") == "401", "the web interface is open to the guests"
+        assert sh(f"curl -sk -m 5 -o /dev/null -w '%{{http_code}}' {bearer[0]} https://192.168.20.1/api/v1/status", "guest", check=False).stdout == "200", "port 443 from before"
+        assert sh(f"curl -skL -m 5 -o /dev/null -w '%{{http_code}}' https://192.168.20.1/", "guest", check=False).stdout == "401", "port 443 leads to the web interface"
         assert get("guest", "192.168.1.1", "/") == "401", "another address of the firewall shows the web interface"
         assert get("lan", "192.168.1.1", "/api/v1/status", *bearer) == "200"
         assert get("lan", "192.168.1.1", "/oauth/authorize") != "403" and get("guest", "192.168.20.1", "/oauth/authorize") == "403"
         assert get("lan", "[2001:db8:2::1]", "/oauth/authorize") != "403", "IPv6 inside"
-        assert not reaches("wan", "203.0.113.2", 443)
+        assert not reaches("wan", "203.0.113.2", 4443)
     finally:
         api("DELETE", "/users/admin/tokens/only-api")
         commit(lambda c: (c.clear(), c.update(before)))
@@ -863,7 +885,7 @@ def t_scanner():
             {"name": "trap", "from": "guest", "to": "firewall", "services": ["telnet"], "action": "deny", "addSourceTo": "scanners", "addSourceMinutes": 5},
             {"name": "guest-admin", "from": "guest", "to": "firewall", "services": ["web"], "action": "allow"},
             {"name": "lan-admin", "from": "inside", "to": "firewall", "services": ["web"], "action": "reject"}]
-    admin = lambda ns, a: reaches(ns, a, 443, timeout=1)
+    admin = lambda ns, a: reaches(ns, a, 4443, timeout=1)
     commit(f)
     assert admin("guest", "192.168.20.1") and reaches("guest", "203.0.113.1") and not admin("lan", "192.168.1.1")
     reaches("guest", "192.168.20.1", 23, timeout=1)
@@ -1406,7 +1428,7 @@ def t_central():
         api("POST", "/central/join", {"code": code}, want=(422,), run="run2")  # the zone does not let it in yet
         commit(lambda c: c["zones"][0].update(access=(c["zones"][0].get("access") or []) + ["central"]))
         wait(lambda: reaches("branch", "203.0.113.2", 8444), "the server")
-        assert not reaches("branch", "203.0.113.2", 443), "central access opened the web interface too"
+        assert not reaches("branch", "203.0.113.2", 4443), "central access opened the web interface too"
         api("POST", "/central/join", {"code": code}, run="run2")
 
         def branch_state():  # a server that just started has no list yet
@@ -1610,7 +1632,7 @@ class Talk:
 def start_member(m):
     os.environ["KVGUARD_CLUSTER_SETTLE"] = "5s"
     dirs = ["-state", f"{tmp}/state-{m}", "-run", f"{tmp}/run-{m}", "-root", f"{tmp}/root-{m}"]
-    d = spawn([args.kvguardd, *dirs, "-listen", ":443", "-services=false", "-tunnels", f"-fast-path={'true' if fast else 'false'}", "-ports", "x0,x1,x2,c0"], m, "kvguardd-" + m)
+    d = spawn([args.kvguardd, *dirs, "-services=false", "-tunnels", f"-fast-path={'true' if fast else 'false'}", "-ports", "x0,x1,x2,c0"], m, "kvguardd-" + m)
     wait(lambda: ready("run-" + m), m, 60)
     return d, spawn([args.kvguardd, "-cluster", *dirs], m, "failover-" + m)
 
@@ -1657,7 +1679,7 @@ def cluster_sdwan(talk, power, both, everything):
     sh("sh -c 'for f in /proc/sys/net/ipv4/conf/*/rp_filter; do echo 0 >$f; done'", "far")
     listen("far-in", 80, "listen-far")
     echo_server("far-in", 7000)
-    far = spawn([args.kvguardd, "-state", f"{tmp}/state-far", "-run", f"{tmp}/run-far", "-root", f"{tmp}/root-far", "-listen", ":443", "-services=false", "-tunnels", f"-fast-path={'true' if fast else 'false'}", "-ports", "x0,x1"], "far", "kvguardd-far")
+    far = spawn([args.kvguardd, "-state", f"{tmp}/state-far", "-run", f"{tmp}/run-far", "-root", f"{tmp}/root-far", "-services=false", "-tunnels", f"-fast-path={'true' if fast else 'false'}", "-ports", "x0,x1"], "far", "kvguardd-far")
     wait(lambda: ready("run-far"), "the other site", 60)
     def there(c):
         c["interfaces"] = [{"name": "x0", "type": "ethernet", "mode": "static", "addresses": ["192.0.2.7/24"]}, {"name": "x1", "type": "ethernet", "mode": "static", "addresses": ["10.9.0.1/24"]}]
@@ -1670,7 +1692,7 @@ def cluster_sdwan(talk, power, both, everything):
     commit(there, "run-far")
     commit(f, "run-m2")
     for m in ("m1", "m2", "far"):
-        wait(lambda: not sh("ip link show sdw0-1-1", m, check=False).returncode, "the tunnel between sites")
+        wait(lambda: not sh("ip link show sdw0-1-1", m, check=False).returncode, "the tunnel between sites", 30)
         sh("ip link set sdw0-1-1 up", m)
         like_networkd(m, "x0"); like_networkd(m, "sdw0-1-1")
     # In a cluster, the failover service sets addresses and routes. Here nobody does.
@@ -1818,7 +1840,7 @@ def cluster_central(both, everything, ps):
     """The cluster is one firewall for a central server."""
     sh("ip link add net-hub netns switch type veth peer name h0 netns hub"); sh("ip link set net-hub master br-x0 up", "switch")
     sh("ip link add h1 type dummy", "hub"); sh("ip addr add 192.0.2.20/24 dev h0", "hub"); sh("ip link set h0 up", "hub")
-    ps.append(spawn([args.kvguardd, "-state", f"{tmp}/state-hub", "-run", f"{tmp}/run-hub", "-root", f"{tmp}/root-hub", "-listen", ":443", "-services=false", "-fast-path=false", "-ports", "h0,h1"], "hub", "kvguardd-hub"))
+    ps.append(spawn([args.kvguardd, "-state", f"{tmp}/state-hub", "-run", f"{tmp}/run-hub", "-root", f"{tmp}/root-hub", "-services=false", "-fast-path=false", "-ports", "h0,h1"], "hub", "kvguardd-hub"))
     wait(lambda: ready("run-hub"), "the server", 60)
     def f(c):
         named(c["interfaces"], "h0").update(mode="static", addresses=["192.0.2.20/24"])
@@ -1908,7 +1930,7 @@ def t_cluster():
         wait(synced, "both members", 30)
         wait(both(everything, []), "the first member to keep the work")
         assert "serves x0" not in open(f"{tmp}/kvguardd-m2.log").read(), "both worked for a moment"
-        assert reaches("pc1", "192.168.60.1", 443), "the firewall cannot be managed"
+        assert reaches("pc1", "192.168.60.1", 4443), "the firewall cannot be managed"
         assert not reaches("pc1", "192.168.60.1", 8445), "the port for members is open to all"
 
         code = api("POST", "/status/guests/vouchers", {}, run="run-m1")[0]["code"]
@@ -2025,8 +2047,8 @@ def t_going_back():
         next(z for z in c["zones"] if z["name"] == "inside")["access"] = ["ping"]
         next(z for z in c["zones"] if z["name"] == "guest")["access"] = ["ssh"]
     commit(cut, confirmMinutes=1)
-    assert not reaches("lan", "192.168.1.1", 443)
-    wait(lambda: reaches("lan", "192.168.1.1", 443, timeout=1), "the way back", 75)
+    assert not reaches("lan", "192.168.1.1", 4443)
+    wait(lambda: reaches("lan", "192.168.1.1", 4443, timeout=1), "the way back", 75)
     assert api("GET", "/config/draft")["changes"], "the change should stay in the draft"
     api("DELETE", "/config/draft")
 
@@ -2178,7 +2200,7 @@ def t_wireguard():
     wait(lambda: reaches("road", "192.168.1.10"), "the tunnel", 20)
     assert seen_as("road", "192.168.1.10", 80) == "10.8.0.2"
     assert not reaches("road", "192.168.1.10", 8443), "a port without a policy"
-    assert not reaches("road", "192.168.1.1", 443), "the firewall itself"
+    assert not reaches("road", "192.168.1.1", 4443), "the firewall itself"
     assert not reaches("lan", "10.8.0.2"), "the way back needs its own policy"
     p = vpn_peer("wg0", "phone")
     assert p["connected"] and p["rxBytes"] and p["endpoint"].startswith("198.51.100.66:"), p
@@ -2225,7 +2247,7 @@ def t_phones():
         assert seen_as("road", "2001:db8:1::1", 80) == "2001:db8:1::2", "the internet with IPv6"
         # No DNS service runs in this test. Refused means the rules let the question through.
         assert "refused" in sh(f"dig +time=2 +tries=1 @{gateway} nas.home.arpa", "road", check=False).stdout, "names at home"
-        assert not reaches("road", "192.168.1.1", 443), "the web interface"
+        assert not reaches("road", "192.168.1.1", 4443), "the web interface"
         d = api("GET", "/config/draft")
         assert [c["path"][0] for c in d["changes"]] == ["system"] and api("GET", "/config/running")["system"]["hostname"] != "not-yet", d["changes"]
         sh(f"wg-quick down {conf}", "road")
@@ -2301,7 +2323,7 @@ def t_quarantine():
         assert open_.wait(15) != 0, "an open connection went on"
         assert not reaches("lan", "203.0.113.1", 80) and not pings("lan", "203.0.113.1") and not pings("lan", "192.168.1.1")
         assert reaches("lan", "198.51.100.8", 80), "what stays reachable"
-        assert reaches("lan", "192.168.1.1", 443), "nobody could undo a mistake"
+        assert reaches("lan", "192.168.1.1", 4443), "nobody could undo a mistake"
         assert {"attack", "quarantine"} <= set(alerts()), alerts()
         why = api("POST", "/tools/policy-test", {"source": "192.168.1.10", "destination": "203.0.113.1", "protocol": "tcp", "port": 80})
         assert why["action"] == "deny" and "quarantine" in why["reason"], why
@@ -2361,7 +2383,7 @@ def t_decoy():
         assert not seen(), "an exempt sender is recorded"
         commit(lambda c: [c["decoy"].pop(k) for k in ("exceptions", "services")])
         assert not reaches("lan", trap, 53), "a service of the firewall shows on the decoy"
-        assert reaches("lan", "192.168.1.1", 443) and reaches("lan", "203.0.113.1", 80)
+        assert reaches("lan", "192.168.1.1", 4443) and reaches("lan", "203.0.113.1", 80)
         assert reaches("guest", trap, 445), "from other zones too"
         commit(lambda c: c.update(quarantine={"enabled": True, "zones": ["inside"], "reasons": ["attack", "decoy"]}))
         knock(445)
@@ -2412,7 +2434,7 @@ def t_security_check():
         api("POST", "/config/commit", {"revision": d["revision"]})
         r = look()
         assert not {"management-from-internet/outside", "never-reached/same-again"} & set(ids(r)), ids(r)
-        assert not reaches("wan", "203.0.113.2", 443), "the web interface is still open"
+        assert not reaches("wan", "203.0.113.2", 4443), "the web interface is still open"
         assert reaches("lan", "203.0.113.1", 80) and not use("same-again")
 
         total = wait(lambda: use("checked").get("total") == 5 and 5, "the last connection")
@@ -2711,7 +2733,7 @@ def t_openvpn():
         assert seen_as("road", "2001:db8:2::10", 80) == "fd00:10::2", "IPv6 inside"
         assert seen_as("road", "192.168.20.10", 80) == "10.10.0.2", "a policy for the user"
         assert not reaches("road", "192.168.1.10", 8443), "a port without a policy"
-        assert not reaches("road", "192.168.1.1", 443), "the firewall itself"
+        assert not reaches("road", "192.168.1.1", 4443), "the firewall itself"
         p = wait(lambda: (lambda p: p["connected"] and p["rxBytes"] and p)(vpn_peer("ovpn", "olga-laptop")), "the state", 10)
         assert p["endpoint"].startswith("198.51.100.66:") and p["user"] == "olga", p
         assert "a long password" not in open(f"{tmp}/state/openvpn.json").read()
@@ -3019,7 +3041,7 @@ def t_tailscale():
         phone = wait(lambda: tailscale_api(road, "GET", "status")["Self"]["TailscaleIPs"], "the address of the device", 30)[0]
         assert seen_as("road", "192.168.1.10", 80) == phone, "the address of the device is hidden"
         assert not reaches("road", "192.168.1.10", 8443), "a port without a policy"
-        assert not reaches("road", "192.168.1.1", 443) and not reaches("road", status()["addresses"][0], 443), "the firewall itself"
+        assert not reaches("road", "192.168.1.1", 4443) and not reaches("road", status()["addresses"][0], 4443), "the firewall itself"
         assert not reaches("lan", phone), "the way back needs its own policy"
         p = named(status()["peers"], "phone")
         assert p["connected"] and p["endpoint"].startswith("198.51.100.66:") and p["rxBytes"], p
@@ -3057,7 +3079,7 @@ def t_cloudflared():
             dns_server = listen("fw", 53, "dns")
             wait(lambda: reaches("fw", "10.255.77.1", 53), "a DNS server")
         assert reaches(ns, "10.255.77.1", 53), "no DNS"
-        assert not reaches(ns, "10.255.77.1", 443), "the firewall itself"
+        assert not reaches(ns, "10.255.77.1", 4443), "the firewall itself"
         commit(lambda c: c["policies"].extend([
             {"name": "cloudflare-out", "from": "cloudflare", "to": "outside", "action": "allow"},
             {"name": "cloudflare-web", "from": "cloudflare", "to": "inside", "services": ["http"], "action": "allow"},
@@ -3117,7 +3139,7 @@ def published_through(name, inner, address, port):
     commit(lambda c: c["policies"].append({"name": f"{name}-web", "from": name, "to": "inside", "services": ["http"], "action": "allow"}))
     wait(lambda: seen_as("road", address, port) == inner, "the published service", 30)
     assert not reaches(ns, "192.168.1.10", 8443), "a port without a policy"
-    assert reaches(ns, inner.rsplit(".", 1)[0] + ".1", 53) and not reaches(ns, inner.rsplit(".", 1)[0] + ".1", 443), "the firewall itself"
+    assert reaches(ns, inner.rsplit(".", 1)[0] + ".1", 53) and not reaches(ns, inner.rsplit(".", 1)[0] + ".1", 4443), "the firewall itself"
 
 
 def t_pangolin():
@@ -3227,7 +3249,7 @@ def t_zerotier():
         wait(lambda: reaches("road", "192.168.1.10"), "the tunnel", 60)
         assert seen_as("road", "192.168.1.10", 80) == "10.147.17.2"
         assert not reaches("road", "192.168.1.10", 8443), "a port without a policy"
-        assert not reaches("road", "192.168.1.1", 443) and not reaches("road", "10.147.17.1", 443), "the firewall itself"
+        assert not reaches("road", "192.168.1.1", 4443) and not reaches("road", "10.147.17.1", 4443), "the firewall itself"
         assert not reaches("lan", "10.147.17.2"), "the way back needs its own policy"
         routes = sh("ip route show dev zt0", "fw").stdout
         assert "10.147.17.0/24" in routes and "203.0.113" not in routes, routes
@@ -3275,7 +3297,7 @@ def t_headscale():
         wait(lambda: reaches("road", "192.168.1.10"), "the tunnel", 90)
         laptop = tailscale_api(road, "GET", "status")["Self"]["TailscaleIPs"][0]
         assert seen_as("road", "192.168.1.10", 80) == laptop
-        assert not reaches("road", "192.168.1.10", 8443) and not reaches("road", vpn_status("ts0")["addresses"][0], 443)
+        assert not reaches("road", "192.168.1.10", 8443) and not reaches("road", vpn_status("ts0")["addresses"][0], 4443)
         assert named(vpn_status("ts0")["peers"], "laptop")["connected"]
         commit(lambda c: drop_tunnel(c, "ts0"))
     finally:
@@ -4119,7 +4141,7 @@ def t_proxy():
 
         # Nobody else can use it, and it opens no way to the firewall or into other zones.
         assert not reaches("wan", "203.0.113.2", 3128) and not reaches("guest", "192.168.20.1", 3128) and not reaches("wan", "203.0.113.2", 28020) and not reaches("lan", "192.168.1.1", 28020)
-        for to in ("127.0.0.1:443", "[::1]:443", "198.19.0.1", "localhost", "169.254.1.1"):
+        for to in ("127.0.0.1:443", "127.0.0.1:4443", "[::1]:4443", "198.19.0.1", "localhost", "169.254.1.1"):
             assert not curl(f"http://{to}/").endswith(" 200"), to
         assert "curl" in curl("http://192.168.20.10:8081/", "socks5://192.168.1.1:1080"), "a way into the guest zone"
         def both(c):
@@ -4129,7 +4151,7 @@ def t_proxy():
         p = proxy()
         got = curl(f"http://{seven}/", "socks5://192.168.20.1:1080", "guest", "--http0.9")
         assert "203.0.113.2" in got, got
-        for to in (f"{seven}:8081", "192.168.1.10:80", "192.168.1.1:443", "192.168.20.1:443"):
+        for to in (f"{seven}:8081", "192.168.1.10:80", "192.168.1.1:443", "192.168.1.1:4443", "192.168.20.1:4443"):
             got = curl(f"http://{to}/", "socks5://192.168.20.1:1080", "guest", "--http0.9")
             assert got.startswith("curl"), f"a guest got to {to}: {got}"
         assert curl("http://web.test:8081/").endswith(" 200"), "the first zone does not work any more"
@@ -4628,7 +4650,7 @@ def t_remoteradius():
     test = lambda name, **who: api("POST", f"/radius/servers/{name}/test", who)
     def sign_in(name, password):
         who = json.dumps({"username": name, "password": password})
-        return sh(f"curl -sk -m 15 -o /dev/null -w '%{{http_code}}' -H 'Content-Type: application/json' -d '{who}' https://192.168.1.1/api/v1/session", "lan", check=False).stdout
+        return sh(f"curl -sk -m 15 -o /dev/null -w '%{{http_code}}' -H 'Content-Type: application/json' -d '{who}' https://192.168.1.1:4443/api/v1/session", "lan", check=False).stdout
     def f(c):
         # Outside sign-in services need an administrator with a password here.
         next(u for u in c["users"] if u["name"] == "admin")["password"] = "a password of the administrator"
@@ -5452,7 +5474,7 @@ def t_ipv6_nat():
         assert sh("nc -s 2001:db8:2::10 -w 2 2001:db8:1::1 80", "lan", check=False).stdout.strip() == "2001:db8:1::2", "the shared address"
         assert sh("nc -s fd00:1::10 -w 2 2001:db8:1::1 80", "lan", check=False).stdout.strip() == "2001:db8:77::10", "the translated network"
         assert seen_as("wan", "2001:db8:77::10", 80) == "2001:db8:1::1", "the translated network from outside"
-        assert not reaches("wan", "2001:db8:77::10", 8443) and not reaches("wan", "2001:db8:1::2", 443)
+        assert not reaches("wan", "2001:db8:77::10", 8443) and not reaches("wan", "2001:db8:1::2", 4443)
     finally:
         sh("ip addr del fd00:1::10/64 dev trunk", "lan", check=False)
         sh("ip -6 route del 2001:db8:77::/64", "wan", check=False)
@@ -5540,7 +5562,7 @@ def t_dslite():
         sh("ip route del default via 203.0.113.1", "fw")
         wait(lambda: seen_as("lan", "198.51.100.7", 80) == "192.0.0.2", "traffic")
         assert sh("sh -c 'head -c 300000 /dev/zero | nc -N -w 3 198.51.100.7 80'", "lan", check=False).returncode == 0, "large packets do not fit"
-        assert not reaches("wan", "192.0.0.2", 443)
+        assert not reaches("wan", "192.0.0.2", 4443)
     finally:
         sh("ip route replace default via 203.0.113.1", "fw", check=False)
         commit(lambda c: (c.clear(), c.update(json.loads(json.dumps(plain)))))
@@ -5605,7 +5627,7 @@ def shared_address(kind, remote, ready=lambda: None):
             assert a == "192.0.2.5" and int(port) >= 1024 and int(port) >> 2 & 0xff == 0, f"{a} port {port} belongs to another customer"
         assert pings("lan", "198.51.100.7"), "ping"
         assert sh("sh -c 'head -c 300000 /dev/zero | nc -N -w 3 198.51.100.7 80'", "lan", check=False).returncode == 0, "large packets do not fit"
-        assert not reaches("wan", "192.0.2.5", 443), "open from outside"
+        assert not reaches("wan", "192.0.2.5", 4443), "open from outside"
     finally:
         sh("ip route replace default via 203.0.113.1", "fw", check=False)
         undo()
@@ -7235,7 +7257,7 @@ cat ca.pem >>roots.pem""")
 
         # Inside, the same name works, and the web interface stays where it was.
         assert fetch("lan", "https://443/", "www.example.test", "203.0.113.2")[0] == 200
-        assert "self-signed" in fetch("lan", "https://443/", "www.example.test", "192.168.1.1")[2], "the web interface is gone"
+        assert "self-signed" in fetch("lan", "https://4443/", "www.example.test", "192.168.1.1")[2], "the web interface is gone"
 
         # Zones and address objects decide.
         assert fetch("lan", "http://8088/", "any", "192.168.1.1")[0] == 200

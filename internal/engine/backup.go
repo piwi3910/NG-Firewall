@@ -179,6 +179,7 @@ func (e *Engine) LoadFile(text, password string, guards ...Guard) (api.Draft, er
 	if err != nil {
 		return api.Draft{}, Refused("In this file, " + err.Error())
 	}
+	model.KeepWebPort(&c)
 	e.mu.Lock()
 	revision := e.draft.Revision
 	e.mu.Unlock()

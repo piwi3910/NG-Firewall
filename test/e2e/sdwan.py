@@ -226,7 +226,7 @@ def t_sites():
     assert seen_as("hq-in", "10.2.0.10", 80) == "10.1.0.10"
     assert seen_as("west-in", "10.3.0.10", 80) == "10.2.0.10", "through the hub"
     assert west.uses("south") == ["fiber (sdw1-1-1) through hq"], west.uses("south")
-    assert not reaches("west-in", "10.1.0.1", 443), "the firewall itself is not open to other sites"
+    assert not reaches("west-in", "10.1.0.1", 4443), "the firewall itself is not open to other sites"
     # The hub cannot pretend to be a machine inside the site.
     sh("ip addr add 10.2.0.99/32 dev lo", "hq")
     assert sh("ping -c 1 -W 1 -I 10.2.0.99 10.2.0.10", "hq", check=False).returncode != 0
@@ -424,7 +424,7 @@ def t_mobile_line():
     west.commit(g)
     wait(lambda: line() == "100.64.9.2", "the takeover", 60)
     assert line("198.51.100.8") == "198.18.3.2", "strict traffic left over the mobile connection"
-    assert reaches("west-in", "10.2.0.1", 443), "the firewall itself is out of reach"
+    assert reaches("west-in", "10.2.0.1", 4443), "the firewall itself is out of reach"
     west.commit(lambda c: (c.clear(), c.update(before)))
     wait(lambda: line() == "198.18.3.2", "the main line", 30)
     wait(lambda: all(t["measure"]["state"] == "up" for t in west.status()["tunnels"]), "the tunnels again", 60)

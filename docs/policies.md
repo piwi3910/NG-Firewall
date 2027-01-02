@@ -24,7 +24,7 @@ name zones and not ports, so they stay right when you move a network.
     ```
 
 `access` says which services of the firewall itself the zone may use: `https` (web interface and
-API), `ssh`, `ping`, `dns`, `ntp` and `central`. The outside has none at first. An interface without a
+API, on [port 4443](install.md#port-of-the-web-interface-and-api)), `ssh`, `ping`, `dns`, `ntp` and `central`. The outside has none at first. An interface without a
 zone passes no traffic.
 
 For finer rules about the firewall itself, use a policy to the zone `firewall`. Such policies come
